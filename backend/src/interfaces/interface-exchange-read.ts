@@ -4,6 +4,8 @@ import { hasLevel } from '../common/relations/relations-access';
 import { readInterfaceInstanceCompanies } from '../interface-bindings/interface-instance-companies';
 import { readCrossReadAccess, type StoredConnectionLink } from '../interface-connection-links/connection-link-usages';
 import type { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
+import { readBindingSources } from '../interface-bindings/interface-delivery-paths';
+import { readDeliveryRoutes } from './interface-deliveries';
 import { assembleInterfaceExchanges, type ExchangeHeader } from './interface-exchange';
 import { InterfaceInstance } from './interface-instance.entity';
 import { InterfaceMappingGroup } from './interface-mapping-group.entity';
@@ -45,10 +47,8 @@ export async function readInterfaceExchanges(
     interfaces: headers.map((header) => ({
       ...header, middleware_application_ids: (declared.get(header.id) ?? []).map((app) => app.id),
     })),
-    declarations: await mg.query(`SELECT interface_id, input_leg_id, output_leg_id, historical
-      FROM interface_leg_contributions WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])`, [tenantId, ids]),
-    steps: await mg.query(`SELECT interface_id, output_leg_id, step_leg_id, position
-      FROM interface_delivery_steps WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])`, [tenantId, ids]),
+    ...await readDeliveryRoutes(mg, tenantId, ids),
+    choices: await readBindingSources(mg, tenantId, ids),
     legs, bindings, links, lifecycle_codes: new Set(catalog.lifecycleStates.map((state) => state.code)),
     instances: await mg.find(InterfaceInstance, { where, select: ['id', 'interface_id', 'environment', 'name', 'lifecycle'] }),
     companies, company_names: new Map(names.map((c) => [c.id, c.name])),

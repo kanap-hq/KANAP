@@ -1,3 +1,4 @@
+import { assertSingleOccurrences } from '../interfaces/interface-legacy-route';
 import { CallHandler, ExecutionContext, Injectable, NestInterceptor, PayloadTooLargeException } from '@nestjs/common';
 import type { MulterOptions } from '@nestjs/platform-express/multer/interfaces/multer-options.interface';
 import { Observable, throwError } from 'rxjs';
@@ -111,6 +112,7 @@ export async function readInterfaceFileState(mg: EntityManager, reader: Interfac
       return number === null ? null : { number };
     }))], names('interface'), uuids]);
   const interfaceIds = interfaces.map((row) => row.id);
+  await assertSingleOccurrences(mg, tenantId, interfaceIds);
   const instances = await q<InterfaceFileState['instances'][number]>(
     `SELECT p.id, p.interface_id, p.environment, p.name, p.lifecycle,
             ARRAY(SELECT x.company_id::text FROM interface_instance_companies x WHERE x.tenant_id = p.tenant_id AND x.interface_instance_id = p.id ORDER BY 1) AS company_ids

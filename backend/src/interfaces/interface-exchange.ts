@@ -1,14 +1,15 @@
 import { normalizeBindingLifecycle } from '../interface-bindings/interface-bindings.service';
 import type { InterfaceInstanceCompanies } from '../interface-bindings/interface-instance-companies';
+import { pathBinding, type BindingSource, type OccurrencePaths } from '../interface-bindings/interface-delivery-paths';
 import { checkInterfacePath, type PathInterface } from '../interface-bindings/interface-path-rule';
 import type { StoredConnectionLink } from '../interface-connection-links/connection-link-usages';
-import { describeDeliveries, type Declaration, type DeliveryStep, type LocalLeg } from './interface-deliveries';
+import { describeDeliveries, groupBy, isSinglePath, type Declaration, type DeliveryStep, type LocalLeg } from './interface-deliveries';
 import type { InterfaceInstance } from './interface-instance.entity';
 import type { InterfaceMappingGroup } from './interface-mapping-group.entity';
 import type { InterfaceMappingRule } from './interface-mapping-rule.entity';
 import type { InterfaceMappingSet } from './interface-mapping-set.entity';
 import { mappingRulesApplying } from './interface-mapping-scope';
-import { anyTrue, continuity, type EffectiveBinding, type EffectiveLeg } from './interface-usage-read';
+import { anyTrue, continuity, type EffectiveBinding } from './interface-usage-read';
 import { ENVIRONMENTS } from './services/interfaces-base.service';
 
 type Parent = Pick<InterfaceInstance, 'id' | 'interface_id' | 'environment' | 'name' | 'lifecycle'>;
@@ -20,6 +21,7 @@ export type ExchangeRows = {
   legs: LocalLeg[];
   declarations?: Declaration[];
   steps?: DeliveryStep[];
+  choices?: Array<BindingSource & { interface_id: string; interface_instance_id: string }>;
   instances: Parent[];
   companies: ReadonlyMap<string, InterfaceInstanceCompanies>;
   company_names: ReadonlyMap<string, string>;
@@ -30,16 +32,6 @@ export type ExchangeRows = {
   rules: InterfaceMappingRule[];
   lifecycle_codes: ReadonlySet<string>;
 };
-
-function groupBy<T>(rows: readonly T[], key: (row: T) => string) {
-  const groups = new Map<string, T[]>();
-  for (const row of rows) {
-    const id = key(row);
-    if (!groups.has(id)) groups.set(id, []);
-    groups.get(id)!.push(row);
-  }
-  return groups;
-}
 
 const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
 const byOrder = (a: { id: string; order_index: number | null }, b: { id: string; order_index: number | null }) =>
@@ -103,26 +95,15 @@ export function computedLifecycle(states: readonly (string | null)[], catalog: R
   return priority.find((code) => codes.has(code)) ?? null;
 }
 
-function pathFacts(intf: ExchangeHeader, legs: EffectiveLeg[], environment: string, usages: EffectiveBinding[]) {
-  // The legacy checker chooses one step per type. Do not let it pick an arbitrary occurrence.
-  if (new Set(usages.map((u) => u.leg_type)).size !== usages.length) {
-    return { continuity: 'incomplete' as const, signals: null, legacy_signals: null, refusals: null };
-  }
-  const state = continuity(usages);
-  // A local relay needs no transfer. Keep the optional definition in the exchange, even when unused here.
-  const joined = state === 'continuous' && usages.length === 2 && legs.length === 3
-    && legs.some((leg) => leg.leg_type === 'transform')
-    && usages[0].leg_type === 'extract' && usages[1].leg_type === 'load';
-  const { signals: legacy_signals, refusals } = checkInterfacePath({
-    intf, environment, legs,
-    bindings: usages.map((u) => ({
-      id: u.id, interface_leg_id: u.interface_leg_id,
-      source: { id: u.source_instance_id, application_id: u.source_application_id, environment: u.source_environment },
-      target: { id: u.target_instance_id, application_id: u.target_application_id, environment: u.target_environment },
-    })),
-  });
-  const signals = joined ? legacy_signals.filter((signal) => signal.code !== 'INTERFACE_PATH_INCOMPLETE') : legacy_signals;
-  return { continuity: state, signals, legacy_signals, refusals };
+function pathFacts(intf: ExchangeHeader, legs: LocalLeg[], environment: string, usages: EffectiveBinding[],
+  occurrences: OccurrencePaths, singlePath: boolean) {
+  const input = { intf, environment, legs, bindings: usages.map(pathBinding) };
+  const { paths, signals, refusals } = checkInterfacePath({ ...input, occurrences });
+  const legacy = isSinglePath(singlePath, usages, occurrences.choices);
+  return {
+    branches: paths!.branches, continuity: legacy ? continuity(usages) : paths!.continuity,
+    signals, refusals, legacy_signals: legacy ? checkInterfacePath(input).signals : null,
+  };
 }
 
 /** Keep all occurrences, including a historical orphan. Never infer its parent from an environment. */
@@ -130,6 +111,8 @@ export function assembleInterfaceExchanges(rows: ExchangeRows) {
   const definitions = groupBy(rows.legs, ofInterface);
   const declarations = groupBy(rows.declarations ?? [], ofInterface);
   const steps = groupBy(rows.steps ?? [], ofInterface);
+  const byInterface = groupBy(rows.choices ?? [], ofInterface);
+  const choices = groupBy(rows.choices ?? [], (row) => row.interface_instance_id);
   const parents = groupBy(rows.instances, ofInterface);
   const bindings = groupBy(rows.bindings, ofInterface);
   const sets = groupBy(rows.mapping_sets, ofInterface);
@@ -142,7 +125,7 @@ export function assembleInterfaceExchanges(rows: ExchangeRows) {
     const anomalies: Array<{ code: string; id: string }> = [];
     const local = (definitions.get(intf.id) ?? []).sort(byOrder);
     const { contributions, deliveries, singlePath } = describeDeliveries(intf, local,
-      declarations.get(intf.id) ?? [], steps.get(intf.id) ?? [], bindings.get(intf.id) ?? []);
+      declarations.get(intf.id) ?? [], steps.get(intf.id) ?? [], bindings.get(intf.id) ?? [], byInterface.get(intf.id));
     const legs = local.map((leg) => {
       if (leg.shared_leg_id && leg.shared_leg_name == null) anomalies.push({ code: 'missing_shared_definition', id: leg.id });
       // Local choices take precedence. An open end may be fixed by a shared definition.
@@ -190,11 +173,8 @@ export function assembleInterfaceExchanges(rows: ExchangeRows) {
       const own = byParent.get(parent.id) ?? [];
       byParent.delete(parent.id);
       const byLeg = groupBy(own, (u) => u.interface_leg_id);
-      // The old checker can only describe one path. Do not select one branch of a graph.
-      const facts = singlePath
-        ? pathFacts(intf, legs, parent.environment, own)
-        : { continuity: null, signals: null, legacy_signals: null, refusals: null };
-      if (facts.continuity && !facts.signals) anomalies.push({ code: 'ambiguous_steps', id: parent.id });
+      const facts = pathFacts(intf, local, parent.environment, own,
+        { deliveries, choices: choices.get(parent.id) ?? [] }, singlePath);
       const scope = rows.companies.get(parent.id);
       if (!scope) anomalies.push({ code: 'missing_coverage', id: parent.id });
       const used = new Set(own.flatMap((u) => [u.source_environment, u.target_environment]));

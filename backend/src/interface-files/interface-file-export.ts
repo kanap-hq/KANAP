@@ -1,3 +1,4 @@
+import { assertSingleOccurrences } from '../interfaces/interface-legacy-route';
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { validate as isUuid } from 'uuid';
@@ -78,6 +79,7 @@ export class InterfaceFileExportService {
       { manager: mg, usageReader: reader, interfaceInstanceSelection: selection, interfaceIds: ofMiddleware, sharedLeg });
     if (listed.total > listed.ids.length) assertInterfaceFileSize(Number.MAX_SAFE_INTEGER, maxRows);
     const { q, filters } = parsePagination(query);
+    await assertSingleOccurrences(mg, tenantId, listed.ids);
     const unused = middleware != null || !(q || (filters && Object.keys(filters).length) || hasInterfaceInstanceFilter(selection) || sharedLeg);
     const kept = new Set((await readInterfaceInstanceSelection(mg, tenantId, selection, listed.ids)).map((row) => row.interface_instance_id));
 

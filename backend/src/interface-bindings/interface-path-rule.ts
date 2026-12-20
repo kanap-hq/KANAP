@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { anyTrue, differs, interfaceLegRoles } from '../interfaces/interface-usage-read';
+import { deliveryPaths, type OccurrencePaths } from './interface-delivery-paths';
 import type { BindingSide } from './binding-rule';
 
 /**
@@ -19,18 +20,21 @@ export type PathInterface = {
 };
 
 /** A leg of the interface (`readEffectiveLegs` rows fit). */
-export type PathLeg = { id: string; interface_id: string; leg_type: string; from_role: string; to_role: string };
+export type PathLeg = { id: string; interface_id: string; leg_type: string; from_role: string; to_role: string;
+  source_application_id?: string | null; target_application_id?: string | null;
+  from_relay_id?: string | null; to_relay_id?: string | null;
+};
 
 /** A deployment as stored: its own application and environment (null for a deployment no longer found). */
 export type PathDeployment = { id: string; application_id: string | null; environment: string | null };
 
 /** A binding of the instance: `id` is the binding's id, or a key the caller gives a proposed binding. */
-export type PathBinding = { id: string; interface_leg_id: string; source: PathDeployment; target: PathDeployment };
+export type PathBinding = { id: string; interface_leg_id: string; source: PathDeployment; target: PathDeployment; invalid?: boolean };
 
 /** An instance's attachment environment and its bindings. */
 export type PathState = { environment: string; bindings: readonly PathBinding[] };
 
-export type InterfacePathInput = PathState & { intf: PathInterface; legs: readonly PathLeg[] };
+export type InterfacePathInput = PathState & { intf: PathInterface; legs: readonly PathLeg[]; occurrences?: OccurrencePaths };
 
 /** Same definitions as `interface-usage-read.ts`: null when an environment is unknown. */
 export type PathBindingEnvironments = {
@@ -60,9 +64,10 @@ export type PathRefusal = { code: PathRefusalCode; binding_id: string; side?: Bi
 
 export type PathSignal =
   | { code: 'INTERFACE_PATH_MISSING_RELAY'; binding_ids: [extract: string, load: string] }
+  | { code: 'INTERFACE_PATH_SOURCE_UNRESOLVED'; binding_id: string; interface_leg_id: string }
   | { code: 'INTERFACE_PATH_INCOMPLETE'; interface_leg_ids: string[] };
 
-export type InterfacePathCheck = { bindings: PathBindingEnvironments[]; refusals: PathRefusal[]; signals: PathSignal[] };
+export type InterfacePathCheck = { bindings: PathBindingEnvironments[]; refusals: PathRefusal[]; signals: PathSignal[]; paths?: ReturnType<typeof deliveryPaths> };
 
 
 export const PATH_MESSAGES: Record<PathRefusal['code'], string> = {
@@ -90,7 +95,7 @@ export const refusalKeys = (path: { bindings: readonly RelayStep[] }) => {
 export type RelayStep = { id: string; source: { id: string }; target: { id: string } };
 
 /** A recorded transformation must meet its neighbouring deployments on both sides. */
-export function relayConflicts(steps: ReadonlyMap<string, RelayStep>): PathRefusal[] {
+export function relayConflicts(steps: ReadonlyMap<string, RelayStep | undefined>): PathRefusal[] {
   const refusals: PathRefusal[] = [];
   const [extract, transform, load] = ['extract', 'transform', 'load'].map((type) => steps.get(type));
   if (transform) {
@@ -119,7 +124,7 @@ export function bindingEnvironments(environment: string, binding: PathBinding): 
 /**
  * The proposed path of an instance. Refused: a leg foreign to the INT or out of its route, a deployment
  * whose application does not fit its end (business end: the INT's source or target application; relay
- * end: a declared middleware application), two bindings on one leg, an extraction or a loading whose
+ * end: a declared middleware application), repeated bindings for legacy clients, or a step whose
  * relay differs from the transformation's end once both are known. Signalled: an extraction and a
  * loading meeting two different relays without a transformation, and the legs left empty.
  * The environments of the two ends are free, between them and against the attachment.
@@ -131,30 +136,40 @@ export function checkInterfacePath(input: InterfacePathInput): InterfacePathChec
   const refusals: PathRefusal[] = [];
   const signals: PathSignal[] = [];
   const cells = new Map<string, PathBinding[]>();
-  const steps = new Map<string, PathBinding>();
+  const steps = new Map<string, PathBinding | undefined>();
   for (const binding of input.bindings) {
     const leg = legs.get(binding.interface_leg_id);
     if (!leg) {
       refusals.push({ code: 'INTERFACE_PATH_FOREIGN_LEG', binding_id: binding.id });
       continue;
     }
-    cells.set(leg.id, [...(cells.get(leg.id) ?? []), binding]);
+    if (!cells.has(leg.id)) cells.set(leg.id, []);
+    cells.get(leg.id)!.push(binding);
+    const local = input.occurrences && (leg.source_application_id || leg.target_application_id || leg.from_relay_id || leg.to_relay_id);
     const roles = Object.hasOwn(interfaceLegRoles, leg.leg_type)
       ? interfaceLegRoles[leg.leg_type as keyof typeof interfaceLegRoles] : null;
     if (!roles || roles[0] !== leg.from_role || roles[1] !== leg.to_role
-        || intf.route !== (leg.leg_type === 'direct' ? 'direct' : 'via_middleware')) {
+        || (!local && intf.route !== (leg.leg_type === 'direct' ? 'direct' : 'via_middleware'))) {
       refusals.push({ code: 'INTERFACE_PATH_LEG_OUT_OF_ROUTE', binding_id: binding.id });
       continue;
     }
     const ends: Array<[BindingSide, string, PathDeployment]> = [['source', leg.from_role, binding.source], ['target', leg.to_role, binding.target]];
     for (const [side, role, deployment] of ends) {
       if (role === 'middleware') {
-        if (!middleware.has(deployment.application_id)) refusals.push({ code: 'INTERFACE_PATH_MIDDLEWARE_NOT_DECLARED', binding_id: binding.id, side });
-      } else if (deployment.application_id !== (role === 'source' ? intf.source_application_id : intf.target_application_id)) {
+        const relay = local && (side === 'source' ? leg.from_relay_id : leg.to_relay_id);
+        if (!middleware.has(deployment.application_id) || (relay && relay !== deployment.application_id)) refusals.push({ code: 'INTERFACE_PATH_MIDDLEWARE_NOT_DECLARED', binding_id: binding.id, side });
+      } else if (deployment.application_id !== (role === 'source' ? leg.source_application_id ?? intf.source_application_id : leg.target_application_id ?? intf.target_application_id)) {
         refusals.push({ code: 'INTERFACE_PATH_WRONG_APPLICATION', binding_id: binding.id, side });
       }
     }
-    if (!steps.has(leg.leg_type)) steps.set(leg.leg_type, binding);
+    if (!input.occurrences) steps.set(leg.leg_type, steps.has(leg.leg_type) ? undefined : binding);
+  }
+  if (input.occurrences) {
+    const paths = deliveryPaths(input.occurrences, cells, refusals, signals);
+    const empty = [...legs.values()].filter((leg) => !cells.has(leg.id)
+      && (leg.leg_type !== 'transform' || paths.continuity !== 'continuous')).map((leg) => leg.id);
+    if (empty.length) signals.push({ code: 'INTERFACE_PATH_INCOMPLETE', interface_leg_ids: empty });
+    return { bindings: input.bindings.map((b) => bindingEnvironments(input.environment, b)), refusals, signals, paths };
   }
   for (const cell of cells.values()) {
     if (cell.length > 1) for (const binding of cell) refusals.push({ code: 'INTERFACE_PATH_DUPLICATE_CELL', binding_id: binding.id });

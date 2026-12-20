@@ -1,3 +1,4 @@
+import { assertSingleOccurrences } from './interface-legacy-route';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { type AuditSourceOptions, writeAuditLogs } from '../audit/audit.service';
@@ -15,7 +16,7 @@ const keyOf = (group: Group) => group.interface_id.toLowerCase() + ':' + group.e
  */
 export async function lockInterfaceInstances(
   mg: EntityManager, tenantId: string, interfaceIds: readonly string[],
-  opts?: { lockLinks?: boolean; sharing?: InterfaceSharingIds },
+  opts?: { lockLinks?: boolean; sharing?: InterfaceSharingIds; occurrences?: boolean },
 ) {
   const ids = [...new Set(interfaceIds.map((id) => id.toLowerCase()))];
   const locked: { id: string }[] = ids.length ? await mg.query(
@@ -37,6 +38,7 @@ export async function lockInterfaceInstances(
       WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[]) ORDER BY id FOR UPDATE`,
     [tenantId, ids],
   ) : [];
+  if (bindings.length && !opts?.occurrences) await assertSingleOccurrences(mg, tenantId, ids);
   // Two disjoint interfaces can share a connection. Serialize changes to its links
   // before checking whether the removal would leave it without any interface.
   if (bindings.length && opts?.lockLinks !== false) {

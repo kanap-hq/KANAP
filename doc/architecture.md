@@ -571,6 +571,37 @@ on the extended schema for simple exchanges. After the first unrepresentable
 write, suspend affected writers and preserve the current data for a forward
 repair. The migration refuses a destructive downgrade.
 
+### Interface usage choices and continuity
+
+A contribution identifies two legs. It cannot say which of two extractions
+fed a particular loading when both extractions use the same leg. A connection
+link names a network connection and its owner. Migration `1856640000000`
+adds `interface_binding_sources` for the choice of an upstream usage by an
+output usage. The composite keys keep both usages in one tenant, interface
+and instance, on the given legs. The table starts empty and uses forced RLS.
+Existing binding ids, shared configuration ids and private links stay in place.
+
+The internal reader follows each output's declared inputs and ordered relay
+steps. One upstream usage can feed several outputs. Multiple candidates require
+a choice for each output and upstream leg. A missing choice leaves that branch
+incomplete. Removing a selected usage clears its reference and keeps the
+unresolved choice, even when only one candidate remains. Removing the output
+removes its choices. Continuity compares adjacent deployments on each branch.
+An undocumented relay gap is a signal. A new contradiction with a recorded
+step blocks the change.
+
+The internal instance command plans choices under the interface locks.
+Each draft usage has its own temporary key. The command allocates the real ids
+before inserting the batch, checks the preview against the selected sources
+and records each source change in the output usage's history. A transaction
+covers usages, choices and history.
+
+The public contract retains `uq_interface_binding_cell`. Only isolated tests
+lift it inside a rolled-back transaction. The previous application can run on
+the extended schema while the new combinations remain disabled. The migration
+refuses a downgrade that would discard choices. Restore a pre-upgrade backup
+for a full rollback.
+
 ### Business References
 A record's reference (`T-12`, `BL-4`, `SUP-3`) is a number per tenant, allocated in `item_sequences` (one row per tenant and type, `INSERT … ON CONFLICT … DO UPDATE … RETURNING`); the check `item_sequences_entity_type_check` lists the types, and a migration that adds one copies the list from the database. The prefix is never stored: the screens, the API and the search index (`ref_prefix`, `ref_number`, and the reference at weight A of the vector) add it.
 - Allocated by the application (`common/item-number.service.ts`): tasks, requests, projects, documents, applications, budget lines, incidents, contributors, technologies.
