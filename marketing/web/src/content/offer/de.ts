@@ -40,37 +40,36 @@ const content: OfferContent = {
       badge: 'Auf Ihren Servern oder in der gemeinsamen Cloud',
       price: '2.490 €',
       period: 'netto/Jahr',
-      subPrice: 'Zwei Varianten zum gleichen Jahrespreis',
-      groups: [
-        {
-          features: [
-            'Alle Funktionen der selbst gehosteten Version',
-            { label: 'Bevorzugter E-Mail-Support für den Produktivbetrieb', highlight: true },
-            'Bei einem blockierenden Vorfall antworten wir innerhalb eines Arbeitstags',
-            '90 Tage Support pro Version',
-            'Über 20 % Rabatt auf Beratung',
-            'Unterstützt das Open-Source-Projekt',
+      subPrice: 'Beide Varianten haben denselben Jahrespreis.',
+      standard: {
+        priority: 'Bevorzugter E-Mail-Support für den Produktivbetrieb',
+        response: 'Bei einem blockierenden Vorfall antwortet Ihnen das Kadratis-Team innerhalb eines Arbeitstags.',
+        versions: 'Wir unterstützen jede Version 90 Tage lang.',
+        question: 'Wer betreibt Kadratis?',
+        selfHosted: {
+          title: 'Sie selbst auf Ihren Servern',
+          description: 'Wir helfen Ihnen bei der Installation und bei Updates.',
+          subscribe: 'Support abonnieren',
+        },
+        cloud: {
+          title: 'Wir in der gemeinsamen Kadratis Cloud',
+          monthly: 'Auch für 249 € netto pro Monat erhältlich',
+          description: 'Wir übernehmen Hosting, Updates und Sicherungen für Sie.',
+          messages: '1.500 Kad-Nachrichten pro Monat inklusive.',
+          trial: 'Kadratis Cloud kostenlos testen',
+        },
+        more: {
+          title: 'Weitere Leistungen und Konditionen',
+          items: [
+            'Alle Funktionen für unbegrenzt viele Nutzer und Unternehmen.',
+            'Über 20 % Rabatt auf Beratung.',
+            'Ihr Abonnement unterstützt das Open-Source-Projekt.',
+            { label: 'Gemeinsame Cloud mit Hosting in Deutschland und verschlüsselten Sicherungen in Frankreich.', href: '/security#cloud' },
+            'Mit Ihrem eigenen Schlüssel senden Sie unbegrenzt viele Kad-Nachrichten.',
+            { label: 'Online-Abschluss zu den allgemeinen Geschäftsbedingungen von Kadratis.', href: '/sales' },
           ],
         },
-        {
-          title: 'Auf Ihren Servern',
-          features: [
-            'Hilfe bei Installation und Updates',
-          ],
-          action: { label: 'Support abonnieren', href: '#support-invoice' },
-        },
-        {
-          title: 'Gemeinsame Kadratis Cloud',
-          monthly: 'oder 249 € netto/Monat',
-          features: [
-            { label: 'Wir hosten, aktualisieren und sichern Kadratis für Sie', highlight: true },
-            { label: 'Hosting in Deutschland und verschlüsselte Sicherungen in Frankreich', href: '/security#cloud' },
-            '1.500 Kad-Nachrichten pro Monat inklusive oder unbegrenzt mit eigenem Schlüssel',
-          ],
-          action: { label: 'Kostenlos testen', href: '/trial/start' },
-        },
-      ],
-      note: { label: 'Online-Abschluss zu den allgemeinen Geschäftsbedingungen von Kadratis', href: '/sales' },
+      },
     },
     {
       title: 'Das Kadratis-Team gibt Ihnen verbindliche Zusagen',

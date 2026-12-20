@@ -40,37 +40,36 @@ const content: OfferContent = {
       badge: 'Self-hosted or shared cloud',
       price: '€2,490',
       period: '/year excl. VAT',
-      subPrice: 'One annual price for either option',
-      groups: [
-        {
-          features: [
-            'All the features of the self-hosted version',
-            { label: 'Priority email support for production', highlight: true },
-            'Our team responds to blocking incidents within one business day',
-            'Versions supported for 90 days',
-            'Over 20% off consulting days',
-            'Helps fund the open source project',
+      subPrice: 'The same annual price for both options.',
+      standard: {
+        priority: 'Priority email support for production',
+        response: 'If an incident blocks production, the Kadratis team responds within one business day.',
+        versions: 'We support each version for 90 days.',
+        question: 'Who hosts Kadratis?',
+        selfHosted: {
+          title: 'You, on your servers',
+          description: 'We help you install and update Kadratis.',
+          subscribe: 'Subscribe to support',
+        },
+        cloud: {
+          title: 'We do, on shared Kadratis Cloud',
+          monthly: 'Also available at €249/month excl. VAT',
+          description: 'We host, update and back up Kadratis for you.',
+          messages: 'Includes 1,500 Kad messages per month.',
+          trial: 'Try Kadratis Cloud for free',
+        },
+        more: {
+          title: 'Other benefits and terms',
+          items: [
+            'All features, unlimited users and companies.',
+            'Over 20% off consulting days.',
+            'Your subscription helps fund the open source project.',
+            { label: 'Shared cloud hosting in Germany with encrypted backups in France.', href: '/security#cloud' },
+            'Use your own key for unlimited Kad messages.',
+            { label: 'Subscribe online under the Kadratis terms of sale.', href: '/sales' },
           ],
         },
-        {
-          title: 'On your servers',
-          features: [
-            'Help with installation and updates',
-          ],
-          action: { label: 'Subscribe to support', href: '#support-invoice' },
-        },
-        {
-          title: 'Shared Kadratis Cloud',
-          monthly: 'or €249/month excl. VAT',
-          features: [
-            { label: 'We host, update, and back up Kadratis for you', highlight: true },
-            { label: 'Hosting in Germany and encrypted backups in France', href: '/security#cloud' },
-            '1,500 Kad messages per month included, or unlimited messages with your own key',
-          ],
-          action: { label: 'Start free trial', href: '/trial/start' },
-        },
-      ],
-      note: { label: 'Subscribe online under the Kadratis terms of sale', href: '/sales' },
+      },
     },
     {
       title: 'The Kadratis team commits to service levels',

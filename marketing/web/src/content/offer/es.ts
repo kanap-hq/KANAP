@@ -40,37 +40,36 @@ const content: OfferContent = {
       badge: 'En sus servidores o en la nube compartida',
       price: '2 490 €',
       period: 'sin IVA/año',
-      subPrice: 'Dos modalidades al mismo precio anual',
-      groups: [
-        {
-          features: [
-            'Todas las funciones de la versión autoalojada',
-            { label: 'Soporte prioritario por correo para producción', highlight: true },
-            'Si una incidencia bloquea la producción, respondemos en un día laborable',
-            'Cobertura de versiones durante 90 días',
-            'Más del 20 % de descuento en consultoría',
-            'Apoya el proyecto open source',
+      subPrice: 'El mismo precio anual para ambas modalidades.',
+      standard: {
+        priority: 'Soporte prioritario por correo para producción',
+        response: 'Si una incidencia bloquea la producción, el equipo de Kadratis le responde en un día laborable.',
+        versions: 'Cubrimos cada versión durante 90 días.',
+        question: '¿Quién aloja Kadratis?',
+        selfHosted: {
+          title: 'Usted, en sus servidores',
+          description: 'Le ayudamos a instalar y actualizar Kadratis.',
+          subscribe: 'Contratar soporte',
+        },
+        cloud: {
+          title: 'Nosotros, en Kadratis Cloud compartido',
+          monthly: 'También disponible por 249 € al mes sin IVA',
+          description: 'Nos encargamos del alojamiento, las actualizaciones y las copias de seguridad de Kadratis.',
+          messages: 'Incluye 1 500 mensajes de Kad al mes.',
+          trial: 'Probar Kadratis Cloud gratis',
+        },
+        more: {
+          title: 'Otras ventajas y condiciones',
+          items: [
+            'Todas las funciones, sin límite de usuarios ni de empresas.',
+            'Más del 20 % de descuento en consultoría.',
+            'Su suscripción contribuye a financiar el proyecto de código abierto.',
+            { label: 'Nube compartida con alojamiento en Alemania y copias cifradas en Francia.', href: '/security#cloud' },
+            'Con su propia clave, los mensajes de Kad son ilimitados.',
+            { label: 'Suscripción en línea según las condiciones generales de Kadratis.', href: '/sales' },
           ],
         },
-        {
-          title: 'En sus servidores',
-          features: [
-            'Ayuda con la instalación y las actualizaciones',
-          ],
-          action: { label: 'Contratar soporte', href: '#support-invoice' },
-        },
-        {
-          title: 'Kadratis Cloud compartido',
-          monthly: 'o 249 € sin IVA/mes',
-          features: [
-            { label: 'Nos encargamos del alojamiento, las actualizaciones y las copias de seguridad de Kadratis', highlight: true },
-            { label: 'Alojamiento en Alemania y copias cifradas en Francia', href: '/security#cloud' },
-            '1 500 mensajes de Kad al mes incluidos, o mensajes ilimitados con su propia clave',
-          ],
-          action: { label: 'Probar gratis', href: '/trial/start' },
-        },
-      ],
-      note: { label: 'Suscripción en línea según las condiciones generales de Kadratis', href: '/sales' },
+      },
     },
     {
       title: 'El equipo de Kadratis se compromete con usted',

@@ -9,10 +9,19 @@ interface OfferGroup {
   title?: string;
   features: (string | { label: string; href?: string; highlight?: boolean })[];
   action?: OfferLink;
-  monthly?: string;
 }
 
-export interface OfferPlan {
+export interface StandardSupport {
+  priority: string;
+  response: string;
+  versions: string;
+  question: string;
+  selfHosted: { title: string; description: string; subscribe: string };
+  cloud: { title: string; monthly: string; description: string; messages: string; trial: string };
+  more: { title: string; items: (string | OfferLink)[] };
+}
+
+interface PlanHeader {
   title: string;
   name: string;
   badge: string;
@@ -20,9 +29,12 @@ export interface OfferPlan {
   price: string;
   period?: string;
   subPrice: string;
-  groups: OfferGroup[];
-  note?: OfferLink;
 }
+
+export type OfferPlan = PlanHeader & (
+  | { standard: StandardSupport; groups?: never; note?: never }
+  | { groups: OfferGroup[]; note?: OfferLink; standard?: never }
+);
 
 export interface ServiceCard {
   title: string;

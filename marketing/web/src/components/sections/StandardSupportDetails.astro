@@ -1,0 +1,149 @@
+---
+import type { StandardSupport as Props } from '../../content/offer/types';
+import { getLocaleFromUrl, localePath } from '../../i18n/ui';
+
+const locale = getLocaleFromUrl(Astro.url);
+const { priority, response, versions, question, selfHosted, cloud, more } = Astro.props;
+---
+
+<div class="mk-standard">
+  <div class="mk-standard__support">
+    <strong>{priority}</strong>
+    <p>{response}</p>
+    <p>{versions}</p>
+  </div>
+
+  <h4>{question}</h4>
+  <section class="mk-standard__path">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+      <rect x="2" y="3" width="20" height="7" rx="2" />
+      <rect x="2" y="14" width="20" height="7" rx="2" />
+      <path d="M5 6.5h2M5 17.5h2" />
+    </svg>
+    <div>
+      <h5>{selfHosted.title}</h5>
+      <p>{selfHosted.description}</p>
+      <button type="button" class="mk-standard__action" data-open-support-invoice="true" aria-haspopup="dialog">
+        {selfHosted.subscribe} <span aria-hidden="true">→</span>
+      </button>
+    </div>
+  </section>
+
+  <section class="mk-standard__path">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+      <path d="M6 19a5 5 0 0 1-.7-9.95A7 7 0 0 1 19 10.1 4.5 4.5 0 0 1 18 19Z" />
+    </svg>
+    <div>
+      <h5>{cloud.title}</h5>
+      <small>{cloud.monthly}</small>
+      <p><strong>{cloud.description}</strong></p>
+      <p>{cloud.messages}</p>
+      <a class="mk-standard__action" href={localePath(locale, '/trial/start')}>
+        {cloud.trial} <span aria-hidden="true">→</span>
+      </a>
+    </div>
+  </section>
+
+  <details>
+    <summary>{more.title}</summary>
+    <ul>
+      {more.items.map((item) => (
+        <li>{typeof item === 'string' ? item : <a href={localePath(locale, item.href)}>{item.label}</a>}</li>
+      ))}
+    </ul>
+  </details>
+</div>
+
+<style>
+  .mk-standard {
+    font-size: 14px;
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+
+  .mk-standard__support {
+    padding: 12px 14px;
+    margin-bottom: 20px;
+    background: var(--kanap-nav-chip-bg);
+    border-radius: var(--kanap-radius-submit);
+  }
+
+  strong {
+    font-weight: 500;
+    color: var(--kanap-text-primary);
+  }
+
+  p {
+    margin-top: 5px;
+  }
+
+  .mk-standard__path {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    gap: 12px;
+    padding: 14px 0 8px;
+  }
+
+  .mk-standard__path + .mk-standard__path, details {
+    border-top: 1px solid var(--kanap-border-default);
+  }
+
+  .mk-standard__path svg {
+    margin-top: 1px;
+    color: var(--kanap-teal);
+  }
+
+  h5 {
+    font-size: 15px;
+  }
+
+  small, details {
+    font-size: 13px;
+    color: var(--kanap-text-secondary);
+  }
+
+  small {
+    display: block;
+    margin: 2px 0 7px;
+  }
+
+  .mk-standard__path strong {
+    background: var(--kanap-nav-chip-bg);
+    padding-block: 2px;
+  }
+
+  .mk-standard__action {
+    display: inline-flex;
+    gap: 7px;
+    align-items: center;
+    min-height: 44px;
+    max-width: 100%;
+    text-align: start;
+    padding: 0;
+    background: none;
+    border: 0;
+    color: var(--kanap-teal);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .mk-standard__action:hover, summary:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  summary {
+    cursor: pointer;
+    padding: 13px 0;
+  }
+
+  ul {
+    margin: 0;
+    padding-left: 18px;
+  }
+
+  li + li {
+    margin-top: 6px;
+  }
+</style>

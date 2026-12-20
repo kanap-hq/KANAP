@@ -40,37 +40,36 @@ const content: OfferContent = {
       badge: 'Sur vos serveurs ou en cloud mutualisé',
       price: '2 490 €',
       period: 'HT/an',
-      subPrice: 'Deux formules au choix, au même tarif annuel',
-      groups: [
-        {
-          features: [
-            'Toutes les fonctionnalités de la version auto-hébergée',
-            { label: 'Support prioritaire par e-mail pour la production', highlight: true },
-            'En cas d’incident bloquant, notre équipe répond sous un jour ouvré',
-            'Versions couvertes pendant 90 jours',
-            'Plus de 20 % de remise sur le conseil',
-            'Soutient le projet open source',
+      subPrice: 'Le même tarif annuel pour les deux formules.',
+      standard: {
+        priority: 'Support prioritaire par e-mail pour la production',
+        response: 'En cas d’incident bloquant, l’équipe Kadratis vous répond sous un jour ouvré.',
+        versions: 'Chaque version est couverte pendant 90 jours.',
+        question: 'Qui héberge Kadratis ?',
+        selfHosted: {
+          title: 'Vous, sur vos serveurs',
+          description: 'Nous vous aidons à installer et à mettre à jour Kadratis.',
+          subscribe: 'Souscrire au support',
+        },
+        cloud: {
+          title: 'Nous, sur Kadratis Cloud mutualisé',
+          monthly: 'Également disponible à 249 € HT/mois',
+          description: 'Nous hébergeons, mettons à jour et sauvegardons Kadratis pour vous.',
+          messages: '1 500 messages Kad par mois inclus.',
+          trial: 'Essayer le cloud gratuitement',
+        },
+        more: {
+          title: 'Autres prestations et conditions',
+          items: [
+            'Toutes les fonctionnalités, utilisateurs et sociétés illimités.',
+            'Plus de 20 % de remise sur le conseil.',
+            'Votre abonnement soutient le projet open source.',
+            { label: 'En cloud mutualisé, hébergement en Allemagne et sauvegardes chiffrées en France.', href: '/security#cloud' },
+            'Avec votre propre clé, les messages Kad sont illimités.',
+            { label: 'Souscription en ligne aux conditions générales de Kadratis.', href: '/sales' },
           ],
         },
-        {
-          title: 'Sur vos serveurs',
-          features: [
-            'Aide à l’installation et aux mises à jour',
-          ],
-          action: { label: 'Souscrire au support', href: '#support-invoice' },
-        },
-        {
-          title: 'Kadratis Cloud mutualisé',
-          monthly: 'ou 249 € HT/mois',
-          features: [
-            { label: 'Nous hébergeons, mettons à jour et sauvegardons Kadratis pour vous', highlight: true },
-            { label: 'Hébergement en Allemagne et sauvegardes chiffrées en France', href: '/security#cloud' },
-            '1 500 messages Kad par mois inclus, ou votre propre clé en illimité',
-          ],
-          action: { label: 'Essayer gratuitement', href: '/trial/start' },
-        },
-      ],
-      note: { label: 'Conditions générales de Kadratis, souscription en ligne', href: '/sales' },
+      },
     },
     {
       title: 'L’équipe Kadratis s’engage à vos côtés',

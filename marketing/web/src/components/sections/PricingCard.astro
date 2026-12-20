@@ -1,9 +1,10 @@
 ---
 import type { OfferPlan as Props } from '../../content/offer/types';
+import StandardSupportDetails from './StandardSupportDetails.astro';
 import { getLocaleFromUrl, localePath } from '../../i18n/ui';
 
 const locale = getLocaleFromUrl(Astro.url);
-const { name, badge, target, price, period, subPrice, groups, note } = Astro.props;
+const { name, badge, target, price, period, subPrice, standard, groups, note } = Astro.props;
 
 function actionHref(href: string) {
   return href.startsWith('/') ? localePath(locale, href) : href;
@@ -28,15 +29,10 @@ function actionHref(href: string) {
   </div>
 
   <div class="mk-price__details">
-    {groups.map(({ title, features, action, monthly }) => (
+    {standard && <StandardSupportDetails {...standard} />}
+    {groups?.map(({ title, features, action }) => (
       <div class="mk-price__group">
         {title && <h4>{title}</h4>}
-        {title && action && (
-          <div class="mk-price__rate">
-            <strong>{price} {period}</strong>
-            {monthly && <small>{monthly}</small>}
-          </div>
-        )}
         <ul class="mk-price__features">
           {features.map((f) => (
             <li class:list={{ 'mk-price__highlight': typeof f !== 'string' && f.highlight }}>
@@ -52,7 +48,6 @@ function actionHref(href: string) {
         {action && (
           <a
             href={actionHref(action.href)}
-            data-open-support-invoice={action.href === '#support-invoice' ? 'true' : undefined}
             class="mk-btn mk-btn--primary mk-price__cta"
           >
             {action.label}
@@ -199,20 +194,6 @@ function actionHref(href: string) {
     font-size: 17px;
     font-weight: 500;
     margin: 0;
-  }
-
-  .mk-price__rate {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 2px 8px;
-    margin-top: -8px;
-    font-size: 16px;
-  }
-
-  .mk-price__rate small {
-    color: var(--kanap-text-secondary);
-    font-size: 13px;
   }
 
   .mk-price__features a, .mk-price__note {
