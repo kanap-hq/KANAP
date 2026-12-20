@@ -1827,6 +1827,41 @@ async function testLineCreatedWithItsAmountInOneApproval(harness: Harness) {
   });
 }
 
+async function testContractRenewalTask(harness: Harness) {
+  await withSeededTransaction(harness, async (runner, seed) => {
+    const ctx = context(seed, runner, 'contract-renewal');
+    const [contract] = await runner.query(
+      'SELECT item_number FROM contracts WHERE tenant_id = $1 AND id = $2', [seed.tenantId, seed.contractId],
+    );
+    const ref = `CTR-${contract.item_number}`;
+    const reminder = { title: `Renewal ${seed.tag}`, relation_type: 'contract', relation_ref: ref, due_date: '2027-09-10' };
+    const renewal = await executeToolPreview(harness, ctx, 'create_task', reminder);
+    assert.ok(renewal.changes.relation.to.startsWith(ref + ' - '));
+    assert.equal(renewal.changes.due_date.to, reminder.due_date);
+    const reminders = () => runner.query(
+      `SELECT related_object_type, related_object_id, due_date::text FROM tasks WHERE tenant_id = $1 AND title = $2`,
+      [seed.tenantId, reminder.title],
+    );
+    assert.deepEqual(await reminders(), []);
+    await approvePreview(harness, ctx, renewal);
+    const saved = [{ related_object_type: 'contract', related_object_id: seed.contractId, due_date: reminder.due_date }];
+    assert.deepEqual(await reminders(), saved);
+
+    // The person can still create tasks, but can no longer edit this contract.
+    const another = { ...reminder, due_date: '2027-09-11' };
+    const pending = await executeToolPreview(harness, ctx, 'create_task', another);
+    await runner.query(
+      `UPDATE role_permissions SET level = 'reader' WHERE tenant_id = $1 AND resource = 'contracts'`,
+      [seed.tenantId],
+    );
+    await expectRejects(() => harness.tools.execute(ctx, 'create_task', another), /right to .* contracts/);
+    const refused = await harness.previews.executePreview(ctx, pending.preview_id);
+    assert.equal(refused.status, 'failed');
+    assert.match(refused.error_message, /right to .* contracts/);
+    assert.deepEqual(await reminders(), saved, 'the first reminder remains, the second is refused');
+  });
+}
+
 /**
  * One budget line family on the write surface: `nature` is required on creation and refused on
  * update, `contract_id` is refused on a CAPEX line, old entity types do not pass the schema, a
@@ -2106,6 +2141,7 @@ async function run() {
     await testBudgetLinesByBusinessReference(harness);
     await testLineCreatedWithItsAmountInOneApproval(harness);
     await testBudgetLineUpdateHistoryByKad(harness);
+    await testContractRenewalTask(harness);
     await testProjectScheduleDatesByKad(harness);
     await testBudgetLineSingleFamilyWrites(harness);
     await testLegacyBudgetLinePreviewUndoRefused(harness);

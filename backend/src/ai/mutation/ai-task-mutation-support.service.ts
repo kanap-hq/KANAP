@@ -1,4 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { contractReference, contractReferenceNumber } from '../../contracts/contract-reference';
+import { assertContractsEditable } from '../../data-access/contract-write-checks';
 import { assertLinesEditable } from '../../data-access/line-write-checks';
 import { validate as isUuid } from 'uuid';
 import { RelatedType } from '../../tasks/tasks-unified.service';
@@ -30,7 +32,7 @@ type AiTaskUserCandidate = {
   label: string;
 };
 
-type AiTaskCreateTargetMode = 'standalone' | 'project' | 'budget_line' | 'incident';
+type AiTaskCreateTargetMode = 'standalone' | 'project' | 'budget_line' | 'contract' | 'incident';
 
 type AiTaskCreateTargetCandidate = {
   id: string;
@@ -75,6 +77,15 @@ const TARGET_QUERY_CONFIG: Record<Exclude<AiTaskCreateTargetMode, 'standalone'>,
     itemPrefix: 'BL',
     // Both natures in one family (`spend/budget-nature.ts`), one stored type.
     where: `target.nature IN ('opex', 'capex')`,
+  },
+  contract: {
+    mode: 'contract',
+    type: 'contract',
+    table: 'contracts',
+    nameColumn: 'name',
+    subject: 'contract',
+    displayPrefix: 'Contract',
+    itemPrefix: 'CTR',
   },
   incident: {
     mode: 'incident',
@@ -161,6 +172,7 @@ export class AiTaskMutationSupportService {
       return null;
     }
 
+    if (mode === 'contract') return contractReference(numeric);
     if (mode === 'project') {
       return buildProjectRef(numeric);
     }
@@ -395,6 +407,15 @@ export class AiTaskMutationSupportService {
           params,
         );
       }
+    } else if (mode === 'contract') {
+      const number = contractReferenceNumber(normalized);
+      rows = await context.manager.query(
+        `SELECT id, name, item_number, updated_at FROM contracts
+         WHERE tenant_id = $1 AND ${number == null ? 'lower(name) = lower($2)' : 'item_number = $2'}
+         LIMIT 2`,
+        [context.tenantId, number ?? normalized],
+      );
+      if (rows.length > 1) throw new BadRequestException('Multiple contracts matched. Use the CTR-n reference.');
     } else if (mode === 'budget_line') {
       const numbers = budgetLineReferenceNumbers(normalized);
       const byNumber = numbers.itemNumber != null || numbers.legacyNumber != null;
@@ -784,6 +805,7 @@ export class AiTaskMutationSupportService {
     relationRef?: string | null,
   ): Promise<AiTaskCreateTarget> {
     const target = await this.findCreateTarget(context, relationType, relationRef);
+    if (target.mode === 'contract') await assertContractsEditable(context.manager, [target.id]);
     if (target.mode === 'budget_line') await assertLinesEditable(context.manager, [target.id]);
     return target;
   }
@@ -817,7 +839,7 @@ export class AiTaskMutationSupportService {
       return this.resolveIncidentTarget(context, normalizedRef);
     }
 
-    if (isUuid(normalizedRef) || (mode === 'project' && this.parseProjectItemNumber(normalizedRef) != null)) {
+    if (mode === 'contract' || isUuid(normalizedRef) || (mode === 'project' && this.parseProjectItemNumber(normalizedRef) != null)) {
       return this.getExactTarget(context, mode, normalizedRef);
     }
 

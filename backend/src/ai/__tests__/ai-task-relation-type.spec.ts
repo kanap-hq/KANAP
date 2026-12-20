@@ -9,6 +9,11 @@ import { UpdateTaskFieldsAiMutationOperation } from '../mutation/operations/upda
 
 function testCreateRefusesFormerCapexType() {
   const schema = new (CreateTaskAiMutationOperation as any)().inputSchema;
+  const renewal = { title: 'Renew subscription', description: 'CTR-1 expires on 2027-10-13' };
+  const linked = { ...renewal, relation_type: 'contract', relation_ref: 'CTR-1' };
+  assert.equal(schema.safeParse(renewal).success, false);
+  assert.equal(schema.safeParse(linked).success, false);
+  assert.equal(schema.safeParse({ ...linked, due_date: '2027-09-10' }).success, true);
   assert.equal(schema.safeParse({ title: 'Order', relation_type: 'budget_line', relation_ref: 'BL-1' }).success, true);
   assert.equal(schema.safeParse({ title: 'Order', relation_type: 'capex_item', relation_ref: 'BL-1' }).success, false, 'create_task refuses capex_item');
 }

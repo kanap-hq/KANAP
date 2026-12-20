@@ -1128,6 +1128,11 @@ follow-up task on an incident uses `create_task` (`relation_type: 'incident'`)
 through `TasksUnifiedService.createForTarget`, with the tasks member right, the
 incident's visibility and the closure lock.
 
+For a renewal, `create_task` takes the contract (`relation_type: 'contract'`, `relation_ref: 'CTR-n'`)
+and the agreed reminder date (`due_date`). Kad asks for a missing date before preparing the card.
+The card shows the contract and task date. Approval checks contract membership and data access again
+and creates the task through the same service as the contract page.
+
 The administrator actions are separate tools, at `incidents:admin` for the
 whole tool, checked when the preview is prepared and again when it runs; a
 member or a contributor is not offered them. `change_incident_state` takes
