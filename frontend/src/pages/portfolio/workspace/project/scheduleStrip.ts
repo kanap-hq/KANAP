@@ -78,6 +78,7 @@ export type ScheduleStripLayout = {
   deadline: number | null;
   /** The bar ends after the deadline. */
   deadlineMissed: boolean;
+  endBasis: 'planned' | 'actual' | 'today' | 'start' | null;
   today: number | null;
 };
 
@@ -215,6 +216,8 @@ export function scheduleStripLayout(
     notBefore: notBefore != null ? at(notBefore) : null,
     deadline: deadline != null ? at(deadline + 1) : null,
     deadlineMissed,
+    endBasis: barEnd == null ? null : plannedTo != null ? 'planned'
+      : finished ? 'actual' : actualTo === today ? 'today' : 'start',
     today: today != null && today >= start && today < end ? at(today) : null,
   };
 }

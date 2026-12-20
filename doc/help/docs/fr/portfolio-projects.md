@@ -234,7 +234,7 @@ L'onglet **Chronologie** est l'endroit où la structure de livraison devient exp
 Le haut de l'onglet trace les dates du projet sur une ligne, à l'échelle des mois qu'elles couvrent. Une légende en dessous nomme chaque marque.
 
 - La barre montre le projet tel qu'il se présente. Avant son lancement, elle va du début prévu à la fin prévue. Une fois le projet lancé, sa partie vécue est foncée : du début réel à aujourd'hui, ou à la fin réelle quand le projet est terminé. La partie à venir garde la couleur du prévu, jusqu'à la fin prévue.
-- Après l'**Échéance**, la barre est hachurée et le losange de l'échéance est plein.
+- Après l'**Échéance**, la barre est hachurée et le losange de l'échéance est plein. Survolez le losange pour voir quelle date la frise compare à l’échéance. La feuille de route utilise la fin qu’elle calcule, qui peut différer de la fin prévue.
 - Un trait fin sous la barre montre les dates prévues au lancement (voir plus bas).
 - Un crochet marque la date **Pas avant**, et un trait vertical marque aujourd'hui.
 

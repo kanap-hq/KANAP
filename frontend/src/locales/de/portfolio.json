@@ -1419,7 +1419,7 @@
           "mode": "Teamarbeit",
           "start": "Beginn",
           "firstWork": "Erste Arbeitswoche",
-          "end": "Ende"
+          "end": "Berechnetes Ende"
         },
         "modes": {
           "collaborative": "Gemeinsam",
