@@ -776,6 +776,29 @@ async function testKad(h: Harness, runner: QueryRunner, s: Seed) {
     policy.assertSurfaceAccess = async () => undefined;
     await runner.query(`INSERT INTO ai_conversations (id, tenant_id, user_id, title, provider, model, provider_source)
       VALUES ($1, $2, $3, 'Portfolio', 'custom', 'test', 'custom')`, [ctx.conversationId, ctx.tenantId, ctx.userId]);
+    // The started project comes first, then PRJ-61, PRJ-62, PRJ-63. The relative
+    // request must preserve the started project and the unrelated intervening ranks.
+    const simulate = (simulation: object) => registry.execute(ctx, 'get_roadmap', { simulation });
+    const kept = await simulate({ project: 'PRJ-61', before_project: 'PRJ-63' });
+    assert.equal(kept.order_changed, false);
+    assert.deepEqual(kept.positions, [
+      { project: 'PRJ-61', previous_rank: 2, rank: 2 },
+      { project: 'PRJ-63', previous_rank: 4, rank: 4 },
+    ]);
+    const ranked = await prepare([kept.page_url.split('#simulation=')[1]], {
+      screenLanguage: 'fr', roadmapRankRefs: ['PRJ-61', 'PRJ-63'],
+    });
+    assert.equal(ranked.changes.ranks.to, '2. PRJ-61 · 4. PRJ-63');
+    assert.equal(ranked.changes.ranks.label, 'Rangs des projets');
+    await previews.rejectPreview(ctx, ranked.preview_id);
+    const adjacent = await simulate({ project: 'PRJ-61', immediately_before_project: 'PRJ-63' });
+    assert.equal(adjacent.order_changed, true);
+    assert.deepEqual(adjacent.positions.map((p: any) => p.rank), [3, 4]);
+    const moved = await simulate({ project: 'PRJ-63', before_project: 'PRJ-61' });
+    assert.deepEqual(moved.positions.map((p: any) => p.rank), [2, 3]);
+    const resumed = await proposal({ resume: moved.page_url.split('#simulation=')[1] });
+    assert.deepEqual(resumed.projects.map(p => p.ref), ['PRJ-64', 'PRJ-63', 'PRJ-61', 'PRJ-62']);
+
     const p = await proposal({ settings: { maxParallel: 1, allowPause: false }, rank: [s.projects.b, s.projects.a] });
     const resume = p.resumeToken!;
     assert.ok(resume);
@@ -798,6 +821,9 @@ async function testKad(h: Harness, runner: QueryRunner, s: Seed) {
     assert.equal(card.changes.parallel.to, '1');
     assert.equal(card.changes.pauses.to, 'No');
     assert.deepEqual(await versions(runner, s.tenantId), []);
+    const alternate = await proposal({ settings: { maxParallel: 2, allowPause: true } });
+    const stale = await prepare([alternate.resumeToken!]);
+    assert.notEqual(stale.preview_id, card.preview_id);
     const other = await registry.execute(ctx, 'validate_roadmap', { source: 'new_proposal' });
     await runner.query('SAVEPOINT kad_access');
     await runner.query("UPDATE role_permissions SET level = 'reader' WHERE tenant_id = $1 AND resource = 'portfolio_projects'", [s.tenantId]);
@@ -809,6 +835,10 @@ async function testKad(h: Harness, runner: QueryRunner, s: Seed) {
     assert.equal(result.status, 'executed', result.error_message ?? result.summary);
     assert.equal(result.target.page_url, undefined);
     assert.match(result.summary, /^Roadmap saved/);
+    const failed = await previews.executePreview({ ...ctx, screenLanguage: 'fr' }, stale.preview_id);
+    assert.equal(failed.status, 'failed');
+    assert.match(failed.error_message!, /^Cette simulation n’est plus valide/);
+    assert.equal(failed.error_is_technical, false);
     assert.match(denied.summary, /could not be saved/);
     const saved = await versions(runner, s.tenantId);
     assert.equal(saved[1].max_parallel, 1);

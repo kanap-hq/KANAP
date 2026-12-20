@@ -272,6 +272,8 @@ function createOrchestrator(options?: {
     rejectPreviews: async () => options?.previewResults ?? [defaultRejectedPreview()],
   };
 
+  const validationLinks: string[][] = [];
+  const validationRanks: Array<string[] | undefined> = [];
   const mockDispatcher = {
     execute: async (_ctx: any, input: any) => {
       if (input.capabilityName === 'kanap.mutation_preview.execute_approved') {
@@ -284,6 +286,10 @@ function createOrchestrator(options?: {
             followUpPreviews: options?.followUpPreviews ?? [],
           },
         };
+      }
+      if (input.capabilityName === 'validate_roadmap') {
+        validationLinks.push(_ctx.roadmapLinks);
+        validationRanks.push(_ctx.roadmapRankRefs);
       }
       toolExecuteCount.value++;
       executedToolCalls.push({ toolName: input.capabilityName, input: input.input });
@@ -369,7 +375,7 @@ function createOrchestrator(options?: {
     options?.dataSource as any,
   );
 
-  return { orchestrator, persistedMessages, providerCallCount, recordedRequests, systemPromptParams, toolExecuteCount, executedToolCalls, approvalCalls };
+  return { orchestrator, persistedMessages, providerCallCount, recordedRequests, systemPromptParams, toolExecuteCount, executedToolCalls, validationLinks, validationRanks, approvalCalls };
 }
 
 async function collectEvents(gen: AsyncGenerator<ChatStreamEvent>): Promise<ChatStreamEvent[]> {
@@ -729,6 +735,71 @@ async function testSimulationLinkBelongsToTheReply() {
   assert.ok(shown.endsWith('](' + page_url + ')'));
   assert.equal(persistedMessages.filter(m => m.role === 'assistant').at(-1).content, shown);
   assert.ok(!JSON.stringify(recordedRequests[1]).includes(page_url));
+}
+
+async function testApproveSameTurnSimulation() {
+  const call = (id: string, name: string, args: object) => [
+    { type: 'tool_call_start', id, name },
+    { type: 'tool_call_delta', id, arguments: JSON.stringify(args) },
+    { type: 'tool_call_end', id }, { type: 'done' },
+  ];
+  const url = '/portfolio/planning?view=board#simulation=';
+  const first = { page_url: url + 'server_token-1' };
+  const second = { page_url: url + 'server_token-2' };
+  const trial = 'Simule PRJ-5 avant PRJ-15 puis valide le planning.';
+  for (const [message, position] of [
+    ['Simule PRJ-5 avant PRJ-15 puis prépare la validation de cette simulation.', { before_project: 'PRJ-15' }],
+    ['Simule PRJ-5 juste avant PRJ-15 puis valide le planning.', { immediately_before_project: 'PRJ-15' }],
+    ['Simule PRJ-5 au premier rang avant PRJ-15 puis valide le planning.', { rank: 1 }],
+  ] as const) {
+    const { orchestrator, executedToolCalls, validationRanks } = createOrchestrator({
+      providerEventBatches: [
+        call('trial', 'get_roadmap', { simulation: { project: 'PRJ-5', rank: 1 } }),
+        call('validate', 'validate_roadmap', { source: 'simulation' }),
+      ],
+      toolOutcomes: [first, {}],
+    });
+    await collectEvents(orchestrator.stream({
+      context: { tenantId: 'tenant-1', userId: 'user-1', isPlatformHost: false, surface: 'chat', authMethod: 'jwt' },
+      userMessage: message,
+    }));
+    assert.deepEqual(executedToolCalls[0].input.simulation, { project: 'PRJ-5', ...position });
+    assert.deepEqual(validationRanks, ['rank' in position ? undefined : ['PRJ-5', 'PRJ-15']]);
+  }
+  const scenarios = [
+    { message: trial, attempts: [first], expected: ['server_token-1'] },
+    { message: trial, attempts: [first, second], expected: ['server_token-1', 'server_token-2'] },
+    { message: trial, attempts: [new Error('Unavailable')], expected: [] },
+    { message: trial, attempts: [first, { page_url: null }], expected: [] },
+    { message: trial, attempts: [new Error('Unavailable'), second], expected: ['server_token-2'] },
+    { message: 'Valide cette simulation ' + url + 'pasted', attempts: [first], expected: ['pasted'] },
+    { message: 'Valide la simulation de la feuille de route.', attempts: [], expected: ['previous'] },
+  ];
+  for (const { message, attempts, expected } of scenarios) {
+    const { orchestrator, validationLinks, recordedRequests, systemPromptParams } = createOrchestrator({
+      historyMessages: [
+        { role: 'user', content: 'Simule une première variante.' },
+        { role: 'assistant', content: '[Simulation](' + url + 'previous)' },
+        { role: 'user', content: message },
+      ],
+      availableTools: ['get_roadmap', 'validate_roadmap'].map((name) => ({
+        name, category: 'authoritative', description: name, input_summary: {}, read_only: name === 'get_roadmap', surfaces: ['chat'],
+      })),
+      providerEventBatches: [
+        ...attempts.map((_, i) => call(String(i), 'get_roadmap', { simulation: { max_parallel: i + 1 } })),
+        call('validate', 'validate_roadmap', { source: 'simulation' }),
+      ],
+      toolOutcomes: [...attempts, {}],
+    });
+    await collectEvents(orchestrator.stream({
+      context: { tenantId: 'tenant-1', userId: 'user-1', isPlatformHost: false, surface: 'chat', authMethod: 'jwt' },
+      conversationId: 'conv-1',
+      userMessage: message,
+    }));
+    assert.ok(systemPromptParams[0].availableTools.some((tool: any) => tool.name === 'validate_roadmap'), message);
+    assert.deepEqual(validationLinks, [expected], message);
+    assert.ok(!JSON.stringify(recordedRequests).includes('server_token'));
+  }
 }
 
 async function testApprovalLinkStaysOnThePreview() {
@@ -5094,6 +5165,33 @@ async function testToolOutputApprovalMarkerDoesNotCreateDurableApproval() {
  * error, the message is that sentence alone. An import whose summary lists the refused rows keeps
  * the summary and the error line. A failure with no summary keeps the fixed sentence and the error.
  */
+async function testRoadmapEndsTheApprovalTurn() {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const userMessage = `[APPROVE:${id}]`;
+  const refusal = 'Cette simulation n’est plus valide. Aucune modification n’a été appliquée. Relancez la simulation avant de la valider.';
+  const saved = 'Feuille de route enregistrée. Les dates prévues des projets ont été mises à jour. Les échéances restent inchangées.';
+  for (const [status, expected] of [['failed', refusal], ['executed', saved]]) {
+    const { orchestrator, providerCallCount, persistedMessages } = createOrchestrator({
+      historyMessages: [
+        { role: 'user', content: 'Simule PRJ-5 avant PRJ-15 puis prépare la validation de cette simulation.' },
+        { role: 'assistant', content: 'J’ai simulé PRJ-5 avant PRJ-15, puis préparé la validation.' },
+        { role: 'user', content: userMessage },
+      ],
+      previewResult: {
+        preview_id: id, tool_name: 'validate_roadmap', status,
+        target: { entity_type: 'roadmap', title: 'Feuille de route' },
+        summary: status === 'failed' ? 'La feuille de route n’a pas pu être enregistrée.' : saved,
+        error_message: status === 'failed' ? refusal : null, error_is_technical: false,
+      },
+    });
+    const events = await collectEvents(orchestrator.stream({ context: STREAM_CONTEXT, conversationId: 'conv-1', userMessage }));
+    assert.equal(providerCallCount.value, 0, 'the card already has the outcome');
+    assert.equal(events.filter(e => e.type === 'preview').length, 0);
+    assert.deepEqual(events.filter(e => e.type === 'text_delta').map(e => e.text), [expected]);
+    assert.deepEqual(persistedMessages.filter(m => m.role === 'assistant').map(m => m.content), [expected]);
+  }
+}
+
 async function testFailedApprovalStatesTheErrorOnce() {
   const orchestrator = createOrchestrator().orchestrator;
   const manager = { query: async () => [] };
@@ -5235,11 +5333,13 @@ async function run() {
     germanFollowUp,
     'Die genehmigte Änderung ist fehlgeschlagen. Fehler: Task changed.\n\nAbhängige Vorschauen bereit, die auf Ihre Genehmigung warten: 1.\n- T-7',
   );
+  await testRoadmapEndsTheApprovalTurn();
   await testFailedApprovalStatesTheErrorOnce();
   await testSimpleTextResponse();
   await testAnswerCutAtTheLongestAnswerSaysSo();
   await testAnswerEndedNormallyGetsNoNotice();
   await testSimulationLinkBelongsToTheReply();
+  await testApproveSameTurnSimulation();
   await testApprovalLinkStaysOnThePreview();
   await testToolCallFlow();
   await testAssistantMessagesRecordTheirModelPricesAndCost();

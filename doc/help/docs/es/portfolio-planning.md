@@ -58,7 +58,7 @@ Elija **Copiar enlace** para volver a abrir la simulación con la misma cuenta. 
 
 Si ha cambiado la semana, la versión o las fechas calculadas, repita la simulación y revise el resultado antes de validar.
 
-También puede pedir a Kad que valide la hoja de ruta. Pegue el enlace personal o responda directamente a una simulación de Kad. En la conversación o en el panel de aprobación, seleccione **Abrir la simulación** para revisar el orden, la configuración y las fechas propuestas en una pestaña nueva. Si rechaza la propuesta, Kad no guarda ninguna versión y las fechas de los proyectos no cambian. Una solicitud simulada, un plazo de prueba o un proyecto retirado impiden la validación. Cambiar el plazo de un proyecto requiere una aprobación aparte.
+En un solo mensaje puede pedir a Kad que simule una variante y la presente para su aprobación. También puede pegar un enlace personal o responder directamente a una simulación de Kad. En la conversación o en el panel de aprobación, seleccione **Abrir la simulación** para revisar el orden, la configuración y las fechas propuestas en una pestaña nueva. Si rechaza la propuesta, Kad no guarda ninguna versión y las fechas de los proyectos no cambian. Una solicitud simulada, un plazo de prueba o un proyecto retirado impiden la validación. Cambiar el plazo de un proyecto requiere una aprobación aparte.
 
 ### Simular una solicitud
 

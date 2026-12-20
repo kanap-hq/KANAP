@@ -516,6 +516,16 @@ async function testRoadmapTool(h: Harness, runner: QueryRunner, s: Seed) {
     assert.match(changed.page_url, /#simulation=[a-zA-Z0-9_-]+$/);
     const rank = await simulate('bcReports', { project: 'PRJ-57', rank: 1 });
     assert.ok(rank.items.some((line: string) => line.startsWith('PRJ-57 rank 1.')));
+    const relative = await simulate('bcReports', { project: 'PRJ-57', before_project: 'PRJ-51' });
+    assert.deepEqual(relative.positions.map((p: any) => p.project), ['PRJ-57', 'PRJ-51']);
+    assert.ok(relative.positions[0].rank < relative.positions[1].rank);
+    for (const pos of relative.positions) {
+      const previous = pos.rank === pos.previous_rank ? 'Rank unchanged.' : `Previous rank ${pos.previous_rank}.`;
+      assert.ok(relative.items.some((line: string) => line.startsWith(`${pos.project} rank ${pos.rank}. ${previous}`)));
+    }
+    await assert.rejects(simulate('bcPlanning', { project: 'PRJ-53', before_project: 'PRJ-57' }), /unavailable on the visible roadmap/);
+    await assert.rejects(simulate('bcReports', { project: 'PRJ-57', before_project: 'PRJ-57' }));
+    await assert.rejects(simulate('bcReports', { project: 'PRJ-57', before_project: 'PRJ-51', rank: 1 }));
     await assert.rejects(simulate('bcReports', { request: 'REQ-999' }));
     await assert.rejects(simulate('bcReports', { max_parallel: 4 }));
     await assert.rejects(simulate('bcReports', { it_days: 15 }));

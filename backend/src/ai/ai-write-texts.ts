@@ -2890,6 +2890,8 @@ export function interfaceSeriesCardText(language: AiWriteLanguage, card: Interfa
 // Fixed preview errors and the messages written after an approval or a rejection
 // ---------------------------------------------------------------------------------------------
 
+export const PREVIEW_ROADMAP_CHANGED_MESSAGE =
+  'This simulation is no longer valid. Nothing changed. Run the simulation again before approval.';
 export const PREVIEW_EXPIRED_MESSAGE = 'Preview expired before approval.';
 export const PREVIEW_DATA_BUSY_MESSAGE =
   'The data this change writes was busy with another operation, so nothing was changed. Approve it again in a moment.';
@@ -2960,6 +2962,11 @@ const FIXED_PREVIEW_ERRORS: Record<string, TranslatedTexts> = {
     fr: "Les données que cette modification écrit étaient occupées par une autre opération : rien n'a été modifié. Approuvez-la de nouveau dans un instant.",
     de: 'Die Daten, die diese Änderung schreibt, waren durch einen anderen Vorgang belegt. Es wurde nichts geändert. Genehmigen Sie sie gleich noch einmal.',
     es: 'Los datos que escribe este cambio estaban ocupados por otra operación, así que no se ha modificado nada. Vuelva a aprobarlo en un momento.',
+  },
+  [PREVIEW_ROADMAP_CHANGED_MESSAGE]: {
+    fr: 'Cette simulation n’est plus valide. Aucune modification n’a été appliquée. Relancez la simulation avant de la valider.',
+    de: 'Diese Simulation ist nicht mehr gültig. Es wurde nichts geändert. Führen Sie die Simulation vor der Freigabe erneut aus.',
+    es: 'Esta simulación ya no es válida. No se ha aplicado ningún cambio. Repita la simulación antes de aprobarla.',
   },
   [PREVIEW_DOCUMENT_CHANGED_MESSAGE]: {
     fr: "Le document a changé entre-temps : rien n'a été modifié. Relancez la demande.",

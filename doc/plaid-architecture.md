@@ -695,7 +695,10 @@ tool is in the MCP core read group. The chat shows its entries as the tab's
 first lines (`ToolResultRenderer`, phase `reading_context`).
 
 Kad offers `validate_roadmap` to planning administrators with project editing rights in chat.
-The approval card opens the exact personal simulation from the message or the preceding answer.
+The approval card opens the exact personal simulation. A pasted link takes priority, followed by
+a single simulation calculated in the same turn. A failed trial cannot reuse an earlier
+result. Only a turn with no new attempt can reuse the preceding answer. Multiple variants
+require a choice. The card's localized outcome ends the approval turn. A new simulation requires a fresh request from the person.
 A fresh proposal uses the current settings only on request. The server verifies the sealed
 simulation at preview and approval, rejects hypothetical requests and deadlines and requires
 the complete portfolio. The same transaction and workspace lock as the planning page protect
@@ -714,7 +717,12 @@ individual load requests, including a lookup by reference.
 
 With `simulation`, the tool compares two read-only proposals for the same week
 and version through `proposeRoadmap`. Use a project reference and `deadline`
-or `rank`, a request reference with optional `it_days`, `business_days` and
+or an absolute `rank`. For an order between projects, `before_project` keeps an
+already satisfied order and otherwise inserts the project just before the named
+project. `immediately_before_project` always requests adjacent positions.
+The result includes both old and new ranks. The same-turn approval card reads
+the two proposed ranks from the verified simulation. Other trials take
+a request reference with optional `it_days`, `business_days` and
 `it` or `business` allocations, or the `max_parallel`, `allow_pause` and
 `count_business_effort` settings. Individual shares require Portfolio reports.
 An empty allocation array leaves the work unassigned. Names must match one
