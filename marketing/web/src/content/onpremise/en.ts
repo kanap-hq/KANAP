@@ -140,7 +140,7 @@ const content: OnPremContent = {
     title: 'Which support level fits your installation?',
     body: 'Self-hosting is free. Add support while keeping your infrastructure.',
     bullets: [
-      'Standard support costs €2,490 a year. Get email support for production, a response to blocking incidents within one business day and 90 days of coverage per version.',
+      'Standard support costs €2,490 a year excluding VAT. Get priority email support for production, a response to blocking incidents within one business day and 90 days of coverage per version.',
       'Enterprise support costs €12,490 a year excluding VAT. It covers production and user acceptance testing. We start work on blocking incidents within 4 business hours, support versions for one year and write release notes for your installation.',
     ],
     ctaLabel: 'Compare support plans',

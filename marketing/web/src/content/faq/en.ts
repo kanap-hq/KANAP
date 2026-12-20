@@ -45,11 +45,11 @@ const content: FaqContent = {
         },
         {
           q: 'What is the difference between cloud and self-hosted?',
-          a: 'When you self-host, you manage infrastructure, updates and backups. With Kadratis Cloud, we take care of them. Shared cloud includes standard support. Enterprise support covers your own installation or includes a standard-sized dedicated production instance.',
+          a: 'When you self-host, you manage infrastructure, updates and backups. With Kadratis Cloud, we take care of them. Shared cloud includes standard support. Enterprise support covers your own installation or includes a dedicated production instance.',
         },
         {
           q: 'Where are my data and backups stored?',
-          a: 'Shared cloud runs in Germany, with encrypted backups sent to France every night. Dedicated cloud runs in France by default. Choose your own S3-compatible storage or Hetzner in Germany for dedicated cloud backups. <a href="/security#cloud">Hosting and security</a>',
+          a: 'Shared cloud runs in Germany, with encrypted backups sent to France every night. Dedicated cloud runs in France by default. Choose your own S3-compatible storage or Hetzner in Germany for encrypted dedicated cloud backups. <a href="/security#cloud">Hosting and security</a>',
         },
         {
           q: 'How can I check Kadratis Cloud availability?',
@@ -62,11 +62,11 @@ const content: FaqContent = {
       items: [
         {
           q: 'What does standard support include?',
-          a: 'Standard support costs €2,490 a year for self-hosted installations and is included in shared Kadratis Cloud. It covers production with priority email support and 90 days of coverage per version. Our team responds to blocking incidents within one business day. Email us at <a href="mailto:support@kadratis.com">support@kadratis.com</a>.',
+          a: 'Standard support costs €2,490 a year excluding VAT, whether you self-host or choose shared Kadratis Cloud. Only shared cloud also offers monthly billing at €249 excluding VAT. It covers production with priority email support and 90 days of coverage per version. Our team responds to blocking incidents within one business day. Email us at <a href="mailto:support@kadratis.com">support@kadratis.com</a>.',
         },
         {
           q: 'What does Enterprise support add?',
-          a: 'For €12,490 a year excluding VAT, your contract covers production and user acceptance testing on your premises or in a dedicated cloud. We support each version for one year and write release notes for your installation. We review response times, upcoming releases and your priorities with you every quarter.',
+          a: 'For €12,490 a year excluding VAT, your contract covers production and user acceptance testing on your premises or in a dedicated cloud. We support each version for one year and write release notes for your installation. We review our support commitments, upcoming releases and your priorities with you every quarter. Hosting on SecNumCloud-qualified infrastructure is a paid option quoted separately.',
         },
         {
           q: 'How do you handle blocking incidents under Enterprise support?',
@@ -96,7 +96,7 @@ const content: FaqContent = {
       items: [
         {
           q: 'What\'s the difference between included Kad messages and Bring Your Own Key?',
-          a: 'Shared Kadratis Cloud includes 1,500 Kad messages a month, with a model we selected and tested with Kadratis. For even more capable responses, the Bring Your Own Key option lets you connect state-of-the-art models from OpenAI, Anthropic, or any compatible provider. BYOK also lets you choose the provider that processes your prompts, and removes any message limit.',
+          a: 'Shared Kadratis Cloud includes 1,500 Kad messages a month, with a model we selected and tested with Kadratis. Dedicated Kadratis Cloud with Enterprise support includes 10,000 per month. For even more capable responses, the Bring Your Own Key option lets you connect state-of-the-art models from OpenAI, Anthropic, or any compatible provider. BYOK also lets you choose the provider that processes your prompts, and removes any message limit.',
         },
         {
           q: 'How can I control Kad?',

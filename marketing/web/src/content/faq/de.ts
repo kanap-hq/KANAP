@@ -46,11 +46,11 @@ const content: FaqContent = {
         },
         {
           q: 'Was ist der Unterschied zwischen Cloud und Self-Hosting?',
-          a: 'Beim Self-Hosting verwalten Sie Infrastruktur, Updates und Sicherungen selbst. In der Kadratis Cloud übernehmen wir das. Die gemeinsame Cloud enthält den Standardsupport. Der Enterprise-Support deckt Ihre eigene Installation ab oder umfasst eine dedizierte Produktionsinstanz in Standardgröße.',
+          a: 'Beim Self-Hosting verwalten Sie Infrastruktur, Updates und Sicherungen selbst. In der Kadratis Cloud übernehmen wir das. Die gemeinsame Cloud enthält den Standardsupport. Der Enterprise-Support deckt Ihre eigene Installation ab oder umfasst eine dedizierte Produktionsinstanz.',
         },
         {
           q: 'Wo liegen meine Daten und Sicherungen?',
-          a: 'Die gemeinsame Cloud läuft in Deutschland. Jede Nacht geht eine verschlüsselte Sicherung nach Frankreich. Die dedizierte Cloud läuft standardmäßig in Frankreich. Für die Sicherungen wählen Sie Ihren eigenen S3-kompatiblen Speicher oder Hetzner in Deutschland. <a href="/de/security#cloud">Hosting und Sicherheit</a>',
+          a: 'Die gemeinsame Cloud läuft in Deutschland. Jede Nacht geht eine verschlüsselte Sicherung nach Frankreich. Die dedizierte Cloud läuft standardmäßig in Frankreich. Für die verschlüsselten Sicherungen der dedizierten Cloud wählen Sie Ihren eigenen S3-kompatiblen Speicher oder Hetzner in Deutschland. <a href="/de/security#cloud">Hosting und Sicherheit</a>',
         },
         {
           q: 'Wo sehe ich, ob die Kadratis Cloud verfügbar ist?',
@@ -63,11 +63,11 @@ const content: FaqContent = {
       items: [
         {
           q: 'Was umfasst der Standardsupport?',
-          a: 'Der Standardsupport kostet beim Self-Hosting 2.490 € pro Jahr und ist in der gemeinsamen Kadratis Cloud enthalten. Er umfasst den Produktivbetrieb mit bevorzugtem E-Mail-Support und 90 Tagen Support pro Version. Bei einem blockierenden Vorfall antworten wir innerhalb eines Arbeitstags. Schreiben Sie an <a href="mailto:support@kadratis.com">support@kadratis.com</a>.',
+          a: 'Der Standardsupport kostet auf Ihren Servern und in der gemeinsamen Kadratis Cloud jeweils 2.490 € netto pro Jahr. Nur die gemeinsame Cloud können Sie auch monatlich für 249 € netto buchen. Er umfasst den Produktivbetrieb mit bevorzugtem E-Mail-Support und 90 Tagen Support pro Version. Bei einem blockierenden Vorfall antworten wir innerhalb eines Arbeitstags. Schreiben Sie an <a href="mailto:support@kadratis.com">support@kadratis.com</a>.',
         },
         {
           q: 'Was bietet der Enterprise-Support zusätzlich?',
-          a: 'Für 12.490 € netto pro Jahr deckt Ihr Vertrag Produktion und Abnahmeumgebung vor Ort oder in der dedizierten Cloud ab. Wir unterstützen jede Version ein Jahr und schreiben individuelle Update-Hinweise für Ihre Installation. Vierteljährlich besprechen wir die Einhaltung der Fristen, kommende Versionen und Ihre Prioritäten.',
+          a: 'Für 12.490 € netto pro Jahr deckt Ihr Vertrag Produktion und Abnahmeumgebung vor Ort oder in der dedizierten Cloud ab. Wir unterstützen jede Version ein Jahr und schreiben individuelle Update-Hinweise für Ihre Installation. Vierteljährlich besprechen wir unsere Supportzusagen, kommende Versionen und Ihre Prioritäten. Hosting auf SecNumCloud-qualifizierter Infrastruktur bieten wir gegen Aufpreis mit einem separaten Angebot an.',
         },
         {
           q: 'Wie bearbeiten Sie blockierende Vorfälle im Enterprise-Support?',
@@ -97,7 +97,7 @@ const content: FaqContent = {
       items: [
         {
           q: 'Was ist der Unterschied zwischen den inkludierten Kad-Nachrichten und Bring Your Own Key?',
-          a: 'Die gemeinsame Kadratis Cloud enthält 1.500 Kad-Nachrichten pro Monat, mit einem Modell, das wir ausgewählt und mit Kadratis getestet haben. Für noch leistungsfähigere Antworten können Sie über Bring Your Own Key State-of-the-Art-Modelle von OpenAI, Anthropic oder jedem kompatiblen Anbieter anbinden. BYOK lässt Sie zudem den Anbieter wählen, der Ihre Anfragen verarbeitet, und entfernt jede Nachrichten-Grenze.',
+          a: 'Die gemeinsame Kadratis Cloud enthält 1.500 Kad-Nachrichten pro Monat, mit einem Modell, das wir ausgewählt und mit Kadratis getestet haben. In der dedizierten Kadratis Cloud mit Enterprise-Support sind es 10.000 pro Monat. Für noch leistungsfähigere Antworten können Sie über Bring Your Own Key State-of-the-Art-Modelle von OpenAI, Anthropic oder jedem kompatiblen Anbieter anbinden. BYOK lässt Sie zudem den Anbieter wählen, der Ihre Anfragen verarbeitet, und entfernt jede Nachrichten-Grenze.',
         },
         {
           q: 'Wie kann ich Kad steuern?',

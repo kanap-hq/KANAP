@@ -39,10 +39,10 @@ export async function GET(ctx: APIContext): Promise<Response> {
 
 - License: AGPL v3, open source, every feature included.
 - Self-hosting: free, with Docker, PostgreSQL and Linux.
-- Standard support for self-hosting: 2,490 EUR per year excluding VAT. Production support, response within one business day for blocking incidents, 90 days of support per version.
-- Shared Kadratis Cloud: 249 EUR per month or 2,490 EUR per year excluding VAT, including standard support. Hosted in Germany with encrypted nightly backups in France. Free trial.
+- Standard support for self-hosting: 2,490 EUR per year excluding VAT. Priority email support for production, response within one business day for blocking incidents, 90 days of support per version.
+- Shared Kadratis Cloud: 2,490 EUR per year or 249 EUR per month excluding VAT, including standard support and 1,500 Kad messages per month. Hosted in Germany with encrypted nightly backups in France. Free trial.
 - Enterprise support: 12,490 EUR per year excluding VAT. Contact Kadratis for a contract covering production and user acceptance testing. Work on blocking incidents starts within four business hours. Target times are one business day for a workaround and five for a fix. Versions are supported for one year, with release notes tailored to the installation.
-- Enterprise deployment: self-host or use the included standard-sized dedicated production instance hosted in France by default. Dedicated cloud backups go to the customer's S3-compatible storage or Hetzner in Germany.
+- Enterprise deployment: self-host or use the included dedicated production instance hosted in France by default. Dedicated Kadratis Cloud includes 10,000 Kad messages per month. Encrypted dedicated cloud backups go to the customer's S3-compatible storage or Hetzner in Germany. Hosting on SecNumCloud-qualified infrastructure is a paid option quoted separately.
 - Interface and user manual in English, French, German and Spanish. Web application.
 - Publisher: KANAP SARL, France.
 

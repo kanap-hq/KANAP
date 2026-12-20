@@ -40,11 +40,24 @@ export function softwareApplicationLd(site: string) {
     offers: [
       { '@type': 'Offer', name: 'Self-hosted', price: '0', priceCurrency: 'EUR' },
       { '@type': 'Offer', name: 'Standard support for self-hosting (annual)', price: '2490', priceCurrency: 'EUR' },
-      { '@type': 'Offer', name: 'Shared Kadratis Cloud with standard support (monthly)', price: '249', priceCurrency: 'EUR' },
-      { '@type': 'Offer', name: 'Shared Kadratis Cloud with standard support (annual)', price: '2490', priceCurrency: 'EUR' },
+      {
+        '@type': 'Offer',
+        name: 'Shared Kadratis Cloud with standard support (annual)',
+        description: 'Shared Kadratis Cloud includes 1,500 Kad messages per month.',
+        price: '2490',
+        priceCurrency: 'EUR',
+      },
+      {
+        '@type': 'Offer',
+        name: 'Shared Kadratis Cloud with standard support (monthly)',
+        description: 'Shared Kadratis Cloud includes 1,500 Kad messages per month.',
+        price: '249',
+        priceCurrency: 'EUR',
+      },
       {
         '@type': 'Offer',
         name: 'Enterprise support for self-hosting or dedicated Kadratis Cloud (annual)',
+        description: 'Dedicated Kadratis Cloud includes 10,000 Kad messages per month. Hosting on SecNumCloud-qualified infrastructure is quoted separately.',
         price: '12490',
         priceCurrency: 'EUR',
         url: new URL('/contact', site).href,

@@ -140,7 +140,7 @@ const content: OnPremContent = {
     title: '¿Qué soporte necesita su instalación?',
     body: 'Alojar Kadratis en sus servidores es gratuito. Puede contratar soporte y mantener su infraestructura.',
     bullets: [
-      'Soporte estándar por 2 490 € al año. Atención por correo para producción, respuesta en un día laborable ante incidencias bloqueantes y 90 días de cobertura por versión.',
+      'Soporte estándar por 2 490 € al año sin IVA. Atención prioritaria por correo para producción, respuesta en un día laborable ante incidencias bloqueantes y 90 días de cobertura por versión.',
       'Soporte Enterprise por 12 490 € al año sin IVA. Cubrimos producción y pruebas de aceptación. Atendemos las incidencias bloqueantes en un máximo de 4 horas laborables, cubrimos cada versión durante un año y redactamos una nota de actualización para su instalación.',
     ],
     ctaLabel: 'Comparar planes de soporte',

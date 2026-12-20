@@ -46,11 +46,11 @@ const content: FaqContent = {
         },
         {
           q: '¿Cuál es la diferencia entre nube y autoalojado?',
-          a: 'En sus servidores, usted gestiona la infraestructura, las actualizaciones y las copias de seguridad. En Kadratis Cloud nos encargamos nosotros. La nube compartida incluye soporte estándar. El soporte Enterprise cubre su instalación o incluye una instancia de producción dedicada de tamaño estándar.',
+          a: 'En sus servidores, usted gestiona la infraestructura, las actualizaciones y las copias de seguridad. En Kadratis Cloud nos encargamos nosotros. La nube compartida incluye soporte estándar. El soporte Enterprise cubre su instalación o incluye una instancia de producción dedicada.',
         },
         {
           q: '¿Dónde se guardan mis datos y las copias de seguridad?',
-          a: 'La nube compartida se aloja en Alemania y cada noche se envía una copia cifrada a Francia. La nube dedicada se aloja por defecto en Francia. Para las copias de la nube dedicada puede elegir su almacenamiento compatible con S3 o Hetzner en Alemania. <a href="/es/security#cloud">Alojamiento y seguridad</a>',
+          a: 'La nube compartida se aloja en Alemania y cada noche se envía una copia cifrada a Francia. La nube dedicada se aloja por defecto en Francia. Para las copias cifradas de la nube dedicada puede elegir su almacenamiento compatible con S3 o Hetzner en Alemania. <a href="/es/security#cloud">Alojamiento y seguridad</a>',
         },
         {
           q: '¿Cómo consulto la disponibilidad de Kadratis Cloud?',
@@ -63,11 +63,11 @@ const content: FaqContent = {
       items: [
         {
           q: '¿Qué incluye el soporte estándar?',
-          a: 'El soporte estándar cuesta 2 490 € al año si aloja Kadratis en sus servidores y está incluido en Kadratis Cloud compartido. Cubre la producción con atención prioritaria por correo y 90 días de cobertura por versión. En caso de incidencia bloqueante, respondemos en un día laborable. Escriba a <a href="mailto:support@kadratis.com">support@kadratis.com</a>.',
+          a: 'El soporte estándar cuesta 2 490 € al año sin IVA, tanto en sus servidores como en Kadratis Cloud compartido. Solo la nube compartida ofrece también el pago mensual de 249 € sin IVA. Cubre la producción con atención prioritaria por correo y 90 días de cobertura por versión. En caso de incidencia bloqueante, respondemos en un día laborable. Escriba a <a href="mailto:support@kadratis.com">support@kadratis.com</a>.',
         },
         {
           q: '¿Qué añade el soporte Enterprise?',
-          a: 'Por 12 490 € al año sin IVA, el contrato cubre producción y pruebas de aceptación en sus servidores o en la nube dedicada. Cubrimos cada versión durante un año y redactamos una nota de actualización para su instalación. Cada trimestre revisamos los plazos, las próximas versiones y sus prioridades.',
+          a: 'Por 12 490 € al año sin IVA, el contrato cubre producción y pruebas de aceptación en sus servidores o en la nube dedicada. Cubrimos cada versión durante un año y redactamos una nota de actualización para su instalación. Cada trimestre revisamos nuestros compromisos de soporte, las próximas versiones y sus prioridades. El alojamiento en una infraestructura cualificada SecNumCloud tiene un coste adicional y se presupuesta por separado.',
         },
         {
           q: '¿Cómo se atiende una incidencia bloqueante con el soporte Enterprise?',
@@ -97,7 +97,7 @@ const content: FaqContent = {
       items: [
         {
           q: '¿Cuál es la diferencia entre los mensajes Kad incluidos y Bring Your Own Key?',
-          a: 'Kadratis Cloud compartido incluye 1 500 mensajes Kad al mes, con un modelo que hemos seleccionado y probado con Kadratis. Para respuestas aún más capaces, la opción Bring Your Own Key le permite conectar modelos de última generación de OpenAI, Anthropic o cualquier proveedor compatible. BYOK también le permite elegir el proveedor que procesa sus solicitudes y elimina cualquier límite de mensajes.',
+          a: 'Kadratis Cloud compartido incluye 1 500 mensajes Kad al mes, con un modelo que hemos seleccionado y probado con Kadratis. Kadratis Cloud dedicado con soporte Enterprise incluye 10 000 al mes. Para respuestas aún más capaces, la opción Bring Your Own Key le permite conectar modelos de última generación de OpenAI, Anthropic o cualquier proveedor compatible. BYOK también le permite elegir el proveedor que procesa sus solicitudes y elimina cualquier límite de mensajes.',
         },
         {
           q: '¿Cómo puedo controlar Kad?',

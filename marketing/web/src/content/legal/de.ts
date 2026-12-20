@@ -69,7 +69,7 @@ const content: LegalContent = {
 <p>KANAP verpflichtet sich, die personenbezogenen Daten der Benutzer nicht zu anderen als den oben genannten geschäftlichen Zwecken weiterzugeben. KANAP wird Ihre personenbezogenen Daten niemals an Dritte verkaufen oder vermieten.</p>
 <p>Die Dienstleister (Unterauftragsverarbeiter), die im Rahmen des Cloud-Dienstes personenbezogene Daten im Auftrag von KANAP verarbeiten, sind:</p>
 <ul>
-  <li><strong>Hetzner Online GmbH</strong> (Deutschland): Hosting der gemeinsamen Cloud (Server, Datenbank und Dateien) und auf Wunsch des Kunden Speicherung der Sicherungen der dedizierten Cloud.</li>
+  <li><strong>Hetzner Online GmbH</strong> (Deutschland): Hosting der gemeinsamen Cloud (Server, Datenbank und Dateien) und auf Wunsch des Kunden Speicherung der verschlüsselten Sicherungen der dedizierten Cloud.</li>
   <li><strong>OVHcloud</strong> (Frankreich): Speicherung der verschlüsselten Sicherungen der gemeinsamen Cloud.</li>
   <li><strong>Cloudflare</strong> (Vereinigte Staaten): Netzwerk, CDN und TLS-Terminierung vor den Servern, mit vertraglichen Garantien für Übermittlungen außerhalb der Europäischen Union.</li>
   <li><strong>Resend</strong> (Transaktions-E-Mails, Vereinigte Staaten): E-Mails zur Kontoaktivierung, zum Zurücksetzen des Passworts, Benachrichtigungen und Nachrichten der Testphase.</li>
@@ -115,7 +115,7 @@ const content: LegalContent = {
 <p>Um Ihre Rechte auszuüben, können Sie KANAP unter <a href="mailto:contact@kadratis.com">contact@kadratis.com</a> kontaktieren. Sie haben außerdem das Recht, eine Beschwerde bei der französischen Datenschutzbehörde (Commission nationale de l'informatique et des libertés, CNIL) einzureichen.</p>
 
 <h2>9. Internationale Datenübermittlungen</h2>
-<p>Die gemeinsame Cloud wird in Deutschland betrieben. Eine verschlüsselte Sicherung liegt in Frankreich. Die dedizierte Cloud wird standardmäßig in Frankreich betrieben. Für ihre Sicherungen wählen Kunden ihren eigenen S3-kompatiblen Speicher oder Hetzner in Deutschland. Einige der in Abschnitt 5 genannten Dienstleister können personenbezogene Daten außerhalb der Europäischen Union verarbeiten, zum Beispiel Cloudflare für den Netzwerkverkehr. In diesem Fall stellt KANAP sicher, dass geeignete Garantien bestehen (der EU-US-Datenschutzrahmen oder Standardvertragsklauseln).</p>
+<p>Die gemeinsame Cloud wird in Deutschland betrieben. Eine verschlüsselte Sicherung liegt in Frankreich. Die dedizierte Cloud wird standardmäßig in Frankreich betrieben. Für die verschlüsselten Sicherungen der dedizierten Cloud wählen Kunden ihren eigenen S3-kompatiblen Speicher oder Hetzner in Deutschland. Einige der in Abschnitt 5 genannten Dienstleister können personenbezogene Daten außerhalb der Europäischen Union verarbeiten, zum Beispiel Cloudflare für den Netzwerkverkehr. In diesem Fall stellt KANAP sicher, dass geeignete Garantien bestehen (der EU-US-Datenschutzrahmen oder Standardvertragsklauseln).</p>
 
 <h2>10. Cookies und Tracking-Technologien</h2>
 <p>Die Website kadratis.com setzt keine Werbe- oder Analyse-Cookies und zeigt kein Cookie-Banner. Wir messen die Besucherzahlen mit Cloudflare Web Analytics, das ohne Cookies und ohne Speicherung auf Ihrem Gerät funktioniert. Die Kontakt- und Testformulare verwenden Cloudflare Turnstile, eine Sicherheitsprüfung, die Menschen von automatisierten Programmen unterscheidet. Die Website speichert Ihre Wahl zwischen hellem und dunklem Design in Ihrem Browser, nur wenn Sie eines auswählen.</p>

@@ -66,7 +66,7 @@ const content: LegalContent = {
 <p>KANAP s'engage à ne pas partager les données personnelles des utilisateurs à des fins commerciales autres que celles mentionnées ci-dessus. KANAP ne vendra ni ne louera jamais vos données personnelles à des tiers.</p>
 <p>Les prestataires (sous-traitants ultérieurs) qui traitent des données personnelles pour le compte de KANAP dans le cadre du service cloud sont :</p>
 <ul>
-  <li><strong>Hetzner Online GmbH</strong> (Allemagne) : hébergement du cloud mutualisé (serveurs, base de données et fichiers) et, au choix du client, stockage des sauvegardes du cloud dédié.</li>
+  <li><strong>Hetzner Online GmbH</strong> (Allemagne) : hébergement du cloud mutualisé (serveurs, base de données et fichiers) et, au choix du client, stockage des sauvegardes chiffrées du cloud dédié.</li>
   <li><strong>OVHcloud</strong> (France) : stockage des sauvegardes chiffrées du cloud mutualisé.</li>
   <li><strong>Cloudflare</strong> (États-Unis) : réseau, CDN et terminaison TLS en amont des serveurs, avec des garanties contractuelles pour les transferts hors de l'Union européenne.</li>
   <li><strong>Resend</strong> (e-mails transactionnels, États-Unis) : e-mails d'activation de compte, de réinitialisation de mot de passe, de notification et messages de l'essai.</li>
@@ -112,7 +112,7 @@ const content: LegalContent = {
 <p>Pour exercer vos droits, vous pouvez contacter KANAP à l'adresse <a href="mailto:contact@kadratis.com">contact@kadratis.com</a>. Vous disposez également du droit d'introduire une réclamation auprès de la Commission nationale de l'informatique et des libertés (CNIL).</p>
 
 <h2>9. Transferts internationaux de données</h2>
-<p>Le cloud mutualisé est hébergé en Allemagne et une copie de sauvegarde chiffrée est stockée en France. Le cloud dédié est hébergé en France par défaut. Le client choisit son propre stockage compatible S3 ou Hetzner en Allemagne pour les sauvegardes du cloud dédié. Certains prestataires mentionnés à la section 5 peuvent traiter des données personnelles hors de l'Union européenne, par exemple Cloudflare pour le trafic réseau. Dans ce cas, KANAP s'assure que des garanties appropriées sont en place (le cadre de protection des données UE-États-Unis ou des clauses contractuelles types).</p>
+<p>Le cloud mutualisé est hébergé en Allemagne et une copie de sauvegarde chiffrée est stockée en France. Le cloud dédié est hébergé en France par défaut. Le client choisit son propre stockage compatible S3 ou Hetzner en Allemagne pour les sauvegardes chiffrées du cloud dédié. Certains prestataires mentionnés à la section 5 peuvent traiter des données personnelles hors de l'Union européenne, par exemple Cloudflare pour le trafic réseau. Dans ce cas, KANAP s'assure que des garanties appropriées sont en place (le cadre de protection des données UE-États-Unis ou des clauses contractuelles types).</p>
 
 <h2>10. Cookies et technologies de suivi</h2>
 <p>Le site kadratis.com ne dépose aucun cookie publicitaire ou de mesure d'audience et n'affiche pas de bandeau cookies. Nous mesurons l'audience avec Cloudflare Web Analytics, qui fonctionne sans cookie et sans rien stocker sur votre appareil. Les formulaires de contact et d'essai utilisent Cloudflare Turnstile, une vérification de sécurité qui distingue les personnes des programmes automatisés. Le site retient votre choix de thème clair ou sombre dans votre navigateur, uniquement si vous en choisissez un.</p>

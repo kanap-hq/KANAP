@@ -46,11 +46,11 @@ const content: FaqContent = {
         },
         {
           q: 'Quelle est la différence entre cloud et auto-hébergé ?',
-          a: 'En auto-hébergement, vous gérez l’infrastructure, les mises à jour et les sauvegardes. Avec Kadratis Cloud, nous nous en chargeons. Le cloud mutualisé inclut le support standard. Le support Entreprise inclut au choix une instance dédiée de taille standard ou la prise en charge de votre installation sur site.',
+          a: 'En auto-hébergement, vous gérez l’infrastructure, les mises à jour et les sauvegardes. Avec Kadratis Cloud, nous nous en chargeons. Le cloud mutualisé inclut le support standard. Le support Entreprise inclut au choix une instance de production dédiée ou la prise en charge de votre installation sur site.',
         },
         {
           q: 'Où sont hébergées mes données et mes sauvegardes ?',
-          a: 'Le cloud mutualisé fonctionne en Allemagne, avec une sauvegarde chiffrée chaque nuit en France. Le cloud dédié est hébergé en France par défaut. Vous choisissez votre stockage compatible S3 ou Hetzner en Allemagne pour les sauvegardes. <a href="/fr/security#cloud">Hébergement et sécurité</a>',
+          a: 'Le cloud mutualisé fonctionne en Allemagne, avec une sauvegarde chiffrée chaque nuit en France. Le cloud dédié est hébergé en France par défaut. Pour les sauvegardes chiffrées du cloud dédié, vous choisissez votre propre stockage compatible S3 ou Hetzner en Allemagne. <a href="/fr/security#cloud">Hébergement et sécurité</a>',
         },
         {
           q: 'Comment suivre la disponibilité de Kadratis Cloud ?',
@@ -63,11 +63,11 @@ const content: FaqContent = {
       items: [
         {
           q: 'Que comprend le support standard ?',
-          a: 'Sur site, le support standard coûte 2 490 € par an. Il est inclus dans Kadratis Cloud mutualisé. Il couvre la production, avec assistance prioritaire par e-mail et couverture des versions pendant 90 jours. En cas d’incident bloquant, l’équipe répond sous un jour ouvré. Écrivez à <a href="mailto:support@kadratis.com">support@kadratis.com</a>.',
+          a: 'Le support standard coûte 2 490 € HT par an, sur vos serveurs ou avec Kadratis Cloud mutualisé. Le paiement mensuel à 249 € HT est réservé au cloud mutualisé. Il couvre la production, avec assistance prioritaire par e-mail et couverture des versions pendant 90 jours. En cas d’incident bloquant, l’équipe répond sous un jour ouvré. Écrivez à <a href="mailto:support@kadratis.com">support@kadratis.com</a>.',
         },
         {
           q: 'Que change le support Entreprise ?',
-          a: 'Pour 12 490 € HT par an, votre contrat couvre la production et la recette, sur site ou en cloud dédié. Les versions sont couvertes un an. Une note de mise à jour est rédigée pour votre installation. Chaque trimestre, nous examinons les délais tenus, les prochaines versions et vos priorités.',
+          a: 'Pour 12 490 € HT par an, votre contrat couvre la production et la recette, sur site ou en cloud dédié. Les versions sont couvertes un an. Une note de mise à jour est rédigée pour votre installation. Chaque trimestre, nous faisons le point sur les engagements de support, les prochaines versions et vos priorités d’évolution. L’hébergement sur une infrastructure qualifiée SecNumCloud est une option payante sur devis.',
         },
         {
           q: 'Comment un incident bloquant est-il traité en Entreprise ?',
@@ -97,7 +97,7 @@ const content: FaqContent = {
       items: [
         {
           q: 'Quelle est la différence entre les messages Kad inclus et Bring Your Own Key ?',
-          a: 'Kadratis Cloud mutualisé inclut 1 500 messages Kad par mois, avec un modèle que nous avons choisi et testé avec Kadratis. Pour des réponses encore plus performantes, l\'option Bring Your Own Key vous permet de connecter les modèles de pointe d\'OpenAI, Anthropic ou de tout fournisseur compatible. BYOK vous laisse aussi choisir le fournisseur qui traite vos requêtes, et supprime toute limite de messages.',
+          a: 'Kadratis Cloud mutualisé inclut 1 500 messages Kad par mois, avec un modèle que nous avons choisi et testé avec Kadratis. Avec le support Entreprise, Kadratis Cloud dédié en inclut 10 000 par mois. Pour des réponses encore plus performantes, l\'option Bring Your Own Key vous permet de connecter les modèles de pointe d\'OpenAI, Anthropic ou de tout fournisseur compatible. BYOK vous laisse aussi choisir le fournisseur qui traite vos requêtes, et supprime toute limite de messages.',
         },
         {
           q: 'Comment puis-je contrôler Kad ?',

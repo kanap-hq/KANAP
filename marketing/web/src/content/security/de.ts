@@ -22,11 +22,11 @@ const content: SecurityContent = {
     dedicated: {
       title: 'Dedizierte Kadratis Cloud',
       support: 'Enterprise-Support',
-      production: 'Eine Produktionsinstanz in Standardgröße nur für Ihr Unternehmen, standardmäßig in Frankreich. Sie ist ohne Aufpreis enthalten.',
-      backups: 'Sie wählen zwischen Ihrem eigenen S3-kompatiblen Speicher und dem Speicher von Hetzner in Deutschland.',
+      production: 'Eine Produktionsinstanz nur für Ihr Unternehmen, standardmäßig in Frankreich. Sie ist ohne Aufpreis enthalten.',
+      backups: 'Wir übertragen Ihre verschlüsselten Sicherungen wahlweise in Ihren eigenen S3-kompatiblen Speicher oder zu Hetzner in Deutschland.',
     },
     compare: 'Angebote vergleichen',
-    contact: 'Sie benötigen einen SecNumCloud-qualifizierten Infrastrukturdienst? Sprechen Sie uns an.',
+    contact: 'Beim Enterprise-Support ist Hosting auf SecNumCloud-qualifizierter Infrastruktur gegen Aufpreis möglich. Fordern Sie ein Angebot an.',
     operations: 'So schützen wir die gemeinsame Kadratis Cloud',
     practices: [
       {
@@ -34,7 +34,7 @@ const content: SecurityContent = {
         body: 'Wir verschlüsseln Datenbank, Anhänge und Konfiguration vor der Übertragung an OVHcloud. Jede Kopie ist 30 Tage lang vor Löschung geschützt. Hetzner bewahrt zudem die letzten sieben täglichen Serversicherungen auf.',
       },
       {
-        title: 'Wiederherstellung am 15. November 2026 getestet',
+        title: 'Letzter Wiederherstellungstest am 15. November 2026',
         body: 'Bei einer Übung haben wir Kadratis aus der nächtlichen Sicherung auf einem neuen Server beim zweiten Anbieter wiederhergestellt. Wir haben die Funktion der Anwendung und die Vollständigkeit der Anhänge überprüft.',
       },
       {

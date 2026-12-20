@@ -49,11 +49,9 @@ function resolveHref(href: string): string {
   <Section tone="default" compact class="mk-pricing">
     <div class="mk-offer-grid">
       {content.levels.map((level) => (
-        <div class:list={['mk-level', { 'mk-level--pair': level.plans.length === 2 }]}>
+        <div class="mk-level">
           <h2>{level.title}</h2>
-          {level.plans.map((plan) => (
-            <PricingCard {...plan} ctaHref={resolveHref(plan.ctaHref)} />
-          ))}
+          <PricingCard {...level} />
         </div>
       ))}
     </div>
@@ -531,25 +529,15 @@ function resolveHref(href: string): string {
     background: var(--kanap-border-default);
   }
 
-  @media (min-width: 700px) {
-    .mk-level--pair {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @media (min-width: 1150px) {
+  @media (min-width: 1024px) {
     .mk-offer-grid {
-      grid-template-columns: 1fr 1fr 1fr 1.32fr;
+      grid-template-columns: 0.84fr 1.08fr 1.08fr;
     }
 
-    /* Align prices, actions and benefits across the three service levels. */
+    /* Align the plan names, annual prices and first benefits. */
     .mk-level {
-      grid-row: span 7;
+      grid-row: span 5;
       grid-template-rows: subgrid;
-    }
-
-    .mk-level--pair {
-      grid-column: span 2;
     }
   }
 

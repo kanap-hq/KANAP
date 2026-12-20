@@ -66,7 +66,7 @@ const content: LegalContent = {
 <p>KANAP undertakes not to share users' personal data for commercial purposes other than those mentioned above. KANAP will never sell or rent your personal data to third parties.</p>
 <p>The service providers (sub-processors) that process personal data on behalf of KANAP for the cloud service are:</p>
 <ul>
-  <li><strong>Hetzner Online GmbH</strong> (Germany): hosting for the shared cloud (servers, database and files) and, at the customer’s option, storage for dedicated cloud backups.</li>
+  <li><strong>Hetzner Online GmbH</strong> (Germany): hosting for the shared cloud (servers, database and files) and, at the customer’s option, storage for encrypted dedicated cloud backups.</li>
   <li><strong>OVHcloud</strong> (France): storage of encrypted shared cloud backups.</li>
   <li><strong>Cloudflare</strong> (United States): network, CDN and TLS termination in front of the servers, with contractual safeguards for transfers outside the European Union.</li>
   <li><strong>Resend</strong> (transactional email, United States): account activation, password reset and notification emails, and trial messages.</li>
@@ -112,7 +112,7 @@ const content: LegalContent = {
 <p>To exercise your rights, you can contact KANAP at <a href="mailto:contact@kadratis.com">contact@kadratis.com</a>. You also have the right to lodge a complaint with the French Data Protection Authority (CNIL).</p>
 
 <h2>9. International data transfers</h2>
-<p>The shared cloud is hosted in Germany and an encrypted backup is stored in France. The dedicated cloud is hosted in France by default. Customers choose their own S3-compatible storage or Hetzner in Germany for dedicated cloud backups. Some providers listed in section 5 may process personal data outside the European Union, for example Cloudflare for network traffic. In that case, KANAP ensures that appropriate safeguards are in place (the EU-US Data Privacy Framework or standard contractual clauses).</p>
+<p>The shared cloud is hosted in Germany and an encrypted backup is stored in France. The dedicated cloud is hosted in France by default. Customers choose their own S3-compatible storage or Hetzner in Germany for encrypted dedicated cloud backups. Some providers listed in section 5 may process personal data outside the European Union, for example Cloudflare for network traffic. In that case, KANAP ensures that appropriate safeguards are in place (the EU-US Data Privacy Framework or standard contractual clauses).</p>
 
 <h2>10. Cookies and tracking technologies</h2>
 <p>The kadratis.com website sets no advertising or analytics cookies and shows no cookie banner. We measure audience with Cloudflare Web Analytics, which works without cookies and without storing anything on your device. The contact and trial forms use Cloudflare Turnstile, a security check that tells people from automated programs. The website remembers your light or dark theme choice in your browser, only when you pick one.</p>

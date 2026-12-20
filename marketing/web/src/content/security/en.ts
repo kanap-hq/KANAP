@@ -22,11 +22,11 @@ const content: SecurityContent = {
     dedicated: {
       title: 'Dedicated Kadratis Cloud',
       support: 'Enterprise support',
-      production: 'A standard-sized production instance for your organization alone, hosted in France by default. It is included at no extra charge.',
-      backups: 'Choose your own S3-compatible storage or storage at Hetzner in Germany.',
+      production: 'A production instance exclusively for your organization, hosted in France by default and included at no extra charge.',
+      backups: 'We send encrypted backups to your own S3-compatible storage or to Hetzner in Germany, whichever you prefer.',
     },
     compare: 'Compare plans',
-    contact: 'Need a SecNumCloud-qualified infrastructure service? Contact us.',
+    contact: 'With Enterprise support, hosting on SecNumCloud-qualified infrastructure costs extra. Request a quote.',
     operations: 'How we protect shared Kadratis Cloud',
     practices: [
       {
@@ -34,7 +34,7 @@ const content: SecurityContent = {
         body: 'We encrypt the database, attachments and configuration before sending them to OVHcloud. Each copy is protected from deletion for 30 days. Hetzner also keeps the seven most recent daily server backups.',
       },
       {
-        title: 'Recovery tested on November 15, 2026',
+        title: 'Last restore test on November 15, 2026',
         body: 'In a recovery exercise, we restored Kadratis on a new server at our second provider using the overnight backup. We checked that the application worked and the attachments were present.',
       },
       {

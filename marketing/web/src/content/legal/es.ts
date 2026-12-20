@@ -69,7 +69,7 @@ const content: LegalContent = {
 <p>KANAP se compromete a no compartir los datos personales de los usuarios con fines comerciales distintos de los mencionados anteriormente. KANAP nunca venderá ni alquilará tus datos personales a terceros.</p>
 <p>Los proveedores (subencargados del tratamiento) que tratan datos personales por cuenta de KANAP en el marco del servicio en la nube son:</p>
 <ul>
-  <li><strong>Hetzner Online GmbH</strong> (Alemania): alojamiento de la nube compartida (servidores, base de datos y archivos) y, a elección del cliente, almacenamiento de las copias de seguridad de la nube dedicada.</li>
+  <li><strong>Hetzner Online GmbH</strong> (Alemania): alojamiento de la nube compartida (servidores, base de datos y archivos) y, a elección del cliente, almacenamiento de las copias de seguridad cifradas de la nube dedicada.</li>
   <li><strong>OVHcloud</strong> (Francia): almacenamiento de las copias cifradas de la nube compartida.</li>
   <li><strong>Cloudflare</strong> (Estados Unidos): red, CDN y terminación TLS por delante de los servidores, con garantías contractuales para las transferencias fuera de la Unión Europea.</li>
   <li><strong>Resend</strong> (emails transaccionales, Estados Unidos): emails de activación de cuenta, de restablecimiento de contraseña, de notificación y mensajes de la prueba.</li>
@@ -115,7 +115,7 @@ const content: LegalContent = {
 <p>Para ejercer tus derechos, puedes contactar con KANAP en <a href="mailto:contact@kadratis.com">contact@kadratis.com</a>. También tienes derecho a presentar una reclamación ante la autoridad francesa de protección de datos (Commission nationale de l'informatique et des libertés, CNIL).</p>
 
 <h2>9. Transferencias internacionales de datos</h2>
-<p>La nube compartida se aloja en Alemania y se guarda una copia cifrada en Francia. La nube dedicada se aloja por defecto en Francia. El cliente elige su propio almacenamiento compatible con S3 o Hetzner en Alemania para las copias de seguridad de la nube dedicada. Algunos proveedores mencionados en la sección 5 pueden tratar datos personales fuera de la Unión Europea, por ejemplo Cloudflare para el tráfico de red. En ese caso, KANAP se asegura de que existan garantías adecuadas (el Marco de Privacidad de Datos UE-EE. UU. o cláusulas contractuales tipo).</p>
+<p>La nube compartida se aloja en Alemania y se guarda una copia cifrada en Francia. La nube dedicada se aloja por defecto en Francia. El cliente elige su propio almacenamiento compatible con S3 o Hetzner en Alemania para las copias de seguridad cifradas de la nube dedicada. Algunos proveedores mencionados en la sección 5 pueden tratar datos personales fuera de la Unión Europea, por ejemplo Cloudflare para el tráfico de red. En ese caso, KANAP se asegura de que existan garantías adecuadas (el Marco de Privacidad de Datos UE-EE. UU. o cláusulas contractuales tipo).</p>
 
 <h2>10. Cookies y tecnologías de seguimiento</h2>
 <p>El sitio web kadratis.com no instala ninguna cookie publicitaria ni de medición de audiencia y no muestra banner de cookies. Medimos la audiencia con Cloudflare Web Analytics, que funciona sin cookies y sin almacenar nada en tu dispositivo. Los formularios de contacto y de prueba usan Cloudflare Turnstile, una comprobación de seguridad que distingue a las personas de los programas automatizados. El sitio recuerda en tu navegador tu elección de tema claro u oscuro, solo si eliges uno.</p>

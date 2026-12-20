@@ -22,11 +22,11 @@ const content: SecurityContent = {
     dedicated: {
       title: 'Kadratis Cloud dédié',
       support: 'Support Entreprise',
-      production: 'Une instance de production de taille standard réservée à votre organisation, en France par défaut. Elle est incluse sans supplément.',
-      backups: 'Vous choisissez votre propre stockage compatible S3 ou le stockage de Hetzner en Allemagne.',
+      production: 'Une instance de production réservée à votre organisation, hébergée en France par défaut. Elle est incluse sans supplément.',
+      backups: 'Nous envoyons vos sauvegardes chiffrées vers votre propre stockage compatible S3 ou chez Hetzner en Allemagne, selon votre choix.',
     },
     compare: 'Comparer les offres',
-    contact: 'Besoin d’une offre d’infrastructure qualifiée SecNumCloud ? Contactez-nous.',
+    contact: 'Avec le support Entreprise, l’hébergement sur une infrastructure qualifiée SecNumCloud est une option payante sur devis.',
     operations: 'Comment nous protégeons le cloud mutualisé',
     practices: [
       {
@@ -34,7 +34,7 @@ const content: SecurityContent = {
         body: 'Nous chiffrons la base de données, les pièces jointes et la configuration avant l’envoi à OVHcloud. Chaque copie est protégée contre la suppression pendant 30 jours. Hetzner conserve aussi les sept dernières sauvegardes quotidiennes du serveur.',
       },
       {
-        title: 'Restauration testée le 15 novembre 2026',
+        title: 'Dernier test de restauration le 15 novembre 2026',
         body: 'Lors d’un exercice, nous avons rétabli Kadratis chez le second hébergeur sur un serveur neuf, à partir de la sauvegarde de la nuit. Nous avons vérifié le fonctionnement de l’application et la présence des pièces jointes.',
       },
       {

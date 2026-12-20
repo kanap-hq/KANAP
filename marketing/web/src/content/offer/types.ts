@@ -1,18 +1,27 @@
 /** /offer page content shape. */
 
+interface OfferLink {
+  label: string;
+  href: string;
+}
+
+interface OfferGroup {
+  title?: string;
+  features: (string | { label: string; href?: string; highlight?: boolean })[];
+  action?: OfferLink;
+  monthly?: string;
+}
+
 export interface OfferPlan {
+  title: string;
   name: string;
-  badge?: string;
+  badge: string;
   target?: string;
   price: string;
   period?: string;
-  subPrice?: string;
-  features: (string | { label: string; href: string })[];
-  ctaLabel: string;
-  ctaHref: string;
-  ctaVariant: 'primary' | 'ghost';
-  highlight?: string;
-  featured?: boolean;
+  subPrice: string;
+  groups: OfferGroup[];
+  note?: OfferLink;
 }
 
 export interface ServiceCard {
@@ -39,7 +48,7 @@ export interface OfferContent {
     title: string;
     lead: string;
   };
-  levels: { title: string; plans: OfferPlan[] }[];
+  levels: OfferPlan[];
   comparison: string;
   openSourceBanner: {
     title: string;
