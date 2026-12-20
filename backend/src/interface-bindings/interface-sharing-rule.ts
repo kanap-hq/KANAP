@@ -38,6 +38,7 @@ export type SharingRefusalCode =
   | 'INTERFACE_SHARING_MIDDLEWARE_NOT_DECLARED'
   | 'INTERFACE_SHARING_CELL_MIDDLEWARE'
   | 'INTERFACE_SHARING_CELL_APPLICATION'
+  | 'INTERFACE_SHARING_FORMAT'
   | 'INTERFACE_SHARING_OTHER_DEFINITION'
   | 'INTERFACE_SHARING_CONFIGURATION_APPLICATION';
 
@@ -105,7 +106,8 @@ export type ConfigurationValues = Record<ConfigurationValue, string | null> & { 
 /** A shared configuration as stored, its two deployments read and its linked connections. */
 export type SharingConfiguration = ConfigurationValues & {
   id: string;
-  shared_leg_id: string;
+  shared_leg_id: string | null;
+  produced_format?: string | null;
   source: PathDeployment;
   target: PathDeployment;
 };
@@ -126,6 +128,7 @@ export type CellConfigurationInput = {
   /** The definition of the leg: its own, or the one being attached. */
   definition: SharingDefinition;
   configuration: SharingConfiguration;
+  existing?: boolean;
   /** The private configuration the cell holds, if any. */
   cell: ConfigurationValues | null;
 };
@@ -144,6 +147,9 @@ export function checkCellConfiguration(input: CellConfigurationInput): CellConfi
   const { definition, configuration, cell } = input;
   const refusals: SharingRefusal[] = [];
   if (configuration.shared_leg_id !== definition.id) refusals.push({ code: 'INTERFACE_SHARING_OTHER_DEFINITION' });
+  else if (!input.existing && configuration.produced_format != null && configuration.produced_format !== definition.data_format) {
+    refusals.push({ code: 'INTERFACE_SHARING_FORMAT' });
+  }
   const sides = sidesOf(definition.leg_type);
   for (const side of ['source', 'target'] as const) {
     const expected = side === sides.business ? definition.business_application_id : definition.middleware_application_id;
@@ -177,6 +183,7 @@ export const SHARING_MESSAGES: Record<SharingRefusal['code'], string> = {
   INTERFACE_SHARING_MIDDLEWARE_NOT_DECLARED: 'The middleware of this shared leg is not a middleware of the interface.',
   INTERFACE_SHARING_CELL_MIDDLEWARE: 'A binding of this step uses another middleware than the shared leg.',
   INTERFACE_SHARING_CELL_APPLICATION: 'A binding of this step uses another business application than the shared leg.',
+  INTERFACE_SHARING_FORMAT: 'The output format differs from the format this leg expects.',
   INTERFACE_SHARING_OTHER_DEFINITION: 'This configuration belongs to another shared leg than the one of this step.',
   INTERFACE_SHARING_CONFIGURATION_APPLICATION: 'A deployment of this configuration is not of the application its shared leg requires.',
 };

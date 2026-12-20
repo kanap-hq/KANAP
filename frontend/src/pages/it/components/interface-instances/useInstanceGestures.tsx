@@ -36,6 +36,8 @@ const PATH_BLOCKERS: Record<string, string> = {
   INTERFACE_PATH_FOREIGN_LEG: 'legOutOfRoute',
   INTERFACE_SHARING_CELL_MIDDLEWARE: 'cellMiddleware',
   INTERFACE_SHARING_CELL_APPLICATION: 'cellApplication',
+  INTERFACE_SHARING_FORMAT: 'outputFormat',
+  INTERFACE_JOB_RUNNER_MOVED: 'runnerMoved',
 };
 /** Refusals of what was removed or moved meanwhile: the window says so and the interface is read again. */
 const GONE = ['INTERFACE_BINDING_NOT_FOUND', 'INTERFACE_INSTANCE_NOT_FOUND', 'INTERFACE_BINDING_DEPLOYMENT_NOT_FOUND'];

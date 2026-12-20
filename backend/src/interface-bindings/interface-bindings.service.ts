@@ -19,6 +19,7 @@ import { applicationConflict } from '../applications/application-rules';
 import { InterfaceConnectionLink } from '../interface-connection-links/interface-connection-link.entity';
 import { Connection } from '../connections/connection.entity';
 import { assertBindingInRule, bindingDeploymentChoices, lockBindingWrite, readRuleWorld, type BindingDeploymentChoices, type BindingRulePath } from './binding-rule';
+import { runnerWouldLoseEndpoint } from '../interfaces/interface-treatment';
 import { readEffectiveBindings, readEffectiveLegs, type EffectiveBinding } from '../interfaces/interface-usage-read';
 import { definitionCellBlockers } from './interface-sharing-rule';
 import { PATH_MESSAGES, refusalKeys, relayConflicts, type PathBinding, type RelayStep } from './interface-path-rule';
@@ -170,7 +171,7 @@ function bindingTaken(environment: string) {
 
 /** The legacy response has no internal parent or sharing keys. */
 function bindingResponse(binding: InterfaceBinding) {
-  const { interface_instance_id, shared_config_id, shared_leg_id, is_private, ...response } = binding;
+  const { interface_instance_id, shared_config_id, shared_leg_id, is_private, produced_format, result_name, job_runner_instance_id, job_runner_label, ...response } = binding;
   return response;
 }
 
@@ -463,7 +464,8 @@ export class InterfaceBindingsService {
       }
       await this.validateInstanceAlignment(targetInterface, leg, sourceDeployment, targetDeployment, mg);
       if (movesDeployments) {
-        if (crossEnvironment || sourceDeployment.environment !== existing.environment) throw previewRequired();
+        if (crossEnvironment || sourceDeployment.environment !== existing.environment ||
+          runnerWouldLoseEndpoint(existing, { source_instance_id: sourceDeployment.id, target_instance_id: targetDeployment.id })) throw previewRequired();
         await assertBindingInRule(mg, tenantId, targetInterface.id, leg, {
           source_instance_id: sourceDeployment.id, target_instance_id: targetDeployment.id, environment: existing.environment,
         }, { interface_instance_id: existing.interface_instance_id });

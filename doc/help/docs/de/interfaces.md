@@ -293,6 +293,8 @@ Klicken Sie auf **Speichern**, um die Bindung zu aktualisieren. **Entfernen** ze
 
 Eine gemeinsame Konfiguration bündelt die Angaben für die Bindung einer Halbschnittstelle. Dazu gehören die beiden Bereitstellungen, die technischen Werte (Status, Authentifizierungsmodus, Endpunkte, Auslöserdetails, Jobname, Monitoring-URL, Notizen und Integrationswerkzeug) und die Netzwerkverbindungen. Bindungen mehrerer Schnittstellen nutzen diese Konfiguration. Eine Änderung gilt für alle diese Bindungen.
 
+Wenn Sie eine Bindung teilen, behält die Konfiguration das aktuelle Ausgabeformat und den aktuellen Jobnamen. Diese Werte bleiben erhalten, wenn Sie die Vorgaben der Halbschnittstelle ändern. Die Liste bietet kompatible Konfigurationen an, die eine andere Instanz verwendet. Ungenutzte Konfigurationen finden Sie auf dem [Reiter Abschnitte der Middleware](applications.md#legs).
+
 In diesem **Beispiel** sendet SAP einen Kundenextrakt an die Integrationsplattform. Diese leitet ihn an das CRM, den Onlineshop und das Data Warehouse weiter. Die drei Schnittstellen haben denselben Extraktionsabschnitt. Teilen Sie diesen Abschnitt einmal als Halbschnittstelle „SAP → Integrationsplattform · Kundenstamm“. In der Produktion enthält eine gemeinsame Konfiguration die Produktionsbereitstellungen von SAP und der Plattform, den Extraktionsjob und den Endpunkt. Die Produktionsbindungen aller drei Schnittstellen nutzen diese Konfiguration. Ändert sich der Endpunkt, passen Sie ihn mit **Für alle bearbeiten** für alle drei Schnittstellen an. Die Vorschau nennt die betroffenen Schnittstellen.
 
 Bei einem Abschnitt mit Halbschnittstelle stehen Ihnen folgende Aktionen zur Verfügung.

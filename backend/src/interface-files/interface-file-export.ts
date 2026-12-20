@@ -1,4 +1,4 @@
-import { assertSingleOccurrences } from '../interfaces/interface-legacy-route';
+import { assertSingleOccurrences, assertLegacyTreatments } from '../interfaces/interface-legacy-route';
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { validate as isUuid } from 'uuid';
@@ -128,9 +128,14 @@ export class InterfaceFileExportService {
     };
     const unusedCandidates = async (sql: string): Promise<string[]> => (unused ? (await mg.query(sql, [tenantId, middleware])).map((row: { id: string }) => row.id) : []);
     const unusedConfigs = await unusedOf(await unusedCandidates(`SELECT c.id FROM interface_shared_configs c
-        JOIN interface_shared_legs sl ON sl.tenant_id = c.tenant_id AND sl.id = c.shared_leg_id
-       WHERE c.tenant_id = $1 AND ($2::uuid IS NULL OR sl.middleware_application_id = $2)`),
+        LEFT JOIN interface_shared_legs sl ON sl.tenant_id = c.tenant_id AND sl.id = c.shared_leg_id
+       WHERE c.tenant_id = $1 AND ($2::uuid IS NULL OR sl.middleware_application_id = $2 OR
+         (c.shared_leg_id IS NULL AND EXISTS (SELECT 1 FROM app_instances x WHERE x.tenant_id = c.tenant_id
+           AND x.id = CASE c.leg_type WHEN 'extract' THEN c.target_instance_id ELSE c.source_instance_id END
+           AND x.application_id = $2)))`),
     'SELECT DISTINCT b.shared_config_id AS id FROM interface_bindings b WHERE b.tenant_id = $1 AND b.shared_config_id = ANY($2::uuid[])');
+    const owners = [...usages.flatMap((u) => u.shared_config_id ?? []), ...unusedConfigs];
+    await assertLegacyTreatments(mg, tenantId, listed.ids, owners);
     const configs: Array<Technical & { id: string; shared_leg_id: string; source_instance_id: string; target_instance_id: string;
       source_environment: string | null; target_environment: string | null }> = await mg.query(
       `SELECT c.id, c.shared_leg_id, c.source_instance_id, c.target_instance_id, s.environment AS source_environment,
@@ -140,7 +145,7 @@ export class InterfaceFileExportService {
          LEFT JOIN app_instances s ON s.tenant_id = c.tenant_id AND s.id = c.source_instance_id
          LEFT JOIN app_instances t ON t.tenant_id = c.tenant_id AND t.id = c.target_instance_id
         WHERE c.tenant_id = $1 AND c.id = ANY($2::uuid[])`,
-      [tenantId, [...usages.map((usage) => usage.shared_config_id).filter(Boolean), ...unusedConfigs]]);
+      [tenantId, owners]);
     // The legacy file has a single status per shared configuration. Refuse a lossy export.
     const statuses = new Map(configs.map((row) => [row.id, row.status]));
     if (usages.some((u) => u.shared_config_id && statuses.get(u.shared_config_id) !== u.status)) {

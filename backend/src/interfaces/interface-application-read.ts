@@ -258,7 +258,7 @@ export type InventoryConfiguration = Counts & {
 };
 export type MiddlewareLegLine = Counts & {
   /** A definition of this middleware, or a private local leg with the usages through this middleware. */
-  kind: 'definition' | 'private_leg';
+  kind: 'definition' | 'private_leg' | 'configuration';
   shared_leg_id: string | null;
   shared_leg_name: string | null;
   interface_leg_id: string | null;
@@ -341,8 +341,14 @@ async function readKeptUsages(mg: EntityManager, tenantId: string, appId: string
   return { bindingIds, lineIds: [...lineIds] };
 }
 
+export async function readUsedConfigIds(mg: EntityManager, tenantId: string, configs: { id: string }[]) {
+  return new Set<string>((configs.length ? await mg.query(
+    'SELECT DISTINCT shared_config_id FROM interface_bindings WHERE tenant_id = $1 AND shared_config_id = ANY($2::uuid[])',
+    [tenantId, configs.map((c) => c.id)]) : []).map((b: { shared_config_id: string }) => b.shared_config_id));
+}
+
 /** A line of the inventory before its order: `key` is the definition or the private leg. */
-type InventoryLine = { kind: MiddlewareLegLine['kind']; shared_leg_id: string | null; shared_leg_name: string | null; interface_leg_id: string | null;
+type InventoryLine = { ownerId?: string; kind: MiddlewareLegLine['kind']; shared_leg_id: string | null; shared_leg_name: string | null; interface_leg_id: string | null;
   leg_type: 'extract' | 'load'; interface_id: string | null; interface_reference: string | null; interface_name: string | null;
   business_id: string | null; label: string; key: string };
 
@@ -417,6 +423,23 @@ export async function readMiddlewareLegInventory(
     interface_leg_id: null, leg_type: row.leg_type, interface_id: null, interface_reference: null, interface_name: null,
     business_id: row.business_application_id, label: row.name, key: row.id }));
   if (!filters.definitionId) candidates.push(...await readPrivateLegLines(mg, tenantId, appId));
+  if (!filters.definitionId && !kept) {
+    // When the origin is gone, used treatments appear on their local legs. Keep the others
+    // accessible by their actual relay, without inventing a definition or an interface.
+    const orphaned: Array<{ id: string; leg_type: 'extract' | 'load'; business_id: string }> = await mg.query(`
+      SELECT c.id, c.leg_type, business.application_id AS business_id FROM interface_shared_configs c
+        JOIN app_instances relay ON relay.tenant_id = c.tenant_id
+          AND relay.id = CASE c.leg_type WHEN 'extract' THEN c.target_instance_id ELSE c.source_instance_id END
+        JOIN app_instances business ON business.tenant_id = c.tenant_id
+          AND business.id = CASE c.leg_type WHEN 'extract' THEN c.source_instance_id ELSE c.target_instance_id END
+       WHERE c.tenant_id = $1 AND c.shared_leg_id IS NULL AND c.leg_type IN ('extract','load') AND relay.application_id = $2`,
+    [tenantId, appId]);
+    const used = await readUsedConfigIds(mg, tenantId, orphaned);
+    for (const row of orphaned) if (!used.has(row.id)) candidates.push({
+      key: row.id, ownerId: row.id, label: '', kind: 'configuration', leg_type: row.leg_type, business_id: row.business_id,
+      shared_leg_id: null, shared_leg_name: null, interface_leg_id: null, interface_id: null, interface_reference: null, interface_name: null,
+    });
+  }
   const businessIds = [...new Set(candidates.flatMap((line) => line.business_id ?? []))];
   const businessOf = new Map<string, { id: string; name: string }>((businessIds.length ? await mg.query(
     'SELECT a.id, a.name FROM applications a WHERE a.tenant_id = $1 AND a.id = ANY($2::uuid[])', [tenantId, businessIds]) : [])
@@ -488,7 +511,8 @@ export async function readMiddlewareLegInventory(
   const own = bindings.filter((row) => (legOf.get(row.interface_leg_id)!.shared_leg_id || endApplication.get(endOf(row)) === appId)
     && (!keptBindings || keptBindings.has(row.id)));
   const usedConfigs = [...new Set(own.flatMap((row) => row.shared_config_id ?? []))];
-  const allConfigs: Array<{ id: string; shared_leg_id: string; source_instance_id: string; target_instance_id: string;
+  usedConfigs.push(...lines.flatMap((line) => line.ownerId ?? []));
+  const configs: Array<{ id: string; shared_leg_id: string | null; source_instance_id: string; target_instance_id: string;
     status: string }> = definitionIds.length || usedConfigs.length ? await mg.query(
     `SELECT sc.id, sc.shared_leg_id, sc.source_instance_id, sc.target_instance_id, sc.status
        FROM interface_shared_configs sc
@@ -496,7 +520,7 @@ export async function readMiddlewareLegInventory(
       ORDER BY sc.created_at, sc.id`,
     [tenantId, definitionIds, usedConfigs],
   ) : [];
-  const configs = allConfigs.filter((config) => definitionIds.includes(config.shared_leg_id));
+  // A usage belongs to its local line, irrespective of where its treatment started.
   const interfaceIds = [...new Set(legs.map((row) => row.interface_id))];
   const interfaces: Array<{ id: string; interface_reference: string | null; name: string }> = interfaceIds.length ? await mg.query(
     'SELECT i.id, i.interface_reference, i.name FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[]) ORDER BY lower(i.name), i.id',
@@ -552,10 +576,13 @@ export async function readMiddlewareLegInventory(
     source_deployment: deployment(row.source_instance_id), target_deployment: deployment(row.target_instance_id),
   });
 
+  const usedAnywhere = await readUsedConfigIds(mg, tenantId, configs);
   const items = lines.map((line): MiddlewareLegLine => {
     const shared = line.shared_leg_id;
     const own = usages.filter((row) => (shared ? row.leg_shared_leg_id === shared : row.interface_leg_id === line.interface_leg_id));
-    const configurations = configs.filter((config) => shared && config.shared_leg_id === shared).map((config) => {
+    const referenced = new Set(own.map((row) => row.shared_config_id));
+    const configurations = configs.filter((config) => config.id === line.ownerId || referenced.has(config.id)
+      || (shared && config.shared_leg_id === shared && !usedAnywhere.has(config.id))).map((config) => {
       const served = own.filter((row) => row.shared_config_id === config.id).map(usage);
       return { id: config.id, scope: 'shared' as const, status: config.status,
         source_deployment: deployment(config.source_instance_id), target_deployment: deployment(config.target_instance_id),
@@ -578,7 +605,7 @@ export async function readMiddlewareLegInventory(
       business_application: line.business_application_id
         ? { id: line.business_application_id, name: line.business_application_name ?? '' } : null,
       // Under an instance filter, the local legs with a kept usage, as the other counts.
-      flow_count: !shared ? 1 : filtered ? new Set(own.map((row) => row.interface_leg_id)).size : legFlows.length,
+      flow_count: line.ownerId ? 0 : !shared ? 1 : filtered ? new Set(own.map((row) => row.interface_leg_id)).size : legFlows.length,
       configurations,
       private_cells: privateRows.map(cell),
       unbound_interfaces: [...unbound.values()],

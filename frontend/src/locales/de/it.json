@@ -3384,6 +3384,8 @@
           "removed": "Aufgehobene Abweichungen"
         },
         "blockers": {
+          "outputFormat": "Das Ausgabeformat weicht vom erwarteten Format dieses Abschnitts ab.",
+          "runnerMoved": "Prüfen Sie vor dem Ersetzen dieser Bereitstellung, wo der Job ausgeführt wird.",
           "companiesOutOfScope": "Die Unternehmen einer Instanz müssen zu den Unternehmen der Schnittstelle gehören.",
           "duplicatePath": "Eine Instanz verwendet diesen Pfad bereits für dieselben Unternehmen in dieser Umgebung. Geben Sie für eine parallele Übertragung einen anderen Job oder eine andere Adresse an.",
           "deploymentOutOfRule": "{{leg}}: Die Bereitstellung {{deployment}} bedient keines dieser Unternehmen ({{companies}}).",

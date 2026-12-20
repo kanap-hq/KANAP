@@ -289,6 +289,8 @@ Cliquez sur **Enregistrer** pour mettre à jour la liaison. **Retirer** affiche 
 
 Une configuration partagée regroupe au même endroit les éléments d'une liaison de demi-interface. Elle contient les deux déploiements, les valeurs techniques (statut, mode d'authentification, points de terminaison, détails du déclenchement, nom du job, URL de supervision, notes, outil d'intégration) et les connexions réseau. Les liaisons de plusieurs interfaces l'utilisent. Une seule modification s'applique à toutes ces liaisons.
 
+Lorsque vous partagez une liaison, la configuration conserve le format produit et le nom du job en vigueur à ce moment-là. Ces valeurs restent en place si vous modifiez les valeurs par défaut de la demi-interface. La liste propose les configurations compatibles utilisées par une autre instance. Vous retrouvez les configurations inutilisées dans [l'onglet Tronçons du middleware](applications.md#legs).
+
 Dans cet **exemple**, SAP envoie une extraction des données clients à la plateforme d'intégration, qui la transmet au CRM, à la boutique en ligne et à l'entrepôt de données. Ces trois interfaces ont le même tronçon d'extraction. Partagez ce tronçon une seule fois sous forme de demi-interface nommée « SAP → Plateforme d'intégration · Référentiel clients ». En production, une configuration partagée réunit les déploiements de production de SAP et de la plateforme, le job d'extraction et le point de terminaison. Les liaisons de production des trois interfaces l'utilisent. Si le point de terminaison change, **Modifier pour tous** le met à jour pour les trois interfaces, dont l'aperçu indique les noms.
 
 Sur un tronçon qui utilise une demi-interface, vous disposez des options suivantes.

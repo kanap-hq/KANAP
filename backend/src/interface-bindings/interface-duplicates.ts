@@ -1,3 +1,4 @@
+import { treatmentFields, treatmentOutput } from '../interfaces/interface-treatment';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { groupBy } from '../interfaces/interface-deliveries';
@@ -18,8 +19,9 @@ type Usage = Record<string, unknown> & {
 type Leg = { id: string; job_name: string | null; data_format: string | null };
 type Link = { id: string; interface_binding_id: string | null; shared_config_id: string | null; connection_id: string };
 type State = { parents: Parent[]; usages: Usage[]; legs: Leg[]; links: Link[]; choices: BindingSource[] };
-const fields = ['env_job_name', 'source_endpoint', 'target_endpoint', 'trigger_details',
+const otherFields = ['source_endpoint', 'target_endpoint', 'trigger_details',
   'authentication_mode', 'integration_tool_application_id'] as const;
+const fields = ['env_job_name', ...treatmentFields, ...otherFields] as const;
 
 /** The caller holds the interface locks. Read even peers outside the current filter, in batches.
  * Values on the technical owner and the definition are kept separate for edits to inherited jobs. */
@@ -51,15 +53,17 @@ function identities(state: State, previous?: State | null) {
     const cells = rows.map((b) => {
       const leg = legs.get(b.interface_leg_id);
       const connections = links.get(value(b.shared_config_id) || b.id) ?? [];
-      const job = value(b.env_job_name) || value(leg?.job_name);
-      // A new private usage with a blank override cannot distinguish itself by
-      // leaving out a job. A shared selection explicitly chooses its inherited job.
+      const output = treatmentOutput(b, leg);
+      // A new or cleared private override cannot distinguish itself by omission.
+      // Selecting a configuration explicitly selects that owner's output.
       const prior = old.get(b.id);
-      const omitted = !b.shared_config_id && !value(b.env_job_name) && (!prior || !!value(prior.env_job_name));
+      const omitted = ['env_job_name', 'produced_format'].map((field) =>
+        !b.shared_config_id && !value(b[field]) && (!prior || !!value(prior[field])));
       return {
         id: b.id, key: [b.interface_leg_id, b.source_instance_id, b.target_instance_id].join('/'),
-        omitted, values: [job, value(leg?.data_format),
-          ...fields.slice(1).map((f) => value(b[f])), connections.map((c) => c.connection_id).sort().join(',')],
+        omitted, values: [value(output.effective_job_name), value(output.data_format), value(b.result_name),
+          b.job_runner_instance_id ? 'deployment:' + b.job_runner_instance_id : value(b.job_runner_label) && 'other:' + value(b.job_runner_label),
+          ...otherFields.map((f) => value(b[f])), connections.map((c) => c.connection_id).sort().join(',')],
         // An explicitly selected sole candidate has the same effect as the automatic choice.
         sources: (choices.get(b.id) ?? []).filter((c) => (byLeg.get(c.upstream_leg_id)?.length ?? 0) > 1)
           .map(({ upstream_leg_id, upstream_binding_id }) => ({ upstream_leg_id, upstream_binding_id }))
@@ -79,7 +83,7 @@ function matches(next: Identity, peer: Identity, bothChanged: boolean, historica
   const pairs = next.cells.map((row) => ({
     row, options: candidates.get(row.key)!.filter((other) =>
       row.values.every((v, i) => !v || (bothChanged && !other.values[i]) || v === other.values[i]
-        || (i === 0 && !historical && (row.omitted || (bothChanged && other.omitted))))),
+        || (!historical && (row.omitted[i] || (bothChanged && other.omitted[i]))))),
   })).sort((a, b) => a.options.length - b.options.length);
   const assigned = new Map<string, string>();
   const taken = new Set<string>();

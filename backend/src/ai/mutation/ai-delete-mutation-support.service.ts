@@ -79,11 +79,11 @@ export async function readSharedConfigUsages(
   context: AiExecutionContextWithManager, scope: 'interface_id' | 'interface_instance_id' | 'interface_leg_id' | 'id', id: string,
 ): Promise<Pick<AiInterfaceDeleteSharing, 'configs_kept' | 'configs_unused'>> {
   const rows: Array<{ name: string; source: string; target: string; usages: number; source_app: string; target_app: string }> = await context.manager.query(
-    `SELECT s.name, src.environment AS source, dst.environment AS target, sa.name AS source_app, ta.name AS target_app,
+    `SELECT coalesce(s.name, sa.name || ' → ' || ta.name) AS name, src.environment AS source, dst.environment AS target, sa.name AS source_app, ta.name AS target_app,
             (SELECT count(*)::int FROM interface_bindings o
               WHERE o.tenant_id = c.tenant_id AND o.shared_config_id = c.id AND o.${scope} IS DISTINCT FROM $2) AS usages
        FROM interface_shared_configs c
-       JOIN interface_shared_legs s ON s.tenant_id = c.tenant_id AND s.id = c.shared_leg_id
+       LEFT JOIN interface_shared_legs s ON s.tenant_id = c.tenant_id AND s.id = c.shared_leg_id
        JOIN app_instances src ON src.tenant_id = c.tenant_id AND src.id = c.source_instance_id
        JOIN app_instances dst ON dst.tenant_id = c.tenant_id AND dst.id = c.target_instance_id
        JOIN applications sa ON sa.tenant_id = src.tenant_id AND sa.id = src.application_id

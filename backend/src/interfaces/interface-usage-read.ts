@@ -1,3 +1,4 @@
+import { treatmentFields } from './interface-treatment';
 import { describeDeliveries, groupBy, isSinglePath, readDeliveryRoutes, type LocalLeg } from './interface-deliveries';
 import { deliveryPaths, pathBinding, readBindingSources } from '../interface-bindings/interface-delivery-paths';
 import type { EntityManager } from 'typeorm';
@@ -113,6 +114,7 @@ export async function readEffectiveLegs(
 }
 
 const technicalFields = [
+  ...treatmentFields,
   'source_endpoint', 'target_endpoint', 'trigger_details', 'env_job_name',
   'authentication_mode', 'monitoring_url', 'env_notes', 'integration_tool_application_id',
 ] as const;

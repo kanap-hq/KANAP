@@ -39,12 +39,14 @@ const impactQuery: Record<Exclude<InterfaceUsageSubject['kind'], 'definition'>, 
   deployment: `
     SELECT b.id, b.interface_instance_id, b.interface_id, b.interface_leg_id, b.shared_config_id, NULL::uuid
       FROM app_instances d
-      JOIN interface_bindings b ON b.tenant_id = d.tenant_id AND (b.source_instance_id = d.id OR b.target_instance_id = d.id)
+      JOIN interface_bindings b ON b.tenant_id = d.tenant_id AND (b.source_instance_id = d.id OR b.target_instance_id = d.id
+        OR b.job_runner_instance_id = d.id OR EXISTS (SELECT 1 FROM interface_shared_configs c
+          WHERE c.tenant_id = b.tenant_id AND c.id = b.shared_config_id AND c.job_runner_instance_id = d.id))
      WHERE d.tenant_id = $1 AND d.id = $2
     UNION ALL
     SELECT NULL, NULL, NULL, NULL, c.id, NULL
       FROM interface_shared_configs c
-     WHERE c.tenant_id = $1 AND (c.source_instance_id = $2 OR c.target_instance_id = $2)`,
+     WHERE c.tenant_id = $1 AND (c.source_instance_id = $2 OR c.target_instance_id = $2 OR c.job_runner_instance_id = $2)`,
   connection: `
     SELECT b.id, b.interface_instance_id, b.interface_id, b.interface_leg_id, x.shared_config_id, x.id
       FROM connections c
@@ -97,10 +99,10 @@ async function readDefinitionImpact(mg: EntityManager, tenantId: string, id: str
   const used: string[] = instances.length ? (await mg.query(
     'SELECT DISTINCT b.interface_instance_id AS id FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_instance_id = ANY($2::uuid[])',
     [tenantId, instances])).map((row: { id: string }) => row.id) : [];
-  const configs: string[] = (await mg.query('SELECT c.id FROM interface_shared_configs c WHERE c.tenant_id = $1 AND c.shared_leg_id = $2',
+  const configs: string[] = (await mg.query(`SELECT c.id FROM interface_shared_configs c WHERE c.tenant_id = $1 AND c.shared_leg_id = $2
+      AND NOT EXISTS (SELECT 1 FROM interface_bindings b WHERE b.tenant_id = c.tenant_id AND b.shared_config_id = c.id)`,
     [tenantId, id])).map((row: { id: string }) => row.id);
   const bound = new Set(bindings.map((row) => row.interface_leg_id));
-  const usedConfigs = new Set(bindings.map((row) => row.shared_config_id));
   return {
     binding_ids: sorted(bindings.map((row) => row.id)),
     interface_instance_ids: sorted([...bindings.map((row) => row.interface_instance_id), ...used]),
@@ -109,7 +111,7 @@ async function readDefinitionImpact(mg: EntityManager, tenantId: string, id: str
     shared_config_ids: sorted([...bindings.map((row) => row.shared_config_id), ...configs]),
     connection_link_ids: [],
     unused_interface_leg_ids: sorted(legs.filter((leg) => !bound.has(leg.id)).map((leg) => leg.id)),
-    unused_shared_config_ids: sorted(configs.filter((config) => !usedConfigs.has(config))),
+    unused_shared_config_ids: sorted(configs),
   };
 }
 

@@ -61,15 +61,17 @@ async function configurations(
        JOIN interface_shared_configs c ON c.tenant_id = d.tenant_id AND c.shared_leg_id = d.id
        JOIN app_instances s ON s.tenant_id = c.tenant_id AND s.id = c.source_instance_id
        JOIN app_instances t ON t.tenant_id = c.tenant_id AND t.id = c.target_instance_id
-       LEFT JOIN interface_bindings b ON b.tenant_id = c.tenant_id AND b.shared_config_id = c.id
+       JOIN interface_bindings b ON b.tenant_id = c.tenant_id AND b.shared_config_id = c.id
       WHERE d.tenant_id = $1 AND ($2::uuid IS NULL OR d.id = $2) AND d.leg_type = $3
         AND d.business_application_id = $4 AND ($5::uuid IS NULL OR d.middleware_application_id = $5)
         AND d.middleware_application_id = ${extract ? 't' : 's'}.application_id
         AND s.id = ANY($6::uuid[]) AND t.id = ANY($7::uuid[])
+        AND c.produced_format = d.data_format AND c.produced_format = $10
       GROUP BY c.id, d.id, s.id, t.id
+      HAVING bool_or(b.interface_instance_id IS DISTINCT FROM $9::uuid)
       ORDER BY (s.environment = $8 AND t.environment = $8) DESC, d.name, c.id`,
     [intf.tenant_id, leg.shared_leg_id, leg.leg_type, business, middleware,
-      source.map((d) => d.id), target.map((d) => d.id), environment],
+      source.map((d) => d.id), target.map((d) => d.id), environment, interfaceInstanceId ?? null, leg.data_format],
   );
   const order: readonly string[] = ENVIRONMENTS;
   const rank = (value: string) => order.includes(value) ? order.indexOf(value) : order.length;

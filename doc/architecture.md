@@ -475,9 +475,9 @@ through a composite foreign key. Changing the environment of a deployment leaves
 assignment intact. The foreign keys along the path include the tenant, including the
 network connection and the mapping rule's local leg.
 
-An extract or load leg can reference `interface_shared_legs`. A binding on that leg
-can keep its own settings or use an `interface_shared_configs` row of the same
-definition. A change to that configuration's deployment pair cascades to its usages.
+An extract or load leg can reference `interface_shared_legs`. A binding can
+keep its own settings or use an `interface_shared_configs` row of the same
+role and deployment pair. A change to that configuration's deployment pair cascades to its usages.
 A referenced deployment survives even when the configuration has no usages. The
 database rejects a private technical value on a shared row. Each network link names
 one owner. Its composite key to a private binding includes a fixed true value and the
@@ -629,6 +629,41 @@ A collision aborts the change. Existing incomplete instances and their
 restrictions remain separate. The migration changes only read functions.
 The previous binary can run while the public cell constraint stays in place.
 
+
+### Interface treatment ownership
+
+The previous configuration key required the definition of the local leg.
+A configuration had no output format of its own. Its job could change when
+the definition changed. Neither technical owner could record a result or
+the deployment running the job.
+
+Migration `1856660000000` extends the two existing owners in place. Within
+one transaction it locks the legs, definitions, configurations and bindings,
+copies the role, format and effective job of each configuration and checks
+the result by tenant. It keeps IDs, timestamps, both endpoints, local statuses
+and network links. A replay skips initialized rows, including a job that
+was absent at the time of sharing. Private bindings keep inheriting their
+leg's defaults until a snapshot is taken. Detachment copies the snapshot
+and links to the same connections.
+
+The configuration's original definition is optional. Deleting it clears
+the reference. Composite keys check the tenant, local leg and interface,
+the role and both deployments. The role on the binding is derived by a
+trigger. A configuration with users cannot be deleted. The last usage
+can go without deleting the configuration. The result and execution
+location start unknown. A runner can be a deployment in the tenant or a
+free-text designation. Neither a relay nor a scheduler implies execution.
+The duplicate check uses the effective format and job, result, runner and
+both addresses alongside the existing path and connection checks.
+
+Cloud and on-premise use the same schema. The insert trigger accepts the
+previous simple configuration shape. Public commands retain their existing
+fields and definition checks. Full tenant transfers carry the new columns.
+For a rollback, verify the previous readers and writers against the stored
+shapes before switching binaries. After an independent treatment has been
+recorded, pause affected writes, back up the current state and correct in
+place. Restoring an earlier backup requires reconciling later changes.
+The migration has no automatic downgrade.
 
 ### Business References
 A record's reference (`T-12`, `BL-4`, `SUP-3`) is a number per tenant, allocated in `item_sequences` (one row per tenant and type, `INSERT … ON CONFLICT … DO UPDATE … RETURNING`); the check `item_sequences_entity_type_check` lists the types, and a migration that adds one copies the list from the database. The prefix is never stored: the screens, the API and the search index (`ref_prefix`, `ref_number`, and the reference at weight A of the vector) add it.

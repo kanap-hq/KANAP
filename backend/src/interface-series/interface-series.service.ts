@@ -1,3 +1,4 @@
+import { assertLegacyTreatments } from '../interfaces/interface-legacy-route';
 import { duplicateAfter, duplicatePath, readDuplicateState } from '../interface-bindings/interface-duplicates';
 import { createHash, randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
@@ -460,6 +461,7 @@ export class InterfaceSeriesService {
          FROM interfaces i WHERE i.tenant_id = $1 AND i.id = $2`, [tenantId, command.interface_id],
     );
     if (!model) throw interfaceNotFound();
+    await assertLegacyTreatments(mg, tenantId, [model.id]);
     const keptType = model.route === 'via_middleware' ? (command.side === 'targets' ? 'extract' : 'load') : 'direct';
     const keptLeg = (await readEffectiveLegs(mg, tenantId, [model.id])).find((leg) => leg.leg_type === keptType);
     const ids = uniq(command.rows.flatMap((row) => row.instances.flatMap((flow) => flow.bindings.map((binding) => binding.model_binding_id))));

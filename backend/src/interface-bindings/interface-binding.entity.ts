@@ -8,6 +8,7 @@ import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 @Index(['tenant_id', 'interface_leg_id', 'interface_id'])
 @Index(['tenant_id', 'shared_leg_id', 'interface_leg_id'])
 @Index(['tenant_id', 'interface_instance_id', 'interface_id', 'environment'])
+@Index(['tenant_id', 'job_runner_instance_id'])
 @Index(['tenant_id', 'source_instance_id'])
 @Index(['tenant_id', 'target_instance_id'])
 @Index(['tenant_id', 'integration_tool_application_id'])
@@ -54,6 +55,18 @@ export class InterfaceBinding {
 
   @Column('text', { nullable: true })
   trigger_details!: string | null;
+
+  @Column('text', { nullable: true })
+  result_name!: string | null;
+
+  @Column('uuid', { nullable: true })
+  job_runner_instance_id!: string | null;
+
+  @Column('text', { nullable: true })
+  job_runner_label!: string | null;
+
+  @Column('text', { nullable: true })
+  produced_format!: string | null;
 
   @Column('text', { nullable: true })
   env_job_name!: string | null;

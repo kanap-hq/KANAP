@@ -63,7 +63,8 @@ export function privateLegDesignation(reference: string, side: 'source' | 'targe
 function inventoryItem(line: MiddlewareLegLine, references: Map<string, string | null>): AiEntitySummaryDto {
   const legType = line.side === 'source' ? 'extract' : 'load';
   const reference = cutText(line.interface?.interface_reference ?? null, REFERENCE_CUT).text;
-  const label = cutText(line.kind === 'definition' ? line.shared_leg_name ?? '' : line.interface?.name ?? '');
+  const label = cutText(line.kind === 'definition' ? line.shared_leg_name ?? ''
+    : line.kind === 'configuration' ? line.business_application?.name ?? '' : line.interface?.name ?? '');
   const business = cutText(line.business_application?.name ?? null);
   const cut = [...(label.cut ? ['label'] : []), ...(business.cut ? ['business_application'] : [])];
   return {
@@ -86,7 +87,7 @@ function inventoryItem(line: MiddlewareLegLine, references: Map<string, string |
       interface_instance_count: line.interface_instance_count,
       usage_count: line.usage_count,
       flow_count: line.flow_count,
-      ...(line.kind === 'definition' ? { configuration_count: line.configurations.length } : {}),
+      ...(line.kind !== 'private_leg' || line.configurations.length ? { configuration_count: line.configurations.length } : {}),
       ...(cut.length ? { names_cut: `${cut.join(' and ')} cut to their first ${AI_TEXT_CUT} characters: the full name is on the screen.` } : {}),
     },
   };
