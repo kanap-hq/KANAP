@@ -289,8 +289,8 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
          JOIN interface_shared_legs d ON d.tenant_id = c.tenant_id AND d.id = c.shared_leg_id WHERE c.tenant_id = $1 AND c.id = $2`, [tenantId, base.config_id]) : [];
     // detach: the bindings that leave their configuration (the one named, or every shared one of the leg) and their configurations, as stored.
     const detaching = base.action === 'detach_binding' || base.action === 'detach_leg';
-    const leaving: Array<{ id: string; instance: string; config: string }> = detaching ? await manager.query(
-      `SELECT id::text AS id, interface_instance_id::text AS instance, shared_config_id::text AS config FROM interface_bindings
+    const leaving: Array<{ id: string; instance: string; config: string; status: string | null }> = detaching ? await manager.query(
+      `SELECT id::text AS id, interface_instance_id::text AS instance, shared_config_id::text AS config, status FROM interface_bindings
         WHERE tenant_id = $1 AND shared_config_id IS NOT NULL AND ${base.action === 'detach_binding' ? 'id' : 'interface_leg_id'} = $2 ORDER BY id`,
       [tenantId, base.action === 'detach_binding' ? base.binding_id : base.leg_id]) : [];
     const configs = new Map<string, Record<string, string | null>>((leaving.length ? await manager.query(
@@ -355,7 +355,7 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
    * left without usage (kept). Bindings by the tab's order of their instances.
    */
   private async detachFacts(context: AiExecutionContextWithManager, base: Base, read: {
-    legs: Awaited<ReturnType<typeof readEffectiveLegs>>; titles: Awaited<ReturnType<typeof readInterfaceInstanceTitles>>; leaving: Array<{ instance: string; config: string }>;
+    legs: Awaited<ReturnType<typeof readEffectiveLegs>>; titles: Awaited<ReturnType<typeof readInterfaceInstanceTitles>>; leaving: Array<{ instance: string; config: string; status: string | null }>;
     configs: Map<string, Record<string, string | null>>; ends: Map<string, ResolvedDeployment>; value: (field: string, code: string | null) => Value; rights: Rights;
   }): Promise<Partial<Facts>> {
     const { manager, tenantId } = context;
@@ -373,10 +373,10 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
     const leaving = [...read.leaving].sort((a, b) => order.indexOf(a.instance) - order.indexOf(b.instance)).map((row) => {
       const config = configs.get(row.config);
       return { instance: title(row.instance), source: config ? ends.get(config.source!) ?? null : null, target: config ? ends.get(config.target!) ?? null : null,
-        status: config ? value('status', config.status) : null, links: named(links.filter((link) => link.config === row.config).map((link) => link.label)) };
+        status: value('status', row.status), links: named(links.filter((link) => link.config === row.config).map((link) => link.label)) };
     });
     const leg = legs.find((row) => row.id === base.leg_id);
-    const held: Record<string, unknown> | undefined = base.action === 'detach_binding' ? configs.get(read.leaving[0]?.config ?? '') : leg as unknown as Record<string, unknown> | undefined;
+    const held: Record<string, unknown> | undefined = base.action === 'detach_binding' ? { ...configs.get(read.leaving[0]?.config ?? ''), status: read.leaving[0]?.status } : leg as unknown as Record<string, unknown> | undefined;
     const fields: readonly string[] = base.action === 'detach_binding' ? CONFIGURATION_VALUES : LEG_PROPERTIES;
     const [definition] = leg?.shared_leg_id ? await manager.query(
       `SELECT d.name, m.name AS middleware, (SELECT count(*)::int FROM interface_legs o WHERE o.tenant_id = d.tenant_id AND o.shared_leg_id = d.id AND o.id <> $3) AS others

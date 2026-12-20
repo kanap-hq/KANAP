@@ -96,7 +96,7 @@ const [titles] = assembleInterfaceExchanges({
 });
 assert.equal(titles.instances.find((p) => p.id === parent.id)!.flow_number, 2);
 const [broken] = assembleInterfaceExchanges({ ...rows, bindings: [
-  { ...extraction, shared_config_id: 'lost', configuration_key: 'shared:lost', provenance: 'shared', status: null },
+  { ...extraction, shared_config_id: 'lost', anomalies: ['missing_shared_config'], configuration_key: 'shared:lost', provenance: 'shared', status: null },
   { ...loads[0], interface_instance_id: 'unknown' },
 ] });
 assert.deepEqual(broken.anomalies, [{ code: 'missing_shared_config', id: 'a' }, { code: 'missing_instance', id: 'l1' }]);

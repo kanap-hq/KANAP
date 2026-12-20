@@ -233,6 +233,7 @@ export type InventoryInterface = { id: string; interface_reference: string | nul
 /** A deployment of the inventory, with the name and the `APP-n` of its application. */
 export type InventoryDeployment = DeploymentDesignation & { application_name: string; application_reference: string | null };
 export type InventoryUsage = {
+  status: string | null;
   interface_binding_id: string;
   interface: InventoryInterface;
   interface_instance_id: string;
@@ -245,7 +246,6 @@ export type InventoryCell = InventoryUsage & {
   scope: 'private';
   source_deployment: InventoryDeployment | null;
   target_deployment: InventoryDeployment | null;
-  status: string | null;
 };
 export type InventoryConfiguration = Counts & {
   id: string;
@@ -497,7 +497,6 @@ export async function readMiddlewareLegInventory(
     [tenantId, definitionIds, usedConfigs],
   ) : [];
   const configs = allConfigs.filter((config) => definitionIds.includes(config.shared_leg_id));
-  const statusOf = new Map(allConfigs.map((config) => [config.id, config.status]));
   const interfaceIds = [...new Set(legs.map((row) => row.interface_id))];
   const interfaces: Array<{ id: string; interface_reference: string | null; name: string }> = interfaceIds.length ? await mg.query(
     'SELECT i.id, i.interface_reference, i.name FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[]) ORDER BY lower(i.name), i.id',
@@ -525,7 +524,7 @@ export async function readMiddlewareLegInventory(
       interface_leg_id: row.interface_leg_id, interface_id: intf.id, interface_reference: intf.interface_reference, interface_name: intf.name,
       interface_instance_id: row.interface_instance_id, interface_instance_name: path?.name ?? null, environment: row.environment,
       source_instance_id: row.source_instance_id, target_instance_id: row.target_instance_id,
-      status: row.shared_config_id ? statusOf.get(row.shared_config_id) ?? null : row.status },
+      status: row.status },
     keys: [intf.at, Number(row.environment_rank), path?.name != null ? Number(path.name_rank) : 0, Number(row.position)] };
   }));
   const designations = await readDeploymentDesignations(mg, tenantId,
@@ -546,10 +545,10 @@ export async function readMiddlewareLegInventory(
     interface_binding_id: row.id,
     interface: { id: row.interface_id, interface_reference: row.interface_reference, name: row.interface_name },
     interface_instance_id: row.interface_instance_id, interface_instance_name: row.interface_instance_name,
-    environment: row.environment,
+    environment: row.environment, status: row.status,
   });
   const cell = (row: (typeof usages)[number]): InventoryCell => ({
-    ...usage(row), scope: 'private', status: row.status,
+    ...usage(row), scope: 'private',
     source_deployment: deployment(row.source_instance_id), target_deployment: deployment(row.target_instance_id),
   });
 

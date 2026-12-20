@@ -84,7 +84,7 @@ function instanceTitles(parents: Parent[], byParent: Map<string, EffectiveBindin
   return titles;
 }
 
-// An absent value must never reach the historical creation default of "active".
+// Missing or blank values have no lifecycle.
 function effectiveStatus(status: string | null) {
   return status?.trim() ? normalizeBindingLifecycle(status) : null;
 }
@@ -172,11 +172,9 @@ export function assembleInterfaceExchanges(rows: ExchangeRows) {
       const status = effectiveStatus(binding.status);
       const issues = new Set(binding.anomalies);
       if (!leg) issues.add('missing_leg');
-      // Configurations have a NOT NULL status. A null *effective* value means the owner was not found.
-      const missingOwner = binding.shared_config_id !== null && binding.status === null;
-      if (missingOwner) issues.add('missing_shared_config');
-      else if (!status) issues.add('missing_status');
-      else if (!rows.lifecycle_codes.has(status)) issues.add('unknown_status');
+      const missingOwner = issues.has('missing_shared_config');
+      if (!status && !missingOwner) issues.add('missing_status');
+      else if (status && !rows.lifecycle_codes.has(status)) issues.add('unknown_status');
       for (const code of issues) anomalies.push({ code, id: binding.id });
       return {
         ...binding, anomalies: [...issues], effective_status: status,
@@ -203,9 +201,10 @@ export function assembleInterfaceExchanges(rows: ExchangeRows) {
       const applicable = mappingRulesApplying(mapping.rules, {
         interface_id: intf.id, leg_ids: [...byLeg.keys()].filter((id) => legById.has(id)),
       }, parent.environment);
+      const computed = computedLifecycle(own.map((u) => u.status), rows.lifecycle_codes);
       return {
         ...parent, ...titles.get(parent.id), ...facts, ...scope,
-        legacy_lifecycle: lifecycle, computed_lifecycle: computedLifecycle(own.map((u) => u.status), rows.lifecycle_codes),
+        legacy_lifecycle: lifecycle, computed_lifecycle: computed, lifecycle_differs: lifecycle !== computed,
         usages: own, usages_by_leg: byLeg, mapping_rule_ids: applicable.map((rule) => rule.id),
         used_environments: ENVIRONMENTS.filter((env) => used.has(env)),
         cross_environment: anyTrue(own.map((u) => u.cross_environment)),

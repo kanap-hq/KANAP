@@ -195,7 +195,7 @@ export async function readSharedLegUsages(mg: EntityManager, reader: InterfaceUs
   return {
     items: [
       ...line.configurations.flatMap((configuration) => configuration.usages.map((usage) => ({
-        ...usage, scope: configuration.scope, shared_config_id: configuration.id, status: configuration.status,
+        ...usage, scope: configuration.scope, shared_config_id: configuration.id,
         source_deployment: configuration.source_deployment, target_deployment: configuration.target_deployment,
       }))),
       ...line.private_cells.map((cell) => ({ ...cell, shared_config_id: null })),

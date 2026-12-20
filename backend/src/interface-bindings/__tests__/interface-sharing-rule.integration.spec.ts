@@ -238,8 +238,9 @@ async function testPublicPatchGuards() {
     assert.deepEqual(await binding(), stored, 'nothing written');
     const kept = await bindings.update(w.first, { status: 'proposed', env_notes: null, source_endpoint: ' ', integration_tool_application_id: null }, w.tenantId, null, opts);
     assert.equal(kept.id, w.first);
+    assert.deepEqual(await binding(), stored, 'a no-op keeps the original modification date');
     const [after] = await binding();
-    assert.deepEqual([after.shared_config_id, after.status, after.env_notes, after.source_endpoint], [w.shared, null, null, null], 'a PATCH without change goes on');
+    assert.deepEqual([after.shared_config_id, after.status, after.env_notes, after.source_endpoint], [w.shared, 'proposed', null, null], 'a PATCH without change goes on');
     await bindings.update(w.last, { env_notes: 'Changed', status: 'active' }, w.tenantId, null, opts);
     const [own] = await runner.query('SELECT env_notes, status FROM interface_bindings WHERE tenant_id = $1 AND id = $2', [w.tenantId, w.last]);
     assert.deepEqual([own.env_notes, own.status], ['Changed', 'active'], 'a private binding is written as before');

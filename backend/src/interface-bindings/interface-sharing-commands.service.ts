@@ -15,7 +15,7 @@ import { readEffectiveLegs, type EffectiveLeg } from '../interfaces/interface-us
 import type { InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 import { readRuleWorld } from './binding-rule';
 import { followConnectionRiskModes } from './connection-link-effects';
-import { normalizeBindingText } from './interface-bindings.service';
+import { legacySharedStatus, normalizeBindingStatus, normalizeBindingText } from './interface-bindings.service';
 import { interfaceInstanceRestrictionSql } from './interface-instance-companies';
 import {
   assertInterfaceWriter, bindingNotFound, bindingValues, instanceNotFound, interfaceNotFound, invalid,
@@ -151,7 +151,7 @@ export type InterfaceSharingChangePreview = {
 };
 /** The objects written, by their stored ids. */
 export type InterfaceSharingResult = Pick<InterfaceSharingChangePreview, 'creates' | 'updates' | 'removes'>;
-export type InterfaceSharingCommandOptions = { manager: EntityManager };
+export type InterfaceSharingCommandOptions = { manager: EntityManager; localStatuses?: boolean };
 export type InterfaceSharingApplyOptions = InterfaceSharingCommandOptions & { fingerprint?: string | null; audit?: AuditSourceOptions };
 
 const legNotFound = () => notFound('INTERFACE_LEG_NOT_FOUND', 'Interface leg not found');
@@ -221,8 +221,8 @@ const legProps = (row: Partial<Record<LegProperty, string | null>>) =>
 const legSnapshot = (leg: LegValues & Pick<EffectiveLeg, 'leg_type' | 'order_index'>) => ({
   id: leg.id, leg_type: leg.leg_type, order_index: leg.order_index, shared_leg_id: leg.shared_leg_id, ...legProps(leg),
 });
-/** A stored column of a binding's value: empty when the binding is shared. */
-const storedValue = (field: string) => ((CONFIGURATION_VALUES as readonly string[]).includes(field) ? `CASE WHEN x.shared_config_id IS NULL THEN x.${field} END` : `x.${field}`);
+/** A stored column of a binding's value: only status stays local when shared. */
+const storedValue = (field: string) => (field !== 'status' && (CONFIGURATION_VALUES as readonly string[]).includes(field) ? `CASE WHEN x.shared_config_id IS NULL THEN x.${field} END` : `x.${field}`);
 /** A blocker of rule I3 named by its binding and side only: the command reaches flows the author did not open. */
 const ruleBlocker = ({ code, message, params }: InterfaceChangeBlocker): InterfaceChangeBlocker => (code === 'INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE'
   ? blocker(code, 'A deployment of this binding serves none of the companies of its flow.', { binding: params.binding, side: params.side }) : { code, message, params });
@@ -233,7 +233,7 @@ export class InterfaceSharingCommandsService {
 
   /** The effect of `command` on the state under its locks, without any write. */
   async preview(command: unknown, actor: InterfaceUsageReader, opts: InterfaceSharingCommandOptions): Promise<InterfaceSharingChangePreview> {
-    return (await this.run(command, actor, opts.manager)).preview;
+    return (await this.run(command, actor, opts.manager, opts.localStatuses)).preview;
   }
 
   /**
@@ -244,7 +244,7 @@ export class InterfaceSharingCommandsService {
    */
   async apply(command: unknown, actor: InterfaceUsageReader, opts: InterfaceSharingApplyOptions): Promise<InterfaceSharingResult> {
     const mg = opts.manager;
-    const { tenantId, plan, preview, state } = await this.run(command, actor, mg);
+    const { tenantId, plan, preview, state } = await this.run(command, actor, mg, opts.localStatuses);
     if (opts.fingerprint && opts.fingerprint !== preview.fingerprint) {
       throw new ConflictException({ code: 'INTERFACE_CHANGE_PREVIEW_CHANGED', message: 'The shared resources changed since the preview. Check it again.', preview });
     }
@@ -257,7 +257,7 @@ export class InterfaceSharingCommandsService {
     return { creates: preview.creates.map(stored), updates: preview.updates, removes: preview.removes };
   }
 
-  private async run(raw: unknown, actor: InterfaceUsageReader, mg: EntityManager) {
+  private async run(raw: unknown, actor: InterfaceUsageReader, mg: EntityManager, localStatuses = false) {
     await assertInterfaceWriter(mg, actor);
     const command = normalizeInterfaceSharingCommand(raw);
     // Deleting a shared resource needs the administrator level, checked before any state is read; a link is removed as on its route.
@@ -266,7 +266,7 @@ export class InterfaceSharingCommandsService {
     const target = await this.target(mg, tenantId, command);
     const settings = await this.itOpsSettings.getSettingsForWrite(tenantId, mg);
     const state = await this.lockAndRead(mg, tenantId, target);
-    const plan = await this.plan(mg, tenantId, command, target.interfaceId, state, settings);
+    const plan = await this.plan(mg, tenantId, command, target.interfaceId, state, settings, localStatuses);
 
     const touchedIds = new Set([...plan.bindings.flatMap(({ before }) => (before ? [before.id] : [])), ...plan.links.removed.map((link) => link.id)]);
     const access = plan.losses.length ? await readCrossReadAccess(mg, actor) : null;
@@ -307,9 +307,11 @@ export class InterfaceSharingCommandsService {
       blockers: plan.blockers,
       requires_confirmation: plan.confirm,
       fingerprint: interfaceChangeFingerprint({
-        tenant_id: tenantId, user_id: actor.userId, operation: stable(command.operation === 'promote_binding'
-          ? { command, binding: plan.bindings[0]?.before, links: plan.links.moved.map(({ before }) => before) }
-          : command),
+        tenant_id: tenantId, user_id: actor.userId, operation: stable({
+          command, localStatuses, statuses: plan.bindings.map(({ before, after }) => [before?.id, before?.status, after.status]),
+          ...(command.operation === 'promote_binding'
+            ? { binding: plan.bindings[0]?.before, links: plan.links.moved.map(({ before }) => before) } : {}),
+        }),
         usages: [
           ...plan.legs.map(({ before }) => before),
           ...state.legs.filter((leg) => leg.shared_leg_id && plan.scope.definitions.includes(leg.shared_leg_id)),
@@ -473,7 +475,7 @@ export class InterfaceSharingCommandsService {
   }
 
   private async plan(
-    mg: EntityManager, tenantId: string, command: InterfaceSharingCommand, start: string | null, state: State, settings: ItOpsSettings,
+    mg: EntityManager, tenantId: string, command: InterfaceSharingCommand, start: string | null, state: State, settings: ItOpsSettings, localStatuses: boolean,
   ): Promise<Plan> {
     const plan = emptyPlan();
     const deployment = (id: string): PathDeployment => state.deployments.get(id) ?? { id, application_id: null, environment: null };
@@ -510,13 +512,14 @@ export class InterfaceSharingCommandsService {
     const detach = (row: BindingRow) => {
       // A reference that appeared or changed since it was read before the locks is not locked.
       const config = state.configurations.get(row.shared_config_id!) ?? (() => { throw retry(); })();
-      plan.bindings.push({ before: { ...row, ...valuesOf(config) }, after: { ...row, ...valuesOf(config), shared_config_id: null, shared_leg_id: null } });
+      const before = { ...row, ...valuesOf(config), status: row.status };
+      plan.bindings.push({ before, after: { ...before, shared_config_id: null, shared_leg_id: null } });
       plan.links.created.push(...linksOf('shared_config_id', config.id).map((link) => ({
         id: fresh(`new:${link.id}:${row.id}`), connection_id: link.connection_id, interface_binding_id: row.id, shared_config_id: null, notes: link.notes,
       })));
     };
     const shared = (row: BindingRow, config: ConfigRow): BindingRow => ({
-      ...row, ...valuesOf(config), shared_config_id: config.id, shared_leg_id: config.shared_leg_id,
+      ...row, ...valuesOf(config), status: row.status, shared_config_id: config.id, shared_leg_id: config.shared_leg_id,
       source_instance_id: config.source_instance_id, target_instance_id: config.target_instance_id,
     });
     const promote = (row: BindingRow, definition: DefinitionRow) => {
@@ -633,8 +636,13 @@ export class InterfaceSharingCommandsService {
         if (row?.shared_config_id) return { ...plan, blockers: [blocker('INTERFACE_SHARING_BINDING_SHARED', 'This binding already uses a shared configuration. Make it independent first.')] };
         if (!leg.shared_leg_id) return { ...plan, blockers: [blocker('INTERFACE_SHARING_LEG_PRIVATE', 'This step must use the shared leg of this configuration first.')] };
         const privateLinks = row ? linksOf('interface_binding_id', row.id) : [];
+        // A legacy replacement explicitly previews adoption of the configuration status.
+        // In the local contract, attachment keeps the usage's own value.
+        const status = localStatuses
+          ? (row ? row.status as string : normalizeBindingStatus('active', settings))
+          : legacySharedStatus(config.status, settings, row?.status);
         const check = checkCellConfiguration({
-          definition: sharingDefinitionOf(leg), configuration: sharing(config),
+          definition: sharingDefinitionOf(leg), configuration: { ...sharing(config), status },
           cell: row ? { ...valuesOf(row as Values), connection_ids: privateLinks.map((link) => link.connection_id) } : null,
         });
         plan.blockers.push(...check.refusals.map(sharingBlocker));
@@ -642,7 +650,7 @@ export class InterfaceSharingCommandsService {
           id: fresh('new'), interface_id: owner.id, interface_instance_id: instance.id, environment: instance.environment, interface_leg_id: leg.id,
           source_instance_id: config.source_instance_id, target_instance_id: config.target_instance_id, shared_config_id: null, updated_at: new Date(0),
         };
-        const after = shared(base, config);
+        const after = shared({ ...base, status }, config);
         plan.bindings.push({ before: row, after });
         plan.links.removed.push(...privateLinks);
         // The path of the instance after the attachment: only what the command adds is refused.
@@ -754,8 +762,12 @@ export class InterfaceSharingCommandsService {
         plan.configChange = [before, after];
         plan.blockers.push(...checkCellConfiguration({ definition, configuration: sharing(after), cell: null }).refusals.map(sharingBlocker));
         const users = state.bindings.filter((row) => row.shared_config_id === before.id);
+        // Only a legacy, explicitly confirmed change of a common status may update a whole group.
+        const bulk = fields.includes('status');
+        if (bulk && (localStatuses || users.some((row) => row.status !== before.status))) throw invalid('status');
         for (const row of users) {
-          plan.bindings.push({ before: { ...row, ...valuesOf(before) }, after: { ...row, ...valuesOf(after), source_instance_id: after.source_instance_id, target_instance_id: after.target_instance_id } });
+          plan.bindings.push({ before: { ...row, ...valuesOf(before), status: row.status },
+            after: shared({ ...row, status: bulk ? after.status : row.status }, after) });
           plan.differences.push(...fields.map((field) => ({ table: 'interface_bindings' as const, id: row.id, field, before: before[field] ?? null, after: after[field] ?? null })));
         }
         plan.confirm = users.length > 0;
@@ -902,7 +914,7 @@ export class InterfaceSharingCommandsService {
     // The history shows the values of each binding as the screens do.
     const shown = new Map(plan.bindings.map(({ after }) => [after.id, valuesOf(after as Values)]));
     if (created.length) {
-      // A shared binding stores no value: its status is null explicitly (the column has a default).
+      // The technical columns are empty on the binding. Its status is local.
       const rows: BindingRow[] = await mg.query(
         `INSERT INTO interface_bindings (tenant_id, id, interface_id, interface_instance_id, environment, interface_leg_id, ${fields.join(', ')})
          SELECT $1, x.id, x.interface_id, x.interface_instance_id, x.environment, x.interface_leg_id, ${fields.map(storedValue).join(', ')}

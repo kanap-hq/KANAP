@@ -12,7 +12,7 @@ export type UsageRecordType = 'applications' | 'assets' | 'interfaces' | 'connec
 
 /** A predicate on `t` (the record table) or on a table joined to it; `$1` = tenant id, `$2` = the value. */
 type UsagePredicate =
-  | { kind: 'scalar'; table: string; column: string; recordId?: string }
+  | { kind: 'scalar'; table: string; column: string; recordId?: string; condition?: string }
   | { kind: 'array'; table: string; column: string; recordId?: string }
   | { kind: 'jsonb_type' }
   | { kind: 'jsonb_subnet' }
@@ -52,7 +52,11 @@ export const CATALOG_USAGE: Record<string, UsageSource[]> = {
     connections('lifecycle'),
     { record: 'app_instances', table: 'app_instances', predicates: [{ kind: 'scalar', table: 'app_instances', column: 'lifecycle' }] },
     { record: 'interface_bindings', table: 'interface_bindings', predicates: [{ kind: 'scalar', table: 'interface_bindings', column: 'status' }] },
-    sharedConfigs('status'),
+    // Keep a legacy default protected if no usage already counts that code.
+    { record: 'interface_bindings', table: 'interface_shared_configs', predicates: [
+      { kind: 'scalar', table: 'interface_shared_configs', column: 'status',
+        condition: 'NOT EXISTS (SELECT 1 FROM interface_bindings b WHERE b.tenant_id = t.tenant_id AND b.shared_config_id = t.id AND b.status = t.status)' },
+    ] },
   ],
   dataClasses: [applications('data_class'), interfaces('data_class'), connections('data_class')],
   businessCriticalityLevels: [applications('criticality'), interfaces('criticality'), connections('criticality')],
@@ -100,7 +104,7 @@ function predicateSql(predicate: UsagePredicate, head: string): string {
   switch (predicate.kind) {
     case 'scalar':
       return predicate.table === head
-        ? `t.${predicate.column} = $2`
+        ? `t.${predicate.column} = $2${predicate.condition ? ' AND ' + predicate.condition : ''}`
         : `EXISTS (SELECT 1 FROM ${predicate.table} r WHERE r.tenant_id = $1 AND r.${predicate.recordId} = t.id AND r.${predicate.column} = $2)`;
     case 'array':
       return predicate.table === head
@@ -131,7 +135,7 @@ export function usedCodesSql(source: UsageSource): string {
     switch (predicate.kind) {
       case 'scalar':
         return predicate.table === source.table
-          ? `SELECT t.${predicate.column} AS code FROM ${source.table} t WHERE t.tenant_id = $1`
+          ? `SELECT t.${predicate.column} AS code FROM ${source.table} t WHERE t.tenant_id = $1${predicate.condition ? ' AND ' + predicate.condition : ''}`
           : `SELECT r.${predicate.column} AS code ${join(predicate)}`;
       case 'array':
         return predicate.table === source.table

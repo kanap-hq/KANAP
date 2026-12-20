@@ -141,7 +141,7 @@ export async function copyVersionSharing(
     }
     copy.shared_leg_id = definition.id;
     copy.shared_config_id = configuration.id;
-    copy.status = null;
+    // Like a private copy, the new usage starts proposed.
     copy.integration_tool_application_id = null;
   }
 

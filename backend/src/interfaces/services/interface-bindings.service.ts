@@ -357,8 +357,6 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
     [tenantId, ids(bindings.map((b) => b.id)), ids(bindings.map((b) => b.shared_config_id))]) : [];
     const usages = linkUsagesOf(links, bindings).filter((usage) => usage.binding);
     const used = usages.map(({ binding }) => binding!);
-    const configs = await byId('SELECT sc.id, sc.status FROM interface_shared_configs sc WHERE sc.tenant_id = $1 AND sc.id = ANY($2::uuid[])',
-      used.map((b) => b.shared_config_id));
     const legs = await byId('SELECT l.id, l.leg_type, l.order_index FROM interface_legs l WHERE l.tenant_id = $1 AND l.id = ANY($2::uuid[])',
       used.map((b) => b.interface_leg_id));
     const connections = await byId(`SELECT c.id, c.connection_reference, c.name, c.topology, c.lifecycle, c.criticality, c.data_class, c.contains_pii,
@@ -384,7 +382,7 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
         link_id: link.id, binding_id: b.id, owner, shared_config_id, notes: link.notes, interface_instance_id: b.interface_instance_id,
         interface_instance_name: p?.name ?? null, environment: b.environment,
         source_environment: deployments.get(b.source_instance_id)?.environment ?? null, target_environment: deployments.get(b.target_instance_id)?.environment ?? null,
-        binding_status: b.shared_config_id == null ? b.status : configs.get(b.shared_config_id)?.status ?? null, leg_type: leg.leg_type,
+        binding_status: b.status, leg_type: leg.leg_type,
         connection_id: c.id, connection_reference: c.connection_reference, connection_name: c.name, topology: c.topology, lifecycle: c.lifecycle,
         criticality: c.criticality, data_class: c.data_class, contains_pii: c.contains_pii, risk_mode: c.risk_mode,
         source_asset_id: c.source_asset_id, destination_asset_id: c.destination_asset_id,
