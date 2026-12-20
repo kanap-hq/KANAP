@@ -4,6 +4,7 @@ import 'reflect-metadata';
 import { ForbiddenException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { QueryRunner } from 'typeorm';
+import { initializeInterfaceRoutes } from '../../common/interface-route-backfill';
 import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { readConnectionLinkUsages } from '../../interface-connection-links/connection-link-usages';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
@@ -96,7 +97,7 @@ async function compare(runner: QueryRunner, tenantId: string, flows: Flow[]) {
   assert.equal(flows.flatMap((f) => f.legs).length, old.legs.length);
   for (const leg of old.legs) {
     const current = flows.find((f) => f.id === leg.interface_id)!.legs.find((l) => l.id === leg.id)!;
-    const { source_application_id, target_application_id, ...original } = current;
+    const { source_application_id, target_application_id, flow_label, ...original } = current;
     assert.deepEqual(original, leg);
   }
   for (const binding of old.bindings) {
@@ -207,6 +208,14 @@ async function history(runner: QueryRunner) {
         && u.target_endpoint === addresses.target_endpoint && u.effective_job_name === 'Common' && u.data_format === 'csv'));
     } else assert.deepEqual(at(n).instances.map((p) => p.auto_name).sort(), ['Extract', 'Second job']);
   }
+  for (const n of ids.keys()) {
+    const f = at(n);
+    const documented = [3, 8, 11].includes(n);
+    assert.deepEqual(f.deliveries[0].step_leg_ids, documented ? [f.legs[1].id] : []);
+  }
+  const countsAfter = await initializeInterfaceRoutes(runner.manager, tenantId, [...ids.values()]);
+  assert.deepEqual([countsAfter.routes, countsAfter.pairs], [11, 10]);
+  assert.deepEqual(await read(runner, who, [...ids.values()]), flows, 'the persisted projection preserves the complete read');
   console.log('Historical cases (interfaces, legs, parents, usages, owners, links):', counts);
 }
 

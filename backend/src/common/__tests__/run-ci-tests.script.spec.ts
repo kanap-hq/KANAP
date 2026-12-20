@@ -93,6 +93,7 @@ function testThrowawayOnly() {
     'src/common/__tests__/startup-migrations-lock-session.spec.ts',
     'src/migrations/__tests__/interface-instances-links.integration.spec.ts',
     'src/migrations/__tests__/interface-instances-migration.integration.spec.ts',
+    'src/migrations/__tests__/interface-leg-routes.integration.spec.ts',
   ];
   for (const file of expectedMarked) {
     assert.equal(runner.throwawayOnly(file), true, `marked: ${file}`);

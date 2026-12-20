@@ -7,6 +7,8 @@ import { readMiddleware } from '../interface-middleware';
 import { readEffectiveBindings, readEffectiveLegs, readInterfaceUsage, type EffectiveBinding } from '../interface-usage-read';
 import { InterfaceEntity } from '../interface.entity';
 import { InterfaceLeg } from '../interface-leg.entity';
+import { initializeInterfaceRoutes } from '../../common/interface-route-backfill';
+import { assertSimpleRoutes } from '../interface-legacy-route';
 import { InterfaceMiddlewareApplication } from '../interface-middleware-application.entity';
 import { InterfaceOwner } from '../interface-owner.entity';
 import { InterfaceCompany } from '../interface-company.entity';
@@ -400,6 +402,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
     await this.readAssignedReference(saved, repo.manager);
     await this.syncMiddlewareApplications(saved, body.middleware_application_ids as string[] | undefined, opts?.manager);
     await this.createDefaultLegs(saved, tenantId, opts?.manager);
+    await initializeInterfaceRoutes(repo.manager, tenantId, [saved.id]);
     await this.interfaceMappings.ensureDefaultSetForInterface(saved.id, saved.tenant_id, userId, {
       manager: opts?.manager,
       audit: false,
@@ -447,6 +450,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
       where: { tenant_id: tenantId, id: interfaceDbId }, lock: { mode: 'pessimistic_write' },
     });
     if (!existing) throw new NotFoundException('Interface not found');
+    if (routing) await assertSimpleRoutes(mg, tenantId, [interfaceDbId]);
     if (routing && await InterfaceRouteChangeService.needsPreview(mg, tenantId, existing, body)) {
       throw applicationConflict('INTERFACE_ROUTE_CHANGE_PREVIEW_REQUIRED', 'Preview this route change before applying it.');
     }
@@ -540,6 +544,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
     }
 
     const saved = await repo.save(existing);
+    if (before.integration_route_type !== saved.integration_route_type) await initializeInterfaceRoutes(mg, tenantId, [saved.id]);
     if (middlewareChanged) await touchUpdatedAt(repo.manager, 'interfaces', saved.id);
     const titleFieldsChanged = before.name !== saved.name
       || before.interface_reference !== saved.interface_reference
@@ -758,6 +763,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
 
     const where = { tenant_id: tenantId, interface_id: sourceId };
     const legs = await readEffectiveLegs(mg, tenantId, [sourceId]);
+    await assertSimpleRoutes(mg, tenantId, [sourceId]);
     const owners = await mg.getRepository(InterfaceOwner).find({ where });
     // Rule I2: the copy keeps the links of the restriction that are in rule.
     let companies: string[];
@@ -840,6 +846,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
         job_name: leg.job_name,
         order_index: leg.order_index,
       })));
+      await initializeInterfaceRoutes(mg, tenantId, [savedInterface.id]);
     }
 
     await this.interfaceMappings.cloneInterfaceMappings(sourceId, savedInterface.id, tenantId, userId, {

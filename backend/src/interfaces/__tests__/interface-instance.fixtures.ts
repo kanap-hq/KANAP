@@ -34,7 +34,7 @@ export function services(mg: EntityManager) {
     management: new InterfaceBindingsManagementService(intfs, legs, middleware, applications, bindings, settings, audit),
     bindings: new InterfaceBindingsService(bindings, intfs, legs, middleware, mg.getRepository(AppInstance), applications, audit, settings),
     crud: new InterfacesCrudService(intfs, legs, middleware, applications, bindings, settings, audit,
-      { copyInterfaceSpecification: async () => {}, deleteForEntity: async () => {} } as any, mappings, {} as any),
+      { provisionForInterface: async () => {}, copyInterfaceSpecification: async () => {}, deleteForEntity: async () => {} } as any, mappings, {} as any),
   };
 }
 

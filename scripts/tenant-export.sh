@@ -216,10 +216,12 @@ TENANT_TABLES=(
   interface_companies
   interface_connection_links
   interface_data_residency
+  interface_delivery_steps
   interface_dependencies
   interface_instance_companies
   interface_instances
   interface_key_identifiers
+  interface_leg_contributions
   interface_legs
   interface_links
   interface_mapping_groups

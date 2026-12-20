@@ -17,6 +17,8 @@ import { ItOpsSettingsService, type ItOpsSettings } from '../it-ops-settings/it-
 import { assertRestrictionFollowsApplications, interfaceBadRequest, lockInterfaceWriteScope } from './interface-companies';
 import { lockInterfaceInstances } from './interface-instance-write';
 import { InterfaceLeg } from './interface-leg.entity';
+import { initializeInterfaceRoutes } from '../common/interface-route-backfill';
+import { assertSimpleRoutes } from './interface-legacy-route';
 import { readEffectiveLegs, type EffectiveLeg } from './interface-usage-read';
 import type { InterfaceEntity } from './interface.entity';
 import { ROUTE_TYPES, replaceDefaultLegs, type InterfaceUsageReader, type RouteType } from './services/interfaces-base.service';
@@ -233,6 +235,7 @@ export class InterfaceRouteChangeService {
          FROM interfaces i WHERE i.tenant_id = $1 AND i.id = $2`, [tenantId, id],
     );
     if (!intf) throw interfaceNotFound();
+    await assertSimpleRoutes(mg, tenantId, [id]);
     const legs = await readEffectiveLegs(mg, tenantId, [id]);
     const instances: InstanceRow[] = await mg.query(
       `SELECT p.*, ${interfaceInstanceRestrictionSql('p')}::text[] AS company_ids
@@ -436,6 +439,7 @@ export class InterfaceRouteChangeService {
       const held = new Map(run.moved.map(([rule]) => [rule.id, rule]));
       for (const rule of moved) log('interface_mapping_rules', rule.id, 'update', held.get(rule.id), rule);
     }
+    if (run.routeChanged) await initializeInterfaceRoutes(mg, tenantId, [intf.id]);
     await writeAuditLogs(mg, entries);
     // The removed bindings' private links went with them (cascade): their history and their connections' risk mode.
     if (run.links.length) await writeConnectionLinkEffects(mg, tenantId, { removed: run.links }, userId, audit);

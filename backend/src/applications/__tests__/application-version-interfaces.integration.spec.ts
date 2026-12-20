@@ -91,6 +91,13 @@ async function todayShape() {
          FROM interface_legs WHERE tenant_id = $1 AND interface_id = $2 ORDER BY order_index`, id);
     assert.deepEqual(await legs(copy.id), await legs(route.id));
     assert.deepEqual(await query(
+      `SELECT a.source_application_id AS source, b.target_application_id AS target, b.sources_confirmed
+         FROM interface_leg_contributions c
+         JOIN interface_legs a ON a.tenant_id = c.tenant_id AND a.interface_id = c.interface_id AND a.id = c.input_leg_id
+         JOIN interface_legs b ON b.tenant_id = c.tenant_id AND b.interface_id = c.interface_id AND b.id = c.output_leg_id
+        WHERE c.tenant_id = $1 AND c.interface_id = $2`, copy.id),
+    [{ source: apps.source, target: apps.target, sources_confirmed: true }]);
+    assert.deepEqual(await query(
       `SELECT DISTINCT status, source_endpoint, target_endpoint, trigger_details, env_job_name, authentication_mode, monitoring_url, env_notes,
               is_private, shared_config_id, shared_leg_id, integration_tool_application_id IS NOT DISTINCT FROM $3 AS tool_follows
          FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 AND interface_leg_id IN (SELECT id FROM interface_legs WHERE tenant_id = $1 AND leg_type = 'extract')`,

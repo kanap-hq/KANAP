@@ -155,7 +155,31 @@ async function routeAgainstMappingRule() {
   }
 }
 
+async function relayAgainstDisable() {
+  for (const first of ['relay', 'disable']) {
+    await withRace(`local-relay-${first}`, async (race) => {
+      const t = race.tenantId;
+      const route = await race.seedWith((r) => seedRoute(r, t));
+      const [{ application_id }] = await race.read<{ application_id: string }>(
+        'SELECT application_id FROM interface_middleware_applications WHERE tenant_id = $1 AND interface_id = $2', [t, route.id]);
+      await race.seedWith((r) => r.query('UPDATE applications SET etl_enabled = true WHERE tenant_id = $1 AND id = $2',
+        [t, application_id]));
+      const pin = (mg: Mg) => mg.query(
+        `UPDATE interface_legs l SET to_relay_id = $3, source_application_id = i.source_application_id
+           FROM interfaces i WHERE l.tenant_id = $1 AND l.id = $2 AND i.tenant_id = l.tenant_id AND i.id = l.interface_id`,
+        [t, route.extract.interface_leg_id, application_id]);
+      const disable = (mg: Mg) => mg.query('UPDATE applications SET etl_enabled = false WHERE tenant_id = $1 AND id = $2',
+        [t, application_id]);
+      const [won, lost] = first === 'relay' ? await race2(race, pin, disable) : await race2(race, disable, pin);
+      assertSucceeded(won, first);
+      assert.ok(!lost.ok);
+      assert.equal((lost.error as { code: string }).code, '23514');
+    });
+  }
+}
+
 void runRaceSpecs('interface-route-change-race', [
+  ['a fixed local relay against disabling ETL in both orders', relayAgainstDisable],
   ['the route change against a binding created on the same INT', routeAgainstBinding],
   ['the route change against a mapping rule limited to one of its legs', routeAgainstMappingRule],
 ]);
