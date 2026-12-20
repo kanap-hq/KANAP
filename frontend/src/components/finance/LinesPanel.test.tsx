@@ -860,7 +860,7 @@ describe('LinesPanel', () => {
     });
 
     it('a commit from the second row saves what the one-row table saves', async () => {
-      const run = async (layout: 'wide' | 'medium' | 'narrow') => {
+      const run = async (layout: 'wide' | 'medium' | 'narrow' | 'compact') => {
         const { onSave, unmount } = renderPanel({ record: roundWith([storedLine()]), layout });
         expect(screen.queryAllByTestId('line-timing')).toHaveLength(layout === 'wide' ? 0 : 1);
         fireEvent.click(screen.getByRole('checkbox', { name: 'Full time' }));
@@ -877,6 +877,7 @@ describe('LinesPanel', () => {
       const narrow = await run('narrow');
       expect(narrow).toEqual(wide);
       expect(await run('medium')).toEqual(wide);
+      expect(await run('compact')).toEqual(wide);
       expect(narrow[0][0][0]).toMatchObject({ days_per_month: null, period_end: '2026-06-30', working_day_profile_id: 'fr' });
       expect(narrow[1][0][0]).toMatchObject({ days_per_month: null, period_end: '2026-05-31', working_day_profile_id: 'fr' });
       expect(narrow[2][0][0]).toMatchObject({ days_per_month: null, period_end: '2026-05-31', working_day_profile_id: 'us' });
@@ -926,6 +927,11 @@ describe('LinesPanel', () => {
       const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width);
       try {
         renderPanel({ record: roundWith([storedLine()]) });
+        expect(timing(0).getByRole('checkbox', { name: 'Full time' })).toBeInTheDocument();
+
+        width = 652;
+        act(() => resized.forEach((callback) => callback()));
+        expect(heads()).toEqual(['', 'Description', 'Quantity', 'Unit', '', 'Unit price', 'Amount', '']);
         expect(timing(0).getByRole('checkbox', { name: 'Full time' })).toBeInTheDocument();
 
         width = LINES_OFTEN_FIRST_MIN_WIDTH;
