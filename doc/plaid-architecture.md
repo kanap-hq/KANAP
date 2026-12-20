@@ -698,7 +698,8 @@ Kad offers `validate_roadmap` to planning administrators with project editing ri
 The approval card opens the exact personal simulation. A pasted link takes priority, followed by
 a single simulation calculated in the same turn. A failed trial cannot reuse an earlier
 result. Only a turn with no new attempt can reuse the preceding answer. Multiple variants
-require a choice. A stale card asks for a new simulation.
+require a choice. A stale card ends the approval turn with the localized
+refusal. A new simulation requires a fresh request from the person.
 A fresh proposal uses the current settings only on request. The server verifies the sealed
 simulation at preview and approval, rejects hypothetical requests and deadlines and requires
 the complete portfolio. The same transaction and workspace lock as the planning page protect

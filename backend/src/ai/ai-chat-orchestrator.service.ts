@@ -344,6 +344,20 @@ type StreamPreparationResult = {
   replyLanguage: AiWriteLanguage;
 };
 
+/**
+ * A model can turn "PRJ-5 before PRJ-15" into rank 1. Only repair an unambiguous
+ * pair naming the moving project. Leave an explicit absolute rank to the model.
+ */
+function relativeRoadmapTrial(text: string, simulation: Record<string, unknown>) {
+  if (!simulation.project || simulation.request || simulation.before_project || simulation.immediately_before_project) return;
+  if (text.match(/\bPRJ-\d+\b/gi)?.length !== 2
+    || /\b(?:rang|rank|position|platz|puesto|posici[oó]n|premi[eè]re?|first|erst[ae]r?|primero?)\b/i.test(text)) return;
+  const pair = /\b(PRJ-\d+)\s+(?:(juste|immédiatement|just|immediately|directly|direkt|unmittelbar|justo|inmediatamente)\s+)?(?:avant|devant|before|vor|antes de)\s+(PRJ-\d+)\b/i.exec(text);
+  if (!pair || pair[1].toUpperCase() !== simulation.project) return;
+  const { rank: _rank, ...rest } = simulation;
+  return { ...rest, [pair[2] ? 'immediately_before_project' : 'before_project']: pair[3].toUpperCase() };
+}
+
 function buildToolCallSignature(toolCalls: Array<{ name: string; arguments: string }>): string {
   return toolCalls
     .map((toolCall) => `${toolCall.name}\u0000${toolCall.arguments}`)
@@ -1443,6 +1457,11 @@ export class AiChatOrchestratorService {
     if (params.previewResults.length === 0) {
       return false;
     }
+    // A replacement simulation needs a fresh request. Replaying "simulate then validate"
+    // here would narrate the refusal twice and prepare a different proposal automatically.
+    if (params.previewResults.some(preview => preview.tool_name === 'validate_roadmap' && preview.status === 'failed')) {
+      return false;
+    }
     // An approved import leaves nothing to prepare: its card shows what the import did.
     if (params.previewResults.every((preview) => preview.tool_name === 'prepare_import_mapping')) {
       return false;
@@ -1688,6 +1707,9 @@ export class AiChatOrchestratorService {
       case 'rejected':
         return summary || previewResultFallbackText(language, 'rejected');
       case 'failed':
+        if (preview.tool_name === 'validate_roadmap' && errorMessage && preview.error_is_technical === false) {
+          return errorMessage;
+        }
         if (errorMessage && !summaryIsError) {
           return summary
             ? `${summary}\n\n${previewErrorLine(language, errorMessage)}`
@@ -2750,6 +2772,7 @@ export class AiChatOrchestratorService {
     let writeToolRefusedThisTurn = false;
     let deletePreviewCountThisTurn = 0;
     const simulationLinks = new Map<string, string>();
+    let roadmapRankRefs: string[] | undefined;
     let toolCallCountThisTurn = 0;
     let controlPlaneRunId: string | null = null;
     const searchAllProgress: SearchAllProgressState = {
@@ -3063,6 +3086,14 @@ export class AiChatOrchestratorService {
           // Keep the user's explicit choice when they pasted a personal link.
           if (!pastedSimulation && tc.name === 'get_roadmap' && (parseErrorMessage || parsedArgs?.simulation)) {
             roadmapLinks = [];
+            roadmapRankRefs = undefined;
+            if (isRecord(parsedArgs.simulation)) {
+              const relative = relativeRoadmapTrial(latestPersonText, parsedArgs.simulation);
+              if (relative) {
+                parsedArgs.simulation = relative;
+                tc.arguments = JSON.stringify(parsedArgs);
+              }
+            }
           }
           const activityPhase = toolActivityPhase(tc.name);
           {
@@ -3234,7 +3265,7 @@ export class AiChatOrchestratorService {
               if (trace) yield trace;
             }
             try {
-              result = await this.tenantExecutor.runWithContext({ ...context, conversationId, roadmapLinks }, async (ctx) => {
+              result = await this.tenantExecutor.runWithContext({ ...context, conversationId, roadmapLinks, roadmapRankRefs }, async (ctx) => {
                 const dispatched = await this.dispatcher.execute(ctx, {
                   capabilityName: executionToolName,
                   input: executionArgs,
@@ -3364,6 +3395,11 @@ export class AiChatOrchestratorService {
               if (!pastedSimulation) {
                 // Pass every variant so validation refuses an ambiguous choice.
                 roadmapLinks = [...simulationLinks.values()].map((url) => url.split('#simulation=')[1]);
+                if (roadmapLinks.length === 1 && isRecord(parsedArgs.simulation)) {
+                  const { project, before_project, immediately_before_project } = parsedArgs.simulation;
+                  const anchor = before_project ?? immediately_before_project;
+                  if (typeof project === 'string' && typeof anchor === 'string') roadmapRankRefs = [project, anchor];
+                }
               }
               result = { ...result, page_url: undefined, link_in_reply: true };
             }
