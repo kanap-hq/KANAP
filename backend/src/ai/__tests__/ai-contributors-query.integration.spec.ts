@@ -517,6 +517,23 @@ async function testTenantAndHistory(): Promise<void> {
     const byIdRefused = await rejection(() => query.executeDetail(admin, { entity_type: 'contributors', entity_id: s.otherContributor }));
     assert.equal(byIdRefused?.getStatus?.(), 404);
 
+    const client = pg(runner);
+    const role = await seedRole(client, s.tenantId, 'Project reader');
+    await grant(runner, s.tenantId, role, 'portfolio_projects', 'reader');
+    const user = await seedPerson(client, s.tenantId, 'all', role);
+    const own = await memberService().create({ user_id: user }, s.tenantId, s.admin, { manager: runner.manager });
+    const readHistory = (userId: string, entity_id: string) => withoutSurfaceChecks<any>(() =>
+      history.getRecordHistory(context(runner, s, userId), { entity_type: 'contributors', entity_id }));
+    for (const key of ['me', 'MEM-4', own.id]) {
+      const result = await readHistory(user, key);
+      assert.equal(result.entity.id, key);
+      assert.equal(result.items[0].action, 'create');
+    }
+    for (const key of ['MEM-1', 'MEM-899', s.ids.alice, s.otherContributor]) {
+      assert.equal((await rejection(() => readHistory(user, key))).getStatus(), 403);
+    }
+    assert.equal((await rejection(() => readHistory(s.noRight, 'me'))).getStatus(), 403);
+
     // A contributor's history is its History tab: the team and the contract type by their names.
     const named = async (sql: string) => (await runner.query(sql, [s.tenantId]))[0].id as string;
     const platform = await named(`SELECT id FROM portfolio_teams WHERE tenant_id = $1 AND name = 'Platform'`);

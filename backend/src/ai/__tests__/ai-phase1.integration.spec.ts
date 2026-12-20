@@ -1481,6 +1481,7 @@ function createPermissivePolicyStub() {
     canReadEntityType: async () => true,
     assertKnowledgeReadAccess: async () => undefined,
     assertEntityTypeReadAccess: async () => undefined,
+    assertEntityTypeReadRight: async () => undefined,
     adminFamiliesGap: async () => 'right',
   } as any;
 }
