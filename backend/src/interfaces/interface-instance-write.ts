@@ -47,14 +47,14 @@ export async function lockInterfaceInstances(
     await mg.query(
       `SELECT c.id FROM connections c WHERE c.tenant_id = $1 AND EXISTS (
          SELECT 1 FROM interface_connection_links l WHERE l.tenant_id = c.tenant_id
-           AND l.connection_id = c.id AND l.interface_binding_id = ANY($2::uuid[])
+           AND l.connection_id = c.id AND (l.interface_binding_id = ANY($2::uuid[]) OR l.shared_config_id = ANY($3::uuid[]))
        ) ORDER BY c.id FOR UPDATE`,
-      [tenantId, bindingIds],
+      [tenantId, bindingIds, opts?.sharing?.sharedConfigIds ?? []],
     );
     await mg.query(
       `SELECT id FROM interface_connection_links WHERE tenant_id = $1
-        AND interface_binding_id = ANY($2::uuid[]) ORDER BY id FOR UPDATE`,
-      [tenantId, bindingIds],
+        AND (interface_binding_id = ANY($2::uuid[]) OR shared_config_id = ANY($3::uuid[])) ORDER BY id FOR UPDATE`,
+      [tenantId, bindingIds, opts?.sharing?.sharedConfigIds ?? []],
     );
   }
   const occupied = new Set(bindings.map((row) => row.interface_instance_id));

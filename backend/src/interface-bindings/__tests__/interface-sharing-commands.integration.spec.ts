@@ -1,5 +1,6 @@
 // @database-spec
 import 'dotenv/config';
+import { readTreatmentChoices } from '../leg-deployment-choices';
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import type { QueryRunner } from 'typeorm';
@@ -15,7 +16,7 @@ import { duplicateAfter, readDuplicateState } from '../interface-duplicates';
 import { seedMixedEnvironments } from '../../interfaces/__tests__/interface-usage-reference';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { Location } from '../../locations/location.entity';
-import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
+import { assert, inRolledBackTransaction, runSpecs, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
 import { Tenant } from '../../tenants/tenant.entity';
 import { InterfaceInstanceCommandsService } from '../interface-instance-commands.service';
 import { InterfaceSharingCommandsService } from '../interface-sharing-commands.service';
@@ -1208,7 +1209,192 @@ async function distinctOutputs() {
   });
 }
 
+async function treatmentReuse() {
+  await inRolledBackTransaction(async runner => {
+    const s = await setup(runner, 'reuse');
+    const { manager, tenantId, actor, instances, sharing } = s;
+    const opts = { manager, treatments: true };
+    const source = await s.app('Directory'), relay = await s.app('Relay'), target = await s.app('Reports');
+    const a = await s.intf('Accounts', source, target, relay), b = await s.intf('Groups', source, target, relay);
+    const from = await s.deploy(source), to = await s.deploy(relay), end = await s.deploy(target);
+    const first = (await s.flow('prod', [a.extract, from, to, { source_endpoint: '/read', target_endpoint: '/write', env_notes: 'original' }])).bindings[0];
+    const qa = (await s.flow('qa', [b.extract, await s.deploy(source, 'qa'), await s.deploy(relay, 'qa')])).bindings[0];
+    const qaBefore = await s.binding(qa);
+    const connection = await seedConnection(runner, tenantId, 'Secure transfer');
+    const link = await seedConnectionLink(runner, tenantId, connection, { interface_binding_id: first }, 'network instructions');
+    await runner.query("UPDATE interface_legs SET job_name = CASE WHEN id = $2 THEN 'Night' ELSE 'Other' END WHERE tenant_id = $1", [tenantId, a.extract]);
+    const definitions = () => runner.query('SELECT * FROM interface_legs WHERE tenant_id = $1 ORDER BY id', [tenantId]);
+    const originals = await definitions();
+    const settings = { operation: 'update_binding', interface_binding_id: first, job_runner_instance_id: from, result_name: 'All accounts' };
+    await refused(runner, tenantId, () => instances.apply(settings, actor, s.opts), 'INTERFACE_COMMAND_INVALID');
+    await instances.apply(settings, actor, opts);
+    const pair = { source_instance_id: from, target_instance_id: to };
+    const lookup = { interface_id: b.id, interface_leg_id: b.extract, ...pair };
+    const choices = () => readTreatmentChoices(manager, actor, lookup);
+    const [choice] = await choices();
+    assert.deepEqual([choice.source_binding_id, choice.env_job_name, choice.produced_format, choice.result_name, choice.job_runner_instance_id,
+      choice.source_endpoint, choice.target_endpoint, choice.connections?.[0].notes, choice.usages[0].interface_name],
+    [first, 'Night', 'json', 'All accounts', from, '/read', '/write', 'network instructions', 'Accounts']);
+    assert.deepEqual(choice.runner, { application_name: 'Directory', name: null, environment: 'prod' });
+    assert.deepEqual(await readTreatmentChoices(manager, actor, { ...lookup, interface_leg_id: b.load }), []);
+    const restricted = { ...actor, permissions: { applications: 'member' as const } };
+    const hidden = await readTreatmentChoices(manager, restricted, lookup);
+    assert.equal(hidden[0].connections, null);
+    assert.ok(!JSON.stringify(hidden).includes(connection));
+    const reused = { interface_leg_id: b.extract, source_binding_id: first };
+    const fresh = { interface_leg_id: b.load, source_instance_id: to, target_instance_id: end, env_job_name: 'Load', job_runner_label: 'Worker', status: 'active' };
+    const create = { operation: 'create_instance', interface_id: b.id, environment: 'prod', lifecycle: 'proposed', bindings: [reused, fresh] };
+    const untouched = structuredClone(create);
+    const initial = await counts(runner, tenantId);
+    const preview = await instances.preview(create, actor, opts);
+    assert.deepEqual(create, untouched);
+    assert.deepEqual(await counts(runner, tenantId), initial);
+    assert.equal(preview.reuses?.[0].after.usages[0].id, first);
+    assert.deepEqual(preview.creates[0], { table: 'interface_shared_configs', id: `new:${first}` });
+    assert.deepEqual(preview.updates?.map(item => item.id), [first, link]);
+    assert.deepEqual(await instances.preview(create, actor, opts), preview);
+    assert.deepEqual(preview.blockers, []);
+    await refused(runner, tenantId, () => instances.apply(create, actor, s.opts), 'INTERFACE_COMMAND_INVALID');
+    await refused(runner, tenantId, () => instances.apply(create, actor, opts), 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
+    await refused(runner, tenantId, () => instances.apply(create, restricted, { ...opts, fingerprint: preview.fingerprint }), 'MODULE_RIGHT_REQUIRED');
+    await refused(runner, tenantId, () => instances.apply({ ...create, bindings: [reused, reused] }, actor, opts), 'INTERFACE_TREATMENT_INCOMPATIBLE');
+    await refused(runner, tenantId, () => instances.apply({ ...create, bindings: [reused, { ...fresh, target_instance_id: from }] }, actor, opts),
+      'INTERFACE_PATH_WRONG_APPLICATION');
+    assert.equal((await s.binding(first)).shared_config_id, null);
+    await assert.rejects(underSavepoint(runner, async () => {
+      await runner.query("UPDATE interface_legs SET data_format = 'csv' WHERE tenant_id = $1 AND id = $2", [tenantId, b.extract]);
+      assert.deepEqual(await choices(), []);
+      await refused(runner, tenantId, () => instances.apply(create, actor, opts), 'INTERFACE_TREATMENT_INCOMPATIBLE');
+      throw new Error('restore format');
+    }), /restore format/);
+    // Fail after promotion and audit but before the destination is inserted.
+    const fault = Object.create(manager);
+    fault.query = async (sql: string, values: unknown[]) => {
+      if (sql.includes('INSERT INTO interface_instances ')) {
+        assert.ok((await s.binding(first)).shared_config_id);
+        assert.ok((await counts(runner, tenantId)).history > initial.history);
+        throw new Error('forced failure after promotion');
+      }
+      return manager.query(sql, values);
+    };
+    await assert.rejects(underSavepoint(runner, () => instances.apply(create, actor,
+      { ...opts, manager: fault, fingerprint: preview.fingerprint })), /forced failure after promotion/);
+    assert.deepEqual(await counts(runner, tenantId), initial);
+    assert.equal((await s.binding(first)).shared_config_id, null);
+    assert.equal((await choices())[0].connections![0].interface_binding_id, first);
+    await runner.query("UPDATE interface_connection_links SET notes = 'changed' WHERE tenant_id = $1 AND id = $2", [tenantId, link]);
+    await refused(runner, tenantId, () => instances.apply(create, actor, { ...opts, fingerprint: preview.fingerprint }), 'INTERFACE_CHANGE_PREVIEW_CHANGED');
+    const sourceRef = randomUUID();
+    const created = await instances.apply(create, actor, { ...opts, fingerprint: (await instances.preview(create, actor, opts)).fingerprint, audit: { sourceRef } });
+    const usage = created!.usages.find(u => u.interface_leg_id === b.extract)!;
+    const config = usage.shared_config_id!;
+    assert.ok(config);
+    assert.deepEqual([usage.env_job_name, usage.job_runner_instance_id, usage.status, usage.env_notes], ['Night', from, 'proposed', 'original']);
+    assert.equal(created!.usages.find(u => u.interface_leg_id === b.load)!.job_runner_label, 'Worker');
+    assert.equal((await s.binding(first)).status, 'active');
+    assert.deepEqual(await definitions(), originals);
+    const logs = await runner.query('SELECT table_name, after_json FROM audit_log WHERE tenant_id = $1 AND source_ref = $2', [tenantId, sourceRef]);
+    assert.equal(logs.length, 6);
+    assert.equal(logs.filter((r: any) => r.table_name === 'interface_bindings' && r.after_json.env_job_name === 'Night').length, 2);
+    const [common] = await choices();
+    assert.equal(common.shared_config_id, config);
+    assert.equal(common.usages.length, 2);
+    assert.equal(common.connections?.length, 1);
+    assert.equal(common.connections?.[0].id, link);
+    await assert.rejects(underSavepoint(runner, async () => {
+      const flow = await s.flow('prod', [b.load, to, end, { env_job_name: 'Parallel load' }]);
+      const attach = { operation: 'create_binding', interface_instance_id: flow.id, interface_leg_id: b.extract,
+        shared_config_id: config, status: 'deprecated' };
+      const select = () => readTreatmentChoices(manager, actor, { ...lookup, interface_instance_id: flow.id });
+      assert.deepEqual((await select()).map(row => row.shared_config_id), [config]);
+      const prepared = await instances.preview(attach, actor, opts);
+      const attached = await instances.apply(attach, actor, { ...opts, fingerprint: prepared.fingerprint });
+      assert.equal(attached!.usages.find(u => u.interface_leg_id === b.extract)!.status, 'deprecated');
+      assert.deepEqual(await select(), []);
+      assert.equal((await choices())[0].usages.length, 3);
+      throw new Error('restore pair');
+    }), /restore pair/);
+    const duplicate = { ...create, bindings: [{ interface_leg_id: b.extract, shared_config_id: config }, fresh] };
+    await refused(runner, tenantId, () => instances.apply(duplicate, actor, opts), 'INTERFACE_INSTANCE_DUPLICATE_PATH');
+    const edit = { operation: 'update_shared_config', shared_config_id: config, target_endpoint: '/new', job_runner_instance_id: to, env_notes: 'revised' };
+    await refused(runner, tenantId, () => sharing.apply({ ...edit, status: 'retired' }, actor, opts), 'INTERFACE_COMMAND_INVALID');
+    const change = await sharing.preview(edit, actor, opts);
+    const limited = { ...actor, covers: (impact: { interface_ids: string[] }) => !impact.interface_ids.includes(a.id) };
+    assert.deepEqual(await readTreatmentChoices(manager, limited, lookup), []);
+    const denied = await refused(runner, tenantId, () => sharing.apply(edit, limited, { ...opts, fingerprint: change.fingerprint }), 'MODULE_RIGHT_REQUIRED');
+    assert.ok(!JSON.stringify(denied).includes(a.id) && !('preview' in denied) && !('scope' in denied));
+    await refused(runner, tenantId, () => sharing.preview(edit, restricted, opts), 'MODULE_RIGHT_REQUIRED');
+    await assert.rejects(underSavepoint(runner, async () => {
+      await runner.query("DELETE FROM role_permissions WHERE tenant_id = $1 AND resource = 'infrastructure'", [tenantId]);
+      const redacted = (await choices())[0];
+      assert.equal(redacted.connections, null);
+      await refused(runner, tenantId, () => sharing.apply(edit, actor, { ...opts, fingerprint: change.fingerprint }), 'MODULE_RIGHT_REQUIRED');
+      throw new Error('restore network access');
+    }), /restore network access/);
+    await refused(runner, tenantId, () => sharing.apply({ ...edit, produced_format: 'csv' }, actor, opts), 'INTERFACE_SHARING_FORMAT');
+    assert.equal(change.differences.length, 6);
+    assert.equal(change.scope.interface_count, 2);
+    assert.deepEqual(change.treatments![0].usages.map(u => u.id).sort(), [first, usage.id].sort());
+    assert.equal((await choices())[0].target_endpoint, '/write');
+    const status = { operation: 'update_binding', interface_binding_id: usage.id, status: 'retired' };
+    await instances.apply(status, actor, opts);
+    await refused(runner, tenantId, () => sharing.apply(edit, actor, { ...opts, fingerprint: change.fingerprint }), 'INTERFACE_CHANGE_PREVIEW_CHANGED');
+    const save = async (command: object) => sharing.apply(command, actor, { ...opts, fingerprint: (await sharing.preview(command, actor, opts)).fingerprint });
+    await save(edit);
+    const changed = (await choices())[0];
+    assert.deepEqual([changed.target_endpoint, changed.job_runner_instance_id, changed.env_notes], ['/new', to, 'revised']);
+    assert.equal((await s.binding(usage.id)).status, 'retired');
+    assert.equal((await s.binding(first)).status, 'active');
+    await save({ operation: 'detach_binding', interface_binding_id: usage.id });
+    await save({ ...edit, target_endpoint: '/latest' });
+    const privateRow = await s.binding(usage.id);
+    assert.deepEqual([privateRow.shared_config_id, privateRow.source_endpoint, privateRow.target_endpoint, privateRow.job_runner_instance_id,
+      privateRow.produced_format, privateRow.env_job_name, privateRow.result_name, privateRow.env_notes, privateRow.status],
+    [null, '/read', '/new', to, 'json', 'Night', 'All accounts', 'revised', 'retired']);
+    const links = () => runner.query('SELECT * FROM interface_connection_links WHERE tenant_id = $1 AND connection_id = $2', [tenantId, connection]);
+    assert.equal((await links()).length, 2);
+    assert.equal((await links()).find((r: any) => r.interface_binding_id === usage.id).notes, 'changed');
+    const attach = { operation: 'update_binding', interface_binding_id: usage.id, shared_config_id: config };
+    const attaching = await instances.preview(attach, actor, opts);
+    assert.equal(attaching.reuses?.[0].before?.env_notes, 'revised');
+    assert.equal(attaching.reuses?.[0].before?.connections?.[0].notes, 'changed');
+    assert.deepEqual(attaching.removes.map(item => item.id), [attaching.reuses![0].before!.connections![0].id]);
+    await instances.apply(attach, actor, { ...opts, fingerprint: attaching.fingerprint });
+    assert.equal((await links()).length, 1);
+    assert.equal((await s.binding(usage.id)).status, 'retired');
+    await save({ operation: 'detach_binding', interface_binding_id: usage.id });
+    await save({ operation: 'detach_binding', interface_binding_id: first });
+    assert.ok(!(await choices()).some(row => row.shared_config_id === config));
+    assert.equal((await links()).length, 3);
+    await refused(runner, tenantId, () => instances.apply(attach, actor, opts), 'INTERFACE_CHANGE_PREVIEW_CHANGED');
+    const replace = { operation: 'update_binding', interface_binding_id: usage.id, source_binding_id: first };
+    const again = randomUUID();
+    await instances.apply(replace, actor, { ...opts, fingerprint: (await instances.preview(replace, actor, opts)).fingerprint, audit: { sourceRef: again } });
+    const joined = (await s.binding(first)).shared_config_id;
+    assert.ok(joined && joined !== config);
+    assert.equal((await s.binding(usage.id)).shared_config_id, joined);
+    assert.equal((await links()).length, 2);
+    const history = await runner.query('SELECT table_name, before_json FROM audit_log WHERE tenant_id = $1 AND source_ref = $2', [tenantId, again]);
+    assert.equal(history.length, 5);
+    assert.ok(history.filter((r: any) => r.table_name === 'interface_connection_links').every((r: any) => !('name' in r.before_json)));
+    assert.deepEqual(await definitions(), originals);
+    assert.deepEqual(await s.binding(qa), qaBefore);
+    const other = await setup(runner, 'reuse-other');
+    const foreign = await other.intf('Other', await other.app('A'), await other.app('B'), await other.app('C'));
+    for (const candidate of [{ shared_config_id: joined }, { source_binding_id: qa }]) {
+      await refused(runner, other.tenantId, () => instances.apply({ ...create, interface_id: foreign.id,
+        bindings: [{ interface_leg_id: foreign.extract, ...candidate }] }, other.actor, opts), 'INTERFACE_CHANGE_PREVIEW_CHANGED');
+    }
+    await refused(runner, other.tenantId, () => sharing.preview({ ...edit, shared_config_id: joined }, other.actor, opts), 'INTERFACE_SHARED_CONFIG_NOT_FOUND');
+    await setCurrentTenant(runner, tenantId);
+    await runner.query("DELETE FROM role_permissions WHERE tenant_id = $1 AND resource = 'applications'", [tenantId]);
+    await refused(runner, tenantId, () => sharing.apply(edit, actor, { ...opts, fingerprint: change.fingerprint }), 'MODULE_RIGHT_REQUIRED');
+    await assert.rejects(choices, { status: 403 });
+  });
+}
+
 void runSpecs('interface-sharing-commands', [
+  ['reuse across definitions with a mixed draft, preview and detach', treatmentReuse],
   ['an independent treatment survives origin removal and detachment', independentOwner],
   ['same job, distinct results, formats, executors and endpoints', distinctOutputs],
   ['a link of the configuration since an attachment preview', configurationLinksSincePreview],
