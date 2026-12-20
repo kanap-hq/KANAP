@@ -780,6 +780,16 @@ async function checkPortfolioCosts(port: number, host: string, token: string, la
     assert.equal(person.daily_rate, rate);
     assert.ok(line);
     assert.deepEqual(line.covered_user_ids, [person.user_id]);
+    const preview = await request(port, {
+      method: 'POST', host, token, body: { user_id: person.user_id },
+      path: `/portfolio/projects/PRJ-5/costs/lines/${line.id}/effort/preview`,
+    });
+    assert.equal(preview.status, 201);
+    assert.equal(preview.body.funded_days, 9);
+    assert.equal(line.years.find(row => row.year === year - 1)?.line_amount, name === 'Jan' ? 180000 : 152000);
+    for (const row of preview.body.years) {
+      assert.equal(row.funded_days, row.year === year - 1 ? 3 : row.year === year ? 6 : 0);
+    }
     assert.ok(Math.abs(person.years.reduce((sum, row) => sum + row.estimate_days, 0) - 9) < 0.02);
     for (const row of line.years) {
       const days = row.year === year - 1 ? 3 : row.year === year ? 6 : 0;

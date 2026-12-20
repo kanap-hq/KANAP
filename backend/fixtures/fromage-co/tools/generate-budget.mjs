@@ -521,6 +521,18 @@ for (const [cc, profile, supplier, price, quantity, runBuild, kind, reference, d
   for (const [measure, period] of [['planned', budgetPeriod], ['expected_landing', landingPeriod]]) {
     lineRows.push(['opex', name, 2026, measure, profile, 'people', quantity, price, 'per_day', 'per_month', '', `2026-${period[0]}`, `2026-${period[1]}`, calendar]);
   }
+  // Workday also funds three days per contractor in the previous budget. The
+  // monthly allocations preserve the original 180,000 and 152,000 to the cent
+  // at their daily rates (12 × 15,000 and 10 × 15,200 after monthly rounding).
+  const previous = {
+    'Workday project manager': [0.843, 20.22, '12-31'],
+    'Workday payroll consultant': [0.71, 20.389, '10-31'],
+  }[profile];
+  if (previous) {
+    const [people, days, end] = previous;
+    lineRows.push(['opex', name, 2025, 'planned', profile, 'people', people, price, 'per_day', 'per_month', days,
+      '2025-01-01', `2025-${end}`, calendar]);
+  }
   pushActuals('opex', name, landingMonths);
   if (rnd() < 0.3) {
     const forecastMonths = staffMonths(2026, calendar, quantity, price, landingPeriod).map((v) => round(v * between(0.98, 1.02), 1));

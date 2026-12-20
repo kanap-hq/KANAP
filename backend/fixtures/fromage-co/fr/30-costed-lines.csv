@@ -63,8 +63,10 @@ opex;Prestataire · Administrateur M365 · TRV-500;2026;planned;Administrateur M
 opex;Prestataire · Administrateur M365 · TRV-500;2026;expected_landing;Administrateur M365;people;1;620;per_day;per_month;;2026-01-01;2026-12-31;CAD218
 opex;Prestataire · Chef de projet Workday · TRV-500;2026;planned;Chef de projet Workday;people;1;880;per_day;per_month;;2026-01-01;2026-12-31;CAD218
 opex;Prestataire · Chef de projet Workday · TRV-500;2026;expected_landing;Chef de projet Workday;people;1;880;per_day;per_month;;2026-01-01;2026-12-31;CAD218
+opex;Prestataire · Chef de projet Workday · TRV-500;2025;planned;Chef de projet Workday;people;0.843;880;per_day;per_month;20.22;2025-01-01;2025-12-31;CAD218
 opex;Prestataire · Consultant paie Workday · TRV-500;2026;planned;Consultant paie Workday;people;1;1050;per_day;per_month;;2026-01-01;2026-09-30;CAD218
 opex;Prestataire · Consultant paie Workday · TRV-500;2026;expected_landing;Consultant paie Workday;people;1;1050;per_day;per_month;;2026-01-01;2026-12-31;CAD218
+opex;Prestataire · Consultant paie Workday · TRV-500;2025;planned;Consultant paie Workday;people;0.71;1050;per_day;per_month;20.389;2025-01-01;2025-10-31;CAD218
 opex;Prestataire · Analyste SOC interne · TRV-600;2026;planned;Analyste SOC interne;people;1;700;per_day;per_month;;2026-01-01;2026-12-31;CAD218
 opex;Prestataire · Analyste SOC interne · TRV-600;2026;expected_landing;Analyste SOC interne;people;1;700;per_day;per_month;;2026-01-01;2026-12-31;CAD218
 opex;Prestataire · Ingénieur sécurité réseau · TRV-600;2026;planned;Ingénieur sécurité réseau;people;1;820;per_day;per_month;;2026-01-01;2026-12-31;CAD218
