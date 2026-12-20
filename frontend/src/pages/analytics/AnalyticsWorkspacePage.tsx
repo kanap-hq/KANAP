@@ -109,7 +109,7 @@ export default function AnalyticsWorkspacePage() {
   const [pageError, setPageError] = React.useState<string | null>(null);
   const [deleting, setDeleting] = React.useState(false);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
-  // The linked values the delete takes, asked when Delete is clicked (the detail does not count them).
+  // The linked values the delete takes, checked again when Delete is clicked.
   const [linkedValueCount, setLinkedValueCount] = React.useState(0);
   // Autosave never blocks the fields: writes queue one after the other, so a response never
   // overwrites a newer one, and results for a record the user has left are dropped.
@@ -314,6 +314,10 @@ export default function AnalyticsWorkspacePage() {
   const axis = data ? axes.byId.get(data.axis_id) : undefined;
   const dimensionLabel = axis?.name ?? data?.axis_name ?? '';
   const lineCount = usedLineCount(data?.opex_count, data?.capex_count);
+  const links = [
+    data?.linked_value_count ? t('analytics.usage.links', { count: data.linked_value_count }) : '',
+    data?.linked_from_count ? t('analytics.usage.linkedFrom', { count: data.linked_from_count }) : '',
+  ].filter(Boolean).join(' · ');
   // Always asked: unused, a plain Delete; used, the dialog says the lines lose it ("Delete anyway"). Disabling stays possible.
   const confirmation = data ? deleteConfirmation(t, { kind: 'value', name: data.name, lineCount, linkedValueCount }) : null;
   const askDelete = async () => {
@@ -321,7 +325,7 @@ export default function AnalyticsWorkspacePage() {
     const recordId = data.id;
     setDeleting(true);
     // Without an answer, the dialog says what it knows.
-    const count = await getAnalyticsValuesLinkedValueCount([recordId]).catch(() => 0);
+    const count = await getAnalyticsValuesLinkedValueCount([recordId]).catch(() => (data.linked_value_count ?? 0) + (data.linked_from_count ?? 0));
     setDeleting(false);
     if (currentIdRef.current !== recordId) return;
     setLinkedValueCount(count);
@@ -442,7 +446,10 @@ export default function AnalyticsWorkspacePage() {
             </Box>
           </PropertyGroup>
           {/* The linked values are set once the value exists. */}
-          {!isCreate && data.id && <LinkedValueRows valueId={data.id} disabled={disabled} onSaved={() => afterWrite(data.id)} />}
+          {!isCreate && data.id && <LinkedValueRows valueId={data.id} disabled={disabled} onSaved={() => {
+            afterWrite(data.id);
+            void queryClient.invalidateQueries({ queryKey: detailKey, exact: true });
+          }} />}
           </>
         ) : <Box />}
       >
@@ -453,11 +460,13 @@ export default function AnalyticsWorkspacePage() {
                 The lines holding this value, by its name in the dimension's list column. The list has no column
                 for a disabled dimension and would drop the filter: plain text then (and while the dimension loads).
               */}
-              <AnalyticsLinesUsage
+              {(lineCount > 0 || !links) && <AnalyticsLinesUsage
                 kind="value"
                 lineCount={lineCount}
                 filters={axis && isAnalyticsActive(axis) ? { [analyticsFieldKey(axis.id)]: keepValues([data.name]) } : null}
-              />
+              />}
+              {lineCount > 0 && links && ' · '}
+              {links}
             </Typography>}
             <AnalyticsDescriptionField
               key={fromDraft || isCreate ? 'draft' : data.id}

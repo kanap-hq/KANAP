@@ -122,6 +122,8 @@ export type AnalyticsValue = {
 
 /** `GET /analytics-categories/:id`, and the create and update responses. */
 export type AnalyticsValueDetail = AnalyticsValue & {
+  linked_value_count?: number;
+  linked_from_count?: number;
   axis_name?: string | null;
 };
 
