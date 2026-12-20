@@ -77,6 +77,7 @@ export function interfaceInstanceCompaniesSql(tenantSql: string, interfaceIdsSql
  */
 export async function readInterfaceInstanceCompanies(
   mg: EntityManager, tenantId: string, interfaceIds: string[],
+  options?: { includeEmpty?: boolean },
 ): Promise<Map<string, InterfaceInstanceCompanies>> {
   if (!interfaceIds.length) return new Map();
   const rows = async <T>(sql: string, ids: Iterable<string | null>): Promise<T[]> => {
@@ -130,7 +131,8 @@ export async function readInterfaceInstanceCompanies(
   for (const path of paths) {
     const parent = parents.get(path.interface_id)!;
     const own = (bindingsOf.get(path.id) ?? []).filter((b) => b.interface_id === path.interface_id);
-    if (!own.length) continue;
+    // The internal exchange read also needs the stored restriction and provisional scope of empty parents.
+    if (!own.length && !options?.includeEmpty) continue;
     const restriction = sorted(pathRestrictionOf.get(path.id) ?? []);
     const requested = restriction.length ? restriction : parent.effective;
     const broken = parent.broken || !restriction.every((id) => parent.effective.includes(id));

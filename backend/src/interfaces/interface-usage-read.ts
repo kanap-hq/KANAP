@@ -278,7 +278,8 @@ export async function readEffectiveBindings(
 }
 
 /** Continuity concerns actual deployments. A relay needs no transformation on the same deployment. */
-function continuity(usages: EffectiveBinding[]): InterfacePath['continuity'] {
+export function continuity(usages: readonly EffectiveBinding[]): InterfacePath['continuity'] {
+  if (!usages.length) return 'incomplete';
   if (usages.some((u) => u.anomalies.includes('missing_leg') || !u.source_application_id || !u.target_application_id)) return 'incomplete';
   if (usages.some((u) => u.anomalies.some((code) => code.startsWith('invalid_')))) return 'discontinuous';
   if (usages.some((u) => u.leg_type === 'direct')) return usages.length === 1 ? 'continuous' : 'discontinuous';

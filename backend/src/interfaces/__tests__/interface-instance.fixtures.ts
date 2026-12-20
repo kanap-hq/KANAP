@@ -30,6 +30,7 @@ export function services(mg: EntityManager) {
   const mappings = new InterfaceMappingsService(intfs, legs, mg.getRepository(InterfaceMappingSet),
     mg.getRepository(InterfaceMappingGroup), mg.getRepository(InterfaceMappingRule), audit);
   return {
+    settings,
     management: new InterfaceBindingsManagementService(intfs, legs, middleware, applications, bindings, settings, audit),
     bindings: new InterfaceBindingsService(bindings, intfs, legs, middleware, mg.getRepository(AppInstance), applications, audit, settings),
     crud: new InterfacesCrudService(intfs, legs, middleware, applications, bindings, settings, audit,
