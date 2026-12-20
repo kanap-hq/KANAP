@@ -80,7 +80,7 @@ export default function StaffingByMonthReport() {
   // Fifteen columns on the dense grid: the fourteen value columns share one width, measured from their
   // values before the grid lays out; the group column flexes into the rest and shows its full name on hover.
   const textMetrics = useMemo(() => gridTextMeasure(), []);
-  const valueWidth = useMemo(() => valueColumnWidth({
+  const measuredWidth = useMemo(() => valueColumnWidth({
     rows: tableRows,
     total: totalRow,
     ids: VALUE_COLUMN_IDS,
@@ -88,6 +88,9 @@ export default function StaffingByMonthReport() {
     measure: textMetrics.measure,
     cellPadding: textMetrics.cellPadding,
   }), [tableRows, totalRow, fte, textMetrics]);
+  // Clearing figures for a different metric must not resize and remount the grid twice.
+  const [valueWidth, setValueWidth] = useState(measuredWidth);
+  if (report.data && measuredWidth !== valueWidth) setValueWidth(measuredWidth);
   const columns = useMemo<ColDef[]>(() => {
     const value = (field: string, headerName: string): ColDef => ({
       field,
@@ -206,7 +209,7 @@ export default function StaffingByMonthReport() {
             rowData={tableRows}
             columnDefs={columns}
             defaultColDef={{ sortable: true, resizable: true }}
-            pinnedBottomRowData={[totalRow]}
+            pinnedBottomRowData={report.data ? [totalRow] : []}
           />
           {staffing.detached && (
             <ReportNoticeLine>{t('reports.measure.detachedSingle', { count: staffing.detached.items, fte: fte(staffing.detached.fte) })}</ReportNoticeLine>

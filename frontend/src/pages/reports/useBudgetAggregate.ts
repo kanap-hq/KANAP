@@ -38,21 +38,23 @@ async function fetchAggregate(scope: BudgetScope, request: AggregateRequest, sig
 type Options = {
   enabled?: boolean;
   /**
-   * While another state of the same type loads, keep showing the last answer dimmed (a filter, a
-   * year or an exclusion changed) instead of an empty report: only when it has the same measures and
+   * While another state of the same type loads, keep showing the last answer dimmed (a filter or
+   * an exclusion changed) instead of an empty report: only when it has the same measures and
    * the same group keys, so its numbers never sit under other labels. Never across item types.
    */
   keepPrevious?: boolean;
 };
 
-/**
- * Same measures (ids, in order, and amounts or FTE alike) and same group keys: the last answer still
- * fits the labels. An amount answer never stands in for FTE, nor the reverse.
- */
+/** A stable output id such as "value" can represent different years or budget columns. */
 function sameShape(a: AggregateRequest | null | undefined, b: AggregateRequest | null | undefined): boolean {
   if (!a || !b) return false;
-  const ids = (request: AggregateRequest) => request.spec.measures.map((measure) => `${measure.id}:${measure.field.startsWith('fte_') ? 'fte' : ''}`).join('\u0000');
-  return ids(a) === ids(b) && a.spec.groupBy.join('\u0000') === b.spec.groupBy.join('\u0000');
+  const { groupBy, measures } = a.spec;
+  return groupBy.length === b.spec.groupBy.length && groupBy.every((key, i) => key === b.spec.groupBy[i])
+    && measures.length === b.spec.measures.length && measures.every((measure, i) => {
+      const next = b.spec.measures[i];
+      return measure.id === next.id && measure.field === next.field && measure.fn === next.fn
+        && measure.minus === next.minus && measure.part === next.part;
+    });
 }
 
 function placeholder(scope: BudgetScope, request: AggregateRequest | null, keepPrevious?: boolean) {
