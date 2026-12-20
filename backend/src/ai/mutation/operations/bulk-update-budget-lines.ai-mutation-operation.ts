@@ -65,7 +65,7 @@ import { nameWithoutLeadingReference } from '../name-without-leading-reference';
  * (cost center, account, paying company, supplier, owners, run or build, a dimension's value); no
  * amount. The lines: a filter of the list (the `query_entities` filters of budget lines, a dozen
  * fields, turned into the list's own parameters), or their references; never the whole list
- * without a criterion. The scope is the list's: its enabled lines, unless the filter names the status.
+ * without a criterion. The filter covers currently enabled lines unless it names the status.
  *
  * The card's count is the screen's dry run (`BudgetLinesService.bulkUpdate`, the common contract):
  * the same lines, the same refusals, under the person's access (Kad's transaction is limited by
@@ -206,7 +206,7 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
     prompt_hint: 'Use `bulk_update_budget_lines` to change one field on several budget lines at once, as the "Change the selection" of the budget lines list: '
       + 'cost center, account, paying company, supplier, IT owner, business owner, run or build, or the value of a dimension (`field: dimension`, omit `dimension` unless the person named it). One field per card; no amount. '
       + `Describe the lines with the query_entities filters of budget_lines (\`filters\`: ${ACCEPTED_FILTERS}; take the exact values from get_filter_values) or name them (\`rows\`: BL-12), not both; at most ${BULK_MAX_ROWS} lines. `
-      + 'A filter covers the enabled lines of the list, unless it names the status. '
+      + 'A filter covers lines enabled today, excluding lines that ended this year, unless it names the status. '
       + `${ONLY_NAMED_CRITERIA} A request on all the lines, with no other criterion, gets a question asking for one, and no card. `
       + 'Give the new value by name, code or number; `null` empties a field, except the account and the paying company. An account number found in several charts of accounts needs `company`. '
       + `${OTHER_FIELD} `
@@ -398,7 +398,7 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
     return await this.budgetLines.bulkUpdate(
       { ...body, changes, dry_run: true },
       context.userId ?? undefined,
-      { manager: context.manager, access: await aiBudgetListAccess(this.policy, context), options: { changedIds: true, changedRows: true } },
+      { manager: context.manager, access: await aiBudgetListAccess(this.policy, context), statusAt: 'now', options: { changedIds: true, changedRows: true } },
     ) as BulkEditResult<BudgetLineBulkRow>;
   }
 
@@ -570,7 +570,7 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
           ...(mutation.update_linked_values === true ? { update_linked_values: true } : {}),
         },
         context.userId ?? undefined,
-        { manager: context.manager, access: await aiBudgetListAccess(this.policy, context), audit: buildAiMutationAudit(preview), options: { changedIds: true } },
+        { manager: context.manager, access: await aiBudgetListAccess(this.policy, context), statusAt: 'now', audit: buildAiMutationAudit(preview), options: { changedIds: true } },
       ) as BulkEditResult;
       // A record the card did not keep in its list would change: nothing is written.
       assertBulkWriteKept(list, written.changed_ids ?? []);
@@ -753,7 +753,7 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
    */
   private async filteredNature(context: AiExecutionContextWithManager, filters: Record<string, unknown>): Promise<BudgetNature | undefined> {
     const { ids } = await this.budgetLines.summaryIds(filters, {
-      manager: context.manager, access: await aiBudgetListAccess(this.policy, context),
+      manager: context.manager, access: await aiBudgetListAccess(this.policy, context), statusAt: 'now',
     });
     if (ids.length > BULK_MAX_ROWS) throw bulkTooMany(ids.length);
     if (!ids.length) throw new BadRequestException('These filters match no budget lines within your access.');
@@ -767,8 +767,8 @@ export class BulkUpdateBudgetLinesAiMutationOperation implements AiMutationOpera
 
   /**
    * The list's own parameters for a filter of Kad: the grid model of `adaptFilters` (the model the
-   * screen's list sends), with `includeDisabled` when the filter names the status, so the lines are
-   * those the list shows. A field outside the dozen accepted, ignored or with a value the field does
+   * screen's list sends), with `includeDisabled` when the filter names the status, with status evaluated today.
+   * A field outside the dozen accepted, ignored or with a value the field does
    * not take is refused; a filter that names nothing but the status is no criterion.
    */
   async resolveFilters(

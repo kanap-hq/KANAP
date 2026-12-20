@@ -429,7 +429,10 @@ export class BudgetListConfig implements ListConfig {
     const settings = this.rt.entryCheck;
     if (!settings) throw new Error('The entry check settings were not loaded for this statement');
     stmt.cte('ec_accounts', () => expectedAccountsSql(stmt));
-    if (settings.lineByLine) {
+    // For an explicit selection, materialise its visible versions and totals once, even
+    // under scoped access. A correlated probe can rescan both RLS policies for every
+    // selected line when statistics predate a load. Keep the early exit for browsing.
+    if (settings.lineByLine && !this.lineIds) {
       this.join(stmt, 'eca', 'LEFT JOIN ec_accounts eca ON eca.account_id = i.account_id');
       return { sql: `(eca.account_id IS NOT NULL AND EXISTS (${lineColumnsToCheckSql(stmt, 'i', settings, 'eca.units')}))`, joins: ['eca'] };
     }

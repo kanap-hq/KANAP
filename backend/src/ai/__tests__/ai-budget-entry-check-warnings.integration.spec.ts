@@ -308,7 +308,8 @@ async function testCountOfFiveHundred(harness: Harness) {
     const deps = { fxRates: (harness.budgetLines as any).fxRates, access: undefined };
     const statements: string[] = [];
     const original = runner.manager.query.bind(runner.manager);
-    (runner.manager as any).query = (sql: string, params?: unknown[]) => { statements.push(sql); return original(sql, params); };
+    const record = (sql: string, params?: unknown[]) => { statements.push(sql); return original(sql, params); };
+    (runner.manager as any).query = record;
     await runner.query(`SAVEPOINT five_hundred`);
     await runner.query(`SELECT set_config('statement_timeout', $1, true)`, [BULK_TO_CHECK_LIMITS.statementTimeout]);
     const started = Date.now();
@@ -328,10 +329,15 @@ async function testCountOfFiveHundred(harness: Harness) {
       await runner.query(`SAVEPOINT five_hundred_limited`);
       await runner.query(`SELECT data_access_apply($1)`, [seed.users.limited]);
       await runner.query(`SELECT set_config('statement_timeout', $1, true)`, [BULK_TO_CHECK_LIMITS.statementTimeout]);
+      statements.length = 0;
+      (runner.manager as any).query = record;
       try {
         const limited = await budgetListLineChecksByIds(SUMMARY_SCOPES.all, deps, runner.manager, ids);
         assert.equal(limited.size, 250, 'a limited person: the lines of their company');
+        assert.ok(statements.some((sql) => sql.includes('ec_selection_versions AS MATERIALIZED') &&
+          sql.includes('ec_selection_totals AS MATERIALIZED')), 'scoped selection reads visible versions and totals once');
       } finally {
+        (runner.manager as any).query = original;
         await runner.query(`ROLLBACK TO SAVEPOINT five_hundred_limited`);
       }
     }
