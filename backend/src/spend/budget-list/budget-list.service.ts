@@ -161,9 +161,10 @@ export function budgetLifecycleScope(scope: LifecycleScope, currentYear: number)
   return scope;
 }
 
-function stateOf(req: BudgetRequest, fallback: LifecycleScope): ListState {
+function stateOf(req: BudgetRequest, fallback: LifecycleScope, statusAt: 'yearStart' | 'now' = 'yearStart'): ListState {
   const r = req.request;
-  const scope = budgetLifecycleScope(resolveLifecycleScope(r, fallback), req.currentYear);
+  const requested = resolveLifecycleScope(r, fallback);
+  const scope = statusAt === 'now' ? requested : budgetLifecycleScope(requested, req.currentYear);
   return { page: r.page, limit: r.limit, skip: r.skip, sort: r.sort, q: r.q, filters: r.filters, scope };
 }
 
@@ -304,9 +305,10 @@ export async function budgetListIds(
   deps: SummaryDeps,
   query: any,
   manager: EntityManager,
+  statusAt?: 'yearStart' | 'now',
 ): Promise<{ ids: string[]; item_numbers: number[]; total: number }> {
   const req = await readRequest(query, manager);
-  const state = stateOf(req, 'active');
+  const state = stateOf(req, 'active', statusAt);
   const rt = await runtimeFor(scope, deps, new RequestFxRates(deps.fxRates), manager, req, budgetRuntimeNeeds(req.currentYear, requestKeys(req, true), !!state.q, req.request.filters));
   const config = new BudgetListConfig(rt);
   const stmt = new SqlStatement(req.tenantId);

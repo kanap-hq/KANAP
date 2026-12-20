@@ -41,6 +41,8 @@ type ReadOptions = { manager: EntityManager; access?: BudgetListAccess };
  * the list holds both natures.
  */
 type ListOptions = ReadOptions & { nature?: BudgetNature };
+// The annual grid keeps lines ended this year. Kad's filtered actions refer to their current status.
+type SelectionOptions = { statusAt?: 'yearStart' | 'now' };
 
 /** The source of a write's audit rows, when it is not the person on the screen (Kad: `ai_chat` and its card). */
 export type BudgetLineAuditSource = { source: string; sourceRef: string | null };
@@ -174,7 +176,7 @@ export class BudgetLinesService {
   bulkUpdate(
     body: unknown,
     userId: string | undefined,
-    opts: ReadOptions & { audit?: BudgetLineAuditSource; options?: BulkEditOptions },
+    opts: ReadOptions & SelectionOptions & { audit?: BudgetLineAuditSource; options?: BulkEditOptions },
   ) {
     return bulkUpdateBudgetLines(body, {
       manager: opts.manager,
@@ -195,7 +197,7 @@ export class BudgetLinesService {
   alignLinkedValues(
     body: unknown,
     userId: string | undefined,
-    opts: ReadOptions & { audit?: BudgetLineAuditSource; options?: BulkEditOptions },
+    opts: ReadOptions & SelectionOptions & { audit?: BudgetLineAuditSource; options?: BulkEditOptions },
   ) {
     return alignBudgetLinesOnLinkedValues(body, {
       manager: opts.manager,
@@ -236,12 +238,12 @@ export class BudgetLinesService {
     return budgetList.budgetListFilterValues(SUMMARY_SCOPES.all, this.deps(opts.access), query, opts.manager);
   }
 
-  summaryIds(query: any, opts: ListOptions) {
+  summaryIds(query: any, opts: ListOptions & SelectionOptions) {
     // Each nature's service named (not `this.items(…)`): the budget file export reads its ids here,
     // and the audit analysis of the export's parameters follows the query into both.
     if (opts.nature === 'opex') return this.opexItems.summaryIds(query, this.natureRead(opts));
     if (opts.nature === 'capex') return this.capexItems.summaryIds(query, this.natureRead(opts));
-    return budgetList.budgetListIds(SUMMARY_SCOPES.all, this.deps(opts.access), query, opts.manager);
+    return budgetList.budgetListIds(SUMMARY_SCOPES.all, this.deps(opts.access), query, opts.manager, opts.statusAt);
   }
 
   summaryNeighbors(query: any, id: string, opts: ListOptions) {

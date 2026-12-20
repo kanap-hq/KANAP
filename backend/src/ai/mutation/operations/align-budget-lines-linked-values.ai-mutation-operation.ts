@@ -216,6 +216,7 @@ export class AlignBudgetLinesLinkedValuesAiMutationOperation implements AiMutati
     return this.budgetLines.alignLinkedValues(body, context.userId ?? undefined, {
       manager: context.manager,
       access: await aiBudgetListAccess(this.policy, context),
+      statusAt: 'now',
       ...(preview ? { audit: buildAiMutationAudit(preview) } : {}),
     });
   }

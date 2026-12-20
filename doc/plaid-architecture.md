@@ -1247,9 +1247,10 @@ those of `query_entities`, limited to a dozen fields
 (`BUDGET_LINE_BULK_FILTER_FIELDS`: nature, status, title, supplier, paying
 company, account, cost center, contract, owners, run or build,
 and `analytics:<code>`); they go through `adaptFilters` into the grid model, set in
-the list's parameters (`{ filters: <grid model>, includeDisabled? }`), so the lines
-are those of the screen's list: its enabled lines, all of them only when the
-filter names the status. A filter `adaptFilters` ignores or cannot read is
+the list's parameters (`{ filters: <grid model>, includeDisabled? }`). Kad checks
+the current status for filtered changes and linked value alignment, including
+the count and the write. A filter without a status selects lines enabled today.
+The annual budget grid still shows lines that ended earlier this year. A filter `adaptFilters` ignores or cannot read is
 refused with the accepted fields. The card is the common markdown change, its
 text built by the server in four languages (`ai-bulk-edit-texts.ts`; a spec
 compares its words with the frontend locales): the filter in words (every value

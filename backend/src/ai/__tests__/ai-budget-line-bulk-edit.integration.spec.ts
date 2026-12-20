@@ -276,6 +276,32 @@ async function testFilterAsTheList(harness: Harness) {
   });
 }
 
+async function testFilterUsesCurrentStatus(harness: Harness) {
+  await inSeed(harness, async (runner, seed) => {
+    // The annual budget list still includes a line that ended earlier this year.
+    await runner.query(
+      `UPDATE spend_items SET disabled_at = date_trunc('year', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
+        WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, seed.lines[8]],
+    );
+    const screen = await harness.budgetLines.summaryIds({}, { manager: runner.manager });
+    assert.ok(screen.ids.includes(seed.lines[8]));
+    const input = { field: 'run_build', value: 'build', filters: { supplier: ['Acme'] } };
+    const ctx = context(seed, runner, 'default');
+    const active = await card(harness, ctx, input);
+    const refs = (preview: any) => listed(preview).map(([ref]) => ref);
+    assert.deepEqual(refs(active), ['BL-1', 'BL-2', 'BL-3', 'BL-4', 'BL-5', 'BL-7']);
+    for (const status of ['enabled', 'disabled']) {
+      const explicit = await card(harness, context(seed, runner, status), {
+        ...input, filters: { ...input.filters, status: [status] },
+      });
+      assert.deepEqual(refs(explicit), status === 'enabled' ? refs(active) : ['BL-8']);
+    }
+    await approve(harness, ctx, active);
+    assert.deepEqual(await changedLines(runner, seed, 'run_build', 'build'), [1, 2, 3, 4, 5, 7]);
+    console.log('  filtered changes use current status even when a line ended this year: OK');
+  });
+}
+
 async function testReferencesAndRefusals(harness: Harness) {
   await inSeed(harness, async (runner, seed) => {
     const ctx = context(seed, runner, 'rows');
@@ -951,6 +977,7 @@ async function run() {
   const harness = await createHarness();
   try {
     await testFilterAsTheList(harness);
+    await testFilterUsesCurrentStatus(harness);
     await testReferencesAndRefusals(harness);
     await testEveryField(harness);
     await testDimensionChoice(harness);
