@@ -164,15 +164,21 @@ async function privateAndUnused() {
     const { opts, bindings } = readers(runner, w.tenantId);
     const context = { environment: 'prod', interface_leg_id: w.extract, target_environment: 'qa' };
     const choices = async () => (await bindings.deploymentChoices(w.via, { ...opts, context })).configurations;
-    const available = await choices();
-    assert.deepEqual(ids(available), [w.shared, w.parallel].sort());
-    for (const config of available) {
-      assert.deepEqual([config.requires_definition, config.usage_count, config.environments], [false, 0, []]);
-    }
+    assert.deepEqual(await choices(), [], 'unused configurations stay in inventory only');
+    await runner.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, interface_instance_id,
+      environment, source_instance_id, target_instance_id, shared_config_id, status)
+      VALUES ($1,$2,$3,$4,'qa',$5,$6,$7,'active')`,
+    [w.tenantId, w.via, w.extract, w.qa, w.sourceDeployment, w.hubDeployment, w.shared]);
+    assert.deepEqual(ids(await choices()), [w.shared]);
+    const current = await bindings.deploymentChoices(w.via, { ...opts,
+      context: { ...context, environment: 'qa', source_environment: 'prod', interface_instance_id: w.qa } });
+    assert.deepEqual(current.configurations, [], 'the only usage is the instance being edited');
     await runner.query(`UPDATE interface_legs SET shared_leg_id = NULL, trigger_type = 'schedule',
       integration_pattern = 'batch', data_format = 'csv' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.extract]);
+    assert.deepEqual(await choices(), [], 'the treatment does not produce the format expected by this leg');
+    await runner.query("UPDATE interface_legs SET data_format = 'json' WHERE tenant_id = $1 AND id = $2", [w.tenantId, w.extract]);
     const privateLeg = await choices();
-    assert.deepEqual(ids(privateLeg), [w.shared, w.parallel, w.otherConfig].sort());
+    assert.deepEqual(ids(privateLeg), [w.shared]);
     assert.ok(privateLeg.every((c) => c.requires_definition));
     const relay = await insert(runner, "INSERT INTO applications (tenant_id, name) VALUES ($1, 'Second relay')", [w.tenantId]);
     await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1,$2,$3)',

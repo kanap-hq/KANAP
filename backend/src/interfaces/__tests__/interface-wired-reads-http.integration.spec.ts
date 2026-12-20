@@ -933,7 +933,7 @@ async function volume() {
   }
 }
 
-const TECHNICAL = ['status', 'source_endpoint', 'target_endpoint', 'trigger_details', 'env_job_name', 'authentication_mode', 'monitoring_url',
+const TECHNICAL = ['status', 'produced_format', 'result_name', 'job_runner_instance_id', 'job_runner_label', 'source_endpoint', 'target_endpoint', 'trigger_details', 'env_job_name', 'authentication_mode', 'monitoring_url',
   'env_notes', 'integration_tool_application_id'];
 
 /** The reads written one table at a time, as their SQL read them joined before (main 301a854fe). */
@@ -1092,11 +1092,14 @@ async function linksAsBefore(mg: EntityManager, tenantId: string, interfaceIds: 
   return rows;
 }
 
-/** The bindings of the map without view, as its SQL read them joined before (main fc6656afc), without order or `ordered`. */
+/** The historical map shape, reading the technical values from their owner. */
 const mapBefore = (companies: boolean, ordered: boolean) => `SELECT b.id AS binding_id, b.interface_id, b.interface_leg_id, l.leg_type, l.from_role,
          l.to_role, b.environment, b.source_instance_id, b.target_instance_id, si.application_id AS binding_source_application_id,
-         ti.application_id AS binding_target_application_id, b.integration_tool_application_id, b.status AS binding_status, b.source_endpoint,
-         b.target_endpoint, b.trigger_details, b.env_job_name, b.authentication_mode, b.monitoring_url, b.env_notes,
+         ti.application_id AS binding_target_application_id, coalesce(c.integration_tool_application_id, b.integration_tool_application_id) AS integration_tool_application_id,
+         b.status AS binding_status, coalesce(c.source_endpoint, b.source_endpoint) AS source_endpoint,
+         coalesce(c.target_endpoint, b.target_endpoint) AS target_endpoint, coalesce(c.trigger_details, b.trigger_details) AS trigger_details,
+         coalesce(c.env_job_name, b.env_job_name) AS env_job_name, coalesce(c.authentication_mode, b.authentication_mode) AS authentication_mode,
+         coalesce(c.monitoring_url, b.monitoring_url) AS monitoring_url, coalesce(c.env_notes, b.env_notes) AS env_notes,
          i.interface_id AS interface_code, i.interface_reference, i.name AS interface_name, i.lifecycle AS interface_lifecycle,
          i.criticality AS interface_criticality, i.classification_incomplete, i.data_category, i.contains_pii, i.integration_route_type,
          i.source_application_id AS logical_source_application_id, i.target_application_id AS logical_target_application_id
@@ -1105,6 +1108,7 @@ const mapBefore = (companies: boolean, ordered: boolean) => `SELECT b.id AS bind
        JOIN interface_legs l ON l.id = b.interface_leg_id
        JOIN app_instances si ON si.id = b.source_instance_id
        JOIN app_instances ti ON ti.id = b.target_instance_id
+       LEFT JOIN interface_shared_configs c ON c.tenant_id = b.tenant_id AND c.id = b.shared_config_id
        WHERE i.tenant_id = $1 AND b.environment = $2 AND i.lifecycle = ANY($3::text[])${companies ? ` AND ${effectiveCompanyIdsSql('i')} && $4::uuid[]` : ''}
        ${ordered ? 'ORDER BY b.created_at, b.id' : ''}`;
 

@@ -289,6 +289,8 @@ Haga clic en **Guardar** para actualizar el enlace. **Quitar** muestra una vista
 
 Una configuración compartida reúne en un solo lugar los datos del enlace de una media interfaz. Incluye los dos despliegues, los valores técnicos (estado, modo de autenticación, puntos de conexión, detalles del disparador, nombre de trabajo, URL de supervisión, notas y herramienta de integración) y las conexiones de red. La utilizan los enlaces de varias interfaces. Basta con modificarla una vez para que el cambio se aplique a todos ellos.
 
+Al compartir un enlace, la configuración conserva el formato de salida y el nombre del trabajo vigentes en ese momento. Estos valores se mantienen si cambia los valores predeterminados de la media interfaz. La lista ofrece las configuraciones compatibles que utiliza otra instancia. Encontrará las configuraciones sin uso en la [pestaña Tramos del middleware](applications.md#legs).
+
 **Ejemplo**. SAP envía un extracto de clientes a la plataforma de integración, que lo entrega al CRM, a la tienda en línea y al almacén de datos. Son tres interfaces con el mismo tramo de extracción. Comparta ese tramo una sola vez como la media interfaz «SAP → Plataforma de integración · Maestro de clientes». En producción, una configuración compartida reúne los despliegues de producción de SAP y de la plataforma, el trabajo de extracción y el punto de conexión. Los enlaces de producción de las tres interfaces utilizan esa configuración. Si cambia el punto de conexión, **Modificar para todas** lo actualiza en las tres interfaces. La vista previa indica cuáles son.
 
 En un tramo que utiliza una media interfaz, dispone de las siguientes opciones.

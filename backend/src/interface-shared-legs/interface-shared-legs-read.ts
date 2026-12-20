@@ -2,7 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { validate as isUuid } from 'uuid';
 import { parsePagination } from '../common/pagination';
-import { readMiddlewareLegInventory, type MiddlewareLegLine } from '../interfaces/interface-application-read';
+import { readUsedConfigIds, readMiddlewareLegInventory, type MiddlewareLegLine } from '../interfaces/interface-application-read';
 import { instanceSelection, interfaceQueryInvalid, wholeNumber } from '../interfaces/interface-read-query';
 import { readInterfaceUsageImpact } from '../interfaces/interface-usage-impact';
 import { assertInterfaceUsageReader, ENVIRONMENTS, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
@@ -68,12 +68,13 @@ async function readDefinitions(mg: EntityManager, tenantId: string, filters: Fil
   const ids = rows.map((row) => row.id);
   const legs: Array<{ id: string; interface_id: string; shared_leg_id: string }> = ids.length ? await mg.query(
     'SELECT l.id, l.interface_id, l.shared_leg_id FROM interface_legs l WHERE l.tenant_id = $1 AND l.shared_leg_id = ANY($2::uuid[])', [tenantId, ids]) : [];
-  const configurations = new Map<string, number>((ids.length ? await mg.query(`SELECT c.shared_leg_id, count(*)::int AS n FROM interface_shared_configs c
-    WHERE c.tenant_id = $1 AND c.shared_leg_id = ANY($2::uuid[]) GROUP BY c.shared_leg_id`, [tenantId, ids]) : [])
-    .map((row: { shared_leg_id: string; n: number }) => [row.shared_leg_id, row.n]));
+  const configs: Array<{ id: string; shared_leg_id: string }> = ids.length ? await mg.query(
+    'SELECT id, shared_leg_id FROM interface_shared_configs WHERE tenant_id = $1 AND shared_leg_id = ANY($2::uuid[])',
+    [tenantId, ids]) : [];
+  const usedAnywhere = await readUsedConfigIds(mg, tenantId, configs);
   const legOf = new Map(legs.map((leg) => [leg.id, leg]));
-  const bindings: Array<{ id: string; interface_id: string; interface_leg_id: string; interface_instance_id: string; environment: string }> =
-    (legs.length ? await mg.query(`SELECT b.id, b.interface_id, b.interface_leg_id, b.interface_instance_id, b.environment FROM interface_bindings b
+  const bindings: Array<{ id: string; interface_id: string; interface_leg_id: string; shared_config_id: string | null; interface_instance_id: string; environment: string }> =
+    (legs.length ? await mg.query(`SELECT b.id, b.interface_id, b.interface_leg_id, b.shared_config_id, b.interface_instance_id, b.environment FROM interface_bindings b
       WHERE b.tenant_id = $1 AND b.interface_leg_id = ANY($2::uuid[])`, [tenantId, [...legOf.keys()]]) : [])
       .filter((row: { interface_leg_id: string; interface_id: string }) => legOf.get(row.interface_leg_id)!.interface_id === row.interface_id);
   const items = rows.map(({ business_application_id, business_application_name, middleware_application_id, middleware_application_name,
@@ -82,7 +83,8 @@ async function readDefinitions(mg: EntityManager, tenantId: string, filters: Fil
     return {
       ...row,
       leg_count: legs.filter((leg) => leg.shared_leg_id === row.id).length,
-      configuration_count: configurations.get(row.id) ?? 0,
+      configuration_count: new Set([...used.flatMap((b) => b.shared_config_id ?? []),
+        ...configs.filter((c) => c.shared_leg_id === row.id && !usedAnywhere.has(c.id)).map((c) => c.id)]).size,
       usage_count: new Set(used.map((b) => b.id)).size,
       interface_count: new Set(used.map((b) => b.interface_id)).size,
       interface_instance_count: new Set(used.map((b) => b.interface_instance_id)).size,

@@ -9,6 +9,7 @@ import type { InterfaceMappingGroup } from './interface-mapping-group.entity';
 import type { InterfaceMappingRule } from './interface-mapping-rule.entity';
 import type { InterfaceMappingSet } from './interface-mapping-set.entity';
 import { mappingRulesApplying } from './interface-mapping-scope';
+import { treatmentOutput } from './interface-treatment';
 import { anyTrue, continuity, type EffectiveBinding } from './interface-usage-read';
 import { ENVIRONMENTS } from './services/interfaces-base.service';
 
@@ -161,8 +162,8 @@ export function assembleInterfaceExchanges(rows: ExchangeRows) {
       for (const code of issues) anomalies.push({ code, id: binding.id });
       return {
         ...binding, anomalies: [...issues], effective_status: status,
-        effective_job_name: missingOwner ? null : binding.env_job_name ?? leg?.job_name ?? null,
-        data_format: leg?.data_format ?? null, format_origin: leg?.provenance ?? null,
+        ...treatmentOutput(binding, leg),
+        format_origin: missingOwner ? null : binding.produced_format != null ? binding.provenance : leg?.provenance ?? null,
         links: links ? links.get(binding.configuration_key) ?? [] : null,
       };
     });

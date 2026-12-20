@@ -100,6 +100,8 @@ async function testKeys(runner: QueryRunner) {
   await runner.query(link, [a.tenantId, a.parallel, a.network]);
   await fail(SHARE, a.first, a.alternative, a.otherConfig);
   await fail(SHARE, a.first, a.leg, a.otherConfig);
+  // A compatible technical owner with a different origin uses no legacy definition marker.
+  await runner.query(SHARE, [a.tenantId, a.first, null, a.otherConfig]);
   await fail(SHARE, a.first, a.leg, b.shared);
   await reject(runner, SHARE.replace('env_notes = NULL', "env_notes = 'Old'"), [a.tenantId, a.first, a.leg, a.shared], '23514');
   await runner.query(SHARE, [a.tenantId, a.first, a.leg, a.shared]);

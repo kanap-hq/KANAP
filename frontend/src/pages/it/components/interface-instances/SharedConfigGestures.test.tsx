@@ -366,6 +366,8 @@ describe('InterfaceInstancesTab, the shared configuration of a cell', () => {
       { code: 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE', message: 'Server text', params: {} },
       { code: 'INTERFACE_PATH_CONTRADICTS_STEP', message: 'Server text', params: { binding: id(21), side: 'target' } },
       { code: 'INTERFACE_SHARING_CONFIGURATION_APPLICATION', message: 'Server text', params: { side: 'source' } },
+      { code: 'INTERFACE_SHARING_FORMAT', message: 'Server text', params: {} },
+      { code: 'INTERFACE_JOB_RUNNER_MOVED', message: 'Server text', params: {} },
       { code: 'INTERFACE_SOMETHING_NEW', message: 'Server text', params: {} },
     ] }));
     fireEvent.click(within(editor).getByRole('button', { name: 'Continue' }));
@@ -374,6 +376,8 @@ describe('InterfaceInstancesTab, the shared configuration of a cell', () => {
     expect(within(window).getByText('The companies of an instance must be among the companies of the interface.')).toBeInTheDocument();
     expect(within(window).getByText('This deployment differs from the one the adjacent leg of the instance uses.')).toBeInTheDocument();
     expect(within(window).getByText('A deployment of this configuration is not of the application its half-interface requires.')).toBeInTheDocument();
+    expect(within(window).getByText('The output format differs from the format this leg expects.')).toBeInTheDocument();
+    expect(within(window).getByText('Check where the job runs before replacing this deployment.')).toBeInTheDocument();
     expect(within(window).getByText('The change could not be made.')).toBeInTheDocument();
     expect(within(window).queryByText(/Server text|flow/)).toBeNull();
     expect(within(window).getByRole('button', { name: 'Save for all' })).toBeDisabled();

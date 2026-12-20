@@ -228,8 +228,8 @@ const DERIVED_REFERENCES: Readonly<Record<string, Readonly<Record<string, Derive
   // A task's project phase, and the deployments and the leg an interface's environment (or a shared
   // configuration) links.
   tasks: { phase_id: PROJECT_PHASE },
-  interface_bindings: { source_instance_id: DEPLOYMENT, target_instance_id: DEPLOYMENT, interface_leg_id: INTERFACE_LEG },
-  interface_shared_configs: { source_instance_id: DEPLOYMENT, target_instance_id: DEPLOYMENT },
+  interface_bindings: { source_instance_id: DEPLOYMENT, target_instance_id: DEPLOYMENT, job_runner_instance_id: DEPLOYMENT, interface_leg_id: INTERFACE_LEG },
+  interface_shared_configs: { source_instance_id: DEPLOYMENT, target_instance_id: DEPLOYMENT, job_runner_instance_id: DEPLOYMENT },
 };
 
 type DerivedRow = { id: string; parent: string; suffix: string | null };

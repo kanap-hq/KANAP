@@ -20,7 +20,7 @@ export type DeploymentEnvironmentUsage = {
   gap: EnvironmentGap['change'] | null;
 };
 export type DeploymentEnvironmentConfiguration = {
-  id: string; shared_leg_id: string; source_instance_id: string; target_instance_id: string;
+  id: string; shared_leg_id: string | null; source_instance_id: string; target_instance_id: string;
   /** The environments of its source and target, before and after. */
   environments: { before: Array<string | null>; after: Array<string | null> };
   usage_count: number;

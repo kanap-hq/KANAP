@@ -105,7 +105,7 @@ async function compare(runner: QueryRunner, tenantId: string, flows: Flow[]) {
     assert.deepEqual(original, binding);
     const leg = old.legs.find((l) => l.id === binding.interface_leg_id)!;
     assert.deepEqual([effective_job_name, data_format, format_origin, effective_status],
-      [binding.env_job_name ?? leg.job_name, leg.data_format, leg.provenance, binding.status]);
+      [binding.shared_config_id ? binding.env_job_name : binding.env_job_name ?? leg.job_name, leg.data_format, leg.provenance, binding.status]);
     assert.deepEqual(actual!.map((l) => [l.id, l.connection_id, l.shared_config_id, l.interface_binding_id, l.notes]).sort(),
       links.filter((l) => l.interface_binding_id === binding.id)
         .map((l) => [l.link_id, l.connection_id, l.shared_config_id, l.shared_config_id ? null : binding.id, l.notes]).sort());
@@ -274,6 +274,7 @@ async function restrictions(runner: QueryRunner) {
   assert.deepEqual(named.instances.map((p) => p.auto_name).sort(), ['North', 'South']);
   const [unnamed] = await read(runner, who, [w.pharmacyRoute.id]);
   assert.ok(unnamed.instances.every((p) => !p.auto_name && p.name === null));
+  assert.equal(lab.usages_by_id.get(w.labNorth.extract)!.effective_job_name, null, 'a shared null is explicit');
   const privateUsage = lab.usages_by_id.get(w.labQa.extract)!;
   assert.deepEqual([privateUsage.provenance, privateUsage.format_origin, privateUsage.effective_job_name],
     ['private', 'shared', 'Default job']);

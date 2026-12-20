@@ -8,8 +8,13 @@ import {
 } from '../interface-bindings/interface-instance-commands.service';
 import { InterfaceSharingCommandsService, type InterfaceSharingCommand } from '../interface-bindings/interface-sharing-commands.service';
 import { InterfaceRouteChangeService } from '../interfaces/interface-route-change';
-import { ENVIRONMENTS, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
+import type { InterfacePath } from '../interfaces/interface-usage-read';
+import { ENVIRONMENTS, usageResponse, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 import { InterfaceSeriesService, type InterfaceSeriesCommand } from '../interface-series/interface-series.service';
+
+function instanceResponse(path: InterfacePath | null) {
+  return path && { ...path, usages: path.usages.map(usageResponse) };
+}
 
 type Family = 'instance' | 'sharing' | 'route' | 'deployment' | 'series';
 type Operation = InterfaceInstanceCommand['operation'] | InterfaceSharingCommand['operation']
@@ -96,7 +101,7 @@ export class InterfaceChangesService {
     const { command, family, fingerprint, idempotencyKey } = envelope(body);
     const options = { ...opts, fingerprint };
     switch (family) {
-      case 'instance': return this.instances.apply(command, actor, options);
+      case 'instance': return this.instances.apply(command, actor, options).then(instanceResponse);
       case 'sharing': return this.sharing.apply(command, actor, options);
       case 'route': return this.route.apply(withoutOperation(command), actor, options);
       case 'deployment': return this.deployments.applyEnvironmentChange(command, actor, options);
@@ -107,7 +112,7 @@ export class InterfaceChangesService {
   /** `POST /interfaces/:id/instances`: `create_instance` on the INT of the path. */
   createInstance(interfaceId: string, body: unknown, actor: InterfaceUsageReader, opts: InterfaceChangeOptions) {
     const { fields, fingerprint } = routeBody(body, ['interface_id']);
-    return this.instances.apply({ ...fields, operation: 'create_instance', interface_id: interfaceId }, actor, { ...opts, fingerprint });
+    return this.instances.apply({ ...fields, operation: 'create_instance', interface_id: interfaceId }, actor, { ...opts, fingerprint }).then(instanceResponse);
   }
 
   /**
@@ -126,13 +131,13 @@ export class InterfaceChangesService {
     const command = reclassify
       ? { operation: 'reclassify_instance', interface_instance_id: instance.id, environment: fields.environment }
       : { ...fields, operation: 'update_instance', interface_instance_id: instance.id };
-    return this.instances.apply(command, actor, { ...opts, fingerprint });
+    return this.instances.apply(command, actor, { ...opts, fingerprint }).then(instanceResponse);
   }
 
   /** `DELETE /interfaces/:id/instances/:instanceId`: `delete_instance`. */
   async deleteInstance(interfaceId: string, instanceId: string, fingerprint: unknown, actor: InterfaceUsageReader, opts: InterfaceChangeOptions) {
     const instance = await this.instanceOf(interfaceId, instanceId, actor, opts.manager);
-    return this.instances.apply({ operation: 'delete_instance', interface_instance_id: instance.id }, actor, { ...opts, fingerprint: fingerprintOf(fingerprint) });
+    return this.instances.apply({ operation: 'delete_instance', interface_instance_id: instance.id }, actor, { ...opts, fingerprint: fingerprintOf(fingerprint) }).then(instanceResponse);
   }
 
   /** The instance of the path, under the INT of the path: 404 otherwise. The author is checked first, so a refusal says nothing of the instance. */

@@ -1,4 +1,4 @@
-import { assertSingleOccurrences } from '../interfaces/interface-legacy-route';
+import { assertSingleOccurrences, assertLegacyTreatments } from '../interfaces/interface-legacy-route';
 import type { EntityManager } from 'typeorm';
 import { readInterfaceUsage } from '../interfaces/interface-usage-read';
 import { usageResponse } from '../interfaces/services/interfaces-base.service';
@@ -30,6 +30,7 @@ export async function readSeriesModel(mg: EntityManager, tenantId: string, inter
        FROM interfaces i WHERE i.tenant_id = $1 AND i.id = $2`, [tenantId, interfaceId]);
   if (!row) return null;
   await assertSingleOccurrences(mg, tenantId, [interfaceId]);
+  await assertLegacyTreatments(mg, tenantId, [interfaceId]);
   const { legs, paths } = await readInterfaceUsage(mg, tenantId, [interfaceId]);
   return {
     ...row, legs: legs.map(({ leg_type, provenance }) => ({ leg_type, provenance })),

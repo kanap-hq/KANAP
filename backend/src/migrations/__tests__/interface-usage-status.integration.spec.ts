@@ -31,7 +31,7 @@ async function upgrade(runner: QueryRunner) {
   await runner.query(`
     DROP TRIGGER interface_bindings_legacy_status ON interface_bindings;
     DROP TRIGGER interface_shared_configs_legacy_status ON interface_shared_configs;
-    ALTER TABLE interface_bindings DROP CONSTRAINT fk_interface_bindings_config;
+    ALTER TABLE interface_bindings DROP CONSTRAINT fk_interface_bindings_config, DROP CONSTRAINT fk_interface_bindings_config_role;
     ALTER TABLE interface_bindings DROP CONSTRAINT ck_interface_bindings_owner;
     ALTER TABLE interface_bindings ADD CONSTRAINT ck_interface_bindings_owner CHECK (is_private = (status IS NOT NULL)) NOT VALID`);
   const seed = async (value: string) => {

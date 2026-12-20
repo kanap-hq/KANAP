@@ -41,6 +41,7 @@ function usage(id: string, step: EffectiveLeg, target: string, status = 'propose
     source_application_name: null, target_application_name: null, source_deployment: null, target_deployment: null,
     source_environment: 'prod', target_environment: 'prod', cross_environment: false, outside_interface_instance_environment: false,
     integration_tool_application_id: null, integration_tool_application_name: null, monitoring_url: null, authentication_mode: null,
+    produced_format: null, result_name: null, job_runner_instance_id: null, job_runner_label: null,
     trigger_details: null, env_notes: null, env_job_name: null, source_endpoint: null, target_endpoint: null,
     out_of_rule: false, out_of_rule_sides: [], anomalies: [] };
 }

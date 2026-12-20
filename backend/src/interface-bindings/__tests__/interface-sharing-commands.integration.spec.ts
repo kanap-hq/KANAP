@@ -8,6 +8,10 @@ import { AuditLog } from '../../audit/audit.entity';
 import { AuditService } from '../../audit/audit.service';
 import { readConnectionLinkUsages } from '../../interface-connection-links/connection-link-usages';
 import { seedConnection, seedConnectionLink, seedTenant, setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
+import { readMiddlewareLegInventory } from '../../interfaces/interface-application-read';
+import { readEffectiveBindings } from '../../interfaces/interface-usage-read';
+import { assertLegacyTreatments } from '../../interfaces/interface-legacy-route';
+import { duplicateAfter, readDuplicateState } from '../interface-duplicates';
 import { seedMixedEnvironments } from '../../interfaces/__tests__/interface-usage-reference';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { Location } from '../../locations/location.entity';
@@ -231,6 +235,12 @@ async function firstSharedBinding() {
     }
     const cell = await s.binding(path!.usages[0].id);
     assert.deepEqual([cell.shared_config_id, cell.status, cell.source_instance_id, cell.target_instance_id], [config, 'active', source, relay]);
+    await s.confirmed({ operation: 'update_shared_leg', shared_leg_id: cell.shared_leg_id, job_name: 'Later', data_format: 'csv' });
+    const output = await runner.query('SELECT produced_format, env_job_name FROM interface_shared_configs WHERE tenant_id = $1 AND id = $2',
+      [s.tenantId, config]);
+    assert.deepEqual(output, [{ produced_format: 'json', env_job_name: null }]);
+    await refused(runner, s.tenantId, () => run(create(a.id, shared)), 'INTERFACE_SHARING_FORMAT');
+    await assert.rejects(assertLegacyTreatments(s.manager, s.tenantId, [a.id], [config]), { status: 409 });
     assert.equal(path!.usages[0].status, 'active', 'the status is the configuration\'s');
   });
 }
@@ -1106,7 +1116,101 @@ async function detachHistory() {
   });
 }
 
+async function independentOwner() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await setup(runner, 'independent');
+    const source = await s.app('Source'), hub = await s.app('Hub'), target = await s.app('Target');
+    const a = await s.intf('Downloads', source, target, hub), b = await s.intf('Reports', source, target, hub);
+    const from = await s.deploy(source), to = await s.deploy(hub);
+    const first = (await s.flow('prod', [a.extract, from, to, { source_endpoint: '/read', target_endpoint: '/write' }])).bindings[0];
+    const second = (await s.flow('prod', [b.extract, from, to])).bindings[0];
+    const qa = (await s.flow('qa', [b.extract, await s.deploy(source, 'qa'), await s.deploy(hub, 'qa')])).bindings[0];
+    const qaBefore = await s.binding(qa);
+    const connection = await seedConnection(runner, s.tenantId, 'Secure transfer');
+    const link = await seedConnectionLink(runner, s.tenantId, connection, { interface_binding_id: first });
+    await runner.query("UPDATE interface_legs SET job_name = 'Night' WHERE tenant_id = $1 AND id = $2", [s.tenantId, a.extract]);
+    await runner.query("UPDATE interface_legs SET job_name = 'Local' WHERE tenant_id = $1 AND id = $2", [s.tenantId, b.extract]);
+    // Only the isolated fixture can name a result, designate a runner and reuse across definitions.
+    await runner.query(`UPDATE interface_bindings SET result_name = 'Accounts', job_runner_instance_id = $3
+      WHERE tenant_id = $1 AND id = $2`, [s.tenantId, first, from]);
+    const promoted = await s.apply({ operation: 'promote_leg', interface_leg_id: a.extract, binding_ids: [first] });
+    const origin = s.created(promoted, 'interface_shared_legs'), config = s.created(promoted, 'interface_shared_configs');
+    const replace = await s.deploy(source, 'test');
+    const move = { operation: 'update_shared_config', shared_config_id: config, source_instance_id: replace };
+    assert.ok((await s.preview(move)).blockers.some((issue) => issue.code === 'INTERFACE_JOB_RUNNER_MOVED'));
+    await refused(runner, s.tenantId, () => s.apply(move), 'INTERFACE_JOB_RUNNER_MOVED');
+    await refused(runner, s.tenantId, () => s.apply({ operation: 'update_shared_config', shared_config_id: config,
+      job_runner_label: 'Other' }), 'INTERFACE_COMMAND_INVALID');
+    await refused(runner, s.tenantId, () => s.apply({ operation: 'attach_binding', shared_config_id: config,
+      interface_binding_id: second }), 'INTERFACE_SHARING_LEG_PRIVATE');
+    await runner.query(`UPDATE interface_bindings SET shared_config_id = $3, status = 'proposed'
+      WHERE tenant_id = $1 AND id = $2`, [s.tenantId, second, config]);
+    const inventory = async () => (await readMiddlewareLegInventory(s.manager, s.tenantId, s.actor, hub, { offset: 0, limit: 50 })).items;
+    const served = (await inventory()).flatMap((line) => line.configurations.filter((c) => c.id === config).flatMap((c) => c.usages));
+    assert.deepEqual(served.map((u) => u.interface_binding_id).sort(), [first, second].sort());
+    await assert.rejects(assertLegacyTreatments(s.manager, s.tenantId, [b.id]), { status: 409 });
+    const read = async () => (await readEffectiveBindings(s.manager, s.tenantId, [b.id])).find((r) => r.id === second)!;
+    const check = async (id: string | null) => {
+      const row = await read();
+      assert.deepEqual([row.shared_config_id, row.leg_shared_leg_id, row.status, row.env_job_name, row.produced_format,
+        row.result_name, row.job_runner_instance_id, row.source_endpoint, row.target_endpoint],
+      [id, null, 'proposed', 'Night', 'json', 'Accounts', from, '/read', '/write']);
+      assert.deepEqual(await s.binding(qa), qaBefore);
+    };
+    await check(config);
+    await s.confirmed({ operation: 'detach_leg', interface_leg_id: a.extract });
+    await s.confirmed({ operation: 'delete_shared_leg', shared_leg_id: origin }, undefined, s.admin);
+    await check(config);
+    await s.confirmed({ operation: 'detach_binding', interface_binding_id: second });
+    await check(null);
+    const edit = { operation: 'update_binding', interface_binding_id: second, source_instance_id: replace };
+    assert.ok((await s.instances.preview(edit, s.actor, s.opts)).blockers.some((issue) => issue.code === 'INTERFACE_JOB_RUNNER_MOVED'));
+    const spare = (await inventory()).flatMap((line) => line.configurations).find((c) => c.id === config);
+    assert.equal(spare?.usage_count, 0);
+    const links = await runner.query(`SELECT id, shared_config_id, interface_binding_id FROM interface_connection_links
+       WHERE tenant_id = $1 AND connection_id = $2`, [s.tenantId, connection]);
+    assert.equal(links.length, 3);
+    assert.equal(links.find((x: any) => x.id === link).shared_config_id, config);
+    await s.confirmed({ operation: 'delete_shared_config', shared_config_id: config }, undefined, s.admin);
+    await check(null);
+    const own = await runner.query(`SELECT interface_binding_id FROM interface_connection_links
+      WHERE tenant_id = $1 AND connection_id = $2`, [s.tenantId, connection]);
+    assert.deepEqual(own.map((x: any) => x.interface_binding_id).sort(), [first, second].sort());
+  });
+}
+
+async function distinctOutputs() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await setup(runner, 'outputs');
+    const source = await s.app('Source'), hub = await s.app('Hub');
+    const a = await s.intf('Downloads', source, await s.app('Target'), hub);
+    const from = await s.deploy(source), to = await s.deploy(hub);
+    const first = await s.flow('prod', [a.extract, from, to, { env_job_name: 'Night' }]);
+    const other = await s.flow('prod', [a.extract, from, to, { env_job_name: 'Day' }]);
+    const snapshot = () => readDuplicateState(s.manager, s.tenantId, [a.id]);
+    const before = await snapshot();
+    const same = (values: object) => ({ ...before, usages: before.usages.map((b) =>
+      ({ ...b, env_job_name: 'Night', ...(b.id === first.bindings[0] ? {} : values) })) });
+    assert.ok(duplicateAfter(before, same({})));
+    for (const [field, one, two] of [
+      ['job_runner_instance_id', from, to], ['job_runner_label', 'Worker 1', 'Worker 2'],
+      ['result_name', 'Accounts', 'Groups'], ['produced_format', 'csv', 'json'],
+      ['source_endpoint', '/one', '/two'], ['target_endpoint', '/one', '/two'],
+    ]) {
+      const state = same({ [field]: two });
+      const base = state.usages.find((b) => b.id === first.bindings[0])!;
+      const next = state.usages.find((b) => b.id === other.bindings[0])!;
+      Object.assign(base, { [field]: one });
+      assert.equal(duplicateAfter(null, state), null, field);
+      Object.assign(next, { [field]: null });
+      assert.ok(duplicateAfter(null, state), 'missing ' + field);
+    }
+  });
+}
+
 void runSpecs('interface-sharing-commands', [
+  ['an independent treatment survives origin removal and detachment', independentOwner],
+  ['same job, distinct results, formats, executors and endpoints', distinctOutputs],
   ['a link of the configuration since an attachment preview', configurationLinksSincePreview],
   ['detached values in the history', detachHistory],
   ['T15: a Y both ways by promotion and attachment, history', yBothWays],

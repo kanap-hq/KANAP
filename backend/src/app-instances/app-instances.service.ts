@@ -765,11 +765,13 @@ export class AppInstancesService {
     const privateAndSharedUses = await bindingsRepo
       .createQueryBuilder('b')
       .where('b.tenant_id = :tenantId', { tenantId })
-      .andWhere('(b.source_instance_id = :id OR b.target_instance_id = :id)', { id: instanceId })
+      .andWhere(`(b.source_instance_id = :id OR b.target_instance_id = :id OR b.job_runner_instance_id = :id
+        OR EXISTS (SELECT 1 FROM interface_shared_configs c WHERE c.tenant_id = b.tenant_id
+          AND c.id = b.shared_config_id AND c.job_runner_instance_id = :id))`, { id: instanceId })
       .getCount();
     const [{ unused }] = await mg.query(
       `SELECT count(*)::int AS unused FROM interface_shared_configs c
-        WHERE c.tenant_id = $1 AND (c.source_instance_id = $2 OR c.target_instance_id = $2)
+        WHERE c.tenant_id = $1 AND (c.source_instance_id = $2 OR c.target_instance_id = $2 OR c.job_runner_instance_id = $2)
           AND NOT EXISTS (SELECT 1 FROM interface_bindings b WHERE b.tenant_id = c.tenant_id AND b.shared_config_id = c.id)`,
       [tenantId, instanceId],
     );

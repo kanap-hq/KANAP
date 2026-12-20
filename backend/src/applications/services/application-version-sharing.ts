@@ -111,7 +111,7 @@ export async function copyVersionSharing(
   for (const { original, copy } of affected) {
     const leg = byId.get(original.interface_leg_id)!;
     // The effective reader checks both applications, their roles and the declared relay.
-    // The configuration FK pins every usage to this definition and the very same deployments.
+    // The legacy copy guard has excluded independent treatments.
     if (original.anomalies.some((code) => code !== 'unknown_environment')
       || !leg.shared_leg_id || !leg.shared_leg_name || !leg.business_application_id || !leg.middleware_application_id
       || (leg.leg_type !== 'extract' && leg.leg_type !== 'load')) {
@@ -160,6 +160,6 @@ export async function copyVersionSharing(
   await writeAuditLogs(mg, [
     ...stored.map((row) => ({ ...event, table: 'interface_shared_legs', recordId: row.id, after: row })),
     ...configs.map((row) => ({ ...event, table: 'interface_shared_configs', recordId: row.id, after: row,
-      parent: { table: 'interface_shared_legs' as const, id: row.shared_leg_id } })),
+      parent: { table: 'interface_shared_legs' as const, id: row.shared_leg_id! } })),
   ]);
 }

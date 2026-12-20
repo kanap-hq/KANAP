@@ -1062,6 +1062,7 @@
     },
     "interface_bindings": {
       "authentication_mode": null,
+      "config_leg_type": null,
       "created_at": null,
       "env_job_name": null,
       "env_notes": null,
@@ -1072,7 +1073,11 @@
       "interface_instance_id": null,
       "interface_leg_id": null,
       "is_private": null,
+      "job_runner_instance_id": null,
+      "job_runner_label": null,
       "monitoring_url": null,
+      "produced_format": null,
+      "result_name": null,
       "shared_config_id": null,
       "shared_leg_id": null,
       "source_endpoint": null,
@@ -1227,7 +1232,12 @@
       "env_notes": null,
       "id": null,
       "integration_tool_application_id": "application",
+      "job_runner_instance_id": null,
+      "job_runner_label": null,
+      "leg_type": null,
       "monitoring_url": null,
+      "produced_format": null,
+      "result_name": null,
       "shared_leg_id": null,
       "source_endpoint": null,
       "source_instance_id": null,
@@ -5323,6 +5333,9 @@
           "service_account": "Service account"
         }
       },
+      "config_leg_type": {
+        "kind": "text"
+      },
       "created_at": {
         "kind": "date"
       },
@@ -5363,7 +5376,48 @@
       "is_private": {
         "kind": "boolean"
       },
+      "job_runner_instance_id": {
+        "kind": "id"
+      },
+      "job_runner_label": {
+        "kind": "text"
+      },
       "monitoring_url": {
+        "kind": "text"
+      },
+      "produced_format": {
+        "kind": "code",
+        "values": [
+          "binary_custom",
+          "csv",
+          "delimited",
+          "edi_edifact",
+          "fixed_width",
+          "json",
+          "other",
+          "pdf",
+          "sap_idoc",
+          "txt_plain",
+          "xlsx",
+          "xml"
+        ],
+        "catalog": "interfaceFormats",
+        "labels": {
+          "binary_custom": "Binary (custom)",
+          "csv": "CSV",
+          "delimited": "Delimited text",
+          "edi_edifact": "EDI EDIFACT",
+          "fixed_width": "Fixed-width text",
+          "json": "JSON",
+          "other": "Other",
+          "pdf": "PDF",
+          "sap_idoc": "SAP IDoc",
+          "txt_plain": "Plain text",
+          "xlsx": "Excel (XLSX)",
+          "xml": "XML"
+        }
+      },
+      "result_name": {
         "kind": "text"
       },
       "shared_config_id": {
@@ -5935,7 +5989,57 @@
         "kind": "reference",
         "family": "application"
       },
+      "job_runner_instance_id": {
+        "kind": "id"
+      },
+      "job_runner_label": {
+        "kind": "text"
+      },
+      "leg_type": {
+        "kind": "code",
+        "values": [
+          "direct",
+          "extract",
+          "load",
+          "transform"
+        ]
+      },
       "monitoring_url": {
+        "kind": "text"
+      },
+      "produced_format": {
+        "kind": "code",
+        "values": [
+          "binary_custom",
+          "csv",
+          "delimited",
+          "edi_edifact",
+          "fixed_width",
+          "json",
+          "other",
+          "pdf",
+          "sap_idoc",
+          "txt_plain",
+          "xlsx",
+          "xml"
+        ],
+        "catalog": "interfaceFormats",
+        "labels": {
+          "binary_custom": "Binary (custom)",
+          "csv": "CSV",
+          "delimited": "Delimited text",
+          "edi_edifact": "EDI EDIFACT",
+          "fixed_width": "Fixed-width text",
+          "json": "JSON",
+          "other": "Other",
+          "pdf": "PDF",
+          "sap_idoc": "SAP IDoc",
+          "txt_plain": "Plain text",
+          "xlsx": "Excel (XLSX)",
+          "xml": "XML"
+        }
+      },
+      "result_name": {
         "kind": "text"
       },
       "shared_leg_id": {
@@ -8565,12 +8669,14 @@
     "contract_tasks.related_object_id",
     "contracts.renewal_task",
     "interface_bindings.interface_leg_id",
+    "interface_bindings.job_runner_instance_id",
     "interface_bindings.source_instance_id",
     "interface_bindings.target_instance_id",
     "interface_mapping_groups.mapping_set_id",
     "interface_mapping_rules.applies_to_leg_id",
     "interface_mapping_rules.group_id",
     "interface_mapping_rules.mapping_set_id",
+    "interface_shared_configs.job_runner_instance_id",
     "interface_shared_configs.source_instance_id",
     "interface_shared_configs.target_instance_id",
     "portfolio_activities.author_id",

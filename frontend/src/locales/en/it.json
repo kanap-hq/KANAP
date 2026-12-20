@@ -3384,6 +3384,8 @@
           "removed": "Gaps lifted"
         },
         "blockers": {
+          "outputFormat": "The output format differs from the format this leg expects.",
+          "runnerMoved": "Check where the job runs before replacing this deployment.",
           "companiesOutOfScope": "The companies of an instance must be among the companies of the interface.",
           "duplicatePath": "An instance already uses this path for the same companies in this environment. Specify a different job or endpoint for a parallel transfer.",
           "deploymentOutOfRule": "{{leg}}: the deployment {{deployment}} serves none of these companies ({{companies}}).",

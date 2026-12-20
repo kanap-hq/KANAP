@@ -3384,6 +3384,8 @@
           "removed": "Écarts levés"
         },
         "blockers": {
+          "outputFormat": "Le format produit diffère du format attendu par ce tronçon.",
+          "runnerMoved": "Vérifiez où le job s’exécute avant de remplacer ce déploiement.",
           "companiesOutOfScope": "Les sociétés d'une instance doivent faire partie des sociétés de l'interface.",
           "duplicatePath": "Une instance utilise déjà ce chemin pour les mêmes sociétés dans cet environnement. Pour un transfert parallèle, indiquez un autre job ou une autre adresse.",
           "deploymentOutOfRule": "{{leg}} : le déploiement {{deployment}} ne sert aucune de ces sociétés ({{companies}}).",

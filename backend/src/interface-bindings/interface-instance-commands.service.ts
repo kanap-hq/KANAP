@@ -13,6 +13,7 @@ import { resolveOfferedCatalogCode } from '../it-ops-settings/catalog-resolve';
 import { ItOpsSettingsService, type ItOpsSettings } from '../it-ops-settings/it-ops-settings.service';
 import { interfaceBadRequest, lockInterfaceWriteScope } from '../interfaces/interface-companies';
 import { lockInterfaceInstances } from '../interfaces/interface-instance-write';
+import { runnerBlocker, runnerWouldLoseEndpoint } from '../interfaces/interface-treatment';
 import { readEffectiveLegs, readInterfacePaths, type EffectiveLeg, type InterfacePath } from '../interfaces/interface-usage-read';
 import { mappingScopeChange, readMappingRuleScopes, type MappingScopeChange } from '../interfaces/interface-mapping-scope';
 import { ENVIRONMENTS, assertInterfaceUsageReader, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
@@ -567,6 +568,9 @@ export class InterfaceInstanceCommandsService {
     // A binding created on a shared configuration is checked against it (`sharedBlockers`); a private one written, against the definition.
     const writtenPrivate = after.bindings.filter((binding) => plan.written.has(binding.id)
       && !plan.created.some((step) => step.key === binding.id && step.values.shared_config_id));
+    for (const change of plan.updated) {
+      if (runnerWouldLoseEndpoint(change.before, change.after)) blockers.push({ ...runnerBlocker, params: { binding: change.before.id } });
+    }
     blockers.push(...sharedBlockers(plan, state), ...definitionCellBlockers(state.intf, state.legs, writtenPrivate),
       ...await ruleBlockers(mg, tenantId, plan, state.legs));
 

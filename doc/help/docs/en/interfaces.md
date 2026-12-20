@@ -289,6 +289,8 @@ Click **Save** to update the binding. **Remove** shows a preview before deleting
 
 A shared configuration is the binding of a half-interface in one place: its two deployments and its technical values (status, authentication mode, endpoints, trigger details, job name, monitoring URL, notes, integration tool) and its network connections. The bindings of several interfaces use it. A change made once applies to all of them.
 
+When you share a binding, the configuration keeps the output format and job name in use at that time. Changing the defaults on the half-interface leaves these values in place. The list offers compatible configurations used by another instance. You can find unused configurations on the [Legs tab of the middleware](applications.md#legs).
+
 **Example**: SAP sends one customer extract to the integration platform, which delivers it to the CRM, the online shop and the data warehouse. These are three interfaces with the same extract leg. Share that leg once as the half-interface "SAP → Integration platform · Customer master". In production, one shared configuration holds the SAP production deployment, the platform production deployment, the extract job and the endpoint. The production bindings of the three interfaces use it. When the endpoint moves, **Edit for all** changes it for the three, and the preview names them.
 
 On a leg that uses a half-interface:

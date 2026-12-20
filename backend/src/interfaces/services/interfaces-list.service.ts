@@ -118,7 +118,7 @@ export async function readHistoricalMapRows(
   mg: EntityManager, tenantId: string, environment: string, lifecycles: string[], companyIds: string[],
 ): Promise<Array<Record<string, any>>> {
   const bindings: Array<Record<string, any>> = await mg.query(
-    `SELECT b.id AS binding_id, b.interface_id, b.interface_leg_id, b.environment, b.source_instance_id, b.target_instance_id,
+    `SELECT b.id AS binding_id, b.interface_id, b.interface_leg_id, b.environment, b.source_instance_id, b.target_instance_id, b.shared_config_id,
             b.integration_tool_application_id, b.status AS binding_status, b.source_endpoint, b.target_endpoint, b.trigger_details,
             b.env_job_name, b.authentication_mode, b.monitoring_url, b.env_notes
        FROM interface_bindings b WHERE b.tenant_id = $1 AND b.environment = $2 ORDER BY b.created_at, b.id`, [tenantId, environment]);
@@ -136,7 +136,15 @@ export async function readHistoricalMapRows(
     bindings.map((b) => b.interface_leg_id));
   const deployments = await byId('SELECT d.id, d.application_id FROM app_instances d WHERE d.tenant_id = $1 AND d.id = ANY($2::uuid[])',
     bindings.flatMap((b) => [b.source_instance_id, b.target_instance_id]));
-  return bindings.flatMap(({ binding_id, interface_id, interface_leg_id, environment: env, source_instance_id, target_instance_id, ...technical }) => {
+  const configurations = await byId(`SELECT id, integration_tool_application_id, source_endpoint, target_endpoint,
+      trigger_details, env_job_name, authentication_mode, monitoring_url, env_notes
+    FROM interface_shared_configs WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, bindings.map((b) => b.shared_config_id));
+  return bindings.flatMap(({ binding_id, interface_id, interface_leg_id, environment: env, source_instance_id, target_instance_id, shared_config_id, ...technical }) => {
+    const owner = configurations.get(shared_config_id);
+    if (owner) {
+      const { id: _configId, ...values } = owner;
+      Object.assign(technical, values);
+    }
     const [found, l, s, t] = [interfaces.get(interface_id), legs.get(interface_leg_id), deployments.get(source_instance_id), deployments.get(target_instance_id)];
     if (!found || !l || !s || !t) return [];
     const { id: _id, ...intf } = found;

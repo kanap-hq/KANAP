@@ -3384,6 +3384,8 @@
           "removed": "Diferencias resueltas"
         },
         "blockers": {
+          "outputFormat": "El formato de salida difiere del formato previsto para este tramo.",
+          "runnerMoved": "Compruebe dónde se ejecuta el trabajo antes de sustituir este despliegue.",
           "companiesOutOfScope": "Las empresas de una instancia deben estar entre las empresas de la interfaz.",
           "duplicatePath": "Una instancia ya usa esta ruta para las mismas empresas en este entorno. Para una transferencia en paralelo, indique otro trabajo u otra dirección.",
           "deploymentOutOfRule": "{{leg}}: el despliegue {{deployment}} no da servicio a ninguna de estas empresas ({{companies}}).",

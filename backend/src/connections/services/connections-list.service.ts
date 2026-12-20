@@ -222,15 +222,15 @@ export async function readLinkRows(mg: EntityManager, tenantId: string, connecti
   return order.map((at) => rows[at]);
 }
 
-type SharedConfigRow = { id: string; shared_leg_name: string; shared_leg_type: string; source_instance_id: string; target_instance_id: string };
+type SharedConfigRow = { id: string; shared_leg_name: string | null; shared_leg_type: string; source_instance_id: string; target_instance_id: string };
 /** The half-interface and ends of the shared configurations the links are set on, in one statement of the tenant. */
 async function readSharedConfigs(mg: EntityManager, tenantId: string, rows: LinkRow[]): Promise<Map<string, SharedConfigRow>> {
   const ids = [...new Set(rows.flatMap((r) => (r.owner === 'shared_config' && r.shared_config_id ? [r.shared_config_id] : [])))];
   const found: SharedConfigRow[] = ids.length ? await mg.query(
-    `SELECT sc.id::text AS id, sl.name AS shared_leg_name, sl.leg_type AS shared_leg_type,
+    `SELECT sc.id::text AS id, sl.name AS shared_leg_name, sc.leg_type AS shared_leg_type,
             sc.source_instance_id::text AS source_instance_id, sc.target_instance_id::text AS target_instance_id
        FROM interface_shared_configs sc
-       JOIN interface_shared_legs sl ON sl.tenant_id = sc.tenant_id AND sl.id = sc.shared_leg_id
+       LEFT JOIN interface_shared_legs sl ON sl.tenant_id = sc.tenant_id AND sl.id = sc.shared_leg_id
       WHERE sc.tenant_id = $1 AND sc.id = ANY($2::uuid[])`,
     [tenantId, ids],
   ) : [];

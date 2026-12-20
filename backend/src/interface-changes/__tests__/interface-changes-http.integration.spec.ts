@@ -508,6 +508,9 @@ async function instanceRoutes() {
   const created = await call('POST', flows, w.member, { ...body, fingerprint: due.body.preview.fingerprint });
   expectAnswer(created, 201, null, 'POST instances');
   const id = created.body.id;
+  for (const field of ['produced_format', 'result_name', 'job_runner_instance_id', 'job_runner_label']) {
+    assert.equal(field in created.body.usages[0], false, field);
+  }
   assert.deepEqual([created.body.environment, created.body.name, created.body.interface_id], ['dev', 'Dev', w.intf]);
   expectAnswer(await call('POST', flows, w.member, { ...body, interface_id: w.invoices }), 400, 'INTERFACE_COMMAND_INVALID', 'interface_id in the body');
 
