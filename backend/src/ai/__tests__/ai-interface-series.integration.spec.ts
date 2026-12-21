@@ -511,7 +511,7 @@ async function testCompletion(harness: Harness) {
     await rejects(() => prepare(complete), /incompatible/);
     await runner.query('ROLLBACK TO SAVEPOINT incompatible');
     await runner.query("UPDATE interfaces SET integration_route_type = 'direct' WHERE tenant_id = $1 AND id = $2", [tenantId, seed.model.id]);
-    await rejects(() => prepare(complete), /direct route/);
+    await rejects(() => prepare(complete), /cannot preserve the interface routes/);
     await runner.query('ROLLBACK TO SAVEPOINT incompatible');
     await seedModel(runner, tenantId, existing.ref, seed.appIds, seed.deployments, []);
     const message = await rejects(() => prepare({ ...complete, complete_interface: existing.ref }), /Multiple interfaces matched/);

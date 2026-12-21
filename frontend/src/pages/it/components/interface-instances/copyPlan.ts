@@ -21,6 +21,7 @@ export type CopyPlanBinding = {
 
 /** The plan of a copy for a company: each instance of the source and its outcome, each binding and its outcome. */
 export type CopyPlan = {
+  fingerprint?: string;
   company: { id: string; name: string };
   interface_instances: Array<{ id: string; name: string | null; environment: string; selected: boolean; copied: boolean }>;
   bindings: CopyPlanBinding[];

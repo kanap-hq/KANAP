@@ -169,6 +169,7 @@ async function testDuplicateAndMigrateKeepTheSpecification() {
     const audit = new AuditService(manager.getRepository(AuditLog));
     const crud = Object.create(InterfacesCrudService.prototype) as InterfacesCrudService;
     Object.assign(crud, {
+      itOpsSettings: new ItOpsSettingsService(manager.getRepository(Tenant), manager.getRepository(Location), audit),
       audit,
       interfaceMappings: { cloneInterfaceMappings: async () => undefined },
       integratedDocuments: integrated,

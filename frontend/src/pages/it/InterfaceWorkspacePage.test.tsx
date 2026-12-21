@@ -443,6 +443,11 @@ function Where() {
   return <div data-testid="where">{`${location.pathname}${location.search}`}</div>;
 }
 
+function SeriesResultLink() {
+  const navigate = useNavigate();
+  return <button onClick={() => navigate('/it/interfaces/INT-2?q=orders')}>Open series result</button>;
+}
+
 function renderRecord(path = '/it/interfaces/int-1/overview?q=orders') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -451,8 +456,10 @@ function renderRecord(path = '/it/interfaces/int-1/overview?q=orders') {
         <KanapDialogProvider>
           <MemoryRouter initialEntries={[path]}>
             <Where />
+            <SeriesResultLink />
             <Routes>
               <Route path="/it/interfaces" element={<div />} />
+              <Route path="/it/interfaces/:id" element={<InterfaceWorkspacePage />} />
               <Route path="/it/interfaces/:id/:tab" element={<InterfaceWorkspacePage />} />
             </Routes>
           </MemoryRouter>
@@ -473,6 +480,16 @@ describe('InterfaceWorkspacePage delete', () => {
     get.mockImplementation(async (url: string) => (
       url === '/interfaces/int-1' ? { data: INTERFACE } : { data: { items: [] } }
     ));
+  });
+
+  it('resolves a result link without a tab against the new interface and keeps its query', async () => {
+    get.mockImplementation(async (url: string) => ({ data: url === '/interfaces/INT-2'
+      ? { ...INTERFACE, id: 'int-2', interface_reference: 'INT-2', name: 'Other destination' } : INTERFACE }));
+    renderRecord();
+    await screen.findByDisplayValue('Orders sync');
+    fireEvent.click(screen.getByText('Open series result'));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/it/interfaces/INT-2/overview?q=orders'));
+    expect(await screen.findByDisplayValue('Other destination')).toBeInTheDocument();
   });
 
   afterEach(async () => {

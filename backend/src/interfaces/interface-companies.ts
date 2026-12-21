@@ -105,13 +105,16 @@ export async function readInterfaceWriteScope(
        UNION SELECT unnest(ARRAY[source_application_id, target_application_id]) FROM interface_legs
          WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])
      ), bindings AS (
-       SELECT source_instance_id, target_instance_id, integration_tool_application_id, shared_config_id
+       SELECT source_instance_id, target_instance_id, job_runner_instance_id, integration_tool_application_id, shared_config_id
          FROM interface_bindings WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])
            AND ($3::boolean OR id = $4)
      ), deployments AS (
        SELECT id, application_id FROM app_instances
         WHERE tenant_id = $1 AND (id = ANY($5::uuid[])
           OR id IN (SELECT unnest(ARRAY[source_instance_id, target_instance_id]) FROM bindings)
+          OR ($7::boolean AND (id IN (SELECT job_runner_instance_id FROM bindings)
+            OR id IN (SELECT job_runner_instance_id FROM interface_shared_configs
+              WHERE tenant_id=$1 AND id IN (SELECT shared_config_id FROM bindings))))
           OR ($6::boolean AND application_id IN (SELECT id FROM endpoints)))
      ), apps AS (
        SELECT id FROM endpoints
@@ -219,11 +222,12 @@ export async function assertRestrictionAdds(
   tenantId: string,
   apps: { source_application_id: string | null; target_application_id: string | null },
   added: string[],
+  localApps?: string[],
 ): Promise<void> {
   if (added.length === 0) return;
   const found: Array<{ id: string }> = await mg.query(`SELECT id::text AS id FROM companies WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, added]);
   if (found.length !== added.length) throw interfaceBadRequest('INTERFACE_COMPANY_NOT_FOUND', 'One or more companies not found');
-  const appIds = [apps.source_application_id, apps.target_application_id].filter((id): id is string => !!id);
+  const appIds = localApps ?? [apps.source_application_id, apps.target_application_id].filter((id): id is string => !!id);
   const [outside] = await companiesOutside(mg, tenantId, appIds, added);
   if (outside) throw outsideRefusal(outside);
 }

@@ -1,7 +1,8 @@
 import { editFlow, readFlow } from '../interfaces/interface-flow-editor';
 import { editMapping } from '../interfaces/interface-mapping-change';
 import { flowEdit, instanceEdit, mappingEdit } from '../interfaces/interface-editor-command';
-import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
+import { IsolatedInterfaceEditor } from '../interfaces/isolated-interface-editor';
+export { IsolatedInterfaceEditor };
 import { ForbiddenException, Injectable, Optional } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { AppInstancesService, type DeploymentEnvironmentCommand } from '../app-instances/app-instances.service';
@@ -20,11 +21,6 @@ function instanceResponse(path: InterfacePath | null) {
   return path && { ...path, usages: path.usages.map(usageResponse) };
 }
 
-// No application module provides this capability. Isolated tests supply it
-// directly when composing their Nest application, never via HTTP or config.
-export class IsolatedInterfaceEditor {
-  constructor(readonly settings: ItOpsSettingsService) {}
-}
 
 type Family = 'editor' | 'instance' | 'sharing' | 'route' | 'deployment' | 'series';
 type Operation = 'edit_instance' | 'edit_flow' | 'edit_mapping' | InterfaceInstanceCommand['operation'] | InterfaceSharingCommand['operation']

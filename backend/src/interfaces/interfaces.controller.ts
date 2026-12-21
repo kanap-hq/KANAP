@@ -518,6 +518,13 @@ export class InterfacesController {
     return cancelCreation('interfaces', id, body?.token, ctx, (manager) => this.svc.delete(id, ctx.userId || null, { manager, usageReader: ctx, creatorCancellation: true, deleteRelatedBindings: true }));
   }
 
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Get(':id/duplicate/options')
+  previewCopy(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
+    return this.svc.previewCopy(id, { manager: ctx.manager, usageReader: ctx });
+  }
+
   /**
    * What duplicating for a company does with the bindings: each one copied onto that company's
    * deployment, or left out and why (`interface-copy-for-company.ts`). Nothing is written.
@@ -530,7 +537,7 @@ export class InterfacesController {
     @Body() body: { company_id?: string; interface_instance_ids?: string[] },
     @Tenant() ctx: TenantRequest,
   ) {
-    return this.svc.previewDuplicate(id, { company_id: body?.company_id, interface_instance_ids: body?.interface_instance_ids }, { manager: ctx.manager });
+    return this.svc.previewDuplicate(id, { company_id: body?.company_id, interface_instance_ids: body?.interface_instance_ids }, { manager: ctx.manager, usageReader: ctx });
   }
 
   @UseGuards(PermissionGuard)
@@ -538,11 +545,12 @@ export class InterfacesController {
   @Post(':id/duplicate')
   duplicate(
     @Param('id') id: string,
-    @Body() body: { copyBindings?: boolean; company_id?: string; interface_instance_ids?: string[] },
+    @Body() body: { copyBindings?: boolean; fingerprint?: string; company_id?: string; interface_instance_ids?: string[] },
     @Tenant() ctx: TenantRequest,
   ) {
     return this.svc.duplicate(id, ctx.tenantId, ctx.userId || null, {
       manager: ctx.manager,
+      usageReader: ctx, fingerprint: body?.fingerprint,
       copyBindings: body?.copyBindings === true,
       companyId: body?.company_id,
       interfaceInstanceIds: body?.interface_instance_ids,

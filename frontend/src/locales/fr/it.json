@@ -766,6 +766,8 @@
       "duplicateDialogTitle": "Dupliquer l'interface",
       "duplicateDescription": "Créer une copie de « {{name}} ».",
       "copyEnvBindings": "Copier les liaisons d'environnement",
+      "copyUnavailable": "Cette version ne permet pas de copier tous les flux ou traitements des interfaces sélectionnées.",
+      "completeCopy": "Chaque instance conserve ses déploiements, exclusions, traitements, statuts et liens réseau. La copie est indépendante de l’original.",
       "copyEnvBindingsDescription": "Chaque liaison est copiée à l'état proposé, avec ses déploiements source et cible et son outil d'intégration. Les points de terminaison, l'authentification, les noms de jobs et les autres détails de son environnement restent vides.",
       "duplicating": "Duplication en cours…",
       "duplicate": "Dupliquer",
@@ -3557,6 +3559,10 @@
       "series": {
         "open": "Créer une série",
         "title": "Créer une série d'interfaces",
+        "copyHint": "Choisissez une extrémité de flux. Chaque nouvelle application reçoit une copie de l’interface. Les autres flux restent identiques.",
+        "replace": "Remplacer",
+        "chooseEnd": "Choisir une source ou une cible",
+        "replacements": "Nouvelles applications",
         "side": "Cette interface",
         "sides": {
           "targets": "Alimente plusieurs cibles",
@@ -3609,6 +3615,7 @@
           "other": "Ce changement ne peut pas être fait tel qu'il est composé."
         },
         "preview": {
+          "excluded": "Exclu de cette instance · {{name}}",
           "creates": "Nouvelle interface {{name}}",
           "completes": "Complète {{name}}",
           "newInstance": "Nouvelle instance {{instance}}",
@@ -3911,6 +3918,7 @@
       "selectedOf_other": "{{count}} sur {{total}} sélectionnées",
       "viaMiddleware": "via middleware",
       "sourceTarget": "source et cible",
+      "runner": "exécution du job",
       "roleSource": "source",
       "roleTarget": "cible",
       "flowsThrough": "transite par cet ETL",

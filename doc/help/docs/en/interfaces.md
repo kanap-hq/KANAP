@@ -299,6 +299,8 @@ Use this when you want an independent copy of an interface, typically to create 
    - **With bindings** (**Copy environment bindings**): Also copies the instances and their bindings. Each binding keeps its source and target deployments and its integration tool, and starts **Proposed**. Endpoints, authentication, job names and the other details of its environment are left empty
 4. Optionally, choose a company in **For one company** (see below). **No, keep its companies** is the default
 
+Mapping groups and rules keep their order. Field assignments, conditions and processing locations point to the corresponding steps in the copy. Choosing a company requires permission to read companies. If the interface changes before you confirm, review the updated copy options.
+
 The copy is independent. A shared leg becomes a private leg with the same definition. All copied bindings are private. The same fields are cleared whether the original binding was private or shared. Each instance keeps its name, environment and companies. Network links stay with the original.
 
 **For one company**: use it when the same two applications exchange the same data for another company, on other deployments. The field offers the companies of the source and of the target, and shows when they have some. The copy is restricted to the company chosen. Each binding copied moves, side by side, to the deployment that serves the company in its environment: among those that serve it, the one with the fewest companies. A side whose application does not use the company keeps its deployment, and so do the middleware's.

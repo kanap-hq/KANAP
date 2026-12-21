@@ -1741,6 +1741,12 @@ function setChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
     const afterById = new Map(after.filter((leg) => isUuid(leg.id)).map((leg) => [String(leg.id).toLowerCase(), leg]));
     for (const [id, leg] of afterById) {
       if (!beforeById.has(id)) changes.push({ field: 'interface_leg', event: 'added', after: interfaceLegRef(leg) });
+      if (row.action === 'create') {
+        if (leg.flow_label) changes.push({ field: 'flow_label', after: leg.flow_label });
+        for (const field of ['source_application_id', 'from_relay_id', 'to_relay_id', 'target_application_id']) {
+          if (leg[field]) changes.push({ field, after: referenceValue(ctx, 'application', leg[field]) });
+        }
+      }
     }
     for (const [id, leg] of beforeById) {
       if (!afterById.has(id)) changes.push({ field: 'interface_leg', event: 'removed', before: interfaceLegRef(leg) });

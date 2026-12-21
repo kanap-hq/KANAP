@@ -610,6 +610,23 @@ the extended schema while the new combinations remain disabled. The migration
 refuses a downgrade that would discard choices. Restore a pre-upgrade backup
 for a full rollback.
 
+### Copying interface routes
+
+Duplication, application versions and series lock the selected applications,
+deployments, interfaces, instances and treatment owners before checking the
+selection again. A copy maps each original leg, instance and usage by id.
+Mapping fields, rule scope, processing location and upstream choices require
+a local replacement. The transaction rolls back on a missing reference.
+The stored compatibility columns do not determine the ends of a mixed route.
+
+The ordinary services accept simple routes. Only an isolated Nest composition
+can provide `IsolatedInterfaceEditor`. Its complete copies retain empty
+instances, exclusions, usage status, technical ownership and links to the
+same connections. A series in this composition can replace one business end
+by `model_leg_id` and side, with a deployment map per new application.
+The server tests the resulting paths before releasing the savepoint.
+No configuration switch or request option supplies this capability.
+
 ### Company coverage and duplicate interface instances
 
 Migration `1856650000000` replaces a calculation that could see only the two

@@ -299,6 +299,8 @@ Use esto cuando desee una copia independiente de una interfaz, típicamente para
    - **Con enlaces** (**Copiar enlaces de entorno**) incluye también las instancias y sus enlaces. Cada enlace conserva los despliegues de origen y destino y la herramienta de integración, y comienza en estado **Propuesto**. Los puntos de conexión, la autenticación, los nombres de trabajo y los demás detalles del entorno quedan vacíos
 4. Si lo necesita, elija una empresa en **Para una empresa** (vea más abajo). **No, conservar sus empresas** es el valor por defecto
 
+Los grupos y las reglas de mapeo conservan su orden. Las asignaciones de campos, las condiciones y los lugares de procesamiento se refieren a los pasos correspondientes de la copia. Para elegir una empresa necesita permiso de lectura de empresas. Si la interfaz cambia antes de confirmar, revise las opciones de copia actualizadas.
+
 La copia es independiente. Un tramo compartido se convierte en un tramo privado con la misma definición. Todos los enlaces copiados son privados. Se vacían los mismos campos tanto si el enlace original era privado como si era compartido. Cada instancia conserva su nombre, entorno y empresas. Los vínculos a conexiones de red se quedan en la interfaz original.
 
 **Para una empresa**: úselo cuando las mismas dos aplicaciones intercambian los mismos datos para otra empresa, en otros despliegues. El campo ofrece las empresas del origen y del destino, y aparece cuando tienen alguna. La copia se restringe a la empresa elegida. Cada enlace copiado pasa, lado por lado, al despliegue que sirve a la empresa en su entorno: entre los que la sirven, el que tiene menos empresas. Un lado cuya aplicación no usa la empresa conserva su despliegue, igual que los del middleware.

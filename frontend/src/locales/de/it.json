@@ -766,6 +766,8 @@
       "duplicateDialogTitle": "Schnittstelle duplizieren",
       "duplicateDescription": "Eine Kopie von \"{{name}}\" erstellen.",
       "copyEnvBindings": "Umgebungs-Bindungen kopieren",
+      "copyUnavailable": "Diese Version kann nicht alle Datenflüsse oder Verarbeitungseinstellungen der ausgewählten Schnittstellen kopieren.",
+      "completeCopy": "Jede Instanz behält ihre Bereitstellungen, Ausschlüsse, Verarbeitungseinstellungen, Status und Netzwerkverbindungen. Die Kopie ist unabhängig vom Original.",
       "copyEnvBindingsDescription": "Jede Bindung wird im Status „vorgeschlagen“ kopiert, mit ihrer Quell- und Zielbereitstellung und ihrem Integrationswerkzeug. Endpunkte, Authentifizierung, Jobnamen und die übrigen Details ihrer Umgebung bleiben leer.",
       "duplicating": "Wird dupliziert…",
       "duplicate": "Duplizieren",
@@ -3557,6 +3559,10 @@
       "series": {
         "open": "Serie erstellen",
         "title": "Serie von Schnittstellen erstellen",
+        "copyHint": "Wählen Sie ein Ende eines Datenflusses. Jede neue Anwendung erhält eine eigene Kopie der Schnittstelle. Die übrigen Datenflüsse bleiben unverändert.",
+        "replace": "Ersetzen",
+        "chooseEnd": "Quelle oder Ziel auswählen",
+        "replacements": "Neue Anwendungen",
         "side": "Diese Schnittstelle",
         "sides": {
           "targets": "Versorgt mehrere Ziele",
@@ -3609,6 +3615,7 @@
           "other": "Diese Änderung ist so nicht möglich."
         },
         "preview": {
+          "excluded": "In dieser Instanz ausgeschlossen · {{name}}",
           "creates": "Neue Schnittstelle {{name}}",
           "completes": "Ergänzt {{name}}",
           "newInstance": "Neue Instanz {{instance}}",
@@ -3911,6 +3918,7 @@
       "selectedOf_other": "{{count}} von {{total}} ausgewählt",
       "viaMiddleware": "über Middleware",
       "sourceTarget": "Quelle und Ziel",
+      "runner": "Jobausführung",
       "roleSource": "Quelle",
       "roleTarget": "Ziel",
       "flowsThrough": "fließt durch diesen ETL",

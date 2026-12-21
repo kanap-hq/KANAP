@@ -237,7 +237,16 @@ export default function InterfaceWorkspacePage() {
     (isCreate ? createForm : (dataRef.current || data || {})) as Partial<InterfaceDetail>
   ), [createForm, data, isCreate]);
 
-  const current = (isCreate ? createForm : data) as InterfaceDetail | null;
+  const routeMatchesLoadedInterface = React.useMemo(() => {
+    if (isCreate || !data) return false;
+    if (idParam === data.id) return true;
+    const routeKey = idParam.toUpperCase();
+    const reference = data.interface_reference?.toUpperCase();
+    const legacyCode = data.interface_id?.toUpperCase();
+    return (!!reference && (routeKey === reference || routeKey.startsWith(`${reference}-`)))
+      || (!!legacyCode && routeKey === legacyCode);
+  }, [data, idParam, isCreate]);
+  const current = (isCreate ? createForm : routeMatchesLoadedInterface ? data : null) as InterfaceDetail | null;
   const interfaceApiId = !isCreate ? (current?.id || (!isInterfaceReferenceRoute ? idParam : '')) : '';
   const workspaceRouteId = current?.interface_reference || (isCreate ? 'new' : idParam);
   const navSort = searchParams.get('sort') || null;
@@ -252,43 +261,39 @@ export default function InterfaceWorkspacePage() {
     filters: navFilters,
     extraParams: { view: 'usages', ...navSelection, ...(navSharedLeg ? { [SHARED_LEG_PARAM]: navSharedLeg } : {}) },
   });
-  const routeMatchesLoadedInterface = React.useMemo(() => {
-    if (isCreate || !data) return false;
-    if (idParam === data.id) return true;
-    const routeKey = idParam.toUpperCase();
-    const reference = data.interface_reference?.toUpperCase();
-    const legacyCode = data.interface_id?.toUpperCase();
-    return (!!reference && (routeKey === reference || routeKey.startsWith(`${reference}-`)))
-      || (!!legacyCode && routeKey === legacyCode);
-  }, [data, idParam, isCreate]);
   const routeEntityKey = routeMatchesLoadedInterface && data?.id ? data.id : idParam;
 
   React.useEffect(() => {
     setMappingDirty(false);
   }, [routeEntityKey]);
 
+  const latestLoad = React.useRef(0);
   const load = React.useCallback(async () => {
     if (isCreate) return;
+    const request = ++latestLoad.current;
     setLoading(true);
     setError(null);
     try {
       const response = await api.get<InterfaceDetail>(`/interfaces/${id}`, {
         params: { include: 'relations,legs' },
       });
+      if (request !== latestLoad.current) return;
       setData(response.data);
       dataRef.current = response.data;
     } catch (loadError: any) {
+      if (request !== latestLoad.current) return;
       setError(getApiErrorMessage(loadError, t, t('messages.loadInterfaceFailed')));
       setData(null);
       dataRef.current = null;
     } finally {
-      setLoading(false);
+      if (request === latestLoad.current) setLoading(false);
     }
   }, [id, isCreate, t]);
 
   React.useEffect(() => {
     if (!params.tab) {
-      navigate(`/it/interfaces/${workspaceRouteId}/overview`, { replace: true });
+      const qs = searchParams.toString();
+      navigate(`/it/interfaces/${workspaceRouteId}/overview${qs ? '?' + qs : ''}`, { replace: true });
       return;
     }
 
@@ -784,7 +789,7 @@ export default function InterfaceWorkspacePage() {
         </Button>
       )}
       {/* A business contributor reads no interface list: the series could not find the interfaces to complete. */}
-      {canManage && !isBusinessContributorProfile(profile) && !isCreate && !creation.beingCreated && current?.source_application_id && current.target_application_id && (
+      {canManage && !isBusinessContributorProfile(profile) && !isCreate && !creation.beingCreated && (current?.complete_copy || (current?.source_application_id && current.target_application_id)) && (
         <Button variant="action" size="small" onClick={() => setSeriesOpen(true)}>{t('workspace.interface.series.open')}</Button>
       )}
       {!isCreate && !creation.beingCreated && current && canDelete && (

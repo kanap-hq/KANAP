@@ -50,8 +50,8 @@ export type InterfaceInstanceRow = {
 };
 
 /** The interface read with `include=instances,legs`. */
-export type InterfaceInstancesRead = InterfaceDetail & {
-  legs: Array<InterfaceLeg & { provenance?: 'shared' | 'private'; shared_leg_id?: string | null; shared_leg_name?: string | null }>;
+export type InterfaceInstancesRead = Omit<InterfaceDetail, 'legs'> & {
+  legs: Array<InterfaceLeg & { flow_label?: string; source_application_id?: string; target_application_id?: string; provenance?: 'shared' | 'private'; shared_leg_id?: string | null; shared_leg_name?: string | null }>;
   instances: InterfaceInstanceRow[];
 };
 

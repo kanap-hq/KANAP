@@ -26,6 +26,8 @@ import { drawerFieldValueSx } from '../../../theme/formSx';
 import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 interface InterfaceForMigration {
+  fingerprint: string;
+  complete_copy?: boolean;
   id: string;
   name: string | null;
   interface_reference?: string | null;
@@ -33,7 +35,7 @@ interface InterfaceForMigration {
   lifecycle: string;
   source_app_name: string | null;
   target_app_name: string | null;
-  app_role: 'source' | 'target' | 'both' | 'via_middleware';
+  app_role: 'source' | 'target' | 'both' | 'via_middleware' | 'runner';
 }
 
 interface SourceApp {
@@ -60,6 +62,7 @@ export default function CreateVersionDialog({ open, onClose, sourceApp, onSucces
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [interfaces, setInterfaces] = React.useState<InterfaceForMigration[]>([]);
+  const [readFailed, setReadFailed] = React.useState(false);
   const [interfacesLoading, setInterfacesLoading] = React.useState(false);
 
   // Form state - Step 1
@@ -113,16 +116,25 @@ export default function CreateVersionDialog({ open, onClose, sourceApp, onSucces
     }
   }, [open, sourceApp.name, t]);
 
-  // Load interfaces when reaching step 3
+  // The binding option and the selection use the same read. Returning to the options
+  // refreshes both, including after a refused confirmation.
+  const choosing = step > 0;
+  const [revision, refresh] = React.useReducer(n => n + 1, 0);
   React.useEffect(() => {
-    if (open && step === 2 && interfaces.length === 0) {
-      setInterfacesLoading(true);
-      api.get(`/applications/${sourceApp.id}/interfaces-for-migration`)
-        .then(res => setInterfaces(res.data || []))
-        .catch(() => setInterfaces([]))
-        .finally(() => setInterfacesLoading(false));
-    }
-  }, [open, step, sourceApp.id, interfaces.length]);
+    if (!open || !choosing) return;
+    let cancelled = false;
+    setInterfacesLoading(true);
+    setReadFailed(false);
+    api.get<InterfaceForMigration[]>(`/applications/${sourceApp.id}/interfaces-for-migration`)
+      .then(({ data }) => {
+        if (cancelled) return;
+        setInterfaces(data);
+        setSelectedInterfaceIds(ids => ids.filter(id => data.some(row => row.id === id)));
+      })
+      .catch(() => { if (!cancelled) setReadFailed(true); })
+      .finally(() => { if (!cancelled) setInterfacesLoading(false); });
+    return () => { cancelled = true; };
+  }, [open, choosing, revision, sourceApp.id]);
 
   const handleCreate = async () => {
     if (!name.trim()) {
@@ -140,11 +152,20 @@ export default function CreateVersionDialog({ open, onClose, sourceApp, onSucces
         end_of_support_date: endOfSupportDate || undefined,
         ...copyOptions,
         interfaceIds: selectedInterfaceIds,
+        interfaceVersions: Object.fromEntries(interfaces.filter(i => selectedInterfaceIds.includes(i.id)).map(i => [i.id, i.fingerprint])),
       });
       onSuccess(result.data);
       onClose();
-    } catch (err: any) {
-      setError(getApiErrorMessage(err, t, t('messages.createVersionFailed')));
+    } catch (err) {
+      const code = (err as { response?: { data?: { code?: string } } }).response?.data?.code;
+      if (code === 'edit_conflict' && selectedInterfaceIds.length) {
+        setStep(1);
+        setError(t('pages.interfaces.copyUnavailable'));
+      } else if (code === 'INTERFACE_CHANGE_PREVIEW_CHANGED') {
+        refresh();
+        setStep(1);
+        setError(t('components.interfaceChanges.changed'));
+      } else setError(getApiErrorMessage(err, t, t('messages.createVersionFailed')));
     } finally {
       setLoading(false);
     }
@@ -198,7 +219,7 @@ export default function CreateVersionDialog({ open, onClose, sourceApp, onSucces
       label: t('components.createVersion.copyBindings'),
       disabled: !copyOptions.copyInstances,
       indent: true,
-      hint: t('components.createVersion.bindingsHint'),
+      hint: interfaces.some(i => i.complete_copy) ? t('pages.interfaces.completeCopy') : t('components.createVersion.bindingsHint'),
     },
   ];
 
@@ -215,11 +236,11 @@ export default function CreateVersionDialog({ open, onClose, sourceApp, onSucces
         void handleCreate();
       }}
       saveLabel={step < 2 ? t('components.createVersion.next') : t('components.createVersion.createVersion')}
-      saveDisabled={step === 2 && !name.trim()}
+      saveDisabled={step === 2 && (!name.trim() || interfacesLoading || readFailed)}
       saveLoading={step === 2 && loading}
       sx={{ maxWidth: 720 }}
       footerLeft={step > 0 ? (
-        <Button variant="action" onClick={() => setStep(step - 1)} disabled={loading}>
+        <Button variant="action" onClick={() => { if (step === 2) refresh(); setStep(step - 1); }} disabled={loading}>
           {t('components.createVersion.back')}
         </Button>
       ) : null}
@@ -354,6 +375,8 @@ export default function CreateVersionDialog({ open, onClose, sourceApp, onSucces
                   {t('components.createVersion.loadingInterfaces')}
                 </Typography>
               </Stack>
+            ) : readFailed ? (
+              <Typography role="alert" color="error">{t('messages.loadInterfaceFailed')}</Typography>
             ) : interfaces.length === 0 ? (
               <Typography sx={(theme) => ({ py: 2, fontSize: 13, color: theme.palette.kanap.text.secondary })}>
                 {t('components.createVersion.noInterfaces')}
@@ -370,20 +393,21 @@ export default function CreateVersionDialog({ open, onClose, sourceApp, onSucces
                 <List dense sx={(theme) => ({ maxHeight: 300, overflow: 'auto', border: `1px solid ${theme.palette.kanap.border.soft}`, borderRadius: '6px' })}>
                   {interfaces.map(iface => {
                     const isMiddleware = iface.app_role === 'via_middleware';
-                    const roleLabel = iface.app_role === 'both'
+                    const roleLabel = iface.app_role === 'runner' ? t('components.createVersion.runner') : iface.app_role === 'both'
                       ? t('components.createVersion.sourceTarget')
                       : iface.app_role === 'target'
                         ? t('components.createVersion.roleTarget')
                         : t('components.createVersion.roleSource');
                     const route = { source: iface.source_app_name || '?', target: iface.target_app_name || '?' };
-                    const title = iface.name || iface.interface_reference || iface.interface_id;
+                    const title = [iface.interface_reference, iface.name].filter(Boolean).join(' · ') || iface.interface_id;
                     return (
                       <ListItem key={iface.id} disablePadding>
-                        <ListItemButton onClick={() => toggleInterface(iface.id)}>
+                        <ListItemButton aria-pressed={selectedInterfaceIds.includes(iface.id)} onClick={() => toggleInterface(iface.id)}>
                           <ListItemIcon>
                             <Checkbox
                               edge="start"
                               checked={selectedInterfaceIds.includes(iface.id)}
+                              inputProps={{ 'aria-label': title ?? undefined }}
                               tabIndex={-1}
                               disableRipple
                             />

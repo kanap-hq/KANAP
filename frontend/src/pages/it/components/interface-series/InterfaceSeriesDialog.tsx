@@ -14,6 +14,7 @@ import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import { instanceLabel } from '../interface-instances/labels';
 import type { InterfaceInstancesRead, UsageDeployment } from '../interface-instances/types';
+import { useSeriesCopies } from './useSeriesCopies';
 import SeriesPreview, { type SeriesRowNames } from './SeriesPreview';
 import SeriesRowEditor, { type SeriesCandidate, type SeriesRead } from './SeriesRowEditor';
 import {
@@ -80,6 +81,7 @@ export default function InterfaceSeriesDialog({ interfaceId, onClose, onApplied 
     onApplied();
   }, { idempotencyKey, describeError: (error) => {
     const data = (error as { response?: { data?: { code?: unknown; params?: Record<string, unknown> } } } | null)?.response?.data;
+    if (data?.code === 'edit_conflict') return t('pages.interfaces.copyUnavailable');
     return typeof data?.code === 'string' ? codeText(data.code, data.params ?? {}) : null;
   } });
 
@@ -180,12 +182,18 @@ export default function InterfaceSeriesDialog({ interfaceId, onClose, onApplied 
     }));
   };
   const instanceCount = sent.reduce((sum, row) => sum + row.instances.length, 0);
-  const ready = !!data && !!side && rows.length > 0 && instanceCount <= MAX_INSTANCES && sent.every((row) => row.target !== null
+  const copies = useSeriesCopies(data, applications.data ?? [], applications.isLoading, applications.isError);
+  const ready = copies.enabled ? !!copies.command : !!data && !!side && rows.length > 0 && instanceCount <= MAX_INSTANCES && sent.every((row) => row.target !== null
     && (row.target !== 'new' || !!row.name.trim()) && (!row.completed || !!row.completed.present.data)
     && row.instances.length <= MAX_ROW_INSTANCES && indistinctEnvironments(row.instances, proposals).length === 0
     && row.instances.every((draft) => draft.deploymentId));
   const check = () => {
     if (!ready) return;
+    if (copies.command) {
+      setSentNames(copies.names);
+      change.requestPreview(copies.command);
+      return;
+    }
     setSentNames(sent.map((row) => ({ ...pairOf(row), interface: interfaceName(row) })));
     change.requestPreview(seriesCommand(data!, side!, share, sent, proposals));
   };
@@ -206,7 +214,7 @@ export default function InterfaceSeriesDialog({ interfaceId, onClose, onApplied 
   const phase = result ? 'done' : forbidden ? 'forbidden' : change.open ? 'check' : 'compose';
   const close = () => { if (!change.applying) onClose(); };
 
-  const compose = (
+  const compose = copies.enabled ? copies.form : (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
       {model.isError && <Typography role="alert" sx={errorSx}>{errorOf(model.error)}</Typography>}
       <PropertyRow label={t(`${base}.side`)}>

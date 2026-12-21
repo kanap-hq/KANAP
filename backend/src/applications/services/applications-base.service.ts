@@ -16,6 +16,7 @@ export interface ServiceOpts {
   audit?: { source: string; sourceRef: string | null };
   tenantId?: string;
   accessScope?: ParticipationAccessScope;
+  usageReader?: import('../../interfaces/services/interfaces-base.service').InterfaceUsageReader;
   projectAccessScope?: ParticipationAccessScope;
   /** The requests the caller may count (Relations badge): none without the read right on requests. */
   requestsAccess?: { scope?: ParticipationAccessScope } | null;

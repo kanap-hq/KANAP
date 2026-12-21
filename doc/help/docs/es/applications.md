@@ -522,6 +522,8 @@ El asistente tiene tres pasos:
 2. **Opciones de copia**: elija qué copiar del origen. Los valores predeterminados se muestran a continuación.
 3. **Interfaces**: seleccione qué interfaces migrar a la nueva versión.
 
+Antes de confirmar, compruebe la referencia de la interfaz y las aplicaciones de cada lado. Si cambia una interfaz seleccionada, el asistente vuelve a las opciones de copia. Revise de nuevo la selección. El intento interrumpido no crea ninguna aplicación ni interfaz.
+
 La nueva versión se crea como una aplicación separada con:
 - Un ciclo de vida **Propuesto** (listo para configurar antes de la puesta en marcha)
 - Un enlace a su predecesor (usado por la línea de tiempo de versiones)

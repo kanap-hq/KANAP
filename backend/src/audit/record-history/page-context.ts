@@ -299,7 +299,12 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
     // A leg joining a shared definition names it; an instance its companies; a network link its owner.
     if (label === 'interface_legs') {
       for (const payload of payloads(row)) {
-        if (Array.isArray(payload)) for (const leg of payload) if (isPlainObject(leg)) addFamilyId({ ids }, 'interface_shared_leg', leg.shared_leg_id);
+        if (Array.isArray(payload)) for (const leg of payload) if (isPlainObject(leg)) {
+          addFamilyId({ ids }, 'interface_shared_leg', leg.shared_leg_id);
+          for (const field of ['source_application_id', 'target_application_id', 'from_relay_id', 'to_relay_id']) {
+            addFamilyId({ ids }, 'application', leg[field]);
+          }
+        }
       }
     }
     if (label === 'interface_instances') {
