@@ -202,7 +202,7 @@ Abra una entrada para elegir sus salidas o una salida para elegir sus entradas. 
 
 Puede elegir **Directo** desde una entrada existente si es la única que alimenta una salida independiente. Si hay varias salidas posibles, elija la que desea cambiar. La entrada sigue disponible a través del middleware.
 
-Abra el middleware para ver las entradas de ese destino. El enlace **Mapeo de datos** abre la regla o la lista de reglas. Si la lista está vacía, pulse **Añadir regla** para conservar el destino. Una transferencia directa también puede tener reglas.
+Abra el middleware o la transferencia directa para ver los mensajes enviados a este destino. Elija **Crear un mensaje**, escriba un nombre y pulse **Crear y vincular**. Con **Vincular un mensaje** puede añadir uno existente. **Desvincular** conserva el mensaje y todas sus reglas en **Mapeo de datos**. Pulse **Ver mapeo** junto a un mensaje para abrirlo.
 
 #### Cambiar la ruta { #changing-the-route }
 
@@ -227,6 +227,8 @@ Cada instancia tiene su propio diagrama. Pulse su nombre para contraerlo o expan
 Abra la entrada o la salida que desea configurar. En una transferencia directa, ambos extremos abren la misma configuración. En **Direcciones, formato y red**, elija el desencadenador, el patrón y el formato de esta transferencia en esta instancia. Por ejemplo, puede recibir CSV y enviar XML. El navegador recuerda si dejó la sección abierta o cerrada.
 
 Abra el middleware para ver las entradas, los trabajos y la salida de esta ruta. Pulse una fila para editarla. Si el middleware ejecuta un trabajo independiente, elija **Añadir un trabajo técnico**. Esta acción añade un paso al flujo. Configúrelo en cada instancia. Describa el cálculo en **Mapeo de datos**.
+
+El middleware y la transferencia directa usan los mensajes de **Flujo**. En cuanto añada o quite un mensaje aquí, esta instancia tendrá su propia lista para ese destino. Si quita el último mensaje, la lista permanecerá vacía. Elija **Usar los mensajes del flujo** para volver a seguir los cambios del flujo. Los cambios en las reglas afectan a todas las rutas que usan el mensaje.
 
 **Pendiente** indica que falta una transferencia. Ábrala para elegir los despliegues. Si la instancia no necesita esa transferencia, elija **Excluir de esta instancia**. Las transferencias **Fuera del alcance** no intervienen en el cálculo del estado ni de las empresas atendidas.
 
@@ -267,16 +269,18 @@ El cambio de una dirección compartida afecta a todos los usos de la vista previ
 
 ### Mapeo de datos { #data-mapping }
 
-Cada sección reúne las reglas de un destino y un grupo. Lea cada fila desde la ruta de origen hasta la de destino, pasando por la operación. Puede plegar cada grupo por separado. Utilice las flechas de la cabecera para ver más reglas.
+Un mensaje representa un tipo de intercambio, por ejemplo, un pedido o una cancelación. Cada mensaje tiene sus propios grupos y reglas. Seleccione un mensaje o pulse **Crear un mensaje**. Puede elegir el destino ahora o vincular el mensaje más adelante en **Flujo**. Un mismo mensaje puede tener varios destinos.
+
+Lea cada regla desde la ruta de origen hasta la de destino, pasando por la operación. Puede desplegar o contraer cada grupo por separado. Utilice las flechas de la cabecera para ver más reglas.
 
 Busque por título, grupo o ruta de campo. Por ejemplo, al buscar `divisa` puede encontrar la divisa del pedido en la cabecera y el mismo campo de origen en cada línea. Borre el texto de búsqueda para volver a ver todas las reglas.
 
 1. Seleccione **+** junto al grupo o **Añadir regla**. Revise los prefijos de ruta sugeridos y complete los nombres de los campos.
 2. Introduzca un título, una operación y las rutas de origen y destino. Los tipos de campo son opcionales. Una regla puede leer varios campos o asignar un valor predeterminado sin origen.
-3. Abra **Regla de negocio, condición y alcance** para explicar cuándo se aplica la regla, limitarla a un tramo o entorno e indicar su estado. Si no selecciona ningún entorno, se incluyen todos los declarados. **Implementación y ejemplos** contiene notas técnicas y valores de ejemplo.
+3. Abra **Regla de negocio, condición y alcance** para explicar cuándo se aplica la regla, elegir los entornos y registrar su estado. Una selección vacía abarca todos los entornos declarados. **Implementación y ejemplos** contiene notas técnicas y valores de ejemplo.
 4. Guarde la regla. Seleccione su fila para editarla. **Duplicar** prepara una regla independiente con los mismos campos y parámetros. Asígnele un título y revise las rutas antes de guardarla.
 
-Utilice **Gestionar grupos** para crear, cambiar el nombre o eliminar un grupo. **Cabecera** y **Líneas** son permanentes. Cambie el grupo de una regla para moverla sin cambiar sus rutas. Al eliminar un grupo personalizado, sus reglas aparecen en **Sin grupo**.
+Utilice **Gestionar grupos** para crear, cambiar el nombre o eliminar un grupo. **Cabecera** y **Línea** son permanentes. Cambie el grupo de una regla para moverla sin cambiar sus rutas. Al eliminar un grupo personalizado, sus reglas aparecen en **Sin grupo**.
 
 ---
 

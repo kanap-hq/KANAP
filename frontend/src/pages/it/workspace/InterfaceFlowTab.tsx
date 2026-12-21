@@ -12,7 +12,7 @@ import { legTypeLabel } from '../../../utils/interfaceLegType';
 import type { ApplicationOption, InterfaceDetail } from '../components/interface-workspace/types';
 import InterfaceDiagram from '../components/interface-flow/InterfaceDiagram';
 import FlowDialog from '../components/interface-flow/FlowDialog';
-import { getFlow, editor, relayName, outputMapping, type MappingLink, type FlowLeg } from '../components/interface-flow/flow';
+import { getFlow, editor, relayName, messageSummary, type MappingLink, type FlowLeg } from '../components/interface-flow/flow';
 import { routeChangeOf } from '../components/interface-changes-route/routeChange';
 import RouteChangeDialog from '../components/interface-changes-route/RouteChangeDialog';
 
@@ -72,17 +72,16 @@ export default function InterfaceFlowTab(props: Props) {
       </Stack>
       {legs.length ? <InterfaceDiagram inputs={inputs.map(l => node(l, true))} outputs={outputs.map(l => {
         const d = graph.deliveries.find(item => item.output_leg_id === l.id)!;
-        const mapping = outputMapping(t, graph, l.id);
         return {
           ...node(l, false), inputs: d.input_leg_ids, route: relayName(t, graph, l), direct: l.leg_type === 'direct',
-          steps: mapping?.label,
+          steps: messageSummary(t, graph.messages, l.id),
           onRoute: () => open({ type: l.leg_type, leg: l, relayBlock: l.leg_type === 'load' }),
         };
       })} /> : <Typography>{t('it:workspace.interface.flow.noLegs')}</Typography>}
       {dialog && <FlowDialog key={dialog.leg?.id || dialog.type} {...dialog} data={data} graph={graph} choices={choices} canManage={canManage}
         onClose={() => open(undefined)} onApplied={reload}
         onRoute={patch => preview(routeChangeOf(data.id, patch))}
-        onMapping={rule => { open(undefined); props.onMapping?.(rule); }} />}
+        onMapping={link => { open(undefined); props.onMapping?.(link); }} />}
       {command && <RouteChangeDialog command={command} onClose={() => preview(null)} onApplied={reload} />}
     </Stack>
   );

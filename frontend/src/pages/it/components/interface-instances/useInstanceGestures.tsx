@@ -55,7 +55,7 @@ type Cell = { instance: InterfaceInstanceRow; leg: InterfaceLegRow; usage: Insta
  * Each goes through one change of the interface model, one write at a time; the window names what its
  * preview gives by ids, from the interface's read. A window closes on its write; `onApplied` reads again.
  */
-export function useInstanceGestures(data: DiagramData | undefined, onApplied: (id?: string) => void, canManage = true) {
+export function useInstanceGestures(data: DiagramData | undefined, onApplied: (id?: string) => void, canManage = true, onMapping?: (messageId: string) => void) {
   const { t } = useTranslation(['it', 'common']);
   const base = 'workspace.interface.instances';
   const { labelFor } = useItOpsEnumOptions();
@@ -274,7 +274,7 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
     </Menu>
   );
   const cellDialog = cell && data && (complex
-    ? <TreatmentDialog data={data} cell={{ ...cell, leg: cell.leg as Stage }} readOnly={!canManage}
+    ? <TreatmentDialog data={data} onMapping={onMapping} cell={{ ...cell, leg: cell.leg as Stage }} readOnly={!canManage}
         refresh={readAgain} saving={editor.saving} onSave={editor.submit} onClose={() => setCell(null)} network={network} />
     : <BindingDialog network={network} interfaceId={data.id} instance={cell.instance} leg={cell.leg} legs={ordered} usage={cell.usage}
       title={cellName(cell.instance, cell.leg)} roleLabel={roleLabel} saving={change.applying}

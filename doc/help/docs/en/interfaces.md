@@ -202,7 +202,7 @@ Open an input to choose its outputs, or an output to choose its inputs. To remov
 
 You can switch to **Direct** from an existing input if it alone feeds an independent output. If several outputs qualify, choose one. The input remains available through the middleware.
 
-Open the middleware to see the inputs for that destination. Follow **Data mapping** to open the rule or list of rules. If the list is empty, choose **Add rule** to start with that destination. Direct transfers can also have rules.
+Open the middleware or the direct transfer to see the messages sent to this destination. Choose **Create a message**, give it a name and click **Create and link**. **Link a message** adds an existing message. **Unlink** keeps the message and all its rules in **Data mapping**. Choose **View mapping** beside a message to open it.
 
 #### Changing the route { #changing-the-route }
 
@@ -227,6 +227,8 @@ Each instance has its own diagram. Click its name to collapse or expand it. A li
 Open the input or output you want to configure. In a direct transfer, both ends open the same settings. Under **Addresses, format and network**, set the trigger, pattern and format for this transfer in this instance. For example, receive CSV and send XML. Your browser remembers whether you left this section open.
 
 Open the middleware to see the inputs, jobs and output for this delivery. Select a row to edit it. If the middleware runs a separate job, choose **Add a technical job**. This adds a step to the flow. Configure it in each instance. Describe the calculation in **Data mapping**.
+
+The middleware and direct transfer use the messages defined in **Flow**. Adding or removing a message here gives this instance its own list for this destination. Removing the last one leaves the list empty. Select **Use flow messages** to follow changes in **Flow** again. Editing the rules of a message affects every route that uses it.
 
 **To complete** identifies a missing transfer. Open it to choose the deployments. If this instance does not use it, choose **Exclude from this instance**. An **Out of scope** transfer contributes no status or company coverage.
 
@@ -267,16 +269,18 @@ Changing a shared address affects every usage in the preview, including those ou
 
 ### Data mapping { #data-mapping }
 
-Each section brings together rules for one destination and group. Read each row from the source path through the operation to the target path. Expand or collapse each group separately. Use the arrows in its header to see more rules.
+A message represents one type of exchange, such as an order or a cancellation. Each message has its own groups and rules. Choose a message or click **Create a message**. You can select a destination now or link the message in **Flow** later. You can link the same message to several destinations.
+
+Read each rule from the source path through the operation to the target path. Expand or collapse each group separately. Use the arrows in its header to see more rules.
 
 Search by title, group or field path. For example, searching for `currency` can find the order currency in the header and the same source field used on each line. Clear the search to see all the rules again.
 
 1. Select **+** beside the group or choose **Add rule**. Check any suggested path prefixes and complete the field names.
 2. Enter a title, an operation and the source and target paths. Field types are optional. A rule can read several fields or set a default without a source.
-3. Open **Business rule, condition and scope** to explain when the rule applies, restrict it to a leg or environment and record its status. An empty environment selection covers every declared environment. **Implementation and examples** holds technical notes and sample values.
+3. Open **Business rule, condition and scope** to explain when the rule applies, select environments and record its status. An empty environment selection covers every declared environment. **Implementation and examples** holds technical notes and sample values.
 4. Save the rule. Select its row to change it later. **Duplicate** starts a separate rule with the same fields and settings. Give it its own title and check the paths before saving.
 
-Use **Manage groups** to create, rename or remove a group. **Header** and **Line items** are permanent. Change the group in a rule to move it without changing its paths. Removing a custom group leaves its rules under **Ungrouped**.
+Use **Manage groups** to create, rename or remove a group. **Header** and **Line** are permanent. Change the group in a rule to move it without changing its paths. Removing a custom group leaves its rules under **Ungrouped**.
 
 ---
 

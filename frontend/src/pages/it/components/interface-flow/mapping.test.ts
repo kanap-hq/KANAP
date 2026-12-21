@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import i18n from '../../../../i18n';
-import type { InterfaceBinding, InterfaceMappingGroup } from '../../../../api/endpoints/interfaces';
-import { defaultMappingLeg, matches, newRule, origins, path, ruleValues } from './mapping';
+import type { InterfaceMappingGroup } from '../../../../api/endpoints/interfaces';
+import { matches, newRule, origins, path, ruleValues } from './mapping';
 import type { Flow } from './flow';
 
 const direct = {
@@ -9,7 +9,7 @@ const direct = {
   deliveries: [{ output_leg_id: 'one', input_leg_ids: ['one'], route: 'direct' }],
 } as Flow;
 const rules = Array.from({ length: 40 }, (_, i) => ({
-  ...newRule([], direct, 'one', i % 2 ? 'items' : 'head', []),
+  ...newRule([], direct, 'one', i % 2 ? 'items' : 'head'),
   id: String(i), title: i === 9 ? 'Tax amount' : 'Field ' + i,
   source_bindings: [{ field: i < 2 ? 'head.devise' : (i % 2 ? 'lines[].' : 'head.') + i, meta: { precision: 3 } }],
   target_bindings: [{ path: (i % 2 ? 'items[].' : 'order.') + i }],
@@ -29,11 +29,11 @@ describe('mapping decisions', () => {
   });
 
   it('suggests roots only in a new rule, with no origin inferred from neighbouring destinations', () => {
-    const draft = newRule(rules, direct, 'one', 'items', []);
+    const draft = newRule(rules, direct, 'one', 'items');
     expect(path(draft.source_bindings[0])).toBe('lines[].');
     expect(path(draft.target_bindings[0])).toBe('items[].');
     expect(draft.field_legs).toEqual({ source: ['one'], target: ['one'], place: null });
-    expect(path(newRule(rules, direct, 'other', 'items', []).source_bindings[0])).toBe('');
+    expect(path(newRule(rules, direct, 'other', 'items').source_bindings[0])).toBe('');
     expect(origins(direct, 'other')).toEqual([]);
   });
 
@@ -45,12 +45,11 @@ describe('mapping decisions', () => {
     expect(moved).not.toHaveProperty('id');
   });
 
-  it('suggests a single transformation only when it covers every relevant instance', () => {
-    const graph = { ...direct, legs: [{ id: 't', leg_type: 'transform' }] } as Flow;
-    const bindings = [{ interface_instance_id: 'p', interface_leg_id: 't', environment: 'prod' },
-      { interface_instance_id: 'q', interface_leg_id: 'source', environment: 'qa' }] as InterfaceBinding[];
-    expect(defaultMappingLeg(graph, bindings, [])).toBeNull();
-    expect(defaultMappingLeg(graph, bindings, ['prod'])).toBe('t');
-    expect(defaultMappingLeg({ ...graph, deliveries: [...graph.deliveries, ...graph.deliveries] }, bindings, ['prod'])).toBeNull();
+  it('keeps new rules independent from a transformation, also before a route is linked', () => {
+    const graph = { ...direct, legs: [...direct.legs, { id: 't', leg_type: 'transform' }] } as Flow;
+    const draft = newRule([], graph, '', 'head');
+    expect(draft.applies_to_leg_id).toBeNull();
+    expect(draft.field_legs?.place).toBeNull();
+    expect(draft.field_legs?.target[0]).toBe('');
   });
 });

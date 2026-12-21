@@ -148,7 +148,7 @@ describe('InterfaceFlowTab steps', () => {
     }
   });
 
-  it('opens the actual mapping once per output, without any step editor or input confirmation', async () => {
+  it('opens the block first and navigates to a whole message only on request, even with no rules', async () => {
     const onMapping = vi.fn();
     const graph = {
       legs: [
@@ -163,6 +163,12 @@ describe('InterfaceFlowTab steps', () => {
         { output_leg_id: 'leave', input_leg_ids: ['leave'], step_leg_ids: [] },
       ],
       contributions: ['Directory', 'HR'].map(input_leg_id => ({ input_leg_id, output_leg_id: 'access', rule_ids: ['r'] })),
+      messages: {
+        items: [{ id: 'rights', name: 'Permissions', rule_count: 1 }, { id: 'request', name: 'Request', rule_count: 2 },
+          { id: 'cancel', name: 'Cancellation', rule_count: 0 }],
+        links: [['access','rights'], ['leave','request'], ['leave','cancel']].map(([output_leg_id, mapping_set_id]) =>
+          ({ output_leg_id, mapping_set_id, interface_instance_id: null })),
+      },
       rules: [
         { id: 'r', title: 'Badge', output_leg_id: 'access' },
         { id: 'a', title: 'Start date', output_leg_id: 'leave' },
@@ -173,17 +179,20 @@ describe('InterfaceFlowTab steps', () => {
     render(<QueryClientProvider client={new QueryClient()}><ThemeProvider theme={createAppTheme('light')}>
       <KanapDialogProvider><InterfaceFlowTab canManage data={{ id: 'i' } as never} onPatch={vi.fn()} onMapping={onMapping} /></KanapDialogProvider>
     </ThemeProvider></QueryClientProvider>);
-    fireEvent.click(await screen.findByText('Badge'));
+    fireEvent.click(await screen.findByText('Permissions'));
+    expect(screen.queryByText('Badge')).toBeNull();
     expect(onMapping).not.toHaveBeenCalled();
     const relay = within(await screen.findByRole('dialog', { name: 'Via Hub' }));
     expect(relay.getByText('Access')).toBeVisible();
     expect(relay.getByRole('checkbox', { name: 'HR' })).toBeDisabled();
-    fireEvent.click(relay.getByRole('button', { name: /Badge/ }));
-    await waitFor(() => expect(onMapping).toHaveBeenCalledWith({ ruleId: 'r' }));
-    fireEvent.click(screen.getByText('2 mapping rules'));
+    fireEvent.click(relay.getByRole('button', { name: /View mapping/ }));
+    await waitFor(() => expect(onMapping).toHaveBeenCalledWith({ messageId: 'rights' }));
+    fireEvent.click(screen.getByText('2 messages'));
     expect(onMapping).toHaveBeenCalledTimes(1);
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /2 mapping rules/ }));
-    await waitFor(() => expect(onMapping).toHaveBeenCalledWith({ outputId: 'leave' }));
+    const direct = within(await screen.findByRole('dialog'));
+    expect(direct.getByText('Cancellation')).toBeVisible();
+    fireEvent.click(direct.getAllByRole('button', { name: /View mapping/ })[1]);
+    await waitFor(() => expect(onMapping).toHaveBeenCalledWith({ messageId: 'cancel' }));
     expect(screen.queryByText(/Technical process|Night job|Inputs to check/)).toBeNull();
     fireEvent.click(screen.getByText('Directory'));
     const source = within(await screen.findByRole('dialog'));
@@ -197,9 +206,8 @@ describe('InterfaceFlowTab steps', () => {
     expect(form.getByRole('checkbox', { name: 'HR' })).toBeDisabled();
     expect(form.getByRole('checkbox', { name: 'Payroll' })).toBeEnabled();
     expect(form.queryByText(/Format and trigger|Transformation|No other input/)).toBeNull();
-    fireEvent.click(form.getByRole('button', { name: /Badge/ }));
-    await waitFor(() => expect(onMapping).toHaveBeenCalledTimes(3));
-    expect(onMapping).toHaveBeenLastCalledWith({ ruleId: 'r' });
+    expect(form.queryByText('Permissions')).toBeNull();
+    expect(onMapping).toHaveBeenCalledTimes(2);
   });
 
   it('names each step in the reader\'s language, never as an upper-case code', async () => {

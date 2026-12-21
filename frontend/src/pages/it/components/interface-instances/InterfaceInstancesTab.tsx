@@ -15,6 +15,7 @@ import { deploymentLabelFull } from '../../../../utils/deploymentLabel';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import InterfaceDiagram, { type DiagramNode, type DiagramOutput } from '../interface-flow/InterfaceDiagram';
+import { messageSummary } from '../interface-flow/flow';
 import RelayDialog from './RelayDialog';
 import TechnicalSettings, { type SettingsProps } from './TechnicalSettings';
 import { StatusText } from './InstanceSummary';
@@ -24,7 +25,7 @@ import { useInstanceGestures } from './useInstanceGestures';
 import type { DiagramData, InstanceUsage, InterfaceInstanceRow } from './types';
 
 export type InterfaceInstancesTabProps = { interfaceId: string; canManage: boolean; openInstanceId?: string | null;
-  onMapping?: (outputId: string) => void;
+  onMapping?: (messageId: string) => void;
   detail?: SettingsProps['detail'] | null; onReplaceLegs?: SettingsProps['onReplaceLegs']; onReload?: () => void;
 };
 
@@ -50,7 +51,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
       if (id) select(id);
       void read.refetch();
     },
-    canManage,
+    canManage, onMapping,
   );
   const error = read.isError && (
     <Alert severity="error">{getApiErrorMessage(read.error, t, t('messages.loadInterfaceFailed'))}</Alert>
@@ -162,6 +163,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
         inputs,
         route: direct ? t('enums.routeType.direct') : t('workspace.interface.exchange.via', { name: relay || unknown }),
         steps: [
+          messageSummary(t, data.messages, u.interface_leg_id ?? '', active.id),
           gap && t(form + gap),
           ...steps.map((s) =>
             [

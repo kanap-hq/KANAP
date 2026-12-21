@@ -9,7 +9,7 @@ import type { InterfaceMappingRule as Rule, InterfaceMappingGroup as Group, Inte
 import { drawerFieldValueSx } from '../../../../theme/formSx';
 import { APPLICATION_ENVIRONMENTS, environmentLabel } from '../../../../utils/applicationEnvironments';
 import { editor, legName, type Flow } from './flow';
-import { origins, defaultMappingLeg, groupName, mapping, operations, operationName, fieldKey, path, pathKeys, typeKeys, prefix, type Side } from './mapping';
+import { origins, groupName, mapping, operations, operationName, fieldKey, path, pathKeys, typeKeys, prefix, type Side } from './mapping';
 type EnvironmentOption = { value: string };
 
 const ENVIRONMENT_OPTIONS: readonly EnvironmentOption[] = APPLICATION_ENVIRONMENTS;
@@ -76,12 +76,12 @@ export default function RuleDialog({ rule, rules, groups, graph, bindings, canMa
   const { t } = useTranslation(['it','common']);
   const [custom, setCustom] = React.useState(!operations.includes(rule.operation_kind));
   const fresh = React.useRef(!rule.id && !rule.title);
-  const [autoScope, setAuto] = React.useState(!rule.id && !rule.title);
   const extended = graph.complex_edits;
   const locked = !canManage || busy;
   const refs = rule.field_legs ?? { source: [], target: [], place: null };
   const output = refs.target[0] || '';
-  const choices = origins(graph, output);
+  const inputs = graph.deliveries.find(d => d.output_leg_id === output)?.input_leg_ids ?? [];
+  const choices = origins(graph, output).filter(l => inputs.includes(l.id) || refs.source.includes(l.id));
   const patch = (change: Partial<Rule>) => onChange({ ...rule, ...change });
   const targets = graph.legs.filter(l => ['direct', 'load'].includes(l.leg_type));
   const name = (id: string) => legName(t, graph.legs.find(l => l.id === id));
@@ -97,11 +97,6 @@ export default function RuleDialog({ rule, rules, groups, graph, bindings, canMa
     <TextField fullWidth variant="standard" value={rule[key] ?? ''} disabled={locked} multiline={multiline} minRows={multiline ? 2 : undefined}
       inputProps={{ 'aria-label': label }} onChange={e => patch({ [key]: e.target.value || (key === 'title' ? '' : null) })} />
   </PropertyRow>;
-  function changeOutput(id: string) {
-    const options = origins(graph, id);
-    patch({ field_legs: { ...refs, target: rule.target_bindings.map(() => id), source: rule.source_bindings.map((_, i) =>
-      options.length === 1 ? options[0].id : options.some(l => l.id === refs.source[i]) ? refs.source[i] : '') } });
-  }
   function changeGroup(id: string) {
     const group_id = id || null;
     const change: Partial<Rule> = { group_id };
@@ -121,7 +116,7 @@ export default function RuleDialog({ rule, rules, groups, graph, bindings, canMa
     const options = source ? choices : targets;
     const title = t(mapping + (source ? 'sourcePath' : 'targetPath'));
     const typeLabel = t(mapping + 'dataType');
-    const selectOrigin = extended && source && (options.length !== 1 || !refs.source.every(Boolean));
+    const selectOrigin = extended && options.length > 0 && source && (options.length !== 1 || !refs.source.every(Boolean));
     const named = source ? choices.length === 1 && choices[0] : targets.find(l => l.id === output);
     const label = named && !selectOrigin ? title + ' · ' + legName(t, named, side) : title;
     return <Box>
@@ -172,17 +167,12 @@ export default function RuleDialog({ rule, rules, groups, graph, bindings, canMa
         {pick(t(mapping + 'columns.group'), rule.group_id || '', [...groups.map(g => ({ id: g.id, name: groupName(t,g) })),
           { id: '', name: groupName(t) }], changeGroup)}
       </Box>
-      {extended && (targets.length > 1 || !output) && pick(t(editor + 'output'), output,
-        [{ id: '', name: t(editor + 'unknown') }, ...targets.map(l => ({ id: l.id, name: name(l.id) }))], changeOutput)}
       {fields('source')}
       <Box sx={columns}>
         {pick(t(mapping + 'columns.operation'), custom ? '' : rule.operation_kind,
           [...operations.map(op => ({ id: op, name: operationName(t, op) })), { id: '', name: t(mapping + 'operations.other') }],
           op => { setCustom(!op); patch({ operation_kind: op }); })}
         {custom && field('operation_kind', t(mapping + 'otherOperation'))}
-        {(extended || refs.place) && pick(t(editor + 'place'), refs.place || '',
-          [{ id: '', name: t(editor + 'unknown') }, ...graph.legs.map(l => ({ id: l.id, name: name(l.id) }))],
-          id => patch({ field_legs: { ...refs, place: id || null } }), !extended)}
       </Box>
       {fields('target')}
       {confirmation}
@@ -193,11 +183,9 @@ export default function RuleDialog({ rule, rules, groups, graph, bindings, canMa
           {field('condition_text', t(mapping + 'condition'))}
           <PropertyRow label={t(mapping + 'columns.environments')}>
             <RuleEnvironmentsField options={ENVIRONMENT_OPTIONS.filter(e => environments.has(e.value))} disabled={locked}
-              value={rule.environment_scope || []} onChange={values => patch({ environment_scope: values.length ? values : null,
-                ...(autoScope ? { applies_to_leg_id: defaultMappingLeg(graph, bindings, values) } : {}) })} />
+              value={rule.environment_scope || []}
+              onChange={values => patch({ environment_scope: values.length ? values : null })} />
           </PropertyRow>
-          {pick(t(mapping + 'columns.legScope'), rule.applies_to_leg_id || '', [{ id: '', name: t(mapping + 'allLegs') },
-            ...graph.legs.map(l => ({ id: l.id, name: name(l.id) }))], id => { setAuto(false); patch({ applies_to_leg_id: id || null }); })}
           {pick(t(mapping + 'columns.lifecycle'), rule.lifecycle, ['active','proposed','deprecated','retired'].map(id => ({
             id, name: t('common:statuses.' + id),
           })), lifecycle => patch({ lifecycle }))}

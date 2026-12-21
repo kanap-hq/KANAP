@@ -204,7 +204,7 @@ Wählen Sie unter **Fluss** die Middleware aus. Nutzt die Schnittstelle bereits 
 
 Sie können bei einem bestehenden Eingang **Direkt** wählen, wenn er allein einen unabhängigen Ausgang versorgt. Kommen mehrere Ausgänge infrage, wählen Sie den gewünschten Ausgang aus. Der Eingang bleibt über Middleware verfügbar.
 
-Öffnen Sie die Middleware, um die Eingänge für dieses Ziel zu sehen. Über **Datenzuordnung** gelangen Sie zur Regel oder zur Liste der Regeln. Ist die Liste leer, übernimmt **Regel hinzufügen** das Ziel. Auch eine direkte Übertragung kann Zuordnungsregeln haben.
+Öffnen Sie die Middleware oder die direkte Übertragung, um die Nachrichten für dieses Ziel zu sehen. Wählen Sie **Nachricht erstellen**, geben Sie einen Namen ein und klicken Sie auf **Erstellen und verknüpfen**. Mit **Nachricht verknüpfen** fügen Sie eine vorhandene Nachricht hinzu. Mit **Verknüpfung aufheben** bleiben die Nachricht und ihre Regeln unter **Datenzuordnung** erhalten. **Zuordnung anzeigen** öffnet die gewählte Nachricht.
 
 #### Die Route ändern { #changing-the-route }
 
@@ -231,6 +231,8 @@ Jede Instanz hat ein eigenes Diagramm. Klicken Sie zum Ein- oder Ausklappen auf 
 Öffnen Sie den gewünschten Eingang oder Ausgang. Bei einer direkten Übertragung öffnen beide Enden dieselben Einstellungen. Wählen Sie unter **Adressen, Format und Netzwerk** Auslöser, Muster und Format für diese Übertragung in dieser Instanz. Sie können beispielsweise CSV empfangen und XML senden. Ihr Browser merkt sich, ob der Abschnitt zuletzt geöffnet war.
 
 Öffnen Sie die Middleware, um Eingänge, Jobs und Ausgang für diesen Weg zu sehen. Klicken Sie zum Bearbeiten auf eine Zeile. Führt die Middleware einen eigenen Job aus, wählen Sie **Technischen Job hinzufügen**. Das ergänzt den Datenfluss um einen Schritt. Konfigurieren Sie ihn in jeder Instanz. Beschreiben Sie die Berechnung unter **Datenzuordnung**.
+
+Die Middleware und die direkte Übertragung übernehmen die Nachrichten aus **Fluss**. Sobald Sie hier eine Nachricht hinzufügen oder entfernen, hat diese Instanz eine eigene Liste für dieses Ziel. Wenn Sie die letzte Nachricht entfernen, bleibt die Liste leer. Mit **Nachrichten aus dem Fluss übernehmen** folgen Sie wieder den Änderungen im Fluss. Änderungen an den Regeln gelten für alle Wege, die diese Nachricht verwenden.
 
 **Zu ergänzen** kennzeichnet eine fehlende Übertragung. Öffnen Sie sie und wählen Sie die Bereitstellungen aus. Benötigt diese Instanz die Übertragung nicht, wählen Sie **Für diese Instanz ausschließen**. Übertragungen **Außerhalb des Umfangs** haben keinen Einfluss auf den Status oder die abgedeckten Unternehmen.
 
@@ -271,16 +273,18 @@ Eine Änderung der gemeinsamen Adresse betrifft alle Nutzungen in der Vorschau, 
 
 ### Datenzuordnung { #data-mapping }
 
-Jeder Bereich fasst die Regeln für ein Ziel und eine Gruppe zusammen. Lesen Sie jede Zeile vom Quellpfad über den Vorgang bis zum Zielpfad. Sie können jede Gruppe einzeln ein- und ausklappen. Mit den Pfeilen in der Kopfzeile blättern Sie durch die Regeln.
+Eine Nachricht steht für eine Art des Datenaustauschs, etwa eine Bestellung oder eine Stornierung. Jede Nachricht hat eigene Gruppen und Regeln. Wählen Sie eine Nachricht oder klicken Sie auf **Nachricht erstellen**. Sie können das Ziel sofort wählen oder die Nachricht später unter **Fluss** verknüpfen. Eine Nachricht kann mehrere Ziele haben.
+
+Lesen Sie jede Regel vom Quellpfad über den Vorgang bis zum Zielpfad. Sie können die Gruppen einzeln auf- und zuklappen. Mit den Pfeilen im Gruppenkopf blättern Sie durch die Regeln.
 
 Suchen Sie nach Titel, Gruppe oder Feldpfad. Mit `Währung` finden Sie zum Beispiel die Währung der Bestellung im Kopf und dasselbe Quellfeld in den Positionen. Löschen Sie den Suchtext, um wieder alle Regeln zu sehen.
 
 1. Wählen Sie **+** neben der Gruppe oder **Regel hinzufügen**. Prüfen Sie die vorgeschlagenen Pfadanfänge und ergänzen Sie die Feldnamen.
 2. Geben Sie Titel, Vorgang sowie Quell- und Zielpfade an. Feldtypen sind optional. Eine Regel kann mehrere Felder lesen oder einen Standardwert ohne Quelle setzen.
-3. Unter **Geschäftsregel, Bedingung und Geltungsbereich** beschreiben Sie die Bedingung, grenzen die Regel auf einen Abschnitt oder eine Umgebung ein und geben den Status an. Ohne Auswahl gilt die Regel für alle erfassten Umgebungen. Unter **Umsetzung und Beispiele** erfassen Sie technische Hinweise und Beispielwerte.
+3. Unter **Geschäftsregel, Bedingung und Geltungsbereich** beschreiben Sie die Bedingung, wählen die Umgebungen und legen den Status fest. Eine leere Auswahl gilt für alle angegebenen Umgebungen. **Umsetzung und Beispiele** enthält technische Hinweise und Beispielwerte.
 4. Speichern Sie die Regel. Klicken Sie zum Bearbeiten auf ihre Zeile. **Duplizieren** legt eine separate Regel mit denselben Feldern und Einstellungen an. Geben Sie ihr einen eigenen Titel und prüfen Sie die Pfade vor dem Speichern.
 
-Unter **Gruppen verwalten** können Sie Gruppen anlegen, umbenennen oder löschen. **Kopf** und **Positionen** bleiben bestehen. Beim Wechsel der Gruppe bleiben die Pfade der Regel erhalten. Nach dem Löschen einer eigenen Gruppe finden Sie deren Regeln unter **Ohne Gruppe**.
+Unter **Gruppen verwalten** können Sie Gruppen anlegen, umbenennen oder löschen. **Kopf** und **Position** bleiben bestehen. Beim Wechsel der Gruppe bleiben die Pfade der Regel erhalten. Nach dem Löschen einer eigenen Gruppe finden Sie deren Regeln unter **Ohne Gruppe**.
 
 ---
 

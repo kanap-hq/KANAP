@@ -98,6 +98,7 @@ export type Treatment = InterfaceBindingValues & {
 };
 export type Delivery = import('../interface-flow/flow').Delivery & { historical?: boolean };
 export type DiagramData = Omit<InterfaceInstancesRead, 'legs'> & {
+  messages?: import('../interface-flow/flow').Messages;
   legs: Stage[]; complex_edits: boolean; deployments: BindingEnd[]; treatments: Treatment[];
   companies_withheld: boolean; network_withheld: boolean; deliveries: Delivery[]; unassigned_count: number;
   middleware: { id: string; name: string }[];

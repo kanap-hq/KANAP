@@ -54,7 +54,7 @@ describe('InterfaceMappingTab', () => {
   });
 
 
-  it('shows only the active mappings of the linked output and lets the reader clear the filter', async () => {
+  it('opens the entire message even with multiple routes and inactive rules', async () => {
     const { interfacesApi } = await import('../../../api/endpoints/interfaces');
     const { getFlow } = await import('../components/interface-flow/flow');
     const target = (id: string, title: string) => ({ id, title, mapping_set_id: 'set-1', output_leg_id: id === 'other' ? 'b' : 'a' });
@@ -62,6 +62,8 @@ describe('InterfaceMappingTab', () => {
     vi.mocked(getFlow).mockResolvedValueOnce({
       legs: ['a','b'].map(id => ({ id, leg_type: 'direct', target_name: id.toUpperCase() })),
       deliveries: [{ output_leg_id: 'a' }, { output_leg_id: 'b' }], rules, middleware: [], contributions: [],
+      messages: { items: [{ id: 'set-1', name: 'Employee', rule_count: 4 }], links: ['a','b'].map(output_leg_id =>
+        ({ mapping_set_id: 'set-1', output_leg_id, interface_instance_id: null })) },
     } as never);
     vi.mocked(interfacesApi.listMappingRules).mockResolvedValueOnce({ items: [...rules, target('retired', 'Retired rule')].map(r => ({
       ...r, group_id: 'group-1', source_bindings: [], target_bindings: [{ path: 'name' }], field_legs: { source: [], target: [r.output_leg_id] },
@@ -73,10 +75,38 @@ describe('InterfaceMappingTab', () => {
     </KanapDialogProvider></ThemeProvider>);
     expect(await screen.findByText('First rule')).toBeInTheDocument();
     expect(screen.getByText('Second rule')).toBeInTheDocument();
-    expect(screen.queryByText('Another output')).toBeNull();
-    expect(screen.queryByText('Retired rule')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: i18n.t('it:workspace.interface.exchange.clearOutput') }));
-    expect(clear).toHaveBeenCalledOnce();
+    expect(screen.getByText('Another output')).toBeVisible();
+    expect(screen.getByText('Retired rule')).toBeVisible();
+    expect(screen.getByText('Employee')).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('offers creation without a technical default and shows both empty groups in a new message', async () => {
+    const { getFlow } = await import('../components/interface-flow/flow');
+    const { interfacesApi } = await import('../../../api/endpoints/interfaces');
+    const graph = { complex_edits: true, legs: [], deliveries: [], middleware: [], contributions: [] };
+    vi.mocked(getFlow).mockResolvedValueOnce({ ...graph, messages: { items: [], links: [] } } as never);
+    const renderTab = (name: string) => <ThemeProvider theme={createAppTheme('light')}><KanapDialogProvider>
+      <InterfaceMappingTab messageId={name} canManage interfaceId="int-1" data={null} />
+    </KanapDialogProvider></ThemeProvider>;
+    const { rerender } = render(renderTab(''));
+    expect(await screen.findByText('Create a message')).toBeVisible();
+    expect(screen.queryByText('Default')).toBeNull();
+    vi.mocked(getFlow).mockResolvedValueOnce({ ...graph, messages: {
+      items: [{ id: 'msg', name: 'Return goods', rule_count: 0 }], links: [],
+    } } as never);
+    vi.mocked(interfacesApi.listMappingGroups).mockResolvedValueOnce({
+      items: ['Head','Item'].map((title, order_index) => ({ id: title, title, order_index })),
+    } as never);
+    rerender(renderTab('msg'));
+    expect(await screen.findByText('Return goods')).toBeVisible();
+    expect(screen.getByText('Header')).toBeVisible();
+    expect(screen.getByText('Line')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /Add rule .* Line/ }));
+    const rule = within(await screen.findByRole('dialog'));
+    expect(rule.queryByLabelText(i18n.t('it:workspace.interface.exchange.output'))).toBeNull();
+    expect(rule.queryByLabelText(i18n.t('it:workspace.interface.exchange.place'))).toBeNull();
+    expect(rule.queryByLabelText(i18n.t('it:workspace.interface.mapping.columns.legScope'))).toBeNull();
   });
 
   it('names the edit and delete buttons of each group in the group manager', async () => {

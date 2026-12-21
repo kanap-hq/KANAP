@@ -5,6 +5,7 @@ import { KanapDialog } from '../../../../components/design';
 import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../../utils/catalogOffered';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
+import MessagePanel from '../interface-flow/MessagePanel';
 import TechnicalDetails from './TechnicalDetails';
 import BindingValuesFields from './BindingValuesFields';
 import ConfigurationChoice from './ConfigurationChoice';
@@ -21,6 +22,7 @@ export default function TreatmentDialog({
   onClose,
   saving,
   readOnly,
+  onMapping,
   network,
   refresh,
 }: {
@@ -30,6 +32,7 @@ export default function TreatmentDialog({
   onClose: () => void;
   saving: boolean;
   readOnly: boolean;
+  onMapping?: (messageId: string) => void;
   network: boolean;
   refresh: () => void;
 }) {
@@ -120,6 +123,7 @@ export default function TreatmentDialog({
         subtitle={usage?.result_name || undefined}
         onClose={() => !busy && onClose()}
         onSave={save}
+        cancelLabel={usage && leg.leg_type === 'direct' && data.messages && !localChange && !changed ? t('common:buttons.close') : undefined}
         showSave={!readOnly}
         saveLabel={t('common:buttons.save')}
         saveDisabled={
@@ -242,6 +246,10 @@ export default function TreatmentDialog({
               onChange={(v) => update('job_runner_label', v)}
             />
           )}
+          {usage && leg.leg_type === 'direct' && data.messages &&
+            <MessagePanel catalog={data.messages} interfaceId={data.id} outputId={leg.id} instanceId={instance.id}
+              canManage={!readOnly && data.complex_edits} disabled={busy || changed || localChange}
+              onOpen={onMapping && (id => { onClose(); onMapping(id); })} />}
           <TechnicalDetails network={network}>
             <Stack spacing={1} sx={{ pt: 1 }}>
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(150px,100%),1fr))', gap: 1 }}>

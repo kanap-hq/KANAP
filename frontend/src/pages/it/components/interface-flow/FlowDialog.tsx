@@ -11,7 +11,8 @@ import LegSharingActions, { ReuseSuggestions, candidateFilters } from '../interf
 import SharedLegDialog from '../interface-sharing/SharedLegDialog';
 import type { CandidateFilters } from '../interface-sharing/sharedLegs';
 import { useEditorChanges } from './useEditorChanges';
-import { applyChange, editor, legName, outputMapping, relayName, previewChange, type MappingLink, type Flow, type FlowLeg, type Named } from './flow';
+import MessagePanel from './MessagePanel';
+import { applyChange, editor, legName, relayName, previewChange, type MappingLink, type Flow, type FlowLeg, type Named } from './flow';
 
 type Props = {
   data: InterfaceDetail; graph: Flow; choices: Named[]; leg?: FlowLeg; type: FlowLeg['leg_type'];
@@ -32,8 +33,9 @@ export default function FlowDialog({ data, graph, choices, leg, type, canManage,
   const required = new Set(graph.contributions.filter(p => p.output_leg_id === leg?.id && p.rule_ids?.length).map(p => p.input_leg_id));
   const original = delivery?.input_leg_ids.filter(id => id !== leg?.id) ?? [];
   const initialInputs = !leg && extracts.length === 1 ? [extracts[0].id] : original;
-  const [inputs, setInputs] = React.useState(initialInputs);
-  const mapping = delivery && outputMapping(t, graph, delivery.output_leg_id);
+  const [inputDraft, setInputs] = React.useState<string[]>();
+  // A message may add or remove a field dependency while this block stays open.
+  const inputs = inputDraft ?? initialInputs;
   const adding = !leg;
   const initialKind = adding && !extracts.length ? 'direct' : type;
   const [kind, setKind] = React.useState(initialKind);
@@ -132,6 +134,7 @@ export default function FlowDialog({ data, graph, choices, leg, type, canManage,
   const heading = leg && relayBlock ? relayName(t, graph, leg) : leg ? legName(t, leg) : t(editor + (type === 'extract' ? 'input' : 'output'));
   return (
     <KanapDialog open title={preview ? t(editor + 'review') : heading}
+      cancelLabel={delivery && graph.messages && (relayBlock || type === 'direct') && !pending ? t('common:buttons.close') : undefined}
       showSave={canEdit} onSave={save} saveLoading={busy} closeDisabled={busy}
       onClose={preview ? () => showPreview(undefined) : async () => { if (await leave()) onClose(); }}
       saveDisabled={!pending || (sourceShown && !source) || (targetShown && !command.target_application_id) || (relayRequired && !relay)}
@@ -216,11 +219,10 @@ export default function FlowDialog({ data, graph, choices, leg, type, canManage,
                 onChange={(_, yes) => setInputs(type === 'direct' ? [l.id] : yes ? [...inputs, l.id] : inputs.filter(i => i !== l.id))} />} />)}
           </Stack>
         </PropertyRow>}
-        {delivery && <Button sx={{ alignSelf: 'flex-start' }} onClick={async () => {
-          if (await leave()) onMapping(mapping?.link ?? { outputId: delivery.output_leg_id });
-        }}>
-          {t('it:workspace.interface.tabs.dataMapping')}{mapping && ' · ' + mapping.label} →
-        </Button>}
+        {delivery && graph.messages && (relayBlock || type === 'direct') &&
+          <MessagePanel catalog={graph.messages} interfaceId={data.id} outputId={delivery.output_leg_id}
+            canManage={canManage && extended} disabled={pending || busy}
+            onOpen={messageId => onMapping({ messageId })} />}
         {leg?.shared_leg_id && <Button onClick={() => showShared(true)}>{t(editor + 'shared')} · {leg.shared_leg_name}</Button>}
         {sharing && !pending && <Stack direction="row" alignItems="center">
           {filters && <ReuseSuggestions filters={filters} onOpen={setReuse} />}

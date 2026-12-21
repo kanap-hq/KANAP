@@ -1,0 +1,131 @@
+import React from 'react';
+import { Alert, Box, Button, IconButton, MenuItem, Stack, TextField } from '@mui/material';
+import Add from '@mui/icons-material/Add';
+import LinkOff from '@mui/icons-material/LinkOff';
+import { useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { KanapDialog, PropertyRow } from '../../../../components/design';
+import TextTooltip from '../../../../components/workspace/TextTooltip';
+import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
+import { applyChange, editor, legName, messageSelection, previewChange, type Flow, type Messages } from './flow';
+import { useEditorChanges } from './useEditorChanges';
+
+type Message = Messages['items'][number];
+type Route = { output_leg_id: string; interface_instance_id: string | null };
+type Action = 'create' | 'rename' | 'link' | 'unlink' | 'inherit';
+type Edit = { action: Action; message?: Message };
+type DialogProps = Edit & {
+  interfaceId: string; catalog: Messages; route?: Route; graph?: Flow;
+  onClose: () => void; onApplied: (id: string) => void;
+};
+
+export function MessageDialog({ interfaceId, catalog, action, message, route, graph, onClose, onApplied }: DialogProps) {
+  const { t } = useTranslation(['it','common']);
+  const client = useQueryClient();
+  const [name, setName] = React.useState(message?.name ?? '');
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState('');
+  const outputs = graph?.legs.filter(l => l.leg_type === 'load' || l.leg_type === 'direct') ?? [];
+  const [target, setTarget] = React.useState(outputs.length === 1 ? outputs[0].id : '');
+  const available = route ? messageSelection(catalog, route.output_leg_id, route.interface_instance_id).available : [];
+  const [other, choose] = React.useState(available.length === 1 ? available[0].id : '');
+  const editing = action === 'create' || action === 'rename';
+  const dirty = editing && name !== (message?.name ?? '');
+  const leave = useEditorChanges(dirty, busy);
+  const duplicate = editing && (name.trim() === 'Default' || catalog.items.some(m =>
+    m.id !== message?.id && m.name.toLowerCase() === name.trim().toLowerCase()));
+  const title = { create: 'newMessage', rename: 'renameMessage', link: 'linkMessage', unlink: 'unlinkTitle', inherit: 'inherit' }[action];
+  const destination = route ?? (action === 'create' && target ? { output_leg_id: target, interface_instance_id: null } : undefined);
+  const label = action === 'create' && destination ? t(editor + 'createLink')
+    : action === 'unlink' || action === 'link' ? t(editor + action) : t('common:buttons.save');
+  const submit = async () => {
+    if (busy) return;
+    const change = { action, ...(editing && { name: name.trim() }), ...(destination && { route: destination }),
+      ...(action === 'link' ? { message_id: other } : message && { message_id: message.id }) };
+    const command = { operation: 'edit_message', interface_id: interfaceId, change };
+    setError(''); setBusy(true);
+    try {
+      const { fingerprint } = await previewChange(command);
+      const { data } = await applyChange(command, fingerprint);
+      await Promise.all(['interface-flow', 'interface-instances'].map(key =>
+        client.invalidateQueries({ queryKey: [key, interfaceId] })));
+      onApplied(data.message_id);
+    } catch (e) {
+      setError(getApiErrorMessage(e, t, t('it:workspace.interface.mapping.errors.saveFailed')));
+    } finally { setBusy(false); }
+  };
+  return <KanapDialog open title={t(editor + title, { name: message?.name })} onSave={submit}
+    subtitle={route?.interface_instance_id && action !== 'inherit' ? t(editor + 'localOnly') : undefined}
+    onClose={async () => { if (await leave()) onClose(); }} closeDisabled={busy} saveLabel={label} saveLoading={busy}
+    saveDisabled={editing ? !name.trim() || duplicate || !dirty : action === 'link' && !other}>
+    <Stack spacing={1.5}>
+      {error && <Alert severity="error">{error}</Alert>}
+      {editing && <PropertyRow label={t(editor + 'messageName')} required>
+        <TextField autoFocus fullWidth variant="standard" value={name} disabled={busy} error={duplicate}
+          helperText={duplicate ? t(editor + 'nameTaken') : undefined}
+          inputProps={{ 'aria-label': t(editor + 'messageName'), maxLength: 160 }} onChange={e => setName(e.target.value)} />
+      </PropertyRow>}
+      {action === 'create' && !!outputs.length && <PropertyRow label={t(editor + 'routeOutput')}>
+        <TextField select fullWidth variant="standard" value={target} disabled={busy}
+          SelectProps={{ displayEmpty: true, inputProps: { 'aria-label': t(editor + 'routeOutput') } }}
+          onChange={e => setTarget(e.target.value)}>
+          <MenuItem value="">{t(editor + 'unlinked')}</MenuItem>
+          {outputs.map(l => <MenuItem key={l.id} value={l.id}>{legName(t, l)}</MenuItem>)}
+        </TextField>
+      </PropertyRow>}
+      {action === 'link' && <PropertyRow label={t(editor + 'message')} required>
+        <TextField select fullWidth variant="standard" value={other} disabled={busy}
+          SelectProps={{ displayEmpty: true, inputProps: { 'aria-label': t(editor + 'message') } }}
+          onChange={e => choose(e.target.value)}>
+          {!other && <MenuItem disabled value="">{t(editor + 'selectMessage')}</MenuItem>}
+          {available.map(m => <MenuItem value={m.id} key={m.id}>{m.name}</MenuItem>)}
+        </TextField>
+      </PropertyRow>}
+      {action === 'unlink' && <Box>{t(editor + 'unlinkNote')}</Box>}
+      {action === 'inherit' && <Box>{t(editor + 'inheritNote')}</Box>}
+    </Stack>
+  </KanapDialog>;
+}
+
+type Props = {
+  interfaceId: string; outputId: string; instanceId?: string; catalog: Messages;
+  canManage: boolean; disabled?: boolean; onOpen?: (id: string) => void;
+};
+
+/** The same selection on a direct transfer, a relay or its instance. */
+export default function MessagePanel({ interfaceId, outputId, instanceId, catalog, canManage, disabled, onOpen }: Props) {
+  const { t } = useTranslation('it');
+  const [draft, edit] = React.useState<Edit>();
+  const { selected, available, inherited } = messageSelection(catalog, outputId, instanceId);
+  const close = () => edit(undefined);
+  return <Stack spacing={0.75} sx={{ fontSize: 13 }}>
+    <Stack direction="row" flexWrap="wrap" alignItems="baseline" gap={1}>
+      <Box sx={{ fontWeight: 500 }}>{t(editor + 'messages')}</Box>
+      {instanceId && <Box sx={{ color: 'kanap.text.secondary', fontSize: 12 }}>
+        {t(editor + (inherited ? 'same' : 'localOnly'))}
+      </Box>}
+    </Stack>
+    {!selected.length && <Box sx={{ color: 'kanap.text.secondary' }}>{t(editor + 'emptyMessages')}</Box>}
+    {selected.map(m => <Stack key={m.id} direction="row" alignItems="center" flexWrap="wrap" gap={0.5}>
+      <Box sx={{ flex: '1 1 124px', overflowWrap: 'anywhere' }}>
+        <Box>{m.name}</Box>
+        <Box sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>
+          {t('workspace.interface.mapping.ruleCount', { count: m.rule_count })}
+        </Box>
+      </Box>
+      {onOpen && <Button aria-label={t(editor + 'viewMapping') + ' · ' + m.name} disabled={disabled} onClick={() => onOpen(m.id)}>{t(editor + 'viewMapping')} →</Button>}
+      {canManage && <TextTooltip asChild title={t(editor + 'unlink')}>
+        <IconButton size="small" aria-label={t(editor + 'unlink') + ' · ' + m.name}
+          disabled={disabled} onClick={() => edit({ action: 'unlink', message: m })}><LinkOff fontSize="small" /></IconButton>
+      </TextTooltip>}
+    </Stack>)}
+    {canManage && <Stack direction="row" flexWrap="wrap" gap={0.75}>
+      <Button variant="action" disabled={disabled} startIcon={<Add />} onClick={() => edit({ action: 'create' })}>{t(editor + 'newMessage')}</Button>
+      {!!available.length && <Button variant="action" disabled={disabled} onClick={() => edit({ action: 'link' })}>{t(editor + 'linkMessage')}</Button>}
+      {instanceId && !inherited && <Button disabled={disabled} onClick={() => edit({ action: 'inherit' })}>{t(editor + 'inherit')}</Button>}
+    </Stack>}
+    {disabled && <Box sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>{t(editor + 'messageDraft')}</Box>}
+    {draft && <MessageDialog {...draft} interfaceId={interfaceId} catalog={catalog}
+      route={{ output_leg_id: outputId, interface_instance_id: instanceId ?? null }} onClose={close} onApplied={close} />}
+  </Stack>;
+}

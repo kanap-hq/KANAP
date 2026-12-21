@@ -1,0 +1,73 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ThemeProvider } from '@mui/material/styles';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createAppTheme } from '../../../../config/ThemeContext';
+import { KanapDialogProvider } from '../../../../components/design';
+import { messageSelection, messageSummary, type Messages } from './flow';
+import MessagePanel from './MessagePanel';
+import api from '../../../../api';
+import i18n from '../../../../i18n';
+
+vi.mock('../../../../api', () => ({ default: { post: vi.fn() } }));
+
+const output = 'out';
+const items = ['Order', 'Cancellation'].map((name, i) => ({ id: name, name, revision_number: 1, rule_count: i * 2 }));
+const catalog: Messages = {
+  items,
+  links: [
+    { output_leg_id: output, interface_instance_id: null, mapping_set_id: 'Order' },
+    { output_leg_id: 'other', interface_instance_id: null, mapping_set_id: 'Cancellation' },
+    { output_leg_id: output, interface_instance_id: 'qa', mapping_set_id: null },
+  ],
+};
+
+function panel(instanceId: string, canManage = true) {
+  const onOpen = vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}><ThemeProvider theme={createAppTheme('light')}>
+    <KanapDialogProvider>
+      <MessagePanel interfaceId="int" outputId={output} instanceId={instanceId} catalog={catalog}
+        canManage={canManage} onOpen={onOpen} />
+    </KanapDialogProvider>
+  </ThemeProvider></QueryClientProvider>);
+  return onOpen;
+}
+
+describe('Delivery messages', () => {
+  afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+  it('distinguishes a local empty list, inheritance and another destination', () => {
+    expect(messageSelection(catalog, output, 'qa')).toEqual({ selected: [], inherited: false, available: items });
+    expect(messageSelection(catalog, output, 'prod')).toEqual({ selected: [items[0]], inherited: true, available: [items[1]] });
+    expect(messageSummary(i18n.t.bind(i18n), catalog, output, 'qa')).toBeUndefined();
+    expect(messageSummary(i18n.t.bind(i18n), catalog, 'other', 'qa')).toBe('Cancellation');
+  });
+
+  it('lets a reader open a message without rules and never edits the local list', () => {
+    const onOpen = panel('prod', false);
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: /View mapping .* Order/ }));
+    expect(onOpen).toHaveBeenCalledWith('Order');
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it('previews and confirms the message and local route in a single command', async () => {
+    vi.mocked(api.post).mockResolvedValueOnce({ data: { fingerprint: 'review' } })
+      .mockResolvedValueOnce({ data: { message_id: 'new' } });
+    const onOpen = panel('qa');
+    expect(screen.getByRole('button', { name: 'Use flow messages' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Create a message' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const save = dialog.getByRole('button', { name: 'Create and link' });
+    fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'order' } });
+    expect(save).toBeDisabled();
+    fireEvent.change(dialog.getByRole('textbox'), { target: { value: ' Update ' } });
+    fireEvent.click(save);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const command = { operation: 'edit_message', interface_id: 'int', change: { action: 'create', name: 'Update',
+      route: { output_leg_id: output, interface_instance_id: 'qa' } } };
+    expect(api.post).toHaveBeenNthCalledWith(1, '/interfaces/changes/preview', { command });
+    expect(api.post).toHaveBeenNthCalledWith(2, '/interfaces/changes/apply', { command, fingerprint: 'review' });
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+});

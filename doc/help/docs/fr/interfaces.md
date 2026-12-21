@@ -202,7 +202,7 @@ Ouvrez une entrée pour choisir ses sorties, ou une sortie pour choisir ses entr
 
 Depuis une entrée existante, vous pouvez passer en **Direct** si cette entrée alimente seule une sortie indépendante. Si plusieurs sorties conviennent, choisissez celle à modifier. L’entrée reste disponible via le middleware.
 
-Ouvrez le middleware pour voir les entrées de cette destination. Le lien **Mappage des données** ouvre la règle ou la liste des règles. Si la liste est vide, cliquez sur **Ajouter une règle** pour reprendre cette destination. Un transfert direct peut aussi avoir des règles.
+Ouvrez le middleware ou le transfert direct pour voir les messages transmis à cette destination. Choisissez **Créer un message**, nommez-le puis cliquez sur **Créer et lier**. **Lier un message** ajoute un message existant. **Délier** conserve le message et toutes ses règles dans **Mappage des données**. Cliquez sur **Voir le mappage** à côté d’un message pour l’ouvrir.
 
 #### Changer de route { #changing-the-route }
 
@@ -229,6 +229,8 @@ Chaque instance a son propre dessin. Cliquez sur son nom pour le replier ou le d
 Ouvrez l’entrée ou la sortie à configurer. En direct, les deux extrémités ouvrent les mêmes paramètres. Dans **Adresses, format et réseau**, choisissez le déclencheur, le modèle et le format du transfert pour cette instance. Vous pouvez par exemple recevoir du CSV et envoyer du XML. Votre navigateur conserve le dernier état de la section, ouvert ou replié.
 
 Ouvrez le middleware pour voir les entrées, les jobs et la sortie de ce trajet. Cliquez sur une ligne pour la modifier. Si le middleware exécute un job distinct, choisissez **Ajouter un job technique**. Cette étape s’ajoute au flux. Configurez-la dans chaque instance. Décrivez le calcul dans **Mappage des données**.
+
+Par défaut, le middleware et le transfert direct reprennent les messages définis dans **Flux**. Dès que vous ajoutez ou retirez un message ici, cette instance a sa propre liste pour cette destination. Si vous retirez le dernier message, la liste reste vide. Choisissez **Reprendre les messages du flux** pour suivre à nouveau les changements du flux. Toute modification des règles d’un message s’applique à tous les trajets qui l’utilisent.
 
 **À compléter** signale un transfert manquant. Ouvrez-le pour choisir ses déploiements. Si cette instance ne l’utilise pas, choisissez **Exclure de cette instance**. Un transfert **Hors périmètre** ne compte ni dans le statut ni dans les sociétés desservies.
 
@@ -269,16 +271,18 @@ La modification d’une adresse partagée concerne tous les usages de l’aperç
 
 ### Mappage des données { #data-mapping }
 
-Chaque section rassemble les règles d’une destination et d’un groupe. Lisez chaque ligne du chemin source au chemin cible en passant par l’opération. Repliez chaque groupe séparément. Les flèches dans son en-tête donnent accès aux règles suivantes.
+Un message représente un type d’échange, par exemple une commande ou une annulation. Chaque message a ses propres groupes et règles. Sélectionnez un message ou cliquez sur **Créer un message**. Vous pouvez choisir une destination dès maintenant ou lier le message plus tard dans **Flux**. Un même message peut desservir plusieurs destinations.
+
+Lisez chaque règle du chemin source au chemin cible en passant par l’opération. Dépliez ou repliez chaque groupe séparément. Utilisez les flèches de son en-tête pour voir les règles suivantes.
 
 Recherchez un titre, un groupe ou un chemin de champ. Par exemple, la recherche `devise` peut retrouver la devise de la commande dans l’en-tête et le même champ source repris sur chaque ligne. Effacez la recherche pour retrouver toutes les règles.
 
 1. Cliquez sur **+** à côté du groupe ou sur **Ajouter une règle**. Vérifiez les préfixes de chemin proposés et complétez les noms des champs.
 2. Indiquez un titre, une opération et les chemins source et cible. Les types des champs sont facultatifs. Une règle peut lire plusieurs champs ou fixer une valeur par défaut sans source.
-3. Ouvrez **Règle métier, condition et portée** pour expliquer quand la règle s’applique, la limiter à un tronçon ou à un environnement et indiquer son statut. Si vous ne cochez rien, tous les environnements déclarés sont concernés. **Mise en œuvre et exemples** contient les notes techniques et les exemples de valeurs.
+3. Ouvrez **Règle métier, condition et portée** pour expliquer quand la règle s’applique, sélectionner les environnements et préciser son statut. Si la sélection est vide, la règle vaut pour tous les environnements déclarés. **Mise en œuvre et exemples** accueille les notes techniques et les exemples de valeurs.
 4. Enregistrez la règle. Cliquez sur sa ligne pour la modifier. **Dupliquer** prépare une règle distincte avec les mêmes champs et paramètres. Donnez-lui un titre et vérifiez ses chemins avant de l’enregistrer.
 
-Utilisez **Gérer les groupes** pour créer, renommer ou supprimer un groupe. **En-tête** et **Lignes** sont permanents. Changez de groupe dans une règle pour la déplacer en conservant ses chemins. Supprimer un groupe personnalisé laisse ses règles dans **Sans groupe**.
+Utilisez **Gérer les groupes** pour créer, renommer ou supprimer un groupe. **En-tête** et **Ligne** sont permanents. Changez de groupe dans une règle pour la déplacer en conservant ses chemins. Supprimer un groupe personnalisé laisse ses règles dans **Sans groupe**.
 
 ---
 

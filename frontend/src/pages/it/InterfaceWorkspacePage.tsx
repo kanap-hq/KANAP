@@ -670,6 +670,7 @@ export default function InterfaceWorkspacePage() {
     next.delete('instance');
     next.delete('rule');
     next.delete('mappingOutput');
+    next.delete('message');
     return next.toString();
   }, [searchParams]);
 
@@ -963,10 +964,7 @@ export default function InterfaceWorkspacePage() {
             key={idParam}
             onMapping={link => {
               const qs = new URLSearchParams(queryWithoutInstance());
-              if (!mappingDirty) {
-                if ('ruleId' in link) qs.set('rule', link.ruleId);
-                else qs.set('mappingOutput', link.outputId);
-              }
+              if (!mappingDirty) qs.set('message', link.messageId);
               navigate(`/it/interfaces/${workspaceRouteId}/data-mapping?${qs}`);
             }}
             canManage={canManage && !mappingDirty}
@@ -980,11 +978,11 @@ export default function InterfaceWorkspacePage() {
         {routeTab === 'environments' && (isCreate ? (
           <Alert severity="info">{t('workspace.interface.environmentsAfterCreate')}</Alert>
         ) : routeMatchesLoadedInterface && interfaceApiId && (
-          <InterfaceInstancesTab key={interfaceApiId} interfaceId={interfaceApiId} canManage={canManage}
+          <InterfaceInstancesTab key={interfaceApiId} interfaceId={interfaceApiId} canManage={canManage && !mappingDirty}
             openInstanceId={searchParams.get('instance')}
-            onMapping={mappingDirty ? undefined : outputId => {
+            onMapping={mappingDirty ? undefined : messageId => {
               const qs = new URLSearchParams(queryWithoutInstance());
-              qs.set('mappingOutput', outputId);
+              qs.set('message', messageId);
               navigate(`/it/interfaces/${workspaceRouteId}/data-mapping?${qs}`);
             }}
             detail={current} onReplaceLegs={persistLegs} onReload={() => { void load(); }} />
@@ -995,6 +993,12 @@ export default function InterfaceWorkspacePage() {
             <InterfaceMappingTab
               key={interfaceApiId}
               active={routeTab === 'data-mapping'}
+              messageId={searchParams.get('message')}
+              onMessage={messageId => {
+                const qs = new URLSearchParams(queryWithoutInstance());
+                qs.set('message', messageId);
+                navigate(`/it/interfaces/${workspaceRouteId}/data-mapping?${qs}`, { replace: true });
+              }}
               openRuleId={searchParams.get('rule')} outputId={searchParams.get('mappingOutput')}
               onRuleClose={() => {
                 const qs = queryWithoutInstance();

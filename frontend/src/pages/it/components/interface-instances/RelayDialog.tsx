@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { KanapDialog } from '../../../../components/design';
 import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
+import MessagePanel from '../interface-flow/MessagePanel';
 import { editor } from '../interface-flow/flow';
 import { deploymentText, instanceTitle, stepLabel } from './labels';
 import { form } from './model';
@@ -18,7 +19,7 @@ type Props = {
   settings?: SettingsProps;
   canManage: boolean;
   onClose: () => void;
-  onMapping?: (outputId: string) => void;
+  onMapping?: (messageId: string) => void;
   onOpen: (leg: Stage, usage: InstanceUsage | null) => void;
 };
 
@@ -75,10 +76,11 @@ export default function RelayDialog({ data, row, output, settings, canManage, on
           {heading(t(editor + 'output'))}
           {items(output.interface_leg_id, [output.id])}
         </Box>}
+        {output.interface_leg_id && data.messages &&
+          <MessagePanel catalog={data.messages} interfaceId={data.id} outputId={output.interface_leg_id} instanceId={row.id}
+            canManage={canManage && data.complex_edits}
+            onOpen={onMapping && (id => { onClose(); onMapping(id); })} />}
         <Stack direction="row" gap={1} flexWrap="wrap">
-          {output.interface_leg_id && onMapping && <Button onClick={() => { onClose(); onMapping(output.interface_leg_id!); }}>
-            {t('workspace.interface.tabs.dataMapping')} →
-          </Button>}
           {settings && data.complex_edits && output.interface_leg_id &&
             <TechnicalSettings {...settings} outputId={output.interface_leg_id} />}
         </Stack>

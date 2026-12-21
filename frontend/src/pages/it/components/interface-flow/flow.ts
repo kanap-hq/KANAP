@@ -14,9 +14,14 @@ export type Delivery = {
   route: 'direct' | 'via_middleware';
 };
 export type Pair = { input_leg_id: string; output_leg_id: string };
-export type MappingLink = { ruleId: string } | { outputId: string };
+export type MappingLink = { messageId: string };
+export type Messages = {
+  items: Array<{ id: string; name: string; revision_number: number; rule_count: number }>;
+  links: Array<{ output_leg_id: string; interface_instance_id: string | null; mapping_set_id: string | null }>;
+};
 export type Flow = {
-  complex_edits: boolean; rules?: { id: string; title: string; output_leg_id: string; mapping_set_id: string }[]; singlePath: boolean; middleware: Named[]; legs: FlowLeg[];
+  messages?: Messages;
+  complex_edits: boolean; singlePath: boolean; middleware: Named[]; legs: FlowLeg[];
   deliveries: Delivery[]; contributions: Array<{ input_leg_id: string | null; output_leg_id: string; rule_ids?: string[]; evidence: string }>;
 };
 export const editor = 'it:workspace.interface.exchange.';
@@ -42,10 +47,16 @@ export function relayName(t: TFunction, graph: Flow, output: FlowLeg) {
   return names.length ? t(editor + 'via', { name: names.join(' → ') }) : t('it:enums.routeType.viaMiddleware');
 }
 
-export function outputMapping(t: TFunction, graph: Flow, outputId: string) {
-  const rules = graph.rules?.filter(r => r.output_leg_id === outputId);
-  if (!rules?.length) return null;
-  const link: MappingLink = rules.length === 1 ? { ruleId: rules[0].id } : { outputId };
-  const label = rules.length === 1 ? rules[0].title : t(editor + 'mappingCount', { count: rules.length });
-  return { link, label };
+export function messageSelection(catalog: Messages, outputId: string, instanceId: string | null = null) {
+  const links = catalog.links.filter(l => l.output_leg_id === outputId);
+  // A local row with no message records an explicitly empty list.
+  const inherited = !!instanceId && !links.some(l => l.interface_instance_id === instanceId);
+  const ids = new Set(links.filter(l => l.interface_instance_id === (inherited ? null : instanceId)).map(l => l.mapping_set_id));
+  return { selected: catalog.items.filter(m => ids.has(m.id)), available: catalog.items.filter(m => !ids.has(m.id)), inherited };
+}
+
+export function messageSummary(t: TFunction, catalog: Messages | undefined, output: string, instance?: string) {
+  if (!catalog) return;
+  const { selected } = messageSelection(catalog, output, instance);
+  return selected.length > 1 ? t(editor + 'messageCount', { count: selected.length }) : selected[0]?.name;
 }
