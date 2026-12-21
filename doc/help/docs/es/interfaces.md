@@ -194,7 +194,7 @@ Al crear una interfaz, elija las aplicaciones de origen y destino y la ruta. Par
 
 Después de guardar, siga la línea de izquierda a derecha. Sitúe el puntero sobre una salida o selecciónela con el teclado para resaltar las entradas que la alimentan. Ambos extremos de una transferencia directa abren los mismos detalles. Un intermediario puede enviar datos sin transformarlos.
 
-Para añadir una transferencia directa, haga clic en **Entrada** o **Salida**, elija **Directo** y seleccione ambas aplicaciones. Con **Vía middleware**, **Entrada** añade una transferencia del origen al middleware y **Salida** una del middleware al destino. Si una única salida espera detrás del middleware sin ninguna entrada, una nueva entrada se abre en **Vía middleware** y la alimenta.
+Para añadir una transferencia directa, haga clic en **Entrada** o **Salida**, elija **Directo** y seleccione ambas aplicaciones. Con **Vía middleware**, **Entrada** añade una transferencia del origen al middleware y **Salida** una del middleware al destino. Si la interfaz tiene una sola salida detrás del middleware, una nueva entrada se abre en **Vía middleware** y alimenta esa salida, aunque otras entradas ya la alimenten. Si hay varias salidas, el cuadro de diálogo las muestra: marque las que alimenta la nueva entrada.
 
 Elija el middleware en **Flujo**. Si la interfaz ya utiliza uno solo, Kadratis lo preselecciona. En **Instancias**, elija uno de sus despliegues. En una transferencia existente, **Según la instancia** indica que cada instancia puede usar un middleware distinto.
 
@@ -321,7 +321,7 @@ Use esto cuando desee una copia independiente de una interfaz, típicamente para
 
 Los grupos y las reglas de mapeo conservan su orden. Las asignaciones de campos, las condiciones y los lugares de procesamiento se refieren a los pasos correspondientes de la copia. Para elegir una empresa necesita permiso de lectura de empresas. Si la interfaz cambia antes de confirmar, revise las opciones de copia actualizadas.
 
-Una copia completa conserva los despliegues, la configuración, los estados, las exclusiones y los enlaces de red. Es independiente del original. Si el cuadro de diálogo ofrece una copia simplificada, los enlaces se crean con el estado **Propuesto** y sin configuración técnica.
+Una copia con enlaces conserva los despliegues, la configuración, los estados, las exclusiones y los enlaces de red. Es independiente del original.
 
 **Para una empresa**: úselo cuando las mismas dos aplicaciones intercambian los mismos datos para otra empresa, en otros despliegues. El campo ofrece las empresas del origen y del destino, y aparece cuando tienen alguna. La copia se restringe a la empresa elegida. Cada enlace copiado pasa, lado por lado, al despliegue que sirve a la empresa en su entorno: entre los que la sirven, el que tiene menos empresas. Un lado cuya aplicación no usa la empresa conserva su despliegue, igual que los del middleware.
 

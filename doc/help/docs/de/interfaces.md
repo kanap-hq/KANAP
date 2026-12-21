@@ -196,7 +196,7 @@ Wählen Sie beim Anlegen die Quell- und die Zielanwendung sowie die Route. Wähl
 
 Folgen Sie nach dem Speichern der Linie von links nach rechts. Zeigen Sie mit der Maus auf einen Ausgang oder setzen Sie den Tastaturfokus darauf. Die zugehörigen Eingänge werden hervorgehoben. Beide Enden einer direkten Übertragung öffnen dieselben Details. Ein Zwischensystem kann Daten unverändert weiterleiten.
 
-Für eine direkte Übertragung klicken Sie auf **Eingang** oder **Ausgang**, wählen **Direkt** und geben beide Anwendungen an. Bei **Über Middleware** fügen Sie mit **Eingang** eine Übertragung von der Quelle zur Middleware hinzu, mit **Ausgang** eine Übertragung von der Middleware zum Ziel. Wartet hinter der Middleware ein einzelner Ausgang noch ohne Eingang, öffnet sich ein neuer Eingang auf **Über Middleware** und versorgt ihn.
+Für eine direkte Übertragung klicken Sie auf **Eingang** oder **Ausgang**, wählen **Direkt** und geben beide Anwendungen an. Bei **Über Middleware** fügen Sie mit **Eingang** eine Übertragung von der Quelle zur Middleware hinzu, mit **Ausgang** eine Übertragung von der Middleware zum Ziel. Hat die Schnittstelle hinter der Middleware nur einen Ausgang, öffnet sich ein neuer Eingang auf **Über Middleware** und versorgt diesen Ausgang, auch wenn andere Eingänge ihn bereits versorgen. Bei mehreren Ausgängen listet der Dialog sie auf: Aktivieren Sie die Ausgänge, die der neue Eingang versorgt.
 
 Wählen Sie unter **Fluss** die Middleware aus. Nutzt die Schnittstelle bereits eine einzige Middleware, wählt Kadratis sie vorab aus. Wählen Sie unter **Instanzen** eine ihrer Bereitstellungen aus. Bei einer bestehenden Übertragung bedeutet **Je nach Instanz**, dass jede Instanz eine andere Middleware nutzen kann.
 
@@ -325,7 +325,7 @@ Verwenden Sie dies, wenn Sie eine unabhängige Kopie einer Schnittstelle wünsch
 
 Die Reihenfolge der Zuordnungsgruppen und Regeln bleibt erhalten. Feldzuordnungen, Bedingungen und Verarbeitungsorte beziehen sich auf die entsprechenden Schritte der Kopie. Für die Auswahl eines Unternehmens benötigen Sie Leserechte für Unternehmen. Wenn sich die Schnittstelle vor der Bestätigung ändert, prüfen Sie die aktualisierten Kopieroptionen.
 
-Eine vollständige Kopie behält Bereitstellungen, Einstellungen, Status, Ausschlüsse und Netzwerkverknüpfungen. Die Kopie ist unabhängig vom Original. Bei einer vereinfachten Kopie beginnen die Bindungen mit dem Status **Vorgeschlagen** und leeren technischen Einstellungen.
+Eine Kopie mit Bindungen behält Bereitstellungen, Einstellungen, Status, Ausschlüsse und Netzwerkverknüpfungen. Die Kopie ist unabhängig vom Original.
 
 **Für ein Unternehmen**: Verwenden Sie es, wenn dieselben zwei Anwendungen dieselben Daten für ein anderes Unternehmen austauschen, über andere Bereitstellungen. Das Feld bietet die Unternehmen der Quelle und des Ziels an und erscheint, wenn sie welche haben. Die Kopie wird auf das gewählte Unternehmen beschränkt. Jede kopierte Bindung geht, Seite für Seite, auf die Bereitstellung über, die dem Unternehmen in ihrer Umgebung dient: unter denen, die ihm dienen, die mit den wenigsten Unternehmen. Eine Seite, deren Anwendung das Unternehmen nicht nutzt, behält ihre Bereitstellung, ebenso die der Middleware.
 

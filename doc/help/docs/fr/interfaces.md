@@ -194,7 +194,7 @@ Décrivez dans cet onglet l'objectif et le périmètre de l'interface et résume
 
 Après enregistrement, suivez une liaison de gauche à droite. Survolez une sortie ou sélectionnez-la au clavier pour repérer les entrées qui l’alimentent. Les deux extrémités d’un transfert direct ouvrent le même détail. Un relais peut transmettre les données sans les transformer.
 
-Pour ajouter un transfert direct, cliquez sur **Entrée** ou **Sortie**, choisissez **Direct** et sélectionnez les deux applications. Avec **Via middleware**, **Entrée** ajoute un transfert de la source vers le middleware et **Sortie** un transfert du middleware vers la cible. Si une seule sortie attend derrière le middleware sans entrée, une nouvelle entrée s’ouvre en **Via middleware** et l’alimente.
+Pour ajouter un transfert direct, cliquez sur **Entrée** ou **Sortie**, choisissez **Direct** et sélectionnez les deux applications. Avec **Via middleware**, **Entrée** ajoute un transfert de la source vers le middleware et **Sortie** un transfert du middleware vers la cible. Si l’interface n’a qu’une sortie derrière le middleware, une nouvelle entrée s’ouvre en **Via middleware** et alimente cette sortie, même si d’autres entrées l’alimentent déjà. S’il y a plusieurs sorties, la fenêtre les liste : cochez celles que la nouvelle entrée alimente.
 
 Choisissez le middleware dans **Flux**. Si l’interface en utilise déjà un seul, Kadratis le présélectionne. Dans **Instances**, choisissez l’un de ses déploiements. Sur un transfert existant, **Selon l’instance** indique que chaque instance peut utiliser un middleware différent.
 
@@ -323,7 +323,7 @@ Utilisez cela lorsque vous voulez une copie indépendante d'une interface, typiq
 
 Les groupes et les règles de mappage gardent leur ordre. Les affectations des champs, les conditions et les lieux de traitement se rapportent aux étapes correspondantes de la copie. Le choix d’une société nécessite le droit de lire les sociétés. Si l’interface change avant la confirmation, vérifiez les options de copie mises à jour.
 
-La copie complète conserve les déploiements, les paramètres, les statuts, les exclusions et les liens réseau. Elle est indépendante de l’original. Si la fenêtre propose une copie simplifiée, les liaisons commencent au statut **Proposé** avec des paramètres techniques vides.
+Une copie avec les liaisons conserve les déploiements, les paramètres, les statuts, les exclusions et les liens réseau. Elle est indépendante de l’original.
 
 **Pour une société** : utilisez-le quand les deux mêmes applications échangent les mêmes données pour une autre société, sur d'autres déploiements. Le champ propose les sociétés de la source et de la cible, et s'affiche quand elles en ont. La copie est restreinte à la société choisie. Chaque liaison copiée passe, côté par côté, sur le déploiement qui sert la société dans son environnement : parmi ceux qui la servent, celui qui a le moins de sociétés. Un côté dont l'application n'utilise pas la société garde son déploiement, de même que ceux du middleware.
 

@@ -194,7 +194,7 @@ When creating an interface, choose the source, target and route. For a route thr
 
 After saving, follow a line from left to right. Hover over an output or focus it with the keyboard to highlight its inputs. Both ends of a direct transfer open the same details. A relay can forward the data without transforming it.
 
-To add a direct transfer, click **Input** or **Output**, choose **Direct** and select both applications. With **Via middleware**, **Input** adds a transfer from the source to the middleware and **Output** adds one from the middleware to the target. When a single output waits behind the middleware with no input yet, a new input opens on **Via middleware** and feeds it.
+To add a direct transfer, click **Input** or **Output**, choose **Direct** and select both applications. With **Via middleware**, **Input** adds a transfer from the source to the middleware and **Output** adds one from the middleware to the target. When the interface has a single output behind the middleware, a new input opens on **Via middleware** and feeds that output, even if other inputs already feed it. With several outputs, the dialog lists them: tick the ones the new input feeds.
 
 Choose the middleware application in **Flow**. If the interface already uses just one, Kadratis preselects it. In **Instances**, choose a deployment of that application. On an existing transfer, **By instance** means that each instance can use a different middleware application.
 
@@ -321,7 +321,7 @@ Use this when you want an independent copy of an interface, typically to create 
 
 Mapping groups and rules keep their order. Field assignments, conditions and processing locations point to the corresponding steps in the copy. Choosing a company requires permission to read companies. If the interface changes before you confirm, review the updated copy options.
 
-A complete copy keeps deployments, processing settings, statuses, exclusions and network links. The copy is independent of the original. If the dialog offers a simplified copy, the bindings start as **Proposed** with empty technical settings.
+A copy with bindings keeps deployments, processing settings, statuses, exclusions and network links. The copy is independent of the original.
 
 **For one company**: use it when the same two applications exchange the same data for another company, on other deployments. The field offers the companies of the source and of the target, and shows when they have some. The copy is restricted to the company chosen. Each binding copied moves, side by side, to the deployment that serves the company in its environment: among those that serve it, the one with the fewest companies. A side whose application does not use the company keeps its deployment, and so do the middleware's.
 
