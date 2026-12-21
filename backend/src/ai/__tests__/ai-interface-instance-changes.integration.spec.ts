@@ -144,12 +144,12 @@ function context(seed: Seed, runner: QueryRunner, userId = seed.users.member) {
 
 async function createHarness(): Promise<Harness> {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for ai-interface-instance-changes.integration.spec.ts.');
-  const { InterfaceCandidateModule } = require('../../interface-candidate.module');
+  const { AppModule } = require('../../app.module');
   const { AiToolRegistry } = require('../ai-tool.registry');
   const { AiMutationPreviewService } = require('../ai-mutation-preview.service');
   const { ChangeInterfaceInstancesAiMutationOperation } = require('../mutation/operations/change-interface-instances.ai-mutation-operation');
   const { InterfaceChangesService } = require('../../interface-changes/interface-changes.service');
-  const app = await NestFactory.createApplicationContext(InterfaceCandidateModule, { logger: false, abortOnError: false });
+  const app = await NestFactory.createApplicationContext(AppModule, { logger: false, abortOnError: false });
   return {
     app, dataSource: app.get(DataSource), tools: app.get(AiToolRegistry), previews: app.get(AiMutationPreviewService),
     operation: app.get(ChangeInterfaceInstancesAiMutationOperation, { strict: false }),

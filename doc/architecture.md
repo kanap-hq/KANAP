@@ -571,13 +571,13 @@ source can clear the source summary while leaving the target and route
 intact. The compatibility trigger follows changes between two complete
 headers only. Losing a summary must preserve each historical endpoint.
 
-Both deployment modes start with the ordinary writer by default. After
-migration and validation, starting the API with `--interface-editor`
-selects `InterfaceCandidateModule`. Its server-only provider checks for
-pending migrations and enables the editors, complete copies, versions,
-series and file updates together. Clients read capabilities from the API.
-A caller cannot grant them with a request flag. Legacy routes retain their
-shape checks even on a capable server.
+The API composes the interface editor in both deployment modes:
+`AppModule` imports `InterfaceEditorModule`. Its server-only provider
+enables the editors, complete copies, versions, series and file updates
+together. An API started before the migration step has finished receives
+no traffic until `/health/ready` answers. Clients read capabilities from
+the API. A caller cannot grant them with a request flag. Legacy routes
+retain their shape checks.
 
 Before changing writers, stop incompatible writers, back up the database
 and object storage, then restore into an empty isolated environment.
