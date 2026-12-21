@@ -194,7 +194,7 @@ Décrivez dans cet onglet l'objectif et le périmètre de l'interface et résume
 
 Après enregistrement, suivez une liaison de gauche à droite. Survolez une sortie ou sélectionnez-la au clavier pour repérer les entrées qui l’alimentent. Les deux extrémités d’un transfert direct ouvrent le même détail. Un relais peut transmettre les données sans les transformer.
 
-Pour ajouter un transfert direct, cliquez sur **Entrée** ou **Sortie**, choisissez **Direct** et sélectionnez les deux applications. Avec **Via middleware**, **Entrée** ajoute un transfert de la source vers le middleware et **Sortie** un transfert du middleware vers la cible.
+Pour ajouter un transfert direct, cliquez sur **Entrée** ou **Sortie**, choisissez **Direct** et sélectionnez les deux applications. Avec **Via middleware**, **Entrée** ajoute un transfert de la source vers le middleware et **Sortie** un transfert du middleware vers la cible. Si une seule sortie attend derrière le middleware sans entrée, une nouvelle entrée s’ouvre en **Via middleware** et l’alimente.
 
 Choisissez le middleware dans **Flux**. Si l’interface en utilise déjà un seul, Kadratis le présélectionne. Dans **Instances**, choisissez l’un de ses déploiements. Sur un transfert existant, **Selon l’instance** indique que chaque instance peut utiliser un middleware différent.
 
@@ -255,7 +255,7 @@ Pour un démarrage commun, cliquez sur **Ajouter une destination** à côté de 
 
 L’instance est active dès qu’une liaison est active. Son statut est recalculé quand vous modifiez ou retirez une liaison. Les sociétés desservies dépendent des déploiements. Une restriction réduit ce périmètre. Une deuxième instance dans le même environnement doit se distinguer par son transfert ou les sociétés concernées. Changer seulement le nom ou le statut laisse le transfert identique.
 
-Sélectionnez une instance pour modifier son nom ou sa restriction, ajouter une liaison, la copier pour une autre société, la déplacer ou la supprimer. Un déplacement conserve les déploiements. Vérifiez les écarts d’environnement et les règles de mappage qui deviennent applicables ou cessent de l’être. Retirer la dernière liaison supprime aussi l’instance.
+Ouvrez le menu à droite de l’en-tête d’une instance pour modifier son nom ou sa restriction, ajouter une liaison, changer son rattachement ou la supprimer. **Ajouter une liaison** demande quel transfert utiliser et **Changer le rattachement** demande quel environnement choisir. Ce changement conserve les déploiements. Vérifiez les écarts d’environnement et les règles de mappage qui deviennent applicables ou cessent de l’être. Retirer la dernière liaison supprime aussi l’instance.
 
 #### Déploiements et connexions réseau
 
@@ -271,7 +271,7 @@ La modification d’une adresse partagée concerne tous les usages de l’aperç
 
 ### Mappage des données { #data-mapping }
 
-Un message représente un type d’échange, par exemple une commande ou une annulation. Chaque message a ses propres groupes et règles. Sélectionnez un message ou cliquez sur **Créer un message**. Vous pouvez choisir une destination dès maintenant ou lier le message plus tard dans **Flux**. Un même message peut desservir plusieurs destinations.
+Un message représente un type d’échange, par exemple une commande ou une annulation. Chaque message a ses propres groupes et règles. Sélectionnez un message dans le bandeau au-dessus des règles ou cliquez sur **Créer un message**. Vous pouvez choisir une destination dès maintenant ou lier le message plus tard dans **Flux**. Un même message peut desservir plusieurs destinations. La ligne sous le bandeau indique le message ouvert et ses destinations. Utilisez le crayon pour le renommer et la corbeille pour le supprimer. Un message qui contient encore des règles est conservé : supprimez d’abord ses règles. La suppression d’un message le retire de tous les trajets auxquels il était lié.
 
 Lisez chaque règle du chemin source au chemin cible en passant par l’opération. Dépliez ou repliez chaque groupe séparément. Utilisez les flèches de son en-tête pour voir les règles suivantes.
 

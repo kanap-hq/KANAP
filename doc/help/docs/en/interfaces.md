@@ -194,7 +194,7 @@ When creating an interface, choose the source, target and route. For a route thr
 
 After saving, follow a line from left to right. Hover over an output or focus it with the keyboard to highlight its inputs. Both ends of a direct transfer open the same details. A relay can forward the data without transforming it.
 
-To add a direct transfer, click **Input** or **Output**, choose **Direct** and select both applications. With **Via middleware**, **Input** adds a transfer from the source to the middleware and **Output** adds one from the middleware to the target.
+To add a direct transfer, click **Input** or **Output**, choose **Direct** and select both applications. With **Via middleware**, **Input** adds a transfer from the source to the middleware and **Output** adds one from the middleware to the target. When a single output waits behind the middleware with no input yet, a new input opens on **Via middleware** and feeds it.
 
 Choose the middleware application in **Flow**. If the interface already uses just one, Kadratis preselects it. In **Instances**, choose a deployment of that application. On an existing transfer, **By instance** means that each instance can use a different middleware application.
 
@@ -253,7 +253,7 @@ For a joint start, use **Add a destination** beside the first destination and ch
 
 The instance is active as soon as one binding is active. Its status is calculated again when you change or remove a binding. Companies served depend on the deployments. A restriction narrows the scope. A second instance in the same environment needs a distinct transfer or company scope. Changing the name or status alone leaves the transfer identical.
 
-Select an instance to edit its name or restriction, add a binding, copy it for another company, move it or delete it. Moving it keeps the deployments. Review the environment differences and the mapping rules that start or stop applying. Removing the last binding removes the instance too.
+Open the menu at the right of an instance header to edit its name or restriction, add a binding, change its environment or delete it. **Add a binding** asks which transfer and **Change the environment** asks which environment. The change keeps the deployments. Review the environment differences and the mapping rules that start or stop applying. Removing the last binding removes the instance too.
 
 #### Deployments and network connections
 
@@ -269,7 +269,7 @@ Changing a shared address affects every usage in the preview, including those ou
 
 ### Data mapping { #data-mapping }
 
-A message represents one type of exchange, such as an order or a cancellation. Each message has its own groups and rules. Choose a message or click **Create a message**. You can select a destination now or link the message in **Flow** later. You can link the same message to several destinations.
+A message represents one type of exchange, such as an order or a cancellation. Each message has its own groups and rules. Choose a message in the band above the rules or click **Create a message**. You can select a destination now or link the message in **Flow** later. You can link the same message to several destinations. The line under the band names the open message and its destinations. Use the pencil to rename it and the bin to delete it. A message that still holds rules stays: delete its rules first. Deleting a message removes it from every route it was linked to.
 
 Read each rule from the source path through the operation to the target path. Expand or collapse each group separately. Use the arrows in its header to see more rules.
 

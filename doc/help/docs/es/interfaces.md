@@ -194,7 +194,7 @@ Al crear una interfaz, elija las aplicaciones de origen y destino y la ruta. Par
 
 Después de guardar, siga la línea de izquierda a derecha. Sitúe el puntero sobre una salida o selecciónela con el teclado para resaltar las entradas que la alimentan. Ambos extremos de una transferencia directa abren los mismos detalles. Un intermediario puede enviar datos sin transformarlos.
 
-Para añadir una transferencia directa, haga clic en **Entrada** o **Salida**, elija **Directo** y seleccione ambas aplicaciones. Con **Vía middleware**, **Entrada** añade una transferencia del origen al middleware y **Salida** una del middleware al destino.
+Para añadir una transferencia directa, haga clic en **Entrada** o **Salida**, elija **Directo** y seleccione ambas aplicaciones. Con **Vía middleware**, **Entrada** añade una transferencia del origen al middleware y **Salida** una del middleware al destino. Si una única salida espera detrás del middleware sin ninguna entrada, una nueva entrada se abre en **Vía middleware** y la alimenta.
 
 Elija el middleware en **Flujo**. Si la interfaz ya utiliza uno solo, Kadratis lo preselecciona. En **Instancias**, elija uno de sus despliegues. En una transferencia existente, **Según la instancia** indica que cada instancia puede usar un middleware distinto.
 
@@ -253,7 +253,7 @@ Para una puesta en marcha conjunta, pulse **Añadir un destino** junto al primer
 
 La instancia está activa en cuanto hay un enlace activo. Su estado se vuelve a calcular al modificar o retirar un enlace. Las empresas atendidas dependen de los despliegues. Una restricción reduce el alcance. Una segunda instancia en el mismo entorno requiere otra transferencia u otras empresas. Cambiar solo el nombre o el estado deja la transferencia idéntica.
 
-Seleccione una instancia para modificar su nombre o restricción, añadir un enlace, copiarla para otra empresa, trasladarla o eliminarla. Al trasladarla se mantienen los despliegues. Revise las diferencias entre entornos y las reglas de mapeo que empiezan o dejan de aplicarse. Al retirar el último enlace también se elimina la instancia.
+Abra el menú a la derecha de la cabecera de una instancia para modificar su nombre o restricción, añadir un enlace, cambiar su entorno o eliminarla. **Añadir un enlace** pregunta qué transferencia usar y **Cambiar el entorno** pregunta qué entorno elegir. El cambio mantiene los despliegues. Revise las diferencias entre entornos y las reglas de mapeo que empiezan o dejan de aplicarse. Al retirar el último enlace también se elimina la instancia.
 
 #### Despliegues y conexiones de red
 
@@ -269,7 +269,7 @@ El cambio de una dirección compartida afecta a todos los usos de la vista previ
 
 ### Mapeo de datos { #data-mapping }
 
-Un mensaje representa un tipo de intercambio, por ejemplo, un pedido o una cancelación. Cada mensaje tiene sus propios grupos y reglas. Seleccione un mensaje o pulse **Crear un mensaje**. Puede elegir el destino ahora o vincular el mensaje más adelante en **Flujo**. Un mismo mensaje puede tener varios destinos.
+Un mensaje representa un tipo de intercambio, por ejemplo, un pedido o una cancelación. Cada mensaje tiene sus propios grupos y reglas. Seleccione un mensaje en la banda situada encima de las reglas o pulse **Crear un mensaje**. Puede elegir el destino ahora o vincular el mensaje más adelante en **Flujo**. Un mismo mensaje puede tener varios destinos. La línea bajo la banda indica el mensaje abierto y sus destinos. Use el lápiz para cambiarle el nombre y la papelera para eliminarlo. Un mensaje que todavía contiene reglas se conserva: elimine primero sus reglas. Al eliminar un mensaje, se quita de todas las rutas a las que estaba vinculado.
 
 Lea cada regla desde la ruta de origen hasta la de destino, pasando por la operación. Puede desplegar o contraer cada grupo por separado. Utilice las flechas de la cabecera para ver más reglas.
 

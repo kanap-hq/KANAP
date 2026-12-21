@@ -196,7 +196,7 @@ Wählen Sie beim Anlegen die Quell- und die Zielanwendung sowie die Route. Wähl
 
 Folgen Sie nach dem Speichern der Linie von links nach rechts. Zeigen Sie mit der Maus auf einen Ausgang oder setzen Sie den Tastaturfokus darauf. Die zugehörigen Eingänge werden hervorgehoben. Beide Enden einer direkten Übertragung öffnen dieselben Details. Ein Zwischensystem kann Daten unverändert weiterleiten.
 
-Für eine direkte Übertragung klicken Sie auf **Eingang** oder **Ausgang**, wählen **Direkt** und geben beide Anwendungen an. Bei **Über Middleware** fügen Sie mit **Eingang** eine Übertragung von der Quelle zur Middleware hinzu, mit **Ausgang** eine Übertragung von der Middleware zum Ziel.
+Für eine direkte Übertragung klicken Sie auf **Eingang** oder **Ausgang**, wählen **Direkt** und geben beide Anwendungen an. Bei **Über Middleware** fügen Sie mit **Eingang** eine Übertragung von der Quelle zur Middleware hinzu, mit **Ausgang** eine Übertragung von der Middleware zum Ziel. Wartet hinter der Middleware ein einzelner Ausgang noch ohne Eingang, öffnet sich ein neuer Eingang auf **Über Middleware** und versorgt ihn.
 
 Wählen Sie unter **Fluss** die Middleware aus. Nutzt die Schnittstelle bereits eine einzige Middleware, wählt Kadratis sie vorab aus. Wählen Sie unter **Instanzen** eine ihrer Bereitstellungen aus. Bei einer bestehenden Übertragung bedeutet **Je nach Instanz**, dass jede Instanz eine andere Middleware nutzen kann.
 
@@ -257,7 +257,7 @@ Für einen gemeinsamen Start wählen Sie neben dem ersten Ziel **Ziel hinzufüge
 
 Die Instanz ist aktiv, sobald eine Bindung aktiv ist. Wenn Sie eine Bindung ändern oder entfernen, wird der Status neu berechnet. Die Bereitstellungen bestimmen die abgedeckten Unternehmen. Eine Einschränkung verkleinert diesen Umfang. Eine zweite Instanz in derselben Umgebung braucht eine andere Übertragung oder andere Unternehmen. Eine Änderung von Name oder Status allein lässt die Übertragung unverändert.
 
-Wählen Sie eine Instanz, um den Namen oder die Einschränkung zu ändern, eine Bindung hinzuzufügen, die Instanz für ein anderes Unternehmen zu kopieren, zu verschieben oder zu löschen. Beim Verschieben bleiben die Bereitstellungen erhalten. Prüfen Sie die Abweichungen zwischen Umgebungen und die Zuordnungsregeln, die neu gelten oder entfallen. Entfernen Sie die letzte Bindung, entfällt auch die Instanz.
+Öffnen Sie das Menü rechts im Kopf einer Instanz, um den Namen oder die Einschränkung zu ändern, eine Bindung hinzuzufügen, die Umgebung zu ändern oder die Instanz zu löschen. **Bindung hinzufügen** fragt nach der Übertragung, **Umgebung ändern** nach der Umgebung. Bei dieser Änderung bleiben die Bereitstellungen erhalten. Prüfen Sie die Abweichungen zwischen Umgebungen und die Zuordnungsregeln, die neu gelten oder entfallen. Entfernen Sie die letzte Bindung, entfällt auch die Instanz.
 
 #### Bereitstellungen und Netzwerkverbindungen
 
@@ -273,7 +273,7 @@ Eine Änderung der gemeinsamen Adresse betrifft alle Nutzungen in der Vorschau, 
 
 ### Datenzuordnung { #data-mapping }
 
-Eine Nachricht steht für eine Art des Datenaustauschs, etwa eine Bestellung oder eine Stornierung. Jede Nachricht hat eigene Gruppen und Regeln. Wählen Sie eine Nachricht oder klicken Sie auf **Nachricht erstellen**. Sie können das Ziel sofort wählen oder die Nachricht später unter **Fluss** verknüpfen. Eine Nachricht kann mehrere Ziele haben.
+Eine Nachricht steht für eine Art des Datenaustauschs, etwa eine Bestellung oder eine Stornierung. Jede Nachricht hat eigene Gruppen und Regeln. Wählen Sie eine Nachricht im Band über den Regeln oder klicken Sie auf **Nachricht erstellen**. Sie können das Ziel sofort wählen oder die Nachricht später unter **Fluss** verknüpfen. Eine Nachricht kann mehrere Ziele haben. Die Zeile unter dem Band nennt die geöffnete Nachricht und ihre Ziele. Mit dem Stift benennen Sie sie um, mit dem Papierkorb löschen Sie sie. Eine Nachricht, die noch Regeln enthält, bleibt bestehen: Löschen Sie zuerst ihre Regeln. Wenn Sie eine Nachricht löschen, wird sie aus allen Routen entfernt, mit denen sie verknüpft war.
 
 Lesen Sie jede Regel vom Quellpfad über den Vorgang bis zum Zielpfad. Sie können die Gruppen einzeln auf- und zuklappen. Mit den Pfeilen im Gruppenkopf blättern Sie durch die Regeln.
 
