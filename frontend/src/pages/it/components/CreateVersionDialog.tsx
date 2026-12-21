@@ -150,14 +150,14 @@ export default function CreateVersionDialog({ open, onClose, sourceApp, onSucces
         go_live_date: goLiveDate || undefined,
         end_of_support_date: endOfSupportDate || undefined,
         ...copyOptions,
-        interfaceIds: selectedInterfaceIds,
-        interfaceVersions: Object.fromEntries(interfaces.filter(i => selectedInterfaceIds.includes(i.id)).map(i => [i.id, i.fingerprint])),
+        interfaceIds: chosen,
+        interfaceVersions: Object.fromEntries(offered.filter(i => chosen.includes(i.id)).map(i => [i.id, i.fingerprint])),
       });
       onSuccess(result.data);
       onClose();
     } catch (err) {
       const code = (err as { response?: { data?: { code?: string } } }).response?.data?.code;
-      if (code === 'edit_conflict' && selectedInterfaceIds.length) {
+      if (code === 'edit_conflict' && chosen.length) {
         setStep(1);
         setError(t('pages.interfaces.copyUnavailable'));
       } else if (code === 'INTERFACE_CHANGE_PREVIEW_CHANGED') {
@@ -170,6 +170,10 @@ export default function CreateVersionDialog({ open, onClose, sourceApp, onSucces
     }
   };
 
+  // An interface this application only runs follows the bindings that name it: it is offered with them.
+  const offered = interfaces.filter(i => i.app_role !== 'runner' || copyOptions.copyBindings);
+  const chosen = selectedInterfaceIds.filter(id => offered.some(i => i.id === id));
+
   const toggleInterface = (id: string) => {
     setSelectedInterfaceIds(prev =>
       prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
@@ -177,7 +181,7 @@ export default function CreateVersionDialog({ open, onClose, sourceApp, onSucces
   };
 
   const selectAllInterfaces = () => {
-    setSelectedInterfaceIds(interfaces.map(i => i.id));
+    setSelectedInterfaceIds(offered.map(i => i.id));
   };
 
   const deselectAllInterfaces = () => {
@@ -376,7 +380,7 @@ export default function CreateVersionDialog({ open, onClose, sourceApp, onSucces
               </Stack>
             ) : readFailed ? (
               <Typography role="alert" color="error">{t('messages.loadInterfaceFailed')}</Typography>
-            ) : interfaces.length === 0 ? (
+            ) : offered.length === 0 ? (
               <Typography sx={(theme) => ({ py: 2, fontSize: 13, color: theme.palette.kanap.text.secondary })}>
                 {t('components.createVersion.noInterfaces')}
               </Typography>
@@ -386,11 +390,11 @@ export default function CreateVersionDialog({ open, onClose, sourceApp, onSucces
                   <Button variant="action" size="small" onClick={selectAllInterfaces}>{t('components.createVersion.selectAll')}</Button>
                   <Button variant="action" size="small" onClick={deselectAllInterfaces}>{t('components.createVersion.deselectAll')}</Button>
                   <Typography sx={(theme) => ({ ml: 'auto', alignSelf: 'center', fontSize: 12, color: theme.palette.kanap.text.secondary })}>
-                    {t('components.createVersion.selectedOf', { count: selectedInterfaceIds.length, total: interfaces.length })}
+                    {t('components.createVersion.selectedOf', { count: chosen.length, total: offered.length })}
                   </Typography>
                 </Stack>
                 <List dense sx={(theme) => ({ maxHeight: 300, overflow: 'auto', border: `1px solid ${theme.palette.kanap.border.soft}`, borderRadius: '6px' })}>
-                  {interfaces.map(iface => {
+                  {offered.map(iface => {
                     const isMiddleware = iface.app_role === 'via_middleware';
                     const roleLabel = iface.app_role === 'runner' ? t('components.createVersion.runner') : iface.app_role === 'both'
                       ? t('components.createVersion.sourceTarget')

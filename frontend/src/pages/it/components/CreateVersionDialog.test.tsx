@@ -140,6 +140,41 @@ describe('CreateVersionDialog', () => {
     }));
   });
 
+  it('offers an interface the application only runs when the bindings are copied', async () => {
+    await i18n.changeLanguage('en');
+    get.mockResolvedValue({ data: [...INTERFACES, { ...INTERFACES[0], id: 'i-3', name: 'Night export', app_role: 'runner', fingerprint: 'state-3' }] });
+    post.mockResolvedValueOnce({ data: { id: 'new' } });
+    render(<ThemeProvider theme={createAppTheme('light')}>
+      <CreateVersionDialog open onClose={vi.fn()} onSuccess={vi.fn()} sourceApp={{ id: 'app-1', name: 'Billing hub' }} />
+    </ThemeProvider>);
+    const button = (key: string) => screen.getByRole('button', { name: text('components.createVersion.' + key) });
+    const option = (key: string) => screen.getByText(text('components.createVersion.' + key)).closest('label')!.querySelector('input')!;
+    fireEvent.click(button('next'));
+    fireEvent.click(button('next'));
+    expect(await screen.findByText('Orders feed')).toBeInTheDocument();
+    expect(screen.queryByText('Night export')).toBeNull();
+    expect(screen.getByText('0 of 2 selected')).toBeInTheDocument();
+    fireEvent.click(button('back'));
+    fireEvent.click(option('copyInstances'));
+    fireEvent.click(option('copyBindings'));
+    fireEvent.click(button('next'));
+    fireEvent.click(await screen.findByText('Night export'));
+    expect(screen.getByText('1 of 3 selected')).toBeInTheDocument();
+    // Without the bindings the interface leaves the selection that is sent.
+    fireEvent.click(button('back'));
+    fireEvent.click(option('copyBindings'));
+    fireEvent.click(button('next'));
+    expect(await screen.findByText('0 of 2 selected')).toBeInTheDocument();
+    fireEvent.click(button('back'));
+    fireEvent.click(option('copyBindings'));
+    fireEvent.click(button('next'));
+    expect(await screen.findByText('1 of 3 selected')).toBeInTheDocument();
+    fireEvent.click(button('createVersion'));
+    expect(post).toHaveBeenCalledWith('/applications/app-1/create-version', expect.objectContaining({
+      copyBindings: true, interfaceIds: ['i-3'], interfaceVersions: { 'i-3': 'state-3' },
+    }));
+  });
+
   it.each(CASES)('walks the three steps in $lang', async (c) => {
     await i18n.changeLanguage(c.lang);
     render(
