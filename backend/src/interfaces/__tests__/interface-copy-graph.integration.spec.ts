@@ -32,7 +32,7 @@ async function copies(runner: QueryRunner) {
     (SELECT count(*) FROM interfaces WHERE tenant_id=$1) AS copies,
     (SELECT count(*) FROM interface_bindings WHERE tenant_id=$1) AS usages,
     (SELECT count(*) FROM audit_log WHERE tenant_id=$1) AS events`,[tenantId]))[0];
-  const verify = async (target: string, application: string) => {
+  const verify = async (target: string, application: string, status = 'active') => {
     const legs = await readEffectiveLegs(manager,tenantId,[target],true);
     assert.equal(legs.length,4);
     assert.equal(legs.find(l => l.flow_label === 'Courses')?.target_application_id,application);
@@ -45,7 +45,7 @@ async function copies(runner: QueryRunner) {
     assert.equal(rows.find(r => r.leg_type === 'transform')?.job_runner_label,'Batch server');
     const held = rows.find(r => r.shared_config_id)!;
     assert.notEqual(held.shared_config_id,owner);
-    assert.deepEqual([held.status,held.result_name,held.source_endpoint,held.target_endpoint],['active','People','/people','/in']);
+    assert.deepEqual([held.status,held.result_name,held.source_endpoint,held.target_endpoint],[status,'People','/people','/in']);
     const links = await manager.query('SELECT id FROM interface_connection_links WHERE tenant_id=$1 AND (shared_config_id=$2 OR interface_binding_id=$3)',
       [tenantId,held.shared_config_id,placed.id]);
     assert.equal(links.length,2);
@@ -97,7 +97,7 @@ async function copies(runner: QueryRunner) {
   assert.equal(selected.app_role,'target');
   const app = await lifecycle.createVersion(other,versionInput,person.id,opts);
   const [version] = await lifecycle.getInterfacesForMigration(app.id,opts);
-  await verify(version.id,app.id);
+  await verify(version.id,app.id,'proposed');
 
   const command = { operation:'create_interface_series', interface_id:id, model_leg_id:direct, side:'targets',
     rows:[{name:'Learning',application_id:next,deployments:[{from:c,to:d}]}] };
