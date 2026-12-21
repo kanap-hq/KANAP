@@ -4413,7 +4413,9 @@ export class AiQueryExecutor {
       // The answer around the instances, as rendered, which their lists may not push past the MCP server's limit.
       const rendered = await this.detailMeasure(context, 'interfaces');
       const measure = (data: Record<string, unknown>) => rendered({ ...this.toDetailResult(this.mapInterface(row, undefined, environments), data), ...companies });
-      const target = await aiInterfaceInstancesDetail(context, this.interfaces, usageReader, detail, interfaceCompanies, row.companies !== null, measure);
+      const catalog = await this.itOpsSettings?.getSettings(context.tenantId, { manager: context.manager });
+      const target = await aiInterfaceInstancesDetail(context, this.interfaces, usageReader, detail, interfaceCompanies, row.companies !== null, measure,
+        new Set(catalog?.lifecycleStates.map(state => state.code)));
       const withheld = mergeFieldNotes(companies.fields_withheld, target.fields_withheld);
       return {
         ...this.toDetailResult(this.mapInterface(row, undefined, environments), target.detail),

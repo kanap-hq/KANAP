@@ -12,9 +12,9 @@ Navigieren Sie zu **IT-Landschaft > Schnittstellen**, um Ihr Integrationsverzeic
 - **Quellanwendung** und **Zielanwendung**, im Reiter **Fluss**
 - **Datenkategorie**, im Seitenpanel: der Datentyp, der übertragen wird
 
-Sie können sie in beliebiger Reihenfolge ausfüllen. Nichts wird gespeichert, solange nicht alle vier ausgefüllt sind. Sobald sie es sind, erstellt Kadratis die Schnittstelle mit allem, was der Entwurf enthält, und vergibt ihre Referenz (`INT-4`). Die Seite wechselt zur Schnittstelle, und **Umgebungen**, **Datenzuordnung**, **Beziehungen** und **Verlauf** öffnen sich.
+Sie können sie in beliebiger Reihenfolge ausfüllen. Nichts wird gespeichert, solange nicht alle vier ausgefüllt sind. Sobald sie es sind, erstellt Kadratis die Schnittstelle mit allem, was der Entwurf enthält, und vergibt ihre Referenz (`INT-4`). Die Seite wechselt zur Schnittstelle, und **Instanzen**, **Datenzuordnung**, **Beziehungen** und **Verlauf** öffnen sich.
 
-Legen Sie den **Routentyp** frühzeitig fest. Er bestimmt, welche Abschnitte automatisch entstehen und was die Reiter **Fluss** und **Umgebungen** anzeigen.
+Legen Sie den **Routentyp** frühzeitig fest. Er bestimmt, welche Abschnitte automatisch entstehen und was die Reiter **Fluss** und **Instanzen** anzeigen.
 
 ### Erstellen oder abbrechen { #cancelling-a-creation }
 
@@ -174,7 +174,7 @@ Ein Unternehmen der Beschränkung, das weder ein Unternehmen der Quelle noch des
 
 Wird ein Unternehmen aus einer Anwendung entfernt, verlieren die darauf beschränkten Schnittstellen es oder werden gelöscht, wenn es ihr einziges Unternehmen war. Die Seite der Anwendung listet sie auf, bevor etwas gespeichert wird. Siehe [Ein Unternehmen entfernen](applications.md#removing-a-company).
 
-Für **Unternehmen und Bindungen** ist die Instanz entscheidend. Eine Bindung verbindet Bereitstellungen, die einem Unternehmen ihrer Instanz dienen. Maßgeblich sind die Unternehmen, auf die die Instanz beschränkt ist, andernfalls alle Unternehmen der Schnittstelle (siehe [Umgebungen](#environments)). Ändern Sie die Unternehmen der Schnittstelle, kann es vorkommen, dass eine Bereitstellung keinem dieser Unternehmen mehr dient. Dann wird die Bindung gelöscht. Entfällt ein Unternehmen, auf das eine Instanz beschränkt war, wird es aus deren Beschränkung entfernt. Vor dem Speichern zeigt ein Fenster die betroffenen Bindungen und Instanzen, die Abschnitte ohne verbleibende Bindung und die Verbindungen, die ihre Schnittstelle verlieren. Würde die Beschränkung einer Instanz kein Unternehmen mehr umfassen, lehnt Kadratis die Änderung ab. Siehe [Ein Unternehmen entfernen](applications.md#removing-a-company).
+Für **Unternehmen und Bindungen** ist die Instanz entscheidend. Eine Bindung verbindet Bereitstellungen, die einem Unternehmen ihrer Instanz dienen. Maßgeblich sind die Unternehmen, auf die die Instanz beschränkt ist, andernfalls alle Unternehmen der Schnittstelle (siehe [Instanzen](#instances)). Ändern Sie die Unternehmen der Schnittstelle, kann es vorkommen, dass eine Bereitstellung keinem dieser Unternehmen mehr dient. Dann wird die Bindung gelöscht. Entfällt ein Unternehmen, auf das eine Instanz beschränkt war, wird es aus deren Beschränkung entfernt. Vor dem Speichern zeigt ein Fenster die betroffenen Bindungen und Instanzen, die Abschnitte ohne verbleibende Bindung und die Verbindungen, die ihre Schnittstelle verlieren. Würde die Beschränkung einer Instanz kein Unternehmen mehr umfassen, lehnt Kadratis die Änderung ab. Siehe [Ein Unternehmen entfernen](applications.md#removing-a-company).
 
 ---
 
@@ -225,75 +225,29 @@ Mit `applications:member` stehen Ihnen unter **Format und Auslöser** folgende A
 
 <a id="umgebungen"></a>
 
-### Umgebungen { #environments }
+### Instanzen { #instances }
 
-Der Reiter Umgebungen zeigt anhand der Instanzen, wo und wie die Schnittstelle läuft.
+Die Darstellung folgt dem **Fluss**. Jedes Ende zeigt die tatsächliche Bereitstellung und den Status der Bindung. Bei einer direkten Übertragung öffnen beide Enden dieselben Einstellungen. Bei einer Übertragung über Middleware öffnen Sie Eingang, Transformation und Ausgang einzeln. Fokussieren Sie einen Ausgang, um seine Eingänge zu verfolgen.
 
-#### Instanzen { #instances }
+Wählen Sie eine Instanz, um ihre Wege einzeln zu sehen. **Alle Instanzen** zeigt wieder das ganze Diagramm. Ein Link aus der [Schnittstellenkarte](interface-map.md) wählt die zugehörige Instanz aus. Oben sehen Sie die Umgebung, der die Instanz zugeordnet ist. Eine QA-Instanz kann beispielsweise Daten aus der Produktion lesen.
 
-Eine Instanz steht für den Betrieb der Schnittstelle in einer Umgebung. Meist gibt es pro Umgebung eine Instanz, etwa eine in der Produktion und eine in QA. Nutzt dieselbe Schnittstelle getrennte Bereitstellungen, kann eine Umgebung mehrere Instanzen enthalten, etwa für die Standorte Nord und Süd oder für die Produktion jedes einzelnen Unternehmens. Zu jeder Instanz gehören folgende Angaben.
+#### Instanz hinzufügen oder ändern { #environments }
 
-- **Umgebung** der Instanz. Ihre Bereitstellungen können in anderen Umgebungen liegen. Liest etwa eine QA-Instanz aus einer Produktionsquelle, weist der Reiter darauf hin
-- **Name** (optional). Gibt es in dieser Umgebung bereits eine Instanz, ist zur Unterscheidung ein Name erforderlich, etwa „Standort Nord“. Für eine einzelne Instanz ohne Namen erscheint der Name der Umgebung
-- **Lebenszyklus** der Instanz, standardmäßig der Lebenszyklus der Schnittstelle
-- **Unternehmen** der Instanz. Ohne Auswahl gelten alle Unternehmen der Schnittstelle. Wählen Sie einzelne dieser Unternehmen aus, um die Instanz auf sie zu beschränken
-- Höchstens eine Bindung pro Abschnitt
+Mit `applications:member` wählen Sie **Instanz hinzufügen**. Prüfen Sie die Umgebung, den Anfangsstatus der Abschnitte und die Bereitstellungen. Gibt es in dieser Umgebung genau eine passende Bereitstellung, ist sie vorausgewählt. Bereitstellungen anderer Umgebungen wählen Sie ausdrücklich aus. Unter **Name und Ausnahmen** können Sie die Instanz benennen, auf Unternehmen beschränken oder einen anderen Job oder Status für einen Abschnitt angeben. Fehlende Abschnitte können Sie später ergänzen.
 
-Für dieselbe Umgebung und dieselben Unternehmen prüft Kadratis beim Speichern, Kopieren oder Importieren einer Instanz den gesamten Pfad. Ein anderer Name oder Status allein unterscheidet zwei identische Übertragungen nicht. Geben Sie bei parallelen Übertragungen an, was sich unterscheidet, etwa den Jobnamen oder eine Adresse.
+Die Instanz ist aktiv, sobald eine Bindung aktiv ist. Wenn Sie eine Bindung ändern oder entfernen, wird der Status neu berechnet. Die Bereitstellungen bestimmen die abgedeckten Unternehmen. Eine Einschränkung verkleinert diesen Umfang. Eine zweite Instanz in derselben Umgebung braucht eine andere Übertragung oder andere Unternehmen. Eine Änderung von Name oder Status allein lässt die Übertragung unverändert.
 
-Bei jeder Instanz sehen Sie den Namen, den Lebenszyklus, die Beschränkung und die Abdeckung der Abschnitte (**2 von 3 Abschnitten**). Endet ein Abschnitt an einer anderen Bereitstellung als der, an der der nächste Abschnitt beginnt, erscheint **Unterbrochener Pfad**.
+Wählen Sie eine Instanz, um den Namen oder die Einschränkung zu ändern, eine Bindung hinzuzufügen, die Instanz für ein anderes Unternehmen zu kopieren, zu verschieben oder zu löschen. Beim Verschieben bleiben die Bereitstellungen erhalten. Prüfen Sie die Abweichungen zwischen Umgebungen und die Zuordnungsregeln, die neu gelten oder entfallen. Entfernen Sie die letzte Bindung, entfällt auch die Instanz.
 
-Unter **Ansicht** zeigt **Spalten** eine Spalte pro Instanz, gruppiert nach Umgebung, und eine Zeile pro Abschnitt. **Zeilen** zeigt eine Zeile pro Bindung und bietet Filter nach Umgebung und Unternehmen. Bei bis zu acht Instanzen öffnet sich der Reiter in der Ansicht **Spalten**, bei mehr Instanzen in der Ansicht **Zeilen**. Öffnen Sie eine Instanz über die [Schnittstellenkarte](interface-map.md), wird sie auf diesem Reiter hervorgehoben.
+#### Bereitstellungen und Netzwerkverbindungen
 
-Mit `applications:member` können Sie die **Instanzen verwalten**.
-
-- Klicken Sie auf **Instanz hinzufügen** oder auf **+** bei einer Umgebungsgruppe. Geben Sie im Fenster die Umgebung, den Namen, den Lebenszyklus und die Unternehmen an. Wählen Sie dann einen Abschnitt und seine beiden Bereitstellungen. Eine Instanz beginnt mit einer Bindung
-- Das Menü einer Instanz bietet **Bearbeiten** (Name, Lebenszyklus, Unternehmen), **Bindung hinzufügen** für jeden noch offenen Abschnitt, **Instanz für ein Unternehmen hinzufügen**, **Verschieben nach** für eine andere Umgebung und **Löschen**
-- **Instanz für ein Unternehmen hinzufügen** erstellt aus dieser Instanz in derselben Umgebung eine neue Instanz für das gewählte Unternehmen. Wie bei einer [Kopie für ein Unternehmen](#schnittstellen-kopieren) wechselt jede Bindung auf die Bereitstellung dieses Unternehmens. Das Fenster listet auf, was übernommen wird und was aus welchem Grund entfällt. Die neuen Bindungen sind auch dann privat, wenn die ursprünglichen Bindungen eine gemeinsame Konfiguration nutzen
-- **Verschieben nach** ändert die Umgebung der Instanz. Die Bindungen behalten ihre Bereitstellungen. Die Vorschau zeigt, welche Zuordnungsregeln nun gelten oder entfallen und welche Abweichungen zwischen den Umgebungen entstehen oder wegfallen. Bestätigen Sie mit **Verschieben**
-- **Löschen** entfernt die Instanz samt Bindungen und deren Verknüpfungen mit Netzwerkverbindungen. Die Vorschau nennt diese Elemente sowie die Halbschnittstellen und gemeinsamen Konfigurationen, die erhalten bleiben
-
-Wenn Sie die letzte Bindung einer Instanz entfernen, entfällt auch die Instanz. Die Vorschau weist Sie darauf hin.
-
-#### Zellen und Bindungen
-
-Eine Zelle steht für einen Abschnitt einer Instanz. Eine Bindung ordnet der Zelle die beiden Bereitstellungen zu, die den Abschnitt ausführen. Die Zelle zeigt folgende Angaben.
-
-- Den Status der Bindung oder **Fehlende Bindung**
-- Die beiden Bereitstellungen mit ihrer jeweiligen Anwendung und [Bezeichnung](applications.md#deployments)
-- Bei gemeinsamer Nutzung **Halbschnittstelle** oder **Gemeinsame Konfiguration von** mit dem jeweiligen Namen
-- Die erste Netzwerkverbindung und die Anzahl der weiteren Verbindungen (`+2`). Eine Bindung mit dem Status **Aktiv** ohne Netzwerkverbindung trägt ein orangefarbenes Symbol mit dem Tooltip **Verbindung fehlt**
-- Orangefarbene Hinweise auf Abweichungen zwischen den Umgebungen wie **Verbindet zwei verschiedene Umgebungen**, **Nutzt eine andere Umgebung als die der Instanz** oder **Produktion außerhalb der Produktion genutzt**
-- Ein orangefarbenes Warnsymbol, wenn eine Bereitstellung keinem Unternehmen der Schnittstelle dient. Der Tooltip nennt die betroffene Seite. Kadratis behält die Bindung unverändert bei
-
-
-Das **Bindungsfenster** öffnen Sie über **+** in einer leeren Zelle oder über **Bearbeiten** im Menü einer Zelle. Der Untertitel nennt Auslösertyp, Muster und Format des Abschnitts. Im Fenster finden Sie folgende Angaben.
-
-- Die beiden Bereitstellungen, die Sie nach Rolle auswählen. Zur Wahl stehen Bereitstellungen, die einem Unternehmen der Instanz dienen. Zuerst sehen Sie die Bereitstellungen aus der Umgebung der Instanz. Über **Andere Umgebungen anzeigen** sehen Sie die übrigen. Ein **Vorschlag** richtet sich nach den benachbarten Abschnitten der Instanz. Klicken Sie auf **Übernehmen**, um ihn anzunehmen. Steht an einem Ende keine Bereitstellung zur Wahl, erläutert das Fenster den Grund
-- Den Pfad der Instanz mit allen Bereitstellungen in der Reihenfolge des Datenflusses und möglichen Lücken
-- **Integrationswerkzeug**, wenn mehrere Middleware-Anwendungen den Abschnitt ausführen können
-- **Status** aus der Liste der [Lebenszyklus-Status](it-ops-settings.md#lebenszyklus-status). Neue Bindungen beginnen mit **Vorgeschlagen**
-- **Authentifizierungsmodus**, **Quellendpunkt**, **Zielendpunkt**, **Auslöserdetails**, **Abweichender Jobname** (ersetzt den Jobnamen des Abschnitts), **Monitoring-URL** und **Notizen**
-- **Netzwerkverbindungen** aus Ihrem [Verbindungsverzeichnis](connections.md). Hinzugefügte und entfernte Verknüpfungen werden sofort wirksam. Damit können Sie den Pfad von der Schnittstelle bis zum Netzwerk verfolgen. Dafür benötigen Sie Leserechte für die Infrastruktur
-
-Klicken Sie auf **Speichern**, um die Bindung zu aktualisieren. **Entfernen** zeigt eine Vorschau, bevor die Bindung und ihre Verknüpfungen gelöscht werden. Die Netzwerkverbindungen bleiben im Verzeichnis. Mit Leserechten können Sie dieselben Angaben in einem schreibgeschützten Fenster prüfen.
+Öffnen Sie eine Bindung, um Bereitstellungen, Job, Authentifizierung, Endpunkte, Auslöser, Überwachung und Notizen zu prüfen. Eine orange Warnung kennzeichnet eine Bereitstellung außerhalb der erwarteten Umgebung oder des Unternehmensbereichs. Ein orangefarbenes unterbrochenes Kettenglied kennzeichnet eine aktive Bindung ohne Netzwerkverbindung. Über das Symbol sehen Sie mit Zugriff auf Infrastruktur die Verbindungen. Beim Entfernen einer Verknüpfung bleibt die [Verbindung](connections.md) im Verzeichnis.
 
 #### Gemeinsame Konfigurationen { #shared-configurations }
 
-Eine gemeinsame Konfiguration bündelt die Angaben für die Bindung einer Halbschnittstelle. Dazu gehören die beiden Bereitstellungen, die technischen Werte (Status, Authentifizierungsmodus, Endpunkte, Auslöserdetails, Jobname, Monitoring-URL, Notizen und Integrationswerkzeug) und die Netzwerkverbindungen. Bindungen mehrerer Schnittstellen nutzen diese Konfiguration. Eine Änderung gilt für alle diese Bindungen.
+Bei einer Halbschnittstelle bietet **Gemeinsame Konfiguration verwenden** passende Verarbeitungen an. Prüfen Sie die Einstellungen und Verknüpfungen, die ersetzt werden. Mit **Diese Konfiguration teilen** stellen Sie eine private Bindung zur Wiederverwendung bereit. Gespeichertes Format und Job bleiben bei geänderten Standardwerten erhalten.
 
-Wenn Sie eine Bindung teilen, behält die Konfiguration das aktuelle Ausgabeformat und den aktuellen Jobnamen. Diese Werte bleiben erhalten, wenn Sie die Vorgaben der Halbschnittstelle ändern. Die Liste bietet kompatible Konfigurationen an, die eine andere Instanz verwendet. Ungenutzte Konfigurationen finden Sie auf dem [Reiter Abschnitte der Middleware](applications.md#legs).
-
-In diesem **Beispiel** sendet SAP einen Kundenextrakt an die Integrationsplattform. Diese leitet ihn an das CRM, den Onlineshop und das Data Warehouse weiter. Die drei Schnittstellen haben denselben Extraktionsabschnitt. Teilen Sie diesen Abschnitt einmal als Halbschnittstelle „SAP → Integrationsplattform · Kundenstamm“. In der Produktion enthält eine gemeinsame Konfiguration die Produktionsbereitstellungen von SAP und der Plattform, den Extraktionsjob und den Endpunkt. Die Produktionsbindungen aller drei Schnittstellen nutzen diese Konfiguration. Ändert sich der Endpunkt, passen Sie ihn mit **Für alle bearbeiten** für alle drei Schnittstellen an. Die Vorschau nennt die betroffenen Schnittstellen.
-
-Bei einem Abschnitt mit Halbschnittstelle stehen Ihnen folgende Aktionen zur Verfügung.
-
-- Bei einer leeren oder privaten Zelle bietet das Fenster **Gemeinsame Konfiguration verwenden** an. Wählen Sie eine der passenden Konfigurationen. Konfigurationen aus der Umgebung der Instanz stehen zuerst. Sie sehen jeweils den Status und die Schnittstellen, Instanzen und Umgebungen, die sie nutzen. Die Vorschau vergleicht die Werte der Bindung und der Konfiguration und nennt alle Verluste einschließlich der Netzwerkverknüpfungen. Bestätigen Sie mit **Verwenden** oder **Ersetzen**. Passt keine Konfiguration, erscheint der Hinweis **Keine passende gemeinsame Konfiguration.**
-- Eine gemeinsam genutzte Zelle öffnen Sie mit **Ansehen**. Das Fenster zeigt die Bindung und die Netzwerkverbindungen ihrer Konfiguration. Fügen Sie dort eine Verbindung hinzu oder entfernen Sie eine, gilt die Änderung nach der Vorschau für alle Bindungen mit dieser Konfiguration
-- **Für alle bearbeiten** im Menü einer gemeinsam genutzten Zelle ändert die Bereitstellungen und Werte der Konfiguration. Die Vorschau nennt die betroffenen Schnittstellen und Instanzen sowie Abweichungen zwischen ihren Umgebungen
-- **Unabhängig machen** gibt der Bindung eine eigene Kopie der Werte und Netzwerkverknüpfungen. Für die anderen Bindungen bleibt die Konfiguration erhalten. Bevor Sie eine gemeinsam genutzte Bindung entfernen, machen Sie sie unabhängig
-
-Um eine private Bindung zu teilen, speichern Sie Ihre Änderungen und wählen Sie **Diese Konfiguration teilen**. Die Vorschau zeigt, wie viele Netzwerkverknüpfungen auf die gemeinsame Konfiguration übergehen. Bereitstellungen, Werte und Status bleiben gleich. Andere Instanzen können diese Konfiguration anschließend nutzen. Sie können eine gemeinsame Konfiguration auch über [eine Serie](#creating-a-series), die [Schnittstellendatei](#the-interface-file) oder [Kad](ai-assistant.md) erstellen.
+**Für alle bearbeiten** betrifft auch die Verwendungen außerhalb des Filters. Prüfen Sie die Instanzen vor der Bestätigung. **Unabhängig machen** kopiert Einstellungen und Verknüpfungen zu denselben Verbindungen. Spätere Änderungen der Kopie bleiben lokal. Unbenutzte Konfigurationen bleiben auf dem [Reiter Abschnitte](applications.md#legs) verfügbar.
 
 ---
 

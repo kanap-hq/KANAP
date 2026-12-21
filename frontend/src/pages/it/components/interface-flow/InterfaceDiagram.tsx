@@ -8,7 +8,7 @@ import TextTooltip from '../../../../components/workspace/TextTooltip';
 import { editor } from './flow';
 
 export type DiagramNode = {
-  id: string; name: string; detail?: React.ReactNode; onOpen: () => void;
+  id: string; name: string; detail?: React.ReactNode; action?: React.ReactNode; onOpen: () => void;
 };
 export type DiagramOutput = DiagramNode & {
   inputs: string[]; route: string; direct: boolean; steps?: string; onRoute: () => void;
@@ -24,9 +24,13 @@ export default function InterfaceDiagram({ inputs, outputs }: { inputs: DiagramN
     onMouseEnter: () => setFocus({ side, key }), onMouseLeave: () => setFocus(undefined),
     onFocus: () => setFocus({ side, key }), onBlur: () => setFocus(undefined),
   });
-  const row = 96;
+  const technical = inputs.some(n => n.action) || outputs.some(n => n.action);
+  const row = technical ? 112 : 96;
+  const align = (n: number) => technical ? (Math.max(inputs.length, outputs.length) - n) / 2 : 0;
+  const inputY = (i: number) => (i + 0.5 + align(inputs.length)) * row;
+  const outputY = (i: number) => (i + 0.5 + align(outputs.length)) * row;
   const height = row * Math.max(inputs.length, outputs.length);
-  const positions = new Map(inputs.map((node, i) => [node.id, (i + 0.5) * row]));
+  const positions = new Map(inputs.map((node, i) => [node.id, inputY(i)]));
   const style = (active: boolean) => ({
     position: 'absolute', transform: 'translateY(-50%)', fontSize: 13, textAlign: 'left', px: 1.5, py: 1,
     bgcolor: 'kanap.bg.primary', border: '1px solid', borderRadius: '8px',
@@ -34,9 +38,11 @@ export default function InterfaceDiagram({ inputs, outputs }: { inputs: DiagramN
     '&:focus-visible': { outline: '2px solid', outlineColor: 'kanap.teal', outlineOffset: 2 },
   } as const);
   const nodeButton = (node: DiagramNode, i: number, side: 'in' | 'out', active: boolean, description?: string) => (
-    <ButtonBase key={side + node.id} onClick={node.onOpen} {...events(side, node.id)}
+    <Box key={side + node.id} sx={{ position: 'absolute', [side === 'in' ? 'left' : 'right']: 0,
+      width: '29%', top: side === 'in' ? inputY(i) : outputY(i) }}>
+    <ButtonBase onClick={node.onOpen} {...events(side, node.id)}
       aria-description={description}
-      sx={{ ...style(active), [side === 'in' ? 'left' : 'right']: 0, width: '29%', top: (i + 0.5) * row, height: 75,
+      sx={{ ...style(active), left: 0, width: '100%', height: technical ? 94 : 75,
         justifyContent: 'space-between', gap: 0.5 }}>
       <Box sx={{ minWidth: 0, flex: 1 }}>
         <Stack direction="row" spacing={0.75} alignItems="center">
@@ -47,6 +53,8 @@ export default function InterfaceDiagram({ inputs, outputs }: { inputs: DiagramN
       </Box>
       <ChevronRight sx={{ fontSize: 16, color: 'kanap.text.tertiary' }} />
     </ButtonBase>
+    {node.action && <Box sx={{ position: 'absolute', right: 0.75, top: 14 }}>{node.action}</Box>}
+    </Box>
   );
   return (
     <Box role="region" aria-label={t(editor + 'diagram')} sx={theme => ({
@@ -61,7 +69,7 @@ export default function InterfaceDiagram({ inputs, outputs }: { inputs: DiagramN
           <Box component="svg" aria-hidden="true" viewBox={`0 0 100 ${height}`} preserveAspectRatio="none"
             sx={{ width: '100%', height, position: 'absolute', color: 'kanap.text.tertiary' }}>
             {[...outputs].sort((a, b) => Number(related(a)) - Number(related(b))).map(out => {
-              const y = (outputs.indexOf(out) + 0.5) * row;
+              const y = outputY(outputs.indexOf(out));
               const active = !!focus && related(out);
               return <Box component="g" key={out.id} sx={{ color: active ? 'kanap.teal' : 'inherit' }}>
                 {out.inputs.map(key => {
@@ -82,7 +90,7 @@ export default function InterfaceDiagram({ inputs, outputs }: { inputs: DiagramN
             <React.Fragment key={out.id}>
               <ButtonBase {...events('out', out.id)} onClick={out.onRoute}
                 aria-label={out.route + ' · ' + out.name + (out.steps ? ' · ' + out.steps : '')}
-                sx={{ ...style(!!focus && related(out)), left: '42%', width: '23%', top: (i + 0.5) * row,
+                sx={{ ...style(!!focus && related(out)), left: '41%', width: '25%', top: outputY(i),
                   fontSize: 12, flexDirection: 'column', minHeight: 40, ...(out.direct ? { borderColor: 'transparent' } : {}) }}>
                 <Stack direction="row" alignItems="center" spacing={0.5} sx={{ maxWidth: '100%' }}>
                   {!out.direct && <LayersOutlined sx={{ fontSize: 15, color: 'kanap.teal' }} />}

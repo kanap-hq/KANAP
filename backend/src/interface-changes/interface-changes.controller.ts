@@ -26,6 +26,13 @@ export class InterfaceChangesController {
 
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'reader')
+  @Get(':id/instance-editor')
+  instanceEditor(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
+    return this.changes.instanceEditor(id, ctx, options(ctx));
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'reader')
   @Get(':id/flow')
   flow(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
     return this.changes.flow(id, ctx, options(ctx));

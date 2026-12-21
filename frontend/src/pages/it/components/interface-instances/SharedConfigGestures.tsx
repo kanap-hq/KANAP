@@ -18,7 +18,7 @@ import { SHARED_LEGS_KEY, useSharingWords } from '../interface-sharing/sharedLeg
 import { LEG_INVENTORY_KEY } from '../leg-inventory/ConfigurationDeletion';
 import BindingValuesFields from './BindingValuesFields';
 import DeploymentPairFields, { LEG_CHOICES_KEY, useLegChoices } from './DeploymentPairFields';
-import type { InterfaceLegRow } from './InterfaceInstancesMatrix';
+import type { InterfaceLegRow } from './types';
 import { deploymentText, gapKeys, instanceLabel, instanceTitle, usageEnds, usageText } from './labels';
 import SharedConfigLinks, { useBindingLinks } from './SharedConfigLinks';
 import type { BindingEnd, BindingEnds, InstanceUsage, InterfaceInstanceRow, InterfaceInstancesRead, LegDeploymentChoices } from './types';

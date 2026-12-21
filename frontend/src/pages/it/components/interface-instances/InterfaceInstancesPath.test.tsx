@@ -4,7 +4,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../../i18n';
 import { createAppTheme } from '../../../../config/ThemeContext';
-import InterfaceInstancesTab from './InterfaceInstancesTab';
+import Gestures from './InstanceGestures.fixture';
 import { SUD, READ, choices, deployment, id } from './pathTestData';
 
 const get = vi.fn();
@@ -37,7 +37,7 @@ function renderTab(canManage = true, read: object = READ) {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } })}>
       <ThemeProvider theme={createAppTheme('light')}>
-        <InterfaceInstancesTab interfaceId={id(99)} canManage={canManage} />
+        <Gestures interfaceId={id(99)} canManage={canManage} />
       </ThemeProvider>
     </QueryClientProvider>,
   );
@@ -73,120 +73,6 @@ describe('InterfaceInstancesTab, composing a path', () => {
     for (const fn of [change.requestPreview, change.apply, change.confirm]) fn.mockReset();
   });
   afterEach(cleanup);
-
-  it('adds a second production instance with its name, companies and first binding, nothing chosen for the person', async () => {
-    renderTab();
-    fireEvent.click(await screen.findByRole('button', { name: 'Add an instance in Prod' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add an instance' });
-    const add = within(dialog).getByRole('button', { name: 'Add' });
-    expect(field(dialog, 'Environment')).toHaveTextContent('Prod');
-    expect(field(dialog, 'Leg')).toHaveTextContent('Choose');
-    await choose(dialog, 'Leg', 'Extract · DPI → Middleware');
-    expect(field(dialog, 'DPI')).toHaveTextContent('Choose a deployment');
-    expect(field(dialog, 'Middleware')).toHaveTextContent('Choose a deployment');
-    // The server's suggestion, its only candidate, is offered and not taken.
-    expect(await within(dialog).findByText('Suggestion: DPI Prod')).toBeInTheDocument();
-    expect(add).toBeDisabled();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Use the suggestion for DPI' }));
-    await choose(dialog, 'Middleware', 'EAI Prod');
-    expect(pathText(dialog, 'Prod instance · DPI Prod → EAI Prod → Missing link')).toBeInTheDocument();
-    // Prod already has instances: the name tells this one apart; a name already there is said, not refused.
-    expect(add).toBeDisabled();
-    const name = within(dialog).getByPlaceholderText('e.g., North site');
-    fireEvent.change(name, { target: { value: ' nord ' } });
-    expect(within(dialog).getByText(/has the same name/)).toBeInTheDocument();
-    expect(add).toBeEnabled();
-    fireEvent.change(name, { target: { value: 'Ouest' } });
-    expect(within(dialog).queryByText(/has the same name/)).toBeNull();
-    await choose(dialog, 'Companies', 'Fromage Sud');
-    change.apply.mockResolvedValue(undefined);
-    fireEvent.click(add);
-    expect(change.apply).toHaveBeenCalledWith({
-      operation: 'create_instance', interface_id: id(99), environment: 'prod', name: 'Ouest', company_ids: [id(92)],
-      bindings: [{ interface_leg_id: id(11), source_instance_id: id(301), target_instance_id: id(311) }],
-    });
-    expect(choiceCalls()[0]).toEqual({ interface_leg_id: id(11), environment: 'prod' });
-    noUuid();
-  });
-
-  it('empties both ends when the environment or the leg changes', async () => {
-    renderTab();
-    fireEvent.click(await screen.findByRole('button', { name: 'Add an instance' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add an instance' });
-    expect(field(dialog, 'Environment')).toHaveTextContent('Choose');
-    const pick = async () => {
-      await choose(dialog, 'DPI', 'DPI Prod');
-      await choose(dialog, 'Middleware', 'EAI Prod');
-    };
-    await choose(dialog, 'Environment', 'Prod');
-    await choose(dialog, 'Leg', 'Extract · DPI → Middleware');
-    await within(dialog).findByText('Suggestion: DPI Prod');
-    await pick();
-    await choose(dialog, 'Environment', 'QA');
-    expect(field(dialog, 'DPI')).toHaveTextContent('Choose a deployment');
-    expect(field(dialog, 'Middleware')).toHaveTextContent('Choose a deployment');
-    await choose(dialog, 'Environment', 'Prod');
-    await within(dialog).findByText('Suggestion: DPI Prod');
-    await pick();
-    await choose(dialog, 'Leg', 'Load · Middleware → Lab');
-    expect(field(dialog, 'Middleware')).toHaveTextContent('Choose a deployment');
-    expect(field(dialog, 'Lab')).toHaveTextContent('Choose a deployment');
-  });
-
-  it('offers every environment on request, keeping the end chosen, and confirms the gap on its preview', async () => {
-    renderTab();
-    fireEvent.click(await screen.findByRole('button', { name: 'Add an instance' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add an instance' });
-    await choose(dialog, 'Environment', 'QA');
-    await choose(dialog, 'Leg', 'Extract · DPI → Middleware');
-    await within(dialog).findByText('Suggestion: DPI QA');
-    await choose(dialog, 'DPI', 'DPI QA');
-    const others = within(dialog).getByRole('button', { name: 'See the other environments' });
-    expect(others).toHaveAttribute('aria-pressed', 'false');
-    toggleOthers(dialog);
-    expect(others).toHaveAttribute('aria-pressed', 'true');
-    await waitFor(() => expect(choiceCalls().slice(-1)[0]).toEqual({ interface_leg_id: id(11), environment: 'qa', source_environment: 'all', target_environment: 'all' }));
-    expect(field(dialog, 'DPI')).toHaveTextContent('DPI QA');
-    fireEvent.mouseDown(field(dialog, 'DPI'));
-    const list = await screen.findByRole('listbox');
-    await within(list).findByRole('option', { name: 'DPI Prod' });
-    // Each deployment says its real environment; no heading is read as an option.
-    expect(within(list).getAllByRole('option').map((option) => option.textContent)).toEqual(['DPI Prod', 'DPI QA']);
-    fireEvent.click(within(list).getByRole('option', { name: 'DPI Prod' }));
-    await choose(dialog, 'Middleware', 'EAI Prod');
-    expect(pathText(dialog, 'QA instance · DPI Prod → EAI Prod → Missing link')).toBeInTheDocument();
-    expect(within(dialog).getByText('Production used outside production')).toBeInTheDocument();
-    fireEvent.change(within(dialog).getByPlaceholderText('e.g., North site'), { target: { value: 'Labo' } });
-
-    const sent = { operation: 'create_instance', interface_id: id(99), environment: 'qa', name: 'Labo',
-      bindings: [{ interface_leg_id: id(11), source_instance_id: id(301), target_instance_id: id(311) }] };
-    const after = { id: 'new:0', interface_leg_id: id(11), source_instance_id: id(301), target_instance_id: id(311), source_environment: 'prod',
-      target_environment: 'prod', cross_environment: false, outside_interface_instance_environment: true };
-    change.apply.mockImplementation(showChange({ preview: preview(sent, { gaps: { created: [{ binding_id: 'new:0', change: 'created', before: null, after }], changed: [], removed: [] } }) }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
-    expect(change.apply).toHaveBeenCalledWith(sent);
-    const window = await screen.findByRole('dialog', { name: 'Add an instance' });
-    expect(window).not.toBe(dialog);
-    expect(within(window).getByText("Extract: Uses an environment other than the instance's")).toBeInTheDocument();
-    expect(within(window).getByText('Extract: Production used outside production')).toBeInTheDocument();
-    fireEvent.click(within(window).getByRole('button', { name: 'Add' }));
-    expect(change.confirm).toHaveBeenCalled();
-    noUuid();
-  });
-
-  it('says in words why an end has no deployment, never reading a pending or failed read as none', async () => {
-    renderTab();
-    fireEvent.click(await screen.findByRole('button', { name: 'Add an instance' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add an instance' });
-    await choose(dialog, 'Environment', 'Test');
-    await choose(dialog, 'Leg', 'Extract · DPI → Middleware');
-    expect(within(dialog).queryByText('No deployment can be chosen in Test.')).toBeNull();
-    expect(await within(dialog).findAllByText('No deployment can be chosen in Test.')).toHaveLength(2);
-    get.mockImplementation((url: string) => (url.endsWith('/binding-deployments') ? Promise.reject(new Error('down')) : Promise.resolve({ data: READ })));
-    await choose(dialog, 'Environment', 'QA');
-    expect(await within(dialog).findByText('The deployments could not be read.')).toBeInTheDocument();
-    expect(within(dialog).queryByText(/No deployment can be chosen/)).toBeNull();
-  });
 
   it('tells two ends of one name apart, says the relay the adjacent leg requires, and sends the status shown', async () => {
     renderTab();
@@ -312,17 +198,16 @@ describe('InterfaceInstancesTab, composing a path', () => {
     expect(await screen.findByText('A binding of this leg uses another middleware than its half-interface.')).toBeInTheDocument();
   });
 
-  it('offers to add a binding for each empty leg from the instance menu, in both views, and no instance without legs', async () => {
+  it('offers to add a binding for each empty leg from the instance menu, and no instance without legs', async () => {
     renderTab();
-    fireEvent.click(await screen.findByRole('button', { name: 'Rows' }));
-    expect(screen.getByRole('button', { name: 'Add an instance' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Add an instance' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Actions on Prod · Sud' }));
     expect(screen.getAllByRole('menuitem', { name: /^Add a binding/ }).map((item) => item.textContent)).toEqual(['Add a binding: Transform']);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Add a binding: Transform' }));
     expect(await screen.findByRole('dialog', { name: 'Transform · Prod · Sud' })).toBeInTheDocument();
     cleanup();
     renderTab(true, { ...READ, legs: [] });
-    expect(await screen.findByText('3 instances')).toBeInTheDocument();
+    await waitFor(() => expect(interfaceReads()).toBeGreaterThan(0));
     expect(screen.queryByRole('button', { name: /^Add an instance/ })).toBeNull();
   });
 
@@ -348,7 +233,7 @@ describe('InterfaceInstancesTab, composing a path', () => {
 
   it('offers no gesture on the path to a reader', async () => {
     renderTab(false);
-    expect(await screen.findByText('3 instances')).toBeInTheDocument();
+    await screen.findByRole('button', { name: 'Actions on Extract · Prod · Sud' });
     expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull();
     // A reader only opens a cell that has a binding: no gesture on an instance, nothing to add.
     expect(screen.getAllByRole('button', { name: /^Actions on/ }).map((button) => button.getAttribute('aria-label'))

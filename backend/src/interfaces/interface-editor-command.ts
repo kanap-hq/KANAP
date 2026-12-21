@@ -32,3 +32,10 @@ export const flowEdit = z.strictObject({
   output_id: id.optional(),
 });
 export type FlowEdit = z.infer<typeof flowEdit>;
+
+const usageKey = z.union([id, z.string().regex(/^new:\d+$/)]);
+export const instanceEdit = z.strictObject({
+  operation: z.literal('edit_instance'),
+  change: z.record(z.string(), z.unknown()),
+  sources: z.array(z.strictObject({ output_binding_id: usageKey, upstream_binding_id: usageKey })).default([]),
+});

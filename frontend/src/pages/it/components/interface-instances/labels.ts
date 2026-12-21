@@ -16,6 +16,13 @@ const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensiti
 export function instanceTitle(t: TFunction, instance: InterfaceInstanceRow, all: readonly InterfaceInstanceRow[]): string | null {
   const name = instance.name?.trim();
   if (name) return name;
+  if (instance.auto_name) return instance.auto_name;
+  if (instance.provisional === false && instance.effective_companies.length === 1) {
+    const company = instance.effective_companies[0];
+    if (!all.some(other => other !== instance && other.environment === instance.environment &&
+      (other.name === company.name || other.effective_companies.some(c => c.id === company.id)))) return company.name;
+  }
+  if (instance.flow_number) return t(`${base}.unnamedNumbered`, { number: instance.flow_number });
   const peers = all.filter((other) => other.environment === instance.environment);
   if (peers.length === 1) return null;
   const unnamed = peers.filter((other) => !other.name?.trim());

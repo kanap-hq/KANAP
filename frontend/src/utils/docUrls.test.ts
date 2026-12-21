@@ -5,6 +5,7 @@ import { STEP_SCREENS, stepHref } from '../components/onboarding/onboardingPaths
 describe('getDocUrl', () => {
   it('opens the current interface tab in the localized manual, including an old mapping link', () => {
     expect(getDocUrl('/it/interfaces/INT-12/flow', 'es')).toBe('https://doc.kadratis.com/es/interfaces/#flow');
+    expect(getDocUrl('/it/interfaces/INT-12/environments', 'fr')).toBe('https://doc.kadratis.com/fr/interfaces/#instances');
     for (const tab of ['mapping', 'data-mapping']) {
       expect(getDocUrl('/it/interfaces/INT-12/' + tab, 'fr')).toBe('https://doc.kadratis.com/fr/interfaces/#data-mapping');
     }

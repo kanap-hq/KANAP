@@ -12,9 +12,9 @@ Navegue a **Panorama IT > Interfaces** para ver su registro de integraciones. Ha
 - **Aplicación de origen** y **Aplicación de destino**, en la pestaña **Flujo**
 - **Categoría de datos**, en el panel de propiedades: el tipo de datos transferidos
 
-Puede rellenarlos en cualquier orden. No se guarda nada hasta que los cuatro estén rellenados. En cuanto lo están, Kadratis crea la interfaz con todo lo que contiene el borrador y le asigna su referencia (`INT-4`). La página pasa a la interfaz, y **Entornos**, **Mapeo de datos**, **Relaciones** e **Historial** se abren.
+Puede rellenarlos en cualquier orden. No se guarda nada hasta que los cuatro estén rellenados. En cuanto lo están, Kadratis crea la interfaz con todo lo que contiene el borrador y le asigna su referencia (`INT-4`). La página pasa a la interfaz, y **Instancias**, **Mapeo de datos**, **Relaciones** e **Historial** se abren.
 
-**Consejo**. Defina pronto el **Tipo de ruta**. Determina qué tramos se generan automáticamente y qué aparece en las pestañas Flujo y Entornos.
+**Consejo**. Defina pronto el **Tipo de ruta**. Determina qué tramos se generan automáticamente y qué aparece en las pestañas Flujo y Instancias.
 
 ### Crear o cancelar { #cancelling-a-creation }
 
@@ -172,7 +172,7 @@ Una empresa de la restricción que ya no es una empresa del origen ni del destin
 
 Cuando se quita una empresa de una aplicación, las interfaces restringidas a ella la pierden, o se eliminan cuando era su única empresa. La ficha de la aplicación las lista antes de guardar nada. Consulte [Quitar una empresa](applications.md#removing-a-company).
 
-**Empresas y enlaces**. Un enlace une despliegues que prestan servicio a alguna empresa de su instancia. Se tienen en cuenta las empresas a las que está restringida la instancia o, si no hay restricción, las empresas de la interfaz (consulte [Entornos](#environments)). Al cambiar las empresas de una interfaz, puede que un despliegue ya no preste servicio a ninguna de las empresas de la instancia o que la restricción de una instancia incluya una empresa que la interfaz ya no tiene. En el primer caso se elimina el enlace y en el segundo se quita la empresa de la instancia. Antes de guardar, una ventana muestra los cambios, los tramos que se quedan sin enlace y las conexiones que pierden su interfaz. Se rechaza todo cambio que deje sin empresas la restricción de una instancia. Consulte [Quitar una empresa](applications.md#removing-a-company).
+**Empresas y enlaces**. Un enlace une despliegues que prestan servicio a alguna empresa de su instancia. Se tienen en cuenta las empresas a las que está restringida la instancia o, si no hay restricción, las empresas de la interfaz (consulte [Instancias](#instances)). Al cambiar las empresas de una interfaz, puede que un despliegue ya no preste servicio a ninguna de las empresas de la instancia o que la restricción de una instancia incluya una empresa que la interfaz ya no tiene. En el primer caso se elimina el enlace y en el segundo se quita la empresa de la instancia. Antes de guardar, una ventana muestra los cambios, los tramos que se quedan sin enlace y las conexiones que pierden su interfaz. Se rechaza todo cambio que deje sin empresas la restricción de una instancia. Consulte [Quitar una empresa](applications.md#removing-a-company).
 
 ---
 
@@ -221,75 +221,29 @@ Con `applications:member`, abra **Formato y activación** para acceder a las acc
 
 ---
 
-### Entornos { #environments }
+### Instancias { #instances }
 
-La pestaña Entornos muestra dónde y cómo funciona la interfaz a través de sus instancias.
+El diagrama sigue el de **Flujo**. Cada extremo indica el despliegue real y el estado del enlace. En una transferencia directa, ambos extremos abren la misma configuración. Si pasa por middleware, abra por separado la entrada, la transformación o la salida. Sitúe el foco en una salida para ver qué entradas la alimentan.
 
-#### Instancias { #instances }
+Seleccione una instancia para aislar sus rutas. **Todas las instancias** recupera el diagrama completo. Un enlace desde el [mapa de interfaces](interface-map.md) selecciona la instancia correspondiente. Arriba figura el entorno al que pertenece la instancia. Una instancia de QA puede, por ejemplo, leer un despliegue de producción.
 
-Una instancia representa el funcionamiento de la interfaz en un entorno. La mayoría de las interfaces tienen una instancia por entorno, por ejemplo, una en producción y otra en QA. Un mismo entorno puede tener varias instancias si la interfaz funciona en despliegues distintos, por ejemplo, uno para la sede norte y otro para la sede sur, o un despliegue de producción por empresa. Cada instancia tiene los siguientes elementos.
+#### Añadir o modificar una instancia { #environments }
 
-- Su **Entorno**. Sus despliegues pueden estar en otro entorno. Por ejemplo, una instancia de QA puede leer datos de un origen de producción. La pestaña lo indica
-- Un **Nombre** opcional. Si el entorno ya tiene una instancia, el nombre es obligatorio para distinguirlas (p. ej., Sede norte). Una instancia sin nombre que es la única de su entorno se identifica por el entorno
-- Un **Ciclo de vida** que, por defecto, es el de la interfaz
-- Sus **Empresas**. Si no marca ninguna, se incluyen todas las empresas de la interfaz. Si marca algunas, restringe la instancia a las empresas elegidas entre las de la interfaz
-- Un enlace como máximo por tramo
+Con el permiso `applications:member`, elija **Añadir una instancia**. Compruebe el entorno, el estado inicial de los tramos y los despliegues. Si solo hay un despliegue compatible en ese entorno, aparece preseleccionado. Elija expresamente los despliegues de otros entornos. Abra **Nombre y excepciones** para indicar el nombre, limitar la instancia a determinadas empresas o precisar otro trabajo o estado para un tramo. Puede completar más tarde los tramos pendientes.
 
-Para el mismo entorno y las mismas empresas, Kadratis comprueba la ruta completa al guardar, copiar o importar una instancia. Cambiar solo el nombre o el estado no basta para distinguir dos transferencias idénticas. Para transferencias en paralelo, indique qué cambia, por ejemplo el nombre del trabajo o una dirección.
+La instancia está activa en cuanto hay un enlace activo. Su estado se vuelve a calcular al modificar o retirar un enlace. Las empresas atendidas dependen de los despliegues. Una restricción reduce el alcance. Una segunda instancia en el mismo entorno requiere otra transferencia u otras empresas. Cambiar solo el nombre o el estado deja la transferencia idéntica.
 
-Cada instancia muestra su nombre, su ciclo de vida, su restricción y los tramos que cubre (**2 de 3 tramos**). Si un tramo termina en un despliegue distinto del que inicia el siguiente, aparece **Ruta discontinua**.
+Seleccione una instancia para modificar su nombre o restricción, añadir un enlace, copiarla para otra empresa, trasladarla o eliminarla. Al trasladarla se mantienen los despliegues. Revise las diferencias entre entornos y las reglas de mapeo que empiezan o dejan de aplicarse. Al retirar el último enlace también se elimina la instancia.
 
-**Vistas**. **Columnas** muestra una columna por instancia, agrupadas por entorno, y una fila por tramo. **Filas** muestra una fila por enlace, con filtros por entorno y empresa. La pestaña se abre en **Columnas** hasta ocho instancias y en **Filas** a partir de nueve. Si abre una instancia desde el [Mapa de interfaces](interface-map.md), la pestaña se abre con esa instancia resaltada.
+#### Despliegues y conexiones de red
 
-**Gestión de instancias** (`applications:member`)
-
-- **Añadir una instancia** o **+** en un grupo de entorno abre una ventana. Elija el entorno, el nombre, el ciclo de vida y las empresas. A continuación, elija un tramo y sus dos despliegues. La instancia se crea con un enlace
-- El menú de la instancia ofrece **Editar** (nombre, ciclo de vida, empresas), **Añadir un enlace** para cada tramo que aún no cubre, **Añadir una instancia para una empresa**, **Mover a** otro entorno y **Eliminar**
-- **Añadir una instancia para una empresa** crea a partir de esta instancia otra en el mismo entorno, restringida a la empresa elegida. Cada enlace pasa al despliegue de esa empresa, igual que en una [copia para una empresa](#copiar-interfaces). La ventana muestra qué se incluye, qué se omite y por qué. Los enlaces nuevos son privados aunque los originales utilicen una configuración compartida
-- **Mover a** cambia el entorno de la instancia. Sus enlaces conservan sus despliegues. La vista previa muestra las reglas de mapeo que pasan a aplicarse o dejan de aplicarse y las diferencias entre entornos que aparecen o desaparecen. Confirme con **Mover**
-- **Eliminar** quita la instancia con sus enlaces y los vínculos a conexiones de red. La vista previa los enumera e indica qué medias interfaces y configuraciones compartidas se conservan
-
-Si quita el último enlace de una instancia, también se elimina la instancia. La vista previa se lo indica.
-
-#### Celdas y enlaces
-
-Cada celda corresponde a un tramo de una instancia. Un enlace la completa con los dos despliegues que ejecutan el tramo. En la celda se muestran los siguientes datos.
-
-- El estado del enlace o **Enlace faltante**
-- Los dos despliegues, cada uno con su aplicación y su [etiqueta](applications.md#deployments)
-- **Media interfaz** o **Configuración compartida de** y un nombre, si hay elementos compartidos
-- La primera conexión de red y el número de conexiones adicionales (`+2`). Si un enlace **Activo** carece de conexión de red, aparece un icono naranja con el mensaje **Falta la conexión** al pasar el cursor
-- Las diferencias entre entornos, en naranja. Los avisos son **Une dos entornos distintos**, **Usa un entorno distinto del de la instancia** y **Producción usada fuera de producción**
-- Un icono de advertencia naranja cuando un despliegue no presta servicio a ninguna de las empresas de la interfaz. Al pasar el cursor se indica el lado afectado. Kadratis conserva ese enlace tal como está
-
-
-**Ventana del enlace**. Haga clic en **+** en una celda vacía o en **Editar** en el menú de una celda. El subtítulo indica el tipo de disparador, el patrón y el formato del tramo. La ventana contiene los siguientes elementos.
-
-- Los dos despliegues, que se eligen según su rol. Se ofrecen los que prestan servicio a alguna empresa de la instancia, primero los del entorno de la instancia. **Ver los otros entornos** muestra los demás. La **Sugerencia** tiene en cuenta los tramos contiguos de la instancia. Pulse **Usar** para aceptarla. Si no hay despliegues disponibles para un extremo, se indica el motivo
-- La ruta de la instancia, despliegue por despliegue, con sus diferencias entre entornos
-- **Herramienta de integración**, cuando varias aplicaciones middleware pueden ejecutar el tramo
-- **Estado** permite elegir entre los [estados del ciclo de vida](it-ops-settings.md#estados-del-ciclo-de-vida). Un enlace nuevo comienza en estado **Propuesto**
-- **Modo de autenticación**, **Punto de conexión de origen**, **Punto de conexión de destino**, **Detalles del disparador**, **Nombre de job específico** (sustituye el nombre de trabajo del tramo), **URL de supervisión** y **Notas**
-- **Conexiones de red** permite añadir y quitar al instante vínculos a las conexiones del [registro de conexiones](connections.md). Sirven para seguir la ruta desde la interfaz hasta la red. Para consultarlas necesita acceso a Infraestructura
-
-Haga clic en **Guardar** para actualizar el enlace. **Quitar** muestra una vista previa antes de eliminar el enlace y sus vínculos. Las conexiones de red se conservan en el registro. Los lectores pueden consultar los mismos datos en una ventana de solo lectura.
+Abra un enlace para consultar los despliegues, el trabajo, la autenticación, las direcciones, el desencadenante, la supervisión y las notas. Un aviso naranja señala un despliegue fuera del entorno o del ámbito de empresas previsto. Un eslabón roto naranja indica un enlace activo sin conexión de red. Abra el icono para ver las conexiones. Se requiere acceso a Infraestructura. Al quitar el vínculo, la [conexión](connections.md) permanece en el registro.
 
 #### Configuraciones compartidas { #shared-configurations }
 
-Una configuración compartida reúne en un solo lugar los datos del enlace de una media interfaz. Incluye los dos despliegues, los valores técnicos (estado, modo de autenticación, puntos de conexión, detalles del disparador, nombre de trabajo, URL de supervisión, notas y herramienta de integración) y las conexiones de red. La utilizan los enlaces de varias interfaces. Basta con modificarla una vez para que el cambio se aplique a todos ellos.
+En una media interfaz, **Usar una configuración compartida** ofrece los tratamientos compatibles. Revise la configuración y vínculos que se sustituirán. **Compartir esta configuración** permite reutilizar un enlace privado. El formato y el trabajo guardados se conservan cuando cambian los valores predeterminados.
 
-Al compartir un enlace, la configuración conserva el formato de salida y el nombre del trabajo vigentes en ese momento. Estos valores se mantienen si cambia los valores predeterminados de la media interfaz. La lista ofrece las configuraciones compatibles que utiliza otra instancia. Encontrará las configuraciones sin uso en la [pestaña Tramos del middleware](applications.md#legs).
-
-**Ejemplo**. SAP envía un extracto de clientes a la plataforma de integración, que lo entrega al CRM, a la tienda en línea y al almacén de datos. Son tres interfaces con el mismo tramo de extracción. Comparta ese tramo una sola vez como la media interfaz «SAP → Plataforma de integración · Maestro de clientes». En producción, una configuración compartida reúne los despliegues de producción de SAP y de la plataforma, el trabajo de extracción y el punto de conexión. Los enlaces de producción de las tres interfaces utilizan esa configuración. Si cambia el punto de conexión, **Modificar para todas** lo actualiza en las tres interfaces. La vista previa indica cuáles son.
-
-En un tramo que utiliza una media interfaz, dispone de las siguientes opciones.
-
-- La ventana de una celda vacía o privada ofrece **Usar una configuración compartida**. Elija una de las configuraciones compatibles. Aparecen primero las del entorno de la instancia. Cada una muestra su estado y las interfaces, instancias y entornos que la utilizan. La vista previa compara los valores del enlace con los de la configuración e indica qué se perderá, incluidos los vínculos a conexiones de red. Confirme con **Usar** o **Reemplazar**. Si ninguna configuración es adecuada, aparece **Ninguna configuración compartida compatible.**
-- Una celda compartida se abre con **Ver**. Su ventana muestra el enlace y las conexiones de red de su configuración. Al añadir o quitar una conexión, verá una vista previa antes de que el cambio se aplique a todos los enlaces que utilizan la configuración
-- **Modificar para todas** en el menú de una celda compartida permite cambiar los despliegues y los valores de la configuración. La vista previa enumera las interfaces y las instancias afectadas y sus diferencias entre entornos
-- **Hacer independiente** da al enlace su propia copia de los valores y de los vínculos a conexiones de red. Los demás enlaces conservan la configuración. Para quitar un enlace compartido, hágalo independiente primero
-
-Para compartir un enlace privado, guarde los cambios y elija **Compartir esta configuración**. La vista previa indica cuántos vínculos a conexiones de red pasarán a la configuración compartida. Los despliegues, los valores y el estado se conservan. A partir de ese momento, otras instancias pueden utilizar la configuración. También puede crear una configuración compartida mediante [una serie](#creating-a-series), el [archivo de interfaces](#the-interface-file) o [Kad](ai-assistant.md).
+**Editar para todos** afecta también a los usos fuera del filtro. Compruebe las instancias antes de confirmar. **Hacer independiente** copia la configuración y vínculos a las mismas conexiones. Los cambios posteriores en la copia quedan limitados a ella. Las configuraciones sin uso siguen disponibles en la [pestaña Tramos](applications.md#legs).
 
 ---
 

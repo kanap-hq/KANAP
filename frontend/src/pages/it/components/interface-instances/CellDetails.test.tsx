@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../../i18n';
 import { createAppTheme } from '../../../../config/ThemeContext';
 import { NotifyProvider } from '../../../../components/notify/NotifyProvider';
-import InterfaceInstancesTab from './InterfaceInstancesTab';
+import Gestures from './InstanceGestures.fixture';
 import { outOfRuleText } from './OutOfRule';
 
 const get = vi.fn();
@@ -94,14 +94,14 @@ function renderTab(canManage = true) {
     <QueryClientProvider client={client}>
       <ThemeProvider theme={createAppTheme('light')}>
         <NotifyProvider>
-          <InterfaceInstancesTab interfaceId={id(99)} canManage={canManage} />
+          <Gestures interfaceId={id(99)} canManage={canManage} />
         </NotifyProvider>
       </ThemeProvider>
     </QueryClientProvider>,
   );
 }
 const calls = (end: string) => get.mock.calls.filter(([url]) => String(url).endsWith(end));
-const interfaceReads = () => get.mock.calls.filter(([url]) => String(url) === `/interfaces/${id(99)}`).length;
+const interfaceReads = () => get.mock.calls.filter(([url]) => String(url) === `/interfaces/${id(99)}/instance-editor`).length;
 async function openCell(name: string, item = 'Edit') {
   fireEvent.click(await screen.findByRole('button', { name: `Actions on ${name}` }));
   fireEvent.click(await screen.findByRole('menuitem', { name: item }));
@@ -238,7 +238,8 @@ describe('the window of an instance cell', () => {
     fireEvent.click(confirm);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(interfaceReads()).toBeGreaterThan(before));
-    expect(calls('/connection-links').length).toBeGreaterThan(reads);
+    // The diagram refreshes its network summary in the same read as its deployments.
+    expect(calls('/connection-links')).toHaveLength(reads);
     expect(changes.mock.calls.map(([url, body]) => [url, body])).toEqual([
       ['/interfaces/changes/preview', { command }],
       ['/interfaces/changes/apply', { command, fingerprint: 'first' }],
@@ -290,20 +291,16 @@ describe('the window of an instance cell', () => {
     expect(changes).not.toHaveBeenCalled();
   });
 
-  it('marks a cell outside the rule with an icon naming its side, in columns, in rows and in its window', async () => {
+  it('marks a cell outside the rule by naming its side in its window', async () => {
     renderTab();
-    expect(await screen.findAllByRole('img', { name: OUT_OF_RULE })).toHaveLength(1);
-    expect(screen.queryByText(OUT_OF_RULE)).toBeNull();
     const dialog = await openCell('Load · Prod · Nord');
     expect(within(dialog).getByText(OUT_OF_RULE)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Rows' }));
-    expect(await screen.findAllByRole('img', { name: OUT_OF_RULE })).toHaveLength(1);
   });
 
   it("gives the leg's technical model in its cell's window only, the half-interface's for a shared leg", async () => {
     renderTab();
-    await screen.findByText('2 instances');
+    await screen.findByRole('button', { name: /Actions on Load · Prod · Nord/ });
     expect(screen.queryByText(/Trigger:/)).toBeNull();
     let dialog = await openCell('Extract · Prod · Nord');
     expect(within(dialog).getByText('Trigger: Scheduled · Pattern: ETL batch · Format: JSON')).toBeInTheDocument();
@@ -442,7 +439,7 @@ describe('the window of an instance cell', () => {
   it('offers a reader nothing on an empty cell, and says the links withheld', async () => {
     links = 'withheld';
     renderTab(false);
-    await screen.findByText('2 instances');
+    await screen.findByRole('button', { name: /Actions on Load · Prod · Nord/ });
     expect(screen.queryByRole('button', { name: /Load · Prod · Sud/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Actions on Load · Prod · Nord' }));
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['View']);
@@ -509,75 +506,4 @@ describe('the window of an instance cell', () => {
     expect(within(failed).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
 
-  it('offers a reader only the view of a cell in the rows too', async () => {
-    renderTab(false);
-    await screen.findByText('2 instances');
-    fireEvent.click(screen.getByRole('button', { name: 'Rows' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Actions on Load · Prod · Nord' }));
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['View']);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Load · Prod · Nord' });
-    expect(await within(dialog).findByText('VPN Nord')).toBeInTheDocument();
-    expect(within(dialog).queryByRole('button', { name: /^(Add|Save|Remove)/ })).toBeNull();
-  });
-
-  it('sums up the links of each cell, its own or its configuration\'s, in columns and rows', async () => {
-    interfaceLinks = [usageLink(62, 'VPN Nord', [22]), usageLink(63, 'MPLS Sud', [24], 'shared_config'), usageLink(64, 'Fibre Ouest', [22]), usageLink(65, 'Radio', [22])];
-    renderTab();
-    expect(await screen.findByText('CON-62 · VPN Nord +2')).toBeInTheDocument();
-    expect(screen.getByText('CON-63 · MPLS Sud')).toBeInTheDocument();
-    expect(get).toHaveBeenCalledWith(`/interfaces/${id(99)}/connection-links`, expect.objectContaining({ params: { view: 'usages' } }));
-    fireEvent.click(screen.getByRole('button', { name: 'Rows' }));
-    expect(await screen.findByText('CON-62 · VPN Nord +2')).toBeInTheDocument();
-    expect(screen.getByText('CON-63 · MPLS Sud')).toBeInTheDocument();
-  });
-
-  it('marks an active binding without any link, never an inactive one', async () => {
-    renderTab();
-    expect(await screen.findByText('CON-62 · VPN Nord')).toBeInTheDocument();
-    // The extraction of Nord is active and has no link; the others have one.
-    expect(screen.getAllByRole('img', { name: 'Missing connection' })).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Rows' }));
-    expect(await screen.findAllByRole('img', { name: 'Missing connection' })).toHaveLength(1);
-    cleanup();
-    const proposed = { ...READ.instances[0].usages[0], status: 'proposed' };
-    read = { ...READ, instances: [{ ...READ.instances[0], usages: [proposed, READ.instances[0].usages[1]] }, READ.instances[1]] };
-    renderTab();
-    expect(await screen.findByText('CON-62 · VPN Nord')).toBeInTheDocument();
-    expect(screen.queryByRole('img', { name: 'Missing connection' })).toBeNull();
-  });
-
-  it('says the links withheld in each cell without a count or a mark, and says nothing when their read failed', async () => {
-    interfaceLinks = 'withheld';
-    renderTab();
-    expect(await screen.findAllByText('Not readable without Infrastructure access.')).toHaveLength(3);
-    expect(screen.queryByRole('img', { name: 'Missing connection' })).toBeNull();
-    expect(screen.queryByText(/CON-|\+\d/)).toBeNull();
-    cleanup();
-    interfaceLinks = 'failed';
-    renderTab();
-    await screen.findByText('2 instances');
-    await waitFor(() => expect(get).toHaveBeenCalledWith(`/interfaces/${id(99)}/connection-links`, expect.anything()));
-    expect(screen.queryByText(/CON-|Not readable/)).toBeNull();
-    expect(screen.queryByRole('img', { name: 'Missing connection' })).toBeNull();
-    expect(screen.queryByRole('alert')).toBeNull();
-    // The tab stays usable, and the window keeps its own read.
-    const dialog = await openCell('Load · Prod · Nord');
-    expect(await within(dialog).findByText('VPN Nord')).toBeInTheDocument();
-  });
-
-  it('reads the summaries again after a link added in a cell window', async () => {
-    renderTab();
-    const dialog = await openCell('Load · Prod · Nord');
-    await within(dialog).findByText('VPN Nord');
-    post.mockImplementation(async () => {
-      interfaceLinks = [usageLink(62, 'VPN Nord', [22]), usageLink(64, 'Fibre Ouest', [22]), usageLink(63, 'MPLS Sud', [24], 'shared_config')];
-      return { data: {} };
-    });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
-    const add = await screen.findByRole('dialog', { name: 'Add a network connection' });
-    fireEvent.click(await within(add).findByText('Fibre Ouest · CON-2'));
-    fireEvent.click(within(add).getByRole('button', { name: 'Continue' }));
-    expect(await screen.findByText('CON-62 · VPN Nord +1')).toBeInTheDocument();
-  });
 });

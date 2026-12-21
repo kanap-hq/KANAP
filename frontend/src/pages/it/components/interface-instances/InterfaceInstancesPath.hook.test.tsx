@@ -4,7 +4,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../../i18n';
 import { createAppTheme } from '../../../../config/ThemeContext';
-import InterfaceInstancesTab from './InterfaceInstancesTab';
+import Gestures from './InstanceGestures.fixture';
 import { READ, choices, id } from './pathTestData';
 
 // The real change hook and window; only the two calls of the interface model are simulated.
@@ -27,7 +27,7 @@ function renderTab() {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } })}>
       <ThemeProvider theme={createAppTheme('light')}>
-        <InterfaceInstancesTab interfaceId={id(99)} canManage />
+        <Gestures interfaceId={id(99)} canManage />
       </ThemeProvider>
     </QueryClientProvider>,
   );

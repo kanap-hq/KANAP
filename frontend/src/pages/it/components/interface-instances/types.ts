@@ -7,6 +7,8 @@ export type UsageDeployment = DeploymentLabelPieces & { id: string; application_
 
 /** One usage (binding) of `GET /interfaces/:id?include=instances`, the fields the screen reads (its values are the effective ones). */
 export type InstanceUsage = InterfaceBindingValues & {
+  effective_job_name?: string; data_format?: string; result_name?: string; produced_format?: string;
+  job_runner_instance_id?: string; job_runner_label?: string;
   id: string;
   interface_instance_id: string;
   interface_leg_id: string | null;
@@ -31,6 +33,9 @@ export type InstanceUsage = InterfaceBindingValues & {
 
 /** One interface instance of the same read. */
 export type InterfaceInstanceRow = {
+  auto_name?: string; flow_number?: number; provisional?: boolean; out_of_rule?: boolean;
+  branches?: Branch[]; deliveries?: Delivery[];
+  coverage?: Array<{ output_binding_id: string; provisional: boolean; companies: Array<{ name: string }> }>;
   id: string;
   name: string | null;
   environment: string;
@@ -69,3 +74,33 @@ export type LegDeploymentChoices = {
   suggested_target_deployment_id: string | null;
   conflicts: Array<{ side: 'source' | 'target'; code: 'path_conflict' | 'no_deployment' }>;
 };
+
+export type InterfaceLegRow = InterfaceInstancesRead['legs'][number];
+export type Stage = InterfaceLegRow & {
+  source: string[]; target: string[]; source_name?: string; target_name?: string; flow_label?: string;
+};
+export type Branch = {
+  output_binding_id: string | null; output_leg_id: string; input_leg_id: string | null; input_binding_id: string | null;
+  step_binding_ids: (string | null)[]; continuity: InterfaceInstanceRow['continuity'];
+};
+export type Origin = {
+  id: string; interface_id: string; interface_reference: string; interface_name: string; environment: string;
+  instance_name: string | null; interface_instance_id: string; status: string | null; leg_label: string | null;
+};
+export type Treatment = InterfaceBindingValues & {
+  shared_config_id: string | null; source_binding_id: string | null; leg_type: string;
+  source_instance_id: string; target_instance_id: string; result_name?: string; produced_format?: string;
+  job_runner_instance_id?: string; job_runner_label?: string;
+  runner?: { application_name: string; environment: string; name?: string };
+  usages: Origin[]; connections: Array<{ connection_reference: string; name: string; notes?: string }> | null;
+};
+export type Delivery = import('../interface-flow/flow').Delivery & { historical?: boolean };
+export type DiagramData = Omit<InterfaceInstancesRead, 'legs'> & {
+  legs: Stage[]; complex_edits: boolean; deployments: BindingEnd[]; treatments: Treatment[];
+  companies_withheld: boolean; network_withheld: boolean; deliveries: Delivery[]; unassigned_count: number;
+  middleware: { id: string; name: string }[];
+};
+export type SourceChoice = { output_binding_id: string; upstream_binding_id: string };
+export type Edit = { operation: string; [field: string]: unknown };
+export type Submit = (change: Edit, sources?: SourceChoice[], connection?: string) => void;
+export type Cell = { instance: InterfaceInstanceRow; leg: Stage; usage: InstanceUsage | null };

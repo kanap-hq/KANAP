@@ -966,15 +966,12 @@ export default function InterfaceWorkspacePage() {
           />
         )}
 
-        {routeTab === 'environments' && (
-          !isCreate && current?.source_application_id && current?.target_application_id ? (
-            <InterfaceInstancesTab interfaceId={current.id} canManage={canManage} openInstanceId={searchParams.get('instance')} />
-          ) : !isCreate ? (
-            <Alert severity="info">{t('workspace.interface.selectSourceTarget')}</Alert>
-          ) : (
-            <Alert severity="info">{t('workspace.interface.environmentsAfterCreate')}</Alert>
-          )
-        )}
+        {routeTab === 'environments' && (isCreate ? (
+          <Alert severity="info">{t('workspace.interface.environmentsAfterCreate')}</Alert>
+        ) : routeMatchesLoadedInterface && interfaceApiId && (
+          <InterfaceInstancesTab key={interfaceApiId} interfaceId={interfaceApiId} canManage={canManage}
+            openInstanceId={searchParams.get('instance')} />
+        ))}
 
         {!isCreate && interfaceApiId && routeMatchesLoadedInterface && (routeTab === 'data-mapping' || mappingDirty) && (
           <Box sx={{ display: routeTab === 'data-mapping' ? 'block' : 'none' }}>

@@ -4,7 +4,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../../i18n';
 import { createAppTheme } from '../../../../config/ThemeContext';
-import InterfaceInstancesTab from './InterfaceInstancesTab';
+import Gestures from './InstanceGestures.fixture';
 import { LEGS, NORD, READ, choices, id, instance, usage } from './pathTestData';
 
 const get = vi.fn();
@@ -102,7 +102,7 @@ function renderTab(canManage = true, mode: Mode = {}) {
   const tree = () => (
     <QueryClientProvider client={client}>
       <ThemeProvider theme={createAppTheme('light')}>
-        <InterfaceInstancesTab interfaceId={id(99)} canManage={canManage} />
+        <Gestures interfaceId={id(99)} canManage={canManage} />
       </ThemeProvider>
     </QueryClientProvider>
   );
@@ -113,7 +113,7 @@ function renderTab(canManage = true, mode: Mode = {}) {
 
 const noUuid = () => expect(document.body.textContent).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
 const calls = (end: string) => get.mock.calls.filter(([url]) => String(url).endsWith(end));
-const interfaceReads = () => get.mock.calls.filter(([url]) => String(url) === `/interfaces/${id(99)}`).length;
+const interfaceReads = () => get.mock.calls.filter(([url]) => String(url) === `/interfaces/${id(99)}/instance-editor`).length;
 /** The window opened last under this name: the windows of a gesture stack. */
 const topDialog = async (name: string) => (await screen.findAllByRole('dialog', { name })).slice(-1)[0];
 const sharingPreview = (command: object, extra: object = {}) => ({
@@ -348,7 +348,7 @@ describe('InterfaceInstancesTab, the shared configuration of a cell', () => {
     cleanup();
     renderTab();
     showPreview(sharingPreview(sent), { error: 'Shared configuration not found', errorCode: 'INTERFACE_SHARED_CONFIG_NOT_FOUND' });
-    await screen.findByText('3 instances');
+    await screen.findByRole('button', { name: /Actions on Extract · Prod · Nord/ });
     const reads = interfaceReads();
     await openMenu('Actions on Extract · Prod · Nord', 'Make independent');
     expect(await screen.findByText('This changed meanwhile. The interface now shows its current state.')).toBeInTheDocument();
@@ -396,14 +396,14 @@ describe('InterfaceInstancesTab, the shared configuration of a cell', () => {
 
   it('offers no gesture and reads nothing more for a reader', async () => {
     renderTab(false);
-    expect(await screen.findByText('3 instances')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Actions on Extract · Prod · Nord/ })).toBeInTheDocument();
     // A reader only opens a cell that has a binding: no gesture on an instance, nothing to add.
     expect(screen.getAllByRole('button', { name: /^Actions on/ }).map((button) => button.getAttribute('aria-label'))
       .every((name) => /^Actions on (Extract|Transform|Load) · /.test(name ?? ''))).toBe(true);
     expect(screen.queryByRole('button', { name: /^Add a binding/ })).toBeNull();
     expect(calls('/binding-deployments')).toEqual([]);
     // The tab reads the links of the interface once for its cells; no binding's own links are read.
-    expect(calls('/connection-links').map(([url]) => url)).toEqual([`/interfaces/${id(99)}/connection-links`]);
+    expect(calls('/connection-links').map(([url]) => url)).toEqual([]);
   });
 
   it('shows the new preview the server sends on a confirmation, and asks for it again', async () => {

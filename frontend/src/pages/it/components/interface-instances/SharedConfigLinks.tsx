@@ -128,7 +128,8 @@ export default function SharedConfigLinks({ bindingId, owner = 'shared_config', 
             {own.length === 0 && <Typography sx={{ ...lineSx, color: 'kanap.text.tertiary' }}>{t(`${base}.none`)}</Typography>}
             {own.map((link) => (
               <Stack key={link.id} direction="row" alignItems="center" spacing={0.5}>
-                <Typography sx={lineSx}>{link.connection.name}</Typography>
+                <Box component="a" href={`/it/connections/${link.connection.id}/overview`} target="_blank" rel="noopener noreferrer"
+                  sx={{ ...lineSx, color: 'kanap.teal' }}>{link.connection.name}</Box>
                 {onRemove && (
                   <IconButton size="small" sx={{ p: 0.25 }} disabled={busy} aria-label={t(`${base}.remove`, { name: link.connection.name })} onClick={() => onRemove(link)}>
                     <CloseIcon sx={{ fontSize: 14 }} />
@@ -183,6 +184,7 @@ export function BindingLinks({ bindingId, onGone, busy, setBusy }: {
       setBusy(false);
       void queryClient.invalidateQueries({ queryKey: [SHARED_LEGS_KEY, 'links', bindingId] });
       void queryClient.invalidateQueries({ queryKey: INTERFACE_LINKS_KEY });
+      void queryClient.invalidateQueries({ queryKey: ['interface-instances'] });
     }
   };
   return (
