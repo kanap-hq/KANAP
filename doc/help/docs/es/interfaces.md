@@ -108,7 +108,7 @@ El archivo de interfaces puede ser un CSV o un libro de Excel de una sola hoja. 
 
 Con el nivel Lector en Aplicaciones, use **Exportar** para descargar los resultados en CSV o Excel. La exportación respeta la búsqueda, los filtros de columna, el menú **Instancias** y el filtro por media interfaz. Incluye tramos, instancias, enlaces, medias interfaces y configuraciones compartidas. Para incluir los vínculos a conexiones de red necesita acceso de lectura a Infraestructura. Un mensaje le avisa si se han omitido.
 
-Los intercambios sencillos conservan el formato habitual. Si una instancia utiliza varias veces el mismo tramo, por ejemplo, Kadratis añade filas para describir los vínculos entre los pasos. La columna `file_version` indica entonces 2. Puede comprobar este archivo en el mismo espacio de trabajo. Conserve todas las filas, columnas y referencias en una sola hoja. Con el editor ampliado puede cambiar el estado de un uso, los ajustes de un tratamiento privado o la selección de una entrada existente. Revise el informe antes de cargar los cambios. Kadratis calcula el estado de la instancia a partir de sus usos.
+Los intercambios sencillos conservan el formato habitual. Si una instancia utiliza varias veces el mismo tramo, por ejemplo, Kadratis añade filas para describir los vínculos entre los pasos. La columna `file_version` indica entonces 2. Puede comprobar este archivo en el mismo espacio de trabajo. Conserve todas las filas, columnas y referencias en una sola hoja. Con el editor ampliado puede cambiar el estado de un uso, la configuración de un tratamiento privado o la selección de una entrada existente. Revise el informe antes de cargar los cambios. Kadratis calcula el estado de la instancia a partir de sus usos.
 
 Para trasladar todo el espacio de trabajo con las asignaciones de campos, pida al administrador que transfiera el entorno completo con el historial de auditoría.
 
@@ -253,7 +253,7 @@ Abra un enlace para consultar los despliegues, el trabajo, la autenticación, la
 
 Cuando Kadratis proponga un resultado existente, compruebe la tarea, el formato, las direcciones y las conexiones de red. Elija ese resultado para reutilizar el tratamiento o pulse **Mantener independiente**. Al volver al formulario se conservan los datos introducidos. Cada uso mantiene su estado.
 
-El cambio de una dirección compartida afecta a todos los usos de la vista previa, incluso fuera del filtro. Para cambiar solo este uso, pulse primero **Hacer independiente**. Se conservan sus ajustes y los enlaces a las mismas conexiones.
+El cambio de una dirección compartida afecta a todos los usos de la vista previa, incluso fuera del filtro. Para cambiar solo este uso, pulse primero **Hacer independiente**. Se conservan su configuración y los enlaces a las mismas conexiones.
 
 ---
 
@@ -309,7 +309,7 @@ Use esto cuando desee una copia independiente de una interfaz, típicamente para
 
 Los grupos y las reglas de mapeo conservan su orden. Las asignaciones de campos, las condiciones y los lugares de procesamiento se refieren a los pasos correspondientes de la copia. Para elegir una empresa necesita permiso de lectura de empresas. Si la interfaz cambia antes de confirmar, revise las opciones de copia actualizadas.
 
-Una copia completa conserva los despliegues, ajustes, estados, exclusiones y enlaces de red. Es independiente del original. Si el cuadro de diálogo ofrece una copia simplificada, los enlaces se crean con el estado **Propuesto** y los ajustes técnicos vacíos.
+Una copia completa conserva los despliegues, la configuración, los estados, las exclusiones y los enlaces de red. Es independiente del original. Si el cuadro de diálogo ofrece una copia simplificada, los enlaces se crean con el estado **Propuesto** y sin configuración técnica.
 
 **Para una empresa**: úselo cuando las mismas dos aplicaciones intercambian los mismos datos para otra empresa, en otros despliegues. El campo ofrece las empresas del origen y del destino, y aparece cuando tienen alguna. La copia se restringe a la empresa elegida. Cada enlace copiado pasa, lado por lado, al despliegue que sirve a la empresa en su entorno: entre los que la sirven, el que tiene menos empresas. Un lado cuya aplicación no usa la empresa conserva su despliegue, igual que los del middleware.
 

@@ -108,7 +108,7 @@ Le fichier des interfaces est un fichier CSV ou un classeur Excel à une seule f
 
 Avec le niveau Lecteur sur les applications, cliquez sur **Exporter** pour télécharger les résultats au format CSV ou Excel. L'export tient compte de la recherche, des filtres de colonne, du menu **Instances** et du filtre par demi-interface. Il inclut les tronçons, les instances, les liaisons, les demi-interfaces et les configurations partagées. L'export des liens réseau demande un accès en lecture à l'infrastructure. Un message vous avertit si ces liens ont été omis.
 
-Les échanges simples gardent le format habituel. Si un tronçon est utilisé plusieurs fois dans une instance, par exemple, Kadratis ajoute des lignes pour décrire les liens entre les étapes. La colonne `file_version` indique alors 2. Vous pouvez vérifier ce fichier dans le même espace. Gardez toutes les lignes, colonnes et références sur une seule feuille. Avec l’éditeur étendu, vous pouvez modifier le statut d’un usage, les réglages d’un traitement privé ou le choix d’une entrée existante. Vérifiez le rapport avant le chargement. Kadratis calcule le statut de l’instance à partir des usages.
+Les échanges simples gardent le format habituel. Si un tronçon est utilisé plusieurs fois dans une instance, par exemple, Kadratis ajoute des lignes pour décrire les liens entre les étapes. La colonne `file_version` indique alors 2. Vous pouvez vérifier ce fichier dans le même espace. Gardez toutes les lignes, colonnes et références sur une seule feuille. Avec l’éditeur étendu, vous pouvez modifier le statut d’un usage, les paramètres d’un traitement privé ou le choix d’une entrée existante. Vérifiez le rapport avant le chargement. Kadratis calcule le statut de l’instance à partir des usages.
 
 Pour transférer tout l’espace avec les règles de mappage des champs, demandez à votre administrateur de transférer le tenant en incluant l’historique.
 
@@ -255,7 +255,7 @@ Ouvrez une liaison pour vérifier ses déploiements, son job, l’authentificati
 
 Quand Kadratis propose un résultat existant, vérifiez le job, le format, les adresses et les connexions réseau. Choisissez ce résultat pour reprendre le traitement ou cliquez sur **Garder un traitement indépendant**. Le retour au formulaire conserve votre saisie. Chaque usage garde son statut.
 
-La modification d’une adresse partagée concerne tous les usages de l’aperçu, y compris ceux hors filtre. Pour modifier ce seul usage, cliquez d’abord sur **Rendre indépendant**. Il conserve ses réglages et ses liens vers les mêmes connexions.
+La modification d’une adresse partagée concerne tous les usages de l’aperçu, y compris ceux hors filtre. Pour modifier ce seul usage, cliquez d’abord sur **Rendre indépendant**. Il conserve ses paramètres et ses liens vers les mêmes connexions.
 
 ---
 
@@ -311,7 +311,7 @@ Utilisez cela lorsque vous voulez une copie indépendante d'une interface, typiq
 
 Les groupes et les règles de mappage gardent leur ordre. Les affectations des champs, les conditions et les lieux de traitement se rapportent aux étapes correspondantes de la copie. Le choix d’une société nécessite le droit de lire les sociétés. Si l’interface change avant la confirmation, vérifiez les options de copie mises à jour.
 
-La copie complète conserve les déploiements, les réglages, les statuts, les exclusions et les liens réseau. Elle est indépendante de l’original. Si la fenêtre propose une copie simplifiée, les liaisons commencent au statut **Proposé** avec des réglages techniques vides.
+La copie complète conserve les déploiements, les paramètres, les statuts, les exclusions et les liens réseau. Elle est indépendante de l’original. Si la fenêtre propose une copie simplifiée, les liaisons commencent au statut **Proposé** avec des paramètres techniques vides.
 
 **Pour une société** : utilisez-le quand les deux mêmes applications échangent les mêmes données pour une autre société, sur d'autres déploiements. Le champ propose les sociétés de la source et de la cible, et s'affiche quand elles en ont. La copie est restreinte à la société choisie. Chaque liaison copiée passe, côté par côté, sur le déploiement qui sert la société dans son environnement : parmi ceux qui la servent, celui qui a le moins de sociétés. Un côté dont l'application n'utilise pas la société garde son déploiement, de même que ceux du middleware.
 
