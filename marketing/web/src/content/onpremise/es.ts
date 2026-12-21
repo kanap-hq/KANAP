@@ -137,16 +137,13 @@ const content: OnPremContent = {
   },
 
   support: {
-    title: '¿Necesita ayuda prioritaria?',
-    body:
-      'El plan de Soporte autoalojado añade soporte por email prioritario, ayuda con la instalación y un 20 % de descuento en consultoría, sin cambiar el modelo de despliegue.',
+    title: '¿Qué soporte necesita su instalación?',
+    body: 'Alojar Kadratis en sus servidores es gratuito. Puede contratar soporte y mantener su infraestructura.',
     bullets: [
-      'Soporte por email prioritario (personas reales, respuesta best-effort)',
-      'Ayuda con la instalación y las actualizaciones',
-      '20 % de descuento en todos los servicios de consultoría',
-      '2 490 €/año, facturación anual',
+      'Soporte estándar por 2 490 € al año sin IVA. Atención prioritaria por correo para producción, respuesta en un día laborable ante incidencias bloqueantes y 90 días de cobertura por versión.',
+      'Soporte Enterprise por 12 490 € al año sin IVA. Cubrimos producción y pruebas de aceptación. Atendemos las incidencias bloqueantes en un máximo de 4 horas laborables, cubrimos cada versión durante un año y redactamos una nota de actualización para su instalación.',
     ],
-    ctaLabel: 'Ver precios',
+    ctaLabel: 'Comparar planes de soporte',
     ctaHref: '/offer',
   },
 

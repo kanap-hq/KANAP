@@ -1,23 +1,39 @@
 /** /offer page content shape. */
 
-export interface OfferPlan {
-  name: string;
-  badge?: string;
-  target: string;
-  price: string;
-  period?: string;
-  subPrice?: string;
-  features: string[];
-  ctaLabel: string;
-  ctaHref: string;
-  ctaVariant: 'primary' | 'ghost';
-  note?: string;
-  featured?: boolean;
+interface OfferLink {
+  label: string;
+  href: string;
 }
 
-export interface ChoiceEntry {
+type OfferGroup =
+  | { headline: string; lines: string[]; deadlines?: { label: string; time: string }[] }
+  | { features: (string | OfferLink | { label: string; highlight: true })[] };
+
+export interface HostingOptions {
+  question: string;
+  selfHosted: { title: string; description: string; subscribe?: string };
+  cloud: {
+    title: string;
+    monthly?: string;
+    description: string;
+    href?: string;
+    backups?: string;
+    messages: string;
+    trial?: string;
+  };
+}
+
+export interface OfferPlan {
   title: string;
-  body: string;
+  name: string;
+  badge: string;
+  price: string;
+  period?: string;
+  subPrice: string;
+  groups: OfferGroup[];
+  hosting?: HostingOptions;
+  action?: OfferLink;
+  note?: OfferLink;
 }
 
 export interface ServiceCard {
@@ -31,7 +47,6 @@ export interface ServiceCard {
 export interface PilotCard extends ServiceCard {
   ctaLabel: string;
   ctaHref: string;
-  note: string;
 }
 
 export interface OfferContent {
@@ -44,28 +59,13 @@ export interface OfferContent {
     title: string;
     lead: string;
   };
-  selfHosted: {
-    eyebrow: string;
-    title: string;
-    intro: string;
-    plans: OfferPlan[];
-  };
+  levels: OfferPlan[];
+  comparison: string;
   openSourceBanner: {
     title: string;
     body: string;
     linkLabel: string;
     linkHref: string;
-  };
-  cloud: {
-    eyebrow: string;
-    title: string;
-    intro: string;
-    plans: OfferPlan[];
-  };
-  howToChoose: {
-    title: string;
-    intro: string;
-    items: ChoiceEntry[];
   };
   services: {
     title: string;

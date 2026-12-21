@@ -9,6 +9,7 @@ const content: TrialContent = {
     lead: 'Tu espacio de trabajo estará listo en dos minutos. Empezarás con un conjunto de datos de ejemplo que puedes borrar o con un espacio vacío, listo para recibir tus datos.',
     benefits: [
       'Todas las funciones durante catorce días, sin tarjeta bancaria.',
+      'Un espacio en la nube compartida en Alemania, con copias de seguridad diarias cifradas en Francia.',
       'Tres recorridos guiados para descubrir Kadratis: presupuesto, mapa del SI, proyectos.',
       'Kad, el asistente, responde a tus preguntas sobre tus datos y puede ayudarte a importarlos.',
       'Una llamada de descubrimiento de treinta minutos, que puedes programar desde tu espacio de trabajo cuando quieras.',

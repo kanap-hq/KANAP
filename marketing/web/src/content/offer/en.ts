@@ -2,65 +2,126 @@ import type { OfferContent } from './types';
 
 const content: OfferContent = {
   meta: {
-    title: 'Offer',
-    description:
-      'Free and open source. Self-host without limits, add support when you need it, or choose Kadratis Cloud. Every feature on every plan, agents included. AGPL v3.',
+    title: 'Plans and pricing',
+    description: 'Compare free self-hosting, standard support and Enterprise support. Choose shared or dedicated Kadratis Cloud with no per-user or per-company fees.',
   },
-
   header: {
-    eyebrow: 'A simple, transparent offer',
-    title: 'Free and open source.\nSelf-host, or let us run it.',
-    lead: 'All features on every plan. No feature gates, no seat tax, no lock-in. Pay only for the operations and support you don\'t want to run yourself.',
+    eyebrow: 'Plans and pricing',
+    title: 'One platform, three levels of service',
+    lead: 'Every feature is included, with unlimited users and companies. Run Kadratis yourself or let us manage it for you.',
   },
 
-  /* -------------------- Self-hosted (primary) -------------------- */
-  selfHosted: {
-    eyebrow: 'Choose your path',
-    title: 'Three ways to use Kadratis',
-    intro:
-      'Start with the complete, self-hosted open source platform. Add support if you want it, when you go to production, or choose the hosted version if you would rather we run the operations.',
-    plans: [
-      {
-        name: 'Self-hosted',
-        badge: 'Open source',
-        target: 'Unlimited users · unlimited workspaces',
-        price: '€0',
-        period: '',
-        subPrice: 'Free forever',
-        features: [
-          'Full feature set, no caps',
-          'Kad and agents included, no AI feature gate',
-          'Bring your own LLM key for Kad and agents',
-          'Your data stays on your infrastructure',
-          'Deploy with Docker Compose in minutes',
-          'Open source under AGPL v3',
-          'Community support via GitHub issues',
-        ],
-        ctaLabel: 'Deploy from GitHub',
-        ctaHref: 'https://github.com/kanap-hq/kanap',
-        ctaVariant: 'primary',
+  levels: [
+    {
+      title: 'Run it yourself',
+      name: 'Self-hosted',
+      badge: 'Open source',
+      price: '€0',
+      subPrice: 'Free forever',
+      groups: [
+        {
+          features: [
+            'Full feature set, no caps',
+            'Unlimited users',
+            'Kad and agents included, no AI feature gate',
+            'Bring your own LLM key for Kad and agents',
+            'Your data stays on your infrastructure',
+            'Deploy with Docker Compose in minutes',
+            'Open source under AGPL v3',
+            'Community support via GitHub issues',
+          ],
+        },
+      ],
+      action: { label: 'Deploy from GitHub', href: 'https://github.com/kanap-hq/kanap' },
+    },
+    {
+      title: 'The Kadratis team supports you',
+      name: 'Standard support',
+      badge: 'Self-hosted or shared cloud',
+      price: '€2,490',
+      period: '/year excl. VAT',
+      subPrice: 'The same annual price for both options.',
+      groups: [
+        {
+          headline: 'Priority email support for production',
+          lines: [
+            'If an incident blocks production, the Kadratis team responds within one business day.',
+            'We support each version for 90 days.',
+          ],
+        },
+        {
+          features: [
+            'Online signup.',
+            'Over 20% off consulting days.',
+            { label: 'Shared cloud hosting in Germany with encrypted backups in France.', href: '/security#cloud' },
+            'Use your own key for unlimited Kad messages.',
+            'Your subscription helps fund the open source project.',
+          ],
+        },
+      ],
+      hosting: {
+        question: 'Who hosts Kadratis?',
+        selfHosted: {
+          title: 'You, on your servers',
+          description: 'We help you install and update Kadratis.',
+          subscribe: 'Subscribe to support',
+        },
+        cloud: {
+          title: 'We do, on shared Kadratis Cloud',
+          monthly: 'Also available at €249/month excl. VAT',
+          description: 'We host, update and back up Kadratis for you.',
+          messages: 'Includes 1,500 Kad messages per month.',
+          trial: 'Try Kadratis Cloud for free',
+        },
       },
-      {
-        name: 'Self-hosted support',
-        badge: 'On-prem with production support',
-        target: 'Unlimited users · unlimited workspaces',
-        price: '€2,490',
-        period: '/yr',
-        subPrice: 'Annual billing',
-        features: [
-          'Everything in Self-hosted',
-          'Priority email support',
-          'Installation and upgrade assistance',
-          'Direct line to the team for production issues',
-          'Over 20% off consulting days',
-          'Helps fund the open source project',
-        ],
-        ctaLabel: 'Subscribe',
-        ctaHref: '#support-invoice',
-        ctaVariant: 'primary',
+    },
+    {
+      title: 'The Kadratis team commits to service levels',
+      name: 'Enterprise support',
+      badge: 'On your servers or in a dedicated cloud',
+      price: '€12,490',
+      period: '/year excl. VAT',
+      subPrice: 'One price, personalized support',
+      groups: [
+        {
+          headline: 'A contract tailored to your organization',
+          lines: ['Service commitments'],
+          deadlines: [
+            { label: 'Work on blocking incidents starts within', time: '4 business hours' },
+            { label: 'Workaround target', time: '1 business day' },
+            { label: 'Fix target', time: '5 business days' },
+          ],
+        },
+        {
+          features: [
+            'Quarterly review of our support commitments, upcoming releases and your development priorities',
+            { label: 'Release notes written specifically for your installation', highlight: true },
+            'Coverage for production and user acceptance testing',
+            'Phone escalation and video diagnostics',
+            'Update at your own pace with one year of version support',
+            'Your subscription helps fund the open source project.',
+          ],
+        },
+      ],
+      hosting: {
+        question: 'Who hosts Kadratis?',
+        selfHosted: {
+          title: 'You, on your servers',
+          description: 'We tailor our service commitments to your installation.',
+        },
+        cloud: {
+          title: 'We host it on dedicated Kadratis Cloud',
+          description: 'Your own production instance is included at no extra charge, hosted in France by default.',
+          href: '/security#dedicated',
+          backups: 'Encrypted backups with a separate provider or on your own infrastructure.',
+          messages: '10,000 Kad messages per month included.',
+        },
       },
-    ],
-  },
+      action: { label: 'Contact us', href: '/contact' },
+      note: { label: 'Hosting on SecNumCloud-qualified infrastructure costs extra. Request a quote.', href: '/contact' },
+    },
+  ],
+  comparison: 'Standard support gives you priority access to the Kadratis team. With Enterprise support, we tailor our commitments to your organization and your update schedule.',
 
   openSourceBanner: {
     title: 'Truly open source, AGPL v3',
@@ -70,62 +131,13 @@ const content: OfferContent = {
     linkHref: 'https://www.gnu.org/licenses/agpl-3.0.html',
   },
 
-  /* -------------------- Cloud hosted (secondary) -------------------- */
-  cloud: {
-    eyebrow: 'Cloud hosted · if you\'d rather we run it',
-    title: 'Same platform, operated by us.',
-    intro:
-      'Kadratis Cloud is the same open source platform, operated by us: hosting, updates, backups and priority support. 14-day trial, no credit card, with a 30-minute discovery call if you wish.',
-    plans: [
-      {
-        name: 'Kadratis Cloud',
-        badge: 'Fully managed',
-        target: 'Unlimited users',
-        price: '€249',
-        period: '/mo',
-        subPrice: 'or €2,490/yr (2 months free)',
-        features: [
-          'Everything in Self-hosted',
-          'We host, update, and back up Kadratis for you',
-          'EU hosting for European teams',
-          '1,500 Kad messages/mo included, or bring your own key, unlimited',
-          'Priority email support',
-          'Over 20% off consulting days',
-          'Helps fund the open source project',
-        ],
-        ctaLabel: 'Start free trial',
-        ctaHref: '/trial/start',
-        ctaVariant: 'primary',
-      },
-    ],
-  },
-
-  howToChoose: {
-    title: 'How to choose',
-    intro: 'Choose based on who runs the operations. All plans include every product feature.',
-    items: [
-      {
-        title: 'Self-hosted · free',
-        body: 'You have IT capacity and want full control. Install it in your infrastructure and get every feature. Community support.',
-      },
-      {
-        title: 'Self-hosted · with support',
-        body: 'You need the self-hosted deployment model for sovereignty, compliance, or privacy, but want production support and a direct line for issues.',
-      },
-      {
-        title: 'Cloud hosted',
-        body: 'You want the fastest path to value without running infrastructure. Same product, operated by Kadratis.',
-      },
-    ],
-  },
-
   services: {
     title: 'Expertise and advice at your own pace',
     intro: 'Kadratis is built for self-service adoption. If you want to go faster, paid plans include priority support and a reduced consulting rate.',
     support: {
       title: 'Priority support',
       subtitle: 'Included with any paid plan',
-      body: 'Quality operational support, with no chatbot, no endless forms and no offshore call center.',
+      body: 'Your team works directly with ours in writing. Enterprise support adds phone escalation and video diagnostics.',
       items: [
         'Bugs, errors, outages, access issues',
         'On-prem installation troubleshooting',
@@ -136,13 +148,12 @@ const content: OfferContent = {
     consulting: {
       title: 'Consulting',
       subtitle: 'Paid · billed by the day',
-      body: 'Delivered by an experienced CIO who knows your challenges first-hand. Optional help to get more value from Kadratis: scheduled calls, deeper work, advisory, features built for you. Rate: €1,150 a day, €900 for customers with a support or hosting plan.',
+      body: 'Delivered by an experienced CIO who knows your challenges first-hand. Optional help to get more value from Kadratis: IT audits, CIO advisory, features built for you. The daily rate is €1,190 without a contract and €950 with a support or hosting contract.',
       items: [
         'Setup, configuration, onboarding, training',
-        'Workflow design and best practices',
+        'IT audit',
         'CIO advisory on your IT governance model',
         'Custom features developed to your needs',
-        'Anything that needs a scheduled call',
       ],
     },
   },
@@ -150,24 +161,23 @@ const content: OfferContent = {
   pilot: {
     title: 'Guided pilot',
     subtitle: '€2,900 fixed',
-    body: 'One engagement that launches your team on Kadratis: we set it up with you, bring your data in, train your people, and leave your first agent at work.',
+    body: 'We configure Kadratis with you, import your data, train your teams and guide them through their first steps with the platform.',
     items: [
       'Installation on your servers, or hosted setup',
-      'We help you import your first key data',
+      'Data import',
       'Team training and onboarding',
       'Kad and agents configured',
       'Integrations set up (Entra ID, Claude or ChatGPT, NetBox…)',
     ],
     ctaLabel: 'Contact us',
     ctaHref: '/contact',
-    note: 'We scope it together on a 30-minute call first.',
   },
 
   supportInvoice: {
     title: 'Request your invoice',
-    eyebrow: 'Self-hosted support',
+    eyebrow: 'Standard support on your servers',
     body:
-      'We will create your annual Self-Hosted Support invoice and send it to your billing email. Upon payment, you get access to professional support services.',
+      'We’ll send the annual invoice to your billing email address. Once we receive payment, your team gets standard support for your installation.',
     companyLabel: 'Company name',
     contactLabel: 'Contact name',
     billingEmailLabel: 'Billing email',

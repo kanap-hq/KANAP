@@ -9,6 +9,7 @@ const content: TrialContent = {
     lead: 'Votre espace de travail sera provisionné en deux minutes. Vous démarrerez avec un jeu de données d\'exemple effaçable ou avec un espace vide, prêt à accueillir vos données.',
     benefits: [
       'Toutes les fonctions pendant quatorze jours, sans carte bancaire.',
+      'Un espace sur le cloud mutualisé en Allemagne, avec sauvegardes quotidiennes chiffrées en France.',
       'Trois parcours guidés pour découvrir Kadratis : budget, cartographie, projets.',
       'Kad, l\'assistant, répond à vos questions sur vos données et peut vous aider à importer vos données.',
       'Un appel découverte de trente minutes, à planifier depuis votre espace quand vous le voulez.',

@@ -186,7 +186,7 @@ const content: HomeContent = {
 
   cta: {
     title: 'Gestione su departamento de TI en un sistema que le pertenece.',
-    body: 'Pruebe la versión alojada con datos de ejemplo, o despliegue Kadratis gratis en sus propios servidores. El mismo producto, sin funciones recortadas.',
+    body: 'Kadratis Cloud compartido incluye soporte estándar y copias cifradas en Francia. El soporte Enterprise incluye nube dedicada, en Francia por defecto. El autoalojamiento es gratuito.',
     primary: 'Probar con datos de ejemplo',
     secondary: 'Desplegar gratis',
   },

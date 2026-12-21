@@ -1,7 +1,7 @@
 ---
 /**
  * OfferPage — shared content for /offer in every locale.
- * Self-hosted is the primary / first-class citizen; cloud is second.
+ * Standard support covers both self-hosted and shared cloud deployments.
  */
 
 import BaseLayout from '../layouts/BaseLayout.astro';
@@ -21,7 +21,6 @@ import { isoCountryOptions } from '../content/iso-countries';
 const locale = getLocaleFromUrl(Astro.url);
 const content = getOfferContent(locale);
 const trial = getTrialContent(locale).start;
-const pricingPlans = [...content.selfHosted.plans, ...content.cloud.plans];
 // The invoice needs a real country: every ISO 3166-1 code, named in the page language.
 const supportCountryOptions = isoCountryOptions(locale);
 // EU member states (ISO 3166-1 alpha-2): a company there must give its VAT number.
@@ -47,30 +46,16 @@ function resolveHref(href: string): string {
   />
 
   {/* ---------- Pricing paths ---------- */}
-  <Section tone="default">
-    <header class="mk-offer-head">
-      <span class="mk-eyebrow">{content.selfHosted.eyebrow}</span>
-      <h2 class="mk-offer-head__title">{content.selfHosted.title}</h2>
-      <p class="mk-lead mk-offer-head__intro">{content.selfHosted.intro}</p>
-    </header>
-    <div class="mk-offer-grid mk-offer-grid--3">
-      {pricingPlans.map((plan) => (
-        <PricingCard
-          name={plan.name}
-          badge={plan.badge}
-          target={plan.target}
-          price={plan.price}
-          period={plan.period}
-          subPrice={plan.subPrice}
-          features={plan.features}
-          ctaLabel={plan.ctaLabel}
-          ctaHref={resolveHref(plan.ctaHref)}
-          ctaVariant={plan.ctaVariant}
-          note={plan.note}
-          featured={plan.featured}
-        />
+  <Section tone="default" compact class="mk-pricing">
+    <div class="mk-offer-grid">
+      {content.levels.map((level) => (
+        <div class="mk-level">
+          <h2>{level.title}</h2>
+          <PricingCard {...level} />
+        </div>
       ))}
     </div>
+    <p class="mk-comparison">{content.comparison}</p>
   </Section>
 
   {/* ---------- Open-source banner ---------- */}
@@ -84,22 +69,6 @@ function resolveHref(href: string): string {
           {content.openSourceBanner.linkLabel}
         </a>
       </p>
-    </div>
-  </Section>
-
-  {/* ---------- How to choose ---------- */}
-  <Section tone="sunken">
-    <div class="mk-choose">
-      <h2 class="mk-choose__title">{content.howToChoose.title}</h2>
-      <p class="mk-lead mk-choose__intro">{content.howToChoose.intro}</p>
-      <div class="mk-choose__grid">
-        {content.howToChoose.items.map((item) => (
-          <article class="mk-choose__item">
-            <h3>{item.title}</h3>
-            <p>{item.body}</p>
-          </article>
-        ))}
-      </div>
     </div>
   </Section>
 
@@ -136,7 +105,6 @@ function resolveHref(href: string): string {
             <a href={resolveHref(content.pilot.ctaHref)} class="mk-btn mk-btn--primary">
               {content.pilot.ctaLabel}
             </a>
-            <p class="mk-small">{content.pilot.note}</p>
           </div>
         </article>
       </div>
@@ -530,30 +498,54 @@ function resolveHref(href: string): string {
 </script>
 
 <style>
-  .mk-offer-head {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    max-width: 720px;
-    margin-bottom: 24px;
+  :global(.mk-s.mk-pricing) {
+    padding-top: 12px;
   }
 
-  .mk-offer-head__title {
-    margin: 0;
+  :global(.mk-pricing > .mk-container) {
+    max-width: 1440px;
   }
 
-  .mk-offer-head__intro {
-    max-width: 640px;
-  }
-
-  .mk-offer-grid {
+  .mk-offer-grid, .mk-level {
     display: grid;
-    gap: 20px;
-    align-items: stretch;
+    gap: 16px;
   }
 
-  .mk-offer-grid--3 {
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  .mk-level h2 {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 18px;
+    text-align: center;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .mk-level h2::before, .mk-level h2::after {
+    content: '';
+    height: 1px;
+    flex: 1;
+    background: var(--kanap-border-default);
+  }
+
+  @media (min-width: 1024px) {
+    .mk-offer-grid {
+      grid-template-columns: 0.84fr 1.08fr 1.08fr;
+    }
+
+    /* Align plan headers, benefits, both hosting options and final actions. */
+    .mk-level {
+      grid-row: span 8;
+      grid-template-rows: subgrid;
+    }
+  }
+
+  .mk-comparison {
+    text-align: center;
+    font-size: 16px;
+    color: var(--kanap-text-primary);
+    margin: 24px auto 0;
+    text-wrap: balance;
   }
 
   /* Open source banner */
@@ -588,42 +580,6 @@ function resolveHref(href: string): string {
     color: var(--kanap-teal);
   }
 
-  /* How to choose */
-  .mk-choose__title {
-    margin: 0 0 12px;
-  }
-
-  .mk-choose__intro {
-    margin-bottom: 40px;
-    max-width: 640px;
-  }
-
-  .mk-choose__grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 24px;
-  }
-
-  .mk-choose__item {
-    background: var(--kanap-bg-primary);
-    border: 1px solid var(--kanap-border-default);
-    border-radius: var(--kanap-radius-composer);
-    padding: 24px;
-  }
-
-  .mk-choose__item h3 {
-    font-size: 16px;
-    font-weight: 500;
-    margin: 0 0 8px;
-  }
-
-  .mk-choose__item p {
-    font-size: 14px;
-    line-height: 1.6;
-    color: var(--kanap-text-secondary);
-    margin: 0;
-  }
-
   /* Services */
   .mk-services__head {
     display: flex;
@@ -639,7 +595,7 @@ function resolveHref(href: string): string {
 
   .mk-services__grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
     gap: 20px;
   }
 
@@ -712,12 +668,6 @@ function resolveHref(href: string): string {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 8px;
-  }
-
-  .mk-services__cta p {
-    margin: 0;
-    color: var(--kanap-text-tertiary);
   }
 
   .mk-support-modal[hidden],

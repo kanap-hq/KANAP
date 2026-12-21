@@ -186,7 +186,7 @@ const content: HomeContent = {
 
   cta: {
     title: 'Pilotez votre DSI sur un système qui vous appartient.',
-    body: "Essayez la version hébergée avec des données d'exemple, ou déployez Kadratis gratuitement chez vous. Le produit est le même, sans fonction bridée.",
+    body: 'Kadratis Cloud mutualisé inclut le support standard et des sauvegardes chiffrées en France. Le support Entreprise inclut le cloud dédié, en France par défaut. L’auto-hébergement reste gratuit.',
     primary: "Essayer avec des données d'exemple",
     secondary: 'Déployer gratuitement',
   },

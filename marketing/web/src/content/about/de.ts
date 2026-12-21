@@ -40,7 +40,7 @@ const content: AboutContent = {
       title: 'Warum Open Source',
       paragraphs: [
         'Ein Governance-Werkzeug enthält das Sensibelste einer IT-Abteilung: ihre Kosten, ihre Verträge, ihre Lieferanten, die Schwachstellen ihrer Informationssysteme. Sie müssen es lesen, selbst betreiben und dürfen nie darin gefangen sein.',
-        'Deshalb steht Kadratis unter der Lizenz AGPL v3: Der Code ist öffentlich, Sie können ihn auf Ihren eigenen Servern installieren und anpassen, und Ihre Daten bleiben Ihre Daten. Wenn Sie den Betrieb Kadratis anvertrauen, läuft die Anwendung in Deutschland auf dedizierten Servern, Ihre Daten lassen sich als CSV exportieren, und der Wechsel zurück auf Ihre eigenen Server bleibt jederzeit möglich.',
+        'Der Quellcode von Kadratis ist unter der AGPL v3 öffentlich verfügbar. Sie können ihn ändern und auf Ihren Servern betreiben. Wenn Sie uns den Betrieb überlassen, wählen Sie zwischen der gemeinsamen Cloud in Deutschland und der dedizierten Cloud mit Frankreich als Standardstandort. Sie können Ihre Daten als CSV exportieren und jederzeit zu Ihren eigenen Servern zurückkehren.',
       ],
     },
     {

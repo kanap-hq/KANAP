@@ -137,16 +137,13 @@ const content: OnPremContent = {
   },
 
   support: {
-    title: 'Prioritäre Hilfe gewünscht?',
-    body:
-      'Der Self-Hosted-Support-Plan bringt prioritären E-Mail-Support, Installationshilfe und 20 % Rabatt auf Beratung, ohne das Betriebsmodell zu ändern.',
+    title: 'Welcher Support passt zu Ihrer Installation?',
+    body: 'Self-Hosting ist kostenlos. Sie können Support buchen und Ihre eigene Infrastruktur behalten.',
     bullets: [
-      'Prioritärer E-Mail-Support (echte Menschen, Best-Effort-Reaktion)',
-      'Hilfe bei Installation und Upgrades',
-      '20 % Rabatt auf alle Beratungsleistungen',
-      '2.490 €/Jahr, jährliche Abrechnung',
+      'Standardsupport für 2.490 € netto pro Jahr. Bevorzugter E-Mail-Support für den Produktivbetrieb, Antwort bei blockierenden Vorfällen innerhalb eines Arbeitstags und 90 Tage Support pro Version.',
+      'Enterprise-Support für 12.490 € netto pro Jahr. Wir betreuen Produktion und Abnahmeumgebung, beginnen bei blockierenden Vorfällen innerhalb von 4 Geschäftsstunden mit der Bearbeitung, unterstützen Versionen ein Jahr und verfassen individuelle Update-Hinweise für Ihre Installation.',
     ],
-    ctaLabel: 'Preise ansehen',
+    ctaLabel: 'Supportangebote vergleichen',
     ctaHref: '/offer',
   },
 

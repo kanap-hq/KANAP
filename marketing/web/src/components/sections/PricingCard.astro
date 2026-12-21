@@ -1,49 +1,20 @@
 ---
-/**
- * PricingCard — one tier in a pricing section.
- *
- * Matches the app card treatment. `featured` adds a teal accent border.
- * Price block supports a subprice (annual equivalent) and a note (trial).
- */
+import type { OfferPlan as Props } from '../../content/offer/types';
+import HostingOptions from './HostingOptions.astro';
+import { getLocaleFromUrl, localePath } from '../../i18n/ui';
 
-interface Props {
-  name: string;
-  badge?: string;
-  target?: string;
-  price: string;
-  period?: string;
-  subPrice?: string;
-  features: string[];
-  ctaLabel: string;
-  ctaHref: string;
-  ctaVariant?: 'primary' | 'ghost';
-  note?: string;
-  featured?: boolean;
+const locale = getLocaleFromUrl(Astro.url);
+const { name, badge, price, period, subPrice, groups, hosting, action, note } = Astro.props;
+
+function actionHref(href: string) {
+  return href.startsWith('/') ? localePath(locale, href) : href;
 }
-
-const {
-  name,
-  badge,
-  target,
-  price,
-  period = '/mo',
-  subPrice,
-  features,
-  ctaLabel,
-  ctaHref,
-  ctaVariant = 'ghost',
-  note,
-  featured = false,
-} = Astro.props;
-
-const opensSupportInvoice = ctaHref === '#support-invoice';
 ---
 
-<article class:list={['mk-price', { 'mk-price--featured': featured }]}>
+<article class="mk-price">
   <header class="mk-price__head">
-    {badge && <span class="mk-price__badge">{badge}</span>}
+    <span class="mk-price__badge">{badge}</span>
     <h3 class="mk-price__name">{name}</h3>
-    {target && <p class="mk-price__target">{target}</p>}
   </header>
 
   <div class="mk-price__priceblock">
@@ -51,43 +22,113 @@ const opensSupportInvoice = ctaHref === '#support-invoice';
       <span class="mk-price__value">{price}</span>
       {period && <span class="mk-price__period">{period}</span>}
     </div>
-    {subPrice && <div class="mk-price__sub">{subPrice}</div>}
+    <div class="mk-price__sub">{subPrice}</div>
   </div>
 
-  <a
-    href={ctaHref}
-    data-open-support-invoice={opensSupportInvoice ? 'true' : undefined}
-    class:list={['mk-btn', ctaVariant === 'primary' ? 'mk-btn--primary' : 'mk-btn--ghost', 'mk-price__cta']}
-  >
-    {ctaLabel}
-  </a>
-
-  {note && <p class="mk-price__note mk-small">{note}</p>}
-
-  <ul class="mk-price__features">
-    {features.map((f) => (
-      <li>
-        <svg class="mk-price__check" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 8.5l3 3 7-7" />
-        </svg>
-        <span>{f}</span>
-      </li>
-    ))}
-  </ul>
+  <div class="mk-price__details">
+    <div class="mk-price__benefits">
+      {groups.map((group) => 'headline' in group ? (
+        <div class="mk-price__support">
+          <strong>{group.headline}</strong>
+          {group.lines.map((line) => <p>{line}</p>)}
+          {group.deadlines && (
+            <dl>
+              {group.deadlines.map(({ label, time }) => (
+                <>
+                  <dt>{label}</dt>
+                  <dd>{time}</dd>
+                </>
+              ))}
+            </dl>
+          )}
+        </div>
+      ) : (
+        <ul class="mk-price__features">
+          {group.features.map((feature) => (
+            <li>
+              <svg class="mk-price__check" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 8.5l3 3 7-7" />
+              </svg>
+              {typeof feature === 'string' ? <span>{feature}</span> : 'href' in feature
+                ? <a href={localePath(locale, feature.href)}>{feature.label}</a>
+                : <strong>{feature.label}</strong>}
+            </li>
+          ))}
+        </ul>
+      ))}
+    </div>
+    {hosting && <HostingOptions {...hosting} />}
+    {action && (
+      <div class="mk-price__footer">
+        <a href={actionHref(action.href)} class="mk-btn mk-btn--primary mk-price__cta">
+          {action.label}
+        </a>
+        {note && <a class="mk-price__note" href={localePath(locale, note.href)}>{note.label}</a>}
+      </div>
+    )}
+  </div>
 </article>
 
 <style>
-  .mk-price {
+  .mk-price, .mk-price__head, .mk-price__details, .mk-price__benefits, .mk-price__footer {
     display: flex;
     flex-direction: column;
-    gap: 18px;
-    padding: 28px 24px;
+    gap: 16px;
+  }
+
+  .mk-price {
+    min-width: 0;
+    padding: 20px;
+    overflow-wrap: anywhere;
     background: var(--kanap-bg-primary);
     border: 1px solid var(--kanap-border-default);
     border-radius: var(--kanap-radius-composer);
-    transition:
-      box-shadow var(--mk-duration) var(--mk-ease),
-      border-color var(--mk-duration) var(--mk-ease);
+    transition: box-shadow var(--mk-duration) var(--mk-ease);
+  }
+
+  .mk-price__head {
+    gap: 8px;
+  }
+
+  @media (min-width: 1024px) {
+    .mk-price {
+      display: grid;
+      align-self: start;
+      grid-row: span 7;
+      grid-template-rows: subgrid;
+      align-items: start;
+    }
+    .mk-price__details {
+      display: grid;
+      grid-row: span 4;
+      grid-template-rows: subgrid;
+      align-items: start;
+    }
+    .mk-price__benefits {
+      align-self: stretch;
+    }
+    .mk-price__features {
+      flex: 1;
+      justify-content: space-around;
+    }
+    .mk-price__head {
+      display: grid;
+      grid-row: span 2;
+      grid-template-rows: subgrid;
+      align-items: start;
+    }
+  }
+
+  @media (700px <= width < 1024px) {
+    .mk-price {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      grid-template-rows: auto 1fr;
+      column-gap: 28px;
+    }
+    .mk-price__details {
+      grid-area: 1 / 2 / 3 / 3;
+    }
   }
 
   .mk-price:hover {
@@ -98,34 +139,18 @@ const opensSupportInvoice = ctaHref === '#support-invoice';
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
   }
 
-  .mk-price--featured {
-    border-color: var(--kanap-teal);
-    box-shadow: 0 0 0 1px var(--kanap-teal) inset;
-  }
-
-  .mk-price__head {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
   .mk-price__badge {
     display: inline-block;
-    width: max-content;
+    width: fit-content;
+    max-width: 100%;
     font-size: 11px;
     font-weight: 500;
     letter-spacing: 0.01em;
-    color: var(--kanap-text-tertiary);
+    color: var(--kanap-text-secondary);
     background: var(--kanap-pill-bg);
     border: 1px solid var(--kanap-pill-border);
     padding: 3px 8px;
     border-radius: var(--kanap-radius-pill);
-  }
-
-  .mk-price--featured .mk-price__badge {
-    color: var(--kanap-teal);
-    background: var(--kanap-nav-chip-bg);
-    border-color: var(--kanap-nav-chip-border);
   }
 
   .mk-price__name {
@@ -133,12 +158,6 @@ const opensSupportInvoice = ctaHref === '#support-invoice';
     font-weight: 500;
     margin: 0;
     color: var(--kanap-text-primary);
-  }
-
-  .mk-price__target {
-    font-size: 13px;
-    color: var(--kanap-text-secondary);
-    margin: 0;
   }
 
   .mk-price__priceblock {
@@ -149,12 +168,13 @@ const opensSupportInvoice = ctaHref === '#support-invoice';
 
   .mk-price__main {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     gap: 4px;
   }
 
   .mk-price__value {
-    font-size: 34px;
+    font-size: clamp(29px, 2.45vw, 34px);
     font-weight: 500;
     line-height: 1.1;
     letter-spacing: -0.02em;
@@ -168,25 +188,81 @@ const opensSupportInvoice = ctaHref === '#support-invoice';
 
   .mk-price__sub {
     font-size: 13px;
-    color: var(--kanap-text-tertiary);
+    color: var(--kanap-text-secondary);
   }
 
   .mk-price__cta {
     width: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .mk-price__support {
+    container-type: inline-size;
+    padding: 12px 14px;
+    background: var(--kanap-nav-chip-bg);
+    border-radius: var(--kanap-radius-submit);
+    font-size: 14px;
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+
+  .mk-price__support p {
+    margin-top: 5px;
+  }
+
+  .mk-price__support dl {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    align-items: baseline;
+    gap: 5px 12px;
+    margin: 8px 0 0;
+    font-size: 13px;
+  }
+
+  .mk-price__support dd {
+    margin: 0;
+    text-align: right;
+    font-weight: 500;
+  }
+
+  @container (max-width: 250px) {
+    .mk-price__support dl {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+
+    .mk-price__support dt:not(:first-child) {
+      margin-top: 6px;
+    }
+
+    .mk-price__support dd {
+      text-align: left;
+      color: var(--kanap-teal);
+    }
+  }
+
+  .mk-price__features a {
+    color: inherit;
+  }
+
+  .mk-price__features a:hover, .mk-price__features a:focus-visible {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   .mk-price__note {
-    color: var(--kanap-text-tertiary);
+    font-size: 13px;
+    line-height: 1.5;
   }
 
   .mk-price__features {
     margin: 0;
-    padding: 14px 0 0;
+    padding: 0;
     list-style: none;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    border-top: 1px solid var(--kanap-border-soft);
+    gap: 9px;
   }
 
   .mk-price__features li {
@@ -195,7 +271,13 @@ const opensSupportInvoice = ctaHref === '#support-invoice';
     gap: 10px;
     font-size: 13px;
     line-height: 1.5;
+    text-wrap: pretty;
     color: var(--kanap-text-secondary);
+  }
+
+  .mk-price strong {
+    color: var(--kanap-text-primary);
+    font-weight: 500;
   }
 
   .mk-price__check {

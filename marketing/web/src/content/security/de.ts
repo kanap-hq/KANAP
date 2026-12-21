@@ -2,20 +2,54 @@ import type { SecurityContent } from './types';
 
 const content: SecurityContent = {
   meta: {
-    title: 'Sicherheit',
-    description:
-      'Wie Kadratis Ihre Daten schützt: Row-Level Security, gehashte Passwörter, verschlüsselte Secrets, RBAC, ein Sicherheits-Audit-Log, Agenten-Governance, SSO, ein transparenter Build und Open Source. Self-Hosting oder Cloud.',
+    title: 'Sicherheit und Vertrauen',
+    description: 'Wo Ihre Daten liegen, wie wir die gemeinsame Kadratis Cloud überwachen und sichern und welche Möglichkeiten die dedizierte Cloud und Self-Hosting bieten.',
   },
   header: {
-    eyebrow: 'Sicherheit',
-    title: 'Sicherheit, die Ihre Daten respektiert.',
-    lead:
-      'Governance-taugliche Kontrollen vom ersten Tag an. Dieselbe Plattform läuft in unserer Cloud und auf Ihren eigenen Servern, mit derselben Isolation, Zugriffskontrolle, Auditierbarkeit und Governance darüber, was Agenten tun dürfen.',
+    eyebrow: 'Sicherheit und Vertrauen',
+    title: 'Wo liegen Ihre Daten?',
+    lead: 'Wir betreiben die Kadratis Cloud für Sie. Das Angebot bestimmt, wo die Produktion läuft und wo die Sicherungen liegen. Beim Self-Hosting entscheiden Sie über beides.',
+  },
+  hosting: {
+    production: 'Produktion',
+    backups: 'Sicherungen',
+    shared: {
+      title: 'Gemeinsame Kadratis Cloud',
+      support: 'Standardsupport',
+      production: 'Hetzner in Nürnberg, Deutschland. Die Arbeitsbereiche nutzen dieselbe Infrastruktur. Die Datenbank trennt ihre Daten voneinander.',
+      backups: 'Jede Nacht übertragen wir eine verschlüsselte Kopie an OVHcloud in Paris, Frankreich.',
+    },
+    dedicated: {
+      title: 'Dedizierte Kadratis Cloud',
+      support: 'Enterprise-Support',
+      production: 'Eine Produktionsinstanz nur für Ihr Unternehmen, standardmäßig in Frankreich. Sie ist ohne Aufpreis enthalten.',
+      backups: 'Wir übertragen Ihre verschlüsselten Sicherungen wahlweise in Ihren eigenen S3-kompatiblen Speicher oder zu Hetzner in Deutschland.',
+    },
+    compare: 'Angebote vergleichen',
+    contact: 'Beim Enterprise-Support ist Hosting auf SecNumCloud-qualifizierter Infrastruktur gegen Aufpreis möglich. Fordern Sie ein Angebot an.',
+    operations: 'So schützen wir die gemeinsame Kadratis Cloud',
+    practices: [
+      {
+        title: 'Tägliche Sicherungen',
+        body: 'Wir verschlüsseln Datenbank, Anhänge und Konfiguration vor der Übertragung an OVHcloud. Jede Kopie ist 30 Tage lang vor Löschung geschützt. Hetzner bewahrt zudem die letzten sieben täglichen Serversicherungen auf.',
+      },
+      {
+        title: 'Letzter Wiederherstellungstest am 15. November 2026',
+        body: 'Bei einer Übung haben wir Kadratis aus der nächtlichen Sicherung auf einem neuen Server beim zweiten Anbieter wiederhergestellt. Wir haben die Funktion der Anwendung und die Vollständigkeit der Anhänge überprüft.',
+      },
+      {
+        title: 'Externe Überwachung',
+        body: 'Ein unabhängiger Dienst prüft alle zwei Minuten, ob die Anwendung antwortet und die Datenbank erreicht. Wir erhalten auch eine Warnung, wenn eine erwartete Sicherung ausbleibt.',
+      },
+      {
+        title: 'Updates und Netzwerkschutz',
+        body: 'Das Betriebssystem installiert Sicherheitsupdates automatisch. Wir testen neue Kadratis-Versionen vor dem Produktiveinsatz. Cloudflare schützt den Datenverkehr zur Anwendung und übernimmt die TLS-Terminierung.',
+      },
+    ],
   },
   overview: {
     title: 'Prinzipien',
-    intro:
-      'Kadratis ist für IT-Abteilungen konzipiert, die mit sensiblen Daten arbeiten. Wir behandeln Ihre Daten so, wie wir es uns von unseren IT-Anbietern wünschen, transparent, isoliert und bei Bedarf greifbar.',
+    intro: 'Der Quellcode ist öffentlich. Sie können bei jeder Betriebsform die Zugriffskontrollen prüfen und Ihre Daten exportieren.',
     pillars: [
       {
         title: 'Transparent by default',
@@ -49,7 +83,7 @@ const content: SecurityContent = {
     body:
       'Standardpraktiken, konsequent angewandt. Starkes Passwort-Hashing, verschlüsselte Secrets, gehashte Tokens und HTTPS bei jeder Cloud-Verbindung.',
     bullets: [
-      'Cloud: HTTPS für jede Verbindung zwischen Nutzern und Plattform, mit Weiterleitung von HTTP auf HTTPS und Cloudflare, das TLS vor unseren Servern beendet. Self-Hosting: Sie beenden TLS mit Ihren eigenen Zertifikaten',
+      'Verbindungen zur Kadratis Cloud nutzen HTTPS. Beim Self-Hosting richten Sie TLS mit eigenen Zertifikaten ein',
       'Argon2id-Passwort-Hashing (64 MiB Speicherkosten) mit Salts pro Nutzer',
       'Secrets über Environment, nicht im Code',
       'Ihre eigenen KI-Provider-Schlüssel und Integrationszugangsdaten (GLPI, Netbox) im Ruhezustand mit AES-256-GCM verschlüsselt',
@@ -116,17 +150,15 @@ const content: SecurityContent = {
     ],
   },
   deployment: {
-    title: 'Deployment & Betrieb',
-    body:
-      'Cloud-Deployments laufen auf Linux-Hosts in Deutschland, innerhalb der Europäischen Union, mit Cloudflare davor. Self-Hosted-Deployments laufen dort, wo Sie wollen. Beide haben dasselbe Sicherheitsmodell.',
+    title: 'Self-Hosting',
+    body: 'Sie wählen und betreiben Ihre Infrastruktur selbst. Sowohl Standardsupport als auch Enterprise-Support sind vor Ort verfügbar.',
     bullets: [
-      'Cloud-Hosting bei der Hetzner Online GmbH in Nürnberg, Deutschland (EU), mit Cloudflare davor für CDN, TLS-Terminierung und Schutz',
-      'Self-Hosting: Der vollständige Quellcode ist öffentlich, und Sie bauen und betreiben ihn selbst mit Docker Compose',
-      'Self-Hosting: keine zwingenden ausgehenden Aufrufe für Kernfunktionen, Kadratis kann also ohne Internetzugang laufen',
-      'Self-Hosting: Sie entscheiden, wo es läuft und wie es gesichert wird',
-      'Self-Hosting: KI-Funktionen nutzen nur den Modellanbieter, den Ihr Administrator konfiguriert',
-      'Self-Hosting: Beim Start warnt Kadratis, wenn das Signatur-Secret kurz ist oder das Passwort des ersten Administrators noch ein Beispielwert oder zu kurz ist',
-      'Self-Hosting: Der Zustand der API- und Web-Container erscheint in der Ausgabe von docker ps, und Docker-Logs sind auf etwa 50 MB pro Container begrenzt',
+      'Der vollständige Quellcode ist öffentlich, und Sie bauen und betreiben ihn selbst mit Docker Compose',
+      'Keine zwingenden ausgehenden Aufrufe für Kernfunktionen, Kadratis kann also ohne Internetzugang laufen',
+      'Sie entscheiden, wo es läuft und wie es gesichert wird',
+      'KI-Funktionen nutzen nur den Modellanbieter, den Ihr Administrator konfiguriert',
+      'Beim Start warnt Kadratis, wenn das Signatur-Secret kurz ist oder das Passwort des ersten Administrators noch ein Beispielwert oder zu kurz ist',
+      'Der Zustand der API- und Web-Container erscheint in der Ausgabe von docker ps, und Docker-Logs sind auf etwa 50 MB pro Container begrenzt',
     ],
   },
   disclosure: {

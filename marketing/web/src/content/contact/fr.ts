@@ -3,13 +3,12 @@ import type { ContactContent } from './types';
 const content: ContactContent = {
   meta: {
     title: 'Contact',
-    description:
-      'Écrivez-nous. Démos produit, questions de déploiement, coordination achats, partenariats. Nous répondons sous un jour ouvré.',
+    description: 'Contactez Kadratis pour une démo, le support Entreprise, le cloud dédié ou une question de déploiement. Réponse sous un jour ouvré.',
   },
   header: {
     eyebrow: 'Contact',
     title: 'On a hâte de vous lire.',
-    lead: 'Démo, question de déploiement, achats, partenariat, quelle que soit la raison, nous lisons chaque message.',
+    lead: 'Pour une démo, une question sur le déploiement ou un contrat de support Entreprise, parlez-nous de votre projet.',
   },
   responsePromise: 'Réponse sous un jour ouvré',
   highlightsLabel: 'Ce sur quoi nous pouvons aider',
@@ -18,7 +17,7 @@ const content: ContactContent = {
     "Demandes de connecteurs et d'agents (dites-nous sur quel système vous voulez qu'un agent travaille)",
     'Coordination achats et facturation',
     'Installation et mises à niveau en auto-hébergement',
-    'Partenariats et intégrations',
+    'Support Entreprise et cloud dédié',
   ],
   form: {
     nameLabel: 'Nom complet',
