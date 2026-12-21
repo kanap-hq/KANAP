@@ -527,9 +527,17 @@ The editor, company coverage, assistant and file exports ignore its value.
 
 Flow links to active rules by their assigned output, including direct routes
 and constants. A rule with several source or target fields has a single link.
-Instances edits the shared defaults of a transfer independently of its route.
-A job on the middleware can have its own status and trigger. The rule and its
-field paths belong to Data mapping.
+Opening a relay stays on the diagram. A separate link opens Data mapping.
+A relay in Instances follows only the selected output binding and its upstream
+bindings. A missing input is named separately from a deployment mismatch.
+
+Migration `1856700000000` adds nullable `trigger_type` and `integration_pattern`
+to `interface_bindings`. The two catalog choices were previously available
+only on the leg or its shared definition. Existing rows keep those defaults
+until edited. Each binding overrides them independently, even when reusing a
+job. Job and format already use `env_job_name` and `produced_format` on the
+private binding or explicitly shared configuration. The extended interface
+file uses its existing trigger and pattern columns on usage rows.
 
 The migration takes exclusive locks and initializes simple routes in one transaction.
 It reports counts per tenant. A single valid historical extract and load establish a

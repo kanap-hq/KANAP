@@ -143,6 +143,18 @@ async function orders(runner: QueryRunner) {
   const uncertain = await readFlow(manager, actor, interface_id);
   assert.deepEqual(uncertain.deliveries[0].input_leg_ids, [input.id]);
   assert.equal(uncertain.rules.filter(r => r.output_leg_id === output).length, 40);
+  const added = uncertain.legs.find(l => l.flow_label === 'Other')!;
+  const fromInput = { ...extra, leg_id: added.id, output_ids: [output] };
+  await assert.rejects(editFlow(manager, actor, { ...fromInput, output_ids: [input.id] }, settings), { status: 400 });
+  await assert.rejects(editFlow(manager, actor, { ...fromInput, leg_id: input.id, source_application_id: source, output_ids: [] }, settings), { status: 400 });
+  const save = async (edit: FlowEdit) => editFlow(manager, actor, edit, settings, (await editFlow(manager, actor, edit, settings)).fingerprint);
+  await save(fromInput);
+  const connected = await readFlow(manager, actor, interface_id);
+  assert.deepEqual(connected.deliveries[0].input_leg_ids, [input.id, added.id].sort());
+  await save({ ...fromInput, output_ids: [] });
+  assert.deepEqual((await readFlow(manager, actor, interface_id)).contributions, uncertain.contributions);
+  await save({ ...extra, output_ids: [output], flow_label: 'New' });
+  assert.equal((await readFlow(manager, actor, interface_id)).deliveries[0].input_leg_ids.length, 2);
   await assert.rejects(editFlow(manager, actor, extra, settings), { status: 400 });
 }
 

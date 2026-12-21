@@ -939,7 +939,7 @@ const TECHNICAL = ['status', 'produced_format', 'result_name', 'job_runner_insta
 /** The reads written one table at a time, as their SQL read them joined before (main 301a854fe). */
 const BEFORE = {
   bindingRows: `SELECT b.id, b.interface_id, b.interface_instance_id, b.interface_leg_id, b.environment,
-            b.shared_config_id, b.shared_leg_id, b.created_at, b.updated_at,
+            b.shared_config_id, b.shared_leg_id, b.created_at, b.updated_at, b.trigger_type, b.integration_pattern,
             b.source_instance_id, b.target_instance_id,
             ${TECHNICAL.map((field) => `${effectiveBindingValue(field as any)} AS ${field}`).join(', ')},
             p.name AS interface_instance_name, p.lifecycle AS interface_instance_lifecycle,

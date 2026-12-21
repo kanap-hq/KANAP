@@ -34,7 +34,7 @@ export const flowEdit = z.strictObject({
   leg_type: z.enum(['extract', 'load', 'direct', 'transform']),
   flow_label: optional, source_application_id: id.nullable(), target_application_id: id.nullable(),
   from_relay_id: id.nullable(), to_relay_id: id.nullable(),
-  input_ids: z.array(id),
+  input_ids: z.array(id), output_ids: z.array(id).optional(),
   ...specification.shape,
   // A new local transformation belongs to the selected output.
   output_id: id.optional(),

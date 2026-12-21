@@ -1068,6 +1068,7 @@
       "env_notes": null,
       "environment": null,
       "id": null,
+      "integration_pattern": null,
       "integration_tool_application_id": "application",
       "interface_id": "interface",
       "interface_instance_id": null,
@@ -1087,6 +1088,7 @@
       "target_instance_id": null,
       "tenant_id": null,
       "trigger_details": null,
+      "trigger_type": null,
       "updated_at": null,
       "upstream_sources": null
     },
@@ -5369,6 +5371,38 @@
       "id": {
         "kind": "id"
       },
+      "integration_pattern": {
+        "kind": "code",
+        "values": [
+          "db_link_view",
+          "etl_batch",
+          "file_transfer_batch",
+          "manual_import_export",
+          "message_queue",
+          "other",
+          "pub_sub_topic",
+          "rest_api_async",
+          "rest_api_sync",
+          "scheduled_job",
+          "soap_webservice",
+          "webhook"
+        ],
+        "catalog": "interfacePatterns",
+        "labels": {
+          "db_link_view": "DB link / direct DB read",
+          "etl_batch": "ETL batch job",
+          "file_transfer_batch": "File transfer (batch)",
+          "manual_import_export": "Manual import / export",
+          "message_queue": "Message queue (point-to-point)",
+          "other": "Other",
+          "pub_sub_topic": "Pub/Sub (topic)",
+          "rest_api_async": "REST API (async / callback)",
+          "rest_api_sync": "REST API (sync)",
+          "scheduled_job": "Scheduled script / job",
+          "soap_webservice": "SOAP web service",
+          "webhook": "Webhook"
+        }
+      },
       "integration_tool_application_id": {
         "kind": "reference",
         "family": "application"
@@ -5469,6 +5503,22 @@
       },
       "trigger_details": {
         "kind": "text"
+      },
+      "trigger_type": {
+        "kind": "code",
+        "values": [
+          "event_based",
+          "on_demand",
+          "real_time",
+          "scheduled"
+        ],
+        "catalog": "interfaceTriggerTypes",
+        "labels": {
+          "event_based": "Event-based",
+          "on_demand": "On-demand",
+          "real_time": "Real-time",
+          "scheduled": "Scheduled"
+        }
       },
       "updated_at": {
         "kind": "date"

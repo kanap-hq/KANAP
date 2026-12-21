@@ -264,7 +264,8 @@ export async function readInterfaceTable(mg: EntityManager, reader: InterfaceUsa
       interface: referenceOf(usage.interface_id), instance: usage.interface_instance_id, environment: usage.environment,
       leg_type: usage.leg_type, configuration: usage.shared_config_id,
       source_environment: usage.source_environment, target_environment: usage.target_environment, ...ends(usage),
-      ...(usage.shared_config_id ? {} : technical(usage)), ...(extended && { ref: usage.id, status: usage.status }),
+      ...(usage.shared_config_id ? {} : technical(usage)), ...(extended && { ref: usage.id, status: usage.status,
+        trigger_type: usage.trigger_type, integration_pattern: usage.integration_pattern }),
     }, { leg: usage.interface_leg_id, ...deploymentsOf(usage), ...(!usage.shared_config_id && output(usage)) })),
   ];
 

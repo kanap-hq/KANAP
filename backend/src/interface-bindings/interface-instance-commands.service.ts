@@ -49,7 +49,9 @@ import {
 
 const LEGACY_VALUES = ['status', 'source_endpoint', 'target_endpoint', 'trigger_details', 'env_job_name',
   'authentication_mode', 'monitoring_url', 'env_notes', 'integration_tool_application_id'] as const;
-const VALUES = [...LEGACY_VALUES, ...treatmentFields] as const;
+// The trigger and pattern belong to this usage, even when it uses a shared job.
+const LOCAL_SETTINGS = ['trigger_type', 'integration_pattern'] as const;
+const VALUES = [...LEGACY_VALUES, ...treatmentFields, ...LOCAL_SETTINGS] as const;
 const ENDS = ['source_instance_id', 'target_instance_id'] as const;
 
 export type InterfaceBindingValues = Partial<Record<typeof VALUES[number], string | null>>;
@@ -187,7 +189,7 @@ export function normalizeInterfaceInstanceCommand(raw: unknown, localStatuses = 
   if (typeof operation !== 'string' || !Object.hasOwn(SHAPES, operation)) throw invalid('operation');
   if (treatments && ['create_instance', 'create_binding', 'update_binding'].includes(operation)) {
     const replace = operation === 'update_binding';
-    const extra = ['source_binding_id', ...treatmentFields];
+    const extra = ['source_binding_id', ...treatmentFields, ...LOCAL_SETTINGS];
     const shape = SHAPES[operation as InterfaceInstanceCommand['operation']];
     const rowShape: Shape = [BINDING_SHAPE[0], [...BINDING_SHAPE[1], ...extra]];
     const out = normalizeObject(raw, operation === 'create_instance' ? shape :
@@ -202,7 +204,7 @@ export function normalizeInterfaceInstanceCommand(raw: unknown, localStatuses = 
     return { operation, ...out } as InterfaceInstanceCommand;
   }
   const items: Shape = operation !== 'update_bindings' ? BINDING_SHAPE
-    : treatments ? [EDIT_SHAPE[0], [...EDIT_SHAPE[1], ...treatmentFields]] : EDIT_SHAPE;
+    : treatments ? [EDIT_SHAPE[0], [...EDIT_SHAPE[1], ...treatmentFields, ...LOCAL_SETTINGS]] : EDIT_SHAPE;
   const out = normalizeObject(raw, SHAPES[operation as InterfaceInstanceCommand['operation']], '', items, localStatuses);
   return { operation, ...(operation === 'create_binding' ? sharedOrPrivate(out, '', localStatuses) : out) } as InterfaceInstanceCommand;
 }
@@ -298,6 +300,12 @@ function bindingValue(key: typeof VALUES[number], input: InterfaceBindingValues,
     if (held && !normalizeBindingText(value)) return status;
     return normalizeBindingStatus(value, settings, 'proposed', status);
   }
+  if ((key === 'trigger_type' || key === 'integration_pattern') && value != null) {
+    const list = key === 'trigger_type' ? 'interfaceTriggerTypes' : 'interfacePatterns';
+    return resolveOfferedCatalogCode(value, settings[list], {
+      what: key === 'trigger_type' ? 'trigger type' : 'integration pattern', list, held: held?.[key] as string | null,
+    });
+  }
   if (key === 'produced_format' && value !== undefined) {
     return resolveOfferedCatalogCode(value, settings.interfaceFormats, {
       what: 'data format', list: 'interfaceFormats', held: held?.produced_format as string | null,
@@ -334,8 +342,8 @@ function planCommand(command: InterfaceInstanceCommand, interfaceId: string, sta
   /** Edits of stored bindings, all applied before the path is checked; a moved one is checked for rule I3, an unchanged one writes nothing. */
   const edited = (instance: InstanceRow, steps: Step[], edits: Array<[BindingRow, InterfaceBindingEdit]>): Plan => {
     const updated = edits.map(([row, input]) => {
-      if (row.shared_config_id && (!localStatuses || !input.status?.trim()
-        || [...ENDS, ...VALUES].some((field) => field !== 'status' && input[field] !== undefined))) {
+      if (row.shared_config_id && (!localStatuses || (!input.status?.trim() && !LOCAL_SETTINGS.some(k => input[k] !== undefined))
+        || [...ENDS, ...LEGACY_VALUES, ...treatmentFields].some((field) => field !== 'status' && input[field] !== undefined))) {
         throw interfaceBadRequest('INTERFACE_BINDING_SHARED', 'This binding uses a shared configuration. Change the configuration instead.');
       }
       const after: BindingRow = { ...row, ...bindingValues(input, settings, row),

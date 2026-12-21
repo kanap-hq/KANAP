@@ -54,6 +54,12 @@ export class InterfaceBinding {
   target_endpoint!: string | null;
 
   @Column('text', { nullable: true })
+  trigger_type?: string | null;
+
+  @Column('text', { nullable: true })
+  integration_pattern?: string | null;
+
+  @Column('text', { nullable: true })
   trigger_details!: string | null;
 
   @Column('text', { nullable: true })

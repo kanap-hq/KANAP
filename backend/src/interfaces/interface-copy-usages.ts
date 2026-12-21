@@ -93,6 +93,7 @@ export async function copyUsages(
       const copy = repo.create({
         id: randomUUID(), tenant_id: tenant, interface_id: target, interface_leg_id: requiredId(mapped,b.interface_leg_id),
         interface_instance_id: requiredId(parents,b.interface_instance_id), environment: b.environment, status: b.status, ...ends,
+        trigger_type: b.trigger_type, integration_pattern: b.integration_pattern,
       });
       if (b.shared_config_id) {
         const old = originals.get(b.shared_config_id);

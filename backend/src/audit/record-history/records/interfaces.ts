@@ -217,6 +217,8 @@ const INTERFACE_BINDING_FIELDS: HistoryFields = {
   status: shown(),
   source_endpoint: shown(),
   target_endpoint: shown(),
+  trigger_type: shown(),
+  integration_pattern: shown(),
   trigger_details: shown(),
   env_job_name: shown(),
   config_leg_type: hidden('role checked against the local leg'),

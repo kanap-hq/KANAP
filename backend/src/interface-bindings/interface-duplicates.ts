@@ -16,7 +16,7 @@ type Parent = { id: string; interface_id: string; environment: string; company_i
 type Usage = Record<string, unknown> & {
   id: string; interface_instance_id: string; interface_leg_id: string; source_instance_id: string; target_instance_id: string;
 };
-type Leg = { id: string; job_name: string | null; data_format: string | null };
+type Leg = { id: string; trigger_type?: string | null; integration_pattern?: string | null; job_name: string | null; data_format: string | null };
 type Link = { id: string; interface_binding_id: string | null; shared_config_id: string | null; connection_id: string };
 type State = { parents: Parent[]; usages: Usage[]; legs: Leg[]; links: Link[]; choices: BindingSource[] };
 const otherFields = ['source_endpoint', 'target_endpoint', 'trigger_details',
@@ -32,10 +32,11 @@ export async function readDuplicateState(mg: EntityManager, tenant: string, ids:
              WHERE x.tenant_id = p.tenant_id AND x.interface_id = p.interface_id AND x.interface_instance_id = p.id
              ORDER BY x.interface_leg_id) AS excluded_leg_ids
     FROM interface_instances p WHERE p.tenant_id = $1 AND p.interface_id = ANY($2::uuid[]) ORDER BY p.id`);
-  const legs = await read<Leg>(`SELECT l.id, ${effectiveLegValue('job_name')} AS job_name, ${effectiveLegValue('data_format')} AS data_format
+  const legs = await read<Leg>(`SELECT l.id, ${effectiveLegValue('trigger_type')} AS trigger_type,
+      ${effectiveLegValue('integration_pattern')} AS integration_pattern, ${effectiveLegValue('job_name')} AS job_name, ${effectiveLegValue('data_format')} AS data_format
     FROM interface_legs l ${sharedLegJoin} WHERE l.tenant_id = $1 AND l.interface_id = ANY($2::uuid[]) ORDER BY l.id`);
   const usages = await read<Usage>(`SELECT b.id, b.interface_instance_id, b.interface_leg_id, b.source_instance_id, b.target_instance_id,
-      b.shared_config_id, ${fields.map((f) => effectiveBindingValue(f) + ' AS ' + f).join(', ')}
+      b.shared_config_id, b.trigger_type, b.integration_pattern, ${fields.map((f) => effectiveBindingValue(f) + ' AS ' + f).join(', ')}
     FROM interface_bindings b ${sharedConfigJoin} WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[]) ORDER BY b.id`);
   const links = await mg.query<Link[]>(`SELECT id, interface_binding_id, shared_config_id, connection_id FROM interface_connection_links
     WHERE tenant_id = $1 AND (interface_binding_id = ANY($2::uuid[]) OR shared_config_id = ANY($3::uuid[])) ORDER BY id`,
@@ -65,6 +66,7 @@ function identities(state: State, previous?: State | null) {
       return {
         id: b.id, key: [b.interface_leg_id, b.source_instance_id, b.target_instance_id].join('/'),
         omitted, values: [value(output.effective_job_name), value(output.data_format), value(b.result_name),
+          value(b.trigger_type ?? leg?.trigger_type), value(b.integration_pattern ?? leg?.integration_pattern),
           b.job_runner_instance_id ? 'deployment:' + b.job_runner_instance_id : value(b.job_runner_label) && 'other:' + value(b.job_runner_label),
           ...otherFields.map((f) => value(b[f])), connections.map((c) => c.connection_id).sort().join(',')],
         // An explicitly selected sole candidate has the same effect as the automatic choice.

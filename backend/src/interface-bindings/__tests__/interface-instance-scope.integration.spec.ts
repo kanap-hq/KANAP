@@ -14,6 +14,7 @@ import { editorFixture } from '../../interfaces/__tests__/interface-editor.fixtu
 import { services } from '../../interfaces/__tests__/interface-instance.fixtures';
 import { reference } from '../../interfaces/__tests__/interface-usage-reference';
 import { readInterfaceExchanges } from '../../interfaces/interface-exchange-read';
+import { InterfaceBindingSettings1856700000000 } from '../../migrations/1856700000000-interface-binding-settings';
 import { InterfaceInstanceExclusions1856680000000 } from '../../migrations/1856680000000-interface-instance-exclusions';
 import { reject, setTenant } from '../../migrations/__tests__/interface-instances.fixtures';
 import { assert, inRolledBackTransaction, runSpecs, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
@@ -144,7 +145,40 @@ async function exercise(runner: QueryRunner) {
   assert.equal((await instance(south.id)).continuity, 'incomplete');
 }
 
+async function localSettings(runner: QueryRunner) {
+  const { actor, interface_id, accounts, badge } = await editorFixture(runner);
+  const manager = runner.manager;
+  const { settings } = services(manager);
+  const commands = new InterfaceInstanceCommandsService(settings);
+  const options = { manager, treatments: true, occurrences: { sources: [] } };
+  const read = async () => (await readInterfaceExchanges(manager, actor, [interface_id], settings))[0].instances;
+  const [prod] = await read();
+  const input = prod.usages.find(u => u.interface_leg_id === accounts)!;
+  const other = await commands.apply({
+    operation: 'create_instance', interface_id, environment: 'prod', name: 'South', bindings: [
+      { interface_leg_id: accounts, source_instance_id: input.source_instance_id, target_instance_id: input.target_instance_id,
+        env_job_name: 'Separate job' },
+    ],
+  }, actor, options);
+  const change = { operation: 'update_binding', interface_binding_id: input.id, trigger_type: 'event_based',
+    integration_pattern: 'rest_api_sync', produced_format: 'xml' };
+  await assert.rejects(commands.preview({ ...change, trigger_type: 'invalid' }, actor, options), { status: 400 });
+  await assert.rejects(commands.preview({ ...change, integration_pattern: 'invalid' }, actor, options), { status: 400 });
+  const preview = await commands.preview(change, actor, options);
+  const before = await read();
+  await commands.apply(change, actor, { ...options, fingerprint: preview.fingerprint });
+  await new InterfaceBindingSettings1856700000000().up(runner);
+  const after = await read();
+  const same = (rows: typeof after, id: string, key: string) => rows.find(p => p.id === id)!.usages.find(u => u.interface_leg_id === key)!;
+  const edited = same(after, prod.id, accounts);
+  assert.deepEqual([edited.trigger_type, edited.integration_pattern, edited.data_format], ['event_based', 'rest_api_sync', 'xml']);
+  assert.deepEqual(same(after, prod.id, badge), same(before, prod.id, badge));
+  assert.deepEqual(same(after, other!.id, accounts), same(before, other!.id, accounts));
+  await assert.rejects(commands.apply(change, actor, { ...options, fingerprint: preview.fingerprint }), { status: 409 });
+}
+
 assertThrowawayDatabase('instance scope');
 void runSpecs('Instance scope', [
+  ['each binding keeps its own trigger, pattern and format', () => inRolledBackTransaction(localSettings)],
   ['an eligible destination is optional in one instance only', () => inRolledBackTransaction(exercise)],
 ]);

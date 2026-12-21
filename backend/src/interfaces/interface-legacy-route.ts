@@ -75,6 +75,7 @@ export async function assertLegacyTreatments(
       LEFT JOIN interface_shared_legs d ON d.tenant_id = l.tenant_id AND d.id = l.shared_leg_id
       LEFT JOIN interface_shared_configs c ON c.tenant_id = b.tenant_id AND c.id = b.shared_config_id
      WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[]) AND (
+       b.trigger_type IS NOT NULL OR b.integration_pattern IS NOT NULL OR
        b.job_runner_instance_id IS NOT NULL OR b.job_runner_label IS NOT NULL OR b.result_name IS NOT NULL
        OR (b.produced_format IS NOT NULL AND (b.produced_format IS DISTINCT FROM coalesce(d.data_format, l.data_format)
          OR (b.env_job_name IS NULL AND coalesce(d.job_name, l.job_name) IS NOT NULL)))

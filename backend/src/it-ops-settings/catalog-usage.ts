@@ -38,6 +38,7 @@ const connections = (...columns: string[]): UsageSource => ({ record: 'connectio
 const connectionLegs = (column: string, kind: 'scalar' | 'array' = 'scalar'): UsageSource => ({ record: 'connections', table: 'connections', predicates: [{ kind, table: 'connection_legs', column, recordId: 'connection_id' }] });
 const interfaceLegs = (column: string): UsageSource => ({ record: 'interfaces', table: 'interfaces', predicates: [{ kind: 'scalar', table: 'interface_legs', column, recordId: 'interface_id' }] });
 const sharedLegs = (column: string): UsageSource => ({ record: 'interfaces', table: 'interface_shared_legs', predicates: [{ kind: 'scalar', table: 'interface_shared_legs', column }] });
+const binding = (column: string): UsageSource => ({ record: 'interface_bindings', table: 'interface_bindings', predicates: [{ kind: 'scalar', table: 'interface_bindings', column }] });
 const sharedConfigs = (column: string): UsageSource => ({ record: 'interface_bindings', table: 'interface_shared_configs', predicates: [{ kind: 'scalar', table: 'interface_shared_configs', column }] });
 
 export const CATALOG_USAGE: Record<string, UsageSource[]> = {
@@ -71,8 +72,8 @@ export const CATALOG_USAGE: Record<string, UsageSource[]> = {
   connectionTypes: [{ record: 'connections', table: 'connections', predicates: [{ kind: 'scalar', table: 'connection_protocols', column: 'connection_type_code', recordId: 'connection_id' }, { kind: 'array', table: 'connection_legs', column: 'protocol_codes', recordId: 'connection_id' }] }],
   pathHopFunctions: [connectionLegs('function_code')],
   interfaceDataCategories: [interfaces('data_category')],
-  interfaceTriggerTypes: [interfaceLegs('trigger_type'), sharedLegs('trigger_type')],
-  interfacePatterns: [interfaceLegs('integration_pattern'), sharedLegs('integration_pattern')],
+  interfaceTriggerTypes: [interfaceLegs('trigger_type'), sharedLegs('trigger_type'), binding('trigger_type')],
+  interfacePatterns: [interfaceLegs('integration_pattern'), sharedLegs('integration_pattern'), binding('integration_pattern')],
   interfaceFormats: [interfaceLegs('data_format'), sharedLegs('data_format'),
     { record: 'interface_bindings', table: 'interface_bindings', predicates: [{ kind: 'scalar', table: 'interface_bindings', column: 'produced_format' }] },
     sharedConfigs('produced_format')],

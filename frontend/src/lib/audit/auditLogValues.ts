@@ -165,10 +165,10 @@ export function auditCatalogList(field: string, table: string | undefined): Audi
   // An interface leg's trigger, format and pattern, a binding's authentication, and the same of a
   // shared leg and a shared configuration: as the interface screens name them.
   const leg = table === 'interface_legs' || table === 'interface_shared_legs';
-  if (field === 'trigger_type' && leg) return 'interfaceTriggerTypes';
+  if (field === 'trigger_type' && (leg || table === 'interface_bindings')) return 'interfaceTriggerTypes';
   if (field === 'data_format' && leg) return 'interfaceFormats';
   if (field === 'produced_format' && (table === 'interface_bindings' || table === 'interface_shared_configs')) return 'interfaceFormats';
-  if (field === 'integration_pattern' && leg) return 'interfacePatterns';
+  if (field === 'integration_pattern' && (leg || table === 'interface_bindings')) return 'interfacePatterns';
   if (field === 'authentication_mode' && (table === 'interface_bindings' || table === 'interface_shared_configs')) return 'interfaceAuthModes';
   // A server's and a technology's administration zone, a server's domain.
   if (field === 'admin_zone' && (table === 'assets' || table === 'technologies')) return 'adminZones';
@@ -1440,10 +1440,12 @@ const TABLE_FIELD_ENUM_KEYS: Readonly<Record<string, string | Readonly<Record<st
   'interface_legs.from_role': { source: 'it:workspace.interface.flow.source', target: 'it:workspace.interface.flow.target', middleware: 'it:workspace.interface.flow.middleware' },
   'interface_legs.to_role': { source: 'it:workspace.interface.flow.source', target: 'it:workspace.interface.flow.target', middleware: 'it:workspace.interface.flow.middleware' },
   'interface_legs.trigger_type': 'it:catalogDefaults.interfaceTriggerTypes',
+  'interface_bindings.trigger_type': 'it:catalogDefaults.interfaceTriggerTypes',
   'interface_legs.data_format': 'it:catalogDefaults.interfaceFormats',
   'interface_bindings.produced_format': 'it:catalogDefaults.interfaceFormats',
   'interface_shared_configs.produced_format': 'it:catalogDefaults.interfaceFormats',
   'interface_legs.integration_pattern': 'it:catalogDefaults.interfacePatterns',
+  'interface_bindings.integration_pattern': 'it:catalogDefaults.interfacePatterns',
   'interface_bindings.authentication_mode': 'it:catalogDefaults.interfaceAuthModes',
   'interface_shared_legs.trigger_type': 'it:catalogDefaults.interfaceTriggerTypes',
   'interface_shared_legs.data_format': 'it:catalogDefaults.interfaceFormats',

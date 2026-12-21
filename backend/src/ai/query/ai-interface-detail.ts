@@ -32,6 +32,7 @@ const REST_NAMES = 1_500;
 
 export const AI_INTERFACE_DETAIL_NOTE = 'instances_without_usage counts additional instances with no binding. unassigned_usage_count counts bindings without an instance. interface_instances lists the bound instances with the attachment and the name or sequence number. computed_lifecycle is calculated from local usage statuses as on the Instances tab. lifecycle has the same calculated value, '
   + 'interface_instance_bindings their bindings, including repeated uses of a leg, each with the title of its instance; the deployments are named as on the tab. '
+  + 'Binding trigger_type and integration_pattern override leg settings when present. '
   + 'A binding\'s environments are those of its deployments: outside_interface_instance_environment is true when a deployment is not in the '
   + 'instance\'s attachment, cross_environment when the binding goes from one environment to another (null: unknown). half_interface names '
   + 'the half-interface its leg uses; shared_configuration identifies shared processing, independent of the specification. '
@@ -220,6 +221,8 @@ export async function aiInterfaceInstancesDetail(
       instance: title(instance),
       usage_number: numberOf.get(usage.id), leg: legNames.get(usage.interface_leg_id) ?? null,
       leg_type: usage.leg_type,
+      ...(usage.trigger_type && { trigger_type: usage.trigger_type }),
+      ...(usage.integration_pattern && { integration_pattern: usage.integration_pattern }),
       source_application: usage.source_application_name,
       source_environment: usage.source_environment,
       source_deployment: deployment(usage.source_deployment),

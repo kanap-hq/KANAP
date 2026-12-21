@@ -113,6 +113,16 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
       || inputs.some(i => legs.get(i)?.leg_type !== 'extract')
       || (type === 'transform' && !held && (!edit.output_id || legs.get(edit.output_id)?.leg_type !== 'load'))
       || (edit.output_id && (held || type !== 'transform'))) throw invalid();
+  // Editing the inverse side changes only the links of this extraction. A mapping
+  // is already evidence for an input and must never become a manual declaration.
+  const currentOutputs = new Set(graph.deliveries.filter(d => key && d.input_leg_ids.includes(key)).map(d => d.output_leg_id));
+  const outputs = edit.output_ids;
+  if (outputs && (type !== 'extract' || new Set(outputs).size !== outputs.length
+    || outputs.some(o => legs.get(o)?.leg_type !== 'load')
+    || scope.proofs.some(p => p.input_leg_id === key && !outputs.includes(p.output_leg_id))
+    || graph.legs.some(l => l.leg_type === 'load' && l.shared_leg_id && currentOutputs.has(l.id) !== outputs.includes(l.id)))) {
+    throw invalid();
+  }
   const catalogs = { trigger_type: catalog.interfaceTriggerTypes, integration_pattern: catalog.interfacePatterns, data_format: catalog.interfaceFormats };
   // A route edit leaves existing settings alone. New transfers use the catalog defaults.
   const value = (key: keyof typeof catalogs) => {
@@ -230,6 +240,15 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
   const declared = selected.filter(i => !proofIds.has(i) || scope.declarations.some(d => d.input_leg_id === i && d.output_leg_id === key));
   if (!sameInputs && declared.length) await mg.query(`INSERT INTO interface_leg_contributions(tenant_id, interface_id, output_leg_id, input_leg_id)
     SELECT $1,$2,$3,unnest($4::uuid[])`, [tenant, id, legId, declared]);
+  if (outputs) {
+    const dropped = [...currentOutputs].filter(o => !outputs.includes(o));
+    const added = outputs.filter(o => !currentOutputs.has(o));
+    if (dropped.length) await mg.query(`DELETE FROM interface_leg_contributions
+      WHERE tenant_id=$1 AND interface_id=$2 AND input_leg_id=$3 AND output_leg_id=ANY($4::uuid[])`,
+    [tenant, id, legId, dropped]);
+    if (added.length) await mg.query(`INSERT INTO interface_leg_contributions(tenant_id, interface_id, input_leg_id, output_leg_id)
+      SELECT $1,$2,$3,unnest($4::uuid[])`, [tenant, id, legId, added]);
+  }
   if (edit.output_id) await mg.query(`INSERT INTO interface_delivery_steps(tenant_id, interface_id, output_leg_id, step_leg_id, position)
     SELECT $1,$2,$3,$4,coalesce(max(position),-1)+1 FROM interface_delivery_steps
       WHERE tenant_id=$1 AND interface_id=$2 AND output_leg_id=$3`, [tenant, id, edit.output_id, legId]);
