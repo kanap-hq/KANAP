@@ -906,5 +906,6 @@
   "INTERFACE_EDITOR_UNAVAILABLE": "Cette modification est indisponible.",
   "INTERFACE_CHANGE_PREVIEW_CHANGED": "L’interface a changé. Vérifiez à nouveau les modifications.",
   "INTERFACE_FLOW_INVALID": "Vérifiez le trajet, les applications et les entrées utilisées par les règles de mappage.",
-  "INTERFACE_MAPPING_INVALID_REFERENCE": "Vérifiez l’origine des champs, la destination et la portée."
+  "INTERFACE_MAPPING_INVALID_REFERENCE": "Vérifiez l’origine des champs, la destination et la portée.",
+  "INTERFACE_MESSAGE_HAS_RULES": "Ce message porte encore des règles. Supprimez-les d’abord."
 }

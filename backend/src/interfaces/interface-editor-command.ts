@@ -50,6 +50,7 @@ export const messageEdit = z.strictObject({
     z.strictObject({ action: z.literal('link'), message_id: id, route: messageRoute }),
     z.strictObject({ action: z.literal('unlink'), message_id: id, route: messageRoute }),
     z.strictObject({ action: z.literal('inherit'), route: messageRoute }),
+    z.strictObject({ action: z.literal('delete'), message_id: id }),
   ]),
 });
 export type MessageEdit = z.infer<typeof messageEdit>;

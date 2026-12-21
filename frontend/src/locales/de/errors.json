@@ -906,5 +906,6 @@
   "INTERFACE_EDITOR_UNAVAILABLE": "Diese Änderung ist nicht verfügbar.",
   "INTERFACE_CHANGE_PREVIEW_CHANGED": "Die Schnittstelle hat sich geändert. Prüfen Sie die Änderungen erneut.",
   "INTERFACE_FLOW_INVALID": "Prüfen Sie den Weg, die Anwendungen und die Eingänge der Zuordnungsregeln.",
-  "INTERFACE_MAPPING_INVALID_REFERENCE": "Prüfen Sie die Feldherkunft, das Ziel und den Geltungsbereich."
+  "INTERFACE_MAPPING_INVALID_REFERENCE": "Prüfen Sie die Feldherkunft, das Ziel und den Geltungsbereich.",
+  "INTERFACE_MESSAGE_HAS_RULES": "Diese Nachricht enthält noch Regeln. Löschen Sie sie zuerst."
 }

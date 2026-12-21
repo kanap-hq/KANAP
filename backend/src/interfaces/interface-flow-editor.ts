@@ -15,7 +15,7 @@ import { describeDeliveries, groupBy, inFlow, readDeliveryRoutes } from './inter
 import type { FlowEdit, SettingsEdit } from './interface-editor-command';
 import { lockInterfaceInstances } from './interface-instance-write';
 import { fieldLegs, insertFieldReferences, readFieldReferences } from './interface-mapping-fields';
-import { messageCatalog } from './interface-messages';
+import { dropUnboundMessageLists, messageCatalog } from './interface-messages';
 import { readDeclaredMiddleware } from './interface-middleware';
 import { interfaceLegRoles, readEffectiveLegs } from './interface-usage-read';
 import type { InterfaceUsageReader } from './services/interfaces-base.service';
@@ -194,8 +194,11 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
   const audit = { sourceRef: randomUUID(), userId: actor.userId, parent: { table: 'interfaces' as const, id } };
   const entries: AuditEntry[] = removed.map(b => ({ ...audit, table: 'interface_bindings', recordId: b.id, action: 'delete', before: b, after: null }));
   await initializeInterfaceRoutes(mg, tenant, [id]);
-  if (removed.length) await mg.query('DELETE FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 AND id = ANY($3::uuid[])',
-    [tenant, id, removed.map(b => b.id)]);
+  if (removed.length) {
+    await mg.query('DELETE FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 AND id = ANY($3::uuid[])',
+      [tenant, id, removed.map(b => b.id)]);
+    await dropUnboundMessageLists(mg, tenant, [id]);
+  }
   if (changedRoute) {
     await mg.query('DELETE FROM interface_delivery_steps WHERE tenant_id = $1 AND interface_id = $2 AND output_leg_id = $3', [tenant, id, key]);
     await mg.query('DELETE FROM interface_mapping_fields WHERE tenant_id = $1 AND interface_id = $2 AND rule_id = ANY($3::uuid[])', [tenant, id, [...affected]]);

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../../config/ThemeContext';
 import { KanapDialogProvider } from '../../../../components/design';
 import { messageSelection, messageSummary, type Messages } from './flow';
-import MessagePanel from './MessagePanel';
+import MessagePanel, { MessageDialog } from './MessagePanel';
 import api from '../../../../api';
 import i18n from '../../../../i18n';
 
@@ -69,5 +69,32 @@ describe('Delivery messages', () => {
     expect(api.post).toHaveBeenNthCalledWith(1, '/interfaces/changes/preview', { command });
     expect(api.post).toHaveBeenNthCalledWith(2, '/interfaces/changes/apply', { command, fingerprint: 'review' });
     expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('deletes a message without rules after saying its routes, and keeps one that holds rules', async () => {
+    const show = (message: Messages['items'][number]) => {
+      const onApplied = vi.fn();
+      render(<QueryClientProvider client={new QueryClient()}><ThemeProvider theme={createAppTheme('light')}>
+        <KanapDialogProvider>
+          <MessageDialog interfaceId="int" catalog={catalog} action="delete" message={message} onClose={vi.fn()} onApplied={onApplied} />
+        </KanapDialogProvider>
+      </ThemeProvider></QueryClientProvider>);
+      return onApplied;
+    };
+    vi.mocked(api.post).mockResolvedValueOnce({ data: { fingerprint: 'review' } }).mockResolvedValueOnce({ data: { message_id: null } });
+    const onApplied = show(items[0]);
+    const dialog = within(await screen.findByRole('dialog', { name: 'Delete Order?' }));
+    expect(dialog.getByText('This message is linked to 1 route. It leaves it.')).toBeVisible();
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete anyway' }));
+    const command = { operation: 'edit_message', interface_id: 'int', change: { action: 'delete', message_id: 'Order' } };
+    await waitFor(() => expect(api.post).toHaveBeenNthCalledWith(2, '/interfaces/changes/apply', { command, fingerprint: 'review' }));
+    await waitFor(() => expect(onApplied).toHaveBeenCalledWith(''));
+    cleanup();
+    vi.mocked(api.post).mockClear();
+    show(items[1]);
+    const kept = within(await screen.findByRole('dialog', { name: 'Delete Cancellation?' }));
+    expect(kept.getByText('This message holds 2 rules. Delete them first.')).toBeVisible();
+    expect(kept.queryByRole('button', { name: /Delete/ })).toBeNull();
+    expect(api.post).not.toHaveBeenCalled();
   });
 });

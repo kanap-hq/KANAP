@@ -14,7 +14,7 @@ import { drawerMenuItemSx } from '../../../../theme/formSx';
 
 type Message = Messages['items'][number];
 type Route = { output_leg_id: string; interface_instance_id: string | null };
-type Action = 'create' | 'rename' | 'link' | 'unlink' | 'inherit';
+type Action = 'create' | 'rename' | 'link' | 'unlink' | 'inherit' | 'delete';
 type Edit = { action: Action; message?: Message };
 type DialogProps = Edit & {
   interfaceId: string; catalog: Messages; route?: Route; graph?: Flow;
@@ -33,13 +33,17 @@ export function MessageDialog({ interfaceId, catalog, action, message, route, gr
   const [other, choose] = React.useState(available.length === 1 ? available[0].id : '');
   const editing = action === 'create' || action === 'rename';
   const dirty = editing && name !== (message?.name ?? '');
-  const leave = useEditorChanges(dirty, busy);
+  useEditorChanges(dirty, busy);
   const duplicate = editing && (name.trim() === 'Default' || catalog.items.some(m =>
     m.id !== message?.id && m.name.toLowerCase() === name.trim().toLowerCase()));
-  const title = { create: 'newMessage', rename: 'renameMessage', link: 'linkMessage', unlink: 'unlinkTitle', inherit: 'inherit' }[action];
+  const title = { create: 'newMessage', rename: 'renameMessage', link: 'linkMessage', unlink: 'unlinkTitle', inherit: 'inherit', delete: 'deleteTitle' }[action];
+  // A message that holds rules stays: its rules go first, each with its own preview.
+  const kept = action === 'delete' && !!message?.rule_count;
+  const routes = new Set(catalog.links.flatMap(l => l.mapping_set_id === message?.id ? [l.output_leg_id + (l.interface_instance_id ?? '')] : [])).size;
   const destination = route ?? (action === 'create' && target ? { output_leg_id: target, interface_instance_id: null } : undefined);
   const label = action === 'create' && destination ? t(editor + 'createLink')
-    : action === 'unlink' || action === 'link' ? t(editor + action) : t('common:buttons.save');
+    : action === 'unlink' || action === 'link' ? t(editor + action)
+    : action === 'delete' ? t(routes ? editor + 'deleteAnyway' : 'common:buttons.delete') : t('common:buttons.save');
   const submit = async () => {
     if (busy) return;
     const change = { action, ...(editing && { name: name.trim() }), ...(destination && { route: destination }),
@@ -51,14 +55,15 @@ export function MessageDialog({ interfaceId, catalog, action, message, route, gr
       const { data } = await applyChange(command, fingerprint);
       await Promise.all(['interface-flow', 'interface-instances'].map(key =>
         client.invalidateQueries({ queryKey: [key, interfaceId] })));
-      onApplied(data.message_id);
+      onApplied(data.message_id ?? '');
     } catch (e) {
       setError(getApiErrorMessage(e, t, t('it:workspace.interface.mapping.errors.saveFailed')));
     } finally { setBusy(false); }
   };
   return <KanapDialog open title={t(editor + title, { name: message?.name })} onSave={submit}
     subtitle={route?.interface_instance_id && action !== 'inherit' ? t(editor + 'localOnly') : undefined}
-    onClose={async () => { if (await leave()) onClose(); }} closeDisabled={busy} saveLabel={label} saveLoading={busy}
+    onClose={onClose} closeDisabled={busy} saveLabel={label} saveLoading={busy} showSave={!kept}
+    saveVariant={action === 'delete' ? 'action-danger' : undefined} cancelLabel={kept ? t('common:buttons.close') : undefined}
     saveDisabled={editing ? !name.trim() || duplicate || !dirty : action === 'link' && !other}>
     <Stack spacing={1.5}>
       {error && <Alert severity="error">{error}</Alert>}
@@ -85,6 +90,8 @@ export function MessageDialog({ interfaceId, catalog, action, message, route, gr
       </PropertyRow>}
       {action === 'unlink' && <Box>{t(editor + 'unlinkNote')}</Box>}
       {action === 'inherit' && <Box>{t(editor + 'inheritNote')}</Box>}
+      {action === 'delete' && <Box>{kept ? t(editor + 'deleteHasRules', { count: message?.rule_count })
+        : routes ? t(editor + 'deleteLinked', { count: routes }) : t('common:delete.cannotUndo')}</Box>}
     </Stack>
   </KanapDialog>;
 }

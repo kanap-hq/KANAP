@@ -15,6 +15,7 @@ import type { InterfaceMappingsService } from './services/interface-mappings.ser
 
 const invalid = () => new BadRequestException({ code: 'INTERFACE_MAPPING_INVALID_REFERENCE' });
 const stale = () => new ConflictException({ code: 'INTERFACE_CHANGE_PREVIEW_CHANGED' });
+const hasRules = () => new ConflictException({ code: 'INTERFACE_MESSAGE_HAS_RULES', message: 'Delete the rules of this message first.' });
 
 /** The set, its standard groups and the selection are written in one transaction.
  * Nothing here modifies field references, rules, jobs or deployment settings. */
@@ -34,6 +35,8 @@ export async function editMessage(mg: EntityManager, actor: InterfaceImpactAcces
   const instance = route?.interface_instance_id ?? null;
   let key = 'message_id' in change ? change.message_id : null;
   if (key && !items.some(m => m.id === key)) throw invalid();
+  // Removing rules changes what each output receives: that goes through the mapping preview, rule by rule.
+  if (change.action === 'delete' && items.find(m => m.id === key)!.rule_count) throw hasRules();
   if ('name' in change && (change.name === 'Default' || items.some(m =>
     m.id !== key && m.name.toLowerCase() === change.name.toLowerCase()))) throw invalid();
   const ends = await mg.query<Array<{ id: string; leg_type: string }>>(
@@ -62,6 +65,16 @@ export async function editMessage(mg: EntityManager, actor: InterfaceImpactAcces
   } else if (change.action === 'rename') {
     await mappings.updateSet(change.message_id, { name: change.name }, userId, { manager: mg });
   }
+  if (change.action === 'delete') {
+    const [before] = await mg.query('SELECT * FROM interface_mapping_sets WHERE tenant_id=$1 AND interface_id=$2 AND id=$3', [tenant, id, key]);
+    // An instance whose own list held this message alone keeps a list of its own, now empty.
+    const alone = links.filter(l => l.interface_instance_id && l.mapping_set_id === key && !links.some(o => o !== l
+      && o.output_leg_id === l.output_leg_id && o.interface_instance_id === l.interface_instance_id));
+    await mg.query('DELETE FROM interface_mapping_sets WHERE tenant_id=$1 AND interface_id=$2 AND id=$3', [tenant, id, key]);
+    await insertMessageLinks(mg, tenant, alone.map(l => ({ ...l, mapping_set_id: null })));
+    await writeAuditLogs(mg, [{ table: 'interface_mapping_sets', action: 'delete', recordId: key!,
+      parent: { table: 'interfaces', id }, userId, sourceRef: randomUUID(), before, after: null }]);
+  }
   if (output) {
     const next = change.action === 'inherit' ? null
       : change.action === 'unlink' ? previous.filter(i => i !== key) : [...previous, key!];
@@ -83,5 +96,5 @@ export async function editMessage(mg: EntityManager, actor: InterfaceImpactAcces
     })));
   }
   await touchUpdatedAt(mg, 'interfaces', id);
-  return { message_id: key, fingerprint: hash, ...await messageCatalog(mg, tenant, id) };
+  return { message_id: change.action === 'delete' ? null : key, fingerprint: hash, ...await messageCatalog(mg, tenant, id) };
 }

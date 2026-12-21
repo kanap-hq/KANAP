@@ -996,7 +996,8 @@ export default function InterfaceWorkspacePage() {
               messageId={searchParams.get('message')}
               onMessage={messageId => {
                 const qs = new URLSearchParams(queryWithoutInstance());
-                qs.set('message', messageId);
+                if (messageId) qs.set('message', messageId);
+                else qs.delete('message');
                 navigate(`/it/interfaces/${workspaceRouteId}/data-mapping?${qs}`, { replace: true });
               }}
               openRuleId={searchParams.get('rule')} outputId={searchParams.get('mappingOutput')}

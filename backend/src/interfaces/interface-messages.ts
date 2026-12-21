@@ -44,6 +44,14 @@ export async function messageCatalog(mg: EntityManager, tenant: string, id: stri
   return { items, links: links ?? await readMessageLinks(mg, tenant, [id]) };
 }
 
+/** A list of its own belongs to an instance that runs the output: it goes with the last binding there. */
+export function dropUnboundMessageLists(mg: EntityManager, tenant: string, ids: string[]) {
+  return mg.query(`DELETE FROM interface_message_links a WHERE a.tenant_id=$1 AND a.interface_id=ANY($2::uuid[])
+    AND a.interface_instance_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM interface_bindings b
+      WHERE b.tenant_id=a.tenant_id AND b.interface_instance_id=a.interface_instance_id AND b.interface_leg_id=a.output_leg_id)`,
+  [tenant, ids]);
+}
+
 export async function insertMessageLinks(mg: EntityManager, tenant: string, rows: MessageLink[]) {
   if (!rows.length) return;
   await mg.query(`INSERT INTO interface_message_links

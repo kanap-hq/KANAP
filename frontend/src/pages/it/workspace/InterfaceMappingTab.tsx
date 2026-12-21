@@ -63,11 +63,11 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
   const [deleting, remove] = React.useState<'group' | 'rule'>();
   const [review, ask] = React.useState<{ preview: Preview; command: object }>();
   const [dirty, mark] = React.useState(false);
-  const confirmDiscard = useEditorChanges(dirty, busy);
+  useEditorChanges(dirty, busy);
   const [refresh, reload] = React.useReducer(n => n+1, 0);
   const [selectedSet, selectSet] = React.useState('');
   const [empty, setEmpty] = React.useState<Flow>();
-  const [action, editMessage] = React.useState<'create' | 'rename'>();
+  const [action, editMessage] = React.useState<'create' | 'rename' | 'delete'>();
   const selectMessage = (id: string) => {
     editMessage(undefined); select('*'); find('');
     if (onMessage) onMessage(id);
@@ -120,7 +120,8 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
     if (openRuleId) { skipLink.current = openRuleId; onRuleClose?.(); }
     edit(undefined); editGroup(undefined); remove(undefined); ask(undefined); mark(false); fail(''); accept(false);
   };
-  const cancel = async () => { if (await confirmDiscard()) close(); };
+  // Escape, the cross and Cancel drop the entry.
+  const cancel = () => { if (!busy) close(); };
   const submit = async (write: () => Promise<unknown>) => {
     if (!canManage || busy) return false;
     fail(''); setBusy(true);
@@ -178,7 +179,8 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
   const create = canManage && current?.messages && current.complex_edits &&
     <Button variant={loaded ? 'action' : 'action-primary'} startIcon={<Add />} onClick={() => editMessage('create')}>{t(editor + 'newMessage')}</Button>;
   const dialog = action && current?.messages && <MessageDialog interfaceId={interfaceId} action={action} catalog={current.messages}
-    graph={current} message={action === 'rename' ? loaded?.set : undefined} onClose={() => editMessage(undefined)} onApplied={selectMessage} />;
+    graph={current} message={action === 'create' ? undefined : current.messages.items.find(m => m.id === loaded?.set.id)}
+    onClose={() => editMessage(undefined)} onApplied={selectMessage} />;
   if (!loaded) return empty ? <Stack spacing={1.5} alignItems="flex-start">
     {error && <Alert severity="error">{error}</Alert>}
     <Box sx={{ color: 'kanap.text.secondary' }}>{t(editor + 'noMessages')}</Box>
@@ -217,6 +219,9 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
           {create && <TextTooltip asChild title={t(editor + 'renameMessage')}>
             <IconButton size="small" aria-label={t(editor + 'renameMessage')} onClick={() => editMessage('rename')}><Edit sx={{ fontSize: 15 }} /></IconButton>
           </TextTooltip>}
+          {create && <TextTooltip asChild title={t(editor + 'deleteMessage')}>
+            <IconButton size="small" aria-label={t(editor + 'deleteMessage')} onClick={() => editMessage('delete')}><Delete sx={{ fontSize: 15 }} /></IconButton>
+          </TextTooltip>}
         </Stack>}
         actions={ruleActions}>
         <Box sx={{ color: 'kanap.text.secondary', fontSize: 12, overflowWrap: 'anywhere' }}>
@@ -239,7 +244,7 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
           : t(editor + 'found', { count: shown.length, total: rules.length })}
       </Box>
       <Select displayEmpty variant="standard" value={filter} onChange={e => select(e.target.value)} MenuProps={compactSelectMenuProps}
-        inputProps={{ 'aria-label': t(mapping + 'columns.group') }} sx={[drawerSelectSx, inlineControlSx, { width: 'auto', maxWidth: 220 }]}>
+        inputProps={{ 'aria-label': t(mapping + 'columns.group') }} sx={[drawerSelectSx, inlineControlSx, { width: 'auto', maxWidth: 220, '&& .MuiSelect-select': { fontSize: 13 } }]}>
         <MenuItem value="*" sx={drawerMenuItemSx}>{t(mapping + 'allRules')}</MenuItem>
         {[...groups, undefined].map(g => <MenuItem key={g?.id || ''} value={g?.id || ''} sx={drawerMenuItemSx}>{groupName(t,g)} ({count(g?.id)})</MenuItem>)}
       </Select>

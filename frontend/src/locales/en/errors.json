@@ -906,5 +906,6 @@
   "INTERFACE_EDITOR_UNAVAILABLE": "This change is unavailable.",
   "INTERFACE_CHANGE_PREVIEW_CHANGED": "The interface changed. Review the changes again.",
   "INTERFACE_FLOW_INVALID": "Check the route, applications and inputs used by the mapping rules.",
-  "INTERFACE_MAPPING_INVALID_REFERENCE": "Check the field origins, destination and scope."
+  "INTERFACE_MAPPING_INVALID_REFERENCE": "Check the field origins, destination and scope.",
+  "INTERFACE_MESSAGE_HAS_RULES": "This message still holds rules. Delete them first."
 }

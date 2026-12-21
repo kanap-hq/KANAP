@@ -906,5 +906,6 @@
   "INTERFACE_EDITOR_UNAVAILABLE": "Este cambio no está disponible.",
   "INTERFACE_CHANGE_PREVIEW_CHANGED": "La interfaz ha cambiado. Revise los cambios de nuevo.",
   "INTERFACE_FLOW_INVALID": "Revise la ruta, las aplicaciones y las entradas de las reglas de asignación.",
-  "INTERFACE_MAPPING_INVALID_REFERENCE": "Revise los orígenes de los campos, el destino y el alcance."
+  "INTERFACE_MAPPING_INVALID_REFERENCE": "Revise los orígenes de los campos, el destino y el alcance.",
+  "INTERFACE_MESSAGE_HAS_RULES": "Este mensaje aún contiene reglas. Elimínelas primero."
 }

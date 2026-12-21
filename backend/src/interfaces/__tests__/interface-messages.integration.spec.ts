@@ -8,7 +8,7 @@ import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__
 import { messageEdit, type MessageEdit } from '../interface-editor-command';
 import { editMapping } from '../interface-mapping-change';
 import { editMessage } from '../interface-message-change';
-import { messageCatalog, messagesFor } from '../interface-messages';
+import { dropUnboundMessageLists, messageCatalog, messagesFor } from '../interface-messages';
 import { readDeliveryRoutes, scopedProofs } from '../interface-deliveries';
 import { readInstanceEditor } from '../interface-instance-editor';
 import { readFlow } from '../interface-flow-editor';
@@ -94,6 +94,30 @@ async function exercise(runner: QueryRunner) {
   assert.equal((await messageCatalog(manager, actor.tenantId, interface_id)).items.find(m => m.id === message_id)?.name, 'Cancellation');
   assert.deepEqual((await diagram()).instances.map(p => p.usages), first.instances.map(p => p.usages));
   await assert.rejects(mappings.deleteSet(message_id, actor.userId, { manager }), { status: 409 });
+  // A message that holds rules stays. An empty one goes with its links, and the instance whose own
+  // list held it alone keeps a list of its own, now empty.
+  await assert.rejects(run({ action: 'delete', message_id: mapping_set_id }), { status: 409 });
+  await assert.rejects(run({ action: 'delete', message_id: randomUUID() }), { status: 400 });
+  await apply({ action: 'unlink', message_id, route: local });
+  await apply({ action: 'link', message_id, route: local });
+  const removal = await run({ action: 'delete', message_id });
+  await assert.rejects(run({ action: 'delete', message_id }, removal.fingerprint, { ...actor, permissions: { applications: 'reader' } }), { status: 403 });
+  const removed = await run({ action: 'delete', message_id }, removal.fingerprint);
+  assert.ok('items' in removed && removed.message_id === null && !removed.items.some(m => m.id === message_id));
+  assert.deepEqual(removed.links.filter(l => l.output_leg_id === badge && l.interface_instance_id === instance),
+    [{ interface_id, output_leg_id: badge, interface_instance_id: instance, mapping_set_id: null }]);
+  assert.deepEqual([await ids(badge), await ids(direct), await ids(badge, instance)], [[], [], []]);
+  assert.deepEqual(await ids(course), [mapping_set_id]);
+  const [{ logged }] = await manager.query(`SELECT count(*)::int AS logged FROM audit_log
+    WHERE tenant_id=$1 AND table_name='interface_mapping_sets' AND action='delete' AND record_id=$2`, [actor.tenantId, message_id]);
+  assert.equal(logged, 1);
+  // The list of its own goes with the last binding of the instance on that output; the flow keeps its messages.
+  await manager.query('DELETE FROM interface_bindings WHERE tenant_id=$1 AND interface_instance_id=$2 AND interface_leg_id=$3',
+    [actor.tenantId, instance, badge]);
+  await dropUnboundMessageLists(manager, actor.tenantId, [interface_id]);
+  const left = (await read()).messages.links;
+  assert.ok(!left.some(l => l.interface_instance_id === instance && l.output_leg_id === badge));
+  assert.deepEqual(left.filter(l => l.output_leg_id === course), [{ interface_id, output_leg_id: course, interface_instance_id: null, mapping_set_id }]);
 }
 void runSpecs('Interface messages', [
   ['links outlive rules, local lists can be empty, routes and rights are checked', () => inRolledBackTransaction(exercise)],

@@ -22,7 +22,7 @@ import { interfaceBadRequest, lockInterfaceWriteScope } from '../interfaces/inte
 import { lockInterfaceInstances } from '../interfaces/interface-instance-write';
 import { runnerBlocker, runnerWouldLoseEndpoint, treatmentFields } from '../interfaces/interface-treatment';
 import { readEffectiveLegs, readInterfacePaths, type EffectiveLeg, type InterfacePath } from '../interfaces/interface-usage-read';
-import { instanceMessages, readMessageLinks } from '../interfaces/interface-messages';
+import { dropUnboundMessageLists, instanceMessages, readMessageLinks } from '../interfaces/interface-messages';
 import { mappingScopeChange, readMappingRuleScopes, type MappingScopeChange } from '../interfaces/interface-mapping-scope';
 import { ENVIRONMENTS, assertInterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 import { bindingBreaks, deploymentOption, readRuleWorld, worldInterfaceCompanies, type RuleWorld, type SideBreak } from './binding-rule';
@@ -886,6 +886,7 @@ export class InterfaceInstanceCommandsService {
       const lost: Array<{ id: string; connection_id: string }> = await mg.query(
         'SELECT * FROM interface_connection_links WHERE tenant_id = $1 AND interface_binding_id = ANY($2::uuid[]) ORDER BY id', [tenantId, ids]);
       await mg.query('DELETE FROM interface_bindings WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [tenantId, ids]);
+      await dropUnboundMessageLists(mg, tenantId, [plan.interfaceId]);
       for (const link of lost) log('interface_connection_links', link.id, 'delete', link, null, parent);
       for (const row of plan.removed) log('interface_bindings', row.id, 'delete', withSources(row, 'before'), null);
       for (const row of await followConnectionRiskModes(mg, tenantId, [], lost.map((link) => link.connection_id))) log('connections', row.id, 'update', row.before, row.after);
