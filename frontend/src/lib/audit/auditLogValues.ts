@@ -496,6 +496,7 @@ function omitted(key: string, action: string, table: string): boolean {
   if (OMITTED_FIELDS.has(key) || NOISE_FIELDS.has(key) || key.startsWith('__')) return true;
   // The History tab summarizes upstream choices without exposing their internal usage ids.
   if (table === 'interface_bindings' && key === 'upstream_sources') return true;
+  if (table === 'interface_instances' && key === 'excluded_leg_ids') return true;
   if (table === 'interface_mapping_rules' && key === 'field_legs') return true;
   if (key === 'is_system' && ORDINARY_VALUE_TABLES.has(table)) return true;
   if (key === 'created_at' && action !== 'create') return true;

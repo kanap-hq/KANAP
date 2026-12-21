@@ -11,7 +11,7 @@ import { APPLICATION_ENVIRONMENTS } from '../../../../utils/applicationEnvironme
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import ConfigurationChoice, { type Suggestion } from './ConfigurationChoice';
 import { CompanyScope } from './InstanceEditDialog';
-import { candidates, ends, form, initialDraft, ui, type Draft } from './model';
+import { candidates, ends, form, initialDraft, outside, suggest, ui, type Draft } from './model';
 import { Choice, Deployment, StatusField, TextValue } from './TreatmentFields';
 import type { DiagramData, Submit, Treatment } from './types';
 import { deploymentText } from './labels';
@@ -39,10 +39,20 @@ export default function AddInstanceDialog({
   const [draft, setDraft] = React.useState(() => initialDraft(data, environment, []));
   const [suggestions, setSuggestions] = React.useState<Suggestion[]>([]);
   const [upstream, setUpstream] = React.useState<Record<string, string>>({});
-  const applied = draft.filter((r) => r.source && r.target);
+  const scope = draft.filter((r) => r.excluded).map((r) => ({ leg_id: r.leg.id, excluded: true }));
+  const available = draft.filter((r) => {
+    if (r.excluded) return false;
+    if (r.leg.leg_type !== 'transform') return true;
+    const owners = data.deliveries.filter((d) => d.step_leg_ids.includes(r.leg.id));
+    return !owners.length || owners.some((d) => !scope.some((x) => x.leg_id === d.output_leg_id));
+  });
+  const applied = available.filter((r) => r.source && r.target);
   const update = (row: Draft, change: Partial<Draft>) => setDraft(draft.map((r) => (r === row ? { ...r, ...change } : r)));
-  const labels = (r: Draft) =>
-    [r.leg.flow_label || legTypeLabel(t, r.leg.leg_type), r.leg.leg_type === 'extract' ? r.leg.source_name : r.leg.target_name]
+  const labels = (r: Draft, side?: 'source' | 'target') =>
+    [
+      r.leg.flow_label || legTypeLabel(t, r.leg.leg_type),
+      side === 'source' || r.leg.leg_type === 'extract' ? r.leg.source_name : r.leg.target_name,
+    ]
       .filter(Boolean)
       .join(' · ');
   const nameOf = (id: string) => {
@@ -88,6 +98,8 @@ export default function AddInstanceDialog({
         }),
       },
       sources,
+      undefined,
+      scope.length ? scope : undefined,
     );
   };
   const proceed = () => {
@@ -99,7 +111,7 @@ export default function AddInstanceDialog({
   };
   // Common relay positions share one control. The exception controls below can split them.
   const relays = new Map<string, { row: Draft; side: 'source' | 'target' }[]>();
-  for (const row of draft)
+  for (const row of available)
     for (const side of ['source', 'target'] as const) {
       if (row.leg[side === 'source' ? 'from_role' : 'to_role'] !== 'middleware') continue;
       const key = row.leg[side].join(',');
@@ -109,8 +121,9 @@ export default function AddInstanceDialog({
     }
   const multiple = data.deliveries.length > 1;
   const field = (r: Draft, side: 'source' | 'target') => {
-    const append = data.complex_edits && repeats(r).slice(-1)[0] === r && (side === 'target' || r.leg.leg_type === 'extract');
-    const label = multiple ? [t(form + side), labels(r)].join(' · ') : t(form + side);
+    const append =
+      data.complex_edits && !r.excluded && repeats(r).slice(-1)[0] === r && (side === 'target' || r.leg.leg_type === 'extract');
+    const label = multiple ? [t(form + side), labels(r, side)].join(' · ') : t(form + side);
     const appendLabel = t(form + (side === 'target' ? 'addTarget' : 'addSource'));
     return (
       <Stack key={r.key + side} spacing={0.5}>
@@ -119,8 +132,19 @@ export default function AddInstanceDialog({
             <Deployment
               label={label}
               options={ends(data, r.leg, side, environment, companies)}
-              value={r[side]}
-              onChange={(v) => update(r, { [side]: v })}
+              value={r.excluded ? outside : r[side]}
+              allowExclusion={data.complex_edits && repeats(r).length === 1 && (multiple || r.leg.leg_type !== 'direct')}
+              onChange={(v) => {
+                if (v === outside) return update(r, { excluded: true });
+                const peer = side === 'source' ? 'target' : 'source';
+                const pair = r.leg.leg_type === 'direct' && multiple;
+                update(r, {
+                  excluded: false,
+                  [side]: v,
+                  ...(pair && !v && { [peer]: '' }),
+                  ...(pair && v && !r[peer] && { [peer]: suggest(ends(data, r.leg, peer, environment, companies), environment) }),
+                });
+              }}
               optional={r.leg.leg_type !== 'direct' || multiple}
             />
           </Box>
@@ -143,7 +167,8 @@ export default function AddInstanceDialog({
             </TextTooltip>
           )}
         </Stack>
-        {side === 'target' &&
+        {!r.excluded &&
+          side === 'target' &&
           dependencies(r).map((id) => {
             const items = applied.filter((d) => d.leg.id === id);
             return items.length < 2 ? null : (
@@ -160,7 +185,7 @@ export default function AddInstanceDialog({
       </Stack>
     );
   };
-  const incompleteDirect = draft.some((r) => r.leg.leg_type === 'direct' && !!r.source !== !!r.target);
+  const incompleteDirect = available.some((r) => r.leg.leg_type === 'direct' && !!r.source !== !!r.target);
   return (
     <>
       <KanapDialog
@@ -180,7 +205,12 @@ export default function AddInstanceDialog({
               options={APPLICATION_ENVIRONMENTS.map((e) => ({ id: e.value, name: t(e.labelKey) }))}
               onChange={(v) => {
                 setEnvironment(v);
-                setDraft(initialDraft(data, v, companies));
+                setDraft(
+                  initialDraft(data, v, companies).map((r) => ({
+                    ...r,
+                    excluded: scope.some((x) => x.leg_id === r.leg.id),
+                  })),
+                );
                 setUpstream({});
               }}
             />
@@ -206,7 +236,10 @@ export default function AddInstanceDialog({
                 value={same ? row[side] : ''}
                 onChange={(v) =>
                   setDraft(
-                    draft.map((r) => ({ ...r, ...Object.fromEntries(group.filter((g) => g.row === r).map((g) => [g.side, v])) })),
+                    draft.map((r) => ({
+                      ...r,
+                      ...Object.fromEntries(group.filter((g) => g.row === r).map((g) => [g.side, v])),
+                    })),
                   )
                 }
               />
@@ -241,7 +274,7 @@ export default function AddInstanceDialog({
                   }}
                 />
               )}
-              {draft.map((r) => (
+              {available.map((r) => (
                 <Stack key={r.key} spacing={0.75}>
                   <Box sx={{ fontSize: 13 }}>
                     {repeats(r).length > 1 ? nameOf(r.source) + ' → ' + nameOf(r.target) : labels(r)}

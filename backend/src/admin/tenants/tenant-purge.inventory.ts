@@ -174,6 +174,7 @@ export const TENANT_PURGE_TABLES = [
   'interface_legs',
   'interface_middleware_applications',
   'interface_instance_companies',
+  'interface_instance_exclusions',
   'interface_instances',
   'interface_shared_configs',
   'interface_shared_legs',

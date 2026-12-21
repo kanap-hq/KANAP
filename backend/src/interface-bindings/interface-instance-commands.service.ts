@@ -98,6 +98,7 @@ export type InterfaceInstanceChangePreview = {
   reuses?: ReuseEffect[];
   removed_treatments?: ReuseEffect['after'][];
   branches?: DeliveryBranch[];
+  scope?: OccurrenceOptions['scope'];
   creates: InterfaceChangeItem[];
   updates?: InterfaceChangeItem[];
   removes: InterfaceChangeItem[];
@@ -626,6 +627,9 @@ export class InterfaceInstanceCommandsService {
     const before = { ...route, environment: plan.instance?.environment ?? plan.environment, bindings: plan.before.map(pathOf) };
     const after = { ...route, environment: plan.environment, bindings: plan.after.map(pathOf) };
     if (occurrences) {
+      if (occurrences.scope && (!treatments || !['create_instance', 'update_instance'].includes(command.operation))) {
+        throw invalid('scope');
+      }
       // Replacing an existing owner keeps the occurrence and all its delivery choices.
       if (replacing && occurrences.sources.length) throw invalid('sources');
       if (occurrences.sources.length && ['delete_instance', 'delete_binding', 'reclassify_instance'].includes(command.operation)) {
@@ -676,7 +680,8 @@ export class InterfaceInstanceCommandsService {
       const collision = duplicateAfter(snapshot, {
         ...snapshot,
         parents: [...snapshot.parents.filter((p) => p.id !== id),
-          { id, interface_id: interfaceId, environment: plan.environment, company_ids: plan.restriction }],
+          { id, interface_id: interfaceId, environment: plan.environment, company_ids: plan.restriction,
+            excluded_leg_ids: plan.occurrences?.after.excluded_leg_ids ?? [] }],
         usages: [
           ...snapshot.usages.filter((b) => !removed.has(b.id)).map((b) =>
             edits.get(b.id) ?? b),
@@ -702,7 +707,9 @@ export class InterfaceInstanceCommandsService {
     if (treatments) {
       requireNetworkAccess(network, links.length > 0);
       if (!canUseTreatments(actor, reuse?.owners ?? removedOwners, {
-        interfaceId, instanceId: plan.instance?.id, legs: plan.after.map(row => row.interface_leg_id),
+        interfaceId, instanceId: plan.instance?.id, legs: [
+          ...plan.after.map(row => row.interface_leg_id), ...(plan.occurrences?.scope.map(x => x.leg_id) ?? []),
+          ...(plan.removesInstance ? plan.occurrences?.before.excluded_leg_ids ?? [] : [])],
         bindings: plan.before.map(row => row.key),
       })) {
         throw moduleRightRequired('applications', 'member');
@@ -712,7 +719,7 @@ export class InterfaceInstanceCommandsService {
     const fingerprint = interfaceChangeFingerprint({
       tenant_id: tenantId, user_id: actor.userId, operation: stable({
         command, localStatuses, lifecycle: plan.lifecycle, snapshot, scope, removedOwners, reuses: reuse?.effects,
-        ...(occurrences ? { occurrences: plan.occurrences, before, after } : {}),
+        ...(occurrences ? { occurrences: plan.occurrences, instance: plan.instance, before, after } : {}),
         initial: plan.created.map((step) => step.values.status),
         held: state.bindings.filter((b) => b.interface_instance_id === plan.instance?.id).map((b) => [b.id, b.status]),
       }),
@@ -731,6 +738,7 @@ export class InterfaceInstanceCommandsService {
         ...plan.updated.map(({ after }) => ({ table: 'interface_bindings' as const, id: after.id })),
       ] } : {}),
       ...(deleting ? { removed_treatments: removedOwners.map(owner => network ? owner : { ...owner, connections: null }) } : {}),
+      ...(plan.occurrences?.scope.length && { scope: plan.occurrences.scope }),
       ...(checked.paths ? { branches: checked.paths.branches } : {}),
       creates: [
         ...(reuse?.plan.configs.map(row => ({ table: 'interface_shared_configs' as const, id: reuse.plan.keys.get(row.id)! })) ?? []),
@@ -754,7 +762,7 @@ export class InterfaceInstanceCommandsService {
       ...(command.operation === 'reclassify_instance' ? { mapping_rules: mappingScopeChange(rules,
         { interface_id: interfaceId, leg_ids: plan.before.map((step) => step.interface_leg_id) }, plan.instance!.environment, plan.environment) } : {}),
       // Removing the flow is the intent of `delete_instance`; with a last binding it is an extra effect. A new attachment always needs one.
-      requires_confirmation: !!reuse || gaps.requires_confirmation || moved || (plan.removesInstance && command.operation === 'delete_binding'),
+      requires_confirmation: !!plan.occurrences?.scope.length || !!reuse || gaps.requires_confirmation || moved || (plan.removesInstance && command.operation === 'delete_binding'),
       fingerprint,
     };
     return { tenantId, command, plan, preview, parents };
@@ -788,6 +796,9 @@ export class InterfaceInstanceCommandsService {
       }
     };
     let instanceId = plan.instance?.id ?? null;
+    const occurrences = plan.occurrences;
+    const scoped = (side: 'before' | 'after') => occurrences && (occurrences.scope.length || occurrences[side].excluded_leg_ids.length)
+      ? { excluded_leg_ids: occurrences[side].excluded_leg_ids } : {};
     const restricted = stable(plan.restriction) !== stable(plan.instance?.company_ids ?? []);
     if (!plan.instance) {
       const [row] = await mg.query(
@@ -796,15 +807,15 @@ export class InterfaceInstanceCommandsService {
       );
       instanceId = row.id as string;
       await restrict(row.id);
-      log('interface_instances', row.id, 'create', null, { ...row, company_ids: plan.restriction }, parent);
-    } else if (!plan.removesInstance && (restricted || plan.name !== plan.instance.name || plan.lifecycle !== plan.instance.lifecycle
+      log('interface_instances', row.id, 'create', null, { ...row, company_ids: plan.restriction, ...scoped('after') }, parent);
+    } else if (!plan.removesInstance && (occurrences?.scope.length || restricted || plan.name !== plan.instance.name || plan.lifecycle !== plan.instance.lifecycle
         || plan.environment !== plan.instance.environment)) {
       const [row] = await mg.query(
         `WITH changed AS (UPDATE interface_instances SET name = $3, lifecycle = $4, environment = $5, updated_at = now()
           WHERE tenant_id = $1 AND id = $2 RETURNING *) SELECT * FROM changed`, [tenantId, plan.instance.id, plan.name, plan.lifecycle, plan.environment],
       );
       if (restricted) await restrict(row.id);
-      log('interface_instances', row.id, 'update', plan.instance, { ...row, company_ids: plan.restriction }, parent);
+      log('interface_instances', row.id, 'update', { ...plan.instance, ...scoped('before') }, { ...row, company_ids: plan.restriction, ...scoped('after') }, parent);
       if (plan.reattached.length) {
         // The key `fk_interface_bindings_parent` (ON UPDATE CASCADE) carried the attachment to every binding, shared ones too; it writes no history.
         const rows: BindingRow[] = await mg.query(
@@ -844,6 +855,16 @@ export class InterfaceInstanceCommandsService {
       for (const row of rows) log('interface_bindings', row.id, 'update',
         withSources(before.get(row.id)!, 'before'), withSources(row, 'after'));
     }
+    if (occurrences?.scope.length) {
+      const restore = occurrences.scope.filter(x => !x.excluded).map(x => x.leg_id);
+      const exclude = occurrences.scope.filter(x => x.excluded).map(x => x.leg_id);
+      if (restore.length) await mg.query(`DELETE FROM interface_instance_exclusions
+        WHERE tenant_id = $1 AND interface_id = $2 AND interface_instance_id = $3 AND interface_leg_id = ANY($4::uuid[])`,
+      [tenantId, plan.interfaceId, instanceId, restore]);
+      if (exclude.length) await mg.query(`INSERT INTO interface_instance_exclusions
+        (tenant_id, interface_id, interface_instance_id, interface_leg_id) SELECT $1, $2, $3, unnest($4::uuid[])`,
+      [tenantId, plan.interfaceId, instanceId, exclude]);
+    }
     if (plan.occurrences?.changes.length) {
       await writeBindingSources(mg, tenantId, plan.interfaceId, instanceId!, plan.occurrences.changes,
         new Map(plan.after.map((step) => [step.key, step.interface_leg_id])), resolve);
@@ -860,7 +881,7 @@ export class InterfaceInstanceCommandsService {
     }
     if (plan.removesInstance && plan.instance) {
       await mg.query('DELETE FROM interface_instances WHERE tenant_id = $1 AND id = $2', [tenantId, plan.instance.id]);
-      log('interface_instances', plan.instance.id, 'delete', plan.instance, null, parent);
+      log('interface_instances', plan.instance.id, 'delete', { ...plan.instance, ...scoped('before') }, null, parent);
       instanceId = null;
     }
     await writeAuditLogs(mg, entries);

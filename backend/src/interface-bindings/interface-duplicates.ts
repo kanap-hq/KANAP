@@ -12,7 +12,7 @@ export const duplicatePath = {
   params: {},
 };
 
-type Parent = { id: string; interface_id: string; environment: string; company_ids: string[] };
+type Parent = { id: string; interface_id: string; environment: string; company_ids: string[]; excluded_leg_ids: string[] };
 type Usage = Record<string, unknown> & {
   id: string; interface_instance_id: string; interface_leg_id: string; source_instance_id: string; target_instance_id: string;
 };
@@ -27,7 +27,10 @@ const fields = ['env_job_name', ...treatmentFields, ...otherFields] as const;
  * Values on the technical owner and the definition are kept separate for edits to inherited jobs. */
 export async function readDuplicateState(mg: EntityManager, tenant: string, ids: string[], namedConfigs: string[] = []): Promise<State> {
   const read = <T>(sql: string) => mg.query<T[]>(sql, [tenant, ids]);
-  const parents = await read<Parent>(`SELECT p.id, p.interface_id, p.environment, ${interfaceInstanceRestrictionSql('p')} AS company_ids
+  const parents = await read<Parent>(`SELECT p.id, p.interface_id, p.environment, ${interfaceInstanceRestrictionSql('p')} AS company_ids,
+      ARRAY(SELECT x.interface_leg_id FROM interface_instance_exclusions x
+             WHERE x.tenant_id = p.tenant_id AND x.interface_id = p.interface_id AND x.interface_instance_id = p.id
+             ORDER BY x.interface_leg_id) AS excluded_leg_ids
     FROM interface_instances p WHERE p.tenant_id = $1 AND p.interface_id = ANY($2::uuid[]) ORDER BY p.id`);
   const legs = await read<Leg>(`SELECT l.id, ${effectiveLegValue('job_name')} AS job_name, ${effectiveLegValue('data_format')} AS data_format
     FROM interface_legs l ${sharedLegJoin} WHERE l.tenant_id = $1 AND l.interface_id = ANY($2::uuid[]) ORDER BY l.id`);
@@ -70,7 +73,7 @@ function identities(state: State, previous?: State | null) {
           .sort((a, b) => a.upstream_leg_id.localeCompare(b.upstream_leg_id)),
       };
     });
-    const key = JSON.stringify([p.interface_id, p.environment, [...p.company_ids].sort(), cells.map((b) => b.key).sort()]);
+    const key = JSON.stringify([p.interface_id, p.environment, [...p.company_ids].sort(), p.excluded_leg_ids, cells.map((b) => b.key).sort()]);
     return { parent: p, key, cells };
   });
 }

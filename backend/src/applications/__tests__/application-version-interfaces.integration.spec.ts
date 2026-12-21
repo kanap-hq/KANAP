@@ -464,6 +464,18 @@ async function receivingEnd() {
   });
 }
 
+async function excludedDestination() {
+  await inRolledBackTransaction(async (runner) => {
+    const { route, apps, flow, query, version, crud, manager, tenantId, actor } = await setup(runner, 'excluded');
+    const parent = await flow('prod', 'North', [route.extract]);
+    await query(`INSERT INTO interface_instance_exclusions (tenant_id, interface_id, interface_instance_id, interface_leg_id)
+      VALUES ($1, $2, $3, $4)`, route.id, parent.id, route.load.interface_leg_id);
+    await assert.rejects(version(apps.source, 'Source 2'), { status: 409 });
+    await assert.rejects(crud.duplicate(route.id, tenantId, actor.userId, { manager }), { status: 409 });
+    assert.deepEqual(await query('SELECT id FROM interfaces WHERE tenant_id = $1 AND id <> $2', route.id), []);
+  });
+}
+
 async function copyCollision() {
   await inRolledBackTransaction(async (runner) => {
     const { route, apps, flow, version } = await setup(runner, 'copy-collision');
@@ -630,6 +642,7 @@ async function toolOnly() {
 }
 
 void runSpecs('interface copies of an application version', [
+  ['a legacy copy cannot lose a local exclusion on an otherwise simple route', excludedDestination],
   ['clearing job names cannot create a duplicate in a version', copyCollision],
   ['a restricted contributor cannot submit a hidden selection', restrictedContributor],
   ['a tool-only copy needs a surviving use, a declared middleware does not', toolOnly],

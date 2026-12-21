@@ -220,6 +220,7 @@ TENANT_TABLES=(
   interface_delivery_steps
   interface_dependencies
   interface_instance_companies
+  interface_instance_exclusions
   interface_instances
   interface_key_identifiers
   interface_leg_contributions

@@ -40,7 +40,8 @@ export const suggest = (options: BindingEnd[], environment: string) => {
   return exact.length === 1 ? exact[0].id : '';
 };
 
-export type Draft = { leg: Stage; source: string; target: string; job: string; status: string; key: number };
+export const outside = 'out-of-scope';
+export type Draft = { excluded?: boolean; leg: Stage; source: string; target: string; job: string; status: string; key: number };
 export function initialDraft(data: DiagramData, environment: string, companies: string[]): Draft[] {
   return data.legs
     .filter(

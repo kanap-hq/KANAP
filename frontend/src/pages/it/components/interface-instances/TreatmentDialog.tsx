@@ -122,15 +122,33 @@ export default function TreatmentDialog({
         }
         saveLoading={saving}
         footerLeft={
-          usage &&
-          !readOnly && (
+          !readOnly &&
+          !usage &&
+          !local &&
+          !instance.usages.some((u) => u.interface_leg_id === leg.id) &&
+          (leg.leg_type !== 'direct' || data.deliveries.length > 1) ? (
             <Button
-              variant="action-danger"
-              disabled={busy || localChange || changed}
-              onClick={() => onSave({ operation: 'delete_binding', interface_binding_id: usage.id })}
+              variant="action"
+              disabled={busy}
+              onClick={() =>
+                onSave({ operation: 'update_instance', interface_instance_id: instance.id }, [], undefined, [
+                  { leg_id: leg.id, excluded: true },
+                ])
+              }
             >
-              {t('common:buttons.remove')}
+              {t(form + 'exclude')}
             </Button>
+          ) : (
+            usage &&
+            !readOnly && (
+              <Button
+                variant="action-danger"
+                disabled={busy || localChange || changed}
+                onClick={() => onSave({ operation: 'delete_binding', interface_binding_id: usage.id })}
+              >
+                {t('common:buttons.remove')}
+              </Button>
+            )
           )
         }
       >
@@ -318,7 +336,13 @@ export default function TreatmentDialog({
             onSave(
               usage
                 ? { operation: 'update_binding', interface_binding_id: usage.id, ...ref }
-                : { operation: 'create_binding', interface_leg_id: leg.id, interface_instance_id: instance.id, status, ...ref },
+                : {
+                    operation: 'create_binding',
+                    interface_leg_id: leg.id,
+                    interface_instance_id: instance.id,
+                    status,
+                    ...ref,
+                  },
               sources,
             );
           }}

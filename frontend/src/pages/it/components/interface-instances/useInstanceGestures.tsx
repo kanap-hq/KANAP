@@ -237,6 +237,12 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
     </IconButton>
   ));
   const openCell = (instance: InterfaceInstanceRow, leg: InterfaceLegRow, usage: InstanceUsage | null, links = false) => {
+    if (!usage && instance.excluded_leg_ids?.includes(leg.id)) {
+      if (complex && canManage) void editor.submit(
+        { operation: 'update_instance', interface_instance_id: instance.id }, [], undefined, [{ leg_id: leg.id, excluded: false }],
+      );
+      return;
+    }
     setNetwork(links);
     setCell({ instance, leg, usage });
   };
@@ -281,7 +287,8 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
       <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
         <MenuItem onClick={() => { setEditing(menuInstance); setAnchor(null); }}>{t('common:buttons.edit')}</MenuItem>
-        {menuInstance && ordered.filter((leg) => complex || !menuInstance.usages.some((row) => row.interface_leg_id === leg.id)).map((leg) => (
+        {menuInstance && ordered.filter((leg) => !menuInstance.excluded_leg_ids?.includes(leg.id)
+          && (complex || !menuInstance.usages.some((row) => row.interface_leg_id === leg.id))).map((leg) => (
           <MenuItem key={leg.id} onClick={() => { openCell(menuInstance, leg, null); setAnchor(null); }}>
             {t(`${base}.path.addBinding`, { name: [legTypeLabel(t, leg.leg_type), leg.flow_label].filter(Boolean).join(' · ') })}
           </MenuItem>

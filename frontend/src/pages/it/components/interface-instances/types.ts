@@ -34,6 +34,7 @@ export type InstanceUsage = InterfaceBindingValues & {
 /** One interface instance of the same read. */
 export type InterfaceInstanceRow = {
   auto_name?: string; flow_number?: number; provisional?: boolean; out_of_rule?: boolean;
+  excluded_leg_ids?: string[];
   branches?: Branch[]; deliveries?: Delivery[];
   coverage?: Array<{ output_binding_id: string; provisional: boolean; companies: Array<{ name: string }> }>;
   id: string;
@@ -102,5 +103,6 @@ export type DiagramData = Omit<InterfaceInstancesRead, 'legs'> & {
 };
 export type SourceChoice = { output_binding_id: string; upstream_binding_id: string };
 export type Edit = { operation: string; [field: string]: unknown };
-export type Submit = (change: Edit, sources?: SourceChoice[], connection?: string) => void;
+export type ScopeChange = { leg_id: string; excluded: boolean };
+export type Submit = (change: Edit, sources?: SourceChoice[], connection?: string, scope?: ScopeChange[]) => void;
 export type Cell = { instance: InterfaceInstanceRow; leg: Stage; usage: InstanceUsage | null };

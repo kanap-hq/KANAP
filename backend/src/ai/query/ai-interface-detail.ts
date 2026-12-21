@@ -36,6 +36,7 @@ export const AI_INTERFACE_DETAIL_NOTE = 'interface_instances lists the instances
   + 'instance\'s attachment, cross_environment when the binding goes from one environment to another (null: unknown). half_interface names '
   + 'the half-interface its leg uses; shared_configuration is true when it uses that half-interface\'s shared configuration. '
   + 'discontinuous_path is true when the instance\'s bindings do not chain from source to target; covered_legs of total_legs have a binding. '
+  + 'out_of_scope names explicitly excluded legs. They are outside total_legs and need no binding. '
   + 'restricted_to lists the companies an instance is restricted to (empty: it runs for every company of the interface); '
   + 'companies_provisional means its companies are not settled, and companies_out_of_rule that its bindings break the company rules. '
   + 'unknown_environment is true when an environment is outside the known list (the label then shows it as stored). '
@@ -175,6 +176,7 @@ export async function aiInterfaceInstancesDetail(
     .map((company: { id: string; name: string }) => [company.id, company.name]));
   const byName = (a: string, b: string) => a.localeCompare(b);
 
+  const graph = await readFlow(context.manager, usageReader, row.id);
   const all: any[] = row.instances ?? [];
   const instances = all.slice(0, AI_INTERFACE_DETAIL_INSTANCES).map((instance) => {
     const restricted = (instance.restriction as string[]).filter((id) => companyNames.has(id));
@@ -192,6 +194,10 @@ export async function aiInterfaceInstancesDetail(
       companies_out_of_rule: readsCompanies ? instance.out_of_rule : null,
       used_environments: instance.used_environments.join(', ') || null,
       discontinuous_path: instance.continuity === 'discontinuous',
+      ...(instance.excluded_leg_ids?.length && {
+        out_of_scope: graph.legs.filter(l => instance.excluded_leg_ids.includes(l.id))
+          .map(l => ({ role: l.leg_type, label: l.flow_label, source: l.source_name, destination: l.target_name })),
+      }),
       covered_legs: instance.covered_legs,
       total_legs: instance.total_legs,
       binding_count: instance.usages.length,
@@ -222,7 +228,6 @@ export async function aiInterfaceInstancesDetail(
   })).slice(0, AI_INTERFACE_DETAIL_BINDINGS);
   const bindingTotal = all.reduce((sum, instance) => sum + instance.usages.length, 0);
   const { instances: _instances, environment_coverage: _coverage, configuration_count: _configurations, ...rest } = row;
-  const graph = await readFlow(context.manager, usageReader, row.id);
   const routes = deliveryDetail(graph);
   let shownRoutes: typeof routes = [];
   const mappings = await mappingDetail(context, row.id, graph.legs);

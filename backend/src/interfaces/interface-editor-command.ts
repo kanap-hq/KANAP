@@ -37,5 +37,6 @@ const usageKey = z.union([id, z.string().regex(/^new:\d+$/)]);
 export const instanceEdit = z.strictObject({
   operation: z.literal('edit_instance'),
   change: z.record(z.string(), z.unknown()),
+  scope: z.array(z.strictObject({ leg_id: id.toLowerCase(), excluded: z.boolean() })).optional(),
   sources: z.array(z.strictObject({ output_binding_id: usageKey, upstream_binding_id: usageKey })).default([]),
 });

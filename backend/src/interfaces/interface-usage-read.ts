@@ -1,5 +1,6 @@
 import { treatmentFields } from './interface-treatment';
 import { scopedProofs, describeDeliveries, groupBy, isSinglePath, readDeliveryRoutes, type LocalLeg } from './interface-deliveries';
+import { instanceRoutes } from '../interface-bindings/interface-instance-scope';
 import { deliveryPaths, pathBinding, readBindingSources } from '../interface-bindings/interface-delivery-paths';
 import type { EntityManager } from 'typeorm';
 import {
@@ -347,15 +348,23 @@ export async function readInterfaceUsage(mg: EntityManager, tenantId: string, in
       pairs.get(header.id) ?? [], via.get(header.id) ?? [], all.get(header.id) ?? [], selected.get(header.id),
       scopedProofs(evidence.get(header.id) ?? [], header.id, first.environment, usages));
     const choices = byInstance.get(id) ?? [];
-    const occurrences = route && !isSinglePath(route.singlePath, usages, choices) ? deliveryPaths({
-      deliveries: route.deliveries, choices,
+    const excluded = scope?.excluded_leg_ids ?? [];
+    const deliveries = instanceRoutes(route?.deliveries ?? [], excluded);
+    // A missing step used only by excluded destinations is not expected here.
+    const unusedSteps = new Set(excluded.length ? route?.deliveries.flatMap(d => d.step_leg_ids) : []);
+    if (unusedSteps.size) {
+      for (const delivery of deliveries) for (const id of delivery.step_leg_ids) unusedSteps.delete(id);
+      for (const usage of usages) unusedSteps.delete(usage.interface_leg_id);
+    }
+    const occurrences = route && (excluded.length || !isSinglePath(route.singlePath, usages, choices)) ? deliveryPaths({
+      deliveries, choices,
     }, groupBy(usages.map(pathBinding), (b) => b.interface_leg_id), [], []) : null;
     paths.push({
       id, interface_id: first.interface_id, name: first.interface_instance_name, environment: first.environment,
       lifecycle: first.interface_instance_lifecycle!, interface_lifecycle: first.interface_lifecycle,
       usages, usage_count: usages.length,
       covered_legs: new Set(usages.filter((u) => u.leg_type).map((u) => u.interface_leg_id)).size,
-      total_legs: definitions.get(first.interface_id)?.length ?? 0,
+      total_legs: (definitions.get(first.interface_id)?.length ?? 0) - excluded.length - unusedSteps.size,
       configuration_count: new Set(usages.map((u) => u.configuration_key)).size,
       used_environments: ENVIRONMENTS.filter((environment) => used.has(environment)),
       cross_environment: anyTrue(usages.map((u) => u.cross_environment)),

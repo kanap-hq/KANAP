@@ -39,7 +39,7 @@ export async function lockInterfaceInstances(
       WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[]) ORDER BY id FOR UPDATE`,
     [tenantId, ids],
   ) : [];
-  if (bindings.length && !opts?.occurrences) await assertSingleOccurrences(mg, tenantId, ids);
+  if (parents.length && !opts?.occurrences) await assertSingleOccurrences(mg, tenantId, ids);
   // Two disjoint interfaces can share a connection. Serialize changes to its links
   // before checking whether the removal would leave it without any interface.
   if (bindings.length && opts?.lockLinks !== false) {
@@ -107,6 +107,8 @@ export async function lockInterfaceInstances(
       `WITH removed AS (
          DELETE FROM interface_instances p
           WHERE p.tenant_id = $1 AND p.id = ANY($2::uuid[])
+            AND NOT EXISTS (SELECT 1 FROM interface_instance_exclusions x
+                             WHERE x.tenant_id = p.tenant_id AND x.interface_instance_id = p.id)
             AND NOT EXISTS (SELECT 1 FROM interface_bindings b
                              WHERE b.tenant_id = p.tenant_id AND b.interface_instance_id = p.id)
           RETURNING p.*

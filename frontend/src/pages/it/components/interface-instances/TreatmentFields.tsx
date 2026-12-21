@@ -6,7 +6,7 @@ import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../../utils/catalogOffered';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { instanceLabel, deploymentText } from './labels';
-import { binding, form, ui } from './model';
+import { binding, form, outside, ui } from './model';
 import type { BindingEnd, DiagramData, Treatment } from './types';
 
 export function Choice({
@@ -52,6 +52,7 @@ export function Deployment({
   options,
   onChange,
   optional,
+  allowExclusion,
   disabled,
 }: {
   label: string;
@@ -59,6 +60,7 @@ export function Deployment({
   options: BindingEnd[];
   onChange: (value: string) => void;
   optional?: boolean;
+  allowExclusion?: boolean;
   disabled?: boolean;
 }) {
   const { t } = useTranslation('it');
@@ -66,7 +68,10 @@ export function Deployment({
     <Choice
       {...{ label, value, onChange, disabled }}
       empty={t(!options.length ? form + 'noDeployment' : optional ? form + 'later' : ui + 'path.choose')}
-      options={options.map((o) => ({ id: o.id, name: deploymentText(t, o.application_name, o) }))}
+      options={[
+        ...options.map((o) => ({ id: o.id, name: deploymentText(t, o.application_name, o) })),
+        ...(allowExclusion ? [{ id: outside, name: t(form + 'outOfScope') }] : []),
+      ]}
     />
   );
 }

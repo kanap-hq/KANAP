@@ -65,6 +65,8 @@ export const CREATION_CANCEL_KEPT: Readonly<Record<string, Readonly<Record<strin
     'interface_legs.interface_id>interface_leg_contributions.interface_id': 'a simple route creates its own contribution with its legs',
     'interface_legs.interface_id>interface_delivery_steps.interface_id': 'the optional relay step belongs to the initial route',
     'interface_instances.interface_id>interface_instance_companies.interface_instance_id': 'a local company restriction belongs to the interface instance, audited with it',
+    'interface_instances.interface_id>interface_instance_exclusions.interface_instance_id': 'scope is audited on the instance',
+    'interface_legs.interface_id>interface_instance_exclusions.interface_leg_id': 'scope is audited on the instance',
     'interface_middleware_applications.interface_id': 'written by the interface\'s own create and update, whose audit row the history reads',
     'interface_dependencies.interface_id': OWN_PAGE('its dependencies'),
   },

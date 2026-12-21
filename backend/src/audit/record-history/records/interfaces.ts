@@ -65,6 +65,7 @@ export const interfacesRecord = {
     { table: 'interface_leg_contributions', reason: 'internal projection of the audited interface route, no independent public writer' },
     { table: 'interface_delivery_steps', reason: 'internal projection of the audited interface route, no independent public writer' },
     { table: 'interface_instance_companies', reason: 'a local company restriction is written with its interface instance (company_ids)' },
+    { table: 'interface_instance_exclusions', reason: 'leg exclusions are audited with the instance' },
   ],
 } as const satisfies RecordHistoryRecord;
 
@@ -258,6 +259,7 @@ const INTERFACE_INSTANCE_FIELDS: HistoryFields = {
   name: shown(),
   lifecycle: shown(),
   company_ids: shown('company'),
+  excluded_leg_ids: hiddenChanged('internal leg references', 'instanceScopeChanged'),
   cause: hidden('operation recorded with the removal'),
   interface_id: hidden('interface link', 'interface'),
   id: hidden('identity'),

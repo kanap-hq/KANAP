@@ -105,6 +105,52 @@ describe('Instance diagram', () => {
     });
   });
 
+  it('excludes a destination at creation without touching its shared input or creating a status', async () => {
+    const training = { ...load, id: id(17), flow_label: 'Training' };
+    const scope = [{ leg_id: training.id, excluded: true }];
+    await open({
+      ...data,
+      legs: [extract, load, training],
+      deliveries: [...data.deliveries, { ...data.deliveries[0], output_leg_id: training.id }],
+    });
+    await pick('Destination · Training', /Out of scope/);
+    post.mockResolvedValueOnce({ data: { ...effect, scope, requires_confirmation: true } });
+    fireEvent.click(await button('Continue'));
+    const confirm = await screen.findByRole('dialog', { name: 'Review changes' });
+    expect(within(confirm).getByText('Training · Out of scope')).toBeInTheDocument();
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Back' }));
+    expect(await screen.findByRole('combobox', { name: 'Destination · Training' })).toHaveTextContent('Out of scope');
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0][1].command.scope).toEqual(scope);
+    expect(post.mock.calls[0][1].command.change.bindings.map((row: any) => row.interface_leg_id)).toEqual([extract.id, load.id]);
+  });
+
+  it('shows the two missing states to readers and restores just one instance on confirmation', async () => {
+    const north = { ...instance(1, 'North', 'prod', [usage(21, 1, 0, ['prod', 'prod'])]), excluded_leg_ids: [load.id] };
+    const south = instance(2, 'South', 'prod', [usage(22, 2, 0, ['prod', 'prod'])]);
+    const input = { ...data, instances: [north, south] };
+    const reader = await open(input, false, false);
+    expect(await screen.findByText(/North.*Out of scope/)).toBeInTheDocument();
+    expect(screen.getByText(/South.*To complete/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Out of scope/ })).toBeNull();
+    reader.unmount();
+    await open(input, true, false);
+    const scope = [{ leg_id: load.id, excluded: false }];
+    post.mockResolvedValueOnce({ data: { ...effect, scope, requires_confirmation: true } });
+    fireEvent.click(await button(/North.*Out of scope/));
+    const review = await screen.findByRole('dialog', { name: 'Review changes' });
+    fireEvent.click(within(review).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    expect(post.mock.calls[1][1]).toMatchObject({
+      command: {
+        operation: 'edit_instance',
+        scope,
+        change: { operation: 'update_instance', interface_instance_id: north.id },
+      },
+      fingerprint: effect.fingerprint,
+    });
+  });
+
   it('keeps the draft on Back, shows compatible results once and submits one mixed creation with its preview fingerprint', async () => {
     await open({ ...data, treatments: [owner, { ...owner, produced_format: 'json', env_job_name: 'Incompatible' }] });
     post.mockResolvedValueOnce({ data: { ...effect, requires_confirmation: true, reuses: [{ after: owner }] } });
@@ -140,7 +186,12 @@ describe('Instance diagram', () => {
   });
 
   it('keeps a single relay and extraction for four separate destination deployments in one write', async () => {
-    const targets = ['North', 'East', 'South', 'West'].map((name, i) => ({ ...target, alone: false, id: id(500 + i), name }));
+    const targets = ['North', 'East', 'South', 'West'].map((name, i) => ({
+      ...target,
+      alone: false,
+      id: id(500 + i),
+      name,
+    }));
     await open({
       ...data,
       legs: [extract, { ...load, target: targets.map((d) => d.id) }],

@@ -1451,7 +1451,7 @@ function deploymentChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange
 
 /**
  * An instance of an interface: its creation lists the companies it is restricted to, a modification
- * its name, lifecycle, attachment (a reclassification) and companies. Its removal is its title.
+ * its name, lifecycle, attachment, scope and companies. Its removal is its title.
  */
 function interfaceInstanceChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
   const before = isPlainObject(row.before_json) ? row.before_json : null;
@@ -1463,6 +1463,9 @@ function interfaceInstanceChanges(row: AuditRow, ctx: PageContext): RecordHistor
       if (!deepEqual(before[field] ?? null, after[field] ?? null)) changes.push({ field, before: before[field] ?? null, after: after[field] ?? null });
     }
     if (before.environment !== after.environment) changes.push({ field: 'attachment_environment', before: before.environment ?? null, after: after.environment ?? null });
+    const field = 'excluded_leg_ids';
+    const text = historyFields(row.table_name)[field]?.changedWord;
+    if (text && !deepEqual(before[field] ?? [], after[field] ?? [])) changes.push({ field, text });
   }
   const was = new Set(linkSetIds(before?.company_ids));
   const now = new Set(linkSetIds(after.company_ids));
