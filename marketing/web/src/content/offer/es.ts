@@ -151,7 +151,7 @@ const content: OfferContent = {
       body: 'A cargo de un CIO experimentado, que conoce sus retos desde dentro. Ayuda opcional para sacar más valor de Kadratis: auditoría de sistemas de información, CIO advisory, funcionalidades a medida. La jornada de consultoría cuesta 1 190 € sin contrato y 950 € con un contrato de soporte o alojamiento.',
       items: [
         'Instalación, configuración, onboarding, formación',
-        'Diseño de flujos de trabajo y buenas prácticas',
+        'Auditoría de sistemas de información',
         'CIO advisory sobre su modelo de gobernanza de TI',
         'Desarrollo de funcionalidades específicas para sus necesidades',
       ],

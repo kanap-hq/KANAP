@@ -151,7 +151,7 @@ const content: OfferContent = {
       body: 'Delivered by an experienced CIO who knows your challenges first-hand. Optional help to get more value from Kadratis: IT audits, CIO advisory, features built for you. The daily rate is €1,190 without a contract and €950 with a support or hosting contract.',
       items: [
         'Setup, configuration, onboarding, training',
-        'Workflow design and best practices',
+        'IT audit',
         'CIO advisory on your IT governance model',
         'Custom features developed to your needs',
       ],

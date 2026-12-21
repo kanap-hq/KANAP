@@ -151,7 +151,7 @@ const content: OfferContent = {
       body: 'Assuré par un DSI expérimenté, qui connaît vos enjeux de l\'intérieur. Aide optionnelle pour tirer plus de valeur de Kadratis : audit du SI, CIO advisory, fonctionnalités développées pour vous. La journée de conseil coûte 1 190 € hors contrat et 950 € avec un contrat de support ou d’hébergement.',
       items: [
         'Installation, configuration, onboarding, formation',
-        'Conception de workflows et bonnes pratiques',
+        'Audit du SI',
         'CIO advisory sur votre modèle de gouvernance IT',
         'Développement de fonctionnalités spécifiques à vos besoins',
       ],
