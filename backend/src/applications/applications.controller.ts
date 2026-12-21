@@ -148,6 +148,7 @@ export class ApplicationsController {
         incidents: rights.contributes.incidents,
       },
       scopes: { application, project, request, task },
+      usageReader: ctx,
       incidentViewer: incidentViewerFromContext(ctx),
     };
   }
@@ -1240,10 +1241,11 @@ export class ApplicationsController {
       copyInstances?: boolean;
       copyBindings?: boolean;
       interfaceIds?: string[];
+      interfaceVersions?: Record<string, string>;
     },
     @Tenant() ctx: TenantRequest,
   ): Promise<Application> {
-    return this.svc.createVersion(id, body, ctx.userId || null, { manager: ctx.manager });
+    return this.svc.createVersion(id, body, ctx.userId || null, { manager: ctx.manager, usageReader: ctx });
   }
 
   /**
@@ -1268,7 +1270,7 @@ export class ApplicationsController {
   async getInterfacesForMigration(
     @Param('id') id: string,
     @Tenant() ctx: TenantRequest,
-  ): Promise<Array<{ id: string; name: string; direction: string }>> {
-    return this.svc.getInterfacesForMigration(id, await this.readApplicationOpts(ctx));
+  ) {
+    return this.svc.getInterfacesForMigration(id, { ...await this.readApplicationOpts(ctx), usageReader: ctx });
   }
 }

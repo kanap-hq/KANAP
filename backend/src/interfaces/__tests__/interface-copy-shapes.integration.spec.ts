@@ -29,8 +29,8 @@ async function setup(runner: QueryRunner, tag: string) {
   const sharing = new InterfaceSharingCommandsService(settings);
   const instances = new InterfaceInstanceCommandsService(settings);
   const { crud } = services(manager);
-  const person = await seedPerson(runner, tenantId, { first: 'Ada', last: tag }, { applications: 'member', infrastructure: 'reader' });
-  const actor = { tenantId, userId: person.id, permissions: { applications: 'member' as const, infrastructure: 'reader' as const }, isAdmin: false };
+  const person = await seedPerson(runner, tenantId, { first: 'Ada', last: tag }, { applications: 'member', infrastructure: 'reader', companies: 'reader' });
+  const actor = { tenantId, userId: person.id, permissions: { applications: 'member' as const, infrastructure: 'reader' as const, companies: 'reader' as const }, isAdmin: false };
   const opts = { manager };
   const one = async (text: string, params: unknown[]) => String((await runner.query(text, params))[0].id);
   const company = (name: string) => one(`INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, $2, 'FR', 'Brest') RETURNING id`, [tenantId, name]);
@@ -87,7 +87,7 @@ async function setup(runner: QueryRunner, tag: string) {
   const bindingRows = (interfaceId: string) => runner.query(
     'SELECT * FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 ORDER BY id', [tenantId, interfaceId],
   );
-  return { tenantId, manager, crud, opts, A, B, app, deploy, serve, intf, flow, share, flowsOf, bindingRows, one };
+  return { tenantId, manager, crud, actor, opts, A, B, app, deploy, serve, intf, flow, share, flowsOf, bindingRows, one };
 }
 
 const cell = (leg: string, source: string, target: string, environment: string) => [leg, source, target, environment].join('|');
@@ -373,7 +373,7 @@ async function routeSelection() {
     const b = await s.intf('Returns', records, lab);
     const source = await s.deploy(records), relay = await s.deploy(hub), target = await s.deploy(lab);
     const ctrl = new InterfacesController(new InterfacesService(null as any, s.crud, null as any, null as any), null as any, null as any, null as any, null as any);
-    const ctx = { tenantId: s.tenantId, userId: null, manager: s.manager } as any;
+    const ctx = { ...s.actor, manager: s.manager } as any;
     const count = async () => (await runner.query('SELECT count(*)::int AS n FROM interfaces WHERE tenant_id = $1', [s.tenantId]))[0].n;
     const refused = (field: string | undefined) => (error: any) => error.getResponse().code === 'INTERFACE_INSTANCE_SELECTION_INVALID'
       && error.getResponse().params?.field === field;
@@ -391,7 +391,7 @@ async function routeSelection() {
       assert.equal(plan.bindings.find((entry) => entry.copied)?.interface_leg_id, a.extract, 'each binding names its leg');
 
       const whole = await ctrl.previewDuplicate(a.id, { company_id: s.A }, ctx);
-      assert.deepEqual(whole, await s.crud.previewDuplicate(a.id, { company_id: s.A }, s.opts), 'without the field, the plan of before');
+      assert.deepEqual(whole, await s.crud.previewDuplicate(a.id, { company_id: s.A }, { ...s.opts, usageReader: s.actor }), 'without the field, the plan of before');
       assert.ok(whole.interface_instances.every((p) => p.selected && p.copied));
 
       const before = await count();

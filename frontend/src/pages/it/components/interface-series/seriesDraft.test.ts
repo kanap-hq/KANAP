@@ -80,3 +80,14 @@ describe('indistinctEnvironments', () => {
     expect(indistinctEnvironments(drafts.slice(1), proposals)).toEqual([]);
   });
 });
+
+it('does not propose a first occurrence or a locally excluded leg', () => {
+  const direct = usage(21, 'direct', DEP.source, DEP.target);
+  const repeated = model('direct', [direct, { ...direct, id: id(22) }]);
+  const excluded = model('direct', [direct]);
+  excluded.instances[0].excluded_leg_ids = [direct.interface_leg_id];
+  const ambiguous = model('direct', [direct], { legs: [{ leg_type: 'direct' }, { leg_type: 'direct' }] });
+  for (const read of [repeated, excluded, ambiguous]) {
+    expect(seriesProposals(read, 'targets')).toEqual({ proposals: [], unproposed: read.instances });
+  }
+});

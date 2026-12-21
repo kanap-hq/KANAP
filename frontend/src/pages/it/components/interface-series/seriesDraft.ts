@@ -1,4 +1,4 @@
-import type { InterfaceSeriesBinding, InterfaceSeriesCommand } from '../../../../api/endpoints/interfaceChanges';
+import type { InterfaceSeriesBinding, SimpleSeriesCommand } from '../../../../api/endpoints/interfaceChanges';
 import type { InstanceUsage, InterfaceInstanceRow, InterfaceInstancesRead } from '../interface-instances/types';
 
 export type SeriesSide = 'targets' | 'sources';
@@ -38,9 +38,17 @@ export function seriesProposals(model: InterfaceInstancesRead, side: SeriesSide)
   const keptType = keptLegType(model, side);
   const proposals: Proposal[] = [];
   const unproposed: InterfaceInstanceRow[] = [];
+  const roles = (model.legs ?? []).map(l => l.leg_type);
+  const ambiguous = new Set(roles).size !== roles.length || roles.some(role => (role === 'direct') !== (keptType === 'direct'));
   for (const instance of model.instances) {
-    const kept = instance.usages.find((usage) => usage.leg_type === keptType && usage.source_deployment && usage.target_deployment);
-    const other = instance.usages.find((usage) => usage.leg_type === (side === 'targets' ? 'load' : 'extract'));
+    const candidates = instance.usages.filter(usage => usage.leg_type === keptType);
+    const others = instance.usages.filter(usage => usage.leg_type === (side === 'targets' ? 'load' : 'extract'));
+    const kept = candidates.length === 1 && candidates[0].source_deployment && candidates[0].target_deployment ? candidates[0] : null;
+    const other = others.length === 1 ? others[0] : null;
+    if (ambiguous || instance.excluded_leg_ids?.length || new Set(instance.usages.map(u => u.leg_type)).size !== instance.usages.length) {
+      unproposed.push(instance);
+      continue;
+    }
     const known = other?.[side === 'targets' ? 'source_deployment' : 'target_deployment']
       ?? ((model.middleware_application_ids ?? []).length === 1 ? kept?.[side === 'targets' ? 'target_deployment' : 'source_deployment'] : null);
     if (kept && (keptType === 'direct' || known)) proposals.push({ instance, kept, relay: keptType === 'direct' ? null : known!.id });
@@ -67,10 +75,11 @@ function bindings({ kept, relay }: Proposal, side: SeriesSide, share: boolean, l
 /** The command of the series, rows in the order shown, with the instances each row sends; every deployment chosen. */
 export function seriesCommand(
   model: InterfaceInstancesRead, side: SeriesSide, share: boolean, rows: RowDraft[], proposals: Map<string, Proposal>,
-): InterfaceSeriesCommand {
+): SimpleSeriesCommand {
   const kept = side === 'targets' ? model.source_application_id : model.target_application_id;
   const legs: Array<{ leg_type: string; provenance?: string }> = model.legs ?? [];
-  const legShared = legs.find((leg) => leg.leg_type === keptLegType(model, side))?.provenance === 'shared';
+  const common = legs.filter(leg => leg.leg_type === keptLegType(model, side));
+  const legShared = common.length === 1 && common[0].provenance === 'shared';
   return {
     operation: 'create_interface_series', interface_id: model.id, side, share_leg: share,
     rows: rows.map((row) => ({

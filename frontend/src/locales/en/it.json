@@ -766,6 +766,8 @@
       "duplicateDialogTitle": "Duplicate interface",
       "duplicateDescription": "Create a copy of \"{{name}}\".",
       "copyEnvBindings": "Copy environment bindings",
+      "copyUnavailable": "This version cannot copy all the flows or processing settings of the selected interfaces.",
+      "completeCopy": "Each instance keeps its deployments, exclusions, processing settings, statuses and network links. The copy is independent of the original.",
       "copyEnvBindingsDescription": "Each binding is copied as proposed, with its source and target deployments and its integration tool. Endpoints, authentication, job names and the other details of its environment are left empty.",
       "duplicating": "Duplicating…",
       "duplicate": "Duplicate",
@@ -3557,6 +3559,10 @@
       "series": {
         "open": "Create a series",
         "title": "Create a series of interfaces",
+        "copyHint": "Choose one end of a flow. Each new application gets a separate copy of the interface. All other flows stay the same.",
+        "replace": "Replace",
+        "chooseEnd": "Choose a source or target",
+        "replacements": "New applications",
         "side": "This interface",
         "sides": {
           "targets": "Feeds several targets",
@@ -3609,6 +3615,7 @@
           "other": "This change cannot be made as composed."
         },
         "preview": {
+          "excluded": "Excluded from this instance · {{name}}",
           "creates": "New interface {{name}}",
           "completes": "Completes {{name}}",
           "newInstance": "New instance {{instance}}",
@@ -3911,6 +3918,7 @@
       "selectedOf_other": "{{count}} of {{total}} selected",
       "viaMiddleware": "via middleware",
       "sourceTarget": "source & target",
+      "runner": "job runner",
       "roleSource": "source",
       "roleTarget": "target",
       "flowsThrough": "flows through this ETL",

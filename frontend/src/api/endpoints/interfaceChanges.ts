@@ -209,7 +209,12 @@ export type InterfaceSeriesInstance =
 /** An interface to complete (`interface_id`), or a new one with its name and an optional business code. */
 export type InterfaceSeriesRow = { source_application_id: string; target_application_id: string; instances?: InterfaceSeriesInstance[] }
   & ({ interface_id: string } | { name: string; business_code?: string });
-export type InterfaceSeriesCommand = {
+export type SeriesCopies = {
+  operation: 'create_interface_series'; interface_id: string; side: 'sources' | 'targets'; model_leg_id: string;
+  rows: Array<{ application_id: string; name: string; deployments: Array<{ from: string; to: string }> }>;
+};
+export type InterfaceSeriesCommand = SeriesCopies | SimpleSeriesCommand;
+export type SimpleSeriesCommand = {
   operation: 'create_interface_series'; interface_id: string; side: 'sources' | 'targets'; share_leg?: boolean; rows: InterfaceSeriesRow[];
 };
 type SeriesInstanceRef = { id: string; environment: string };
@@ -218,9 +223,9 @@ export type InterfaceSeriesRowOutcome = {
   row: number;
   interface: { id: string | null; interface_reference: string | null; created: boolean };
   instances: Array<{
-    id: string | null; environment: string; name: string | null; created: boolean; signals: string[];
+    id: string | null; environment: string; name: string | null; created: boolean; signals: string[]; excluded?: string[];
     bindings: Array<{
-      leg_type: string | null; shared_config_id: string | null; shared: boolean; source_environment: string | null; target_environment: string | null;
+      treatment?: string | null; leg_type: string | null; shared_config_id: string | null; shared: boolean; source_environment: string | null; target_environment: string | null;
       source_application_name: string | null; target_application_name: string | null;
       cross_environment: boolean | null; outside_interface_instance_environment: boolean | null;
     }>;

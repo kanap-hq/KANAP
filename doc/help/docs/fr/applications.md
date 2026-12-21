@@ -522,6 +522,8 @@ L'assistant comporte trois étapes :
 2. **Options de copie** : choisissez ce qui doit être copié depuis la source. Valeurs par défaut indiquées ci-dessous.
 3. **Interfaces** : sélectionnez les interfaces à migrer vers la nouvelle version.
 
+Avant de confirmer, vérifiez la référence de chaque interface et les applications de chaque côté. Si une interface sélectionnée change, l’assistant revient aux options de copie. Vérifiez à nouveau votre sélection. La tentative interrompue ne crée aucune application ni interface.
+
 La nouvelle version est créée comme une application séparée avec :
 - Un cycle de vie **Proposé** (prête à être configurée avant la mise en production)
 - Un lien vers son prédécesseur (utilisé par la chronologie des versions)

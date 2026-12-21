@@ -522,6 +522,8 @@ Der Assistent hat drei Schritte:
 2. **Kopieroptionen**: wählen, was von der Quelle kopiert wird. Standardwerte unten gezeigt.
 3. **Schnittstellen**: wählen, welche Schnittstellen zur neuen Version migriert werden sollen.
 
+Prüfen Sie vor der Bestätigung die Referenz der Schnittstelle und die Anwendungen auf beiden Seiten. Wenn sich eine ausgewählte Schnittstelle ändert, kehrt der Assistent zu den Kopieroptionen zurück. Prüfen Sie Ihre Auswahl erneut. Beim abgebrochenen Versuch werden weder Anwendungen noch Schnittstellen angelegt.
+
 Die neue Version wird als separate Anwendung erstellt mit:
 - Einem **Vorgeschlagen**-Lebenszyklus (bereit zur Konfiguration vor dem Go-Live)
 - Einem Link zu seinem Vorgänger (verwendet von der Versions-Zeitleiste)

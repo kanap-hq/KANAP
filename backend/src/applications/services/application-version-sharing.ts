@@ -1,3 +1,5 @@
+import { lockCopyOwners } from '../../interfaces/interface-copy';
+import { businessEndSql, endNamesSql } from '../../interfaces/interface-business';
 import { randomUUID } from 'node:crypto';
 import type { EntityManager } from 'typeorm';
 import { writeAuditLogs } from '../../audit/audit.service';
@@ -7,39 +9,38 @@ import { InterfaceSharedLeg } from '../../interfaces/interface-shared-leg.entity
 import type { EffectiveBinding, EffectiveLeg } from '../../interfaces/interface-usage-read';
 import { applicationConflict, applicationNameKey } from '../application-rules';
 
-/**
- * After lockInterfaceWriteScope, hold the inputs in the sharing writers' order. Unlike an edit
- * to a shared resource this read never changes the other users, so only lock the selection.
- */
-export async function lockVersionSharing(mg: EntityManager, tenantId: string, ids: string[], sourceId: string) {
-  const params = [tenantId, ids];
-  await mg.query(`SELECT id FROM interface_instances
-    WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[]) ORDER BY id FOR SHARE`, params);
-  await mg.query(`SELECT id FROM interface_shared_legs WHERE tenant_id = $1 AND id IN (
-    SELECT shared_leg_id FROM interface_legs WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])
-  ) ORDER BY id FOR SHARE`, params);
-  await mg.query(`SELECT id FROM interface_shared_configs WHERE tenant_id = $1 AND id IN (
-    SELECT shared_config_id FROM interface_bindings WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])
-  ) ORDER BY id FOR SHARE`, params);
-  await mg.query(`SELECT id FROM interface_bindings
-    WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[]) ORDER BY id FOR SHARE`, params);
-
+export async function lockVersionSharing(mg: EntityManager, tenantId: string, ids: string[], sourceId: string, includeRunners = false) {
+  await lockCopyOwners(mg, tenantId, ids);
   // Recheck the wizard's selection before cloning even the application and its documents.
   // Losing a route must not turn a version into an independent duplicate.
-  const selected: { id: string }[] = await mg.query(
-    `SELECT i.id FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[]) AND (
-       $3 IN (i.source_application_id, i.target_application_id)
-       OR EXISTS (SELECT 1 FROM interface_middleware_applications m
-                   WHERE m.tenant_id = i.tenant_id AND m.interface_id = i.id AND m.application_id = $3)
-       OR EXISTS (SELECT 1 FROM interface_bindings b
-                   LEFT JOIN interface_shared_configs c ON c.tenant_id = b.tenant_id AND c.id = b.shared_config_id
-                   WHERE b.tenant_id = i.tenant_id AND b.interface_id = i.id
-                     AND coalesce(c.integration_tool_application_id, b.integration_tool_application_id) = $3)
-     )`, [tenantId, ids, sourceId],
-  );
+  const selected = await versionInterfaces(mg, tenantId, sourceId, ids, includeRunners);
   if (selected.length !== new Set(ids.map((id) => String(id).toLowerCase())).size) {
     throw applicationConflict('retry', 'An interface is no longer on this application. Reload the page.');
   }
+}
+
+export async function versionInterfaces(mg: EntityManager, tenant: string, app: string, ids?: string[], includeRunners = false) {
+  return mg.query<Array<{ id: string; name: string; app_role: string; interface_reference: string | null; interface_id: string | null; lifecycle: string; source_app_name: string | null; target_app_name: string | null }>>(`SELECT i.id, i.name, i.interface_reference, i.interface_id, i.lifecycle,
+      ${endNamesSql('source')} AS source_app_name, ${endNamesSql('target')} AS target_app_name,
+      CASE WHEN r.source AND r.target THEN 'both' WHEN r.source THEN 'source'
+        WHEN r.target THEN 'target' WHEN r.relay THEN 'via_middleware' ELSE 'runner' END AS app_role
+    FROM interfaces i CROSS JOIN LATERAL (
+      SELECT $2 = ANY((${businessEndSql('source')})::uuid[]) AS source,
+        $2 = ANY((${businessEndSql('target')})::uuid[]) AS target,
+        (EXISTS (SELECT 1 FROM interface_middleware_applications m
+          WHERE m.tenant_id=i.tenant_id AND m.interface_id=i.id AND m.application_id=$2)
+        OR EXISTS (SELECT 1 FROM interface_legs l WHERE l.tenant_id=i.tenant_id AND l.interface_id=i.id AND $2 IN (l.from_relay_id,l.to_relay_id))
+        OR EXISTS (SELECT 1 FROM interface_bindings b
+          LEFT JOIN interface_shared_configs c ON c.tenant_id=b.tenant_id AND c.id=b.shared_config_id
+          WHERE b.tenant_id=i.tenant_id AND b.interface_id=i.id AND
+            CASE WHEN b.shared_config_id IS NULL THEN b.integration_tool_application_id ELSE c.integration_tool_application_id END=$2)) AS relay
+    ) r WHERE i.tenant_id=$1 AND ($3::uuid[] IS NULL OR i.id=ANY($3)) AND (r.source OR r.target OR r.relay
+      OR ($4 AND EXISTS (SELECT 1 FROM interface_bindings b
+        LEFT JOIN interface_shared_configs c ON c.tenant_id=b.tenant_id AND c.id=b.shared_config_id
+        JOIN app_instances d ON d.tenant_id=b.tenant_id AND d.application_id=$2
+          AND d.id=CASE WHEN b.shared_config_id IS NULL THEN b.job_runner_instance_id ELSE c.job_runner_instance_id END
+        WHERE b.tenant_id=i.tenant_id AND b.interface_id=i.id))
+    ) ORDER BY i.name,i.id`, [tenant, app, ids ?? null, includeRunners]);
 }
 
 // Limit the number of bind parameters even for selections with many distinct configurations.

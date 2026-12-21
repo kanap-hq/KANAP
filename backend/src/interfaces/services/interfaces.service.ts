@@ -1,3 +1,4 @@
+import type { DuplicateOptions } from './interfaces-crud.service';
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import type { InterfaceDetailOptions, ServiceOpts } from './interfaces-base.service';
@@ -97,11 +98,15 @@ export class InterfacesService {
     return this.crudService.bulkDelete(ids, userId, opts);
   }
 
-  duplicate(id: string, tenantId: string, userId: string | null, opts?: ServiceOpts & { copyBindings?: boolean; companyId?: unknown; interfaceInstanceIds?: unknown }) {
+  previewCopy(id: string, opts: DuplicateOptions) {
+    return this.crudService.previewCopy(id, opts);
+  }
+
+  duplicate(id: string, tenantId: string, userId: string | null, opts?: DuplicateOptions) {
     return this.crudService.duplicate(id, tenantId, userId, opts);
   }
 
-  previewDuplicate(id: string, body: { company_id?: unknown; interface_instance_ids?: unknown }, opts?: ServiceOpts) {
+  previewDuplicate(id: string, body: { company_id?: unknown; interface_instance_ids?: unknown }, opts?: InterfaceDetailOptions) {
     return this.crudService.previewDuplicate(id, body, opts);
   }
 

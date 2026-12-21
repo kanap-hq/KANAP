@@ -766,6 +766,8 @@
       "duplicateDialogTitle": "Duplicar interfaz",
       "duplicateDescription": "Crear una copia de \"{{name}}\".",
       "copyEnvBindings": "Copiar enlaces de entorno",
+      "copyUnavailable": "Esta versión no permite copiar todos los flujos o tratamientos de las interfaces seleccionadas.",
+      "completeCopy": "Cada instancia conserva sus despliegues, exclusiones, tratamientos, estados y enlaces de red. La copia es independiente del original.",
       "copyEnvBindingsDescription": "Cada enlace se copia como propuesto, con sus despliegues de origen y destino y su herramienta de integración. Los puntos de conexión, la autenticación, los nombres de job y los demás detalles de su entorno quedan vacíos.",
       "duplicating": "Duplicando…",
       "duplicate": "Duplicar",
@@ -3557,6 +3559,10 @@
       "series": {
         "open": "Crear una serie",
         "title": "Crear una serie de interfaces",
+        "copyHint": "Elija un extremo de un flujo. Cada nueva aplicación recibe una copia de la interfaz. Los demás flujos se mantienen.",
+        "replace": "Sustituir",
+        "chooseEnd": "Elegir un origen o un destino",
+        "replacements": "Nuevas aplicaciones",
         "side": "Esta interfaz",
         "sides": {
           "targets": "Alimenta varios destinos",
@@ -3609,6 +3615,7 @@
           "other": "Este cambio no se puede hacer tal como está compuesto."
         },
         "preview": {
+          "excluded": "Excluido de esta instancia · {{name}}",
           "creates": "Nueva interfaz {{name}}",
           "completes": "Completa {{name}}",
           "newInstance": "Nueva instancia {{instance}}",
@@ -3911,6 +3918,7 @@
       "selectedOf_other": "{{count}} de {{total}} seleccionadas",
       "viaMiddleware": "vía middleware",
       "sourceTarget": "origen y destino",
+      "runner": "ejecución del job",
       "roleSource": "origen",
       "roleTarget": "destino",
       "flowsThrough": "fluye a través de este ETL",

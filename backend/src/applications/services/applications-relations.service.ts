@@ -30,6 +30,7 @@ import {
 import { FxRateService } from '../../currency/fx-rate.service';
 import { effectiveAssignmentsSql } from '../../app-asset-assignments/effective-assignments';
 import { InterfacesService } from '../../interfaces/services/interfaces.service';
+import type { InterfaceUsageReader } from '../../interfaces/services/interfaces-base.service';
 import { KnowledgeService } from '../../knowledge/knowledge.service';
 import { TasksUnifiedService } from '../../tasks/tasks-unified.service';
 import { PortfolioRequestsService } from '../../portfolio/portfolio-requests.service';
@@ -87,6 +88,7 @@ export type RelationsScopes = {
 };
 
 export type RelationsContext = {
+  usageReader?: InterfaceUsageReader;
   manager: EntityManager;
   tenantId: string;
   userId: string | null;
@@ -492,7 +494,7 @@ export class ApplicationsRelationsService extends ApplicationsBaseService {
     // interface once per environment: the count is of distinct interfaces.
     const interfaces = ctx.scopes.application
       ? 0
-      : await this.interfaces.listByApplication(appId, tenantId, { manager: mg })
+      : await this.interfaces.listByApplication(appId, tenantId, { manager: mg, usageReader: ctx.usageReader })
         .then((res: any) => new Set((Array.isArray(res?.items) ? res.items : []).map((item: { id: string }) => item.id)).size);
     const documents = await this.knowledge.listDocumentsForEntity('applications', appId, { manager: mg, userId: ctx.userId })
       .then((res) => Number(res?.total || 0));

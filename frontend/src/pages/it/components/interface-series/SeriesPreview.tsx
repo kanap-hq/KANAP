@@ -71,6 +71,7 @@ export default function SeriesPreview({ preview, rows, modelInstances, blockerTe
                 return (
                   <li key={`b${n}`}>
                     {t(`${base}.binding`, { leg: legTypeLabel(t, binding.leg_type), path })}
+                    {binding.treatment && ` · ${binding.treatment}`}
                     {binding.shared && ` · ${t(`${base}.shared`)}`}
                     {gapKeys(binding, instance.environment).map((key) => (
                       <Box key={key} sx={gapSx}><WarningAmberRoundedIcon aria-hidden sx={{ fontSize: 14, color: 'kanap.orange' }} />{t(`components.interfacePath.gaps.${key}`)}</Box>
@@ -78,6 +79,9 @@ export default function SeriesPreview({ preview, rows, modelInstances, blockerTe
                   </li>
                 );
               }),
+              ...(instance.excluded ?? []).map((name, n) => <li key={`e${n}`}>{t(`${base}.excluded`, {
+                name: ['extract', 'load', 'direct', 'transform'].includes(name) ? legTypeLabel(t, name) : name,
+              })}</li>),
               ...instance.signals.map((code) => <li key={code}>{t(`${base}.signals.${SIGNALS[code] ?? 'other'}`)}</li>),
             ])}
           </Box>

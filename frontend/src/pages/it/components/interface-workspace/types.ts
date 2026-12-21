@@ -75,6 +75,7 @@ export type ApplicationOption = {
 };
 
 export type InterfaceDetail = {
+  complete_copy?: boolean;
   id: string;
   interface_reference: string;
   interface_id: string | null;

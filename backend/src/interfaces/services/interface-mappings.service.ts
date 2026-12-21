@@ -983,6 +983,7 @@ export class InterfaceMappingsService {
     const source = await this.ensureInterface(sourceInterfaceId, mg);
     if (source.tenant_id !== tenantId) throw invalidReference();
     const target = await this.ensureInterface(targetInterfaceId, mg);
+    if (target.tenant_id !== tenantId) throw invalidReference();
 
     const setRepo = this.getSetRepo(mg);
     const groupRepo = this.getGroupRepo(mg);
@@ -1032,7 +1033,9 @@ export class InterfaceMappingsService {
       origins.set(id, key);
       return id;
     };
+    const groupSets = new Map(sourceGroups.map(g => [g.id, g.mapping_set_id]));
     const mapped = sourceRules.map(rule => {
+      if (rule.group_id && groupSets.get(rule.group_id) !== rule.mapping_set_id) throw invalidReference();
       const rows = references.get(rule.id);
       if (rule.applies_to_leg_id) remap(rule.applies_to_leg_id);
       if (!rows) return [];

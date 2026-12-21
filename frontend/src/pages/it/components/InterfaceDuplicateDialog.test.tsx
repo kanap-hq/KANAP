@@ -25,14 +25,9 @@ const COMPANIES = [{ id: 'c-1', name: 'Fromage SA' }, { id: 'c-2', name: 'Kaas B
 const deployment = (companies: Array<{ id: string; name: string }>) => ({ environment: 'prod', name: null, companies, shared: false, alone: false });
 
 /** The reads of the window as the server answers them today. */
-async function readToday(url: string, config?: { params?: { ids?: string } }) {
+async function readToday(url: string) {
   if (url === '/interfaces/int-1') return { data: { source_application_id: 'app-s', target_application_id: 'app-t', source_application_name: 'Caves', target_application_name: 'ERP' } };
-  if (url === '/applications/app-s/companies') return { data: [{ company_id: 'c-1' }, { company_id: 'c-2' }] };
-  if (url === '/applications/app-t/companies') return { data: [{ company_id: 'c-2' }] };
-  if (url === '/companies/lookup') {
-    const ids = String(config?.params?.ids ?? '').split(',');
-    return { data: { items: COMPANIES.filter((company) => ids.includes(company.id)), has_more: false } };
-  }
+  if (url.endsWith('/duplicate/options')) return { data: { fingerprint: 'whole', companies: COMPANIES, complete: false } };
   throw new Error(`unexpected ${url}`);
 }
 
@@ -43,7 +38,7 @@ describe('InterfaceDuplicateDialog', () => {
     apiGet.mockImplementation(readToday);
     apiPost.mockImplementation(async (url: string) => {
       if (url === '/interfaces/int-1/duplicate/preview') {
-        return { data: { company: COMPANIES[1], interface_instances: [
+        return { data: { fingerprint: 'plan', company: COMPANIES[1], interface_instances: [
           { id: 'p', name: null, environment: 'prod', selected: true, copied: true },
           { id: 'q', name: null, environment: 'qa', selected: true, copied: false },
         ], bindings: [
@@ -66,6 +61,32 @@ describe('InterfaceDuplicateDialog', () => {
     return onDuplicated;
   }
 
+  it('explains why a model cannot be copied and hides irrelevant choices', async () => {
+    apiGet.mockRejectedValueOnce({ response: { status: 409, data: { code: 'edit_conflict' } } });
+    renderDialog();
+    expect(await screen.findByRole('alert')).toHaveTextContent('it:pages.interfaces.copyUnavailable');
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.getByRole('button', { name: 'it:pages.interfaces.duplicate' })).toBeDisabled();
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+
+  it('skips the company details when unavailable and requires a fresh selection after a stale preview', async () => {
+    apiGet.mockResolvedValueOnce({ data: { fingerprint: 'old', companies: [], complete: true } })
+      .mockResolvedValueOnce({ data: { fingerprint: 'new', companies: [], complete: true } });
+    apiPost.mockRejectedValueOnce({ response: { status: 409, data: { code: 'INTERFACE_CHANGE_PREVIEW_CHANGED' } } });
+    const onDuplicated = renderDialog();
+    const button = () => screen.getByRole('button', { name: 'it:pages.interfaces.duplicate' });
+    await waitFor(() => expect(button()).toBeEnabled());
+    fireEvent.click(button());
+    expect(await screen.findByRole('alert')).toHaveTextContent('it:components.interfaceChanges.changed');
+    expect(onDuplicated).not.toHaveBeenCalled();
+    await waitFor(() => expect(button()).toBeEnabled());
+    fireEvent.click(button());
+    await waitFor(() => expect(onDuplicated).toHaveBeenCalledTimes(1));
+    expect(apiPost).toHaveBeenLastCalledWith('/interfaces/int-1/duplicate', { copyBindings: false, fingerprint: 'new' });
+    expect(apiGet.mock.calls.map(c => c[0])).toEqual(['/interfaces/int-1/duplicate/options', '/interfaces/int-1/duplicate/options']);
+  });
+
   it('lists the bindings the copy for a company takes, on its deployments, and those it leaves out with the reason', async () => {
     const onDuplicated = renderDialog();
     const company = await screen.findByRole('combobox', { name: 'it:pages.interfaces.duplicateCompany' });
@@ -85,7 +106,7 @@ describe('InterfaceDuplicateDialog', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'it:pages.interfaces.duplicate' }));
     await waitFor(() => expect(onDuplicated).toHaveBeenCalledWith({ id: 'int-2', name: 'Orders copy' }));
-    expect(apiPost).toHaveBeenLastCalledWith('/interfaces/int-1/duplicate', { copyBindings: true, company_id: 'c-2' });
+    expect(apiPost).toHaveBeenLastCalledWith('/interfaces/int-1/duplicate', { copyBindings: true, fingerprint: 'plan', company_id: 'c-2' });
   });
 
   it('duplicates as before without a company, and asks for no preview', async () => {
@@ -95,7 +116,7 @@ describe('InterfaceDuplicateDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'it:pages.interfaces.duplicate' }));
     await waitFor(() => expect(onDuplicated).toHaveBeenCalled());
     expect(apiPost).toHaveBeenCalledTimes(1);
-    expect(apiPost).toHaveBeenCalledWith('/interfaces/int-1/duplicate', { copyBindings: true });
+    expect(apiPost).toHaveBeenCalledWith('/interfaces/int-1/duplicate', { copyBindings: true, fingerprint: 'whole' });
   });
 
   describe('copy by instance', () => {
@@ -110,7 +131,7 @@ describe('InterfaceDuplicateDialog', () => {
     const planOf = (ids?: string[]) => {
       const on = (id: string) => !ids || ids.includes(id);
       return {
-        company: COMPANIES[1],
+        fingerprint: 'plan', company: COMPANIES[1],
         interface_instances: [
           { id: NORD, name: 'Nord', environment: 'prod', selected: on(NORD), copied: on(NORD) },
           { id: SUD, name: 'Sud', environment: 'prod', selected: on(SUD), copied: false },
@@ -125,10 +146,10 @@ describe('InterfaceDuplicateDialog', () => {
     };
 
     beforeEach(() => {
-      apiGet.mockImplementation(async (url: string, config?: { params?: { ids?: string } }) => (url === '/interfaces/int-1'
+      apiGet.mockImplementation(async (url: string) => (url === '/interfaces/int-1'
         ? { data: { ...(await readToday(url)).data, source_application_id: uuid(41), target_application_id: uuid(42),
           effective_companies: COMPANIES, instances: [instance(NORD, 'Nord', 'active', []), instance(SUD, 'Sud', 'proposed', ['c-2'])] } }
-        : readToday(url.replace(uuid(41), 'app-s').replace(uuid(42), 'app-t'), config)));
+        : readToday(url)));
       apiPost.mockImplementation(async (url: string, body: { interface_instance_ids?: string[] }) => (url.endsWith('/duplicate/preview')
         ? { data: planOf(body.interface_instance_ids) }
         : { data: { id: 'int-2', name: 'Orders copy' } }));
@@ -165,7 +186,7 @@ describe('InterfaceDuplicateDialog', () => {
 
       fireEvent.click(duplicateButton());
       await waitFor(() => expect(onDuplicated).toHaveBeenCalled());
-      expect(apiPost).toHaveBeenLastCalledWith('/interfaces/int-1/duplicate', { copyBindings: true, company_id: 'c-2' });
+      expect(apiPost).toHaveBeenLastCalledWith('/interfaces/int-1/duplicate', { copyBindings: true, fingerprint: 'plan', company_id: 'c-2' });
     });
 
     it('sends a partial selection and names the instance it leaves out', async () => {
@@ -179,7 +200,7 @@ describe('InterfaceDuplicateDialog', () => {
       ]);
       fireEvent.click(duplicateButton());
       await waitFor(() => expect(onDuplicated).toHaveBeenCalled());
-      expect(apiPost).toHaveBeenLastCalledWith('/interfaces/int-1/duplicate', { copyBindings: true, company_id: 'c-2', interface_instance_ids: [NORD] });
+      expect(apiPost).toHaveBeenLastCalledWith('/interfaces/int-1/duplicate', { copyBindings: true, fingerprint: 'plan', company_id: 'c-2', interface_instance_ids: [NORD] });
     });
 
     it('keeps Duplicate off while the preview loads, has failed or has no instance, and says a refused selection changed meanwhile', async () => {
@@ -207,7 +228,7 @@ describe('InterfaceDuplicateDialog', () => {
       expect(screen.queryByText('it:pages.interfaces.duplicateInstances')).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'it:pages.interfaces.duplicate' }));
       await waitFor(() => expect(onDuplicated).toHaveBeenCalled());
-      expect(apiPost).toHaveBeenCalledWith('/interfaces/int-1/duplicate', { copyBindings: true });
+      expect(apiPost).toHaveBeenCalledWith('/interfaces/int-1/duplicate', { copyBindings: true, fingerprint: 'whole' });
     });
   });
 });

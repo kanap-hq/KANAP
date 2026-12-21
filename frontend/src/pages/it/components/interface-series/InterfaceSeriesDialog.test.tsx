@@ -173,6 +173,27 @@ beforeEach(async () => {
 afterEach(() => cleanup());
 
 describe('InterfaceSeriesDialog', () => {
+  it('replaces only the selected destination and includes empty instances in the preview', async () => {
+    serve({ ...READ, complete_copy: true, target_application_id: null, legs: [
+      ...LEGS.slice(0, 2), { ...LEGS[2], target_application_id: APP.labo, flow_label: 'Results' },
+      { ...LEGS[2], id: id(123), target_application_id: APP.labo, flow_label: 'Images' },
+    ] });
+    renderDialog();
+    await pick('Replace', /Labo · Results/);
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'New applications' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Radio' }));
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search' }), { key: 'Escape' });
+    await waitFor(() => expect(button('Check')).toBeEnabled());
+    post.mockResolvedValueOnce({ ...preview([{ ...ROW_RADIO, row: 0, instances: [
+      { id: null, environment: 'qa', name: null, created: true, bindings: [], signals: [], excluded: ['Images'] },
+    ] }]), shared_leg: null });
+    fireEvent.click(button('Check'));
+    expect(await screen.findByText(/Excluded from this instance · Images/)).toBeVisible();
+    expect(post.mock.calls[0][1].command).toEqual({ operation: 'create_interface_series', interface_id: MODEL,
+      model_leg_id: LEGS[2].id, side: 'targets', rows: [{ application_id: APP.radio, name: 'DPI → Labo · Radio',
+        deployments: [{ from: DEP.laboProd.id, to: DEP.radioProd.id }] }] });
+  });
+
   it('keeps the single relay of a partial instance and excludes direct routes and other relays', async () => {
     const other = { ...BY_APPLICATION[1], id: id(87) };
     serve(READ, INT12_READ, [

@@ -15,7 +15,7 @@ const auth = vi.hoisted(() => ({ admin: true, member: true, profile: undefined a
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: (_module: string, level: string) => level === 'admin' ? auth.admin : level !== 'member' || auth.member, profile: auth.profile }) }));
 vi.mock('../../components/PageHeader', () => ({ default: ({ actions }: { actions?: React.ReactNode }) => <>{actions}</> }));
 vi.mock('../../components/DeleteSelectedButton', () => ({ default: () => null }));
-vi.mock('../../api', () => ({ default: { get: vi.fn(async () => ({ data: [] })), post: vi.fn() } }));
+vi.mock('../../api', () => ({ default: { get: vi.fn(async (url: string) => ({ data: url.endsWith('/duplicate/options') ? { fingerprint: 'copy', companies: [] } : [] })), post: vi.fn() } }));
 vi.mock('../../hooks/useApplicationClassificationCatalog', () => ({
   default: () => ({ data: { businessCriticalityLevels: [{ code: 'business_critical', label: 'Critical' }, { code: 'low', label: 'Low' }] } }),
 }));
@@ -231,6 +231,7 @@ describe('InterfacesPage', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'pages.interfaces.duplicateInterface' }));
     const dialogName = { name: 'it:pages.interfaces.duplicateDialogTitle' };
+    await waitFor(() => expect(screen.getByRole('button', { name: 'it:pages.interfaces.duplicate' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'it:pages.interfaces.duplicate' }));
     expect(await screen.findByRole('button', { name: 'it:pages.interfaces.duplicate', busy: true })).toBeDisabled();
 
@@ -257,6 +258,7 @@ describe('InterfacesPage', () => {
     act(() => { (lastProps() as any).onSelectionChanged([{ id: 'i-1', name: 'Payslips' }]); });
     act(() => { (lastProps() as any).onGridApiReady(gridApi); });
     fireEvent.click(screen.getByRole('button', { name: 'pages.interfaces.duplicateInterface' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'it:pages.interfaces.duplicate' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'it:pages.interfaces.duplicate' }));
     // The list asks for its rows again: the copy came back, and the grid is touched after that.
     await waitFor(() => expect((lastProps() as any).refreshKey).toBe(1));

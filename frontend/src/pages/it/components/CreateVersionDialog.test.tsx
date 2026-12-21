@@ -6,7 +6,8 @@ import { createAppTheme } from '../../../config/ThemeContext';
 import CreateVersionDialog from './CreateVersionDialog';
 
 const get = vi.fn();
-vi.mock('../../../api', () => ({ default: { get: (...args: any[]) => get(...args), post: vi.fn() } }));
+const post = vi.fn();
+vi.mock('../../../api', () => ({ default: { get: (...args: any[]) => get(...args), post: (...args: unknown[]) => post(...args) } }));
 
 const INTERFACES = [
   { id: 'i-1', name: 'Orders feed', lifecycle: 'active', source_app_name: 'Billing hub', target_app_name: 'Ledger', app_role: 'source' },
@@ -114,6 +115,29 @@ describe('CreateVersionDialog', () => {
   afterEach(async () => {
     cleanup();
     await i18n.changeLanguage('en');
+  });
+
+  it('distinguishes a failed read from an empty list and sends the reviewed selection only', async () => {
+    await i18n.changeLanguage('en');
+    get.mockRejectedValueOnce(new Error('unavailable')).mockResolvedValueOnce({ data: INTERFACES.map((row, i) => ({
+      ...row, interface_reference: 'INT-' + (i + 1), fingerprint: 'state-' + i,
+    })) });
+    post.mockResolvedValueOnce({ data: { id: 'new' } });
+    render(<ThemeProvider theme={createAppTheme('light')}>
+      <CreateVersionDialog open onClose={vi.fn()} onSuccess={vi.fn()} sourceApp={{ id: 'app-1', name: 'Billing hub' }} />
+    </ThemeProvider>);
+    const button = (key: string) => screen.getByRole('button', { name: text('components.createVersion.' + key) });
+    fireEvent.click(button('next'));
+    fireEvent.click(button('next'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(text('messages.loadInterfaceFailed'));
+    expect(button('createVersion')).toBeDisabled();
+    fireEvent.click(button('back'));
+    fireEvent.click(button('next'));
+    fireEvent.click(await screen.findByText('INT-2 · Stock sync'));
+    fireEvent.click(button('createVersion'));
+    expect(post).toHaveBeenCalledWith('/applications/app-1/create-version', expect.objectContaining({
+      interfaceIds: ['i-2'], interfaceVersions: { 'i-2': 'state-1' },
+    }));
   });
 
   it.each(CASES)('walks the three steps in $lang', async (c) => {

@@ -522,6 +522,8 @@ The wizard has three steps:
 2. **Copy options**: choose what to copy from the source. Defaults shown below.
 3. **Interfaces**: pick which interfaces to migrate to the new version.
 
+Check the interface reference and the applications on each side before you confirm. If a selected interface changes, the wizard returns to the copy options. Review your selection again. The interrupted attempt creates no application or interface.
+
 The new version is created as a separate application with:
 - A **Proposed** lifecycle (ready to configure before go-live)
 - A link to its predecessor (used by the version timeline)

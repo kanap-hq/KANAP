@@ -1,7 +1,11 @@
-import { assertLegacyTreatments } from '../interfaces/interface-legacy-route';
+import { seriesCopies, repeatCopies, type SeriesCopies } from './series-copies';
+import { IsolatedInterfaceEditor } from '../interfaces/isolated-interface-editor';
+import { checkCopyRelays, copyVersions } from '../interfaces/interface-copy';
+import { requireLinkScope, treatmentAccess } from '../interface-bindings/interface-treatment-reuse';
+import { assertSimpleRoutes } from '../interfaces/interface-legacy-route';
 import { duplicateAfter, duplicatePath, readDuplicateState } from '../interface-bindings/interface-duplicates';
 import { createHash, randomUUID } from 'node:crypto';
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Optional } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { type AuditSourceOptions, writeAuditLog } from '../audit/audit.service';
 import { UUID_RE } from '../common/relations/relation-target';
@@ -77,7 +81,7 @@ export type InterfaceSeriesCommand = {
 
 /** A binding's configuration: `shared_config_id` null in the preview for one the series creates, `shared` says it is one. */
 type SeriesBinding = {
-  leg_type: string | null; shared_config_id: string | null; shared: boolean; source_environment: string | null; target_environment: string | null;
+  treatment?: string | null; leg_type: string | null; shared_config_id: string | null; shared: boolean; source_environment: string | null; target_environment: string | null;
   source_application_name: string | null; target_application_name: string | null;
   cross_environment: boolean | null; outside_interface_instance_environment: boolean | null;
 };
@@ -92,7 +96,7 @@ export type InterfaceSeriesRowOutcome = {
   row: number;
   interface: { id: string | null; interface_reference: string | null; created: boolean };
   /** `signals`: what the flow's path lacks without blocking it (a missing relay), as the flow commands say it. */
-  instances: Array<{ id: string | null; environment: string; name: string | null; created: boolean; bindings: SeriesBinding[]; signals: string[] }>;
+  instances: Array<{ id: string | null; environment: string; name: string | null; created: boolean; bindings: SeriesBinding[]; signals: string[]; excluded?: string[] }>;
   /** Null when the row's INT is created by the series or its kept step does not change. */
   shared_leg_change: InterfaceSeriesSharedLegChange | null;
   /** The steps left to describe (`interface_instance_id` null) or to bind in a flow. */
@@ -100,7 +104,7 @@ export type InterfaceSeriesRowOutcome = {
   not_copied: string[];
 };
 export type InterfaceSeriesPreview = {
-  command: InterfaceSeriesCommand;
+  command: InterfaceSeriesCommand | SeriesCopies;
   /**
    * The shared step of the kept side: the model's, `promoted` when this series shares it first, with the
    * model's bindings that become shared configurations, the model's flows the promotion reaches and the
@@ -254,12 +258,22 @@ export class InterfaceSeriesService {
     private readonly instances: InterfaceInstanceCommandsService,
     private readonly sharing: InterfaceSharingCommandsService,
     private readonly settings: ItOpsSettingsService,
+    @Optional() private readonly editor?: IsolatedInterfaceEditor,
   ) {}
+
+  private normalize(raw: unknown) {
+    if (this.editor && isObject(raw) && 'model_leg_id' in raw) {
+      const parsed = seriesCopies.safeParse(raw);
+      if (!parsed.success) throw invalid('command');
+      return parsed.data;
+    }
+    return normalizeInterfaceSeriesCommand(raw);
+  }
 
   /** The effect of the series, row by row, and its fingerprint; nothing stays written. */
   async preview(raw: unknown, actor: InterfaceUsageReader, opts: InterfaceSeriesOptions): Promise<InterfaceSeriesPreview> {
     await assertInterfaceWriter(opts.manager, actor);
-    const command = normalizeInterfaceSeriesCommand(raw);
+    const command = this.normalize(raw);
     return (await this.run(command, actor, opts.manager, opts.audit ?? {}, () => false)).preview;
   }
 
@@ -275,7 +289,7 @@ export class InterfaceSeriesService {
     await assertInterfaceWriter(mg, actor);
     const key = opts.idempotencyKey;
     if (typeof key !== 'string' || !UUID_RE.test(key)) throw invalid('idempotency_key');
-    const command = normalizeInterfaceSeriesCommand(raw);
+    const command = this.normalize(raw);
     const { tenantId, userId } = actor;
     const recordId = key.toLowerCase();
     const intent = createHash('sha256').update(stable({ tenant: tenantId, user: userId, command })).digest('hex');
@@ -286,9 +300,11 @@ export class InterfaceSeriesService {
       [tenantId, 'interface_series', recordId],
     );
     if (done) {
+      await treatmentAccess(mg, actor, true);
       if (done.after_json?.intent !== intent || !done.after_json.result) {
         throw new ConflictException({ code: 'INTERFACE_SERIES_KEY_REUSED', message: 'This key was used for another series.' });
       }
+      if ('model_leg_id' in command || command.share_leg) await requireLinkScope(mg, actor, [command.interface_id], 'interface_id');
       return done.after_json.result;
     }
     const audit = { ...opts.audit, sourceRef: opts.audit?.sourceRef ?? randomUUID() };
@@ -308,10 +324,15 @@ export class InterfaceSeriesService {
 
   /** Locks and reads the state, composes the commands under a savepoint, and keeps their writes only when `keep` accepts the preview. */
   private async run(
-    command: InterfaceSeriesCommand, actor: InterfaceUsageReader, mg: EntityManager, audit: AuditSourceOptions,
+    command: InterfaceSeriesCommand | SeriesCopies, actor: InterfaceUsageReader, mg: EntityManager, audit: AuditSourceOptions,
     keep: (preview: InterfaceSeriesPreview) => boolean,
   ): Promise<{ preview: InterfaceSeriesPreview; result: InterfaceSeriesResult }> {
     const { tenantId } = actor;
+    await treatmentAccess(mg, actor, true);
+    if ('model_leg_id' in command) {
+      await this.settings.lockSettingsForWrite(tenantId, mg);
+      return repeatCopies(mg, actor, this.interfaces, command, keep, audit.sourceRef ?? undefined);
+    }
     const seen = await this.readModel(mg, tenantId, command);
     const keptSide = command.side === 'targets' ? 'source_application_id' : 'target_application_id';
     const bindings = command.rows.flatMap((row) => row.instances.flatMap((flow) => flow.bindings));
@@ -327,6 +348,12 @@ export class InterfaceSeriesService {
     const applicationIds = [...command.rows.flatMap((row) => [row.source_application_id, row.target_application_id]), ...seen.model.middleware_application_ids];
     if (!await lockInterfaceWriteScope(mg, tenantId, interfaceIds, { deploymentIds, applicationIds })) throw interfaceNotFound();
     const locked = await lockInterfaceInstances(mg, tenantId, interfaceIds, { sharing: { sharedLegIds: legIds, sharedConfigIds: configIds } });
+    await treatmentAccess(mg, actor, true);
+    const selected = uniq([seen.model.id, ...command.rows.map(r => r.interface_id)]);
+    if (command.share_leg) await requireLinkScope(mg, actor, [seen.model.id], 'interface_id');
+    await assertSimpleRoutes(mg, tenantId, selected);
+    await checkCopyRelays(mg, tenantId, [seen.model.id], false);
+    const versions = [...await copyVersions(mg, tenantId, interfaceIds)];
     // Read again under the locks: the preview is composed on this state. What chose the locks must not have moved.
     const { model, keptType, keptLeg, modelBindings } = await this.readModel(mg, tenantId, command);
     // The deployments of the configurations read before the locks, as the sharing and flow commands check them.
@@ -358,7 +385,7 @@ export class InterfaceSeriesService {
     const fingerprint = interfaceChangeFingerprint({
       tenant_id: tenantId, user_id: actor.userId, usages: state, deployments, company_ids: [],
       // The model's values a new INT takes, its kept step's and the bindings the rows name, beside the command.
-      operation: stable({ command, model, routes, kept_leg: keptLeg ? pick(keptLeg, ['id', 'shared_leg_id', ...LEG_PROPS]) : null, model_bindings: modelBindings }),
+      operation: stable({ command, versions, model, routes, kept_leg: keptLeg ? pick(keptLeg, ['id', 'shared_leg_id', ...LEG_PROPS]) : null, model_bindings: modelBindings }),
       shared: [...locked.sharing?.definitions ?? [], ...locked.sharing?.configurations ?? []],
     });
 
@@ -461,7 +488,7 @@ export class InterfaceSeriesService {
          FROM interfaces i WHERE i.tenant_id = $1 AND i.id = $2`, [tenantId, command.interface_id],
     );
     if (!model) throw interfaceNotFound();
-    await assertLegacyTreatments(mg, tenantId, [model.id]);
+    await assertSimpleRoutes(mg, tenantId, [model.id]);
     const keptType = model.route === 'via_middleware' ? (command.side === 'targets' ? 'extract' : 'load') : 'direct';
     const keptLeg = (await readEffectiveLegs(mg, tenantId, [model.id])).find((leg) => leg.leg_type === keptType);
     const ids = uniq(command.rows.flatMap((row) => row.instances.flatMap((flow) => flow.bindings.map((binding) => binding.model_binding_id))));

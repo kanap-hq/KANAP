@@ -1,4 +1,4 @@
-import { assertSingleOccurrences, assertLegacyTreatments } from '../interfaces/interface-legacy-route';
+import { assertSimpleRoutes } from '../interfaces/interface-legacy-route';
 import type { EntityManager } from 'typeorm';
 import { readInterfaceUsage } from '../interfaces/interface-usage-read';
 import { usageResponse } from '../interfaces/services/interfaces-base.service';
@@ -12,7 +12,7 @@ import type { InterfaceSeriesBinding, InterfaceSeriesInstance } from './interfac
 
 export type SeriesSide = 'targets' | 'sources';
 type Usage = ReturnType<typeof usageResponse>;
-export type SeriesModelInstance = { id: string; environment: string; name: string | null; usages: Usage[] };
+export type SeriesModelInstance = { id: string; environment: string; name: string | null; usages: Usage[]; excluded_leg_ids?: string[] };
 export type SeriesModel = {
   id: string; integration_route_type: string; source_application_id: string; target_application_id: string;
   middleware_application_ids: string[]; legs: Array<{ leg_type: string; provenance: string }>; instances: SeriesModelInstance[];
@@ -29,8 +29,7 @@ export async function readSeriesModel(mg: EntityManager, tenantId: string, inter
                    WHERE m.tenant_id = i.tenant_id AND m.interface_id = i.id ORDER BY 1) AS middleware_application_ids
        FROM interfaces i WHERE i.tenant_id = $1 AND i.id = $2`, [tenantId, interfaceId]);
   if (!row) return null;
-  await assertSingleOccurrences(mg, tenantId, [interfaceId]);
-  await assertLegacyTreatments(mg, tenantId, [interfaceId]);
+  await assertSimpleRoutes(mg, tenantId, [interfaceId]);
   const { legs, paths } = await readInterfaceUsage(mg, tenantId, [interfaceId]);
   return {
     ...row, legs: legs.map(({ leg_type, provenance }) => ({ leg_type, provenance })),
@@ -52,9 +51,17 @@ export function seriesProposals(model: SeriesModel, side: SeriesSide): { proposa
   const keptType = keptLegType(model.integration_route_type, side);
   const proposals: SeriesProposal[] = [];
   const unproposed: SeriesModelInstance[] = [];
+  const roles = (model.legs ?? []).map(l => l.leg_type);
+  const ambiguous = new Set(roles).size !== roles.length || roles.some(role => (role === 'direct') !== (keptType === 'direct'));
   for (const instance of model.instances) {
-    const kept = instance.usages.find((usage) => usage.leg_type === keptType && usage.source_deployment && usage.target_deployment);
-    const other = instance.usages.find((usage) => usage.leg_type === (side === 'targets' ? 'load' : 'extract'));
+    const candidates = instance.usages.filter(usage => usage.leg_type === keptType);
+    const others = instance.usages.filter(usage => usage.leg_type === (side === 'targets' ? 'load' : 'extract'));
+    const kept = candidates.length === 1 && candidates[0].source_deployment && candidates[0].target_deployment ? candidates[0] : null;
+    const other = others.length === 1 ? others[0] : null;
+    if (ambiguous || instance.excluded_leg_ids?.length || new Set(instance.usages.map(u => u.leg_type)).size !== instance.usages.length) {
+      unproposed.push(instance);
+      continue;
+    }
     const known = other?.[side === 'targets' ? 'source_deployment' : 'target_deployment']
       ?? (model.middleware_application_ids.length === 1 ? kept?.[side === 'targets' ? 'target_deployment' : 'source_deployment'] : null);
     if (kept && (keptType === 'direct' || known)) proposals.push({ instance, kept, relay: keptType === 'direct' ? null : known!.id });
@@ -72,7 +79,8 @@ const ends = (source: string, target: string) => ({ source_instance_id: source, 
  */
 export function seriesInstance(model: SeriesModel, side: SeriesSide, share: boolean, proposal: SeriesProposal, chosen: string): InterfaceSeriesInstance {
   const { kept, relay } = proposal;
-  const legShared = model.legs.find((leg) => leg.leg_type === keptLegType(model.integration_route_type, side))?.provenance === 'shared';
+  const common = model.legs.filter(leg => leg.leg_type === keptLegType(model.integration_route_type, side));
+  const legShared = common.length === 1 && common[0].provenance === 'shared';
   const [from, to] = [kept.source_deployment!.id, kept.target_deployment!.id];
   let bindings: InterfaceSeriesBinding[];
   if (kept.leg_type === 'direct') {

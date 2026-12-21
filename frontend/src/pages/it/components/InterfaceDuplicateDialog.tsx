@@ -4,7 +4,6 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import api from '../../../api';
 import { KanapDialog, PropertyRow } from '../../../components/design';
-import { fetchLookupByIds } from '../../../hooks/useLookupPicker';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
 import { drawerMenuItemSx, drawerSelectSx } from '../../../theme/formSx';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
@@ -15,6 +14,8 @@ import { instanceLabel, restrictionText } from './interface-instances/labels';
 import type { InterfaceInstanceRow } from './interface-instances/types';
 
 type Company = { id: string; name: string };
+
+type CopyOptions = { fingerprint: string; companies: Company[]; complete: boolean };
 
 type InterfaceEnds = {
   source_application_id?: string | null;
@@ -63,6 +64,8 @@ function InstanceChoice({ instances, companies, selected, onChange, disabled }: 
 /** A refused copy or preview in the screen's words; a selection refused means the instances changed meanwhile. */
 const failureText = (t: TFunction, error: unknown) => (codeOf(error) === SELECTION_REFUSED
   ? t('it:pages.interfaces.duplicateInstancesChanged')
+  : codeOf(error) === 'edit_conflict' ? t('it:pages.interfaces.copyUnavailable')
+  : codeOf(error) === 'INTERFACE_CHANGE_PREVIEW_CHANGED' ? t('it:components.interfaceChanges.changed')
   : getApiErrorMessage(error, t, t('messages.duplicateInterfaceFailed')));
 
 /**
@@ -89,7 +92,9 @@ export default function InterfaceDuplicateDialog({
   const [copyBindings, setCopyBindings] = React.useState(false);
   const [companyId, setCompanyId] = React.useState('');
   const [ends, setEnds] = React.useState<InterfaceEnds | null>(null);
-  const [companies, setCompanies] = React.useState<Company[]>([]);
+  const [options, setOptions] = React.useState<CopyOptions | null>(null);
+  const companies = options?.companies ?? [];
+  const [revision, setRevision] = React.useState(0);
   const [plan, setPlan] = React.useState<CopyPlan | null>(null);
   const [instances, setInstances] = React.useState<InterfaceInstanceRow[]>([]);
   const [selected, setSelected] = React.useState<string[]>([]);
@@ -102,10 +107,12 @@ export default function InterfaceDuplicateDialog({
   React.useEffect(() => {
     if (!open || !interfaceId) return;
     setCopyBindings(false);
+    setRevision(0);
     setCompanyId('');
     setPlan(null);
     setError(null);
-    setCompanies([]);
+    setOptions(null);
+    setEnds(null);
     setInstances([]);
     setSelected([]);
   }, [interfaceId, open]);
@@ -116,28 +123,28 @@ export default function InterfaceDuplicateDialog({
     void (async () => {
       try {
         const url = `/interfaces/${interfaceId}`;
-        const detail = (await api.get<InterfaceEnds>(url, { params: { include: 'instances' } })).data;
-        if (cancelled || !detail) return;
+        const choices = (await api.get<CopyOptions>(`${url}/duplicate/options`)).data;
+        if (cancelled) return;
+        const detail: InterfaceEnds = choices.companies.length
+          ? (await api.get<InterfaceEnds>(url, { params: { include: 'instances' } })).data : {};
+        if (cancelled) return;
+        if (revision) setCompanyId(previous => choices.companies.some(c => c.id === previous) ? previous : '');
         setEnds(detail);
         setInstances(detail.instances ?? []);
-        setSelected((detail.instances ?? []).map((row) => row.id));
-        const applicationIds = [detail.source_application_id, detail.target_application_id].filter((id): id is string => !!id);
-        const rows = await Promise.all(applicationIds.map((id) => api.get<Array<{ company_id: string }>>(`/applications/${id}/companies`)));
-        const ids = Array.from(new Set(rows.flatMap((row) => (Array.isArray(row.data) ? row.data : []).map((link) => link.company_id)))).sort();
-        const named = await fetchLookupByIds<Company>('/companies/lookup', ids);
-        if (!cancelled) setCompanies(named.map((company) => ({ id: company.id, name: company.name })).sort(byName));
-      } catch {
-        // Without the companies, the copy is offered whole.
+        setSelected(previous => (detail.instances ?? []).map(row => row.id).filter(id => !revision || previous.includes(id)));
+        setOptions({ ...choices, companies: [...choices.companies].sort(byName) });
+      } catch (failure) {
+        if (!cancelled) setError(failureText(t, failure));
       }
     })();
     return () => { cancelled = true; };
-  }, [interfaceId, open]);
+  }, [interfaceId, open, revision]);
 
   // Omit the selection when every instance is included.
   const choosing = copyBindings && !!companyId && instances.length > 0;
   const selection = choosing && instances.some((row) => !selected.includes(row.id)) ? selected : null;
   const selectionKey = selection?.join(',') ?? null;
-  const waiting = copyBindings && !!companyId && (!plan || previewFailure != null);
+  const waiting = !options || (copyBindings && !!companyId && (!plan || previewFailure != null));
 
   // The preview of the copy for the company chosen, when the bindings go with it.
   React.useEffect(() => {
@@ -154,20 +161,24 @@ export default function InterfaceDuplicateDialog({
       }
     })();
     return () => { cancelled = true; };
-  }, [companyId, copyBindings, interfaceId, open, selectionKey]);
+  }, [companyId, copyBindings, interfaceId, open, revision, selectionKey]);
 
   const confirm = async () => {
-    if (!interfaceId) return;
+    if (!interfaceId || waiting) return;
     setDuplicating(true);
     setError(null);
     try {
       const response = await api.post<{ id: string; name: string }>(
         `/interfaces/${interfaceId}/duplicate`,
-        companyId ? { copyBindings, company_id: companyId, ...(selection ? { interface_instance_ids: selection } : {}) } : { copyBindings },
+        { copyBindings, fingerprint: plan?.fingerprint ?? options?.fingerprint,
+          ...(companyId ? { company_id: companyId } : {}), ...(selection ? { interface_instance_ids: selection } : {}) },
       );
       onDuplicated(response.data);
     } catch (duplicateError) {
-      console.error('Duplicate error:', duplicateError);
+      if (codeOf(duplicateError) === 'INTERFACE_CHANGE_PREVIEW_CHANGED') {
+        setOptions(null);
+        setRevision(n => n + 1);
+      }
       setError(failureText(t, duplicateError));
     } finally {
       setDuplicating(false);
@@ -212,19 +223,23 @@ export default function InterfaceDuplicateDialog({
           </Select>
         </PropertyRow>
       )}
-      <FormControlLabel
-        control={
-          <Checkbox
-            checked={copyBindings}
-            onChange={(e) => setCopyBindings(e.target.checked)}
-            disabled={duplicating}
+      {options && (
+        <>
+          <FormControlLabel
+            control={
+              <Checkbox
+                checked={copyBindings}
+                onChange={(e) => setCopyBindings(e.target.checked)}
+                disabled={duplicating}
+              />
+            }
+            label={t('it:pages.interfaces.copyEnvBindings')}
           />
-        }
-        label={t('it:pages.interfaces.copyEnvBindings')}
-      />
-      <Typography variant="caption" color="text.secondary" display="block" sx={{ ml: 4 }}>
-        {t('it:pages.interfaces.copyEnvBindingsDescription')}
-      </Typography>
+          <Typography variant="caption" color="text.secondary" display="block" sx={{ ml: 4 }}>
+            {options.complete ? t('it:pages.interfaces.completeCopy') : t('it:pages.interfaces.copyEnvBindingsDescription')}
+          </Typography>
+        </>
+      )}
       {choosing && (
         <InstanceChoice instances={instances} companies={ends?.effective_companies ?? []} selected={selected} onChange={setSelected} disabled={duplicating} />
       )}

@@ -1,3 +1,6 @@
+import { businessEnds } from './interface-business';
+import type { LocalLeg } from './interface-deliveries';
+import { copyChanged } from './interface-copy';
 import type { EntityManager } from 'typeorm';
 import { validate as isUuid } from 'uuid';
 import { deploymentOfCompany } from '../app-instances/deployment-label';
@@ -42,6 +45,7 @@ export type CopyForCompanyBinding = {
 export type CopyForCompanyInstance = { id: string; name: string | null; environment: string; selected: boolean; copied: boolean };
 
 export type CopyForCompanyPlan = {
+  fingerprint?: string;
   company: { id: string; name: string };
   interface_instances: CopyForCompanyInstance[];
   bindings: CopyForCompanyBinding[];
@@ -56,11 +60,11 @@ export async function checkCopyCompany(
   mg: EntityManager,
   tenantId: string,
   apps: { source_application_id: string | null; target_application_id: string | null },
-  value: unknown,
+  value: unknown, localApps?: string[],
 ): Promise<string> {
   const companyId = String(value ?? '').trim().toLowerCase();
   if (!isUuid(companyId)) throw interfaceBadRequest('INTERFACE_COMPANY_INVALID', 'company_id must be a company id.');
-  await assertRestrictionAdds(mg, tenantId, apps, [companyId]);
+  await assertRestrictionAdds(mg, tenantId, apps, [companyId], localApps);
   return companyId;
 }
 
@@ -70,14 +74,15 @@ export async function checkCopyCompany(
  * a list of flows of this interface is refused (400 `INTERFACE_INSTANCE_SELECTION_INVALID`).
  */
 export async function planCopyForCompany(
-  mg: EntityManager, tenantId: string, interfaceId: string, companyId: string, selection?: unknown,
+  mg: EntityManager, tenantId: string, interfaceId: string, companyId: string, selection?: unknown, legs?: LocalLeg[],
 ): Promise<CopyForCompanyPlan> {
   const world = await readRuleWorld(mg, tenantId, [interfaceId]);
   const [company] = await mg.query(`SELECT id::text AS id, name FROM companies WHERE tenant_id = $1 AND id = $2`, [tenantId, companyId]);
   const flows = await readCopyFlows(mg, tenantId, [interfaceId]);
   const selected = selectedFlows(selection, flows.map((flow) => flow.id));
+  const ends = legs && businessEnds(world.interfaces.get(interfaceId)!, legs);
   const bindings = world.bindings.map((binding) => (selected && !selected.has(binding.interface_instance_id)
-    ? notSelected(binding) : planBinding(world, binding, companyId)));
+    ? notSelected(binding) : planBinding(world, binding, companyId, ends)));
   const copied = new Set(bindings.filter((entry) => entry.copied).map((entry) => entry.interface_instance_id));
   return {
     company: { id: company?.id ?? companyId, name: company?.name ?? '' },
@@ -89,12 +94,12 @@ export async function planCopyForCompany(
 }
 
 /** A flow of an interface as a copy reads it: attachment, name and own companies. */
-export type CopyFlow = { id: string; interface_id: string; environment: string; name: string | null; company_ids: string[] };
+export type CopyFlow = { id: string; interface_id: string; environment: string; name: string | null; company_ids: string[]; lifecycle?: string };
 
 /** The flows of `interfaceIds` with their own companies, by interface, attachment and name. */
 export async function readCopyFlows(mg: EntityManager, tenantId: string, interfaceIds: string[]): Promise<CopyFlow[]> {
   return mg.query(
-    `SELECT p.id::text AS id, p.interface_id::text AS interface_id, p.environment, p.name,
+    `SELECT p.id::text AS id, p.interface_id::text AS interface_id, p.environment, p.name, p.lifecycle,
             coalesce(array_agg(c.company_id::text ORDER BY c.company_id) FILTER (WHERE c.company_id IS NOT NULL), '{}') AS company_ids
        FROM interface_instances p
        LEFT JOIN interface_instance_companies c ON c.tenant_id = p.tenant_id AND c.interface_instance_id = p.id
@@ -111,7 +116,7 @@ export async function readCopyFlows(mg: EntityManager, tenantId: string, interfa
  * a flow that would keep none is not created, since it would serve more companies. Returns the ids of
  * the flows written: the caller leaves out the bindings of the others.
  */
-export async function insertCopiedFlows(mg: EntityManager, tenantId: string, flows: CopyFlow[]): Promise<Set<string>> {
+export async function insertCopiedFlows(mg: EntityManager, tenantId: string, flows: CopyFlow[], exact = false): Promise<Set<string>> {
   const restricted = flows.filter((flow) => flow.company_ids.length > 0);
   const companies = new Map(flows.map((flow) => [flow.id, flow.company_ids]));
   if (restricted.length) {
@@ -123,6 +128,7 @@ export async function insertCopiedFlows(mg: EntityManager, tenantId: string, flo
     const scope = new Map(scopes.map((row) => [row.id, new Set(row.company_ids)]));
     for (const flow of restricted) {
       const kept = flow.company_ids.filter((id) => scope.get(flow.interface_id.toLowerCase())?.has(id));
+      if (exact && kept.length !== flow.company_ids.length) throw copyChanged();
       if (kept.length) companies.set(flow.id, kept);
       else companies.delete(flow.id);
     }
@@ -131,11 +137,11 @@ export async function insertCopiedFlows(mg: EntityManager, tenantId: string, flo
   if (!written.length) return new Set();
   await mg.query(
     `INSERT INTO interface_instances (id, tenant_id, interface_id, environment, name, lifecycle)
-     SELECT g.id, i.tenant_id, i.id, g.environment, g.name, i.lifecycle
-       FROM unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[]) AS g(id, interface_id, environment, name)
+     SELECT g.id, i.tenant_id, i.id, g.environment, g.name, coalesce(g.lifecycle,i.lifecycle)
+       FROM unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[], $6::text[]) AS g(id, interface_id, environment, name, lifecycle)
        JOIN interfaces i ON i.tenant_id = $1 AND i.id = g.interface_id`,
     [tenantId, written.map((flow) => flow.id), written.map((flow) => flow.interface_id),
-      written.map((flow) => flow.environment), written.map((flow) => flow.name)],
+      written.map((flow) => flow.environment), written.map((flow) => flow.name), written.map(flow => exact ? flow.lifecycle : null)],
   );
   const links = written.flatMap((flow) => companies.get(flow.id)!.map((companyId) => [flow.id, companyId]));
   if (links.length) {
@@ -171,14 +177,16 @@ function notSelected(binding: RuleBinding): CopyForCompanyBinding {
   return { ...entryOf(binding), copied: false, reason: 'not_selected' };
 }
 
-function planBinding(world: RuleWorld, binding: RuleBinding, companyId: string): CopyForCompanyBinding {
+function planBinding(world: RuleWorld, binding: RuleBinding, companyId: string, local?: ReturnType<typeof businessEnds>): CopyForCompanyBinding {
   const intf = world.interfaces.get(binding.interface_id)!;
   const out = entryOf(binding);
   const ends: Array<['source' | 'target', string, string]> = [['source', binding.from_role, binding.source_instance_id], ['target', binding.to_role, binding.target_instance_id]];
   for (const [end, role, instanceId] of ends) {
     const kept = world.deployments.get(instanceId);
     let chosen = kept ? deploymentOption(world, kept) : null;
-    const appId = role === 'source' ? intf.source_application_id : role === 'target' ? intf.target_application_id : null;
+    const appId = role === 'source' ? (local ? local.sources.get(binding.interface_leg_id) : intf.source_application_id)
+      : role === 'target' ? (local ? local.targets.get(binding.interface_leg_id) : intf.target_application_id) : null;
+    if (!kept || (role !== 'middleware' && (!appId || kept.application_id !== appId))) throw copyChanged();
     const appCompanies = appId ? world.applicationCompanies.get(appId) ?? [] : [];
     if (appId && appCompanies.includes(companyId)) {
       const deployments = [...world.deployments.values()].filter((d) => d.application_id === appId);
