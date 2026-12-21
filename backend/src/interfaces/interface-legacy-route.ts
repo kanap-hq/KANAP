@@ -35,7 +35,7 @@ export async function assertLegacyStructure(mg: EntityManager, tenantId: string,
     interface_id: string; leg_type: string; source_application_id: string | null; target_application_id: string | null;
     local: boolean;
   }>>(`SELECT interface_id, leg_type, source_application_id, target_application_id,
-      (flow_label IS NOT NULL OR from_relay_id IS NOT NULL OR to_relay_id IS NOT NULL OR sources_confirmed IS FALSE) AS local
+      (flow_label IS NOT NULL OR from_relay_id IS NOT NULL OR to_relay_id IS NOT NULL) AS local
     FROM interface_legs WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])`, [tenantId, ids]);
   const described = new Set(legs.filter(l => l.source_application_id || l.target_application_id).map(l => l.interface_id));
   const seen = new Set<string>();
@@ -51,7 +51,11 @@ export async function assertLegacyStructure(mg: EntityManager, tenantId: string,
       || (l.target_application_id != null && l.target_application_id !== i.target_application_id);
   });
   const unsupported = complex || (await mg.query(`
-    SELECT 1 FROM interface_delivery_steps
+    SELECT 1 FROM interface_legs l
+     WHERE l.tenant_id = $1 AND l.interface_id = ANY($2::uuid[]) AND l.leg_type = 'load' AND l.target_application_id IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM interface_leg_contributions c
+         WHERE c.tenant_id = $1 AND c.interface_id = l.interface_id AND c.output_leg_id = l.id)
+    UNION ALL SELECT 1 FROM interface_delivery_steps
      WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[]) GROUP BY interface_id HAVING count(*) > 1
     UNION ALL SELECT 1 FROM interface_leg_contributions
      WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[]) AND NOT historical

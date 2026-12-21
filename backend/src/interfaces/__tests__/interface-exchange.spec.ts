@@ -129,7 +129,7 @@ for (const independent of [false, true]) {
   assert.deepEqual(assembleInterfaceExchanges({ ...cases, legs: [...cases.legs].reverse(), declarations: [...cases.declarations!].reverse() }), [delivery]);
 }
 const [unknown] = assembleInterfaceExchanges({ ...rows, legs: [inputs[0], outputs[0]], bindings: [] });
-assert.equal(unknown.deliveries[0].sources_confirmed, false);
+assert.ok(!('sources_confirmed' in unknown.deliveries[0]));
 assert.deepEqual(unknown.deliveries[0].input_leg_ids, []);
 assert.equal(unknown.contributions[0].evidence, 'unknown');
 console.log('Interface exchanges: lifecycle, repeated steps, declared sources and incomplete reads OK');

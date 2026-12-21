@@ -12,7 +12,7 @@ import { treatmentAccess, treatmentScope } from '../interface-bindings/interface
 import type { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { assertRestrictionFollowsApplications, lockInterfaceWriteScope } from './interface-companies';
 import { describeDeliveries, groupBy, readDeliveryRoutes } from './interface-deliveries';
-import type { FlowEdit } from './interface-editor-command';
+import type { FlowEdit, SettingsEdit } from './interface-editor-command';
 import { lockInterfaceInstances } from './interface-instance-write';
 import { fieldLegs, insertFieldReferences, readFieldReferences } from './interface-mapping-fields';
 import { readDeclaredMiddleware } from './interface-middleware';
@@ -41,17 +41,49 @@ export async function readFlow(mg: EntityManager, actor: InterfaceUsageReader, i
     WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id`, [tenant, [header.source_application_id, header.target_application_id,
     ...local.flatMap(l => [l.source_application_id, l.target_application_id])].filter(Boolean)]);
   const names = new Map(applications.map(a => [a.id, a.name]));
-  const legs = local.map(l => {
+  const legs = local.map(({ sources_confirmed, ...l }) => {
     const source = l.source_application_id ?? (graph.singlePath && l.from_role === 'source' ? header.source_application_id : null);
     const target = l.target_application_id ?? (graph.singlePath && l.to_role === 'target' ? header.target_application_id : null);
     return { ...l, source_application_id: source, target_application_id: target,
       source_name: names.get(source), target_name: names.get(target), reused: reused.has(l.id) };
   });
-  const rules = routes.proofs.length ? await mg.query<Array<{ id: string; title: string }>>(`
-    SELECT id, title FROM interface_mapping_rules
-    WHERE tenant_id = $1 AND interface_id = $2 AND id = ANY($3::uuid[]) ORDER BY id`,
-  [tenant, id, [...new Set(routes.proofs.map(p => p.rule_id))]]) : [];
+  // One link per active rule, including direct routes, constants and multiple target fields.
+  const rules = await mg.query<Array<{ id: string; title: string; output_leg_id: string; mapping_set_id: string }>>(`
+    SELECT r.id, r.title, f.leg_id AS output_leg_id, r.mapping_set_id
+      FROM interface_mapping_rules r JOIN interface_mapping_fields f
+        ON f.tenant_id = r.tenant_id AND f.interface_id = r.interface_id AND f.rule_id = r.id
+     WHERE r.tenant_id = $1 AND r.interface_id = $2 AND r.lifecycle = 'active'
+       AND f.side = 'target' AND f.position = 0
+     ORDER BY r.order_index, r.id`, [tenant, id]);
   return { ...graph, middleware, legs, rules };
+}
+
+// Common settings can change without rewriting a route, its contributions or its bindings.
+export async function editSettings(mg: EntityManager, actor: InterfaceUsageReader, command: SettingsEdit,
+  settings: ItOpsSettingsService, fingerprint?: string) {
+  const tenant = actor.tenantId, id = command.interface_id;
+  await treatmentAccess(mg, actor, true);
+  const catalog = await settings.getSettingsForWrite(tenant, mg);
+  if (!await lockInterfaceWriteScope(mg, tenant, [id])) throw new NotFoundException();
+  const legs = await readEffectiveLegs(mg, tenant, [id], true);
+  const leg = legs.find(l => l.id === command.leg_id);
+  if (!leg || leg.shared_leg_id || !Object.keys(command.settings).length) throw invalid();
+  const catalogs = { trigger_type: catalog.interfaceTriggerTypes, integration_pattern: catalog.interfacePatterns, data_format: catalog.interfaceFormats };
+  const next = { ...leg, ...command.settings };
+  for (const k of Object.keys(catalogs) as (keyof typeof catalogs)[]) {
+    if (next[k] !== leg[k] && !catalogs[k].some(o => o.code === next[k] && (!o.deprecated || legs.some(l => l[k] === o.code)))) throw invalid();
+  }
+  const preview = { fingerprint: createHash('sha256').update(stable({ tenant, user: actor.userId, command, leg })).digest('hex') };
+  if (fingerprint === undefined) return preview;
+  if (fingerprint !== preview.fingerprint) throw new ConflictException({ code: 'INTERFACE_CHANGE_PREVIEW_CHANGED' });
+  await mg.query(`UPDATE interface_legs SET trigger_type=$4, integration_pattern=$5, data_format=$6, job_name=$7
+    WHERE tenant_id=$1 AND interface_id=$2 AND id=$3 AND shared_leg_id IS NULL`,
+  [tenant, id, leg.id, next.trigger_type, next.integration_pattern, next.data_format, next.job_name]);
+  await touchUpdatedAt(mg, 'interfaces', id);
+  await writeAuditLogs(mg, [{ table: 'interface_legs', recordId: id, action: 'update',
+    parent: { table: 'interfaces', id }, userId: actor.userId, sourceRef: randomUUID(),
+    before: legs, after: legs.map(l => l.id === next.id ? next : l) }]);
+  return preview;
 }
 
 /** A local edit keeps the identity of the output. Only its incompatible
@@ -82,9 +114,17 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
       || (type === 'transform' && !held && (!edit.output_id || legs.get(edit.output_id)?.leg_type !== 'load'))
       || (edit.output_id && (held || type !== 'transform'))) throw invalid();
   const catalogs = { trigger_type: catalog.interfaceTriggerTypes, integration_pattern: catalog.interfacePatterns, data_format: catalog.interfaceFormats };
-  for (const k of Object.keys(catalogs) as (keyof typeof catalogs)[]) {
-    if (edit[k] !== held?.[k] && !catalogs[k].some(o => o.code === edit[k] && !o.deprecated)) throw invalid();
-  }
+  // A route edit leaves existing settings alone. New transfers use the catalog defaults.
+  const value = (key: keyof typeof catalogs) => {
+    const local = type === 'transform' && from === to && key !== 'trigger_type';
+    const options = catalogs[key].filter(o => !o.deprecated);
+    const na = local ? options.find(o => /^n\/?a$/i.test(o.code) || /^n\/a$/i.test(o.label)) : undefined;
+    const chosen = edit[key] ?? held?.[key] ?? na?.code ?? options[0]?.code;
+    if (!chosen || (chosen !== held?.[key] && !catalogs[key].some(o => o.code === chosen && !o.deprecated))) throw invalid();
+    return chosen;
+  };
+  const spec = [value('trigger_type'), value('integration_pattern'), value('data_format'),
+    edit.job_name === undefined ? held?.job_name ?? null : edit.job_name];
   const eligible = await mg.query<Array<{ id: string; etl_enabled: boolean }>>(`SELECT id, etl_enabled FROM applications
     WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id`, [tenant, apps]);
   const relays = [...new Set([from, to].filter((x): x is string => !!x))];
@@ -139,17 +179,10 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
   const links = await readConnectionLinks(mg, tenant, { bindingIds: removed.map(b => b.id) });
   if (links.length && !network) throw moduleRightRequired('infrastructure', 'reader');
   const moved = changedRoute ? scope.rules.filter(r => affected.has(r.id)) : [];
-  const destination = addInput ? from : to;
-  const checks = (addInput || (type === 'extract' && (!held || held.to_relay_id !== to)))
-    ? graph.deliveries.filter(d => {
-      if (!d.sources_confirmed || d.route === 'direct') return false;
-      const relay = legs.get(d.step_leg_ids[0] ?? d.output_leg_id)?.from_relay_id;
-      return !destination || !relay || relay === destination;
-    }).map(d => d.output_leg_id) : [];
   const preview = {
     fingerprint: createHash('sha256').update(stable({ tenant, user: actor.userId, edit, before, graph, scope, fields, bindings, links })).digest('hex'),
     removed: removed.map(b => b.environment), links: links.length, rules: moved.map(r => r.title),
-    route_changed: !!switching, checks, adds_input: !!addInput,
+    route_changed: !!switching, adds_input: !!addInput,
   };
   if (fingerprint === undefined) return preview;
   if (!fingerprint) throw invalid();
@@ -181,8 +214,8 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
       held.source_application_id, from, held.trigger_type, held.integration_pattern, held.data_format, nextOrder]);
   }
   const values = [tenant, id, legId, type, left, right, source, target, from, to, label,
-    type === 'load' ? !!addInput || (!!selected.length && edit.sources_confirmed) : null,
-    edit.trigger_type, edit.integration_pattern, edit.data_format, edit.job_name];
+    // The existing database constraint still requires a non-null marker on local loads.
+    type === 'load' ? false : null, ...spec];
   if (held) {
     await mg.query(`UPDATE interface_legs SET leg_type=$4, from_role=$5, to_role=$6,
       source_application_id=$7, target_application_id=$8, from_relay_id=$9, to_relay_id=$10, flow_label=$11,

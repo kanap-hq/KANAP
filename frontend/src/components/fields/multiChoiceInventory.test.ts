@@ -91,7 +91,7 @@ const SINGLE_IN_FILTER_BARS: Record<string, { count: number; reason: string }> =
   'pages/it/ConnectionMapPage.tsx': { count: 1, reason: 'the depth of the map: one number' },
   'pages/it/InterfaceMapPage.tsx': { count: 2, reason: 'the map uses one depth and one label format for its links' },
   'pages/it/VulnerabilitiesPage.tsx': { count: 3, reason: 'the state of a version (a field of its row, not a filter), the alerts and the publication window: one each' },
-  'pages/it/workspace/InterfaceMappingTab.tsx': { count: 1, reason: 'the group whose rules are shown: one group edited at a time' },
+  'pages/it/workspace/InterfaceMappingTab.tsx': { count: 2, reason: 'one mapping set owns the groups being edited, with one group shown at a time or all groups' },
   'pages/portfolio/PlanningPage.tsx': { count: 1, reason: 'the number of months shown: one span' },
   'pages/portfolio/components/ContributorsOrgChart.tsx': { count: 2, reason: 'the root of the chart and its depth: one each' },
   'pages/portfolio/components/ContributorsSkillsMatrix.tsx': { count: 1, reason: 'the orientation of the matrix: one of two' },

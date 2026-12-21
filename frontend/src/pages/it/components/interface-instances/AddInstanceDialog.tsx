@@ -14,7 +14,7 @@ import { CompanyScope } from './InstanceEditDialog';
 import { candidates, ends, form, initialDraft, outside, suggest, ui, type Draft } from './model';
 import { Choice, Deployment, StatusField, TextValue } from './TreatmentFields';
 import type { DiagramData, Submit, Treatment } from './types';
-import { deploymentText } from './labels';
+import { deploymentText, stepLabel } from './labels';
 
 export default function AddInstanceDialog({
   data,
@@ -50,7 +50,7 @@ export default function AddInstanceDialog({
   const update = (row: Draft, change: Partial<Draft>) => setDraft(draft.map((r) => (r === row ? { ...r, ...change } : r)));
   const labels = (r: Draft, side?: 'source' | 'target') =>
     [
-      r.leg.flow_label || legTypeLabel(t, r.leg.leg_type),
+      stepLabel(r.leg) || legTypeLabel(t, r.leg.leg_type),
       side === 'source' || r.leg.leg_type === 'extract' ? r.leg.source_name : r.leg.target_name,
     ]
       .filter(Boolean)

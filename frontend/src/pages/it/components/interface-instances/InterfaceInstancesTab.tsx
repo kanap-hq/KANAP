@@ -14,15 +14,18 @@ import { deploymentLabelFull } from '../../../../utils/deploymentLabel';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import InterfaceDiagram, { type DiagramNode, type DiagramOutput } from '../interface-flow/InterfaceDiagram';
+import TechnicalSettings, { type SettingsProps } from './TechnicalSettings';
 import { StatusText } from './InstanceSummary';
-import { instanceLabel, instanceTitle, restrictionText, usageText } from './labels';
+import { instanceLabel, instanceTitle, restrictionText, stepLabel, usageText } from './labels';
 import { binding, diagramGroups, form, ownerOf, ui } from './model';
 import { useInstanceGestures } from './useInstanceGestures';
 import type { DiagramData, InstanceUsage, InterfaceInstanceRow } from './types';
 
-export type InterfaceInstancesTabProps = { interfaceId: string; canManage: boolean; openInstanceId?: string | null };
+export type InterfaceInstancesTabProps = { interfaceId: string; canManage: boolean; openInstanceId?: string | null;
+  detail?: SettingsProps['detail'] | null; onReplaceLegs?: SettingsProps['onReplaceLegs']; onReload?: () => void;
+};
 
-export default function InterfaceInstancesTab({ interfaceId, canManage, openInstanceId }: InterfaceInstancesTabProps) {
+export default function InterfaceInstancesTab({ interfaceId, canManage, openInstanceId, detail, onReplaceLegs, onReload }: InterfaceInstancesTabProps) {
   const { t } = useTranslation(['it', 'common']);
   const { labelFor } = useItOpsEnumOptions();
   const statusName = (code: string) => labelFor('lifecycleStatus', code) || code;
@@ -222,7 +225,11 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
             </>
           )}
         </Stack>
-        {canManage && gestures.tabAction}
+        <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap">
+          {detail && onReplaceLegs && !!data.legs.length && <TechnicalSettings detail={detail} canManage={canManage}
+            onReplaceLegs={onReplaceLegs} onReload={() => { void read.refetch(); onReload?.(); }} />}
+          {canManage && gestures.tabAction}
+        </Stack>
       </Stack>
       {!!(inputs.length || outputs.length) && <InterfaceDiagram inputs={inputs} outputs={outputs} />}
       {!!(missing.length || groups.other.length) && (
@@ -230,7 +237,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
           {missing.map(({ p, leg, excluded }) => {
             const state = excluded ? 'outOfScope' : leg.target.length && leg.source.length ? 'later' : 'noDeployment';
             const app = leg.leg_type === 'extract' ? leg.source_name : leg.target_name;
-            const name = leg.flow_label || legTypeLabel(t, leg.leg_type);
+            const name = stepLabel(leg) || legTypeLabel(t, leg.leg_type);
             const label = [!active && title(p), name, data.deliveries.length > 1 && app !== name && app, t(form + state)]
               .filter(Boolean)
               .join(' · ');

@@ -120,13 +120,12 @@ async function plan(mg: EntityManager, actor: InterfaceImpactAccess, command: Ma
       instance.legs.map(interface_leg_id => ({ interface_leg_id }))) : pairs;
     const was = applicable(scope.proofs), now = applicable(next);
     const added = difference(was, now), review = difference(now, was);
-    return { instance_id: instance?.id ?? null, added, review,
-      excluded: added.filter(p => legs.get(p.output_leg_id)?.sources_confirmed) };
+    return { instance_id: instance?.id ?? null, added, review };
   }).filter(e => e.added.length || e.review.length);
   const fingerprint = createHash('sha256').update(stable({
     tenant, user: actor.userId, command, intf, scope, local, fields, rules, instances,
   })).digest('hex');
-  return { preview: { fingerprint, effects, rules: updates.map(u => ({ id: u.before.id, title: u.before.title })) }, updates, local };
+  return { preview: { fingerprint, effects, rules: updates.map(u => ({ id: u.before.id, title: u.before.title })) }, updates };
 }
 
 export async function previewMappingChange(mg: EntityManager, actor: InterfaceImpactAccess, change: MappingChange) {
@@ -134,7 +133,7 @@ export async function previewMappingChange(mg: EntityManager, actor: InterfaceIm
 }
 
 export async function applyMappingChange(mg: EntityManager, actor: InterfaceImpactAccess, change: MappingChange, fingerprint: string) {
-  const { preview, updates, local } = await plan(mg, actor, change);
+  const { preview, updates } = await plan(mg, actor, change);
   if (!fingerprint) throw new BadRequestException('Confirm the mapping preview first.');
   if (fingerprint !== preview.fingerprint) throw new ConflictException({ code: 'INTERFACE_CHANGE_PREVIEW_CHANGED' });
   const tenant = actor.tenantId, id = change.interface_id;
@@ -173,17 +172,6 @@ export async function applyMappingChange(mg: EntityManager, actor: InterfaceImpa
   const entries: AuditEntry[] = updates.map(({ before, after }) => ({
     ...audit, table: 'interface_mapping_rules', recordId: before.id, action: creating ? 'create' : after ? 'update' : 'delete', before: creating ? null : before, after,
   }));
-  const review = new Set(preview.effects.flatMap(e => e.review.map(p => p.output_leg_id)));
-  const outputs = local.filter(l => l.sources_confirmed && review.has(l.id));
-  if (outputs.length) {
-    await mg.query(`UPDATE interface_legs SET sources_confirmed = false
-      WHERE tenant_id = $1 AND interface_id = $2 AND id = ANY($3::uuid[])`, [tenant, id, outputs.map(l => l.id)]);
-    for (const leg of outputs) {
-      const row = { id: leg.id, order_index: leg.order_index, leg_type: leg.leg_type };
-      entries.push({ ...audit, table: 'interface_legs', recordId: id, action: 'update',
-        before: [{ ...row, sources_confirmed: true }], after: [{ ...row, sources_confirmed: false }] });
-    }
-  }
   await writeAuditLogs(mg, entries);
   return preview;
 }

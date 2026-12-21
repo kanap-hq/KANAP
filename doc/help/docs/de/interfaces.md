@@ -200,9 +200,9 @@ Für eine direkte Übertragung klicken Sie auf **Eingang** oder **Ausgang**, wä
 
 Wählen Sie unter **Fluss** die Middleware aus. Nutzt die Schnittstelle bereits eine einzige Middleware, wählt Kadratis sie vorab aus. Wählen Sie unter **Instanzen** eine ihrer Bereitstellungen aus. Bei einer bestehenden Übertragung bedeutet **Je nach Instanz**, dass jede Instanz eine andere Middleware nutzen kann.
 
-Öffnen Sie einen Ausgang, um seine Route zu prüfen. Liefert eine Zuordnungsregel ein Feld, gelangen Sie über ihren Titel zum Quell- und Zielpfad. **Eingänge prüfen** weist darauf hin, dass die Liste der Quellen unvollständig sein kann.
+Öffnen Sie einen Ausgang, um seine Eingänge auszuwählen. Das Diagramm zeigt die ausgewählten Eingänge und die Eingänge, die aktive Zuordnungsregeln verwenden. Um einen Eingang zu entfernen, den eine Regel benötigt, bearbeiten Sie die Regel unter **Datenzuordnung**.
 
-Unter **Format und Auslöser** finden Sie den Auslöser, das Muster, das Format und den vorgeschlagenen Jobnamen. Diese Werte beschreiben den Abschnitt für alle Umgebungen. Eine gemeinsame Spezifikation hält diese Definition über mehrere Schnittstellen hinweg einheitlich. Die gemeinsame Verarbeitung betrifft die technischen Einstellungen einer bestimmten Bereitstellung.
+Klicken Sie im Diagramm auf den Titel einer Regel, um sie zu öffnen. Gibt es für den Ausgang mehrere aktive Regeln, öffnet ein Klick auf die Anzahl die Liste. Eine Regel mit zwei Eingängen erscheint nur einmal. Auch eine direkte Übertragung kann Zuordnungsregeln haben.
 
 #### Die Route ändern { #changing-the-route }
 
@@ -218,19 +218,6 @@ Wenn Sie den Routentyp, die Quelle, das Ziel oder die Middleware ändern, kann s
 
 Bei einer Vorschau speichert Kadratis erst nach Ihrer Bestätigung. Änderungen ohne Vorschau werden sofort gespeichert. Mit **Abbrechen** oder Escape lassen Sie die Schnittstelle unverändert.
 
-#### Halbschnittstellen { #half-interfaces }
-
-Eine Halbschnittstelle ist ein gemeinsamer Abschnitt für die Extraktion oder das Laden von Daten. Die beteiligten Schnittstellen nutzen dieselbe Fachanwendung und dieselbe Middleware in derselben Richtung. Name, Auslösertyp, Muster, Format und Jobname werden einmal festgelegt und gelten für alle Schnittstellen, die diese Halbschnittstelle nutzen. Die [gemeinsamen Konfigurationen](#shared-configurations) enthalten die Bereitstellungen und technischen Werte für die jeweilige Umgebung.
-
-Öffnen Sie den Abschnitt, um den Namen der gemeinsamen Spezifikation zu sehen. Die Werte sind auf diesem Reiter schreibgeschützt. Klicken Sie auf den Namen, um die Halbschnittstelle zu öffnen. Sie sehen die Seite der Route, die Anwendung, die Middleware, die zugehörigen Schnittstellen und Instanzen (**Verwendet von**) sowie den Verlauf. Eine ungenutzte Halbschnittstelle oder Konfiguration löschen Sie auf dem [Reiter Abschnitte der Middleware](applications.md#legs). Dafür benötigen Sie Administratorrechte für Anwendungen.
-
-Mit `applications:member` stehen Ihnen unter **Format und Auslöser** folgende Aktionen zur Verfügung.
-
-- **Diesen Abschnitt teilen** ist für die Extraktion oder das Laden verfügbar, wenn Anwendung und Middleware bekannt sind. Geben Sie der Halbschnittstelle einen Namen. Bei einer einzigen Middleware schlägt Kadratis „Anwendung → Middleware · Schnittstelle“ vor. Der Abschnitt behält seine Werte. Bestätigen Sie mit **Teilen**
-- **Eine Halbschnittstelle wiederverwenden** erscheint unter einem privaten Abschnitt, wenn es für dieselbe Seite, Anwendung und Middleware eine Halbschnittstelle gibt. Wählen Sie eine aus. Die Vorschau zeigt, welche Werte des Abschnitts ersetzt werden und welche Instanzen die Schnittstelle hat. Bestätigen Sie mit **Wiederverwenden**
-- **Für alle bearbeiten** ändert den Namen und die vier Werte eines gemeinsamen Abschnitts. Die Vorschau nennt die betroffenen Schnittstellen und Instanzen. Bestätigen Sie mit **Für alle speichern**
-- **Unabhängig machen** übernimmt die aktuellen Werte als eigene Werte des Abschnitts. Dasselbe gilt für seine Bindungen, die eine gemeinsame Konfiguration genutzt haben. Sie erhalten eine Kopie der Netzwerkverknüpfungen. Die Halbschnittstelle bleibt für die anderen Schnittstellen erhalten
-
 ---
 
 <a id="umgebungen"></a>
@@ -239,9 +226,26 @@ Mit `applications:member` stehen Ihnen unter **Format und Auslöser** folgende A
 
 Die Darstellung folgt dem **Fluss**. Jedes Ende zeigt die tatsächliche Bereitstellung und den Status der Bindung. Bei einer direkten Übertragung öffnen beide Enden dieselben Einstellungen. Bei einer Übertragung über Middleware öffnen Sie Eingang, Transformation und Ausgang einzeln. Fokussieren Sie einen Ausgang, um seine Eingänge zu verfolgen.
 
+Öffnen Sie **Format und Auslöser** und wählen Sie einen Abschnitt aus. Auslösertyp, Muster, Format und vorgeschlagener Jobname gelten für alle Instanzen. Öffnen Sie eine Bindung, um den tatsächlichen Job und das Ausgabeformat für diese Instanz anzugeben.
+
+Führt die Middleware einen eigenen Job aus, wählen Sie den Ausgang und dann **Verarbeitungsschritt hinzufügen**. Geben Sie Auslöser und Jobnamen an. Beschreiben Sie die Berechnung unter **Datenzuordnung**.
+
 Wählen Sie eine Instanz, um ihre Wege einzeln zu sehen. **Alle Instanzen** zeigt wieder das ganze Diagramm. Ein Link aus der [Schnittstellenkarte](interface-map.md) wählt die zugehörige Instanz aus. Oben sehen Sie die Umgebung, der die Instanz zugeordnet ist. Eine QA-Instanz kann beispielsweise Daten aus der Produktion lesen.
 
 **Zu ergänzen** bedeutet, dass die Übertragung für diese Instanz noch fehlt. **Außerhalb des Umfangs** bedeutet, dass sie für diese Instanz entfällt. Beispielsweise können zwei Standorte dieselben Personaldaten nutzen und nur einer gibt sie an die Schulungsanwendung weiter. Die ausgeschlossene Übertragung hat keinen Einfluss auf den Status oder die abgedeckten Unternehmen.
+
+#### Halbschnittstellen { #half-interfaces }
+
+Eine Halbschnittstelle ist ein gemeinsamer Abschnitt für die Extraktion oder das Laden von Daten. Die beteiligten Schnittstellen nutzen dieselbe Fachanwendung und dieselbe Middleware in derselben Richtung. Name, Auslösertyp, Muster, Format und Jobname werden einmal festgelegt und gelten für alle Schnittstellen, die diese Halbschnittstelle nutzen. Die [gemeinsamen Konfigurationen](#shared-configurations) enthalten die Bereitstellungen und technischen Werte für die jeweilige Umgebung.
+
+Öffnen Sie unter **Instanzen** die Option **Format und Auslöser** und wählen Sie den Abschnitt aus. Die Werte der gemeinsamen Spezifikation sind schreibgeschützt. Klicken Sie auf den Namen, um die Halbschnittstelle zu öffnen. Sie sehen die Seite der Route, die Anwendung, die Middleware, die zugehörigen Schnittstellen und Instanzen (**Verwendet von**) sowie den Verlauf. Eine ungenutzte Halbschnittstelle oder Konfiguration löschen Sie auf dem [Reiter Abschnitte der Middleware](applications.md#legs). Dafür benötigen Sie Administratorrechte für Anwendungen.
+
+Mit `applications:member` stehen Ihnen unter **Format und Auslöser** folgende Aktionen zur Verfügung.
+
+- **Diesen Abschnitt teilen** ist für die Extraktion oder das Laden verfügbar, wenn Anwendung und Middleware bekannt sind. Geben Sie der Halbschnittstelle einen Namen. Bei einer einzigen Middleware schlägt Kadratis „Anwendung → Middleware · Schnittstelle“ vor. Der Abschnitt behält seine Werte. Bestätigen Sie mit **Teilen**
+- **Eine Halbschnittstelle wiederverwenden** erscheint unter einem privaten Abschnitt, wenn es für dieselbe Seite, Anwendung und Middleware eine Halbschnittstelle gibt. Wählen Sie eine aus. Die Vorschau zeigt, welche Werte des Abschnitts ersetzt werden und welche Instanzen die Schnittstelle hat. Bestätigen Sie mit **Wiederverwenden**
+- **Für alle bearbeiten** ändert den Namen und die vier Werte eines gemeinsamen Abschnitts. Die Vorschau nennt die betroffenen Schnittstellen und Instanzen. Bestätigen Sie mit **Für alle speichern**
+- **Unabhängig machen** übernimmt die aktuellen Werte als eigene Werte des Abschnitts. Dasselbe gilt für seine Bindungen, die eine gemeinsame Konfiguration genutzt haben. Sie erhalten eine Kopie der Netzwerkverknüpfungen. Die Halbschnittstelle bleibt für die anderen Schnittstellen erhalten
 
 #### Instanz hinzufügen oder ändern { #environments }
 

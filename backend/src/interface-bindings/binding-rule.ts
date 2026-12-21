@@ -81,7 +81,7 @@ export type RuleBinding = {
  * the companies.
  */
 type BusinessEnd = {
-  simple: boolean; confirmed: boolean;
+  simple: boolean;
   interface_id: string; output_id: string; leg_id: string | null; application_id: string | null; destination: boolean;
 };
 export type RuleWorld = {
@@ -169,7 +169,7 @@ export async function readRuleWorld(mg: EntityManager, tenantId: string, interfa
       // Keep an incomplete historical header visible with provisional coverage.
       for (const output of deliveries.length ? deliveries : [null]) {
         const output_id = output?.output_leg_id ?? '';
-        const base = { interface_id: id, output_id, simple, confirmed: !!output?.sources_confirmed };
+        const base = { interface_id: id, output_id, simple };
         ends.push({ ...base, leg_id: output_id, destination: true,
           application_id: legs.get(output_id)?.target_application_id ?? header.target_application_id });
         for (const leg_id of output?.input_leg_ids.length ? output.input_leg_ids : [null]) {

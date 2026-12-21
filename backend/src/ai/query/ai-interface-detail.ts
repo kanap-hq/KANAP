@@ -100,7 +100,7 @@ function deliveryDetail(graph: FunctionalFlow) {
     };
   };
   return graph.deliveries.map(d => ({
-    route: d.route, inputs_complete: d.sources_confirmed, output: describe(d.output_leg_id),
+    route: d.route, output: describe(d.output_leg_id),
     inputs: d.input_leg_ids.map(describe), steps: d.step_leg_ids.map(describe),
   }));
 }

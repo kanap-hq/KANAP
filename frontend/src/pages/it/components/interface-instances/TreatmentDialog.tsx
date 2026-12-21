@@ -7,7 +7,7 @@ import { catalogOptionLabel, offeredCatalogOptions } from '../../../../utils/cat
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import BindingValuesFields from './BindingValuesFields';
 import ConfigurationChoice from './ConfigurationChoice';
-import { deploymentText, instanceLabel, usageText } from './labels';
+import { deploymentText, instanceLabel, stepLabel, usageText } from './labels';
 import { binding, candidates, ends, form, ownerOf, suggest, ui } from './model';
 import SharedConfigLinks, { BindingLinks } from './SharedConfigLinks';
 import { Choice, Deployment, StatusField, TextValue } from './TreatmentFields';
@@ -97,7 +97,7 @@ export default function TreatmentDialog({
   const coverage = instance.coverage?.find((c) => c.output_binding_id === usage?.id);
   const branch = instance.deliveries?.find((d) => d.output_leg_id === leg.id && d.route !== 'direct');
   const from = instance.branches?.filter((b) => b.output_binding_id === usage?.id) ?? [];
-  const title = [legTypeLabel(t, leg.leg_type), leg.flow_label, instanceLabel(t, instance, data.instances)]
+  const title = [legTypeLabel(t, leg.leg_type), stepLabel(leg), instanceLabel(t, instance, data.instances)]
     .filter(Boolean)
     .join(' · ');
   const destinations = instance.usages.filter((row) =>
@@ -242,7 +242,7 @@ export default function TreatmentDialog({
               {t(form + 'details')}
             </Box>
             <Stack spacing={1} sx={{ pt: 1 }}>
-              <Choice
+              {(!local || source !== target) && <Choice
                 label={t(form + 'format')}
                 disabled={disable}
                 value={value('produced_format') || leg.data_format}
@@ -257,7 +257,7 @@ export default function TreatmentDialog({
                     env_job_name: value('env_job_name') || usage?.effective_job_name || leg.job_name || null,
                   })
                 }
-              />
+              />}
               <TextValue
                 label={t(form + 'result')}
                 value={value('result_name')}

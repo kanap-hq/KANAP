@@ -6,6 +6,10 @@ import type { InterfacePathStop } from '../../../../components/interface-changes
 import type { BindingEnd, BindingEnds, InstanceUsage, InterfaceInstanceRow, UsageDeployment } from './types';
 
 const base = 'it:workspace.interface.instances';
+export function stepLabel(leg: { leg_type: string; flow_label?: string | null; job_name: string | null }) {
+  return leg.flow_label || (leg.leg_type === 'transform' ? leg.job_name : null);
+}
+
 type Company = { id: string; name: string };
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
 

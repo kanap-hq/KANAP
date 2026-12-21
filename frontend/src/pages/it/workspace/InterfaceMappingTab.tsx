@@ -27,11 +27,11 @@ export type InterfaceMappingTabHandle = {
 };
 type Props = {
   canManage: boolean; interfaceId: string; data: InterfaceDetail | null; active?: boolean;
-  onDirtyChange?: (dirty: boolean) => void; openRuleId?: string | null; onRuleClose?: () => void;
+  onDirtyChange?: (dirty: boolean) => void; openRuleId?: string | null; outputId?: string | null; onRuleClose?: () => void;
 };
-type Loaded = { set: InterfaceMappingSet; groups: Group[]; rules: Rule[]; graph: Flow; bindings: InterfaceBinding[] };
+type Loaded = { set: InterfaceMappingSet; sets: InterfaceMappingSet[]; groups: Group[]; rules: Rule[]; graph: Flow; bindings: InterfaceBinding[] };
 type GroupEdit = { title: string; description?: string | null; id?: string };
-type Preview = { fingerprint: string; effects: { instance_id: string | null; added: Pair[]; review: Pair[]; excluded: Pair[] }[] };
+type Preview = { fingerprint: string; effects: { instance_id: string | null; added: Pair[]; review: Pair[] }[] };
 const columns = { operation_label: 'operation', lifecycle_label: 'lifecycle', environment_scope_label: 'environments', leg_label: 'legScope' };
 const storage = 'kanap.interfaces.mappingRuleColumns.hidden';
 function hiddenColumns(): string[] {
@@ -43,7 +43,7 @@ function hiddenColumns(): string[] {
 }
 
 export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMappingTab({
-  interfaceId, data, canManage, onDirtyChange, active = true, openRuleId, onRuleClose,
+  interfaceId, data, canManage, onDirtyChange, active = true, openRuleId, outputId, onRuleClose,
 }, ref) {
   const { t } = useTranslation(['it','common']);
   const [loaded, setLoaded] = React.useState<Loaded>();
@@ -61,6 +61,7 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
   const [dirty, mark] = React.useState(false);
   const confirmDiscard = useEditorChanges(dirty, busy);
   const [refresh, reload] = React.useReducer(n => n+1, 0);
+  const [selectedSet, selectSet] = React.useState('');
   const [sameInputs, accept] = React.useState(false);
   const dirtyRef = React.useRef(dirty);
   dirtyRef.current = dirty;
@@ -74,13 +75,16 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
       const [sets, bindings, graph] = await Promise.all([interfacesApi.listMappingSets(interfaceId),
         interfacesApi.getBindings(interfaceId), getFlow(interfaceId)]);
       const link = openRuleId && sets.items.length > 1 ? await interfacesApi.getMappingRule(openRuleId) : null;
-      const set = sets.items.find(s => s.id === link?.mapping_set_id) ?? sets.items.find(s => s.is_default) ?? sets.items[0];
+      const targets = new Set(graph.rules?.filter(r => r.output_leg_id === outputId).map(r => r.mapping_set_id));
+      const available = outputId ? sets.items.filter(s => targets.has(s.id)) : sets.items;
+      const set = available.find(s => s.id === (outputId ? selectedSet : link?.mapping_set_id))
+        ?? available.find(s => s.is_default) ?? available[0] ?? sets.items.find(s => s.is_default) ?? sets.items[0];
       if (!set) { if (live) fail(t(mapping + 'noDefaultSet')); return; }
       const [groups, rules] = await Promise.all([interfacesApi.listMappingGroups(set.id), interfacesApi.listMappingRules(set.id)]);
       if (!live) return;
       const rank = (g: Group) => ['head','item'].indexOf(g.title.toLowerCase());
       groups.items.sort((a,b) => Number(isDefault(b))-Number(isDefault(a)) || rank(a)-rank(b) || a.order_index-b.order_index);
-      setLoaded({ set, groups: groups.items, rules: rules.items, bindings: bindings.items,
+      setLoaded({ set, sets: available, groups: groups.items, rules: rules.items, bindings: bindings.items,
         graph });
       if (openRuleId && skipLink.current !== openRuleId) {
         const linked = rules.items.find(r => r.id === openRuleId);
@@ -90,7 +94,7 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
       skipLink.current = null;
     })().catch(e => { if (live) { setLoaded(undefined); fail(getApiErrorMessage(e, t, t(mapping + 'errors.loadFailed'))); } });
     return () => { live = false; };
-  }, [interfaceId, active, refresh, openRuleId, !!data, t]);
+  }, [interfaceId, active, refresh, openRuleId, outputId, selectedSet, !!data, t]);
 
   const close = () => {
     if (openRuleId) { skipLink.current = openRuleId; onRuleClose?.(); }
@@ -152,28 +156,38 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
   if (!active) return null;
   if (!loaded) return error ? <Alert severity="error">{error}</Alert> : null;
   const { graph, groups, rules, bindings } = loaded;
-  const shown = rules.filter(r => (filter === '*' || (r.group_id || '') === filter)
+  const activeIds = new Set(graph.rules?.filter(r => r.output_leg_id === outputId).map(r => r.id));
+  const scoped = outputId ? rules.filter(r => activeIds.has(r.id)) : rules;
+  const shown = scoped.filter(r => (filter === '*' || (r.group_id || '') === filter)
     && matches(t, r, groups.find(g => g.id === r.group_id), graph, search));
   const allow = canManage && (graph.singlePath || graph.complex_edits);
   const add = (output: string, group: string | null) => {
     const unique = graph.deliveries.length === 1 ? graph.deliveries[0].output_leg_id : '';
-    edit(newRule(rules, graph, output || unique, group, bindings));
+    edit(newRule(rules, graph, output || outputId || unique, group, bindings));
   };
   const name = (id: string) => legName(t, graph.legs.find(l => l.id === id));
-  const count = (id?: string) => rules.filter(r => (r.group_id || '') === (id || '')).length;
+  const count = (id?: string) => scoped.filter(r => (r.group_id || '') === (id || '')).length;
   const changeColumns = (next: string[]) => {
     hide(next);
     try { localStorage.setItem(storage, JSON.stringify(next)); } catch { /* Session only. */ }
   };
   return <Stack spacing={1.5}>
+    {outputId && (graph.deliveries.length > 1 || loaded.sets.length > 1 || rules.length !== scoped.length) && <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap">
+      <Box>{t(editor + 'output')} · {name(outputId)}</Box>
+      {loaded.sets.length > 1 && <Select variant="standard" value={loaded.set.id}
+        inputProps={{ 'aria-label': t(mapping + 'columns.mapping') }} onChange={e => { selectSet(e.target.value); select('*'); }}>
+        {loaded.sets.map(set => <MenuItem key={set.id} value={set.id}>{set.name}</MenuItem>)}
+      </Select>}
+      <Button onClick={() => { select('*'); find(''); onRuleClose?.(); }}>{t(editor + 'clearOutput')}</Button>
+    </Stack>}
     {error && !group && !rule && <Alert severity="error">{error}</Alert>}
     <Stack direction="row" useFlexGap flexWrap="wrap" alignItems="center" spacing={1}>
       <TextField type="search" variant="standard" placeholder={t(mapping + 'searchRules')} inputProps={{ 'aria-label': t(mapping + 'searchRules') }}
         value={search} onChange={e => find(e.target.value)} sx={{ flex: '1 1 190px', maxWidth: 330 }}
         InputProps={{ startAdornment: <InputAdornment position="start"><Search sx={{ fontSize: 17 }} /></InputAdornment> }} />
       <Box role="status" sx={{ fontSize: 12, color: 'kanap.text.secondary', mr: 'auto' }}>
-        {shown.length === rules.length ? t(mapping + 'ruleCount', { count: rules.length })
-          : t(editor + 'found', { count: shown.length, total: rules.length })}
+        {shown.length === scoped.length ? t(mapping + 'ruleCount', { count: scoped.length })
+          : t(editor + 'found', { count: shown.length, total: scoped.length })}
       </Box>
       <Select displayEmpty variant="standard" value={filter} onChange={e => select(e.target.value)}
         inputProps={{ 'aria-label': t(mapping + 'columns.group') }} sx={{ maxWidth: 180 }}>
@@ -243,8 +257,7 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
       {review.preview.effects.map(effect => <Box key={effect.instance_id || '*'}>
         {effect.instance_id && <Box sx={{ fontWeight: 500 }}>{environmentLabel(t, bindings.find(b => b.interface_instance_id === effect.instance_id)?.environment || '')}</Box>}
         {(['added','review'] as const).map(k => effect[k].map(p =>
-          <Box key={p.input_leg_id + p.output_leg_id}>{t(editor + (k === 'review' ? 'reviewInputs' : effect.excluded.some(x =>
-            x.output_leg_id === p.output_leg_id && x.input_leg_id === p.input_leg_id) ? 'previouslyExcluded' : 'newInput'))} · {name(p.input_leg_id)} → {name(p.output_leg_id)}</Box>))}
+          <Box key={p.input_leg_id + p.output_leg_id}>{t(editor + (k === 'review' ? 'reviewInputs' : 'newInput'))} · {name(p.input_leg_id)} → {name(p.output_leg_id)}</Box>))}
       </Box>)}
     </KanapDialog>}
   </Stack>;

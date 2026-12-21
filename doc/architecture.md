@@ -520,10 +520,16 @@ uses one leg for both ends.
 `interface_leg_contributions` records each known extract/load pair once.
 `interface_delivery_steps` orders the intermediate steps of a delivery. Both tables
 have forced RLS and foreign keys that check the tenant, interface and leg type.
-`sources_confirmed` on a load distinguishes a complete list from an open question.
-A new eligible input reopens that question for the affected outputs. Deleting a
-declaration also clears the confirmation. Sharing a relay or a deployment supplies
-no evidence of a data dependency.
+A delivery uses the union of declared inputs and inputs established by active
+mapping rules in scope. Sharing a relay or deployment adds no dependency.
+The legacy column `sources_confirmed` remains for the local endpoint constraint.
+The editor, company coverage, assistant and file exports ignore its value.
+
+Flow links to active rules by their assigned output, including direct routes
+and constants. A rule with several source or target fields has a single link.
+Instances edits the shared defaults of a transfer independently of its route.
+A job on the middleware can have its own status and trigger. The rule and its
+field paths belong to Data mapping.
 
 The migration takes exclusive locks and initializes simple routes in one transaction.
 It reports counts per tenant. A single valid historical extract and load establish a

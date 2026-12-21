@@ -529,6 +529,7 @@ async function compatibleClient() {
     assert.equal((await upload(checkFile, stranger, current.body, filename)).status, 409);
     assert.equal((await upload(checkFile, w.writer, current.body, filename)).body.code, 'INTERFACE_FILE_LINK_RIGHT_REQUIRED');
     if (format === 'csv') {
+      assert.ok(!current.text.includes('sources_confirmed'));
       const withheld = await file(url + '?file_version=2', w.writer);
       assert.deepEqual(JSON.parse(withheld.warnings!), ['INTERFACE_FILE_LINKS_WITHHELD']);
       assert.ok(!withheld.text.includes(w.refs.shared_link));

@@ -39,7 +39,13 @@ vi.mock('../../hooks/useModuleItemNav', () => ({
 const recent = vi.hoisted(() => ({ addToRecent: vi.fn() }));
 vi.mock('../workspace/hooks/useRecentlyViewed', () => ({ useRecentlyViewed: () => recent }));
 vi.mock('./components/interface-instances/InterfaceInstancesTab', () => ({
-  default: ({ openInstanceId }: { openInstanceId?: string | null }) => <div data-testid="instances-tab" data-open={openInstanceId ?? ''} />,
+  default: ({ openInstanceId, detail: data, onReplaceLegs }: {
+    openInstanceId?: string | null; detail?: { legs?: Array<Record<string, unknown>> } | null;
+    onReplaceLegs: (legs: Array<Record<string, unknown>>) => Promise<void>;
+  }) => <div data-testid="instances-tab" data-open={openInstanceId ?? ''}>
+      <div data-testid="legs">{(data?.legs ?? []).map((leg) => `${leg.id}:${leg.shared_leg_id ?? 'private'}:${leg.trigger_type}`).join(' ')}</div>
+      <button type="button" onClick={() => void onReplaceLegs((data?.legs ?? []).map((leg) => (leg.shared_leg_id ? leg : { ...leg, trigger_type: `${leg.trigger_type}+` })))}>change private leg</button>
+  </div>,
 }));
 // The route change window, as the page opens it: the command it hands it, and its two ends.
 vi.mock('./components/interface-changes-route/RouteChangeDialog', () => ({
@@ -55,15 +61,13 @@ const routeFlow = vi.hoisted(() => ({ refusals: [] as unknown[], patch: {} as Re
 vi.mock('./components/interface-series/InterfaceSeriesDialog', () => ({ default: () => <div data-testid="series-dialog" /> }));
 // The draft's fields: each button fills one, as the real pickers would.
 vi.mock('./workspace/InterfaceFlowTab', () => ({
-  default: ({ onPatch, missingFields, data, onReplaceLegs }: {
+  default: ({ onPatch, missingFields, data }: {
     onPatch: (patch: Record<string, unknown>) => Promise<void>; missingFields?: ReadonlySet<string>;
-    data?: { legs?: Array<Record<string, unknown>>; integration_route_type?: string } | null; onReplaceLegs: (legs: Array<Record<string, unknown>>) => Promise<void>;
+    data?: { legs?: Array<Record<string, unknown>>; integration_route_type?: string } | null;
   }) => (
     <div data-testid="flow-tab">
       <div data-testid="route">{data?.integration_route_type}</div>
       <button type="button" onClick={() => { onPatch(routeFlow.patch).catch((error) => { routeFlow.refusals.push(error); }); }}>change route</button>
-      <div data-testid="legs">{(data?.legs ?? []).map((leg) => `${leg.id}:${leg.shared_leg_id ?? 'private'}:${leg.trigger_type}`).join(' ')}</div>
-      <button type="button" onClick={() => void onReplaceLegs((data?.legs ?? []).map((leg) => (leg.shared_leg_id ? leg : { ...leg, trigger_type: `${leg.trigger_type}+` })))}>change private leg</button>
       <div data-creation-field="source"><input aria-label="source" data-missing={String(!!missingFields?.has('source'))} /></div>
       <div data-creation-field="target"><input aria-label="target" data-missing={String(!!missingFields?.has('target'))} /></div>
       <button type="button" onClick={() => void onPatch({ source_application_id: 'app-1' })}>pick source</button>
@@ -678,7 +682,7 @@ describe('InterfaceWorkspacePage legs', () => {
   afterEach(() => { cleanup(); patch.mockReset(); });
 
   it('reads the interface again after a private leg changes, so the shared leg stays shared and is never sent empty', async () => {
-    renderRecord('/it/interfaces/int-1/flow');
+    renderRecord('/it/interfaces/int-1/environments');
     await waitFor(() => expect(screen.getByTestId('legs')).toHaveTextContent('leg-p:private:batch leg-s:def-1:realtime'));
     fireEvent.click(screen.getByRole('button', { name: 'change private leg' }));
     await waitFor(() => expect(screen.getByTestId('legs')).toHaveTextContent('leg-p:private:batch+ leg-s:def-1:realtime'));

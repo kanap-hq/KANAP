@@ -23,7 +23,7 @@ import InstanceEditDialog from './InstanceEditDialog';
 import { useSharedConfigGestures } from './SharedConfigGestures';
 import { INTERFACE_LINKS_KEY } from './UsageLinks';
 import type { InterfaceLegRow } from './types';
-import { deploymentText, gapKeys, instanceLabel, restrictionText, usageText } from './labels';
+import { deploymentText, gapKeys, instanceLabel, restrictionText, stepLabel, usageText } from './labels';
 import type { BindingEnds, InstanceUsage, InterfaceInstanceRow } from './types';
 
 const listSx = { m: 0, pl: 2.5, fontSize: 13 } as const;
@@ -290,7 +290,7 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
         {menuInstance && ordered.filter((leg) => !menuInstance.excluded_leg_ids?.includes(leg.id)
           && (complex || !menuInstance.usages.some((row) => row.interface_leg_id === leg.id))).map((leg) => (
           <MenuItem key={leg.id} onClick={() => { openCell(menuInstance, leg, null); setAnchor(null); }}>
-            {t(`${base}.path.addBinding`, { name: [legTypeLabel(t, leg.leg_type), leg.flow_label].filter(Boolean).join(' · ') })}
+            {t(`${base}.path.addBinding`, { name: [legTypeLabel(t, leg.leg_type), stepLabel(leg)].filter(Boolean).join(' · ') })}
           </MenuItem>
         ))}
         {!complex && menuInstance && menuInstance.usages.length > 0 && companies.some((company) => !menuInstance.restriction.includes(company.id)) && (

@@ -3,6 +3,7 @@ import 'dotenv/config';
 import 'reflect-metadata';
 import type { QueryRunner } from 'typeorm';
 import { randomUUID } from 'node:crypto';
+import { readFlow } from '../interface-flow-editor';
 import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { assert, inRolledBackTransaction, runSpecs, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
 import { interfaceInstanceCompaniesSql } from '../../interface-bindings/interface-instance-companies';
@@ -164,7 +165,7 @@ async function employees(runner: QueryRunner) {
     selection(job, [people], course), selection(constant, [], direct)] };
   assert.equal((await mappings.getRule(key, { manager })).origin, 'unresolved');
   const preview = await previewMappingChange(manager, actor, change);
-  assert.equal(preview.effects[0].excluded.length, 1);
+  assert.deepEqual(preview.effects[0].added, [{ input_leg_id: input, output_leg_id: badge }]);
   assert.equal((await readFieldReferences(manager, tenantId, [id])).length, 0);
   const denied = { ...actor, permissions: { applications: 'reader' as const } };
   await assert.rejects(applyMappingChange(manager, denied, change, preview.fingerprint), { status: 403 });
@@ -176,6 +177,9 @@ async function employees(runner: QueryRunner) {
   await manager.query("UPDATE interface_mapping_rules SET title = 'Changed' WHERE tenant_id = $1 AND id = $2", [tenantId, job]);
   await assert.rejects(applyMappingChange(manager, actor, change, preview.fingerprint), { status: 409 });
   await apply(id, ...change.decisions);
+  const assigned = (await readFlow(manager, actor, id)).rules;
+  assert.deepEqual(assigned.filter(r => r.output_leg_id === direct).map(r => r.id), [constant]);
+  assert.deepEqual(assigned.filter(r => r.output_leg_id === badge).map(r => r.id), [key]);
   const flow = await read(id);
   assert.equal(flow.contributions.length, 3);
   assert.equal(flow.deliveries.length, 3);
@@ -209,7 +213,7 @@ async function employees(runner: QueryRunner) {
   assert.equal((await apply(id, { rule_id: second, remove: true })).effects.length, 0);
   const retired = await apply(id, { ...test, lifecycle: 'retired' });
   assert.deepEqual(retired.effects.find(e => e.instance_id === instances[1])!.review, [{ input_leg_id: input, output_leg_id: course }]);
-  assert.equal((await read(id)).deliveries.find(d => d.output_leg_id === course)!.sources_confirmed, false);
+  assert.deepEqual(sources((await read(id)).deliveries, course), [people]);
   assert.equal((await apply(id, { ...test, lifecycle: 'proposed' })).effects.length, 0);
   await apply(id, selection(job, [direct], direct));
   const rerouted = await read(id);

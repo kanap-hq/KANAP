@@ -198,9 +198,9 @@ Pour ajouter un transfert direct, cliquez sur **Entrée** ou **Sortie**, choisis
 
 Choisissez le middleware dans **Flux**. Si l’interface en utilise déjà un seul, Kadratis le présélectionne. Dans **Instances**, choisissez l’un de ses déploiements. Sur un transfert existant, **Selon l’instance** indique que chaque instance peut utiliser un middleware différent.
 
-Ouvrez une sortie pour vérifier son trajet. Si une règle de mappage fournit un champ, cliquez sur son titre pour retrouver les chemins source et cible. La mention **Entrées à préciser** indique que la liste des sources peut être incomplète.
+Ouvrez une sortie pour choisir ses entrées. Le dessin réunit les entrées que vous cochez et celles qu’utilisent les règles de mappage actives. Pour retirer une entrée imposée par une règle, modifiez cette règle dans **Mappage des données**.
 
-Ouvrez **Format et déclenchement** pour consulter le déclencheur, le modèle, le format et le nom de traitement proposé. Ces valeurs décrivent le tronçon pour tous les environnements. Une spécification commune synchronise cette définition entre interfaces. Un traitement partagé concerne les paramètres techniques d’un déploiement donné.
+Sur le trajet, cliquez sur le titre de la règle pour l’ouvrir. Si plusieurs règles actives alimentent la sortie, cliquez sur leur nombre pour afficher la liste. Une règle qui combine deux entrées apparaît une seule fois. Un transfert direct peut aussi avoir des règles de mappage.
 
 #### Changer de route { #changing-the-route }
 
@@ -216,19 +216,6 @@ Quand vous modifiez le type de route, la source, la cible ou le middleware, un a
 
 Si l’aperçu s’ouvre, rien n’est enregistré avant votre confirmation. Les changements sans aperçu sont enregistrés directement. Cliquez sur **Annuler** ou appuyez sur Échap pour conserver l'interface en l'état.
 
-#### Demi-interfaces { #half-interfaces }
-
-Une demi-interface est une extraction ou un chargement que plusieurs interfaces partagent. L'application métier, le middleware et le sens de l'échange sont les mêmes. Vous définissez une seule fois le nom, le type de déclencheur, le modèle, le format et le nom du job pour toutes les interfaces qui l'utilisent. Dans chaque environnement, les [configurations partagées](#shared-configurations) de la demi-interface contiennent les déploiements et les valeurs techniques.
-
-Ouvrez le tronçon pour voir le nom de sa spécification commune. Les valeurs sont en lecture seule dans cet onglet. Cliquez sur le nom pour consulter le sens de l'échange, l'application, le middleware, les interfaces et les instances qui utilisent la demi-interface (**Utilisée par**), ainsi que son historique. Pour supprimer une demi-interface ou une configuration inutilisée, ouvrez l'[onglet Tronçons du middleware](applications.md#legs). Cette opération demande le niveau Administrateur sur les applications.
-
-Avec le droit `applications:member`, ouvrez **Format et déclenchement** pour accéder aux actions suivantes.
-
-- **Partager ce tronçon** pour une extraction ou un chargement dont l'application et le middleware sont connus. Donnez un nom à la demi-interface. Avec un seul middleware, Kadratis propose « application → middleware · interface ». Le tronçon conserve ses valeurs. Confirmez avec **Partager**.
-- **Réutiliser une demi-interface** apparaît sous un tronçon privé s'il existe une demi-interface de même sens pour la même application et le même middleware. Choisissez-en une. L'aperçu liste les valeurs du tronçon qu'elle remplace et les instances de cette interface. Confirmez avec **Réutiliser**.
-- **Modifier pour tous** permet de modifier le nom et les quatre valeurs d'un tronçon partagé. L'aperçu liste les interfaces et les instances concernées. Confirmez avec **Enregistrer pour tous**.
-- **Rendre indépendant** donne au tronçon partagé sa propre copie des valeurs actuelles. Ses liaisons qui utilisaient une configuration partagée reçoivent aussi leur propre copie des valeurs et des liens réseau. La demi-interface reste disponible pour les autres interfaces.
-
 ---
 
 <a id="environnements"></a>
@@ -237,9 +224,26 @@ Avec le droit `applications:member`, ouvrez **Format et déclenchement** pour ac
 
 Le dessin reprend celui de **Flux**. Chaque extrémité indique le déploiement réel et le statut de la liaison. En direct, les deux extrémités ouvrent les mêmes paramètres. Avec un middleware, ouvrez séparément l’entrée, la transformation ou la sortie. Placez le focus sur une sortie pour suivre ses entrées.
 
+Ouvrez **Format et déclenchement** et choisissez un tronçon. Le type de déclencheur, le modèle, le format et le nom du job proposé sont communs à toutes les instances. Ouvrez une liaison pour préciser le job et le format réellement produit dans cette instance.
+
+Si le middleware exécute un job distinct, choisissez la sortie puis **Ajouter un traitement**. Précisez le déclencheur et le nom du job. Décrivez le calcul dans **Mappage des données**.
+
 Sélectionnez une instance pour isoler ses trajets. **Toutes les instances** rétablit le dessin complet. Un lien depuis la [carte des interfaces](interface-map.md) sélectionne l’instance correspondante. L’environnement affiché en haut est celui du rattachement. Une instance de QA peut par exemple lire un déploiement de production.
 
 **À compléter** indique que le transfert reste attendu. **Hors périmètre** indique qu’il ne concerne pas cette instance. Par exemple, deux sites peuvent utiliser les mêmes dossiers salariés et un seul les transmettre à Formation. Le transfert exclu ne compte ni dans le statut ni dans les sociétés desservies.
+
+#### Demi-interfaces { #half-interfaces }
+
+Une demi-interface est une extraction ou un chargement que plusieurs interfaces partagent. L'application métier, le middleware et le sens de l'échange sont les mêmes. Vous définissez une seule fois le nom, le type de déclencheur, le modèle, le format et le nom du job pour toutes les interfaces qui l'utilisent. Dans chaque environnement, les [configurations partagées](#shared-configurations) de la demi-interface contiennent les déploiements et les valeurs techniques.
+
+Dans **Instances**, ouvrez **Format et déclenchement** et choisissez le tronçon. La spécification commune apparaît avec ses valeurs en lecture seule. Cliquez sur le nom pour consulter le sens de l'échange, l'application, le middleware, les interfaces et les instances qui utilisent la demi-interface (**Utilisée par**), ainsi que son historique. Pour supprimer une demi-interface ou une configuration inutilisée, ouvrez l'[onglet Tronçons du middleware](applications.md#legs). Cette opération demande le niveau Administrateur sur les applications.
+
+Avec le droit `applications:member`, ouvrez **Format et déclenchement** pour accéder aux actions suivantes.
+
+- **Partager ce tronçon** pour une extraction ou un chargement dont l'application et le middleware sont connus. Donnez un nom à la demi-interface. Avec un seul middleware, Kadratis propose « application → middleware · interface ». Le tronçon conserve ses valeurs. Confirmez avec **Partager**.
+- **Réutiliser une demi-interface** apparaît sous un tronçon privé s'il existe une demi-interface de même sens pour la même application et le même middleware. Choisissez-en une. L'aperçu liste les valeurs du tronçon qu'elle remplace et les instances de cette interface. Confirmez avec **Réutiliser**.
+- **Modifier pour tous** permet de modifier le nom et les quatre valeurs d'un tronçon partagé. L'aperçu liste les interfaces et les instances concernées. Confirmez avec **Enregistrer pour tous**.
+- **Rendre indépendant** donne au tronçon partagé sa propre copie des valeurs actuelles. Ses liaisons qui utilisaient une configuration partagée reçoivent aussi leur propre copie des valeurs et des liens réseau. La demi-interface reste disponible pour les autres interfaces.
 
 #### Ajouter ou modifier une instance { #environments }
 

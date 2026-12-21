@@ -38,17 +38,17 @@ describe('InterfaceFlowTab steps', () => {
       : [{ ...leg('out', 'direct'), source_name: 'Shop', target_name: 'ERP', source_application_id: 'shop', target_application_id: 'erp' }];
     const graph = {
       legs, middleware, contributions: [], complex_edits: true, singlePath: true,
-      deliveries: [{ output_leg_id: 'out', input_leg_ids: [via ? 'in' : 'out'], step_leg_ids: [], sources_confirmed: true }],
+      deliveries: [{ output_leg_id: 'out', input_leg_ids: [via ? 'in' : 'out'], step_leg_ids: [] }],
     };
     vi.mocked(api.get).mockImplementation(async url => ({
       data: url.endsWith('/flow') ? graph : { items: url === '/applications' ? [hub, other] : [] },
     }));
-    vi.mocked(api.post).mockResolvedValue({ data: { checks: [], removed: [], rules: [], fingerprint: 'fp' } });
+    vi.mocked(api.post).mockResolvedValue({ data: { removed: [], rules: [], fingerprint: 'fp' } });
     render(
       <QueryClientProvider client={new QueryClient()}>
         <ThemeProvider theme={createAppTheme('light')}>
           <KanapDialogProvider>
-            <InterfaceFlowTab canManage data={{ id: 'i-1' } as never} onPatch={vi.fn()} onReplaceLegs={vi.fn()} />
+            <InterfaceFlowTab canManage data={{ id: 'i-1' } as never} onPatch={vi.fn()} />
           </KanapDialogProvider>
         </ThemeProvider>
       </QueryClientProvider>,
@@ -111,11 +111,57 @@ describe('InterfaceFlowTab steps', () => {
   it.each([[1, 'Hub'], [2, 'By instance']] as const)('preserves an existing open relay with %i declared middleware applications', async (count, label) => {
     const form = await openEditor(/^Shop/, true, [hub, other].slice(0, count));
     expect(form.getByRole('combobox', { name: 'Middleware' })).toHaveTextContent(label);
+    expect(form.queryByText('Format and trigger')).toBeNull();
     fireEvent.change(form.getByLabelText('Label'), { target: { value: 'Accounts' } });
     fireEvent.click(form.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/interfaces/changes/preview', {
       command: expect.objectContaining({ leg_id: 'in', to_relay_id: null }),
     }));
+    const { command } = vi.mocked(api.post).mock.calls[0][1] as { command: object };
+    for (const key of ['sources_confirmed', 'trigger_type', 'integration_pattern', 'data_format', 'job_name']) {
+      expect(command).not.toHaveProperty(key);
+    }
+  });
+
+  it('opens the actual mapping once per output, without any step editor or input confirmation', async () => {
+    const onMapping = vi.fn();
+    const graph = {
+      legs: [
+        ...['Directory', 'HR', 'Payroll'].map(name => ({ ...leg(name, 'extract'), source_name: name, source_application_id: name })),
+        { ...leg('step', 'transform'), flow_label: 'Technical process', job_name: 'Night job' },
+        { ...leg('access', 'load'), target_name: 'Access', target_application_id: 'access-app', from_relay_id: 'hub' },
+        { ...leg('leave', 'direct'), source_name: 'HR', target_name: 'Time' },
+      ],
+      middleware: [hub], complex_edits: true, singlePath: false,
+      deliveries: [
+        { output_leg_id: 'access', input_leg_ids: ['Directory', 'HR'], step_leg_ids: ['step'] },
+        { output_leg_id: 'leave', input_leg_ids: ['leave'], step_leg_ids: [] },
+      ],
+      contributions: ['Directory', 'HR'].map(input_leg_id => ({ input_leg_id, output_leg_id: 'access', rule_ids: ['r'] })),
+      rules: [
+        { id: 'r', title: 'Badge', output_leg_id: 'access' },
+        { id: 'a', title: 'Start date', output_leg_id: 'leave' },
+        { id: 'b', title: 'End date', output_leg_id: 'leave' },
+      ],
+    };
+    vi.mocked(api.get).mockImplementation(async url => ({ data: url.endsWith('/flow') ? graph : { items: [] } }));
+    render(<QueryClientProvider client={new QueryClient()}><ThemeProvider theme={createAppTheme('light')}>
+      <KanapDialogProvider><InterfaceFlowTab canManage data={{ id: 'i' } as never} onPatch={vi.fn()} onMapping={onMapping} /></KanapDialogProvider>
+    </ThemeProvider></QueryClientProvider>);
+    fireEvent.click(await screen.findByText('Badge'));
+    expect(onMapping).toHaveBeenCalledWith({ ruleId: 'r' });
+    fireEvent.click(screen.getByText('2 mapping rules'));
+    expect(onMapping).toHaveBeenCalledWith({ outputId: 'leave' });
+    expect(screen.queryByText(/Technical process|Night job|Inputs to check/)).toBeNull();
+    fireEvent.click(screen.getByText('Access'));
+    const form = within(await screen.findByRole('dialog'));
+    expect(form.getAllByRole('checkbox')).toHaveLength(3);
+    expect(form.getByRole('checkbox', { name: 'HR' })).toBeDisabled();
+    expect(form.getByRole('checkbox', { name: 'Payroll' })).toBeEnabled();
+    expect(form.queryByText(/Format and trigger|Transformation|No other input/)).toBeNull();
+    fireEvent.click(form.getByRole('button', { name: /Badge/ }));
+    await waitFor(() => expect(onMapping).toHaveBeenCalledTimes(3));
+    expect(onMapping).toHaveBeenLastCalledWith({ ruleId: 'r' });
   });
 
   it('names each step in the reader\'s language, never as an upper-case code', async () => {
@@ -127,7 +173,6 @@ describe('InterfaceFlowTab steps', () => {
             canManage={false}
             data={{ legs: [leg('l-1', 'extract'), leg('l-2', 'load')] } as never}
             onPatch={async () => undefined}
-            onReplaceLegs={async () => undefined}
           />
         </ThemeProvider>
       </QueryClientProvider>,
@@ -143,7 +188,7 @@ describe('InterfaceFlowTab steps', () => {
     }));
     vi.mocked(api.get).mockResolvedValueOnce({ data: {
       legs, middleware: [], contributions: [], complex_edits: false, singlePath: false,
-      deliveries: legs.map(l => ({ output_leg_id: l.id, input_leg_ids: [l.id], step_leg_ids: [], sources_confirmed: true })),
+      deliveries: legs.map(l => ({ output_leg_id: l.id, input_leg_ids: [l.id], step_leg_ids: [] })),
     } });
     render(
       <QueryClientProvider client={new QueryClient()}>
@@ -152,7 +197,6 @@ describe('InterfaceFlowTab steps', () => {
             canManage={false}
             data={{ id: 'i-1', source_application_id: 'directory', target_application_id: null } as never}
             onPatch={async () => undefined}
-            onReplaceLegs={async () => undefined}
           />
         </ThemeProvider>
       </QueryClientProvider>,
@@ -170,7 +214,6 @@ describe('InterfaceFlowTab steps', () => {
             canManage={false}
             data={{ legs: [] } as never}
             onPatch={async () => undefined}
-            onReplaceLegs={async () => undefined}
           />
         </ThemeProvider>
       </QueryClientProvider>

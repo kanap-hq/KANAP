@@ -198,9 +198,9 @@ To add a direct transfer, click **Input** or **Output**, choose **Direct** and s
 
 Choose the middleware application in **Flow**. If the interface already uses just one, Kadratis preselects it. In **Instances**, choose a deployment of that application. On an existing transfer, **By instance** means that each instance can use a different middleware application.
 
-Open an output to check its route. If a mapping rule supplies a field, select its title to see the source and target paths. An input marked for review means that the list of sources may be incomplete.
+Open an output to choose its inputs. The diagram combines the inputs you select with those used by active mapping rules. To remove an input required by a rule, edit that rule in **Data mapping**.
 
-Open **Format and trigger** for the trigger, pattern, format and suggested job name. These values describe the leg across environments. A shared specification keeps that definition in sync across interfaces. Shared processing concerns the technical settings of a particular deployment.
+Select the rule title on a route to open it. If several active rules supply the output, select their count to see the list. A rule using two inputs appears once. A direct transfer can also have mapping rules.
 
 #### Changing the route { #changing-the-route }
 
@@ -216,11 +216,25 @@ When you change the route type, source, target or middleware, you may see a prev
 
 If a preview opens, nothing is saved until you confirm. Changes that need no preview are saved immediately. **Cancel** or Escape keeps the interface as it was.
 
+---
+
+### Instances { #instances }
+
+The diagram follows **Flow**. Each end shows the actual deployment and the status of the binding. Open either end of a direct transfer to see the same settings. For a transfer through middleware, open the input, transformation or output separately. Focus an output to follow its inputs.
+
+Open **Format and trigger** and select a leg. Its trigger type, pattern, format and suggested job name apply to all instances. Open an individual binding to specify its actual job and output format.
+
+For a separate job on the middleware, select the output and choose **Add a processing step**. Give it a trigger and a job name. Describe the calculation in **Data mapping**.
+
+Choose an instance to isolate its paths. **All instances** restores the whole diagram. A link from the [Interface Map](interface-map.md) selects the corresponding instance. The environment at the top is where the instance belongs. For example, a QA instance can read a production deployment.
+
+**To complete** means the instance still needs this transfer. **Out of scope** means it does not apply to this instance. For example, two sites can use the same employee data while only one sends it to Training. The excluded transfer contributes no status or company coverage.
+
 #### Half-interfaces { #half-interfaces }
 
 A half-interface is an extract or a load that several interfaces share through the same middleware: the same business application, the same middleware, the same direction. Its name, trigger type, pattern, format and job name are set once and apply to every interface that uses it. In each environment, its [shared configurations](#shared-configurations) hold the deployments and technical values.
 
-Open the leg to find the name of its shared specification. Its values are read-only on this tab. Click the name to open the half-interface: its side, its application, its middleware, the interfaces and instances that use it (**Used by**), and its history. To delete an unused half-interface or configuration, open the [Legs tab of the middleware](applications.md#legs). This requires administrator access to Applications.
+In **Instances**, open **Format and trigger** and select the leg. The shared specification appears with its read-only values. Click the name to open the half-interface: its side, its application, its middleware, the interfaces and instances that use it (**Used by**), and its history. To delete an unused half-interface or configuration, open the [Legs tab of the middleware](applications.md#legs). This requires administrator access to Applications.
 
 With `applications:member`, open **Format and trigger** to access the following actions.
 
@@ -228,16 +242,6 @@ With `applications:member`, open **Format and trigger** to access the following 
 - **Reuse a half-interface** appears under a private leg when a half-interface with the same side, application and middleware exists. Pick one: the preview lists the values of the leg it replaces and the instances of this interface. Confirm with **Reuse**
 - **Edit for all**, on a shared leg: its name and four values. The preview lists the interfaces and instances that change. Confirm with **Save for all**
 - **Make independent**, on a shared leg: the leg keeps its current values as its own, and so do its bindings that used a shared configuration. Their network links are copied to them. The half-interface stays for the other interfaces
-
----
-
-### Instances { #instances }
-
-The diagram follows **Flow**. Each end shows the actual deployment and the status of the binding. Open either end of a direct transfer to see the same settings. For a transfer through middleware, open the input, transformation or output separately. Focus an output to follow its inputs.
-
-Choose an instance to isolate its paths. **All instances** restores the whole diagram. A link from the [Interface Map](interface-map.md) selects the corresponding instance. The environment at the top is where the instance belongs. For example, a QA instance can read a production deployment.
-
-**To complete** means the instance still needs this transfer. **Out of scope** means it does not apply to this instance. For example, two sites can use the same employee data while only one sends it to Training. The excluded transfer contributes no status or company coverage.
 
 #### Add or change an instance { #environments }
 

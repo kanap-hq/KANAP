@@ -55,6 +55,7 @@ export default function BindingDialog({ network, interfaceId, instance, leg, leg
   const { byField, labelFor } = useItOpsEnumOptions();
   const model = ([['triggerLine', 'interfaceTriggerType', leg.trigger_type], ['patternLine', 'interfacePattern', leg.integration_pattern],
     ['formatLine', 'interfaceFormat', leg.data_format]] as const)
+    .filter(([key]) => leg.leg_type !== 'transform' || key === 'triggerLine' || usage?.source_deployment?.id !== usage?.target_deployment?.id)
     .map(([key, field, code]) => t(`workspace.interface.bindings.${key}`, { value: (code && (labelFor(field, code) || code)) || t('common:selects.notSet') }))
     .join(' · ');
   const statuses = offeredCatalogOptions(byField.lifecycleStatus || []);

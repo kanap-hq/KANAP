@@ -88,7 +88,7 @@ export function interfaceInstanceCompaniesSql(tenantSql: string, interfaceIdsSql
         AND s.oid IS NOT DISTINCT FROM c.oid
   ), deliveries AS (
     SELECT pid, iid, output_id, oid, restriction, limits, simple AND bool_and(implicit) AND count(*) >= 2 AS simple, wanted, scope, possible, any_served, all_served,
-           bool_or(deployment IS NULL OR NOT confirmed) OR count(*) < 2 AS missing,
+           bool_or(deployment IS NULL) OR count(*) < 2 AS missing,
            count(*) >= 2 AND bool_and(deployment IS NOT NULL AND EXISTS (SELECT 1 FROM unnest(held) x
              WHERE x = ANY(wanted) AND (served = '{}' OR x = ANY(served)))) AS represented,
            bool_or(deployment IS NOT NULL AND held && wanted AND served <> '{}'
@@ -152,7 +152,7 @@ export async function readInterfaceInstanceCompanies(
       const wanted = restriction.length ? restriction : automatic;
       const outputs = cells.get(output) ?? [null];
       for (const usage of outputs) {
-        let missing = required.length < 2 || !usage || !required[0].confirmed;
+        let missing = required.length < 2 || !usage;
         let simple = required.length >= 2 && required[0].simple && cells.size === rows.length;
         const covered = required.map((e, index) => {
           const inputs = cells.get(e.leg_id ?? '') ?? [];

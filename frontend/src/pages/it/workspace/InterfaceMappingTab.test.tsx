@@ -24,7 +24,7 @@ if (!window.localStorage) {
 
 vi.mock('../components/interface-flow/flow', async importOriginal => ({
   ...await importOriginal<typeof import('../components/interface-flow/flow')>(),
-  getFlow: async () => ({ legs: [], deliveries: [], middleware: [], contributions: [], complex_edits: false, singlePath: true }),
+  getFlow: vi.fn(async () => ({ legs: [], deliveries: [], middleware: [], contributions: [], complex_edits: false, singlePath: true })),
 }));
 
 vi.mock('../../../api/endpoints/interfaces', () => ({
@@ -53,6 +53,31 @@ describe('InterfaceMappingTab', () => {
     }
   });
 
+
+  it('shows only the active mappings of the linked output and lets the reader clear the filter', async () => {
+    const { interfacesApi } = await import('../../../api/endpoints/interfaces');
+    const { getFlow } = await import('../components/interface-flow/flow');
+    const target = (id: string, title: string) => ({ id, title, mapping_set_id: 'set-1', output_leg_id: id === 'other' ? 'b' : 'a' });
+    const rules = [target('one', 'First rule'), target('two', 'Second rule'), target('other', 'Another output')];
+    vi.mocked(getFlow).mockResolvedValueOnce({
+      legs: ['a','b'].map(id => ({ id, leg_type: 'direct', target_name: id.toUpperCase() })),
+      deliveries: [{ output_leg_id: 'a' }, { output_leg_id: 'b' }], rules, middleware: [], contributions: [],
+    } as never);
+    vi.mocked(interfacesApi.listMappingRules).mockResolvedValueOnce({ items: [...rules, target('retired', 'Retired rule')].map(r => ({
+      ...r, group_id: 'group-1', source_bindings: [], target_bindings: [{ path: 'name' }], field_legs: { source: [], target: [r.output_leg_id] },
+      lifecycle: r.id === 'retired' ? 'retired' : 'active', operation_kind: 'default',
+    })) } as never);
+    const clear = vi.fn();
+    render(<ThemeProvider theme={createAppTheme('light')}><KanapDialogProvider>
+      <InterfaceMappingTab outputId="a" onRuleClose={clear} canManage={false} interfaceId="int-1" data={null} />
+    </KanapDialogProvider></ThemeProvider>);
+    expect(await screen.findByText('First rule')).toBeInTheDocument();
+    expect(screen.getByText('Second rule')).toBeInTheDocument();
+    expect(screen.queryByText('Another output')).toBeNull();
+    expect(screen.queryByText('Retired rule')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('it:workspace.interface.exchange.clearOutput') }));
+    expect(clear).toHaveBeenCalledOnce();
+  });
 
   it('names the edit and delete buttons of each group in the group manager', async () => {
     render(

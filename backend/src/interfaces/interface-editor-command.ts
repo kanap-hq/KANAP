@@ -21,14 +21,22 @@ export const mappingEdit = z.strictObject({
 });
 export type MappingEdit = z.infer<typeof mappingEdit>;
 
+const specification = z.strictObject({
+  trigger_type: title.optional(), integration_pattern: title.optional(), data_format: title.optional(), job_name: optional.optional(),
+});
+export const settingsEdit = z.strictObject({
+  operation: z.literal('edit_flow'), interface_id: id, leg_id: id, settings: specification,
+});
+export type SettingsEdit = z.infer<typeof settingsEdit>;
+
 export const flowEdit = z.strictObject({
   operation: z.literal('edit_flow'), interface_id: id, leg_id: id.nullable(),
   leg_type: z.enum(['extract', 'load', 'direct', 'transform']),
   flow_label: optional, source_application_id: id.nullable(), target_application_id: id.nullable(),
   from_relay_id: id.nullable(), to_relay_id: id.nullable(),
-  input_ids: z.array(id), sources_confirmed: z.boolean(),
-  trigger_type: optional, integration_pattern: optional, data_format: optional, job_name: optional,
-  // A new local transformation belongs to the output selected in Flow.
+  input_ids: z.array(id),
+  ...specification.shape,
+  // A new local transformation belongs to the selected output.
   output_id: id.optional(),
 });
 export type FlowEdit = z.infer<typeof flowEdit>;

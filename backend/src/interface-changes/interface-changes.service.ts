@@ -1,6 +1,6 @@
-import { editFlow, readFlow } from '../interfaces/interface-flow-editor';
+import { editFlow, editSettings, readFlow } from '../interfaces/interface-flow-editor';
 import { editMapping } from '../interfaces/interface-mapping-change';
-import { flowEdit, instanceEdit, mappingEdit } from '../interfaces/interface-editor-command';
+import { flowEdit, instanceEdit, mappingEdit, settingsEdit } from '../interfaces/interface-editor-command';
 import { IsolatedInterfaceEditor } from '../interfaces/isolated-interface-editor';
 export { IsolatedInterfaceEditor };
 import { ForbiddenException, Injectable, Optional } from '@nestjs/common';
@@ -119,6 +119,11 @@ export class InterfaceChangesService {
         : this.instances.apply(change, actor, occurrence).then(instanceResponse);
     }
     if (command.operation === 'edit_flow') {
+      if ('settings' in command) {
+        const parsed = settingsEdit.safeParse(command);
+        if (!parsed.success) throw invalid('command');
+        return editSettings(mg, actor, parsed.data, this.editor.settings, fingerprint);
+      }
       const flow = flowEdit.safeParse(command);
       if (!flow.success) throw invalid('command');
       return editFlow(mg, actor, flow.data, this.editor.settings, fingerprint);

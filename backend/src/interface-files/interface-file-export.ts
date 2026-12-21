@@ -246,7 +246,7 @@ export async function readInterfaceTable(mg: EntityManager, reader: InterfaceUsa
       ...(leg.shared_leg_id ? {} : { trigger_type: leg.trigger_type, integration_pattern: leg.integration_pattern, data_format: leg.data_format, job_name: leg.job_name }),
       ...(extended && { source_application: app(leg.source_application_id ?? null), target_application: app(leg.target_application_id ?? null) }),
     }, { flow_label: leg.flow_label, from_role: leg.from_role, to_role: leg.to_role, position: String(leg.order_index),
-      from_relay: leg.from_relay_id, to_relay: leg.to_relay_id, sources_confirmed: leg.sources_confirmed?.toString() })),
+      from_relay: leg.from_relay_id, to_relay: leg.to_relay_id })),
     ...definitions.map((row) => rowOf('definition', {
       ref: row.id, name: row.name, leg_type: row.leg_type, business_application: app(row.business_application_id),
       middleware_application: app(row.middleware_application_id), trigger_type: row.trigger_type,

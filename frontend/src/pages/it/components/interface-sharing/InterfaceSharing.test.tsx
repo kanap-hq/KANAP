@@ -11,9 +11,9 @@ const mocks = vi.hoisted(() => {
     interfacePattern: [], interfaceFormat: [],
   };
   const labelFor = (_field: string, code?: string | null) => code || '';
-  return { get: vi.fn(), preview: vi.fn(), apply: vi.fn(), admin: { on: false }, options: { byField, labelFor } };
+  return { get: vi.fn(), post: vi.fn(), preview: vi.fn(), apply: vi.fn(), admin: { on: false }, options: { byField, labelFor } };
 });
-vi.mock('../../../../api', () => ({ default: { get: mocks.get } }));
+vi.mock('../../../../api', () => ({ default: { get: mocks.get, post: mocks.post } }));
 vi.mock('../../../../api/endpoints/interfaceChanges', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../../api/endpoints/interfaceChanges')>()),
   previewInterfaceChange: mocks.preview,
@@ -27,7 +27,7 @@ vi.mock('../../../../components/history/RecordHistoryButton', () => ({
 }));
 
 import { KanapDialogProvider } from '../../../../components/design';
-import InterfaceFlowTab from '../../workspace/InterfaceFlowTab';
+import TechnicalSettings from '../interface-instances/TechnicalSettings';
 
 const id = (digit: string) => `${digit.repeat(8)}-${digit.repeat(4)}-4${digit.repeat(3)}-8${digit.repeat(3)}-${digit.repeat(12)}`;
 const [INTF, OTHER, EXTRACT, LOAD, SHARED, CANDIDATE, MIDDLEWARE, OWN_INSTANCE, OTHER_INSTANCE] = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(id);
@@ -90,12 +90,12 @@ function renderTab({ canManage = true, data = DATA as object } = {}) {
       ? { ...l, source_name: 'ERP', source_application_id: SOURCE_APP }
       : { ...l, target_name: 'WMS', target_application_id: TARGET_APP, from_role: 'middleware', to_role: 'target' }),
     middleware: source.middleware_application_ids.map(id => ({ id, name: id === MIDDLEWARE ? 'Hub' : 'Other' })),
-    deliveries: [{ output_leg_id: LOAD, input_leg_ids: [EXTRACT], step_leg_ids: [], sources_confirmed: true }],
+    deliveries: [{ output_leg_id: LOAD, input_leg_ids: [EXTRACT], step_leg_ids: [] }],
   });
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ThemeProvider theme={createAppTheme('light')}>
-        <KanapDialogProvider><InterfaceFlowTab canManage={canManage} data={data as never} onPatch={async () => undefined} onReplaceLegs={async () => undefined} onReload={reload} /></KanapDialogProvider>
+        <KanapDialogProvider><TechnicalSettings canManage={canManage} detail={data as never} onReplaceLegs={async () => undefined} onReload={reload} /></KanapDialogProvider>
       </ThemeProvider>
     </QueryClientProvider>,
   );
@@ -103,8 +103,13 @@ function renderTab({ canManage = true, data = DATA as object } = {}) {
 const sharedCalls = () => mocks.get.mock.calls.filter(([url]) => String(url).startsWith('/interface-shared-legs'));
 const dialog = () => screen.getByRole('dialog');
 async function openSpec(leg: 'Extract' | 'Load') {
-  fireEvent.click(await screen.findByText(leg === 'Load' ? 'WMS' : 'ERP'));
   fireEvent.click(await screen.findByText('Format and trigger'));
+  const select = await screen.findByRole('combobox', { name: 'Leg' });
+  if (leg === 'Load') {
+    fireEvent.mouseDown(select);
+    fireEvent.click(await screen.findByRole('option', { name: /WMS/ }));
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Leg' })).toHaveTextContent('WMS'));
+  }
 }
 const gesture = async (leg: 'Extract' | 'Load', item: string) => {
   await openSpec(leg);
@@ -123,7 +128,7 @@ const chooseCandidate = async () => {
   fireEvent.click(within(dialog()).getByRole('button', { name: 'Continue' }));
 };
 
-describe('Flow tab sharing', () => {
+describe('Sharing in instance settings', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('en');
     mocks.get.mockImplementation(serve);
@@ -134,6 +139,32 @@ describe('Flow tab sharing', () => {
     answer();
   });
   afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+  it('saves only the changed common setting, even before there are any deployments', async () => {
+    renderTab();
+    const flow = routes[`/interfaces/${INTF}/flow`];
+    routes[`/interfaces/${INTF}/flow`] = async () => ({ ...await flow() as object, complex_edits: true });
+    mocks.post.mockResolvedValue({ data: { fingerprint: 'settings-preview' } });
+    await openSpec('Extract');
+    fireEvent.change(screen.getByLabelText('Suggested job name'), { target: { value: 'Night job' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const command = { operation: 'edit_flow', interface_id: INTF, leg_id: EXTRACT, settings: { job_name: 'Night job' } };
+    await waitFor(() => expect(mocks.post).toHaveBeenCalledWith('/interfaces/changes/apply', { command, fingerprint: 'settings-preview' }));
+    expect(mocks.post).toHaveBeenCalledWith('/interfaces/changes/preview', { command });
+  });
+
+  it('keeps transport settings off a processing step on the same relay', async () => {
+    renderTab();
+    routes[`/interfaces/${INTF}/flow`] = async () => ({
+      complex_edits: true, singlePath: false, middleware: [], contributions: [],
+      legs: [leg(EXTRACT, 'transform', { from_relay_id: MIDDLEWARE, to_relay_id: MIDDLEWARE, job_name: 'Calculate badge' })],
+      deliveries: [{ step_leg_ids: [EXTRACT] }],
+    });
+    fireEvent.click(screen.getByText('Format and trigger'));
+    expect(await screen.findByDisplayValue('Calculate badge')).toBeInTheDocument();
+    expect(screen.getAllByRole('combobox')).toHaveLength(1);
+    expect(screen.getByRole('combobox', { name: 'Trigger type' })).toBeVisible();
+  });
 
   it('shows a shared leg read only with its two gestures in its menu, and suggests a definition without attaching it', async () => {
     renderTab();
@@ -170,7 +201,7 @@ describe('Flow tab sharing', () => {
       mocks.get.mockClear();
       const view2 = renderTab({ data });
       await openSpec('Extract');
-      await waitFor(() => expect(mocks.get).toHaveBeenCalledWith('/applications', expect.anything()));
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Actions on the leg Extract' })).toBeNull();
       expect(sharedCalls()).toHaveLength(0);
       view2.unmount();
@@ -179,7 +210,7 @@ describe('Flow tab sharing', () => {
 
   it('offers nothing while the interface is being created', async () => {
     renderTab({ data: { ...DATA, id: undefined } });
-    await waitFor(() => expect(mocks.get).toHaveBeenCalled());
+    expect(screen.queryByText('Format and trigger')).toBeNull();
     expect(screen.queryByRole('button', { name: /Actions on the leg/ })).toBeNull();
     expect(sharedCalls()).toHaveLength(0);
   });

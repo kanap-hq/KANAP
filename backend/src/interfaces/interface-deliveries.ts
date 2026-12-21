@@ -83,7 +83,6 @@ export function describeDeliveries(
       output_leg_id: leg.id,
       route: direct ? 'direct' as const : 'via_middleware' as const,
       input_leg_ids: direct ? [leg.id] : legacy ? [inputs[0].id] : pairs.map((p) => p.input_leg_id).sort(),
-      sources_confirmed: direct || legacy || (pairs.length > 0 && !!leg.sources_confirmed),
       // An unused historical transformation is only a template.
       step_leg_ids: historical ? path.filter((id) => documented.has(id)) : path,
       historical,

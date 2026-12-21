@@ -198,9 +198,9 @@ Para añadir una transferencia directa, haga clic en **Entrada** o **Salida**, e
 
 Elija el middleware en **Flujo**. Si la interfaz ya utiliza uno solo, Kadratis lo preselecciona. En **Instancias**, elija uno de sus despliegues. En una transferencia existente, **Según la instancia** indica que cada instancia puede usar un middleware distinto.
 
-Abra una salida para comprobar su ruta. Si una regla de mapeo proporciona un campo, seleccione su título para ver las rutas de origen y destino. **Revisar entradas** indica que la lista de orígenes puede estar incompleta.
+Abra una salida para elegir sus entradas. El diagrama reúne las entradas que seleccione y las que usan las reglas de mapeo activas. Para quitar una entrada que una regla necesita, edite esa regla en **Mapeo de datos**.
 
-Abra **Formato y activación** para consultar el desencadenante, el patrón, el formato y el nombre de tarea sugerido. Estos valores describen el tramo en todos los entornos. Una especificación compartida mantiene esta definición sincronizada entre interfaces. El procesamiento compartido se refiere a los parámetros técnicos de un despliegue concreto.
+Haga clic en el título de la regla en la ruta para abrirla. Si varias reglas activas alimentan la salida, haga clic en el número para ver la lista. Una regla que combina dos entradas aparece una sola vez. Una transferencia directa también puede tener reglas de mapeo.
 
 #### Cambiar la ruta { #changing-the-route }
 
@@ -216,11 +216,25 @@ Al cambiar el tipo de ruta, el origen, el destino o el middleware, puede aparece
 
 Si se abre la vista previa, nada se guarda hasta que confirme. Los cambios sin vista previa se guardan de inmediato. Si pulsa **Cancelar** o la tecla Esc, la interfaz se conserva tal como estaba.
 
+---
+
+### Instancias { #instances }
+
+El diagrama sigue el de **Flujo**. Cada extremo indica el despliegue real y el estado del enlace. En una transferencia directa, ambos extremos abren la misma configuración. Si pasa por middleware, abra por separado la entrada, la transformación o la salida. Sitúe el foco en una salida para ver qué entradas la alimentan.
+
+Abra **Formato y activación** y elija un tramo. El tipo de desencadenante, el patrón, el formato y el nombre de tarea sugerido se aplican a todas las instancias. Abra un enlace para indicar la tarea y el formato de salida de esa instancia.
+
+Si el middleware ejecuta una tarea independiente, elija la salida y pulse **Añadir un proceso**. Indique el desencadenante y el nombre de la tarea. Describa el cálculo en **Mapeo de datos**.
+
+Seleccione una instancia para aislar sus rutas. **Todas las instancias** recupera el diagrama completo. Un enlace desde el [mapa de interfaces](interface-map.md) selecciona la instancia correspondiente. Arriba figura el entorno al que pertenece la instancia. Una instancia de QA puede, por ejemplo, leer un despliegue de producción.
+
+**Pendiente** indica que la instancia aún necesita la transferencia. **Fuera del alcance** indica que la transferencia no corresponde a esta instancia. Por ejemplo, dos centros pueden usar los mismos expedientes de empleados y solo uno enviarlos a Formación. La transferencia excluida no interviene en el cálculo del estado ni de las empresas atendidas.
+
 #### Medias interfaces { #half-interfaces }
 
 Una media interfaz es una extracción o una carga que varias interfaces comparten a través del mismo middleware. Coinciden la aplicación de negocio, el middleware y el sentido. El nombre, el tipo de disparador, el patrón, el formato y el nombre de trabajo se definen una sola vez y se aplican a todas las interfaces que la utilizan. En cada entorno, sus [configuraciones compartidas](#shared-configurations) contienen los despliegues y los valores técnicos.
 
-Abra el tramo para ver el nombre de la especificación compartida. Los valores son de solo lectura en esta pestaña. Haga clic en el nombre para ver el lado, la aplicación, el middleware, las interfaces e instancias que la utilizan (**Usada por**) y su historial. Para eliminar una media interfaz o una configuración sin uso, abra la [pestaña Tramos del middleware](applications.md#legs). Necesita el nivel Administrador en Aplicaciones.
+En **Instancias**, abra **Formato y activación** y elija el tramo. La especificación compartida muestra sus valores en modo de solo lectura. Haga clic en el nombre para ver el lado, la aplicación, el middleware, las interfaces e instancias que la utilizan (**Usada por**) y su historial. Para eliminar una media interfaz o una configuración sin uso, abra la [pestaña Tramos del middleware](applications.md#legs). Necesita el nivel Administrador en Aplicaciones.
 
 Con `applications:member`, abra **Formato y activación** para acceder a las acciones siguientes.
 
@@ -228,16 +242,6 @@ Con `applications:member`, abra **Formato y activación** para acceder a las acc
 - **Reutilizar una media interfaz** aparece debajo de un tramo privado cuando existe una media interfaz con el mismo lado, aplicación y middleware. Elija una. La vista previa muestra los valores del tramo que se sustituirán y las instancias de esta interfaz. Confirme con **Reutilizar**
 - **Modificar para todas** permite cambiar el nombre y los cuatro valores de un tramo compartido. La vista previa enumera las interfaces y las instancias afectadas. Confirme con **Guardar para todas**
 - **Hacer independiente** permite que un tramo compartido conserve sus valores actuales como propios. Los enlaces que utilizaban una configuración compartida también conservan sus valores y reciben una copia de sus vínculos a conexiones de red. Las demás interfaces siguen utilizando la media interfaz
-
----
-
-### Instancias { #instances }
-
-El diagrama sigue el de **Flujo**. Cada extremo indica el despliegue real y el estado del enlace. En una transferencia directa, ambos extremos abren la misma configuración. Si pasa por middleware, abra por separado la entrada, la transformación o la salida. Sitúe el foco en una salida para ver qué entradas la alimentan.
-
-Seleccione una instancia para aislar sus rutas. **Todas las instancias** recupera el diagrama completo. Un enlace desde el [mapa de interfaces](interface-map.md) selecciona la instancia correspondiente. Arriba figura el entorno al que pertenece la instancia. Una instancia de QA puede, por ejemplo, leer un despliegue de producción.
-
-**Pendiente** indica que la instancia aún necesita la transferencia. **Fuera del alcance** indica que la transferencia no corresponde a esta instancia. Por ejemplo, dos centros pueden usar los mismos expedientes de empleados y solo uno enviarlos a Formación. La transferencia excluida no interviene en el cálculo del estado ni de las empresas atendidas.
 
 #### Añadir o modificar una instancia { #environments }
 
