@@ -11,10 +11,10 @@ import RuleDialog from './RuleDialog';
 
 const graph = { singlePath: false, legs: [], deliveries: [], middleware: [], contributions: [] } as unknown as Flow;
 
-function open(rule: Rule) {
+function open(rule: Rule, flow = graph, error = '') {
   const onChange = vi.fn();
   render(<ThemeProvider theme={createAppTheme('light')}><KanapDialogProvider>
-    <RuleDialog rule={rule} rules={[]} groups={[]} graph={graph} bindings={[]} canManage busy={false} error="" confirmation={null}
+    <RuleDialog rule={rule} rules={[]} groups={[]} graph={flow} bindings={[]} canManage busy={false} error={error} confirmation={null}
       onChange={onChange} onClose={vi.fn()} onSave={vi.fn()} onDelete={vi.fn()} onCopy={vi.fn()} />
   </KanapDialogProvider></ThemeProvider>);
   return onChange;
@@ -33,5 +33,20 @@ describe('Mapping rule window', () => {
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ source_bindings: [{ path: 'head.currency', type: 'decimal' }] }));
     fireEvent.change(sourceType, { target: { value: 'iso-4217' } });
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ source_bindings: [{ path: 'head.currency', type: 'iso-4217' }] }));
+  });
+
+  it('marks the input a source still waits for, and an unfinished path, once a save is refused', () => {
+    const leg = (id: string, leg_type: string, name: string) => ({ id, leg_type, flow_label: name, order_index: 0,
+      from_role: leg_type === 'load' ? 'middleware' : 'source', to_role: leg_type === 'load' ? 'target' : 'middleware' });
+    const two = { ...graph, legs: [leg('a', 'extract', 'Orders'), leg('b', 'extract', 'Stock'), leg('out', 'load', 'Ledger')],
+      deliveries: [{ output_leg_id: 'out', input_leg_ids: ['a', 'b'], step_leg_ids: [] }] } as unknown as Flow;
+    const rule = { ...newRule([], two, 'out', null), title: 'Amount', source_bindings: [{ path: 'head.amount' }], target_bindings: [{ path: 'line.' }] };
+    open(rule, two);
+    expect(screen.getByRole('combobox', { name: 'Input' })).not.toHaveAttribute('aria-invalid', 'true');
+    cleanup();
+    open(rule, two, 'Check the fields');
+    expect(screen.getByRole('combobox', { name: 'Input' })).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('textbox', { name: 'Source path 1' })).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('textbox', { name: 'Target path 1' })).toHaveAttribute('aria-invalid', 'true');
   });
 });

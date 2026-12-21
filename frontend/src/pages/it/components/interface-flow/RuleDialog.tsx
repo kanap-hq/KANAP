@@ -82,10 +82,12 @@ export default function RuleDialog({ rule, rules, groups, graph, bindings, canMa
   const inputs = graph.deliveries.find(d => d.output_leg_id === output)?.input_leg_ids ?? [];
   const choices = origins(graph, output).filter(l => inputs.includes(l.id) || refs.source.includes(l.id));
   const patch = (change: Partial<Rule>) => onChange({ ...rule, ...change });
+  // A refused save marks what it waits for on the field itself: the input of a source, an unfinished path.
+  const refused = !!error;
   const targets = graph.legs.filter(l => ['direct', 'load'].includes(l.leg_type));
   const name = (id: string) => legName(t, graph.legs.find(l => l.id === id));
-  const pick = (label: string, value: string, options: { id: string; name: string }[], set: (s: string) => void, readOnly = false) => (
-    <PropertyRow label={label}>
+  const pick = (label: string, value: string, options: { id: string; name: string }[], set: (s: string) => void, readOnly = false, missing = false) => (
+    <PropertyRow label={label} missing={missing}>
       <TextField select variant="standard" fullWidth disabled={locked || readOnly} value={value}
         SelectProps={{ displayEmpty: true, inputProps: { 'aria-label': label } }} onChange={e => set(e.target.value)}>
         {options.map(o => <MenuItem value={o.id} key={o.id} sx={drawerMenuItemSx}>{o.name}</MenuItem>)}
@@ -131,8 +133,9 @@ export default function RuleDialog({ rule, rules, groups, graph, bindings, canMa
           '& > :not(button)': { gridColumn: { xs: '1', sm: 'auto' } } }}>
           {selectOrigin && pick(t(editor + 'input'), refs.source[i] || '', [
             { id: '', name: t(editor + 'unknown') }, ...options.map(l => ({ id: l.id, name: name(l.id) })),
-          ], id => patch({ field_legs: { ...refs, source: rows.map((_, j) => i === j ? id : refs.source[j] || '') } }))}
-          <PropertyRow label={label}>
+          ], id => patch({ field_legs: { ...refs, source: rows.map((_, j) => i === j ? id : refs.source[j] || '') } }),
+          false, refused && !!refs.target[0] && !refs.source[i])}
+          <PropertyRow label={label} missing={refused && (!path(row).trim() || path(row).endsWith('.'))}>
             <TextField fullWidth variant="standard" disabled={locked} inputProps={{ 'aria-label': title + ' ' + (i + 1) }}
               value={path(row)} onChange={e => modify(pathKeys, e.target.value)} />
           </PropertyRow>
