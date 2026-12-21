@@ -186,26 +186,15 @@ Beschreiben Sie in der **Spezifikation** den Zweck und Umfang der Schnittstelle 
 
 ---
 
-### Fluss
+### Fluss { #flow }
 
-Auf dem Reiter Fluss legen Sie die Route der Schnittstelle und die einzelnen **Abschnitte** der Route fest.
+Wählen Sie beim Anlegen die Quell- und die Zielanwendung sowie die Route. Wählen Sie bei einer Route über Middleware die Anwendungen aus, die die Daten weiterleiten. Die Liste enthält Anwendungen, die als ETL oder Middleware gekennzeichnet sind.
 
-**Logischer Fluss**:
+Folgen Sie nach dem Speichern der Linie von links nach rechts. Zeigen Sie mit der Maus auf einen Ausgang oder setzen Sie den Tastaturfokus darauf. Die zugehörigen Eingänge werden hervorgehoben. Beide Enden einer direkten Übertragung öffnen dieselben Details. Ein Zwischensystem kann Daten unverändert weiterleiten.
 
-- **Quellanwendung** und **Zielanwendung** (erforderlich)
-- **Routentyp**: Direkt oder Über Middleware
-- **Middleware-Anwendungen**: Nur angezeigt, wenn der Routentyp Über Middleware ist. Die Liste ist auf Anwendungen beschränkt, die als ETL/Middleware gekennzeichnet sind.
+Öffnen Sie einen Ausgang, um seine Route zu prüfen. Liefert eine Zuordnungsregel ein Feld, gelangen Sie über ihren Titel zum Quell- und Zielpfad. **Eingänge prüfen** weist darauf hin, dass die Liste der Quellen unvollständig sein kann.
 
-Die **Abschnittsvorlage** beschreibt die einzelnen Schritte für alle Umgebungen. Für jeden Abschnitt können Sie folgende Angaben prüfen und bearbeiten.
-
-- **Abschnitt** zeigt den aus der Route abgeleiteten Typ (Extraktion, Transformation, Laden oder Direkt)
-- **Von / nach** zeigt die Rolle an jedem Ende des Abschnitts (Quelle, Ziel oder Middleware)
-- **Auslösertyp** gibt an, was den Abschnitt startet (z. B. Zeitplan, Ereignis oder manueller Start)
-- **Muster**: Das Integrationsmuster (z. B. Batch, Echtzeit, Pub/Sub)
-- **Format**: Das Datenformat (z. B. JSON, XML, CSV, Flat-File)
-- **Jobname** gibt optional einen Standardnamen für den Job oder Prozess vor
-
-Wenn noch keine Abschnitte angezeigt werden, wählen Sie Quell- und Zielanwendung aus. Kadratis erzeugt die Abschnitte aus **Quellanwendung**, **Zielanwendung** und **Routentyp**.
+Unter **Format und Auslöser** finden Sie den Auslöser, das Muster, das Format und den vorgeschlagenen Jobnamen. Diese Werte beschreiben den Abschnitt für alle Umgebungen. Eine gemeinsame Spezifikation hält diese Definition über mehrere Schnittstellen hinweg einheitlich. Die gemeinsame Verarbeitung betrifft die technischen Einstellungen einer bestimmten Bereitstellung.
 
 #### Die Route ändern { #changing-the-route }
 
@@ -223,9 +212,9 @@ Bei einer Vorschau speichert Kadratis erst nach Ihrer Bestätigung. Änderungen 
 
 Eine Halbschnittstelle ist ein gemeinsamer Abschnitt für die Extraktion oder das Laden von Daten. Die beteiligten Schnittstellen nutzen dieselbe Fachanwendung und dieselbe Middleware in derselben Richtung. Name, Auslösertyp, Muster, Format und Jobname werden einmal festgelegt und gelten für alle Schnittstellen, die diese Halbschnittstelle nutzen. Die [gemeinsamen Konfigurationen](#shared-configurations) enthalten die Bereitstellungen und technischen Werte für die jeweilige Umgebung.
 
-Unter dem Typ eines solchen Abschnitts stehen **Halbschnittstelle** und ihr Name. Die Werte sind auf diesem Reiter schreibgeschützt. Klicken Sie auf den Namen, um die Halbschnittstelle zu öffnen. Sie sehen die Seite der Route, die Anwendung, die Middleware, die zugehörigen Schnittstellen und Instanzen (**Verwendet von**) sowie den Verlauf. Eine ungenutzte Halbschnittstelle oder Konfiguration löschen Sie auf dem [Reiter Abschnitte der Middleware](applications.md#legs). Dafür benötigen Sie Administratorrechte für Anwendungen.
+Öffnen Sie den Abschnitt, um den Namen der gemeinsamen Spezifikation zu sehen. Die Werte sind auf diesem Reiter schreibgeschützt. Klicken Sie auf den Namen, um die Halbschnittstelle zu öffnen. Sie sehen die Seite der Route, die Anwendung, die Middleware, die zugehörigen Schnittstellen und Instanzen (**Verwendet von**) sowie den Verlauf. Eine ungenutzte Halbschnittstelle oder Konfiguration löschen Sie auf dem [Reiter Abschnitte der Middleware](applications.md#legs). Dafür benötigen Sie Administratorrechte für Anwendungen.
 
-Mit `applications:member` bietet das Menü am Ende eines Abschnitts folgende Aktionen.
+Mit `applications:member` stehen Ihnen unter **Format und Auslöser** folgende Aktionen zur Verfügung.
 
 - **Diesen Abschnitt teilen** ist für die Extraktion oder das Laden verfügbar, wenn Anwendung und Middleware bekannt sind. Geben Sie der Halbschnittstelle einen Namen. Bei einer einzigen Middleware schlägt Kadratis „Anwendung → Middleware · Schnittstelle“ vor. Der Abschnitt behält seine Werte. Bestätigen Sie mit **Teilen**
 - **Eine Halbschnittstelle wiederverwenden** erscheint unter einem privaten Abschnitt, wenn es für dieselbe Seite, Anwendung und Middleware eine Halbschnittstelle gibt. Wählen Sie eine aus. Die Vorschau zeigt, welche Werte des Abschnitts ersetzt werden und welche Instanzen die Schnittstelle hat. Bestätigen Sie mit **Wiederverwenden**
@@ -308,53 +297,18 @@ Um eine private Bindung zu teilen, speichern Sie Ihre Änderungen und wählen Si
 
 ---
 
-### Datenzuordnung
+### Datenzuordnung { #data-mapping }
 
-Der Reiter Datenzuordnung ist der Ort, an dem Sie beschreiben, wie Quellfelder zu Zielfeldern werden. Er ist um zwei Konzepte herum organisiert:
+Jeder Bereich fasst die Regeln für ein Ziel und eine Gruppe zusammen. Lesen Sie jede Zeile vom Quellpfad über den Vorgang bis zum Zielpfad. Sie können jede Gruppe einzeln ein- und ausklappen. Mit den Pfeilen in der Kopfzeile blättern Sie durch die Regeln.
 
-- **Zuordnungsregeln** verknüpfen ein oder mehrere Quellfelder mit einem oder mehreren Zielfeldern. Jede Regel legt eine Operation fest (direkte Übernahme, Transformation, Nachschlagen, Aufteilung, Zusammenführung, Filter, Standardwert oder eine benutzerdefinierte Operation). Sie können eine Bedingung, eine Geschäftsregel und Hinweise zur Middleware ergänzen.
-- **Zuordnungsgruppen** bündeln Regeln nach Themen, etwa „Kopfzeile“, „Kundenblock“, „Positionen“ oder „Fußzeile“. Sie können Regeln einer Gruppe zuweisen oder ohne Gruppe belassen. Die Basisgruppen **Head** und **Item** sind immer vorhanden. Sie können weitere Gruppen hinzufügen.
+Suchen Sie nach Titel, Gruppe oder Feldpfad. Mit `Währung` finden Sie zum Beispiel die Währung der Bestellung im Kopf und dasselbe Quellfeld in den Positionen. Löschen Sie den Suchtext, um wieder alle Regeln zu sehen.
 
-Der Reiter arbeitet mit dem **Standard-Zuordnungssatz** der Schnittstelle. Die Kopfzeilenleiste zeigt den Namen des Satzes, die aktuelle Revisionsnummer sowie die Regel- und Gruppenanzahl.
+1. Wählen Sie **+** neben der Gruppe oder **Regel hinzufügen**. Prüfen Sie die vorgeschlagenen Pfadanfänge und ergänzen Sie die Feldnamen.
+2. Geben Sie Titel, Vorgang sowie Quell- und Zielpfade an. Feldtypen sind optional. Eine Regel kann mehrere Felder lesen oder einen Standardwert ohne Quelle setzen.
+3. Unter **Geschäftsregel, Bedingung und Geltungsbereich** beschreiben Sie die Bedingung, grenzen die Regel auf einen Abschnitt oder eine Umgebung ein und geben den Status an. Ohne Auswahl gilt die Regel für alle erfassten Umgebungen. Unter **Umsetzung und Beispiele** erfassen Sie technische Hinweise und Beispielwerte.
+4. Speichern Sie die Regel. Klicken Sie zum Bearbeiten auf ihre Zeile. **Duplizieren** legt eine separate Regel mit denselben Feldern und Einstellungen an. Geben Sie ihr einen eigenen Titel und prüfen Sie die Pfade vor dem Speichern.
 
-**Regeln filtern**:
-
-Verwenden Sie das Dropdown **Gruppenansicht** über der Regeltabelle, um sich auf Folgendes zu konzentrieren:
-
-- **Alle Regeln** (Standard)
-- **Ungruppierte** Regeln (mit Anzahl)
-- Eine bestimmte Gruppe (zeigt die Reihenfolge, den Titel und die Regelanzahl)
-
-**Gruppen verwalten**:
-
-Klicken Sie auf **Gruppen verwalten**, um den Gruppen-Manager zu öffnen. Von dort aus können Sie:
-
-- Eine neue Gruppe hinzufügen (Titel, optionale Beschreibung, Reihenfolge)
-- Eine vorhandene Gruppe bearbeiten
-- Eine Nicht-Basisgruppe löschen (zugewiesene Regeln werden zu Ungruppiert verschoben)
-
-Die Basisgruppen **Head** und **Item** können ausgewählt, aber nicht bearbeitet oder gelöscht werden.
-
-**Eine Regel hinzufügen oder bearbeiten**:
-
-Klicken Sie auf **Regel hinzufügen** oder klicken Sie auf eine beliebige Regelzeile, um die Regelleiste auf der rechten Seite zu öffnen. Regelfelder:
-
-- **Regeltitel** (erforderlich) und optionaler **Regelschlüssel** (eine stabile technische Kennung für Exporte oder nachgelagerte Systeme)
-- **Gruppe**: Einer Gruppe zuweisen oder Ungruppiert lassen
-- **Quellfeld(er)**: Eine Zeile pro Quellbindung. Jede Zeile hat einen **Pfad** (z. B. `origin.customerId`) und einen optionalen **Typ** (string, number, date usw. oder einen beliebigen Freitext-Deskriptor). Verwenden Sie mehrere Zeilen, um 1:N- oder N:1-Mappings zu modellieren.
-- **Zielfeld(er)**: Gleiche Struktur, eine Zeile pro Zielbindung
-- **Operation**: Direktes Kopieren, Transformieren, Lookup, Aufteilen, Zusammenführen, Filtern, Standardwert oder **Andere** (mit einer Freitext-Bezeichnung)
-- **Gilt für Abschnitt** beschränkt die Regel auf einen bestimmten Abschnitt (z. B. die Extraktion). Für die gesamte Route lassen Sie **Alle Abschnitte** ausgewählt
-- **Umgebungen** beschränkt die Regel auf einzelne Umgebungen, in denen die Schnittstelle Bindungen hat. Andernfalls lassen Sie **Alle angegebenen Umgebungen** ausgewählt
-- **Reihenfolge**: Anzeigereihenfolge innerhalb der Gruppe
-- **Bedingung**: Wann die Regel gilt
-- **Geschäftsregel**: Klare Erklärung der Geschäftslogik
-- **Middleware- / Transformations-Notiz**: Implementierungsnotizen für das Middleware- oder ETL-Team
-- **Anmerkungen**: Alles andere, was es wert ist, festgehalten zu werden
-
-Die Zuordnungstabelle zeigt für jede Regel die Quellbindungen, einen Pfeil, die Zielbindungen, die Operation, die Gruppe und den betroffenen Abschnitt. Klicken Sie zum Bearbeiten auf eine Zeile oder verwenden Sie die Symbole in der Zeile zum Bearbeiten oder Löschen.
-
-**Tipp**: Behalten Sie eine Regel pro logischer Entscheidung anstatt einer Regel pro Feld. Eine Regel, die drei Quellfelder nimmt und ein verkettetes Zielfeld erzeugt, ist klarer als drei nahezu identische Zeilen, und das Operationsfeld macht die Absicht explizit.
+Unter **Gruppen verwalten** können Sie Gruppen anlegen, umbenennen oder löschen. **Kopf** und **Positionen** bleiben bestehen. Beim Wechsel der Gruppe bleiben die Pfade der Regel erhalten. Nach dem Löschen einer eigenen Gruppe finden Sie deren Regeln unter **Ohne Gruppe**.
 
 ---
 

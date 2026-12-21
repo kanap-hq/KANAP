@@ -198,6 +198,10 @@ export function getDocSlug(pathname: string, search?: string): string | null {
 export function getDocUrl(pathname: string, locale?: string, search?: string): string {
   const prefix = getLocalePrefix(locale);
   const slug = getDocSlug(pathname, search);
+  if (slug === 'interfaces') {
+    const section = pathname.match(/^\/it\/interfaces\/[^/]+\/(flow|data-mapping|mapping)\/?$/)?.[1];
+    if (section) return `${DOC_BASE_URL}${prefix}/interfaces/#${section === 'flow' ? 'flow' : 'data-mapping'}`;
+  }
   if (slug) return `${DOC_BASE_URL}${prefix}/${slug}/`;
   return `${DOC_BASE_URL}${prefix}/`;
 }

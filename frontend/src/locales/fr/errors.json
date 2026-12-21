@@ -896,5 +896,9 @@
     "INTERFACE_PATH_DUPLICATE_CELL": "L'instance a deux liaisons pour ce tronçon : gardez une ligne par tronçon et par instance.",
     "INTERFACE_PATH_CONTRADICTS_STEP": "Les déploiements de cette liaison ne rejoignent pas ceux du tronçon d'avant ou d'après : alignez les déploiements de l'instance.",
     "INTERFACE_COMMAND_INVALID": "Une valeur de cette ligne n'est pas valide : comparez la ligne au fichier exporté."
-  }
+  },
+  "INTERFACE_EDITOR_UNAVAILABLE": "Cette modification est indisponible.",
+  "INTERFACE_CHANGE_PREVIEW_CHANGED": "L’interface a changé. Vérifiez à nouveau les modifications.",
+  "INTERFACE_FLOW_INVALID": "Vérifiez le trajet, les applications et les entrées utilisées par les règles de mappage.",
+  "INTERFACE_MAPPING_INVALID_REFERENCE": "Vérifiez l’origine des champs, la destination et la portée."
 }

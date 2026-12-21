@@ -75,7 +75,12 @@ vi.mock('./workspace/InterfaceFlowTab', () => ({
 const mappingTab = vi.hoisted(() => ({ mounts: 0 }));
 vi.mock('./workspace/InterfaceMappingTab', async () => {
   const { useEffect } = await import('react');
-  return { default: function MappingTab() { useEffect(() => { mappingTab.mounts += 1; }, []); return <div data-testid="mapping-tab" />; } };
+  return { default: function MappingTab({ openRuleId, onDirtyChange }: { openRuleId?: string; onDirtyChange: (v: boolean) => void }) {
+    useEffect(() => { mappingTab.mounts += 1; }, []);
+    return <div data-testid="mapping-tab" data-open={openRuleId || ''}>
+      <button onClick={() => onDirtyChange(true)}>draft a rule</button>
+    </div>;
+  } };
 });
 vi.mock('./workspace/InterfaceMetadataBar', () => ({ default: () => null }));
 vi.mock('./workspace/InterfaceOverviewTab', () => ({ default: () => null }));
@@ -738,6 +743,17 @@ describe('InterfaceWorkspacePage route change', () => {
     expect(JSON.parse((await screen.findByTestId('route-command')).textContent ?? '')).toEqual({
       operation: 'change_interface_route', interface_id: ID, middleware_application_ids: [HUB],
     });
+  });
+
+  it('keeps the rule on a legacy URL and a pending edit when leaving its tab', async () => {
+    renderRecord('/it/interfaces/int-1/mapping?rule=one');
+    expect(await screen.findByTestId('mapping-tab')).toHaveAttribute('data-open', 'one');
+    fireEvent.click(screen.getByText('draft a rule'));
+    const mounted = mappingTab.mounts;
+    fireEvent.click(screen.getByRole('button', { name: 'go to flow tab' }));
+    await screen.findByRole('button', { name: 'change route' });
+    expect(screen.getByTestId('mapping-tab')).not.toBeVisible();
+    expect(mappingTab.mounts).toBe(mounted);
   });
 
   it('reads the interface again once the change is written, the mapping tab having left with its tab', async () => {

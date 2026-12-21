@@ -148,7 +148,7 @@ async function seedInterfaceAudits(runner: QueryRunner, data: HistorySeed): Prom
   });
   await audit(runner, {
     table: 'interface_legs', recordId: data.interfaceRecord, action: 'update', userId: data.owner,
-    before: [{ ...legOne, sources_confirmed: true }, legTwo], after: [{ ...legOne, data_format: 'tsv', sources_confirmed: false }, legTwo],
+    before: [{ ...legOne, sources_confirmed: true }, legTwo], after: [{ ...legOne, data_format: 'tsv', sources_confirmed: false, flow_label: 'Export' }, legTwo],
   });
   await audit(runner, {
     table: 'interface_legs', recordId: data.interfaceRecord, action: 'update', userId: data.owner,
@@ -390,6 +390,7 @@ async function testSets(seeded: Seeded) {
   assert.equal(findChange(legChange, 'data_format').before, 'csv');
   assert.equal(findChange(legChange, 'data_format').after, 'tsv');
   assert.equal(findChange(legChange, 'sources_confirmed').after, false);
+  assert.equal(findChange(legChange, 'flow_label').after, 'Export');
 
   // The screen names the owner type: a business owner removed, an IT owner added.
   const ownerRemoved = changesOf(page, 'owner_business').find((change) => change.event === 'removed');

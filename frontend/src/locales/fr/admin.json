@@ -1309,7 +1309,12 @@
       "nvd_api_key_replaced": "Clé d'API NVD remplacée",
       "daily_rate": "Coût journalier",
       "cost_nature": "Nature de coût",
-      "project_column": "Colonne lue par les projets"
+      "project_column": "Colonne lue par les projets",
+      "flow_label": "Libellé du flux",
+      "flow_inputs": "Entrées contributrices",
+      "flow_steps": "Étapes de transformation",
+      "from_relay_id": "Relais émetteur",
+      "to_relay_id": "Relais destinataire"
     },
     "history": {
       "empty": "Aucun historique",

@@ -117,6 +117,13 @@ const INTERFACE_FIELDS: HistoryFields = {
 /** A flow leg, changed through the whole-set replacement of the Flow tab. */
 const INTERFACE_LEG_FIELDS: HistoryFields = {
   sources_confirmed: shown(),
+  flow_label: shown(),
+  flow_inputs: shown(),
+  flow_steps: shown(),
+  source_application_id: shown('application'),
+  target_application_id: shown('application'),
+  from_relay_id: shown('application'),
+  to_relay_id: shown('application'),
   shared_leg_id: hidden('technical link to a shared leg'),
   leg_type: shown(),
   from_role: shown(),

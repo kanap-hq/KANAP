@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Body, Controller, Delete, HttpCode, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { requestContextMissing } from '../auth/module-right-required';
 import { PermissionGuard } from '../auth/permission.guard';
@@ -23,6 +23,13 @@ function options(ctx: TenantRequest): InterfaceChangeOptions {
 @Controller('interfaces')
 export class InterfaceChangesController {
   constructor(private readonly changes: InterfaceChangesService) {}
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'reader')
+  @Get(':id/flow')
+  flow(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
+    return this.changes.flow(id, ctx, options(ctx));
+  }
 
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')

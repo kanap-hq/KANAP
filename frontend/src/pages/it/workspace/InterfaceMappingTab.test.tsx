@@ -3,6 +3,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import { describe, expect, it, vi } from 'vitest';
 import i18n from '../../../i18n';
 import { ThemeModeProvider, createAppTheme } from '../../../config/ThemeContext';
+import { KanapDialogProvider } from '../../../components/design';
 import InterfaceMappingTab from './InterfaceMappingTab';
 
 /** This jsdom build ships no Storage; the theme mode reads one. */
@@ -20,6 +21,11 @@ if (!window.localStorage) {
     },
   });
 }
+
+vi.mock('../components/interface-flow/flow', async importOriginal => ({
+  ...await importOriginal<typeof import('../components/interface-flow/flow')>(),
+  getFlow: async () => ({ legs: [], deliveries: [], middleware: [], contributions: [], complex_edits: false, singlePath: true }),
+}));
 
 vi.mock('../../../api/endpoints/interfaces', () => ({
   interfacesApi: {
@@ -39,11 +45,10 @@ describe('InterfaceMappingTab', () => {
     render(
       <ThemeModeProvider>
         <ThemeProvider theme={createAppTheme('light')}>
-          <InterfaceMappingTab canManage interfaceId="int-1" data={null} />
+          <KanapDialogProvider><InterfaceMappingTab canManage interfaceId="int-1" data={null} /></KanapDialogProvider>
         </ThemeProvider>
       </ThemeModeProvider>,
     );
-    // The grid makes role queries over the whole page slow: find the button by its text.
     const manage = (await screen.findByText(i18n.t('it:workspace.interface.mapping.manageGroups'))).closest('button') as HTMLElement;
     await waitFor(() => expect(manage).toBeEnabled());
     fireEvent.click(manage);

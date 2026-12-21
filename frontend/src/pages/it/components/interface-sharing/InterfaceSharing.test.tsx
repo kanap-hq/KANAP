@@ -26,6 +26,7 @@ vi.mock('../../../../components/history/RecordHistoryButton', () => ({
   default: ({ table, recordId }: { table: string; recordId: string }) => <span data-testid="history">{`${table}:${recordId === SHARED ? 'shared' : 'other'}`}</span>,
 }));
 
+import { KanapDialogProvider } from '../../../../components/design';
 import InterfaceFlowTab from '../../workspace/InterfaceFlowTab';
 
 const id = (digit: string) => `${digit.repeat(8)}-${digit.repeat(4)}-4${digit.repeat(3)}-8${digit.repeat(3)}-${digit.repeat(12)}`;
@@ -82,17 +83,31 @@ function serve(url: string, options?: { params?: Record<string, unknown> }) {
 
 const reload = vi.fn();
 function renderTab({ canManage = true, data = DATA as object } = {}) {
+  const source = data as typeof DATA;
+  routes[`/interfaces/${INTF}/flow`] = async () => ({
+    singlePath: true, complex_edits: false, contributions: [],
+    legs: source.legs.map(l => l.leg_type === 'extract'
+      ? { ...l, source_name: 'ERP', source_application_id: SOURCE_APP }
+      : { ...l, target_name: 'WMS', target_application_id: TARGET_APP, from_role: 'middleware', to_role: 'target' }),
+    middleware: source.middleware_application_ids.map(id => ({ id, name: id === MIDDLEWARE ? 'Hub' : 'Other' })),
+    deliveries: [{ output_leg_id: LOAD, input_leg_ids: [EXTRACT], step_leg_ids: [], sources_confirmed: true }],
+  });
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ThemeProvider theme={createAppTheme('light')}>
-        <InterfaceFlowTab canManage={canManage} data={data as never} onPatch={async () => undefined} onReplaceLegs={async () => undefined} onReload={reload} />
+        <KanapDialogProvider><InterfaceFlowTab canManage={canManage} data={data as never} onPatch={async () => undefined} onReplaceLegs={async () => undefined} onReload={reload} /></KanapDialogProvider>
       </ThemeProvider>
     </QueryClientProvider>,
   );
 }
 const sharedCalls = () => mocks.get.mock.calls.filter(([url]) => String(url).startsWith('/interface-shared-legs'));
 const dialog = () => screen.getByRole('dialog');
-const gesture = (leg: 'Extract' | 'Load', item: string) => {
+async function openSpec(leg: 'Extract' | 'Load') {
+  fireEvent.click(await screen.findByText(leg === 'Load' ? 'WMS' : 'ERP'));
+  fireEvent.click(await screen.findByText('Format and trigger'));
+}
+const gesture = async (leg: 'Extract' | 'Load', item: string) => {
+  await openSpec(leg);
   fireEvent.click(screen.getByRole('button', { name: `Actions on the leg ${leg}` }));
   fireEvent.click(screen.getByRole('menuitem', { name: item }));
 };
@@ -102,6 +117,7 @@ const confirmIn = async (label: string) => {
   fireEvent.click(button);
 };
 const chooseCandidate = async () => {
+  await openSpec('Extract');
   fireEvent.click(await screen.findByText('Reuse a half-interface'));
   fireEvent.click(await within(dialog()).findByText('ERP → Hub · Orders'));
   fireEvent.click(within(dialog()).getByRole('button', { name: 'Continue' }));
@@ -121,12 +137,15 @@ describe('Flow tab sharing', () => {
 
   it('shows a shared leg read only with its two gestures in its menu, and suggests a definition without attaching it', async () => {
     renderTab();
-    expect(screen.getByText('Half-interface Hub → WMS · Stock')).toBeInTheDocument();
-    expect(screen.getAllByRole('combobox')).toHaveLength(5);
-    expect(screen.getByRole('columnheader', { name: 'Actions' })).toBeInTheDocument();
+    await openSpec('Load');
+    expect(screen.getByText('Shared specification · Hub → WMS · Stock')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('nightly')).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Actions on the leg Load' }));
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Edit for all', 'Make independent']);
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    fireEvent.click(await screen.findByText('Cancel'));
+    await openSpec('Extract');
     fireEvent.click(await screen.findByText('Reuse a half-interface'));
     expect(mocks.get).toHaveBeenCalledWith('/interface-shared-legs', { signal: expect.any(AbortSignal), params: expect.objectContaining({ side: 'source', application_id: SOURCE_APP, middleware_application_id: MIDDLEWARE }) });
     // Counted by the legs that use it, even without any binding.
@@ -138,16 +157,19 @@ describe('Flow tab sharing', () => {
 
   it('names the middleware when several are declared, and offers nothing without a candidate, an application or a middleware', async () => {
     const view = renderTab({ data: { ...DATA, middleware_application_ids: [MIDDLEWARE, MIDDLEWARE_2] } });
+    await openSpec('Extract');
     expect(await screen.findByText('Reuse a half-interface via Hub')).toBeInTheDocument();
     view.unmount();
     candidates = [];
     const none = renderTab();
+    await openSpec('Extract');
     await waitFor(() => expect(sharedCalls().length).toBeGreaterThan(0));
     expect(screen.queryByText(/Reuse a half-interface/)).toBeNull();
     none.unmount();
     for (const data of [{ ...DATA, source_application_id: '' }, { ...DATA, middleware_application_ids: [] }]) {
       mocks.get.mockClear();
       const view2 = renderTab({ data });
+      if (data.source_application_id) await openSpec('Extract');
       await waitFor(() => expect(mocks.get).toHaveBeenCalledWith('/applications', expect.anything()));
       expect(screen.queryByRole('button', { name: 'Actions on the leg Extract' })).toBeNull();
       expect(sharedCalls()).toHaveLength(0);
@@ -194,15 +216,14 @@ describe('Flow tab sharing', () => {
     await chooseCandidate();
     await waitFor(() => expect(within(dialog()).getByRole('button', { name: 'Reuse' })).toBeEnabled());
     fireEvent.keyDown(dialog(), { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Reuse' })).toBeNull());
     expect(mocks.apply).not.toHaveBeenCalled();
   });
 
   it('shares a private leg under the proposed name, a load in its own direction', async () => {
     answer({ requires_confirmation: false });
     renderTab({ data: { ...DATA, legs: [leg(EXTRACT, 'extract'), leg(LOAD, 'load')] } });
-    await screen.findByText('Hub');
-    gesture('Load', 'Share this leg');
+    await gesture('Load', 'Share this leg');
     expect(within(dialog()).getByDisplayValue('Hub → WMS · Orders')).toBeInTheDocument();
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Continue' }));
     const command = { operation: 'promote_leg', interface_leg_id: LOAD, name: 'Hub → WMS · Orders' };
@@ -216,8 +237,7 @@ describe('Flow tab sharing', () => {
   it('lets the server name a half-interface when the name is left empty', async () => {
     answer({ requires_confirmation: false });
     renderTab();
-    await screen.findByText('Hub');
-    gesture('Extract', 'Share this leg');
+    await gesture('Extract', 'Share this leg');
     fireEvent.change(within(dialog()).getByDisplayValue('ERP → Hub · Orders'), { target: { value: ' ' } });
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(mocks.preview).toHaveBeenCalledWith({ operation: 'promote_leg', interface_leg_id: EXTRACT }, expect.anything()));
@@ -227,7 +247,7 @@ describe('Flow tab sharing', () => {
   it('edits a definition for all: the new name, and each interface and instance it reaches', async () => {
     answer({ scope: { ...SCOPE, interface_ids: [INTF, OTHER], interface_instances: [...SCOPE.interface_instances, { id: OTHER_INSTANCE, interface_id: OTHER, environment: 'prod' }] } });
     renderTab();
-    gesture('Load', 'Edit for all');
+    await gesture('Load', 'Edit for all');
     expect(within(dialog()).getByRole('button', { name: 'Continue' })).toBeDisabled();
     fireEvent.change(within(dialog()).getByDisplayValue('Hub → WMS · Stock'), { target: { value: 'Stock to WMS' } });
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Continue' }));
@@ -244,7 +264,7 @@ describe('Flow tab sharing', () => {
 
   it('offers the catalog and the value held, and sends a cleared job name as null', async () => {
     renderTab();
-    gesture('Load', 'Edit for all');
+    await gesture('Load', 'Edit for all');
     fireEvent.mouseDown(within(dialog()).getAllByRole('combobox')[0]);
     const listbox = await screen.findByRole('listbox');
     expect(within(listbox).getAllByRole('option').map((option) => option.textContent)).toEqual(['Real time', 'Batch']);
@@ -262,7 +282,7 @@ describe('Flow tab sharing', () => {
       creates: [{ table: 'interface_connection_links', id: 'new:l1:b1' }],
     });
     renderTab();
-    gesture('Load', 'Make independent');
+    await gesture('Load', 'Make independent');
     const command = { operation: 'detach_leg', interface_leg_id: LOAD };
     await waitFor(() => expect(mocks.preview).toHaveBeenCalledWith(command, expect.anything()));
     expect(await screen.findByText('The half-interface Hub → WMS · Stock stays for the other interfaces.')).toBeInTheDocument();
@@ -276,7 +296,7 @@ describe('Flow tab sharing', () => {
   it('says the half-interface stays available when no other interface uses it', async () => {
     answer({ requires_confirmation: false });
     renderTab();
-    gesture('Load', 'Make independent');
+    await gesture('Load', 'Make independent');
     expect(await screen.findByText('The half-interface Hub → WMS · Stock stays available, without any interface that uses it.')).toBeInTheDocument();
   });
 
@@ -285,7 +305,7 @@ describe('Flow tab sharing', () => {
       code: 'INTERFACE_CHANGE_PREVIEW_CHANGED', preview: { command, creates: [], updates: [], removes: [], differences: [], losses: [], gaps: [], links_to_check: [],
         blockers: [], requires_confirmation: true, fingerprint: 'fp-2', scope: SCOPE } } } }));
     renderTab();
-    gesture('Load', 'Make independent');
+    await gesture('Load', 'Make independent');
     await confirmIn('Make independent');
     expect(await screen.findByText('The situation changed. Check this preview before confirming.')).toBeInTheDocument();
     expect(reload).not.toHaveBeenCalled();
@@ -297,7 +317,8 @@ describe('Flow tab sharing', () => {
   it('opens the card of a half-interface with its usages and history, without deletion while a leg uses it', async () => {
     mocks.admin.on = true;
     renderTab();
-    fireEvent.click(screen.getByText('Half-interface Hub → WMS · Stock'));
+    await openSpec('Load');
+    fireEvent.click(screen.getByText('Shared specification · Hub → WMS · Stock'));
     expect(await within(dialog()).findByText('INT-2 · Returns')).toBeInTheDocument();
     expect(within(dialog()).getByText('Nord · Prod')).toBeInTheDocument();
     expect(within(dialog()).getByTestId('history')).toHaveTextContent('interface_shared_legs:shared');
@@ -306,7 +327,8 @@ describe('Flow tab sharing', () => {
 
   it('hides cached usages when reopening a half-interface before and after a refusal', async () => {
     renderTab({ canManage: false });
-    const open = () => fireEvent.click(screen.getByText('Half-interface Hub → WMS · Stock'));
+    await openSpec('Load');
+    const open = () => fireEvent.click(screen.getByText('Shared specification · Hub → WMS · Stock'));
     open();
     expect(await within(dialog()).findByText('INT-2 · Returns')).toBeInTheDocument();
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Close' }));
@@ -323,7 +345,8 @@ describe('Flow tab sharing', () => {
     let fail: (reason: unknown) => void = () => undefined;
     routes[`/interface-shared-legs/${SHARED}/usages`] = () => new Promise((_resolve, reject) => { fail = reject; });
     renderTab({ canManage: false });
-    fireEvent.click(screen.getByText('Half-interface Hub → WMS · Stock'));
+    await openSpec('Load');
+    fireEvent.click(screen.getByText('Shared specification · Hub → WMS · Stock'));
     expect(await within(dialog()).findByText('Loading…')).toBeInTheDocument();
     expect(screen.queryByText('No interface uses this half-interface.')).toBeNull();
     fail(new Error('down'));
@@ -339,7 +362,8 @@ describe('Flow tab sharing', () => {
     routes[`/interface-shared-legs/${SHARED}/configurations`] = async () => ({ items: [{ id: CONFIG, source_deployment: end, target_deployment: end }] });
     answer({ removes: [{ table: 'interface_shared_configs', id: CONFIG }, { table: 'interface_connection_links', id: 'l1' }, { table: 'interface_shared_legs', id: SHARED }] });
     renderTab();
-    fireEvent.click(screen.getByText('Half-interface Hub → WMS · Stock'));
+    await openSpec('Load');
+    fireEvent.click(screen.getByText('Shared specification · Hub → WMS · Stock'));
     expect(await within(dialog()).findByText('No interface uses this half-interface.')).toBeInTheDocument();
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(mocks.preview).toHaveBeenCalledWith({ operation: 'delete_shared_leg', shared_leg_id: SHARED }, expect.anything()));
@@ -351,7 +375,8 @@ describe('Flow tab sharing', () => {
   it('lets a reader open the card and nothing else', async () => {
     renderTab({ canManage: false });
     expect(screen.queryByRole('button', { name: /Actions on the leg/ })).toBeNull();
-    fireEvent.click(screen.getByText('Half-interface Hub → WMS · Stock'));
+    await openSpec('Load');
+    fireEvent.click(screen.getByText('Shared specification · Hub → WMS · Stock'));
     expect(await within(dialog()).findByText('INT-2 · Returns')).toBeInTheDocument();
     expect(sharedCalls().some(([url]) => url === '/interface-shared-legs')).toBe(false);
   });

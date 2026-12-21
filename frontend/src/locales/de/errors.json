@@ -896,5 +896,9 @@
     "INTERFACE_PATH_DUPLICATE_CELL": "Die Instanz hat zwei Bindungen für diesen Abschnitt: Behalten Sie eine Zeile pro Abschnitt und Instanz.",
     "INTERFACE_PATH_CONTRADICTS_STEP": "Die Bereitstellungen dieser Bindung passen nicht zu denen des vorherigen oder nächsten Abschnitts: Gleichen Sie die Bereitstellungen der Instanz an.",
     "INTERFACE_COMMAND_INVALID": "Ein Wert dieser Zeile ist ungültig: Vergleichen Sie die Zeile mit der exportierten Datei."
-  }
+  },
+  "INTERFACE_EDITOR_UNAVAILABLE": "Diese Änderung ist nicht verfügbar.",
+  "INTERFACE_CHANGE_PREVIEW_CHANGED": "Die Schnittstelle hat sich geändert. Prüfen Sie die Änderungen erneut.",
+  "INTERFACE_FLOW_INVALID": "Prüfen Sie den Weg, die Anwendungen und die Eingänge der Zuordnungsregeln.",
+  "INTERFACE_MAPPING_INVALID_REFERENCE": "Prüfen Sie die Feldherkunft, das Ziel und den Geltungsbereich."
 }

@@ -23,6 +23,7 @@ type Props = {
   targetName?: string | null;
   sourceApplicationId?: string | null;
   targetApplicationId?: string | null;
+  legs?: readonly { leg_type: string }[];
   routeType: 'direct' | 'via_middleware';
   dataClass: string;
   containsPii: boolean;
@@ -54,6 +55,7 @@ export default function InterfaceMetadataBar({
   targetName,
   sourceApplicationId,
   targetApplicationId,
+  legs = [],
   routeType,
   dataClass,
   containsPii,
@@ -90,7 +92,12 @@ export default function InterfaceMetadataBar({
   ), [byField.dataClass, dataClass]);
 
   // Each application opens its own page; the arrow stays text. Without both, the item leads to the Flow tab.
-  const flowLinked = !!(sourceName && targetName && sourceApplicationId && targetApplicationId);
+  const direct = legs.filter(l => l.leg_type === 'direct').length;
+  const loads = legs.filter(l => l.leg_type === 'load').length;
+  const inputs = direct + legs.filter(l => l.leg_type === 'extract').length;
+  const outputs = direct + loads;
+  const several = inputs > 1 || outputs > 1;
+  const flowLinked = !several && !!(sourceName && targetName && sourceApplicationId && targetApplicationId);
   const applicationLink = (applicationId: string, name: string) => (
     <TextTooltip asChild title={t('it:workspace.interface.metadata.openApplication')}>
       <Box
@@ -102,12 +109,16 @@ export default function InterfaceMetadataBar({
       </Box>
     </TextTooltip>
   );
-  const flowLabel = flowLinked
+  const flowLabel = several
+    ? `${t('it:workspace.interface.exchange.inputs')} (${inputs}) → ${t('it:workspace.interface.exchange.outputs')} (${outputs})`
+    : flowLinked
     ? <>{applicationLink(sourceApplicationId!, sourceName!)} -&gt; {applicationLink(targetApplicationId!, targetName!)}</>
     : sourceName && targetName
       ? `${sourceName} -> ${targetName}`
       : t('it:workspace.interface.metadata.applicationsMissing');
-  const routeLabel = routeType === 'via_middleware' ? t('it:enums.routeType.viaMiddleware') : t('it:enums.routeType.direct');
+  const routeLabel = direct && loads
+    ? [t('it:enums.routeType.direct'), t('it:enums.routeType.viaMiddleware')].join(' · ')
+    : routeType === 'via_middleware' ? t('it:enums.routeType.viaMiddleware') : t('it:enums.routeType.direct');
   const dataClassLabel = classificationCatalog?.dataClasses.find((item) => item.code === dataClass)?.label || dataClass || classificationText('Not set');
 
   return (

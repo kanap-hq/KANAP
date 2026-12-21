@@ -1,0 +1,34 @@
+import { z } from 'zod';
+import { UUID_RE } from '../common/relations/relation-target';
+
+const id = z.string().regex(UUID_RE);
+const optional = z.string().nullable();
+const title = z.string().trim().min(1);
+const fields = z.array(z.record(z.string(), z.unknown()));
+const rule = z.strictObject({
+  title, rule_key: optional, group_id: id.nullable(), order_index: z.int().nonnegative(),
+  lifecycle: z.enum(['active', 'proposed', 'deprecated', 'retired']),
+  applies_to_leg_id: id.nullable(), environment_scope: z.array(title).nullable(),
+  operation_kind: title, source_bindings: fields, target_bindings: fields,
+  condition_text: optional, business_rule_text: optional, middleware_rule_text: optional,
+  remarks: optional, example_input: optional, example_output: optional,
+  implementation_status: optional, test_status: optional,
+});
+export const mappingEdit = z.strictObject({
+  operation: z.literal('edit_mapping'), interface_id: id, mapping_set_id: id, rule_id: id.nullable(),
+  revision: z.int(), value: rule.nullable(), same_inputs: z.literal(true).optional(),
+  field_legs: z.strictObject({ source: z.array(id), target: z.array(id), place: id.nullable() }).optional(),
+});
+export type MappingEdit = z.infer<typeof mappingEdit>;
+
+export const flowEdit = z.strictObject({
+  operation: z.literal('edit_flow'), interface_id: id, leg_id: id.nullable(),
+  leg_type: z.enum(['extract', 'load', 'direct', 'transform']),
+  flow_label: optional, source_application_id: id.nullable(), target_application_id: id.nullable(),
+  from_relay_id: id.nullable(), to_relay_id: id.nullable(),
+  input_ids: z.array(id), sources_confirmed: z.boolean(),
+  trigger_type: optional, integration_pattern: optional, data_format: optional, job_name: optional,
+  // A new local transformation belongs to the output selected in Flow.
+  output_id: id.optional(),
+});
+export type FlowEdit = z.infer<typeof flowEdit>;

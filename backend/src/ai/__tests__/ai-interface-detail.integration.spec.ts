@@ -93,6 +93,11 @@ async function testMixed(h: Harness, runner: QueryRunner) {
   assert.equal(result.fields_withheld, undefined, 'a reader of everything');
   assert.match(result.data.interface_instances_note, /Environments tab/);
   assert.match(result.data.interface_instances_note, /interface_instance_bindings_not_shown/);
+  assert.equal(result.data.flow_deliveries.length, 1);
+  assert.equal(result.data.flow_deliveries[0].route, 'via_middleware');
+  assert.equal(result.data.flow_deliveries[0].inputs[0].shared_specification, 'Movements');
+  assert.equal(result.data.flow_deliveries[0].inputs[0].shared_processing, true);
+  assert.ok(!UUID.test(JSON.stringify(result.data.flow_deliveries)));
   assert.equal(result.data.mapping_rule_count, 1);
   assert.deepEqual(result.data.mapping_rules[0].attachment_environments, ['qa']);
   assert.equal(result.data.mapping_rules[0].requires_leg, 'extract');

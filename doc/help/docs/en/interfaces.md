@@ -184,26 +184,15 @@ The Overview tab holds the **Specification**, a managed rich-text document where
 
 ---
 
-### Flow
+### Flow { #flow }
 
-The Flow tab sets the route of the interface, then the shared **legs** that make it up.
+When creating an interface, choose the source, target and route. For a route through middleware, select the applications that carry the data. The list offers applications marked as ETL or middleware.
 
-**Logical flow**:
+After saving, follow a line from left to right. Hover over an output or focus it with the keyboard to highlight its inputs. Both ends of a direct transfer open the same details. A relay can forward the data without transforming it.
 
-- **Source application** and **Target application** (required)
-- **Route type**: Direct or Via middleware
-- **Middleware applications**: Only shown when the route type is Via middleware. The list is restricted to applications flagged as ETL/middleware.
+Open an output to check its route. If a mapping rule supplies a field, select its title to see the source and target paths. An input marked for review means that the list of sources may be incomplete.
 
-**Leg template**: Legs describe what each step does in general (the same definition applies across every environment). For each leg you can edit:
-
-- **Leg type**: Extract, Transform, Load, or Direct (set automatically based on the integration route)
-- **From -> To**: Which role handles each step (Source app, Target app, or Middleware)
-- **Trigger type**: What initiates this leg (e.g., scheduled, event-driven, manual)
-- **Pattern**: The integration pattern (e.g., batch, real-time, pub/sub)
-- **Format**: The data format (e.g., JSON, XML, CSV, flat file)
-- **Job name**: An optional default job or process name
-
-If no legs appear yet, select the source and target applications. Legs are generated from the **Source application**, **Target application** and **Route type**.
+Open **Format and trigger** for the trigger, pattern, format and suggested job name. These values describe the leg across environments. A shared specification keeps that definition in sync across interfaces. Shared processing concerns the technical settings of a particular deployment.
 
 #### Changing the route { #changing-the-route }
 
@@ -221,9 +210,9 @@ If a preview opens, nothing is saved until you confirm. Changes that need no pre
 
 A half-interface is an extract or a load that several interfaces share through the same middleware: the same business application, the same middleware, the same direction. Its name, trigger type, pattern, format and job name are set once and apply to every interface that uses it. In each environment, its [shared configurations](#shared-configurations) hold the deployments and technical values.
 
-A leg that uses a half-interface shows **Half-interface** and its name under its type. Its values are read-only on this tab. Click the name to open the half-interface: its side, its application, its middleware, the interfaces and instances that use it (**Used by**), and its history. To delete an unused half-interface or configuration, open the [Legs tab of the middleware](applications.md#legs). This requires administrator access to Applications.
+Open the leg to find the name of its shared specification. Its values are read-only on this tab. Click the name to open the half-interface: its side, its application, its middleware, the interfaces and instances that use it (**Used by**), and its history. To delete an unused half-interface or configuration, open the [Legs tab of the middleware](applications.md#legs). This requires administrator access to Applications.
 
-With `applications:member`, the menu at the end of a leg offers:
+With `applications:member`, open **Format and trigger** to access the following actions.
 
 - **Share this leg**, on an extract or a load whose application and middleware are known. Give the half-interface a name. With one middleware, Kadratis proposes "application → middleware · interface". The leg keeps its values. Confirm with **Share**
 - **Reuse a half-interface** appears under a private leg when a half-interface with the same side, application and middleware exists. Pick one: the preview lists the values of the leg it replaces and the instances of this interface. Confirm with **Reuse**
@@ -304,53 +293,18 @@ To share a private binding, save any changes and choose **Share this configurati
 
 ---
 
-### Data mapping
+### Data mapping { #data-mapping }
 
-The Data mapping tab is where you describe how source fields turn into target fields. It is organised around two concepts:
+Each section brings together rules for one destination and group. Read each row from the source path through the operation to the target path. Expand or collapse each group separately. Use the arrows in its header to see more rules.
 
-- **Mapping rules** describe a single mapping decision: one or more source fields, one or more target fields, an operation (direct copy, transform, lookup, split, merge, filter, default value, or a custom operation), and optional condition / business / middleware notes.
-- **Mapping groups** are folders that organise the rules into themed sections (for example "Header", "Customer block", "Line items", "Footer"). Rules can be assigned to a group or left ungrouped. Two baseline groups, **Head** and **Item**, are always present; you can add more.
+Search by title, group or field path. For example, searching for `currency` can find the order currency in the header and the same source field used on each line. Clear the search to see all the rules again.
 
-The tab works on the interface's **default mapping set**. The header bar shows the set name, the current revision number, the rule and group counts.
+1. Select **+** beside the group or choose **Add rule**. Check any suggested path prefixes and complete the field names.
+2. Enter a title, an operation and the source and target paths. Field types are optional. A rule can read several fields or set a default without a source.
+3. Open **Business rule, condition and scope** to explain when the rule applies, restrict it to a leg or environment and record its status. An empty environment selection covers every declared environment. **Implementation and examples** holds technical notes and sample values.
+4. Save the rule. Select its row to change it later. **Duplicate** starts a separate rule with the same fields and settings. Give it its own title and check the paths before saving.
 
-**Filtering rules**:
-
-Use the **Group view** dropdown above the rules table to focus on:
-
-- **All rules** (default)
-- **Ungrouped** rules (with the count)
-- A specific group (showing the order, title, and rule count)
-
-**Managing groups**:
-
-Click **Manage groups** to open the group manager. From there you can:
-
-- Add a new group (title, optional description, order)
-- Edit an existing group
-- Delete a non-baseline group (rules assigned to it move to Ungrouped)
-
-The **Head** and **Item** baseline groups can be selected but not edited or deleted.
-
-**Adding or editing a rule**:
-
-Click **Add rule** or click any rule row to open the rule drawer on the right. Rule fields:
-
-- **Rule title** (required) and optional **Rule key** (a stable technical identifier for exports or downstream systems)
-- **Group**: Assign to a group or leave Ungrouped
-- **Source field(s)**: One row per source binding. Each row has a **path** (e.g., `origin.customerId`) and an optional **type** (string, number, date, etc., or any free-text descriptor). Use multiple rows to model 1:N or N:1 mappings.
-- **Target field(s)**: Same structure, one row per destination binding
-- **Operation**: Direct copy, Transform, Lookup, Split, Merge, Filter, Default value, or **Other** (with a free-text label)
-- **Applies to leg**: Restrict the rule to a specific leg (e.g., only the EXTRACT leg) or leave as **All legs**
-- **Environments**: Restrict the rule to some environments where the interface has bindings, or leave **All declared environments**
-- **Order**: Display order within the group
-- **Condition**: When the rule applies
-- **Business rule**: Plain-language explanation of the business logic
-- **Middleware / transformation note**: Implementation notes for the middleware or ETL team
-- **Remarks**: Anything else worth noting
-
-The mapping table summarises each rule by listing the source bindings, an arrow, and the target bindings, plus the operation, the group it belongs to, and the leg scope. Click a row to edit it, or use the row's icons to edit or delete.
-
-**Tip**: Keep one rule per logical decision rather than one rule per field. A rule that takes three source fields and produces one concatenated target field is clearer than three near-identical rows, and the operation field makes the intent explicit.
+Use **Manage groups** to create, rename or remove a group. **Header** and **Line items** are permanent. Change the group in a rule to move it without changing its paths. Removing a custom group leaves its rules under **Ungrouped**.
 
 ---
 
