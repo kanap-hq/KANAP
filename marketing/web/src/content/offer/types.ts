@@ -5,36 +5,36 @@ interface OfferLink {
   href: string;
 }
 
-interface OfferGroup {
-  title?: string;
-  features: (string | { label: string; href?: string; highlight?: boolean })[];
-  action?: OfferLink;
-}
+type OfferGroup =
+  | { headline: string; lines: string[]; deadlines?: { label: string; time: string }[] }
+  | { features: (string | OfferLink | { label: string; highlight: true })[] };
 
-export interface StandardSupport {
-  priority: string;
-  response: string;
-  versions: string;
+export interface HostingOptions {
   question: string;
-  selfHosted: { title: string; description: string; subscribe: string };
-  cloud: { title: string; monthly: string; description: string; messages: string; trial: string };
-  more: { title: string; items: (string | OfferLink)[] };
+  selfHosted: { title: string; description: string; subscribe?: string };
+  cloud: {
+    title: string;
+    monthly?: string;
+    description: string;
+    href?: string;
+    backups?: string;
+    messages: string;
+    trial?: string;
+  };
 }
 
-interface PlanHeader {
+export interface OfferPlan {
   title: string;
   name: string;
   badge: string;
-  target?: string;
   price: string;
   period?: string;
   subPrice: string;
+  groups: OfferGroup[];
+  hosting?: HostingOptions;
+  action?: OfferLink;
+  note?: OfferLink;
 }
-
-export type OfferPlan = PlanHeader & (
-  | { standard: StandardSupport; groups?: never; note?: never }
-  | { groups: OfferGroup[]; note?: OfferLink; standard?: never }
-);
 
 export interface ServiceCard {
   title: string;

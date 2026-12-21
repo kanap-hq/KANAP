@@ -16,13 +16,13 @@ const content: OfferContent = {
       title: 'Run it yourself',
       name: 'Self-hosted',
       badge: 'Open source',
-      target: 'Unlimited users · unlimited workspaces',
       price: '€0',
       subPrice: 'Free forever',
       groups: [
         {
           features: [
             'Full feature set, no caps',
+            'Unlimited users',
             'Kad and agents included, no AI feature gate',
             'Bring your own LLM key for Kad and agents',
             'Your data stays on your infrastructure',
@@ -30,9 +30,9 @@ const content: OfferContent = {
             'Open source under AGPL v3',
             'Community support via GitHub issues',
           ],
-          action: { label: 'Deploy from GitHub', href: 'https://github.com/kanap-hq/kanap' },
         },
       ],
+      action: { label: 'Deploy from GitHub', href: 'https://github.com/kanap-hq/kanap' },
     },
     {
       title: 'The Kadratis team supports you',
@@ -41,10 +41,25 @@ const content: OfferContent = {
       price: '€2,490',
       period: '/year excl. VAT',
       subPrice: 'The same annual price for both options.',
-      standard: {
-        priority: 'Priority email support for production',
-        response: 'If an incident blocks production, the Kadratis team responds within one business day.',
-        versions: 'We support each version for 90 days.',
+      groups: [
+        {
+          headline: 'Priority email support for production',
+          lines: [
+            'If an incident blocks production, the Kadratis team responds within one business day.',
+            'We support each version for 90 days.',
+          ],
+        },
+        {
+          features: [
+            'Online signup.',
+            'Over 20% off consulting days.',
+            { label: 'Shared cloud hosting in Germany with encrypted backups in France.', href: '/security#cloud' },
+            'Use your own key for unlimited Kad messages.',
+            'Your subscription helps fund the open source project.',
+          ],
+        },
+      ],
+      hosting: {
         question: 'Who hosts Kadratis?',
         selfHosted: {
           title: 'You, on your servers',
@@ -58,17 +73,6 @@ const content: OfferContent = {
           messages: 'Includes 1,500 Kad messages per month.',
           trial: 'Try Kadratis Cloud for free',
         },
-        more: {
-          title: 'Other benefits and terms',
-          items: [
-            'All features, unlimited users and companies.',
-            'Over 20% off consulting days.',
-            'Your subscription helps fund the open source project.',
-            { label: 'Shared cloud hosting in Germany with encrypted backups in France.', href: '/security#cloud' },
-            'Use your own key for unlimited Kad messages.',
-            { label: 'Subscribe online under the Kadratis terms of sale.', href: '/sales' },
-          ],
-        },
       },
     },
     {
@@ -77,30 +81,47 @@ const content: OfferContent = {
       badge: 'On-premises or dedicated cloud with service commitments',
       price: '€12,490',
       period: '/year excl. VAT',
-      subPrice: 'One price, unlimited users and companies',
+      subPrice: 'One price, personalized support',
       groups: [
         {
           features: [
-            'Everything in standard support',
-            'A contract tailored to your organization, with service commitments specific to your installation',
-            'Coverage for production and user acceptance testing',
-            'We start work on blocking incidents within 4 business hours. We aim to provide a workaround within 1 business day and a fix within 5 business days',
-            'Phone escalation and video diagnostics for urgent issues',
-            'Update at your own pace with one year of version support',
-            { label: 'Release notes written specifically for your installation', highlight: true },
             'Quarterly review of our support commitments, upcoming releases and your development priorities',
+            { label: 'Release notes written specifically for your installation', highlight: true },
           ],
-          action: { label: 'Contact us', href: '/contact' },
         },
         {
-          title: 'Dedicated Kadratis Cloud included',
+          headline: 'A contract tailored to your organization',
+          lines: ['Time frames for blocking incidents'],
+          deadlines: [
+            { label: 'Work starts within', time: '4 business hours' },
+            { label: 'Workaround target', time: '1 business day' },
+            { label: 'Fix target', time: '5 business days' },
+          ],
+        },
+        {
           features: [
-            { label: 'A production instance exclusively for your organization at no extra charge, hosted in France by default', href: '/security#dedicated' },
-            'Encrypted backups with a separate provider or on your own infrastructure',
-            '10,000 Kad messages per month included',
+            'Everything in standard support',
+            'Coverage for production and user acceptance testing',
+            'Phone escalation and video diagnostics for urgent issues',
+            'Update at your own pace with one year of version support',
           ],
         },
       ],
+      hosting: {
+        question: 'Who hosts Kadratis?',
+        selfHosted: {
+          title: 'You, on your servers',
+          description: 'We tailor our service commitments to your installation.',
+        },
+        cloud: {
+          title: 'We host it on dedicated Kadratis Cloud',
+          description: 'Your own production instance is included at no extra charge, hosted in France by default.',
+          href: '/security#dedicated',
+          backups: 'Encrypted backups with a separate provider or on your own infrastructure.',
+          messages: '10,000 Kad messages per month included.',
+        },
+      },
+      action: { label: 'Contact us', href: '/contact' },
       note: { label: 'Hosting on SecNumCloud-qualified infrastructure costs extra. Request a quote.', href: '/contact' },
     },
   ],

@@ -16,13 +16,13 @@ const content: OfferContent = {
       title: 'Sie arbeiten eigenständig',
       name: 'Self-Hosted',
       badge: 'Open Source',
-      target: 'Unbegrenzte Nutzer · unbegrenzte Arbeitsbereiche',
       price: '0 €',
       subPrice: 'Für immer kostenlos',
       groups: [
         {
           features: [
             'Voller Funktionsumfang, keine Limits',
+            'Unbegrenzte Nutzer',
             'Kad und Agenten enthalten, kein KI-Feature-Gate',
             'Ihr eigener LLM-Schlüssel für Kad und Agenten',
             'Ihre Daten bleiben auf Ihrer Infrastruktur',
@@ -30,9 +30,9 @@ const content: OfferContent = {
             'Open Source unter AGPL v3',
             'Community-Support über GitHub Issues',
           ],
-          action: { label: 'Von GitHub bereitstellen', href: 'https://github.com/kanap-hq/kanap' },
         },
       ],
+      action: { label: 'Von GitHub bereitstellen', href: 'https://github.com/kanap-hq/kanap' },
     },
     {
       title: 'Das Kadratis-Team unterstützt Sie',
@@ -41,10 +41,25 @@ const content: OfferContent = {
       price: '2.490 €',
       period: 'netto/Jahr',
       subPrice: 'Beide Varianten haben denselben Jahrespreis.',
-      standard: {
-        priority: 'Bevorzugter E-Mail-Support für den Produktivbetrieb',
-        response: 'Bei einem blockierenden Vorfall antwortet Ihnen das Kadratis-Team innerhalb eines Arbeitstags.',
-        versions: 'Wir unterstützen jede Version 90 Tage lang.',
+      groups: [
+        {
+          headline: 'Bevorzugter E-Mail-Support für den Produktivbetrieb',
+          lines: [
+            'Bei einem blockierenden Vorfall antwortet Ihnen das Kadratis-Team innerhalb eines Arbeitstags.',
+            'Wir unterstützen jede Version 90 Tage lang.',
+          ],
+        },
+        {
+          features: [
+            'Online-Abschluss.',
+            'Über 20 % Rabatt auf Beratung.',
+            { label: 'Gemeinsame Cloud mit Hosting in Deutschland und verschlüsselten Sicherungen in Frankreich.', href: '/security#cloud' },
+            'Mit Ihrem eigenen Schlüssel senden Sie unbegrenzt viele Kad-Nachrichten.',
+            'Ihr Abonnement unterstützt das Open-Source-Projekt.',
+          ],
+        },
+      ],
+      hosting: {
         question: 'Wer betreibt Kadratis?',
         selfHosted: {
           title: 'Sie selbst auf Ihren Servern',
@@ -58,17 +73,6 @@ const content: OfferContent = {
           messages: '1.500 Kad-Nachrichten pro Monat inklusive.',
           trial: 'Kadratis Cloud kostenlos testen',
         },
-        more: {
-          title: 'Weitere Leistungen und Konditionen',
-          items: [
-            'Alle Funktionen für unbegrenzt viele Nutzer und Unternehmen.',
-            'Über 20 % Rabatt auf Beratung.',
-            'Ihr Abonnement unterstützt das Open-Source-Projekt.',
-            { label: 'Gemeinsame Cloud mit Hosting in Deutschland und verschlüsselten Sicherungen in Frankreich.', href: '/security#cloud' },
-            'Mit Ihrem eigenen Schlüssel senden Sie unbegrenzt viele Kad-Nachrichten.',
-            { label: 'Online-Abschluss zu den allgemeinen Geschäftsbedingungen von Kadratis.', href: '/sales' },
-          ],
-        },
       },
     },
     {
@@ -77,30 +81,47 @@ const content: OfferContent = {
       badge: 'Vor Ort oder in der dedizierten Cloud mit Servicezusagen',
       price: '12.490 €',
       period: 'netto/Jahr',
-      subPrice: 'Ein Preis für unbegrenzt viele Nutzer und Unternehmen',
+      subPrice: 'Ein Preis, persönliche Betreuung',
       groups: [
         {
           features: [
-            'Alle Leistungen des Standardsupports',
-            'Ein auf Ihr Unternehmen zugeschnittener Vertrag mit Servicezusagen für Ihre Installation',
-            'Support für Produktion und Abnahmeumgebung',
-            'Bei einem blockierenden Vorfall beginnen wir innerhalb von 4 Geschäftsstunden mit der Bearbeitung. Unsere Ziele sind eine Übergangslösung innerhalb eines Arbeitstags und eine Korrektur binnen 5 Arbeitstagen',
-            'Bei dringenden Fällen telefonische Eskalation und Diagnose per Video',
-            'Updates in Ihrem Tempo, ein Jahr Support pro Version',
-            { label: 'Update-Hinweise speziell für Ihre Installation', highlight: true },
             'Quartalsgespräch zu unseren Supportzusagen, kommenden Versionen und Ihren Prioritäten für die Weiterentwicklung',
+            { label: 'Update-Hinweise speziell für Ihre Installation', highlight: true },
           ],
-          action: { label: 'Kontakt aufnehmen', href: '/contact' },
         },
         {
-          title: 'Dedizierte Kadratis Cloud inklusive',
+          headline: 'Ein Vertrag für die Anforderungen Ihres Unternehmens',
+          lines: ['Fristen bei blockierenden Vorfällen'],
+          deadlines: [
+            { label: 'Verbindlicher Bearbeitungsbeginn', time: '4 Geschäftsstunden' },
+            { label: 'Ziel für eine Übergangslösung', time: '1 Arbeitstag' },
+            { label: 'Ziel für die Fehlerbehebung', time: '5 Arbeitstage' },
+          ],
+        },
+        {
           features: [
-            { label: 'Eine Produktionsinstanz nur für Ihr Unternehmen, standardmäßig in Frankreich und ohne Aufpreis', href: '/security#dedicated' },
-            'Verschlüsselte Sicherungen bei einem anderen Anbieter oder auf Ihrer eigenen Infrastruktur',
-            '10.000 Kad-Nachrichten pro Monat inklusive',
+            'Alle Leistungen des Standardsupports',
+            'Support für Produktion und Abnahmeumgebung',
+            'Bei dringenden Fällen telefonische Eskalation und Diagnose per Video',
+            'Updates in Ihrem Tempo, ein Jahr Support pro Version',
           ],
         },
       ],
+      hosting: {
+        question: 'Wer betreibt Kadratis?',
+        selfHosted: {
+          title: 'Sie selbst auf Ihren Servern',
+          description: 'Wir stimmen unsere Servicezusagen auf Ihre Installation ab.',
+        },
+        cloud: {
+          title: 'Wir in der dedizierten Kadratis Cloud',
+          description: 'Sie erhalten ohne Aufpreis eine eigene Produktionsinstanz, standardmäßig in Frankreich.',
+          href: '/security#dedicated',
+          backups: 'Verschlüsselte Sicherungen bei einem anderen Anbieter oder auf Ihrer eigenen Infrastruktur.',
+          messages: '10.000 Kad-Nachrichten pro Monat inklusive.',
+        },
+      },
+      action: { label: 'Kontakt aufnehmen', href: '/contact' },
       note: { label: 'Hosting auf SecNumCloud-qualifizierter Infrastruktur ist gegen Aufpreis möglich. Fordern Sie ein Angebot an.', href: '/contact' },
     },
   ],

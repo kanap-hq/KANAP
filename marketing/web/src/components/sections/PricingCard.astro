@@ -1,10 +1,10 @@
 ---
 import type { OfferPlan as Props } from '../../content/offer/types';
-import StandardSupportDetails from './StandardSupportDetails.astro';
+import HostingOptions from './HostingOptions.astro';
 import { getLocaleFromUrl, localePath } from '../../i18n/ui';
 
 const locale = getLocaleFromUrl(Astro.url);
-const { name, badge, target, price, period, subPrice, standard, groups, note } = Astro.props;
+const { name, badge, price, period, subPrice, groups, hosting, action, note } = Astro.props;
 
 function actionHref(href: string) {
   return href.startsWith('/') ? localePath(locale, href) : href;
@@ -14,10 +14,7 @@ function actionHref(href: string) {
 <article class="mk-price">
   <header class="mk-price__head">
     <span class="mk-price__badge">{badge}</span>
-    <div>
-      <h3 class="mk-price__name">{name}</h3>
-      {target && <p class="mk-price__target">{target}</p>}
-    </div>
+    <h3 class="mk-price__name">{name}</h3>
   </header>
 
   <div class="mk-price__priceblock">
@@ -29,38 +26,51 @@ function actionHref(href: string) {
   </div>
 
   <div class="mk-price__details">
-    {standard && <StandardSupportDetails {...standard} />}
-    {groups?.map(({ title, features, action }) => (
-      <div class="mk-price__group">
-        {title && <h4>{title}</h4>}
+    <div class="mk-price__benefits">
+      {groups.map((group) => 'headline' in group ? (
+        <div class="mk-price__support">
+          <strong>{group.headline}</strong>
+          {group.lines.map((line) => <p>{line}</p>)}
+          {group.deadlines && (
+            <dl>
+              {group.deadlines.map(({ label, time }) => (
+                <>
+                  <dt>{label}</dt>
+                  <dd>{time}</dd>
+                </>
+              ))}
+            </dl>
+          )}
+        </div>
+      ) : (
         <ul class="mk-price__features">
-          {features.map((f) => (
-            <li class:list={{ 'mk-price__highlight': typeof f !== 'string' && f.highlight }}>
+          {group.features.map((feature) => (
+            <li>
               <svg class="mk-price__check" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M3 8.5l3 3 7-7" />
               </svg>
-              {typeof f === 'string' ? <span>{f}</span> : f.href
-                ? <a href={localePath(locale, f.href)}>{f.label}</a>
-                : <strong>{f.label}</strong>}
+              {typeof feature === 'string' ? <span>{feature}</span> : 'href' in feature
+                ? <a href={localePath(locale, feature.href)}>{feature.label}</a>
+                : <strong>{feature.label}</strong>}
             </li>
           ))}
         </ul>
-        {action && (
-          <a
-            href={actionHref(action.href)}
-            class="mk-btn mk-btn--primary mk-price__cta"
-          >
-            {action.label}
-          </a>
-        )}
+      ))}
+    </div>
+    {hosting && <HostingOptions {...hosting} />}
+    {action && (
+      <div class="mk-price__footer">
+        <a href={actionHref(action.href)} class="mk-btn mk-btn--primary mk-price__cta">
+          {action.label}
+        </a>
+        {note && <a class="mk-price__note" href={localePath(locale, note.href)}>{note.label}</a>}
       </div>
-    ))}
-    {note && <a class="mk-price__note" href={localePath(locale, note.href)}>{note.label}</a>}
+    )}
   </div>
 </article>
 
 <style>
-  .mk-price, .mk-price__head, .mk-price__details, .mk-price__group {
+  .mk-price, .mk-price__head, .mk-price__details, .mk-price__benefits, .mk-price__footer {
     display: flex;
     flex-direction: column;
     gap: 16px;
@@ -84,9 +94,22 @@ function actionHref(href: string) {
     .mk-price {
       display: grid;
       align-self: start;
+      grid-row: span 7;
+      grid-template-rows: subgrid;
+      align-items: start;
+    }
+    .mk-price__details {
+      display: grid;
       grid-row: span 4;
       grid-template-rows: subgrid;
       align-items: start;
+    }
+    .mk-price__benefits {
+      align-self: stretch;
+    }
+    .mk-price__features {
+      flex: 1;
+      justify-content: space-around;
     }
     .mk-price__head {
       display: grid;
@@ -105,10 +128,6 @@ function actionHref(href: string) {
     }
     .mk-price__details {
       grid-area: 1 / 2 / 3 / 3;
-    }
-    .mk-price__group:first-child {
-      padding-top: 0;
-      border-top: 0;
     }
   }
 
@@ -139,12 +158,6 @@ function actionHref(href: string) {
     font-weight: 500;
     margin: 0;
     color: var(--kanap-text-primary);
-  }
-
-  .mk-price__target {
-    font-size: 13px;
-    color: var(--kanap-text-secondary);
-    margin: 6px 0 0;
   }
 
   .mk-price__priceblock {
@@ -184,20 +197,58 @@ function actionHref(href: string) {
     text-align: center;
   }
 
-  .mk-price__group {
-    gap: 12px;
-    padding-top: 16px;
-    border-top: 1px solid var(--kanap-border-soft);
+  .mk-price__support {
+    container-type: inline-size;
+    padding: 12px 14px;
+    background: var(--kanap-nav-chip-bg);
+    border-radius: var(--kanap-radius-submit);
+    font-size: 14px;
+    line-height: 1.45;
+    text-wrap: pretty;
   }
 
-  .mk-price__group h4 {
-    font-size: 17px;
-    font-weight: 500;
+  .mk-price__support p {
+    margin-top: 5px;
+  }
+
+  .mk-price__support dl {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    align-items: baseline;
+    gap: 5px 12px;
+    margin: 8px 0 0;
+    font-size: 13px;
+  }
+
+  .mk-price__support dd {
     margin: 0;
+    text-align: right;
+    font-weight: 500;
   }
 
-  .mk-price__features a, .mk-price__note {
-    color: var(--kanap-teal);
+  @container (max-width: 250px) {
+    .mk-price__support dl {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+
+    .mk-price__support dt:not(:first-child) {
+      margin-top: 6px;
+    }
+
+    .mk-price__support dd {
+      text-align: left;
+      color: var(--kanap-teal);
+    }
+  }
+
+  .mk-price__features a {
+    color: inherit;
+  }
+
+  .mk-price__features a:hover, .mk-price__features a:focus-visible {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   .mk-price__note {
@@ -220,19 +271,12 @@ function actionHref(href: string) {
     gap: 10px;
     font-size: 13px;
     line-height: 1.5;
+    text-wrap: pretty;
     color: var(--kanap-text-secondary);
   }
 
-  .mk-price__features .mk-price__highlight {
-    background: var(--kanap-nav-chip-bg);
-    color: var(--kanap-text-primary);
-    padding-block: 2px;
-    margin-block: 6px;
-    box-shadow: 0 0 0 6px var(--kanap-nav-chip-bg);
-    font-size: 14px;
-  }
-
   .mk-price strong {
+    color: var(--kanap-text-primary);
     font-weight: 500;
   }
 

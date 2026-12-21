@@ -16,13 +16,13 @@ const content: OfferContent = {
       title: 'Usted trabaja con autonomía',
       name: 'Autoalojado',
       badge: 'Open source',
-      target: 'Usuarios ilimitados · espacios de trabajo ilimitados',
       price: '0 €',
       subPrice: 'Gratis para siempre',
       groups: [
         {
           features: [
             'Funcionalidad completa, sin límites',
+            'Usuarios ilimitados',
             'Kad y agentes incluidos, sin feature gate de IA',
             'Su propia clave LLM para Kad y agentes',
             'Sus datos permanecen en su infraestructura',
@@ -30,9 +30,9 @@ const content: OfferContent = {
             'Open source bajo AGPL v3',
             'Soporte comunitario vía GitHub issues',
           ],
-          action: { label: 'Desplegar desde GitHub', href: 'https://github.com/kanap-hq/kanap' },
         },
       ],
+      action: { label: 'Desplegar desde GitHub', href: 'https://github.com/kanap-hq/kanap' },
     },
     {
       title: 'El equipo de Kadratis le acompaña',
@@ -41,10 +41,25 @@ const content: OfferContent = {
       price: '2 490 €',
       period: 'sin IVA/año',
       subPrice: 'El mismo precio anual para ambas modalidades.',
-      standard: {
-        priority: 'Soporte prioritario por correo para producción',
-        response: 'Si una incidencia bloquea la producción, el equipo de Kadratis le responde en un día laborable.',
-        versions: 'Cubrimos cada versión durante 90 días.',
+      groups: [
+        {
+          headline: 'Soporte prioritario por correo para producción',
+          lines: [
+            'Si una incidencia bloquea la producción, el equipo de Kadratis le responde en un día laborable.',
+            'Cubrimos cada versión durante 90 días.',
+          ],
+        },
+        {
+          features: [
+            'Suscripción en línea.',
+            'Más del 20 % de descuento en consultoría.',
+            { label: 'Nube compartida con alojamiento en Alemania y copias cifradas en Francia.', href: '/security#cloud' },
+            'Con su propia clave, los mensajes de Kad son ilimitados.',
+            'Su suscripción contribuye a financiar el proyecto de código abierto.',
+          ],
+        },
+      ],
+      hosting: {
         question: '¿Quién aloja Kadratis?',
         selfHosted: {
           title: 'Usted, en sus servidores',
@@ -58,17 +73,6 @@ const content: OfferContent = {
           messages: 'Incluye 1 500 mensajes de Kad al mes.',
           trial: 'Probar Kadratis Cloud gratis',
         },
-        more: {
-          title: 'Otras ventajas y condiciones',
-          items: [
-            'Todas las funciones, sin límite de usuarios ni de empresas.',
-            'Más del 20 % de descuento en consultoría.',
-            'Su suscripción contribuye a financiar el proyecto de código abierto.',
-            { label: 'Nube compartida con alojamiento en Alemania y copias cifradas en Francia.', href: '/security#cloud' },
-            'Con su propia clave, los mensajes de Kad son ilimitados.',
-            { label: 'Suscripción en línea según las condiciones generales de Kadratis.', href: '/sales' },
-          ],
-        },
       },
     },
     {
@@ -77,30 +81,47 @@ const content: OfferContent = {
       badge: 'En sus servidores o en nube dedicada con compromisos de servicio',
       price: '12 490 €',
       period: 'sin IVA/año',
-      subPrice: 'Precio único, usuarios y empresas ilimitados',
+      subPrice: 'Precio único, seguimiento personalizado',
       groups: [
         {
           features: [
-            'Todo lo incluido en el soporte estándar',
-            'Contrato adaptado a su organización con compromisos de servicio específicos para su instalación',
-            'Cobertura de producción y del entorno de pruebas de aceptación',
-            'En caso de incidencia bloqueante, comenzamos a atenderla en un máximo de 4 horas laborables. Nuestro objetivo es ofrecer una solución provisional en 1 día laborable y una corrección en 5 días laborables',
-            'Escalado telefónico y diagnóstico por videollamada en casos urgentes',
-            'Actualizaciones a su ritmo, con un año de cobertura por versión',
-            { label: 'Una nota de actualización redactada específicamente para su instalación', highlight: true },
             'Reunión trimestral sobre nuestros compromisos de soporte, las próximas versiones y sus prioridades de desarrollo',
+            { label: 'Una nota de actualización redactada específicamente para su instalación', highlight: true },
           ],
-          action: { label: 'Contactar', href: '/contact' },
         },
         {
-          title: 'Kadratis Cloud dedicado incluido',
+          headline: 'Un contrato adaptado a su organización',
+          lines: ['Plazos para incidencias bloqueantes'],
+          deadlines: [
+            { label: 'Inicio de atención garantizado', time: '4 horas laborables' },
+            { label: 'Objetivo de solución provisional', time: '1 día laborable' },
+            { label: 'Objetivo de corrección', time: '5 días laborables' },
+          ],
+        },
+        {
           features: [
-            { label: 'Una instancia de producción exclusiva para su organización, sin coste adicional y alojada por defecto en Francia', href: '/security#dedicated' },
-            'Copias de seguridad cifradas con otro proveedor o en su propia infraestructura',
-            '10 000 mensajes de Kad al mes incluidos',
+            'Todo lo incluido en el soporte estándar',
+            'Cobertura de producción y del entorno de pruebas de aceptación',
+            'Escalado telefónico y diagnóstico por videollamada en casos urgentes',
+            'Actualizaciones a su ritmo, con un año de cobertura por versión',
           ],
         },
       ],
+      hosting: {
+        question: '¿Quién aloja Kadratis?',
+        selfHosted: {
+          title: 'Usted, en sus servidores',
+          description: 'Adaptamos nuestros compromisos de servicio a su instalación.',
+        },
+        cloud: {
+          title: 'Nosotros, en Kadratis Cloud dedicado',
+          description: 'Incluye una instancia de producción exclusiva sin coste adicional, alojada por defecto en Francia.',
+          href: '/security#dedicated',
+          backups: 'Copias de seguridad cifradas con otro proveedor o en su propia infraestructura.',
+          messages: '10 000 mensajes de Kad al mes incluidos.',
+        },
+      },
+      action: { label: 'Contactar', href: '/contact' },
       note: { label: 'El alojamiento en una infraestructura cualificada SecNumCloud tiene un coste adicional. Solicite presupuesto.', href: '/contact' },
     },
   ],

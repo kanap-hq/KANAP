@@ -16,13 +16,13 @@ const content: OfferContent = {
       title: 'Vous êtes autonome',
       name: 'Auto-hébergé',
       badge: 'Open source',
-      target: 'Utilisateurs illimités · espaces de travail illimités',
       price: '0 €',
       subPrice: 'Gratuit à vie',
       groups: [
         {
           features: [
             'Toutes les fonctionnalités, sans plafond',
+            'Utilisateurs illimités',
             'Kad et agents inclus, sans verrou fonctionnel sur l\'IA',
             'Apportez votre propre clé LLM pour Kad et les agents',
             'Vos données restent sur votre infrastructure',
@@ -30,9 +30,9 @@ const content: OfferContent = {
             'Open source sous licence AGPL v3',
             'Support communautaire via GitHub issues',
           ],
-          action: { label: 'Déployer depuis GitHub', href: 'https://github.com/kanap-hq/kanap' },
         },
       ],
+      action: { label: 'Déployer depuis GitHub', href: 'https://github.com/kanap-hq/kanap' },
     },
     {
       title: 'L’équipe Kadratis vous accompagne',
@@ -41,10 +41,25 @@ const content: OfferContent = {
       price: '2 490 €',
       period: 'HT/an',
       subPrice: 'Le même tarif annuel pour les deux formules.',
-      standard: {
-        priority: 'Support prioritaire par e-mail pour la production',
-        response: 'En cas d’incident bloquant, l’équipe Kadratis vous répond sous un jour ouvré.',
-        versions: 'Chaque version est couverte pendant 90 jours.',
+      groups: [
+        {
+          headline: 'Support prioritaire par e-mail pour la production',
+          lines: [
+            'En cas d’incident bloquant, l’équipe Kadratis vous répond sous un jour ouvré.',
+            'Chaque version est couverte pendant 90 jours.',
+          ],
+        },
+        {
+          features: [
+            'Souscription en ligne.',
+            'Plus de 20 % de remise sur le conseil.',
+            { label: 'En cloud mutualisé, hébergement en Allemagne et sauvegardes chiffrées en France.', href: '/security#cloud' },
+            'Avec votre propre clé, les messages Kad sont illimités.',
+            'Votre abonnement soutient le projet open source.',
+          ],
+        },
+      ],
+      hosting: {
         question: 'Qui héberge Kadratis ?',
         selfHosted: {
           title: 'Vous, sur vos serveurs',
@@ -58,17 +73,6 @@ const content: OfferContent = {
           messages: '1 500 messages Kad par mois inclus.',
           trial: 'Essayer le cloud gratuitement',
         },
-        more: {
-          title: 'Autres prestations et conditions',
-          items: [
-            'Toutes les fonctionnalités, utilisateurs et sociétés illimités.',
-            'Plus de 20 % de remise sur le conseil.',
-            'Votre abonnement soutient le projet open source.',
-            { label: 'En cloud mutualisé, hébergement en Allemagne et sauvegardes chiffrées en France.', href: '/security#cloud' },
-            'Avec votre propre clé, les messages Kad sont illimités.',
-            { label: 'Souscription en ligne aux conditions générales de Kadratis.', href: '/sales' },
-          ],
-        },
       },
     },
     {
@@ -77,30 +81,47 @@ const content: OfferContent = {
       badge: 'Sur site ou cloud dédié, avec engagements de service',
       price: '12 490 €',
       period: 'HT/an',
-      subPrice: 'Tarif unique, utilisateurs et sociétés illimités',
+      subPrice: 'Tarif unique, suivi personnalisé',
       groups: [
         {
           features: [
-            'Tout ce qui est inclus dans le support standard',
-            'Un contrat adapté à votre organisation, avec des engagements de service pour votre installation',
-            'Production et recette couvertes',
-            'Nous prenons en charge tout incident bloquant sous 4 heures ouvrées. Nos objectifs sont un contournement sous 1 jour ouvré et un correctif sous 5 jours ouvrés',
-            'Escalade par téléphone et diagnostic en visioconférence pour les urgences',
-            'Mises à jour à votre rythme, versions couvertes un an',
-            { label: 'Une note de mise à jour rédigée spécifiquement pour votre installation', highlight: true },
             'Point trimestriel sur les engagements de support, les prochaines versions et vos priorités d’évolution',
+            { label: 'Une note de mise à jour rédigée spécifiquement pour votre installation', highlight: true },
           ],
-          action: { label: 'Nous contacter', href: '/contact' },
         },
         {
-          title: 'Kadratis Cloud dédié inclus',
+          headline: 'Un contrat adapté à votre organisation',
+          lines: ['Délais en cas d’incident bloquant'],
+          deadlines: [
+            { label: 'Prise en charge garantie', time: '4 heures ouvrées' },
+            { label: 'Objectif de contournement', time: '1 jour ouvré' },
+            { label: 'Objectif de correctif', time: '5 jours ouvrés' },
+          ],
+        },
+        {
           features: [
-            { label: 'Une instance de production pour vous seul, hébergée en France par défaut et incluse sans supplément', href: '/security#dedicated' },
-            'Sauvegardes chiffrées chez un autre hébergeur ou sur votre propre infrastructure',
-            '10 000 messages Kad par mois inclus',
+            'Tout ce qui est inclus dans le support standard',
+            'Production et recette couvertes',
+            'Escalade par téléphone et diagnostic en visioconférence pour les urgences',
+            'Mises à jour à votre rythme, versions couvertes un an',
           ],
         },
       ],
+      hosting: {
+        question: 'Qui héberge Kadratis ?',
+        selfHosted: {
+          title: 'Vous, sur vos serveurs',
+          description: 'Nous adaptons nos engagements de service à votre installation.',
+        },
+        cloud: {
+          title: 'Nous, sur Kadratis Cloud dédié',
+          description: 'Une instance de production vous est réservée, en France par défaut, sans supplément.',
+          href: '/security#dedicated',
+          backups: 'Sauvegardes chiffrées chez un autre hébergeur ou sur votre propre infrastructure.',
+          messages: '10 000 messages Kad par mois inclus.',
+        },
+      },
+      action: { label: 'Nous contacter', href: '/contact' },
       note: { label: 'L’hébergement sur une infrastructure qualifiée SecNumCloud est une option payante sur devis.', href: '/contact' },
     },
   ],
