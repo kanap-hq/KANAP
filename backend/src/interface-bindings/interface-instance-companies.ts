@@ -1,9 +1,11 @@
+import { readExclusions } from './interface-instance-scope';
 import { groupBy } from '../interfaces/interface-deliveries';
 import { readBindingSources, sourceKey } from './interface-delivery-paths';
 import { readRuleWorld } from './binding-rule';
 import type { EntityManager } from 'typeorm';
 
 export type InterfaceInstanceCompanies = {
+  excluded_leg_ids?: string[];
   effective_company_ids: string[];
   provisional: boolean;
   out_of_rule: boolean;
@@ -24,7 +26,10 @@ export function interfaceInstanceRestrictionSql(path: string): string {
  * even when a single input remains. */
 export function interfaceInstanceCompaniesSql(tenantSql: string, interfaceIdsSql: string): string {
   return `WITH ends AS MATERIALIZED (
-    SELECT * FROM interface_scoped_delivery_ends(${tenantSql}, ${interfaceIdsSql}::uuid[], true)
+    SELECT e.* FROM interface_scoped_delivery_ends(${tenantSql}, ${interfaceIdsSql}::uuid[], true) e
+     WHERE NOT EXISTS (SELECT 1 FROM interface_instance_exclusions x
+       WHERE x.tenant_id = ${tenantSql} AND x.interface_id = e.interface_id AND x.interface_instance_id = e.instance_id
+         AND x.interface_leg_id IN (e.output_id, e.leg_id))
   ), bindings AS MATERIALIZED (
     SELECT b.id, b.interface_instance_id, b.interface_leg_id, b.source_instance_id, b.target_instance_id,
            count(*) OVER (PARTITION BY interface_instance_id, interface_leg_id) AS occurrences
@@ -58,7 +63,7 @@ export function interfaceInstanceCompaniesSql(tenantSql: string, interfaceIdsSql
       LEFT JOIN (SELECT app_instance_id, array_agg(company_id) AS ids FROM app_instance_companies
         WHERE tenant_id = ${tenantSql} GROUP BY app_instance_id) dc ON dc.app_instance_id = d.id
   ), candidates AS MATERIALIZED (
-    SELECT r.*, count(*) OVER (PARTITION BY pid, output_id, oid) AS needed
+    SELECT r.*, greatest(2, count(*) OVER (PARTITION BY pid, output_id, oid)) AS needed
       FROM resolved r
   ), votes AS (
     SELECT pid, output_id, oid, company, needed, count(*) = needed AS common,
@@ -82,9 +87,9 @@ export function interfaceInstanceCompaniesSql(tenantSql: string, interfaceIdsSql
       FROM candidates c LEFT JOIN scopes s ON s.pid = c.pid AND s.output_id IS NOT DISTINCT FROM c.output_id
         AND s.oid IS NOT DISTINCT FROM c.oid
   ), deliveries AS (
-    SELECT pid, iid, output_id, oid, restriction, limits, simple AND bool_and(implicit) AS simple, wanted, scope, possible, any_served, all_served,
-           bool_or(deployment IS NULL OR NOT confirmed) AS missing,
-           bool_and(deployment IS NOT NULL AND EXISTS (SELECT 1 FROM unnest(held) x
+    SELECT pid, iid, output_id, oid, restriction, limits, simple AND bool_and(implicit) AND count(*) >= 2 AS simple, wanted, scope, possible, any_served, all_served,
+           bool_or(deployment IS NULL OR NOT confirmed) OR count(*) < 2 AS missing,
+           count(*) >= 2 AND bool_and(deployment IS NOT NULL AND EXISTS (SELECT 1 FROM unnest(held) x
              WHERE x = ANY(wanted) AND (served = '{}' OR x = ANY(served)))) AS represented,
            bool_or(deployment IS NOT NULL AND held && wanted AND served <> '{}'
              AND NOT EXISTS (SELECT 1 FROM unnest(held) x WHERE x = ANY(wanted) AND x = ANY(served))) AS broken
@@ -106,7 +111,10 @@ export function interfaceInstanceCompaniesSql(tenantSql: string, interfaceIdsSql
          bool_or(broken) OR NOT (limits <@ array_agg(x.possible)) OR NOT (restriction <@ array_agg(x.scope)) AS out_of_rule,
          coalesce(array_agg(DISTINCT x.effective ORDER BY x.effective) FILTER (WHERE x.effective IS NOT NULL), '{}') AS effective_company_ids
     FROM coverage LEFT JOIN LATERAL ROWS FROM (unnest(possible), unnest(scope), unnest(effective)) x(possible, scope, effective) ON true
-   GROUP BY iid, pid, restriction, limits`;
+   GROUP BY iid, pid, restriction, limits
+   UNION ALL
+   SELECT ${tenantSql}::uuid, iid, pid, restriction, false, false, '{}'::uuid[]
+     FROM parents p WHERE NOT EXISTS (SELECT 1 FROM ends e WHERE e.instance_id = p.pid)`;
 }
 
 /** The same calculation for large reads, one table at a time. Joining all usages
@@ -116,6 +124,7 @@ export async function readInterfaceInstanceCompanies(
 ): Promise<Map<string, InterfaceInstanceCompanies>> {
   if (!interfaceIds.length) return new Map();
   const world = await readRuleWorld(mg, tenantId, interfaceIds);
+  const exclusions = new Map((await readExclusions(mg, tenantId, interfaceIds)).map(x => [x.instance_id, x.leg_ids]));
   const choices = new Map((await readBindingSources(mg, tenantId, interfaceIds))
     .map((c) => [sourceKey(c.output_binding_id, c.upstream_leg_id), c.upstream_binding_id]));
   const bindings = groupBy(world.bindings, (b) => b.interface_instance_id);
@@ -127,7 +136,9 @@ export async function readInterfaceInstanceCompanies(
     if (!rows.length && !options?.includeEmpty) continue;
     const cells = groupBy(rows, (b) => b.interface_leg_id);
     const limits = world.interfaces.get(parent.interface_id)!.restriction;
-    const ends = world.instanceEnds?.get(parent.id) ?? world.businessEnds!.get(parent.interface_id)!;
+    const excluded = exclusions.get(parent.id);
+    const ends = (world.instanceEnds?.get(parent.id) ?? world.businessEnds!.get(parent.interface_id)!)
+      .filter(e => !excluded?.includes(e.output_id) && !excluded?.includes(e.leg_id ?? ''));
     const restriction = parent.restriction;
     const scope = new Set<string>(), possible = new Set<string>();
     const deliveries: NonNullable<InterfaceInstanceCompanies['delivery_coverage']> = [];
@@ -141,8 +152,8 @@ export async function readInterfaceInstanceCompanies(
       const wanted = restriction.length ? restriction : automatic;
       const outputs = cells.get(output) ?? [null];
       for (const usage of outputs) {
-        let missing = !usage || !required[0].confirmed;
-        let simple = required[0].simple && cells.size === rows.length;
+        let missing = required.length < 2 || !usage || !required[0].confirmed;
+        let simple = required.length >= 2 && required[0].simple && cells.size === rows.length;
         const covered = required.map((e, index) => {
           const inputs = cells.get(e.leg_id ?? '') ?? [];
           const key = sourceKey(usage?.id ?? '', e.leg_id ?? '');
@@ -159,6 +170,7 @@ export async function readInterfaceInstanceCompanies(
           if (relevant.length && !served.length) broken = true;
           return served;
         });
+        if (required.length < 2) covered.push([]);
         const shared = common(covered);
         const intercompany = simple || (!!(limits.length || restriction.length) && covered.every((set) => set.length));
         const provisional = missing || (!intercompany && !shared.length);
@@ -168,9 +180,10 @@ export async function readInterfaceInstanceCompanies(
       }
     }
     out.set(parent.id, {
+      ...(excluded && { excluded_leg_ids: excluded }),
       restriction, effective_company_ids: sorted(deliveries.flatMap((d) => d.effective_company_ids)),
       provisional: deliveries.some((d) => d.provisional),
-      out_of_rule: broken || limits.some((id) => !possible.has(id)) || restriction.some((id) => !scope.has(id)),
+      out_of_rule: deliveries.length > 0 && (broken || limits.some((id) => !possible.has(id)) || restriction.some((id) => !scope.has(id))),
       ...(options?.includeEmpty ? { delivery_coverage: deliveries } : {}),
     });
   }

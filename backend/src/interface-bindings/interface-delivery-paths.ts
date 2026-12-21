@@ -26,7 +26,7 @@ export type DeliveryBranch = {
   continuity: Continuity;
 };
 
-export type OccurrencePaths = { deliveries: Delivery[]; choices: BindingSource[] };
+export type OccurrencePaths = { excluded_leg_ids?: string[]; deliveries: Delivery[]; choices: BindingSource[] };
 
 export const sourceKey = (output: string, leg: string) => output + ':' + leg;
 

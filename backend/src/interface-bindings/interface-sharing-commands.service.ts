@@ -1,5 +1,6 @@
 import type { InterfaceImpactAccess } from '../interfaces/interface-usage-impact';
 import { canUseTreatments, readTreatments, requireNetworkAccess, treatmentAccess, treatmentChanged, treatmentScope, type Treatment } from './interface-treatment-reuse';
+import { instanceRoutes } from './interface-instance-scope';
 import { describeDeliveries, scopedProofs } from '../interfaces/interface-deliveries';
 import type { OccurrencePaths } from './interface-delivery-paths';
 import { runnerBlocker, runnerWouldLoseEndpoint, treatmentFields, treatmentOutput } from '../interfaces/interface-treatment';
@@ -833,7 +834,8 @@ export class InterfaceSharingCommandsService {
             const choices = details.choices.filter(r => r.interface_instance_id === instance.id);
             const { deliveries } = describeDeliveries(owner, legs, details.declarations.filter(r => r.interface_id === owner.id),
               details.steps.filter(r => r.interface_id === owner.id), steps, choices, scopedProofs(details.proofs, owner.id, instance.environment, steps));
-            occurrences = { deliveries, choices };
+            const excluded = details.exclusions.find(x => x.instance_id === instance.id)?.leg_ids ?? [];
+            occurrences = { deliveries: instanceRoutes(deliveries, excluded), choices, excluded_leg_ids: excluded };
             plan.blockers.push(...definitionCellBlockers(owner, legs, [...moved.values()].map(pathOf)));
           }
           plan.blockers.push(...pathBlockers(owner, was, next, occurrences));

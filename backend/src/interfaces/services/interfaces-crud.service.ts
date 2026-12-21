@@ -181,7 +181,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
     const includeRelations = include.has('relations');
     const where = { tenant_id: entity.tenant_id, interface_id: interfaceDbId };
     if (include.has('instances') || include.has('environment_coverage')) {
-      await assertSingleOccurrences(mg, entity.tenant_id, [interfaceDbId]);
+      await assertSingleOccurrences(mg, entity.tenant_id, [interfaceDbId], !!opts?.usageReader);
     }
     const usage = opts?.usageReader && (include.has('instances') || include.has('environment_coverage'))
       ? await readInterfaceUsage(mg, entity.tenant_id, [interfaceDbId]) : undefined;
@@ -214,8 +214,8 @@ export class InterfacesCrudService extends InterfacesBaseService {
       if (include.has('environment_coverage')) {
         data.environment_coverage = {
           total_legs: legs.length, environments,
-          instances: paths.map(({ id, environment, covered_legs, total_legs, continuity }) => ({
-            interface_instance_id: id, environment, covered_legs, total_legs, continuity,
+          instances: paths.map(({ id, environment, covered_legs, total_legs, continuity, excluded_leg_ids }) => ({
+            interface_instance_id: id, environment, covered_legs, total_legs, continuity, ...(excluded_leg_ids && { excluded_leg_ids }),
           })),
         };
       }

@@ -227,6 +227,8 @@ El diagrama sigue el de **Flujo**. Cada extremo indica el despliegue real y el e
 
 Seleccione una instancia para aislar sus rutas. **Todas las instancias** recupera el diagrama completo. Un enlace desde el [mapa de interfaces](interface-map.md) selecciona la instancia correspondiente. Arriba figura el entorno al que pertenece la instancia. Una instancia de QA puede, por ejemplo, leer un despliegue de producción.
 
+**Pendiente** indica que la instancia aún necesita la transferencia. **Fuera del alcance** indica que la transferencia no corresponde a esta instancia. Por ejemplo, dos centros pueden usar los mismos expedientes de empleados y solo uno enviarlos a Formación. La transferencia excluida no interviene en el cálculo del estado ni de las empresas atendidas.
+
 #### Añadir o modificar una instancia { #environments }
 
 Con el permiso `applications:member`, elija **Añadir una instancia**. Compruebe el entorno, el estado inicial de los tramos y los despliegues. Si solo hay un despliegue compatible en ese entorno, aparece preseleccionado. Elija expresamente los despliegues de otros entornos. Abra **Nombre y excepciones** para indicar el nombre, limitar la instancia a determinadas empresas o precisar otro trabajo o estado para un tramo. Puede completar más tarde los tramos pendientes.

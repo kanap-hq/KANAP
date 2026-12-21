@@ -9,7 +9,7 @@ import { applyChange, previewChange } from '../interface-flow/flow';
 import { deploymentText, gapKeys, instanceLabel } from './labels';
 import { binding, form, ownerKey, ui } from './model';
 import { TreatmentDetails } from './TreatmentFields';
-import type { DiagramData, Edit, SourceChoice, Treatment } from './types';
+import type { DiagramData, Edit, ScopeChange, SourceChoice, Treatment } from './types';
 
 type Effect = {
   gaps?:
@@ -17,6 +17,7 @@ type Effect = {
     | Array<{ interface_instance_id: string; gaps: EnvironmentGap[] }>;
   fingerprint: string;
   requires_confirmation: boolean;
+  scope?: ScopeChange[];
   blockers: Array<{ code: string }>;
   treatments?: Treatment[];
   removed_treatments?: Treatment[];
@@ -26,7 +27,11 @@ type Effect = {
   links_to_check?: unknown[];
   mapping_rules?: { applicable: { title: string }[]; inapplicable: { title: string }[] };
 };
-type Pending = { command: { operation: string; change: Edit; sources: SourceChoice[] }; effect: Effect; connection?: string };
+type Pending = {
+  command: { operation: string; change: Edit; sources: SourceChoice[]; scope?: ScopeChange[] };
+  effect: Effect;
+  connection?: string;
+};
 const names: Record<string, string> = {
   source_endpoint: binding + 'sourceEndpoint',
   target_endpoint: binding + 'targetEndpoint',
@@ -54,12 +59,18 @@ export function useTreatmentChange(
   const [error, setError] = React.useState('');
   const [saving, setSaving] = React.useState(false);
   const locked = React.useRef(false);
-  const submit = async (change: Edit, sources: SourceChoice[] = [], connection?: string, confirmed?: Effect) => {
+  const submit = async (
+    change: Edit,
+    sources: SourceChoice[] = [],
+    connection?: string,
+    scope?: ScopeChange[],
+    confirmed?: Effect,
+  ) => {
     if (locked.current) return;
     locked.current = true;
     setSaving(true);
     setError('');
-    const command = { operation: 'edit_instance', change, sources };
+    const command = { operation: 'edit_instance', change, sources, ...(scope && { scope }) };
     try {
       const effect = confirmed ?? (await previewChange<Effect>(command));
       const blocker = effect.blockers[0];
@@ -74,6 +85,7 @@ export function useTreatmentChange(
       // Choosing a known result explicitly confirms a new use. Ask again only
       // if the server found other effects or the result has changed meanwhile.
       const reviewed =
+        !effect.scope?.length &&
         change.operation === 'create_instance' &&
         effect.reuses?.length &&
         !Array.isArray(effect.gaps) &&
@@ -139,7 +151,10 @@ export function useTreatmentChange(
       open
       title={title}
       onClose={reset}
-      onSave={() => pending && submit(pending.command.change, pending.command.sources, pending.connection, pending.effect)}
+      onSave={() =>
+        pending &&
+        submit(pending.command.change, pending.command.sources, pending.connection, pending.command.scope, pending.effect)
+      }
       showSave={!!effect}
       saveLabel={t(remove ? 'common:buttons.remove' : 'common:buttons.save')}
       saveVariant={remove ? 'action-danger' : 'action-primary'}
@@ -156,6 +171,18 @@ export function useTreatmentChange(
             })}
           </Box>
         )}
+        {effect?.scope?.length && op === 'create_instance' && (
+          <Box>{[environmentLabel(t, String(command?.environment)), command?.name].filter(Boolean).join(' · ')}</Box>
+        )}
+        {effect?.scope?.map(({ leg_id, excluded }) => {
+          const leg = data.legs.find((l) => l.id === leg_id);
+          const app = leg?.leg_type === 'extract' ? leg.source_name : leg?.target_name;
+          return (
+            <Box key={leg_id}>
+              {[leg?.flow_label, app, t(form + (excluded ? 'outOfScope' : 'later'))].filter(Boolean).join(' · ')}
+            </Box>
+          );
+        })}
         {error && <Box role="alert">{error}</Box>}
         {effect?.differences
           ?.filter((d, i, a) => a.findIndex((v) => v.field === d.field) === i)

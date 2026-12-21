@@ -171,7 +171,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
           !p.usages.some((u) => u.interface_leg_id === l.id) &&
           (l.leg_type !== 'transform' || p.deliveries?.some((d) => d.step_leg_ids.includes(l.id))),
       )
-      .map((leg) => ({ p, leg })),
+      .map((leg) => ({ p, leg, excluded: p.excluded_leg_ids?.includes(leg.id) })),
   );
   const served = active?.effective_companies.map((c) => c.name).join(', ');
   const coverage =
@@ -227,17 +227,25 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
       {!!(inputs.length || outputs.length) && <InterfaceDiagram inputs={inputs} outputs={outputs} />}
       {!!(missing.length || groups.other.length) && (
         <Stack direction="row" flexWrap="wrap" gap={1}>
-          {missing.map(({ p, leg }) => (
-            <Button variant="action" key={p.id + leg.id} disabled={!canManage} onClick={() => gestures.openCell(p, leg, null)}>
-              {[
-                !active && title(p),
-                leg.flow_label || legTypeLabel(t, leg.leg_type),
-                t(form + (leg.target.length && leg.source.length ? 'later' : 'noDeployment')),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </Button>
-          ))}
+          {missing.map(({ p, leg, excluded }) => {
+            const state = excluded ? 'outOfScope' : leg.target.length && leg.source.length ? 'later' : 'noDeployment';
+            const app = leg.leg_type === 'extract' ? leg.source_name : leg.target_name;
+            const name = leg.flow_label || legTypeLabel(t, leg.leg_type);
+            const label = [!active && title(p), name, data.deliveries.length > 1 && app !== name && app, t(form + state)]
+              .filter(Boolean)
+              .join(' · ');
+            return !canManage || (excluded && !data.complex_edits) ? (
+              <Box key={p.id + leg.id} sx={{ color: 'kanap.text.secondary' }}>
+                {label}
+              </Box>
+            ) : (
+              <TextTooltip asChild key={p.id + leg.id} title={excluded ? t(form + 'restore') : ''}>
+                <Button variant="action" onClick={() => gestures.openCell(p, leg, null)}>
+                  {label}
+                </Button>
+              </TextTooltip>
+            );
+          })}
           {groups.other.map((u) => (
             <Button variant="action" key={u.id} onClick={() => open([u])}>
               {usageText(t, u)}

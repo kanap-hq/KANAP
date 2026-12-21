@@ -243,6 +243,19 @@ async function testTwoSites(h: Harness, runner: QueryRunner, mixed: { tenantId: 
     assert.deepEqual(withheldFields(withheld), ['companies', 'companies_out_of_rule', 'deployments.companies', 'interface_instances.companies',
       'restricted_companies']);
 
+    // A missing output is only excluded in North. The assistant and MCP share this reader.
+    await runner.query('DELETE FROM interface_bindings WHERE tenant_id = $1 AND id = ANY($2::uuid[])',
+      [w.tenantId, [w.labNorth.load, w.labSouth.load]]);
+    await runner.query(`INSERT INTO interface_instance_exclusions
+      (tenant_id, interface_id, interface_instance_id, interface_leg_id) VALUES ($1,$2,$3,$4)`,
+    [w.tenantId, w.labRoute.id, w.labNorth.id, w.labRoute.load]);
+    const scoped = (await detail(h, blind, 'INT-12')).data.interface_instances;
+    assert.equal(scoped[0].out_of_scope[0].destination, 'Laboratory');
+    assert.equal(scoped[1].out_of_scope, undefined);
+    assert.equal(scoped[0].total_legs + 1, scoped[1].total_legs);
+    assert.equal(scoped[0].companies, null);
+    assert.ok(!UUID.test(JSON.stringify(scoped)));
+
     // Each tenant reads its own interfaces.
     await assert.rejects(() => detail(h, sites, 'INT-31'), (error: any) => error?.getStatus?.() === 404);
   }

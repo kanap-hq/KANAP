@@ -166,8 +166,11 @@ export function checkInterfacePath(input: InterfacePathInput): InterfacePathChec
   }
   if (input.occurrences) {
     const paths = deliveryPaths(input.occurrences, cells, refusals, signals);
-    const empty = [...legs.values()].filter((leg) => !cells.has(leg.id)
-      && (leg.leg_type !== 'transform' || paths.continuity !== 'continuous')).map((leg) => leg.id);
+    const excluded = input.occurrences.excluded_leg_ids ?? [];
+    const steps = new Set(input.occurrences.deliveries.flatMap(d => d.step_leg_ids));
+    const empty = [...legs.values()].filter(leg => !cells.has(leg.id) && !excluded.includes(leg.id)
+      && (leg.leg_type !== 'transform' || (paths.continuity !== 'continuous' && (!excluded.length || steps.has(leg.id)))))
+      .map(leg => leg.id);
     if (empty.length) signals.push({ code: 'INTERFACE_PATH_INCOMPLETE', interface_leg_ids: empty });
     return { bindings: input.bindings.map((b) => bindingEnvironments(input.environment, b)), refusals, signals, paths };
   }

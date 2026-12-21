@@ -1128,6 +1128,7 @@
       "company_ids": "company",
       "created_at": null,
       "environment": null,
+      "excluded_leg_ids": null,
       "id": null,
       "interface_id": "interface",
       "lifecycle": null,
@@ -5587,6 +5588,9 @@
           "test"
         ]
       },
+      "excluded_leg_ids": {
+        "kind": "payload"
+      },
       "id": {
         "kind": "id"
       },
@@ -10006,6 +10010,7 @@
     "interface_delivery_steps",
     "interface_dependencies",
     "interface_instance_companies",
+    "interface_instance_exclusions",
     "interface_instances",
     "interface_key_identifiers",
     "interface_leg_contributions",

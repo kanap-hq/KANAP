@@ -1,8 +1,8 @@
 import { ConflictException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 
-/** The public cell key cannot express a repeated usage or an upstream choice. */
-export async function assertSingleOccurrences(mg: EntityManager, tenantId: string, ids: readonly string[]) {
+/** The public cell key cannot express repeated usage or upstream choices. Only detailed reads preserve local scope. */
+export async function assertSingleOccurrences(mg: EntityManager, tenantId: string, ids: readonly string[], readScope = false) {
   if (!ids.length) return;
   const [unsupported] = await mg.query(`
     SELECT 1 FROM interface_bindings
@@ -10,7 +10,9 @@ export async function assertSingleOccurrences(mg: EntityManager, tenantId: strin
      GROUP BY interface_instance_id, interface_leg_id HAVING count(*) > 1
     UNION ALL SELECT 1 FROM interface_binding_sources
      WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])
-    LIMIT 1`, [tenantId, ids]);
+    UNION ALL SELECT 1 FROM interface_instance_exclusions
+     WHERE NOT $3::boolean AND tenant_id = $1 AND interface_id = ANY($2::uuid[])
+    LIMIT 1`, [tenantId, ids, readScope]);
   if (unsupported) throw new ConflictException({ code: 'edit_conflict', message: 'This operation cannot preserve the interface usages.' });
 }
 

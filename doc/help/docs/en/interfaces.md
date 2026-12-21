@@ -227,6 +227,8 @@ The diagram follows **Flow**. Each end shows the actual deployment and the statu
 
 Choose an instance to isolate its paths. **All instances** restores the whole diagram. A link from the [Interface Map](interface-map.md) selects the corresponding instance. The environment at the top is where the instance belongs. For example, a QA instance can read a production deployment.
 
+**To complete** means the instance still needs this transfer. **Out of scope** means it does not apply to this instance. For example, two sites can use the same employee data while only one sends it to Training. The excluded transfer contributes no status or company coverage.
+
 #### Add or change an instance { #environments }
 
 With `applications:member`, choose **Add an instance**. Check the environment, initial leg status and deployments. A unique compatible deployment in that environment is preselected. Choose deployments in other environments explicitly. Open **Name and exceptions** for a name, a company restriction or a different job or status on one leg. You can complete a missing leg later.

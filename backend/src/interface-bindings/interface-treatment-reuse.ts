@@ -9,6 +9,7 @@ import { moduleRightRequired } from '../auth/module-right-required';
 import { hasLevel } from '../common/relations/relations-access';
 import { readCrossReadAccess } from '../interface-connection-links/connection-link-usages';
 import { groupBy, readDeliveryRoutes } from '../interfaces/interface-deliveries';
+import { readExclusions } from './interface-instance-scope';
 import { readMappingRuleScopes } from '../interfaces/interface-mapping-scope';
 import { treatmentFields, treatmentOutput } from '../interfaces/interface-treatment';
 import { type EffectiveLeg, effectiveBindingValue, effectiveLegValue, sharedConfigJoin, sharedLegJoin } from '../interfaces/interface-usage-read';
@@ -123,6 +124,7 @@ export async function treatmentScope(mg: EntityManager, tenant: string, ids: str
     proofs: routes.proofs,
     declarations: routes.declarations.sort((a, b) => a.output_leg_id.localeCompare(b.output_leg_id) || a.input_leg_id.localeCompare(b.input_leg_id)),
     steps: routes.steps.sort((a, b) => a.output_leg_id.localeCompare(b.output_leg_id) || a.position - b.position),
+    exclusions: await readExclusions(mg, tenant, ids),
     choices: await readBindingSources(mg, tenant, ids),
     rules: await readMappingRuleScopes(mg, tenant, ids),
     // Keep PostgreSQL precision. A Date alone can miss two edits in the same millisecond.

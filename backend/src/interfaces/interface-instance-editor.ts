@@ -67,6 +67,7 @@ export async function readInstanceEditor(mg: EntityManager, actor: InterfaceImpa
       && l.source.includes(o.source_instance_id) && l.target.includes(o.target_instance_id))));
   const instances = graph.instances.map(p => ({
     id: p.id, name: p.name, environment: p.environment, auto_name: p.auto_name, flow_number: p.flow_number,
+    excluded_leg_ids: p.excluded_leg_ids ?? [],
     lifecycle: p.computed_lifecycle, branches: p.branches, deliveries: p.deliveries, continuity: p.continuity,
     restriction: companies ? p.restriction : [], effective_companies: companyList(p.effective_company_ids),
     provisional: companies && p.provisional, out_of_rule: companies && p.out_of_rule,

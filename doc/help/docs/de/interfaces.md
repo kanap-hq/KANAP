@@ -231,6 +231,8 @@ Die Darstellung folgt dem **Fluss**. Jedes Ende zeigt die tatsächliche Bereitst
 
 Wählen Sie eine Instanz, um ihre Wege einzeln zu sehen. **Alle Instanzen** zeigt wieder das ganze Diagramm. Ein Link aus der [Schnittstellenkarte](interface-map.md) wählt die zugehörige Instanz aus. Oben sehen Sie die Umgebung, der die Instanz zugeordnet ist. Eine QA-Instanz kann beispielsweise Daten aus der Produktion lesen.
 
+**Zu ergänzen** bedeutet, dass die Übertragung für diese Instanz noch fehlt. **Außerhalb des Umfangs** bedeutet, dass sie für diese Instanz entfällt. Beispielsweise können zwei Standorte dieselben Personaldaten nutzen und nur einer gibt sie an die Schulungsanwendung weiter. Die ausgeschlossene Übertragung hat keinen Einfluss auf den Status oder die abgedeckten Unternehmen.
+
 #### Instanz hinzufügen oder ändern { #environments }
 
 Mit `applications:member` wählen Sie **Instanz hinzufügen**. Prüfen Sie die Umgebung, den Anfangsstatus der Abschnitte und die Bereitstellungen. Gibt es in dieser Umgebung genau eine passende Bereitstellung, ist sie vorausgewählt. Bereitstellungen anderer Umgebungen wählen Sie ausdrücklich aus. Unter **Name und Ausnahmen** können Sie die Instanz benennen, auf Unternehmen beschränken oder einen anderen Job oder Status für einen Abschnitt angeben. Fehlende Abschnitte können Sie später ergänzen.

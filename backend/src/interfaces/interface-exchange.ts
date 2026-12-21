@@ -1,3 +1,4 @@
+import { instanceRoutes } from '../interface-bindings/interface-instance-scope';
 import { mappingFields, type FieldReference } from './interface-mapping-fields';
 import { normalizeBindingLifecycle } from '../interface-bindings/interface-bindings.service';
 import type { InterfaceInstanceCompanies } from '../interface-bindings/interface-instance-companies';
@@ -103,7 +104,7 @@ function pathFacts(intf: ExchangeHeader, legs: LocalLeg[], environment: string, 
   occurrences: OccurrencePaths, singlePath: boolean) {
   const input = { intf, environment, legs, bindings: usages.map(pathBinding) };
   const { paths, signals, refusals } = checkInterfacePath({ ...input, occurrences });
-  const legacy = isSinglePath(singlePath, usages, occurrences.choices);
+  const legacy = !occurrences.excluded_leg_ids?.length && isSinglePath(singlePath, usages, occurrences.choices);
   return {
     branches: paths!.branches, continuity: legacy ? continuity(usages) : paths!.continuity,
     signals, refusals, legacy_signals: legacy ? checkInterfacePath(input).signals : null,
@@ -184,9 +185,11 @@ export function assembleInterfaceExchanges(rows: ExchangeRows) {
       byParent.delete(parent.id);
       const byLeg = groupBy(own, (u) => u.interface_leg_id);
       const scoped = routes(scopedProofs(evidence, intf.id, parent.environment, own));
-      const facts = pathFacts(intf, local, parent.environment, own,
-        { deliveries: scoped.deliveries, choices: choices.get(parent.id) ?? [] }, singlePath);
       const scope = rows.companies.get(parent.id);
+      const excluded = scope?.excluded_leg_ids ?? [];
+      const deliveries = instanceRoutes(scoped.deliveries, excluded);
+      const facts = pathFacts(intf, local, parent.environment, own,
+        { deliveries, choices: choices.get(parent.id) ?? [], excluded_leg_ids: excluded }, singlePath);
       if (!scope) anomalies.push({ code: 'missing_coverage', id: parent.id });
       const used = new Set(own.flatMap((u) => [u.source_environment, u.target_environment]));
       const applicable = mappingRulesApplying(mapping.rules, {
@@ -196,7 +199,8 @@ export function assembleInterfaceExchanges(rows: ExchangeRows) {
       return {
         ...parent, ...titles.get(parent.id), ...facts, ...scope,
         legacy_lifecycle: lifecycle, computed_lifecycle: computed, lifecycle_differs: lifecycle !== computed,
-        contributions: scoped.contributions, deliveries: scoped.deliveries,
+        contributions: scoped.contributions.filter(c => !excluded.includes(c.output_leg_id)
+          && !excluded.includes(c.input_leg_id ?? '')), deliveries,
         usages: own, usages_by_leg: byLeg, mapping_rule_ids: applicable.map((rule) => rule.id),
         used_environments: ENVIRONMENTS.filter((env) => used.has(env)),
         cross_environment: anyTrue(own.map((u) => u.cross_environment)),

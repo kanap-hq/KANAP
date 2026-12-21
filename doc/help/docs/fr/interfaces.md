@@ -229,6 +229,8 @@ Le dessin reprend celui de **Flux**. Chaque extrémité indique le déploiement 
 
 Sélectionnez une instance pour isoler ses trajets. **Toutes les instances** rétablit le dessin complet. Un lien depuis la [carte des interfaces](interface-map.md) sélectionne l’instance correspondante. L’environnement affiché en haut est celui du rattachement. Une instance de QA peut par exemple lire un déploiement de production.
 
+**À compléter** indique que le transfert reste attendu. **Hors périmètre** indique qu’il ne concerne pas cette instance. Par exemple, deux sites peuvent utiliser les mêmes dossiers salariés et un seul les transmettre à Formation. Le transfert exclu ne compte ni dans le statut ni dans les sociétés desservies.
+
 #### Ajouter ou modifier une instance { #environments }
 
 Avec le droit `applications:member`, choisissez **Ajouter une instance**. Vérifiez le rattachement, le statut initial des tronçons et les déploiements. Lorsqu’un seul déploiement est compatible dans cet environnement, il est présélectionné. Choisissez explicitement les déploiements des autres environnements. Ouvrez **Nom et exceptions** pour nommer l’instance, la limiter à certaines sociétés ou préciser un autre job ou statut pour un tronçon. Vous pouvez compléter un tronçon manquant plus tard.

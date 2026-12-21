@@ -111,14 +111,14 @@ export class InterfaceChangesService {
     if (command.operation === 'edit_instance') {
       const parsed = instanceEdit.safeParse(command);
       if (!parsed.success || fingerprint === '') throw invalid('command');
-      const { change, sources } = parsed.data;
+      const { change, sources, scope } = parsed.data;
       const options = { ...opts, treatments: true, fingerprint };
       if (typeof change.operation === 'string' && Object.hasOwn(FAMILIES, change.operation)
           && FAMILIES[change.operation as Operation] === 'sharing') {
-        if (sources.length) throw invalid('sources');
+        if (sources.length || scope) throw invalid('sources');
         return fingerprint === undefined ? this.sharing.preview(change, actor, options) : this.sharing.apply(change, actor, options);
       }
-      const occurrence = { ...options, occurrences: { sources } };
+      const occurrence = { ...options, occurrences: { sources, scope } };
       return fingerprint === undefined ? this.instances.preview(change, actor, occurrence)
         : this.instances.apply(change, actor, occurrence).then(instanceResponse);
     }

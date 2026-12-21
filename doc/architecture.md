@@ -729,6 +729,18 @@ The assistant and MCP return the derived status as `computed_lifecycle`
 alongside the historical value. In the isolated editor, `edit_instance`
 delegates to the instance and sharing services for previews and writes.
 
+An absent binding can mean either an expected transfer or a destination
+outside this instance. Company restrictions cannot express that distinction.
+An upstream selection requires an existing output binding. Migration
+`1856680000000` adds `interface_instance_exclusions` with composite keys to
+the instance and local leg of the same interface and tenant. It starts empty.
+A direct transfer uses one choice for both ends. Only unbound inputs and
+outputs can be excluded. Restoration leaves the transfer to complete.
+The instance command locks the parents, verifies the final usage set and
+records the change on the instance with its other edits. Exclusions have
+no status, deployment or company coverage. The functional flow stays intact.
+Kad and MCP list excluded legs by name in `out_of_scope`.
+
 The Flow and Data mapping tabs read the same functional graph through
 `GET /interfaces/:id/flow`. An output keeps its identity when switching
 routes. In the isolated editor, a direct transfer moved behind a relay can
