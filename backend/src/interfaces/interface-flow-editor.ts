@@ -245,6 +245,16 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
     if (added.length) await mg.query(`INSERT INTO interface_leg_contributions(tenant_id, interface_id, input_leg_id, output_leg_id)
       SELECT $1,$2,$3,unnest($4::uuid[])`, [tenant, id, legId, added]);
   }
+  // An output that leaves its historical pairs keeps the steps it showed. The transformation of the
+  // old template that nothing names, binds or chooses was never one of them: it goes with those pairs.
+  const inherited = graph.deliveries.filter(d => d.historical);
+  if (inherited.length) await mg.query(`DELETE FROM interface_delivery_steps s
+    WHERE s.tenant_id = $1 AND s.interface_id = $2 AND s.output_leg_id = ANY($3::uuid[]) AND NOT (s.step_leg_id = ANY($4::uuid[]))
+      AND NOT EXISTS (SELECT 1 FROM interface_leg_contributions c WHERE c.tenant_id = s.tenant_id
+        AND c.interface_id = s.interface_id AND c.output_leg_id = s.output_leg_id AND c.historical)
+      AND NOT EXISTS (SELECT 1 FROM interface_binding_sources b WHERE b.tenant_id = s.tenant_id
+        AND b.interface_id = s.interface_id AND b.upstream_leg_id = s.step_leg_id)`,
+  [tenant, id, inherited.map(d => d.output_leg_id), inherited.flatMap(d => d.step_leg_ids)]);
   if (edit.output_id) await mg.query(`INSERT INTO interface_delivery_steps(tenant_id, interface_id, output_leg_id, step_leg_id, position)
     SELECT $1,$2,$3,$4,coalesce(max(position),-1)+1 FROM interface_delivery_steps
       WHERE tenant_id=$1 AND interface_id=$2 AND output_leg_id=$3`, [tenant, id, edit.output_id, legId]);
