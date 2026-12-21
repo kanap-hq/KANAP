@@ -155,7 +155,8 @@ describe('InterfaceInstancesTab', () => {
       gaps: { created: [{ binding_id: id(24), change: 'created', before: null, after: { ...usage(24, 2, 0, 'qa', ['prod', 'prod']), interface_leg_id: LEGS[0].id } }], changed: [], removed: [] },
       mapping_rules: { applicable: [{ title: 'Orders to QA' }], inapplicable: [{ title: 'Orders to Prod' }] },
     } }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'QA' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Change the environment' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Change the environment of the instance Prod · Sud' })).getByRole('button', { name: 'QA' }));
     expect(change.requestPreview).toHaveBeenCalledWith(command);
     const dialog = await screen.findByRole('dialog', { name: 'Change the environment of the instance Prod · Sud' });
     expect(dialog).toHaveTextContent('The situation changed. Check this preview before confirming.');

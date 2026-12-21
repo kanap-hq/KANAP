@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Button, Divider, IconButton, ListSubheader, Menu, MenuItem, Typography } from '@mui/material';
+import { Box, Button, Divider, IconButton, Menu, MenuItem, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 import { useQueryClient } from '@tanstack/react-query';
@@ -11,6 +11,7 @@ import { useNotify } from '../../../../components/notify/NotifyProvider';
 import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { APPLICATION_ENVIRONMENTS, environmentLabel } from '../../../../utils/applicationEnvironments';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
+import { drawerMenuItemSx } from '../../../../theme/formSx';
 import { getRoleLabel } from '../../../../utils/interfaceBindingLabels';
 import AddInstanceDialog from './AddInstanceDialog';
 import TreatmentDialog from './TreatmentDialog';
@@ -20,6 +21,7 @@ import BindingDialog from './BindingDialog';
 import CompanyInstanceDialog from './CompanyInstanceDialog';
 import { LEG_CHOICES_KEY } from './DeploymentPairFields';
 import InstanceEditDialog from './InstanceEditDialog';
+import PickDialog from './PickDialog';
 import { useSharedConfigGestures } from './SharedConfigGestures';
 import { INTERFACE_LINKS_KEY } from './UsageLinks';
 import type { InterfaceLegRow } from './types';
@@ -63,6 +65,7 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
   const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
   const [menuInstance, setMenuInstance] = React.useState<InterfaceInstanceRow | null>(null);
   const [editing, setEditing] = React.useState<InterfaceInstanceRow | null>(null);
+  const [picking, setPicking] = React.useState<{ instance: InterfaceInstanceRow; what: 'leg' | 'environment' } | null>(null);
   const [cellAnchor, setCellAnchor] = React.useState<HTMLElement | null>(null);
   const [menuCell, setMenuCell] = React.useState<Cell | null>(null);
   const [cell, setCell] = React.useState<Cell | null>(null);
@@ -220,10 +223,10 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
     : undefined;
 
   const renderActions = (row: InterfaceInstanceRow) => (
-    <IconButton size="small" sx={iconSx} aria-label={t(`${base}.actions`, { name: instanceLabel(t, row, instances) })}
+    <Button variant="action" sx={{ minWidth: 0, px: 0.75 }} aria-label={t(`${base}.actions`, { name: instanceLabel(t, row, instances) })}
       onClick={(event) => { setAnchor(event.currentTarget); setMenuInstance(row); }}>
       <MoreHorizIcon sx={{ fontSize: 16 }} />
-    </IconButton>
+    </Button>
   );
   const renderCellAction = (row: InterfaceInstanceRow, leg: InterfaceLegRow, usage: InstanceUsage | null) => (usage ? (
     <IconButton size="small" sx={iconSx} aria-label={t(`${base}.actions`, { name: cellName(row, leg) })}
@@ -246,6 +249,9 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
     setNetwork(links);
     setCell({ instance, leg, usage });
   };
+  // A leg takes several bindings in one instance with the editor; a single one without it.
+  const addableLegs = (row: InterfaceInstanceRow) => ordered.filter((leg) => !row.excluded_leg_ids?.includes(leg.id)
+    && (complex || !row.usages.some((usage) => usage.interface_leg_id === leg.id)));
   const tabAction = ordered.length > 0 && <Button variant="action-primary" startIcon={<AddIcon />} onClick={() => setAdding(true)}>{t(`${base}.add`)}</Button>;
   const shownCell = menuCell?.usage;
 
@@ -262,11 +268,11 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
   const cellMenu = (
     <Menu anchorEl={cellAnchor} open={!!cellAnchor} onClose={() => setCellAnchor(null)}
       anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
-      <MenuItem onClick={() => { setNetwork(false); setCell(menuCell); setCellAnchor(null); }}>
+      <MenuItem sx={drawerMenuItemSx} onClick={() => { setNetwork(false); setCell(menuCell); setCellAnchor(null); }}>
         {t(shownCell?.shared_config_id || !canManage ? 'common:buttons.view' : 'common:buttons.edit')}
       </MenuItem>
       {canManage && shownCell && !shownCell.shared_config_id && (
-        <MenuItem onClick={() => { setCellAnchor(null); preview({ operation: 'delete_binding', interface_binding_id: shownCell.id }); }}>
+        <MenuItem sx={drawerMenuItemSx} onClick={() => { setCellAnchor(null); preview({ operation: 'delete_binding', interface_binding_id: shownCell.id }); }}>
           {t('common:buttons.remove')}
         </MenuItem>
       )}
@@ -286,26 +292,29 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
     <>
       <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
-        <MenuItem onClick={() => { setEditing(menuInstance); setAnchor(null); }}>{t('common:buttons.edit')}</MenuItem>
-        {menuInstance && ordered.filter((leg) => !menuInstance.excluded_leg_ids?.includes(leg.id)
-          && (complex || !menuInstance.usages.some((row) => row.interface_leg_id === leg.id))).map((leg) => (
-          <MenuItem key={leg.id} onClick={() => { openCell(menuInstance, leg, null); setAnchor(null); }}>
-            {t(`${base}.path.addBinding`, { name: [legTypeLabel(t, leg.leg_type), stepLabel(leg)].filter(Boolean).join(' · ') })}
-          </MenuItem>
-        ))}
-        {!complex && menuInstance && menuInstance.usages.length > 0 && companies.some((company) => !menuInstance.restriction.includes(company.id)) && (
-          <MenuItem onClick={() => { setForCompany(menuInstance); setAnchor(null); }}>{t(`${base}.forCompany.action`)}</MenuItem>
+        <MenuItem sx={drawerMenuItemSx} onClick={() => { setEditing(menuInstance); setAnchor(null); }}>{t('common:buttons.edit')}</MenuItem>
+        {menuInstance && addableLegs(menuInstance).length > 0 && (
+          <MenuItem sx={drawerMenuItemSx} onClick={() => { setPicking({ instance: menuInstance, what: 'leg' }); setAnchor(null); }}>{t(`${base}.addBindingAction`)}</MenuItem>
         )}
+        {!complex && menuInstance && menuInstance.usages.length > 0 && companies.some((company) => !menuInstance.restriction.includes(company.id)) && (
+          <MenuItem sx={drawerMenuItemSx} onClick={() => { setForCompany(menuInstance); setAnchor(null); }}>{t(`${base}.forCompany.action`)}</MenuItem>
+        )}
+        <MenuItem sx={drawerMenuItemSx} onClick={() => { if (menuInstance) setPicking({ instance: menuInstance, what: 'environment' }); setAnchor(null); }}>{t(`${base}.changeEnvironment`)}</MenuItem>
         <Divider />
-        <ListSubheader sx={{ lineHeight: '28px' }}>{t(`${base}.moveTo`)}</ListSubheader>
-        {menuInstance && APPLICATION_ENVIRONMENTS.filter((env) => env.value !== menuInstance.environment).map((env) => (
-          <MenuItem key={env.value} onClick={() => preview({ operation: 'reclassify_instance', interface_instance_id: menuInstance.id, environment: env.value })}>
-            {t(env.labelKey)}
-          </MenuItem>
-        ))}
-        <Divider />
-        <MenuItem onClick={() => menuInstance && preview({ operation: 'delete_instance', interface_instance_id: menuInstance.id })}>{t('common:buttons.delete')}</MenuItem>
+        <MenuItem sx={drawerMenuItemSx} onClick={() => menuInstance && preview({ operation: 'delete_instance', interface_instance_id: menuInstance.id })}>{t('common:buttons.delete')}</MenuItem>
       </Menu>
+      {picking?.what === 'leg' && (
+        <PickDialog title={t(`${base}.addBindingAction`)} subtitle={instanceLabel(t, picking.instance, instances)}
+          items={addableLegs(picking.instance).map((leg) => ({ key: leg.id, label: [legTypeLabel(t, leg.leg_type), stepLabel(leg)].filter(Boolean).join(' · ') }))}
+          onPick={(id) => { const leg = legs.get(id); setPicking(null); if (leg) openCell(picking.instance, leg, null); }}
+          onClose={() => setPicking(null)} />
+      )}
+      {picking?.what === 'environment' && (
+        <PickDialog title={t(`${base}.moveTitle`, { name: instanceLabel(t, picking.instance, instances) })}
+          items={APPLICATION_ENVIRONMENTS.filter((env) => env.value !== picking.instance.environment).map((env) => ({ key: env.value, label: t(env.labelKey) }))}
+          onPick={(environment) => { const id = picking.instance.id; setPicking(null); preview({ operation: 'reclassify_instance', interface_instance_id: id, environment }); }}
+          onClose={() => setPicking(null)} />
+      )}
       {cellMenu}
       {adding && data && (
         <AddInstanceDialog data={data} saving={change.applying || editor.saving}

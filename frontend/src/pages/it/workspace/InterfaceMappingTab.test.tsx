@@ -77,7 +77,8 @@ describe('InterfaceMappingTab', () => {
     expect(screen.getByText('Second rule')).toBeInTheDocument();
     expect(screen.getByText('Another output')).toBeVisible();
     expect(screen.getByText('Retired rule')).toBeVisible();
-    expect(screen.getByText('Employee')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Employee' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Employee', pressed: true })).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -99,7 +100,7 @@ describe('InterfaceMappingTab', () => {
       items: ['Head','Item'].map((title, order_index) => ({ id: title, title, order_index })),
     } as never);
     rerender(renderTab('msg'));
-    expect(await screen.findByText('Return goods')).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Return goods' })).toBeVisible();
     expect(screen.getByText('Header')).toBeVisible();
     expect(screen.getByText('Line')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: /Add rule .* Line/ }));

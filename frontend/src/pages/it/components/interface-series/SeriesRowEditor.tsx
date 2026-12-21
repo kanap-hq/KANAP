@@ -7,6 +7,7 @@ import { deploymentLabelFull } from '../../../../utils/deploymentLabel';
 import { deploymentText, instanceLabel, usageText } from '../interface-instances/labels';
 import type { InterfaceInstanceRow, UsageDeployment } from '../interface-instances/types';
 import { MAX_ROW_INSTANCES, indistinctEnvironments, type InstanceDraft, type Proposal, type RowDraft, type SeriesSide } from './seriesDraft';
+import { drawerMenuItemSx } from '../../../../theme/formSx';
 
 /** An interface of the same route between the row's two applications, as the list of interfaces names it. */
 export type SeriesCandidate = { id: string; interface_reference: string | null; name: string };
@@ -59,10 +60,10 @@ export default function SeriesRowEditor({
   const choice = candidates.data && (candidates.data.length > 0 || !row.target) && (
     <Select variant="standard" fullWidth displayEmpty value={row.target ?? ''} inputProps={{ 'aria-label': t(`${base}.interfaceChoice`, pair) }}
       onChange={(event) => onChange({ ...row, target: String(event.target.value) || null })}>
-      <MenuItem value="" disabled>{t(`${base}.chooseInterface`)}</MenuItem>
-      <MenuItem value="new">{t(`${base}.newInterface`)}</MenuItem>
+      <MenuItem sx={drawerMenuItemSx} value="" disabled>{t(`${base}.chooseInterface`)}</MenuItem>
+      <MenuItem sx={drawerMenuItemSx} value="new">{t(`${base}.newInterface`)}</MenuItem>
       {candidates.data.map((item) => (
-        <MenuItem key={item.id} value={item.id}>{t(`${base}.interfaceLabel`, { reference: item.interface_reference ?? '', name: item.name })}</MenuItem>
+        <MenuItem sx={drawerMenuItemSx} key={item.id} value={item.id}>{t(`${base}.interfaceLabel`, { reference: item.interface_reference ?? '', name: item.name })}</MenuItem>
       ))}
     </Select>
   );
@@ -92,8 +93,8 @@ export default function SeriesRowEditor({
                     <Select variant="standard" fullWidth displayEmpty value={draft.deploymentId ?? ''}
                       inputProps={{ 'aria-label': t(`${base}.deploymentOf`, { instance: label, application }) }}
                       onChange={(event) => setInstance(draft.modelInstanceId, { ...draft, deploymentId: String(event.target.value) || null })}>
-                      <MenuItem value="" disabled>{t(`${base}.chooseDeployment`)}</MenuItem>
-                      {shown.map((item) => <MenuItem key={item.id} value={item.id}>{deploymentLabelFull(t, item)}</MenuItem>)}
+                      <MenuItem sx={drawerMenuItemSx} value="" disabled>{t(`${base}.chooseDeployment`)}</MenuItem>
+                      {shown.map((item) => <MenuItem sx={drawerMenuItemSx} key={item.id} value={item.id}>{deploymentLabelFull(t, item)}</MenuItem>)}
                     </Select>
                   ) : <Typography sx={quietSx}>{t(`${base}.noDeploymentHere`)}</Typography>}
                   {others && (

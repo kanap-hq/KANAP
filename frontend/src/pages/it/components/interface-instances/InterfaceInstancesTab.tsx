@@ -199,25 +199,28 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
         .join(' · ');
     const expanded = !folded.has(active.id);
     return (
-      <Stack key={active.id} component="section" spacing={1} ref={active.id === focus ? target : undefined}>
-        <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap">
+      <Box key={active.id} component="section" ref={active.id === focus ? target : undefined}
+        sx={{ border: '1px solid', borderColor: 'kanap.border.default', borderRadius: '8px', overflow: 'hidden' }}>
+        <Stack direction="row" gap={1.5} alignItems="center" sx={{ pl: 0.5, pr: 1, minHeight: 40, bgcolor: 'kanap.bg.drawer' }}>
           <ButtonBase aria-expanded={expanded} onClick={() => fold(was => {
             const next = new Set(was);
             if (next.has(active.id)) next.delete(active.id);
             else next.add(active.id);
             return next;
-          })} sx={{ fontSize: 14, fontWeight: 500, gap: 0.5, '&:focus-visible': { outline: '2px solid', outlineColor: 'kanap.teal' } }}>
-            <ExpandMore sx={{ fontSize: 18, transform: expanded ? undefined : 'rotate(-90deg)' }} />
+          })} sx={{ fontSize: 14, fontWeight: 500, gap: 0.5, px: 1, minHeight: 40, flexShrink: 0, maxWidth: '60%', textAlign: 'left',
+            '&:focus-visible': { outline: '2px solid', outlineColor: 'kanap.teal', outlineOffset: '-2px' } }}>
+            <ExpandMore sx={{ fontSize: 18, color: 'kanap.text.secondary', transform: expanded ? undefined : 'rotate(-90deg)' }} />
             {title(active)}
           </ButtonBase>
           {status(active.lifecycle)}
+          <TextTooltip cutOnly title={coverage} sx={{ flex: 1, minWidth: 0, fontSize: 12, color: 'kanap.text.secondary',
+            overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{coverage}</TextTooltip>
           {canManage && gestures.renderActions(active)}
-          {coverage && <Box sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>{coverage}</Box>}
         </Stack>
-        {expanded && <>
-        {!!(inputs.length || outputs.length) && <InterfaceDiagram inputs={inputs} outputs={outputs} />}
+        {expanded && <Box sx={{ borderTop: '1px solid', borderColor: 'kanap.border.soft' }}>
+        {!!(inputs.length || outputs.length) && <InterfaceDiagram bare inputs={inputs} outputs={outputs} />}
         {!!(missing.length || groups.other.length) && (
-          <Stack direction="row" flexWrap="wrap" gap={1}>
+          <Stack direction="row" flexWrap="wrap" gap={1} sx={{ px: 2, pb: 2, pt: inputs.length || outputs.length ? 0 : 2 }}>
             {missing.map(({ leg, excluded }) => {
               const state = excluded ? 'outOfScope' : leg.target.length && leg.source.length ? 'later' : 'noDeployment';
               const app = leg.leg_type === 'extract' ? leg.source_name : leg.target_name;
@@ -244,8 +247,8 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
             ))}
           </Stack>
         )}
-        </>}
-      </Stack>
+        </Box>}
+      </Box>
     );
   };
   const instance = relay && byId.get(relay.interface_instance_id);

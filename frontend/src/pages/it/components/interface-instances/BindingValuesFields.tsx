@@ -6,6 +6,7 @@ import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../../utils/catalogOffered';
 import TechnicalDetails from './TechnicalDetails';
 import { DEFAULT_AUTH_OPTIONS } from '../../../../utils/interfaceBindingLabels';
+import { drawerMenuItemSx } from '../../../../theme/formSx';
 
 type Field = keyof InterfaceBindingValues;
 const TEXTS: Array<{ field: Field; label: string; placeholder?: string; multiline?: boolean }> = [
@@ -78,9 +79,9 @@ export default function BindingValuesFields({
         onChange={(event) => onChange(field, String(event.target.value))}
         SelectDisplayProps={{ 'aria-label': label }}
       >
-        {empty && <MenuItem value="">{empty}</MenuItem>}
+        {empty && <MenuItem sx={drawerMenuItemSx} value="">{empty}</MenuItem>}
         {options.map((option) => (
-          <MenuItem key={option.code} value={option.code}>
+          <MenuItem sx={drawerMenuItemSx} key={option.code} value={option.code}>
             {catalogOptionLabel(option, t)}
           </MenuItem>
         ))}

@@ -13,6 +13,7 @@ import type { CandidateFilters } from '../interface-sharing/sharedLegs';
 import { useEditorChanges } from './useEditorChanges';
 import MessagePanel from './MessagePanel';
 import { applyChange, editor, legName, relayName, previewChange, type MappingLink, type Flow, type FlowLeg, type Named } from './flow';
+import { drawerMenuItemSx } from '../../../../theme/formSx';
 
 type Props = {
   data: InterfaceDetail; graph: Flow; choices: Named[]; leg?: FlowLeg; type: FlowLeg['leg_type'];
@@ -23,6 +24,8 @@ type Props = {
 type Preview = { adds_input: boolean; removed: string[]; links: number; rules: string[]; route_changed: boolean; fingerprint: string };
 const columns = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(190px,100%),1fr))', gap: 1.5 };
 const labels = 'it:workspace.interface.flow.';
+const checkSx = { ml: '-7px', '& .MuiCheckbox-root': { p: '5px' }, '& .MuiFormControlLabel-label': { fontSize: 13 },
+  '& .MuiFormControlLabel-label.Mui-disabled': { color: 'kanap.text.secondary' } } as const;
 
 export default function FlowDialog({ data, graph, choices, leg, type, canManage, onClose, onApplied,
   onRoute, onMapping, relayBlock }: Props) {
@@ -175,7 +178,7 @@ export default function FlowDialog({ data, graph, choices, leg, type, canManage,
             {eligible.length === 1 ? legName(t, destination) :
               <TextField select variant="standard" fullWidth value={chosen} onChange={event => choose(event.target.value)}
                 SelectProps={{ inputProps: { 'aria-label': t(editor + 'output') } }}>
-                {eligible.map(({ output }) => <MenuItem key={output.id} value={output.id}>{legName(t, output)}</MenuItem>)}
+                {eligible.map(({ output }) => <MenuItem sx={drawerMenuItemSx} key={output.id} value={output.id}>{legName(t, output)}</MenuItem>)}
               </TextField>}
           </PropertyRow>
         </> : relayBlock ? <PropertyRow label={t(editor + 'output')}>{legName(t, leg)}</PropertyRow> : <Box sx={columns}>
@@ -190,9 +193,9 @@ export default function FlowDialog({ data, graph, choices, leg, type, canManage,
           {extended ? <TextField select fullWidth variant="standard" value={relay} disabled={!canEdit}
             SelectProps={{ displayEmpty: true, inputProps: { 'aria-label': t(labels + 'middleware') },
               renderValue: !relay && !byInstance ? () => t(editor + 'unknown') : undefined }} onChange={e => setRelay(e.target.value)}>
-            {byInstance && <MenuItem value="">{t(editor + 'perInstance')}</MenuItem>}
-            {!relayOptions.length && <MenuItem disabled>{t('common:filters.noOptions')}</MenuItem>}
-            {relayOptions.map(o => <MenuItem key={o.id} value={o.id}>{o.name}</MenuItem>)}
+            {byInstance && <MenuItem sx={drawerMenuItemSx} value="">{t(editor + 'perInstance')}</MenuItem>}
+            {!relayOptions.length && <MenuItem sx={drawerMenuItemSx} disabled>{t('common:filters.noOptions')}</MenuItem>}
+            {relayOptions.map(o => <MenuItem sx={drawerMenuItemSx} key={o.id} value={o.id}>{o.name}</MenuItem>)}
           </TextField> : <MultiChoiceField options={relayOptions} value={via} onChange={setVia} getOptionLabel={a => a.name}
             getOptionKey={a => a.id} isOptionEqualToValue={(a,b) => a.id === b.id} ariaLabel={t(labels + 'middleware')}
             disabled={!canEdit} placeholder={t('it:workspace.interface.fields.addMiddleware')} />}
@@ -200,7 +203,7 @@ export default function FlowDialog({ data, graph, choices, leg, type, canManage,
         {kind === 'extract' && !!loads.length && <PropertyRow label={t(editor + 'destinations')}>
           <Stack>
             {loads.map(output => <FormControlLabel key={output.id} label={legName(t, output)}
-              sx={{ '& .MuiFormControlLabel-label.Mui-disabled': { color: 'kanap.text.secondary' } }}
+              sx={checkSx}
               control={<Checkbox size="small" checked={linked.includes(output.id)}
                 disabled={!canEdit || !extended || !!output.shared_leg_id || requiredOutputs.has(output.id)}
                 onChange={(_, yes) => setLinked(yes ? [...linked, output.id] : linked.filter(id => id !== output.id))} />} />)}
@@ -212,7 +215,7 @@ export default function FlowDialog({ data, graph, choices, leg, type, canManage,
         {kind === 'load' && extracts.length > 0 && <PropertyRow label={t(editor + 'feeds')}>
           <Stack>
             {extracts.map(l => <FormControlLabel key={l.id} label={legName(t, l)}
-              sx={{ '& .MuiFormControlLabel-label.Mui-disabled': { color: 'kanap.text.secondary' } }}
+              sx={checkSx}
               control={<Checkbox size="small" checked={inputs.includes(l.id)}
                 disabled={!canEdit || !extended || required.has(l.id) || (type === 'direct' &&
                   (l.source_application_id !== source || inputs.length === 1 && inputs[0] === l.id))}

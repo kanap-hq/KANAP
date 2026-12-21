@@ -13,6 +13,8 @@ import TextTooltip from '../../../components/workspace/TextTooltip';
 import { interfacesApi, type InterfaceMappingRule as Rule, type InterfaceMappingGroup as Group,
   type InterfaceBinding } from '../../../api/endpoints/interfaces';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import ChipToggleBar, { ChipToggleContextLine } from '../../../components/ChipToggleBar';
+import { compactSelectMenuProps, drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx, inlineControlSx } from '../../../theme/formSx';
 import type { InterfaceDetail } from '../components/interface-workspace/types';
 import { applyChange, editor, getFlow, legName, messageSelection, previewChange, relayName, type Flow, type Pair, type Messages } from '../components/interface-flow/flow';
 import { groupName, isDefault, mapping, matches, newRule, path, ruleValues } from '../components/interface-flow/mapping';
@@ -198,52 +200,57 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
     hide(next);
     try { localStorage.setItem(storage, JSON.stringify(next)); } catch { /* Session only. */ }
   };
+  // A single unnamed set written by the simple-route writer has no message to show.
+  const banded = graph.complex_edits || sets.length > 1 || set.name !== 'Default';
+  const ruleActions = allow && <>
+    <Button variant="action" onClick={() => manage(true)}>{t(mapping + 'manageGroups')}</Button>
+    <Button variant="action-primary" startIcon={<Add />} onClick={() => add(filter === '*' ? groups[0]?.id ?? null : filter || null)}>{t(mapping + 'addRule')}</Button>
+  </>;
   return <Stack spacing={1.5}>
     {dialog}
-    {(graph.complex_edits || sets.length > 1 || set.name !== 'Default') && <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap">
-      <Box sx={{ color: 'kanap.text.secondary', fontSize: 13 }}>{t(editor + 'message')}</Box>
-      {sets.length > 1 ? <Select variant="standard" value={set.id} sx={{ maxWidth: '100%', minWidth: 180 }}
-        inputProps={{ 'aria-label': t(editor + 'message') }} onChange={e => selectMessage(e.target.value)}>
-        {sets.map(m => <MenuItem key={m.id} value={m.id}>{m.name}</MenuItem>)}
-      </Select> : <Box component="h2" sx={{ fontSize: 15, fontWeight: 500, m: 0, overflowWrap: 'anywhere' }}>{set.name}</Box>}
-      {create && <TextTooltip asChild title={t(editor + 'renameMessage')}>
-        <IconButton size="small" aria-label={t(editor + 'renameMessage')} onClick={() => editMessage('rename')}><Edit fontSize="small" /></IconButton>
-      </TextTooltip>}
-      <Box sx={{ flex: '1 1 200px', color: 'kanap.text.secondary', fontSize: 12, overflowWrap: 'anywhere' }}>
-        {outputs.map(o => {
-          const routes = links.filter(l => l.output_leg_id === o.id);
-          const envs = routes.some(l => !l.interface_instance_id) ? [] : [...new Set(routes.map(l =>
-            environmentLabel(t, bindings.find(b => b.interface_instance_id === l.interface_instance_id)?.environment || '')))];
-          return [relayName(t, graph, o), legName(t, o), ...envs].filter(Boolean).join(' · ');
-        }).join(' / ') || t(editor + 'unlinked')}
-      </Box>
-      {create}
-    </Stack>}
+    {/* The messages of the interface, then the selected one with its rules: the band of a list split by collections. */}
+    {banded && <>
+      <ChipToggleBar ariaLabel={t(editor + 'messages')} items={sets.map(m => ({ id: m.id, label: m.name }))}
+        selectedId={set.id} onSelect={selectMessage} actions={create} />
+      <ChipToggleContextLine title={<Stack direction="row" alignItems="center" gap={0.5} flexWrap="wrap">
+          <Box component="h2" sx={{ font: 'inherit', m: 0, overflowWrap: 'anywhere' }}>{set.name}</Box>
+          {create && <TextTooltip asChild title={t(editor + 'renameMessage')}>
+            <IconButton size="small" aria-label={t(editor + 'renameMessage')} onClick={() => editMessage('rename')}><Edit sx={{ fontSize: 15 }} /></IconButton>
+          </TextTooltip>}
+        </Stack>}
+        actions={ruleActions}>
+        <Box sx={{ color: 'kanap.text.secondary', fontSize: 12, overflowWrap: 'anywhere' }}>
+          {outputs.map(o => {
+            const routes = links.filter(l => l.output_leg_id === o.id);
+            const envs = routes.some(l => !l.interface_instance_id) ? [] : [...new Set(routes.map(l =>
+              environmentLabel(t, bindings.find(b => b.interface_instance_id === l.interface_instance_id)?.environment || '')))];
+            return [relayName(t, graph, o), legName(t, o), ...envs].filter(Boolean).join(' · ');
+          }).join(' / ') || t(editor + 'unlinked')}
+        </Box>
+      </ChipToggleContextLine>
+    </>}
     {error && !group && !rule && <Alert severity="error">{error}</Alert>}
-    <Stack direction="row" useFlexGap flexWrap="wrap" alignItems="center" spacing={1}>
+    <Stack direction="row" useFlexGap flexWrap="wrap" alignItems="center" spacing={1.5}>
       <TextField type="search" variant="standard" placeholder={t(mapping + 'searchRules')} inputProps={{ 'aria-label': t(mapping + 'searchRules') }}
-        value={search} onChange={e => find(e.target.value)} sx={{ flex: '1 1 190px', maxWidth: 330 }}
+        value={search} onChange={e => find(e.target.value)} sx={{ flex: '1 1 190px', maxWidth: 330, ...drawerFieldValueSx }}
         InputProps={{ startAdornment: <InputAdornment position="start"><Search sx={{ fontSize: 17 }} /></InputAdornment> }} />
       <Box role="status" sx={{ fontSize: 12, color: 'kanap.text.secondary', mr: 'auto' }}>
         {shown.length === rules.length ? t(mapping + 'ruleCount', { count: rules.length })
           : t(editor + 'found', { count: shown.length, total: rules.length })}
       </Box>
-      <Select displayEmpty variant="standard" value={filter} onChange={e => select(e.target.value)}
-        inputProps={{ 'aria-label': t(mapping + 'columns.group') }} sx={{ maxWidth: 180 }}>
-        <MenuItem value="*">{t(mapping + 'allRules')}</MenuItem>
-        {[...groups, undefined].map(g => <MenuItem key={g?.id || ''} value={g?.id || ''}>{groupName(t,g)} ({count(g?.id)})</MenuItem>)}
+      <Select displayEmpty variant="standard" value={filter} onChange={e => select(e.target.value)} MenuProps={compactSelectMenuProps}
+        inputProps={{ 'aria-label': t(mapping + 'columns.group') }} sx={[drawerSelectSx, inlineControlSx, { width: 'auto', maxWidth: 220 }]}>
+        <MenuItem value="*" sx={drawerMenuItemSx}>{t(mapping + 'allRules')}</MenuItem>
+        {[...groups, undefined].map(g => <MenuItem key={g?.id || ''} value={g?.id || ''} sx={drawerMenuItemSx}>{groupName(t,g)} ({count(g?.id)})</MenuItem>)}
       </Select>
       <TextTooltip asChild title={t(mapping + 'columnsButton')}>
         <IconButton size="small" aria-label={t(mapping + 'columnsButton')} onClick={e => choose(e.currentTarget)}><ViewColumn fontSize="small" /></IconButton>
       </TextTooltip>
-      {allow && <>
-        <Button variant="action" onClick={() => manage(true)}>{t(mapping + 'manageGroups')}</Button>
-        <Button variant="action-primary" startIcon={<Add />} onClick={() => add(filter === '*' ? groups[0]?.id ?? null : filter || null)}>{t(mapping + 'addRule')}</Button>
-      </>}
+      {!banded && ruleActions}
     </Stack>
     <Popover open={!!anchor} anchorEl={anchor} onClose={() => choose(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}>
       <Stack sx={{ p: 1.5 }}>{Object.entries(columns).map(([id, key]) => <FormControlLabel key={id}
-        label={t(mapping + 'columns.' + key)} control={<Checkbox size="small" checked={!hidden.includes(id)}
+        sx={{ '& .MuiFormControlLabel-label': { fontSize: 13 } }} label={t(mapping + 'columns.' + key)} control={<Checkbox size="small" checked={!hidden.includes(id)}
           onChange={(_, checked) => changeColumns(checked ? hidden.filter(k => k !== id) : [...hidden, id])} />} />)}
         <Button variant="action" onClick={() => changeColumns(['lifecycle_label','environment_scope_label'])}>{t('common:buttons.reset')}</Button>
       </Stack>
@@ -263,7 +270,7 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
           order_index: Math.max(0, ...rules.filter(r => r.group_id === rule.group_id).map(r => r.order_index)) + 1 });
         mark(true);
       }}
-      confirmation={graph.complex_edits && multiple && <FormControlLabel label={t(editor + 'sameInputs')}
+      confirmation={graph.complex_edits && multiple && <FormControlLabel sx={{ '& .MuiFormControlLabel-label': { fontSize: 13 } }} label={t(editor + 'sameInputs')}
         control={<Checkbox size="small" checked={sameInputs} onChange={(_,checked) => accept(checked)} />} />} />}
     <KanapDialog open={manager} title={t(mapping + 'manageGroupsTitle')} onClose={() => manage(false)}
       onSave={() => undefined} showSave={false} cancelLabel={t('common:buttons.close')}>

@@ -9,6 +9,7 @@ import CopyPlanSummary from './CopyPlanSummary';
 import { applicationNames, readCopyPlan } from './copyPlan';
 import { instanceLabel } from './labels';
 import type { InterfaceInstanceRow, InterfaceInstancesRead } from './types';
+import { drawerMenuItemSx } from '../../../../theme/formSx';
 
 type CreateInstance = Extract<InterfaceInstanceCommand, { operation: 'create_instance' }>;
 const noteSx = { fontSize: 13, color: 'kanap.text.secondary' } as const;
@@ -79,7 +80,7 @@ export default function CompanyInstanceDialog({ data, instance, open, title, onC
             renderValue={(id) => companies.find((company) => company.id === id)?.name
               || <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{t(`${base}.choose`)}</Box>}
             onChange={(event) => setCompanyId(String(event.target.value))}>
-            {companies.map((company) => <MenuItem key={company.id} value={company.id}>{company.name}</MenuItem>)}
+            {companies.map((company) => <MenuItem sx={drawerMenuItemSx} key={company.id} value={company.id}>{company.name}</MenuItem>)}
           </Select>
         </PropertyRow>
         <PropertyRow label={t('common.name')} required helperText={sameName ? t(`${base}.sameName`) : undefined}>

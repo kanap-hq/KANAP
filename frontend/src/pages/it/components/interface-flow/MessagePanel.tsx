@@ -1,6 +1,7 @@
 import React from 'react';
 import { Alert, Box, Button, IconButton, MenuItem, Stack, TextField } from '@mui/material';
 import Add from '@mui/icons-material/Add';
+import ArrowForward from '@mui/icons-material/ArrowForward';
 import LinkOff from '@mui/icons-material/LinkOff';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +10,7 @@ import TextTooltip from '../../../../components/workspace/TextTooltip';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
 import { applyChange, editor, legName, messageSelection, previewChange, type Flow, type Messages } from './flow';
 import { useEditorChanges } from './useEditorChanges';
+import { drawerMenuItemSx } from '../../../../theme/formSx';
 
 type Message = Messages['items'][number];
 type Route = { output_leg_id: string; interface_instance_id: string | null };
@@ -69,16 +71,16 @@ export function MessageDialog({ interfaceId, catalog, action, message, route, gr
         <TextField select fullWidth variant="standard" value={target} disabled={busy}
           SelectProps={{ displayEmpty: true, inputProps: { 'aria-label': t(editor + 'routeOutput') } }}
           onChange={e => setTarget(e.target.value)}>
-          <MenuItem value="">{t(editor + 'unlinked')}</MenuItem>
-          {outputs.map(l => <MenuItem key={l.id} value={l.id}>{legName(t, l)}</MenuItem>)}
+          <MenuItem sx={drawerMenuItemSx} value="">{t(editor + 'unlinked')}</MenuItem>
+          {outputs.map(l => <MenuItem sx={drawerMenuItemSx} key={l.id} value={l.id}>{legName(t, l)}</MenuItem>)}
         </TextField>
       </PropertyRow>}
       {action === 'link' && <PropertyRow label={t(editor + 'message')} required>
         <TextField select fullWidth variant="standard" value={other} disabled={busy}
           SelectProps={{ displayEmpty: true, inputProps: { 'aria-label': t(editor + 'message') } }}
           onChange={e => choose(e.target.value)}>
-          {!other && <MenuItem disabled value="">{t(editor + 'selectMessage')}</MenuItem>}
-          {available.map(m => <MenuItem value={m.id} key={m.id}>{m.name}</MenuItem>)}
+          {!other && <MenuItem sx={drawerMenuItemSx} disabled value="">{t(editor + 'selectMessage')}</MenuItem>}
+          {available.map(m => <MenuItem sx={drawerMenuItemSx} value={m.id} key={m.id}>{m.name}</MenuItem>)}
         </TextField>
       </PropertyRow>}
       {action === 'unlink' && <Box>{t(editor + 'unlinkNote')}</Box>}
@@ -113,7 +115,8 @@ export default function MessagePanel({ interfaceId, outputId, instanceId, catalo
           {t('workspace.interface.mapping.ruleCount', { count: m.rule_count })}
         </Box>
       </Box>
-      {onOpen && <Button aria-label={t(editor + 'viewMapping') + ' · ' + m.name} disabled={disabled} onClick={() => onOpen(m.id)}>{t(editor + 'viewMapping')} →</Button>}
+      {onOpen && <Button variant="action" endIcon={<ArrowForward />} aria-label={t(editor + 'viewMapping') + ' · ' + m.name}
+        disabled={disabled} onClick={() => onOpen(m.id)}>{t(editor + 'viewMapping')}</Button>}
       {canManage && <TextTooltip asChild title={t(editor + 'unlink')}>
         <IconButton size="small" aria-label={t(editor + 'unlink') + ' · ' + m.name}
           disabled={disabled} onClick={() => edit({ action: 'unlink', message: m })}><LinkOff fontSize="small" /></IconButton>
@@ -122,7 +125,7 @@ export default function MessagePanel({ interfaceId, outputId, instanceId, catalo
     {canManage && <Stack direction="row" flexWrap="wrap" gap={0.75}>
       <Button variant="action" disabled={disabled} startIcon={<Add />} onClick={() => edit({ action: 'create' })}>{t(editor + 'newMessage')}</Button>
       {!!available.length && <Button variant="action" disabled={disabled} onClick={() => edit({ action: 'link' })}>{t(editor + 'linkMessage')}</Button>}
-      {instanceId && !inherited && <Button disabled={disabled} onClick={() => edit({ action: 'inherit' })}>{t(editor + 'inherit')}</Button>}
+      {instanceId && !inherited && <Button variant="action" disabled={disabled} onClick={() => edit({ action: 'inherit' })}>{t(editor + 'inherit')}</Button>}
     </Stack>}
     {disabled && <Box sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>{t(editor + 'messageDraft')}</Box>}
     {draft && <MessageDialog {...draft} interfaceId={interfaceId} catalog={catalog}

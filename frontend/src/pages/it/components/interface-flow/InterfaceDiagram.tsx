@@ -16,7 +16,11 @@ export type DiagramOutput = DiagramNode & {
 
 /** The same geometry accepts functional legs or instance occurrences. Keys
  * are local to each column, so the two ends of a direct may share an id. */
-export default function InterfaceDiagram({ inputs, outputs }: { inputs: DiagramNode[]; outputs: DiagramOutput[] }) {
+export default function InterfaceDiagram({ inputs, outputs, bare }: {
+  inputs: DiagramNode[]; outputs: DiagramOutput[];
+  /** Inside a card that already draws the frame. */
+  bare?: boolean;
+}) {
   const { t } = useTranslation('it');
   const [focus, setFocus] = React.useState<{ side: 'in' | 'out'; key: string }>();
   const related = (out: DiagramOutput) => !focus || (focus.side === 'out' ? out.id === focus.key : out.inputs.includes(focus.key));
@@ -58,7 +62,7 @@ export default function InterfaceDiagram({ inputs, outputs }: { inputs: DiagramN
   );
   return (
     <Box role="region" aria-label={t(editor + 'diagram')} sx={theme => ({
-      p: 2, overflowX: 'auto', border: '1px solid', borderColor: 'kanap.border.soft', borderRadius: '8px',
+      p: 2, overflowX: 'auto', ...(bare ? {} : { border: '1px solid', borderColor: 'kanap.border.soft', borderRadius: '8px' }),
       backgroundImage: `radial-gradient(${theme.palette.kanap.border.soft} 1px, transparent 1px)`, backgroundSize: '16px 16px',
     })}>
       <Box sx={{ minWidth: 548 }}>

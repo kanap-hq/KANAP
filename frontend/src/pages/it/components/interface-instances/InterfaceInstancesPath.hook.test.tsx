@@ -37,7 +37,8 @@ const interfaceReads = () => get.mock.calls.length - choiceCalls();
 const TITLE = 'Transform · Prod · Sud';
 async function fillTransform() {
   fireEvent.click(await screen.findByRole('button', { name: 'Actions on Prod · Sud' }));
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Add a binding: Transform' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Add a binding' }));
+  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Add a binding' })).getByRole('button', { name: 'Transform' }));
   const dialog = await screen.findByRole('dialog', { name: TITLE });
   for (const name of ['Middleware · source', 'Middleware · target']) {
     fireEvent.mouseDown(await within(dialog).findByRole('combobox', { name }));

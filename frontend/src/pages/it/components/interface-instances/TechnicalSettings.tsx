@@ -15,6 +15,7 @@ import { useEditorChanges } from '../interface-flow/useEditorChanges';
 import { applyChange, editor, getFlow, legName, previewChange, type Flow, type FlowLeg } from '../interface-flow/flow';
 import { stepLabel } from './labels';
 import { form } from './model';
+import { drawerMenuItemSx } from '../../../../theme/formSx';
 
 export type SettingsProps = {
   detail: InterfaceDetail; canManage: boolean; onReplaceLegs: (legs: InterfaceLeg[]) => Promise<void>; onReload: () => void;
@@ -109,7 +110,7 @@ function SettingsDialog({ startAdding, graph, leg, legs, detail, canManage, onRe
           <TextField select fullWidth variant="standard" value={leg.id} disabled={busy}
             SelectProps={{ inputProps: { 'aria-label': t(labels + 'leg') } }}
             onChange={async e => { const id = e.target.value; if (await leave()) onSelect(id); }}>
-            {legs.map(l => <MenuItem key={l.id} value={l.id}>{name(l)}</MenuItem>)}
+            {legs.map(l => <MenuItem sx={drawerMenuItemSx} key={l.id} value={l.id}>{name(l)}</MenuItem>)}
           </TextField>
         </PropertyRow>}
         {leg.shared_leg_id && <Button onClick={() => showShared(true)}>{t(editor + 'shared')} · {leg.shared_leg_name}</Button>}
@@ -119,7 +120,7 @@ function SettingsDialog({ startAdding, graph, leg, legs, detail, canManage, onRe
               SelectProps={{ inputProps: { 'aria-label': t(labels + catalogs[k][1]) } }}
               onChange={e => update({ ...draft, [k]: e.target.value })}>
               {offeredCatalogOptions(catalogs[k][0], graph.legs.map(l => l[k])).map(o =>
-                <MenuItem key={o.code} value={o.code}>{catalogOptionLabel(o, t)}</MenuItem>)}
+                <MenuItem sx={drawerMenuItemSx} key={o.code} value={o.code}>{catalogOptionLabel(o, t)}</MenuItem>)}
             </TextField>
           </PropertyRow>)}
           <PropertyRow label={t(editor + 'suggestedJob')} required={adding}>

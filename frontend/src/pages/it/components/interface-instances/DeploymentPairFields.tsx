@@ -7,6 +7,7 @@ import { PropertyRow } from '../../../../components/design';
 import { compareEnvironments, environmentLabel } from '../../../../utils/applicationEnvironments';
 import { deploymentText } from './labels';
 import type { BindingEnd, BindingEnds, LegDeploymentChoices } from './types';
+import { drawerMenuItemSx } from '../../../../theme/formSx';
 
 const base = 'workspace.interface.instances.path';
 const noteSx = { fontSize: 12, lineHeight: 1.35, mt: 0.5, color: 'kanap.text.secondary' } as const;
@@ -83,7 +84,7 @@ export default function DeploymentPairFields({ choices, leg, environment, value,
           renderValue={() => (chosen ? label(chosen)
             : <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{t(`${base}.choose`)}</Box>)}
         >
-          {options.map((option) => <MenuItem key={option.id} value={option.id}>{label(option)}</MenuItem>)}
+          {options.map((option) => <MenuItem sx={drawerMenuItemSx} key={option.id} value={option.id}>{label(option)}</MenuItem>)}
         </Select>
         {!chosen && suggested && (
           <Stack direction="row" spacing={1} alignItems="center" sx={noteSx}>

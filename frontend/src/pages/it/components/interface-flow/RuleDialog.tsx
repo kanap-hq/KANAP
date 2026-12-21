@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { KanapDialog, PropertyRow } from '../../../../components/design';
 import MultiChoiceField from '../../../../components/fields/MultiChoiceField';
 import type { InterfaceMappingRule as Rule, InterfaceMappingGroup as Group, InterfaceBinding } from '../../../../api/endpoints/interfaces';
-import { drawerFieldValueSx } from '../../../../theme/formSx';
+import { drawerAutocompleteListboxSx, drawerFieldValueSx, drawerMenuItemSx } from '../../../../theme/formSx';
 import { APPLICATION_ENVIRONMENTS, environmentLabel } from '../../../../utils/applicationEnvironments';
 import { editor, legName, type Flow } from './flow';
 import { origins, groupName, mapping, operations, operationName, fieldKey, path, pathKeys, typeKeys, prefix, type Side } from './mapping';
@@ -89,7 +89,7 @@ export default function RuleDialog({ rule, rules, groups, graph, bindings, canMa
     <PropertyRow label={label}>
       <TextField select variant="standard" fullWidth disabled={locked || readOnly} value={value}
         SelectProps={{ displayEmpty: true, inputProps: { 'aria-label': label } }} onChange={e => set(e.target.value)}>
-        {options.map(o => <MenuItem value={o.id} key={o.id}>{o.name}</MenuItem>)}
+        {options.map(o => <MenuItem value={o.id} key={o.id} sx={drawerMenuItemSx}>{o.name}</MenuItem>)}
       </TextField>
     </PropertyRow>
   );
@@ -127,7 +127,8 @@ export default function RuleDialog({ rule, rules, groups, graph, bindings, canMa
           if (!value) delete next[k];
           patch({ [key]: rows.map((r,j) => i === j ? next : r) });
         };
-        return <Box key={i} sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr) 32px', sm: selectOrigin ? 'minmax(0,1.3fr) minmax(0,2fr) minmax(0,1fr) 32px' : 'minmax(0,3fr) minmax(0,1.25fr) 32px' }, alignItems: 'end', columnGap: 1,
+        const type = String(row[fieldKey(row, typeKeys)] ?? '');
+        return <Box key={i} sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr) 32px', sm: selectOrigin ? 'minmax(0,1.3fr) minmax(0,2fr) minmax(0,1fr) 32px' : 'minmax(0,3fr) minmax(0,1.25fr) 32px' }, alignItems: 'start', columnGap: 1,
           '& > :not(button)': { gridColumn: { xs: '1', sm: 'auto' } } }}>
           {selectOrigin && pick(t(editor + 'input'), refs.source[i] || '', [
             { id: '', name: t(editor + 'unknown') }, ...options.map(l => ({ id: l.id, name: name(l.id) })),
@@ -137,11 +138,14 @@ export default function RuleDialog({ rule, rules, groups, graph, bindings, canMa
               value={path(row)} onChange={e => modify(pathKeys, e.target.value)} />
           </PropertyRow>
           <PropertyRow label={typeLabel}>
+            {/* A choice in the list arrives through onChange, typed text through onInputChange. */}
             <Autocomplete freeSolo disabled={locked} options={BINDING_TYPE_OPTIONS} size="small"
-              inputValue={String(row[fieldKey(row, typeKeys)] ?? '')} onInputChange={(_, v, reason) => { if (reason !== 'reset') modify(typeKeys, v); }}
+              value={type} onChange={(_, v) => modify(typeKeys, v ?? '')}
+              inputValue={type} onInputChange={(_, v, reason) => { if (reason !== 'reset') modify(typeKeys, v); }}
+              ListboxProps={{ sx: drawerAutocompleteListboxSx } as React.HTMLAttributes<HTMLUListElement>}
               renderInput={params => <TextField {...params} variant="standard" inputProps={{ ...params.inputProps, 'aria-label': typeLabel }} />} />
           </PropertyRow>
-          {canManage && <IconButton size="small" sx={{ mb: 0.75 }} disabled={busy || (!source && extended && rows.length === 1)}
+          {canManage && <IconButton size="small" sx={{ alignSelf: 'end', mb: 0.75 }} disabled={busy || (!source && extended && rows.length === 1)}
             aria-label={t(mapping + (source ? 'removeSource' : 'removeTarget'), { index: i+1 })} onClick={() =>
               patch({ [key]: rows.filter((_, j) => j !== i), field_legs: { ...refs, [side]: refs[side].filter((_, j) => i !== j) } })}>
             <Close fontSize="small" /></IconButton>}
@@ -158,7 +162,7 @@ export default function RuleDialog({ rule, rules, groups, graph, bindings, canMa
     sx={{ maxWidth: 660 }}
     footerLeft={canManage && rule.id && <>
       <Button variant="action" disabled={busy} startIcon={<ContentCopy />} onClick={onCopy}>{t(editor + 'duplicate')}</Button>
-      <Button color="error" disabled={busy} onClick={onDelete}>{t('common:buttons.delete')}</Button>
+      <Button variant="action-danger" disabled={busy} onClick={onDelete}>{t('common:buttons.delete')}</Button>
     </>}>
     <Stack spacing={1}>
       {error && <Alert severity="error">{error}</Alert>}
@@ -172,7 +176,7 @@ export default function RuleDialog({ rule, rules, groups, graph, bindings, canMa
         {pick(t(mapping + 'columns.operation'), custom ? '' : rule.operation_kind,
           [...operations.map(op => ({ id: op, name: operationName(t, op) })), { id: '', name: t(mapping + 'operations.other') }],
           op => { setCustom(!op); patch({ operation_kind: op }); })}
-        {custom && field('operation_kind', t(mapping + 'otherOperation'))}
+        {custom ? field('operation_kind', t(mapping + 'otherOperation')) : <span />}
       </Box>
       {fields('target')}
       {confirmation}

@@ -8,6 +8,7 @@ import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { instanceLabel, deploymentText } from './labels';
 import { binding, form, outside, ui } from './model';
 import type { BindingEnd, DiagramData, Treatment } from './types';
+import { drawerMenuItemSx } from '../../../../theme/formSx';
 
 export function Choice({
   label,
@@ -35,9 +36,9 @@ export function Choice({
         SelectDisplayProps={{ 'aria-label': label }}
         onChange={(event) => onChange(String(event.target.value))}
       >
-        {empty && <MenuItem value="">{empty}</MenuItem>}
+        {empty && <MenuItem sx={drawerMenuItemSx} value="">{empty}</MenuItem>}
         {options.map((o) => (
-          <MenuItem key={o.id} value={o.id}>
+          <MenuItem sx={drawerMenuItemSx} key={o.id} value={o.id}>
             {o.name}
           </MenuItem>
         ))}

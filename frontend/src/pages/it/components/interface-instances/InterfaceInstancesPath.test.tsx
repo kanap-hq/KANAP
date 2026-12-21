@@ -58,9 +58,12 @@ const preview = (command: object, extra: object = {}) => ({
   command, creates: [], removes: [], usages: [], signals: [], blockers: [], requires_confirmation: true, fingerprint: 'f',
   gaps: { created: [], changed: [], removed: [] }, ...extra,
 });
+/** "Add a binding: Transform" names the leg picked in the window the menu item opens. */
 async function openCell(actions: string, item: string, title: string) {
   fireEvent.click(await screen.findByRole('button', { name: actions }));
-  fireEvent.click(await screen.findByRole('menuitem', { name: item }));
+  const leg = item.startsWith('Add a binding: ') ? item.slice('Add a binding: '.length) : null;
+  fireEvent.click(await screen.findByRole('menuitem', { name: leg ? 'Add a binding' : item }));
+  if (leg) fireEvent.click(within(await screen.findByRole('dialog', { name: 'Add a binding' })).getByRole('button', { name: leg }));
   return screen.findByRole('dialog', { name: title });
 }
 const toggleOthers = (scope: HTMLElement) => fireEvent.click(within(scope).getByRole('button', { name: 'See the other environments' }));
@@ -202,8 +205,10 @@ describe('InterfaceInstancesTab, composing a path', () => {
     renderTab();
     expect(await screen.findByRole('button', { name: 'Add an instance' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Actions on Prod · Sud' }));
-    expect(screen.getAllByRole('menuitem', { name: /^Add a binding/ }).map((item) => item.textContent)).toEqual(['Add a binding: Transform']);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Add a binding: Transform' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Add a binding' }));
+    const picker = within(await screen.findByRole('dialog', { name: 'Add a binding' }));
+    expect(picker.getAllByRole('button').map((item) => item.textContent).filter((text) => text && text !== 'Cancel')).toEqual(['Transform']);
+    fireEvent.click(picker.getByRole('button', { name: 'Transform' }));
     expect(await screen.findByRole('dialog', { name: 'Transform · Prod · Sud' })).toBeInTheDocument();
     cleanup();
     renderTab(true, { ...READ, legs: [] });

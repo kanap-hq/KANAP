@@ -22,6 +22,7 @@ import type { InterfaceLegRow } from './types';
 import { deploymentText, gapKeys, instanceLabel, instanceTitle, usageEnds, usageText } from './labels';
 import SharedConfigLinks, { useBindingLinks } from './SharedConfigLinks';
 import type { BindingEnd, BindingEnds, InstanceUsage, InterfaceInstanceRow, InterfaceInstancesRead, LegDeploymentChoices } from './types';
+import { drawerMenuItemSx } from '../../../../theme/formSx';
 
 type Cell = { instance: InterfaceInstanceRow; leg: InterfaceLegRow; usage: InstanceUsage | null };
 type Field = keyof InterfaceBindingValues;
@@ -344,8 +345,8 @@ export function useSharedConfigGestures(data: InterfaceInstancesRead | undefined
     const usage = cell.usage;
     if (!usage?.shared_config_id) return [];
     return [
-      <MenuItem key="edit" onClick={() => { close(); setEditing(cell); }}>{words.text('actions.editForAll')}</MenuItem>,
-      <MenuItem key="detach" onClick={() => { close(); start('detach', cell, { operation: 'detach_binding', interface_binding_id: usage.id }); }}>
+      <MenuItem sx={drawerMenuItemSx} key="edit" onClick={() => { close(); setEditing(cell); }}>{words.text('actions.editForAll')}</MenuItem>,
+      <MenuItem sx={drawerMenuItemSx} key="detach" onClick={() => { close(); start('detach', cell, { operation: 'detach_binding', interface_binding_id: usage.id }); }}>
         {t(`it:${own}.makeIndependent`)}
       </MenuItem>,
     ];
