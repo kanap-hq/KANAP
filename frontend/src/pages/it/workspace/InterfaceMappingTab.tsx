@@ -244,7 +244,7 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
           : t(editor + 'found', { count: shown.length, total: rules.length })}
       </Box>
       <Select displayEmpty variant="standard" value={filter} onChange={e => select(e.target.value)} MenuProps={compactSelectMenuProps}
-        inputProps={{ 'aria-label': t(mapping + 'columns.group') }} sx={[drawerSelectSx, inlineControlSx, { width: 'auto', maxWidth: 220, '&& .MuiSelect-select': { fontSize: 13 } }]}>
+        inputProps={{ 'aria-label': t(mapping + 'columns.group') }} sx={[drawerSelectSx, inlineControlSx, { width: 'auto', maxWidth: 220 }]}>
         <MenuItem value="*" sx={drawerMenuItemSx}>{t(mapping + 'allRules')}</MenuItem>
         {[...groups, undefined].map(g => <MenuItem key={g?.id || ''} value={g?.id || ''} sx={drawerMenuItemSx}>{groupName(t,g)} ({count(g?.id)})</MenuItem>)}
       </Select>
