@@ -113,9 +113,11 @@ export async function readCopyFlows(mg: EntityManager, tenantId: string, interfa
 /**
  * Writes the flows of copied interfaces (`interface_id`: the copy), with their own lifecycle, else their
  * interface's. A flow's own companies stay within the companies of its copied interface (rule I2): a
- * company outside them refuses the copy (`copyChanged`). Returns the ids of the flows written.
+ * company outside them refuses the copy (`outside`, a changed preview unless the caller knows why). Returns the ids of the flows written.
  */
-export async function insertCopiedFlows(mg: EntityManager, tenantId: string, flows: CopyFlow[]): Promise<Set<string>> {
+export async function insertCopiedFlows(
+  mg: EntityManager, tenantId: string, flows: CopyFlow[], outside: () => Error = copyChanged,
+): Promise<Set<string>> {
   const restricted = flows.filter((flow) => flow.company_ids.length > 0);
   if (restricted.length) {
     const scopes: Array<{ id: string; company_ids: string[] }> = await mg.query(
@@ -126,7 +128,7 @@ export async function insertCopiedFlows(mg: EntityManager, tenantId: string, flo
     const scope = new Map(scopes.map((row) => [row.id, new Set(row.company_ids)]));
     for (const flow of restricted) {
       const kept = flow.company_ids.filter((id) => scope.get(flow.interface_id.toLowerCase())?.has(id));
-      if (kept.length !== flow.company_ids.length) throw copyChanged();
+      if (kept.length !== flow.company_ids.length) throw outside();
     }
   }
   if (!flows.length) return new Set();

@@ -261,6 +261,13 @@ async function flowCompanies() {
       assert.deepEqual((await flows(kept.id)).map((row: any) => [row.name, row.companies, row.cells]), [
         ['North', [a], [extract]], ['South', [a, b].sort(), [extract, cell('load', route.load)].sort()]]);
       assert.deepEqual(await shared(), { definitions: 2, configurations: 2 });
+      // Without the companies of the application the copy cannot keep Armor: the answer says to copy them.
+      const needsCompanies = (error: any) => error.getResponse?.().code === 'interface_copy_needs_companies';
+      await assert.rejects(version(apps.source, 'Source 3', { copyCompanies: false, copyDepartments: false }), needsCompanies);
+      // The same holds for an instance restricted to Armor on an interface that has no restriction of its own.
+      await query('DELETE FROM interface_companies WHERE tenant_id = $1 AND interface_id = $2', route.id);
+      await assert.rejects(version(apps.source, 'Source 4', { copyCompanies: false, copyDepartments: false }), needsCompanies);
+      assert.deepEqual(await query("SELECT name FROM applications WHERE tenant_id = $1 AND name IN ('Source 3', 'Source 4')"), []);
     }
   });
 }

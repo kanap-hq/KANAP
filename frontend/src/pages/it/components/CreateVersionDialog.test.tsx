@@ -175,6 +175,22 @@ describe('CreateVersionDialog', () => {
     }));
   });
 
+  it('says to copy the companies when a restricted interface cannot follow without them', async () => {
+    await i18n.changeLanguage('en');
+    post.mockRejectedValueOnce({ response: { status: 409, data: { code: 'interface_copy_needs_companies', message: 'Refused' } } });
+    render(<ThemeProvider theme={createAppTheme('light')}>
+      <CreateVersionDialog open onClose={vi.fn()} onSuccess={vi.fn()} sourceApp={{ id: 'app-1', name: 'Billing hub' }} />
+    </ThemeProvider>);
+    const button = (key: string) => screen.getByRole('button', { name: text('components.createVersion.' + key) });
+    fireEvent.click(button('next'));
+    fireEvent.click(button('next'));
+    fireEvent.click(await screen.findByText('Orders feed'));
+    fireEvent.click(button('createVersion'));
+    expect(await screen.findByText(/copy the companies of the application with it/)).toBeInTheDocument();
+    // The selection stays: the person goes back to the options and ticks the companies.
+    expect(screen.getByText('1 of 2 selected')).toBeInTheDocument();
+  });
+
   it.each(CASES)('walks the three steps in $lang', async (c) => {
     await i18n.changeLanguage(c.lang);
     render(

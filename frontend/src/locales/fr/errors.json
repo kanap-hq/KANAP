@@ -798,6 +798,7 @@
   "deployment_companies_invalid": "Les sociétés n'ont pas pu être lues. Rechargez la page et réessayez.",
   "deployment_name_too_long": "Le nom d'un déploiement compte au plus {{max}} caractères.",
   "deployment_copy_needs_companies": "Les déploiements {{environment}} servent des sociétés différentes : copiez aussi les sociétés de l'application.",
+  "interface_copy_needs_companies": "Une interface sélectionnée ou l'une de ses instances est restreinte à une société que la nouvelle version n'a pas : copiez aussi les sociétés de l'application.",
   "APPLICATION_COMPANY_REMOVAL_BLOCKED": "Un déploiement aurait les mêmes sociétés et le même nom qu'un autre de son environnement. Renommez ou supprimez d'abord l'un d'eux.",
   "DEPLOYMENT_COMPANY_REMOVAL_CHANGED": "Ce que le retrait de la société entraîne a changé depuis l'affichage. Relisez-le.",
   "DEPLOYMENT_COMPANY_REMOVAL_FORBIDDEN": "Retirer cette société supprime un déploiement avec ses serveurs, ce qui demande le niveau membre sur l'infrastructure.",

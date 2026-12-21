@@ -215,6 +215,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
         instanceMapping,
         copyOpts.copyBindings && copyOpts.copyInstances,
         userId,
+        copyOpts.copyCompanies,
       );
     }
 
@@ -473,7 +474,12 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     instanceMapping: Map<string, string> = new Map(),
     copyBindings: boolean = false,
     userId: string | null = null,
+    withCompanies: boolean = true,
   ) {
+    // A version made without the companies of its application cannot keep a restriction to one of
+    // them: that answer names the remedy. With the companies, a lost one means the data moved.
+    const outside = withCompanies ? copyChanged : () => applicationConflict('interface_copy_needs_companies',
+      'A selected interface, or one of its instances, is restricted to a company that the new version does not have: copy the companies of the application with it.');
     const repo = mg.getRepository(InterfaceEntity);
     const complete: GraphCopy[] = [];
     const middlewareRepo = mg.getRepository(InterfaceMiddlewareApplication);
@@ -536,7 +542,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
       const copyApps = apps.map(app => app === sourceAppId ? targetAppId : app);
       // Rule I2: the copy keeps the whole restriction. A company outside its applications refuses the copy.
       const restriction = await restrictionKeptFor(mg, original.tenant_id, ifaceId, copyApps);
-      if (restriction.total !== restriction.kept.length) throw copyChanged();
+      if (restriction.total !== restriction.kept.length) throw outside();
       if (toolOnly.has(original.id)) {
         const kept = new Set(restriction.total ? restriction.kept : scope.get(original.id));
         const retained = usagesOf.get(original.id)?.some((usage) => {
@@ -679,7 +685,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     }
     if (copiedInterfaces.length) {
       await initializeInterfaceRoutes(mg, tenantId, copiedInterfaces.map((row) => row.id));
-      if (complete.length) await copyUsages(mg, tenantId, complete, legs, userId!, targetAppId);
+      if (complete.length) await copyUsages(mg, tenantId, complete, legs, userId!, targetAppId, outside);
       await assertDistinctInstances(mg, tenantId, copiedInterfaces.map((row) => row.id));
       await copiedRoutes(mg, tenantId, copiedInterfaces, userId, targetAppId);
       await this.audit.logMany(copiedInterfaces.map((row) => ({

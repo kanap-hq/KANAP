@@ -798,6 +798,7 @@
   "deployment_companies_invalid": "The companies could not be read. Reload the page and try again.",
   "deployment_name_too_long": "A deployment's name holds at most {{max}} characters.",
   "deployment_copy_needs_companies": "The {{environment}} deployments serve different companies: copy the companies of the application with them.",
+  "interface_copy_needs_companies": "A selected interface or one of its instances is restricted to a company the new version does not have: copy the companies of the application with it.",
   "APPLICATION_COMPANY_REMOVAL_BLOCKED": "A deployment would be left with the same companies and name as another one of its environment. Rename or delete one of them first.",
   "DEPLOYMENT_COMPANY_REMOVAL_CHANGED": "What removing the company takes with it changed since it was shown. Check it again.",
   "DEPLOYMENT_COMPANY_REMOVAL_FORBIDDEN": "Removing this company deletes a deployment with its servers, which needs the member level on infrastructure.",

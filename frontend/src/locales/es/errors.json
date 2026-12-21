@@ -798,6 +798,7 @@
   "deployment_companies_invalid": "No se pudieron leer las empresas. Recargue la página e inténtelo de nuevo.",
   "deployment_name_too_long": "El nombre de un despliegue tiene como máximo {{max}} caracteres.",
   "deployment_copy_needs_companies": "Los despliegues {{environment}} sirven a empresas distintas: copie también las empresas de la aplicación.",
+  "interface_copy_needs_companies": "Una interfaz seleccionada o una de sus instancias está restringida a una empresa que la nueva versión no tiene: copie también las empresas de la aplicación.",
   "APPLICATION_COMPANY_REMOVAL_BLOCKED": "Un despliegue quedaría con las mismas empresas y el mismo nombre que otro de su entorno. Cambie primero el nombre de uno de ellos o elimínelo.",
   "DEPLOYMENT_COMPANY_REMOVAL_CHANGED": "Lo que conlleva quitar la empresa ha cambiado desde que se mostró. Revíselo de nuevo.",
   "DEPLOYMENT_COMPANY_REMOVAL_FORBIDDEN": "Quitar esta empresa elimina un despliegue con sus servidores, lo que requiere el nivel de miembro en la infraestructura.",

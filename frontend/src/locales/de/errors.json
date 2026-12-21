@@ -798,6 +798,7 @@
   "deployment_companies_invalid": "Die Unternehmen konnten nicht gelesen werden. Laden Sie die Seite neu und versuchen Sie es erneut.",
   "deployment_name_too_long": "Der Name einer Bereitstellung hat höchstens {{max}} Zeichen.",
   "deployment_copy_needs_companies": "Die Bereitstellungen {{environment}} bedienen verschiedene Unternehmen: Kopieren Sie die Unternehmen der Anwendung mit.",
+  "interface_copy_needs_companies": "Eine ausgewählte Schnittstelle oder eine ihrer Instanzen ist auf ein Unternehmen beschränkt, das die neue Version nicht hat: Kopieren Sie die Unternehmen der Anwendung mit.",
   "APPLICATION_COMPANY_REMOVAL_BLOCKED": "Eine Bereitstellung hätte dieselben Unternehmen und denselben Namen wie eine andere ihrer Umgebung. Benennen Sie zuerst eine davon um oder löschen Sie sie.",
   "DEPLOYMENT_COMPANY_REMOVAL_CHANGED": "Was das Entfernen des Unternehmens mit sich bringt, hat sich seit der Anzeige geändert. Prüfen Sie es erneut.",
   "DEPLOYMENT_COMPANY_REMOVAL_FORBIDDEN": "Das Entfernen dieses Unternehmens löscht eine Bereitstellung mit ihren Servern, was die Mitglied-Ebene für die Infrastruktur erfordert.",
