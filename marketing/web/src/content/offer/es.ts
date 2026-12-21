@@ -148,13 +148,12 @@ const content: OfferContent = {
     consulting: {
       title: 'Consultoría',
       subtitle: 'De pago · facturada por jornada',
-      body: 'A cargo de un CIO experimentado, que conoce sus retos desde dentro. Ayuda opcional para sacar más valor de Kadratis: llamadas programadas, trabajo más profundo, asesoramiento, funcionalidades a medida. La jornada de consultoría cuesta 1 190 € sin contrato y 950 € con un contrato de soporte o alojamiento.',
+      body: 'A cargo de un CIO experimentado, que conoce sus retos desde dentro. Ayuda opcional para sacar más valor de Kadratis: consultas telefónicas, trabajo más profundo, asesoramiento, funcionalidades a medida. La jornada de consultoría cuesta 1 190 € sin contrato y 950 € con un contrato de soporte o alojamiento.',
       items: [
         'Instalación, configuración, onboarding, formación',
         'Diseño de flujos de trabajo y buenas prácticas',
         'Asesoramiento a CIO sobre su modelo de gobernanza de TI',
         'Desarrollo de funcionalidades específicas para sus necesidades',
-        'Llamadas de consultoría programadas',
       ],
     },
   },
@@ -162,17 +161,16 @@ const content: OfferContent = {
   pilot: {
     title: 'Piloto guiado',
     subtitle: '2 900 € precio fijo',
-    body: 'Un compromiso que pone a su equipo en marcha con Kadratis: lo instalamos con usted, traemos sus datos, formamos a su gente y su primer agente queda trabajando.',
+    body: 'Configuramos Kadratis con usted, importamos sus datos, formamos a sus equipos y los acompañamos en sus primeros pasos.',
     items: [
       'Instalación en sus servidores, o puesta en marcha alojada',
-      'Le ayudamos a importar sus primeros datos clave',
+      'Importación de datos',
       'Formación y onboarding de su equipo',
       'Configuración de Kad y de los agentes',
       'Puesta en marcha de las integraciones (Entra ID, Claude o ChatGPT, NetBox…)',
     ],
     ctaLabel: 'Contáctenos',
     ctaHref: '/contact',
-    note: 'Lo definimos juntos en una llamada de 30 minutos.',
   },
 
   supportInvoice: {

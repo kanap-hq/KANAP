@@ -105,7 +105,6 @@ function resolveHref(href: string): string {
             <a href={resolveHref(content.pilot.ctaHref)} class="mk-btn mk-btn--primary">
               {content.pilot.ctaLabel}
             </a>
-            <p class="mk-small">{content.pilot.note}</p>
           </div>
         </article>
       </div>
@@ -669,12 +668,6 @@ function resolveHref(href: string): string {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 8px;
-  }
-
-  .mk-services__cta p {
-    margin: 0;
-    color: var(--kanap-text-tertiary);
   }
 
   .mk-support-modal[hidden],

@@ -148,13 +148,12 @@ const content: OfferContent = {
     consulting: {
       title: 'Conseil',
       subtitle: 'Payant · facturé à la journée',
-      body: 'Assuré par un DSI expérimenté, qui connaît vos enjeux de l\'intérieur. Aide optionnelle pour tirer plus de valeur de Kadratis : appels programmés, travail approfondi, advisory, fonctionnalités développées pour vous. La journée de conseil coûte 1 190 € hors contrat et 950 € avec un contrat de support ou d’hébergement.',
+      body: 'Assuré par un DSI expérimenté, qui connaît vos enjeux de l\'intérieur. Aide optionnelle pour tirer plus de valeur de Kadratis : échanges téléphoniques, travail approfondi, advisory, fonctionnalités développées pour vous. La journée de conseil coûte 1 190 € hors contrat et 950 € avec un contrat de support ou d’hébergement.',
       items: [
         'Installation, configuration, onboarding, formation',
         'Conception de workflows et bonnes pratiques',
         'Advisory CIO sur votre modèle de gouvernance IT',
         'Développement de fonctionnalités spécifiques à vos besoins',
-        'Les appels de conseil se planifient à l’avance',
       ],
     },
   },
@@ -162,17 +161,16 @@ const content: OfferContent = {
   pilot: {
     title: 'Pilote accompagné',
     subtitle: '2 900 € forfait',
-    body: 'Un engagement qui lance votre équipe sur Kadratis : nous l\'installons avec vous, importons vos données, formons vos équipes et laissons votre premier agent au travail.',
+    body: 'Pour lancer Kadratis dans votre organisation, nous le configurons avec vous, importons vos données, formons et accompagnons vos équipes dans leurs premiers pas.',
     items: [
       'Installation sur vos serveurs, ou mise en place hébergée',
-      'Nous vous aidons à importer vos premières données clés',
+      'Import des données',
       'Formation et onboarding de votre équipe',
       'Configuration de Kad et des agents',
       'Mise en place des intégrations (Entra ID, Claude ou ChatGPT, NetBox…)',
     ],
     ctaLabel: 'Contactez-nous',
     ctaHref: '/contact',
-    note: 'Nous le cadrons ensemble lors d\'un appel de 30 minutes.',
   },
 
   supportInvoice: {

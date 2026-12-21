@@ -47,7 +47,6 @@ export interface ServiceCard {
 export interface PilotCard extends ServiceCard {
   ctaLabel: string;
   ctaHref: string;
-  note: string;
 }
 
 export interface OfferContent {

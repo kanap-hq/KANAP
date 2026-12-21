@@ -148,13 +148,12 @@ const content: OfferContent = {
     consulting: {
       title: 'Consulting',
       subtitle: 'Paid · billed by the day',
-      body: 'Delivered by an experienced CIO who knows your challenges first-hand. Optional help to get more value from Kadratis: scheduled calls, deeper work, advisory, features built for you. The daily rate is €1,190 without a contract and €950 with a support or hosting contract.',
+      body: 'Delivered by an experienced CIO who knows your challenges first-hand. Optional help to get more value from Kadratis: consulting calls, deeper work, advisory, features built for you. The daily rate is €1,190 without a contract and €950 with a support or hosting contract.',
       items: [
         'Setup, configuration, onboarding, training',
         'Workflow design and best practices',
         'CIO advisory on your IT governance model',
         'Custom features developed to your needs',
-        'Scheduled consulting calls',
       ],
     },
   },
@@ -162,17 +161,16 @@ const content: OfferContent = {
   pilot: {
     title: 'Guided pilot',
     subtitle: '€2,900 fixed',
-    body: 'One engagement that launches your team on Kadratis: we set it up with you, bring your data in, train your people, and leave your first agent at work.',
+    body: 'We configure Kadratis with you, import your data, train your teams and guide them through their first steps with the platform.',
     items: [
       'Installation on your servers, or hosted setup',
-      'We help you import your first key data',
+      'Data import',
       'Team training and onboarding',
       'Kad and agents configured',
       'Integrations set up (Entra ID, Claude or ChatGPT, NetBox…)',
     ],
     ctaLabel: 'Contact us',
     ctaHref: '/contact',
-    note: 'We scope it together on a 30-minute call first.',
   },
 
   supportInvoice: {
