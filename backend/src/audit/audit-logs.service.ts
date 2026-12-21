@@ -1,3 +1,4 @@
+import { readCrossReadAccess } from '../interface-connection-links/connection-link-usages';
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -615,7 +616,7 @@ export class AuditLogsService {
       viewer: opts?.viewer,
       tenantId,
       hiddenIncidents,
-      closedLabels: closedAuditLabels(opts?.reader),
+      closedLabels: await closedLogLabels(manager, tenantId, opts?.reader),
     })
       .andWhere(AUDIT_TENANT_PREDICATE, { auditTenantId: tenantId });
 
@@ -712,7 +713,7 @@ export class AuditLogsService {
     const batchSize = Math.max(1, Math.floor(this.exportBatchSize));
     const { manager, tenantId, viewer } = opts;
     const hiddenIncidents = await hasHiddenIncidents(manager, viewer, tenantId);
-    const closedLabels = closedAuditLabels(opts.reader);
+    const closedLabels = await closedLogLabels(manager, tenantId, opts.reader);
 
     const filtered = () => this.createFilteredQuery({
       query,
@@ -789,7 +790,7 @@ export class AuditLogsService {
     const manager = opts?.manager ?? this.repo.manager;
     const tenantId = await this.resolveAuditTenantId(manager, opts?.tenantId);
     const hiddenIncidents = await hasHiddenIncidents(manager, opts?.viewer, tenantId);
-    const closedLabels = closedAuditLabels(opts?.reader);
+    const closedLabels = await closedLogLabels(manager, tenantId, opts?.reader);
     const rawFields = String(query?.fields ?? query?.field ?? '')
       .split(',')
       .map((field) => field.trim())
@@ -852,7 +853,7 @@ export class AuditLogsService {
       tenantId,
       hiddenIncidents,
       // A row of a label closed to the reader answers as missing, as the list leaves it out.
-      closedLabels: closedAuditLabels(opts?.reader),
+      closedLabels: await closedLogLabels(manager, tenantId, opts?.reader),
     })
       .andWhere(AUDIT_TENANT_PREDICATE, { auditTenantId: tenantId })
       .andWhere('a.id = :auditEntryId', { auditEntryId: id })
@@ -892,4 +893,14 @@ export class AuditLogsService {
       ...(history ? { history } : {}),
     };
   }
+}
+
+/** The raw before and after of a network link identify records in both modules. */
+async function closedLogLabels(manager: EntityManager, tenantId: string, reader?: ClosedLabelsReader) {
+  const hidden = closedAuditLabels(reader);
+  if (!hidden.includes('interface_connection_links')) {
+    const access = reader?.userId && await readCrossReadAccess(manager, { ...reader, userId: reader.userId, tenantId });
+    if (!access || !access.applications || !access.infrastructure) hidden.push('interface_connection_links');
+  }
+  return hidden;
 }

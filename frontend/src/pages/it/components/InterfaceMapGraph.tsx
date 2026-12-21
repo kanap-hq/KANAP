@@ -29,6 +29,8 @@ export type MapGraphNode = {
 };
 
 export type MapGraphLink = {
+  instanceIds?: string[];
+  bindingIds?: string[];
   id: string;
   interfaceDbId: string;
   /** Interface code (`interface_id`): blank or missing on many interfaces. */
@@ -768,6 +770,8 @@ export default function InterfaceMapGraph({
       link.attr('d', pathAccessor as any);
       linkHit.attr('d', pathAccessor as any);
 
+      // At a crossing, move the second label along its own straight segment if it fits there.
+      const occupied = d3.quadtree<[number, number]>();
       linkLabel.attr('transform', function (d: any) {
         const geom = (d as any).__geom;
         if (!geom) return null;
@@ -784,6 +788,15 @@ export default function InterfaceMapGraph({
             this.textContent = letters.slice(0, n - suffix).join('') + '…' + letters.slice(-suffix).join('');
           } else this.textContent = d.label;
           d.shown = n;
+        }
+        const angle = angleDeg * Math.PI / 180;
+        const space = Math.max(0, (geom.labelWidth - d.textWidth) / 2);
+        for (const shift of [0, -56, 56, -96, 96]) {
+          if (Math.abs(shift) > space) continue;
+          const x = labelX + shift * Math.cos(angle), y = labelY + shift * Math.sin(angle);
+          if (occupied.find(x, y, 44)) continue;
+          occupied.add([x, y]);
+          return `translate(${x},${y}) rotate(${angleDeg})`;
         }
         return `translate(${labelX},${labelY}) rotate(${angleDeg})`;
       });
@@ -824,8 +837,7 @@ export default function InterfaceMapGraph({
       if (lastWidth === container.clientWidth && lastHeight === container.clientHeight) return;
       lastWidth = container.clientWidth;
       lastHeight = container.clientHeight;
-      const { nodeId, linkId } = selectedRef.current;
-      if (!fitted || (!nodeId && !linkId && d3.zoomTransform(svgEl) === fitted)) fit();
+      if (!fitted || d3.zoomTransform(svgEl) === fitted) fit();
     });
     observer.observe(container);
 
@@ -921,6 +933,10 @@ export default function InterfaceMapGraph({
       // A dense map can fit at a fraction of readable size. Follow the selection
       // at natural scale, then fit again only if the user left that zoom intact.
       if (!selectedLinkId && !selectedNodeId && current === frame.focus) {
+        frame.fit();
+        return;
+      }
+      if (current === frame.fitted && frame.fitted.k >= 0.5) {
         frame.fit();
         return;
       }

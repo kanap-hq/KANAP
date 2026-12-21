@@ -1,3 +1,4 @@
+import { middlewareUseErrors } from '../../interfaces/middleware-eligibility';
 import { deploymentPieces, readDeploymentDesignations } from '../../app-instances/deployment-designation';
 import { TechnologyCpeEvents } from '../../technologies/technology-cpe-events';
 import { linkedLineOf } from '../../spend/budget-nature';
@@ -204,7 +205,7 @@ export class ApplicationsCrudService extends ApplicationsBaseService {
     return this.getManager(opts).transaction((manager) => this.createLocked(body, userId, { ...opts, manager }));
   }
 
-  async update(id: string, body: Partial<Application>, userId?: string | null, opts?: ServiceOpts) {
+  async update(id: string, body: Partial<Application>, userId?: string | null, opts?: ServiceOpts & { showMiddlewareUsage?: boolean }) {
     return this.getManager(opts).transaction((manager) => this.updateLocked(id, body, userId, { ...opts, manager }));
   }
 
@@ -252,6 +253,9 @@ export class ApplicationsCrudService extends ApplicationsBaseService {
     const tenantId = await this.getCurrentTenantId(mg);
     const catalog = await this.itOpsSettings.lockClassificationCatalog(tenantId, mg);
     const name = normalizeApplicationName(body.name);
+    if (body.etl_enabled !== undefined && typeof body.etl_enabled !== 'boolean') {
+      throw new BadRequestException('etl_enabled must be a boolean');
+    }
     const classification = classificationPatch(body, null, catalog);
     const nowYear = new Date().getFullYear();
     const lifecycle = await this.normalizeLifecycle(body.lifecycle, tenantId, mg, 'active');
@@ -280,7 +284,7 @@ export class ApplicationsCrudService extends ApplicationsBaseService {
       last_dr_test: body.last_dr_test ? new Date(body.last_dr_test as any) : null,
       sso_enabled: !!body.sso_enabled,
       mfa_supported: !!body.mfa_supported,
-      etl_enabled: !!(body as any).etl_enabled,
+      etl_enabled: body.etl_enabled ?? false,
       access_methods: accessMethods,
       contains_pii: !!body.contains_pii,
       licensing: body.licensing ?? null,
@@ -311,7 +315,7 @@ export class ApplicationsCrudService extends ApplicationsBaseService {
   /**
    * Update an existing application.
    */
-  private async updateLocked(id: string, body: Partial<Application>, userId?: string | null, opts?: ServiceOpts) {
+  private async updateLocked(id: string, body: Partial<Application>, userId?: string | null, opts?: ServiceOpts & { showMiddlewareUsage?: boolean }) {
     const mg = this.getManager(opts);
     const repo = mg.getRepository(Application);
     const appId = await this.resolveApplicationIdentifier(id, mg);
@@ -331,6 +335,16 @@ export class ApplicationsCrudService extends ApplicationsBaseService {
         description = next;
         before.description = stored;
       }
+    }
+    if (body.etl_enabled !== undefined && typeof body.etl_enabled !== 'boolean') {
+      throw new BadRequestException('etl_enabled must be a boolean');
+    }
+    if (existing.etl_enabled && body.etl_enabled === false) {
+      // The application screen may identify the records for an unrestricted reader.
+      // General assistant cards must not persist interface names in an error.
+      const showNames = !!opts?.showMiddlewareUsage && !opts.accessScope && !opts.audit;
+      const refusal = (await middlewareUseErrors(mg, tenantId, [existing.id], showNames)).get(existing.id);
+      if (refusal) throw new BadRequestException(refusal);
     }
     const classification = classificationPatch(body, existing, catalog);
     const patch: any = { ...body, ...classification };

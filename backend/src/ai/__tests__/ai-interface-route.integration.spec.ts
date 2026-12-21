@@ -447,12 +447,11 @@ async function testRights(harness: Harness) {
         assert.ok(!message.includes(seed.a.name) && !message.includes('Codes') && !message.includes(seed.apps.wh), message);
       }
     }
-    // A member without Companies or Infrastructure: the connections counted, none named, on the card and in what it keeps.
+    // A member without Companies or Infrastructure: no card or connection count.
     const bare = context(seed, runner, seed.users.bare);
+    await rejects(() => card(harness, bare, direct(seed)), 'You do not have the rights for this action.');
+    await runner.query("INSERT INTO role_permissions (tenant_id, role_id, resource, level) VALUES ($1,$2,'infrastructure','reader')", [seed.tenantId, seed.roles.bare]);
     const counted = await card(harness, bare, direct(seed));
-    assert.match(textOf(counted), /\n\nNetwork connections left without any interface link: 1\.\n\n/);
-    for (const text of [textOf(counted), JSON.stringify((await storedPreview(runner, counted.preview_id)).current_values)]) assert.ok(!/Bus|CON-1/.test(text), text);
-    // The right to change interfaces lost before the approval.
     await runner.query(`UPDATE role_permissions SET level = 'reader' WHERE tenant_id = $1 AND role_id = $2 AND resource = 'applications'`, [seed.tenantId, seed.roles.bare]);
     const kept = await state(runner, seed);
     await rejects(() => harness.previews.executePreview(bare, counted.preview_id), /^You need the right to /);

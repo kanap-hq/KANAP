@@ -322,9 +322,9 @@ L'onglet Interfaces affiche toutes les intégrations auxquelles cette applicatio
 Les lignes sont regroupées par déploiement de l'application. Chaque groupe porte le [libellé](#deployments) du déploiement. Chaque ligne décrit une instance d'interface qui utilise ce déploiement.
 
 - Cliquez sur le **Nom de l'interface** ou sur la ligne pour ouvrir l'interface.
-- **Instance** indique son nom ou son environnement. Si l'instance est rattachée à un autre environnement, la ligne le précise, par exemple « Rattachement QA, utilise ce déploiement Production ». Si plusieurs instances d'une interface portent le même nom, ont le même rattachement et utilisent le même déploiement, une seule ligne les regroupe et indique leur nombre.
+- **Instance** indique le nom ou l’environnement et le statut de chaque usage. Deux instances de même nom ont chacune leur ligne. Cliquez sur une ligne pour ouvrir l’instance correspondante.
 - Le **Rôle** peut être Source, Middleware ou Cible.
-- **Autre application** indique l'application à l'autre extrémité. Cliquez dessus pour l'ouvrir.
+- **Autre application** indique quelles applications envoient ou reçoivent des données sur ce trajet. Cliquez sur un nom pour ouvrir l’application.
 - **Via middleware** liste les applications middleware de l'interface autres que celle-ci.
 
 Les interfaces qui n'ont aucune liaison sur cette application figurent à la fin, sous **Sans liaison sur cette application**.
@@ -342,7 +342,9 @@ L'onglet **Tronçons** est disponible pour les applications middleware. Il s'agi
 
 Recherchez un nom ou filtrez par **Sens**. Choisissez **Vers le middleware** pour les extractions et **Depuis le middleware** pour les chargements. Affinez les résultats avec le menu [Instances](interfaces.md#travailler-avec-la-liste).
 
-Développez une ligne pour voir les déploiements et les usages de chaque configuration partagée, les liaisons privées par instance et les interfaces qui n'ont pas encore de liaison. Ouvrez une interface pour accéder à son onglet **Environnements**.
+Développez une ligne pour voir les déploiements, le statut de chaque usage et les interfaces encore sans liaison. Développez une configuration partagée pour voir les instances qui l’utilisent.
+
+Activez **Intégration de données / ETL** avant d’utiliser une application comme middleware. Pour désactiver cette option, retirez d’abord l’application des trajets et des demi-interfaces qui l’utilisent comme middleware.
 
 Un administrateur des applications peut supprimer une configuration marquée **Inutilisée**. Pour supprimer une demi-interface qu'aucun tronçon n'utilise, cliquez sur son nom puis sur **Supprimer**. L'aperçu indique les configurations qui seront supprimées avec elle et le nombre de liens réseau retirés. Les connexions sont conservées.
 

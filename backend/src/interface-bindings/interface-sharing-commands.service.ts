@@ -1,3 +1,4 @@
+import { assertMiddlewareEligible } from '../interfaces/middleware-eligibility';
 import type { InterfaceImpactAccess } from '../interfaces/interface-usage-impact';
 import { canUseTreatments, readTreatments, requireNetworkAccess, treatmentAccess, treatmentChanged, treatmentScope, type Treatment } from './interface-treatment-reuse';
 import { instanceRoutes } from './interface-instance-scope';
@@ -267,13 +268,17 @@ export class InterfaceSharingCommandsService {
     // Deleting a shared resource needs the administrator level, checked before any state is read; a link is removed as on its route.
     if ((command.operation === 'delete_shared_config' || command.operation === 'delete_shared_leg') && !hasLevel(actor, 'applications', 'admin')) throw moduleRightRequired('applications', 'admin');
     const { tenantId } = actor;
+    const linkCommand = command.operation === 'create_shared_link' || command.operation === 'delete_shared_link';
+    if (linkCommand) requireNetworkAccess(await treatmentAccess(mg, actor, true), true);
     const target = await this.target(mg, tenantId, command, treatments);
     const settings = await this.itOpsSettings.getSettingsForWrite(tenantId, mg);
     const state = await this.lockAndRead(mg, tenantId, target, treatments);
     const ids = [...state.interfaces.keys()];
     let owners: Treatment[] | undefined;
+    const network = await treatmentAccess(mg, actor, true,
+      command.operation === 'delete_shared_config' || command.operation === 'delete_shared_leg');
+    requireNetworkAccess(network, linkCommand);
     if (treatments) {
-      const network = await treatmentAccess(mg, actor, true);
       owners = await readTreatments(mg, tenantId, { bindings: [], configs: target.sharing.sharedConfigIds }, true);
       if (!canUseTreatments(actor, owners)) throw moduleRightRequired('applications', 'member');
       requireNetworkAccess(network, command.operation === 'create_shared_link' || command.operation === 'delete_shared_link'
@@ -304,6 +309,12 @@ export class InterfaceSharingCommandsService {
     // A replacement keeps the configuration's network links: they are listed for a check.
     const [was, next] = plan.configChange ?? [];
     const replaced = !!was && (was.source_instance_id !== next!.source_instance_id || was.target_instance_id !== next!.target_instance_id);
+    const attached = new Set(plan.bindings.flatMap(({ before, after }) =>
+      after.shared_config_id && after.shared_config_id !== before?.shared_config_id ? [after.shared_config_id] : []));
+    requireNetworkAccess(network, !!(plan.links.removed.length || plan.links.created.length || plan.links.moved.length)
+      || plan.losses.some(loss => loss.connection_ids.length > 0)
+      || state.links.some(link => (link.shared_config_id && attached.has(link.shared_config_id)) || (replaced && link.shared_config_id === was!.id)
+        || plan.deletedConfigs.some(row => row.id === link.shared_config_id)));
     const preview: InterfaceSharingChangePreview = {
       command,
       creates: [
@@ -569,6 +580,7 @@ export class InterfaceSharingCommandsService {
         const ids = [...new Set([command.business_application_id, command.middleware_application_id])];
         const found: unknown[] = await mg.query('SELECT id FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [tenantId, ids]);
         if (found.length !== ids.length) throw interfaceBadRequest('INTERFACE_APPLICATION_NOT_FOUND', 'Application not found');
+        await assertMiddlewareEligible(mg, tenantId, [command.middleware_application_id]);
         plan.definition = {
           id: fresh('new'), name: normalizeBindingText(command.name)!, leg_type: command.leg_type,
           business_application_id: command.business_application_id, middleware_application_id: command.middleware_application_id,
@@ -607,6 +619,7 @@ export class InterfaceSharingCommandsService {
           .filter((id): id is string => !!id).sort();
         const middleware = relays[0] ?? (owner.middleware_application_ids.length === 1 ? owner.middleware_application_ids[0] : null);
         if (!middleware) return { ...plan, blockers: [blocker('INTERFACE_SHARING_MIDDLEWARE_UNKNOWN', 'Choose the middleware of this step with a binding first.')] };
+        await assertMiddlewareEligible(mg, tenantId, [middleware]);
         const business = (extract ? owner.source_application_id : owner.target_application_id) ?? '';
         let name = normalizeBindingText(command.name);
         if (!name) {

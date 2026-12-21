@@ -1,5 +1,5 @@
 import { assertDistinctInstances, readDuplicateState } from '../interface-bindings/interface-duplicates';
-import { assertSingleOccurrences } from './interface-legacy-route';
+import { assertLegacyStructure } from './interface-legacy-route';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { type AuditSourceOptions, writeAuditLogs } from '../audit/audit.service';
@@ -39,7 +39,8 @@ export async function lockInterfaceInstances(
       WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[]) ORDER BY id FOR UPDATE`,
     [tenantId, ids],
   ) : [];
-  if (parents.length && !opts?.occurrences) await assertSingleOccurrences(mg, tenantId, ids);
+  // A legacy record can have several bare legs. Commands keyed by exact leg id preserve them.
+  if (locked.length && !opts?.occurrences) await assertLegacyStructure(mg, tenantId, ids, true);
   // Two disjoint interfaces can share a connection. Serialize changes to its links
   // before checking whether the removal would leave it without any interface.
   if (bindings.length && opts?.lockLinks !== false) {

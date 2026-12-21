@@ -47,7 +47,7 @@ async function setup(runner: QueryRunner, seeded?: string) {
   const actor = { tenantId, userId: person.id, permissions: { applications: 'member' as const }, isAdmin: false };
   const opts = { manager: mg };
   const one = async (text: string, params: unknown[]) => String((await runner.query(text, params))[0].id);
-  const app = (name: string) => one('INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [tenantId, name]);
+  const app = (name: string) => one('INSERT INTO applications (tenant_id, name, etl_enabled) VALUES ($1, $2, $3) RETURNING id', [tenantId, name, name.endsWith(' hub')]);
   const deploy = (application: string, environment = 'prod', name: string | null = null) =>
     one('INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, $3, $4) RETURNING id', [tenantId, application, environment, name]);
   /** Records → Laboratory through Hub: extract, transform, load. */

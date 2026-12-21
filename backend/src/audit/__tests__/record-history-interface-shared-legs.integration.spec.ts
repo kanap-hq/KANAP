@@ -69,7 +69,7 @@ async function testSharedLegPage(home: Seeded) {
   assert.ok(!JSON.stringify(page).includes(home.config), 'the configuration id never comes out');
 
   const withoutNetwork = await readPage(home.reader, home.data.tenantId, 'interface_shared_legs', home.sharedLeg, APPLICATIONS);
-  assert.deepEqual(findChange(findChild(withoutNetwork, 'link', 'create'), 'link').after, { hidden: true, kind: 'connection' }, 'a connection outside the reader\'s modules is withheld');
+  assert.equal(withoutNetwork.items.some(item => item.subject.kind === 'link'), false);
   console.log('  the shared leg, its configuration and its link read through the common history: OK');
 }
 
@@ -88,7 +88,7 @@ async function testAccess(home: Seeded, away: Seeded) {
     assert.equal(findChange(findChild(full, 'link', 'update'), 'notes').after, 'New network data');
     for (const [person, rights] of [[home.reader, APPLICATIONS], [home.limitedNetwork, WITH_NETWORK]] as const) {
       const narrow = await readPage(person, home.data.tenantId, table, id, rights);
-      assert.deepEqual(findChange(findChild(narrow, 'link', 'update'), 'notes'), { field: 'notes', after: { hidden: true, kind: 'connection' } });
+      assert.equal(narrow.items.some(item => item.subject.kind === 'link'), false);
       assert.doesNotMatch(JSON.stringify(narrow), /network data|Core link/);
     }
   }
@@ -108,7 +108,7 @@ async function testAccess(home: Seeded, away: Seeded) {
     'another tenant\'s shared leg is not found',
   );
   const awayPage = await readPage(away.reader, away.data.tenantId, 'interface_shared_legs', away.sharedLeg, APPLICATIONS);
-  assert.equal(awayPage.items.length, 6, 'each tenant reads its own rows only');
+  assert.equal(awayPage.items.length, 4, 'only this tenant’s rows outside Infrastructure');
   console.log('  403 without applications, 404 for a limited contributor and another tenant: OK');
 }
 

@@ -25,6 +25,7 @@ import { seedInterface, seedTenant } from './interface-seed-helpers';
 // map's filter, all read the one SQL function.
 
 const SETTINGS = {
+  lockSettingsForWrite: async () => {},
   getSettings: async () => ({ lifecycleStates: [{ code: 'active' }] }),
   getClassificationCatalog: async () => ({ businessCriticalityLevels: [], cyberCriticalityLevels: [], dataClasses: [], recoveryWaves: [] }),
 };

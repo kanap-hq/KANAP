@@ -1,3 +1,6 @@
+import { interfacesAtApplication, businessEnds, businessBranches, only, readBusinessRoutes } from './interface-business';
+import { readInterfaceUsage } from './interface-usage-read';
+import { groupBy } from './interface-deliveries';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { validate as isUuid } from 'uuid';
@@ -38,6 +41,8 @@ export type ApplicationInterfaceEntry = {
   middleware_application_ids: string[];
   middleware_application_names: string[];
   via_middleware: boolean;
+  counterparts?: Array<{ id: string; name: string; sequential_id: string | null; routes: string[]; roles: InterfaceEndRole[]; middleware_names: string[] }>;
+  usages?: Array<{ id: string; status: string | null; label: string | null }>;
   /** Null when no deployment of the application is an end of a usage of this interface (or of the instances kept). */
   interface_instance_id: string | null;
   interface_instance_name: string | null;
@@ -90,17 +95,17 @@ export async function readApplicationInterfaceRows(mg: EntityManager, tenantId: 
   const legs = new Set((await rows<{ id: string }>('SELECT l.id FROM interface_legs l WHERE l.tenant_id = $1 AND l.id = ANY($2::uuid[])',
     usages.map((b) => b.interface_leg_id))).map((l) => l.id));
   const byUsage = new Set(usages.filter((b) => legs.has(b.interface_leg_id)).map((b) => b.interface_id));
-  const business = await rows<{ id: string }>(`SELECT i.id FROM interfaces i
-    WHERE i.tenant_id = $1 AND (i.source_application_id = ANY($2::uuid[]) OR i.target_application_id = ANY($2::uuid[]))`, [appId]);
+  const business = await mg.query<Array<{id: string}>>(interfacesAtApplication, [tenantId, appId]);
   const found = await rows<{ id: string; interface_reference: string | null; interface_id: string | null; name: string;
     source_application_id: string | null; target_application_id: string | null; integration_route_type: string }>(`SELECT i.id, i.interface_reference,
       i.interface_id, i.name, i.source_application_id, i.target_application_id, i.integration_route_type
     FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[]) ORDER BY lower(i.name), i.id`, [...business.map((i) => i.id), ...byUsage]);
   const links = await rows<{ interface_id: string; application_id: string }>(`SELECT m.interface_id, m.application_id
     FROM interface_middleware_applications m WHERE m.tenant_id = $1 AND m.interface_id = ANY($2::uuid[])`, found.map((i) => i.id));
+  const routes = await readBusinessRoutes(mg, tenantId, found);
   const applications = await rows<{ id: string; name: string; sequential_id: string | null }>(`SELECT a.id, a.name, a.sequential_id
     FROM applications a WHERE a.tenant_id = $1 AND a.id = ANY($2::uuid[]) ORDER BY a.name, a.id`,
-  [...found.flatMap((i) => [i.source_application_id, i.target_application_id]), ...links.map((m) => m.application_id)]);
+  [...[...routes.values()].flatMap(r => [...r.sources, ...r.targets]), ...links.map((m) => m.application_id)]);
   const at = new Map(applications.map((a, i) => [a.id, { ...a, at: i }]));
   const tools = new Set(tooled.map((b) => b.interface_id));
   const linked = new Map<string, Array<{ id: string; name: string; at: number }>>();
@@ -111,14 +116,16 @@ export async function readApplicationInterfaceRows(mg: EntityManager, tenantId: 
     linked.get(m.interface_id)!.push(application);
   }
   return found.map((i) => {
-    const [sa, ta] = [at.get(i.source_application_id ?? ''), at.get(i.target_application_id ?? '')];
+    const route = routes.get(i.id)!;
+    const [sa, ta] = [at.get(only(route.sources) ?? ''), at.get(only(route.targets) ?? '')];
+    const names = (ids: string[]) => ids.map(id => at.get(id)?.name).filter(Boolean).sort().join(', ') || null;
     const middleware = (linked.get(i.id) ?? []).sort((a, b) => a.at - b.at);
     return {
       id: i.id, interface_reference: i.interface_reference, interface_id: i.interface_id, name: i.name,
-      source_application_id: sa?.id ?? null, source_application_name: sa?.name ?? null, source_application_reference: sa?.sequential_id ?? null,
-      target_application_id: ta?.id ?? null, target_application_name: ta?.name ?? null, target_application_reference: ta?.sequential_id ?? null,
+      source_application_id: sa?.id ?? null, source_application_name: names(route.sources), source_application_reference: sa?.sequential_id ?? null,
+      target_application_id: ta?.id ?? null, target_application_name: names(route.targets), target_application_reference: ta?.sequential_id ?? null,
       middleware_application_ids: middleware.map((a) => a.id), middleware_application_names: middleware.map((a) => a.name),
-      route_via_middleware: i.integration_route_type == null ? null as unknown as boolean : i.integration_route_type === 'via_middleware', is_middleware: declaring.has(i.id), is_integration_tool: tools.has(i.id),
+      route_via_middleware: route.routes.includes('via_middleware'), is_middleware: declaring.has(i.id), is_integration_tool: tools.has(i.id),
     };
   });
 }
@@ -188,6 +195,63 @@ export async function readApplicationInterfaces(
   const kept = filtered ? new Set((await readKeptInterfaceInstances(mg, tenantId, selection!, interfaces.map((row) => row.id))).map((row) => row.id)) : null;
   const ends = await readApplicationEnds(mg, tenantId, appId, interfaces.map((row) => row.id), kept);
   const designations = await readDeploymentDesignations(mg, tenantId, ends.map((end) => end.app_instance_id));
+  const usage = await readInterfaceUsage(mg, tenantId, interfaces.map(i => i.id));
+  const paths = new Map(usage.paths.map(p => [p.id, p]));
+  const legs = groupBy(usage.local ?? [], l => l.interface_id);
+  const local = new Map((usage.local ?? []).map(l => [l.id, l]));
+  const apps = await lookup(mg, tenantId).rows<{ id: string; name: string; sequential_id: string | null }>(
+    'SELECT id, name, sequential_id FROM applications WHERE tenant_id=$1 AND id=ANY($2::uuid[]) ORDER BY name,id',
+    [...local.values()].flatMap(l => [l.source_application_id, l.target_application_id])
+      .concat(interfaces.flatMap(i => [i.source_application_id, i.target_application_id])));
+  function details(row: InterfaceRow | Omit<InterfaceRow, 'route_via_middleware' | 'is_middleware' | 'is_integration_tool'>,
+    instance: string, deployment: string) {
+    const path = paths.get(instance);
+    if (!path) return {};
+    const own = path.usages.filter(u => u.source_instance_id === deployment || u.target_instance_id === deployment);
+    const ids = new Set(own.map(u => u.id));
+    const peers = new Map<string, { routes: Set<string>; roles: Set<InterfaceEndRole>; middleware: Set<string> }>();
+    const byId = new Map(path.usages.map(u => [u.id, u]));
+    const middlewares = new Map<string, string>();
+    const relays = (bindingIds: Iterable<string | null>) => {
+      const names = new Set<string>();
+      for (const id of bindingIds) {
+        const u = id && byId.get(id);
+        if (!u) continue;
+        for (const side of ['source', 'target'] as const) {
+          if ((side === 'source' ? u.from_role : u.to_role) !== 'middleware') continue;
+          const app = u[`${side}_application_id`], name = u[`${side}_application_name`];
+          if (app && name) {
+            middlewares.set(app, name);
+            if (app !== appId) names.add(name);
+          }
+        }
+      }
+      return names;
+    };
+    relays(ids);
+    const ends = businessEnds(row, legs.get(row.id) ?? [], path.excluded_leg_ids);
+    for (const { pair, ids: bindings } of businessBranches(ends, path)) {
+      if (!bindings.some(id => ids.has(id))) continue;
+      const via = relays(bindings);
+      for (const id of [pair.source_application_id, pair.target_application_id]) {
+        if (id === appId) continue;
+        const peer = peers.get(id) ?? { routes: new Set<string>(), roles: new Set<InterfaceEndRole>(), middleware: new Set<string>() };
+        via.forEach(name => peer.middleware.add(name));
+        peer.routes.add(pair.route);
+        peer.roles.add(id === pair.source_application_id ? 'source' : 'target');
+        peers.set(id, peer);
+      }
+    }
+    return {
+      usages: own.map(u => ({ id: u.id, status: u.status, label: local.get(u.interface_leg_id)?.flow_label ?? null })),
+      counterparts: apps.filter(a => peers.has(a.id)).map(a => {
+        const peer = peers.get(a.id)!;
+        return { ...a, routes: [...peer.routes].sort(), roles: [...peer.roles].sort(), middleware_names: [...peer.middleware].sort() };
+      }),
+      middleware_application_ids: [...middlewares.keys()], middleware_application_names: [...middlewares.values()],
+      via_middleware: own.some(u => u.leg_type !== 'direct'),
+    };
+  }
 
   type Found = (typeof ends)[number] & { roles: Set<InterfaceEndRole>; tools: Map<string, string> };
   const found = new Map<string, Found>();
@@ -207,7 +271,7 @@ export async function readApplicationInterfaces(
       middleware_application_names: row.middleware_application_names ?? [],
       via_middleware: route_via_middleware || is_middleware || is_integration_tool };
     const entries = (byInterface.get(row.id) ?? []).map((entry) => ({
-      ...base,
+      ...base, ...details(row, entry.interface_instance_id, entry.app_instance_id),
       interface_instance_id: entry.interface_instance_id,
       interface_instance_name: entry.interface_instance_name,
       environment: entry.environment,
@@ -222,8 +286,13 @@ export async function readApplicationInterfaces(
       || (a.deployment?.id ?? '').localeCompare(b.deployment?.id ?? ''));
     if (entries.length) items.push(...entries);
     else if (!filtered) {
+      const definitions = legs.get(row.id) ?? [];
+      const ambiguous = !row.source_application_id || !row.target_application_id
+        || definitions.some(l => l.leg_type === 'direct') && definitions.some(l => l.leg_type === 'load');
+      const roles = ambiguous ? ROLE_ORDER.filter(role => role === 'middleware' ? is_middleware
+        : definitions.some(l => (role === 'source' ? l.source_application_id : l.target_application_id) === appId)) : [];
       items.push({ ...base, interface_instance_id: null, interface_instance_name: null, environment: null,
-        deployment: null, roles: [], integration_tools: [] });
+        deployment: null, roles, integration_tools: [], ...(ambiguous && { counterparts: [], via_middleware: false }) });
     }
   }
   return { items };
@@ -367,21 +436,24 @@ async function readPrivateLegLines(mg: EntityManager, tenantId: string, appId: s
   const alone = new Set(declaring);
   for (const row of declaring.length ? await mg.query(`SELECT m.interface_id FROM interface_middleware_applications m
     WHERE m.tenant_id = $1 AND m.interface_id = ANY($2::uuid[]) AND m.application_id <> $3`, [tenantId, declaring, appId]) : []) alone.delete(row.interface_id);
-  const legs: Array<{ id: string; interface_id: string; leg_type: 'extract' | 'load' }> = await mg.query(
-    `SELECT l.id, l.interface_id, l.leg_type FROM interface_legs l WHERE l.tenant_id = $1 AND l.shared_leg_id IS NULL
-        AND l.leg_type IN ('extract', 'load') AND (l.id = ANY($2::uuid[]) OR l.interface_id = ANY($3::uuid[]))`,
-    [tenantId, [...new Set(through.map((row) => row.interface_leg_id))], [...alone]]);
+  const legs: Array<{ id: string; interface_id: string; leg_type: 'extract' | 'load'; business: string | null; relay: string | null }> = await mg.query(
+    `SELECT l.id, l.interface_id, l.leg_type, coalesce(l.source_application_id,l.target_application_id) AS business,
+        coalesce(l.from_relay_id,l.to_relay_id) AS relay FROM interface_legs l WHERE l.tenant_id = $1 AND l.shared_leg_id IS NULL
+        AND l.leg_type IN ('extract', 'load') AND (l.id = ANY($2::uuid[]) OR l.interface_id = ANY($3::uuid[])
+          OR $4 IN (l.from_relay_id,l.to_relay_id))`,
+    [tenantId, [...new Set(through.map((row) => row.interface_leg_id))], [...alone], appId]);
   const legOf = new Map(legs.map((leg) => [leg.id, leg]));
   const runs = new Set(through.filter((row) => {
     const leg = legOf.get(row.interface_leg_id);
     return leg?.interface_id === row.interface_id && deployments.has(leg.leg_type === 'extract' ? row.target_instance_id : row.source_instance_id);
   }).map((row) => row.interface_leg_id));
-  const loose = legs.filter((leg) => !runs.has(leg.id) && alone.has(leg.interface_id)).map((leg) => leg.id);
+  const assigned = (leg: (typeof legs)[number]) => leg.relay ? leg.relay === appId : alone.has(leg.interface_id);
+  const loose = legs.filter((leg) => !runs.has(leg.id) && assigned(leg)).map((leg) => leg.id);
   const bound = new Set((loose.length ? await mg.query(
     'SELECT b.interface_leg_id, b.interface_id FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_leg_id = ANY($2::uuid[])', [tenantId, loose],
   ) : []).filter((row: { interface_leg_id: string; interface_id: string }) => legOf.get(row.interface_leg_id)?.interface_id === row.interface_id)
     .map((row: { interface_leg_id: string }) => row.interface_leg_id));
-  const chosen = legs.filter((leg) => runs.has(leg.id) || (alone.has(leg.interface_id) && !bound.has(leg.id)));
+  const chosen = legs.filter((leg) => runs.has(leg.id) || (assigned(leg) && !bound.has(leg.id)));
   const interfaces = new Map<string, { id: string; interface_reference: string | null; name: string; source_application_id: string | null;
     target_application_id: string | null }>((chosen.length ? await mg.query(
     `SELECT i.id, i.interface_reference, i.name, i.source_application_id, i.target_application_id FROM interfaces i
@@ -391,7 +463,7 @@ async function readPrivateLegLines(mg: EntityManager, tenantId: string, appId: s
     const intf = interfaces.get(leg.interface_id);
     return intf ? [{ kind: 'private_leg' as const, shared_leg_id: null, shared_leg_name: null, interface_leg_id: leg.id, leg_type: leg.leg_type,
       interface_id: intf.id, interface_reference: intf.interface_reference, interface_name: intf.name,
-      business_id: leg.leg_type === 'extract' ? intf.source_application_id : intf.target_application_id, label: intf.name, key: leg.id }] : [];
+      business_id: leg.business ?? (leg.leg_type === 'extract' ? intf.source_application_id : intf.target_application_id), label: intf.name, key: leg.id }] : [];
   });
 }
 

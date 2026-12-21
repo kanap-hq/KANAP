@@ -116,7 +116,7 @@ export class ApplicationsService {
     return this.crudService.create(body, userId, opts);
   }
 
-  update(id: string, body: Partial<Application>, userId?: string | null, opts?: ServiceOpts) {
+  update(id: string, body: Partial<Application>, userId?: string | null, opts?: ServiceOpts & { showMiddlewareUsage?: boolean }) {
     return this.crudService.update(id, body, userId, opts);
   }
 

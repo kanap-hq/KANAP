@@ -30,17 +30,17 @@ export const AI_INTERFACE_DETAIL_CHARS = 58_000;
 const ROW_NAMES = 100;
 const REST_NAMES = 1_500;
 
-export const AI_INTERFACE_DETAIL_NOTE = 'interface_instances lists the instances of the interface with the attachment and the name or sequence number. computed_lifecycle is calculated from local usage statuses as on the Instances tab. lifecycle is the legacy value, '
-  + 'interface_instance_bindings their bindings, one per leg, each with the title of its instance; the deployments are named as on the tab. '
+export const AI_INTERFACE_DETAIL_NOTE = 'instances_without_usage counts additional instances with no binding. unassigned_usage_count counts bindings without an instance. interface_instances lists the bound instances with the attachment and the name or sequence number. computed_lifecycle is calculated from local usage statuses as on the Instances tab. lifecycle is the legacy value, '
+  + 'interface_instance_bindings their bindings, including repeated uses of a leg, each with the title of its instance; the deployments are named as on the tab. '
   + 'A binding\'s environments are those of its deployments: outside_interface_instance_environment is true when a deployment is not in the '
   + 'instance\'s attachment, cross_environment when the binding goes from one environment to another (null: unknown). half_interface names '
-  + 'the half-interface its leg uses; shared_configuration is true when it uses that half-interface\'s shared configuration. '
+  + 'the half-interface its leg uses; shared_configuration identifies shared processing, independent of the specification. '
   + 'discontinuous_path is true when the instance\'s bindings do not chain from source to target; covered_legs of total_legs have a binding. '
   + 'out_of_scope names explicitly excluded legs. They are outside total_legs and need no binding. '
   + 'restricted_to lists the companies an instance is restricted to (empty: it runs for every company of the interface); '
   + 'companies_provisional means its companies are not settled, and companies_out_of_rule that its bindings break the company rules. '
   + 'unknown_environment is true when an environment is outside the known list (the label then shows it as stored). '
-  + 'flow_deliveries shows functional routes. Each direct has one source. Incomplete inputs are unknown. '
+  + 'flow_deliveries shows functional routes across scopes. delivery_paths uses local usage numbers for each instance. A null endpoint is unknown. Each direct has one source. Incomplete inputs are unknown. '
   + 'Report partial flows when flow_deliveries_not_shown is present. '
   + 'Mapping rules follow attachment environments and require a binding on requires_leg when set. Only active rules with assigned '
   + 'origins establish contributions. Suggested origins are unconfirmed. Report partial mappings when mapping_rules_not_shown is present. '
@@ -178,6 +178,8 @@ export async function aiInterfaceInstancesDetail(
 
   const graph = await readFlow(context.manager, usageReader, row.id);
   const all: any[] = row.instances ?? [];
+  const legNames = new Map(graph.legs.map(l => [l.id, l.flow_label || l.leg_type]));
+  const numberOf = new Map(all.flatMap(p => p.usages.map((u: any, i: number) => [u.id, i + 1] as const)));
   const instances = all.slice(0, AI_INTERFACE_DETAIL_INSTANCES).map((instance) => {
     const restricted = (instance.restriction as string[]).filter((id) => companyNames.has(id));
     return {
@@ -185,7 +187,13 @@ export async function aiInterfaceInstancesDetail(
       environment: instance.environment,
       name: instance.name?.trim() || null,
       lifecycle: instance.lifecycle,
-      computed_lifecycle: computedLifecycle(instance.usages.map((usage: any) => usage.status), codes),
+      computed_lifecycle: instance.computed_lifecycle === undefined
+        ? computedLifecycle(instance.usages.map((usage: any) => usage.status), codes) : instance.computed_lifecycle,
+      ...(instance.branches && { delivery_paths: instance.branches.map((b: any) => ({
+        input: legNames.get(b.input_leg_id) ?? null, output: legNames.get(b.output_leg_id) ?? null,
+        input_usage: numberOf.get(b.input_binding_id) ?? null, output_usage: numberOf.get(b.output_binding_id) ?? null,
+        steps: b.step_binding_ids.map((id: string) => numberOf.get(id) ?? null), continuity: b.continuity,
+      })) }),
       companies: readsCompanies ? instance.effective_companies.map((company: { name: string }) => company.name).sort(byName) : null,
       restricted_to: readsCompanies ? restricted.map((id) => companyNames.get(id)!).sort(byName) : null,
       ...(readsCompanies && instance.restriction.length > restricted.length
@@ -210,6 +218,7 @@ export async function aiInterfaceInstancesDetail(
     const named = linksOf.get(usage.id) ?? [];
     return {
       instance: title(instance),
+      usage_number: numberOf.get(usage.id), leg: legNames.get(usage.interface_leg_id) ?? null,
       leg_type: usage.leg_type,
       source_application: usage.source_application_name,
       source_environment: usage.source_environment,

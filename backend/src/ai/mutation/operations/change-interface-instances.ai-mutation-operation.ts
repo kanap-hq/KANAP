@@ -377,7 +377,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     }
     const ends = card.bindings.flatMap((row) => [row.before, row.after]);
     const companies = !!card.companies || ends.some((pair) => pair && (named(pair.source) || named(pair.target)));
-    const infrastructure = card.facts.bindings.some((row) => !!row.connections?.length && (card.action === 'delete_instance'
+    const infrastructure = card.facts.bindings.some((row) => !!row.links && (card.action === 'delete_instance'
       || (card.action === 'delete_binding' && row.id === card.bindings[0]?.key)));
     return { applications: true, companies, infrastructure };
   }

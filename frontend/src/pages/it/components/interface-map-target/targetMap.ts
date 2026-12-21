@@ -11,6 +11,7 @@ export type TargetMapInstance = {
   environment: string;
   name: string | null;
   lifecycle: string;
+  computed_lifecycle?: string | null;
   used_environments: string[];
   cross_environment: boolean | null;
   outside_interface_instance_environment: boolean | null;
@@ -30,7 +31,12 @@ export type TargetMapInterface = {
   lifecycle: string;
   criticality: string | null;
   contains_pii: boolean;
-  integration_route_type: string;
+  integration_route_type: string | null;
+  business_pairs?: Array<{
+    input_leg_id: string; output_leg_id: string;
+    source_application_id: string; target_application_id: string;
+    route: string; instance_ids: string[]; binding_ids: string[];
+  }>;
   /** Visible usages of its visible instances. */
   bindings_count: number;
   has_middleware: boolean;
@@ -54,6 +60,8 @@ export type TargetMapApplication = {
 
 /** A visible usage (binding), as an edge or a deployment lists it. */
 export type TargetMapUsage = {
+  branch_indices?: number[];
+  status?: string | null;
   id: string;
   interface_id: string;
   interface_instance_id: string;
@@ -131,24 +139,31 @@ export function buildTargetBusinessGraph(data: TargetMapResponse): { nodes: MapG
     outDegree: node.out_degree,
   }));
   const ids = new Set(nodes.map((node) => node.id));
-  const links: MapGraphLink[] = data.interfaces
-    .filter((intf) => !!intf.source_application_id && !!intf.target_application_id
-      && ids.has(intf.source_application_id) && ids.has(intf.target_application_id))
-    .map((intf) => ({
-      id: intf.id,
-      interfaceDbId: intf.id,
-      interfaceCode: intf.interface_id || null,
-      interfaceReference: intf.interface_reference || null,
-      interfaceName: intf.name || null,
-      source: intf.source_application_id!,
-      target: intf.target_application_id!,
-      lifecycle: intf.lifecycle,
-      criticality: intf.criticality ?? '',
-      containsPii: !!intf.contains_pii,
-      hasMiddleware: !!intf.has_middleware,
-      integrationRouteType: intf.integration_route_type,
-      bindingsCount: intf.bindings_count,
-    }));
+  const links: MapGraphLink[] = [];
+  for (const intf of data.interfaces) {
+    // Older responses have a single header. An empty set in the current response means no proven pair.
+    for (const pair of intf.business_pairs ?? [null]) {
+      const source = pair ? pair.source_application_id : intf.source_application_id;
+      const target = pair ? pair.target_application_id : intf.target_application_id;
+      if (!source || !target || !ids.has(source) || !ids.has(target)) continue;
+      links.push({
+        id: pair ? `${intf.id}:${pair.input_leg_id}:${pair.output_leg_id}` : intf.id,
+        interfaceDbId: intf.id,
+        interfaceCode: intf.interface_id || null,
+        interfaceReference: intf.interface_reference || null,
+        interfaceName: intf.name || null,
+        source, target,
+        lifecycle: intf.lifecycle,
+        criticality: intf.criticality ?? '',
+        containsPii: !!intf.contains_pii,
+        hasMiddleware: pair ? pair.route === 'via_middleware' : !!intf.has_middleware,
+        integrationRouteType: pair?.route ?? intf.integration_route_type ?? '',
+        bindingsCount: pair?.binding_ids.length ?? intf.bindings_count,
+        bindingIds: pair?.binding_ids,
+        instanceIds: pair?.instance_ids,
+      });
+    }
+  }
   return { nodes, links };
 }
 
@@ -218,13 +233,14 @@ export function buildTargetTechnicalGraph(t: TFunction, data: TargetMapResponse)
   const twins = new Map<string, number>();
   for (const edge of edges) { const key = single(edge); if (key) twins.set(key, (twins.get(key) ?? 0) + 1); }
   const links: MapGraphLink[] = edges.map((edge) => {
-    const first = edge.usages[0];
-    const intf = first ? interfaces.get(first.interface_id) : undefined;
+    const first = edge.usages.length === 1 ? edge.usages[0] : undefined;
+    const owners = new Set(edge.usages.map(usage => usage.interface_id));
+    const intf = owners.size === 1 ? interfaces.get([...owners][0]) : undefined;
     const several = edge.usage_count > 1;
     const twin = (twins.get(single(edge) ?? '') ?? 0) > 1;
     return {
       id: edge.id,
-      interfaceDbId: first?.interface_id ?? edge.id,
+      interfaceDbId: intf?.id ?? edge.id,
       interfaceCode: intf?.interface_id || null,
       interfaceReference: intf?.interface_reference || null,
       interfaceName: intf?.name || null,
@@ -263,6 +279,10 @@ const LEG_ROLES: Record<string, [string, string]> = {
 export function technicalWithinDepth(
   graph: { nodes: MapGraphNode[]; links: MapGraphLink[] }, edges: TargetMapEdge[], roots: string[], limit: number,
 ) {
+  // Legacy responses have only an instance. A usage without proven upstream choices stays by itself.
+  const pathsOf = (usage: TargetMapUsage) => usage.branch_indices === undefined
+    ? [usage.interface_instance_id]
+    : usage.branch_indices.length ? usage.branch_indices.map(index => usage.interface_instance_id + ':' + index) : [usage.id];
   const known = new Set(graph.nodes.map((node) => node.id));
   const pathOf = new Map<string, Set<string>>();
   const endsOf = new Map<string, Set<string>>();
@@ -270,12 +290,13 @@ export function technicalWithinDepth(
   const add = <K, V>(map: Map<K, Set<V>>, key: K, value: V) => map.set(key, (map.get(key) ?? new Set<V>()).add(value));
   for (const edge of edges) {
     for (const usage of edge.usages) {
-      const instance = usage.interface_instance_id;
       const roles = LEG_ROLES[usage.leg_type ?? ''] ?? [];
       [edge.source_deployment_id, edge.target_deployment_id].forEach((end, side) => {
-        add(pathOf, instance, end);
-        add(instancesAt, end, instance);
-        if (roles[side] === 'source' || roles[side] === 'target') add(endsOf, instance, end);
+        for (const branch of pathsOf(usage)) {
+          add(pathOf, branch, end);
+          add(instancesAt, end, branch);
+          if (roles[side] === 'source' || roles[side] === 'target') add(endsOf, branch, end);
+        }
       });
     }
   }
@@ -301,7 +322,9 @@ export function technicalWithinDepth(
   const edgeOf = new Map(edges.map((edge) => [edge.id, edge]));
   return {
     nodes: graph.nodes.filter((node) => shown.has(node.id)),
-    links: graph.links.filter((link) => edgeOf.get(link.id)?.usages
-      .some((usage) => whole.has(usage.interface_instance_id))),
+    links: graph.links.flatMap(link => {
+      const usages = edgeOf.get(link.id)?.usages.filter(usage => pathsOf(usage).some(branch => whole.has(branch)));
+      return usages?.length ? [{ ...link, bindingIds: usages.map(u => u.id), bindingsCount: usages.length }] : [];
+    }),
   };
 }

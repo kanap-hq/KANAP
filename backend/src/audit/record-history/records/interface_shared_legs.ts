@@ -25,6 +25,7 @@ export const interfaceSharedLegsRecord = {
     interface_shared_configs: 'shared_config',
     interface_connection_links: 'link',
   },
+  childRights: { interface_connection_links: { resource: 'infrastructure', level: 'reader' } },
   explicitParentLabels: ['interface_shared_configs', 'interface_connection_links'],
   exclusions: [],
 } as const satisfies RecordHistoryRecord;

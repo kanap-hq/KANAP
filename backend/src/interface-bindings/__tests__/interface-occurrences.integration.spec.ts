@@ -163,9 +163,11 @@ async function fanOut(runner: QueryRunner) {
   const files = new InterfaceFileExportService({ listIds: async () => ({ ids: [flow.id], total: 1 }) } as any);
   const sharing = new InterfaceSharingCommandsService(settings);
   await assert.rejects(service.apply({ operation: 'delete_instance', interface_instance_id: path.id }, actor, { manager }), ConflictException);
-  await assert.rejects(bindings.list(flow.id, { manager, usageReader: actor }), ConflictException);
+  assert.equal((await bindings.list(flow.id, { manager, usageReader: actor })).items.length, 5);
   await assert.rejects(bindings.deploymentChoices(flow.id, { manager }), ConflictException);
-  await assert.rejects(crud.get(flow.id, { include: 'instances' }, { manager, usageReader: actor }), ConflictException);
+  const detail = await crud.get(flow.id, { include: 'instances' }, { manager, usageReader: actor });
+  assert.equal(detail.instances[0].branches.length, 4);
+  assert.equal(detail.instances[0].computed_lifecycle, 'active');
   await assert.rejects(bindings.delete(id, actor.userId, { manager }), ConflictException);
   await assert.rejects(crud.update(flow.id, { integration_route_type: 'direct' }, tenantId, actor.userId, { manager }), ConflictException);
   await assert.rejects(crud.duplicate(flow.id, tenantId, actor.userId, { manager }), ConflictException);

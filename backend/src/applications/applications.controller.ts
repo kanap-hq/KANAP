@@ -689,13 +689,14 @@ export class ApplicationsController {
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')
   @Patch(':id')
-  update(
+  async update(
     @Param('id') id: string,
     @Body() body: UpdateApplicationInput,
     @Tenant() ctx: TenantRequest,
   ): Promise<Application> {
     // The service handles date conversion from strings
-    return this.svc.update(id, body as Record<string, unknown>, ctx.userId || null, { manager: ctx.manager });
+    const showMiddlewareUsage = body?.etl_enabled === false && !(await this.participationScope(ctx, 'applications'));
+    return this.svc.update(id, body as Record<string, unknown>, ctx.userId || null, { manager: ctx.manager, showMiddlewareUsage });
   }
 
   @UseGuards(PermissionGuard)

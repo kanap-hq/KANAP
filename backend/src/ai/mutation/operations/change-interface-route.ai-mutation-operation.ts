@@ -146,9 +146,10 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
       const ids: string[] = [];
       for (const ref of input.middleware) ids.push(await app(ref));
       const sorted = [...new Set(ids)].sort();
-      const refused: string[] = sorted.length ? (await manager.query(
+      const added = sorted.filter((id) => !now.middleware_application_ids.includes(id));
+      const refused: string[] = added.length ? (await manager.query(
         `SELECT concat_ws(' - ', sequential_id, name) AS label FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND etl_enabled IS NOT TRUE ORDER BY 1`,
-        [tenantId, sorted])).map((row: { label: string }) => row.label) : [];
+        [tenantId, added])).map((row: { label: string }) => row.label) : [];
       if (refused.length) {
         throw new BadRequestException(`${refused.join(', ')} ${refused.length === 1 ? 'is' : 'are'} not offered as middleware: only an application marked `
           + '"Data integration / ETL" on its page is; nothing was prepared.');
@@ -279,7 +280,7 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
   interfaceCardReads(preview: AiMutationPreview) {
     const card = preview.current_values?.card as Card;
     const companies = card.facts.bindings.rows.some((row) => [row.source, row.target].some((end) => !end.alone && (end.shared || !!end.companies?.length)));
-    return { applications: true, companies, infrastructure: !!card.facts.unlinked.names?.length };
+    return { applications: true, companies, infrastructure: !!(card.facts.links || card.facts.unlinked.count) };
   }
 
   presentPreview(preview: AiMutationPreview, language: AiWriteLanguage = 'en'): AiMutationPreviewPresentation {
@@ -336,7 +337,7 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
     } catch (error) {
       // A command the card made, now refused as malformed: its mapping rules met a route type changed meanwhile.
       const code = error instanceof HttpException ? codedErrorOf(error).code : null;
-      if (code === 'INTERFACE_COMMAND_INVALID') throw staleInterfaceCard();
+      if (code === 'INTERFACE_COMMAND_INVALID' || code === 'INTERFACE_MIDDLEWARE_ETL_REQUIRED') throw staleInterfaceCard();
       // A rule of the card no longer limited to a leg (moved to every leg) is not found by the command, but it is still there.
       if (code === 'INTERFACE_MAPPING_RULE_NOT_FOUND') {
         const ids = Object.keys((command.mapping_rule_legs ?? {}) as Record<string, string>);
@@ -345,13 +346,6 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
         if (ids.length && Number(row?.n) === ids.length) throw staleInterfaceCard();
       }
       throw error;
-    }
-    const middleware = command.middleware_application_ids as string[] | undefined;
-    if (middleware?.length) {
-      const [ineligible] = await context.manager.query(
-        'SELECT 1 FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND etl_enabled IS NOT TRUE LIMIT 1',
-        [context.tenantId, middleware]);
-      if (ineligible) throw staleInterfaceCard();
     }
     const { companies, infrastructure } = this.interfaceCardReads(preview);
     if ((companies && !await this.policy.canReadEntityType(context, 'companies', context.manager))

@@ -322,9 +322,9 @@ Der Reiter Schnittstellen zeigt alle Integrationen, an denen die Anwendung als Q
 Die Zeilen sind nach Bereitstellung der Anwendung gruppiert. Über jeder Gruppe steht die [Bezeichnung](#deployments) der Bereitstellung. Jede Zeile zeigt eine Schnittstelleninstanz, die diese Bereitstellung nutzt. Sie sehen folgende Angaben.
 
 - **Schnittstellenname** öffnet die Schnittstelle. Sie können auch auf die Zeile klicken
-- **Instanz** zeigt den Namen oder die Umgebung der Instanz. Nutzt eine Instanz aus einer anderen Umgebung diese Bereitstellung, erscheint ein Hinweis, etwa „Umgebung QA, nutzt diese Bereitstellung Produktion“. Instanzen derselben Schnittstelle mit gleicher Bereitstellung, Umgebung und gleichem Namen stehen mit ihrer Anzahl in einer Zeile
+- **Instanz** zeigt den Namen oder die Umgebung und den Status jeder Nutzung. Gleichnamige Instanzen haben eigene Zeilen. Klicken Sie auf eine Zeile, um die jeweilige Instanz zu öffnen.
 - **Rolle** gibt an, ob die Anwendung Quelle, Middleware oder Ziel ist
-- **Andere Anwendung** zeigt die Anwendung am anderen Ende. Klicken Sie darauf, um sie zu öffnen
+- **Andere Anwendung** zeigt die Anwendungen, die auf dieser Route Daten senden oder empfangen. Klicken Sie auf den Namen, um die Anwendung zu öffnen.
 - **Über Middleware** listet die übrigen Middleware-Anwendungen der Schnittstelle auf
 
 Schnittstellen ohne Bindung an dieser Anwendung stehen am Ende unter **Keine Bindung an dieser Anwendung**.
@@ -342,7 +342,9 @@ Der Reiter **Abschnitte** erscheint bei Anwendungen mit dem Merkmal **Dateninteg
 
 Suchen Sie nach dem Namen oder filtern Sie nach **Richtung**. Wählen Sie für die Extraktion **Zur Middleware** und für das Laden **Von der Middleware**. Über das Menü [Instanzen](interfaces.md#working-with-the-list) können Sie die Ergebnisse weiter eingrenzen.
 
-Klappen Sie eine Zeile auf. Sie sehen die Bereitstellungen und Nutzungen jeder gemeinsamen Konfiguration, die privaten Bindungen je Instanz und die Schnittstellen, denen noch eine Bindung fehlt. Öffnen Sie eine Schnittstelle, um zu ihrem Reiter **Umgebungen** zu gelangen.
+Klappen Sie eine Zeile auf, um die Bereitstellungen, den Status jeder Nutzung und die Schnittstellen ohne Bindung zu sehen. Klappen Sie eine gemeinsame Konfiguration auf, um die zugehörigen Instanzen zu sehen.
+
+Aktivieren Sie **Datenintegration / ETL**, bevor Sie eine Anwendung als Middleware einsetzen. Entfernen Sie die Anwendung zuerst aus den Routen und Halbschnittstellen, die sie als Middleware nutzen, wenn Sie die Option deaktivieren möchten.
 
 Als Administrator für Anwendungen können Sie eine als **Ungenutzt** gekennzeichnete Konfiguration löschen. Um eine Halbschnittstelle zu löschen, die kein Abschnitt nutzt, klicken Sie auf ihren Namen und wählen Sie **Löschen**. Die Vorschau zeigt, welche Konfigurationen ebenfalls gelöscht werden und wie viele Netzwerkverknüpfungen entfallen. Die Verbindungen selbst bleiben erhalten.
 

@@ -333,9 +333,9 @@ export class CreateInterfaceSeriesAiMutationOperation implements AiMutationOpera
     };
   }
 
-  interfaceCardReads() {
-    // The series names interfaces and applications. It displays no company or connection names.
-    return { applications: true };
+  interfaceCardReads(preview: AiMutationPreview) {
+    const card = preview.current_values?.card as Card;
+    return { applications: true, infrastructure: !!card.facts.sharing?.links };
   }
 
   presentPreview(preview: AiMutationPreview, language: AiWriteLanguage = 'en'): AiMutationPreviewPresentation {

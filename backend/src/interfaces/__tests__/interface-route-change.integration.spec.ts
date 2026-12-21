@@ -31,7 +31,7 @@ async function setup(runner: QueryRunner, tag: string) {
   const actor = { tenantId, userId: person.id, permissions: { applications: 'member' as const, infrastructure: 'reader' as const }, isAdmin: false };
   const opts = { manager };
   const one = async (text: string, params: unknown[]) => String((await runner.query(text, params))[0].id);
-  const app = (name: string) => one('INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [tenantId, `${name} ${randomUUID().slice(0, 6)}`]);
+  const app = (name: string) => one('INSERT INTO applications (tenant_id, name, etl_enabled) VALUES ($1, $2, $3) RETURNING id', [tenantId, `${name} ${randomUUID().slice(0, 6)}`, ['Hub', 'Narrow', 'Spare'].includes(name)]);
   const deploy = (application: string, environment = 'prod') =>
     one('INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, $3) RETURNING id', [tenantId, application, environment]);
   /** An INT, direct or through its middlewares, with the legs of its route by type. */
@@ -285,11 +285,16 @@ async function unlinkedConnections() {
     const other = await seedConnectionLink(runner, s.tenantId, cable, { interface_binding_id: fb.bindings[0] });
     const command = { interface_id: a.id, integration_route_type: 'via_middleware' };
     const reader = { ...s.actor, permissions: { applications: 'member' as const } };
-    const preview = await s.route.preview(command, reader, s.opts);
+    await refused(runner, s.tenantId, () => s.route.preview(command, reader, s.opts), 'MODULE_RIGHT_REQUIRED');
+    const preview = await s.route.preview(command, s.actor, s.opts);
     assert.deepEqual(preview.connections_unlinked, { ids: null, count: 0 });
     await runner.query('DELETE FROM interface_connection_links WHERE tenant_id = $1 AND id = $2', [s.tenantId, other]);
-    const stale = await refused(runner, s.tenantId, () => s.change(command, preview.fingerprint, undefined, reader), 'INTERFACE_CHANGE_PREVIEW_CHANGED');
-    assert.deepEqual(stale.preview.connections_unlinked, { ids: null, count: 1 });
+    const stale = await refused(runner, s.tenantId, () => s.change(command, preview.fingerprint), 'INTERFACE_CHANGE_PREVIEW_CHANGED');
+    assert.deepEqual(stale.preview.connections_unlinked, { ids: [cable], count: 1 });
+    await runner.query("DELETE FROM role_permissions WHERE tenant_id=$1 AND resource='infrastructure'", [s.tenantId]);
+    await refused(runner, s.tenantId, () => s.change(command, stale.preview.fingerprint), 'MODULE_RIGHT_REQUIRED');
+    const [remaining] = await runner.query('SELECT count(*)::int AS n FROM interface_connection_links WHERE tenant_id=$1 AND connection_id=$2', [s.tenantId, cable]);
+    assert.equal(remaining.n, 1);
   });
 }
 

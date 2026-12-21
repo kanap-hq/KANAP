@@ -591,7 +591,7 @@ export class InterfaceInstanceCommandsService {
     }
     const state = await readState(mg, tenantId, interfaceId, named);
     state.configurations = new Map(configurations.map((row) => [row.id, row]));
-    const network = treatments && await treatmentAccess(mg, actor, true);
+    const network = await treatmentAccess(mg, actor, true);
     const previous = replacing ? state.bindings.find(row => row.id === replacing) : undefined;
     if (replacing && (!previous || previous.shared_config_id !== previousConfig)) throw treatmentChanged();
     const targetInstance = previous?.interface_instance_id ?? (command.operation === 'create_binding' ? command.interface_instance_id : undefined);
@@ -704,8 +704,8 @@ export class InterfaceInstanceCommandsService {
       'SELECT id FROM interface_connection_links WHERE tenant_id = $1 AND interface_binding_id = ANY($2::uuid[]) ORDER BY id', [tenantId, removedIds],
     ) : [];
     const removedOwners = deleting ? await readTreatments(mg, tenantId, { bindings: removedIds, configs: configIds }, true) : [];
+    requireNetworkAccess(network, links.length > 0);
     if (treatments) {
-      requireNetworkAccess(network, links.length > 0);
       if (!canUseTreatments(actor, reuse?.owners ?? removedOwners, {
         interfaceId, instanceId: plan.instance?.id, legs: [
           ...plan.after.map(row => row.interface_leg_id), ...(plan.occurrences?.scope.map(x => x.leg_id) ?? []),

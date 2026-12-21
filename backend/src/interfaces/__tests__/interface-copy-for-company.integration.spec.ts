@@ -45,7 +45,7 @@ async function inWorld(fn: (ctx: Ctx) => Promise<void>) {
     const m = runner.manager;
     const crud = new InterfacesCrudService(
       m.getRepository(InterfaceEntity), m.getRepository(InterfaceLeg), m.getRepository(InterfaceMiddlewareApplication), m.getRepository(Application),
-      m.getRepository(InterfaceBinding), {} as any, new AuditService(m.getRepository(AuditLog)),
+      m.getRepository(InterfaceBinding), { lockSettingsForWrite: async () => {} } as any, new AuditService(m.getRepository(AuditLog)),
       { copyInterfaceSpecification: async () => undefined } as any, { cloneInterfaceMappings: async () => undefined } as any, {} as any,
     );
     await fn({ ...w, crud, intf: intf.id, vaultA: vaultA.id, vaultQa: vaultQa.id });

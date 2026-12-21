@@ -389,6 +389,9 @@ async function families() {
   // Sharing: a shared leg.
   const leg = command({ operation: 'create_shared_leg', name: 'Orders extract', leg_type: 'extract', business_application_id: w.source,
     middleware_application_id: w.hub, trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json' });
+  expectAnswer(await call('POST', '/interfaces/changes/preview', w.member, command({
+    ...leg.command, business_application_id: w.hub, middleware_application_id: w.source,
+  })), 400, 'INTERFACE_MIDDLEWARE_ETL_REQUIRED', 'a half-interface needs an ETL application');
   const legPreview = await call('POST', '/interfaces/changes/preview', w.member, leg);
   expectAnswer(legPreview, 200, null, 'sharing preview');
   const legApply = await call('POST', '/interfaces/changes/apply', w.member, { ...leg, fingerprint: legPreview.body.fingerprint });
@@ -397,6 +400,11 @@ async function families() {
 
   // Route: the direct Invoices through the hub (the envelope names the operation; the service gets the command without it).
   const via = command({ operation: 'change_interface_route', interface_id: w.invoices, integration_route_type: 'via_middleware', middleware_application_ids: [w.hub] });
+  const invalid = { integration_route_type: 'via_middleware', middleware_application_ids: [w.hub, w.source] };
+  expectAnswer(await call('PATCH', '/interfaces/' + w.invoices, w.member, invalid),
+    400, 'INTERFACE_MIDDLEWARE_ETL_REQUIRED', 'every newly assigned middleware needs ETL');
+  expectAnswer(await call('POST', '/interfaces/changes/preview', w.member, command({ ...via.command, ...invalid })),
+    400, 'INTERFACE_MIDDLEWARE_ETL_REQUIRED', 'the preview checks ETL too');
   const routePreview = await call('POST', '/interfaces/changes/preview', w.member, via);
   expectAnswer(routePreview, 200, null, 'route preview');
   assert.equal(routePreview.body.route_changed, true);

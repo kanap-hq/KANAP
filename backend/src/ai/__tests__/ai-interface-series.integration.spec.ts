@@ -169,6 +169,7 @@ async function testDeployments(harness: Harness) {
     assert.deepEqual(taken.mutation_input.command.rows[0].instances.map((item: any) => [item.environment, item.bindings[1].target_instance_id]),
       [['prod', seed.deployments['crm:prod']], ['qa', seed.deployments['crm:qa']]]);
     // A model instance that is not repeated: its kept binding has no relay through two middleware applications, and it is said.
+    await runner.query('UPDATE applications SET etl_enabled = true WHERE tenant_id = $1 AND id = $2', [seed.tenantId, seed.appIds.store]);
     await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)', [seed.tenantId, seed.model.id, seed.appIds.store]);
     await runner.query(`DELETE FROM interface_bindings b USING interface_legs l WHERE b.tenant_id = $1 AND b.interface_id = $2 AND l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id AND l.leg_type = 'load'
       AND b.environment = 'qa'`, [seed.tenantId, seed.model.id]);
@@ -418,6 +419,8 @@ async function testSharing(harness: Harness) {
       WHERE b.tenant_id = $1 AND b.interface_id = $2 AND p.environment = 'prod' ORDER BY b.id`, [tenantId, existing.id]);
     await runner.query("INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, 'qa', 'Secondary')", [tenantId, seed.appIds.erp]);
     const before = await prod();
+    await rejects(() => card(harness, ctx, input), 'You do not have the rights for this action.');
+    await runner.query("INSERT INTO role_permissions (tenant_id, role_id, resource, level) VALUES ($1,$2,'infrastructure','reader')", [tenantId, seed.roles.bare]);
     const shown = await card(harness, ctx, input);
     const stored = await storedPreview(runner, seed, shown.preview_id);
     assert.deepEqual(stored.mutation_input.command.rows.map((row: any) => row.instances.map((flow: any) => flow.environment)), [['qa'], ['qa']]);

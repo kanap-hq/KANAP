@@ -2089,6 +2089,7 @@ export class AiQueryExecutor {
         data_class: scalar(row.data_class),
         criticality: scalar(row.criticality),
         integration_route_type: scalar(row.integration_route_type),
+        ...(row.integration_routes?.length > 1 ? { integration_routes: row.integration_routes } : {}),
         integration_pattern: scalar(row.integration_pattern?.join(', ')),
         data_format: scalar(row.data_format?.join(', ')),
         middleware: scalar(row.middleware?.map((app: { name: string; reference: string }) => `${app.name} (${app.reference})`).join(', ')),

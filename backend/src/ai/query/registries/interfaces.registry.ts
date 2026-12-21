@@ -1,3 +1,4 @@
+import { businessEndSql, routeTypesSql } from '../../../interfaces/interface-business';
 import { AiEntityFilterRegistry, AiFilterFieldDef } from '../ai-filter.types';
 import { ENVIRONMENTS } from '../../../interfaces/services/interfaces-base.service';
 import { flowGroup } from '../../../interfaces/interface-flow-values';
@@ -174,17 +175,17 @@ const baseRegistry: AiEntityFilterRegistry = {
       criticality: { expression: 'i.criticality' },
       data_category: { expression: 'i.data_category' },
       data_class: { expression: 'i.data_class' },
-      integration_route_type: { expression: 'i.integration_route_type' },
+      integration_route_type: { expression: 'routes.code', joins: [`LEFT JOIN LATERAL unnest(${routeTypesSql}) routes(code) ON true`] },
       integration_pattern: flowGroup('integration_pattern'),
       data_format: flowGroup('data_format'),
       middleware: { expression: 'ma.sequential_id', joins: middlewareJoins('i') },
       source_application: {
         expression: 'sa.name',
-        joins: ['LEFT JOIN applications sa ON sa.id = i.source_application_id AND sa.tenant_id = i.tenant_id'],
+        joins: [`LEFT JOIN applications sa ON sa.tenant_id = i.tenant_id AND sa.id = ANY((${businessEndSql('source')})::uuid[])`],
       },
       target_application: {
         expression: 'ta.name',
-        joins: ['LEFT JOIN applications ta ON ta.id = i.target_application_id AND ta.tenant_id = i.tenant_id'],
+        joins: [`LEFT JOIN applications ta ON ta.tenant_id = i.tenant_id AND ta.id = ANY((${businessEndSql('target')})::uuid[])`],
       },
       business_process: {
         expression: 'bp.name',

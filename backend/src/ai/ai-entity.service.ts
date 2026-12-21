@@ -1,3 +1,4 @@
+import { endNamesSql } from '../interfaces/interface-business';
 import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { effectiveAssignmentsSql } from '../app-asset-assignments/effective-assignments';
 import { deploymentRefs, readDeploymentDesignations } from '../app-instances/deployment-designation';
@@ -1891,8 +1892,8 @@ export class AiEntityService {
                 ELSE 1
               END AS score
        FROM interfaces i
-       LEFT JOIN applications sa ON sa.id = i.source_application_id AND sa.tenant_id = i.tenant_id
-       LEFT JOIN applications ta ON ta.id = i.target_application_id AND ta.tenant_id = i.tenant_id
+       CROSS JOIN LATERAL (SELECT ${endNamesSql('source')} AS name) sa
+       CROSS JOIN LATERAL (SELECT ${endNamesSql('target')} AS name) ta
        LEFT JOIN business_processes bp ON bp.id = i.business_process_id AND bp.tenant_id = i.tenant_id
        WHERE i.tenant_id = $2
          AND (
@@ -1905,6 +1906,7 @@ export class AiEntityService {
            OR COALESCE(i.criticality, '') ILIKE $1
            OR COALESCE(i.data_category, '') ILIKE $1
            OR COALESCE(i.data_class, '') ILIKE $1
+           OR EXISTS (SELECT 1 FROM interface_legs l WHERE l.tenant_id = i.tenant_id AND l.interface_id = i.id AND l.flow_label ILIKE $1)
            OR COALESCE(sa.name, '') ILIKE $1
            OR COALESCE(ta.name, '') ILIKE $1
            OR COALESCE(bp.name, '') ILIKE $1

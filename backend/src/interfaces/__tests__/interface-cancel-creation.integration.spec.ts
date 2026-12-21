@@ -47,6 +47,8 @@ async function seed(runner: QueryRunner) {
      VALUES ($1, $2, 'Applications member', 'Applications member', false, false, now(), now())`,
     [roleId, tenantId],
   );
+  await runner.query("INSERT INTO role_permissions (tenant_id, role_id, resource, level) VALUES ($1,$2,'applications','member')",
+    [tenantId, roleId]);
   const user = async (name: string) => {
     const id = randomUUID();
     await runner.query(
@@ -61,7 +63,7 @@ async function seed(runner: QueryRunner) {
   const app = async (name: string) => (await runner.query(`INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id`, [tenantId, name]))[0].id as string;
   const source = await app('CRM');
   const target = await app('ERP');
-  const ctx = (userId: string) => ({ tenantId, userId, manager: runner.manager }) as any;
+  const ctx = (userId: string) => ({ tenantId, userId, manager: runner.manager, permissions: { applications: 'member' } }) as any;
   return { tenantId, creatorId, otherId, source, target, ctx };
 }
 

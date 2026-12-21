@@ -322,9 +322,9 @@ La pestaña Interfaces muestra todas las integraciones en las que participa esta
 Las filas se agrupan por despliegue de la aplicación. La [etiqueta](#deployments) del despliegue da nombre al grupo. Cada fila corresponde a una instancia de interfaz que usa el despliegue y muestra los siguientes datos.
 
 - **Nombre de la interfaz**. Haga clic en el nombre o en la fila para abrir la interfaz
-- **Instancia**. Muestra su nombre o su entorno. Si la instancia pertenece a otro entorno, lo indica, por ejemplo, «Entorno QA, usa este despliegue Producción». Si varias instancias de la misma interfaz comparten despliegue, entorno y nombre, aparecen en una sola fila con el número de instancias
+- **Instancia** muestra el nombre o el entorno y el estado de cada uso. Dos instancias con el mismo nombre tienen filas distintas. Haga clic en una fila para abrir esa instancia.
 - **Rol**. Origen, Middleware o Destino
-- **Otra aplicación**. Es la aplicación del otro extremo. Haga clic para abrirla
+- **Otra aplicación** indica qué aplicaciones envían o reciben datos en esa ruta. Haga clic en un nombre para abrir la aplicación.
 - **Vía middleware**. Muestra las aplicaciones middleware de la interfaz, salvo la que está abierta
 
 Al final, en **Sin enlace en esta aplicación**, aparecen las interfaces que no tienen ningún enlace en esta aplicación.
@@ -342,7 +342,9 @@ Las aplicaciones middleware tienen una pestaña **Tramos**. Aparece si la aplica
 
 Busque por nombre o filtre por **Sentido**. Elija **Hacia el middleware** para las extracciones o **Desde el middleware** para las cargas. Use el menú [Instancias](interfaces.md#working-with-the-list) para acotar los resultados.
 
-Amplíe una fila para ver los despliegues y los usos de cada configuración compartida, los enlaces privados por instancia y las interfaces que aún no tienen enlace. Abra una interfaz para ver su pestaña **Entornos**.
+Amplíe una fila para ver los despliegues, el estado de cada uso y las interfaces pendientes de vinculación. Amplíe una configuración compartida para ver qué instancias la utilizan.
+
+Active **Integración de datos / ETL** antes de usar una aplicación como middleware. Para desactivar la opción, quite primero la aplicación de las rutas y medias interfaces que la utilizan como middleware.
 
 Un administrador de Aplicaciones puede eliminar una configuración marcada como **Sin usar**. Para eliminar una media interfaz que ningún tramo utiliza, haga clic en su nombre y elija **Eliminar**. La vista previa muestra las configuraciones que se eliminarán con ella y el número de vínculos a conexiones de red que se quitarán. Las conexiones se conservan.
 

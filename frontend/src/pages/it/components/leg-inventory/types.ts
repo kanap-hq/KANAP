@@ -12,6 +12,7 @@ export type InventoryDeployment = DeploymentLabelPieces & {
   application_reference: string | null;
 };
 export type InventoryUsage = {
+  status?: string | null;
   interface_binding_id: string;
   interface: InventoryInterface;
   interface_instance_id: string;
@@ -35,7 +36,7 @@ export type InventoryConfiguration = Counts & {
   usages: InventoryUsage[];
 };
 export type LegLine = Counts & {
-  kind: 'definition' | 'private_leg';
+  kind: 'definition' | 'private_leg' | 'configuration';
   shared_leg_id: string | null;
   shared_leg_name: string | null;
   interface_leg_id: string | null;

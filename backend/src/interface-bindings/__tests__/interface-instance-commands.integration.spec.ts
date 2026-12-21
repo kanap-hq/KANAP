@@ -21,8 +21,8 @@ async function setup(runner: QueryRunner, tag: string) {
   const commands = new InterfaceInstanceCommandsService(
     new ItOpsSettingsService(manager.getRepository(Tenant), manager.getRepository(Location), audit),
   );
-  const person = await seedPerson(runner, tenantId, { first: 'Ada', last: tag }, { applications: 'member' });
-  const actor = { tenantId, userId: person.id, permissions: { applications: 'member' as const }, isAdmin: false };
+  const person = await seedPerson(runner, tenantId, { first: 'Ada', last: tag }, { applications: 'member', infrastructure: 'reader' });
+  const actor = { tenantId, userId: person.id, permissions: { applications: 'member' as const, infrastructure: 'reader' as const }, isAdmin: false };
   return { tenantId, manager, commands, actor, opts: { manager } };
 }
 

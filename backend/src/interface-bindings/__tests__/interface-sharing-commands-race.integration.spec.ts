@@ -53,7 +53,7 @@ const committed = <T>(race: Race, work: (mg: Mg) => Promise<T>) => race.seedWith
 const created = (result: Result, table: string) => result!.creates.find((item) => item.table === table)!.id;
 
 async function seedActor(race: Race): Promise<{ actor: Actor; admin: Actor }> {
-  const person = await race.seedWith((r) => seedPerson(r, race.tenantId, { first: 'Ada', last: 'Race' }, { applications: 'member', infrastructure: 'reader' }));
+  const person = await race.seedWith((r) => seedPerson(r, race.tenantId, { first: 'Ada', last: 'Race' }, { applications: 'admin', infrastructure: 'reader' }));
   const actor: Actor = { tenantId: race.tenantId, userId: person.id, permissions: { applications: 'member', infrastructure: 'reader' }, isAdmin: false };
   return { actor, admin: { ...actor, permissions: { ...actor.permissions, applications: 'admin' } } };
 }
@@ -61,7 +61,7 @@ async function seedActor(race: Race): Promise<{ actor: Actor; admin: Actor }> {
 /** The seeding helpers of `interface-sharing-commands.integration.spec.ts`, on a committed seed transaction. */
 function tools(r: QueryRunner, tenantId: string, actor: Actor) {
   const one = async (text: string, params: unknown[]) => String((await r.query(text, params))[0].id);
-  const app = (name: string) => one('INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [tenantId, `${name} ${randomUUID().slice(0, 6)}`]);
+  const app = (name: string) => one('INSERT INTO applications (tenant_id, name, etl_enabled) VALUES ($1, $2, $3) RETURNING id', [tenantId, `${name} ${randomUUID().slice(0, 6)}`, name === 'Hub' || name === 'Mirth']);
   const deploy = (application: string, environment = 'prod', name: string | null = null) => one(
     'INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, $3, $4) RETURNING id', [tenantId, application, environment, name]);
   /** An INT through its middlewares: extract, transform, load. */

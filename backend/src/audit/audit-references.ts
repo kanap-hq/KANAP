@@ -718,5 +718,6 @@ export async function loadAuditHistoryItem(
   const recordReadable = hasLevel(rights, chosen.entry.module, chosen.entry.level)
     && await recordIsVisible(reader, chosen.family, chosen.id);
   const context = await loadPageContext(rights, chosen.entry, chosen.id, [row], reader, { recordReadable });
+  if (row.table_name === 'interface_connection_links' && !context.readable.connection) return null;
   return { table: chosen.entry.table, item: presentItem(row, chosen.entry, context) };
 }

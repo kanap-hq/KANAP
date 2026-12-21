@@ -324,7 +324,7 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
     }
     const loss = preview.losses.find((row) => row.interface_binding_id === base.binding_id);
     // The command removes every own link of the binding (those to connections the configuration serves too, with their
-    // notes); the configuration's links serve it instead. Connections named with the right on Infrastructure only, counted for everyone.
+    // notes); the configuration's links serve it instead. Both counts and names require Infrastructure.
     type LinkRow = { connection_id: string; notes: string | null; label: string };
     const links = (owner: 'interface_binding_id' | 'shared_config_id', id: string | null | undefined): Promise<LinkRow[]> => (id ? manager.query(
       `SELECT k.connection_id::text AS connection_id, k.notes, concat_ws(' - ', c.connection_reference, c.name) AS label FROM interface_connection_links k
@@ -401,8 +401,8 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
     const ends = [facts.config?.source, facts.config?.target, ...(facts.differences ?? []).flatMap((row) => [row.before, row.after])
       .map((value) => (value && 'end' in value ? value.end : null)), ...(facts.leaving ?? []).flatMap((row) => [row.source, row.target])];
     const companies = ends.some((end) => !!end && !end.alone && (end.shared || !!end.companies?.length));
-    const connections = [facts.links?.removed, facts.links?.serve, facts.copied].some((row) => !!row?.names?.length)
-      || facts.leaving?.some((row) => !!row.links.names?.length);
+    const connections = !!facts.moved || [facts.links?.removed, facts.links?.serve, facts.copied].some(row => !!row?.count)
+      || facts.leaving?.some(row => !!row.links.count);
     return { applications: true, companies, infrastructure: connections };
   }
 

@@ -2894,6 +2894,8 @@ export class AiBusinessRecordMutationSupportService {
         // the thread the card showed (`removalFingerprint`) runs with it.
         const { all_companies: allCompanies, ...rest } = fields;
         if (allCompanies !== undefined) {
+          // A combined edit takes the catalog lock before the audience locks the applications.
+          if (Object.keys(rest).length) await this.itOpsSettings.lockClassificationCatalog(context.tenantId, context.manager);
           const stored = allCompanies === true ? await readApplicationAudience(context.manager, context.tenantId, id) : null;
           await this.applications.replaceCompaniesAndDepartments(id, {
             all_companies: allCompanies === true,

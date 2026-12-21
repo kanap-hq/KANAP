@@ -58,6 +58,7 @@ export const interfacesRecord = {
     // in the payload and are read by their parent columns.
     interface_links: 'record',
   },
+  childRights: { interface_connection_links: { resource: 'infrastructure', level: 'reader' } },
   explicitParentLabels: ['interface_instances', 'interface_connection_links'],
   exclusions: [
     { table: 'interface_binding_sources', reason: 'upstream choices are audited with the delivery binding' },

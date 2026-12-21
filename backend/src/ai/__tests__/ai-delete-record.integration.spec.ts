@@ -56,6 +56,7 @@ type UserKey =
   | 'limitedBudgetAdmin'
   | 'infraMember'
   | 'infraOnly'
+  | 'appsOnly'
   | 'appsAdmin'
   | 'appsMember'
   | 'knowledgeAdmin'
@@ -181,7 +182,8 @@ async function seed(runner: QueryRunner): Promise<Seed> {
     })),
     // An applications administrator without any right on the Knowledge library, as the interface
     // list's delete route is: its integrated documents still go with it, as the screen does.
-    appsAdmin: await user('AppsAdmin', await role('Applications Administrator', { ai_chat: 'member', applications: 'admin' })),
+    appsOnly: await user('AppsOnly', await role('Applications only', { ai_chat: 'member', applications: 'admin' })),
+    appsAdmin: await user('AppsAdmin', await role('Applications Administrator', { ai_chat: 'member', applications: 'admin', infrastructure: 'reader' })),
     appsMember: await user('AppsMember', await role('Applications Member', { ai_chat: 'member', applications: 'member' })),
     knowledgeAdmin: await user('KnowledgeAdmin', await role('Knowledge Administrator', {
       ai_chat: 'member', knowledge: 'admin', applications: 'reader', infrastructure: 'reader',
@@ -1086,6 +1088,10 @@ async function testInterfaceDelete(h: Harness, runner: QueryRunner, s: Seed) {
   }));
   assert.match(member, /applications/);
 
+  const restricted = await refusal(() => h.previews.createPreview(ctx(runner, s, 'appsOnly'), 'delete_record', {
+    entity_type: 'interfaces', ref: 'INT-2', delete_related_bindings: true,
+  }));
+  assert.doesNotMatch(restricted, /Links to connections|CON-1/);
   const context = await deleteChat(runner, s, 'appsAdmin');
   const before = await count(runner, 'ai_mutation_previews', 'tenant_id = $1', [s.tenantId]);
   // Without the flag, the screen's refusal, with the number of bindings and what to ask again.

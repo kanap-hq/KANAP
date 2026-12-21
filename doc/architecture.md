@@ -552,10 +552,18 @@ Replaying the migration preserves any local exceptions.
 
 The internal exchange reader compares the recorded lifecycle with
 `computedLifecycle` on the complete list of usages. It returns both values and
-`lifecycle_differs`. The API, assistant, MCP, filters and files continue to use
-the recorded instance lifecycle. Inventory and connection details read each
-usage's own status. The lifecycle catalog counts each usage once and protects a
+`lifecycle_differs`. The map and instance details expose the computed status
+alongside the recorded lifecycle. Filters and files still use the recorded
+value during comparison. The assistant, MCP, application, middleware and
+connection details preserve local usage statuses. The lifecycle catalog counts each usage once and protects a
 configuration's legacy code when no usage already counts it.
+
+Read local legs, contributions and binding choices in batches by tenant and
+interface. Derive business pairs from the inputs of each delivery after the
+instance exclusions. Scope network details to the occurrences on that branch.
+An application or deployment used as middleware can serve unrelated branches.
+Legacy writes refuse structures they cannot preserve. Commands recheck the
+actor's current grants after locking when they affect network links.
 
 Only isolated tests enable the internal command option `localStatuses`. It
 initializes new usages from one choice (active by default), accepts exceptions

@@ -1817,7 +1817,7 @@ const INTERFACE_CHANGE_FIXED_ERRORS: Record<string, TranslatedTexts> = {
 
 /** Why the interface commands refused an approval, by kind of their coded refusals (`ai-interface-change.ts`). */
 export type InterfaceRefusalKind = 'gone' | 'deployment' | 'route' | 'application' | 'taken' | 'duplicate_path' | 'companies' | 'shared' | 'moved'
-  | 'leg_shared' | 'leg_private' | 'leg_type' | 'sharing_application' | 'sharing_middleware' | 'middleware_unknown' | 'cell_middleware'
+  | 'leg_shared' | 'leg_private' | 'leg_type' | 'sharing_application' | 'sharing_middleware' | 'middleware_etl' | 'middleware_unknown' | 'cell_middleware'
   | 'cell_application' | 'binding_shared' | 'other_definition' | 'configuration_application' | 'leg_gone' | 'shared_leg_gone' | 'shared_config_gone'
   | 'binding_gone' | 'binding_private' | 'shared_leg_in_use' | 'application_gone' | 'catalog_value_retired' | 'shared_leg_taken'
   | 'shared_config_in_use' | 'shared_config_taken' | 'shared_link_taken' | 'link_private' | 'connection_gone' | 'link_gone'
@@ -1955,6 +1955,12 @@ const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLang
     fr: "Le middleware de la demi-interface n'est pas déclaré sur cette interface.",
     de: 'Die Middleware der Halbschnittstelle ist für diese Schnittstelle nicht angegeben.',
     es: 'El middleware de la media interfaz no está declarado en esta interfaz.',
+  },
+  middleware_etl: {
+    en: 'Enable Data integration / ETL on the application before using it as middleware.',
+    fr: 'Cochez « Intégration de données / ETL » sur la fiche de l’application avant de l’utiliser comme middleware.',
+    de: 'Aktivieren Sie „Datenintegration / ETL“ für die Anwendung, bevor Sie sie als Middleware verwenden.',
+    es: 'Active «Integración de datos / ETL» en la aplicación antes de usarla como middleware.',
   },
   middleware_unknown: {
     en: 'The middleware of this leg is not known: declare one on the interface, or, when several are declared, add a binding of this leg first.',

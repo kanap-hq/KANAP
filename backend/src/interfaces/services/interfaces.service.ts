@@ -81,7 +81,7 @@ export class InterfacesService {
     return this.crudService.update(id, body, tenantId, userId, opts);
   }
 
-  delete(id: string, userId: string | null, opts?: ServiceOpts & { deleteRelatedBindings?: boolean; audit?: AuditSourceOptions }) {
+  delete(id: string, userId: string | null, opts?: InterfaceDetailOptions & { creatorCancellation?: boolean; deleteRelatedBindings?: boolean; audit?: AuditSourceOptions }) {
     return this.crudService.delete(id, userId, opts);
   }
 
@@ -93,7 +93,7 @@ export class InterfacesService {
     return this.crudService.deleteCheck(ids, opts);
   }
 
-  bulkDelete(ids: string[], userId: string | null, opts?: ServiceOpts & { deleteRelatedBindings?: boolean }) {
+  bulkDelete(ids: string[], userId: string | null, opts?: InterfaceDetailOptions & { deleteRelatedBindings?: boolean }) {
     return this.crudService.bulkDelete(ids, userId, opts);
   }
 

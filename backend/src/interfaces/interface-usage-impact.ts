@@ -61,6 +61,11 @@ const impactQuery: Record<Exclude<InterfaceUsageSubject['kind'], 'definition'>, 
       LEFT JOIN interface_mapping_fields f ON f.tenant_id = r.tenant_id AND f.interface_id = r.interface_id AND f.rule_id = r.id
       LEFT JOIN interface_bindings b ON b.tenant_id = r.tenant_id AND b.interface_id = r.interface_id
        AND (coalesce(f.leg_id, r.applies_to_leg_id) IS NULL OR coalesce(f.leg_id, r.applies_to_leg_id) = b.interface_leg_id)
+       AND NOT EXISTS (SELECT 1 FROM interface_instance_exclusions e
+          WHERE e.tenant_id = r.tenant_id AND e.interface_id = r.interface_id AND e.interface_instance_id = b.interface_instance_id
+            AND (e.interface_leg_id IN (r.applies_to_leg_id, b.interface_leg_id) OR EXISTS (
+              SELECT 1 FROM interface_mapping_fields ref WHERE ref.tenant_id = r.tenant_id AND ref.interface_id = r.interface_id
+               AND ref.rule_id = r.id AND ref.leg_id = e.interface_leg_id)))
        AND (r.environment_scope IS NULL OR b.environment = ANY(r.environment_scope))
        AND (r.applies_to_leg_id IS NULL OR EXISTS (SELECT 1 FROM interface_bindings scope
              WHERE scope.tenant_id = r.tenant_id AND scope.interface_instance_id = b.interface_instance_id
@@ -99,7 +104,10 @@ async function readDefinitionImpact(mg: EntityManager, tenantId: string, id: str
   )).filter((row: { interface_leg_id: string; interface_id: string }) => interfaceOf.get(row.interface_leg_id) === row.interface_id) : [];
   const interfaceIds = sorted(legs.map((leg) => leg.interface_id));
   const instances: string[] = interfaceIds.length ? (await mg.query(
-    'SELECT p.id FROM interface_instances p WHERE p.tenant_id = $1 AND p.interface_id = ANY($2::uuid[])', [tenantId, interfaceIds],
+    `SELECT p.id FROM interface_instances p WHERE p.tenant_id = $1 AND p.interface_id = ANY($2::uuid[])
+       AND EXISTS (SELECT 1 FROM interface_legs l WHERE l.tenant_id=p.tenant_id AND l.interface_id=p.interface_id AND l.shared_leg_id=$3
+         AND NOT EXISTS (SELECT 1 FROM interface_instance_exclusions e WHERE e.tenant_id=p.tenant_id
+           AND e.interface_instance_id=p.id AND e.interface_leg_id=l.id))`, [tenantId, interfaceIds, id],
   )).map((row: { id: string }) => row.id) : [];
   const used: string[] = instances.length ? (await mg.query(
     'SELECT DISTINCT b.interface_instance_id AS id FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_instance_id = ANY($2::uuid[])',

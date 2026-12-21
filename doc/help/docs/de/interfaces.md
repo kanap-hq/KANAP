@@ -35,15 +35,15 @@ Bevor die Schnittstelle erstellt ist, verlassen **Abbrechen**, der Zurück-Pfeil
 
 ## Arbeiten mit der Liste { #working-with-the-list }
 
-Das Schnittstellenraster zeigt Ihr Integrationsverzeichnis auf einen Blick.
+Suchen Sie nach einer Anwendung, der Bezeichnung eines Datenflusses, dem Titel einer Zuordnungsregel oder einem Feldpfad. Jede passende Schnittstelle erscheint einmal. Für die Anzeige und Änderung von Netzwerkverknüpfungen benötigen Sie Leserechte für die Infrastruktur. Kadratis prüft Ihre Rechte erneut, wenn Sie die Änderung bestätigen.
 
 **Standardspalten**:
 
 - **Referenz**: Die Referenz, die Kadratis vergibt (`INT-4`)
 - **Name**: Schnittstellenname
 - **Umgebungen** markiert mit farbigen Punkten die Umgebungen, in denen die Schnittstelle eine Instanz hat (z. B. PROD, QA, DEV)
-- **Quellanwendung** und **Zielanwendung**: Die verbundenen Anwendungen
-- **Routentyp** gibt an, ob die Daten direkt oder über Middleware fließen.
+- **Quellanwendung** und **Zielanwendung** zeigen alle Quell- und Zielanwendungen.
+- **Routentyp** zeigt beide Typen, wenn die Daten direkt und über Middleware fließen. Beide Filter finden diese Schnittstelle.
 - **Middleware** zeigt die beteiligten Middleware-Anwendungen in alphabetischer Reihenfolge.
 - **Muster** und **Format** zeigen die Werte aller Abschnitte. Bewegen Sie den Mauszeiger über die Zelle, um die vollständige Liste zu sehen.
 - **Unternehmen**: Die Unternehmen der Schnittstelle (siehe [Unternehmen einer Schnittstelle](#companies-of-an-interface))

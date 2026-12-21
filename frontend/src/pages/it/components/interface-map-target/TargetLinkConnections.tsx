@@ -23,7 +23,8 @@ type TargetConnectionLinks = { items: TargetConnectionLink[]; withheld: 'infrast
  * interface (business view), or only those of one shared configuration or one usage (`keep`, technical view). A read
  * withheld or failed says so, never "no connection".
  */
-export default function TargetLinkConnections({ interfaceId, params, keep, heading }: {
+export default function TargetLinkConnections({ interfaceId, params, keep, heading, bindingIds }: {
+  bindingIds?: string[];
   interfaceId: string;
   /** The usage view and the instance selection of the map. */
   params: Record<string, string>;
@@ -36,7 +37,13 @@ export default function TargetLinkConnections({ interfaceId, params, keep, headi
     queryFn: async ({ signal }) => (await api.get<TargetConnectionLinks>(`/interfaces/${interfaceId}/connection-links`, { params, signal })).data,
     staleTime: 0,
   });
-  const links = (read.data?.items ?? []).filter((link) => !keep || keep(link));
+  const allowed = bindingIds && new Set(bindingIds);
+  const links = read.isError || read.data?.withheld ? [] : (read.data?.items ?? []).flatMap(link => {
+    if (keep && !keep(link)) return [];
+    if (!allowed) return [link];
+    const usages = link.usages.filter(row => allowed.has(row.interface_binding_id));
+    return usages.length ? [{ ...link, usages }] : [];
+  });
   const quiet = (text: string, color = 'text.secondary') => <Typography variant="body2" color={color}>{text}</Typography>;
   // Each usage the link carries reads alone: its instance (title, environment) and its leg.
   const captions = (link: TargetConnectionLink) => link.usages.map((usage) => {
@@ -51,7 +58,7 @@ export default function TargetLinkConnections({ interfaceId, params, keep, headi
       {read.isLoading && quiet(t('pages.interfaceMap.loadingInfra'))}
       {read.isError && quiet(getApiErrorMessage(read.error, t, t('messages.loadConnectionsFailed')), 'error')}
       {read.data?.withheld && quiet(t('pages.interfaceMap.technical.connectionsWithheld'))}
-      {read.data && !read.data.withheld && links.length === 0 && quiet(t('pages.interfaceMap.technical.noConnections'))}
+      {!read.isError && read.data && !read.data.withheld && links.length === 0 && quiet(t('pages.interfaceMap.technical.noConnections'))}
       {links.length > 0 && (
         <Stack spacing={0.75}>
           {links.map((link) => <InterfaceMapConnectionCard key={link.id} connection={link.connection} captions={captions(link)} />)}

@@ -25,7 +25,7 @@ Alterne entre los dos modos de vista con el conmutador **Mostrar middleware** en
 **Vista de negocio** (predeterminado, conmutador desactivado):
 
 - Oculta las aplicaciones middleware
-- Muestra relaciones directas origen-destino
+- Muestra qué orígenes aportan datos a cada destino. Si un enlace guardado abarca varias rutas, elija una para ver sus instancias y conexiones de red. Compartir un middleware por sí solo no conecta dos aplicaciones.
 - Mejor para comprender los flujos de datos de negocio
 
 **Vista técnica** (conmutador activado):

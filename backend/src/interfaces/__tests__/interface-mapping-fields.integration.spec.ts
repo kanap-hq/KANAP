@@ -33,7 +33,7 @@ async function setup(runner: QueryRunner) {
 
 async function orders(runner: QueryRunner) {
   const { add, flush, app, deploy, intf, leg, tenantId, manager, actor, mappings, read, crud, apply, settings } = await setup(runner);
-  const web = app('Shop'), erp = app('ERP'), hub = app('Relay');
+  const web = app('Shop'), erp = app('ERP'), hub = add('applications', { name: 'Relay', etl_enabled: true });
   const id = intf(50, 'Orders', web, erp, 'direct');
   const direct = leg(id, 'direct', 'source', 'target', 0);
   const qa = add('interface_instances', { interface_id: id, environment: 'qa', lifecycle: 'active' });

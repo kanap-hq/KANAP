@@ -1,3 +1,5 @@
+import { businessEnds, businessPairs, only, type BusinessPair } from './interface-business';
+import { computedLifecycle } from './interface-exchange';
 import type { EntityManager } from 'typeorm';
 import { moduleRightRequired } from '../auth/module-right-required';
 import { readKeptInterfaceInstances, type InterfaceEndRole, type InterfaceInstanceSelection } from './interface-instance-selection';
@@ -14,6 +16,7 @@ export type InterfaceMapOptions = {
   lifecycles: string[];
   /** Without it, the technical view is left out. */
   includeBindings: boolean;
+  lifecycleCodes?: ReadonlySet<string>;
 };
 
 /** A visible usage, as an edge or a deployment lists it. */
@@ -22,14 +25,15 @@ export type InterfaceMapUsage = Pick<EffectiveBinding,
   | 'environment' | 'source_environment' | 'target_environment' | 'cross_environment'
   | 'outside_interface_instance_environment' | 'anomalies'
   // Its effective technical values (a shared configuration's for a shared usage), as the historical map gave them.
-  | 'source_endpoint' | 'target_endpoint' | 'env_job_name'> & {
+  | 'source_endpoint' | 'target_endpoint' | 'env_job_name' | 'status'> & {
+  branch_indices: number[];
   /** Null when its leg no longer resolves. */
   interface_leg_id: string | null;
 };
 
 export type InterfaceMapInstance = Pick<InterfacePath, 'environment' | 'name' | 'lifecycle' | 'used_environments'
   | 'cross_environment' | 'outside_interface_instance_environment' | 'usage_count' | 'continuity' | 'anomalies'>
-  & { interface_instance_id: string };
+  & { interface_instance_id: string; computed_lifecycle: string | null; excluded_leg_ids: string[] };
 
 /** One business relation: an interface with its visible instances. */
 export type InterfaceMapInterface = {
@@ -44,7 +48,8 @@ export type InterfaceMapInterface = {
   classification_incomplete: boolean;
   data_category: string;
   contains_pii: boolean;
-  integration_route_type: RouteType;
+  integration_route_type: RouteType | null;
+  business_pairs: Array<BusinessPair & { instance_ids: string[]; binding_ids: string[] }>;
   /** Visible usages of its visible instances. */
   bindings_count: number;
   has_middleware: boolean;
@@ -111,20 +116,20 @@ export type InterfaceMap = {
   technical?: { nodes: InterfaceMapDeployment[]; edges: InterfaceMapEdge[] };
 };
 
-type InterfaceRow = Omit<InterfaceMapInterface, 'bindings_count' | 'has_middleware' | 'instances'>
+type InterfaceRow = Omit<InterfaceMapInterface, 'bindings_count' | 'has_middleware' | 'instances' | 'business_pairs'>
   & { interface_instance_id: string };
 
 type ApplicationRow = Pick<InterfaceMapApplication, 'id' | 'name' | 'lifecycle' | 'criticality' | 'external_facing'>;
 
-function mapUsage(row: EffectiveBinding): InterfaceMapUsage {
+function mapUsage(row: EffectiveBinding, branch_indices: number[]): InterfaceMapUsage {
   const safe = usageResponse(row);
   return {
     id: safe.id, interface_id: safe.interface_id, interface_instance_id: safe.interface_instance_id,
     interface_instance_name: safe.interface_instance_name, interface_leg_id: safe.interface_leg_id, leg_type: safe.leg_type,
     environment: safe.environment, source_environment: safe.source_environment, target_environment: safe.target_environment,
     cross_environment: safe.cross_environment, outside_interface_instance_environment: safe.outside_interface_instance_environment,
-    anomalies: safe.anomalies,
-    source_endpoint: safe.source_endpoint, target_endpoint: safe.target_endpoint, env_job_name: safe.env_job_name,
+    anomalies: safe.anomalies, branch_indices,
+    status: safe.status, source_endpoint: safe.source_endpoint, target_endpoint: safe.target_endpoint, env_job_name: safe.env_job_name,
   };
 }
 
@@ -147,6 +152,15 @@ function technicalView(paths: InterfacePath[]) {
     return found;
   };
   for (const path of paths) {
+    const membership = new Map<string, number[]>();
+    path.branches.forEach((branch, index) => {
+      for (const id of new Set([branch.input_binding_id, ...branch.step_binding_ids, branch.output_binding_id])) {
+        if (id) {
+          if (!membership.has(id)) membership.set(id, []);
+          membership.get(id)!.push(index);
+        }
+      }
+    });
     for (const row of path.usages) {
       const safe = usageResponse(row);
       // A missing end is reported by the path (continuity, anomalies), never drawn.
@@ -154,7 +168,7 @@ function technicalView(paths: InterfacePath[]) {
       const roles = row.leg_type && Object.hasOwn(interfaceLegRoles, row.leg_type) ? interfaceLegRoles[row.leg_type] : [null, null];
       const source = node(safe.source_deployment, row.source_application_name, roles[0]);
       node(safe.target_deployment, row.target_application_name, roles[1]);
-      const usage = mapUsage(row);
+      const usage = mapUsage(row, membership.get(row.id) ?? []);
       if (safe.source_deployment.id === safe.target_deployment.id) {
         source.internal_usages.push(usage);
         continue;
@@ -170,6 +184,7 @@ function technicalView(paths: InterfacePath[]) {
           usage_count: 0, usages: [] };
         edges.set(row.configuration_key, edge);
       }
+      if (edge.shared_leg_name !== row.shared_leg_name) edge.shared_leg_name = null;
       edge.usages.push(usage);
       edge.usage_count = edge.usages.length;
       edge.outside_interface_instance_environment = anyTrue(edge.usages.map((u) => u.outside_interface_instance_environment));
@@ -210,7 +225,7 @@ export async function readInterfaceMap(
     return row ? [{ interface_instance_id: instance.id, ...row }] : [];
   });
   const visible = new Set(rows.map((row) => row.interface_instance_id));
-  const { paths: all } = await readInterfaceUsage(mg, tenantId, [...new Set(rows.map((row) => row.id))]);
+  const { paths: all, local } = await readInterfaceUsage(mg, tenantId, [...new Set(rows.map((row) => row.id))]);
   // A relation is present through the usages of a visible instance.
   const paths = all.filter((path) => visible.has(path.id));
   const byInterface = new Map<string, InterfacePath[]>();
@@ -218,7 +233,34 @@ export async function readInterfaceMap(
 
   const kept = new Map<string, InterfaceRow>();
   for (const row of rows) if (byInterface.has(row.id)) kept.set(row.id, row);
-  const businessIds = new Set([...kept.values()].flatMap((row) => [row.source_application_id, row.target_application_id]));
+  const definitions = new Map<string, NonNullable<typeof local>>();
+  for (const leg of local ?? []) {
+    if (!definitions.has(leg.interface_id)) definitions.set(leg.interface_id, []);
+    definitions.get(leg.interface_id)!.push(leg);
+  }
+  const businessIds = new Set<string>();
+  const summary = new Map([...kept.values()].map(row => {
+    const pairs = new Map<string, BusinessPair & { instances: Set<string>; bindings: Set<string> }>();
+    const sources = new Set<string>(), targets = new Set<string>(), routes = new Set<RouteType>();
+    for (const instance of byInterface.get(row.id)!) {
+      const ends = businessEnds(row, definitions.get(row.id) ?? [], instance.excluded_leg_ids);
+      for (const id of ends.sources.values()) if (id) sources.add(id);
+      for (const id of ends.targets.values()) if (id) targets.add(id);
+      for (const d of instance.deliveries) routes.add(d.route);
+      for (const pair of businessPairs(ends, instance.deliveries)) {
+        const key = pair.input_leg_id + ':' + pair.output_leg_id;
+        const entry = pairs.get(key) ?? { ...pair, instances: new Set<string>(), bindings: new Set<string>() };
+        entry.instances.add(instance.id);
+        for (const b of instance.branches) {
+          if (b.input_leg_id !== pair.input_leg_id || b.output_leg_id !== pair.output_leg_id) continue;
+          for (const id of [b.input_binding_id, ...b.step_binding_ids, b.output_binding_id]) if (id) entry.bindings.add(id);
+        }
+        pairs.set(key, entry);
+      }
+    }
+    for (const id of [...sources, ...targets]) businessIds.add(id);
+    return [row.id, { sources, targets, routes, pairs }];
+  }));
   const middlewareIds = new Set([...kept.values()].flatMap((row) => row.middleware_application_ids));
   const applicationIds = [...new Set([...businessIds, ...middlewareIds])].filter((id): id is string => !!id);
   const applications: ApplicationRow[] = applicationIds.length ? await mg.query(
@@ -233,12 +275,18 @@ export async function readInterfaceMap(
     const instances = byInterface.get(row.id)!;
     return {
       ...row,
-      source_application_id: known(row.source_application_id),
-      target_application_id: known(row.target_application_id),
+      source_application_id: known(only(summary.get(row.id)!.sources)),
+      target_application_id: known(only(summary.get(row.id)!.targets)),
+      integration_route_type: only(summary.get(row.id)!.routes),
+      business_pairs: [...summary.get(row.id)!.pairs.values()]
+        .filter(p => found.has(p.source_application_id) && found.has(p.target_application_id))
+        .map(({ instances, bindings, ...pair }) => ({ ...pair, instance_ids: [...instances], binding_ids: [...bindings] })),
       bindings_count: instances.reduce((sum, path) => sum + path.usage_count, 0),
       has_middleware: row.middleware_application_ids.length > 0,
       instances: instances.map((path) => ({
         interface_instance_id: path.id, environment: path.environment, name: path.name, lifecycle: path.lifecycle,
+        computed_lifecycle: computedLifecycle(path.usages.map(u => u.status), options.lifecycleCodes ?? new Set()),
+        excluded_leg_ids: path.excluded_leg_ids ?? [],
         used_environments: path.used_environments, cross_environment: path.cross_environment,
         outside_interface_instance_environment: path.outside_interface_instance_environment,
         usage_count: path.usage_count, continuity: path.continuity, anomalies: path.anomalies,
@@ -254,8 +302,8 @@ export async function readInterfaceMap(
     degree.set(id, entry);
   };
   for (const intf of interfaces) {
-    count(intf.source_application_id, 'out');
-    count(intf.target_application_id, 'in');
+    for (const id of summary.get(intf.id)!.sources) count(id, 'out');
+    for (const id of summary.get(intf.id)!.targets) count(id, 'in');
   }
   const nodes: InterfaceMapApplication[] = applications.map((app) => {
     const { in: inDegree, out } = degree.get(app.id) ?? { in: 0, out: 0 };
