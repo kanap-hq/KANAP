@@ -29,15 +29,20 @@ describe('InterfaceFlowTab steps', () => {
     await i18n.changeLanguage('en');
   });
 
-  async function openEditor(button: string, via = true) {
+  const hub = { id: 'hub', name: 'Hub' };
+  const other = { id: 'other', name: 'Other relay' };
+
+  async function openEditor(button: string | RegExp, via = true, middleware = via ? [hub] : []) {
     const legs = via
       ? [{ ...leg('in', 'extract'), source_name: 'Shop', source_application_id: 'shop' }, { ...leg('out', 'load'), target_name: 'ERP' }]
-      : [{ ...leg('out', 'direct'), source_name: 'Shop', target_name: 'ERP' }];
+      : [{ ...leg('out', 'direct'), source_name: 'Shop', target_name: 'ERP', source_application_id: 'shop', target_application_id: 'erp' }];
     const graph = {
-      legs, middleware: via ? [{ id: 'hub', name: 'Hub' }] : [], contributions: [], complex_edits: true, singlePath: true,
+      legs, middleware, contributions: [], complex_edits: true, singlePath: true,
       deliveries: [{ output_leg_id: 'out', input_leg_ids: [via ? 'in' : 'out'], step_leg_ids: [], sources_confirmed: true }],
     };
-    vi.mocked(api.get).mockImplementation(async url => ({ data: url.endsWith('/flow') ? graph : { items: [] } }));
+    vi.mocked(api.get).mockImplementation(async url => ({
+      data: url.endsWith('/flow') ? graph : { items: url === '/applications' ? [hub, other] : [] },
+    }));
     vi.mocked(api.post).mockResolvedValue({ data: { checks: [], removed: [], rules: [], fingerprint: 'fp' } });
     render(
       <QueryClientProvider client={new QueryClient()}>
@@ -57,6 +62,7 @@ describe('InterfaceFlowTab steps', () => {
     const via = form.getByRole('button', { name: 'Via middleware' });
     const direct = form.getByRole('button', { name: 'Direct' });
     expect(via).toHaveAttribute('aria-pressed', 'true');
+    expect(form.getByRole('combobox', { name: 'Middleware' })).toHaveTextContent('Hub');
     fireEvent.click(direct);
     fireEvent.change(form.getByLabelText('Source application'), { target: { value: 'src' } });
     expect(form.getByRole('button', { name: 'Save' })).toBeDisabled();
@@ -79,11 +85,36 @@ describe('InterfaceFlowTab steps', () => {
     fireEvent.change(form.getByLabelText('Source application'), { target: { value: 'src' } });
     fireEvent.change(form.getByLabelText('Target application'), { target: { value: 'dst' } });
     fireEvent.click(form.getByRole('button', { name: 'Via middleware' }));
+    expect(form.getByRole('button', { name: 'Save' })).toBeDisabled();
+    fireEvent.mouseDown(form.getByRole('combobox', { name: 'Middleware' }));
+    const option = await screen.findByRole('option', { name: 'Hub' });
+    expect(screen.getAllByRole('option').map(item => item.textContent)).toEqual(['Hub', 'Other relay']);
+    fireEvent.click(option);
     fireEvent.click(form.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/interfaces/changes/apply', {
       command: expect.objectContaining(button === 'Input'
-        ? { leg_type: 'extract', source_application_id: 'src', target_application_id: null }
-        : { leg_type: 'load', source_application_id: null, target_application_id: 'dst' }), fingerprint: 'fp',
+        ? { leg_type: 'extract', source_application_id: 'src', target_application_id: null, to_relay_id: 'hub' }
+        : { leg_type: 'load', source_application_id: null, target_application_id: 'dst', from_relay_id: 'hub' }), fingerprint: 'fp',
+    }));
+  });
+
+  it('uses the only declared middleware when changing a direct delivery', async () => {
+    const form = await openEditor(/^ERP/, false, [hub]);
+    fireEvent.click(form.getByRole('button', { name: 'Via middleware' }));
+    expect(form.getByRole('combobox', { name: 'Middleware' })).toHaveTextContent('Hub');
+    fireEvent.click(form.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/interfaces/changes/preview', {
+      command: expect.objectContaining({ leg_id: 'out', leg_type: 'load', from_relay_id: 'hub' }),
+    }));
+  });
+
+  it.each([[1, 'Hub'], [2, 'By instance']] as const)('preserves an existing open relay with %i declared middleware applications', async (count, label) => {
+    const form = await openEditor(/^Shop/, true, [hub, other].slice(0, count));
+    expect(form.getByRole('combobox', { name: 'Middleware' })).toHaveTextContent(label);
+    fireEvent.change(form.getByLabelText('Label'), { target: { value: 'Accounts' } });
+    fireEvent.click(form.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/interfaces/changes/preview', {
+      command: expect.objectContaining({ leg_id: 'in', to_relay_id: null }),
     }));
   });
 

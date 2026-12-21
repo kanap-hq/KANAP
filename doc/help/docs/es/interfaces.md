@@ -196,6 +196,8 @@ Después de guardar, siga la línea de izquierda a derecha. Sitúe el puntero so
 
 Para añadir una transferencia directa, haga clic en **Entrada** o **Salida**, elija **Directo** y seleccione ambas aplicaciones. Con **Vía middleware**, **Entrada** añade una transferencia del origen al middleware y **Salida** una del middleware al destino.
 
+Elija el middleware en **Flujo**. Si la interfaz ya utiliza uno solo, Kadratis lo preselecciona. En **Instancias**, elija uno de sus despliegues. En una transferencia existente, **Según la instancia** indica que cada instancia puede usar un middleware distinto.
+
 Abra una salida para comprobar su ruta. Si una regla de mapeo proporciona un campo, seleccione su título para ver las rutas de origen y destino. **Revisar entradas** indica que la lista de orígenes puede estar incompleta.
 
 Abra **Formato y activación** para consultar el desencadenante, el patrón, el formato y el nombre de tarea sugerido. Estos valores describen el tramo en todos los entornos. Una especificación compartida mantiene esta definición sincronizada entre interfaces. El procesamiento compartido se refiere a los parámetros técnicos de un despliegue concreto.

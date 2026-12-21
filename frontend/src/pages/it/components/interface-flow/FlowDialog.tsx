@@ -48,8 +48,14 @@ export default function FlowDialog({ data, graph, choices, leg, type, output, ca
   const [label, setLabel] = React.useState(leg?.flow_label || '');
   const [via, setVia] = React.useState(graph.middleware);
   const relayOptions = [...choices, ...graph.middleware.filter(m => !choices.some(c => c.id === m.id))];
-  const initialRelay = leg?.from_relay_id ?? leg?.to_relay_id ?? (!leg && graph.middleware.length === 1 ? graph.middleware[0].id : '');
+  const fixedRelay = leg?.from_relay_id ?? leg?.to_relay_id ?? leg?.middleware_application_id;
+  const openRelay = !!leg && (type === 'extract' || type === 'load') && !fixedRelay;
+  const byInstance = openRelay && graph.middleware.length > 1;
+  const initialRelay = fixedRelay ?? (graph.middleware.length === 1 && (!leg || type !== 'transform') ? graph.middleware[0].id : '');
   const [relay, setRelay] = React.useState(initialRelay);
+  const relayRequired = extended && (kind === 'extract' || kind === 'load') && !byInstance;
+  // Pinning an implicit relay counts as a route change and retires its instance settings.
+  const selectedRelay = openRelay && relay === initialRelay ? null : relay || null;
   const [showShared, setShared] = React.useState(false);
   const [reuse, setReuse] = React.useState<CandidateFilters | null>(null);
   const filters = leg && graph.singlePath && canManage ? candidateFilters(leg, data) : null;
@@ -84,8 +90,8 @@ export default function FlowDialog({ data, graph, choices, leg, type, output, ca
     operation: 'edit_flow', interface_id: data.id, leg_id: leg?.id ?? null, leg_type: kind,
     ...spec, flow_label: label || null, source_application_id: sourceShown ? source : null,
     target_application_id: targetShown ? target : null,
-    from_relay_id: kind === 'load' ? relay || null : kind === 'transform' ? leg?.from_relay_id ?? (relay || null) : null,
-    to_relay_id: kind === 'extract' ? relay || null : kind === 'transform' ? leg?.to_relay_id ?? (relay || null) : null,
+    from_relay_id: kind === 'load' ? selectedRelay : kind === 'transform' ? leg?.from_relay_id ?? (relay || null) : null,
+    to_relay_id: kind === 'extract' ? selectedRelay : kind === 'transform' ? leg?.to_relay_id ?? (relay || null) : null,
     input_ids: kind === 'load' ? inputs : [], sources_confirmed: confirmed || (inputs.length > 0 && inputs.length === extracts.length),
     output_id: leg ? undefined : output,
   };
@@ -129,7 +135,8 @@ export default function FlowDialog({ data, graph, choices, leg, type, output, ca
     <KanapDialog open title={preview ? t(editor + 'review') : heading}
       showSave={canEdit} onSave={save} saveLoading={busy} closeDisabled={busy}
       onClose={preview ? () => showPreview(undefined) : async () => { if (await leave()) onClose(); }}
-      saveDisabled={!pending || (sourceShown && !source) || (targetShown && !target) || (extended && !leg && keys.some(k => !spec[k]))}
+      saveDisabled={!pending || (sourceShown && !source) || (targetShown && !target) || (relayRequired && !relay)
+        || (extended && !leg && keys.some(k => !spec[k]))}
       saveLabel={preview ? t('it:workspace.interface.mapping.apply') : t('common:buttons.save')}>
       {preview ? <Stack spacing={1}>
         <Box>{heading} → {direct ? t('it:enums.routeType.direct') : relay
@@ -169,10 +176,12 @@ export default function FlowDialog({ data, graph, choices, leg, type, output, ca
               onChange={e => setLabel(e.target.value)} />
           </PropertyRow>}
         </Box>
-        {!direct && kind !== 'transform' && <PropertyRow label={t(labels + 'middleware')}>
+        {!direct && kind !== 'transform' && <PropertyRow label={t(labels + 'middleware')} required={relayRequired}>
           {extended ? <TextField select fullWidth variant="standard" value={relay} disabled={!canEdit}
-            SelectProps={{ displayEmpty: true, inputProps: { 'aria-label': t(labels + 'middleware') } }} onChange={e => setRelay(e.target.value)}>
-            <MenuItem value="">{t(editor + 'perInstance')}</MenuItem>
+            SelectProps={{ displayEmpty: true, inputProps: { 'aria-label': t(labels + 'middleware') },
+              renderValue: !relay && !byInstance ? () => t(editor + 'unknown') : undefined }} onChange={e => setRelay(e.target.value)}>
+            {byInstance && <MenuItem value="">{t(editor + 'perInstance')}</MenuItem>}
+            {!relayOptions.length && <MenuItem disabled>{t('common:filters.noOptions')}</MenuItem>}
             {relayOptions.map(o => <MenuItem key={o.id} value={o.id}>{o.name}</MenuItem>)}
           </TextField> : <MultiChoiceField options={relayOptions} value={via} onChange={setVia} getOptionLabel={a => a.name}
             getOptionKey={a => a.id} isOptionEqualToValue={(a,b) => a.id === b.id} ariaLabel={t(labels + 'middleware')}

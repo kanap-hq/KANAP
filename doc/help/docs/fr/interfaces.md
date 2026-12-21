@@ -196,6 +196,8 @@ Après enregistrement, suivez une liaison de gauche à droite. Survolez une sort
 
 Pour ajouter un transfert direct, cliquez sur **Entrée** ou **Sortie**, choisissez **Direct** et sélectionnez les deux applications. Avec **Via middleware**, **Entrée** ajoute un transfert de la source vers le middleware et **Sortie** un transfert du middleware vers la cible.
 
+Choisissez le middleware dans **Flux**. Si l’interface en utilise déjà un seul, Kadratis le présélectionne. Dans **Instances**, choisissez l’un de ses déploiements. Sur un transfert existant, **Selon l’instance** indique que chaque instance peut utiliser un middleware différent.
+
 Ouvrez une sortie pour vérifier son trajet. Si une règle de mappage fournit un champ, cliquez sur son titre pour retrouver les chemins source et cible. La mention **Entrées à préciser** indique que la liste des sources peut être incomplète.
 
 Ouvrez **Format et déclenchement** pour consulter le déclencheur, le modèle, le format et le nom de traitement proposé. Ces valeurs décrivent le tronçon pour tous les environnements. Une spécification commune synchronise cette définition entre interfaces. Un traitement partagé concerne les paramètres techniques d’un déploiement donné.

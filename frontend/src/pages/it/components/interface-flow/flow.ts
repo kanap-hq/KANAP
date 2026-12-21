@@ -7,7 +7,7 @@ export type Named = { id: string; name: string };
 export type FlowLeg = SharingLeg & {
   source_application_id: string | null; target_application_id: string | null;
   source_name?: string; target_name?: string; flow_label: string | null;
-  from_relay_id: string | null; to_relay_id: string | null; reused?: boolean;
+  from_relay_id: string | null; to_relay_id: string | null; middleware_application_id?: string | null; reused?: boolean;
 };
 export type Delivery = {
   output_leg_id: string; input_leg_ids: string[]; step_leg_ids: string[];
@@ -35,7 +35,7 @@ export function relayName(t: TFunction, graph: Flow, output: FlowLeg) {
   if (output.leg_type === 'direct') return t('it:enums.routeType.direct');
   const delivery = graph.deliveries.find(d => d.output_leg_id === output.id);
   const steps = delivery?.step_leg_ids.map(id => graph.legs.find(l => l.id === id)) ?? [];
-  const path = [...new Set([...steps.flatMap(l => [l?.from_relay_id, l?.to_relay_id]), output.from_relay_id].filter(Boolean))];
+  const path = [...new Set([...steps.flatMap(l => [l?.from_relay_id, l?.to_relay_id]), output.from_relay_id ?? output.middleware_application_id].filter(Boolean))];
   const names = path.map(id => graph.middleware.find(m => m.id === id)?.name).filter(Boolean);
   if (!names.length && graph.middleware.length === 1) names.push(graph.middleware[0].name);
   return names.length ? t(editor + 'via', { name: names.join(' → ') }) : t('it:enums.routeType.viaMiddleware');
