@@ -1888,6 +1888,7 @@ const EXPORT_PARAM_LABEL_KEYS: Record<string, string> = {
   excludeAccounts: 'ops:reports.filters.excludeAccounts',
   endYear: 'ops:reports.filters.endYear',
   excludeIds: 'ops:reports.filters.excludeItems',
+  file_version: 'auditLogs.exportParams.fileVersion',
   fields: 'auditLogs.exportParams.fields',
   filters: 'auditLogs.exportParams.filters',
   fte: 'ops:reports.filters.fteItems',
@@ -1996,6 +1997,11 @@ const EXPORT_COLUMN_LABEL_KEYS: Record<string, string> = {
 /** Parameter values whose screen label is not the field's own enumeration. */
 const EXPORT_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
   // The interface file: the role of a usage end, named as the interface page names it.
+  file_version: {
+    '1': 'auditLogs.exportParams.originalFile',
+    '2': 'auditLogs.exportParams.extendedFile',
+    auto: 'auditLogs.exportParams.automaticFile',
+  },
   app_instance_role: INTERFACE_END_ROLES,
   application_role: INTERFACE_END_ROLES,
   detail: {

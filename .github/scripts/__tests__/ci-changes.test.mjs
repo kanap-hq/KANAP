@@ -59,6 +59,13 @@ test('the backend alone needs every backend spec and the builds, not the fronten
     { backend: 'full', frontend: 'false', builds: 'true', images: 'false', kube: 'false' });
 });
 
+test('either tenant transfer script runs the database round trip', (t) => {
+  for (const script of ['scripts/tenant-export.sh', 'scripts/tenant-import.sh']) {
+    assert.deepEqual(needs(t, [script]),
+      { backend: 'full', frontend: 'false', builds: 'true', images: 'false', kube: 'false' });
+  }
+});
+
 test('files read across the two trees bring the other suite', (t) => {
   for (const file of ['frontend/src/lib/audit/auditLogLabels.ts', 'frontend/src/components/history/recordHistoryTables.ts',
     // The audit fixtures the backend writes and checks (`audit-server-reads.spec.ts`, `audit-fixture-shapes.integration.spec.ts`).

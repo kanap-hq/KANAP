@@ -430,6 +430,10 @@
       "workingDayCalendars": "Arbeitstagekalender"
     },
     "exportParams": {
+      "automaticFile": "Automatisch",
+      "extendedFile": "Erweitert (2)",
+      "originalFile": "Standard (1)",
+      "fileVersion": "Dateiversion",
       "fields": "Spalten",
       "filters": "Filter",
       "includeDisabled": "Beendete Zeilen einschließen",

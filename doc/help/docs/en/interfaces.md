@@ -108,6 +108,10 @@ The interface file is a CSV file or a single-sheet Excel workbook. Each row desc
 
 Use **Export** with Reader access to Applications to download the results in CSV or Excel. The export respects the search, column filters, **Instances** menu and half-interface filter. It includes legs, instances, bindings, half-interfaces and shared configurations. Network links require read access to Infrastructure. A message tells you if they were omitted.
 
+Simple exchanges keep the original file format. If the same leg runs several times in one instance, for example, Kadratis adds rows for the connections between steps and marks the file with `file_version` 2. You can check this file in the same workspace. Keep all rows, columns and references together on one sheet. Loading changes to an extended file is currently disabled.
+
+To move an entire workspace with its field mappings, ask your administrator for a tenant transfer. Request the audit history as part of the transfer.
+
 With Member access to Applications, click **Import** and choose a file or drop it in **Import the interface file**. Files with network links also require read access to Infrastructure.
 
 1. Review the report. It lists records to create or update and explains any rejected rows. **To confirm** flags bindings that use a deployment outside their instance environment. It also shows how many other interfaces a change to a half-interface or shared configuration affects.
@@ -115,7 +119,7 @@ With Member access to Applications, click **Import** and choose a file or drop i
 
 Import up to 100 interfaces per file. One rejected row prevents the entire import. Loading the same data twice creates no duplicates. Records omitted from the file stay in place. If the data changes after the check, review the updated report before loading again.
 
-Export a few interfaces to use as a template.
+To create a template, export a few simple interfaces.
 
 ---
 

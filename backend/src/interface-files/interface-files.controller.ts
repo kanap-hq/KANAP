@@ -50,12 +50,13 @@ export class InterfaceFilesController {
     @UploadedFile() file: Express.Multer.File,
     @Query('dryRun') dryRunRaw: string | undefined,
     @Query('language') languageRaw: string | undefined,
+    @Query('file_version') version: unknown,
     @Body('fingerprint') fingerprint: string | undefined,
     @Tenant() ctx: TenantRequest,
   ) {
     if (!ctx.manager) throw requestContextMissing('The request has no transaction.');
     const language = await languageOf(ctx.manager, ctx.tenantId, ctx.userId || null, languageRaw);
     const dryRun = String(dryRunRaw ?? 'true').toLowerCase() !== 'false';
-    return this.loads.importFile(ctx.manager, ctx, file, language, { dryRun, fingerprint: typeof fingerprint === 'string' && fingerprint ? fingerprint : null });
+    return this.loads.importFile(ctx.manager, ctx, file, language, { dryRun, version, fingerprint: typeof fingerprint === 'string' && fingerprint ? fingerprint : null });
   }
 }

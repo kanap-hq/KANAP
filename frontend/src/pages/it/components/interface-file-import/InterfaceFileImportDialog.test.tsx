@@ -97,7 +97,7 @@ describe('InterfaceFileImportDialog', () => {
     open();
     expect(loadButton()).toBeDisabled();
     pick();
-    expect(sent(0)).toMatchObject({ url: '/interface-files/import', fingerprint: null, params: { dryRun: true, language: 'fr' } });
+    expect(sent(0)).toMatchObject({ url: '/interface-files/import', fingerprint: null, params: { file_version: 'auto', dryRun: true, language: 'fr' } });
     expect((sent(0).file as File).name).toBe('interfaces.csv');
     expect(screen.getByRole('status')).toHaveTextContent('Vérification du fichier');
     expect(screen.queryByText(/Validation réussie/)).toBeNull();
@@ -142,7 +142,7 @@ describe('InterfaceFileImportDialog', () => {
     fireEvent.click(loadButton());
     expect(loadButton()).toHaveTextContent('Confirmer et charger');
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
-    expect(sent(1)).toMatchObject({ fingerprint: FINGERPRINT, params: { dryRun: false, language: 'fr' } });
+    expect(sent(1)).toMatchObject({ fingerprint: FINGERPRINT, params: { file_version: 'auto', dryRun: false, language: 'fr' } });
     noIdNorCode();
   });
 

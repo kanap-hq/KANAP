@@ -108,6 +108,10 @@ El archivo de interfaces puede ser un CSV o un libro de Excel de una sola hoja. 
 
 Con el nivel Lector en Aplicaciones, use **Exportar** para descargar los resultados en CSV o Excel. La exportación respeta la búsqueda, los filtros de columna, el menú **Instancias** y el filtro por media interfaz. Incluye tramos, instancias, enlaces, medias interfaces y configuraciones compartidas. Para incluir los vínculos a conexiones de red necesita acceso de lectura a Infraestructura. Un mensaje le avisa si se han omitido.
 
+Los intercambios sencillos conservan el formato habitual. Si una instancia utiliza varias veces el mismo tramo, por ejemplo, Kadratis añade filas para describir los vínculos entre los pasos. La columna `file_version` indica entonces 2. Puede comprobar este archivo en el mismo espacio de trabajo. Conserve todas las filas, columnas y referencias en una sola hoja. La carga de cambios de un archivo ampliado está desactivada por el momento.
+
+Para trasladar todo el espacio de trabajo con las asignaciones de campos, pida al administrador que transfiera el entorno completo con el historial de auditoría.
+
 Con el nivel Miembro en Aplicaciones, haga clic en **Importar** y seleccione un archivo o arrástrelo a **Importar el archivo de interfaces**. Si el archivo contiene vínculos a conexiones de red, también necesita acceso de lectura a Infraestructura.
 
 1. Revise el informe. Enumera los registros que se crearán o actualizarán y explica por qué se han rechazado ciertas filas. **Por confirmar** señala los enlaces que utilizan un despliegue fuera del entorno de su instancia. También muestra a cuántas otras interfaces afecta un cambio en una media interfaz o en una configuración compartida.
@@ -115,7 +119,7 @@ Con el nivel Miembro en Aplicaciones, haga clic en **Importar** y seleccione un 
 
 Puede importar hasta 100 interfaces por archivo. Una sola fila rechazada impide importar todo el archivo. Cargar dos veces los mismos datos no genera duplicados. Los registros que se omiten del archivo se conservan. Si los datos cambian tras la comprobación, revise el informe actualizado antes de volver a cargarlos.
 
-Exporte unas pocas interfaces para usarlas como plantilla.
+Exporte algunas interfaces sencillas para usarlas como plantilla.
 
 ---
 

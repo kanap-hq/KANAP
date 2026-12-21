@@ -1,4 +1,3 @@
-import { assertSingleOccurrences, assertLegacyTreatments } from '../interfaces/interface-legacy-route';
 import { CallHandler, ExecutionContext, Injectable, NestInterceptor, PayloadTooLargeException } from '@nestjs/common';
 import type { MulterOptions } from '@nestjs/platform-express/multer/interfaces/multer-options.interface';
 import { Observable, throwError } from 'rxjs';
@@ -13,6 +12,7 @@ import type { PathBindingEnvironments } from '../interface-bindings/interface-pa
 import type { InterfaceSharingScope } from '../interface-bindings/interface-sharing-commands.service';
 import { readCrossReadAccess } from '../interface-connection-links/connection-link-usages';
 import type { InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
+import { assertLegacyFile } from './interface-file-version';
 import { INTERFACE_FILE_TECHNICAL, nameKey, type InterfaceFileRowResult, type InterfaceFileState } from './interface-file-classify';
 import type { InterfaceFileColumn, InterfaceFileRowType } from './interface-file-columns';
 import { readDeploymentDesignation, readDesignation, readDesignationList, type InterfaceFileDesignation } from './interface-file-designations';
@@ -81,9 +81,11 @@ export async function readInterfaceFileState(mg: EntityManager, reader: Interfac
   const deployments = cells('source_deployment', 'target_deployment').map(readDeploymentDesignation).filter((read) => read !== null);
   const companies = [...cells('companies').flatMap((text) => readDesignationList('company', text)), ...deployments.flatMap((read) => read.companies)];
   const uuids = [...new Set(cells('ref', 'definition', 'configuration', 'instance').filter((text) => isUuid(text)).map((text) => text.toLowerCase()))];
-  // A name is a natural key on its own row type only: an interface row's name never reads a definition.
-  const names = (type: InterfaceFileRowType) => [...new Set(rows.filter((row) => row.cells.row_type?.trim().toLowerCase() === type)
-    .map((row) => nameKey(row.cells.name)).filter(Boolean))];
+  // A row with an explicit reference cannot also match by name. Pulling a
+  // homonym into this set could reject an otherwise simple filtered file.
+  const names = (type: InterfaceFileRowType) => [...new Set(rows
+    .filter(({ cells }) => cells.row_type?.trim().toLowerCase() === type && (!cells.ref || cells.ref.startsWith('#')))
+    .map(({ cells }) => nameKey(cells.name)).filter(Boolean))];
   const q = <T>(sql: string, params: unknown[]): Promise<T[]> => mg.query(sql, [tenantId, ...params]);
 
   const applications = await q<InterfaceFileState['applications'][number]>(
@@ -112,7 +114,6 @@ export async function readInterfaceFileState(mg: EntityManager, reader: Interfac
       return number === null ? null : { number };
     }))], names('interface'), uuids]);
   const interfaceIds = interfaces.map((row) => row.id);
-  await assertSingleOccurrences(mg, tenantId, interfaceIds);
   const instances = await q<InterfaceFileState['instances'][number]>(
     `SELECT p.id, p.interface_id, p.environment, p.name, p.lifecycle,
             ARRAY(SELECT x.company_id::text FROM interface_instance_companies x WHERE x.tenant_id = p.tenant_id AND x.interface_instance_id = p.id ORDER BY 1) AS company_ids
@@ -132,7 +133,7 @@ export async function readInterfaceFileState(mg: EntityManager, reader: Interfac
     `SELECT c.id, c.shared_leg_id, c.source_instance_id, c.target_instance_id, ${technical('c')}
        FROM interface_shared_configs c WHERE c.tenant_id = $1 AND (c.id = ANY($2::uuid[]) OR c.shared_leg_id = ANY($3::uuid[]))`,
     [[...uuids, ...usages.flatMap((usage) => (usage.shared_config_id ? [usage.shared_config_id] : []))], definitions.map((row) => row.id)]);
-  await assertLegacyTreatments(mg, tenantId, interfaceIds, configurations.map((c) => c.id));
+  await assertLegacyFile(mg, tenantId, interfaceIds, configurations.map((c) => c.id));
   const deploymentRows = await q<InterfaceFileState['deployments'][number]>(
     `SELECT d.id, d.application_id, d.environment, d.name,
             ARRAY(SELECT x.company_id::text FROM app_instance_companies x WHERE x.tenant_id = d.tenant_id AND x.app_instance_id = d.id ORDER BY 1) AS company_ids

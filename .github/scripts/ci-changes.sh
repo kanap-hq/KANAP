@@ -29,6 +29,7 @@
 #   - doc/help/docs/: backend docs (markdown-size, markdown-worker, admin-password-policy,
 #     ai-help-manual, ai-help-manual-links and env-registry read the manual) and frontend (the
 #     noDashes locale test reads it), without the builds;
+#   - scripts/tenant-export.sh and scripts/tenant-import.sh: the backend transfer spec;
 #   - anything else (doc/, marketing/, scripts/, root files): no suite; the
 #     script checks of `build (onprem)` always run.
 # The images rule is the former `image files` job, plus the API sources the image check starts
@@ -67,7 +68,7 @@ while IFS= read -r f; do
       need_backend full; frontend=true ;;
     backend/src/tenants/tenants.service.ts)
       need_backend full; frontend=true ;;
-    backend/*)
+    backend/* | scripts/tenant-export.sh | scripts/tenant-import.sh)
       need_backend full ;;
     frontend/src/lib/audit/auditLogLabels.* | frontend/src/lib/audit/__fixtures__/* | frontend/src/lib/audit/audit-*.json | frontend/src/components/history/recordHistoryTables.* | \
       frontend/src/pages/contracts/contractTerms.* | \

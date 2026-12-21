@@ -785,6 +785,7 @@ const CLOSED_LISTS: Declared = {
   application_role: ['source', 'target', 'middleware'],
   shared_leg_id: null,
   middleware_application_id: null,
+  file_version: ['1', '2', 'auto'],
   // Set by the server itself on the query it hands its list (`{ ...listQuery, __export: true }`): never stored.
   __export: null,
   __classificationExport: null,

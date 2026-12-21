@@ -551,7 +551,7 @@ export default function InterfacesPage() {
         ...(sharedLegId ? { [SHARED_LEG_PARAM]: sharedLegId } : {}),
       }) as Record<string, string | undefined>;
       const { warnings } = await downloadServerExport({
-        url: '/interface-files/export', format, language: i18n.resolvedLanguage, fileBase: 'interfaces', params,
+        url: '/interface-files/export', format, language: i18n.resolvedLanguage, fileBase: 'interfaces', params: { ...params, file_version: 'auto' },
       });
       const keys = interfaceExportWarningKeys(warnings);
       if (keys.length) notify({ message: keys.map((key) => t(key)).join(' '), tone: 'info' });

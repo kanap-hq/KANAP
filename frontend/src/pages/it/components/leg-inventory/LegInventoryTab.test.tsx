@@ -266,7 +266,7 @@ describe('LegInventoryTab', () => {
     fireEvent.click(csv);
     await waitFor(() => expect(exportFile).toHaveBeenCalledTimes(1));
     expect(exportFile.mock.calls[0][0]).toEqual({
-      url: '/interface-files/export', format: 'csv', language: 'en', params: { middleware_application_id: EAI }, fileBase: 'interfaces',
+      url: '/interface-files/export', format: 'csv', language: 'en', params: { middleware_application_id: EAI, file_version: 'auto' }, fileBase: 'interfaces',
     });
     exportFile.mockRejectedValueOnce(refusal(500));
     fireEvent.click(button);
@@ -355,7 +355,7 @@ describe('LegInventoryTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Export the register' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'CSV' }));
     await waitFor(() => expect(exportFile).toHaveBeenCalledTimes(1));
-    expect(exportFile.mock.calls[0][0].params).toEqual({ middleware_application_id: EAI, environment: 'qa', used_environment: 'prod' });
+    expect(exportFile.mock.calls[0][0].params).toEqual({ middleware_application_id: EAI, file_version: 'auto', environment: 'qa', used_environment: 'prod' });
     expect(await screen.findByText('The file holds no network link: your access does not include Infrastructure.')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/INTERFACE_FILE_LINKS_WITHHELD/);
 

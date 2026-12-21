@@ -41,6 +41,19 @@ vi.mock('../../../api/endpoints/interfaces', () => ({
 }));
 
 describe('InterfaceMappingTab', () => {
+  it('reads every usage when opening the mappings of a restored interface', async () => {
+    const { api } = await import('../../../api/client');
+    const { interfacesApi } = await vi.importActual<typeof import('../../../api/endpoints/interfaces')>('../../../api/endpoints/interfaces');
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ items: [] });
+    try {
+      await interfacesApi.getBindings('int-1');
+      expect(get).toHaveBeenCalledWith('/interfaces/int-1/bindings', { params: { view: 'usages' } });
+    } finally {
+      get.mockRestore();
+    }
+  });
+
+
   it('names the edit and delete buttons of each group in the group manager', async () => {
     render(
       <ThemeModeProvider>

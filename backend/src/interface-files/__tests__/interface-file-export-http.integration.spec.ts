@@ -503,6 +503,44 @@ async function middlewareWithoutReference() {
   assert.deepEqual(await upload('/interface-files/import', w.member, exported.body), check(24, { unchanged: 24 }));
 }
 
+async function compatibleClient() {
+  const url = '/interface-files/export';
+  const checkFile = '/interface-files/import?file_version=auto';
+  const legacy = await file(url, w.member);
+  assert.equal((await file(url + '?file_version=auto', w.member)).text, legacy.text);
+  assert.equal((await call(url + '?file_version=3', w.member)).status, 400);
+  await seed(w.tenantId, runner => runner.query(
+    `UPDATE interface_legs l SET flow_label='Requests', target_application_id=i.target_application_id, sources_confirmed=false
+       FROM interfaces i WHERE l.tenant_id=$1 AND i.tenant_id=$1 AND i.id=l.interface_id AND i.interface_reference=$2 AND l.leg_type='load'`,
+    [w.tenantId, w.refs.a]));
+  const before = await stored(w.tenantId);
+  assert.equal((await call(url, w.member)).status, 409);
+  assert.equal((await upload(checkFile + '&dryRun=false', w.member, legacy.body)).status, 409);
+  for (const format of ['csv', 'xlsx']) {
+    const current = await file(url + '?file_version=auto&format=' + format, w.member);
+    const filename = 'interfaces.' + format;
+    const preview = await upload(checkFile, w.member, current.body, filename);
+    assert.equal(preview.status, 201);
+    assert.equal(preview.body.unchanged, preview.body.total);
+    const [entry] = await exportEntries({ file_version: 'auto', format }, 1);
+    assert.deepEqual([entry?.resource, entry?.format, entry?.rows], ['interface-files', format, preview.body.total]);
+    assert.equal((await upload('/interface-files/import', w.member, current.body, filename)).status, 409);
+    assert.equal((await upload(checkFile, w.reader, current.body, filename)).status, 403);
+    assert.equal((await upload(checkFile, stranger, current.body, filename)).status, 409);
+    assert.equal((await upload(checkFile, w.writer, current.body, filename)).body.code, 'INTERFACE_FILE_LINK_RIGHT_REQUIRED');
+    if (format === 'csv') {
+      const withheld = await file(url + '?file_version=2', w.writer);
+      assert.deepEqual(JSON.parse(withheld.warnings!), ['INTERFACE_FILE_LINKS_WITHHELD']);
+      assert.ok(!withheld.text.includes(w.refs.shared_link));
+      assert.equal((await upload(checkFile, w.writer, withheld.body)).body.ok, true);
+      const changed = current.text.replace('First line', 'Updated');
+      assert.notEqual(changed, current.text);
+      assert.equal((await upload(checkFile + '&dryRun=false', w.member, changed)).status, 409);
+    }
+  }
+  assert.deepEqual(await stored(w.tenantId), before);
+}
+
 /** Two production instances of one name, written by hand without their ids: both rows ambiguous, nothing else. */
 async function homonyms() {
   const twin = await seed(w.tenantId, async (runner) => (await one(runner, `INSERT INTO interface_instances (tenant_id, interface_id, environment, name, lifecycle)
@@ -920,6 +958,7 @@ async function run() {
       ['as many queries for 1 and 30 interfaces, to export and to check', () => volume(tenants[2])],
       ['two instances of one name written by hand are both ambiguous', homonyms],
       ['a middleware without reference and a business code that is another reference, read back unchanged', middlewareWithoutReference],
+      ['extended HTTP files, old clients, per-module rights and audit', compatibleClient],
       // The load, on a workspace of its own.
       ['load: a workspace of its own', async () => { w = await setup(tenants[3]); }],
       ['load: the exported file loaded back changes nothing, one import entry', loadExported],

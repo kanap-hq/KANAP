@@ -423,7 +423,7 @@ describe('InterfacesPage, interface model', () => {
     await waitFor(() => expect(exportFile).toHaveBeenCalledTimes(1));
     expect(exportFile.mock.calls[0][0]).toEqual({
       url: '/interface-files/export', format: 'csv', language: 'en', fileBase: 'interfaces',
-      params: { q: 'pay', filters: JSON.stringify(filters), environment: 'qa', used_environment: 'prod' },
+      params: { q: 'pay', filters: JSON.stringify(filters), environment: 'qa', used_environment: 'prod', file_version: 'auto' },
     });
     await waitFor(() => expect(notify).toHaveBeenCalledWith({ message: 'components.interfaceSelection.linksWithheld', tone: 'info' }));
 

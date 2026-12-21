@@ -169,7 +169,7 @@ describe('Flow tab sharing', () => {
     for (const data of [{ ...DATA, source_application_id: '' }, { ...DATA, middleware_application_ids: [] }]) {
       mocks.get.mockClear();
       const view2 = renderTab({ data });
-      if (data.source_application_id) await openSpec('Extract');
+      await openSpec('Extract');
       await waitFor(() => expect(mocks.get).toHaveBeenCalledWith('/applications', expect.anything()));
       expect(screen.queryByRole('button', { name: 'Actions on the leg Extract' })).toBeNull();
       expect(sharedCalls()).toHaveLength(0);

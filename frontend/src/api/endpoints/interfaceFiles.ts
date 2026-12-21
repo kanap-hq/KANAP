@@ -41,7 +41,7 @@ export function importInterfaceFile(file: File, options: { dryRun: boolean; fing
   const form = new FormData();
   form.append('file', file);
   if (!options.dryRun && options.fingerprint) form.append('fingerprint', options.fingerprint);
-  return api.post<InterfaceFileReport>('/interface-files/import', form, { params: { dryRun: options.dryRun, language: options.language } });
+  return api.post<InterfaceFileReport>('/interface-files/import', form, { params: { file_version: 'auto', dryRun: options.dryRun, language: options.language } });
 }
 
 /**

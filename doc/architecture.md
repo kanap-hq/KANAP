@@ -728,6 +728,27 @@ a fresh preview. Cancelling leaves the draft with the caller. Promotion and
 attachment share the transaction and one history reference. A failure at
 any stage rolls back both.
 
+### Interface files and tenant transfer
+
+The audited `/interface-files/export` route serves the filtered business
+selection. Its [versioned table](api-reference.md) records declared routes
+and instance choices. Import compares the extended table against the
+same projection under the interface and sharing locks. Only an isolated
+application with `IsolatedInterfaceEditor` can apply extended changes.
+There is no request option to grant that capability.
+
+For a full move, run `scripts/tenant-export.sh` with `--include-audit` to
+carry history, copy the objects listed in `storage-keys.csv` separately
+and use `scripts/tenant-import.sh` against a compatible schema. The snapshot
+includes the tenant's complete interface tables, including unused owners,
+mapping sets, groups, rules and field assignments. The importer checks
+their presence and columns before replacement. In the import transaction
+it checks row counts, tenant membership, composite references and the
+positions of explicit field assignments in the original binding arrays.
+Extension keys inside those arrays remain opaque. A failed check rolls
+back the replacement. A target that still enforces a single usage per
+cell rejects a snapshot with repeated usages.
+
 ### Mapping fields and delivery evidence
 
 Binding objects accept arbitrary keys, including a vendor's own `leg_id`.
