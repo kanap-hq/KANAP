@@ -12,6 +12,7 @@ import { AI_DEPLOYMENT_COMPANIES_WITHHELD, aiDeploymentCardLabel } from '../ai-d
 import type { AiPolicyService } from '../ai-policy.service';
 import { readAiScreenLanguage } from '../ai-unread-families';
 import { unnamedInstanceText } from '../ai-write-texts';
+import { computedLifecycle } from '../../interfaces/interface-exchange';
 import { readInterfaceInstanceTitles } from '../mutation/ai-interface-instance-titles';
 import type { AiWithheldField } from './ai-filter.types';
 
@@ -29,7 +30,7 @@ export const AI_INTERFACE_DETAIL_CHARS = 58_000;
 const ROW_NAMES = 100;
 const REST_NAMES = 1_500;
 
-export const AI_INTERFACE_DETAIL_NOTE = 'interface_instances lists the instances of the interface as its Environments tab orders and titles them, '
+export const AI_INTERFACE_DETAIL_NOTE = 'interface_instances lists the instances of the interface with the attachment and the name or sequence number. computed_lifecycle is calculated from local usage statuses as on the Instances tab. lifecycle is the legacy value, '
   + 'interface_instance_bindings their bindings, one per leg, each with the title of its instance; the deployments are named as on the tab. '
   + 'A binding\'s environments are those of its deployments: outside_interface_instance_environment is true when a deployment is not in the '
   + 'instance\'s attachment, cross_environment when the binding goes from one environment to another (null: unknown). half_interface names '
@@ -44,7 +45,7 @@ export const AI_INTERFACE_DETAIL_NOTE = 'interface_instances lists the instances
   + 'origins establish contributions. Suggested origins are unconfirmed. Report partial mappings when mapping_rules_not_shown is present. '
   + 'The lists are bounded by the size '
   + 'of the answer: interface_instances_not_shown, interface_instance_bindings_not_shown and each instance\'s bindings_not_shown count what '
-  + 'they leave out and are the reference. Say the answer is partial, and point to the Environments tab of the interface page, which shows them all.';
+  + 'they leave out and are the reference. Say the answer is partial, and point to the Instances tab of the interface page, which shows them all.';
 
 export const AI_INTERFACE_INSTANCE_COMPANIES_WITHHELD: AiWithheldField = {
   field: 'interface_instances.companies',
@@ -147,6 +148,7 @@ export async function aiInterfaceInstancesDetail(
   readsCompanies: boolean,
   /** The characters of the answer around `detail`, as the tools render it. */
   measure: (detail: Record<string, unknown>) => number,
+  codes: ReadonlySet<string> = new Set(),
 ): Promise<{ detail: Record<string, unknown>; fields_withheld: AiWithheldField[] }> {
   const links = await interfaces.listConnectionLinksForInterface(row.id, context.tenantId, {}, { manager: context.manager, usageReader });
   const titles = await readInterfaceInstanceTitles(context.manager, context.tenantId, [row.id]);
@@ -181,6 +183,7 @@ export async function aiInterfaceInstancesDetail(
       environment: instance.environment,
       name: instance.name?.trim() || null,
       lifecycle: instance.lifecycle,
+      computed_lifecycle: computedLifecycle(instance.usages.map((usage: any) => usage.status), codes),
       companies: readsCompanies ? instance.effective_companies.map((company: { name: string }) => company.name).sort(byName) : null,
       restricted_to: readsCompanies ? restricted.map((id) => companyNames.get(id)!).sort(byName) : null,
       ...(readsCompanies && instance.restriction.length > restricted.length

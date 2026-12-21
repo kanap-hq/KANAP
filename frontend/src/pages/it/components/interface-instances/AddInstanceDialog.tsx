@@ -1,111 +1,292 @@
 import React from 'react';
-import { Box, MenuItem, Select, TextField } from '@mui/material';
+import { Box, IconButton, Stack } from '@mui/material';
+import Add from '@mui/icons-material/Add';
+import TextTooltip from '../../../../components/workspace/TextTooltip';
+import Close from '@mui/icons-material/Close';
 import { useTranslation } from 'react-i18next';
-import type { InterfaceInstanceCommand } from '../../../../api/endpoints/interfaceChanges';
-import { KanapDialog, PropertyRow } from '../../../../components/design';
-import InterfacePath from '../../../../components/interface-changes/InterfacePath';
-import MultiChoiceField from '../../../../components/fields/MultiChoiceField';
+import { KanapDialog } from '../../../../components/design';
 import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
-import { APPLICATION_ENVIRONMENTS, environmentLabel } from '../../../../utils/applicationEnvironments';
-import { catalogOptionLabel, offeredCatalogOptions } from '../../../../utils/catalogOffered';
+import { offeredCatalogOptions } from '../../../../utils/catalogOffered';
+import { APPLICATION_ENVIRONMENTS } from '../../../../utils/applicationEnvironments';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
-import DeploymentPairFields, { useLegChoices } from './DeploymentPairFields';
-import type { InterfaceLegRow } from './InterfaceInstancesMatrix';
-import { pathOf } from './labels';
-import type { BindingEnds, InterfaceInstancesRead } from './types';
+import ConfigurationChoice, { type Suggestion } from './ConfigurationChoice';
+import { CompanyScope } from './InstanceEditDialog';
+import { candidates, ends, form, initialDraft, ui, type Draft } from './model';
+import { Choice, Deployment, StatusField, TextValue } from './TreatmentFields';
+import type { DiagramData, Submit, Treatment } from './types';
+import { deploymentText } from './labels';
 
-type Company = { id: string; name: string };
-const NONE: BindingEnds = { source: null, target: null };
-
-export type AddInstanceDialogProps = {
-  data: InterfaceInstancesRead;
-  /** The route's legs in order. */
-  legs: InterfaceLegRow[];
-  /** The environment the gesture comes from (a group of the matrix); none from the tab's button. */
-  environment: string | null;
-  roleLabel: (role: string) => string;
-  saving: boolean;
-  onSave: (command: Extract<InterfaceInstanceCommand, { operation: 'create_instance' }>, ends: BindingEnds) => void;
+export default function AddInstanceDialog({
+  data,
+  onSave,
+  onClose,
+  saving,
+}: {
+  data: DiagramData;
+  onSave: Submit;
   onClose: () => void;
-};
-
-/**
- * A new instance and its first binding, written together: its environment (one that already has an
- * instance included, its name then asked to tell them apart), its name, its lifecycle (the interface's
- * proposed), a restriction to some of the interface's companies, then a leg and its two deployments.
- */
-export default function AddInstanceDialog({ data, legs, environment: from, roleLabel, saving, onSave, onClose }: AddInstanceDialogProps) {
+  saving: boolean;
+}) {
   const { t } = useTranslation(['it', 'common']);
-  const base = 'workspace.interface.instances';
   const { byField } = useItOpsEnumOptions();
-  const [environment, setEnvironment] = React.useState(from ?? '');
+  const statuses = offeredCatalogOptions(byField.lifecycleStatus ?? []);
+  const [environment, setEnvironment] = React.useState('prod');
+  const [initial, setStatus] = React.useState('');
+  const status = initial || (statuses.find((s) => s.code === 'active') ?? statuses[0])?.code || '';
+  const [expanded, expand] = React.useState(false);
   const [name, setName] = React.useState('');
-  const [lifecycle, setLifecycle] = React.useState(data.lifecycle);
-  const [companies, setCompanies] = React.useState<Company[]>([]);
-  const [legId, setLegId] = React.useState('');
-  const [ends, setEnds] = React.useState<BindingEnds>(NONE);
-  const leg = legs.find((row) => row.id === legId);
-  const choices = useLegChoices(data.id, legId || null, environment, null);
-  const peers = data.instances.filter((row) => row.environment === environment);
-  const nameRequired = peers.length > 0;
-  const sameName = !!name.trim() && peers.some((row) => row.name?.trim().toLowerCase() === name.trim().toLowerCase());
-  const shown = (text: string) => text || <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{t(`${base}.choose`)}</Box>;
-  const legText = (row: InterfaceLegRow) => `${legTypeLabel(t, row.leg_type)} · ${roleLabel(row.from_role)} → ${roleLabel(row.to_role)}`;
-  const ready = !!environment && !!leg && !!ends.source && !!ends.target && (!nameRequired || !!name.trim());
-
-  const save = () => onSave({
-    operation: 'create_instance', interface_id: data.id, environment, ...(name.trim() ? { name: name.trim() } : {}),
-    // Sent only when chosen: the server proposes the interface's lifecycle and no restriction.
-    ...(lifecycle !== data.lifecycle ? { lifecycle } : {}),
-    ...(companies.length ? { company_ids: companies.map((company) => company.id) } : {}),
-    bindings: [{ interface_leg_id: legId, source_instance_id: ends.source!.id, target_instance_id: ends.target!.id }],
-  }, ends);
-
+  const [companies, setCompanies] = React.useState<string[]>([]);
+  const [draft, setDraft] = React.useState(() => initialDraft(data, environment, []));
+  const [suggestions, setSuggestions] = React.useState<Suggestion[]>([]);
+  const [upstream, setUpstream] = React.useState<Record<string, string>>({});
+  const applied = draft.filter((r) => r.source && r.target);
+  const update = (row: Draft, change: Partial<Draft>) => setDraft(draft.map((r) => (r === row ? { ...r, ...change } : r)));
+  const labels = (r: Draft) =>
+    [r.leg.flow_label || legTypeLabel(t, r.leg.leg_type), r.leg.leg_type === 'extract' ? r.leg.source_name : r.leg.target_name]
+      .filter(Boolean)
+      .join(' · ');
+  const nameOf = (id: string) => {
+    const d = data.deployments.find((d) => d.id === id);
+    return d ? deploymentText(t, d.application_name, d) : '';
+  };
+  const repeats = (r: Draft) => draft.filter((d) => d.leg.id === r.leg.id);
+  const dependencies = (r: Draft) => {
+    const delivery = data.deliveries.find((d) => d.output_leg_id === r.leg.id && d.route !== 'direct');
+    return delivery ? [...delivery.input_leg_ids, ...delivery.step_leg_ids] : [];
+  };
+  const save = (picked: Map<number, Treatment>) => {
+    const sources = applied.flatMap((r, i) =>
+      dependencies(r).flatMap((id) => {
+        const j = applied.findIndex((a) => a.leg.id === id && String(a.key) === upstream[r.key + id]);
+        return j < 0 ? [] : [{ output_binding_id: 'new:' + i, upstream_binding_id: 'new:' + j }];
+      }),
+    );
+    onSave(
+      {
+        operation: 'create_instance',
+        interface_id: data.id,
+        environment,
+        name: name.trim() || null,
+        company_ids: companies,
+        lifecycle: status,
+        bindings: applied.map((r) => {
+          const owner = picked.get(r.key);
+          const initial = { interface_leg_id: r.leg.id, status: r.status || status };
+          if (owner)
+            return {
+              ...initial,
+              ...(owner.shared_config_id
+                ? { shared_config_id: owner.shared_config_id }
+                : { source_binding_id: owner.source_binding_id }),
+            };
+          return {
+            ...initial,
+            source_instance_id: r.source,
+            target_instance_id: r.target,
+            ...(r.job.trim() && { env_job_name: r.job.trim() }),
+          };
+        }),
+      },
+      sources,
+    );
+  };
+  const proceed = () => {
+    const choices = applied
+      .map((r) => ({ key: r.key, title: labels(r), options: candidates(data, r.leg, r.source, r.target) }))
+      .filter((s) => s.options.length);
+    if (choices.length) setSuggestions(choices);
+    else save(new Map());
+  };
+  // Common relay positions share one control. The exception controls below can split them.
+  const relays = new Map<string, { row: Draft; side: 'source' | 'target' }[]>();
+  for (const row of draft)
+    for (const side of ['source', 'target'] as const) {
+      if (row.leg[side === 'source' ? 'from_role' : 'to_role'] !== 'middleware') continue;
+      const key = row.leg[side].join(',');
+      const group = relays.get(key) ?? [];
+      group.push({ row, side });
+      relays.set(key, group);
+    }
+  const multiple = data.deliveries.length > 1;
+  const field = (r: Draft, side: 'source' | 'target') => {
+    const append = data.complex_edits && repeats(r).slice(-1)[0] === r && (side === 'target' || r.leg.leg_type === 'extract');
+    const label = multiple ? [t(form + side), labels(r)].join(' · ') : t(form + side);
+    const appendLabel = t(form + (side === 'target' ? 'addTarget' : 'addSource'));
+    return (
+      <Stack key={r.key + side} spacing={0.5}>
+        <Stack direction="row" alignItems="end" gap={0.5}>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Deployment
+              label={label}
+              options={ends(data, r.leg, side, environment, companies)}
+              value={r[side]}
+              onChange={(v) => update(r, { [side]: v })}
+              optional={r.leg.leg_type !== 'direct' || multiple}
+            />
+          </Box>
+          {repeats(r).length > 1 && (side === 'target' || r.leg.leg_type !== 'direct') && (
+            <IconButton aria-label={t('common:buttons.remove')} onClick={() => setDraft(draft.filter((d) => d !== r))}>
+              <Close fontSize="small" />
+            </IconButton>
+          )}
+          {append && (
+            <TextTooltip asChild title={appendLabel}>
+              <IconButton
+                size="small"
+                aria-label={appendLabel}
+                onClick={() =>
+                  setDraft([...draft, { ...r, key: Math.max(...draft.map((d) => d.key)) + 1, [side]: '', job: '', status: '' }])
+                }
+              >
+                <Add fontSize="small" />
+              </IconButton>
+            </TextTooltip>
+          )}
+        </Stack>
+        {side === 'target' &&
+          dependencies(r).map((id) => {
+            const items = applied.filter((d) => d.leg.id === id);
+            return items.length < 2 ? null : (
+              <Choice
+                key={id}
+                label={t(form + 'fedBy')}
+                value={upstream[r.key + id] ?? ''}
+                empty={t(form + 'later')}
+                options={items.map((a, i) => ({ id: String(a.key), name: a.job || nameOf(a.source) + ' · ' + (i + 1) }))}
+                onChange={(v) => setUpstream({ ...upstream, [r.key + id]: v })}
+              />
+            );
+          })}
+      </Stack>
+    );
+  };
+  const incompleteDirect = draft.some((r) => r.leg.leg_type === 'direct' && !!r.source !== !!r.target);
   return (
-    <KanapDialog open title={t(`${base}.add`)} onClose={() => { if (!saving) onClose(); }} disableEscapeKeyDown={saving} onSave={save}
-      saveLabel={t('common:buttons.add')} saveDisabled={!ready} saveLoading={saving}>
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-        <PropertyRow label={t(`${base}.attachment`)} required>
-          <Select variant="standard" fullWidth displayEmpty value={environment} SelectDisplayProps={{ 'aria-label': t(`${base}.attachment`) }}
-            renderValue={(code) => shown(code ? environmentLabel(t, code) : '')}
-            onChange={(event) => { setEnvironment(String(event.target.value)); setEnds(NONE); }}>
-            {APPLICATION_ENVIRONMENTS.map((env) => <MenuItem key={env.value} value={env.value}>{t(env.labelKey)}</MenuItem>)}
-          </Select>
-        </PropertyRow>
-        <PropertyRow label={t('common.name')} required={nameRequired} helperText={sameName ? t(`${base}.sameName`) : undefined}>
-          <TextField variant="standard" fullWidth value={name} onChange={(event) => setName(event.target.value)}
-            placeholder={t(`${base}.namePlaceholder`)} />
-        </PropertyRow>
-        <PropertyRow label={t('common.lifecycle')}>
-          <Select variant="standard" fullWidth value={lifecycle} SelectDisplayProps={{ 'aria-label': t('common.lifecycle') }}
-            onChange={(event) => setLifecycle(String(event.target.value))}>
-            {offeredCatalogOptions(byField.lifecycleStatus, data.lifecycle).map((option) => (
-              <MenuItem key={option.code} value={option.code}>{catalogOptionLabel(option, t)}</MenuItem>
+    <>
+      <KanapDialog
+        open={!suggestions.length}
+        title={t(ui + 'add')}
+        onClose={() => !saving && onClose()}
+        onSave={proceed}
+        saveLabel={t(data.complex_edits && relays.size ? 'common:buttons.continue' : 'common:buttons.add')}
+        saveLoading={saving}
+        saveDisabled={!applied.length || !status || incompleteDirect}
+      >
+        <Stack spacing={1.5}>
+          <Stack direction="row" spacing={1.5} sx={{ '& > *': { flex: 1, minWidth: 0 } }}>
+            <Choice
+              label={t(ui + 'attachment')}
+              value={environment}
+              options={APPLICATION_ENVIRONMENTS.map((e) => ({ id: e.value, name: t(e.labelKey) }))}
+              onChange={(v) => {
+                setEnvironment(v);
+                setDraft(initialDraft(data, v, companies));
+                setUpstream({});
+              }}
+            />
+            <StatusField label={t(form + 'initial')} value={status} onChange={setStatus} />
+          </Stack>
+          {draft
+            .filter((r) => r.leg.leg_type === 'direct')
+            .map((r) => (
+              <Stack key={r.key} spacing={1}>
+                {field(r, 'source')}
+                {field(r, 'target')}
+              </Stack>
             ))}
-          </Select>
-        </PropertyRow>
-        <PropertyRow label={t('workspace.interface.fields.companies')}>
-          <MultiChoiceField<Company>
-            size="small" options={data.effective_companies ?? []} value={companies} onChange={setCompanies}
-            getOptionLabel={(company) => company.name} getOptionKey={(company) => company.id}
-            isOptionEqualToValue={(a, b) => a.id === b.id} allLabel={t(`${base}.allCompanies`)}
-            ariaLabel={t('workspace.interface.fields.companies')}
-          />
-        </PropertyRow>
-        <PropertyRow label={t('workspace.interface.flow.leg')} required>
-          <Select variant="standard" fullWidth displayEmpty value={legId} SelectDisplayProps={{ 'aria-label': t('workspace.interface.flow.leg') }}
-            renderValue={() => shown(leg ? legText(leg) : '')}
-            onChange={(event) => { setLegId(String(event.target.value)); setEnds(NONE); }}>
-            {legs.map((row) => <MenuItem key={row.id} value={row.id}>{legText(row)}</MenuItem>)}
-          </Select>
-        </PropertyRow>
-        {leg && environment && (
-          <>
-            <DeploymentPairFields choices={choices} leg={leg} environment={environment} value={ends} onChange={setEnds} roleLabel={roleLabel} />
-            <InterfacePath {...pathOf(legs, (id) => (id === leg.id ? ends : null), environment)} />
-          </>
-        )}
-      </Box>
-    </KanapDialog>
+          {draft.filter((r) => r.leg.leg_type === 'extract').map((r) => field(r, 'source'))}
+          {[...relays].map(([key, group]) => {
+            const { row, side } = group[0];
+            const same = group.every((g) => g.row[g.side] === row[side]);
+            return (
+              <Deployment
+                key={key}
+                label={t(form + 'relay')}
+                options={ends(data, row.leg, side, environment)}
+                value={same ? row[side] : ''}
+                onChange={(v) =>
+                  setDraft(
+                    draft.map((r) => ({ ...r, ...Object.fromEntries(group.filter((g) => g.row === r).map((g) => [g.side, v])) })),
+                  )
+                }
+              />
+            );
+          })}
+          {draft.filter((r) => r.leg.leg_type === 'load').map((r) => field(r, 'target'))}
+          <Box component="details" open={expanded} onToggle={(e) => expand((e.target as HTMLDetailsElement).open)}>
+            <Box component="summary" sx={{ cursor: 'pointer', color: 'kanap.teal', fontSize: 13 }}>
+              {t(form + 'exceptions')}
+            </Box>
+            <Stack spacing={1.5} sx={{ pt: 1 }}>
+              <TextValue label={t('common.name')} value={name} onChange={setName} placeholder={t(ui + 'namePlaceholder')} />
+              {!!data.effective_companies?.length && (
+                <CompanyScope
+                  companies={data.effective_companies}
+                  ids={companies}
+                  onChange={(v) => {
+                    setCompanies(v);
+                    setDraft(
+                      draft.map((r) => {
+                        const reset = (side: 'source' | 'target') => {
+                          const opts = ends(data, r.leg, side, environment, v);
+                          return opts.some((o) => o.id === r[side])
+                            ? r[side]
+                            : opts.length === 1 && opts[0].environment === environment
+                              ? opts[0].id
+                              : '';
+                        };
+                        return { ...r, source: reset('source'), target: reset('target') };
+                      }),
+                    );
+                  }}
+                />
+              )}
+              {draft.map((r) => (
+                <Stack key={r.key} spacing={0.75}>
+                  <Box sx={{ fontSize: 13 }}>
+                    {repeats(r).length > 1 ? nameOf(r.source) + ' → ' + nameOf(r.target) : labels(r)}
+                  </Box>
+                  <Stack direction="row" spacing={1.5} sx={{ '& > *': { flex: 1, minWidth: 0 } }}>
+                    <TextValue
+                      label={t(form + 'job')}
+                      value={r.job}
+                      onChange={(job) => update(r, { job })}
+                      placeholder={r.leg.job_name ?? ''}
+                    />
+                    <StatusField
+                      label={t('workspace.interface.bindings.status')}
+                      value={r.status || status}
+                      onChange={(v) => update(r, { status: v })}
+                    />
+                  </Stack>
+                  {(['source', 'target'] as const).map(
+                    (s) =>
+                      r.leg[s === 'source' ? 'from_role' : 'to_role'] === 'middleware' && (
+                        <Deployment
+                          key={s}
+                          label={t(form + 'relay') + ' · ' + t(form + s)}
+                          options={ends(data, r.leg, s, environment)}
+                          value={r[s]}
+                          onChange={(v) => update(r, { [s]: v })}
+                          optional
+                        />
+                      ),
+                  )}
+                </Stack>
+              ))}
+            </Stack>
+          </Box>
+        </Stack>
+      </KanapDialog>
+      {!!suggestions.length && (
+        <ConfigurationChoice
+          data={data}
+          suggestions={suggestions}
+          saving={saving}
+          onBack={() => setSuggestions([])}
+          onChoose={save}
+        />
+      )}
+    </>
   );
 }

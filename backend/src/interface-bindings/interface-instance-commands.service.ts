@@ -1,3 +1,4 @@
+import { readInstanceEditor } from '../interfaces/interface-instance-editor';
 import type { InterfaceImpactAccess } from '../interfaces/interface-usage-impact';
 import { writeSharingPlan } from './interface-sharing-write';
 import {
@@ -493,6 +494,10 @@ type Run = { tenantId: string; command: InterfaceInstanceCommand; plan: Plan; pr
 @Injectable()
 export class InterfaceInstanceCommandsService {
   constructor(private readonly itOpsSettings: ItOpsSettingsService) {}
+
+  editor(id: string, actor: InterfaceImpactAccess, mg: EntityManager, complex: boolean) {
+    return readInstanceEditor(mg, actor, id, this.itOpsSettings, complex);
+  }
 
   /** The effect of `command` on the state under its locks, without any write. */
   async preview(command: unknown, actor: InterfaceImpactAccess, opts: InterfaceInstanceCommandOptions): Promise<InterfaceInstanceChangePreview> {

@@ -63,7 +63,7 @@ const QA = instance(3, null, 'qa', [usage(27, 3, 0, 'qa', ['prod', 'prod']), usa
   continuity: 'discontinuous', restriction: [id(92), id(93)], effective_companies: [{ id: id(91), name: 'Fromage Nord' }],
 });
 const READ = {
-  id: id(99), name: 'Orders', source_application_name: 'DPI', target_application_name: 'Lab', legs: LEGS,
+  treatments: [], deployments: [], deliveries: [], middleware: [], id: id(99), name: 'Orders', source_application_name: 'DPI', target_application_name: 'Lab', legs: LEGS,
   effective_companies: [{ id: id(91), name: 'Fromage Nord' }, { id: id(92), name: 'Fromage Sud' }],
   instances: [NORD, SUD, QA],
 };
@@ -81,12 +81,15 @@ function renderTab(read: object = READ, canManage = true, client = newClient()) 
 }
 const noUuid = () => expect(document.body.textContent).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
 /** The reads of the interface itself; the tab also reads its network links once. */
-const interfaceReads = () => get.mock.calls.filter(([url]) => url === `/interfaces/${id(99)}`).length;
-const linkReads = () => get.mock.calls.filter(([url]) => url === `/interfaces/${id(99)}/connection-links`).length;
-const openMenu = async (name: string) => fireEvent.click(await screen.findByRole('button', { name: `Actions on ${name}` }));
+const interfaceReads = () => get.mock.calls.filter(([url]) => url === `/interfaces/${id(99)}/instance-editor`).length;
+const openMenu = async (name: string) => {
+  const filter = await screen.findByRole('combobox', { name: 'Instance' });
+  fireEvent.mouseDown(filter);
+  fireEvent.click(await screen.findByRole('option', { name: new RegExp('^' + name) }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Actions on ' + name }));
+};
 /** Shows what the change window would show: a preview, a refusal or a new preview. */
 const showChange = (state: Record<string, unknown>) => () => { change.state = { ...IDLE, open: true, ...state }; return Promise.resolve(undefined); };
-const bodyRows = () => screen.getAllByRole('row', { hidden: true }).length - 1;
 
 async function editQa() {
   renderTab();
@@ -108,148 +111,23 @@ describe('InterfaceInstancesTab', () => {
   });
   afterEach(cleanup);
 
-  it('puts each instance in its column, grouped by environment, with its own coverage and gaps in words', async () => {
-    renderTab();
-    expect(await screen.findByText('3 instances')).toBeInTheDocument();
-    expect(get).toHaveBeenCalledWith(`/interfaces/${id(99)}`, expect.objectContaining({ params: { include: 'instances,legs' } }));
-    const [groups, columns] = screen.getAllByRole('row').slice(0, 2);
-    // Two production instances side by side under one group; the QA one, alone there, does not repeat its group.
-    expect(within(groups).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Leg', 'Prod', 'QA']);
-    expect(within(groups).getByText('Prod').closest('th')).toHaveAttribute('colspan', '2');
-    expect(within(columns).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
-      'NordActive3 of 3 legs',
-      'SudProposed2 of 3 legs',
-      "ActiveRestricted to Fromage Sud and 1 company outside the interface's scope3 of 3 legsDiscontinuous path",
-    ]);
-    expect(screen.queryByText(/of 6 legs/)).toBeNull();
-    // The incomplete instance misses a binding; only the discontinuous one says so.
-    expect(screen.getAllByText('Missing binding')).toHaveLength(1);
-    expect(screen.getAllByText('Discontinuous path')).toHaveLength(1);
-    expect(screen.getByText('Shared configuration of DPI to EAI movements')).toBeInTheDocument();
-    expect(screen.getAllByText('Production used outside production')).toHaveLength(2);
-    expect(screen.getAllByText('Joins two different environments')).toHaveLength(1);
-    expect(screen.getByRole('group', { name: 'View' })).toBeInTheDocument();
-    noUuid();
-  });
-
-  it('reads a binding without status as configured, and counts the bindings outside the route', async () => {
-    const sud = { ...SUD, usages: [{ ...SUD.usages[0], status: null }, SUD.usages[1], usage(31, 2, 0, 'prod', undefined, { interface_leg_id: null, leg_type: null })] };
-    renderTab({ ...READ, instances: [NORD, sud, QA] });
-    expect(await screen.findByText('Configured')).toBeInTheDocument();
-    expect(screen.getByText('1 binding outside the route')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Rows' }));
-    expect(bodyRows()).toBe(8);
-    expect(screen.getByText('1 binding outside the route')).toBeInTheDocument();
-    expect([...document.querySelectorAll('p, li, td')].map((node) => node.textContent ?? '').filter((text) => /^\s*[·:]/.test(text))).toEqual([]);
-  });
-
-  it('tells two instances without a name apart, in their headers and their menus', async () => {
-    renderTab({ ...READ, instances: [{ ...NORD, name: null }, { ...SUD, name: null }, QA] });
-    expect(await screen.findByText('No name 1')).toBeInTheDocument();
-    expect(screen.getByText('No name 2')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Actions on Prod · No name 2' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Actions on QA' })).toBeInTheDocument();
-  });
-
-  it('reads the interface again each time the tab opens, and keeps what it shows when a read fails', async () => {
-    const client = newClient();
-    const first = renderTab(READ, true, client);
-    expect(await screen.findByText('3 instances')).toBeInTheDocument();
-    first.unmount();
-    renderTab(READ, true, client);
-    await waitFor(() => expect(interfaceReads()).toBe(2));
-    expect(await screen.findByText('3 instances')).toBeInTheDocument();
-    get.mockRejectedValue(new Error('offline'));
-    change.onApplied?.(null);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load interface');
-    expect(screen.getByText('3 instances')).toBeInTheDocument();
-  });
-
-  it('hides the instance and its open editor on a refusal after a successful read', async () => {
-    await editQa();
-    expect(document.body).toHaveTextContent('Nord');
-    get.mockRejectedValue({ response: { status: 403, data: { code: 'MODULE_RIGHT_REQUIRED' } } });
-    change.onApplied?.(null);
-    await screen.findByRole('alert');
-    expect(document.body).not.toHaveTextContent('Nord');
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('says when the interface cannot be read', async () => {
-    get.mockRejectedValue(new Error('offline'));
-    render(
-      <QueryClientProvider client={newClient()}>
-        <ThemeProvider theme={createAppTheme('light')}><InterfaceInstancesTab interfaceId={id(99)} canManage /></ThemeProvider>
-      </QueryClientProvider>,
-    );
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load interface');
-  });
-
-  it('says when the interface has no instance yet', async () => {
-    renderTab({ ...READ, instances: [] });
-    expect(await screen.findByText('No instance yet.')).toBeInTheDocument();
-    expect(screen.queryByRole('table')).toBeNull();
-  });
-
-  it('lists the bindings in rows with each instance summed up, filtered by environment and company, filters kept across views', async () => {
-    renderTab();
-    fireEvent.click(await screen.findByRole('button', { name: 'Rows' }));
-    expect(bodyRows()).toBe(8);
-    const table = screen.getByRole('table');
-    expect(within(table).getByText('2 of 3 legs')).toBeInTheDocument();
-    expect(within(table).getByText('Discontinuous path')).toBeInTheDocument();
-    expect(within(table).getByText("Restricted to Fromage Sud and 1 company outside the interface's scope")).toBeInTheDocument();
-    const choose = async (field: string, option: string) => {
-      fireEvent.mouseDown(screen.getByRole('combobox', { name: field }));
-      fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: option }));
-    };
-    await choose('Environment', 'QA');
-    expect(bodyRows()).toBe(3);
-    fireEvent.click(screen.getByRole('button', { name: 'Columns', hidden: true }));
-    fireEvent.click(screen.getByRole('button', { name: 'Rows', hidden: true }));
-    expect(bodyRows()).toBe(3);
-    cleanup();
-    renderTab();
-    fireEvent.click(await screen.findByRole('button', { name: 'Rows' }));
-    await choose('Companies', 'Fromage Sud');
-    expect(bodyRows()).toBe(5);
-  });
-
-  it('shows the rows first beyond eight instances', async () => {
-    const many = Array.from({ length: 9 }, (_, n) => instance(40 + n, `Site ${n + 1}`, 'prod', [usage(60 + n, 40 + n, 0, 'prod')]));
-    renderTab({ ...READ, instances: many });
-    expect(await screen.findByRole('button', { name: 'Rows' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('columnheader', { name: 'Instance' })).toBeInTheDocument();
-  });
-
-  it('offers a reader no gesture but the view of a cell', async () => {
-    renderTab(READ, false);
-    expect(await screen.findByText('3 instances')).toBeInTheDocument();
-    // A reader only opens a cell that has a binding: no gesture on an instance, nothing to add.
-    expect(screen.getAllByRole('button', { name: /^Actions on/ }).map((button) => button.getAttribute('aria-label'))
-      .every((name) => /^Actions on (Extract|Transform|Load) · /.test(name ?? ''))).toBe(true);
-    expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull();
-  });
-
   it('renames an instance without touching a restriction that holds a company outside the interface', async () => {
     const dialog = await editQa();
     fireEvent.change(within(dialog).getByPlaceholderText('e.g., North site'), { target: { value: 'Labo' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(change.apply).toHaveBeenCalledWith({ operation: 'update_instance', interface_instance_id: id(3), name: 'Labo', lifecycle: 'active' });
+    expect(change.apply).toHaveBeenCalledWith({ operation: 'update_instance', interface_instance_id: id(3), name: 'Labo' });
     get.mockClear();
     change.onApplied?.(null);
     await waitFor(() => expect(interfaceReads()).toBe(1));
-    // The instance's links may have changed with it: the cells' summaries are read again.
-    await waitFor(() => expect(linkReads()).toBeGreaterThan(0));
   });
 
   it('empties the name and the restriction of an instance', async () => {
     const dialog = await editQa();
     fireEvent.change(within(dialog).getByPlaceholderText('e.g., North site'), { target: { value: ' ' } });
-    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Companies' }));
+    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Limit to these companies' }));
     fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: 'Fromage Sud' }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save', hidden: true }));
-    expect(change.apply).toHaveBeenCalledWith({ operation: 'update_instance', interface_instance_id: id(3), name: null, lifecycle: 'active', company_ids: [] });
+    expect(change.apply).toHaveBeenCalledWith({ operation: 'update_instance', interface_instance_id: id(3), name: null, company_ids: [] });
   });
 
   it.each([
@@ -463,8 +341,6 @@ describe('InterfaceInstancesTab opened on an instance', () => {
 
   function renderOpened(openInstanceId: string) {
     get.mockResolvedValue({ data: READ });
-    const scrolled: Element[] = [];
-    Element.prototype.scrollIntoView = function scrollIntoView(this: Element) { scrolled.push(this); };
     render(
       <QueryClientProvider client={newClient()}>
         <ThemeProvider theme={createAppTheme('light')}>
@@ -472,24 +348,20 @@ describe('InterfaceInstancesTab opened on an instance', () => {
         </ThemeProvider>
       </QueryClientProvider>,
     );
-    return scrolled;
   }
-  const opened = () => document.querySelectorAll('[aria-current="true"]');
-
-  it('marks the instance of the address and brings it into view', async () => {
-    const scrolled = renderOpened(id(2));
-    await screen.findByText('3 instances');
-    expect([...opened()].map((cell) => cell.textContent)).toEqual(['SudProposed2 of 3 legs']);
-    expect(scrolled).toEqual([opened()[0]]);
-    fireEvent.click(screen.getByRole('button', { name: 'Rows' }));
-    expect([...opened()].map((cell) => cell.textContent)).toEqual(['SudProposed2 of 3 legs']);
+  it('filters by the instance in a legacy deep link and returns to the complete diagram', async () => {
+    renderOpened(id(2));
+    const filter = await screen.findByRole('combobox', { name: 'Instance' });
+    expect(filter).toHaveTextContent('Prod · Sud');
+    expect(screen.queryByRole('button', { name: /Actions on Prod/ })).toBeNull();
+    fireEvent.mouseDown(filter);
+    fireEvent.click(await screen.findByRole('option', { name: 'All instances' }));
+    expect(filter).toHaveTextContent('All instances');
+    noUuid();
   });
-
-  it('opens the tab as usual on an instance it does not hold', async () => {
-    const scrolled = renderOpened(id(55));
-    await screen.findByText('3 instances');
-    expect(opened()).toHaveLength(0);
-    expect(scrolled).toHaveLength(0);
+  it('keeps the whole diagram for an unknown instance', async () => {
+    renderOpened(id(55));
+    expect(await screen.findByRole('combobox')).toHaveTextContent('All instances');
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });

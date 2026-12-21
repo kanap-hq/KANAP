@@ -12,9 +12,9 @@ Rendez-vous dans **Cartographie > Interfaces** pour voir votre registre d'intég
 - **Application source** et **Application cible**, dans l'onglet **Flux**
 - **Catégorie de données**, dans le panneau Propriétés : le type de données transférées
 
-Vous pouvez les remplir dans l'ordre de votre choix. Rien n'est enregistré tant que les quatre ne sont pas remplis. Dès qu'ils le sont, Kadratis crée l'interface avec tout ce que contient le brouillon et lui attribue sa référence (`INT-4`). La page passe à l'interface, et **Environnements**, **Mappage des données**, **Relations** et **Historique** s'ouvrent.
+Vous pouvez les remplir dans l'ordre de votre choix. Rien n'est enregistré tant que les quatre ne sont pas remplis. Dès qu'ils le sont, Kadratis crée l'interface avec tout ce que contient le brouillon et lui attribue sa référence (`INT-4`). La page passe à l'interface, et **Instances**, **Mappage des données**, **Relations** et **Historique** s'ouvrent.
 
-Définissez le **Type de route** dès le départ. Il détermine les tronçons générés automatiquement et le contenu des onglets Flux et Environnements.
+Définissez le **Type de route** dès le départ. Il détermine les tronçons générés automatiquement et le contenu des onglets Flux et Instances.
 
 ### Créer ou annuler { #cancelling-a-creation }
 
@@ -172,7 +172,7 @@ Une société de la restriction qui n'est plus une société de la source ni de 
 
 Quand une société est retirée d'une application, les interfaces restreintes à cette société la perdent, ou sont supprimées quand c'était leur seule société. La fiche de l'application les liste avant tout enregistrement. Voir [Retirer une société](applications.md#removing-a-company).
 
-Pour vérifier les **sociétés et liaisons** d'une interface, examinez ses instances. Chaque liaison relie des déploiements qui servent une société de son instance. L'instance sert les sociétés auxquelles elle est restreinte ou, sans restriction, toutes les sociétés de l'interface (voir [Environnements](#environnements)). Si vous modifiez les sociétés de l'interface, un déploiement peut ne plus servir aucune de ces sociétés. La liaison correspondante est alors supprimée. Si une instance est restreinte à une société que l'interface ne sert plus, elle perd cette société. Avant tout enregistrement, une fenêtre liste les liaisons et les instances concernées, les tronçons laissés sans liaison et les connexions qui perdent leur interface. Toute modification qui laisserait une restriction d'instance vide est refusée. Voir [Retirer une société](applications.md#removing-a-company).
+Pour vérifier les **sociétés et liaisons** d'une interface, examinez ses instances. Chaque liaison relie des déploiements qui servent une société de son instance. L'instance sert les sociétés auxquelles elle est restreinte ou, sans restriction, toutes les sociétés de l'interface (voir [Instances](#instances)). Si vous modifiez les sociétés de l'interface, un déploiement peut ne plus servir aucune de ces sociétés. La liaison correspondante est alors supprimée. Si une instance est restreinte à une société que l'interface ne sert plus, elle perd cette société. Avant tout enregistrement, une fenêtre liste les liaisons et les instances concernées, les tronçons laissés sans liaison et les connexions qui perdent leur interface. Toute modification qui laisserait une restriction d'instance vide est refusée. Voir [Retirer une société](applications.md#removing-a-company).
 
 ---
 
@@ -221,75 +221,31 @@ Avec le droit `applications:member`, ouvrez **Format et déclenchement** pour ac
 
 ---
 
-### Environnements
+<a id="environnements"></a>
 
-L'onglet Environnements présente les instances de l'interface pour vous montrer où et comment elle fonctionne.
+### Instances { #instances }
 
-#### Instances { #instances }
+Le dessin reprend celui de **Flux**. Chaque extrémité indique le déploiement réel et le statut de la liaison. En direct, les deux extrémités ouvrent les mêmes paramètres. Avec un middleware, ouvrez séparément l’entrée, la transformation ou la sortie. Placez le focus sur une sortie pour suivre ses entrées.
 
-Une instance correspond à l'exécution de l'interface dans un environnement. La plupart des interfaces ont une instance par environnement, par exemple une en production et une en QA. Un environnement peut accueillir plusieurs instances de la même interface si elles utilisent des déploiements distincts, par exemple pour un site Nord et un site Sud ou pour une production par société. Chaque instance possède les éléments suivants.
+Sélectionnez une instance pour isoler ses trajets. **Toutes les instances** rétablit le dessin complet. Un lien depuis la [carte des interfaces](interface-map.md) sélectionne l’instance correspondante. L’environnement affiché en haut est celui du rattachement. Une instance de QA peut par exemple lire un déploiement de production.
 
-- Un **Rattachement** à un environnement. Les déploiements peuvent se trouver ailleurs. Si une instance de QA lit une source de production, par exemple, l'onglet le signale.
-- Un **Nom** facultatif. Il devient obligatoire quand l'environnement contient déjà une instance, pour les distinguer (par exemple « Site Nord »). Une instance sans nom, seule dans son environnement, porte le nom de cet environnement.
-- Un **Cycle de vie**, celui de l'interface par défaut.
-- Des **Sociétés**. Sans sélection, l'instance sert toutes les sociétés de l'interface. Cochez certaines de ces sociétés pour restreindre l'instance à celles-ci.
-- Au plus une liaison par tronçon.
+#### Ajouter ou modifier une instance { #environments }
 
-Pour un même environnement et les mêmes sociétés, Kadratis vérifie tout le chemin à l’enregistrement, à la copie ou à l’import d’une instance. Changer le nom ou le statut ne suffit pas à distinguer deux transferts identiques. Pour des transferts parallèles, précisez ce qui diffère, par exemple le nom du job ou une adresse.
+Avec le droit `applications:member`, choisissez **Ajouter une instance**. Vérifiez le rattachement, le statut initial des tronçons et les déploiements. Lorsqu’un seul déploiement est compatible dans cet environnement, il est présélectionné. Choisissez explicitement les déploiements des autres environnements. Ouvrez **Nom et exceptions** pour nommer l’instance, la limiter à certaines sociétés ou préciser un autre job ou statut pour un tronçon. Vous pouvez compléter un tronçon manquant plus tard.
 
-Chaque instance affiche son nom, son cycle de vie, sa restriction et le nombre de tronçons couverts (par exemple **2 sur 3 tronçons**). La mention **Chemin discontinu** indique qu'un tronçon se termine sur un déploiement différent de celui où commence le suivant.
+L’instance est active dès qu’une liaison est active. Son statut est recalculé quand vous modifiez ou retirez une liaison. Les sociétés desservies dépendent des déploiements. Une restriction réduit ce périmètre. Une deuxième instance dans le même environnement doit se distinguer par son transfert ou les sociétés concernées. Changer seulement le nom ou le statut laisse le transfert identique.
 
-Deux **vues** sont disponibles. La vue **Colonnes** présente une ligne par tronçon et une colonne par instance. Les colonnes sont regroupées par environnement. La vue **Lignes** présente une ligne par liaison, avec des filtres par environnement et par société. L'onglet s'ouvre en vue **Colonnes** jusqu'à huit instances et en vue **Lignes** au-delà. Si vous ouvrez une instance depuis la [Carte des interfaces](interface-map.md), elle apparaît en surbrillance dans cet onglet.
+Sélectionnez une instance pour modifier son nom ou sa restriction, ajouter une liaison, la copier pour une autre société, la déplacer ou la supprimer. Un déplacement conserve les déploiements. Vérifiez les écarts d’environnement et les règles de mappage qui deviennent applicables ou cessent de l’être. Retirer la dernière liaison supprime aussi l’instance.
 
-**Gestion des instances** (`applications:member`)
+#### Déploiements et connexions réseau
 
-- Cliquez sur **Ajouter une instance** ou sur **+** dans un groupe d'environnement. Dans la fenêtre, renseignez le rattachement, le nom, le cycle de vie et les sociétés, puis choisissez un tronçon et ses deux déploiements. Une instance commence avec une liaison.
-- Le menu d'une instance propose **Modifier** (nom, cycle de vie, sociétés), **Ajouter une liaison** pour chaque tronçon non couvert, **Ajouter une instance pour une société**, **Changer le rattachement** et **Supprimer**.
-- **Ajouter une instance pour une société** crée à partir de cette instance une autre instance du même environnement, restreinte à la société choisie. Chaque liaison passe sur le déploiement de cette société, comme dans une [copie pour une société](#copier-des-interfaces). La fenêtre indique les éléments repris et ceux écartés, avec le motif. Les nouvelles liaisons sont privées, même si les liaisons d'origine utilisent une configuration partagée.
-- **Changer le rattachement** permet de choisir un autre environnement pour l'instance. Ses liaisons conservent leurs déploiements. L'aperçu indique quelles règles de mappage commencent ou cessent de s'appliquer et quels écarts entre environnements apparaissent ou disparaissent. Confirmez avec **Changer le rattachement**.
-- **Supprimer** retire l'instance, ses liaisons et leurs liens vers les connexions réseau. L'aperçu les liste et indique les demi-interfaces et les configurations partagées qui seront conservées.
-
-La suppression de la dernière liaison d'une instance supprime aussi l'instance. L'aperçu vous en avertit.
-
-#### Cellules et liaisons
-
-Une cellule correspond à un tronçon d'une instance. Une liaison y indique les deux déploiements qui exécutent ce tronçon. La cellule affiche les informations suivantes.
-
-- Le statut de la liaison ou la mention **Liaison manquante**
-- Les deux déploiements, chacun avec son application et son [libellé](applications.md#deployments)
-- La mention **Demi-interface** ou **Configuration partagée de**, suivie du nom, en cas de partage
-- La première connexion réseau et le nombre de connexions supplémentaires (`+2`). Une liaison au statut **Actif** sans connexion réseau affiche une icône orange avec l'infobulle **Connexion manquante**.
-- Les écarts entre environnements, en orange, avec les mentions **Relie deux environnements différents**, **Utilise un environnement hors de son rattachement** ou **Production utilisée hors production**.
-- Une icône d'avertissement orange si un déploiement ne sert aucune des sociétés de l'interface. L'infobulle précise le côté concerné. Kadratis conserve cette liaison en l'état.
-
-
-**La fenêtre de liaison** s'ouvre quand vous cliquez sur **+** dans une cellule vide ou sur **Modifier** dans le menu d'une cellule. Le sous-titre indique le type de déclencheur, le modèle et le format du tronçon. La fenêtre contient les éléments suivants.
-
-- Les deux déploiements, à choisir selon leur rôle. Les déploiements proposés servent une société de l'instance. Ceux de son environnement de rattachement apparaissent en premier. Cliquez sur **Voir les autres environnements** pour afficher les autres. La **Suggestion** tient compte des tronçons voisins de l'instance. Cliquez sur **Utiliser** pour l'accepter. Si aucun déploiement ne convient à une extrémité, la fenêtre explique pourquoi.
-- Le chemin de l'instance, déploiement par déploiement, avec ses écarts.
-- L'**Outil d'intégration** si plusieurs applications middleware peuvent exécuter le tronçon.
-- Le **Statut**, à choisir parmi les [statuts du cycle de vie](it-ops-settings.md#statuts-du-cycle-de-vie). Une nouvelle liaison démarre au statut **Proposé**.
-- Les champs **Mode d'authentification**, **Point de terminaison source**, **Point de terminaison cible**, **Détails du déclenchement**, **Nom du job spécifique** (qui remplace celui du tronçon), **URL de supervision** et **Notes**.
-- La section **Connexions réseau** permet d'ajouter et de retirer des liens vers les connexions de votre [registre des connexions](connections.md). Les modifications prennent effet immédiatement. Ces liens permettent de suivre le chemin de l'interface jusqu'au réseau. Leur lecture demande un accès à l'infrastructure.
-
-Cliquez sur **Enregistrer** pour mettre à jour la liaison. **Retirer** affiche un aperçu avant de supprimer la liaison et ses liens. Les connexions réseau restent dans le registre. Les lecteurs peuvent consulter les mêmes informations dans une fenêtre en lecture seule.
+Ouvrez une liaison pour vérifier ses déploiements, son job, l’authentification, les adresses, le déclenchement, la supervision et les notes. Un avertissement orange signale un déploiement hors de l’environnement ou du périmètre attendu. Un lien brisé orange indique une liaison active sans connexion réseau. Ouvrez l’icône du lien pour consulter les connexions. Il faut avoir accès à l’infrastructure. Retirer un lien conserve la [connexion](connections.md) dans le registre.
 
 #### Configurations partagées { #shared-configurations }
 
-Une configuration partagée regroupe au même endroit les éléments d'une liaison de demi-interface. Elle contient les deux déploiements, les valeurs techniques (statut, mode d'authentification, points de terminaison, détails du déclenchement, nom du job, URL de supervision, notes, outil d'intégration) et les connexions réseau. Les liaisons de plusieurs interfaces l'utilisent. Une seule modification s'applique à toutes ces liaisons.
+Sur une demi-interface, **Utiliser une configuration partagée** propose les traitements compatibles. Vérifiez les paramètres et les liens qui seront remplacés. **Partager cette configuration** permet de réutiliser une liaison privée. Le format et le job enregistrés sont conservés si les valeurs par défaut changent.
 
-Lorsque vous partagez une liaison, la configuration conserve le format produit et le nom du job en vigueur à ce moment-là. Ces valeurs restent en place si vous modifiez les valeurs par défaut de la demi-interface. La liste propose les configurations compatibles utilisées par une autre instance. Vous retrouvez les configurations inutilisées dans [l'onglet Tronçons du middleware](applications.md#legs).
-
-Dans cet **exemple**, SAP envoie une extraction des données clients à la plateforme d'intégration, qui la transmet au CRM, à la boutique en ligne et à l'entrepôt de données. Ces trois interfaces ont le même tronçon d'extraction. Partagez ce tronçon une seule fois sous forme de demi-interface nommée « SAP → Plateforme d'intégration · Référentiel clients ». En production, une configuration partagée réunit les déploiements de production de SAP et de la plateforme, le job d'extraction et le point de terminaison. Les liaisons de production des trois interfaces l'utilisent. Si le point de terminaison change, **Modifier pour tous** le met à jour pour les trois interfaces, dont l'aperçu indique les noms.
-
-Sur un tronçon qui utilise une demi-interface, vous disposez des options suivantes.
-
-- La fenêtre d'une cellule vide ou privée propose **Utiliser une configuration partagée**. Choisissez l'une des configurations compatibles. Celles de l'environnement de rattachement de l'instance apparaissent en premier. Chacune indique son statut ainsi que les interfaces, les instances et les environnements qui l'utilisent. L'aperçu compare les valeurs de la liaison à celles de la configuration et liste les éléments perdus, y compris les liens réseau. Confirmez avec **Utiliser** ou **Remplacer**. Si aucune configuration ne convient, la fenêtre indique **Aucune configuration partagée compatible.**
-- **Voir** ouvre la fenêtre d'une cellule partagée. Elle présente la liaison et les connexions réseau de sa configuration. Tout ajout ou retrait de connexion dans cette fenêtre s'applique après aperçu à toutes les liaisons qui utilisent la configuration.
-- Dans le menu d'une cellule partagée, **Modifier pour tous** permet de changer les déploiements et les valeurs de la configuration. L'aperçu liste les interfaces et les instances concernées et leurs écarts entre environnements.
-- **Rendre indépendante** donne à la liaison sa propre copie des valeurs et des liens réseau. La configuration reste disponible pour les autres liaisons. Pour retirer une liaison partagée, rendez-la d'abord indépendante.
-
-Pour partager une liaison privée, enregistrez vos modifications puis choisissez **Partager cette configuration**. L'aperçu indique combien de liens réseau passeront à la configuration partagée. Les déploiements, les valeurs et le statut restent identiques. D'autres instances peuvent alors utiliser cette configuration. Vous pouvez aussi créer une configuration partagée à partir d'[une série](#creating-a-series), du [fichier des interfaces](#the-interface-file) ou avec [Kad](ai-assistant.md).
+**Modifier pour tous** concerne tous les usages, y compris ceux hors filtre. Vérifiez les instances avant de confirmer. **Rendre indépendant** copie les paramètres et les liens vers les mêmes connexions. Les modifications ultérieures de la copie restent locales. Les configurations inutilisées restent accessibles dans [l’onglet Tronçons](applications.md#legs).
 
 ---
 

@@ -13,21 +13,26 @@ import { APPLICATION_ENVIRONMENTS, environmentLabel } from '../../../../utils/ap
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import { getRoleLabel } from '../../../../utils/interfaceBindingLabels';
 import AddInstanceDialog from './AddInstanceDialog';
+import TreatmentDialog from './TreatmentDialog';
+import { useTreatmentChange } from './useTreatmentChange';
+import type { DiagramData, Stage } from './types';
 import BindingDialog from './BindingDialog';
 import CompanyInstanceDialog from './CompanyInstanceDialog';
 import { LEG_CHOICES_KEY } from './DeploymentPairFields';
 import InstanceEditDialog from './InstanceEditDialog';
 import { useSharedConfigGestures } from './SharedConfigGestures';
 import { INTERFACE_LINKS_KEY } from './UsageLinks';
-import type { InterfaceLegRow } from './InterfaceInstancesMatrix';
+import type { InterfaceLegRow } from './types';
 import { deploymentText, gapKeys, instanceLabel, restrictionText, usageText } from './labels';
-import type { BindingEnds, InstanceUsage, InterfaceInstanceRow, InterfaceInstancesRead } from './types';
+import type { BindingEnds, InstanceUsage, InterfaceInstanceRow } from './types';
 
 const listSx = { m: 0, pl: 2.5, fontSize: 13 } as const;
 const textSx = { fontSize: 13 } as const;
 const iconSx = { p: 0.25 } as const;
 /** The path refusals a binding written here may meet, in the screen's words. */
 const PATH_BLOCKERS: Record<string, string> = {
+  INTERFACE_INSTANCE_DUPLICATE_PATH: 'duplicatePath',
+  INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE: 'companiesOutOfScope',
   INTERFACE_PATH_DUPLICATE_CELL: 'duplicateCell',
   INTERFACE_PATH_CONTRADICTS_STEP: 'contradictsStep',
   INTERFACE_PATH_WRONG_APPLICATION: 'wrongApplication',
@@ -45,12 +50,12 @@ type Cell = { instance: InterfaceInstanceRow; leg: InterfaceLegRow; usage: Insta
 
 /**
  * The gestures on an interface instance: add one with its first binding, add one for a company from an
- * existing one, edit its name, lifecycle and companies, move it to another environment, delete it; and
+ * existing one, edit its name and companies, move it to another environment, delete it; and
  * on its cells: add, edit or remove a binding.
  * Each goes through one change of the interface model, one write at a time; the window names what its
  * preview gives by ids, from the interface's read. A window closes on its write; `onApplied` reads again.
  */
-export function useInstanceGestures(data: InterfaceInstancesRead | undefined, onApplied: () => void, canManage = true) {
+export function useInstanceGestures(data: DiagramData | undefined, onApplied: (id?: string) => void, canManage = true) {
   const { t } = useTranslation(['it', 'common']);
   const base = 'workspace.interface.instances';
   const { labelFor } = useItOpsEnumOptions();
@@ -61,7 +66,8 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
   const [cellAnchor, setCellAnchor] = React.useState<HTMLElement | null>(null);
   const [menuCell, setMenuCell] = React.useState<Cell | null>(null);
   const [cell, setCell] = React.useState<Cell | null>(null);
-  const [adding, setAdding] = React.useState<{ environment: string | null } | null>(null);
+  const [adding, setAdding] = React.useState(false);
+  const [network, setNetwork] = React.useState(false);
   const [forCompany, setForCompany] = React.useState<InterfaceInstanceRow | null>(null);
   const [command, setCommand] = React.useState<InterfaceInstanceCommand | null>(null);
   // The ends the last write named, as the person chose them: a refusal names them.
@@ -70,21 +76,24 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
   const reread = React.useRef(onApplied);
   React.useEffect(() => { reread.current = onApplied; });
   const interfaceId = data?.id;
-  const readAgain = React.useCallback(() => {
+  const readAgain = React.useCallback((id?: string) => {
     // The deployments a cell may name follow from its instance's other bindings: read them again too.
     void queryClient.invalidateQueries({ queryKey: [LEG_CHOICES_KEY, interfaceId] });
     // A binding or an instance removed takes its links: the cells' summaries are read again.
     void queryClient.invalidateQueries({ queryKey: INTERFACE_LINKS_KEY });
-    reread.current();
+    reread.current(id);
   }, [queryClient, interfaceId]);
-  const change = useInterfaceChange<InterfaceInstanceCommand>(() => { setEditing(null); setCell(null); setAdding(null); setForCompany(null); readAgain(); });
+  const done = (id?: string) => { setEditing(null); setCell(null); setAdding(false); setForCompany(null); readAgain(id); };
+  const editor = useTreatmentChange(data, done, PATH_BLOCKERS);
+  const complex = !!data?.complex_edits;
+  const change = useInterfaceChange<InterfaceInstanceCommand>(result => done(adding ? result?.id : undefined));
   const gone = !!change.errorCode && GONE.includes(change.errorCode);
   React.useEffect(() => { if (gone) readAgain(); }, [gone, readAgain]);
   // The cell's binding gone, or no longer private or shared as shown, once read again: its window closes and says so.
   const notify = useNotify();
   const cellUsage = cell?.usage;
   const current = cellUsage && data ? data.instances.flatMap((row) => row.usages).find((row) => row.id === cellUsage.id) : undefined;
-  const stale = !!cellUsage && !!data && (!current || !!current.shared_config_id !== !!cellUsage.shared_config_id);
+  const stale = !!cellUsage && !!data && (!current || current.shared_config_id !== cellUsage.shared_config_id);
   React.useEffect(() => {
     if (!stale) return;
     setCell(null);
@@ -111,8 +120,8 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
   const roleLabel = (role: string) => getRoleLabel(t, role, data?.source_application_name, data?.target_application_name);
   const cellName = (row: InterfaceInstanceRow, leg: { leg_type: InterfaceLegRow['leg_type'] }) => `${legTypeLabel(t, leg.leg_type)} · ${instanceLabel(t, row, instances)}`;
 
-  const preview = (next: InterfaceInstanceCommand) => { setAnchor(null); setCommand(next); change.requestPreview(next); };
-  const save = (next: InterfaceInstanceCommand, ends: BindingEnds | null = null) => { setCommand(next); setSentEnds(ends); void change.apply(next); };
+  const preview = (next: InterfaceInstanceCommand) => { setAnchor(null); if (complex) return editor.submit(next); setCommand(next); change.requestPreview(next); };
+  const save = (next: InterfaceInstanceCommand, ends: BindingEnds | null = null) => { if (complex) return editor.submit(next); setCommand(next); setSentEnds(ends); void change.apply(next); };
 
   const removesInstance = (shown: InterfaceInstanceChangePreview) => shown.removes.some((item) => item.table === 'interface_instances');
   const effects = (shown: InterfaceInstanceChangePreview) => {
@@ -182,7 +191,7 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
     if (code === 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE') return t(`${base}.blockers.companiesOutOfScope`);
     if (code === 'INTERFACE_INSTANCE_DUPLICATE_PATH') return t(`${base}.blockers.duplicatePath`);
     if (code === 'INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE') {
-      // The deployment as the matrix names it; the server's label is not shown.
+      // The deployment as the diagram names it; the server's label is not shown.
       const side = params.side === 'source' || params.side === 'target' ? params.side : null;
       const companiesText = typeof params.companies === 'string' ? params.companies : '';
       // The deployment the command names, else the stored one.
@@ -227,18 +236,11 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
       <AddIcon sx={{ fontSize: 16 }} />
     </IconButton>
   ));
-  const renderRowAction = (row: InterfaceInstanceRow, usage: InstanceUsage) => {
-    const leg = legs.get(usage.interface_leg_id ?? '');
-    return leg ? renderCellAction(row, leg, usage) : null;
+  const openCell = (instance: InterfaceInstanceRow, leg: InterfaceLegRow, usage: InstanceUsage | null, links = false) => {
+    setNetwork(links);
+    setCell({ instance, leg, usage });
   };
-  // An instance starts with a binding: an interface without legs offers none.
-  const tabAction = ordered.length > 0 && <Button variant="action" size="small" onClick={() => setAdding({ environment: null })}>{t(`${base}.add`)}</Button>;
-  const renderGroupAction = (environment: string) => ordered.length > 0 && (
-    <IconButton size="small" sx={iconSx} aria-label={t(`${base}.addIn`, { environment: environmentLabel(t, environment) })}
-      onClick={() => setAdding({ environment })}>
-      <AddIcon sx={{ fontSize: 16 }} />
-    </IconButton>
-  );
+  const tabAction = ordered.length > 0 && <Button variant="action-primary" startIcon={<AddIcon />} onClick={() => setAdding(true)}>{t(`${base}.add`)}</Button>;
   const shownCell = menuCell?.usage;
 
   const title = () => {
@@ -254,7 +256,7 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
   const cellMenu = (
     <Menu anchorEl={cellAnchor} open={!!cellAnchor} onClose={() => setCellAnchor(null)}
       anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
-      <MenuItem onClick={() => { setCell(menuCell); setCellAnchor(null); }}>
+      <MenuItem onClick={() => { setNetwork(false); setCell(menuCell); setCellAnchor(null); }}>
         {t(shownCell?.shared_config_id || !canManage ? 'common:buttons.view' : 'common:buttons.edit')}
       </MenuItem>
       {canManage && shownCell && !shownCell.shared_config_id && (
@@ -265,8 +267,10 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
       {canManage && menuCell && sharing.menuItems(menuCell, () => setCellAnchor(null))}
     </Menu>
   );
-  const cellDialog = cell && data && (
-    <BindingDialog interfaceId={data.id} instance={cell.instance} leg={cell.leg} legs={ordered} usage={cell.usage}
+  const cellDialog = cell && data && (complex
+    ? <TreatmentDialog data={data} cell={{ ...cell, leg: cell.leg as Stage }} readOnly={!canManage}
+        refresh={readAgain} saving={editor.saving} onSave={editor.submit} onClose={() => setCell(null)} network={network} />
+    : <BindingDialog network={network} interfaceId={data.id} instance={cell.instance} leg={cell.leg} legs={ordered} usage={cell.usage}
       title={cellName(cell.instance, cell.leg)} roleLabel={roleLabel} saving={change.applying}
       onSave={save} onRemove={preview} onClose={() => setCell(null)} onGone={readAgain} readOnly={!canManage}
       {...(canManage ? sharing.bindingExtras(cell, change.applying) : {})} />
@@ -277,12 +281,12 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
       <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
         <MenuItem onClick={() => { setEditing(menuInstance); setAnchor(null); }}>{t('common:buttons.edit')}</MenuItem>
-        {menuInstance && ordered.filter((leg) => !menuInstance.usages.some((row) => row.interface_leg_id === leg.id)).map((leg) => (
-          <MenuItem key={leg.id} onClick={() => { setCell({ instance: menuInstance, leg, usage: null }); setAnchor(null); }}>
-            {t(`${base}.path.addBinding`, { name: legTypeLabel(t, leg.leg_type) })}
+        {menuInstance && ordered.filter((leg) => complex || !menuInstance.usages.some((row) => row.interface_leg_id === leg.id)).map((leg) => (
+          <MenuItem key={leg.id} onClick={() => { openCell(menuInstance, leg, null); setAnchor(null); }}>
+            {t(`${base}.path.addBinding`, { name: [legTypeLabel(t, leg.leg_type), leg.flow_label].filter(Boolean).join(' · ') })}
           </MenuItem>
         ))}
-        {menuInstance && menuInstance.usages.length > 0 && companies.some((company) => !menuInstance.restriction.includes(company.id)) && (
+        {!complex && menuInstance && menuInstance.usages.length > 0 && companies.some((company) => !menuInstance.restriction.includes(company.id)) && (
           <MenuItem onClick={() => { setForCompany(menuInstance); setAnchor(null); }}>{t(`${base}.forCompany.action`)}</MenuItem>
         )}
         <Divider />
@@ -297,8 +301,8 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
       </Menu>
       {cellMenu}
       {adding && data && (
-        <AddInstanceDialog data={data} legs={ordered} environment={adding.environment} roleLabel={roleLabel}
-          saving={change.applying} onSave={save} onClose={() => setAdding(null)} />
+        <AddInstanceDialog data={data} saving={change.applying || editor.saving}
+          onSave={complex ? editor.submit : next => save(next as InterfaceInstanceCommand)} onClose={() => setAdding(false)} />
       )}
       {forCompany && data && (
         // Hidden under its preview, kept: a preview closed without writing comes back to its choices.
@@ -309,7 +313,7 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
       {cellDialog}
       {editing && (
         <InstanceEditDialog instance={editing} title={t(`${base}.editTitle`, { name: instanceLabel(t, editing, instances) })}
-          companies={companies} saving={change.applying} onSave={save} onClose={() => setEditing(null)} />
+          companies={companies} saving={change.applying || editor.saving} onSave={save} onClose={() => setEditing(null)} />
       )}
       <InterfaceChangeDialog<InterfaceInstanceCommand>
         change={shownChange}
@@ -323,8 +327,9 @@ export function useInstanceGestures(data: InterfaceInstancesRead | undefined, on
         renderBlocker={blocker}
       />
       {sharing.dialogs}
+      {editor.dialog}
     </>
   );
 
-  return { renderActions, renderCellAction, renderRowAction, renderGroupAction, tabAction, dialogs };
+  return { renderActions, renderCellAction, openCell, tabAction, dialogs };
 }

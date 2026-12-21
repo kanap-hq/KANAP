@@ -215,7 +215,15 @@ async function publicReads() {
   for (const [person, status] of [[w.restricted, 403], [w.stranger, 404]] as const) {
     expectAnswer(await call('GET', `/interfaces/${w.intf}/flow`, person), status, null, 'restricted flow');
   }
-  for (const operation of ['edit_flow', 'edit_mapping']) {
+  const editor = await call('GET', `/interfaces/${w.intf}/instance-editor`, w.reader);
+  expectAnswer(editor, 200, null, 'instance diagram');
+  assert.equal(editor.body.complex_edits, false);
+  assert.ok(editor.body.instances.some((p: any) => p.id === w.prodFlow && p.branches.length));
+  assert.ok(editor.body.treatments.every((t: any) => t.connections === null));
+  for (const [person, status] of [[w.restricted, 403], [w.stranger, 404]] as const) {
+    expectAnswer(await call('GET', `/interfaces/${w.intf}/instance-editor`, person), status, null, 'restricted diagram');
+  }
+  for (const operation of ['edit_flow', 'edit_mapping', 'edit_instance']) {
     for (const action of ['preview', 'apply']) {
       expectAnswer(await call('POST', '/interfaces/changes/' + action, w.member,
         { command: { operation, interface_id: w.intf, complex_edits: true } }), 403, 'INTERFACE_EDITOR_UNAVAILABLE', 'closed editor');

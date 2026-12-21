@@ -10,7 +10,7 @@ import BindingValuesFields from './BindingValuesFields';
 import DeploymentPairFields, { useLegChoices } from './DeploymentPairFields';
 import { OutOfRuleLine } from './OutOfRule';
 import SharedConfigLinks, { BindingLinks } from './SharedConfigLinks';
-import type { InterfaceLegRow } from './InterfaceInstancesMatrix';
+import type { InterfaceLegRow } from './types';
 import { pathOf, usageEnds } from './labels';
 import UsageSummary from './UsageSummary';
 import type { BindingEnds, InstanceUsage, InterfaceInstanceRow } from './types';
@@ -19,6 +19,7 @@ type Field = keyof InterfaceBindingValues;
 export type BindingCommand = Extract<InterfaceInstanceCommand, { operation: 'create_binding' | 'update_binding' | 'delete_binding' }>;
 
 export type BindingDialogProps = {
+  network?: boolean;
   interfaceId: string;
   instance: InterfaceInstanceRow;
   leg: InterfaceLegRow;
@@ -49,7 +50,7 @@ export type BindingDialogProps = {
  * half-interface's for a shared leg). Nothing closes it while its write runs; a refusal or a preview
  * leaves it as it was.
  */
-export default function BindingDialog({ interfaceId, instance, leg, legs, usage, title, roleLabel, saving, onSave, onRemove, onClose, extraActions, extraContent, onGone, readOnly = false }: BindingDialogProps) {
+export default function BindingDialog({ network, interfaceId, instance, leg, legs, usage, title, roleLabel, saving, onSave, onRemove, onClose, extraActions, extraContent, onGone, readOnly = false }: BindingDialogProps) {
   const { t } = useTranslation(['it', 'common']);
   const { byField, labelFor } = useItOpsEnumOptions();
   const model = ([['triggerLine', 'interfaceTriggerType', leg.trigger_type], ['patternLine', 'interfacePattern', leg.integration_pattern],
@@ -93,6 +94,8 @@ export default function BindingDialog({ interfaceId, instance, leg, legs, usage,
   };
   const unchanged = usage ? moved.length === 0 && Object.keys(values).length === 0 : !ends.source || !ends.target;
 
+  const linksRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => { if (network) linksRef.current?.scrollIntoView?.({ block: 'center' }); }, [network]);
   return (
     <KanapDialog
       open title={title} subtitle={model} onClose={() => { if (!saving) onClose(); }} disableEscapeKeyDown={saving} onSave={save}
@@ -110,8 +113,9 @@ export default function BindingDialog({ interfaceId, instance, leg, legs, usage,
           <OutOfRuleLine usage={usage} roleLabel={roleLabel} />
           <UsageSummary usage={usage} attachment={instance.environment} />
           <BindingValuesFields readOnly held={usage} value={value} jobName={leg.job_name}
-            tools={[...tools].map(([id, name]) => ({ id, name }))} onChange={() => undefined} />
-          {readOnly ? <SharedConfigLinks bindingId={usage.id} owner={shared ? 'shared_config' : 'binding'} /> : extraContent}
+            tools={[...tools].map(([id, name]) => ({ id, name }))} startExpanded={!!network} hideAddresses={leg.leg_type === 'transform' && !!ends.source && ends.source.id === ends.target?.id} onChange={() => undefined}>
+            <div ref={linksRef}>{readOnly ? <SharedConfigLinks bindingId={usage.id} owner={shared ? 'shared_config' : 'binding'} /> : extraContent}</div>
+          </BindingValuesFields>
         </Box>
       ) : (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
@@ -121,8 +125,9 @@ export default function BindingDialog({ interfaceId, instance, leg, legs, usage,
           <InterfacePath {...path} />
           <BindingValuesFields held={held} value={value} jobName={leg.job_name}
             tools={[...tools].map(([id, name]) => ({ id, name }))}
-            onChange={(field, next) => setChanges((prev) => ({ ...prev, [field]: next }))} />
-          {usage && <BindingLinks bindingId={usage.id} onGone={onGone} busy={linking} setBusy={setLinking} />}
+            startExpanded={!!network} hideAddresses={leg.leg_type === 'transform' && !!ends.source && ends.source.id === ends.target?.id} onChange={(field, next) => setChanges((prev) => ({ ...prev, [field]: next }))}>
+            {usage && <div ref={linksRef}><BindingLinks bindingId={usage.id} onGone={onGone} busy={linking} setBusy={setLinking} /></div>}
+          </BindingValuesFields>
         </Box>
       )}
     </KanapDialog>

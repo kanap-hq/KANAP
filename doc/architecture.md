@@ -721,6 +721,14 @@ The previous scope key cleared the scope on deletion. Its replacement checks
 the same columns and permits deferral inside a route replacement. A complete
 interface deletion cascades directly to the assignments too.
 
+The Instances tab reads `GET /interfaces/:id/instance-editor`. It projects
+the complete exchange, local statuses and deployment choices in batches.
+The diagram groups inputs by shared processing identity. Two private jobs
+on identical deployments stay separate. Filtering affects only the drawing.
+The assistant and MCP return the derived status as `computed_lifecycle`
+alongside the historical value. In the isolated editor, `edit_instance`
+delegates to the instance and sharing services for previews and writes.
+
 The Flow and Data mapping tabs read the same functional graph through
 `GET /interfaces/:id/flow`. An output keeps its identity when switching
 routes. In the isolated editor, a direct transfer moved behind a relay can

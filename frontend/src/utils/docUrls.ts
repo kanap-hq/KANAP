@@ -199,8 +199,8 @@ export function getDocUrl(pathname: string, locale?: string, search?: string): s
   const prefix = getLocalePrefix(locale);
   const slug = getDocSlug(pathname, search);
   if (slug === 'interfaces') {
-    const section = pathname.match(/^\/it\/interfaces\/[^/]+\/(flow|data-mapping|mapping)\/?$/)?.[1];
-    if (section) return `${DOC_BASE_URL}${prefix}/interfaces/#${section === 'flow' ? 'flow' : 'data-mapping'}`;
+    const section = pathname.match(/^\/it\/interfaces\/[^/]+\/(flow|data-mapping|mapping|environments)\/?$/)?.[1];
+    if (section) return `${DOC_BASE_URL}${prefix}/interfaces/#${section === 'environments' ? 'instances' : section === 'flow' ? 'flow' : 'data-mapping'}`;
   }
   if (slug) return `${DOC_BASE_URL}${prefix}/${slug}/`;
   return `${DOC_BASE_URL}${prefix}/`;

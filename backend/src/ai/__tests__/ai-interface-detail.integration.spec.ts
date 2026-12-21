@@ -7,7 +7,7 @@ import { setCurrentTenant } from '../../interfaces/__tests__/interface-seed-help
 import { seedMixedEnvironments, seedTwoSites } from '../../interfaces/__tests__/interface-usage-reference';
 
 // Kad and the MCP server read the detail of an interface by instance: its instances
-// as the Environments tab titles them, their bindings with both deployments, the gaps between environments, the
+// as the Instances tab titles them, their bindings with both deployments, the gaps between environments, the
 // half-interface and the shared configuration a binding uses, its network links. The companies are named to a
 // reader of companies and the network links to a reader of infrastructure, otherwise withheld with the reason, never
 // "none"; no id is given; the instances and bindings are capped and the rest counted. The history names a binding's
@@ -91,7 +91,8 @@ async function testMixed(h: Harness, runner: QueryRunner) {
   assert.ok(!UUID.test(JSON.stringify([instances, bindings])), 'no id in the projection');
   assert.ok(!/endpoint|monitoring/.test(JSON.stringify([instances, bindings])), 'no technical address');
   assert.equal(result.fields_withheld, undefined, 'a reader of everything');
-  assert.match(result.data.interface_instances_note, /Environments tab/);
+  assert.match(result.data.interface_instances_note, /Instances tab/);
+  assert.equal(instances[1].computed_lifecycle, 'active');
   assert.match(result.data.interface_instances_note, /interface_instance_bindings_not_shown/);
   assert.equal(result.data.flow_deliveries.length, 1);
   assert.equal(result.data.flow_deliveries[0].route, 'via_middleware');

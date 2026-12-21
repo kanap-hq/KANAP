@@ -12,9 +12,9 @@ Navigate to **IT Landscape > Interfaces** to see your integration registry. Clic
 - **Source application** and **Target application**, on the **Flow** tab
 - **Data category**, in the properties panel: the type of data being transferred
 
-You can fill them in any order. Nothing is saved until all four are filled. As soon as they are, Kadratis creates the interface with everything the draft holds and assigns its reference (`INT-4`). The page moves to the interface, and **Environments**, **Data mapping**, **Relations** and **History** open.
+You can fill them in any order. Nothing is saved until all four are filled. As soon as they are, Kadratis creates the interface with everything the draft holds and assigns its reference (`INT-4`). The page moves to the interface, and **Instances**, **Data mapping**, **Relations** and **History** open.
 
-**Tip**: Set the **Route type** early. It controls which legs are generated automatically and what shows up on the Flow and Environments tabs.
+**Tip**: Set the **Route type** early. It controls which legs are generated automatically and what shows up on the Flow and Instances tabs.
 
 ### Creating or cancelling { #cancelling-a-creation }
 
@@ -172,7 +172,7 @@ A company of the restriction that is no longer a company of the source or of the
 
 When a company is removed from an application, the interfaces restricted to it lose it, or are deleted when it was their only company. The application's page lists them before anything is saved. See [Removing a company](applications.md#removing-a-company).
 
-**Companies and bindings**: a binding links deployments that serve a company of its instance: the companies the instance is restricted to, or else the companies of the interface (see [Environments](#environments)). Changing the companies of the interface can leave a binding whose deployment serves none of them, or an instance restricted to a company the interface no longer has. Such a binding is deleted, and an instance loses that company. A window lists them before anything is saved, with the legs left without a binding and the connections that lose their interface. It refuses a change that would leave the restriction of an instance empty. See [Removing a company](applications.md#removing-a-company).
+**Companies and bindings**: a binding links deployments that serve a company of its instance: the companies the instance is restricted to, or else the companies of the interface (see [Instances](#instances)). Changing the companies of the interface can leave a binding whose deployment serves none of them, or an instance restricted to a company the interface no longer has. Such a binding is deleted, and an instance loses that company. A window lists them before anything is saved, with the legs left without a binding and the connections that lose their interface. It refuses a change that would leave the restriction of an instance empty. See [Removing a company](applications.md#removing-a-company).
 
 ---
 
@@ -221,75 +221,29 @@ With `applications:member`, open **Format and trigger** to access the following 
 
 ---
 
-### Environments
+### Instances { #instances }
 
-The Environments tab shows where and how the interface runs, through its instances.
+The diagram follows **Flow**. Each end shows the actual deployment and the status of the binding. Open either end of a direct transfer to see the same settings. For a transfer through middleware, open the input, transformation or output separately. Focus an output to follow its inputs.
 
-#### Instances { #instances }
+Choose an instance to isolate its paths. **All instances** restores the whole diagram. A link from the [Interface Map](interface-map.md) selects the corresponding instance. The environment at the top is where the instance belongs. For example, a QA instance can read a production deployment.
 
-An instance is the interface running in one environment. Most interfaces have one instance per environment: one in production, one in QA. An environment holds several instances when the same interface runs on separate deployments, for example a North site and a South site, or one production per company. Each instance has:
+#### Add or change an instance { #environments }
 
-- its **Environment**. Its deployments can sit elsewhere: a QA instance may read a production source, and the tab says so
-- a **Name**, optional. It is required when its environment already has an instance, to tell them apart (e.g., North site). An instance without a name, alone in its environment, is named by its environment
-- a **Lifecycle**, the interface's by default
-- its **Companies**: none means every company of the interface. Ticking some restricts the instance to them, among the companies of the interface
-- at most one binding per leg
+With `applications:member`, choose **Add an instance**. Check the environment, initial leg status and deployments. A unique compatible deployment in that environment is preselected. Choose deployments in other environments explicitly. Open **Name and exceptions** for a name, a company restriction or a different job or status on one leg. You can complete a missing leg later.
 
-For the same environment and companies, Kadratis checks the entire path when you save, copy or import an instance. A new name or status alone cannot distinguish two identical transfers. For parallel transfers, specify what differs, such as the job name or an endpoint.
+The instance is active as soon as one binding is active. Its status is calculated again when you change or remove a binding. Companies served depend on the deployments. A restriction narrows the scope. A second instance in the same environment needs a distinct transfer or company scope. Changing the name or status alone leaves the transfer identical.
 
-Each instance shows its name, its lifecycle, its restriction, the legs it covers (**2 of 3 legs**) and **Discontinuous path** when a leg ends on a deployment other than the one where the next leg starts.
+Select an instance to edit its name or restriction, add a binding, copy it for another company, move it or delete it. Moving it keeps the deployments. Review the environment differences and the mapping rules that start or stop applying. Removing the last binding removes the instance too.
 
-**Views**: **Columns** shows one column per instance, grouped by environment, and one row per leg. **Rows** shows one row per binding, with filters by environment and by company. The tab opens on **Columns** up to eight instances, on **Rows** beyond. Opening an instance from the [Interface Map](interface-map.md) opens this tab on it, highlighted.
+#### Deployments and network connections
 
-**Managing instances** (`applications:member`):
-
-- **Add an instance**, or **+** on an environment group, opens a window: the environment, the name, the lifecycle, the companies, then a leg and its two deployments. An instance starts with one binding
-- The menu of an instance offers **Edit** (name, lifecycle, companies), **Add a binding** for each leg it does not cover, **Add an instance for a company**, **Move to** another environment, and **Delete**
-- **Add an instance for a company** builds a new instance of the same environment from this one, restricted to the company you choose. Each binding moves to the deployment of that company, as a [copy for one company](#copying-interfaces) does. The window lists what is taken and what is left out, with the reason. The new bindings are private, even when the original ones use a shared configuration
-- **Move to** changes the environment of an instance. Its bindings keep their deployments. The preview lists the mapping rules that now apply or no longer apply, and the environment gaps created or lifted. Confirm with **Move**
-- **Delete** removes the instance with its bindings and their links to network connections. The preview lists them, and the half-interfaces and shared configurations that stay
-
-Removing the last binding of an instance removes the instance too: the preview says so.
-
-#### Cells and bindings
-
-A cell is one leg of one instance. A binding fills it with the two deployments that run the leg. A cell shows:
-
-- the status of the binding, or **Missing binding**
-- its two deployments, each with its application and [label](applications.md#deployments)
-- **Half-interface** or **Shared configuration of** and a name, when it shares something
-- its first network connection, with a count of the others (`+2`). An **Active** binding with no network connection shows an orange icon, **Missing connection** in its tooltip
-- the environment gaps, in orange: **Joins two different environments**, **Uses an environment other than the instance's**, **Production used outside production**
-- an orange warning icon when a deployment serves none of the companies of the interface. The tooltip names the side. Kadratis keeps such a binding as it is
-
-
-**The binding window**: click **+** on an empty cell, or **Edit** in the menu of a cell. The subtitle gives the trigger type, pattern and format of the leg. The window holds:
-
-- the two deployments, chosen by role. The deployments offered serve a company of the instance, those of the instance's environment first. **See the other environments** shows the others. A **Suggestion** follows the adjacent legs of the instance: **Use** takes it. When an end has no deployment to offer, the window says why
-- the path of the instance, deployment after deployment, with its gaps
-- **Integration tool**, when several middleware applications can run the leg
-- **Status**: the [lifecycle statuses](it-ops-settings.md#lifecycle-statuses). A new binding starts **Proposed**
-- **Authentication mode**, **Source endpoint**, **Target endpoint**, **Trigger details**, **Job name override** (it replaces the job name of the leg), **Monitoring URL** and **Notes**
-- **Network connections**: the links to the connections of your [connection registry](connections.md), added and removed at once. They trace the path from the interface down to the network. Reading them needs access to Infrastructure
-
-Click **Save** to update the binding. **Remove** shows a preview before deleting the binding and its links. The network connections stay in the registry. Readers can inspect the same details in a read-only window.
+Open a binding to check its deployments, job, authentication, endpoints, trigger, monitoring and notes. An orange warning identifies a deployment outside the expected environment or company scope. An orange broken link marks an active binding without a network connection. Open the link icon to inspect the connections. This requires access to Infrastructure. Removing a link keeps the [connection](connections.md) in the registry.
 
 #### Shared configurations { #shared-configurations }
 
-A shared configuration is the binding of a half-interface in one place: its two deployments and its technical values (status, authentication mode, endpoints, trigger details, job name, monitoring URL, notes, integration tool) and its network connections. The bindings of several interfaces use it. A change made once applies to all of them.
+On a half-interface, **Use a shared configuration** offers compatible processing. Check the settings and links that would be replaced. **Share this configuration** makes a private binding available for reuse. The saved format and job stay in place when defaults change.
 
-When you share a binding, the configuration keeps the output format and job name in use at that time. Changing the defaults on the half-interface leaves these values in place. The list offers compatible configurations used by another instance. You can find unused configurations on the [Legs tab of the middleware](applications.md#legs).
-
-**Example**: SAP sends one customer extract to the integration platform, which delivers it to the CRM, the online shop and the data warehouse. These are three interfaces with the same extract leg. Share that leg once as the half-interface "SAP → Integration platform · Customer master". In production, one shared configuration holds the SAP production deployment, the platform production deployment, the extract job and the endpoint. The production bindings of the three interfaces use it. When the endpoint moves, **Edit for all** changes it for the three, and the preview names them.
-
-On a leg that uses a half-interface:
-
-- An empty or private cell offers **Use a shared configuration** in its window. Pick one among the compatible configurations, those of the instance's environment first, each with its status and the interfaces, instances and environments that use it. The preview compares the values of the binding with those of the configuration and lists what is lost, network links included. Confirm with **Use** or **Replace**. When no configuration fits, the window says **No compatible shared configuration.**
-- A shared cell opens with **View**. Its window shows the binding and the network connections of its configuration. Adding or removing a connection there applies to every binding that uses the configuration, after a preview
-- **Edit for all** in the menu of a shared cell changes the deployments and values of the configuration. The preview lists the interfaces and instances reached and their environment gaps
-- **Make independent** gives the binding its own copy of the values and network links. The configuration stays for the others. To remove a shared binding, make it independent first
-
-To share a private binding, save any changes and choose **Share this configuration**. The preview shows how many network links will move to the shared configuration. The deployments, values and status stay the same. Other instances can then use this configuration. You can also create a shared configuration through [a series](#creating-a-series), the [interface file](#the-interface-file) or [Kad](ai-assistant.md).
+**Edit for all** affects every use, including those outside the filter. Review the instance names before confirming. **Make independent** copies the settings and links to the same connections. Future edits to that copy are local. Unused configurations remain available on the [Legs tab](applications.md#legs).
 
 ---
 

@@ -123,10 +123,10 @@ vi.mock('../portfolio/workspace/PortfolioDetailWorkspaceShell', () => ({
 }));
 
 const CASES = [
-  { lang: 'en', texts: ['Overview', 'Flow', 'Environments', 'Data mapping', 'Relations', 'New interface'], create: 'Create', nameRequired: 'Name is required.' },
-  { lang: 'fr', texts: ["Vue d'ensemble", 'Flux', 'Environnements', 'Mappage des données', 'Relations', 'Nouvelle interface'], create: 'Créer', nameRequired: 'Le nom est requis.' },
-  { lang: 'de', texts: ['Übersicht', 'Fluss', 'Umgebungen', 'Datenzuordnung', 'Beziehungen', 'Neue Schnittstelle'], create: 'Erstellen', nameRequired: 'Name ist erforderlich.' },
-  { lang: 'es', texts: ['Vista general', 'Flujo', 'Entornos', 'Mapeo de datos', 'Relaciones', 'Nueva interfaz'], create: 'Crear', nameRequired: 'El nombre es obligatorio.' },
+  { lang: 'en', texts: ['Overview', 'Flow', 'Instances', 'Data mapping', 'Relations', 'New interface'], create: 'Create', nameRequired: 'Name is required.' },
+  { lang: 'fr', texts: ["Vue d'ensemble", 'Flux', 'Instances', 'Mappage des données', 'Relations', 'Nouvelle interface'], create: 'Créer', nameRequired: 'Le nom est requis.' },
+  { lang: 'de', texts: ['Übersicht', 'Fluss', 'Instanzen', 'Datenzuordnung', 'Beziehungen', 'Neue Schnittstelle'], create: 'Erstellen', nameRequired: 'Name ist erforderlich.' },
+  { lang: 'es', texts: ['Vista general', 'Flujo', 'Instancias', 'Mapeo de datos', 'Relaciones', 'Nueva interfaz'], create: 'Crear', nameRequired: 'El nombre es obligatorio.' },
 ];
 
 function renderCreate() {
@@ -808,6 +808,14 @@ describe('InterfaceWorkspacePage environments tab', () => {
   });
 
   it('shows the instances on the environments tab', async () => {
+    renderRecord('/it/interfaces/int-1/environments');
+    expect(await screen.findByTestId('instances-tab')).toBeInTheDocument();
+  });
+
+  it('opens Instances for a flow without a single source or destination in its header', async () => {
+    get.mockImplementation(async (url: string) => url === '/interfaces/int-1'
+      ? { data: { ...INTERFACE, source_application_id: null, target_application_id: null } }
+      : { data: { items: [] } });
     renderRecord('/it/interfaces/int-1/environments');
     expect(await screen.findByTestId('instances-tab')).toBeInTheDocument();
   });

@@ -65,10 +65,11 @@ export default function DeploymentPairFields({ choices, leg, environment, value,
     const offered: BindingEnd[] = query.data?.[key] ?? (chosen ? [chosen] : []);
     const text = (option: BindingEnd) => deploymentText(t, option.application_name, option);
     // A stored end the server no longer offers stays shown, marked, at its place in the order.
-    const stale = !!chosen && !!query.data && !offered.some((option) => option.id === chosen.id);
+    const filtered = !!chosen && !others && chosen.environment !== environment;
+    const stale = !!chosen && !filtered && !!query.data && !offered.some((option) => option.id === chosen.id);
     const at = stale ? offered.findIndex((option) => (compareEnvironments(option.environment, chosen.environment)
       || text(option).localeCompare(text(chosen), undefined, { sensitivity: 'base' })) > 0) : -1;
-    const options = !stale ? offered : at < 0 ? [...offered, chosen] : [...offered.slice(0, at), chosen, ...offered.slice(at)];
+    const options = filtered && !offered.some(o => o.id === chosen.id) ? [chosen, ...offered] : !stale ? offered : at < 0 ? [...offered, chosen] : [...offered.slice(0, at), chosen, ...offered.slice(at)];
     const label = (option: BindingEnd) => (stale && option.id === chosen!.id ? `${text(option)} (${t('common:enumEditor.retiredSuffix')})` : text(option));
     const suggested = query.data && offered.find((option) => option.id === query.data[`suggested_${key}_deployment_id`]);
     const conflict = query.data?.conflicts.find((row) => row.side === key);

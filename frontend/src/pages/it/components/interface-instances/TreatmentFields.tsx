@@ -1,0 +1,192 @@
+import React from 'react';
+import { Box, MenuItem, Select, Stack, TextField } from '@mui/material';
+import { useTranslation } from 'react-i18next';
+import { PropertyRow } from '../../../../components/design';
+import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
+import { catalogOptionLabel, offeredCatalogOptions } from '../../../../utils/catalogOffered';
+import { environmentLabel } from '../../../../utils/applicationEnvironments';
+import { instanceLabel, deploymentText } from './labels';
+import { binding, form, ui } from './model';
+import type { BindingEnd, DiagramData, Treatment } from './types';
+
+export function Choice({
+  label,
+  value,
+  options,
+  onChange,
+  empty,
+  disabled,
+}: {
+  label: string;
+  value: string;
+  options: { id: string; name: string }[];
+  onChange: (value: string) => void;
+  empty?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <PropertyRow label={label}>
+      <Select
+        fullWidth
+        variant="standard"
+        displayEmpty
+        value={value}
+        disabled={disabled}
+        SelectDisplayProps={{ 'aria-label': label }}
+        onChange={(event) => onChange(String(event.target.value))}
+      >
+        {empty && <MenuItem value="">{empty}</MenuItem>}
+        {options.map((o) => (
+          <MenuItem key={o.id} value={o.id}>
+            {o.name}
+          </MenuItem>
+        ))}
+      </Select>
+    </PropertyRow>
+  );
+}
+
+export function Deployment({
+  label,
+  value,
+  options,
+  onChange,
+  optional,
+  disabled,
+}: {
+  label: string;
+  value: string;
+  options: BindingEnd[];
+  onChange: (value: string) => void;
+  optional?: boolean;
+  disabled?: boolean;
+}) {
+  const { t } = useTranslation('it');
+  return (
+    <Choice
+      {...{ label, value, onChange, disabled }}
+      empty={t(!options.length ? form + 'noDeployment' : optional ? form + 'later' : ui + 'path.choose')}
+      options={options.map((o) => ({ id: o.id, name: deploymentText(t, o.application_name, o) }))}
+    />
+  );
+}
+
+export function StatusField({
+  label,
+  value,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+}) {
+  const { t } = useTranslation('it');
+  const { byField } = useItOpsEnumOptions();
+  return (
+    <Choice
+      {...{ label, value, onChange, disabled }}
+      options={offeredCatalogOptions(byField.lifecycleStatus ?? [], value).map((o) => ({
+        id: o.code,
+        name: catalogOptionLabel(o, t),
+      }))}
+    />
+  );
+}
+
+export function TextValue({
+  label,
+  value,
+  onChange,
+  placeholder,
+  disabled,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <PropertyRow label={label}>
+      <TextField
+        variant="standard"
+        fullWidth
+        inputProps={{ 'aria-label': label }}
+        value={value}
+        placeholder={placeholder}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </PropertyRow>
+  );
+}
+
+export function TreatmentDetails({ owner, data }: { owner: Treatment; data: DiagramData }) {
+  const { t } = useTranslation('it');
+  const { labelFor } = useItOpsEnumOptions();
+  const runner = owner.runner;
+  const pair = [owner.source_instance_id, owner.target_instance_id].map((id) => {
+    const d = data.deployments.find((d) => d.id === id);
+    return d && deploymentText(t, d.application_name, d);
+  });
+  const job = owner.env_job_name || owner.usages[0]?.leg_label || t(form + 'processing');
+  const place = runner
+    ? [runner.application_name, environmentLabel(t, runner.environment), runner.name].filter(Boolean).join(' · ')
+    : owner.job_runner_label;
+  return (
+    <Box sx={{ fontSize: 13, overflowWrap: 'anywhere' }}>
+      <Box sx={{ fontWeight: 500 }}>
+        {[job, owner.result_name, labelFor('interfaceFormat', owner.produced_format) || owner.produced_format]
+          .filter(Boolean)
+          .join(' · ')}
+      </Box>
+      <Stack spacing={0.25} sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>
+        {pair.every(Boolean) && <span>{pair.join(' → ')}</span>}
+        {place && (
+          <span>
+            {t(form + 'runner')} · {place}
+          </span>
+        )}
+        {owner.usages.map((u) => {
+          const p = data.instances.find((i) => i.id === u.interface_instance_id);
+          return (
+            <span key={u.id}>
+              {[
+                u.interface_reference,
+                u.interface_name,
+                p
+                  ? instanceLabel(t, p, data.instances)
+                  : [environmentLabel(t, u.environment), u.instance_name].filter(Boolean).join(' · '),
+                u.status && labelFor('lifecycleStatus', u.status),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          );
+        })}
+        {owner.source_endpoint && (
+          <span>
+            {t(binding + 'sourceEndpoint')} · {owner.source_endpoint}
+          </span>
+        )}
+        {owner.target_endpoint && (
+          <span>
+            {t(binding + 'targetEndpoint')} · {owner.target_endpoint}
+          </span>
+        )}
+        {owner.env_notes && <span>{owner.env_notes}</span>}
+        {owner.connections === null ? (
+          <span>{t(ui + 'sharedConfig.links.withheld')}</span>
+        ) : (
+          owner.connections.map((link) => (
+            <span key={link.connection_reference + link.name}>
+              {[link.connection_reference, link.name, link.notes].filter(Boolean).join(' · ')}
+            </span>
+          ))
+        )}
+      </Stack>
+    </Box>
+  );
+}

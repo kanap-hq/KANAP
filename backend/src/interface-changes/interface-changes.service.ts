@@ -1,6 +1,6 @@
 import { editFlow, readFlow } from '../interfaces/interface-flow-editor';
 import { editMapping } from '../interfaces/interface-mapping-change';
-import { flowEdit, mappingEdit } from '../interfaces/interface-editor-command';
+import { flowEdit, instanceEdit, mappingEdit } from '../interfaces/interface-editor-command';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { ForbiddenException, Injectable, Optional } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
@@ -27,12 +27,12 @@ export class IsolatedInterfaceEditor {
 }
 
 type Family = 'editor' | 'instance' | 'sharing' | 'route' | 'deployment' | 'series';
-type Operation = 'edit_flow' | 'edit_mapping' | InterfaceInstanceCommand['operation'] | InterfaceSharingCommand['operation']
+type Operation = 'edit_instance' | 'edit_flow' | 'edit_mapping' | InterfaceInstanceCommand['operation'] | InterfaceSharingCommand['operation']
   | DeploymentEnvironmentCommand['operation'] | 'change_interface_route' | InterfaceSeriesCommand['operation'];
 
 /** The service of each operation. Typed on the commands' own unions: an operation added or removed there fails to compile here. */
 const FAMILIES: Record<Operation, Family> = {
-  edit_flow: 'editor', edit_mapping: 'editor',
+  edit_instance: 'editor', edit_flow: 'editor', edit_mapping: 'editor',
   create_instance: 'instance', update_instance: 'instance', delete_instance: 'instance', reclassify_instance: 'instance',
   create_binding: 'instance', update_binding: 'instance', update_bindings: 'instance', delete_binding: 'instance',
   create_shared_leg: 'sharing', create_shared_config: 'sharing', promote_leg: 'sharing', attach_leg: 'sharing',
@@ -101,8 +101,27 @@ export class InterfaceChangesService {
     return { ...await readFlow(opts.manager, actor, id), complex_edits: !!this.editor };
   }
 
-  private async edit(command: Record<string, unknown>, actor: InterfaceUsageReader, mg: EntityManager, fingerprint?: string) {
+  instanceEditor(id: string, actor: InterfaceUsageReader, opts: InterfaceChangeOptions) {
+    return this.instances.editor(id, actor, opts.manager, !!this.editor);
+  }
+
+  private async edit(command: Record<string, unknown>, actor: InterfaceUsageReader, opts: InterfaceChangeOptions, fingerprint?: string) {
+    const mg = opts.manager;
     if (!this.editor) throw new ForbiddenException({ code: 'INTERFACE_EDITOR_UNAVAILABLE' });
+    if (command.operation === 'edit_instance') {
+      const parsed = instanceEdit.safeParse(command);
+      if (!parsed.success || fingerprint === '') throw invalid('command');
+      const { change, sources } = parsed.data;
+      const options = { ...opts, treatments: true, fingerprint };
+      if (typeof change.operation === 'string' && Object.hasOwn(FAMILIES, change.operation)
+          && FAMILIES[change.operation as Operation] === 'sharing') {
+        if (sources.length) throw invalid('sources');
+        return fingerprint === undefined ? this.sharing.preview(change, actor, options) : this.sharing.apply(change, actor, options);
+      }
+      const occurrence = { ...options, occurrences: { sources } };
+      return fingerprint === undefined ? this.instances.preview(change, actor, occurrence)
+        : this.instances.apply(change, actor, occurrence).then(instanceResponse);
+    }
     if (command.operation === 'edit_flow') {
       const flow = flowEdit.safeParse(command);
       if (!flow.success) throw invalid('command');
@@ -117,7 +136,7 @@ export class InterfaceChangesService {
     const { command, family } = envelope(body);
     const manager = { manager: opts.manager };
     switch (family) {
-      case 'editor': return this.edit(command, actor, opts.manager);
+      case 'editor': return this.edit(command, actor, opts);
       case 'instance': return this.instances.preview(command, actor, manager);
       case 'sharing': return this.sharing.preview(command, actor, manager);
       case 'route': return this.route.preview(withoutOperation(command), actor, manager);
@@ -130,7 +149,7 @@ export class InterfaceChangesService {
     const { command, family, fingerprint, idempotencyKey } = envelope(body);
     const options = { ...opts, fingerprint };
     switch (family) {
-      case 'editor': return this.edit(command, actor, opts.manager, fingerprint ?? '');
+      case 'editor': return this.edit(command, actor, opts, fingerprint ?? '');
       case 'instance': return this.instances.apply(command, actor, options).then(instanceResponse);
       case 'sharing': return this.sharing.apply(command, actor, options);
       case 'route': return this.route.apply(withoutOperation(command), actor, options);
