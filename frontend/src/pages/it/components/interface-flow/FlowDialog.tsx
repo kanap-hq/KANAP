@@ -38,7 +38,9 @@ export default function FlowDialog({ data, graph, choices, leg, type, output, ca
   const initialInputs = !leg && extracts.length === 1 ? [extracts[0].id] : original;
   const [inputs, setInputs] = React.useState(initialInputs);
   const [confirmed, confirm] = React.useState(delivery?.sources_confirmed ?? false);
-  const [kind, setKind] = React.useState(type);
+  const adding = !leg && type !== 'transform';
+  const initialKind = adding && !extracts.length ? 'direct' : type;
+  const [kind, setKind] = React.useState(initialKind);
   const direct = kind === 'direct';
   const singleInput = extracts.find(l => l.id === original[0]);
   const [source, setSource] = React.useState(leg?.source_application_id ?? singleInput?.source_application_id ?? null);
@@ -73,7 +75,7 @@ export default function FlowDialog({ data, graph, choices, leg, type, output, ca
   const legacyChange = !extended && (kind !== type || (sourceShown && source !== leg?.source_application_id)
     || (targetShown && target !== leg?.target_application_id) || via.map(m => m.id).join() !== graph.middleware.map(m => m.id).join());
   const specDirty = Object.entries(draft).some(([k,v]) => v !== initial[k as keyof typeof initial]);
-  const pending = specDirty || legacyChange || kind !== type || label !== (leg?.flow_label || '') || relay !== initialRelay
+  const pending = specDirty || legacyChange || kind !== initialKind || label !== (leg?.flow_label || '') || relay !== initialRelay
     || inputs.join() !== initialInputs.join() || confirmed !== (delivery?.sources_confirmed ?? false)
     || (sourceShown && source !== (leg?.source_application_id ?? null))
     || (targetShown && target !== (leg?.target_application_id ?? null));
@@ -147,7 +149,7 @@ export default function FlowDialog({ data, graph, choices, leg, type, output, ca
         </Box>}
       </Stack> : <Stack spacing={1.5}>
         {error && <Alert severity="error">{error}</Alert>}
-        {targetShown && <ToggleButtonGroup exclusive fullWidth size="small" value={kind}
+        {(adding || targetShown) && <ToggleButtonGroup exclusive fullWidth size="small" value={kind}
           disabled={!canEdit || (!extended && specDirty)} onChange={(_, value) => {
             if (!value) return;
             setKind(value);
@@ -156,7 +158,7 @@ export default function FlowDialog({ data, graph, choices, leg, type, output, ca
               setInputs(matches.length === 1 ? [matches[0].id] : []);
             }
           }}>
-          <ToggleButton value="load">{t('it:enums.routeType.viaMiddleware')}</ToggleButton>
+          <ToggleButton value={type === 'extract' ? 'extract' : 'load'}>{t('it:enums.routeType.viaMiddleware')}</ToggleButton>
           <ToggleButton value="direct" disabled={extended && original.length > 1}>{t('it:enums.routeType.direct')}</ToggleButton>
         </ToggleButtonGroup>}
         <Box sx={columns}>

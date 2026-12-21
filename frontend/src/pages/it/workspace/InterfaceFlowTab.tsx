@@ -70,7 +70,7 @@ export default function InterfaceFlowTab(props: Props) {
         <Typography component="h2" sx={{ fontSize: 14, fontWeight: 500, flex: 1 }}>{t(editor + 'exchanges')}</Typography>
         {added && <>
           <Button variant="action" startIcon={<AddIcon />} onClick={() => open({ type: 'extract' })}>{t(editor + 'input')}</Button>
-          <Button variant="action" startIcon={<AddIcon />} onClick={() => open({ type: extracts.length ? 'load' : 'direct' })}>{t(editor + 'output')}</Button>
+          <Button variant="action" startIcon={<AddIcon />} onClick={() => open({ type: 'load' })}>{t(editor + 'output')}</Button>
         </>}
       </Stack>
       {legs.length ? <InterfaceDiagram inputs={inputs.map(l => node(l, true))} outputs={outputs.map(l => {

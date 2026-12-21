@@ -194,6 +194,8 @@ When creating an interface, choose the source, target and route. For a route thr
 
 After saving, follow a line from left to right. Hover over an output or focus it with the keyboard to highlight its inputs. Both ends of a direct transfer open the same details. A relay can forward the data without transforming it.
 
+To add a direct transfer, click **Input** or **Output**, choose **Direct** and select both applications. With **Via middleware**, **Input** adds a transfer from the source to the middleware and **Output** adds one from the middleware to the target.
+
 Open an output to check its route. If a mapping rule supplies a field, select its title to see the source and target paths. An input marked for review means that the list of sources may be incomplete.
 
 Open **Format and trigger** for the trigger, pattern, format and suggested job name. These values describe the leg across environments. A shared specification keeps that definition in sync across interfaces. Shared processing concerns the technical settings of a particular deployment.

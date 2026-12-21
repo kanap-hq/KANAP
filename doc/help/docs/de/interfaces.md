@@ -196,6 +196,8 @@ Wählen Sie beim Anlegen die Quell- und die Zielanwendung sowie die Route. Wähl
 
 Folgen Sie nach dem Speichern der Linie von links nach rechts. Zeigen Sie mit der Maus auf einen Ausgang oder setzen Sie den Tastaturfokus darauf. Die zugehörigen Eingänge werden hervorgehoben. Beide Enden einer direkten Übertragung öffnen dieselben Details. Ein Zwischensystem kann Daten unverändert weiterleiten.
 
+Für eine direkte Übertragung klicken Sie auf **Eingang** oder **Ausgang**, wählen **Direkt** und geben beide Anwendungen an. Bei **Über Middleware** fügen Sie mit **Eingang** eine Übertragung von der Quelle zur Middleware hinzu, mit **Ausgang** eine Übertragung von der Middleware zum Ziel.
+
 Öffnen Sie einen Ausgang, um seine Route zu prüfen. Liefert eine Zuordnungsregel ein Feld, gelangen Sie über ihren Titel zum Quell- und Zielpfad. **Eingänge prüfen** weist darauf hin, dass die Liste der Quellen unvollständig sein kann.
 
 Unter **Format und Auslöser** finden Sie den Auslöser, das Muster, das Format und den vorgeschlagenen Jobnamen. Diese Werte beschreiben den Abschnitt für alle Umgebungen. Eine gemeinsame Spezifikation hält diese Definition über mehrere Schnittstellen hinweg einheitlich. Die gemeinsame Verarbeitung betrifft die technischen Einstellungen einer bestimmten Bereitstellung.
