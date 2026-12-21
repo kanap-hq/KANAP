@@ -148,11 +148,11 @@ const content: OfferContent = {
     consulting: {
       title: 'Beratung',
       subtitle: 'Kostenpflichtig · Abrechnung pro Tag',
-      body: 'Durchgeführt von einem erfahrenen CIO, der Ihre Herausforderungen aus eigener Praxis kennt. Optionale Hilfe, um mehr Wert aus Kadratis zu ziehen: Beratungsgespräche, tiefergehende Arbeit, Advisory, Funktionen nach Maß. Der Tagessatz beträgt 1.190 € ohne Vertrag und 950 € mit Support- oder Hosting-Vertrag.',
+      body: 'Durchgeführt von einem erfahrenen CIO, der Ihre Herausforderungen aus eigener Praxis kennt. Optionale Hilfe, um mehr Wert aus Kadratis zu ziehen: IT-Audits, CIO advisory, Funktionen nach Maß. Der Tagessatz beträgt 1.190 € ohne Vertrag und 950 € mit Support- oder Hosting-Vertrag.',
       items: [
         'Einrichtung, Konfiguration, Onboarding, Schulung',
         'Workflow-Design und Best Practices',
-        'CIO-Advisory zu Ihrem IT-Governance-Modell',
+        'CIO advisory zu Ihrem IT-Governance-Modell',
         'Entwicklung spezifischer Funktionen für Ihren Bedarf',
       ],
     },
