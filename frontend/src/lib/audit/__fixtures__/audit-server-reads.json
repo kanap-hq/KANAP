@@ -1134,6 +1134,7 @@
       "id": null,
       "interface_id": "interface",
       "lifecycle": null,
+      "message_routes": null,
       "name": null,
       "tenant_id": null,
       "updated_at": null
@@ -1224,6 +1225,7 @@
       "id": null,
       "interface_id": "interface",
       "is_default": null,
+      "message_routes": null,
       "name": null,
       "revision_number": null,
       "tenant_id": null,
@@ -5664,6 +5666,9 @@
           "retired": "Retired"
         }
       },
+      "message_routes": {
+        "kind": "payload"
+      },
       "name": {
         "kind": "text"
       },
@@ -6012,6 +6017,9 @@
       },
       "is_default": {
         "kind": "boolean"
+      },
+      "message_routes": {
+        "kind": "payload"
       },
       "name": {
         "kind": "text"
@@ -10075,6 +10083,7 @@
     "interface_mapping_groups",
     "interface_mapping_rules",
     "interface_mapping_sets",
+    "interface_message_links",
     "interface_middleware_applications",
     "interface_owners",
     "interface_shared_configs",

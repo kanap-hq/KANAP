@@ -598,6 +598,9 @@ async function testMove(harness: Harness) {
     await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, new_environment: 'prod' }), /already belongs/);
     await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, action: 'delete_instance' }), /does not take new_environment/);
     const set = await one(runner, "INSERT INTO interface_mapping_sets (tenant_id,interface_id,name,is_default) VALUES ($1,$2,'A',true) RETURNING id", [tenantId, interfaceId]);
+    await runner.query(`INSERT INTO interface_message_links(tenant_id,interface_id,output_leg_id,output_type,mapping_set_id)
+      SELECT tenant_id,interface_id,id,leg_type,$3 FROM interface_legs WHERE tenant_id=$1 AND interface_id=$2 AND leg_type='load'`,
+      [tenantId, interfaceId, set]);
     for (const [step, attachment, title] of [['extract', 'prod', 'Original'], ['load', 'qa', 'Revised'], ['transform', 'qa', 'Absent']]) {
       await runner.query(`INSERT INTO interface_mapping_rules (tenant_id, interface_id, mapping_set_id, title, environment_scope, applies_to_leg_id)
         SELECT $1,$2,$3,$4,$5,l.id FROM interface_legs l WHERE l.tenant_id = $1 AND l.interface_id = $2 AND l.leg_type = $6`,

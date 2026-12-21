@@ -33,6 +33,9 @@ export async function editorFixture(runner: QueryRunner) {
   const course = path('load', 'Jobs', hub, training);
   const direct = path('direct', 'Absences', hr, time);
   const mapping_set_id = add('interface_mapping_sets', { ...common, name: 'Employees', is_default: true });
+  for (const output_leg_id of [badge, course]) add('interface_message_links', {
+    ...common, output_leg_id, output_type: 'load', mapping_set_id,
+  });
   const group_id = add('interface_mapping_groups', { ...common, mapping_set_id, title: 'Head', order_index: 1 });
   const rule = (title: string, paths: string[], key: string) => add('interface_mapping_rules', {
     ...common, mapping_set_id, group_id, title, source_bindings: JSON.stringify(paths.map(path => ({ path }))),

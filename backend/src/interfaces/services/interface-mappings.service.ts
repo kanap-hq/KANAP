@@ -1,9 +1,10 @@
+import { insertMessageLinks, instanceMessages, readMessageLinks } from '../interface-messages';
 import { describeDeliveries, groupBy, readDeliveryRoutes, scopedProofs } from '../interface-deliveries';
 import { assignFields, bindingKeys, fieldLegs, guardMappingWrite, insertFieldReferences, invalidReference, mappingFields,
   readFieldReferences, requiredId } from '../interface-mapping-fields';
 import { readEffectiveLegs } from '../interface-usage-read';
 import { assertSimpleRoutes } from '../interface-legacy-route';
-import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { takenRefusal } from '../../common/duplicate-name';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Raw, Repository } from 'typeorm';
@@ -548,6 +549,8 @@ export class InterfaceMappingsService {
         'Default mapping set cannot be deleted. Make another set the default first.');
     }
     await this.lockForEdit(mg, existing);
+    if ((await mg.query('SELECT 1 FROM interface_message_links WHERE tenant_id=$1 AND mapping_set_id=$2 LIMIT 1',
+      [existing.tenant_id, existing.id])).length) throw new ConflictException({ code: 'edit_conflict' });
     await guardMappingWrite(mg, existing.tenant_id, existing.interface_id, undefined, existing.id);
     await repo.delete({ id: mappingSetId, tenant_id: existing.tenant_id });
     await this.audit.log(
@@ -696,15 +699,17 @@ export class InterfaceMappingsService {
     const intf = await this.ensureInterface(id, mg);
     const legs = await readEffectiveLegs(mg, tenantId, [id], true);
     const refs = groupBy(await readFieldReferences(mg, tenantId, [id]), r => r.rule_id);
-    const { declarations, steps, proofs } = await readDeliveryRoutes(mg, tenantId, [id]);
+    const { declarations, steps, proofs, messageLinks } = await readDeliveryRoutes(mg, tenantId, [id]);
     const instance = this.normalizeOptionalUuid(opts?.instance_id, 'instance_id');
     let evidence = proofs;
+    let carriesMessage = true;
     if (instance) {
       const usages = await mg.query(`SELECT p.environment, b.interface_leg_id FROM interface_instances p
         LEFT JOIN interface_bindings b ON b.tenant_id = p.tenant_id AND b.interface_instance_id = p.id
         WHERE p.tenant_id = $1 AND p.interface_id = $2 AND p.id = $3`, [tenantId, id, instance]);
       if (!usages.length) throw new NotFoundException('Instance not found');
-      evidence = scopedProofs(proofs, id, usages[0].environment, usages);
+      evidence = scopedProofs(proofs, id, usages[0].environment, usages, instance);
+      carriesMessage = instanceMessages(messageLinks, instance, usages.map((u: { interface_leg_id: string }) => u.interface_leg_id)).has(mappingSetId);
     }
     const { contributions } = describeDeliveries({ route: intf.integration_route_type }, legs, declarations, steps, [], [], evidence);
     const names = new Map(legs.map(l => [l.id, l.flow_label]));
@@ -712,7 +717,7 @@ export class InterfaceMappingsService {
     const words = fold(String(opts?.q ?? '').trim()).split(/\s+/).filter(Boolean);
     const paths = (fields: Record<string, unknown>[]) => Array.isArray(fields) ? fields.flatMap(f =>
       bindingKeys.map(key => typeof f?.[key] === 'string' ? f[key] : '')) : [];
-    const matches = rules.filter(rule => {
+    const matches = (carriesMessage ? rules : []).filter(rule => {
       if (group !== undefined && group !== rule.group_id) return false;
       if (!words.length) return true;
       const text = fold([rule.title, rule.rule_key, byId.get(rule.group_id ?? '')?.title, rule.operation_kind,
@@ -1060,6 +1065,11 @@ export class InterfaceMappingsService {
     const setIdMap = new Map<string, string>();
     sourceSets.forEach((set, index) => setIdMap.set(set.id, createdSets[index].id));
 
+    const messages = await readMessageLinks(mg, tenantId, [sourceInterfaceId]);
+    await insertMessageLinks(mg, tenantId, messages.flatMap(l => l.interface_instance_id || !l.mapping_set_id ? [] : [{
+      interface_id: targetInterfaceId, output_leg_id: remap(l.output_leg_id), interface_instance_id: null,
+      mapping_set_id: requiredId(setIdMap, l.mapping_set_id),
+    }]));
     const createdGroups = await groupRepo.save(
       sourceGroups.map((group) =>
         groupRepo.create({

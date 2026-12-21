@@ -30,7 +30,7 @@ async function exercise(runner: QueryRunner) {
   const before = await get(card);
   assert.ok(original.deliveries.every(d => !('sources_confirmed' in d)));
   assert.ok(original.legs.every(l => !('sources_confirmed' in l)));
-  assert.deepEqual(original.rules.filter(r => r.output_leg_id === badge).map(r => r.id), [card]);
+  assert.deepEqual(original.messages.links.filter(l => l.output_leg_id === badge).map(l => l.mapping_set_id), [mapping_set_id]);
   assert.deepEqual(original.deliveries.find(d => d.output_leg_id === course)?.input_leg_ids, [people]);
   const plan: FlowEdit = { operation: 'edit_flow', interface_id, leg_id: course, leg_type: 'direct',
     flow_label: 'Jobs', source_application_id: hr, target_application_id: training,
@@ -53,7 +53,7 @@ async function exercise(runner: QueryRunner) {
   assert.deepEqual(await get(card), before);
   assert.deepEqual((await get(job)).field_legs, { source: [course], target: [course], place: null });
   assert.equal(after.legs.find(l => l.id === course)?.job_name, 'Nightly');
-  assert.deepEqual(after.rules.filter(r => r.output_leg_id === course).map(r => r.id), [job]);
+  assert.deepEqual(after.messages.links.filter(l => l.output_leg_id === course).map(l => l.mapping_set_id), [mapping_set_id]);
   assert.equal(after.deliveries.filter(d => d.route === 'direct').length, 2);
   assert.ok(after.deliveries.some(d => d.output_leg_id === direct));
   const usages = await manager.query('SELECT interface_leg_id FROM interface_bindings WHERE tenant_id=$1 AND interface_id=$2', [actor.tenantId, interface_id]);
@@ -98,6 +98,7 @@ async function orders(runner: QueryRunner) {
   const output = add('interface_legs', { interface_id, leg_type: 'direct', from_role: 'source', to_role: 'target',
     trigger_type: 'scheduled', integration_pattern: 'file_transfer_batch', data_format: 'json', order_index: 1 });
   const mapping_set_id = add('interface_mapping_sets', { interface_id, name: 'Orders', is_default: true });
+  add('interface_message_links', { interface_id, output_leg_id: output, output_type: 'direct', mapping_set_id });
   const groups = ['Head', 'Item'].map((title, order_index) =>
     add('interface_mapping_groups', { interface_id, mapping_set_id, title, order_index }));
   const decisions = Array.from({ length: 40 }, (_, i) => ({
@@ -111,7 +112,7 @@ async function orders(runner: QueryRunner) {
   await applyMappingChange(manager, actor, assignment, (await previewMappingChange(manager, actor, assignment)).fingerprint);
   const before = await readFlow(manager, actor, interface_id);
   assert.deepEqual(before.deliveries.map(d => d.route), ['direct']);
-  assert.equal(before.rules.filter(r => r.output_leg_id === output).length, 40);
+  assert.equal(before.messages.items.find(m => m.id === mapping_set_id)?.rule_count, 40);
   const command: FlowEdit = { operation: 'edit_flow', interface_id, leg_id: output, leg_type: 'load',
     from_relay_id: hub, to_relay_id: null, target_application_id: target, source_application_id: null,
     input_ids: [], flow_label: null, trigger_type: 'scheduled', integration_pattern: 'file_transfer_batch',
@@ -142,7 +143,7 @@ async function orders(runner: QueryRunner) {
   [{ source_application_id: null, target_application_id: target, integration_route_type: 'via_middleware' }]);
   const uncertain = await readFlow(manager, actor, interface_id);
   assert.deepEqual(uncertain.deliveries[0].input_leg_ids, [input.id]);
-  assert.equal(uncertain.rules.filter(r => r.output_leg_id === output).length, 40);
+  assert.equal(uncertain.messages.items.find(m => m.id === mapping_set_id)?.rule_count, 40);
   const added = uncertain.legs.find(l => l.flow_label === 'Other')!;
   const fromInput = { ...extra, leg_id: added.id, output_ids: [output] };
   await assert.rejects(editFlow(manager, actor, { ...fromInput, output_ids: [input.id] }, settings), { status: 400 });

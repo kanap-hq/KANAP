@@ -1,6 +1,8 @@
 import { editFlow, editSettings, readFlow } from '../interfaces/interface-flow-editor';
+import { editMessage } from '../interfaces/interface-message-change';
+import { InterfaceMappingsService } from '../interfaces/services/interface-mappings.service';
 import { editMapping } from '../interfaces/interface-mapping-change';
-import { flowEdit, instanceEdit, mappingEdit, settingsEdit } from '../interfaces/interface-editor-command';
+import { flowEdit, instanceEdit, mappingEdit, messageEdit, settingsEdit } from '../interfaces/interface-editor-command';
 import { IsolatedInterfaceEditor } from '../interfaces/isolated-interface-editor';
 export { IsolatedInterfaceEditor };
 import { ForbiddenException, Injectable, Optional } from '@nestjs/common';
@@ -23,12 +25,12 @@ function instanceResponse(path: InterfacePath | null) {
 
 
 type Family = 'editor' | 'instance' | 'sharing' | 'route' | 'deployment' | 'series';
-type Operation = 'edit_instance' | 'edit_flow' | 'edit_mapping' | InterfaceInstanceCommand['operation'] | InterfaceSharingCommand['operation']
+type Operation = 'edit_instance' | 'edit_message' | 'edit_flow' | 'edit_mapping' | InterfaceInstanceCommand['operation'] | InterfaceSharingCommand['operation']
   | DeploymentEnvironmentCommand['operation'] | 'change_interface_route' | InterfaceSeriesCommand['operation'];
 
 /** The service of each operation. Typed on the commands' own unions: an operation added or removed there fails to compile here. */
 const FAMILIES: Record<Operation, Family> = {
-  edit_instance: 'editor', edit_flow: 'editor', edit_mapping: 'editor',
+  edit_instance: 'editor', edit_message: 'editor', edit_flow: 'editor', edit_mapping: 'editor',
   create_instance: 'instance', update_instance: 'instance', delete_instance: 'instance', reclassify_instance: 'instance',
   create_binding: 'instance', update_binding: 'instance', update_bindings: 'instance', delete_binding: 'instance',
   create_shared_leg: 'sharing', create_shared_config: 'sharing', promote_leg: 'sharing', attach_leg: 'sharing',
@@ -91,6 +93,7 @@ export class InterfaceChangesService {
     private readonly deployments: AppInstancesService,
     private readonly series: InterfaceSeriesService,
     @Optional() private readonly editor?: IsolatedInterfaceEditor,
+    @Optional() private readonly mappings?: InterfaceMappingsService,
   ) {}
 
   async flow(id: string, actor: InterfaceUsageReader, opts: InterfaceChangeOptions) {
@@ -127,6 +130,11 @@ export class InterfaceChangesService {
       const flow = flowEdit.safeParse(command);
       if (!flow.success) throw invalid('command');
       return editFlow(mg, actor, flow.data, this.editor.settings, fingerprint);
+    }
+    if (command.operation === 'edit_message') {
+      const parsed = messageEdit.safeParse(command);
+      if (!parsed.success || !this.mappings) throw invalid('command');
+      return editMessage(mg, actor, this.mappings, parsed.data, fingerprint);
     }
     const mapping = mappingEdit.safeParse(command);
     if (!mapping.success) throw invalid('command');

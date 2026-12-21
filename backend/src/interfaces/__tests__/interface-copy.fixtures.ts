@@ -28,6 +28,8 @@ export async function copyModel(runner: QueryRunner) {
   const load = bind(output,relay,b);
   const delivery = bind(direct,a,c,{ job_runner_instance_id: c, env_job_name: 'Publish' });
   const set = add('interface_mapping_sets', { ...base, name: 'Fields', is_default: true });
+  add('interface_message_links', { ...base, output_leg_id: output, output_type: 'load', mapping_set_id: set });
+  add('interface_message_links', { ...base, output_leg_id: direct, output_type: 'direct', mapping_set_id: set, interface_instance_id: prod });
   const rule = add('interface_mapping_rules', { ...base, mapping_set_id: set, title: 'Identifier', environment_scope: ['prod'],
     lifecycle: 'active', applies_to_leg_id: output, source_bindings: '[{"path":"code"}]', target_bindings: '[{"path":"id"}]' });
   await flush();

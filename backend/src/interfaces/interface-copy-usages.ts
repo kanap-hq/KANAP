@@ -33,6 +33,7 @@ export async function copyUsages(
   const attachments = new Map<string, string>();
   const bindings: InterfaceBinding[] = [];
   const owners: { old: string; id: string; shared: boolean }[] = [];
+  const outputs: string[][] = [], selections: string[][] = [];
   const exclusions: string[][] = [];
   const choices: (string | null)[][] = [];
   const instances: typeof flows = [];
@@ -61,6 +62,9 @@ export async function copyUsages(
       attachments.set(id, definitions.get(key)!.id);
     }
 
+    for (const [old, id] of mapped) {
+      if (byLeg.get(old)?.to_role === 'target') outputs.push([target, old, id]);
+    }
     const parents = new Map<string, string>();
     const selected = plan && new Set(plan.interface_instances.filter(p => p.copied).map(p => p.id));
     const planned = plan && new Map(plan.bindings.map(b => [b.binding_id, b]));
@@ -68,6 +72,7 @@ export async function copyUsages(
       if (selected && !selected.has(flow.id)) continue;
       const id = randomUUID();
       parents.set(flow.id, id);
+      selections.push([target, flow.id, id]);
       instances.push({ ...flow, id, interface_id: target, company_ids: plan ? [] : flow.company_ids });
       for (const leg of excluded.get(flow.id) ?? []) exclusions.push([target, id, requiredId(mapped, leg)]);
     }
@@ -150,6 +155,18 @@ export async function copyUsages(
   if (configs.size) await treatments.insert([...configs.values()]);
   const written = await insertCopiedFlows(mg, tenant, instances, true);
   if (written.size !== instances.length) throw copyChanged();
+  // A set name is unique within its interface. Both sides are locked and the
+  // target sets were cloned unchanged before copying the instances.
+  if (selections.length && outputs.length) await mg.query(`
+    INSERT INTO interface_message_links (tenant_id, interface_id, output_leg_id, output_type, interface_instance_id, mapping_set_id)
+    SELECT $1, p.target, o.new_id, a.output_type, p.new_id, copy.id
+      FROM interface_message_links a
+      JOIN unnest($2::uuid[],$3::uuid[],$4::uuid[]) p(target,old_id,new_id) ON p.old_id=a.interface_instance_id
+      JOIN unnest($5::uuid[],$6::uuid[],$7::uuid[]) o(target,old_id,new_id) ON o.old_id=a.output_leg_id AND o.target=p.target
+      LEFT JOIN interface_mapping_sets s ON s.tenant_id=$1 AND s.id=a.mapping_set_id
+      LEFT JOIN interface_mapping_sets copy ON copy.tenant_id=$1 AND copy.interface_id=p.target AND copy.name=s.name
+     WHERE a.tenant_id=$1 AND a.interface_id=ANY($8::uuid[])`,
+  [tenant, ...[selections,outputs].flatMap(rows => [0,1,2].map(i => rows.map(row => row[i]))), ids]);
   for (let i=0; i<bindings.length; i+=500) await repo.insert(bindings.slice(i,i+500));
   const columns = (rows: (string | null)[][]) => rows[0].map((_, i) => rows.map(row => row[i]));
   if (exclusions.length) await mg.query(`INSERT INTO interface_instance_exclusions(tenant_id,interface_id,interface_instance_id,interface_leg_id)

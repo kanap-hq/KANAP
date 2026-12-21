@@ -44,6 +44,7 @@ async function historicalRows(runner: QueryRunner) {
   add('interface_bindings', { interface_id: direct, interface_instance_id: attached, interface_leg_id: directLeg,
     environment: 'qa', source_instance_id: origin, target_instance_id: qa, status: 'active', target_endpoint: '/orders' });
   const mapping_set_id = add('interface_mapping_sets', { interface_id: direct, name: 'Orders' });
+  add('interface_message_links', { interface_id: direct, output_leg_id: directLeg, output_type: 'direct', mapping_set_id });
   for (const [title, count] of [['Head', 18], ['Item', 22]] as const) {
     const group_id = add('interface_mapping_groups', { interface_id: direct, mapping_set_id, title, order_index: title === 'Head' ? 0 : 1 });
     for (let n = 0; n < count; n++) {
@@ -289,7 +290,7 @@ async function volume(runner: QueryRunner) {
   const ids = Array.from({ length: 100 }, (_, index) => {
     const via = route(index + 1, `Transfer ${index}`, source, target, hub);
     path(via, 'prod', from, relay, to);
-    mapping(via.id, ['prod'], via.load);
+    mapping(via.id, via.load, ['prod'], via.load);
     return via.id;
   });
   await flush();

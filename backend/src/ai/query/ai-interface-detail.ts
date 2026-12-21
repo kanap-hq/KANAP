@@ -1,6 +1,7 @@
 import { groupBy } from '../../interfaces/interface-deliveries';
 import { bindingPath, mappingFields, readFieldReferences } from '../../interfaces/interface-mapping-fields';
 import type { InterfaceMappingRule } from '../../interfaces/interface-mapping-rule.entity';
+import { messagesFor } from '../../interfaces/interface-messages';
 import { readFlow } from '../../interfaces/interface-flow-editor';
 import type { DeploymentOption } from '../../interface-bindings/binding-rule';
 import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
@@ -43,6 +44,7 @@ export const AI_INTERFACE_DETAIL_NOTE = 'instances_without_usage counts addition
   + 'unknown_environment is true when an environment is outside the known list (the label then shows it as stored). '
   + 'flow_deliveries shows functional routes across scopes. delivery_paths uses local usage numbers for each instance. A null endpoint is unknown. Each direct has one source. Incomplete inputs are unknown. '
   + 'Report partial flows when flow_deliveries_not_shown is present. '
+  + 'A mapping set is a message. message_overrides replaces flow messages per output (empty means none). '
   + 'Mapping rules follow attachment environments and require a binding on requires_leg when set. Only active rules with assigned '
   + 'origins establish contributions. Suggested origins are unconfirmed. Report partial mappings when mapping_rules_not_shown is present. '
   + 'The lists are bounded by the size '
@@ -89,6 +91,11 @@ export function fitting<T>(items: T[], budget: number, extra: number): T[] {
 // tools. Arbitrary vendor extensions, examples and internal keys stay out.
 type FunctionalFlow = Awaited<ReturnType<typeof readFlow>>;
 
+function messageNames(graph: FunctionalFlow, output: string, instance: string | null) {
+  const selected = new Set(messagesFor(graph.messages.links, output, instance));
+  return graph.messages.items.filter(m => selected.has(m.id)).map(m => m.name);
+}
+
 function deliveryDetail(graph: FunctionalFlow) {
   const legs = new Map(graph.legs.map(l => [l.id, l]));
   const relay = (id?: string | null) => graph.middleware.find(m => m.id === id)?.name ?? null;
@@ -101,7 +108,7 @@ function deliveryDetail(graph: FunctionalFlow) {
     };
   };
   return graph.deliveries.map(d => ({
-    route: d.route, output: describe(d.output_leg_id),
+    route: d.route, output: describe(d.output_leg_id), messages: messageNames(graph, d.output_leg_id, null),
     inputs: d.input_leg_ids.map(describe), steps: d.step_leg_ids.map(describe),
   }));
 }
@@ -187,6 +194,12 @@ export async function aiInterfaceInstancesDetail(
     const restricted = (instance.restriction as string[]).filter((id) => companyNames.has(id));
     return {
       label: title(instance),
+      ...(graph.messages.links.some(l => l.interface_instance_id === instance.id) && {
+        message_overrides: graph.deliveries.flatMap(d => graph.messages.links.some(l =>
+          l.interface_instance_id === instance.id && l.output_leg_id === d.output_leg_id) ? [{
+            output: legNames.get(d.output_leg_id), messages: messageNames(graph, d.output_leg_id, instance.id),
+          }] : []),
+      }),
       environment: instance.environment,
       name: instance.name?.trim() || null,
       lifecycle, computed_lifecycle: lifecycle,

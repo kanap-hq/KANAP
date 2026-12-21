@@ -134,7 +134,7 @@ export async function requireLinkScope(
 export async function treatmentScope(mg: EntityManager, tenant: string, ids: string[]) {
   const routes = await readDeliveryRoutes(mg, tenant, ids);
   return {
-    proofs: routes.proofs,
+    proofs: routes.proofs, messageLinks: routes.messageLinks,
     declarations: routes.declarations.sort((a, b) => a.output_leg_id.localeCompare(b.output_leg_id) || a.input_leg_id.localeCompare(b.input_leg_id)),
     steps: routes.steps.sort((a, b) => a.output_leg_id.localeCompare(b.output_leg_id) || a.position - b.position),
     exclusions: await readExclusions(mg, tenant, ids),

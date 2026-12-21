@@ -60,6 +60,10 @@ export const CREATION_CANCEL_KEPT: Readonly<Record<string, Readonly<Record<strin
   interfaces: {
     'interface_legs.interface_id>interface_binding_sources.upstream_leg_id': 'an upstream choice belongs to the output usage and is audited with it',
     'interface_bindings.interface_id>interface_binding_sources.interface_id': 'the output usage owns the source choices in its history',
+    'interface_message_links.interface_id': 'message selections are audited with the mapping set or the instance',
+    'interface_legs.interface_id>interface_message_links.interface_id': 'a delivery owns its selection of messages',
+    'interface_instances.interface_id>interface_message_links.interface_instance_id': 'an instance owns the local list of messages',
+    'interface_mapping_sets.interface_id>interface_message_links.mapping_set_id': 'message links are audited with their set',
     'interface_mapping_fields.interface_id': 'field references belong to the mapping rule and are audited with it',
     'interface_mapping_rules.interface_id>interface_mapping_fields.interface_id': 'the rule owns its field references and application place',
     'interface_legs.interface_id>interface_leg_contributions.interface_id': 'a simple route creates its own contribution with its legs',

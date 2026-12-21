@@ -1109,6 +1109,9 @@ describe('values the screens write that the detail read raw', () => {
   it('keeps internal upstream ids out of the audit field list', () => {
     expect(rowsOf('interface_bindings', {}, { upstream_sources: [{ leg: uuid, binding: uuid }] })).toEqual([]);
     expect(rowsOf('interface_instances', {}, { excluded_leg_ids: [uuid] })).toEqual([]);
+    for (const table of ['interface_instances', 'interface_mapping_sets']) {
+      expect(rowsOf(table, {}, { message_routes: { ids: [uuid], output_leg_id: uuid } })).toEqual([]);
+    }
     expect(rowsOf('interface_mapping_rules', {}, { field_legs: { source: [uuid], target: [uuid], place: uuid } })).toEqual([]);
   });
 

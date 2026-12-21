@@ -525,11 +525,24 @@ mapping rules in scope. Sharing a relay or deployment adds no dependency.
 The legacy column `sources_confirmed` remains for the local endpoint constraint.
 The editor, company coverage, assistant and file exports ignore its value.
 
-Flow links to active rules by their assigned output, including direct routes
-and constants. A rule with several source or target fields has a single link.
-Opening a relay stays on the diagram. A separate link opens Data mapping.
-A relay in Instances follows only the selected output binding and its upstream
-bindings. A missing input is named separately from a deployment mismatch.
+A mapping set represents a named message and owns the groups and rules.
+A field assignment needs a rule and cannot carry an empty message or an
+instance-specific selection. Migration `1856710000000` therefore adds
+`interface_message_links` with forced tenant isolation and composite keys
+for the output (load or direct), instance and set on the same interface.
+The first installation links each set to the distinct destinations of its
+assigned target fields. It preserves rule identities, groups and legacy field
+origins. A set without a known destination remains available for linking.
+
+Flow and Instances open a relay or direct transfer in place. An explicit link
+opens the whole message in Data mapping. The default list belongs to the output.
+A local list replaces that list for one instance. A local null set records an
+explicitly empty list. Restoring inheritance removes the local rows. Removing
+a link leaves the set and its contents intact. Two outputs can use one message.
+An active field assignment contributes evidence only on its recorded output
+when that output carries the message in the relevant scope. A field path
+alone creates no dependency. Copying an interface remaps the default links
+and, for copied instances, their local selections.
 
 Migration `1856700000000` adds nullable `trigger_type` and `integration_pattern`
 to `interface_bindings`. The two catalog choices were previously available

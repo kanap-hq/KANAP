@@ -140,6 +140,7 @@ export const TENANT_SCOPED_TABLES = [
   'interface_links',
   'interface_mapping_groups',
   'interface_mapping_fields',
+  'interface_message_links',
   'interface_mapping_rules',
   'interface_mapping_sets',
   'interface_middleware_applications',

@@ -134,6 +134,9 @@ async function employees(runner: QueryRunner) {
   const course = leg(id, 'load', 'middleware', 'target', 4);
   const direct = leg(id, 'direct', 'source', 'target', 5);
   const set = add('interface_mapping_sets', { interface_id: id, name: 'Employees' });
+  for (const output_leg_id of [badge, course, direct]) add('interface_message_links', {
+    interface_id: id, output_leg_id, output_type: output_leg_id === direct ? 'direct' : 'load', mapping_set_id: set,
+  });
   const rule = (title: string, paths: string[]) => add('interface_mapping_rules', {
     interface_id: id, mapping_set_id: set, title, source_bindings: JSON.stringify(paths.map(path => ({ path }))),
     target_bindings: JSON.stringify([{ path: 'value' }]),
@@ -177,9 +180,9 @@ async function employees(runner: QueryRunner) {
   await manager.query("UPDATE interface_mapping_rules SET title = 'Changed' WHERE tenant_id = $1 AND id = $2", [tenantId, job]);
   await assert.rejects(applyMappingChange(manager, actor, change, preview.fingerprint), { status: 409 });
   await apply(id, ...change.decisions);
-  const assigned = (await readFlow(manager, actor, id)).rules;
-  assert.deepEqual(assigned.filter(r => r.output_leg_id === direct).map(r => r.id), [constant]);
-  assert.deepEqual(assigned.filter(r => r.output_leg_id === badge).map(r => r.id), [key]);
+  const assigned = (await readFlow(manager, actor, id)).messages.links;
+  assert.deepEqual(assigned.filter(r => r.output_leg_id === direct).map(r => r.mapping_set_id), [set]);
+  assert.deepEqual(assigned.filter(r => r.output_leg_id === badge).map(r => r.mapping_set_id), [set]);
   const flow = await read(id);
   assert.equal(flow.contributions.length, 3);
   assert.equal(flow.deliveries.length, 3);

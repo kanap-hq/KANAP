@@ -22,6 +22,7 @@ import { interfaceBadRequest, lockInterfaceWriteScope } from '../interfaces/inte
 import { lockInterfaceInstances } from '../interfaces/interface-instance-write';
 import { runnerBlocker, runnerWouldLoseEndpoint, treatmentFields } from '../interfaces/interface-treatment';
 import { readEffectiveLegs, readInterfacePaths, type EffectiveLeg, type InterfacePath } from '../interfaces/interface-usage-read';
+import { instanceMessages, readMessageLinks } from '../interfaces/interface-messages';
 import { mappingScopeChange, readMappingRuleScopes, type MappingScopeChange } from '../interfaces/interface-mapping-scope';
 import { ENVIRONMENTS, assertInterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 import { bindingBreaks, deploymentOption, readRuleWorld, worldInterfaceCompanies, type RuleWorld, type SideBreak } from './binding-rule';
@@ -702,7 +703,10 @@ export class InterfaceInstanceCommandsService {
       if (collision) blockers.push(duplicatePath);
     }
     const moved = plan.instance !== null && plan.environment !== plan.instance.environment;
-    const rules = moved ? await readMappingRuleScopes(mg, tenantId, [interfaceId]) : [];
+    const messages = moved ? await readMessageLinks(mg, tenantId, [interfaceId]) : [];
+    const carried = instanceMessages(messages, plan.instance?.id ?? '', messages.map(l => l.output_leg_id)
+      .filter(id => !plan.occurrences?.after.excluded_leg_ids.includes(id)));
+    const rules = moved ? (await readMappingRuleScopes(mg, tenantId, [interfaceId])).filter(r => carried.has(r.mapping_set_id)) : [];
     const peers = moved ? [...state.instances.values()].filter((row) => row.id !== plan.instance!.id && row.environment === plan.environment) : [];
     const label = (name: string | null) => name?.trim().toLowerCase() ?? '';
     const twins = peers.filter((row) => label(row.name) === label(plan.name)).map((row) => row.id);

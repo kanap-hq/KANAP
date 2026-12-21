@@ -67,6 +67,13 @@ async function copies(runner: QueryRunner) {
     assert.equal(graph.steps.length,1);
     assert.equal(graph.declarations.length,1);
     assert.equal(graph.proofs.length,1);
+    const [set] = await manager.query('SELECT id FROM interface_mapping_sets WHERE tenant_id=$1 AND interface_id=$2 AND name=$3',
+      [tenantId,target,'Fields']);
+    assert.equal(graph.messageLinks.length, 2);
+    assert.ok(graph.messageLinks.every(l => l.mapping_set_id === set.id && l.interface_id === target));
+    assert.equal(graph.messageLinks.find(l => !l.interface_instance_id)?.output_leg_id,graph.proofs[0].output_leg_id);
+    assert.equal(graph.messageLinks.find(l => l.interface_instance_id === placed.interface_instance_id)?.output_leg_id,
+      placed.interface_leg_id);
     assert.equal(graph.proofs[0].output_leg_id,rows.find(b => b.id === choice.output_binding_id)!.interface_leg_id);
     const refs = await readFieldReferences(manager,tenantId,[target]);
     assert.equal(refs.length,3);

@@ -41,6 +41,19 @@ export const flowEdit = z.strictObject({
 });
 export type FlowEdit = z.infer<typeof flowEdit>;
 
+const messageRoute = z.strictObject({ output_leg_id: id, interface_instance_id: id.nullable() });
+export const messageEdit = z.strictObject({
+  operation: z.literal('edit_message'), interface_id: id,
+  change: z.discriminatedUnion('action', [
+    z.strictObject({ action: z.literal('create'), name: title.max(160), route: messageRoute.optional() }),
+    z.strictObject({ action: z.literal('rename'), name: title.max(160), message_id: id }),
+    z.strictObject({ action: z.literal('link'), message_id: id, route: messageRoute }),
+    z.strictObject({ action: z.literal('unlink'), message_id: id, route: messageRoute }),
+    z.strictObject({ action: z.literal('inherit'), route: messageRoute }),
+  ]),
+});
+export type MessageEdit = z.infer<typeof messageEdit>;
+
 const usageKey = z.union([id, z.string().regex(/^new:\d+$/)]);
 export const instanceEdit = z.strictObject({
   operation: z.literal('edit_instance'),

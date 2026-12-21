@@ -62,6 +62,7 @@ export const interfacesRecord = {
   explicitParentLabels: ['interface_instances', 'interface_connection_links'],
   exclusions: [
     { table: 'interface_binding_sources', reason: 'upstream choices are audited with the delivery binding' },
+    { table: 'interface_message_links', reason: 'message selections are audited on their mapping set' },
     { table: 'interface_mapping_fields', reason: 'positions and application place are audited on their mapping rule' },
     { table: 'interface_leg_contributions', reason: 'internal projection of the audited interface route, no independent public writer' },
     { table: 'interface_delivery_steps', reason: 'internal projection of the audited interface route, no independent public writer' },
@@ -258,6 +259,7 @@ const INTERFACE_CONNECTION_LINK_FIELDS: HistoryFields = {
 
 /** An instance of the interface in one attachment: its name, lifecycle and companies. The writer supplies the parent explicitly. */
 const INTERFACE_INSTANCE_FIELDS: HistoryFields = {
+  message_routes: hiddenChanged('output and instance selection', 'messageRoutesChanged'),
   environment: shown(),
   name: shown(),
   lifecycle: shown(),
@@ -277,6 +279,7 @@ const INTERFACE_MAPPING_SET_FIELDS: HistoryFields = {
   description: shown(),
   is_default: shown(),
   revision_number: hidden('revision counter'),
+  message_routes: hiddenChanged('output and instance selection', 'messageRoutesChanged'),
   interface_id: hidden('interface link', 'interface'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),

@@ -5,6 +5,7 @@ import 'reflect-metadata';
 import type { QueryRunner } from 'typeorm';
 import { assertThrowawayDatabase, assertThrowawayConnection } from '../../common/__tests__/throwaway-database';
 import { assert, inRolledBackTransaction, runSpecs, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
+import { InterfaceMessages1856710000000 } from '../1856710000000-interface-messages';
 import { InterfaceMappingFields1856670000000 } from '../1856670000000-interface-mapping-fields';
 import { reject, seed, setTenant } from './interface-instances.fixtures';
 
@@ -45,11 +46,36 @@ async function upgrade(runner: QueryRunner) {
   const [state] = await runner.query(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class
     WHERE oid = 'interface_mapping_fields'::regclass`);
   assert.ok(state.relrowsecurity && state.relforcerowsecurity);
+  const messages = new InterfaceMessages1856710000000();
+  await runner.query('DROP TABLE interface_message_links');
+  await assert.rejects(underSavepoint(runner, async () => {
+    await messages.up(runner);
+    throw new Error('forced rollback');
+  }), /forced rollback/);
+  assert.equal((await runner.query("SELECT to_regclass('interface_message_links') AS rel"))[0].rel, null);
+  await messages.up(runner);
+  assert.equal((await runner.query('SELECT app_current_tenant() AS tenant'))[0].tenant, null);
+  const links = () => runner.query(`SELECT output_leg_id FROM interface_message_links
+    WHERE tenant_id=$1 AND interface_id=$2`, [a.tenantId, a.via]);
   await setTenant(runner, b.tenantId);
+  assert.deepEqual(await links(), []);
+  const add = `INSERT INTO interface_message_links(tenant_id,interface_id,output_leg_id,output_type,mapping_set_id)
+    VALUES ($1,$2,$3,'load',$4)`;
+  await reject(runner, add, [a.tenantId, a.via, a.load, a.extract], '42501');
   assert.deepEqual(await refs(), []);
   await reject(runner, insert, [...args, 'place', a.transform, 'transform'], '42501');
   await setTenant(runner, a.tenantId);
   assert.deepEqual(await refs(), [{ side: 'source' }, { side: 'target' }]);
+  assert.deepEqual(await links(), [{ output_leg_id: a.load }]);
+  const [{ mapping_set_id }] = await runner.query('SELECT mapping_set_id FROM interface_mapping_rules WHERE tenant_id=$1 AND id=$2',
+    [a.tenantId, rule.id]);
+  await reject(runner, add, [a.tenantId, a.via, b.load, mapping_set_id]);
+  await reject(runner, add, [a.tenantId, a.via, a.extract, mapping_set_id]);
+  await reject(runner, add, [a.tenantId, a.via, a.load, mapping_set_id], '23505');
+  await runner.query('DELETE FROM interface_message_links WHERE tenant_id=$1 AND interface_id=$2', [a.tenantId, a.via]);
+  await messages.up(runner);
+  assert.deepEqual(await links(), [], 'a replay keeps an intentional unlink');
+  await assert.rejects(messages.down(), /backup/);
   assert.deepEqual((await runner.query('SELECT source_bindings FROM interface_mapping_rules WHERE tenant_id = $1 AND id = $2',
     [a.tenantId, rule.id]))[0].source_bindings, [field]);
   await runner.query('DELETE FROM interfaces WHERE tenant_id = $1 AND id = $2', [a.tenantId, a.via]);

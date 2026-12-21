@@ -1,0 +1,100 @@
+// @database-spec
+import 'dotenv/config';
+import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
+import type { QueryRunner } from 'typeorm';
+import { InterfaceMessages1856710000000 } from '../../migrations/1856710000000-interface-messages';
+import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
+import { messageEdit, type MessageEdit } from '../interface-editor-command';
+import { editMapping } from '../interface-mapping-change';
+import { editMessage } from '../interface-message-change';
+import { messageCatalog, messagesFor } from '../interface-messages';
+import { readDeliveryRoutes, scopedProofs } from '../interface-deliveries';
+import { readInstanceEditor } from '../interface-instance-editor';
+import { readFlow } from '../interface-flow-editor';
+import { editorFixture } from './interface-editor.fixtures';
+import { services } from './interface-instance.fixtures';
+
+async function exercise(runner: QueryRunner) {
+  const { manager } = runner;
+  const { actor, interface_id, mapping_set_id, accounts, badge, direct, course } = await editorFixture(runner);
+  const { settings, mappings } = services(manager);
+  const read = () => readFlow(manager, actor, interface_id);
+  const diagram = () => readInstanceEditor(manager, actor, interface_id, settings, true);
+  const first = await diagram();
+  const instance = first.instances[0].id;
+  const route = { output_leg_id: badge, interface_instance_id: null };
+  const local = { ...route, interface_instance_id: instance };
+  const run = (change: MessageEdit['change'], hash?: string, who: Parameters<typeof editMessage>[1] = actor) =>
+    editMessage(manager, who, mappings, messageEdit.parse({ operation: 'edit_message', interface_id, change }), hash);
+  const apply = async (change: MessageEdit['change']) => run(change, (await run(change)).fingerprint!);
+  const create = { action: 'create' as const, name: 'Cancel order', route };
+  const before = await read();
+  const preview = await run(create);
+  assert.deepEqual(await read(), before);
+  await assert.rejects(run(create, preview.fingerprint, { ...actor, permissions: { applications: 'reader' } }), { status: 403 });
+  await assert.rejects(run(create, preview.fingerprint, { ...actor, covers: () => false }), { status: 403 });
+  await assert.rejects(run({ ...create, route: { ...route, output_leg_id: accounts } }), { status: 400 });
+  await assert.rejects(run({ ...create, route: { ...route, interface_instance_id: randomUUID() } }), { status: 400 });
+  await assert.rejects(run({ action: 'link', route, message_id: randomUUID() }), { status: 400 });
+  const created = await apply(create);
+  assert.ok('message_id' in created && created.message_id);
+  const message_id = created.message_id;
+  const after = await read();
+  assert.equal(after.messages.items.find(m => m.id === message_id)?.rule_count, 0);
+  assert.ok(!('rules' in after));
+  assert.deepEqual(after.messages.items.filter(m => m.id !== message_id), before.messages.items);
+  assert.deepEqual((await mappings.listGroups(message_id, { manager })).items.map(g => g.title), ['Head','Item']);
+  await assert.rejects(run({ ...create, name: 'Different' }, preview.fingerprint), { status: 409 });
+  const ids = async (output: string, parent: string | null = null) =>
+    messagesFor((await diagram()).messages.links, output, parent).sort();
+  assert.deepEqual(await ids(badge, instance), [mapping_set_id, message_id].sort());
+  await apply({ action: 'unlink', message_id, route: local });
+  await apply({ action: 'unlink', message_id: mapping_set_id, route: local });
+  assert.deepEqual(await ids(badge, instance), []);
+  assert.deepEqual(await ids(badge), [mapping_set_id, message_id].sort());
+  const evidence = async () => {
+    const { proofs } = await readDeliveryRoutes(manager, actor.tenantId, [interface_id]);
+    const current = first.instances[0];
+    return scopedProofs(proofs, interface_id, current.environment, current.usages, instance)
+      .filter(p => p.output_leg_id === badge);
+  };
+  assert.deepEqual(await evidence(), [], 'the local opt-out also suspends evidence for this destination');
+  await apply({ action: 'link', message_id, route: { ...route, output_leg_id: direct } });
+  assert.deepEqual(await ids(direct), [message_id]);
+  const draft = { operation: 'edit_mapping' as const, interface_id, mapping_set_id: message_id, rule_id: null,
+    revision: (await mappings.getSet(message_id, { manager })).revision_number,
+    value: { title: 'Reason', group_id: null, operation_kind: 'direct', order_index: 1, lifecycle: 'active' as const,
+      environment_scope: null, applies_to_leg_id: null, rule_key: null, source_bindings: [{ path: 'input.reason' }],
+      target_bindings: [{ path: 'output.reason' }], condition_text: null, business_rule_text: null, middleware_rule_text: null,
+      remarks: null, example_input: null, example_output: null, implementation_status: null, test_status: null } };
+  await assert.rejects(editMapping(manager, actor, { ...draft, value: { ...draft.value, applies_to_leg_id: badge } }), { status: 400 });
+  await assert.rejects(editMapping(manager, actor, { ...draft, field_legs: { source: [accounts], target: [course], place: null } }), { status: 400 });
+  await editMapping(manager, actor, draft, (await editMapping(manager, actor, draft)).fingerprint);
+  const rules = (await mappings.listRules(message_id, undefined, { manager })).items;
+  assert.equal(rules.length, 1);
+  const clear = { ...draft, rule_id: rules[0].id, value: null,
+    revision: (await mappings.getSet(message_id, { manager })).revision_number };
+  const attached = (await read()).messages.links;
+  await editMapping(manager, actor, clear, (await editMapping(manager, actor, clear)).fingerprint);
+  const cleared = (await read()).messages;
+  assert.deepEqual(cleared.links, attached, 'deleting the last rule leaves the message on both routes');
+  assert.equal(cleared.items.find(m => m.id === message_id)?.rule_count, 0);
+  assert.deepEqual(await ids(direct), [message_id]);
+  assert.deepEqual(await ids(badge, instance), []);
+  await apply({ action: 'inherit', route: local });
+  assert.deepEqual(await ids(badge, instance), await ids(badge));
+  assert.equal((await evidence()).length, 2, 'inheritance restores the two assigned sources');
+  await apply({ action: 'unlink', message_id: mapping_set_id, route });
+  await new InterfaceMessages1856710000000().up(runner);
+  assert.deepEqual(await ids(badge), [message_id]);
+  assert.deepEqual(await ids(course), [mapping_set_id]);
+  assert.equal((await read()).messages.items.find(m => m.id === mapping_set_id)?.rule_count, before.messages.items[0].rule_count);
+  await apply({ action: 'rename', message_id, name: 'Cancellation' });
+  assert.equal((await messageCatalog(manager, actor.tenantId, interface_id)).items.find(m => m.id === message_id)?.name, 'Cancellation');
+  assert.deepEqual((await diagram()).instances.map(p => p.usages), first.instances.map(p => p.usages));
+  await assert.rejects(mappings.deleteSet(message_id, actor.userId, { manager }), { status: 409 });
+}
+void runSpecs('Interface messages', [
+  ['links outlive rules, local lists can be empty, routes and rights are checked', () => inRolledBackTransaction(exercise)],
+]);

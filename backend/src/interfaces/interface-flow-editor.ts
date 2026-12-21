@@ -11,10 +11,11 @@ import { stable } from '../interface-bindings/interface-instance-commands.servic
 import { treatmentAccess, treatmentScope } from '../interface-bindings/interface-treatment-reuse';
 import type { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { assertRestrictionFollowsApplications, lockInterfaceWriteScope } from './interface-companies';
-import { describeDeliveries, groupBy, readDeliveryRoutes } from './interface-deliveries';
+import { describeDeliveries, groupBy, inFlow, readDeliveryRoutes } from './interface-deliveries';
 import type { FlowEdit, SettingsEdit } from './interface-editor-command';
 import { lockInterfaceInstances } from './interface-instance-write';
 import { fieldLegs, insertFieldReferences, readFieldReferences } from './interface-mapping-fields';
+import { messageCatalog } from './interface-messages';
 import { readDeclaredMiddleware } from './interface-middleware';
 import { interfaceLegRoles, readEffectiveLegs } from './interface-usage-read';
 import type { InterfaceUsageReader } from './services/interfaces-base.service';
@@ -47,15 +48,7 @@ export async function readFlow(mg: EntityManager, actor: InterfaceUsageReader, i
     return { ...l, source_application_id: source, target_application_id: target,
       source_name: names.get(source), target_name: names.get(target), reused: reused.has(l.id) };
   });
-  // One link per active rule, including direct routes, constants and multiple target fields.
-  const rules = await mg.query<Array<{ id: string; title: string; output_leg_id: string; mapping_set_id: string }>>(`
-    SELECT r.id, r.title, f.leg_id AS output_leg_id, r.mapping_set_id
-      FROM interface_mapping_rules r JOIN interface_mapping_fields f
-        ON f.tenant_id = r.tenant_id AND f.interface_id = r.interface_id AND f.rule_id = r.id
-     WHERE r.tenant_id = $1 AND r.interface_id = $2 AND r.lifecycle = 'active'
-       AND f.side = 'target' AND f.position = 0
-     ORDER BY r.order_index, r.id`, [tenant, id]);
-  return { ...graph, middleware, legs, rules };
+  return { ...graph, middleware, legs, messages: await messageCatalog(mg, tenant, id, routes.messageLinks) };
 }
 
 // Common settings can change without rewriting a route, its contributions or its bindings.
@@ -119,7 +112,7 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
   const outputs = edit.output_ids;
   if (outputs && (type !== 'extract' || new Set(outputs).size !== outputs.length
     || outputs.some(o => legs.get(o)?.leg_type !== 'load')
-    || scope.proofs.some(p => p.input_leg_id === key && !outputs.includes(p.output_leg_id))
+    || scope.proofs.some(p => inFlow(p) && p.input_leg_id === key && !outputs.includes(p.output_leg_id))
     || graph.legs.some(l => l.leg_type === 'load' && l.shared_leg_id && currentOutputs.has(l.id) !== outputs.includes(l.id)))) {
     throw invalid();
   }
@@ -166,7 +159,7 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
   const fields = await readFieldReferences(mg, tenant, [id]);
   const grouped = groupBy(fields, f => f.rule_id);
   const affected = new Set(fields.filter(f => f.leg_id === key && f.side === 'target').map(f => f.rule_id));
-  const proofIds = new Set(scope.proofs.filter(p => p.output_leg_id === key).map(p => p.input_leg_id));
+  const proofIds = new Set(scope.proofs.filter(p => inFlow(p) && p.output_leg_id === key).map(p => p.input_leg_id));
   if (type === 'load' && [...proofIds].some(i => !inputs.includes(i))) throw invalid();
   const addInput = changedRoute && type === 'load' && !inputs.length;
   if (changedRoute) {

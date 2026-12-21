@@ -5,9 +5,9 @@ import { writeAuditLogs, type AuditEntry } from '../audit/audit.service';
 import { stable } from '../interface-bindings/interface-instance-commands.service';
 import { treatmentAccess, treatmentScope } from '../interface-bindings/interface-treatment-reuse';
 import { lockInterfaceWriteScope } from './interface-companies';
-import { describeDeliveries, groupBy, scopedProofs, type Proof } from './interface-deliveries';
+import { describeDeliveries, groupBy, scopedProofs, inFlow, selectProof, type Proof } from './interface-deliveries';
 import { lockInterfaceInstances } from './interface-instance-write';
-import { assignFields, fieldLegs, insertFieldReferences, invalidReference, readFieldReferences,
+import { assignFields, bindingPath, fieldLegs, insertFieldReferences, invalidReference, readFieldReferences,
   type FieldLegs, type FieldReference } from './interface-mapping-fields';
 import type { MappingEdit } from './interface-editor-command';
 import { InterfaceMappingRule } from './interface-mapping-rule.entity';
@@ -84,6 +84,17 @@ async function plan(mg: EntityManager, actor: InterfaceImpactAccess, command: Ma
       || (after.environment_scope !== null && (!Array.isArray(after.environment_scope) || !after.environment_scope.length
         || after.environment_scope.some(env => !ENVIRONMENTS.some(e => e === env))))
       || (after.applies_to_leg_id !== null && !legs.has(after.applies_to_leg_id))) throw invalidReference();
+    if (edit?.value) {
+      // A route belongs to the message. Keep legacy provenance on edits, but never
+      // choose a middleware or restrict the rule to a new leg from this editor.
+      if ((after.applies_to_leg_id && after.applies_to_leg_id !== byId.get(rule.id)?.applies_to_leg_id)
+        || (d.field_legs.place && d.field_legs.place !== before.field_legs.place)) throw invalidReference();
+      if (!edit.field_legs) {
+        if (byRule.has(rule.id) || !after.target_bindings.length ||
+          ![...after.source_bindings, ...after.target_bindings].every(bindingPath)) throw invalidReference();
+        return { before, after, rows: [] };
+      }
+    }
     const rows = assignFields(after, d.field_legs, legs);
     if (d.field_legs.target.length > 1 && new Set(d.field_legs.source).size > 1 && !d.same_inputs) {
       throw new BadRequestException('Split targets that use different sources into separate rules.');
@@ -104,8 +115,13 @@ async function plan(mg: EntityManager, actor: InterfaceImpactAccess, command: Ma
   const [intf] = await mg.query('SELECT integration_route_type AS route FROM interfaces WHERE tenant_id = $1 AND id = $2', [tenant, id]);
   const { contributions } = describeDeliveries(intf, local, scope.declarations, scope.steps, []);
   const declared = new Set(contributions.flatMap(p => p.input_leg_id ? [pairKey({ ...p, input_leg_id: p.input_leg_id })] : []));
+  if (edit?.value && edit.field_legs) {
+    const target = edit.field_legs.target[0];
+    if (target !== updates[0].before.field_legs.target[0]
+      && !scope.messageLinks.some(l => l.mapping_set_id === edit.mapping_set_id && l.output_leg_id === target)) throw invalidReference();
+  }
   const next = [...scope.proofs.filter(p => !changed.has(p.rule_id)),
-    ...updates.flatMap(u => u.after ? proofsFor(u.after, u.rows) : [])];
+    ...updates.flatMap(u => u.after ? proofsFor(u.after, u.rows).map(p => selectProof(p, u.before.mapping_set_id, scope.messageLinks)) : [])];
   function difference(previous: Proof[], current: Proof[]) {
     const held = new Set(previous.map(pairKey));
     return current.filter(pair => {
@@ -117,7 +133,7 @@ async function plan(mg: EntityManager, actor: InterfaceImpactAccess, command: Ma
   }
   const effects = [null, ...instances].map(instance => {
     const applicable = (pairs: Proof[]) => instance ? scopedProofs(pairs, id, instance.environment,
-      instance.legs.map(interface_leg_id => ({ interface_leg_id }))) : pairs;
+      instance.legs.map(interface_leg_id => ({ interface_leg_id })), instance.id) : pairs.filter(inFlow);
     const was = applicable(scope.proofs), now = applicable(next);
     const added = difference(was, now), review = difference(now, was);
     return { instance_id: instance?.id ?? null, added, review };
@@ -180,9 +196,8 @@ export async function applyMappingChange(mg: EntityManager, actor: InterfaceImpa
  * planning only. PostgreSQL generates the real identity after confirmation. */
 export function editMapping(mg: EntityManager, actor: InterfaceImpactAccess, edit: MappingEdit, fingerprint?: string) {
   const rule_id = edit.rule_id ?? 'new';
-  if (edit.value && !edit.field_legs) throw invalidReference();
   const decision: MappingDecision = edit.value
-    ? { rule_id, field_legs: edit.field_legs!, same_inputs: edit.same_inputs }
+    ? { rule_id, field_legs: edit.field_legs ?? { source: [], target: [], place: null }, same_inputs: edit.same_inputs }
     : { rule_id, remove: true };
   const change = { interface_id: edit.interface_id, decisions: [decision], edit };
   return fingerprint === undefined ? previewMappingChange(mg, actor, change) : applyMappingChange(mg, actor, change, fingerprint);

@@ -243,7 +243,8 @@ async function plan(runner: QueryRunner) {
   }
   // Instances, their usages, the deployments and legs these name, and the companies of the instances left, read one table
   // at a time (the rule world, including declarations and steps, plus explicit occurrence choices and local exclusions).
-  assert.deepEqual(counts, [18, 18], 'queries for 1 and 200 instances');
+  // One extra batched read of all message selections, including local overrides.
+  assert.deepEqual(counts, [19, 19], 'queries for 1 and 200 instances');
 }
 
 void runSpecs('interface-instance-selection', [
@@ -252,5 +253,5 @@ void runSpecs('interface-instance-selection', [
   ['§ 2.1 companies, deployments and roles on one instance', () => inRolledBackTransaction(twoSites)],
   ['§ 2.5 a relay finds its only instance', () => inRolledBackTransaction(parallelRelays)],
   ['two tenants', () => inRolledBackTransaction(tenantIsolation)],
-  ['one query for 1 and 200 instances', () => inRolledBackTransaction(plan)],
+  ['same query count for 1 and 200 instances', () => inRolledBackTransaction(plan)],
 ]);

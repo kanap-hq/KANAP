@@ -18,7 +18,7 @@ export async function planOccurrences(
   const held = (await readBindingSources(mg, tenantId, ids)).filter((row) => row.interface_instance_id === instanceId)
     .map(({ interface_id, interface_instance_id, ...row }) => row);
   const routes = (input: Input) => describeDeliveries(input.intf, input.legs, declarations, steps, input.bindings, held,
-    scopedProofs(proofs, input.intf.id, input.environment, input.bindings)).deliveries;
+    scopedProofs(proofs, input.intf.id, input.environment, input.bindings, instanceId)).deliveries;
   const previousScope = (await readExclusions(mg, tenantId, ids)).find(x => x.instance_id === instanceId)?.leg_ids ?? [];
   const excluded = new Set(previousScope);
   const scope = options.scope ?? [];

@@ -103,7 +103,7 @@ async function transfer() {
     assert.deepEqual(await snapshot(target, tenantId), before);
     const metadata = join(dir, 'export-metadata.json');
     const manifest = readFileSync(metadata, 'utf8');
-    for (const name of ['interface_instance_exclusions', 'audit_log']) {
+    for (const name of ['interface_instance_exclusions', 'interface_message_links', 'audit_log']) {
       const truncated = manifest.replace(new RegExp('"' + name + '": *[0-9]+, *'), '');
       assert.notEqual(truncated, manifest);
       writeFileSync(metadata, truncated);

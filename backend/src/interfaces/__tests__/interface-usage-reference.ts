@@ -70,8 +70,9 @@ export async function reference(runner: QueryRunner, tag: string) {
       transform: options.exitHub && bind(local.transform, hub, options.exitHub),
       load: bind(local.load, options.exitHub ?? hub, target, options.load, local.sharedLoad) };
   };
-  const mapping = (interface_id: string, environment_scope?: string[], applies_to_leg_id?: string) => {
+  const mapping = (interface_id: string, output_leg_id: string, environment_scope?: string[], applies_to_leg_id?: string) => {
     const mapping_set_id = add('interface_mapping_sets', { interface_id, name: 'Fields' });
+    add('interface_message_links', { interface_id, output_leg_id, output_type: 'load', mapping_set_id });
     return add('interface_mapping_rules', { interface_id, mapping_set_id, title: 'Identifier', environment_scope, applies_to_leg_id });
   };
   return { tenantId, add, flush, app, deploy, definition, config, intf, leg, route, path, mapping };
@@ -95,7 +96,7 @@ export async function seedTwoSites(runner: QueryRunner) {
   const pharmacyLoad = config(load, central, group);
   const labRoute = route(12, 'Lab movements', records, lab, hub, extract);
   const pharmacyRoute = route(13, 'Pharmacy movements', records, pharmacy, hub, extract, load);
-  const labRule = mapping(labRoute.id);
+  const labRule = mapping(labRoute.id, labRoute.load);
   const northSite = { extract: northExtract, company: north, name: 'North' };
   const labNorth = path(labRoute, 'prod', northSource, central, northLab, northSite);
   const pharmacyNorth = path(pharmacyRoute, 'prod', northSource, central, group, { ...northSite, load: pharmacyLoad });
@@ -155,7 +156,7 @@ export async function seedMixedEnvironments(runner: QueryRunner) {
   const labProd = path(labRoute, 'prod', sourceProd, hubProd, deploy(lab), { extract: common });
   const labQa = path(labRoute, 'qa', sourceProd, hubProd, deploy(lab, 'qa'), { extract: common });
   const pharmacyQa = path(pharmacyRoute, 'qa', sourceQa, hubProd, deploy(pharmacy, 'qa'));
-  const qaRule = mapping(labRoute.id, ['qa'], labRoute.extract);
+  const qaRule = mapping(labRoute.id, labRoute.load, ['qa'], labRoute.extract);
   const erp = app('ERP'), warehouse = app('Warehouse');
   const direct = intf(33, 'Inventory', erp, warehouse, 'direct');
   const dev = add('interface_instances', { interface_id: direct, environment: 'dev', lifecycle: 'active' });

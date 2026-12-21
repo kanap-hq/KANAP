@@ -576,6 +576,9 @@ async function reclassification() {
     const [connection] = await runner.query(`INSERT INTO connections (tenant_id, name, topology, risk_mode) VALUES ($1, 'Cable', 'server_to_server', 'derived') RETURNING id`, [tenantId]);
     await runner.query('INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id) VALUES ($1, $2, $3)', [tenantId, path!.usages[0].id, connection.id]);
     const [set] = await runner.query(`INSERT INTO interface_mapping_sets (tenant_id, interface_id, name, is_default) VALUES ($1, $2, 'Default', true) RETURNING id`, [tenantId, f.intf]);
+    await runner.query(`INSERT INTO interface_message_links(tenant_id,interface_id,output_leg_id,output_type,mapping_set_id)
+      SELECT tenant_id,interface_id,id,leg_type,$3 FROM interface_legs WHERE tenant_id=$1 AND interface_id=$2 AND leg_type='load'`,
+      [tenantId, f.intf, set.id]);
     for (const [title, scope, leg] of [['All', null, null], ['QA', ['qa'], null], ['Test', ['test'], null], ['QA and Test', ['qa', 'test'], null],
       ['QA extraction', ['qa'], extract], ['Test transformation', ['test'], transform], ['Test loading', ['test'], load]] as const) {
       await runner.query(`INSERT INTO interface_mapping_rules (tenant_id, interface_id, mapping_set_id, title, environment_scope, applies_to_leg_id)
@@ -685,6 +688,9 @@ async function reclassificationRuleChanged() {
     const route = await seedRoute(runner, tenantId);
     const path = await commands.apply({ operation: 'create_instance', interface_id: route.id, environment: 'qa', bindings: [route.qaExtract] }, actor, opts);
     const [set] = await runner.query(`INSERT INTO interface_mapping_sets (tenant_id, interface_id, name, is_default) VALUES ($1, $2, 'Default', true) RETURNING id`, [tenantId, route.id]);
+    await runner.query(`INSERT INTO interface_message_links(tenant_id,interface_id,output_leg_id,output_type,mapping_set_id)
+      SELECT tenant_id,interface_id,id,leg_type,$3 FROM interface_legs WHERE tenant_id=$1 AND interface_id=$2 AND leg_type='load'`,
+      [tenantId, route.id, set.id]);
     const [rule] = await runner.query(`INSERT INTO interface_mapping_rules (tenant_id, interface_id, mapping_set_id, title, environment_scope)
       VALUES ($1, $2, $3, 'QA', '{qa}') RETURNING id`, [tenantId, route.id, set.id]);
     const command = reclassify(path!.id, 'test');

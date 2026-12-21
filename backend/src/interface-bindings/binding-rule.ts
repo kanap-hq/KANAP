@@ -182,7 +182,7 @@ export async function readRuleWorld(mg: EntityManager, tenantId: string, interfa
     };
     const { ends, simple } = resolve(proofs);
     if (proofs.length) for (const parent of pathsOf.get(id) ?? []) {
-      const pairs = scopedProofs(proofs, id, parent.environment, cells.get(parent.id) ?? []);
+      const pairs = scopedProofs(proofs, id, parent.environment, cells.get(parent.id) ?? [], parent.id);
       instanceEnds.set(parent.id, resolve(pairs).ends);
     }
     businessEnds.set(id, ends);

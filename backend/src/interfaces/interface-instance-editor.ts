@@ -5,6 +5,7 @@ import { UUID_RE } from '../common/relations/relation-target';
 import { deploymentOption, readRuleWorld, servesInterface, worldInterfaceCompanies } from '../interface-bindings/binding-rule';
 import { canUseTreatments, readTreatments, treatmentAccess } from '../interface-bindings/interface-treatment-reuse';
 import type { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
+import { messageCatalog } from './interface-messages';
 import { readInterfaceExchanges } from './interface-exchange-read';
 import type { InterfaceImpactAccess } from './interface-usage-impact';
 
@@ -79,6 +80,7 @@ export async function readInstanceEditor(mg: EntityManager, actor: InterfaceImpa
     })),
   }));
   return {
+    messages: await messageCatalog(mg, tenant, id),
     id: graph.id, instances, legs, deliveries: graph.deliveries, treatments, deployments,
     source_application_name: names.get(graph.source_application_id ?? ''), target_application_name: names.get(graph.target_application_id ?? ''),
     middleware: graph.middleware_application_ids.map(key => ({ id: key, name: names.get(key) })),

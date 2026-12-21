@@ -66,6 +66,15 @@ const impactQuery: Record<Exclude<InterfaceUsageSubject['kind'], 'definition'>, 
             AND (e.interface_leg_id IN (r.applies_to_leg_id, b.interface_leg_id) OR EXISTS (
               SELECT 1 FROM interface_mapping_fields ref WHERE ref.tenant_id = r.tenant_id AND ref.interface_id = r.interface_id
                AND ref.rule_id = r.id AND ref.leg_id = e.interface_leg_id)))
+       AND EXISTS (
+         SELECT 1 FROM interface_message_links m
+          WHERE m.tenant_id = r.tenant_id AND m.interface_id = r.interface_id AND m.mapping_set_id = r.mapping_set_id
+            AND (m.interface_instance_id = b.interface_instance_id OR (m.interface_instance_id IS NULL AND NOT EXISTS (
+              SELECT 1 FROM interface_message_links o WHERE o.tenant_id = m.tenant_id AND o.interface_id = m.interface_id
+                AND o.output_leg_id = m.output_leg_id AND o.interface_instance_id = b.interface_instance_id)))
+            AND NOT EXISTS (SELECT 1 FROM interface_instance_exclusions e WHERE e.tenant_id = m.tenant_id
+              AND e.interface_id = m.interface_id AND e.interface_instance_id = b.interface_instance_id
+              AND e.interface_leg_id = m.output_leg_id))
        AND (r.environment_scope IS NULL OR b.environment = ANY(r.environment_scope))
        AND (r.applies_to_leg_id IS NULL OR EXISTS (SELECT 1 FROM interface_bindings scope
              WHERE scope.tenant_id = r.tenant_id AND scope.interface_instance_id = b.interface_instance_id

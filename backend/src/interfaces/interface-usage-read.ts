@@ -351,7 +351,7 @@ export async function readInterfaceUsage(mg: EntityManager, tenantId: string, in
     const header = routes.get(first.interface_id);
     const route = header && describeDeliveries(header, definitions.get(header.id) ?? [],
       pairs.get(header.id) ?? [], via.get(header.id) ?? [], all.get(header.id) ?? [], selected.get(header.id),
-      scopedProofs(evidence.get(header.id) ?? [], header.id, first.environment, usages));
+      scopedProofs(evidence.get(header.id) ?? [], header.id, first.environment, usages, id));
     const choices = byInstance.get(id) ?? [];
     const excluded = scope?.excluded_leg_ids ?? [];
     const deliveries = instanceRoutes(route?.deliveries ?? [], excluded);
