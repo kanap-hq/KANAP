@@ -4,7 +4,8 @@ import type { EntityManager } from 'typeorm';
 export function middlewareJoins(alias: string): string[] {
   return [
     `LEFT JOIN interface_middleware_applications im ON im.tenant_id = ${alias}.tenant_id
-      AND im.interface_id = ${alias}.id AND ${alias}.integration_route_type = 'via_middleware'`,
+      AND im.interface_id = ${alias}.id AND (${alias}.integration_route_type = 'via_middleware'
+      OR EXISTS (SELECT 1 FROM interface_legs l WHERE l.tenant_id = ${alias}.tenant_id AND l.interface_id = ${alias}.id AND l.leg_type = 'load' AND l.target_application_id IS NOT NULL))`,
     'LEFT JOIN applications ma ON ma.tenant_id = im.tenant_id AND ma.id = im.application_id',
   ];
 }
@@ -17,7 +18,8 @@ export async function readMiddleware(manager: EntityManager, tenantId: string, i
   if (!ids.length) return result;
   // One table at a time by ids: joined, a planner with stale statistics reads the workspace's links for each interface.
   const routed: string[] = (await manager.query(
-    "SELECT i.id FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[]) AND i.integration_route_type = 'via_middleware'",
+    `SELECT i.id FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[]) AND (i.integration_route_type = 'via_middleware'
+       OR EXISTS (SELECT 1 FROM interface_legs l WHERE l.tenant_id = i.tenant_id AND l.interface_id = i.id AND l.leg_type = 'load' AND l.target_application_id IS NOT NULL))`,
     [tenantId, ids])).map((row: { id: string }) => row.id);
   const links: Array<{ interface_id: string; application_id: string }> = routed.length ? await manager.query(
     'SELECT im.interface_id, im.application_id FROM interface_middleware_applications im WHERE im.tenant_id = $1 AND im.interface_id = ANY($2::uuid[])',

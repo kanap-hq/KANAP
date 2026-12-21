@@ -54,14 +54,14 @@ export class InterfaceBindingsController {
   @Patch('interface-bindings/:bindingId')
   update(@Param('bindingId') bindingId: string, @Body() body: any, @Req() req: any) {
     const tenantId: string | undefined = req?.tenant?.id;
-    return this.svc.update(bindingId, body, tenantId ?? '', req.user?.sub ?? null, { manager: req?.queryRunner?.manager });
+    return this.svc.update(bindingId, body, tenantId ?? '', req.user?.sub ?? null, { manager: req?.queryRunner?.manager, usageReader: requestReader(req) });
   }
 
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')
   @Delete('interface-bindings/:bindingId')
   delete(@Param('bindingId') bindingId: string, @Req() req: any) {
-    return this.svc.delete(bindingId, req.user?.sub ?? null, { manager: req?.queryRunner?.manager });
+    return this.svc.delete(bindingId, req.user?.sub ?? null, { manager: req?.queryRunner?.manager, usageReader: requestReader(req) });
   }
 
   @UseGuards(PermissionGuard)
@@ -87,7 +87,7 @@ export class InterfaceBindingsController {
       body,
       tenantId ?? '',
       req.user?.sub ?? null,
-      { manager: req?.queryRunner?.manager },
+      { manager: req?.queryRunner?.manager, usageReader: requestReader(req) },
     );
   }
 
@@ -100,7 +100,7 @@ export class InterfaceBindingsController {
     @Req() req: any,
   ) {
     return this.svc.deleteConnectionLink(bindingId, linkId, req.user?.sub ?? null, {
-      manager: req?.queryRunner?.manager,
+      manager: req?.queryRunner?.manager, usageReader: requestReader(req),
     });
   }
 }

@@ -93,7 +93,7 @@ async function seedIntf(runner: QueryRunner, tenantId: string, apps: string[], n
 
 async function seedApps(runner: QueryRunner, tenantId: string, names: string[]) {
   const appIds = [];
-  for (const name of names) appIds.push(await one(runner, 'INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [tenantId, name]));
+  for (const name of names) appIds.push(await one(runner, 'INSERT INTO applications (tenant_id, name, etl_enabled) VALUES ($1, $2, $3) RETURNING id', [tenantId, name, name === names[1]]));
   const deployments: Record<string, string> = {};
   for (const [i, app] of appIds.entries()) {
     for (const environment of ['prod', 'qa']) {
@@ -360,7 +360,7 @@ async function testAmbiguityAndBlockers(harness: Harness) {
  */
 async function testPromoteMiddleware(harness: Harness) {
   await withSeed(harness, async (runner, seed) => {
-    const hub2 = await one(runner, 'INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [seed.tenantId, `Hub2 ${tag()}`]);
+    const hub2 = await one(runner, 'INSERT INTO applications (tenant_id, name, etl_enabled) VALUES ($1, $2, true) RETURNING id', [seed.tenantId, `Hub2 ${tag()}`]);
     const [{ name: hub2Name }] = await runner.query('SELECT name FROM applications WHERE tenant_id = $1 AND id = $2', [seed.tenantId, hub2]);
     seed.deployments['hub2:prod'] = await one(runner, `INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id`, [seed.tenantId, hub2]);
     for (const intf of [seed.a, seed.b]) {
@@ -423,7 +423,7 @@ async function testDriftBetweenCardAndApproval(harness: Harness) {
       await runner.query(`INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id, trigger_type, integration_pattern, data_format)
         VALUES ($1, 'Spare', 'extract', $2, $3, 'schedule', 'batch', 'json')`, [seed.tenantId, seed.appIds[0], seed.appIds[1]]);
       await seedInstance(runner, seed, seed.b, 'prod', 'Main', [extract]);
-      const ctx = context(seed, runner);
+      const ctx = context(seed, runner, seed.users.full);
       const preview = await card(harness, ctx, input(seed));
       await drift(runner, seed, context(seed, runner, seed.users.full), world);
       const before = await state(runner, seed);
@@ -508,11 +508,9 @@ async function testCardHistory(harness: Harness) {
     for (const shown of batch) assertHidden(shown);
     for (const shown of await harness.previews.rejectPreviews(ctx, [first.preview_id, second.preview_id])) assertHidden(shown);
 
-    // Deduplication of previously approved requests compares the change, without the card's original labels.
+    // Rebuilding a previous approval cannot reveal a connection count after revocation.
     await runner.query("UPDATE ai_mutation_previews SET status = 'executed' WHERE tenant_id = $1 AND id = $2", [seed.tenantId, first.preview_id]);
-    const existing = await harness.previews.createPreview(ctx, TOOL, input);
-    assert.equal(existing.preview_id, first.preview_id);
-    assertHidden(existing);
+    await rejects(() => harness.previews.createPreview(ctx, TOOL, input), 'You do not have the rights for this action.');
   });
 }
 
@@ -550,21 +548,11 @@ async function testRights(harness: Harness) {
     await runner.query('INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id) VALUES ($1, $2, $3)', [seed.tenantId, bindings.extract, secret]);
     const input = { action: 'attach_binding', interface: seed.b.ref, leg: 'extract', environment: 'prod', source: { application: seed.apps.erp }, target: { application: seed.apps.hub } };
     const member = context(seed, runner);
-    const hidden = await card(harness, member, input);
-    assert.match(textOf(hidden), /\n\nNetwork links of the binding removed \(all its own\): 1\n\nOf these, connections the binding loses: 1\n\nNetwork links of the configuration that now serve it: 1\n\n/);
-    for (const text of [textOf(hidden), JSON.stringify((await storedPreview(runner, hidden.preview_id)).current_values)]) {
-      assert.ok(!/Secret MQ|CON-9|Shared bus|CON-1/.test(text), text);
-    }
-    // The detach cards count the links copied, without naming a connection.
+    await rejects(() => card(harness, member, input), 'You do not have the rights for this action.');
     const detachBinding = { action: 'detach_binding', interface: seed.a.ref, leg: 'extract', environment: 'prod' };
     const detachLeg = { action: 'detach_leg', interface: seed.a.ref, leg: 'extract' };
-    const counted = [await card(harness, member, detachBinding), await card(harness, member, detachLeg)];
-    assert.match(textOf(counted[0]), /\n\nNetwork links of the configuration copied to the binding as its own, notes included: 1\n\n/);
-    assert.match(textOf(counted[1]), / \(Status: Active; 1 network link copied\)\n\nNetwork links copied to these bindings as their own, notes included: 1\n\n/);
-    for (const preview of counted) {
-      for (const text of [textOf(preview), JSON.stringify((await storedPreview(runner, preview.preview_id)).current_values)]) {
-        assert.ok(!/Secret MQ|CON-9|Shared bus|CON-1/.test(text), text);
-      }
+    for (const command of [detachBinding, detachLeg]) {
+      await rejects(() => card(harness, member, command), 'You do not have the rights for this action.');
     }
     // The Infrastructure right lost between a card that names connections and its approval.
     const full = context(seed, runner, seed.users.full);
@@ -584,9 +572,7 @@ async function testRights(harness: Harness) {
     const hiddenCards = await history();
     assert.equal(hiddenCards.length, 3);
     for (const shown of hiddenCards) assertHidden(shown);
-    const limited = await card(harness, context(seed, runner, seed.users.full), input);
-    assert.doesNotMatch(textOf(limited), /Secret MQ|Shared bus/);
-    assert.doesNotMatch(JSON.stringify((await storedPreview(runner, limited.preview_id)).current_values), /Secret MQ|Shared bus/);
+    await rejects(() => card(harness, context(seed, runner, seed.users.full), input), 'You do not have the rights for this action.');
     const before = await state(runner, seed);
     for (const preview of [named, namedDetach, namedLeg]) {
       const failed = await harness.previews.executePreview(full, preview.preview_id) as any;
@@ -798,6 +784,8 @@ async function testPromoteBinding(harness: Harness) {
       VALUES ($1,$2,$3,'Quiet night') RETURNING id`, [tenantId, north.bindings.extract, secret]);
     await runner.query("UPDATE interface_bindings SET source_endpoint = 'sftp://in' WHERE tenant_id = $1 AND id = $2", [tenantId, north.bindings.extract]);
     const before = await state(runner, seed);
+    await rejects(() => card(harness, ctx, promote), 'You do not have the rights for this action.');
+    await runner.query("INSERT INTO role_permissions (tenant_id, role_id, resource, level) VALUES ($1,$2,'infrastructure','reader')", [tenantId, seed.roles.member]);
     const reviewed = await card(harness, ctx, promote);
     const stored = await storedPreview(runner, reviewed.preview_id);
     assert.deepEqual(stored.mutation_input.command, { operation: 'promote_binding', interface_binding_id: north.bindings.extract });

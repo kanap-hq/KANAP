@@ -1,3 +1,7 @@
+import { requireLinkScope } from '../../interface-bindings/interface-treatment-reuse';
+import { businessEndSql, endNamesSql, only, routeTypesSql } from '../interface-business';
+import { computedLifecycle } from '../interface-exchange';
+import { assertMiddlewareEligible } from '../middleware-eligibility';
 import { assertDistinctInstances } from '../../interface-bindings/interface-duplicates';
 import { randomUUID } from 'node:crypto';
 import { languageOf } from '../../common/csv-sheet';
@@ -151,18 +155,21 @@ export class InterfacesCrudService extends InterfacesBaseService {
     const interfaceDbId = await this.resolveInterfaceIdentifier(id, mg);
     const include = this.parseInclude(query?.include);
     const qb = repo.createQueryBuilder('i');
-    qb.leftJoin('applications', 'sa', 'sa.tenant_id = i.tenant_id AND sa.id = i.source_application_id');
-    qb.leftJoin('applications', 'ta', 'ta.tenant_id = i.tenant_id AND ta.id = i.target_application_id');
     qb.leftJoin('business_processes', 'bp', 'bp.tenant_id = i.tenant_id AND bp.id = i.business_process_id');
-    qb.addSelect('sa.name', 'source_name');
-    qb.addSelect('ta.name', 'target_name');
+    qb.addSelect(businessEndSql('source'), 'sources');
+    qb.addSelect(businessEndSql('target'), 'targets');
+    qb.addSelect(routeTypesSql, 'routes');
+    qb.addSelect(endNamesSql('source'), 'source_name');
+    qb.addSelect(endNamesSql('target'), 'target_name');
     qb.addSelect('bp.name', 'business_process_name');
     if (opts?.usageReader && include.has('instances')) {
+      qb.addSelect(`(SELECT count(*)::int FROM interface_instances p WHERE p.tenant_id=i.tenant_id AND p.interface_id=i.id
+        AND NOT EXISTS (SELECT 1 FROM interface_bindings b WHERE b.tenant_id=p.tenant_id AND b.interface_instance_id=p.id))`, 'empty_instances');
       // A shared deployment serves its own application's companies. The editor needs both sides
       // even before the first binding exists, including for a reused configuration.
-      for (const [side, alias] of [['source', 'sa'], ['target', 'ta']]) {
+      for (const side of ['source', 'target'] as const) {
         qb.addSelect(`ARRAY(SELECT ac.company_id FROM application_companies ac
-          WHERE ac.tenant_id = i.tenant_id AND ac.application_id = ${alias}.id)`, `${side}_company_ids`);
+          WHERE ac.tenant_id = i.tenant_id AND ac.application_id = ANY((${businessEndSql(side)})::uuid[]))`, `${side}_company_ids`);
       }
     }
     qb.where('i.tenant_id = app_current_tenant() AND i.id = :id', { id: interfaceDbId });
@@ -171,6 +178,10 @@ export class InterfacesCrudService extends InterfacesBaseService {
     if (!entity) throw new NotFoundException('Interface not found');
     const data: any = { ...entity };
     const r = (raw[0] || {}) as any;
+    data.source_application_id = only<string>(r.sources);
+    data.target_application_id = only<string>(r.targets);
+    data.integration_route_type = only<string>(r.routes);
+    if (!data.integration_route_type) data.integration_routes = r.routes;
     data.source_application_name = r.source_name || null;
     data.target_application_name = r.target_name || null;
     data.business_process_name = r.business_process_name || null;
@@ -180,8 +191,8 @@ export class InterfacesCrudService extends InterfacesBaseService {
 
     const includeRelations = include.has('relations');
     const where = { tenant_id: entity.tenant_id, interface_id: interfaceDbId };
-    if (include.has('instances') || include.has('environment_coverage')) {
-      await assertSingleOccurrences(mg, entity.tenant_id, [interfaceDbId], !!opts?.usageReader);
+    if (!opts?.usageReader && (include.has('instances') || include.has('environment_coverage'))) {
+      await assertSingleOccurrences(mg, entity.tenant_id, [interfaceDbId]);
     }
     const usage = opts?.usageReader && (include.has('instances') || include.has('environment_coverage'))
       ? await readInterfaceUsage(mg, entity.tenant_id, [interfaceDbId]) : undefined;
@@ -206,7 +217,14 @@ export class InterfacesCrudService extends InterfacesBaseService {
         const names = new Map<string, string>((companyIds.length ? await mg.query(
           'SELECT id, name FROM companies WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [entity.tenant_id, companyIds],
         ) : []).map((row: { id: string; name: string }) => [row.id, row.name]));
+        const settings = await this.itOpsSettings.getSettings(entity.tenant_id, { manager: mg });
+        const codes = new Set(settings.lifecycleStates.map(s => s.code));
+        const assigned = new Set(paths.map(p => p.id));
+        const missing = bindings.filter(b => !assigned.has(b.interface_instance_id));
+        if (r.empty_instances) data.instances_without_usage = r.empty_instances;
+        if (missing.length) data.unassigned_usage_count = missing.length;
         data.instances = paths.map((path) => ({
+          computed_lifecycle: computedLifecycle(path.usages.map(u => u.status), codes),
           ...path, usages: path.usages.map(usageResponse),
           effective_companies: path.effective_company_ids.filter((id) => names.has(id)).map((id) => ({ id, name: names.get(id)! })),
         }));
@@ -369,7 +387,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
     if (!body.source_application_id) throw new BadRequestException('source_application_id is required');
     if (!body.target_application_id) throw new BadRequestException('target_application_id is required');
 
-    normalizeRouteApplications(body);
+    const route = normalizeRouteApplications(body);
     const sourceApp = await this.ensureApplication(body.source_application_id, opts?.manager);
     const targetApp = await this.ensureApplication(body.target_application_id, opts?.manager);
 
@@ -378,6 +396,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
       tenantId,
       opts?.manager,
     );
+    await assertMiddlewareEligible(repo.manager, tenantId, route.middleware_application_ids ?? []);
     const inheritedCriticality = await this.computeDefaultCriticality(sourceApp, targetApp, tenantId, opts?.manager);
     const criticality = Object.prototype.hasOwnProperty.call(body, 'criticality')
       ? await this.normalizeCriticality(body.criticality, tenantId, opts?.manager)
@@ -455,7 +474,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
     const mg = opts?.manager ?? repo.manager;
     const interfaceDbId = await this.resolveInterfaceIdentifier(id, mg);
     const has = (key: string) => Object.prototype.hasOwnProperty.call(body, key);
-    if (['integration_route_type', 'data_category', 'lifecycle', 'criticality', 'data_class'].some(has)) {
+    if (['integration_route_type', 'middleware_application_ids', 'data_category', 'lifecycle', 'criticality', 'data_class'].some(has)) {
       await this.itOpsSettings.lockSettingsForWrite(tenantId, mg);
     }
     const routing = ['integration_route_type', 'source_application_id', 'target_application_id', 'middleware_application_ids'].some(has);
@@ -559,7 +578,10 @@ export class InterfacesCrudService extends InterfacesBaseService {
       const next = Array.from(new Set((body.middleware_application_ids as unknown[]).map((value) => String(value).trim()).filter(Boolean)));
       const ids = (values: string[]) => values.map((value) => value.toLowerCase()).sort().join(',');
       middlewareChanged = ids(stored) !== ids(next);
-      await this.syncMiddlewareApplications(existing, body.middleware_application_ids, opts?.manager);
+      if (middlewareChanged) {
+        await assertMiddlewareEligible(mg, tenantId, next, stored);
+        await this.syncMiddlewareApplications(existing, next, opts?.manager);
+      }
     }
 
     const saved = await repo.save(existing);
@@ -596,11 +618,12 @@ export class InterfacesCrudService extends InterfacesBaseService {
   async delete(
     id: string,
     userId: string | null,
-    opts?: ServiceOpts & { deleteRelatedBindings?: boolean; audit?: AuditSourceOptions },
+    opts?: InterfaceDetailOptions & { creatorCancellation?: boolean; deleteRelatedBindings?: boolean; audit?: AuditSourceOptions },
   ) {
     const mg = opts?.manager ?? this.repo.manager;
     const interfaceDbId = await this.resolveInterfaceIdentifier(id, mg);
     const locked = await this.lockForDeletion(mg, [interfaceDbId]);
+    if (opts?.usageReader) await requireLinkScope(mg, opts.usageReader, [interfaceDbId], 'interface_id', !opts.creatorCancellation);
     return this.deleteLocked(mg, locked.get(interfaceDbId), userId, opts);
   }
 
@@ -698,7 +721,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
   /**
    * Bulk delete interfaces.
    */
-  async bulkDelete(ids: string[], userId: string | null, opts?: ServiceOpts & { deleteRelatedBindings?: boolean }): Promise<{
+  async bulkDelete(ids: string[], userId: string | null, opts?: InterfaceDetailOptions & { deleteRelatedBindings?: boolean }): Promise<{
     deleted: string[];
     failed: BulkDeleteResult['failed'];
   }> {
@@ -717,6 +740,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
       }
     }
     const locked = await this.lockForDeletion(mg, [...resolved.values()]);
+    if (opts?.usageReader) await requireLinkScope(mg, opts.usageReader, [...resolved.values()], 'interface_id', true);
     for (const id of ids ?? []) {
       const key = resolved.get(String(id).toLowerCase()) ?? '';
       const row = locked.get(key);

@@ -1,3 +1,5 @@
+import { canNameInterfaceConnections, interfaceChangeReader } from './ai-interface-change';
+import { requireNetworkAccess } from '../../interface-bindings/interface-treatment-reuse';
 import { createHash } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConnectionsService } from '../../connections/services/connections.service';
@@ -750,6 +752,10 @@ export class AiDeleteMutationSupportService {
       applications: Number(row?.applications ?? 0),
     };
     const readable = await this.policy.readableResources(context, ['knowledge'], context.manager);
+    if (!await canNameInterfaceConnections(this.policy, context)) {
+      requireNetworkAccess(false, counts.connection_links > 0);
+      delete counts.connection_links;
+    }
     let hidden = 0;
     for (const family of ['integrated_documents', 'documents'] as const) {
       if (readable.has('knowledge')) continue;
@@ -907,7 +913,7 @@ export class AiDeleteMutationSupportService {
           throw this.interfaceBindingsRefusal(found.label, bindings);
         }
         await this.interfaces.delete(found.id, context.userId, {
-          manager: context.manager,
+          manager: context.manager, usageReader: await interfaceChangeReader(this.policy, context),
           deleteRelatedBindings,
           audit,
         });

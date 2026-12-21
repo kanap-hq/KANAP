@@ -606,7 +606,7 @@ async function toolOnly() {
   await inRolledBackTransaction(async (runner) => {
     const { query, route, apps, legacy, share, version, opts, lifecycle } = await setup(runner, 'tool');
     const [hub] = await query('SELECT etl_enabled FROM applications WHERE tenant_id = $1 AND id = $2', apps.hub);
-    assert.equal(hub.etl_enabled, false);
+    assert.equal(hub.etl_enabled, true);
     const choices = await lifecycle.getInterfacesForMigration(apps.hub, opts);
     assert.deepEqual(choices.map((row: { id: string; app_role: string }) => [row.id, row.app_role]), [[route.id, 'via_middleware']]);
     const [tool] = await query("INSERT INTO applications (tenant_id, name) VALUES ($1, 'Tool') RETURNING id");

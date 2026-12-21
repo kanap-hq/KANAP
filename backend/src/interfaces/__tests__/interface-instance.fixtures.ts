@@ -15,6 +15,7 @@ import { InterfaceMappingRule } from '../interface-mapping-rule.entity';
 import { InterfaceMappingSet } from '../interface-mapping-set.entity';
 import { InterfaceMiddlewareApplication } from '../interface-middleware-application.entity';
 import { InterfaceMappingsService } from '../services/interface-mappings.service';
+import { InterfacesListService } from '../services/interfaces-list.service';
 import { InterfacesCrudService } from '../services/interfaces-crud.service';
 import { InterfaceBindingsManagementService } from '../services/interface-bindings.service';
 import { seedApps } from './interface-seed-helpers';
@@ -31,6 +32,7 @@ export function services(mg: EntityManager) {
     mg.getRepository(InterfaceMappingGroup), mg.getRepository(InterfaceMappingRule), audit);
   return {
     settings, mappings,
+    list: new InterfacesListService(intfs, legs, middleware, applications, bindings, settings),
     management: new InterfaceBindingsManagementService(intfs, legs, middleware, applications, bindings, settings, audit),
     bindings: new InterfaceBindingsService(bindings, intfs, legs, middleware, mg.getRepository(AppInstance), applications, audit, settings),
     crud: new InterfacesCrudService(intfs, legs, middleware, applications, bindings, settings, audit,
@@ -41,7 +43,7 @@ export function services(mg: EntityManager) {
 /** An empty interface with two legs through a hub. Either leg can be its first binding. */
 export async function seedRoute(runner: QueryRunner, tenantId: string) {
   const apps = await seedApps(runner, tenantId);
-  const [hub] = await runner.query("INSERT INTO applications (tenant_id, name) VALUES ($1, 'Hub') RETURNING id", [tenantId]);
+  const [hub] = await runner.query("INSERT INTO applications (tenant_id, name, etl_enabled) VALUES ($1, 'Hub', true) RETURNING id", [tenantId]);
   const [intf] = await runner.query(
     `INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id,
                              data_category, integration_route_type, lifecycle)

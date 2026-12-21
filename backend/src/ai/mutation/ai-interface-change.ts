@@ -51,6 +51,7 @@ export type InterfaceBlockerEnd = { step: string; source: string; target: string
 const SHARING_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
   INTERFACE_SHARING_LEG_SHARED: 'leg_shared', INTERFACE_SHARING_LEG_PRIVATE: 'leg_private', INTERFACE_SHARING_LEG_TYPE: 'leg_type',
   INTERFACE_SHARING_WRONG_APPLICATION: 'sharing_application', INTERFACE_SHARING_MIDDLEWARE_NOT_DECLARED: 'sharing_middleware',
+  INTERFACE_MIDDLEWARE_ETL_REQUIRED: 'middleware_etl',
   INTERFACE_SHARING_MIDDLEWARE_UNKNOWN: 'middleware_unknown', INTERFACE_SHARING_CELL_MIDDLEWARE: 'cell_middleware',
   INTERFACE_SHARING_CELL_APPLICATION: 'cell_application', INTERFACE_SHARING_BINDING_SHARED: 'binding_shared', INTERFACE_SHARING_BINDING_PRIVATE: 'binding_private',
   INTERFACE_SHARING_OTHER_DEFINITION: 'other_definition', INTERFACE_SHARING_CONFIGURATION_APPLICATION: 'configuration_application',
@@ -218,6 +219,9 @@ export async function applyInterfaceChange(
       throw new AiPreviewExecutionRefusal(INTERFACE_CHANGE_STALE_MESSAGE, {
         interface_change_refusal: { kind: 'stale', ...(after ? { differences: usageDifferences(before, after) } : {}) },
       });
+    }
+    if (code === 'MODULE_RIGHT_REQUIRED' && (error.getResponse() as { params?: { resource?: string } }).params?.resource === 'infrastructure') {
+      throw readRightInterfaceCard();
     }
     if (code === 'MODULE_RIGHT_REQUIRED') throw new AiPreviewExecutionRefusal(INTERFACE_CHANGE_RIGHT_MESSAGE, { interface_change_refusal: { kind: 'right' } });
     // An uncoded refusal too: its message is the server's, never the card's.

@@ -1005,12 +1005,20 @@ export class ApplicationsListService extends ApplicationsBaseService {
     const own = classificationSqlExpressions('a').recovery_wave_order;
     const other = classificationSqlExpressions('o').recovery_wave_order;
     const rows = await mg.query(
-      `SELECT i.id AS interface_id, i.interface_reference, i.name AS interface_name,
-              CASE WHEN i.source_application_id = a.id THEN 'source' ELSE 'target' END AS direction,
+      `WITH ends AS MATERIALIZED (
+          SELECT * FROM interface_delivery_ends($1, ARRAY(SELECT id FROM interfaces WHERE tenant_id=$1))
+        ), pairs AS (
+          SELECT DISTINCT s.interface_id, s.application_id AS source, t.application_id AS target
+          FROM ends s JOIN ends t ON t.interface_id=s.interface_id AND t.output_id IS NOT DISTINCT FROM s.output_id
+          WHERE NOT s.destination AND t.destination AND $2 IN (s.application_id, t.application_id)
+        )
+       SELECT i.id AS interface_id, i.interface_reference, i.name AS interface_name,
+              CASE WHEN p.source = a.id THEN 'source' ELSE 'target' END AS direction,
               o.id AS application_id, o.sequential_id AS application_ref, o.name AS application_name, o.recovery_wave
        FROM applications a
-       JOIN interfaces i ON i.tenant_id = a.tenant_id AND (i.source_application_id = a.id OR i.target_application_id = a.id)
-       JOIN applications o ON o.tenant_id = a.tenant_id AND o.id = CASE WHEN i.source_application_id = a.id THEN i.target_application_id ELSE i.source_application_id END
+       JOIN pairs p ON a.id IN (p.source,p.target)
+       JOIN interfaces i ON i.tenant_id = a.tenant_id AND i.id=p.interface_id
+       JOIN applications o ON o.tenant_id = a.tenant_id AND o.id = CASE WHEN p.source = a.id THEN p.target ELSE p.source END
        WHERE a.tenant_id = $1 AND a.id = $2 AND o.id <> a.id
          AND COALESCE(i.lifecycle, '') NOT IN ('retired', 'deprecated')
          AND a.recovery_wave IS NOT NULL AND o.recovery_wave IS NOT NULL

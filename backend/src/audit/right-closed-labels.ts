@@ -21,6 +21,7 @@ import type { TenantRequest } from '../common/decorators/tenant.decorator';
  *   its total, never its detail), read from `portfolio_costs:reader`.
  */
 export const RIGHT_CLOSED_AUDIT_LABELS: Readonly<Record<string, { resource: string; level: PermissionLevel }>> = Object.freeze({
+  interface_connection_links: { resource: 'infrastructure', level: 'reader' },
   portfolio_cost_rates: { resource: 'portfolio_costs', level: 'contributor' },
   portfolio_cost_shares: { resource: 'portfolio_costs', level: 'reader' },
   portfolio_cost_items: { resource: 'portfolio_costs', level: 'reader' },
@@ -29,7 +30,7 @@ export const RIGHT_CLOSED_AUDIT_LABELS: Readonly<Record<string, { resource: stri
 });
 
 /** The person reading, as the guard leaves them on the request. */
-export type ClosedLabelsReader = Pick<TenantRequest, 'isAdmin' | 'permissions'>;
+export type ClosedLabelsReader = Pick<TenantRequest, 'isAdmin' | 'permissions'> & { userId?: string };
 
 /** The labels this person may not read; every one of them without a reader. */
 export function closedAuditLabels(reader: ClosedLabelsReader | null | undefined): string[] {

@@ -515,7 +515,7 @@ export class InterfacesController {
     @Body() body: { token?: string },
     @Tenant() ctx: TenantRequest,
   ): Promise<void> {
-    return cancelCreation('interfaces', id, body?.token, ctx, (manager) => this.svc.delete(id, ctx.userId || null, { manager, deleteRelatedBindings: true }));
+    return cancelCreation('interfaces', id, body?.token, ctx, (manager) => this.svc.delete(id, ctx.userId || null, { manager, usageReader: ctx, creatorCancellation: true, deleteRelatedBindings: true }));
   }
 
   /**
@@ -584,7 +584,7 @@ export class InterfacesController {
   ) {
     const ids: string[] = Array.isArray(body?.ids) ? body.ids : [];
     return this.svc.bulkDelete(ids, ctx.userId || null, {
-      manager: ctx.manager,
+      manager: ctx.manager, usageReader: ctx,
       deleteRelatedBindings: body?.deleteRelatedBindings === true,
     });
   }
@@ -600,7 +600,7 @@ export class InterfacesController {
     @Tenant() ctx: TenantRequest,
   ) {
     return this.svc.delete(id, ctx.userId || null, {
-      manager: ctx.manager,
+      manager: ctx.manager, usageReader: ctx,
       deleteRelatedBindings: body?.deleteRelatedBindings === true,
     });
   }

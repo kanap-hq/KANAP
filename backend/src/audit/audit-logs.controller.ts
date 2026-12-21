@@ -58,7 +58,7 @@ export class AuditLogsController {
       manager: ctx.manager,
       tenantId: ctx.tenantId,
       viewer: incidentViewerFromContext(ctx),
-      reader: { isAdmin: ctx.isAdmin, permissions: ctx.permissions },
+      reader: { userId: ctx.userId, isAdmin: ctx.isAdmin, permissions: ctx.permissions },
     });
   }
 
@@ -70,7 +70,7 @@ export class AuditLogsController {
       manager: ctx.manager,
       tenantId: ctx.tenantId,
       viewer: incidentViewerFromContext(ctx),
-      reader: { isAdmin: ctx.isAdmin, permissions: ctx.permissions },
+      reader: { userId: ctx.userId, isAdmin: ctx.isAdmin, permissions: ctx.permissions },
     });
   }
 
@@ -95,7 +95,7 @@ export class AuditLogsController {
       manager: ctx.manager,
       tenantId: ctx.tenantId,
       viewer: incidentViewerFromContext(ctx),
-      reader: { isAdmin: ctx.isAdmin, permissions: ctx.permissions },
+      reader: { userId: ctx.userId, isAdmin: ctx.isAdmin, permissions: ctx.permissions },
     };
     if (format === 'xlsx') {
       const file = await this.svc.exportXlsx(query, opts);

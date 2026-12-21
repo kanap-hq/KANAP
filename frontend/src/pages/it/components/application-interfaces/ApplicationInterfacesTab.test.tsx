@@ -94,6 +94,22 @@ describe('ApplicationInterfacesTab', () => {
     expect(document.body.textContent).not.toMatch(UUID);
   });
 
+  it('retains the exact instance and hides previous rows on revocation', () => {
+    const rows = ['one', 'two'].map(interface_instance_id => entry({ ...INT31, interface_instance_id, deployment: PROD,
+      usages: [{ id: 'usage', label: 'Absences', status: null }], counterparts: [
+        { id: ERP, sequential_id: 'APP-2', name: 'ERP', routes: ['direct'] },
+        { id: 'other', sequential_id: 'APP-3', name: 'Access', routes: ['via_middleware'] },
+      ] }));
+    renderTab({ rows });
+    expect(screen.getAllByRole('link', { name: /Movements/ }).map(a => a.getAttribute('href'))).toEqual([
+      '/it/interfaces/INT-31/environments?instance=one', '/it/interfaces/INT-31/environments?instance=two',
+    ]);
+    cleanup();
+    renderTab({ rows, error: { response: { status: 403 } } });
+    expect(screen.queryByText('Movements')).toBeNull();
+    expect(screen.queryByText('Absences')).toBeNull();
+  });
+
   it('says a read in progress, offers to retry a failed one and names a refusal, never as no interface', () => {
     renderTab({ rows: [], loading: true });
     expect(screen.getByRole('progressbar')).toBeInTheDocument();

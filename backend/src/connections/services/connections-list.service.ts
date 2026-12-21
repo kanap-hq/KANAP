@@ -1,3 +1,6 @@
+import { readInterfaceUsage } from '../../interfaces/interface-usage-read';
+import { groupBy } from '../../interfaces/interface-deliveries';
+import { businessBranches, businessEnds, businessEndSql, only } from '../../interfaces/interface-business';
 import { lockLinkPaths } from '../../interface-bindings/interface-duplicates';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { textSortKey } from '../../common/list-sort';
@@ -196,7 +199,7 @@ export async function readLinkRows(mg: EntityManager, tenantId: string, connecti
   const definitions = await byId('SELECT sl.id, sl.integration_pattern FROM interface_shared_legs sl WHERE sl.tenant_id = $1 AND sl.id = ANY($2::uuid[])',
     [...legs.values()].map((l) => l.shared_leg_id));
   const intfs = await byId(`SELECT i.id, i.interface_reference, i.interface_id AS interface_code, i.name, i.lifecycle, i.criticality, i.data_class,
-      i.contains_pii, i.source_application_id, i.target_application_id FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`,
+      i.contains_pii, ${businessEndSql('source')} AS sources, ${businessEndSql('target')} AS targets FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`,
   bindings.map((b) => b.interface_id));
   const instances = await byId('SELECT p.id, p.name FROM interface_instances p WHERE p.tenant_id = $1 AND p.id = ANY($2::uuid[])',
     bindings.map((b) => b.interface_instance_id));
@@ -213,10 +216,30 @@ export async function readLinkRows(mg: EntityManager, tenantId: string, connecti
       order_index: l?.order_index ?? null, interface_id: i?.id ?? null, interface_reference: i?.interface_reference ?? null,
       interface_code: i?.interface_code ?? null, interface_name: i?.name ?? null, interface_lifecycle: i?.lifecycle ?? null,
       interface_criticality: i?.criticality ?? null, interface_data_class: i?.data_class ?? null, interface_contains_pii: i?.contains_pii ?? null,
-      source_application_id: i?.source_application_id ?? null, target_application_id: i?.target_application_id ?? null,
+      source_application_id: i?.sources.length === 1 ? i.sources[0] : null,
+      target_application_id: i?.targets.length === 1 ? i.targets[0] : null,
       source_instance_id: b?.source_instance_id ?? null, target_instance_id: b?.target_instance_id ?? null,
     };
   });
+  // The other end of a shared middleware deployment depends on this occurrence's
+  // contributions. A header can still describe a historical single route.
+  const mixed = new Set([...intfs.values()].filter(i => i.sources.length > 1 || i.targets.length > 1).map(i => i.id));
+  if (mixed.size) {
+    const { local, paths } = await readInterfaceUsage(mg, tenantId, [...mixed]);
+    const definitions = groupBy(local ?? [], leg => leg.interface_id);
+    const byBinding = groupBy(paths.flatMap(path => {
+      const row = intfs.get(path.interface_id)!;
+      const ends = businessEnds({ source_application_id: only<string>(row.sources), target_application_id: only<string>(row.targets) },
+        definitions.get(path.interface_id) ?? [], path.excluded_leg_ids);
+      return businessBranches(ends, path).flatMap(({ pair, ids }) => ids.map(id => ({ id, pair })));
+    }), value => value.id);
+    for (const row of rows) {
+      if (!row.interface_id || !mixed.has(row.interface_id) || !row.binding_id) continue;
+      const matches = byBinding.get(row.binding_id) ?? [];
+      row.source_application_id = only(matches.map(m => m.pair.source_application_id));
+      row.target_application_id = only(matches.map(m => m.pair.target_application_id));
+    }
+  }
   const order = await databaseOrder(mg, [['text', rows.map((r) => r.interface_name)], ['text', rows.map((r) => r.environment)],
     ['int', rows.map((r) => r.order_index)], ['uuid', rows.map((r) => r.link_id)], ['uuid', rows.map((r) => r.binding_id)]]);
   return order.map((at) => rows[at]);

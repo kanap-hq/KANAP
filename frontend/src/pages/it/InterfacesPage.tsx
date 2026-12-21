@@ -62,7 +62,8 @@ type InterfaceRow = {
   business_process_name?: string | null;
   source_application_name: string;
   target_application_name: string;
-  integration_route_type: 'direct' | 'via_middleware';
+  integration_route_type: 'direct' | 'via_middleware' | null;
+  integration_routes?: string[];
   integration_pattern: string[];
   data_format: string[];
   middleware: Array<{ name: string; reference: string }>;
@@ -386,10 +387,11 @@ export default function InterfacesPage() {
       sortable: false,
       cellRenderer: EnvPills,
     },
-    { headerName: t('pages.interfaces.columns.sourceApp'), field: 'source_application_name', width: 200, cellRenderer: ClickToWorkspace },
+    { headerName: t('pages.interfaces.columns.sourceApp'), field: 'source_application_name', tooltipField: 'source_application_name', width: 200, cellRenderer: ClickToWorkspace },
     {
       headerName: t('pages.interfaces.columns.targetApp'),
       field: 'target_application_name',
+      tooltipField: 'target_application_name',
       width: 200,
       cellRenderer: ClickToWorkspace,
     },
@@ -398,7 +400,9 @@ export default function InterfacesPage() {
       field: 'integration_route_type',
       width: 170,
       ...setFilter(routeTypes),
-      valueFormatter: (p) => routeTypes.find((option) => option.value === p.value)?.label ?? '',
+      valueFormatter: (p) => (p.data?.integration_routes ?? [p.value])
+        .map((value: string) => routeTypes.find(option => option.value === value)?.label).filter(Boolean).join(', '),
+      tooltipValueGetter: p => p.valueFormatted,
       cellRenderer: ClickToWorkspace,
     },
     {

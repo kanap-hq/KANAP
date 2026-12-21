@@ -33,15 +33,15 @@ Avant la création de l'interface, **Annuler**, la flèche de retour ou Échap d
 
 ## Travailler avec la liste
 
-La grille Interfaces affiche votre registre d'intégration en un coup d'œil.
+Recherchez une application, un libellé de flux, un titre de règle de correspondance ou un chemin de champ. Chaque interface trouvée apparaît une seule fois. La consultation et la modification des liens réseau nécessitent le droit de lecture sur l’infrastructure. Kadratis vérifie à nouveau vos droits à la confirmation.
 
 **Colonnes par défaut** :
 
 - **Référence** : La référence attribuée par Kadratis (`INT-4`)
 - **Nom** : Nom de l'interface
 - **Environnements** affiche un point de couleur pour chaque environnement où l'interface a une instance (PROD, QA, DEV, par exemple).
-- **App source** et **App cible** : Les applications connectées
-- **Type de route** distingue les flux directs des flux qui passent par un middleware.
+- **App source** et **App cible** présentent toutes les applications sources et destinataires.
+- **Type de route** affiche les deux types si certains flux sont directs et d’autres passent par un middleware. Chacun des deux filtres retrouve l’interface.
 - **Middleware** présente les applications intermédiaires par ordre alphabétique.
 - **Modèle** et **Format** regroupent les valeurs de tous les tronçons. Survolez la cellule pour voir la liste complète.
 - **Sociétés** : Les sociétés de l'interface (voir [Sociétés d'une interface](#companies-of-an-interface))

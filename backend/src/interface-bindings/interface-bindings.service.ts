@@ -1,3 +1,4 @@
+import { requireLinkScope, requireNetworkAccess, treatmentAccess } from './interface-treatment-reuse';
 import { lockLinkPaths } from './interface-duplicates';
 import { assertSingleOccurrences } from '../interfaces/interface-legacy-route';
 import { BadRequestException, ConflictException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
@@ -204,7 +205,7 @@ function linkResponse({ shared_config_id, private_binding, ...link }: InterfaceC
   return link;
 }
 
-type WriteOptions = { manager?: EntityManager; audit?: AuditSourceOptions };
+type WriteOptions = InterfaceDetailOptions & { audit?: AuditSourceOptions };
 
 /** A network link of a binding, as the historical list gives it (stored risk values). */
 export type BindingLink = {
@@ -330,8 +331,9 @@ export class InterfaceBindingsService {
     const mg = opts?.manager ?? this.repo.manager;
     if (opts?.usageReader) await assertInterfaceUsageReader(mg, opts.usageReader);
     const intf = await this.ensureInterface(interfaceId, mg);
-    await assertSingleOccurrences(mg, intf.tenant_id, [intf.id]);
-    const rows = await readEffectiveBindings(mg, intf.tenant_id, [intf.id]);
+    if (!opts?.usageReader) await assertSingleOccurrences(mg, intf.tenant_id, [intf.id]);
+    const local = opts?.usageReader ? await readEffectiveLegs(mg, intf.tenant_id, [intf.id], true) : [];
+    const rows = await readEffectiveBindings(mg, intf.tenant_id, [intf.id], new Map(local.map(l => [l.id, l])));
     if (opts?.usageReader) return { items: rows.map(usageResponse) };
     // The historical inner joins required a local leg and two deployments of this tenant, but no parent.
     return { items: rows.filter((row) => row.leg_type && row.source_deployment && row.target_deployment).map(publicBinding) };
@@ -456,6 +458,7 @@ export class InterfaceBindingsService {
       // the legacy refusals in their order: deployments of two environments, then the roles.
       let crossEnvironment = false;
       if (movesDeployments) {
+        if (opts?.usageReader) await requireLinkScope(mg, opts.usageReader, [bindingId], 'id');
         const held = await this.deployments(existing.source_instance_id, existing.target_instance_id, tenantId, mg);
         crossEnvironment = [held.sourceDeployment, held.targetDeployment].some((end) => end.environment !== existing.environment);
         if (!crossEnvironment && sourceDeployment.environment !== targetDeployment.environment) {
@@ -523,6 +526,7 @@ export class InterfaceBindingsService {
     const mg = opts?.manager ?? this.repo.manager;
     // The interface's lock took its connections and links: its private links go by cascade, recorded with their effects.
     const { existing, parents } = await this.lockExisting(mg, bindingId);
+    if (opts?.usageReader) await requireLinkScope(mg, opts.usageReader, [bindingId], 'id');
     const links = await readConnectionLinks(mg, existing.tenant_id, { bindingIds: [bindingId] });
     await this.getRepo(mg).delete({ tenant_id: existing.tenant_id, id: bindingId });
     await this.audit.log(
@@ -620,7 +624,7 @@ export class InterfaceBindingsService {
     body: any,
     tenantId: string,
     userId: string | null,
-    opts?: { manager?: EntityManager; duplicateBatch?: boolean },
+    opts?: InterfaceDetailOptions & { duplicateBatch?: boolean },
   ) {
     if (!tenantId) throw new BadRequestException('Tenant context is required');
     if (!body || typeof body !== 'object') throw new BadRequestException('Body is required');
@@ -629,6 +633,7 @@ export class InterfaceBindingsService {
 
     const mg = opts?.manager ?? this.repo.manager;
     const verify = opts?.duplicateBatch ? null : await lockLinkPaths(mg, tenantId, [bindingId]);
+    if (opts?.usageReader) requireNetworkAccess(await treatmentAccess(mg, opts.usageReader, true), true);
     const binding = await this.getRepo(mg).findOne({
       where: { tenant_id: tenantId, id: bindingId }, lock: { mode: 'for_key_share' },
     });
@@ -699,9 +704,10 @@ export class InterfaceBindingsService {
     bindingId: string,
     linkId: string,
     userId: string | null,
-    opts?: { manager?: EntityManager },
+    opts?: InterfaceDetailOptions,
   ) {
     const mg = opts?.manager ?? this.repo.manager;
+    if (opts?.usageReader) requireNetworkAccess(await treatmentAccess(mg, opts.usageReader, true), true);
     const linkRepo = this.getLinkRepo(mg);
     const link = await linkRepo.findOne({
       where: { id: linkId, interface_binding_id: bindingId, tenant_id: Raw((column) => `${column} = app_current_tenant()`) },
@@ -710,6 +716,7 @@ export class InterfaceBindingsService {
     const connectionId = link.connection_id;
     const tenantId = link.tenant_id;
     const verify = await lockLinkPaths(mg, tenantId, [bindingId]);
+    if (opts?.usageReader) requireNetworkAccess(await treatmentAccess(mg, opts.usageReader, true), true);
     // Keep the connection before its links in the same order as guided removals.
     const connRepo = mg.getRepository(Connection);
     const conn = await connRepo.findOne({

@@ -36,7 +36,7 @@ async function setup(runner: QueryRunner, tag: string) {
   const company = (name: string) => one(`INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, $2, 'FR', 'Brest') RETURNING id`, [tenantId, name]);
   const A = await company('Armor'), B = await company('Bretagne');
   const app = async (name: string) => {
-    const id = await one('INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [tenantId, name]);
+    const id = await one('INSERT INTO applications (tenant_id, name, etl_enabled) VALUES ($1, $2, $3) RETURNING id', [tenantId, name, name === 'Hub']);
     await runner.query('INSERT INTO application_companies (tenant_id, application_id, company_id) SELECT $1, $2, unnest($3::uuid[])', [tenantId, id, [A, B]]);
     return id;
   };

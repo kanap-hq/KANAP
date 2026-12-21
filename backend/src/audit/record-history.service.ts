@@ -1,3 +1,4 @@
+import { resolveBusinessContributorScopeForUser } from '../auth/business-contributor-scope';
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import type { TenantRequest } from '../common/decorators/tenant.decorator';
@@ -251,6 +252,10 @@ export class RecordHistoryService {
       ...(entry.table === contractsRecord.table ? await contractClosedLabels(manager, ctx.tenantId, recordId) : []),
       ...rightClosedChildLabels(ctx, entry),
     ];
+    if (entry.childRights?.interface_connection_links && !closedLabels.includes('interface_connection_links')
+        && await resolveBusinessContributorScopeForUser(reader, 'infrastructure', 'reader')) {
+      closedLabels.push('interface_connection_links');
+    }
     const rows = await readAuditPage(manager, ctx.tenantId, entry, recordId, cursor, limit + 1, closedLabels);
     const page = rows.slice(0, limit);
     const pageContext = await loadPageContext(ctx, entry, recordId, page, reader, { costLinkNames: true });

@@ -71,7 +71,7 @@ function refused(outcome: Outcome, status: number, code: string, who: string) {
 async function world(race: Race, actor: Actor) {
   return race.seedWith(async (r) => {
     const one = async (text: string, params: unknown[]) => String((await r.query(text, params))[0].id);
-    const app = (name: string) => one('INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [race.tenantId, `${name} ${randomUUID().slice(0, 6)}`]);
+    const app = (name: string) => one('INSERT INTO applications (tenant_id, name, etl_enabled) VALUES ($1, $2, $3) RETURNING id', [race.tenantId, `${name} ${randomUUID().slice(0, 6)}`, name === 'Hub']);
     const deploy = (application: string) => one("INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id", [race.tenantId, application]);
     const records = await app('Records'), lab = await app('Laboratory'), hub = await app('Hub');
     const source = await deploy(records), relay = await deploy(hub);

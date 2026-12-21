@@ -25,7 +25,7 @@ Wechseln Sie zwischen den beiden Ansichtsmodi mit dem Schalter **Middleware anze
 **Geschäftliche Ansicht** (Standard, Schalter aus):
 
 - Blendet Middleware-Anwendungen aus
-- Zeigt direkte Quell-zu-Ziel-Beziehungen
+- Zeigt, welche Quellen Daten an welches Ziel liefern. Wenn ein gespeicherter Link mehrere Routen umfasst, wählen Sie eine Route aus, um ihre Instanzen und Netzwerkverbindungen zu sehen. Eine gemeinsame Middleware allein verbindet zwei Anwendungen nicht.
 - Am besten geeignet, um geschäftliche Datenflüsse zu verstehen
 
 **Technische Ansicht** (Schalter ein):

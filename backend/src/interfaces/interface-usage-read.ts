@@ -1,5 +1,5 @@
 import { treatmentFields } from './interface-treatment';
-import { scopedProofs, describeDeliveries, groupBy, isSinglePath, readDeliveryRoutes, type LocalLeg } from './interface-deliveries';
+import { scopedProofs, describeDeliveries, groupBy, isSinglePath, readDeliveryRoutes, type LocalLeg, type Delivery } from './interface-deliveries';
 import { instanceRoutes } from '../interface-bindings/interface-instance-scope';
 import { deliveryPaths, pathBinding, readBindingSources } from '../interface-bindings/interface-delivery-paths';
 import type { EntityManager } from 'typeorm';
@@ -63,6 +63,8 @@ export type EffectiveBinding = BindingRow & EnvironmentFlags & {
 export type InterfacePath = Pick<InterfaceInstance, 'id' | 'interface_id' | 'name' | 'environment' | 'lifecycle'>
   & InterfaceInstanceCompanies & EnvironmentFlags & {
     interface_lifecycle: string | null;
+    deliveries: Delivery[];
+    branches: ReturnType<typeof deliveryPaths>['branches'];
     usages: EffectiveBinding[];
     usage_count: number;
     covered_legs: number;
@@ -328,7 +330,7 @@ export async function readInterfaceUsage(mg: EntityManager, tenantId: string, in
     byInterfaceInstance.set(parent, usages);
   }
   const paths: InterfacePath[] = [];
-  if (!byInterfaceInstance.size) return { legs, bindings, paths };
+  if (!byInterfaceInstance.size) return { legs, bindings, paths, ...(local.length ? { local } : {}) };
   const companies = await readInterfaceInstanceCompanies(mg, tenantId, interfaceIds);
   const sources = await readBindingSources(mg, tenantId, interfaceIds);
   const byInstance = groupBy(sources, (row) => row.interface_instance_id);
@@ -356,9 +358,9 @@ export async function readInterfaceUsage(mg: EntityManager, tenantId: string, in
       for (const delivery of deliveries) for (const id of delivery.step_leg_ids) unusedSteps.delete(id);
       for (const usage of usages) unusedSteps.delete(usage.interface_leg_id);
     }
-    const occurrences = route && (excluded.length || !isSinglePath(route.singlePath, usages, choices)) ? deliveryPaths({
+    const occurrences = deliveryPaths({
       deliveries, choices,
-    }, groupBy(usages.map(pathBinding), (b) => b.interface_leg_id), [], []) : null;
+    }, groupBy(usages.map(pathBinding), (b) => b.interface_leg_id), [], []);
     paths.push({
       id, interface_id: first.interface_id, name: first.interface_instance_name, environment: first.environment,
       lifecycle: first.interface_instance_lifecycle!, interface_lifecycle: first.interface_lifecycle,
@@ -369,7 +371,9 @@ export async function readInterfaceUsage(mg: EntityManager, tenantId: string, in
       used_environments: ENVIRONMENTS.filter((environment) => used.has(environment)),
       cross_environment: anyTrue(usages.map((u) => u.cross_environment)),
       outside_interface_instance_environment: anyTrue(usages.map((u) => u.outside_interface_instance_environment)),
-      continuity: occurrences?.continuity ?? continuity(usages),
+      deliveries, branches: occurrences.branches,
+      continuity: route && (excluded.length || !isSinglePath(route.singlePath, usages, choices))
+        ? occurrences.continuity : continuity(usages),
       anomalies: [...new Set(usages.flatMap((u) => u.anomalies))],
       ...(scope ?? { effective_company_ids: [], restriction: [], provisional: true, out_of_rule: true }),
     });
@@ -380,7 +384,7 @@ export async function readInterfaceUsage(mg: EntityManager, tenantId: string, in
   };
   paths.sort((a, b) => a.interface_id.localeCompare(b.interface_id) || rank(a.environment) - rank(b.environment)
     || (a.name ?? '').localeCompare(b.name ?? '', undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id));
-  return { legs, bindings, paths };
+  return { legs, bindings, paths, ...(local.length ? { local } : {}) };
 }
 
 export async function readInterfacePaths(

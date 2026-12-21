@@ -102,6 +102,7 @@ export default function InterfaceMapPage() {
   const [companyIds, setCompanyIds] = React.useState<string[]>(() => (searchParams.get('companies') || '').split(',').map((v) => v.trim()).filter(Boolean));
   const companyPicker = useLookupPicker<{ id: string; name: string }>({ endpoint: '/companies/lookup', value: companyIds });
   const [focusInterfaceId, setFocusInterfaceId] = React.useState<string | null>(() => searchParams.get('focusInterfaceId'));
+  const [focusPair, setFocusPair] = React.useState(() => searchParams.get('focusPairId'));
   const focusBinding = searchParams.get('focusBindingId');
   const focusInstance = searchParams.get('focusInstanceId');
   const [viewMode, setViewMode] = React.useState<'business' | 'technical'>(() => focusBinding || searchParams.get('technical') === '1' ? 'technical' : 'business');
@@ -323,9 +324,14 @@ export default function InterfaceMapPage() {
     && (usage.interface_id === focusInterfaceId
       || targetInterfaces.get(usage.interface_id)?.interface_reference === focusInterfaceId?.toUpperCase());
   const focusEdge = focusInterfaceId && focusBinding && targetTechnical?.edges.find(edge => edge.usages.some(matchesFocus));
-  const focusMatch = focusInterfaceId && filteredGraph.links.find(link => focusBinding
-    ? link.id === (focusEdge && focusEdge.id)
-    : link.interfaceDbId === focusInterfaceId || link.interfaceReference === focusInterfaceId.toUpperCase());
+  const matches = filteredGraph.links.filter(link => {
+    if (focusBinding && focusInterfaceId) return link.id === (focusEdge && focusEdge.id) && (!link.bindingIds || link.bindingIds.includes(focusBinding));
+    if (focusPair) return link.id === focusPair;
+    return !!focusInterfaceId && (link.interfaceDbId === focusInterfaceId || link.interfaceReference === focusInterfaceId.toUpperCase());
+  });
+  const focusMatch = matches.length === 1 ? matches[0] : null;
+  const endpointName = (end: MapGraphLink['source']) => typeof end === 'string'
+    ? filteredGraph.nodes.find(node => node.id === end)?.name : end.name;
   // A transformation within a single deployment is shown on the node itself.
   const internal = focusInterfaceId && focusBinding && targetTechnical?.nodes.find(node =>
     node.internal_usages.some(matchesFocus) && filteredGraph.nodes.some(visible => visible.id === node.id));
@@ -333,11 +339,12 @@ export default function InterfaceMapPage() {
     if (isFetching || isError || (!focusMatch && !internal)) return;
     setSelectedLinkId(focusMatch ? focusMatch.id : null);
     setSelectedNodeId(internal ? internal.id : null);
+    setFocusPair(null);
     setFocusInterfaceId(null);
   }, [focusMatch, internal, isFetching, isError]);
 
   // An empty filtered graph alone cannot distinguish a hidden route from a missing binding.
-  const missingFocus = !!focusInterfaceId && !isFetching && !isError && !focusMatch && !internal;
+  const missingFocus = (!!focusInterfaceId || !!focusPair) && matches.length === 0 && !isFetching && !isError && !focusMatch && !internal;
   const focus = useInterfaceQuery({
     queryKey: ['interface-map-focus', focusInterfaceId, !!focusBinding],
     enabled: missingFocus && /^(?:INT-\d+|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.test(focusInterfaceId ?? ''),
@@ -367,30 +374,34 @@ export default function InterfaceMapPage() {
   };
 
   const selectedTargetInterface = selectedLink && viewMode === 'business' ? targetInterfaces.get(selectedLink.interfaceDbId) : undefined;
-  const edge = selectedLink ? targetTechnical?.edges.find((edge) => edge.id === selectedLink.id) : undefined;
+  const selectedTechnical = selectedLink ? targetTechnical?.edges.find(edge => edge.id === selectedLink.id) : undefined;
+  const edge = selectedTechnical && selectedLink?.bindingIds
+    ? { ...selectedTechnical, usage_count: selectedLink.bindingsCount,
+      usages: selectedTechnical.usages.filter(usage => selectedLink.bindingIds!.includes(usage.id)) } : selectedTechnical;
   const selectedDeployment = selectedNode ? targetTechnical?.nodes.find((deployment) => deployment.id === selectedNode.id) : undefined;
 
   // Keep the requested usage within the first ten shown by the panel.
   const requested = edge?.usages.find(usage => usage.id === focusBinding);
   const selectedEdge = edge && requested && requested !== edge.usages[0]
     ? { ...edge, usages: [requested, ...edge.usages.filter(usage => usage !== requested)] } : edge;
-  const shownUsage = selectedEdge?.usages[0] ?? selectedDeployment?.internal_usages.find(usage => usage.id === focusBinding);
+  const shownUsage = requested ?? (edge?.usages.length === 1 ? edge.usages[0] : undefined) ?? selectedDeployment?.internal_usages.find(usage => usage.id === focusBinding);
   const shownInterface = shownUsage ? targetInterfaces.get(shownUsage.interface_id)?.interface_reference || shownUsage.interface_id
-    : selectedLink?.interfaceReference || selectedLink?.interfaceDbId;
+    : edge ? undefined : selectedLink?.interfaceReference || selectedLink?.interfaceDbId;
+  const shownPair = selectedLink && !shownUsage && (edge || selectedLink.instanceIds) ? selectedLink.id : undefined;
   React.useEffect(() => {
-    if (focusInterfaceId) return;
+    if (focusInterfaceId || focusPair) return;
     const next = new URLSearchParams(searchParams);
     for (const [key, value] of Object.entries({
       // A deployment root only exists in technical view, even when no binding is selected.
-      technical: rootNodeIds.length && viewMode === 'technical' ? '1' : undefined,
+      technical: (rootNodeIds.length || shownPair) && viewMode === 'technical' ? '1' : undefined,
       rootIds: rootNodeIds.join(','),
       depth: rootNodeIds.length && depthLimit !== 'all' ? String(depthLimit) : undefined,
-      focusInterfaceId: shownInterface, focusInstanceId: shownUsage?.interface_instance_id, focusBindingId: shownUsage?.id,
+      focusPairId: shownPair, focusInterfaceId: shownInterface, focusInstanceId: shownUsage?.interface_instance_id, focusBindingId: shownUsage?.id,
     })) {
       if (value) next.set(key, value); else next.delete(key);
     }
     if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true });
-  }, [focusInterfaceId, shownInterface, shownUsage, viewMode, rootNodeIds, depthLimit, searchParams, setSearchParams]);
+  }, [focusInterfaceId, focusPair, shownPair, shownInterface, shownUsage, viewMode, rootNodeIds, depthLimit, searchParams, setSearchParams]);
 
   const lifecycleSelectValue = lifecycles.length > 0 ? lifecycles : ['active'];
 
@@ -497,7 +508,8 @@ export default function InterfaceMapPage() {
             checked={viewMode === 'technical'}
             onChange={(e) => {
               setViewMode(e.target.checked ? 'technical' : 'business');
-              if (focusBinding) setFocusInterfaceId(null);
+              setFocusPair(null);
+              setFocusInterfaceId(null);
               setSelectedNodeId(null);
             }}
           />
@@ -541,6 +553,19 @@ export default function InterfaceMapPage() {
         >
           {error instanceof Error ? error.message : t('pages.interfaceMap.loadFailed')}
         </Alert>
+      )}
+      {matches.length > 1 && !isFetching && !isError && (
+        <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mb: 1 }}>
+          {matches.map(link => (
+            <Button key={link.id} size="small" variant="outlined" onClick={() => {
+              setSelectedNodeId(null);
+              setSelectedLinkId(link.id);
+              setFocusInterfaceId(null);
+            }}>
+              {endpointName(link.source)} → {endpointName(link.target)} · {routeTypeLabel(t, link.integrationRouteType)}
+            </Button>
+          ))}
+        </Stack>
       )}
       {missingFocus && !focus.isFetching && (
         <Alert severity="info" sx={{ mb: 2 }} action={focus.data?.interface_reference && !focus.isError ? (
@@ -652,6 +677,7 @@ export default function InterfaceMapPage() {
 	              autoCenter={autoCenterEnabled}
 	              onSelectNode={(id) => {
 	                setSelectedNodeId(id);
+                setFocusPair(null);
                 setFocusInterfaceId(null);
 	                setSelectedLinkId(null);
               }}
@@ -659,6 +685,7 @@ export default function InterfaceMapPage() {
                 setSelectedLinkId(id);
                 setSelectedNodeId(null);
                 // A clicked link replaces the interface the address asked for, found or not.
+                setFocusPair(null);
                 setFocusInterfaceId(null);
               }}
 	              onClearSelection={() => {
@@ -889,6 +916,9 @@ export default function InterfaceMapPage() {
                   {/* The panel names the interface itself, whatever the label choice on the map:
                       its code is unique, while two interfaces can share a name. */}
                   <Typography variant="h6">{resolveLinkLabel(selectedLink, 'code')}</Typography>
+                  {selectedLink.instanceIds && (
+                    <Typography variant="body2">{endpointName(selectedLink.source)} → {endpointName(selectedLink.target)}</Typography>
+                  )}
                   {selectedTargetInterface?.name && selectedTargetInterface.name !== resolveLinkLabel(selectedLink, 'code') && (
                     <Typography variant="body2">{selectedTargetInterface.name}</Typography>
                   )}
@@ -898,8 +928,12 @@ export default function InterfaceMapPage() {
                     <Typography variant="body2">{t('pages.interfaceMap.bindings', { count: selectedLink.bindingsCount })}</Typography>
                     <Typography variant="body2">{t('pages.interfaceMap.viaMiddleware', { value: selectedLink.hasMiddleware ? t('enums.yesNo.yes') : t('enums.yesNo.no') })}</Typography>
                   </Stack>
-                  {selectedTargetInterface && <TargetInterfaceInstances intf={selectedTargetInterface} />}
-                  <TargetLinkConnections interfaceId={selectedLink.interfaceDbId} params={connectionParams}
+                  {selectedTargetInterface && <TargetInterfaceInstances intf={{
+                    ...selectedTargetInterface,
+                    instances: selectedTargetInterface.instances.filter(instance =>
+                      !selectedLink.instanceIds || selectedLink.instanceIds.includes(instance.interface_instance_id)),
+                  }} />}
+                  <TargetLinkConnections interfaceId={selectedLink.interfaceDbId} params={connectionParams} bindingIds={selectedLink.bindingIds}
                     heading={t('pages.interfaceMap.infraConnections', { env: environmentText })} />
 	                  <Box sx={{ mt: 1 }}>
 	                    <Button

@@ -25,7 +25,7 @@ Basculez entre les deux modes de vue avec le commutateur **Afficher les middlewa
 **Vue métier** (par défaut, commutateur désactivé) :
 
 - Masque les applications middleware
-- Affiche les relations directes source-vers-cible
+- Indique quelles sources alimentent chaque destination. Si un lien enregistré couvre plusieurs trajets, choisissez-en un pour voir ses instances et ses connexions réseau. Le seul partage d’un middleware ne crée aucun lien entre deux applications.
 - Idéale pour comprendre les flux de données métier
 
 **Vue technique** (commutateur activé) :

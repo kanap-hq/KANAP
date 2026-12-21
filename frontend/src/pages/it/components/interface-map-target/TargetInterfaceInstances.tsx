@@ -35,7 +35,9 @@ export default function TargetInterfaceInstances({ intf }: { intf: TargetMapInte
           {instance.name?.trim() && (
             <Typography sx={lineSx}>{t(`${base}.attachment`, { env: environmentLabel(t, instance.environment) })}</Typography>
           )}
-          <StatusText code={instance.lifecycle} />
+          {instance.computed_lifecycle === null
+            ? <Typography sx={lineSx}>{t('workspace.interface.exchange.unknown')}</Typography>
+            : <StatusText code={instance.computed_lifecycle ?? instance.lifecycle} />}
           {instance.used_environments.length > 0 && (
             <Typography sx={lineSx}>
               {t(`${base}.used`, { envs: instance.used_environments.map((env) => environmentLabel(t, env)).join(', ') })}

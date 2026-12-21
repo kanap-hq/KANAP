@@ -1,3 +1,5 @@
+import { assertLegacyStructure } from '../interface-legacy-route';
+import { businessEndSql, endNamesSql, interfacesAtApplication, only, readBusinessRoutes, routeTypesSql } from '../interface-business';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { validate as isUuid } from 'uuid';
 import { textSortKey } from '../../common/list-sort';
@@ -16,6 +18,7 @@ import { classificationRankSql } from '../../it-ops-settings/classification-cata
 import { parsePagination } from '../../common/pagination';
 import {
   compileAgFilterCondition,
+  isExcludeSetModel,
   createParamNameGenerator,
   escapeLikePattern,
   FilterTargetConfig,
@@ -176,8 +179,8 @@ const INTERFACE_FILTER_TARGETS: Record<string, FilterTargetConfig> = {
   interface_reference: { expression: 'i.interface_reference' },
   interface_id: { expression: 'i.interface_id' },
   name: { expression: 'i.name' },
-  source_application_name: { expression: 'sa.name' },
-  target_application_name: { expression: 'ta.name' },
+  source_application_name: { expression: endNamesSql('source') },
+  target_application_name: { expression: endNamesSql('target') },
   business_process_id: { expression: 'i.business_process_id', textExpression: 'CAST(i.business_process_id AS TEXT)' },
   business_process_name: { expression: 'bp.name' },
   lifecycle: { expression: 'i.lifecycle' },
@@ -247,10 +250,10 @@ const INTERFACE_SORT_EXPRESSIONS: Record<string, string> = {
   interface_reference: 'i.interface_reference',
   interface_id: 'i.interface_id',
   name: 'i.name',
-  source_application_name: 'sa.name',
-  target_application_name: 'ta.name',
+  source_application_name: endNamesSql('source'),
+  target_application_name: endNamesSql('target'),
   business_process_id: 'bp.name',
-  integration_route_type: 'i.integration_route_type',
+  integration_route_type: `array_to_string(${routeTypesSql}, ',')`,
   lifecycle: 'i.lifecycle',
   criticality: classificationRankSql('i.criticality', 'sortCritCodes', 'sortCritRanks'),
   data_category: 'i.data_category',
@@ -297,8 +300,6 @@ export class InterfacesListService extends InterfacesBaseService {
     keptInterfaceIds?: string[], leftOutIds?: string[],
   ): SelectQueryBuilder<InterfaceEntity> {
     const qb = repo.createQueryBuilder('i');
-    qb.leftJoin('applications', 'sa', 'sa.id = i.source_application_id AND sa.tenant_id = i.tenant_id');
-    qb.leftJoin('applications', 'ta', 'ta.id = i.target_application_id AND ta.tenant_id = i.tenant_id');
     qb.leftJoin('business_processes', 'bp', 'bp.id = i.business_process_id AND bp.tenant_id = i.tenant_id');
     qb.where('i.tenant_id = app_current_tenant()');
     if (keptInterfaceIds) qb.andWhere('i.id = ANY(CAST(:keptInterfaceIds AS uuid[]))', { keptInterfaceIds });
@@ -308,7 +309,13 @@ export class InterfacesListService extends InterfacesBaseService {
       // The typed value is read as it is: `\`, `%` and `_` are characters of it.
       qb.andWhere(
         new Brackets((expr) => {
-          expr.where('i.name ILIKE :q OR i.interface_reference ILIKE :q OR i.interface_id ILIKE :q OR i.business_purpose ILIKE :q', {
+          expr.where(`i.name ILIKE :q OR i.interface_reference ILIKE :q OR i.interface_id ILIKE :q OR i.business_purpose ILIKE :q
+            OR ${endNamesSql('source')} ILIKE :q OR ${endNamesSql('target')} ILIKE :q
+            OR EXISTS (SELECT 1 FROM interface_legs fl WHERE fl.tenant_id=i.tenant_id AND fl.interface_id=i.id AND fl.flow_label ILIKE :q)
+            OR EXISTS (SELECT 1 FROM interface_mapping_rules mr WHERE mr.tenant_id=i.tenant_id AND mr.interface_id=i.id
+              AND (mr.title ILIKE :q OR EXISTS (SELECT 1 FROM jsonb_array_elements(
+                CASE WHEN jsonb_typeof(mr.source_bindings)='array' THEN mr.source_bindings ELSE '[]'::jsonb END ||
+                CASE WHEN jsonb_typeof(mr.target_bindings)='array' THEN mr.target_bindings ELSE '[]'::jsonb END) f WHERE f->>'path' ILIKE :q)))`, {
             q: `%${escapeLikePattern(q)}%`,
           });
         }),
@@ -324,6 +331,21 @@ export class InterfacesListService extends InterfacesBaseService {
         const kept = flowIds[field];
         const param = nextParam();
         if (kept) qb.andWhere(`i.id = ANY(CAST(:${param} AS uuid[]))`, { [param]: kept });
+        continue;
+      }
+      if (field === 'source_application_name' || field === 'target_application_name' || field === 'integration_route_type') {
+        const route = field === 'integration_route_type';
+        const filter = model as { type?: string; mode?: string };
+        const positive = filter?.type === 'notEqual' ? 'equals' : filter?.type === 'notContains' ? 'contains' : null;
+        const exclude = isExcludeSetModel(model);
+        const condition = compileAgFilterCondition(positive ? { ...filter, type: positive } : exclude
+          ? { ...filter, mode: 'include' } : model, { expression: 'opt.name' }, nextParam);
+        if (condition) {
+          const options = route ? `unnest(${routeTypesSql}) opt(name)` :
+            `unnest(${businessEndSql(field === 'source_application_name' ? 'source' : 'target')}) ids(id)
+             LEFT JOIN applications opt ON opt.tenant_id = i.tenant_id AND opt.id = ids.id`;
+          qb.andWhere(`${exclude || positive ? 'NOT ' : ''}EXISTS (SELECT 1 FROM ${options} WHERE (${condition.sql}))`, condition.params);
+        }
         continue;
       }
       if (field === 'middleware') {
@@ -518,8 +540,6 @@ export class InterfacesListService extends InterfacesBaseService {
     const target = selection ? await this.targetRows(mg, tenantId, selection, sort.field, opts?.sharedLeg) : null;
     if (target?.interfaceIds?.length === 0) return { items: [], total: 0, page, limit };
     const qb = this.buildFilteredQuery(repo, q, filters, await this.flowFilterIds(mg, filters), target?.interfaceIds, target?.leftOutIds);
-    qb.addSelect('sa.name', 'source_name');
-    qb.addSelect('ta.name', 'target_name');
     qb.addSelect('bp.name', 'business_process_name');
 
     let total: number;
@@ -549,6 +569,7 @@ export class InterfacesListService extends InterfacesBaseService {
       // The counters of the page's interfaces only, over all the kept instances an instance filter already read.
       counts = await readTargetCounts(mg, tenantId, target.kept ?? await readKeptInterfaceInstances(mg, tenantId, selection!, pageIds), pageIds);
     }
+    const business = await readBusinessRoutes(mg, entities[0]?.tenant_id ?? '', entities);
     let bindingsAgg: Record<string, { total: number; environments: number; envs: string[] }> = {};
     let deploymentIdsByInterface = new Map<string, string[]>();
     if (pageIds.length > 0) {
@@ -573,10 +594,17 @@ export class InterfacesListService extends InterfacesBaseService {
       const applicationOf = new Map<string, string>((endIds.length ? await manager.query(
         'SELECT d.id::text AS id, d.application_id FROM app_instances d WHERE d.tenant_id = app_current_tenant() AND d.id = ANY($1::uuid[])', [endIds],
       ) : []).map((d: { id: string; application_id: string }) => [d.id, d.application_id]));
-      const business = new Map(entities.map((e) => [e.id, [e.source_application_id, e.target_application_id]]));
-      deploymentIdsByInterface = new Map(rows.map((r) => [r.interface_id, [...new Set(named.filter((b) => b.interface_id === r.interface_id)
-        .flatMap((b) => [b.source_instance_id, b.target_instance_id])
-        .filter((id): id is string => !!id && !!applicationOf.get(id) && !!business.get(r.interface_id)?.includes(applicationOf.get(id)!)))].sort()]));
+      const deployments = new Map<string, Set<string>>();
+      for (const binding of named) {
+        const route = business.get(binding.interface_id)!;
+        const ids = deployments.get(binding.interface_id) ?? new Set<string>();
+        for (const id of [binding.source_instance_id, binding.target_instance_id]) {
+          const app = id && applicationOf.get(id);
+          if (id && app && (route.sources.includes(app) || route.targets.includes(app))) ids.add(id);
+        }
+        deployments.set(binding.interface_id, ids);
+      }
+      deploymentIdsByInterface = new Map([...deployments].map(([id, ids]) => [id, [...ids].sort()]));
       bindingsAgg = Object.fromEntries(
         rows.map((r) => {
           const envList =
@@ -606,6 +634,11 @@ export class InterfacesListService extends InterfacesBaseService {
       ? await readDeploymentDesignations(opts?.manager ?? repo.manager, entities[0].tenant_id, [...deploymentIdsByInterface.values()].flat())
       : new Map();
 
+    const applicationIds = [...new Set([...business.values()].flatMap(r => [...r.sources, ...r.targets]))];
+    const names = new Map<string, string>(applicationIds.length ? (await mg.query<Array<{id: string; name: string}>>(
+      'SELECT id, name FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY name, id',
+      [entities[0].tenant_id, applicationIds])).map(a => [a.id, a.name]) : []);
+    const label = (ids: string[]) => ids.map(id => names.get(id)).filter(Boolean).sort().join(', ') || null;
     const middleware = entities.length
       ? await readMiddleware(opts?.manager ?? repo.manager, entities[0].tenant_id, pageIds)
       : new Map();
@@ -613,10 +646,14 @@ export class InterfacesListService extends InterfacesBaseService {
 
     const items = entities.map((entity, idx) => {
       const base: any = { ...entity };
-      const r = (raw[idx] || {}) as any;
-      base.source_application_name = r.source_name || null;
-      base.target_application_name = r.target_name || null;
-      base.business_process_name = r.business_process_name || null;
+      const r = business.get(entity.id)!;
+      base.source_application_id = only<string>(r.sources);
+      base.target_application_id = only<string>(r.targets);
+      base.integration_route_type = only<string>(r.routes);
+      if (r.routes.length > 1) base.integration_routes = r.routes;
+      base.source_application_name = label(r.sources);
+      base.target_application_name = label(r.targets);
+      base.business_process_name = raw[idx]?.business_process_name || null;
       base.integration_pattern = flows.get(entity.id)!.integration_pattern;
       base.data_format = flows.get(entity.id)!.data_format;
       base.middleware = middleware.get(entity.id) ?? [];
@@ -764,10 +801,10 @@ export class InterfacesListService extends InterfacesBaseService {
       [tenantId, appId]));
     const tooled = new Set(await idsOf('SELECT DISTINCT b.interface_id::text AS id FROM interface_bindings b WHERE b.tenant_id = $1 AND b.integration_tool_application_id = $2',
       [tenantId, appId]));
-    const ends = await idsOf('SELECT i.id::text AS id FROM interfaces i WHERE i.tenant_id = $1 AND (i.source_application_id = $2 OR i.target_application_id = $2)',
-      [tenantId, appId]);
+    const ends = await idsOf(interfacesAtApplication, [tenantId, appId]);
     const candidates = [...new Set([...ends, ...declaring, ...tooled])];
     if (!candidates.length) return { items: [] };
+    await assertLegacyStructure(mg, tenantId, candidates);
     const interfaces: Array<{ id: string; interface_reference: string; interface_code: string; name: string; integration_route_type: string;
       source_application_id: string | null; target_application_id: string | null; at_end: boolean }> = await mg.query(
       `SELECT i.id, i.interface_reference, i.interface_id AS interface_code, i.name, i.integration_route_type, i.source_application_id,
@@ -856,7 +893,7 @@ export class InterfacesListService extends InterfacesBaseService {
       const lifecycles = this.normalizeLifecycleFilters(query?.lifecycles, (settings.lifecycleStates || []).map((item) => item.code));
       const includeBindings = String(query?.includeBindings ?? 'true').toLowerCase() !== 'false';
       const selection = opts.interfaceInstanceSelection ?? parseInterfaceInstanceSelection({ environment: 'prod' });
-      return readInterfaceMap(manager, tenantId, opts.usageReader, { selection, lifecycles, includeBindings });
+      return readInterfaceMap(manager, tenantId, opts.usageReader, { selection, lifecycles, includeBindings, lifecycleCodes: new Set(settings.lifecycleStates.map(s => s.code)) });
     }
     if (opts?.interfaceInstanceSelection) throw new Error('An interface instance selection needs its usage reader.');
     return this.historicalMap(query, tenantId, opts);
@@ -879,6 +916,7 @@ export class InterfacesListService extends InterfacesBaseService {
     const companyIds = mapCompanyIds(query?.companies);
     const bindingRows = await readHistoricalMapRows(manager, tenantId, environment, lifecycleFilters, companyIds);
 
+    await assertLegacyStructure(manager, tenantId, [...new Set<string>(bindingRows.map(r => r.interface_id))]);
     if (bindingRows.length === 0) {
       return {
         environment,

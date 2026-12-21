@@ -1,5 +1,6 @@
+import { assertMiddlewareEligible } from './middleware-eligibility';
 import { fieldLegs, insertFieldReferences, readFieldReferences, type FieldReference } from './interface-mapping-fields';
-import { treatmentAccess } from '../interface-bindings/interface-treatment-reuse';
+import { requireNetworkAccess, treatmentAccess } from '../interface-bindings/interface-treatment-reuse';
 import { groupBy } from './interface-deliveries';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
@@ -238,6 +239,7 @@ export class InterfaceRouteChangeService {
     const shared = sharing.sharedLegIds.length || sharing.sharedConfigIds.length;
     const locks = (await lockInterfaceInstances(mg, tenantId, interfaceIds, shared ? { sharing } : undefined)).sharing;
 
+    const network = await treatmentAccess(mg, actor, true);
     const [intf]: InterfaceRow[] = await mg.query(
       `SELECT i.*, ARRAY(SELECT m.application_id FROM interface_middleware_applications m
                           WHERE m.tenant_id = i.tenant_id AND m.interface_id = i.id ORDER BY 1)::text[] AS middleware_application_ids
@@ -272,6 +274,7 @@ export class InterfaceRouteChangeService {
     const routeChanged = next.route !== current.route;
     const appsChanged = next.source_application_id !== current.source_application_id || next.target_application_id !== current.target_application_id;
     const middlewareChanged = stable([...current.middleware_application_ids].sort()) !== stable([...next.middleware_application_ids].sort());
+    if (middlewareChanged) await assertMiddlewareEligible(mg, tenantId, next.middleware_application_ids, current.middleware_application_ids);
     if (command.mapping_rule_legs && !routeChanged) throw invalid('mapping_rule_legs');
 
     const blockers: InterfaceChangeBlocker[] = [];
@@ -297,6 +300,7 @@ export class InterfaceRouteChangeService {
     let fields: FieldReference[] = [];
     if (routeChanged) {
       links = bindings.length ? await readConnectionLinks(mg, tenantId, { bindingIds: bindings.map((row) => row.id) }) : [];
+      requireNetworkAccess(network, links.length > 0);
       unlinked = links.length ? (await mg.query(
         `SELECT c.id FROM connections c WHERE c.tenant_id = $1 AND c.id = ANY($2::uuid[]) AND NOT EXISTS (
            SELECT 1 FROM interface_connection_links l WHERE l.tenant_id = $1 AND l.connection_id = c.id AND l.id <> ALL($3::uuid[])) ORDER BY c.id`,
@@ -308,7 +312,6 @@ export class InterfaceRouteChangeService {
       fields = await readFieldReferences(mg, tenantId, [id]);
       if (fields.length) {
         if (!places) throw new ConflictException({ code: 'edit_conflict', message: 'This client cannot replace mapped legs.' });
-        await treatmentAccess(mg, actor, true);
       }
       general = await mg.query(
         'SELECT * FROM interface_mapping_rules WHERE tenant_id = $1 AND interface_id = $2 AND applies_to_leg_id IS NULL ORDER BY id FOR UPDATE', [tenantId, id],

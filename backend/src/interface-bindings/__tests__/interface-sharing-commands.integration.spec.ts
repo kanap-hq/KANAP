@@ -43,13 +43,13 @@ async function setup(runner: QueryRunner, tag: string, seeded?: string) {
   const settings = new ItOpsSettingsService(manager.getRepository(Tenant), manager.getRepository(Location), new AuditService(manager.getRepository(AuditLog)));
   const sharing = new InterfaceSharingCommandsService(settings);
   const instances = new InterfaceInstanceCommandsService(settings);
-  const person = await seedPerson(runner, tenantId, { first: 'Ada', last: tag }, { applications: 'member', infrastructure: 'reader' });
+  const person = await seedPerson(runner, tenantId, { first: 'Ada', last: tag }, { applications: 'admin', infrastructure: 'reader' });
   const actor = { tenantId, userId: person.id, permissions: { applications: 'member' as const, infrastructure: 'reader' as const }, isAdmin: false };
   const admin = { ...actor, permissions: { ...actor.permissions, applications: 'admin' as const } };
   type Actor = typeof actor | typeof admin;
   const opts = { manager };
   const one = async (text: string, params: unknown[]) => String((await runner.query(text, params))[0].id);
-  const app = (name: string) => one('INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [tenantId, name]);
+  const app = (name: string) => one('INSERT INTO applications (tenant_id, name, etl_enabled) VALUES ($1, $2, $3) RETURNING id', [tenantId, name, ['Hub', 'IRIS', 'Mirth'].includes(name)]);
   const deploy = (application: string, environment = 'prod') =>
     one('INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, $3) RETURNING id', [tenantId, application, environment]);
   /** An INT through its middlewares: extract, transform, load. */
@@ -392,8 +392,8 @@ async function replacementWithLoss() {
     assert.deepEqual(seen.losses, [{ interface_binding_id: north.bindings[0], fields: ['source_endpoint'], connection_ids: [local], connection_count: 1 }]);
     assert.deepEqual(seen.removes, [{ table: 'interface_connection_links', id: link }]);
     const viewer = await seedPerson(runner, s.tenantId, { first: 'Cy', last: 'Loss' }, { applications: 'member' });
-    const masked = await s.preview(attach, { ...s.actor, userId: viewer.id, permissions: { applications: 'member' } } as any);
-    assert.deepEqual(masked.losses[0], { interface_binding_id: north.bindings[0], fields: ['source_endpoint'], connection_ids: null, connection_count: 1 });
+    await refused(runner, s.tenantId, () => s.preview(attach, { ...s.actor, userId: viewer.id,
+      permissions: { applications: 'member' } } as any), 'MODULE_RIGHT_REQUIRED');
     await refused(runner, s.tenantId, () => s.apply(attach), 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
     const kept = await s.binding(north.bindings[0]);
     assert.deepEqual([kept.source_endpoint, kept.shared_config_id], ['sftp://local', null]);
@@ -540,9 +540,8 @@ async function promoteBinding() {
     assert.deepEqual(preview.updates, [{ table: 'interface_bindings', id }, { table: 'interface_connection_links', id: link }]);
     assert.deepEqual([preview.blockers, preview.removes, preview.losses], [[], [], []]);
     const viewer = await seedPerson(runner, s.tenantId, { first: 'Cy', last: 'Promotion' }, { applications: 'member' });
-    const masked = await s.sharing.preview(command, { ...s.actor, userId: viewer.id, permissions: { applications: 'member' } }, s.opts);
-    assert.deepEqual(masked.updates, preview.updates);
-    for (const hidden of [connection, 'Delivery', 'Overnight']) assert.ok(!JSON.stringify(masked).includes(hidden));
+    await refused(runner, s.tenantId, () => s.sharing.preview(command, { ...s.actor, userId: viewer.id,
+      permissions: { applications: 'member' } }, s.opts), 'MODULE_RIGHT_REQUIRED');
     await refused(runner, s.tenantId, () => s.apply(command), 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
     await runner.query("UPDATE interface_connection_links SET notes = 'After midnight' WHERE tenant_id = $1 AND id = $2", [s.tenantId, link]);
     const changed = await refused(runner, s.tenantId, () => s.apply(command, preview.fingerprint), 'INTERFACE_CHANGE_PREVIEW_CHANGED');
@@ -1003,7 +1002,7 @@ async function sharedLinks() {
       { table_name: 'interface_connection_links', action: 'delete', record_id: link, parent_table: 'interface_shared_legs', parent_id: definition, before: null, after: null },
     ]);
 
-    // A configuration without usage: no confirmation. Rights as on the link routes: member, no restricted Business Contributor, no Infrastructure needed.
+    // A configuration without usage: no confirmation. Rights as on the link routes: member, no restricted Business Contributor, Infrastructure reader required.
     const spare = s.created(await s.apply({ operation: 'create_shared_config', shared_leg_id: definition, source_instance_id: source, target_instance_id: relay }),
       'interface_shared_configs');
     const contributor = await seedPerson(runner, s.tenantId, { first: 'Bea', last: 'Links' }, { applications: 'member' }, { exactRoleName: 'Business Contributor' });
@@ -1014,11 +1013,11 @@ async function sharedLinks() {
       await refused(runner, s.tenantId, () => s.sharing.apply(spareLink, who, s.opts), 'MODULE_RIGHT_REQUIRED');
       await refused(runner, s.tenantId, () => s.sharing.preview({ operation: 'delete_shared_link', interface_connection_link_id: busyLink }, who, s.opts), 'MODULE_RIGHT_REQUIRED');
     }
-    const added = s.created(await s.apply(spareLink, undefined, undefined, blind), 'interface_connection_links');
+    await refused(runner, s.tenantId, () => s.apply(spareLink, undefined, undefined, blind), 'MODULE_RIGHT_REQUIRED');
+    const added = s.created(await s.apply(spareLink), 'interface_connection_links');
     assert.equal(await riskMode(runner, net), 'derived', 'a first link again');
-    const unseen = await s.preview({ operation: 'delete_shared_link', interface_connection_link_id: added }, blind);
-    assert.deepEqual([unseen.removes, unseen.requires_confirmation], [[{ table: 'interface_connection_links', id: added }], false]);
-    assert.ok(!JSON.stringify(unseen).includes(net), 'nothing of the connection');
+    await refused(runner, s.tenantId, () => s.preview({ operation: 'delete_shared_link', interface_connection_link_id: added }, blind),
+      'MODULE_RIGHT_REQUIRED');
 
     const other = await setup(runner, 'links-other');
     const foreign = await seedConnection(runner, other.tenantId, 'Foreign');

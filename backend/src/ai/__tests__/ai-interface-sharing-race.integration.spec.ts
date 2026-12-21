@@ -54,7 +54,7 @@ async function world(race: Race) {
     const userId = await one(runner, `INSERT INTO users (id, tenant_id, first_name, last_name, email, password_hash, role_id, mfa_enabled, status, locale, created_at, updated_at)
       VALUES ($1, $2, 'Ada', 'Race', $3, null, $4, false, 'enabled', 'en', now(), now()) RETURNING id`, [randomUUID(), tenantId, `race-${tag}@example.test`, role]);
     const apps: string[] = [];
-    for (const name of ['ERP', 'Hub', 'Warehouse']) apps.push(await one(runner, 'INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [tenantId, `${name} ${tag}`]));
+    for (const name of ['ERP', 'Hub', 'Warehouse']) apps.push(await one(runner, 'INSERT INTO applications (tenant_id, name, etl_enabled) VALUES ($1, $2, $3) RETURNING id', [tenantId, `${name} ${tag}`, name === 'Hub']));
     const intf = async (name: string) => {
       const [row] = await runner.query(`INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id, data_category,
         integration_route_type, lifecycle) VALUES ($1, $2, 'Stock', $3, $4, 'operational', 'via_middleware', 'active') RETURNING id, interface_reference`, [tenantId, `${name} ${tag}`, apps[0], apps[2]]);
@@ -75,7 +75,7 @@ async function world(race: Race) {
       return { id: randomUUID(), target_entity_id: prepared.targetEntityId, mutation_input: prepared.mutationInput, current_values: prepared.currentValues, error_message: null };
     };
     // M declares Hub and Hub2; its Prod extract goes through Hub: its promote card names Hub.
-    const hub2 = await one(runner, 'INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [tenantId, `Hub2 ${tag}`]);
+    const hub2 = await one(runner, 'INSERT INTO applications (tenant_id, name, etl_enabled) VALUES ($1, $2, true) RETURNING id', [tenantId, `Hub2 ${tag}`]);
     const deployment = (application: string) => one(runner, `INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id`, [tenantId, application]);
     const ends = { erp: await deployment(apps[0]), hub: await deployment(apps[1]), hub2: await deployment(hub2) };
     const m = await intf('Stocks');

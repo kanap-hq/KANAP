@@ -33,15 +33,15 @@ Before the interface is created, **Cancel**, the back arrow, or Escape on the ti
 
 ## Working with the list
 
-The Interfaces grid shows your integration registry at a glance.
+Search for an application, a flow label, a mapping rule title or a field path. Each matching interface appears once. To see or change network links you need read access to Infrastructure. Kadratis checks your access again when you confirm a change.
 
 **Default columns**:
 
 - **Reference**: The reference Kadratis assigns (`INT-4`)
 - **Name**: Interface name
 - **Environments**: Coloured dots for the environments where the interface has an instance (e.g., PROD, QA, DEV)
-- **Source App** and **Target App**: The connected applications
-- **Route type** shows whether the route is **Direct** or **Via middleware**.
+- **Source App** and **Target App** list all source and destination applications.
+- **Route type** shows both **Direct** and **Via middleware** when an interface uses both. Either filter finds the interface.
 - **Middleware** lists the applications on the route in alphabetical order.
 - **Pattern** and **Format** show the values used across all legs. Hover over the cell to see the full list.
 - **Companies**: The companies of the interface (see [Companies of an interface](#companies-of-an-interface))

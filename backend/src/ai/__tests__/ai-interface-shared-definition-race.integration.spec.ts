@@ -46,14 +46,14 @@ async function world(race: Race) {
       VALUES ($1, true, false, false, false, $2, now(), now())`, [tenantId, model]);
     const role = await one(runner, `INSERT INTO roles (id, tenant_id, role_name, role_description, is_system, is_built_in, created_at, updated_at)
       VALUES ($1, $2, $3, 'r', false, false, now(), now()) RETURNING id`, [randomUUID(), tenantId, `Role ${tag}`]);
-    for (const [resource, level] of [['ai_chat', 'member'], ['applications', 'admin']]) {
+    for (const [resource, level] of [['ai_chat', 'member'], ['applications', 'admin'], ['infrastructure', 'reader']]) {
       await runner.query(`INSERT INTO role_permissions (id, tenant_id, role_id, resource, level, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, now(), now())`,
         [randomUUID(), tenantId, role, resource, level]);
     }
     const userId = await one(runner, `INSERT INTO users (id, tenant_id, first_name, last_name, email, password_hash, role_id, mfa_enabled, status, locale, created_at, updated_at)
       VALUES ($1, $2, 'Ada', 'Race', $3, null, $4, false, 'enabled', 'en', now(), now()) RETURNING id`, [randomUUID(), tenantId, `race-${tag}@example.test`, role]);
     const apps: string[] = [];
-    for (const name of ['ERP', 'Hub', 'Warehouse']) apps.push(await one(runner, 'INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [tenantId, `${name} ${tag}`]));
+    for (const name of ['ERP', 'Hub', 'Warehouse']) apps.push(await one(runner, 'INSERT INTO applications (tenant_id, name, etl_enabled) VALUES ($1, $2, $3) RETURNING id', [tenantId, `${name} ${tag}`, name === 'Hub']));
     const intf = async (name: string) => {
       const id = await one(runner, `INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id, data_category,
         integration_route_type, lifecycle) VALUES ($1, $2, 'Stock', $3, $4, 'operational', 'via_middleware', 'active') RETURNING id`, [tenantId, `${name} ${tag}`, apps[0], apps[2]]);

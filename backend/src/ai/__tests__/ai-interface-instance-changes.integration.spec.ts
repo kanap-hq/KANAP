@@ -83,7 +83,7 @@ const seedUser = (runner: QueryRunner, tenantId: string, roleId: string) => one(
 /** ERP to Warehouse through Hub (extract, transform, load); each application deployed in Prod and QA. */
 async function seedInterface(runner: QueryRunner, tenantId: string, names: string[]) {
   const apps = [];
-  for (const name of names) apps.push(await one(runner, 'INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [tenantId, name]));
+  for (const name of names) apps.push(await one(runner, 'INSERT INTO applications (tenant_id, name, etl_enabled) VALUES ($1, $2, $3) RETURNING id', [tenantId, name, name === names[1]]));
   const deployments: Record<string, string> = {};
   for (const [i, app] of apps.entries()) {
     for (const environment of ['prod', 'qa']) {
@@ -281,7 +281,7 @@ async function testAmbiguity(harness: Harness) {
 
 /**
  * The delete of an instance whose extract binding uses a shared configuration (left without usage, kept)
- * and whose load binding carries a private network link: counted for everyone, named with the right on
+ * and whose load binding carries a private network link: accessible with the right on
  * Infrastructure only. The shared binding itself is not changed by a binding action.
  */
 async function testDeleteWithSharedAndLinks(harness: Harness) {
@@ -306,19 +306,18 @@ async function testDeleteWithSharedAndLinks(harness: Harness) {
       await rejects(() => harness.tools.execute(member, TOOL, { action, ...base, leg: 'extract', ...(action === 'update_binding' ? { source: { application: seed.apps.erp, environment: 'qa' } } : {}) }), SHARED);
     }
     await rejects(() => harness.tools.execute(member, TOOL, { action: 'create_binding', ...base, leg: 'extract', source: { application: seed.apps.erp }, target: { application: seed.apps.hub } }), SHARED);
-    const hidden = await card(harness, member, { action: 'delete_instance', ...base });
-    assert.match(textOf(hidden), /\n\nNetwork links removed: 1\n\n- Shared configurations left without usage \(kept\): ERP extract \(Prod\)\n\nThe instance is deleted with its bindings\.$/);
-    const stored = JSON.stringify((await storedPreview(runner, hidden.preview_id)).current_values);
-    assert.ok(!stored.includes('Secret MQ') && !stored.includes('CON-9'), 'no connection name stored without Infrastructure');
+    await rejects(() => card(harness, member, { action: 'delete_instance', ...base }), 'You do not have the rights for this action.');
 
     const full = context(seed, runner, seed.users.full);
+    const other = context(seed, runner, seed.users.full);
+    const early = await card(harness, other, { action: 'delete_instance', ...base });
     const named = await card(harness, full, { action: 'delete_instance', ...base });
     assert.match(textOf(named), /Network links removed: 1 \(CON-9 - Secret MQ\)/);
     const done = await harness.previews.executePreview(full, named.preview_id) as any;
     assert.equal(done.status, 'executed', done.error_message);
     assert.equal((await runner.query('SELECT count(*)::int AS n FROM interface_shared_configs WHERE tenant_id = $1', [seed.tenantId]))[0].n, 1, 'the configuration is kept');
     assert.equal((await runner.query('SELECT count(*)::int AS n FROM interface_connection_links WHERE tenant_id = $1', [seed.tenantId]))[0].n, 0);
-    const late = await harness.previews.executePreview(member, hidden.preview_id) as any;
+    const late = await harness.previews.executePreview(other, early.preview_id) as any;
     assert.deepEqual([late.status, late.error_message], ['failed', STALE], 'the instance is gone since that card');
   });
 }

@@ -1,3 +1,4 @@
+import { StatusText } from '../interface-instances/InstanceSummary';
 import { Box, Button, Stack, Typography } from '@mui/material';
 import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded';
 import { useTranslation } from 'react-i18next';
@@ -47,6 +48,7 @@ function UsageCard({ usage, intf, values = true }: { usage: TargetMapUsage; intf
       <Typography sx={lineSx}>{name || environmentLabel(t, usage.environment)}</Typography>
       {name && <Typography sx={lineSx}>{t('pages.interfaceMap.instances.attachment', { env: environmentLabel(t, usage.environment) })}</Typography>}
       {usage.leg_type && <Typography sx={lineSx}>{legTypeLabel(t, usage.leg_type)}</Typography>}
+      {usage.status && <StatusText code={usage.status} />}
       {values && <ValueLines usage={usage} />}
       {gapKeys(usage, usage.environment).map((key) => (
         <Typography key={key} sx={markSx}>

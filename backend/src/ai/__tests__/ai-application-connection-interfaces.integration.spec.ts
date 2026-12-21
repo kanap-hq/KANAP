@@ -263,7 +263,8 @@ async function testVolume(h: Harness, runner: QueryRunner, w: Mixed, people: Rec
   assert.match(app.data.interface_deployments_next, /interface_shared_legs with inventory_of/, 'Hub is a middleware');
   assert.match(app.data.interface_deployments_next, /not found by these filters/);
   assert.ok(!/\ball\b/.test(app.data.interface_deployments_next.replace('lists every row', '')), 'the filters are not said to find all');
-  const appTexts = section.flatMap((r: any) => [r.deployment, r.interface_name, r.instance]);
+  const appTexts = section.flatMap((r: any) => [r.deployment, r.interface_name, r.instance,
+    ...(r.counterparts ?? []).map((app: any) => app.name), ...(r.usages ?? []).map((usage: any) => usage.label)]);
   assert.ok(appTexts.every((text: string | null) => serialized(text) <= 100 && whole(text)), 'cut on the serialized size, never in a pair');
   assert.equal(app.data.texts_cut ?? 0, appTexts.filter((text: string | null) => text?.endsWith('…')).length);
   const appSize = JSON.stringify(app).length;

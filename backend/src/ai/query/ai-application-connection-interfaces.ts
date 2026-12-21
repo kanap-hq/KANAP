@@ -134,6 +134,8 @@ export async function aiApplicationInterfaces(
       instance: entry.interface_instance_id ? t.take(entry.interface_instance_name || environmentName(entry.environment)) : null,
       instance_environment: entry.environment,
       roles: rolesOf(entry, applicationId).join(', '),
+      ...(entry.counterparts && { counterparts: entry.counterparts.map(c => ({ name: t.take(c.name), routes: c.routes, roles: c.roles, middleware: c.middleware_names.map(name => t.take(name)) })) }),
+      ...(entry.usages && { usages: entry.usages.map(u => ({ label: t.take(u.label), status: u.status })) }),
       outside_interface_instance_environment: entry.interface_instance_id && entry.deployment && entry.environment
         ? entry.deployment.environment !== entry.environment : null,
     };

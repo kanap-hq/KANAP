@@ -3,6 +3,7 @@ import 'dotenv/config';
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import type { QueryRunner } from 'typeorm';
+import { AuditLogsService } from '../audit-logs.service';
 import { AuditLog } from '../audit.entity';
 import { AuditService } from '../audit.service';
 import { loadAuditHistoryItem, loadAuditReferences } from '../audit-references';
@@ -38,11 +39,11 @@ async function setup(runner: QueryRunner, tag: string) {
   const settings = new ItOpsSettingsService(manager.getRepository(Tenant), manager.getRepository(Location), new AuditService(manager.getRepository(AuditLog)));
   const sharing = new InterfaceSharingCommandsService(settings);
   const instances = new InterfaceInstanceCommandsService(settings);
-  const person = await seedPerson(runner, tenantId, { first: 'Ada', last: tag }, { applications: 'member', infrastructure: 'reader' });
+  const person = await seedPerson(runner, tenantId, { first: 'Ada', last: tag }, { applications: 'admin', infrastructure: 'reader' });
   const actor = { tenantId, userId: person.id, permissions: { applications: 'member' as const, infrastructure: 'reader' as const }, isAdmin: false };
   const admin = { ...actor, permissions: { ...actor.permissions, applications: 'admin' as const } };
   const one = async (text: string, params: unknown[]) => String((await runner.query(text, params))[0].id);
-  const app = (name: string) => one('INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [tenantId, name]);
+  const app = (name: string) => one('INSERT INTO applications (tenant_id, name, etl_enabled) VALUES ($1, $2, $3) RETURNING id', [tenantId, name, name === 'Hub' || name === 'EAI']);
   const deploy = (application: string, environment = 'prod', name: string | null = null) =>
     one('INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, $3, $4) RETURNING id', [tenantId, application, environment, name]);
   const intf = async (name: string, source: string, target: string, hub: string) => {
@@ -191,11 +192,20 @@ async function newModel() {
       assert.deepEqual([moved.subject.carrier, label(moved.changes[0].after)], ['shared_config', 'Core'], 'the promoted link joins the configuration');
       assert.equal(entries(pageD, 'link').filter((item) => item.subject.carrier === 'shared_config').length, 3);
 
-      // A reader without Infrastructure nor companies: the connection and the company are withheld, the link's carrier is named.
+      // A reader without Infrastructure nor companies: no link counts or names, company reference withheld.
       const narrow = await s.history('interfaces', a.id, { applications: 'reader' });
-      const narrowLink = entries(narrow, 'link', (item) => item.subject.carrier === 'binding')[0];
-      assert.deepEqual([narrowLink.subject.label, narrowLink.subject.instance, narrowLink.changes[0].after], ['prod', 'North', { hidden: true, kind: 'connection' }]);
+      assert.equal(entries(narrow, 'link', item => !!item.subject.carrier).length, 0);
+      assert.equal(entries(narrow, 'link').length, 2, 'the web links remain readable');
+      assert.doesNotMatch(JSON.stringify(narrow), /shared_link|Core|Spare/);
       assert.deepEqual(entries(narrow, 'interface_instance', field('company'))[0].changes[0].after, { hidden: true, kind: 'company' });
+      const logs = new AuditLogsService(s.manager.getRepository(AuditLog));
+      const [link] = await runner.query("SELECT id FROM audit_log WHERE tenant_id=$1 AND table_name='interface_connection_links' LIMIT 1", [s.tenantId]);
+      for (const resource of ['applications', 'infrastructure']) {
+        const permissions = { [resource]: 'reader' as const };
+        const opts = { manager: s.manager, tenantId: s.tenantId, reader: { userId: s.person.id, isAdmin: false, permissions } };
+        assert.equal((await logs.list({ q: 'interface_connection_links' }, opts)).total, 0);
+        await assert.rejects(logs.getById(link.id, opts), { status: 404 });
+      }
       // The audit log detail of the promotion reads it as the History tab does.
       const [promotionRow] = await runner.query(`SELECT * FROM audit_log WHERE tenant_id = $1 AND table_name = 'interface_legs' AND record_id = $2`, [s.tenantId, a.id]);
       const rights = { tenantId: s.tenantId, isAdmin: false, permissions: READER };

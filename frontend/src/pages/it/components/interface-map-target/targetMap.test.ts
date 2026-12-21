@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
-import { buildTargetTechnicalGraph, technicalWithinDepth, type TargetMapEdge, type TargetMapResponse } from './targetMap';
+import { buildTargetBusinessGraph, buildTargetTechnicalGraph, technicalWithinDepth, type TargetMapEdge, type TargetMapResponse } from './targetMap';
 
 const t = ((key: string, options?: Record<string, unknown>) => (options ? `${key} ${JSON.stringify(options)}` : key)) as unknown as TFunction;
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -31,7 +31,31 @@ const drawn = (edges: TargetMapEdge[], roots: string[], limit: number) => {
   return { nodes: part.nodes.map((node) => node.name).sort(), links: part.links.map((link) => named.get(link.id)).sort() };
 };
 
+describe('business contributions', () => {
+  it('keeps only explicit pairs, including two paths with the same applications', () => {
+    const data = { nodes: [A, B, C].map(id => ({ id, is_business: true })), interfaces: [
+      { id: 'one', source_application_id: A, target_application_id: C, business_pairs: [] },
+      { id: 'two', business_pairs: ['direct', 'via_middleware'].map((route, i) => ({
+        route, source_application_id: A, target_application_id: B, input_leg_id: id(i), output_leg_id: id(3),
+        instance_ids: [id(80)], binding_ids: [id(90 + i)],
+      })) },
+    ] } as unknown as TargetMapResponse;
+    const { links } = buildTargetBusinessGraph(data);
+    expect(new Set(links.map(l => l.id)).size).toBe(2);
+    expect(links.map(l => [l.source, l.target, l.hasMiddleware, l.bindingIds])).toEqual([
+      [A, B, false, [id(90)]], [A, B, true, [id(91)]],
+    ]);
+  });
+});
+
 describe('technicalWithinDepth', () => {
+  it('does not cross from one input to the unrelated delivery in the same instance and relay', () => {
+    const instance = id(1010);
+    const edges = [edge(A, T, instance, 'extract', { branch_indices: [0] }), edge(T, B, instance, 'load', { branch_indices: [0] }),
+      edge(C, T, instance, 'extract', { branch_indices: [1] }), edge(T, D, instance, 'load', { branch_indices: [1] })];
+    expect(drawn(edges, [A], 1)).toEqual({ nodes: ['A', 'B', 'T'], links: ['A>T', 'T>B'] });
+  });
+
   const [X, Y, Z] = [id(11), id(12), id(13)];
 
   it('draws a link only when the whole path of one of its instances is within reach', () => {

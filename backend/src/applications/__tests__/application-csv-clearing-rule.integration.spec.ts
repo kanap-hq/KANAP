@@ -12,6 +12,7 @@ import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.serv
 import { Location } from '../../locations/location.entity';
 import { Tenant } from '../../tenants/tenant.entity';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant } from '../../spend/__tests__/round-inputs.fixtures';
+import { seedRoute } from '../../interfaces/__tests__/interface-instance.fixtures';
 import { Application } from '../application.entity';
 import { ApplicationsCsvService } from '../applications-csv.service';
 import { applicationCsvConfig } from '../application-csv.config';
@@ -320,7 +321,35 @@ async function testAccessMethodsByName() {
   });
 }
 
+async function testMiddlewareQualification() {
+  await inTenant(async (ctx) => {
+    const { runner, tenantId, crud } = ctx;
+    const { manager } = runner;
+    const route = await seedRoute(runner, tenantId);
+    const [{ application_id: hub }] = await runner.query(
+      'SELECT application_id FROM interface_middleware_applications WHERE tenant_id = $1 AND interface_id = $2',
+      [tenantId, route.id],
+    );
+    await assert.rejects(crud.update(hub, { etl_enabled: false }, null, { manager, showMiddlewareUsage: true }),
+      (e: any) => e.getResponse?.().code === 'APPLICATION_ETL_IN_USE' && e.getResponse().params.records.includes('Orders'));
+    await assert.rejects(crud.update(hub, { etl_enabled: false }, null, { manager }),
+      (e: any) => e.getResponse?.().code === 'APPLICATION_ETL_IN_USE_RESTRICTED' && !JSON.stringify(e.getResponse()).includes('Orders'));
+    await assert.rejects(crud.update(hub, { etl_enabled: 'false' } as any, null, { manager }), /must be a boolean/);
+    const lines = ['id;etl_enabled', `${hub};false`];
+    for (const dryRun of [true, false]) {
+      const result = await importCsv(ctx, lines, { dryRun });
+      assert.equal(result.ok, false);
+      assert.match(JSON.stringify(result.errors), /APPLICATION_ETL_IN_USE/);
+    }
+    assert.equal((await appRow(ctx, hub)).etl_enabled, true);
+    await runner.query('DELETE FROM interface_middleware_applications WHERE tenant_id = $1 AND interface_id = $2', [tenantId, route.id]);
+    await crud.update(hub, { etl_enabled: false }, null, { manager });
+    assert.equal((await appRow(ctx, hub)).etl_enabled, false);
+  });
+}
+
 runSpecs('application-csv-clearing-rule.integration.spec', [
+  ['middleware qualification', testMiddlewareQualification],
   ['owners', testOwners],
   ['data residency', testResidency],
   ['supplier and publisher', testSupplierAndPublisher],

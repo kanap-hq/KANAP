@@ -472,7 +472,7 @@ export class ChangeInterfaceSharedDefinitionAiMutationOperation implements AiMut
     const ends = [...(facts.configs?.rows ?? []).flatMap((row) => [row.source, row.target]), facts.config?.source, facts.config?.target,
       ...(facts.differences ?? []).flatMap((row) => [row.before, row.after]).map((value) => (value && 'end' in value ? value.end : null))];
     const companies = ends.some((end) => !!end && !end.alone && (end.shared || !!end.companies?.length));
-    const connections = !!(facts.links?.names?.length || facts.link);
+    const connections = !!(facts.links?.count || facts.link);
     return { applications: true, companies, infrastructure: connections };
   }
 

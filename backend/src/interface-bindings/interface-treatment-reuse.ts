@@ -31,7 +31,7 @@ export const incompatibleTreatment = () => new BadRequestException({
 
 /** The request can narrow a user's rights. Re-read grants too, including after any wait for locks.
  * Applications access covers all INTs or none. Infrastructure is an independent read permission. */
-export async function treatmentAccess(mg: EntityManager, actor: InterfaceUsageReader, write: boolean) {
+export async function treatmentAccess(mg: EntityManager, actor: InterfaceUsageReader, write: boolean, admin = false) {
   if (write && !mg.queryRunner?.isTransactionActive) throw new Error('Treatment commands require a transaction.');
   await assertInterfaceUsageReader(mg, actor);
   const [rights] = await mg.query(`
@@ -42,8 +42,8 @@ export async function treatmentAccess(mg: EntityManager, actor: InterfaceUsageRe
       SELECT 1 FROM user_roles ur WHERE ur.tenant_id = u.tenant_id AND ur.user_id = u.id AND ur.role_id = r.id))
     LEFT JOIN role_permissions p ON p.tenant_id = r.tenant_id AND p.role_id = r.id
     WHERE u.tenant_id = $1 AND u.id = $2 AND u.status = 'enabled'`,
-  [actor.tenantId, actor.userId, write ? ['member', 'admin'] : ['reader', 'contributor', 'member', 'admin']]);
-  const level = write ? 'member' : 'reader';
+  [actor.tenantId, actor.userId, admin ? ['admin'] : write ? ['member', 'admin'] : ['reader', 'contributor', 'member', 'admin']]);
+  const level = admin ? 'admin' : write ? 'member' : 'reader';
   if (!(rights.admin || rights.applications) || !hasLevel(actor, 'applications', level)) throw moduleRightRequired('applications', level);
   return !!(rights.admin || rights.infrastructure) && (await readCrossReadAccess(mg, actor)).infrastructure;
 }
@@ -116,6 +116,19 @@ export async function readTreatments(mg: EntityManager, tenant: string, selectio
 /** Never put hidden names, link ids or counts in an effect, even on a failed confirmation. */
 export function requireNetworkAccess(network: boolean, linked: boolean) {
   if (!network && linked) throw moduleRightRequired('infrastructure', 'reader');
+}
+
+/** Deleting an occurrence can end its use of a shared link even when that link survives. */
+export async function requireLinkScope(
+  mg: EntityManager, reader: InterfaceUsageReader, ids: string[], scope: 'interface_id' | 'id', admin = false,
+) {
+  const network = await treatmentAccess(mg, reader, true, admin);
+  if (network || !ids.length) return;
+  const linked = await mg.query(`SELECT 1 FROM interface_bindings b
+    JOIN interface_connection_links l ON l.tenant_id=b.tenant_id
+      AND (l.interface_binding_id=b.id OR l.shared_config_id=b.shared_config_id)
+    WHERE b.tenant_id=$1 AND b.${scope}=ANY($2::uuid[]) LIMIT 1`, [reader.tenantId, ids]);
+  requireNetworkAccess(network, linked.length > 0);
 }
 
 export async function treatmentScope(mg: EntityManager, tenant: string, ids: string[]) {

@@ -8,6 +8,7 @@ import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.serv
 import { Location } from '../../locations/location.entity';
 import { Tenant } from '../../tenants/tenant.entity';
 import { assert, assertSucceeded, progress, runRaceSpecs, settle, withRace } from '../../spend/__tests__/race-harness';
+import { seedRoute, services as interfaceServices } from '../../interfaces/__tests__/interface-instance.fixtures';
 import { Application } from '../application.entity';
 import { ApplicationsCrudService } from '../services/applications-crud.service';
 import { ApplicationsListService } from '../services/applications-list.service';
@@ -203,7 +204,39 @@ async function residencyPageWaitsForTheLoad() {
   });
 }
 
+async function middlewareEligibility(addFirst: boolean) {
+  await withRace('apps-etl', async (race) => {
+    const { routeId, appId } = await race.seedWith(async (runner) => {
+      const route = await seedRoute(runner, race.tenantId);
+      const [{ id }] = await runner.query(
+        "INSERT INTO applications (tenant_id, name, etl_enabled) VALUES ($1, 'Relay', true) RETURNING id", [race.tenantId],
+      );
+      return { routeId: route.id, appId: id };
+    });
+    const first = await race.open('first'), second = await race.open('second');
+    const hold = race.gate(first, {
+      label: 'tenant lock', when: 'after', match: (text) => /FROM tenants WHERE id = \$1 FOR (SHARE|NO KEY UPDATE)/.test(text),
+    });
+    const add = async (manager: EntityManager) => {
+      await interfaceServices(manager).crud.update(routeId, { middleware_application_ids: [appId] }, race.tenantId, null, { manager });
+    };
+    const clear = async (manager: EntityManager) => {
+      await services(manager).svc.update(appId, { etl_enabled: false }, null, { manager, showMiddlewareUsage: true });
+    };
+    const one = race.start(first, addFirst ? add : clear);
+    assert.equal(await progress(one, { party: first, gate: hold }), 'gated');
+    const two = race.start(second, addFirst ? clear : add);
+    assert.equal(await progress(two, { party: second }), 'blocked');
+    hold.release();
+    assertSucceeded(await settle(one), 'first writer');
+    await assert.rejects(two, (e: any) => e.getResponse?.().code ===
+      (addFirst ? 'APPLICATION_ETL_IN_USE' : 'INTERFACE_MIDDLEWARE_ETL_REQUIRED'));
+  });
+}
+
 void runRaceSpecs('Application bulk edit locks', [
+  ['ETL cannot be cleared while a route adds the middleware', () => middlewareEligibility(true)],
+  ['a route cannot add the middleware while ETL is cleared', () => middlewareEligibility(false)],
   ['B1: the owners saved from the page wait for a change in bulk of the same application, no deadlock', ownersPageWaitsForTheBulk],
   ['B2: an insert of the tenant waits neither for the count nor for the write of a lifecycle in bulk; a settings save does', tenantInsertsDoNotWait],
   ['B2: two settings saves stay one after the other', catalogSavesStaySerialized],

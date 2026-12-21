@@ -10,6 +10,9 @@ import { MONO_FONT_FAMILY } from '../../../../config/ThemeContext';
 import { compareEnvironments, environmentLabel } from '../../../../utils/applicationEnvironments';
 import { deploymentLabelFull, type DeploymentLabelPieces } from '../../../../utils/deploymentLabel';
 import DeploymentLabel from '../DeploymentLabel';
+import { accessRefused } from '../../../../auth/useInterfaceQuery';
+import { routeTypeLabel } from '../../../../utils/interfaceLegType';
+import { StatusText } from '../interface-instances/InstanceSummary';
 
 type EndRole = 'source' | 'middleware' | 'target';
 
@@ -37,9 +40,11 @@ export type ApplicationInterfaceEntry = {
   interface_instance_id?: string | null;
   interface_instance_name?: string | null;
   roles?: EndRole[];
+  counterparts?: Array<{ id: string; name: string; sequential_id: string | null; routes: string[]; roles?: EndRole[]; middleware_names?: string[] }>;
+  usages?: Array<{ id: string; label: string | null; status: string | null }>;
 };
 
-/** A row of the tab: instances it cannot tell apart (same interface, deployment, attachment and name) are one row. */
+/** A row of the tab: keep the instance identity, including for unnamed instances. */
 type TabRow = ApplicationInterfaceEntry & { instance_count: number };
 
 /** The middleware of an interface row, without the open application itself (it does not route through itself). */
@@ -67,15 +72,14 @@ type Group = { key: string; deployment: ApplicationInterfaceEntry['deployment'];
 
 /**
  * One group per real deployment of the application, then the rows of an unknown deployment, then the interfaces
- * none of whose usages reaches a deployment of the application. In a group, the instances of one interface with the
- * same attachment and name are one row with their count and their roles together.
+ * none of whose usages reaches a deployment of the application. Only older responses without usages still need grouping by title.
  */
 function groupByDeployment(rows: ApplicationInterfaceEntry[], t: TFunction): Array<Omit<Group, 'rows'> & { rows: TabRow[] }> {
   const groups = new Map<string, Group>();
   for (const row of rows) {
     const key = !row.interface_instance_id ? NO_BINDING : row.deployment?.id ?? NO_DEPLOYMENT;
     const group = groups.get(key) ?? { key, deployment: row.interface_instance_id ? row.deployment ?? null : null, rows: new Map() };
-    const rowKey = `${row.id}:${row.environment ?? ''}:${row.interface_instance_name?.trim() ?? ''}`;
+    const rowKey = row.usages && row.interface_instance_id || `${row.id}:${row.environment ?? ''}:${row.interface_instance_name?.trim() ?? ''}`;
     const same = group.rows.get(rowKey);
     if (same && row.interface_instance_id) {
       same.instance_count += 1;
@@ -132,6 +136,10 @@ function Rows({ appId, rows, interfaceHref, applicationHref }: {
 }) {
   const { t } = useTranslation(['it', 'common']);
   const navigate = useNavigate();
+  const showRoutes = (row: TabRow) => new Set(row.counterparts?.flatMap(peer => peer.routes.map(route =>
+    JSON.stringify([route, peer.middleware_names])))).size > 1;
+  const routesByPeer = rows.every(row => row.counterparts?.length) &&
+    rows.some(showRoutes);
   const header = (key: string) => t(`workspace.application.interfaces.${key}`);
   return (
     <Table
@@ -148,13 +156,15 @@ function Rows({ appId, rows, interfaceHref, applicationHref }: {
           <TableCell>{header('interfaceName')}</TableCell>
           <TableCell sx={{ width: 200 }}>{header('instances.instance')}</TableCell>
           <TableCell sx={{ width: 130 }}>{header('instances.role')}</TableCell>
-          <TableCell sx={{ width: 220 }}>{header('instances.counterpart')}</TableCell>
-          <TableCell sx={{ width: 170 }}>{header('viaMiddleware')}</TableCell>
+          <TableCell sx={{ width: routesByPeer ? '36%' : 220 }}>{header('instances.counterpart')}</TableCell>
+          {!routesByPeer && <TableCell sx={{ width: 170 }}>{header('viaMiddleware')}</TableCell>}
         </TableRow>
       </TableHead>
       <TableBody>
         {rows.map((row) => {
-          const href = interfaceHref(row.interface_reference || row.id);
+          const path = interfaceHref(row.interface_reference || row.id);
+          const href = row.usages && row.interface_instance_id ? `${path}?instance=${encodeURIComponent(row.interface_instance_id)}` : path;
+          const mixed = routesByPeer || showRoutes(row);
           const inbound = row.target_application_id === appId && row.source_application_id !== appId;
           const outbound = row.source_application_id === appId && row.target_application_id !== appId;
           const counterpartId = inbound ? row.source_application_id : outbound ? row.target_application_id : null;
@@ -163,29 +173,48 @@ function Rows({ appId, rows, interfaceHref, applicationHref }: {
             : `${row.source_application_name || '—'} → ${row.target_application_name || '—'}`;
           return (
             <TableRow
-              key={`${row.id}:${row.environment ?? ''}:${row.interface_instance_name?.trim() ?? ''}`}
+              key={row.interface_instance_id ?? row.id}
               onClick={(event) => { if (!(event.target as HTMLElement).closest('a')) navigate(href); }}
             >
               <TableCell>
                 <Box component={RouterLink} to={href} sx={linkSx}>
                   {row.interface_reference && (
-                    <Typography component="span" sx={(theme) => ({ fontFamily: MONO_FONT_FAMILY, fontSize: 12, color: theme.palette.kanap.text.secondary })}>
+                    <Typography component="span" sx={(theme) => ({ fontFamily: MONO_FONT_FAMILY, whiteSpace: 'nowrap', fontSize: 12, color: theme.palette.kanap.text.secondary })}>
                       {row.interface_reference}
                     </Typography>
                   )}
-                  <Typography component="span" sx={{ fontSize: 13 }} noWrap>{row.name}</Typography>
+                  <Typography component="span" sx={{ fontSize: 13, overflowWrap: 'anywhere' }}>{row.name}</Typography>
                 </Box>
               </TableCell>
-              <TableCell><InstanceCell row={row} /></TableCell>
+              <TableCell>
+                <InstanceCell row={row} />
+                {row.usages?.map(usage => (
+                  <Stack key={usage.id} direction="row" alignItems="center" spacing={1} useFlexGap flexWrap="wrap">
+                    {usage.label && <Typography variant="caption">{usage.label}</Typography>}
+                    {usage.status && <StatusText code={usage.status} />}
+                  </Stack>
+                ))}
+              </TableCell>
               <TableCell>{rolesOf(row, appId).map((role) => header(`instances.roles.${role}`)).join(', ')}</TableCell>
               <TableCell>
-                {counterpartId && counterpartName ? (
+                {row.counterparts ? row.counterparts.length ? row.counterparts.map((peer, index) => (
+                  <React.Fragment key={peer.id}>
+                    {index > 0 && (mixed ? <br /> : ', ')}
+                    <Box component={RouterLink} to={applicationHref(peer.sequential_id || peer.id)} sx={{ ...linkSx, '&:hover': { textDecoration: 'underline' } }}>
+                      {peer.name}
+                    </Box>
+                    {mixed && <Typography component="span" variant="caption" color="text.secondary">
+                      {' · '}{peer.routes.map(route => route === 'direct' ? routeTypeLabel(t, route) : peer.middleware_names?.length
+                        ? t('workspace.application.interfaces.viaNames', { names: peer.middleware_names.join(', ') }) : routeTypeLabel(t, route)).join(', ')}
+                    </Typography>}
+                  </React.Fragment>
+                )) : '—' : counterpartId && counterpartName ? (
                   <Box component={RouterLink} to={applicationHref(counterpartRef || counterpartId)} sx={{ ...linkSx, '&:hover': { textDecoration: 'underline' } }}>
                     {counterpartName}
                   </Box>
                 ) : (counterpartName || '—')}
               </TableCell>
-              <TableCell>{viaMiddlewareLabel(row, appId, t)}</TableCell>
+              {!routesByPeer && <TableCell>{mixed ? '—' : viaMiddlewareLabel(row, appId, t)}</TableCell>}
             </TableRow>
           );
         })}
@@ -225,7 +254,7 @@ export default function ApplicationInterfacesTab({ appId, rows, loading, error, 
         {t('workspace.application.interfaces.loadFailed')}
       </Alert>
     );
-  if (failure && rows.length === 0) return failure;
+  if (failure && (rows.length === 0 || accessRefused(error))) return failure;
   if (rows.length === 0) return <Typography sx={muted}>{t('workspace.application.interfaces.noInterfaces')}</Typography>;
 
   return (

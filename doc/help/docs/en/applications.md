@@ -322,9 +322,9 @@ The Interfaces tab shows all integrations this application participates in, as s
 The rows are grouped by deployment of the application, each group titled by the deployment's [label](#deployments). A row is one interface instance that uses the deployment, with:
 
 - **Interface name**: click it, or the row, to open the interface
-- **Instance**: its name, or its environment. An instance of another environment that uses this deployment says so, for example "Environment QA, uses this Production deployment". Instances of one interface that share a deployment, an environment and a name make one row, with their count
+- **Instance** shows the name or environment and the status of each usage. Two instances with the same name have separate rows. Open a row to go to that instance.
 - **Role**: Source, Middleware or Target
-- **Other application**: the application at the other end. Click it to open that application
+- **Other application** lists the applications that send or receive data on this route. Select a name to open the application.
 - **Via middleware**: the middleware applications of the interface, other than this one
 
 The interfaces without any binding on this application come last, under **No binding on this application**.
@@ -342,7 +342,9 @@ A middleware application has a **Legs** tab: an application flagged **Data integ
 
 Search by name or filter by **Direction**. Choose **To the middleware** for extracts and **From the middleware** for loads. Use the [Instances](interfaces.md#working-with-the-list) menu to narrow the results.
 
-Expand a row to see the deployments and uses of each shared configuration, private bindings by instance, and interfaces that have yet to add a binding. Open an interface to see its **Environments** tab.
+Expand a row to see the deployments, the status of each usage and the interfaces still waiting for a binding. Expand a shared configuration to see which instances use it.
+
+Enable **Data integration / ETL** before using an application as middleware. To turn it off, first remove the application from the routes and half-interfaces that use it as middleware.
 
 An Applications administrator can delete a configuration marked **Unused**. To delete a half-interface that no leg uses, open its name and choose **Delete**. The preview includes any configurations that will be deleted with it and the number of network links removed. The connections themselves remain.
 

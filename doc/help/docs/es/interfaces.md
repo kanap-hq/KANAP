@@ -33,15 +33,15 @@ Antes de que se cree la interfaz, **Cancelar**, la flecha de retroceso o Escape 
 
 ## Trabajar con la lista { #working-with-the-list }
 
-La cuadrícula de Interfaces muestra su registro de integraciones de un vistazo.
+Busque una aplicación, la etiqueta de un flujo, el título de una regla de asignación o la ruta de un campo. Cada interfaz aparece una sola vez. Para ver o modificar enlaces de red necesita permiso de lectura en Infraestructura. Kadratis vuelve a comprobar sus permisos al confirmar el cambio.
 
 **Columnas predeterminadas**:
 
 - **Referencia**: La referencia que asigna Kadratis (`INT-4`)
 - **Nombre**: Nombre de la interfaz
 - **Entornos** muestra con puntos de colores los entornos en los que la interfaz tiene una instancia (p. ej., PROD, QA, DEV)
-- **App de origen** y **App de destino**: Las aplicaciones conectadas
-- **Tipo de ruta** indica si el flujo es directo o pasa por middleware.
+- **App de origen** y **App de destino** muestran todas las aplicaciones de origen y de destino.
+- **Tipo de ruta** muestra ambos tipos cuando unos flujos son directos y otros pasan por middleware. La interfaz aparece con cualquiera de los dos filtros.
 - **Middleware** muestra las aplicaciones intermedias en orden alfabético.
 - **Patrón** y **Formato** reúnen los valores de todos los tramos. Pase el cursor sobre la celda para ver la lista completa.
 - **Empresas**: Las empresas de la interfaz (consulte [Empresas de una interfaz](#companies-of-an-interface))

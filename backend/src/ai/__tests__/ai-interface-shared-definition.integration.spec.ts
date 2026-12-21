@@ -97,7 +97,7 @@ async function seedGraph(harness: Harness, runner: QueryRunner): Promise<Seed> {
   const tenantId = await seedTenant(runner, `half-interface-${t}`);
   const apps = { erp: `ERP ${t}`, hub: `Hub ${t}` };
   const appIds: string[] = [];
-  for (const name of [apps.erp, apps.hub, `Warehouse ${t}`]) appIds.push(await one(runner, 'INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [tenantId, name]));
+  for (const name of [apps.erp, apps.hub, `Warehouse ${t}`]) appIds.push(await one(runner, 'INSERT INTO applications (tenant_id, name, etl_enabled) VALUES ($1, $2, $3) RETURNING id', [tenantId, name, name === apps.hub]));
   const deployments: Record<string, string> = {};
   for (const [i, key] of ['erp', 'hub'].entries()) {
     for (const environment of ['prod', 'qa']) {
@@ -398,12 +398,11 @@ async function testRights(harness: Harness) {
     const changed = await card(harness, member, change(seed));
     await runner.query(`UPDATE role_permissions SET level = 'reader' WHERE tenant_id = $1 AND role_id = $2 AND resource = 'applications'`, [seed.tenantId, seed.roles.member]);
     await rejects(() => harness.previews.executePreview(member, changed.preview_id), /^You need the right to /);
-    // An administrator without Infrastructure: the links counted, no connection named, on the card and in what it keeps.
+    // An administrator without Infrastructure: no card or connection count.
     const bare = context(seed, runner, seed.users.bare);
+    await rejects(() => card(harness, bare, removal(seed)), 'You do not have the rights for this action.');
+    await runner.query("INSERT INTO role_permissions (tenant_id, role_id, resource, level) VALUES ($1,$2,'infrastructure','reader')", [seed.tenantId, seed.roles.bare]);
     const counted = await card(harness, bare, removal(seed));
-    assert.match(textOf(counted), /\n\nNetwork links of these configurations deleted: 1\n\n/);
-    for (const text of [textOf(counted), JSON.stringify((await storedPreview(runner, counted.preview_id)).current_values)]) assert.ok(!/Shared bus|CON-1/.test(text), text);
-    // The administrator level lost before the approval of a delete.
     await runner.query(`UPDATE role_permissions SET level = 'member' WHERE tenant_id = $1 AND role_id = $2 AND resource = 'applications'`, [seed.tenantId, seed.roles.bare]);
     const kept = await state(runner, seed);
     const lost = await harness.previews.executePreview(bare, counted.preview_id) as any;
@@ -698,9 +697,9 @@ async function testConfigRights(harness: Harness) {
     await rejects(() => harness.previews.executePreview(member, changed.preview_id), /^You need the right to /);
     // The administrator level lost before a delete; Infrastructure lost between a link's card and its approval.
     const bare = context(seed, runner, seed.users.bare);
+    await rejects(() => card(harness, bare, configRemoval(seed)), 'You do not have the rights for this action.');
+    await runner.query("INSERT INTO role_permissions (tenant_id, role_id, resource, level) VALUES ($1,$2,'infrastructure','reader')", [seed.tenantId, seed.roles.bare]);
     const counted = await card(harness, bare, configRemoval(seed));
-    assert.match(textOf(counted), /\n\nNetwork links deleted with it: 1\n\n/);
-    assert.ok(!/Shared bus|CON-1/.test(JSON.stringify((await storedPreview(runner, counted.preview_id)).current_values)));
     await runner.query(`UPDATE role_permissions SET level = 'member' WHERE tenant_id = $1 AND role_id = $2 AND resource = 'applications'`, [seed.tenantId, seed.roles.bare]);
     const kept = await configState(runner, seed);
     assert.match((await harness.previews.executePreview(bare, counted.preview_id) as any).error_message, /^You need the right to administer applications/);

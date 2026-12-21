@@ -96,9 +96,9 @@ async function mixedEnvironments(runner: QueryRunner) {
   assert.deepEqual(values(w.inventory), [null, 'https://warehouse/stock', null]);
   assert.deepEqual(values(w.labProd.load), [null, null, null]);
   // Nothing more than these three values of the usage's technical fields.
-  assert.deepEqual(Object.keys(usages(valued)[0]).sort(), ['anomalies', 'cross_environment', 'env_job_name', 'environment', 'id',
+  assert.deepEqual(Object.keys(usages(valued)[0]).sort(), ['anomalies', 'branch_indices', 'cross_environment', 'env_job_name', 'environment', 'id',
     'interface_id', 'interface_instance_id', 'interface_instance_name', 'interface_leg_id', 'leg_type', 'outside_interface_instance_environment',
-    'source_endpoint', 'source_environment', 'target_endpoint', 'target_environment']);
+    'source_endpoint', 'source_environment', 'status', 'target_endpoint', 'target_environment']);
 }
 
 /** § 2.5: three relays, a passage between two of them only when a usage documents it. */

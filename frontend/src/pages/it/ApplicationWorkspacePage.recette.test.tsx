@@ -233,6 +233,18 @@ describe('Application workspace, recette C1a', () => {
     expect(await screen.findByText('workspace.application.ownership.usersNoDepartmentHeadcount')).toBeTruthy();
   });
 
+  it('keeps ETL checked and names the interfaces when a middleware is still in use', async () => {
+    mocked.patch.mockRejectedValueOnce({ response: { status: 400, data: {
+      code: 'APPLICATION_ETL_IN_USE', params: { records: 'INT-1 · Analyses' },
+    } } });
+    renderPage('/it/applications/app-1/operations', () => ({ ...application, etl_enabled: true }));
+    const checkbox = await screen.findByRole('checkbox', { name: /dataIntegrationEtl/ }) as HTMLInputElement;
+    fireEvent.click(checkbox);
+    await screen.findByText('errors:APPLICATION_ETL_IN_USE(records=INT-1 · Analyses)');
+    expect(mocked.patch).toHaveBeenCalledWith('/applications/app-1', { etl_enabled: false });
+    expect(checkbox.checked).toBe(true);
+  });
+
   it('shows a refused category without an unhandled rejection', async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown) => { unhandled.push(reason); };

@@ -1408,7 +1408,7 @@ function bindingChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] 
   const changes: RecordHistoryChange[] = [];
   const sharing = sharingChange(row, ctx, before?.shared_config_id, after?.shared_config_id, after?.shared_leg_id);
   if (sharing) changes.push(sharing);
-  const moved = sharing && isUuid(row.record_id) ? ctx.operations?.get(row.source_ref ?? '')?.movedLinks.get(String(row.record_id).toLowerCase()) : undefined;
+  const moved = ctx.readable.connection && sharing && isUuid(row.record_id) ? ctx.operations?.get(row.source_ref ?? '')?.movedLinks.get(String(row.record_id).toLowerCase()) : undefined;
   for (const id of moved ?? []) changes.push({ field: 'shared_link', event: 'removed', before: referenceValue(ctx, 'connection', id) });
   return [...changes, ...deploymentChanges(row, ctx), ...genericChanges(row, ctx, { label: row.table_name })];
 }

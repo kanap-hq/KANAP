@@ -6,6 +6,8 @@
 export const APPLICATION_INTERFACE_USES = `
   SELECT i.id FROM interfaces i
    WHERE i.tenant_id = a.tenant_id AND (i.source_application_id = a.id OR i.target_application_id = a.id)
+  UNION SELECT l.interface_id FROM interface_legs l
+   WHERE l.tenant_id = a.tenant_id AND a.id IN (l.source_application_id, l.target_application_id, l.from_relay_id, l.to_relay_id)
   UNION SELECT m.interface_id FROM interface_middleware_applications m
    WHERE m.tenant_id = a.tenant_id AND m.application_id = a.id
   UNION SELECT b.interface_id FROM interface_bindings b

@@ -57,9 +57,9 @@ async function setup(runner: QueryRunner, tag: string) {
     const row = await seedPerson(runner, tenantId, { first, last: tag }, permissions as any, options);
     return { tenantId, userId: row.id, permissions, isAdmin: false } as Actor;
   };
-  const actor = await person('Mia', { applications: 'member' });
+  const actor = await person('Mia', { applications: 'member', infrastructure: 'reader' });
   const one = async (sql: string, params: unknown[]) => String((await runner.query(sql, params))[0].id);
-  const app = (name: string) => one('INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id', [tenantId, name]);
+  const app = (name: string) => one('INSERT INTO applications (tenant_id, name, etl_enabled) VALUES ($1, $2, $3) RETURNING id', [tenantId, name, ['EAI', 'Bus', 'Second relay'].includes(name)]);
   const deploy = (application: string, environment = 'prod') =>
     one('INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, $3) RETURNING id', [tenantId, application, environment]);
   /** An INT through EAI (extract, transform, load) or direct, with catalog values that are not the first ones. */

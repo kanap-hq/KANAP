@@ -1,3 +1,4 @@
+import { middlewareUseErrors } from '../interfaces/middleware-eligibility';
 import type { CsvLanguage } from '../common/csv-sheet';
 import { catalogFromMetadata, catalogToMetadata } from '../it-ops-settings/classification-catalog';
 import { CatalogOptionLike, offeredCatalogList, requireImportCatalogs, resolveCatalogCode, resolveOfferedCatalogCodes } from '../it-ops-settings/catalog-resolve';
@@ -120,6 +121,12 @@ async function validateApplicationRows(rows: CsvImportRow[], context: CsvImportC
   );
   const holdersByKey = new Map<string, typeof holders>();
   for (const holder of holders) holdersByKey.set(holder.key, [...(holdersByKey.get(holder.key) ?? []), holder]);
+  const unchecked = rows.filter((row) => row.existingEntity?.etl_enabled && row.parsed.etl_enabled === false);
+  const inUse = await middlewareUseErrors(context.manager, context.tenantId, unchecked.map((row) => row.existingEntity.id), !!context.access?.isAdmin);
+  for (const row of unchecked) {
+    const refusal = inUse.get(row.existingEntity.id);
+    if (refusal) fail(row, refusal.code, refusal.message, refusal.params, 'etl_enabled');
+  }
   const unsuited = rows.filter((row) => row.existingEntity?.is_suite && row.parsed.is_suite === false).map((row) => row.existingEntity.id);
   const children: Array<{ suite_id: string; count: number }> = unsuited.length === 0 ? [] : await context.manager.query(
     `SELECT suite_id::text AS suite_id, count(*)::int AS count FROM application_suites WHERE tenant_id = $1 AND suite_id = ANY($2) GROUP BY suite_id`,

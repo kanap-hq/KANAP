@@ -32,8 +32,8 @@ async function localStatuses(runner: QueryRunner) {
   await runner.query('SET CONSTRAINTS uq_app_instances_env_companies_name IMMEDIATE');
   const link = await seedConnection(runner, tenantId, 'Connection');
   await seedConnectionLink(runner, tenantId, link, { shared_config_id: shared });
-  const person = await seedPerson(runner, tenantId, { first: 'Ada', last: 'Local' }, { applications: 'member' });
-  const actor = { tenantId, userId: person.id, permissions: { applications: 'member' as const } };
+  const person = await seedPerson(runner, tenantId, { first: 'Ada', last: 'Local' }, { applications: 'member', infrastructure: 'reader' });
+  const actor = { tenantId, userId: person.id, permissions: { applications: 'member' as const, infrastructure: 'reader' as const } };
   const manager = runner.manager;
   const { settings } = services(manager);
   const instances = new InterfaceInstanceCommandsService(settings);
@@ -65,7 +65,8 @@ async function localStatuses(runner: QueryRunner) {
   const linked = await readLinkRows(manager, tenantId, link);
   assert.equal(linked.length, 4);
   assert.ok(linked.every((u) => u.binding_status === (u.binding_id === active ? 'active' : 'proposed')));
-  const detail = await aiSharedLegDetail({ manager, reader: actor }, common, false);
+  const limited = { ...actor, permissions: { applications: 'member' as const } };
+  const detail = await aiSharedLegDetail({ manager, reader: limited }, common, false);
   assert.deepEqual(detail.data.usages.map((u: { status: string }) => u.status).sort(), ['active', 'proposed', 'proposed', 'proposed']);
   assert.ok(detail.withheld.length > 0);
   assert.ok(!JSON.stringify(detail.data).includes(link));
@@ -115,7 +116,9 @@ async function localStatuses(runner: QueryRunner) {
   await confirm(technical);
   await confirm({ operation: 'detach_binding', interface_binding_id: other });
   assert.equal((await inventory()).find((u) => u.interface_binding_id === other)!.status, 'proposed');
-  await confirm({ operation: 'attach_binding', interface_binding_id: other, shared_config_id: shared });
+  const attach = { operation: 'attach_binding', interface_binding_id: other, shared_config_id: shared };
+  await assert.rejects(sharing.preview(attach, limited, opts), ForbiddenException);
+  await confirm(attach);
   assert.deepEqual(await inventory(), items);
 
   const remove = async (interface_binding_id: string) => {

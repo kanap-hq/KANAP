@@ -1,3 +1,4 @@
+import { StatusText } from '../interface-instances/InstanceSummary';
 import type React from 'react';
 import { Box, IconButton, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
@@ -107,7 +108,23 @@ export default function LegInventoryDetails({ line, interfaceHref, onDelete }: {
                 <TableRow key={configuration.id}>
                   <TableCell><Pair source={configuration.source_deployment} target={configuration.target_deployment} /></TableCell>
                   <TableCell>
-                    {configuration.usage_count ? t(`${base}.usages`, { count: configuration.usage_count }) : (
+                    {configuration.usage_count ? (
+                      <Box component="details">
+                        <Box component="summary" sx={{ cursor: 'pointer' }}>
+                          {t(`${base}.usages`, { count: configuration.usage_count })}
+                        </Box>
+                        {configuration.usages.map(usage => (
+                          <Box key={usage.interface_binding_id} sx={{ mt: 1 }}>
+                            <InterfaceLink item={usage.interface} href={id =>
+                              `${interfaceHref(id)}?instance=${encodeURIComponent(usage.interface_instance_id)}`} />
+                            <Typography variant="caption" component="div">
+                              {usage.interface_instance_name || environmentLabel(t, usage.environment)}
+                            </Typography>
+                            {usage.status && <StatusText code={usage.status} />}
+                          </Box>
+                        ))}
+                      </Box>
+                    ) : (
                       <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
                         <span>{t(`${base}.unused`)}</span>
                         {onDelete && (
@@ -140,8 +157,9 @@ export default function LegInventoryDetails({ line, interfaceHref, onDelete }: {
             <TableBody>
               {line.private_cells.map((cell) => (
                 <TableRow key={cell.interface_binding_id}>
-                  <TableCell><InterfaceLink item={cell.interface} href={interfaceHref} /></TableCell>
-                  <TableCell><InstanceCell cell={cell} /></TableCell>
+                  <TableCell><InterfaceLink item={cell.interface} href={id =>
+                    `${interfaceHref(id)}?instance=${encodeURIComponent(cell.interface_instance_id)}`} /></TableCell>
+                  <TableCell><InstanceCell cell={cell} />{cell.status && <StatusText code={cell.status} />}</TableCell>
                   <TableCell><Pair source={cell.source_deployment} target={cell.target_deployment} /></TableCell>
                 </TableRow>
               ))}

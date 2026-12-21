@@ -1,3 +1,4 @@
+import { assertLegacyStructure } from '../interface-legacy-route';
 import { assertDistinctInstances, readDuplicateState } from '../../interface-bindings/interface-duplicates';
 import { randomUUID } from 'node:crypto';
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
@@ -119,6 +120,7 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
     });
     if (!existingInterface) throw new NotFoundException('Interface not found');
 
+    await assertLegacyStructure(mg, tenantId, [interfaceId]);
     const legs = await legRepo.find({ where: { tenant_id: tenantId, interface_id: interfaceId } });
     if (legs.length === 0) {
       return { items: [] };

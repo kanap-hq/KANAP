@@ -270,6 +270,10 @@ function computeConnections(app: ApplicationDetail, interfaces: InterfaceMiniRow
   if (isMiddleware) {
     const connected = new Map<string, ConnectedApp>();
     interfaces.forEach((row) => {
+      if (row.counterparts) {
+        for (const peer of row.counterparts) addUniqueApp(connected, peer.id, peer.name, peer.sequential_id);
+        return;
+      }
       addUniqueApp(connected, row.source_application_id === app.id ? null : row.source_application_id, row.source_application_name, row.source_application_reference);
       addUniqueApp(connected, row.target_application_id === app.id ? null : row.target_application_id, row.target_application_name, row.target_application_reference);
     });
@@ -280,6 +284,13 @@ function computeConnections(app: ApplicationDetail, interfaces: InterfaceMiniRow
   const receivesFrom = new Map<string, ConnectedApp>();
   const sendsTo = new Map<string, ConnectedApp>();
   interfaces.forEach((row) => {
+    if (row.counterparts) {
+      for (const peer of row.counterparts) {
+        if (peer.roles?.includes('source')) addUniqueApp(receivesFrom, peer.id, peer.name, peer.sequential_id);
+        if (peer.roles?.includes('target')) addUniqueApp(sendsTo, peer.id, peer.name, peer.sequential_id);
+      }
+      return;
+    }
     if (row.target_application_id === app.id && row.source_application_id !== app.id) {
       addUniqueApp(receivesFrom, row.source_application_id, row.source_application_name, row.source_application_reference);
     }
@@ -887,7 +898,7 @@ export function OperationsTab({
                   aria-label={label}
                   checked={!!(app as any)[field]}
                   disabled={!canManage}
-                  onChange={(event) => { void onPatch({ [field]: event.target.checked } as Partial<ApplicationDetail>); }}
+                  onChange={(event) => { void onPatch({ [field]: event.target.checked } as Partial<ApplicationDetail>).catch(() => undefined); }}
                   style={{ accentColor: 'var(--kanap-teal)' }}
                 />
                 <Box component="label" htmlFor={`application-${field}`} sx={{ cursor: canManage ? 'pointer' : 'default' }}>{label}</Box>
