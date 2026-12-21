@@ -32,13 +32,14 @@ describe('InterfaceFlowTab steps', () => {
   const hub = { id: 'hub', name: 'Hub' };
   const other = { id: 'other', name: 'Other relay' };
 
-  async function openEditor(button: string | RegExp, via = true, middleware = via ? [hub] : []) {
-    const legs = via
+  async function openEditor(button: string | RegExp, via = true, middleware = via ? [hub] : [], fed = true) {
+    const legs = (via
       ? [{ ...leg('in', 'extract'), source_name: 'Shop', source_application_id: 'shop' }, { ...leg('out', 'load'), target_name: 'ERP', target_application_id: 'erp' }]
-      : [{ ...leg('out', 'direct'), source_name: 'Shop', target_name: 'ERP', source_application_id: 'shop', target_application_id: 'erp' }];
+      : [{ ...leg('out', 'direct'), source_name: 'Shop', target_name: 'ERP', source_application_id: 'shop', target_application_id: 'erp' }]
+    ).filter(l => fed || l.id !== 'in');
     const graph = {
       legs, middleware, contributions: [], complex_edits: true, singlePath: true,
-      deliveries: [{ output_leg_id: 'out', input_leg_ids: [via ? 'in' : 'out'], step_leg_ids: [] }],
+      deliveries: [{ output_leg_id: 'out', input_leg_ids: fed ? [via ? 'in' : 'out'] : [], step_leg_ids: [] }],
     };
     vi.mocked(api.get).mockImplementation(async url => ({
       data: url.endsWith('/flow') ? graph : { items: url === '/applications' ? [hub, other] : [] },
@@ -111,6 +112,17 @@ describe('InterfaceFlowTab steps', () => {
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/interfaces/changes/apply', {
       command: expect.objectContaining({ leg_id: add ? null : 'in', leg_type: 'extract', output_ids: add ? ['out'] : [] }),
       fingerprint: 'fp',
+    }));
+  });
+
+  it('sends a new input through the middleware to the only output that nothing feeds yet', async () => {
+    const form = await openEditor('Input', true, [hub], false);
+    expect(form.getByRole('button', { name: 'Via middleware' })).toHaveAttribute('aria-pressed', 'true');
+    expect(form.getByRole('checkbox', { name: 'ERP' })).toHaveProperty('checked', true);
+    fireEvent.change(form.getByLabelText('Source application'), { target: { value: 'extra' } });
+    fireEvent.click(form.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/interfaces/changes/apply', {
+      command: expect.objectContaining({ leg_id: null, leg_type: 'extract', to_relay_id: 'hub', output_ids: ['out'] }), fingerprint: 'fp',
     }));
   });
 

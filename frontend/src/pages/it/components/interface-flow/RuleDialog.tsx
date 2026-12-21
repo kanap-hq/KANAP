@@ -160,10 +160,10 @@ export default function RuleDialog({ rule, rules, groups, graph, bindings, canMa
   return <KanapDialog open title={t(mapping + (rule.id ? 'editRule' : 'createRule'))} onClose={onClose}
     showSave={canManage} onSave={async () => { await onSave(); }} saveLoading={busy} closeDisabled={busy}
     sx={{ maxWidth: 660 }}
-    footerLeft={canManage && rule.id && <>
+    footerLeft={canManage && rule.id && <Stack direction="row" gap={1}>
       <Button variant="action" disabled={busy} startIcon={<ContentCopy />} onClick={onCopy}>{t(editor + 'duplicate')}</Button>
       <Button variant="action-danger" disabled={busy} onClick={onDelete}>{t('common:buttons.delete')}</Button>
-    </>}>
+    </Stack>}>
     <Stack spacing={1}>
       {error && <Alert severity="error">{error}</Alert>}
       <Box sx={columns}>

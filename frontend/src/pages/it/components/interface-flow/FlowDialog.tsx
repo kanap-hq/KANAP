@@ -40,7 +40,9 @@ export default function FlowDialog({ data, graph, choices, leg, type, canManage,
   // A message may add or remove a field dependency while this block stays open.
   const inputs = inputDraft ?? initialInputs;
   const adding = !leg;
-  const initialKind = adding && !extracts.length ? 'direct' : type;
+  const loads = graph.legs.filter(l => l.leg_type === 'load');
+  // A new input goes through the middleware when an output waits there; a new output, when an input does.
+  const initialKind = adding && !(type === 'extract' ? loads : extracts).length ? 'direct' : type;
   const [kind, setKind] = React.useState(initialKind);
   const direct = kind === 'direct';
   // A direct route belongs to its destination. Changing one destination never rewrites
@@ -50,10 +52,12 @@ export default function FlowDialog({ data, graph, choices, leg, type, canManage,
     const output = graph.legs.find(l => l.id === d.output_leg_id);
     return output && d.input_leg_ids.includes(leg.id) ? [{ output, single: d.input_leg_ids.length === 1 }] : [];
   }) : [];
-  const loads = graph.legs.filter(l => l.leg_type === 'load');
   const requiredOutputs = new Set(graph.contributions.filter(p => p.input_leg_id === leg?.id && p.rule_ids?.length).map(p => p.output_leg_id));
   const initialOutputs = outputs.map(o => o.output.id);
-  const [linked, setLinked] = React.useState(initialOutputs);
+  // As a new output takes the only input, a new input feeds the only output while nothing feeds it yet.
+  const [linked, setLinked] = React.useState(() => adding && type === 'extract' && loads.length === 1 && !loads[0].shared_leg_id
+    && !graph.deliveries.some(d => d.output_leg_id === loads[0].id && d.input_leg_ids.some(id => id !== loads[0].id))
+    ? [loads[0].id] : initialOutputs);
   const linksChanged = linked.length !== initialOutputs.length || linked.some(id => !initialOutputs.includes(id));
   const eligible = outputs.filter(o => o.single && !o.output.shared_leg_id);
   const [chosen, choose] = React.useState(eligible.length === 1 ? eligible[0].output.id : '');
@@ -88,7 +92,7 @@ export default function FlowDialog({ data, graph, choices, leg, type, canManage,
     || inputs.join() !== initialInputs.join() || (kind === 'extract' && linksChanged)
     || (sourceShown && source !== (leg?.source_application_id ?? null))
     || (targetShown && target !== (leg?.target_application_id ?? null));
-  const leave = useEditorChanges(pending, busy);
+  useEditorChanges(pending, busy);
   const command = convert && destination ? {
     operation: 'edit_flow', interface_id: data.id, leg_id: destination.id, leg_type: 'direct',
     flow_label: destination.flow_label || null, source_application_id: leg.source_application_id,
@@ -139,7 +143,7 @@ export default function FlowDialog({ data, graph, choices, leg, type, canManage,
     <KanapDialog open title={preview ? t(editor + 'review') : heading}
       cancelLabel={delivery && graph.messages && (relayBlock || type === 'direct') && !pending ? t('common:buttons.close') : undefined}
       showSave={canEdit} onSave={save} saveLoading={busy} closeDisabled={busy}
-      onClose={preview ? () => showPreview(undefined) : async () => { if (await leave()) onClose(); }}
+      onClose={preview ? () => showPreview(undefined) : onClose}
       saveDisabled={!pending || (sourceShown && !source) || (targetShown && !command.target_application_id) || (relayRequired && !relay)}
       saveLabel={preview ? t('it:workspace.interface.mapping.apply') : t('common:buttons.save')}>
       {preview ? <Stack spacing={1}>

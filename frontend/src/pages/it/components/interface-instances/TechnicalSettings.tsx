@@ -102,7 +102,7 @@ function SettingsDialog({ startAdding, graph, leg, legs, detail, canManage, onRe
   return <>
     <KanapDialog open title={t(adding ? editor + 'addProcessing' : editor + 'spec')} subtitle={t(editor + (adding ? 'processingScope' : 'allInstances'))}
       showSave={editable} onSave={save} saveLoading={busy} closeDisabled={busy}
-      onClose={async () => { if (await leave()) onClose(); }}
+      onClose={onClose}
       saveDisabled={!pending || (adding && (!spec.trigger_type || !spec.job_name?.trim()))}>
       <Stack spacing={1.5}>
         {error && <Alert severity="error">{error}</Alert>}
