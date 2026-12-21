@@ -10,9 +10,6 @@ import { versionServices } from './application-version.fixtures';
 import { seedConnection, seedConnectionLink, seedTenant, setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 
-/** The flows of `seedRoute` are deprecated, as their interface: a complete copy keeps each flow's status. */
-const KEPT = 'deprecated';
-
 /** A refusal of the request (4xx), raised before the version is kept. */
 const refused = (error: any) => error.getStatus?.() >= 400 && error.getStatus?.() < 500;
 
@@ -90,7 +87,7 @@ async function setup(runner: QueryRunner, tag: string) {
 async function todayShape() {
   await inRolledBackTransaction(async (runner) => {
     const { route, query, apps, legacy, version, flows, cell } = await setup(runner, 'today');
-    await legacy(route.extract, { env_notes: 'Prod notes', integration_tool_application_id: apps.hub });
+    await legacy(route.extract, { status: 'active', env_notes: 'Prod notes', integration_tool_application_id: apps.hub });
     await legacy(route.load, { source_endpoint: 'sftp://hub' });
     await legacy(route.qaLoad);
     const history = () => query(
@@ -99,9 +96,9 @@ async function todayShape() {
     const copy = await version(apps.hub, 'Hub 2');
     const prod = copy.deployment('prod'), qa = copy.deployment('qa');
     assert.deepEqual(await flows(copy.id), [
-      { environment: 'prod', name: null, lifecycle: KEPT, companies: [], cells: [
+      { environment: 'prod', name: null, lifecycle: 'proposed', companies: [], cells: [
         cell('extract', { ...route.extract, target_instance_id: prod }), cell('load', { ...route.load, source_instance_id: prod })].sort() },
-      { environment: 'qa', name: null, lifecycle: KEPT, companies: [], cells: [cell('load', { ...route.qaLoad, source_instance_id: qa })] },
+      { environment: 'qa', name: null, lifecycle: 'proposed', companies: [], cells: [cell('load', { ...route.qaLoad, source_instance_id: qa })] },
     ]);
     const legs = (id: string) => query(
       `SELECT leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, job_name, order_index, shared_leg_id
@@ -114,14 +111,16 @@ async function todayShape() {
          JOIN interface_legs b ON b.tenant_id = c.tenant_id AND b.interface_id = c.interface_id AND b.id = c.output_leg_id
         WHERE c.tenant_id = $1 AND c.interface_id = $2`, copy.id),
     [{ source: apps.source, target: apps.target, sources_confirmed: true }]);
-    // The copy keeps the environment details of each binding; the tool follows the new version.
+    // The copy keeps the environment details of each binding and starts as proposed; the tool follows the new version.
     const extract = (id: string, tool: string) => query(
       `SELECT DISTINCT status, source_endpoint, target_endpoint, trigger_details, env_job_name, authentication_mode, monitoring_url, env_notes,
               is_private, shared_config_id, shared_leg_id, integration_tool_application_id IS NOT DISTINCT FROM $3 AS tool_follows
          FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 AND interface_leg_id IN (SELECT id FROM interface_legs WHERE tenant_id = $1 AND leg_type = 'extract')`,
       id, tool);
     const [kept] = await extract(copy.id, copy.app);
-    assert.deepEqual(await extract(route.id, apps.hub), [kept]);
+    const [source] = await extract(route.id, apps.hub);
+    assert.equal(source.status, 'active', 'the original keeps its own status');
+    assert.deepEqual(kept, { ...source, status: 'proposed' });
     assert.deepEqual([kept.env_notes, kept.tool_follows, kept.is_private], ['Prod notes', true, true]);
     // The version writes one history entry for the route of the copy, none for its bindings or flows.
     assert.deepEqual(await history(), [{ n: held[0].n + 1 }]);
@@ -135,7 +134,7 @@ async function todayShape() {
 async function sharedLegAndBinding() {
   await inRolledBackTransaction(async (runner) => {
     const { route, query, apps, legacy, share, version, flows, cell, shared } = await setup(runner, 'shared');
-    const extract = await legacy(route.extract, { env_notes: 'Prod notes', integration_tool_application_id: apps.hub });
+    const extract = await legacy(route.extract, { status: 'active', env_notes: 'Prod notes', integration_tool_application_id: apps.hub });
     await legacy(route.load);
     await share({ operation: 'promote_leg', interface_leg_id: route.extract.interface_leg_id, name: 'Orders out', binding_ids: [extract.id] });
     const [{ shared_leg_id }] = await query('SELECT shared_leg_id FROM interface_legs WHERE tenant_id = $1 AND id = $2', route.extract.interface_leg_id);
@@ -207,10 +206,10 @@ async function twoFlowsOneAttachment() {
       const copy = await version(apps.hub, 'Hub 2');
       const prod = copy.deployment('prod'), qa = copy.deployment('qa');
       assert.deepEqual(await flows(copy.id), [
-        { environment: 'prod', name: 'North', lifecycle: KEPT, companies: [], cells: [
+        { environment: 'prod', name: 'North', lifecycle: 'proposed', companies: [], cells: [
           cell('extract', { ...route.extract, target_instance_id: prod }), cell('load', { ...route.load, source_instance_id: prod })].sort() },
-        { environment: 'prod', name: 'South', lifecycle: KEPT, companies: [], cells: [cell('extract', { ...route.extract, target_instance_id: prod })] },
-        { environment: 'qa', name: 'Group', lifecycle: KEPT, companies: [], cells: [cell('extract', { ...route.qaExtract, target_instance_id: qa })] },
+        { environment: 'prod', name: 'South', lifecycle: 'proposed', companies: [], cells: [cell('extract', { ...route.extract, target_instance_id: prod })] },
+        { environment: 'qa', name: 'Group', lifecycle: 'proposed', companies: [], cells: [cell('extract', { ...route.qaExtract, target_instance_id: qa })] },
       ]);
       await setCurrentTenant(runner, other.tenantId);
       assert.deepEqual(await otherRows(), held, 'the other space is untouched');
@@ -226,10 +225,10 @@ async function betweenEnvironments() {
     await flow('qa', 'Lab', [across]);
     const hub = await version(apps.hub, 'Hub 2');
     assert.deepEqual(await flows(hub.id), [
-      { environment: 'qa', name: 'Lab', lifecycle: KEPT, companies: [], cells: [cell('extract', { ...across, target_instance_id: hub.deployment('qa') })] }]);
+      { environment: 'qa', name: 'Lab', lifecycle: 'proposed', companies: [], cells: [cell('extract', { ...across, target_instance_id: hub.deployment('qa') })] }]);
     const source = await version(apps.source, 'Source 2');
     assert.deepEqual(await flows(source.id), [
-      { environment: 'qa', name: 'Lab', lifecycle: KEPT, companies: [], cells: [cell('extract', { ...across, source_instance_id: source.deployment('prod') })] }],
+      { environment: 'qa', name: 'Lab', lifecycle: 'proposed', companies: [], cells: [cell('extract', { ...across, source_instance_id: source.deployment('prod') })] }],
     'the source side is found in Prod, the flow stays attached to QA');
   });
 }
@@ -305,9 +304,9 @@ async function statementsPerFlow() {
 function todayFlows(route: Awaited<ReturnType<typeof setup>>['route'], copy: { deployment: (environment: string) => string }, cell: (leg: string, ends: Ends) => string, qa = true) {
   const prod = copy.deployment('prod');
   return [
-    { environment: 'prod', name: null, lifecycle: KEPT, companies: [], cells: [
+    { environment: 'prod', name: null, lifecycle: 'proposed', companies: [], cells: [
       cell('extract', { ...route.extract, target_instance_id: prod }), cell('load', { ...route.load, source_instance_id: prod })].sort() },
-    ...(qa ? [{ environment: 'qa', name: null, lifecycle: KEPT, companies: [], cells: [cell('load', { ...route.qaLoad, source_instance_id: copy.deployment('qa') })] }] : []),
+    ...(qa ? [{ environment: 'qa', name: null, lifecycle: 'proposed', companies: [], cells: [cell('load', { ...route.qaLoad, source_instance_id: copy.deployment('qa') })] }] : []),
   ];
 }
 

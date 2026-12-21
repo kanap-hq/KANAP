@@ -3853,6 +3853,7 @@
       "copyContracts": "Contracts",
       "copyInstances": "Deployments",
       "copyBindings": "Deployment bindings",
+      "bindingsHint": "Each instance keeps its deployments, exclusions, processing settings and network links, and starts as Proposed. The copy is independent of the original.",
       "suitesNotCopied": "Not copied: suites, attachments, dates, the last recovery test and the classification review.",
       "loadingInterfaces": "Loading interfaces…",
       "noInterfaces": "No interfaces found for this application.",

@@ -3853,6 +3853,7 @@
       "copyContracts": "Contratos",
       "copyInstances": "Despliegues",
       "copyBindings": "Enlaces de despliegue",
+      "bindingsHint": "Cada instancia conserva sus despliegues, exclusiones, tratamientos y enlaces de red, y comienza con el estado Propuesto. La copia es independiente del original.",
       "suitesNotCopied": "No se copian: las suites, los archivos adjuntos, las fechas, la última prueba de recuperación y la revisión de la clasificación.",
       "loadingInterfaces": "Cargando interfaces…",
       "noInterfaces": "No se encontraron interfaces para esta aplicación.",

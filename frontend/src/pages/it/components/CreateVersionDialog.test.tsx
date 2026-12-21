@@ -201,7 +201,7 @@ describe('CreateVersionDialog', () => {
 
     const dialog = await screen.findByRole('dialog');
     const copyScopeHint = `${text('components.createVersion.alwaysCopied')} ${text('components.createVersion.suitesNotCopied')}`;
-    const bindingsHint = text('pages.interfaces.completeCopy');
+    const bindingsHint = text('components.createVersion.bindingsHint');
     const middlewareHint = text('components.createVersion.middlewareHint');
     const copyStep = text('components.createVersion.steps.copyOptions');
     const bindingsLabel = text('components.createVersion.copyBindings');

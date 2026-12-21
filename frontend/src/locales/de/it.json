@@ -3853,6 +3853,7 @@
       "copyContracts": "Verträge",
       "copyInstances": "Bereitstellungen",
       "copyBindings": "Bereitstellungsbindungen",
+      "bindingsHint": "Jede Instanz behält ihre Bereitstellungen, Ausschlüsse, Verarbeitungseinstellungen und Netzwerkverbindungen und startet mit dem Status Vorgeschlagen. Die Kopie ist unabhängig vom Original.",
       "suitesNotCopied": "Nicht kopiert: Suiten, Anhänge, Datumsangaben, der letzte Wiederherstellungstest und die Klassifizierungsprüfung.",
       "loadingInterfaces": "Schnittstellen werden geladen…",
       "noInterfaces": "Keine Schnittstellen für diese Anwendung gefunden.",

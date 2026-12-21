@@ -685,7 +685,8 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     }
     if (copiedInterfaces.length) {
       await initializeInterfaceRoutes(mg, tenantId, copiedInterfaces.map((row) => row.id));
-      if (complete.length) await copyUsages(mg, tenantId, complete, legs, userId!, targetAppId, outside);
+      // What a new version will run is not in service yet: every usage starts as proposed, like its interface.
+      if (complete.length) await copyUsages(mg, tenantId, complete, legs, userId!, targetAppId, { status: 'proposed', outside });
       await assertDistinctInstances(mg, tenantId, copiedInterfaces.map((row) => row.id));
       await copiedRoutes(mg, tenantId, copiedInterfaces, userId, targetAppId);
       await this.audit.logMany(copiedInterfaces.map((row) => ({

@@ -222,7 +222,7 @@ export default function CreateVersionDialog({ open, onClose, sourceApp, onSucces
       label: t('components.createVersion.copyBindings'),
       disabled: !copyOptions.copyInstances,
       indent: true,
-      hint: t('pages.interfaces.completeCopy'),
+      hint: t('components.createVersion.bindingsHint'),
     },
   ];
 

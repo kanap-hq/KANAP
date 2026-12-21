@@ -18,10 +18,12 @@ export type GraphCopy = {
 };
 
 /** A selection of copies owns its definitions and treatments. Two usages of one configuration
- * still share one technical owner unless the chosen deployments now differ. */
+ * still share one technical owner unless the chosen deployments now differ. Statuses are kept,
+ * unless `status` gives the one every copied instance, binding and configuration starts with.
+ * `outside`: the refusal when an instance serves a company its copy does not have. */
 export async function copyUsages(
   mg: EntityManager, tenant: string, copies: GraphCopy[], legs: LocalLeg[], userId: string, sourceRef: string,
-  outside: () => Error = copyChanged,
+  { status, outside = copyChanged }: { status?: string; outside?: () => Error } = {},
 ) {
   const ids = [...new Set(copies.map(c => c.source))];
   const byLeg = new Map(legs.map(l => [l.id, l]));
@@ -74,7 +76,7 @@ export async function copyUsages(
       const id = randomUUID();
       parents.set(flow.id, id);
       selections.push([target, flow.id, id]);
-      instances.push({ ...flow, id, interface_id: target, company_ids: plan ? [] : flow.company_ids });
+      instances.push({ ...flow, id, interface_id: target, company_ids: plan ? [] : flow.company_ids, lifecycle: status ?? flow.lifecycle });
       for (const leg of excluded.get(flow.id) ?? []) exclusions.push([target, id, requiredId(mapped, leg)]);
     }
     const local = new Map<string, InterfaceBinding>();
@@ -98,7 +100,7 @@ export async function copyUsages(
         : runner === b.target_instance_id ? ends.target_instance_id : move?.deployments.get(runner) ?? runner;
       const copy = repo.create({
         id: randomUUID(), tenant_id: tenant, interface_id: target, interface_leg_id: requiredId(mapped,b.interface_leg_id),
-        interface_instance_id: requiredId(parents,b.interface_instance_id), environment: b.environment, status: b.status, ...ends,
+        interface_instance_id: requiredId(parents,b.interface_instance_id), environment: b.environment, status: status ?? b.status, ...ends,
         trigger_type: b.trigger_type, integration_pattern: b.integration_pattern,
       });
       if (b.shared_config_id) {
@@ -110,7 +112,7 @@ export async function copyUsages(
         if (!configs.has(key)) {
           if (!values.produced_format || !b.leg_type) throw copyChanged();
           const config = treatments.create({ ...values, ...ends, produced_format: values.produced_format, tenant_id: tenant,
-            leg_type: b.leg_type, id: randomUUID(), shared_leg_id: definition, status: old.status });
+            leg_type: b.leg_type, id: randomUUID(), shared_leg_id: definition, status: status ?? old.status });
           configs.set(key, config);
           owners.push({ old: b.shared_config_id, id: config.id, shared: true });
         }

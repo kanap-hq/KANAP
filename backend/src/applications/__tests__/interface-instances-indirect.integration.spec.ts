@@ -37,7 +37,7 @@ async function seed(runner: QueryRunner) {
   const deployments = new AppInstancesService(null!, null!, null!, null!, audit, settings);
   const owners = new ApplicationsOwnersService(applications, audit, crud as any);
   const deletion = new ApplicationsDeleteService(applications, audit, null!, { deleteForEntity: async () => {} } as any);
-  const add = (ends: typeof route.load) => bindings.create(route.id, { ...ends, env_notes: 'Source notes' }, tenantId, null, opts);
+  const add = (ends: typeof route.load) => bindings.create(route.id, { ...ends, status: 'active', env_notes: 'Source notes' }, tenantId, null, opts);
   const source = route.extract.source_instance_id;
   const hub = route.load.source_instance_id;
   const target = route.load.target_instance_id;
@@ -183,12 +183,11 @@ async function applicationVersion() {
     };
     const copied = await copy('Hub 2', true);
     const [prod, qa] = await groups(copied);
-    // Each instance keeps its status and its bindings keep their environment details.
-    assert.deepEqual([prod, qa], original.map((group: any, i: number) => ({ ...group, id: [prod, qa][i].id })));
+    // Each instance starts as proposed and its bindings keep their environment details.
+    assert.deepEqual([prod, qa], original.map((group: any, i: number) => ({ ...group, id: [prod, qa][i].id, lifecycle: 'proposed' })));
     assert.deepEqual([prod.n, qa.n], [2, 1]);
     const details = (id: string) => query('SELECT DISTINCT status, env_notes FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2', id);
-    assert.deepEqual(await details(copied), await details(route.id));
-    assert.deepEqual((await details(copied)).map((row: any) => row.env_notes), ['Source notes']);
+    assert.deepEqual(await details(copied), [{ status: 'proposed', env_notes: 'Source notes' }]);
     assert.deepEqual(await groups(await copy('Hub 3', false)), []);
     assert.deepEqual(await groups(), original);
   });

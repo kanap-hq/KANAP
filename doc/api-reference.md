@@ -629,7 +629,7 @@ Version Management
   - Returns the newly created application with `predecessor_id` set to the source.
   - Copies selected relations (defaults: all except instances).
   - Selected interfaces are copied with updated application references. Candidates include declared middleware and integration tools used by a private or shared configuration, regardless of ETL classification.
-  - Set both `copyInstances` and `copyBindings` to copy deployments and bindings. The copied flows keep their statuses, environment details, exclusions and network links. When several copied usages share one definition or configuration, they share one independent copy of it. Other interfaces keep the original. Mapping rules follow the corresponding new legs.
+  - Set both `copyInstances` and `copyBindings` to copy deployments and bindings. The copied flows keep their environment details, exclusions and network links; they, their bindings and their shared configurations start as `proposed`. When several copied usages share one definition or configuration, they share one independent copy of it. Other interfaces keep the original. Mapping rules follow the corresponding new legs.
   - Refusals: `409` `INTERFACE_CHANGE_PREVIEW_CHANGED` when a selected interface changed since its `interfaceVersions` value was read, or when an interface that uses the application only as an integration tool is selected without a copied binding that uses it. `409` `interface_copy_needs_companies` when `copyCompanies` is false and a selected interface, or one of its instances, is restricted to a company.
   - New app starts with `lifecycle: 'proposed'`.
 - GET `/applications/:id/version-lineage`
