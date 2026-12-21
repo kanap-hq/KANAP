@@ -31,7 +31,9 @@ export default function InterfaceFlowTab(props: Props) {
   const { t } = useTranslation(['it', 'common']);
   const [dialog, open] = React.useState<{ type: FlowLeg['leg_type']; leg?: FlowLeg; output?: string }>();
   const [command, preview] = React.useState<ReturnType<typeof routeChangeOf>>(null);
-  const existing = !!data?.id && !!data?.source_application_id && !!data.target_application_id;
+  // A restored exchange can have several origins or destinations. Its
+  // header then has no single application on that side.
+  const existing = !!data?.id;
   const flow = useInterfaceQuery({
     queryKey: ['interface-flow', data?.id], queryFn: () => getFlow(data!.id), enabled: existing,
   });

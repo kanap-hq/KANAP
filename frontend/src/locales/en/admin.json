@@ -430,6 +430,10 @@
       "workingDayCalendars": "Working-day calendars"
     },
     "exportParams": {
+      "automaticFile": "Automatic",
+      "extendedFile": "Extended (2)",
+      "originalFile": "Original (1)",
+      "fileVersion": "File version",
       "fields": "Columns",
       "filters": "Filters",
       "includeDisabled": "Include ended lines",

@@ -192,6 +192,27 @@ if [[ ${#EXPECTED[@]} -eq 0 ]]; then
 fi
 
 errors=()
+# An older or incomplete manifest could otherwise omit a whole association
+# table. COPY also accepts missing nullable columns, losing their values.
+# These tables are always transferred, even with zero rows and --exclude-ai.
+include_audit=false
+if grep -Eq '"include_audit":[[:space:]]*true' "$METADATA_FILE"; then
+  include_audit=true
+fi
+interface_headers=$(psql_cmd -F '|' -c "
+  SELECT c.relname, string_agg(a.attname, ',' ORDER BY a.attnum)
+    FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid
+   WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r','p')
+     AND (c.relname ~ '^interface(s$|_)' OR ($include_audit AND c.relname = 'audit_log'))
+     AND a.attnum > 0 AND NOT a.attisdropped AND a.attgenerated = ''
+   GROUP BY c.relname")
+while IFS='|' read -r table columns; do
+  if [[ -z "${EXPECTED[$table]:-}" ]]; then
+    errors+=("$table is missing from row_counts")
+  elif [[ -f "$EXPORT_DIR/$table.csv" && "$(head -1 "$EXPORT_DIR/$table.csv" | tr -d '"\r')" != "$columns" ]]; then
+    errors+=("$table.csv has incomplete or incompatible columns")
+  fi
+done <<<"$interface_headers"
 for table in "${!EXPECTED[@]}"; do
   case " ${GLOBAL_TABLES[*]} " in *" $table "*) continue ;; esac
   if [[ -z "${IS_TENANT_TABLE[$table]:-}" ]]; then
@@ -458,6 +479,34 @@ BEGIN
   END LOOP;
   IF problems <> '' THEN
     RAISE EXCEPTION 'Rows point to missing rows or to rows of another tenant:%', problems;
+  END IF;
+END
+\$\$;
+"
+
+# -- 3c. A field points into a JSON array, beyond the reach of a foreign key.
+# Only explicit assignments have this invariant. Historical extensions remain
+# opaque, even a vendor key named leg_id.
+import_sql+="DO \$\$
+BEGIN
+  IF EXISTS (
+    WITH assigned AS (
+      SELECT interface_id, rule_id,
+             count(*) FILTER (WHERE side='source') AS sources,
+             count(*) FILTER (WHERE side='target') AS targets,
+             max(position) FILTER (WHERE side='source') AS last_source,
+             max(position) FILTER (WHERE side='target') AS last_target,
+             count(DISTINCT leg_id) FILTER (WHERE side='target') AS outputs
+        FROM interface_mapping_fields WHERE tenant_id='$SOURCE_TENANT_ID'
+       GROUP BY interface_id, rule_id
+    )
+    SELECT 1 FROM assigned f JOIN interface_mapping_rules r
+      ON r.tenant_id='$SOURCE_TENANT_ID' AND r.interface_id=f.interface_id AND r.id=f.rule_id
+     WHERE f.outputs <> 1 OR f.sources IS DISTINCT FROM jsonb_array_length(r.source_bindings)
+        OR f.targets IS DISTINCT FROM jsonb_array_length(r.target_bindings)
+        OR f.last_source >= f.sources OR f.last_target >= f.targets
+  ) THEN
+    RAISE EXCEPTION 'Interface mapping field references do not match their source and target fields';
   END IF;
 END
 \$\$;

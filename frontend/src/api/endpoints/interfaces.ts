@@ -110,10 +110,10 @@ export type UpdateInterfaceMappingRuleInput = Partial<CreateInterfaceMappingRule
  */
 export const interfacesApi = {
   /**
-   * Get bindings for an interface
+   * Mapping needs every occurrence, including repeated uses of a restored leg.
    */
   getBindings: (id: string): Promise<{ items: InterfaceBinding[] }> =>
-    api.get<{ items: InterfaceBinding[] }>(`/interfaces/${id}/bindings`),
+    api.get<{ items: InterfaceBinding[] }>(`/interfaces/${id}/bindings`, { params: { view: 'usages' } }),
 
   /**
    * List mapping sets for an interface

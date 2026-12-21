@@ -110,6 +110,10 @@ Die Schnittstellendatei ist eine CSV-Datei oder eine Excel-Arbeitsmappe mit eine
 
 Mit der Stufe Leser für Anwendungen laden Sie über **Exportieren** die Ergebnisse als CSV- oder Excel-Datei herunter. Der Export berücksichtigt die Suche, die Spaltenfilter, das Menü **Instanzen** und den Filter für die Halbschnittstelle. Er enthält Abschnitte, Instanzen, Bindungen, Halbschnittstellen und gemeinsame Konfigurationen. Für Netzwerkverknüpfungen benötigen Sie Leserechte für die Infrastruktur. Ein Hinweis informiert Sie, wenn diese Verknüpfungen fehlen.
 
+Einfache Übertragungen behalten das bisherige Dateiformat. Wenn eine Instanz zum Beispiel denselben Abschnitt mehrmals nutzt, fügt Kadratis Zeilen für die Verbindungen zwischen den Schritten hinzu. Die Spalte `file_version` enthält dann den Wert 2. Sie können diese Datei im selben Arbeitsbereich prüfen. Lassen Sie alle Zeilen, Spalten und Referenzen auf einem Blatt. Das Laden von Änderungen aus einer erweiterten Datei ist derzeit deaktiviert.
+
+Um den gesamten Arbeitsbereich mit den Feldzuordnungen zu übertragen, bitten Sie Ihre Administration um einen Mandantentransfer einschließlich des Verlaufs.
+
 Mit der Stufe Mitglied für Anwendungen klicken Sie auf **Importieren** und wählen eine Datei aus oder ziehen sie in das Fenster **Schnittstellendatei importieren**. Enthält die Datei Netzwerkverknüpfungen, benötigen Sie auch Leserechte für die Infrastruktur.
 
 1. Prüfen Sie den Bericht. Er listet die anzulegenden oder zu aktualisierenden Datensätze auf und erklärt, warum Zeilen abgelehnt wurden. Unter **Zu bestätigen** sehen Sie Bindungen, die eine Bereitstellung außerhalb ihrer Instanzumgebung nutzen. Sie sehen auch, wie viele weitere Schnittstellen von einer Änderung an einer Halbschnittstelle oder gemeinsamen Konfiguration betroffen sind.
@@ -117,7 +121,7 @@ Mit der Stufe Mitglied für Anwendungen klicken Sie auf **Importieren** und wäh
 
 Sie können bis zu 100 Schnittstellen pro Datei importieren. Schon eine abgelehnte Zeile verhindert den gesamten Import. Beim erneuten Laden derselben Daten entstehen keine Duplikate. Datensätze, die in der Datei fehlen, bleiben erhalten. Ändern sich die Daten nach der Prüfung, prüfen Sie vor dem erneuten Laden den aktualisierten Bericht.
 
-Exportieren Sie einige Schnittstellen, um die Datei als Vorlage zu verwenden.
+Exportieren Sie einige einfache Schnittstellen, um die Datei als Vorlage zu verwenden.
 
 ---
 

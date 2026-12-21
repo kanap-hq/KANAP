@@ -8910,6 +8910,11 @@
       "no"
     ],
     "fields": null,
+    "file_version": [
+      "1",
+      "2",
+      "auto"
+    ],
     "filters": null,
     "format": [
       "csv",

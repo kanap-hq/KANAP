@@ -127,7 +127,7 @@ export default function LegInventoryTab({ applicationId, interfaceHref }: {
     try {
       const result = await downloadServerExport({
         url: '/interface-files/export', format, language: i18n.resolvedLanguage,
-        params: { middleware_application_id: applicationId, ...selection }, fileBase: 'interfaces',
+        params: { middleware_application_id: applicationId, ...selection, file_version: 'auto' }, fileBase: 'interfaces',
       });
       const keys = interfaceExportWarningKeys(result?.warnings ?? []);
       if (keys.length) notify({ message: keys.map((key) => t(key)).join(' '), tone: 'info' });

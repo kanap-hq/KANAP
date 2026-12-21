@@ -227,14 +227,14 @@ describe('InterfacesPage by half-interface', () => {
     fireEvent.click(screen.getByRole('button', { name: 'common:buttons.export' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'ops:reports.shared.exportCsv' }));
     await waitFor(() => expect(exportFile).toHaveBeenCalledTimes(1));
-    expect(exportFile.mock.calls[0][0].params).toEqual({ environment: 'qa', shared_leg_id: 'none' });
+    expect(exportFile.mock.calls[0][0].params).toEqual({ file_version: 'auto', environment: 'qa', shared_leg_id: 'none' });
     cleanup();
 
     renderList(`?group=half-interface&q=pay&filters=${encodeURIComponent(FILTERS)}&environment=qa`);
     fireEvent.click(screen.getByRole('button', { name: 'common:buttons.export' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'ops:reports.shared.exportCsv' }));
     await waitFor(() => expect(exportFile).toHaveBeenCalledTimes(2));
-    expect(exportFile.mock.calls[1][0].params).toEqual({ q: 'pay', filters: FILTERS, environment: 'qa' });
+    expect(exportFile.mock.calls[1][0].params).toEqual({ file_version: 'auto', q: 'pay', filters: FILTERS, environment: 'qa' });
   });
 
   it('says a read on its way, refused or failed, never "none", and retries a failure', async () => {
