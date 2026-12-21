@@ -61,6 +61,7 @@ export const interfacesRecord = {
   explicitParentLabels: ['interface_instances', 'interface_connection_links'],
   exclusions: [
     { table: 'interface_binding_sources', reason: 'upstream choices are audited with the delivery binding' },
+    { table: 'interface_mapping_fields', reason: 'positions and application place are audited on their mapping rule' },
     { table: 'interface_leg_contributions', reason: 'internal projection of the audited interface route, no independent public writer' },
     { table: 'interface_delivery_steps', reason: 'internal projection of the audited interface route, no independent public writer' },
     { table: 'interface_instance_companies', reason: 'a local company restriction is written with its interface instance (company_ids)' },
@@ -115,6 +116,7 @@ const INTERFACE_FIELDS: HistoryFields = {
 
 /** A flow leg, changed through the whole-set replacement of the Flow tab. */
 const INTERFACE_LEG_FIELDS: HistoryFields = {
+  sources_confirmed: shown(),
   shared_leg_id: hidden('technical link to a shared leg'),
   leg_type: shown(),
   from_role: shown(),
@@ -306,6 +308,7 @@ const INTERFACE_MAPPING_RULE_FIELDS: HistoryFields = {
   remarks: hiddenChanged('mapping rule remarks: long text', 'remarksChanged'),
   example_input: hiddenChanged('mapping rule example: long text', 'exampleInputChanged'),
   example_output: hiddenChanged('mapping rule example: long text', 'exampleOutputChanged'),
+  field_legs: hiddenChanged('field origins, targets and application place', 'fieldAssignmentsChanged'),
   source_bindings: hiddenChanged('structured source fields, read on the mapping screen', 'sourceBindingsChanged'),
   target_bindings: hiddenChanged('structured target fields, read on the mapping screen', 'targetBindingsChanged'),
   group_id: hidden('group link, named by the mapping screen'),

@@ -1,3 +1,4 @@
+import { readFieldReferences } from './interface-mapping-fields';
 import { In, type EntityManager } from 'typeorm';
 import { moduleRightRequired } from '../auth/module-right-required';
 import { hasLevel } from '../common/relations/relations-access';
@@ -48,6 +49,7 @@ export async function readInterfaceExchanges(
       ...header, middleware_application_ids: (declared.get(header.id) ?? []).map((app) => app.id),
     })),
     ...await readDeliveryRoutes(mg, tenantId, ids),
+    fields: await readFieldReferences(mg, tenantId, ids),
     choices: await readBindingSources(mg, tenantId, ids),
     legs, bindings, links, lifecycle_codes: new Set(catalog.lifecycleStates.map((state) => state.code)),
     instances: await mg.find(InterfaceInstance, { where, select: ['id', 'interface_id', 'environment', 'name', 'lifecycle'] }),

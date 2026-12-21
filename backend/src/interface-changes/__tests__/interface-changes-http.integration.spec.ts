@@ -32,6 +32,8 @@ import { InterfaceInstanceCommandsService } from '../../interface-bindings/inter
 import { InterfaceSharingCommandsService } from '../../interface-bindings/interface-sharing-commands.service';
 import { seedRoute, services } from '../../interfaces/__tests__/interface-instance.fixtures';
 import { InterfaceRouteChangeService } from '../../interfaces/interface-route-change';
+import { InterfaceMappingsController } from '../../interfaces/interface-mappings.controller';
+import { InterfaceMappingsService } from '../../interfaces/services/interface-mappings.service';
 import { InterfacesController } from '../../interfaces/interfaces.controller';
 import { InterfacesService } from '../../interfaces/services';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
@@ -73,9 +75,10 @@ const deployments = new AppInstancesService(dataSource.getRepository(AppInstance
 @Module({
   imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 1000 }])],
   // The order of the application module: interfaces, bindings, then the changes.
-  controllers: [InterfacesController, InterfaceBindingsController, InterfaceChangesController, ConfigController, AppInstancesController],
+  controllers: [InterfacesController, InterfaceMappingsController, InterfaceBindingsController, InterfaceChangesController, ConfigController, AppInstancesController],
   providers: [
     { provide: InterfacesService, useValue: new InterfacesService({} as any, fixtures.crud, fixtures.management, {} as any) },
+    { provide: InterfaceMappingsService, useValue: fixtures.mappings },
     { provide: InterfaceBindingsService, useValue: fixtures.bindings },
     { provide: AppInstancesService, useValue: deployments },
     {
@@ -584,6 +587,30 @@ async function series() {
   assert.deepEqual(await counts(w.tenantId), after, 'the refusals write nothing');
 }
 
+async function mappingRoutes() {
+  const sets = await call('GET', `/interfaces/${w.intf}/mapping-sets`, w.member);
+  assert.equal(sets.status, 200);
+  const path = `/interfaces/mapping-sets/${sets.body.items[0].id}/rules`;
+  const body = { title: 'Currency', source_bindings: [{ path: 'header.devise', leg_id: 'vendor' }],
+    target_bindings: [{ path: 'items[].currency' }] };
+  for (const who of [w.reader, w.restricted]) assert.equal((await call('POST', path, who, body)).status, 403);
+  assert.equal((await call('GET', path, w.restricted)).status, 403);
+  assert.equal((await call('GET', path, w.stranger)).status, 404);
+  assert.equal((await call('POST', path, w.member, { ...body, field_legs: { source: [w.route.extract.interface_leg_id] } })).status, 400);
+  const created = await call('POST', path, w.member, body);
+  assert.equal(created.status, 201);
+  const item = '/interfaces/mapping-rules/' + created.body.id;
+  const search = await call('GET', path + '?q=devise&limit=1&page=2', w.reader);
+  assert.equal(search.status, 200);
+  assert.deepEqual([search.body.total, search.body.rule_count, search.body.items.length], [1, 1, 0]);
+  assert.equal((await call('GET', path + '?limit=0', w.reader)).status, 400);
+  const rule = await call('GET', item, w.reader);
+  assert.equal(rule.body.origin, 'suggested');
+  assert.deepEqual(rule.body.source_bindings, body.source_bindings);
+  assert.equal((await call('PATCH', item, w.member, { remarks: 'Keep extension' })).status, 200);
+  assert.equal((await call('DELETE', item, w.member)).status, 200);
+}
+
 async function run() {
   await dataSource.initialize();
   let app: INestApplication | undefined;
@@ -604,6 +631,7 @@ async function run() {
     base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
 
     const scenarios: Array<[string, () => Promise<void>]> = [
+      ['mapping reads, permissions and legacy writes', mappingRoutes],
       ['existing routes beside the change commands', publicRoutes],
       ['field writes, collisions and mixed endpoints', publicWrites],
       ['one operation of each family, the refusals passed through', families],

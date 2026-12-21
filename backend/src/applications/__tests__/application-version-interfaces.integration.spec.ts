@@ -124,6 +124,13 @@ async function sharedLegAndBinding() {
     await query(
       `INSERT INTO interface_mapping_rules (tenant_id, interface_id, mapping_set_id, title, order_index, applies_to_leg_id)
        VALUES ($1, $2, $3, 'Extract only', 0, $4), ($1, $2, $3, 'Every leg', 1, NULL)`, route.id, set, route.extract.interface_leg_id);
+    await query(`UPDATE interface_mapping_rules SET source_bindings = '[{"path":"a"}]', target_bindings = '[{"path":"b"}]'
+      WHERE tenant_id = $1 AND interface_id = $2 AND applies_to_leg_id IS NOT NULL`, route.id);
+    await query(`INSERT INTO interface_mapping_fields (tenant_id, interface_id, rule_id, side, position, leg_id, leg_type)
+      SELECT r.tenant_id, r.interface_id, r.id, x.side, 0, l.id, l.leg_type FROM interface_mapping_rules r
+      JOIN interface_legs l ON l.tenant_id = r.tenant_id AND l.interface_id = r.interface_id
+      JOIN (VALUES ('extract','source'), ('load','target'), ('load','place')) x(kind,side) ON l.leg_type = x.kind
+      WHERE r.tenant_id = $1 AND r.interface_id = $2 AND r.applies_to_leg_id IS NOT NULL`, route.id);
     const before = await shared();
     assert.deepEqual(before, { definitions: 1, configurations: 1 });
 
@@ -148,6 +155,10 @@ async function sharedLegAndBinding() {
     assert.deepEqual((await flows(copy.id)).map((row: any) => row.cells), [
       [cell('extract', { ...route.extract, target_instance_id: prod }), cell('load', { ...route.load, source_instance_id: prod })].sort()]);
     // The mapping rules follow the copied legs.
+    assert.deepEqual(await query(`SELECT f.side, l.leg_type FROM interface_mapping_fields f
+      JOIN interface_legs l ON l.tenant_id = f.tenant_id AND l.interface_id = f.interface_id AND l.id = f.leg_id
+      WHERE f.tenant_id = $1 AND f.interface_id = $2 ORDER BY f.side`, copy.id),
+    [{ side: 'place', leg_type: 'load' }, { side: 'source', leg_type: 'extract' }, { side: 'target', leg_type: 'load' }]);
     assert.deepEqual(await query(
       'SELECT title, applies_to_leg_id FROM interface_mapping_rules WHERE tenant_id = $1 AND interface_id = $2 ORDER BY order_index', copy.id),
     [{ title: 'Extract only', applies_to_leg_id: leg.id }, { title: 'Every leg', applies_to_leg_id: null }]);

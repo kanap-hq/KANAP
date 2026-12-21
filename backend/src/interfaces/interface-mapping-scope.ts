@@ -34,7 +34,9 @@ export async function readMappingRuleScopes(mg: EntityManager, tenantId: string,
 }
 
 /** The rules that apply to `instance` attached to `environment`. */
-export function mappingRulesApplying(rules: readonly MappingRuleScope[], instance: MappingScopeInstance, environment: string): MappingRuleScope[] {
+export function mappingRulesApplying<T extends Pick<MappingRuleScope, 'interface_id' | 'environment_scope' | 'applies_to_leg_id'>>(
+  rules: readonly T[], instance: MappingScopeInstance, environment: string,
+): T[] {
   const legs = new Set(instance.leg_ids);
   return rules.filter((rule) => rule.interface_id === instance.interface_id
     && (!rule.environment_scope || rule.environment_scope.includes(environment))

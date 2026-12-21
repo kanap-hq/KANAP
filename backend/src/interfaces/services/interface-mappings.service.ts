@@ -1,7 +1,12 @@
+import { describeDeliveries, groupBy, readDeliveryRoutes, scopedProofs } from '../interface-deliveries';
+import { assignFields, bindingKeys, fieldLegs, guardMappingWrite, insertFieldReferences, invalidReference, mappingFields,
+  readFieldReferences, requiredId } from '../interface-mapping-fields';
+import { readEffectiveLegs } from '../interface-usage-read';
+import { assertSimpleRoutes } from '../interface-legacy-route';
 import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { takenRefusal } from '../../common/duplicate-name';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Raw, Repository } from 'typeorm';
+import { EntityManager, In, Raw, Repository } from 'typeorm';
 import { AuditService } from '../../audit/audit.service';
 import { InterfaceEntity } from '../interface.entity';
 import { InterfaceLeg } from '../interface-leg.entity';
@@ -18,6 +23,18 @@ export interface InterfaceMappingsServiceOpts {
 export interface CloneInterfaceMappingsOptions extends InterfaceMappingsServiceOpts {
   audit?: boolean;
   legMapping?: Map<string, string>;
+}
+
+export type MappingSearch = { q?: string; page?: string; limit?: string; instance_id?: string };
+
+const tenant = () => Raw(column => `${column} = app_current_tenant()`);
+const fold = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+function positive(value: string | undefined, fallback: number) {
+  if (value === undefined) return fallback;
+  if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) {
+    throw new BadRequestException('Invalid mapping pagination');
+  }
+  return Number(value);
 }
 
 const MAPPING_RULE_LIFECYCLES = ['active', 'proposed', 'deprecated', 'retired'] as const;
@@ -150,7 +167,7 @@ export class InterfaceMappingsService {
   }
 
   private async ensureInterface(interfaceId: string, manager?: EntityManager) {
-    const entity = await this.getInterfaceRepo(manager).findOne({ where: { id: interfaceId } as any });
+    const entity = await this.getInterfaceRepo(manager).findOne({ where: { tenant_id: tenant(), id: interfaceId } as any });
     if (!entity) throw new NotFoundException('Interface not found');
     return entity;
   }
@@ -158,7 +175,7 @@ export class InterfaceMappingsService {
   private async ensureLegForInterface(interfaceId: string, legId: string | null, manager?: EntityManager) {
     if (!legId) return null;
     const leg = await this.getLegRepo(manager).findOne({
-      where: { id: legId, interface_id: interfaceId } as any,
+      where: { tenant_id: tenant(), id: legId, interface_id: interfaceId } as any,
     });
     if (!leg) {
       throw new BadRequestException('Invalid applies_to_leg_id');
@@ -167,13 +184,13 @@ export class InterfaceMappingsService {
   }
 
   private async ensureMappingSet(mappingSetId: string, manager?: EntityManager) {
-    const set = await this.getSetRepo(manager).findOne({ where: { id: mappingSetId } as any });
+    const set = await this.getSetRepo(manager).findOne({ where: { tenant_id: tenant(), id: mappingSetId } as any });
     if (!set) throw new NotFoundException('Mapping set not found');
     return set;
   }
 
   private async ensureMappingGroup(groupId: string, manager?: EntityManager) {
-    const group = await this.getGroupRepo(manager).findOne({ where: { id: groupId } as any });
+    const group = await this.getGroupRepo(manager).findOne({ where: { tenant_id: tenant(), id: groupId } as any });
     if (!group) throw new NotFoundException('Mapping group not found');
     return group;
   }
@@ -194,7 +211,7 @@ export class InterfaceMappingsService {
     excludeId?: string,
   ) {
     const repo = this.getSetRepo(manager);
-    const existing = await repo.findOne({ where: { interface_id: interfaceId, name } as any });
+    const existing = await repo.findOne({ where: { tenant_id: tenant(), interface_id: interfaceId, name } as any });
     if (existing && existing.id !== excludeId) {
       throw new BadRequestException('A mapping set with this name already exists');
     }
@@ -218,7 +235,7 @@ export class InterfaceMappingsService {
     excludeId?: string,
   ) {
     const repo = this.getGroupRepo(manager);
-    const existing = await repo.find({ where: { mapping_set_id: mappingSetId } as any });
+    const existing = await repo.find({ where: { tenant_id: tenant(), mapping_set_id: mappingSetId } as any });
     const normalizedTitle = this.normalizeGroupTitleKey(title);
     const duplicate = existing.find((group) => (
       group.id !== excludeId && this.normalizeGroupTitleKey(group.title) === normalizedTitle
@@ -238,7 +255,7 @@ export class InterfaceMappingsService {
   ) {
     if (!ruleKey) return;
     const repo = this.getRuleRepo(manager);
-    const existing = await repo.findOne({ where: { mapping_set_id: mappingSetId, rule_key: ruleKey } as any });
+    const existing = await repo.findOne({ where: { tenant_id: tenant(), mapping_set_id: mappingSetId, rule_key: ruleKey } as any });
     if (existing && existing.id !== excludeId) {
       throw takenRefusal(HttpStatus.BAD_REQUEST, 'A mapping rule with this rule_key already exists in this set', {
         code: 'INTERFACE_MAPPING_RULE_KEY_TAKEN', params: { key: ruleKey },
@@ -248,7 +265,7 @@ export class InterfaceMappingsService {
 
   private async setDefaultMappingSet(interfaceId: string, mappingSetId: string, manager?: EntityManager) {
     const repo = this.getSetRepo(manager);
-    const sets = await repo.find({ where: { interface_id: interfaceId } as any });
+    const sets = await repo.find({ where: { tenant_id: tenant(), interface_id: interfaceId } as any });
     const updates: InterfaceMappingSet[] = [];
     const now = new Date();
     for (const set of sets) {
@@ -269,7 +286,8 @@ export class InterfaceMappingsService {
     const row = await repo
       .createQueryBuilder('mapping_group')
       .select('MAX(mapping_group.order_index)', 'max_order_index')
-      .where('mapping_group.mapping_set_id = :mappingSetId', { mappingSetId })
+      .where('mapping_group.tenant_id = app_current_tenant()')
+      .andWhere('mapping_group.mapping_set_id = :mappingSetId', { mappingSetId })
       .getRawOne<{ max_order_index: string | null }>();
     const current = Number(row?.max_order_index ?? 0);
     return Number.isInteger(current) && current >= 1 ? current + 1 : 1;
@@ -284,7 +302,8 @@ export class InterfaceMappingsService {
     const qb = repo
       .createQueryBuilder('rule')
       .select('MAX(rule.order_index)', 'max_order_index')
-      .where('rule.mapping_set_id = :mappingSetId', { mappingSetId });
+      .where('rule.tenant_id = app_current_tenant()')
+      .andWhere('rule.mapping_set_id = :mappingSetId', { mappingSetId });
     if (groupId) {
       qb.andWhere('rule.group_id = :groupId', { groupId });
     } else {
@@ -300,7 +319,7 @@ export class InterfaceMappingsService {
     const set = await this.ensureMappingSet(mappingSetId, mg);
     const repo = this.getGroupRepo(mg);
     const existing = await repo.find({
-      where: { mapping_set_id: mappingSetId } as any,
+      where: { tenant_id: tenant(), mapping_set_id: mappingSetId } as any,
       order: { order_index: 'ASC' as any, created_at: 'ASC' as any },
     });
     const existingTitles = new Set(existing.map((group) => this.normalizeGroupTitleKey(group.title)));
@@ -331,7 +350,7 @@ export class InterfaceMappingsService {
 
   private async bumpRevision(mappingSetId: string, manager?: EntityManager) {
     const repo = this.getSetRepo(manager);
-    const set = await repo.findOne({ where: { id: mappingSetId } as any });
+    const set = await repo.findOne({ where: { tenant_id: tenant(), id: mappingSetId } as any });
     if (!set) return null;
     set.revision_number = Number(set.revision_number || 0) + 1;
     set.updated_at = new Date();
@@ -359,7 +378,7 @@ export class InterfaceMappingsService {
     const repo = this.getSetRepo(mg);
 
     const existingDefault = await repo.findOne({
-      where: { interface_id: interfaceId, is_default: true } as any,
+      where: { tenant_id: tenant(), interface_id: interfaceId, is_default: true } as any,
     });
     if (existingDefault) {
       await this.ensureDefaultGroupsForSet(existingDefault.id, mg);
@@ -367,7 +386,7 @@ export class InterfaceMappingsService {
     }
 
     const firstSet = await repo.findOne({
-      where: { interface_id: interfaceId } as any,
+      where: { tenant_id: tenant(), interface_id: interfaceId } as any,
       order: { created_at: 'ASC' as any },
     });
     if (firstSet) {
@@ -422,7 +441,7 @@ export class InterfaceMappingsService {
     const mg = this.getManager(opts);
     await this.ensureDefaultSetForInterface(interfaceId, null, null, { manager: mg, audit: false });
     const items = await this.getSetRepo(mg).find({
-      where: { interface_id: interfaceId } as any,
+      where: { tenant_id: tenant(), interface_id: interfaceId } as any,
     });
     return { items: this.sortSets(items) };
   }
@@ -443,7 +462,7 @@ export class InterfaceMappingsService {
     const name = this.normalizeRequiredText(body?.name, 'name');
     await this.ensureSetNameUnique(interfaceId, name, mg);
 
-    const existing = await repo.find({ where: { interface_id: interfaceId } as any });
+    const existing = await repo.find({ where: { tenant_id: tenant(), interface_id: interfaceId } as any });
     const shouldBeDefault = existing.length === 0 || body?.is_default === true;
 
     const created = repo.create({
@@ -458,7 +477,7 @@ export class InterfaceMappingsService {
     if (shouldBeDefault) {
       await this.setDefaultMappingSet(interfaceId, saved.id, mg);
     }
-    const refreshed = await repo.findOne({ where: { id: saved.id } as any });
+    const refreshed = await repo.findOne({ where: { tenant_id: tenant(), id: saved.id } as any });
     await this.audit.log(
       {
         table: 'interface_mapping_sets',
@@ -505,7 +524,7 @@ export class InterfaceMappingsService {
     if (existing.is_default) {
       await this.setDefaultMappingSet(existing.interface_id, existing.id, mg);
     }
-    const refreshed = await repo.findOne({ where: { id: existing.id } as any });
+    const refreshed = await repo.findOne({ where: { tenant_id: tenant(), id: existing.id } as any });
     await this.audit.log(
       {
         table: 'interface_mapping_sets',
@@ -528,7 +547,9 @@ export class InterfaceMappingsService {
       throw new RecordInUseException('MAPPING_SET_DEFAULT', 'mapping set', existing.name, [],
         'Default mapping set cannot be deleted. Make another set the default first.');
     }
-    await repo.delete({ id: mappingSetId } as any);
+    await this.lockForEdit(mg, existing);
+    await guardMappingWrite(mg, existing.tenant_id, existing.interface_id, undefined, existing.id);
+    await repo.delete({ id: mappingSetId, tenant_id: existing.tenant_id });
     await this.audit.log(
       {
         table: 'interface_mapping_sets',
@@ -547,7 +568,7 @@ export class InterfaceMappingsService {
     const mg = this.getManager(opts);
     await this.ensureDefaultGroupsForSet(mappingSetId, mg);
     const items = await this.getGroupRepo(mg).find({
-      where: { mapping_set_id: mappingSetId } as any,
+      where: { tenant_id: tenant(), mapping_set_id: mappingSetId } as any,
       order: { order_index: 'ASC' as any, created_at: 'ASC' as any },
     });
     return { items };
@@ -646,7 +667,7 @@ export class InterfaceMappingsService {
       throw new RecordInUseException('MAPPING_GROUP_DEFAULT', 'mapping group', existing.title, [],
         'Default mapping groups cannot be deleted. Leave the group empty if you do not need it.');
     }
-    await repo.delete({ id: groupId } as any);
+    await repo.delete({ id: groupId, tenant_id: existing.tenant_id });
     await this.bumpRevision(existing.mapping_set_id, mg);
     await this.audit.log(
       {
@@ -662,55 +683,64 @@ export class InterfaceMappingsService {
     return { deleted: true };
   }
 
-  async listRules(
-    mappingSetId: string,
-    groupId?: string | null,
-    opts?: InterfaceMappingsServiceOpts,
-  ) {
+  async listRules(mappingSetId: string, groupId?: string | null, opts?: InterfaceMappingsServiceOpts & MappingSearch) {
     const mg = this.getManager(opts);
-    await this.ensureDefaultGroupsForSet(mappingSetId, mg);
-
-    let normalizedGroupId: string | null | undefined = undefined;
-    if (groupId !== undefined) {
-      normalizedGroupId = this.normalizeOptionalUuid(groupId, 'group_id');
-      if (normalizedGroupId) {
-        const group = await this.ensureMappingGroup(normalizedGroupId, mg);
-        if (group.mapping_set_id !== mappingSetId) {
-          throw new BadRequestException('group_id does not belong to this mapping set');
-        }
-      }
+    const set = await this.ensureMappingSet(mappingSetId, mg);
+    const { tenant_id: tenantId, interface_id: id } = set;
+    const where = { tenant_id: tenantId, mapping_set_id: set.id };
+    const groups = await this.getGroupRepo(mg).find({ where });
+    const group = groupId === undefined ? undefined : this.normalizeOptionalUuid(groupId, 'group_id');
+    const byId = new Map(groups.map(g => [g.id, g]));
+    if (group && !byId.has(group)) throw new BadRequestException('group_id does not belong to this mapping set');
+    const rules = await this.getRuleRepo(mg).find({ where });
+    const intf = await this.ensureInterface(id, mg);
+    const legs = await readEffectiveLegs(mg, tenantId, [id], true);
+    const refs = groupBy(await readFieldReferences(mg, tenantId, [id]), r => r.rule_id);
+    const { declarations, steps, proofs } = await readDeliveryRoutes(mg, tenantId, [id]);
+    const instance = this.normalizeOptionalUuid(opts?.instance_id, 'instance_id');
+    let evidence = proofs;
+    if (instance) {
+      const usages = await mg.query(`SELECT p.environment, b.interface_leg_id FROM interface_instances p
+        LEFT JOIN interface_bindings b ON b.tenant_id = p.tenant_id AND b.interface_instance_id = p.id
+        WHERE p.tenant_id = $1 AND p.interface_id = $2 AND p.id = $3`, [tenantId, id, instance]);
+      if (!usages.length) throw new NotFoundException('Instance not found');
+      evidence = scopedProofs(proofs, id, usages[0].environment, usages);
     }
-
-    const qb = this.getRuleRepo(mg)
-      .createQueryBuilder('rule')
-      .where('rule.mapping_set_id = :mappingSetId', { mappingSetId });
-    if (normalizedGroupId !== undefined) {
-      if (normalizedGroupId) {
-        qb.andWhere('rule.group_id = :groupId', { groupId: normalizedGroupId });
-      } else {
-        qb.andWhere('rule.group_id IS NULL');
-      }
-    }
-    const rules = await qb.getMany();
-
-    const groups = await this.getGroupRepo(mg).find({
-      where: { mapping_set_id: mappingSetId } as any,
-      order: { order_index: 'ASC' as any, created_at: 'ASC' as any },
-    });
-    const groupOrder = new Map(groups.map((group) => [group.id, group.order_index]));
-    rules.sort((a, b) => {
-      const aGroupOrder = a.group_id ? groupOrder.get(a.group_id) ?? Number.MAX_SAFE_INTEGER : Number.MAX_SAFE_INTEGER;
-      const bGroupOrder = b.group_id ? groupOrder.get(b.group_id) ?? Number.MAX_SAFE_INTEGER : Number.MAX_SAFE_INTEGER;
-      if (aGroupOrder !== bGroupOrder) return aGroupOrder - bGroupOrder;
-      if (a.order_index !== b.order_index) return a.order_index - b.order_index;
-      return a.created_at.getTime() - b.created_at.getTime();
-    });
-
-    return { items: rules };
+    const { contributions } = describeDeliveries({ route: intf.integration_route_type }, legs, declarations, steps, [], [], evidence);
+    const names = new Map(legs.map(l => [l.id, l.flow_label]));
+    const order = (rule: InterfaceMappingRule) => byId.get(rule.group_id ?? '')?.order_index ?? Infinity;
+    const words = fold(String(opts?.q ?? '').trim()).split(/\s+/).filter(Boolean);
+    const paths = (fields: Record<string, unknown>[]) => Array.isArray(fields) ? fields.flatMap(f =>
+      bindingKeys.map(key => typeof f?.[key] === 'string' ? f[key] : '')) : [];
+    const matches = rules.filter(rule => {
+      if (group !== undefined && group !== rule.group_id) return false;
+      if (!words.length) return true;
+      const text = fold([rule.title, rule.rule_key, byId.get(rule.group_id ?? '')?.title, rule.operation_kind,
+        rule.condition_text, rule.remarks, ...(refs.get(rule.id) ?? []).map(f => names.get(f.leg_id)),
+        ...paths(rule.source_bindings), ...paths(rule.target_bindings)].join(' '));
+      return words.every(word => text.includes(word));
+    }).sort((a, b) => order(a) - order(b) || a.order_index - b.order_index
+      || a.created_at.getTime() - b.created_at.getTime() || a.id.localeCompare(b.id));
+    const page = positive(opts?.page, 1);
+    const limit = positive(opts?.limit, opts?.page ? 50 : matches.length);
+    const items = matches.slice((page - 1) * limit, page * limit).map(rule => ({
+      ...rule, ...mappingFields(rule, refs.get(rule.id), legs),
+    }));
+    return { items, total: matches.length, rule_count: rules.length, contributions };
   }
 
   async getRule(ruleId: string, opts?: InterfaceMappingsServiceOpts) {
-    return this.ensureMappingRule(ruleId, this.getManager(opts));
+    const mg = this.getManager(opts);
+    const rule = await this.ensureMappingRule(ruleId, mg);
+    const refs = await readFieldReferences(mg, rule.tenant_id, [rule.interface_id]);
+    const legs = await readEffectiveLegs(mg, rule.tenant_id, [rule.interface_id], true);
+    return { ...rule, ...mappingFields(rule, refs.filter(row => row.rule_id === rule.id), legs) };
+  }
+
+  private async lockForEdit(mg: EntityManager, owner: { interface_id: string; tenant_id: string }) {
+    const ids = [owner.tenant_id, owner.interface_id];
+    await mg.query('SELECT id FROM interfaces WHERE tenant_id = $1 AND id = $2 FOR UPDATE', ids);
+    await assertSimpleRoutes(mg, owner.tenant_id, [owner.interface_id]);
   }
 
   async createRule(
@@ -742,6 +772,8 @@ export class InterfaceMappingsService {
     const set = await this.ensureMappingSet(mappingSetId, mg);
     const repo = this.getRuleRepo(mg);
 
+    await this.lockForEdit(mg, set);
+    if (this.has(body, 'field_legs')) throw invalidReference();
     const groupId = this.normalizeOptionalUuid(body?.group_id, 'group_id');
     if (groupId) {
       const group = await this.ensureMappingGroup(groupId, mg);
@@ -826,7 +858,12 @@ export class InterfaceMappingsService {
   ) {
     const mg = this.getManager(opts);
     const repo = this.getRuleRepo(mg);
+    await this.lockForEdit(mg, await this.ensureMappingRule(ruleId, mg));
     const existing = await this.ensureMappingRule(ruleId, mg);
+    if (this.has(body, 'field_legs')) throw invalidReference();
+    if (['source_bindings', 'target_bindings', 'lifecycle', 'applies_to_leg_id', 'environment_scope'].some(k => this.has(body, k))) {
+      await guardMappingWrite(mg, existing.tenant_id, existing.interface_id, ruleId);
+    }
     const before = { ...existing };
 
     if (this.has(body, 'group_id')) {
@@ -916,8 +953,10 @@ export class InterfaceMappingsService {
   async deleteRule(ruleId: string, userId: string | null, opts?: InterfaceMappingsServiceOpts) {
     const mg = this.getManager(opts);
     const repo = this.getRuleRepo(mg);
+    await this.lockForEdit(mg, await this.ensureMappingRule(ruleId, mg));
     const existing = await this.ensureMappingRule(ruleId, mg);
-    await repo.delete({ id: ruleId } as any);
+    await guardMappingWrite(mg, existing.tenant_id, existing.interface_id, ruleId);
+    await repo.delete({ id: ruleId, tenant_id: existing.tenant_id });
     await this.bumpRevision(existing.mapping_set_id, mg);
     await this.audit.log(
       {
@@ -941,7 +980,8 @@ export class InterfaceMappingsService {
     opts?: CloneInterfaceMappingsOptions,
   ) {
     const mg = this.getManager(opts);
-    await this.ensureInterface(sourceInterfaceId, mg);
+    const source = await this.ensureInterface(sourceInterfaceId, mg);
+    if (source.tenant_id !== tenantId) throw invalidReference();
     const target = await this.ensureInterface(targetInterfaceId, mg);
 
     const setRepo = this.getSetRepo(mg);
@@ -949,13 +989,13 @@ export class InterfaceMappingsService {
     const ruleRepo = this.getRuleRepo(mg);
     const legMapping = opts?.legMapping ?? new Map<string, string>();
 
-    const existingTargetCount = await setRepo.count({ where: { interface_id: targetInterfaceId } as any });
+    const existingTargetCount = await setRepo.count({ where: { tenant_id: tenantId, interface_id: targetInterfaceId } });
     if (existingTargetCount > 0) {
       throw new BadRequestException('Target interface already has mapping sets');
     }
 
     const sourceSets = await setRepo.find({
-      where: { interface_id: sourceInterfaceId } as any,
+      where: { tenant_id: tenantId, interface_id: sourceInterfaceId },
       order: { created_at: 'ASC' as any },
     });
 
@@ -968,12 +1008,38 @@ export class InterfaceMappingsService {
     }
 
     const sourceGroups = await groupRepo.find({
-      where: { interface_id: sourceInterfaceId } as any,
+      where: { tenant_id: tenantId, interface_id: sourceInterfaceId },
       order: { order_index: 'ASC' as any, created_at: 'ASC' as any },
     });
     const sourceRules = await ruleRepo.find({
-      where: { interface_id: sourceInterfaceId } as any,
+      where: { tenant_id: tenantId, interface_id: sourceInterfaceId },
       order: { order_index: 'ASC' as any, created_at: 'ASC' as any },
+    });
+
+    const references = groupBy(await readFieldReferences(mg, tenantId, [sourceInterfaceId]), f => f.rule_id);
+    const legs = await this.getLegRepo(mg).find({
+      where: { tenant_id: tenantId, interface_id: In([sourceInterfaceId, targetInterfaceId]) },
+    });
+    const sourceLegs = new Map(legs.filter(l => l.interface_id === sourceInterfaceId).map(l => [l.id, l]));
+    const targetLegs = new Map(legs.filter(l => l.interface_id === targetInterfaceId).map(l => [l.id, l]));
+    const origins = new Map<string, string>();
+    const remap = (key: string) => {
+      const id = requiredId(legMapping, key);
+      const old = sourceLegs.get(key);
+      if (!old || old.leg_type !== targetLegs.get(id)?.leg_type || (origins.has(id) && origins.get(id) !== key)) {
+        throw invalidReference();
+      }
+      origins.set(id, key);
+      return id;
+    };
+    const mapped = sourceRules.map(rule => {
+      const rows = references.get(rule.id);
+      if (rule.applies_to_leg_id) remap(rule.applies_to_leg_id);
+      if (!rows) return [];
+      const refs = fieldLegs(rows);
+      return assignFields({ ...rule, interface_id: targetInterfaceId }, {
+        source: refs.source.map(remap), target: refs.target.map(remap), place: refs.place && remap(refs.place),
+      }, targetLegs);
     });
 
     const createdSets = await setRepo.save(
@@ -996,7 +1062,7 @@ export class InterfaceMappingsService {
         groupRepo.create({
           tenant_id: tenantId || target.tenant_id,
           interface_id: targetInterfaceId,
-          mapping_set_id: setIdMap.get(group.mapping_set_id) || '',
+          mapping_set_id: requiredId(setIdMap, group.mapping_set_id),
           title: group.title,
           description: group.description,
           order_index: group.order_index,
@@ -1011,21 +1077,17 @@ export class InterfaceMappingsService {
         ruleRepo.create({
           tenant_id: tenantId || target.tenant_id,
           interface_id: targetInterfaceId,
-          mapping_set_id: setIdMap.get(rule.mapping_set_id) || '',
-          group_id: rule.group_id ? groupIdMap.get(rule.group_id) || null : null,
+          mapping_set_id: requiredId(setIdMap, rule.mapping_set_id),
+          group_id: rule.group_id ? requiredId(groupIdMap, rule.group_id) : null,
           rule_key: rule.rule_key,
           title: rule.title,
           order_index: rule.order_index,
-          applies_to_leg_id: rule.applies_to_leg_id ? legMapping.get(rule.applies_to_leg_id) || null : null,
+          applies_to_leg_id: rule.applies_to_leg_id ? remap(rule.applies_to_leg_id) : null,
           operation_kind: rule.operation_kind,
-          lifecycle: this.normalizeRuleLifecycle(rule.lifecycle),
-          environment_scope: this.normalizeEnvironmentScope(rule.environment_scope),
-          source_bindings: Array.isArray(rule.source_bindings)
-            ? rule.source_bindings.map((item) => ({ ...item }))
-            : [],
-          target_bindings: Array.isArray(rule.target_bindings)
-            ? rule.target_bindings.map((item) => ({ ...item }))
-            : [],
+          lifecycle: rule.lifecycle,
+          environment_scope: rule.environment_scope,
+          source_bindings: rule.source_bindings,
+          target_bindings: rule.target_bindings,
           condition_text: rule.condition_text,
           business_rule_text: rule.business_rule_text,
           middleware_rule_text: rule.middleware_rule_text,
@@ -1038,6 +1100,8 @@ export class InterfaceMappingsService {
       ),
     );
 
+    await insertFieldReferences(mg, tenantId, mapped.flatMap((rows, i) =>
+      rows.map(row => ({ ...row, rule_id: createdRules[i].id }))));
     return {
       mappingSetCount: createdSets.length,
       mappingGroupCount: createdGroups.length,

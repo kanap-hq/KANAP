@@ -1,4 +1,4 @@
-import { describeDeliveries, groupBy, readDeliveryRoutes, type LocalLeg } from '../interfaces/interface-deliveries';
+import { scopedProofs, type Proof, describeDeliveries, groupBy, readDeliveryRoutes, type LocalLeg } from '../interfaces/interface-deliveries';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { deploymentLabel, deploymentOfCompany, type DeploymentCompany, type DeploymentLabel } from '../app-instances/deployment-label';
@@ -85,6 +85,7 @@ type BusinessEnd = {
   interface_id: string; output_id: string; leg_id: string | null; application_id: string | null; destination: boolean;
 };
 export type RuleWorld = {
+  instanceEnds?: Map<string, BusinessEnd[]>;
   businessEnds?: Map<string, BusinessEnd[]>;
   localEnds?: Map<string, BusinessEnd[]>;
   interfaces: Map<string, RuleInterface>;
@@ -148,29 +149,41 @@ export async function readRuleWorld(mg: EntityManager, tenantId: string, interfa
       from_role: leg.from_role, to_role: leg.to_role, source_instance_id: b.source_instance_id, target_instance_id: b.target_instance_id },
     keys: [Number(b.attachment_rank), leg.order_index ?? Number.MAX_SAFE_INTEGER, b.id] as const }] : [];
   }).sort((x, y) => x.keys[0] - y.keys[0] || x.keys[1] - y.keys[1] || (x.keys[2] < y.keys[2] ? -1 : 1)).map(({ row }) => row);
+  const instanceEnds = new Map<string, BusinessEnd[]>();
   const businessEnds = new Map<string, BusinessEnd[]>();
   const localEnds = new Map<string, BusinessEnd[]>();
   const routes = await readDeliveryRoutes(mg, tenantId, ids);
   const byInterface = (r: { interface_id: string }) => r.interface_id;
   const byFlow = groupBy(legRows, byInterface);
   const declared = groupBy(routes.declarations, byInterface), steps = groupBy(routes.steps, byInterface);
+  const evidence = groupBy(routes.proofs, byInterface);
+  const cells = groupBy(bindings, b => b.interface_instance_id);
   for (const header of headers) {
     const id = header.id;
     const rows = byFlow.get(id) ?? [];
-    const { deliveries } = describeDeliveries(header, rows, declared.get(id) ?? [], steps.get(id) ?? [], []);
-    const simple = deliveries.length <= 1 && rows.filter((l) => l.leg_type === 'extract').length <= 1;
-    const ends: BusinessEnd[] = [];
-    // Keep an incomplete historical header visible with provisional coverage.
-    for (const output of deliveries.length ? deliveries : [null]) {
-      const output_id = output?.output_leg_id ?? '';
-      const base = { interface_id: id, output_id, simple, confirmed: !!output?.sources_confirmed };
-      ends.push({ ...base, leg_id: output_id, destination: true,
-        application_id: legs.get(output_id)?.target_application_id ?? header.target_application_id });
-      for (const leg_id of output?.input_leg_ids.length ? output.input_leg_ids : [null]) {
-        const source = leg_id ? legs.get(leg_id)?.source_application_id : null;
-        ends.push({ ...base, leg_id, destination: false,
-          application_id: source ?? (!output || output.route === 'direct' || output.historical ? header.source_application_id : null) });
+    const proofs = evidence.get(id) ?? [];
+    const resolve = (pairs: Proof[]) => {
+      const { deliveries } = describeDeliveries(header, rows, declared.get(id) ?? [], steps.get(id) ?? [], [], [], pairs);
+      const simple = deliveries.length <= 1 && rows.filter((l) => l.leg_type === 'extract').length <= 1;
+      const ends: BusinessEnd[] = [];
+      // Keep an incomplete historical header visible with provisional coverage.
+      for (const output of deliveries.length ? deliveries : [null]) {
+        const output_id = output?.output_leg_id ?? '';
+        const base = { interface_id: id, output_id, simple, confirmed: !!output?.sources_confirmed };
+        ends.push({ ...base, leg_id: output_id, destination: true,
+          application_id: legs.get(output_id)?.target_application_id ?? header.target_application_id });
+        for (const leg_id of output?.input_leg_ids.length ? output.input_leg_ids : [null]) {
+          const source = leg_id ? legs.get(leg_id)?.source_application_id : null;
+          ends.push({ ...base, leg_id, destination: false,
+            application_id: source ?? (!output || output.route === 'direct' || output.historical ? header.source_application_id : null) });
+        }
       }
+      return { ends, simple };
+    };
+    const { ends, simple } = resolve(proofs);
+    if (proofs.length) for (const parent of pathsOf.get(id) ?? []) {
+      const pairs = scopedProofs(proofs, id, parent.environment, cells.get(parent.id) ?? []);
+      instanceEnds.set(parent.id, resolve(pairs).ends);
     }
     businessEnds.set(id, ends);
     if (!simple || ends.some((e) => e.application_id !== (e.destination ? header.target_application_id : header.source_application_id))) {
@@ -213,7 +226,7 @@ export async function readRuleWorld(mg: EntityManager, tenantId: string, interfa
   return {
     interfaces: new Map(interfaces.map(({ paths, ...intf }) => [intf.id, intf])),
     interfaceInstances: new Map(interfaces.flatMap((intf) => intf.paths).map((path) => [path.id, path])),
-    businessEnds, localEnds, applicationCompanies,
+    instanceEnds, businessEnds, localEnds, applicationCompanies,
     deployments: new Map(deployments.map((d) => [d.id, { ...d, companies: d.companies ?? [] }])),
     bindings,
     companyNames: new Map(names.map((row) => [row.id, row.name])),
@@ -223,7 +236,7 @@ export async function readRuleWorld(mg: EntityManager, tenantId: string, interfa
 /** A copy of `world` its caller may change (the state a removal would leave). */
 export function cloneWorld(world: RuleWorld): RuleWorld {
   return {
-    businessEnds: world.businessEnds, localEnds: world.localEnds,
+    instanceEnds: world.instanceEnds, businessEnds: world.businessEnds, localEnds: world.localEnds,
     interfaces: new Map([...world.interfaces].map(([id, intf]) => [id, { ...intf, restriction: [...intf.restriction] }])),
     interfaceInstances: new Map([...world.interfaceInstances].map(([id, path]) => [id, { ...path, restriction: [...path.restriction] }])),
     applicationCompanies: new Map([...world.applicationCompanies].map(([id, list]) => [id, [...list]])),
@@ -234,8 +247,8 @@ export function cloneWorld(world: RuleWorld): RuleWorld {
 }
 
 /** The effective companies of an interface of `world`. */
-export function worldInterfaceCompanies(world: RuleWorld, intf: RuleInterface, legId?: string): string[] {
-  const local = world.localEnds?.get(intf.id);
+export function worldInterfaceCompanies(world: RuleWorld, intf: RuleInterface, legId?: string, instanceId?: string): string[] {
+  const local = world.instanceEnds?.get(instanceId ?? '') ?? world.localEnds?.get(intf.id);
   if (local && !intf.restriction.length) {
     const outputs = new Set(local.filter((e) => !legId || e.leg_id === legId).map((e) => e.output_id));
     const companies = new Set<string>();
@@ -268,8 +281,8 @@ export function bindingBreaks(
   const intf = world.interfaces.get(binding.interface_id);
   if (!intf) return [];
   const path = binding.interface_instance_id ? world.interfaceInstances.get(binding.interface_instance_id) : undefined;
-  const local = world.localEnds?.get(intf.id);
-  const effective = path?.restriction.length ? path.restriction : worldInterfaceCompanies(world, intf, binding.interface_leg_id);
+  const local = world.instanceEnds?.get(path?.id ?? '') ?? world.localEnds?.get(intf.id);
+  const effective = path?.restriction.length ? path.restriction : worldInterfaceCompanies(world, intf, binding.interface_leg_id, path?.id);
   const out: SideBreak[] = [];
   const ends: Array<[string, string]> = [[binding.from_role, binding.source_instance_id], [binding.to_role, binding.target_instance_id]];
   for (const [role, appInstanceId] of ends) {

@@ -1,9 +1,10 @@
+import { mappingFields, type FieldReference } from './interface-mapping-fields';
 import { normalizeBindingLifecycle } from '../interface-bindings/interface-bindings.service';
 import type { InterfaceInstanceCompanies } from '../interface-bindings/interface-instance-companies';
 import { pathBinding, type BindingSource, type OccurrencePaths } from '../interface-bindings/interface-delivery-paths';
 import { checkInterfacePath, type PathInterface } from '../interface-bindings/interface-path-rule';
 import type { StoredConnectionLink } from '../interface-connection-links/connection-link-usages';
-import { describeDeliveries, groupBy, isSinglePath, type Declaration, type DeliveryStep, type LocalLeg } from './interface-deliveries';
+import { scopedProofs, type Proof, describeDeliveries, groupBy, isSinglePath, type Declaration, type DeliveryStep, type LocalLeg } from './interface-deliveries';
 import type { InterfaceInstance } from './interface-instance.entity';
 import type { InterfaceMappingGroup } from './interface-mapping-group.entity';
 import type { InterfaceMappingRule } from './interface-mapping-rule.entity';
@@ -20,6 +21,8 @@ export type ExchangeHeader = PathInterface & { tenant_id: string; lifecycle: str
 export type ExchangeRows = {
   interfaces: ExchangeHeader[];
   legs: LocalLeg[];
+  fields?: FieldReference[];
+  proofs?: Proof[];
   declarations?: Declaration[];
   steps?: DeliveryStep[];
   choices?: Array<BindingSource & { interface_id: string; interface_instance_id: string }>;
@@ -110,6 +113,8 @@ function pathFacts(intf: ExchangeHeader, legs: LocalLeg[], environment: string, 
 /** Keep all occurrences, including a historical orphan. Never infer its parent from an environment. */
 export function assembleInterfaceExchanges(rows: ExchangeRows) {
   const definitions = groupBy(rows.legs, ofInterface);
+  const references = groupBy(rows.fields ?? [], r => r.rule_id);
+  const proofs = groupBy(rows.proofs ?? [], ofInterface);
   const declarations = groupBy(rows.declarations ?? [], ofInterface);
   const steps = groupBy(rows.steps ?? [], ofInterface);
   const byInterface = groupBy(rows.choices ?? [], ofInterface);
@@ -125,8 +130,10 @@ export function assembleInterfaceExchanges(rows: ExchangeRows) {
   return [...rows.interfaces].sort(byId).map((intf) => {
     const anomalies: Array<{ code: string; id: string }> = [];
     const local = (definitions.get(intf.id) ?? []).sort(byOrder);
-    const { contributions, deliveries, singlePath } = describeDeliveries(intf, local,
-      declarations.get(intf.id) ?? [], steps.get(intf.id) ?? [], bindings.get(intf.id) ?? [], byInterface.get(intf.id));
+    const evidence = proofs.get(intf.id) ?? [];
+    const routes = (pairs: Proof[]) => describeDeliveries(intf, local,
+      declarations.get(intf.id) ?? [], steps.get(intf.id) ?? [], bindings.get(intf.id) ?? [], byInterface.get(intf.id), pairs);
+    const { contributions, deliveries, singlePath } = routes(evidence);
     const legs = local.map((leg) => {
       if (leg.shared_leg_id && leg.shared_leg_name == null) anomalies.push({ code: 'missing_shared_definition', id: leg.id });
       // Local choices take precedence. An open end may be fixed by a shared definition.
@@ -143,7 +150,9 @@ export function assembleInterfaceExchanges(rows: ExchangeRows) {
     const mapping = {
       sets: (sets.get(intf.id) ?? []).sort(byId),
       groups: (groups.get(intf.id) ?? []).sort(byOrder),
-      rules: (rules.get(intf.id) ?? []).sort(byOrder),
+      rules: (rules.get(intf.id) ?? []).sort(byOrder).map(rule => ({
+        ...rule, ...mappingFields(rule, references.get(rule.id), local),
+      })),
     };
     for (const rule of mapping.rules) {
       if (rule.applies_to_leg_id && !legById.has(rule.applies_to_leg_id)) {
@@ -174,8 +183,9 @@ export function assembleInterfaceExchanges(rows: ExchangeRows) {
       const own = byParent.get(parent.id) ?? [];
       byParent.delete(parent.id);
       const byLeg = groupBy(own, (u) => u.interface_leg_id);
+      const scoped = routes(scopedProofs(evidence, intf.id, parent.environment, own));
       const facts = pathFacts(intf, local, parent.environment, own,
-        { deliveries, choices: choices.get(parent.id) ?? [] }, singlePath);
+        { deliveries: scoped.deliveries, choices: choices.get(parent.id) ?? [] }, singlePath);
       const scope = rows.companies.get(parent.id);
       if (!scope) anomalies.push({ code: 'missing_coverage', id: parent.id });
       const used = new Set(own.flatMap((u) => [u.source_environment, u.target_environment]));
@@ -186,6 +196,7 @@ export function assembleInterfaceExchanges(rows: ExchangeRows) {
       return {
         ...parent, ...titles.get(parent.id), ...facts, ...scope,
         legacy_lifecycle: lifecycle, computed_lifecycle: computed, lifecycle_differs: lifecycle !== computed,
+        contributions: scoped.contributions, deliveries: scoped.deliveries,
         usages: own, usages_by_leg: byLeg, mapping_rule_ids: applicable.map((rule) => rule.id),
         used_environments: ENVIRONMENTS.filter((env) => used.has(env)),
         cross_environment: anyTrue(own.map((u) => u.cross_environment)),

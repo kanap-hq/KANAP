@@ -55,11 +55,16 @@ const impactQuery: Record<Exclude<InterfaceUsageSubject['kind'], 'definition'>, 
         AND (b.id = x.interface_binding_id OR b.shared_config_id = x.shared_config_id)
      WHERE c.tenant_id = $1 AND c.id = $2`,
   mapping_rule: `
-    SELECT b.id, b.interface_instance_id, r.interface_id, COALESCE(b.interface_leg_id, r.applies_to_leg_id), b.shared_config_id, NULL::uuid
+    SELECT b.id, b.interface_instance_id, r.interface_id, coalesce(f.leg_id, b.interface_leg_id, r.applies_to_leg_id),
+           b.shared_config_id, NULL::uuid
       FROM interface_mapping_rules r
+      LEFT JOIN interface_mapping_fields f ON f.tenant_id = r.tenant_id AND f.interface_id = r.interface_id AND f.rule_id = r.id
       LEFT JOIN interface_bindings b ON b.tenant_id = r.tenant_id AND b.interface_id = r.interface_id
-       AND (r.applies_to_leg_id IS NULL OR r.applies_to_leg_id = b.interface_leg_id)
-       AND (COALESCE(cardinality(r.environment_scope), 0) = 0 OR b.environment = ANY(r.environment_scope))
+       AND (coalesce(f.leg_id, r.applies_to_leg_id) IS NULL OR coalesce(f.leg_id, r.applies_to_leg_id) = b.interface_leg_id)
+       AND (r.environment_scope IS NULL OR b.environment = ANY(r.environment_scope))
+       AND (r.applies_to_leg_id IS NULL OR EXISTS (SELECT 1 FROM interface_bindings scope
+             WHERE scope.tenant_id = r.tenant_id AND scope.interface_instance_id = b.interface_instance_id
+               AND scope.interface_leg_id = r.applies_to_leg_id))
      WHERE r.tenant_id = $1 AND r.id = $2`,
 };
 

@@ -1,5 +1,5 @@
 import { treatmentFields } from './interface-treatment';
-import { describeDeliveries, groupBy, isSinglePath, readDeliveryRoutes, type LocalLeg } from './interface-deliveries';
+import { scopedProofs, describeDeliveries, groupBy, isSinglePath, readDeliveryRoutes, type LocalLeg } from './interface-deliveries';
 import { deliveryPaths, pathBinding, readBindingSources } from '../interface-bindings/interface-delivery-paths';
 import type { EntityManager } from 'typeorm';
 import {
@@ -331,18 +331,21 @@ export async function readInterfaceUsage(mg: EntityManager, tenantId: string, in
   const companies = await readInterfaceInstanceCompanies(mg, tenantId, interfaceIds);
   const sources = await readBindingSources(mg, tenantId, interfaceIds);
   const byInstance = groupBy(sources, (row) => row.interface_instance_id);
-  const { declarations, steps } = await readDeliveryRoutes(mg, tenantId, interfaceIds);
+  const { declarations, steps, proofs } = await readDeliveryRoutes(mg, tenantId, interfaceIds);
   const headers = await mg.query<Array<{ id: string; route: string }>>(
     'SELECT id, integration_route_type AS route FROM interfaces WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [tenantId, interfaceIds]);
   const of = <T extends { interface_id: string }>(rows: T[]) => groupBy(rows, (row) => row.interface_id);
   const definitions = of(local), pairs = of(declarations), via = of(steps), all = of(bindings), selected = of(sources);
-  const routes = new Map(headers.map((header) => [header.id, describeDeliveries(header, definitions.get(header.id) ?? [],
-    pairs.get(header.id) ?? [], via.get(header.id) ?? [], all.get(header.id) ?? [], selected.get(header.id))]));
+  const routes = new Map(headers.map(header => [header.id, header]));
+  const evidence = of(proofs);
   for (const [id, usages] of byInterfaceInstance) {
     const first = usages[0];
     const used = new Set(usages.flatMap((u) => [u.source_environment, u.target_environment]));
     const scope = companies.get(id);
-    const route = routes.get(first.interface_id);
+    const header = routes.get(first.interface_id);
+    const route = header && describeDeliveries(header, definitions.get(header.id) ?? [],
+      pairs.get(header.id) ?? [], via.get(header.id) ?? [], all.get(header.id) ?? [], selected.get(header.id),
+      scopedProofs(evidence.get(header.id) ?? [], header.id, first.environment, usages));
     const choices = byInstance.get(id) ?? [];
     const occurrences = route && !isSinglePath(route.singlePath, usages, choices) ? deliveryPaths({
       deliveries: route.deliveries, choices,

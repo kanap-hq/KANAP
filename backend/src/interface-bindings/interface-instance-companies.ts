@@ -24,7 +24,7 @@ export function interfaceInstanceRestrictionSql(path: string): string {
  * even when a single input remains. */
 export function interfaceInstanceCompaniesSql(tenantSql: string, interfaceIdsSql: string): string {
   return `WITH ends AS MATERIALIZED (
-    SELECT * FROM interface_delivery_ends(${tenantSql}, ${interfaceIdsSql}::uuid[])
+    SELECT * FROM interface_scoped_delivery_ends(${tenantSql}, ${interfaceIdsSql}::uuid[], true)
   ), bindings AS MATERIALIZED (
     SELECT b.id, b.interface_instance_id, b.interface_leg_id, b.source_instance_id, b.target_instance_id,
            count(*) OVER (PARTITION BY interface_instance_id, interface_leg_id) AS occurrences
@@ -44,7 +44,7 @@ export function interfaceInstanceCompaniesSql(tenantSql: string, interfaceIdsSql
     SELECT p.*, e.*, o.id AS oid, d.id AS deployment,
            p.pid NOT IN (SELECT interface_instance_id FROM repeated) AND s.output_binding_id IS NULL AS implicit,
            coalesce(ac.ids, '{}') AS held, coalesce(dc.ids, '{}') AS served
-      FROM parents p JOIN ends e ON e.interface_id = p.iid
+      FROM parents p JOIN ends e ON e.interface_id = p.iid AND e.instance_id = p.pid
       LEFT JOIN bindings o ON o.interface_instance_id = p.pid AND o.interface_leg_id = e.output_id
       LEFT JOIN interface_binding_sources s ON s.tenant_id = ${tenantSql} AND s.interface_instance_id = p.pid
            AND s.output_binding_id = o.id AND s.upstream_leg_id = e.leg_id
@@ -127,7 +127,7 @@ export async function readInterfaceInstanceCompanies(
     if (!rows.length && !options?.includeEmpty) continue;
     const cells = groupBy(rows, (b) => b.interface_leg_id);
     const limits = world.interfaces.get(parent.interface_id)!.restriction;
-    const ends = world.businessEnds!.get(parent.interface_id)!;
+    const ends = world.instanceEnds?.get(parent.id) ?? world.businessEnds!.get(parent.interface_id)!;
     const restriction = parent.restriction;
     const scope = new Set<string>(), possible = new Set<string>();
     const deliveries: NonNullable<InterfaceInstanceCompanies['delivery_coverage']> = [];

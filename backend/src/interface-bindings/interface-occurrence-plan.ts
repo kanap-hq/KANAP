@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
-import { describeDeliveries, groupBy, readDeliveryRoutes, type LocalLeg } from '../interfaces/interface-deliveries';
+import { scopedProofs, describeDeliveries, groupBy, readDeliveryRoutes, type LocalLeg } from '../interfaces/interface-deliveries';
 import { readBindingSources, sourceKey, type BindingSource } from './interface-delivery-paths';
 import type { InterfacePathInput } from './interface-path-rule';
 
@@ -13,10 +13,11 @@ export async function planOccurrences(
   mg: EntityManager, tenantId: string, instanceId: string | undefined, before: Input, after: Input, options: OccurrenceOptions,
 ) {
   const ids = [after.intf.id];
-  const { declarations, steps } = await readDeliveryRoutes(mg, tenantId, ids);
+  const { declarations, steps, proofs } = await readDeliveryRoutes(mg, tenantId, ids);
   const held = (await readBindingSources(mg, tenantId, ids)).filter((row) => row.interface_instance_id === instanceId)
     .map(({ interface_id, interface_instance_id, ...row }) => row);
-  const routes = (input: Input) => describeDeliveries(input.intf, input.legs, declarations, steps, input.bindings, held).deliveries;
+  const routes = (input: Input) => describeDeliveries(input.intf, input.legs, declarations, steps, input.bindings, held,
+    scopedProofs(proofs, input.intf.id, input.environment, input.bindings)).deliveries;
   const deliveries = routes(after);
   const required = new Map(deliveries.filter((d) => d.route !== 'direct')
     .map((d) => [d.output_leg_id, new Set([...d.input_leg_ids, ...d.step_leg_ids])]));

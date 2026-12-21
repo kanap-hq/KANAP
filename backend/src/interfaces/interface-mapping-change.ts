@@ -1,0 +1,159 @@
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { createHash, randomUUID } from 'node:crypto';
+import type { EntityManager } from 'typeorm';
+import { writeAuditLogs, type AuditEntry } from '../audit/audit.service';
+import { stable } from '../interface-bindings/interface-instance-commands.service';
+import { treatmentAccess, treatmentScope } from '../interface-bindings/interface-treatment-reuse';
+import { lockInterfaceWriteScope } from './interface-companies';
+import { describeDeliveries, groupBy, scopedProofs, type Proof } from './interface-deliveries';
+import { lockInterfaceInstances } from './interface-instance-write';
+import { assignFields, fieldLegs, insertFieldReferences, invalidReference, readFieldReferences,
+  type FieldLegs, type FieldReference } from './interface-mapping-fields';
+import type { InterfaceMappingRule } from './interface-mapping-rule.entity';
+import { readEffectiveLegs } from './interface-usage-read';
+import type { InterfaceImpactAccess } from './interface-usage-impact';
+import { moduleRightRequired } from '../auth/module-right-required';
+import { ENVIRONMENTS } from './services/interfaces-base.service';
+
+/** Internal only. A complete replacement names the legs for both arrays in order.
+ * Assigning existing fields never rewrites their JSON. */
+export type MappingDecision = { rule_id: string } & ({ remove: true } | {
+  field_legs: FieldLegs;
+  /** Multiple results from several origins require an explicit common decision. */
+  same_inputs?: true;
+  lifecycle?: 'active' | 'proposed' | 'deprecated' | 'retired';
+  environment_scope?: string[] | null;
+  applies_to_leg_id?: string | null;
+});
+type MappingChange = { interface_id: string; decisions: MappingDecision[] };
+type Pair = Pick<Proof, 'input_leg_id' | 'output_leg_id'>;
+const pairKey = (p: Pair) => p.input_leg_id + ':' + p.output_leg_id;
+
+function proofsFor(rule: InterfaceMappingRule, rows: FieldReference[]): Proof[] {
+  if (rule.lifecycle !== 'active') return [];
+  const output = rows.find(r => r.leg_type === 'load' && r.side === 'target');
+  if (!output) return [];
+  const inputs = new Set(rows.filter(r => r.side === 'source').map(r => r.leg_id));
+  return [...inputs].map(input_leg_id => ({ input_leg_id, output_leg_id: output.leg_id, rule_id: rule.id,
+    interface_id: rule.interface_id, applies_to_leg_id: rule.applies_to_leg_id, environment_scope: rule.environment_scope }));
+}
+
+async function plan(mg: EntityManager, actor: InterfaceImpactAccess, command: MappingChange) {
+  const tenant = actor.tenantId, id = command.interface_id;
+  await treatmentAccess(mg, actor, true);
+  if (!await lockInterfaceWriteScope(mg, tenant, [id])) throw new NotFoundException();
+  await lockInterfaceInstances(mg, tenant, [id], { occurrences: true });
+  await treatmentAccess(mg, actor, true);
+  const local = await readEffectiveLegs(mg, tenant, [id], true);
+  const legs = new Map(local.map(l => [l.id, l]));
+  const rules = await mg.query<InterfaceMappingRule[]>(`SELECT * FROM interface_mapping_rules
+    WHERE tenant_id = $1 AND interface_id = $2 ORDER BY id FOR UPDATE`, [tenant, id]);
+  const byId = new Map(rules.map(rule => [rule.id, rule]));
+  const fields = await readFieldReferences(mg, tenant, [id]);
+  const byRule = groupBy(fields, f => f.rule_id);
+  const changed = new Set(command.decisions.map(d => d.rule_id));
+  if (!changed.size || changed.size !== command.decisions.length) throw invalidReference();
+  const updates = command.decisions.map(d => {
+    const rule = byId.get(d.rule_id);
+    if (!rule) throw invalidReference();
+    const before = { ...rule, field_legs: fieldLegs(byRule.get(rule.id) ?? []) };
+    if ('remove' in d) {
+      if (d.remove !== true) throw invalidReference();
+      return { before, after: null, rows: [] };
+    }
+    const after = { ...rule, field_legs: d.field_legs };
+    if (d.lifecycle !== undefined) after.lifecycle = d.lifecycle;
+    if (d.environment_scope !== undefined) after.environment_scope = d.environment_scope;
+    if (d.applies_to_leg_id !== undefined) after.applies_to_leg_id = d.applies_to_leg_id;
+    if (!['active', 'proposed', 'deprecated', 'retired'].includes(after.lifecycle)
+      || (after.environment_scope !== null && (!Array.isArray(after.environment_scope) || !after.environment_scope.length
+        || after.environment_scope.some(env => !ENVIRONMENTS.some(e => e === env))))
+      || (after.applies_to_leg_id !== null && !legs.has(after.applies_to_leg_id))) throw invalidReference();
+    const rows = assignFields(rule, d.field_legs, legs);
+    if (d.field_legs.target.length > 1 && new Set(d.field_legs.source).size > 1 && !d.same_inputs) {
+      throw new BadRequestException('Split targets that use different sources into separate rules.');
+    }
+    return { before, after, rows };
+  });
+  const scope = await treatmentScope(mg, tenant, [id]);
+  const instances = await mg.query<Array<{ id: string; environment: string; legs: string[] }>>(`
+    SELECT p.id, p.environment, array_agg(DISTINCT b.interface_leg_id ORDER BY b.interface_leg_id) AS legs
+      FROM interface_instances p LEFT JOIN interface_bindings b ON b.tenant_id = p.tenant_id AND b.interface_instance_id = p.id
+     WHERE p.tenant_id = $1 AND p.interface_id = $2 GROUP BY p.id ORDER BY p.id`, [tenant, id]);
+  if (actor.covers && !actor.covers({
+    interface_ids: [id], interface_instance_ids: instances.map(p => p.id), interface_leg_ids: local.map(l => l.id),
+    binding_ids: scope.versions.map((b: { id: string }) => b.id), connection_link_ids: [], shared_config_ids: [],
+    unused_interface_leg_ids: [], unused_shared_config_ids: [],
+  })) throw moduleRightRequired('applications', 'member');
+  // A pre-upgrade, untouched route may still carry an implicit historical pair.
+  const [intf] = await mg.query('SELECT integration_route_type AS route FROM interfaces WHERE tenant_id = $1 AND id = $2', [tenant, id]);
+  const { contributions } = describeDeliveries(intf, local, scope.declarations, scope.steps, []);
+  const declared = new Set(contributions.flatMap(p => p.input_leg_id ? [pairKey({ ...p, input_leg_id: p.input_leg_id })] : []));
+  const next = [...scope.proofs.filter(p => !changed.has(p.rule_id)),
+    ...updates.flatMap(u => u.after ? proofsFor(u.after, u.rows) : [])];
+  function difference(previous: Proof[], current: Proof[]) {
+    const held = new Set(previous.map(pairKey));
+    return current.filter(pair => {
+      const key = pairKey(pair);
+      if (declared.has(key) || held.has(key)) return false;
+      held.add(key);
+      return true;
+    }).map(({ input_leg_id, output_leg_id }) => ({ input_leg_id, output_leg_id }));
+  }
+  const effects = [null, ...instances].map(instance => {
+    const applicable = (pairs: Proof[]) => instance ? scopedProofs(pairs, id, instance.environment,
+      instance.legs.map(interface_leg_id => ({ interface_leg_id }))) : pairs;
+    const was = applicable(scope.proofs), now = applicable(next);
+    const added = difference(was, now), review = difference(now, was);
+    return { instance_id: instance?.id ?? null, added, review,
+      excluded: added.filter(p => legs.get(p.output_leg_id)?.sources_confirmed) };
+  }).filter(e => e.added.length || e.review.length);
+  const fingerprint = createHash('sha256').update(stable({
+    tenant, user: actor.userId, command, intf, scope, local, fields, rules, instances,
+  })).digest('hex');
+  return { preview: { fingerprint, effects, rules: updates.map(u => ({ id: u.before.id, title: u.before.title })) }, updates, local };
+}
+
+export async function previewMappingChange(mg: EntityManager, actor: InterfaceImpactAccess, change: MappingChange) {
+  return (await plan(mg, actor, change)).preview;
+}
+
+export async function applyMappingChange(mg: EntityManager, actor: InterfaceImpactAccess, change: MappingChange, fingerprint: string) {
+  const { preview, updates, local } = await plan(mg, actor, change);
+  if (!fingerprint) throw new BadRequestException('Confirm the mapping preview first.');
+  if (fingerprint !== preview.fingerprint) throw new ConflictException({ code: 'INTERFACE_CHANGE_PREVIEW_CHANGED' });
+  const tenant = actor.tenantId, id = change.interface_id;
+  const ids = updates.map(u => u.before.id);
+  await mg.query('DELETE FROM interface_mapping_fields WHERE tenant_id = $1 AND interface_id = $2 AND rule_id = ANY($3::uuid[])',
+    [tenant, id, ids]);
+  const removed = updates.filter(u => !u.after).map(u => u.before.id);
+  if (removed.length) await mg.query('DELETE FROM interface_mapping_rules WHERE tenant_id = $1 AND interface_id = $2 AND id = ANY($3::uuid[])',
+    [tenant, id, removed]);
+  const kept = updates.flatMap(u => u.after ? [{ id: u.after.id, lifecycle: u.after.lifecycle,
+    applies_to_leg_id: u.after.applies_to_leg_id, environment_scope: u.after.environment_scope }] : []);
+  if (kept.length) await mg.query(`UPDATE interface_mapping_rules r SET lifecycle = x.lifecycle, applies_to_leg_id = x.applies_to_leg_id,
+    environment_scope = x.environment_scope, updated_at = clock_timestamp()
+    FROM jsonb_to_recordset($3::jsonb) AS x(id uuid, lifecycle text, applies_to_leg_id uuid, environment_scope text[])
+    WHERE r.tenant_id = $1 AND r.interface_id = $2 AND r.id = x.id`, [tenant, id, JSON.stringify(kept)]);
+  await insertFieldReferences(mg, tenant, updates.flatMap(u => u.rows));
+  await mg.query(`UPDATE interface_mapping_sets SET revision_number = revision_number + 1, updated_at = clock_timestamp()
+    WHERE tenant_id = $1 AND interface_id = $2 AND id = ANY($3::uuid[])`, [tenant, id, updates.map(u => u.before.mapping_set_id)]);
+  const sourceRef = randomUUID();
+  const audit = { parent: { table: 'interfaces' as const, id }, sourceRef, userId: actor.userId };
+  const entries: AuditEntry[] = updates.map(({ before, after }) => ({
+    ...audit, table: 'interface_mapping_rules', recordId: before.id, action: after ? 'update' : 'delete', before, after,
+  }));
+  const review = new Set(preview.effects.flatMap(e => e.review.map(p => p.output_leg_id)));
+  const outputs = local.filter(l => l.sources_confirmed && review.has(l.id));
+  if (outputs.length) {
+    await mg.query(`UPDATE interface_legs SET sources_confirmed = false
+      WHERE tenant_id = $1 AND interface_id = $2 AND id = ANY($3::uuid[])`, [tenant, id, outputs.map(l => l.id)]);
+    for (const leg of outputs) {
+      const row = { id: leg.id, order_index: leg.order_index, leg_type: leg.leg_type };
+      entries.push({ ...audit, table: 'interface_legs', recordId: id, action: 'update',
+        before: [{ ...row, sources_confirmed: true }], after: [{ ...row, sources_confirmed: false }] });
+    }
+  }
+  await writeAuditLogs(mg, entries);
+  return preview;
+}

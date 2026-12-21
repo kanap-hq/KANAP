@@ -101,10 +101,8 @@ const rules = (race: Race, id: string) => race.read<{ id: string; leg: string | 
   `SELECT m.id, l.leg_type AS leg FROM interface_mapping_rules m LEFT JOIN interface_legs l ON l.tenant_id = m.tenant_id AND l.id = m.applies_to_leg_id
     WHERE m.tenant_id = $1 AND m.interface_id = $2 ORDER BY m.id`, [race.tenantId, id]);
 
-/**
- * The mapping writes lock neither the INT nor its legs: a rule limited to a leg of the old route while the
- * route change waits after its reads makes it retry, never widens the rule; committed before, the preview has it.
- */
+/** Both writers lock the INT. After waiting, the rule must still find its leg,
+ * and the route must still match its preview. */
 async function routeAgainstMappingRule() {
   for (const order of ['rule during the change', 'rule first', 'rule before patch'] as const) {
     await withRace(`if04d-rule-${order.replace(/ /g, '-')}`, async (race) => {
@@ -137,12 +135,14 @@ async function routeAgainstMappingRule() {
         const changed = race.start(a, routeChange);
         assert.equal(await progress(changed, { party: a, gate }), 'gated', 'the route change reaches its first write');
         const limited = race.start(b, limit);
-        assert.equal(await progress(limited, { party: b }), 'settled', 'the mapping write waits on no lock of the route change');
-        assertSucceeded(await settle(limited), 'the rule limited to the extract leg');
+        assert.equal(await progress(limited, { party: b }), 'blocked', 'the rule waits for the route lock');
         gate.release();
-        refused(await settle(changed), 409, ['retry'], 'the route change after the rule was limited');
-        assert.deepEqual(await shape(race, route.id), [{ legs: ['extract', 'load'], bindings: [], flows: 0 }], 'the route is kept');
-        assert.deepEqual(await rules(race, route.id), [{ id: rule, leg: 'extract' }], 'the rule is not widened');
+        assertSucceeded(await settle(changed), 'the route change');
+        const result = await settle(limited);
+        assert.ok(!result.ok);
+        assert.equal(httpStatus(result.error), 400, describe(result));
+        assert.deepEqual(await shape(race, route.id), [{ legs: ['direct'], bindings: [], flows: 0 }]);
+        assert.deepEqual(await rules(race, route.id), [{ id: rule, leg: null }], 'the rejected edit left the rule alone');
       } else {
         await race.seedWith((r) => limit(r.manager));
         const stale = await settle(race.start(await race.open('route change'), routeChange));

@@ -703,6 +703,54 @@ a fresh preview. Cancelling leaves the draft with the caller. Promotion and
 attachment share the transaction and one history reference. A failure at
 any stage rolls back both.
 
+### Mapping fields and delivery evidence
+
+Binding objects accept arbitrary keys, including a vendor's own `leg_id`.
+A foreign key cannot enforce ownership or prevent deletion of a leg named
+inside those arrays. The existing `applies_to_leg_id` restricts the entire
+rule to instances using that leg. It cannot describe two origins or a
+separate place of application.
+
+Migration `1856670000000` keeps those objects intact. The only owner of an
+explicit assignment is `interface_mapping_fields`. Its key selects the
+tenant, interface, rule, side and zero-based array position. Side `place`
+uses position zero. Composite keys enforce both parents and the leg type.
+Removing a rule removes its assignments. Removing a referenced leg requires
+reassignment or explicit removal of the rules, including those scoped to it.
+The previous scope key cleared the scope on deletion. Its replacement checks
+the same columns and permits deferral inside a route replacement. A complete
+interface deletion cascades directly to the assignments too.
+
+During upgrade no rule acquires a reference from its JSON. An unambiguous
+origin can be suggested on read. Until all clients support assignments, only
+isolated server transactions can set them. `previewMappingChange` and
+`applyMappingChange` work on complete decisions for existing rules. A
+decision names one delivery and can have zero sources. Several targets
+using several origins require an explicit common decision. Split different
+decisions into separate rules. The caller holds a tenant transaction. The
+service locks the interface and usages in the common order, checks current
+grants and compares the fingerprint before changing any assignments. The
+before and after values are audited on each rule with one history reference.
+An old editor cannot change the positions beneath those assignments.
+
+`interface_mapping_pairs` yields distinct active input and output pairs
+by rule. The interface view combines all scopes. An instance includes
+evidence for its attachment environment only, subject to any required leg.
+A cross-environment deployment keeps the attachment's scope. A direct rule
+uses the same leg twice and adds no pair. Neither the application place nor
+a shared relay contributes an input. An independent declaration survives
+the withdrawal of the last proof. Otherwise the preview flags the loss and
+the output needs another review. The SQL and in-memory company calculations
+and the continuity checks use the same scoped inputs.
+
+A simple route replacement remaps assigned fields by side. The isolated
+caller supplies `mappingPlaces` separately from the scope choices. Without
+a replacement for a recorded place the operation is blocked. Interface
+duplicates and application versions remap groups, fields, place and scope
+through the copy's ID maps. A series continues to omit mappings. The tenant
+transfer includes the assignment table. A rollback after assignments have
+been recorded requires restoring the compatible backup.
+
 ### Business References
 A record's reference (`T-12`, `BL-4`, `SUP-3`) is a number per tenant, allocated in `item_sequences` (one row per tenant and type, `INSERT … ON CONFLICT … DO UPDATE … RETURNING`); the check `item_sequences_entity_type_check` lists the types, and a migration that adds one copies the list from the database. The prefix is never stored: the screens, the API and the search index (`ref_prefix`, `ref_number`, and the reference at weight A of the vector) add it.
 - Allocated by the application (`common/item-number.service.ts`): tasks, requests, projects, documents, applications, budget lines, incidents, contributors, technologies.

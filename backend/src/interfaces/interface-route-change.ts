@@ -1,3 +1,6 @@
+import { fieldLegs, insertFieldReferences, readFieldReferences, type FieldReference } from './interface-mapping-fields';
+import { treatmentAccess } from '../interface-bindings/interface-treatment-reuse';
+import { groupBy } from './interface-deliveries';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
@@ -53,6 +56,7 @@ export type InterfaceRouteChangeItem = {
   shared?: boolean;
   /** The type of the leg a moved mapping rule goes to. */
   leg_type?: string;
+  fields?: { source: string; target: string; place?: string };
 };
 export type InterfaceRouteChangePreview = {
   command: InterfaceRouteChangeCommand;
@@ -67,7 +71,11 @@ export type InterfaceRouteChangePreview = {
   fingerprint: string;
 };
 export type InterfaceRouteChangeResult = Pick<InterfaceRouteChangePreview, 'removes' | 'updates'> & { creates: InterfaceRouteChangeItem[] };
-export type InterfaceRouteChangeOptions = { manager: EntityManager };
+export type InterfaceRouteChangeOptions = {
+  manager: EntityManager;
+  /** Isolated callers only. The key is the rule, the value the new application leg type. */
+  mappingPlaces?: ReadonlyMap<string, string>;
+};
 export type InterfaceRouteChangeApplyOptions = InterfaceRouteChangeOptions & { fingerprint?: string | null; audit?: AuditSourceOptions };
 
 const FIELDS = ['interface_id', 'integration_route_type', 'source_application_id', 'target_application_id', 'middleware_application_ids', 'mapping_rule_legs'];
@@ -125,7 +133,7 @@ type Run = {
   tenantId: string; settings: ItOpsSettings; intf: InterfaceRow; next: PathInterface; routeChanged: boolean; middlewareChanged: boolean;
   bindings: BindingRow[]; links: ConnectionLinkRecord[]; dropped: RuleRow[]; moved: Array<[RuleRow, string]>; preview: InterfaceRouteChangePreview;
   /** The INT's mapping rules that apply to every leg, as read under the locks (`id|updated_at`). */
-  general: Set<string>;
+  general: Set<string>; fields: FieldReference[]; assigned: RuleRow[];
 };
 const ruleVersion = (row: { id: string; updated_at: Date }) => `${row.id}|${new Date(row.updated_at).toISOString()}`;
 
@@ -149,6 +157,7 @@ export class InterfaceRouteChangeService {
       const [loss] = await mg.query(
         `SELECT EXISTS (SELECT 1 FROM interface_instances WHERE tenant_id = $1 AND interface_id = $2)
              OR EXISTS (SELECT 1 FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2)
+             OR EXISTS (SELECT 1 FROM interface_mapping_fields WHERE tenant_id = $1 AND interface_id = $2)
              OR EXISTS (SELECT 1 FROM interface_mapping_rules WHERE tenant_id = $1 AND interface_id = $2 AND applies_to_leg_id IS NOT NULL) AS affected`,
         [tenantId, intf.id],
       );
@@ -183,7 +192,7 @@ export class InterfaceRouteChangeService {
 
   /** The effect of `command` on the state under its locks, without any write. */
   async preview(command: unknown, actor: InterfaceUsageReader, opts: InterfaceRouteChangeOptions): Promise<InterfaceRouteChangePreview> {
-    return (await this.run(command, actor, opts.manager)).preview;
+    return (await this.run(command, actor, opts.manager, opts.mappingPlaces)).preview;
   }
 
   /**
@@ -193,7 +202,7 @@ export class InterfaceRouteChangeService {
    * preview and write nothing.
    */
   async apply(command: unknown, actor: InterfaceUsageReader, opts: InterfaceRouteChangeApplyOptions): Promise<InterfaceRouteChangeResult> {
-    const run = await this.run(command, actor, opts.manager);
+    const run = await this.run(command, actor, opts.manager, opts.mappingPlaces);
     const { preview } = run;
     if (opts.fingerprint && opts.fingerprint !== preview.fingerprint) {
       throw new ConflictException({ code: 'INTERFACE_CHANGE_PREVIEW_CHANGED', message: 'The interface changed since the preview. Check it again.', preview });
@@ -206,7 +215,7 @@ export class InterfaceRouteChangeService {
     return { creates: legs.map((leg) => ({ table: 'interface_legs', id: leg.id, leg_type: leg.leg_type })), updates: preview.updates, removes: preview.removes };
   }
 
-  private async run(raw: unknown, actor: InterfaceUsageReader, mg: EntityManager): Promise<Run> {
+  private async run(raw: unknown, actor: InterfaceUsageReader, mg: EntityManager, places?: ReadonlyMap<string, string>): Promise<Run> {
     await assertInterfaceWriter(mg, actor);
     const command = normalizeInterfaceRouteChange(raw);
     const { tenantId } = actor;
@@ -284,7 +293,8 @@ export class InterfaceRouteChangeService {
     let links: ConnectionLinkRecord[] = [];
     let rules: RuleRow[] = [];
     let unlinked: string[] = [];
-    let general: Array<{ id: string; updated_at: Date }> = [];
+    let general: RuleRow[] = [];
+    let fields: FieldReference[] = [];
     if (routeChanged) {
       links = bindings.length ? await readConnectionLinks(mg, tenantId, { bindingIds: bindings.map((row) => row.id) }) : [];
       unlinked = links.length ? (await mg.query(
@@ -295,9 +305,13 @@ export class InterfaceRouteChangeService {
       rules = await mg.query(
         `SELECT * FROM interface_mapping_rules WHERE tenant_id = $1 AND interface_id = $2 AND applies_to_leg_id IS NOT NULL ORDER BY id FOR UPDATE`, [tenantId, id],
       );
-      // The mapping writes lock neither the INT nor its legs: a rule limited to a removed leg meanwhile is caught after the write.
+      fields = await readFieldReferences(mg, tenantId, [id]);
+      if (fields.length) {
+        if (!places) throw new ConflictException({ code: 'edit_conflict', message: 'This client cannot replace mapped legs.' });
+        await treatmentAccess(mg, actor, true);
+      }
       general = await mg.query(
-        'SELECT id, updated_at FROM interface_mapping_rules WHERE tenant_id = $1 AND interface_id = $2 AND applies_to_leg_id IS NULL', [tenantId, id],
+        'SELECT * FROM interface_mapping_rules WHERE tenant_id = $1 AND interface_id = $2 AND applies_to_leg_id IS NULL ORDER BY id FOR UPDATE', [tenantId, id],
       );
     }
     const wanted = command.mapping_rule_legs ?? {};
@@ -314,7 +328,19 @@ export class InterfaceRouteChangeService {
       ...links.map((link) => ({ table: 'interface_connection_links' as const, id: link.id })),
       ...dropped.map((rule) => ({ table: 'interface_mapping_rules' as const, id: rule.id })),
     ] : [];
-    const updates = moved.map(([rule, type]) => ({ table: 'interface_mapping_rules' as const, id: rule.id, leg_type: type }));
+    const byRule = groupBy(fields, f => f.rule_id);
+    const assigned = general.filter(rule => byRule.has(rule.id));
+    const ends = next.route === 'direct' ? { source: 'direct', target: 'direct' } : { source: 'extract', target: 'load' };
+    const updates: InterfaceRouteChangeItem[] = [...moved, ...assigned.map(rule => [rule, undefined] as const)]
+      .map(([rule, type]) => {
+        const refs = byRule.get(rule.id);
+        // A scope choice is not a choice of where to execute a calculation.
+        const place = refs?.some(f => f.side === 'place') ? places?.get(rule.id) : undefined;
+        if (refs?.some(f => f.side === 'place') && (!place || !LEG_TYPES[next.route as RouteType].includes(place))) blockers.push({
+          code: 'INTERFACE_MAPPING_PLACE_IN_USE', message: 'Reassign the mapping application place first.', params: { rule: rule.id },
+        });
+        return { table: 'interface_mapping_rules', id: rule.id, ...(type ? { leg_type: type } : {}), ...(refs ? { fields: { ...ends, ...(place ? { place } : {}) } } : {}) };
+      });
     // Nothing is said of a connection the author may not read but how many there are.
     const access = unlinked.length ? await readCrossReadAccess(mg, actor) : null;
     const version = (row: { id: string; updated_at: Date }) => ({ id: row.id, updated_at: row.updated_at });
@@ -324,7 +350,7 @@ export class InterfaceRouteChangeService {
       blockers,
       requires_confirmation: removes.length > 0 || updates.length > 0,
       fingerprint: interfaceChangeFingerprint({
-        tenant_id: tenantId, user_id: actor.userId, operation: `change_route:${stable(command)}`,
+        tenant_id: tenantId, user_id: actor.userId, operation: `change_route:${stable({ command, fields, assigned, updates })}`,
         usages: [intf, ...legs, ...instances, ...bindings, ...rules].map(version),
         deployments: bindings.flatMap((row) => [row.source_instance_id, row.target_instance_id]).map((ref) => ({ id: ref, environment: deployments.get(ref)?.environment ?? null })),
         company_ids: instances.flatMap((row) => row.company_ids.map((company) => `${row.id}:${company}`)),
@@ -333,7 +359,7 @@ export class InterfaceRouteChangeService {
         shared: [...locks?.definitions ?? [], ...locks?.configurations ?? []].map(version),
       }),
     };
-    return { tenantId, settings, intf, next, routeChanged, middlewareChanged, bindings, links, dropped, moved, preview, general: new Set(general.map(ruleVersion)) };
+    return { tenantId, settings, intf, next, routeChanged, middlewareChanged, bindings, links, dropped, moved, preview, fields, assigned, general: new Set(general.map(ruleVersion)) };
   }
 
   private static async deployments(mg: EntityManager, tenantId: string, bindings: BindingRow[]): Promise<Map<string, PathDeployment>> {
@@ -410,8 +436,11 @@ export class InterfaceRouteChangeService {
     });
     let legs: InterfaceLeg[] = [];
     if (run.routeChanged) {
-      // A rule of a removed leg goes before the legs: their key would make it apply to every leg.
+      // Remove confirmed deletions before the legs. Only deferrable scope keys can move with the route.
       if (run.dropped.length) await mg.query('DELETE FROM interface_mapping_rules WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [tenantId, run.dropped.map((rule) => rule.id)]);
+      const beforeFields = groupBy(run.fields, f => f.rule_id);
+      if (run.fields.length) await mg.query('DELETE FROM interface_mapping_fields WHERE tenant_id = $1 AND interface_id = $2', [tenantId, intf.id]);
+      if (run.moved.length) await mg.query('SET CONSTRAINTS fk_interface_mapping_rules_leg DEFERRED');
       legs = await replaceDefaultLegs(mg.getRepository(InterfaceLeg), { id: intf.id, tenant_id: tenantId, integration_route_type: next.route as RouteType },
         async () => run.settings);
       const instances: Array<{ id: string }> = await mg.query(
@@ -423,7 +452,18 @@ export class InterfaceRouteChangeService {
             WHERE r.tenant_id = $1 AND r.id = x.id RETURNING r.*) SELECT * FROM changed ORDER BY id`,
         [tenantId, JSON.stringify(run.moved.map(([rule, type]) => ({ id: rule.id, leg_id: legs.find((leg) => leg.leg_type === type)!.id })))],
       ) : [];
-      const sets = [...new Set([...run.dropped, ...moved].map((rule) => rule.mapping_set_id))];
+      if (run.moved.length) await mg.query('SET CONSTRAINTS fk_interface_mapping_rules_leg IMMEDIATE');
+      const removed = new Set(run.dropped.map(r => r.id));
+      const targets = new Map(run.preview.updates.map(item => [item.id, item.fields]));
+      const refs = run.fields.filter(f => !removed.has(f.rule_id)).map(f => {
+        const type = targets.get(f.rule_id)![f.side]!;
+        return { ...f, leg_type: type, leg_id: legs.find(l => l.leg_type === type)!.id };
+      });
+      await insertFieldReferences(mg, tenantId, refs);
+      const afterFields = groupBy(refs, f => f.rule_id);
+      const withFields = (row: RuleRow, index: Map<string, FieldReference[]>) => index.has(row.id)
+        ? { ...row, field_legs: fieldLegs(index.get(row.id)!) } : row;
+      const sets = [...new Set([...run.dropped, ...moved, ...run.assigned].map((rule) => rule.mapping_set_id))];
       if (sets.length) {
         await mg.query('UPDATE interface_mapping_sets SET revision_number = revision_number + 1, updated_at = now() WHERE tenant_id = $1 AND id = ANY($2::uuid[])',
           [tenantId, sets]);
@@ -435,9 +475,10 @@ export class InterfaceRouteChangeService {
       if (general.some((rule) => !run.general.has(ruleVersion(rule)))) throw retry();
       for (const row of instances) log('interface_instances', row.id, 'delete', { ...row, cause: 'route_changed' }, null);
       for (const row of run.bindings) log('interface_bindings', row.id, 'delete', row, null);
-      for (const rule of run.dropped) log('interface_mapping_rules', rule.id, 'delete', rule, null);
+      for (const rule of run.dropped) log('interface_mapping_rules', rule.id, 'delete', withFields(rule, beforeFields), null);
       const held = new Map(run.moved.map(([rule]) => [rule.id, rule]));
-      for (const rule of moved) log('interface_mapping_rules', rule.id, 'update', held.get(rule.id), rule);
+      for (const rule of [...moved, ...run.assigned]) log('interface_mapping_rules', rule.id, 'update',
+        withFields(held.get(rule.id) ?? rule, beforeFields), withFields(rule, afterFields));
     }
     if (run.routeChanged) await initializeInterfaceRoutes(mg, tenantId, [intf.id]);
     await writeAuditLogs(mg, entries);

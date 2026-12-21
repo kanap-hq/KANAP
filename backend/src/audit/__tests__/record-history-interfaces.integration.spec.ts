@@ -148,7 +148,7 @@ async function seedInterfaceAudits(runner: QueryRunner, data: HistorySeed): Prom
   });
   await audit(runner, {
     table: 'interface_legs', recordId: data.interfaceRecord, action: 'update', userId: data.owner,
-    before: [legOne, legTwo], after: [{ ...legOne, data_format: 'tsv' }, legTwo],
+    before: [{ ...legOne, sources_confirmed: true }, legTwo], after: [{ ...legOne, data_format: 'tsv', sources_confirmed: false }, legTwo],
   });
   await audit(runner, {
     table: 'interface_legs', recordId: data.interfaceRecord, action: 'update', userId: data.owner,
@@ -264,6 +264,7 @@ async function seedInterfaceAudits(runner: QueryRunner, data: HistorySeed): Prom
       lifecycle: 'proposed',
       condition_text: 'Must match the sold-to party',
       source_bindings: [{ path: 'sold_to.id' }],
+      field_legs: { source: [firstLeg.id], target: [legTwo.id], place: legTwo.id },
     },
   });
   await audit(runner, {
@@ -388,6 +389,7 @@ async function testSets(seeded: Seeded) {
   assert.equal(legChange.subject.label, '1');
   assert.equal(findChange(legChange, 'data_format').before, 'csv');
   assert.equal(findChange(legChange, 'data_format').after, 'tsv');
+  assert.equal(findChange(legChange, 'sources_confirmed').after, false);
 
   // The screen names the owner type: a business owner removed, an IT owner added.
   const ownerRemoved = changesOf(page, 'owner_business').find((change) => change.event === 'removed');
@@ -487,6 +489,7 @@ async function testBindingsMappingAndAttachments(seeded: Seeded) {
   assert.equal(findChange(ruleUpdate, 'lifecycle').after, 'proposed');
   assert.deepEqual(findChange(ruleUpdate, 'condition_text'), { field: 'condition_text', text: 'conditionChanged' });
   assert.deepEqual(findChange(ruleUpdate, 'source_bindings'), { field: 'source_bindings', text: 'sourceBindingsChanged' });
+  assert.deepEqual(findChange(ruleUpdate, 'field_legs'), { field: 'field_legs', text: 'fieldAssignmentsChanged' });
   const ruleDelete = page.items.find((item) => item.changes.some((change) => change.field === 'mapping_rule' && change.event === 'removed'));
   assert.ok(ruleDelete, 'the mapping rule deletion');
   assert.ok(!JSON.stringify(page).includes('Must match'), 'a rule condition never comes out');

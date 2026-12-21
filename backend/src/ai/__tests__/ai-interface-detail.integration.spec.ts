@@ -93,6 +93,11 @@ async function testMixed(h: Harness, runner: QueryRunner) {
   assert.equal(result.fields_withheld, undefined, 'a reader of everything');
   assert.match(result.data.interface_instances_note, /Environments tab/);
   assert.match(result.data.interface_instances_note, /interface_instance_bindings_not_shown/);
+  assert.equal(result.data.mapping_rule_count, 1);
+  assert.deepEqual(result.data.mapping_rules[0].attachment_environments, ['qa']);
+  assert.equal(result.data.mapping_rules[0].requires_leg, 'extract');
+  assert.equal(result.data.mapping_rules[0].field_origin, 'unresolved');
+  assert.ok(!JSON.stringify(result.data.mapping_rules).includes(w.labRoute.extract));
   // The keys of before that the instances contradict give way to the list's counters, read with the reader.
   assert.ok(!('environment_coverage' in result.data), 'no coverage by attachment');
   const metadata = result.entity.metadata;

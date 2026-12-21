@@ -4,7 +4,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionGuard } from '../auth/permission.guard';
 import { RequireLevel } from '../auth/require-level.decorator';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
-import { InterfaceMappingsService } from './services/interface-mappings.service';
+import { InterfaceMappingsService, type MappingSearch } from './services/interface-mappings.service';
 import { resolveBusinessContributorScopeForUser } from '../auth/business-contributor-scope';
 
 @UseGuards(JwtAuthGuard)
@@ -40,11 +40,12 @@ export class InterfaceMappingsController {
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')
   @Post(':id/mapping-sets')
-  createSet(
+  async createSet(
     @Param('id') id: string,
     @Body() body: { name?: string; description?: string | null; is_default?: boolean },
     @Tenant() ctx: TenantRequest,
   ) {
+    await this.assertUnrestrictedApplicationReader(ctx);
     return this.mappings.createSet(id, body, ctx.userId || null, { manager: ctx.manager });
   }
 
@@ -62,21 +63,23 @@ export class InterfaceMappingsController {
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')
   @Patch('mapping-sets/:mappingSetId')
-  updateSet(
+  async updateSet(
     @Param('mappingSetId') mappingSetId: string,
     @Body() body: { name?: string; description?: string | null; is_default?: boolean },
     @Tenant() ctx: TenantRequest,
   ) {
+    await this.assertUnrestrictedApplicationReader(ctx);
     return this.mappings.updateSet(mappingSetId, body, ctx.userId || null, { manager: ctx.manager });
   }
 
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')
   @Delete('mapping-sets/:mappingSetId')
-  deleteSet(
+  async deleteSet(
     @Param('mappingSetId') mappingSetId: string,
     @Tenant() ctx: TenantRequest,
   ) {
+    await this.assertUnrestrictedApplicationReader(ctx);
     return this.mappings.deleteSet(mappingSetId, ctx.userId || null, { manager: ctx.manager });
   }
 
@@ -94,11 +97,12 @@ export class InterfaceMappingsController {
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')
   @Post('mapping-sets/:mappingSetId/groups')
-  createGroup(
+  async createGroup(
     @Param('mappingSetId') mappingSetId: string,
     @Body() body: { title?: string; description?: string | null; order_index?: number },
     @Tenant() ctx: TenantRequest,
   ) {
+    await this.assertUnrestrictedApplicationReader(ctx);
     return this.mappings.createGroup(mappingSetId, body, ctx.userId || null, { manager: ctx.manager });
   }
 
@@ -116,21 +120,23 @@ export class InterfaceMappingsController {
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')
   @Patch('mapping-groups/:groupId')
-  updateGroup(
+  async updateGroup(
     @Param('groupId') groupId: string,
     @Body() body: { title?: string; description?: string | null; order_index?: number },
     @Tenant() ctx: TenantRequest,
   ) {
+    await this.assertUnrestrictedApplicationReader(ctx);
     return this.mappings.updateGroup(groupId, body, ctx.userId || null, { manager: ctx.manager });
   }
 
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')
   @Delete('mapping-groups/:groupId')
-  deleteGroup(
+  async deleteGroup(
     @Param('groupId') groupId: string,
     @Tenant() ctx: TenantRequest,
   ) {
+    await this.assertUnrestrictedApplicationReader(ctx);
     return this.mappings.deleteGroup(groupId, ctx.userId || null, { manager: ctx.manager });
   }
 
@@ -140,16 +146,19 @@ export class InterfaceMappingsController {
   async listRules(
     @Param('mappingSetId') mappingSetId: string,
     @Query('group_id') groupId: string | undefined,
+    @Query() search: MappingSearch,
     @Tenant() ctx: TenantRequest,
   ) {
     await this.assertUnrestrictedApplicationReader(ctx);
-    return this.mappings.listRules(mappingSetId, groupId, { manager: ctx.manager });
+    return this.mappings.listRules(mappingSetId, groupId, {
+      manager: ctx.manager, q: search.q, page: search.page, limit: search.limit, instance_id: search.instance_id,
+    });
   }
 
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')
   @Post('mapping-sets/:mappingSetId/rules')
-  createRule(
+  async createRule(
     @Param('mappingSetId') mappingSetId: string,
     @Body()
     body: {
@@ -174,6 +183,7 @@ export class InterfaceMappingsController {
     },
     @Tenant() ctx: TenantRequest,
   ) {
+    await this.assertUnrestrictedApplicationReader(ctx);
     return this.mappings.createRule(mappingSetId, body, ctx.userId || null, { manager: ctx.manager });
   }
 
@@ -191,7 +201,7 @@ export class InterfaceMappingsController {
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')
   @Patch('mapping-rules/:ruleId')
-  updateRule(
+  async updateRule(
     @Param('ruleId') ruleId: string,
     @Body()
     body: {
@@ -216,16 +226,18 @@ export class InterfaceMappingsController {
     },
     @Tenant() ctx: TenantRequest,
   ) {
+    await this.assertUnrestrictedApplicationReader(ctx);
     return this.mappings.updateRule(ruleId, body, ctx.userId || null, { manager: ctx.manager });
   }
 
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')
   @Delete('mapping-rules/:ruleId')
-  deleteRule(
+  async deleteRule(
     @Param('ruleId') ruleId: string,
     @Tenant() ctx: TenantRequest,
   ) {
+    await this.assertUnrestrictedApplicationReader(ctx);
     return this.mappings.deleteRule(ruleId, ctx.userId || null, { manager: ctx.manager });
   }
 }
