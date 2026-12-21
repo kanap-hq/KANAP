@@ -36,7 +36,6 @@ const extract = { ...LEGS[0], data_format: 'csv', source: [source.id], target: [
 const data = {
   id: id(99),
   legs: [extract, load],
-  complex_edits: true,
   deployments: [source, relay, target],
   deliveries: [{ output_leg_id: load.id, input_leg_ids: [extract.id], step_leg_ids: [] }],
   treatments: [],
@@ -95,13 +94,13 @@ describe('Instance diagram', () => {
 
   it('creates one ordinary direct transfer, with no relay, sharing choice or separate lifecycle', async () => {
     const direct = { ...load, leg_type: 'direct', from_role: 'source', source: [source.id] };
-    await open({ ...data, complex_edits: false, legs: [direct], deliveries: [{ route: 'direct', output_leg_id: load.id }] });
+    await open({ ...data, legs: [direct], deliveries: [{ route: 'direct', output_leg_id: load.id }] });
     expect(screen.queryByRole('combobox', { name: 'Relay' })).toBeNull();
     expect(screen.queryByRole('combobox', { name: 'Lifecycle' })).toBeNull();
     await pick('Initial leg status', /Proposed/);
     fireEvent.click(await button('Add'));
     await waitFor(() => expect(post).toHaveBeenCalled());
-    expect(post.mock.calls[0][1].command).toMatchObject({
+    expect(post.mock.calls[0][1].command.change).toMatchObject({
       operation: 'create_instance',
       bindings: [{ source_instance_id: source.id, target_instance_id: target.id, status: 'proposed' }],
     });

@@ -252,7 +252,7 @@ describe('InterfaceFileImportDialog', () => {
     expect(screen.queryByText(/sera créée/)).toBeNull();
     expect(onImported).toHaveBeenCalledTimes(1);
     expect(invalidate.mock.calls.map(([filters]) => (filters as { queryKey: unknown[] }).queryKey)).toEqual([
-      ['interface-shared-legs'], ['interface-instances'], ['interface-binding-deployments'], ['interface-map'], ['interface-map-focus'],
+      ['interface-shared-legs'], ['interface-instances'], ['interface-map'], ['interface-map-focus'],
     ]);
     expect(screen.queryByRole('button', { name: /^(Charger|Confirmer et charger)$/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Fermer' }));

@@ -17,7 +17,7 @@ import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import InterfaceDiagram, { type DiagramNode, type DiagramOutput } from '../interface-flow/InterfaceDiagram';
 import { messageSummary } from '../interface-flow/flow';
 import RelayDialog from './RelayDialog';
-import TechnicalSettings, { type SettingsProps } from './TechnicalSettings';
+import type { SettingsProps } from './TechnicalSettings';
 import { StatusText } from './InstanceSummary';
 import { instanceLabel, instanceTitle, restrictionText, stepLabel, usageText } from './labels';
 import { binding, diagramGroups, form, ownerOf, ui } from './model';
@@ -26,10 +26,10 @@ import type { DiagramData, InstanceUsage, InterfaceInstanceRow } from './types';
 
 export type InterfaceInstancesTabProps = { interfaceId: string; canManage: boolean; openInstanceId?: string | null;
   onMapping?: (messageId: string) => void;
-  detail?: SettingsProps['detail'] | null; onReplaceLegs?: SettingsProps['onReplaceLegs']; onReload?: () => void;
+  detail?: SettingsProps['detail'] | null; onReload?: () => void;
 };
 
-export default function InterfaceInstancesTab({ interfaceId, canManage, openInstanceId, detail, onReplaceLegs, onReload, onMapping }: InterfaceInstancesTabProps) {
+export default function InterfaceInstancesTab({ interfaceId, canManage, openInstanceId, detail, onReload, onMapping }: InterfaceInstancesTabProps) {
   const { t } = useTranslation(['it', 'common']);
   const { labelFor } = useItOpsEnumOptions();
   const statusName = (code: string) => labelFor('lifecycleStatus', code) || code;
@@ -84,8 +84,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
   const unknown = t('workspace.interface.exchange.unknown');
   const status = (code: string | null) => (code ? <StatusText code={code} /> : <span>{unknown}</span>);
   const node = (id: string, group: InstanceUsage[], side: 'source' | 'target'): DiagramNode => {
-    const u = group[0],
-      row = byId.get(u.interface_instance_id)!;
+    const u = group[0];
     const leg = legs.get(u.interface_leg_id ?? '');
     const dep = u[`${side}_deployment`];
     const name = u[`${side}_application_name`] || unknown;
@@ -141,12 +140,6 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
               )}
             </IconButton>
           </TextTooltip>
-          {!data.complex_edits &&
-            leg &&
-            group.length === 1 &&
-            canManage &&
-            u.leg_type !== 'direct' &&
-            gestures.renderCellAction(row, leg, u)}
         </Stack>
       ),
     };
@@ -228,7 +221,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
               const label = [!leg.flow_label && app !== name && app, name, t(form + state)]
                 .filter(Boolean)
                 .join(' · ');
-              return !canManage || (excluded && !data.complex_edits) ? (
+              return !canManage ? (
                 <Box key={leg.id} sx={{ color: 'kanap.text.secondary' }}>
                   {label}
                 </Box>
@@ -252,14 +245,13 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
     );
   };
   const instance = relay && byId.get(relay.interface_instance_id);
-  const settings = detail && onReplaceLegs ? { detail, canManage, onReplaceLegs,
+  const settings = detail ? { detail, canManage,
     onReload: () => { setRelay(undefined); void read.refetch(); onReload?.(); } } : undefined;
   return (
     <Stack spacing={2} sx={{ fontSize: 13 }}>
       {error}
-      {(!all.length || canManage || !data.complex_edits) && <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}>
+      {(!all.length || canManage) && <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}>
         <Box sx={{ flex: 1 }}>{!all.length && t(ui + 'empty')}</Box>
-        {!data.complex_edits && settings && !!data.legs.length && <TechnicalSettings {...settings} />}
         {canManage && gestures.tabAction}
       </Stack>}
       {all.map(section)}

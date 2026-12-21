@@ -1,4 +1,4 @@
-import { Box, Button, ListItemButton, Stack } from '@mui/material';
+import { Box, ListItemButton, Stack } from '@mui/material';
 import ChevronRight from '@mui/icons-material/ChevronRight';
 import { useTranslation } from 'react-i18next';
 import { KanapDialog } from '../../../../components/design';
@@ -78,10 +78,10 @@ export default function RelayDialog({ data, row, output, settings, canManage, on
         </Box>}
         {output.interface_leg_id && data.messages &&
           <MessagePanel catalog={data.messages} interfaceId={data.id} outputId={output.interface_leg_id} instanceId={row.id}
-            canManage={canManage && data.complex_edits}
+            canManage={canManage}
             onOpen={onMapping && (id => { onClose(); onMapping(id); })} />}
         <Stack direction="row" gap={1} flexWrap="wrap">
-          {settings && data.complex_edits && output.interface_leg_id &&
+          {settings && output.interface_leg_id &&
             <TechnicalSettings {...settings} outputId={output.interface_leg_id} />}
         </Stack>
       </Stack>

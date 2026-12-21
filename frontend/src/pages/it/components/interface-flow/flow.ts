@@ -21,7 +21,7 @@ export type Messages = {
 };
 export type Flow = {
   messages?: Messages;
-  complex_edits: boolean; singlePath: boolean; middleware: Named[]; legs: FlowLeg[];
+  singlePath: boolean; middleware: Named[]; legs: FlowLeg[];
   deliveries: Delivery[]; contributions: Array<{ input_leg_id: string | null; output_leg_id: string; rule_ids?: string[]; evidence: string }>;
 };
 export const editor = 'it:workspace.interface.exchange.';

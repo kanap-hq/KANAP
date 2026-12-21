@@ -24,7 +24,7 @@ if (!window.localStorage) {
 
 vi.mock('../components/interface-flow/flow', async importOriginal => ({
   ...await importOriginal<typeof import('../components/interface-flow/flow')>(),
-  getFlow: vi.fn(async () => ({ legs: [], deliveries: [], middleware: [], contributions: [], complex_edits: false, singlePath: true })),
+  getFlow: vi.fn(async () => ({ legs: [], deliveries: [], middleware: [], contributions: [], singlePath: true })),
 }));
 
 vi.mock('../../../api/endpoints/interfaces', () => ({
@@ -85,7 +85,7 @@ describe('InterfaceMappingTab', () => {
   it('offers creation without a technical default and shows both empty groups in a new message', async () => {
     const { getFlow } = await import('../components/interface-flow/flow');
     const { interfacesApi } = await import('../../../api/endpoints/interfaces');
-    const graph = { complex_edits: true, legs: [], deliveries: [], middleware: [], contributions: [] };
+    const graph = { legs: [], deliveries: [], middleware: [], contributions: [] };
     vi.mocked(getFlow).mockResolvedValueOnce({ ...graph, messages: { items: [], links: [] } } as never);
     const renderTab = (name: string) => <ThemeProvider theme={createAppTheme('light')}><KanapDialogProvider>
       <InterfaceMappingTab messageId={name} canManage interfaceId="int-1" data={null} />

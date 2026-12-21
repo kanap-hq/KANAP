@@ -174,7 +174,7 @@ afterEach(() => cleanup());
 
 describe('InterfaceSeriesDialog', () => {
   it('replaces only the selected destination and includes empty instances in the preview', async () => {
-    serve({ ...READ, complete_copy: true, target_application_id: null, legs: [
+    serve({ ...READ, target_application_id: null, legs: [
       ...LEGS.slice(0, 2), { ...LEGS[2], target_application_id: APP.labo, flow_label: 'Results' },
       { ...LEGS[2], id: id(123), target_application_id: APP.labo, flow_label: 'Images' },
     ] });

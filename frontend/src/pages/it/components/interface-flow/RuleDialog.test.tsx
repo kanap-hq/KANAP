@@ -9,7 +9,7 @@ import type { Flow } from './flow';
 import { newRule } from './mapping';
 import RuleDialog from './RuleDialog';
 
-const graph = { complex_edits: true, singlePath: false, legs: [], deliveries: [], middleware: [], contributions: [] } as unknown as Flow;
+const graph = { singlePath: false, legs: [], deliveries: [], middleware: [], contributions: [] } as unknown as Flow;
 
 function open(rule: Rule) {
   const onChange = vi.fn();

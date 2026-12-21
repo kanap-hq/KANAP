@@ -122,7 +122,7 @@ export default function AddInstanceDialog({
   const multiple = data.deliveries.length > 1;
   const field = (r: Draft, side: 'source' | 'target') => {
     const append =
-      data.complex_edits && !r.excluded && repeats(r).slice(-1)[0] === r && (side === 'target' || r.leg.leg_type === 'extract');
+      !r.excluded && repeats(r).slice(-1)[0] === r && (side === 'target' || r.leg.leg_type === 'extract');
     const label = multiple ? [t(form + side), labels(r, side)].join(' · ') : t(form + side);
     const appendLabel = t(form + (side === 'target' ? 'addTarget' : 'addSource'));
     return (
@@ -133,7 +133,7 @@ export default function AddInstanceDialog({
               label={label}
               options={ends(data, r.leg, side, environment, companies)}
               value={r.excluded ? outside : r[side]}
-              allowExclusion={data.complex_edits && repeats(r).length === 1 && (multiple || r.leg.leg_type !== 'direct')}
+              allowExclusion={repeats(r).length === 1 && (multiple || r.leg.leg_type !== 'direct')}
               onChange={(v) => {
                 if (v === outside) return update(r, { excluded: true });
                 const peer = side === 'source' ? 'target' : 'source';
@@ -193,7 +193,7 @@ export default function AddInstanceDialog({
         title={t(ui + 'add')}
         onClose={() => !saving && onClose()}
         onSave={proceed}
-        saveLabel={t(data.complex_edits && relays.size ? 'common:buttons.continue' : 'common:buttons.add')}
+        saveLabel={t(relays.size ? 'common:buttons.continue' : 'common:buttons.add')}
         saveLoading={saving}
         saveDisabled={!applied.length || !status || incompleteDirect}
       >

@@ -31,7 +31,6 @@ import type {
   InterfaceDependency,
   InterfaceDetail,
   InterfaceKeyIdentifier,
-  InterfaceLeg,
   InterfaceLink,
   InterfaceOwner,
 } from './components/interface-workspace/types';
@@ -500,38 +499,6 @@ export default function InterfaceWorkspacePage() {
     }
   }, [applyLocalPatch, canManage, getCurrentState, interfaceApiId, isCreate, replaceCurrent, t]);
 
-  const persistLegs = React.useCallback(async (nextLegs: InterfaceLeg[]) => {
-    if (isCreate) {
-      applyLocalPatch({ legs: nextLegs }, { markCreateDirty: true });
-      return;
-    }
-    if (!canManage) {
-      throw new Error(t('messages.saveInterfaceFailed'));
-    }
-    if (!interfaceApiId) {
-      throw new Error(t('messages.saveInterfaceFailed'));
-    }
-
-    const previous = cloneState(getCurrentState());
-    applyLocalPatch({ legs: nextLegs });
-    try {
-      await api.patch(`/interfaces/${interfaceApiId}/legs`, {
-        items: nextLegs.map((leg) => ({
-          id: leg.id,
-          trigger_type: leg.trigger_type,
-          integration_pattern: leg.integration_pattern,
-          data_format: leg.data_format,
-          job_name: leg.job_name,
-        })),
-      });
-      // The answer gives the effective values but never names the definition a leg uses: only the read says which legs are shared.
-      await load();
-    } catch (saveError) {
-      replaceCurrent(previous);
-      throw saveError;
-    }
-  }, [applyLocalPatch, canManage, getCurrentState, interfaceApiId, isCreate, load, replaceCurrent, t]);
-
   const persistAdditionalState = React.useCallback(async (interfaceId: string, current: Partial<InterfaceDetail>) => {
     const companies = Array.from(new Set(
       ((current.companies || []) as InterfaceCompany[])
@@ -793,7 +760,7 @@ export default function InterfaceWorkspacePage() {
         </Button>
       )}
       {/* A business contributor reads no interface list: the series could not find the interfaces to complete. */}
-      {canManage && !isBusinessContributorProfile(profile) && !isCreate && !creation.beingCreated && (current?.complete_copy || (current?.source_application_id && current.target_application_id)) && (
+      {canManage && !isBusinessContributorProfile(profile) && !isCreate && !creation.beingCreated && current && (
         <Button variant="action" size="small" onClick={() => setSeriesOpen(true)}>{t('workspace.interface.series.open')}</Button>
       )}
       {!isCreate && !creation.beingCreated && current && canDelete && (
@@ -985,7 +952,7 @@ export default function InterfaceWorkspacePage() {
               qs.set('message', messageId);
               navigate(`/it/interfaces/${workspaceRouteId}/data-mapping?${qs}`);
             }}
-            detail={current} onReplaceLegs={persistLegs} onReload={() => { void load(); }} />
+            detail={current} onReload={() => { void load(); }} />
         ))}
 
         {!isCreate && interfaceApiId && routeMatchesLoadedInterface && (routeTab === 'data-mapping' || mappingDirty) && (

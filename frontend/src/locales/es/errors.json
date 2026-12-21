@@ -849,7 +849,6 @@
   "INTERFACE_FILE_SHARED_CHANGE": "Esta fila cambia una configuración compartida para todas las interfaces que la usan: {{interfaces}}, {{instances}}, {{environments}}.",
   "INTERFACE_FILE_SHARED_CHANGE_halfInterface": "Esta fila cambia una media interfaz para todas las interfaces que la usan: {{interfaces}}, {{instances}}, {{environments}}.",
   "INTERFACE_FILE_INCOMPATIBLE": "Este archivo no permite modificar estas interfaces. Vuelva a exportarlas y conserve la estructura del archivo.",
-  "INTERFACE_FILE_READ_ONLY": "Puede comprobar este archivo ampliado. La carga de cambios está desactivada por el momento.",
   "INTERFACE_FILE_STRUCTURE": "El archivo ya no coincide con la exportación. Conserve todas las filas, columnas y referencias en una sola hoja.",
   "INTERFACE_FILE_TOO_HEAVY": "Este archivo supera los {{max_mb}} MB: divídalo en varios archivos.",
   "INTERFACE_FILE_TOO_MANY_INTERFACES": "Este archivo crea o cambia {{count}} interfaces, {{max}} como máximo: divídalo en varios archivos.",
@@ -903,7 +902,6 @@
     "INTERFACE_PATH_CONTRADICTS_STEP": "Los despliegues de este enlace no coinciden con los del tramo anterior o siguiente: alinee los despliegues de la instancia.",
     "INTERFACE_COMMAND_INVALID": "Un valor de esta fila no es válido: compare la fila con el archivo exportado."
   },
-  "INTERFACE_EDITOR_UNAVAILABLE": "Este cambio no está disponible.",
   "INTERFACE_CHANGE_PREVIEW_CHANGED": "La interfaz ha cambiado. Revise los cambios de nuevo.",
   "INTERFACE_FLOW_INVALID": "Revise la ruta, las aplicaciones y las entradas de las reglas de asignación.",
   "INTERFACE_MAPPING_INVALID_REFERENCE": "Revise los orígenes de los campos, el destino y el alcance.",

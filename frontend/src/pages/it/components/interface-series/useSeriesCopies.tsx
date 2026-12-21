@@ -110,5 +110,5 @@ export function useSeriesCopies(model: InterfaceInstancesRead | undefined, apps:
       ))}
     </Stack>
   );
-  return { enabled: !!model?.complete_copy && ends.length > 0, form, command, names };
+  return { enabled: ends.length > 0, form, command, names };
 }

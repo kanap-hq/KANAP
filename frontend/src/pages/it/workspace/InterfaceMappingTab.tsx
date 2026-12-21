@@ -86,8 +86,7 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
     void (async () => {
       const [bindings, graph] = await Promise.all([interfacesApi.getBindings(interfaceId), getFlow(interfaceId)]);
       const link = openRuleId ? await interfacesApi.getMappingRule(openRuleId) : null;
-      // A server with the advanced editor closed still supports the original simple rule editor.
-      const legacy = !graph.messages || (!graph.complex_edits && graph.singlePath && !graph.messages.items.length);
+      const legacy = !graph.messages;
       const sets = legacy ? (await interfacesApi.listMappingSets(interfaceId)).items.map(s => ({ ...s, rule_count: 0 }))
         : graph.messages!.items;
       const previous = outputId && graph.messages ? messageSelection(graph.messages, outputId).selected[0] : null;
@@ -138,7 +137,7 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
   const multiple = !!rule && rule.target_bindings.length > 1 && new Set(rule.field_legs?.source).size > 1;
   async function save() {
     if (!loaded || !canManage || !active) return false;
-    const { graph, set } = loaded;
+    const { set } = loaded;
     if (review) return submit(() => applyChange(review.command, review.preview.fingerprint));
     if (group) {
       if (deleting) return submit(async () => { await interfacesApi.deleteMappingGroup(group.id!); select('*'); });
@@ -151,32 +150,25 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
     if (!deleting) {
       if (!rule.title.trim()) { fail(t(mapping + 'errors.ruleTitleRequired')); return false; }
       if (!rule.operation_kind.trim()) { fail(t(mapping + 'errors.operationRequired')); return false; }
-      if (graph.complex_edits && (!rule.target_bindings.length
+      if (!rule.target_bindings.length
         || (rule.field_legs?.target[0] && rule.source_bindings.some((_,i) => !rule.field_legs?.source[i])) || (multiple && !sameInputs)
-        || [...rule.source_bindings,...rule.target_bindings].some(f => !path(f).trim() || path(f).endsWith('.')))) {
+        || [...rule.source_bindings,...rule.target_bindings].some(f => !path(f).trim() || path(f).endsWith('.'))) {
         fail(t(editor + 'checkFields')); return false;
       }
     }
     return submit(async () => {
-      if (graph.complex_edits) {
-        const command = { operation: 'edit_mapping', interface_id: interfaceId, mapping_set_id: set.id,
-          revision: set.revision_number, rule_id: rule.id || null, value: deleting ? null : value,
-          field_legs: deleting || !rule.field_legs?.target[0] ? undefined : rule.field_legs, same_inputs: sameInputs || undefined };
-        const preview = await previewChange<Preview>(command);
-        if (preview.effects.length) { ask({ command, preview }); return false; }
-        return applyChange(command, preview.fingerprint);
-      }
-      if (deleting) return interfacesApi.deleteMappingRule(rule.id);
-      if (!rule.id) return interfacesApi.createMappingRule(set.id, value);
-      const old = loaded.rules.find(r => r.id === rule.id)!;
-      const patch = Object.fromEntries(Object.entries(value).filter(([k,v]) => JSON.stringify(v) !== JSON.stringify(old[k as keyof Rule])));
-      if (Object.keys(patch).length) return interfacesApi.updateMappingRule(rule.id, patch);
+      const command = { operation: 'edit_mapping', interface_id: interfaceId, mapping_set_id: set.id,
+        revision: set.revision_number, rule_id: rule.id || null, value: deleting ? null : value,
+        field_legs: deleting || !rule.field_legs?.target[0] ? undefined : rule.field_legs, same_inputs: sameInputs || undefined };
+      const preview = await previewChange<Preview>(command);
+      if (preview.effects.length) { ask({ command, preview }); return false; }
+      return applyChange(command, preview.fingerprint);
     });
   }
   useImperativeHandle(ref, () => ({ save, reset: async () => { close(); reload(); }, isDirty: () => dirty || busy }));
   if (!active) return null;
   const current = loaded?.graph ?? empty;
-  const create = canManage && current?.messages && current.complex_edits &&
+  const create = canManage && current?.messages &&
     <Button variant={loaded ? 'action' : 'action-primary'} startIcon={<Add />} onClick={() => editMessage('create')}>{t(editor + 'newMessage')}</Button>;
   const dialog = action && current?.messages && <MessageDialog interfaceId={interfaceId} action={action} catalog={current.messages}
     graph={current} message={action === 'create' ? undefined : current.messages.items.find(m => m.id === loaded?.set.id)}
@@ -191,7 +183,6 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
   const outputs = graph.legs.filter(l => links.some(link => link.output_leg_id === l.id));
   const shown = rules.filter(r => (filter === '*' || (r.group_id || '') === filter)
     && matches(t, r, groups.find(g => g.id === r.group_id), graph, search));
-  const allow = canManage && (graph.singlePath || graph.complex_edits);
   const add = (group: string | null) => {
     const target = outputs.length === 1 ? outputs[0].id : '';
     edit(newRule(rules, graph, target, group));
@@ -202,16 +193,14 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
     hide(next);
     try { localStorage.setItem(storage, JSON.stringify(next)); } catch { /* Session only. */ }
   };
-  // A single unnamed set written by the simple-route writer has no message to show.
-  const banded = graph.complex_edits || sets.length > 1 || set.name !== 'Default';
-  const ruleActions = allow && <>
+  const ruleActions = canManage && <>
     <Button variant="action" onClick={() => manage(true)}>{t(mapping + 'manageGroups')}</Button>
     <Button variant="action-primary" startIcon={<Add />} onClick={() => add(filter === '*' ? groups[0]?.id ?? null : filter || null)}>{t(mapping + 'addRule')}</Button>
   </>;
   return <Stack spacing={1.5}>
     {dialog}
     {/* The messages of the interface, then the selected one with its rules: the band of a list split by collections. */}
-    {banded && <>
+    <>
       <ChipToggleBar ariaLabel={t(editor + 'messages')} items={sets.map(m => ({ id: m.id, label: m.name }))}
         selectedId={set.id} onSelect={selectMessage} actions={create} />
       <ChipToggleContextLine title={<Stack direction="row" alignItems="center" gap={0.5} flexWrap="wrap">
@@ -233,7 +222,7 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
           }).join(' / ') || t(editor + 'unlinked')}
         </Box>
       </ChipToggleContextLine>
-    </>}
+    </>
     {error && !group && !rule && <Alert severity="error">{error}</Alert>}
     <Stack direction="row" useFlexGap flexWrap="wrap" alignItems="center" spacing={1.5}>
       <TextField type="search" variant="standard" placeholder={t(mapping + 'searchRules')} inputProps={{ 'aria-label': t(mapping + 'searchRules') }}
@@ -251,7 +240,6 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
       <TextTooltip asChild title={t(mapping + 'columnsButton')}>
         <IconButton size="small" aria-label={t(mapping + 'columnsButton')} onClick={e => choose(e.currentTarget)}><ViewColumn fontSize="small" /></IconButton>
       </TextTooltip>
-      {!banded && ruleActions}
     </Stack>
     <Popover open={!!anchor} anchorEl={anchor} onClose={() => choose(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}>
       <Stack sx={{ p: 1.5 }}>{Object.entries(columns).map(([id, key]) => <FormControlLabel key={id}
@@ -262,9 +250,9 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
     </Popover>
     <MappingSections output={outputs.length === 1 ? outputs[0] : undefined} key={set.id + '/' + search + '/' + filter} graph={graph}
       groups={groups.filter(g => search ? shown.some(r => r.group_id === g.id) : filter === '*' || filter === g.id)} rules={shown} hidden={hidden}
-      canManage={allow} onOpen={edit} onAdd={add} />
+      canManage={canManage} onOpen={edit} onAdd={add} />
     {rule && <RuleDialog key={rule.id} rule={rule} graph={graph} rules={rules} groups={groups} bindings={bindings}
-      canManage={allow && (graph.complex_edits || rule.origin !== 'assigned')} busy={busy} error={deleting ? '' : error}
+      canManage={canManage} busy={busy} error={deleting ? '' : error}
       onClose={cancel} onSave={save} onDelete={() => remove('rule')}
       onChange={next => { edit(next); mark(true); accept(false); }}
       onCopy={() => {
@@ -275,7 +263,7 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
           order_index: Math.max(0, ...rules.filter(r => r.group_id === rule.group_id).map(r => r.order_index)) + 1 });
         mark(true);
       }}
-      confirmation={graph.complex_edits && multiple && <FormControlLabel sx={{ '& .MuiFormControlLabel-label': { fontSize: 13 } }} label={t(editor + 'sameInputs')}
+      confirmation={multiple && <FormControlLabel sx={{ '& .MuiFormControlLabel-label': { fontSize: 13 } }} label={t(editor + 'sameInputs')}
         control={<Checkbox size="small" checked={sameInputs} onChange={(_,checked) => accept(checked)} />} />} />}
     <KanapDialog open={manager} title={t(mapping + 'manageGroupsTitle')} onClose={() => manage(false)}
       onSave={() => undefined} showSave={false} cancelLabel={t('common:buttons.close')}>

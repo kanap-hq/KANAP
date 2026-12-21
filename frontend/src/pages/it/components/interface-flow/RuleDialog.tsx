@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Autocomplete, Box, Button, Checkbox, FormControlLabel, IconButton, MenuItem, Stack, TextField } from '@mui/material';
+import { Alert, Autocomplete, Box, Button, IconButton, MenuItem, Stack, TextField } from '@mui/material';
 import Close from '@mui/icons-material/Close';
 import ContentCopy from '@mui/icons-material/ContentCopy';
 import { useTranslation } from 'react-i18next';
@@ -76,7 +76,6 @@ export default function RuleDialog({ rule, rules, groups, graph, bindings, canMa
   const { t } = useTranslation(['it','common']);
   const [custom, setCustom] = React.useState(!operations.includes(rule.operation_kind));
   const fresh = React.useRef(!rule.id && !rule.title);
-  const extended = graph.complex_edits;
   const locked = !canManage || busy;
   const refs = rule.field_legs ?? { source: [], target: [], place: null };
   const output = refs.target[0] || '';
@@ -116,7 +115,7 @@ export default function RuleDialog({ rule, rules, groups, graph, bindings, canMa
     const options = source ? choices : targets;
     const title = t(mapping + (source ? 'sourcePath' : 'targetPath'));
     const typeLabel = t(mapping + 'dataType');
-    const selectOrigin = extended && options.length > 0 && source && (options.length !== 1 || !refs.source.every(Boolean));
+    const selectOrigin = options.length > 0 && source && (options.length !== 1 || !refs.source.every(Boolean));
     const named = source ? choices.length === 1 && choices[0] : targets.find(l => l.id === output);
     const label = named && !selectOrigin ? title + ' · ' + legName(t, named, side) : title;
     return <Box>
@@ -145,7 +144,7 @@ export default function RuleDialog({ rule, rules, groups, graph, bindings, canMa
               ListboxProps={{ sx: drawerAutocompleteListboxSx } as React.HTMLAttributes<HTMLUListElement>}
               renderInput={params => <TextField {...params} variant="standard" inputProps={{ ...params.inputProps, 'aria-label': typeLabel }} />} />
           </PropertyRow>
-          {canManage && <IconButton size="small" sx={{ alignSelf: 'end', mb: 0.75 }} disabled={busy || (!source && extended && rows.length === 1)}
+          {canManage && <IconButton size="small" sx={{ alignSelf: 'end', mb: 0.75 }} disabled={busy || (!source && rows.length === 1)}
             aria-label={t(mapping + (source ? 'removeSource' : 'removeTarget'), { index: i+1 })} onClick={() =>
               patch({ [key]: rows.filter((_, j) => j !== i), field_legs: { ...refs, [side]: refs[side].filter((_, j) => i !== j) } })}>
             <Close fontSize="small" /></IconButton>}

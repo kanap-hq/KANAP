@@ -39,13 +39,7 @@ vi.mock('../../hooks/useModuleItemNav', () => ({
 const recent = vi.hoisted(() => ({ addToRecent: vi.fn() }));
 vi.mock('../workspace/hooks/useRecentlyViewed', () => ({ useRecentlyViewed: () => recent }));
 vi.mock('./components/interface-instances/InterfaceInstancesTab', () => ({
-  default: ({ openInstanceId, detail: data, onReplaceLegs }: {
-    openInstanceId?: string | null; detail?: { legs?: Array<Record<string, unknown>> } | null;
-    onReplaceLegs: (legs: Array<Record<string, unknown>>) => Promise<void>;
-  }) => <div data-testid="instances-tab" data-open={openInstanceId ?? ''}>
-      <div data-testid="legs">{(data?.legs ?? []).map((leg) => `${leg.id}:${leg.shared_leg_id ?? 'private'}:${leg.trigger_type}`).join(' ')}</div>
-      <button type="button" onClick={() => void onReplaceLegs((data?.legs ?? []).map((leg) => (leg.shared_leg_id ? leg : { ...leg, trigger_type: `${leg.trigger_type}+` })))}>change private leg</button>
-  </div>,
+  default: ({ openInstanceId }: { openInstanceId?: string | null }) => <div data-testid="instances-tab" data-open={openInstanceId ?? ''} />,
 }));
 // The route change window, as the page opens it: the command it hands it, and its two ends.
 vi.mock('./components/interface-changes-route/RouteChangeDialog', () => ({
@@ -657,40 +651,6 @@ describe('InterfaceWorkspacePage save state', () => {
     await renameTo('Orders sync III');
     expect(await screen.findByText('saving')).toBeInTheDocument();
     expect(screen.queryByText('saved')).toBeNull();
-  });
-});
-
-describe('InterfaceWorkspacePage legs', () => {
-  const shared = { id: 'leg-s', leg_type: 'load', shared_leg_id: 'def-1', shared_leg_name: 'Hub → Billing', trigger_type: 'realtime', integration_pattern: 'api', data_format: 'json', job_name: null };
-  const own = { id: 'leg-p', leg_type: 'extract', trigger_type: 'batch', integration_pattern: 'file', data_format: 'csv', job_name: null };
-  let reads = 0;
-  beforeEach(async () => {
-    await i18n.changeLanguage('en');
-    reads = 0;
-    get.mockReset();
-    get.mockImplementation(async (url: string) => {
-      if (url !== '/interfaces/int-1') return { data: { items: [] } };
-      reads += 1;
-      return { data: { ...INTERFACE, legs: [{ ...own, trigger_type: reads > 1 ? `batch${'+'.repeat(reads - 1)}` : 'batch' }, shared] } };
-    });
-    // The legs route answers the effective values, without naming the definition a leg uses.
-    patch.mockImplementation(async (_url: string, data?: unknown) => ({
-      data: { items: (data as { items: Array<Record<string, unknown>> }).items.map((item) => (item.id === 'leg-s'
-        ? { id: 'leg-s', leg_type: 'load', trigger_type: 'realtime', integration_pattern: 'api', data_format: 'json', job_name: null } : item)) },
-    }));
-  });
-  afterEach(() => { cleanup(); patch.mockReset(); });
-
-  it('reads the interface again after a private leg changes, so the shared leg stays shared and is never sent empty', async () => {
-    renderRecord('/it/interfaces/int-1/environments');
-    await waitFor(() => expect(screen.getByTestId('legs')).toHaveTextContent('leg-p:private:batch leg-s:def-1:realtime'));
-    fireEvent.click(screen.getByRole('button', { name: 'change private leg' }));
-    await waitFor(() => expect(screen.getByTestId('legs')).toHaveTextContent('leg-p:private:batch+ leg-s:def-1:realtime'));
-    expect(reads).toBe(2);
-    fireEvent.click(screen.getByRole('button', { name: 'change private leg' }));
-    await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
-    const sent = patch.mock.calls[1][1] as { items: Array<Record<string, unknown>> };
-    expect(sent.items.find((item) => item.id === 'leg-s')).toEqual({ id: 'leg-s', trigger_type: 'realtime', integration_pattern: 'api', data_format: 'json', job_name: null });
   });
 });
 

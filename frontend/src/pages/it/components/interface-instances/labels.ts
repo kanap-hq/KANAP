@@ -60,12 +60,6 @@ export function usageText(t: TFunction, usage: InstanceUsage): string {
   return [legTypeLabel(t, usage.leg_type), ends].filter(Boolean).join(' · ');
 }
 
-/** The two ends of a stored binding, named by the read. */
-export const usageEnds = (usage: InstanceUsage): BindingEnds => ({
-  source: usage.source_deployment && { ...usage.source_deployment, application_name: usage.source_application_name },
-  target: usage.target_deployment && { ...usage.target_deployment, application_name: usage.target_application_name },
-});
-
 /**
  * An instance's path in the route's order, for `InterfacePath`: the deployments one after the other,
  * a leg without both ends a missing link; and its two gaps, measured on the ends shown.

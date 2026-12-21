@@ -768,7 +768,6 @@
       "copyEnvBindings": "Copier les liaisons d'environnement",
       "copyUnavailable": "Cette version ne permet pas de copier tous les flux ou traitements des interfaces sélectionnées.",
       "completeCopy": "Chaque instance conserve ses déploiements, exclusions, traitements, statuts et liens réseau. La copie est indépendante de l’original.",
-      "copyEnvBindingsDescription": "Chaque liaison est copiée à l'état proposé, avec ses déploiements source et cible et son outil d'intégration. Les points de terminaison, l'authentification, les noms de jobs et les autres détails de son environnement restent vides.",
       "duplicating": "Duplication en cours…",
       "duplicate": "Dupliquer",
       "columns": {
@@ -3305,9 +3304,6 @@
           "certificate": "Certificat",
           "none": "Aucune"
         },
-        "triggerLine": "Déclencheur : {{value}}",
-        "patternLine": "Modèle : {{value}}",
-        "formatLine": "Format : {{value}}",
         "sourceInstance": "Déploiement source",
         "targetInstance": "Déploiement cible",
         "integrationTool": "Outil d'intégration",
@@ -3329,9 +3325,7 @@
         "notesPlaceholder": "Notes propres à l'environnement",
         "missingConnection": "Connexion manquante",
         "configured": "Configurée",
-        "noLegs": "Aucun tronçon n'est encore défini pour cette interface.",
-        "noPii": "Pas de PII",
-        "outOfRule": "Le déploiement de {{sides}} ne sert aucune société de l'interface."
+        "noPii": "Pas de PII"
       },
       "instances": {
         "count_one": "{{count}} instance",
@@ -3356,7 +3350,6 @@
         "coverage_one": "{{covered}} sur {{count}} tronçon",
         "coverage_other": "{{covered}} sur {{count}} tronçons",
         "discontinuous": "Chemin discontinu",
-        "missingBinding": "Liaison manquante",
         "halfInterface": "Demi-interface {{name}}",
         "sharedConfiguration": "Configuration partagée de {{name}}",
         "outOfRoute_one": "{{count}} liaison hors de la route",
@@ -3364,7 +3357,6 @@
         "actions": "Actions sur {{name}}",
         "addBindingAction": "Ajouter une liaison",
         "changeEnvironment": "Changer le rattachement",
-        "move": "Changer le rattachement",
         "editTitle": "Modifier l'instance {{name}}",
         "moveTitle": "Changer le rattachement de l'instance {{name}}",
         "deleteTitle": "Supprimer l'instance {{name}} ?",
@@ -3372,7 +3364,6 @@
         "environmentChange": "Rattachement : {{from}} → {{to}}",
         "rulesApplicable": "Règles de mappage qui s'appliquent désormais : {{names}}",
         "rulesInapplicable": "Règles de mappage qui ne s'appliquent plus : {{names}}",
-        "sameName": "Une autre instance de ce rattachement porte le même nom. Renommez l'une d'elles pour les distinguer.",
         "bindingsRemoved_one": "{{count}} liaison supprimée :",
         "bindingsRemoved_other": "{{count}} liaisons supprimées :",
         "otherBindings_one": "et {{count}} autre",
@@ -3380,7 +3371,6 @@
         "linksRemoved_one": "{{count}} lien vers une connexion réseau supprimé",
         "linksRemoved_other": "{{count}} liens vers des connexions réseau supprimés",
         "sharedKept": "Éléments partagés conservés : {{names}}",
-        "gapOfLeg": "{{leg}} : {{gap}}",
         "gaps": {
           "created": "Nouveaux écarts",
           "changed": "Écarts modifiés",
@@ -3391,98 +3381,24 @@
           "runnerMoved": "Vérifiez où le job s’exécute avant de remplacer ce déploiement.",
           "companiesOutOfScope": "Les sociétés d'une instance doivent faire partie des sociétés de l'interface.",
           "duplicatePath": "Une instance utilise déjà ce chemin pour les mêmes sociétés dans cet environnement. Pour un transfert parallèle, indiquez un autre job ou une autre adresse.",
-          "deploymentOutOfRule": "{{leg}} : le déploiement {{deployment}} ne sert aucune de ces sociétés ({{companies}}).",
-          "bindingTaken": "{{binding}} : une autre instance de ce rattachement occupe déjà ce tronçon.",
           "deploymentOutOfRuleUnnamed": "Un déploiement de cette instance ne sert aucune de ces sociétés ({{companies}}).",
           "duplicateCell": "Ce tronçon a déjà une liaison dans cette instance.",
           "contradictsStep": "Ce déploiement diffère de celui du tronçon voisin de l'instance.",
           "wrongApplication": "Ce déploiement n'appartient pas à l'application de cette extrémité.",
           "middlewareNotDeclared": "Ce déploiement n'appartient à aucun middleware de l'interface.",
           "legOutOfRoute": "Ce tronçon ne correspond plus à la route de l'interface.",
-          "bindingTakenHere": "Une autre instance de ce rattachement occupe déjà ce tronçon.",
-          "bindingTakenLegs_one": "Une autre instance de ce rattachement occupe déjà ce tronçon : {{legs}}.",
-          "bindingTakenLegs_other": "Une autre instance de ce rattachement occupe déjà ces tronçons : {{legs}}.",
           "cellMiddleware": "Une liaison de ce tronçon utilise un autre middleware que sa demi-interface.",
           "cellApplication": "Une liaison de ce tronçon utilise une autre application métier que sa demi-interface."
         },
         "add": "Ajouter une instance",
-        "addIn": "Ajouter une instance au rattachement {{environment}}",
-        "forCompany": {
-          "action": "Ajouter une instance pour une société",
-          "title": "Ajouter une instance pour une société à partir de {{name}}",
-          "company": "Société",
-          "twin_one": "{{names}} est déjà restreinte à cette société.",
-          "twin_other": "{{names}} sont déjà restreintes à cette société.",
-          "private_one": "Les nouvelles liaisons sont privées. {{names}} reste aux instances qui l'utilisent.",
-          "private_other": "Les nouvelles liaisons sont privées. {{names}} restent aux instances qui les utilisent."
-        },
-        "instanceRemoved": "L'instance {{name}} est supprimée avec sa dernière liaison.",
         "path": {
-          "choose": "Choisir un déploiement",
-          "suggested": "Suggestion : {{deployment}}",
-          "useSuggestion": "Utiliser",
-          "useSuggestionFor": "Utiliser la suggestion pour {{role}}",
-          "showOthers": "Voir les autres environnements",
-          "loadFailed": "Les déploiements n'ont pas pu être lus.",
-          "addBinding": "Ajouter une liaison : {{name}}",
-          "removeTitle": "Retirer la liaison {{name}} ?",
-          "conflicts": {
-            "path": "Le tronçon voisin de l'instance utilise un déploiement que cette extrémité ne peut pas prendre.",
-            "none": "Aucun déploiement ne peut être choisi pour cette extrémité.",
-            "noneIn": "Aucun déploiement ne peut être choisi dans l'environnement {{environment}}.",
-            "pathElsewhere": "Le tronçon voisin de l'instance impose un déploiement d'un autre environnement, proposé avec les autres environnements."
-          },
-          "roleSource": "{{role}} · source",
-          "roleTarget": "{{role}} · cible"
+          "choose": "Choisir un déploiement"
         },
         "attachment": "Rattachement",
         "choose": "Choisir",
         "changedMeanwhile": "Cet élément a changé entre-temps. L'interface affiche maintenant son état actuel.",
         "scopeUnread": "Les interfaces que touche ce changement n'ont pas pu être lues.",
         "sharedConfig": {
-          "gapLine": "{{change}} : {{gap}}",
-          "toolGone": "L'outil d'intégration choisi n'existe plus. Choisissez-en un autre.",
-          "makeIndependent": "Rendre indépendante",
-          "use": "Utiliser une configuration partagée",
-          "none": "Aucune configuration partagée compatible.",
-          "choicesFailed": "Les configurations partagées n'ont pas pu être lues.",
-          "inEnvironment": "En {{environment}}",
-          "otherEnvironments": "Autres environnements",
-          "usedIn": "Utilisée en {{environments}}",
-          "otherDeployment": "un autre déploiement",
-          "otherApplication": "une autre application",
-          "lifecycleKept": "L'instance {{name}} garde son cycle de vie ({{lifecycle}}).",
-          "promote": {
-            "title": "Partager cette configuration",
-            "saveFirst": "Enregistrez vos modifications avant de partager ou de remplacer cette configuration.",
-            "keeps": "La nouvelle configuration partagée de {{name}} conserve les déploiements, les valeurs et le statut de cette liaison.",
-            "links_one": "{{count}} lien vers une connexion réseau passe à la configuration partagée.",
-            "links_other": "{{count}} liens vers des connexions réseau passent à la configuration partagée.",
-            "refused": "Vos droits ne permettent pas de partager cette configuration."
-          },
-          "attach": {
-            "compared": "Valeurs de la liaison → valeurs de la configuration :",
-            "same": "La liaison a déjà les valeurs de cette configuration.",
-            "takes": "La liaison prend les valeurs de cette configuration, avec le statut {{status}}.",
-            "lost": "Valeurs perdues avec ce remplacement : {{fields}}",
-            "linksLost_one": "{{count}} lien vers une connexion réseau est perdu.",
-            "linksLost_other": "{{count}} liens vers des connexions réseau sont perdus.",
-            "linksLostNamed_one": "{{count}} lien vers une connexion réseau est perdu : {{names}}.",
-            "linksLostNamed_other": "{{count}} liens vers des connexions réseau sont perdus : {{names}}.",
-            "replace": "Remplacer",
-            "confirm": "Utiliser"
-          },
-          "detach": {
-            "keeps": "La liaison garde ses valeurs, en propre.",
-            "links_one": "{{count}} lien de connexion est copié sur cette liaison.",
-            "links_other": "{{count}} liens de connexion sont copiés sur cette liaison.",
-            "stays": "La configuration partagée reste utilisée par",
-            "unused": "Aucune autre instance n'utilise cette configuration partagée. Elle reste disponible."
-          },
-          "edit": {
-            "linksToCheck_one": "{{count}} lien de connexion réseau reste sur la configuration : à vérifier.",
-            "linksToCheck_other": "{{count}} liens de connexion réseau restent sur la configuration : à vérifier."
-          },
           "links": {
             "title": "Connexions réseau",
             "none": "Aucune connexion réseau.",
@@ -3490,23 +3406,11 @@
             "withheld": "La lecture des connexions réseau demande l'accès Infrastructure.",
             "remove": "Retirer {{name}}",
             "addTitle": "Ajouter une connexion réseau",
-            "removeTitle": "Retirer une connexion réseau",
-            "adds": "Le lien vers {{name}} est ajouté pour chaque liaison qui utilise cette configuration.",
-            "removes": "Le lien vers {{name}} est retiré pour chaque liaison qui utilise cette configuration.",
             "connectionGone": "Cette connexion n'existe plus. Choisissez-en une autre.",
             "refine": "D'autres connexions correspondent : affinez la recherche.",
             "searchFailed": "Les connexions n'ont pas pu être lues.",
             "readRefused": "Votre accès ne couvre pas les connexions réseau de cette liaison.",
             "writeRefused": "Votre accès ne permet pas de modifier ces connexions réseau."
-          },
-          "blockers": {
-            "INTERFACE_SHARING_BINDING_SHARED": "Cette liaison utilise déjà une configuration partagée. Rendez-la d'abord indépendante.",
-            "INTERFACE_SHARING_BINDING_PRIVATE": "Cette liaison n'utilise plus de configuration partagée.",
-            "INTERFACE_SHARING_OTHER_DEFINITION": "Cette configuration appartient à une autre demi-interface que celle de ce tronçon.",
-            "INTERFACE_SHARING_CONFIGURATION_APPLICATION": "Un déploiement de cette configuration n'est pas de l'application que demande sa demi-interface.",
-            "INTERFACE_SHARED_LINK_TAKEN": "Cette configuration est déjà liée à cette connexion.",
-            "INTERFACE_SHARING_LINK_PRIVATE": "Ce lien appartient à une seule liaison. Retirez-le de cette liaison.",
-            "outOfRule": "Un déploiement de cette configuration ne sert aucune des sociétés d'une instance qui l'utilise."
           }
         },
         "editor": {
@@ -3949,7 +3853,6 @@
       "copyContracts": "Contrats",
       "copyInstances": "Déploiements",
       "copyBindings": "Liaisons de déploiement",
-      "bindingsHint": "Les liaisons connectent les tronçons d'interface aux déploiements, et les détails propres à chaque environnement sont effacés.",
       "suitesNotCopied": "Non copiés : les suites, les pièces jointes, les dates, le dernier test de reprise et la revue de classification.",
       "loadingInterfaces": "Chargement des interfaces…",
       "noInterfaces": "Aucune interface trouvée pour cette application.",

@@ -768,7 +768,6 @@
       "copyEnvBindings": "Copiar enlaces de entorno",
       "copyUnavailable": "Esta versión no permite copiar todos los flujos o tratamientos de las interfaces seleccionadas.",
       "completeCopy": "Cada instancia conserva sus despliegues, exclusiones, tratamientos, estados y enlaces de red. La copia es independiente del original.",
-      "copyEnvBindingsDescription": "Cada enlace se copia como propuesto, con sus despliegues de origen y destino y su herramienta de integración. Los puntos de conexión, la autenticación, los nombres de job y los demás detalles de su entorno quedan vacíos.",
       "duplicating": "Duplicando…",
       "duplicate": "Duplicar",
       "columns": {
@@ -3305,9 +3304,6 @@
           "certificate": "Certificado",
           "none": "Ninguna"
         },
-        "triggerLine": "Disparador: {{value}}",
-        "patternLine": "Patrón: {{value}}",
-        "formatLine": "Formato: {{value}}",
         "sourceInstance": "Despliegue de origen",
         "targetInstance": "Despliegue de destino",
         "integrationTool": "Herramienta de integración",
@@ -3329,9 +3325,7 @@
         "notesPlaceholder": "Notas específicas del entorno",
         "missingConnection": "Falta la conexión",
         "configured": "Configurado",
-        "noLegs": "Todavía no hay tramos definidos para esta interfaz.",
-        "noPii": "Sin PII",
-        "outOfRule": "El despliegue de {{sides}} no sirve a ninguna empresa de la interfaz."
+        "noPii": "Sin PII"
       },
       "instances": {
         "count_one": "{{count}} instancia",
@@ -3356,7 +3350,6 @@
         "coverage_one": "{{covered}} de {{count}} tramo",
         "coverage_other": "{{covered}} de {{count}} tramos",
         "discontinuous": "Ruta discontinua",
-        "missingBinding": "Enlace faltante",
         "halfInterface": "Media interfaz {{name}}",
         "sharedConfiguration": "Configuración compartida de {{name}}",
         "outOfRoute_one": "{{count}} enlace fuera de la ruta",
@@ -3364,7 +3357,6 @@
         "actions": "Acciones sobre {{name}}",
         "addBindingAction": "Añadir un enlace",
         "changeEnvironment": "Cambiar el entorno",
-        "move": "Mover",
         "editTitle": "Editar la instancia {{name}}",
         "moveTitle": "Cambiar el entorno de la instancia {{name}}",
         "deleteTitle": "¿Eliminar la instancia {{name}}?",
@@ -3372,7 +3364,6 @@
         "environmentChange": "Entorno: {{from}} → {{to}}",
         "rulesApplicable": "Reglas de mapeo que ahora se aplican: {{names}}",
         "rulesInapplicable": "Reglas de mapeo que dejan de aplicarse: {{names}}",
-        "sameName": "Otra instancia de este entorno tiene el mismo nombre. Cambie el nombre de una de ellas para distinguirlas.",
         "bindingsRemoved_one": "{{count}} enlace eliminado:",
         "bindingsRemoved_other": "{{count}} enlaces eliminados:",
         "otherBindings_one": "y {{count}} más",
@@ -3380,7 +3371,6 @@
         "linksRemoved_one": "{{count}} vínculo con una conexión de red eliminado",
         "linksRemoved_other": "{{count}} vínculos con conexiones de red eliminados",
         "sharedKept": "Elementos compartidos conservados: {{names}}",
-        "gapOfLeg": "{{leg}}: {{gap}}",
         "gaps": {
           "created": "Nuevas diferencias",
           "changed": "Diferencias modificadas",
@@ -3391,98 +3381,24 @@
           "runnerMoved": "Compruebe dónde se ejecuta el trabajo antes de sustituir este despliegue.",
           "companiesOutOfScope": "Las empresas de una instancia deben estar entre las empresas de la interfaz.",
           "duplicatePath": "Una instancia ya usa esta ruta para las mismas empresas en este entorno. Para una transferencia en paralelo, indique otro trabajo u otra dirección.",
-          "deploymentOutOfRule": "{{leg}}: el despliegue {{deployment}} no da servicio a ninguna de estas empresas ({{companies}}).",
-          "bindingTaken": "{{binding}}: otra instancia de este entorno ya ocupa este tramo.",
           "deploymentOutOfRuleUnnamed": "Un despliegue de esta instancia no da servicio a ninguna de estas empresas ({{companies}}).",
           "duplicateCell": "Este tramo ya tiene un enlace en esta instancia.",
           "contradictsStep": "Este despliegue difiere del que usa el tramo contiguo de la instancia.",
           "wrongApplication": "Este despliegue no pertenece a la aplicación de este extremo.",
           "middlewareNotDeclared": "Este despliegue no pertenece a ningún middleware de la interfaz.",
           "legOutOfRoute": "Este tramo ya no corresponde a la ruta de la interfaz.",
-          "bindingTakenHere": "Otra instancia de este entorno ya ocupa este tramo.",
-          "bindingTakenLegs_one": "Otra instancia de este entorno ya ocupa este tramo: {{legs}}.",
-          "bindingTakenLegs_other": "Otra instancia de este entorno ya ocupa estos tramos: {{legs}}.",
           "cellMiddleware": "Un enlace de este tramo usa otro middleware que su media interfaz.",
           "cellApplication": "Un enlace de este tramo usa otra aplicación de negocio que su media interfaz."
         },
         "add": "Añadir una instancia",
-        "addIn": "Añadir una instancia en {{environment}}",
-        "forCompany": {
-          "action": "Añadir una instancia para una empresa",
-          "title": "Añadir una instancia para una empresa a partir de {{name}}",
-          "company": "Empresa",
-          "twin_one": "{{names}} ya está restringida a esta empresa.",
-          "twin_other": "{{names}} ya están restringidas a esta empresa.",
-          "private_one": "Los nuevos enlaces son privados. {{names}} se queda con las instancias que la usan.",
-          "private_other": "Los nuevos enlaces son privados. {{names}} se quedan con las instancias que las usan."
-        },
-        "instanceRemoved": "La instancia {{name}} se elimina con su último enlace.",
         "path": {
-          "choose": "Elegir un despliegue",
-          "suggested": "Sugerencia: {{deployment}}",
-          "useSuggestion": "Usar",
-          "useSuggestionFor": "Usar la sugerencia para {{role}}",
-          "showOthers": "Ver los otros entornos",
-          "loadFailed": "No se pudieron leer los despliegues.",
-          "addBinding": "Añadir un enlace: {{name}}",
-          "removeTitle": "¿Retirar el enlace {{name}}?",
-          "conflicts": {
-            "path": "El tramo contiguo de la instancia usa un despliegue que este extremo no puede tomar.",
-            "none": "No se puede elegir ningún despliegue para este extremo.",
-            "noneIn": "No se puede elegir ningún despliegue en {{environment}}.",
-            "pathElsewhere": "El tramo contiguo de la instancia exige un despliegue de otro entorno, listado con los otros entornos."
-          },
-          "roleSource": "{{role}} · origen",
-          "roleTarget": "{{role}} · destino"
+          "choose": "Elegir un despliegue"
         },
         "attachment": "Entorno",
         "choose": "Elegir",
         "changedMeanwhile": "Este elemento cambió mientras tanto. La interfaz muestra ahora su estado actual.",
         "scopeUnread": "No se pudieron leer las interfaces a las que afecta este cambio.",
         "sharedConfig": {
-          "gapLine": "{{change}}: {{gap}}",
-          "toolGone": "La herramienta de integración elegida ya no existe. Elija otra.",
-          "makeIndependent": "Hacer independiente",
-          "use": "Usar una configuración compartida",
-          "none": "Ninguna configuración compartida compatible.",
-          "choicesFailed": "No se pudieron leer las configuraciones compartidas.",
-          "inEnvironment": "En {{environment}}",
-          "otherEnvironments": "Otros entornos",
-          "usedIn": "Usada en {{environments}}",
-          "otherDeployment": "otro despliegue",
-          "otherApplication": "otra aplicación",
-          "lifecycleKept": "La instancia {{name}} conserva su ciclo de vida ({{lifecycle}}).",
-          "promote": {
-            "title": "Compartir esta configuración",
-            "saveFirst": "Guarde los cambios antes de compartir o sustituir esta configuración.",
-            "keeps": "La nueva configuración compartida de {{name}} conserva los despliegues, los valores y el estado de este enlace.",
-            "links_one": "Se transfiere {{count}} vínculo con una conexión de red a la configuración compartida.",
-            "links_other": "Se transfieren {{count}} vínculos con conexiones de red a la configuración compartida.",
-            "refused": "Sus permisos no le permiten compartir esta configuración."
-          },
-          "attach": {
-            "compared": "Valores del enlace → valores de la configuración:",
-            "same": "El enlace ya tiene los valores de esta configuración.",
-            "takes": "El enlace toma los valores de esta configuración, con el estado {{status}}.",
-            "lost": "Valores que se pierden con este reemplazo: {{fields}}",
-            "linksLost_one": "Se pierde {{count}} vínculo con una conexión de red.",
-            "linksLost_other": "Se pierden {{count}} vínculos con conexiones de red.",
-            "linksLostNamed_one": "Se pierde {{count}} vínculo con una conexión de red: {{names}}.",
-            "linksLostNamed_other": "Se pierden {{count}} vínculos con conexiones de red: {{names}}.",
-            "replace": "Reemplazar",
-            "confirm": "Usar"
-          },
-          "detach": {
-            "keeps": "El enlace conserva sus valores como propios.",
-            "links_one": "Se copia {{count}} vínculo de conexión en este enlace.",
-            "links_other": "Se copian {{count}} vínculos de conexión en este enlace.",
-            "stays": "La configuración compartida sigue en uso por",
-            "unused": "Ninguna otra instancia usa esta configuración compartida. Sigue disponible."
-          },
-          "edit": {
-            "linksToCheck_one": "{{count}} vínculo con una conexión de red sigue en la configuración: revíselo.",
-            "linksToCheck_other": "{{count}} vínculos con conexiones de red siguen en la configuración: revíselos."
-          },
           "links": {
             "title": "Conexiones de red",
             "none": "Ninguna conexión de red.",
@@ -3490,23 +3406,11 @@
             "withheld": "Leer las conexiones de red requiere acceso a Infraestructura.",
             "remove": "Quitar {{name}}",
             "addTitle": "Añadir una conexión de red",
-            "removeTitle": "Quitar una conexión de red",
-            "adds": "El vínculo con {{name}} se añade para cada enlace que usa esta configuración.",
-            "removes": "El vínculo con {{name}} se quita para cada enlace que usa esta configuración.",
             "connectionGone": "Esta conexión ya no existe. Elija otra.",
             "refine": "Hay más conexiones que coinciden: afine la búsqueda.",
             "searchFailed": "No se pudieron leer las conexiones.",
             "readRefused": "Su acceso no incluye las conexiones de red de este enlace.",
             "writeRefused": "Su acceso no permite cambiar estas conexiones de red."
-          },
-          "blockers": {
-            "INTERFACE_SHARING_BINDING_SHARED": "Este enlace ya usa una configuración compartida. Hágalo independiente primero.",
-            "INTERFACE_SHARING_BINDING_PRIVATE": "Este enlace ya no usa una configuración compartida.",
-            "INTERFACE_SHARING_OTHER_DEFINITION": "Esta configuración pertenece a otra media interfaz distinta de la de este tramo.",
-            "INTERFACE_SHARING_CONFIGURATION_APPLICATION": "Un despliegue de esta configuración no es de la aplicación que exige su media interfaz.",
-            "INTERFACE_SHARED_LINK_TAKEN": "Esta configuración ya está vinculada a esta conexión.",
-            "INTERFACE_SHARING_LINK_PRIVATE": "Este vínculo pertenece a un solo enlace. Quítelo de ese enlace.",
-            "outOfRule": "Un despliegue de esta configuración no da servicio a ninguna de las empresas de una instancia que la usa."
           }
         },
         "editor": {
@@ -3949,7 +3853,6 @@
       "copyContracts": "Contratos",
       "copyInstances": "Despliegues",
       "copyBindings": "Enlaces de despliegue",
-      "bindingsHint": "Los enlaces conectan los tramos de interfaz con los despliegues, y sus detalles específicos del entorno se borran.",
       "suitesNotCopied": "No se copian: las suites, los archivos adjuntos, las fechas, la última prueba de recuperación y la revisión de la clasificación.",
       "loadingInterfaces": "Cargando interfaces…",
       "noInterfaces": "No se encontraron interfaces para esta aplicación.",

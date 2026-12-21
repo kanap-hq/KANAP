@@ -10,7 +10,7 @@ import TechnicalDetails from './TechnicalDetails';
 import BindingValuesFields from './BindingValuesFields';
 import ConfigurationChoice from './ConfigurationChoice';
 import { deploymentText, instanceLabel, stepLabel, usageText } from './labels';
-import { binding, candidates, ends, form, ownerOf, suggest, ui } from './model';
+import { binding, candidates, ends, form, ownerOf, suggest } from './model';
 import SharedConfigLinks, { BindingLinks } from './SharedConfigLinks';
 import { Choice, Deployment, StatusField, TextValue } from './TreatmentFields';
 import type { Cell, DiagramData, SourceChoice, Submit } from './types';
@@ -248,7 +248,7 @@ export default function TreatmentDialog({
           )}
           {usage && leg.leg_type === 'direct' && data.messages &&
             <MessagePanel catalog={data.messages} interfaceId={data.id} outputId={leg.id} instanceId={instance.id}
-              canManage={!readOnly && data.complex_edits} disabled={busy || changed || localChange}
+              canManage={!readOnly} disabled={busy || changed || localChange}
               onOpen={onMapping && (id => { onClose(); onMapping(id); })} />}
           <TechnicalDetails network={network}>
             <Stack spacing={1} sx={{ pt: 1 }}>

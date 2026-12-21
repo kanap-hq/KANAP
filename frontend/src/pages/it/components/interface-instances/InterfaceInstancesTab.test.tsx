@@ -16,20 +16,6 @@ vi.mock('../../../../hooks/useItOpsEnumOptions', () => ({
   }),
 }));
 
-// The change hook, as the screen sees it: each test sets what the window shows.
-const IDLE = { open: false, preview: null, loading: false, applying: false, changed: false, blockers: [], error: null };
-const change = vi.hoisted(() => ({
-  state: {} as Record<string, unknown>,
-  onApplied: undefined as undefined | ((result: unknown) => void),
-  requestPreview: vi.fn(), apply: vi.fn(), confirm: vi.fn(), close: vi.fn(),
-}));
-vi.mock('../../../../components/interface-changes/useInterfaceChange', () => ({
-  useInterfaceChange: (onApplied: (result: unknown) => void) => {
-    change.onApplied = onApplied;
-    return { ...change.state, requestPreview: change.requestPreview, apply: change.apply, confirm: change.confirm, close: change.close };
-  },
-}));
-
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const LEGS = [
   { id: id(11), leg_type: 'extract', from_role: 'source', to_role: 'middleware', order_index: 0 },
@@ -85,14 +71,17 @@ const interfaceReads = () => get.mock.calls.filter(([url]) => url === `/interfac
 const openMenu = async (name: string) => {
   fireEvent.click(await screen.findByRole('button', { name: 'Actions on ' + name }));
 };
-/** Shows what the change window would show: a preview, a refusal or a new preview. */
-const showChange = (state: Record<string, unknown>) => () => { change.state = { ...IDLE, open: true, ...state }; return Promise.resolve(undefined); };
+/** The server's answer to a preview: nothing to confirm unless the test says so. */
+const effect = (extra: object = {}) => ({ requires_confirmation: false, fingerprint: 'fp', removes: [], blockers: [], ...extra });
+const answer = (preview: object) => post.mockImplementation((url: string) => Promise.resolve({
+  data: url === '/interfaces/changes/preview' ? preview : { id: null },
+}));
+const sent = (url: string) => post.mock.calls.filter(([called]) => called === url);
 
 async function editQa() {
   renderTab();
   await openMenu('QA');
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));
-  change.apply.mockImplementation(showChange({}));
   return screen.findByRole('dialog', { name: 'Edit the instance QA' });
 }
 
@@ -101,20 +90,18 @@ describe('InterfaceInstancesTab', () => {
     await i18n.changeLanguage('en');
     get.mockReset();
     post.mockReset();
-    change.state = { ...IDLE };
-    change.requestPreview.mockReset();
-    change.apply.mockReset();
-    change.confirm.mockReset();
+    answer(effect());
   });
   afterEach(cleanup);
 
   it('renames an instance without touching a restriction that holds a company outside the interface', async () => {
     const dialog = await editQa();
     fireEvent.change(within(dialog).getByPlaceholderText('e.g., North site'), { target: { value: 'Labo' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(change.apply).toHaveBeenCalledWith({ operation: 'update_instance', interface_instance_id: id(3), name: 'Labo' });
     get.mockClear();
-    change.onApplied?.(null);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    const command = { operation: 'edit_instance', change: { operation: 'update_instance', interface_instance_id: id(3), name: 'Labo' }, sources: [] };
+    await waitFor(() => expect(sent('/interfaces/changes/apply')).toEqual([['/interfaces/changes/apply', { command, fingerprint: 'fp' }]]));
+    expect(sent('/interfaces/changes/preview')).toEqual([['/interfaces/changes/preview', { command }]]);
     await waitFor(() => expect(interfaceReads()).toBe(1));
   });
 
@@ -124,209 +111,90 @@ describe('InterfaceInstancesTab', () => {
     fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Limit to these companies' }));
     fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: 'Fromage Sud' }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save', hidden: true }));
-    expect(change.apply).toHaveBeenCalledWith({ operation: 'update_instance', interface_instance_id: id(3), name: null, company_ids: [] });
+    await waitFor(() => expect(sent('/interfaces/changes/apply')).toHaveLength(1));
+    expect(sent('/interfaces/changes/preview')[0][1].command.change)
+      .toEqual({ operation: 'update_instance', interface_instance_id: id(3), name: null, company_ids: [] });
   });
 
   it.each([
-    ['a duplicate path', { code: 'INTERFACE_INSTANCE_DUPLICATE_PATH', message: 'flow', params: {} },
+    ['a duplicate path', 'INTERFACE_INSTANCE_DUPLICATE_PATH',
       'An instance already uses this path for the same companies in this environment. Specify a different job or endpoint for a parallel transfer.'],
-    ['a refusal of the screen', { code: 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE', message: 'flow', params: {} },
-      'The companies of an instance must be among the companies of the interface.'],
-    ['a deployment out of rule, named from the read', { code: 'INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE', message: 'flow',
-      params: { binding: id(27), side: 'source', deployment: 'prod-technical', companies: 'Fromage Sud' } },
-    'Extract: the deployment DPI Prod serves none of these companies (Fromage Sud).'],
-    ['an unknown refusal', { code: 'INTERFACE_SOMETHING_NEW', message: 'Something new stops this change.', params: {} },
-      'Something new stops this change.'],
-  ])('shows %s', async (_, blocker, text) => {
+    ['a refusal of the screen', 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE', 'The companies of an instance must be among the companies of the interface.'],
+    ['a refusal it has no words for', 'INTERFACE_SOMETHING_NEW', 'The change could not be made.'],
+  ])('shows %s', async (_, code, text) => {
     const dialog = await editQa();
-    change.apply.mockImplementation(showChange({ blockers: [blocker] }));
+    answer(effect({ blockers: [{ code }] }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(text)).toBeInTheDocument();
-    expect(document.body.textContent).not.toContain('prod-technical');
+    expect(sent('/interfaces/changes/apply')).toEqual([]);
   });
 
-  it('moves an instance to another environment on its named preview, and says when the preview changed', async () => {
+  it('moves an instance to another environment on its named preview', async () => {
     renderTab();
     await openMenu('Prod · Sud');
-    const command = { operation: 'reclassify_instance', interface_instance_id: id(2), environment: 'qa' };
-    change.requestPreview.mockImplementation(showChange({ changed: true, preview: {
-      command, blockers: [], requires_confirmation: true, fingerprint: 'f', creates: [], removes: [], usages: [],
-      signals: [{ code: 'INTERFACE_INSTANCE_LABEL_AMBIGUOUS', interface_instance_ids: [id(2), id(3)] }],
-      gaps: { created: [{ binding_id: id(24), change: 'created', before: null, after: { ...usage(24, 2, 0, 'qa', ['prod', 'prod']), interface_leg_id: LEGS[0].id } }], changed: [], removed: [] },
+    answer(effect({
+      requires_confirmation: true, fingerprint: 'moved',
       mapping_rules: { applicable: [{ title: 'Orders to QA' }], inapplicable: [{ title: 'Orders to Prod' }] },
-    } }));
+    }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Change the environment' }));
     fireEvent.click(within(await screen.findByRole('dialog', { name: 'Change the environment of the instance Prod · Sud' })).getByRole('button', { name: 'QA' }));
-    expect(change.requestPreview).toHaveBeenCalledWith(command);
-    const dialog = await screen.findByRole('dialog', { name: 'Change the environment of the instance Prod · Sud' });
-    expect(dialog).toHaveTextContent('The situation changed. Check this preview before confirming.');
+    const command = { operation: 'edit_instance', change: { operation: 'reclassify_instance', interface_instance_id: id(2), environment: 'qa' }, sources: [] };
+    const dialog = await screen.findByRole('dialog', { name: 'Review changes' });
+    expect(sent('/interfaces/changes/preview')).toEqual([['/interfaces/changes/preview', { command }]]);
+    expect(dialog).toHaveTextContent('Prod · Sud');
     expect(dialog).toHaveTextContent('Environment: Prod → QA');
     expect(dialog).toHaveTextContent('Mapping rules that now apply: Orders to QA');
     expect(dialog).toHaveTextContent('Mapping rules that no longer apply: Orders to Prod');
-    expect(dialog).toHaveTextContent('Another instance of this environment has the same name.');
-    expect(within(dialog).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      "Extract: Uses an environment other than the instance's", 'Extract: Production used outside production',
-    ]);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
-    expect(change.confirm).toHaveBeenCalledTimes(1);
+    expect(sent('/interfaces/changes/apply')).toEqual([]);
     get.mockClear();
-    change.onApplied?.(null);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(sent('/interfaces/changes/apply')).toEqual([['/interfaces/changes/apply', { command, fingerprint: 'moved' }]]));
     await waitFor(() => expect(interfaceReads()).toBe(1));
     noUuid();
   });
 
-  it('adds an instance for a company from the copy plan of an instance, then goes through the change preview', async () => {
+  it('deletes an instance on its preview, counting what goes with it', async () => {
     renderTab();
     await openMenu('Prod · Nord');
-    // The plan of a copy for Fromage Sud limited to Nord, as the server gives it: two bindings taken, one left out.
-    const planBinding = (n: number, leg: number, copied: boolean, extra = {}) => ({
-      binding_id: id(n), interface_instance_id: id(1), environment: 'prod', interface_leg_id: LEGS[leg].id, leg_type: LEGS[leg].leg_type,
-      // The company's deployments, of the applications the binding names.
-      order_index: leg, copied, reason: null, side: null, source: copied ? { ...deployment(n + 300, 'prod'), application_id: id(n + 150) } : null,
-      target: copied ? { ...deployment(n + 400, leg === 0 ? 'qa' : 'prod'), application_id: id(n + 250) } : null, candidates: [], ...extra,
-    });
-    post.mockResolvedValue({ data: {
-      company: { id: id(92), name: 'Fromage Sud' },
-      interface_instances: [{ id: id(1), name: 'Nord', environment: 'prod', selected: true, copied: true }],
-      bindings: [planBinding(21, 0, true), planBinding(22, 1, true), planBinding(23, 2, false, { reason: 'tie', side: 'target' })],
-    } });
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Add an instance for a company' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add an instance for a company from Prod · Nord' });
-    expect(within(dialog).getByRole('button', { name: 'Continue' })).toBeDisabled();
-    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Company' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Fromage Sud' }));
-    await waitFor(() => expect(post).toHaveBeenCalledWith(`/interfaces/${id(99)}/duplicate/preview`,
-      { company_id: id(92), interface_instance_ids: [id(1)] }, expect.objectContaining({ signal: expect.anything() })));
-    expect(await within(dialog).findByText(/Extract · DPI/)).toHaveTextContent('Extract · DPI Prod → EAI QA');
-    expect(dialog).toHaveTextContent('Transform · EAI Prod → EAI Prod');
-    expect(dialog).toHaveTextContent('Load · not copied, several deployments of Lab serve the company');
-    expect(dialog).toHaveTextContent('The new bindings are private. Shared configuration of DPI to EAI movements stays with the instances that use it.');
-    expect(dialog).not.toHaveTextContent('already restricted');
-    // A name tells it apart from Nord, in the same environment.
-    expect(within(dialog).getByRole('button', { name: 'Continue' })).toBeDisabled();
-    fireEvent.change(within(dialog).getByPlaceholderText('e.g., North site'), { target: { value: 'Sud bis' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
-    expect(change.requestPreview).toHaveBeenCalledWith({
-      operation: 'create_instance', interface_id: id(99), environment: 'prod', name: 'Sud bis', company_ids: [id(92)],
-      bindings: [
-        { interface_leg_id: LEGS[0].id, source_instance_id: id(321), target_instance_id: id(421) },
-        { interface_leg_id: LEGS[1].id, source_instance_id: id(322), target_instance_id: id(422) },
-      ],
-    });
-    expect(change.apply).not.toHaveBeenCalled();
-    noUuid();
-  });
-
-  it('says once which legs another instance of the environment holds, and comes back to its choices on Cancel', async () => {
-    const client = newClient();
-    const view = renderTab(READ, true, client);
-    await openMenu('Prod · Nord');
-    post.mockResolvedValue({ data: {
-      company: { id: id(92), name: 'Fromage Sud' },
-      interface_instances: [{ id: id(1), name: 'Nord', environment: 'prod', selected: true, copied: true }],
-      bindings: [0, 1].map((leg) => ({ binding_id: id(22 + leg), interface_instance_id: id(1), environment: 'prod', interface_leg_id: LEGS[leg + 1].id,
-        leg_type: LEGS[leg + 1].leg_type, order_index: leg + 1, copied: true, reason: null, side: null,
-        source: { ...deployment(330 + leg, 'prod'), application_id: id(172 + leg) }, target: { ...deployment(430 + leg, 'prod'), application_id: id(272 + leg) }, candidates: [] })),
-    } });
-    // As the server refuses it while the former unique key stands: one blocker per binding of the command.
-    const taken = (n: number) => ({ code: 'INTERFACE_BINDING_TAKEN', message: 'Binding already exists for this leg and environment', params: { binding: `new:${n}`, environment: 'prod' } });
-    change.requestPreview.mockImplementation((command: unknown) => {
-      change.state = { ...IDLE, open: true, blockers: [taken(0), taken(1)], preview: {
-        command, blockers: [taken(0), taken(1)], requires_confirmation: false, fingerprint: 'f', creates: [], removes: [], usages: [], signals: [],
-        gaps: { created: [], changed: [], removed: [] },
-      } };
-    });
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Add an instance for a company' }));
-    let dialog = await screen.findByRole('dialog', { name: 'Add an instance for a company from Prod · Nord' });
-    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Company' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Fromage Sud' }));
-    await within(dialog).findByText(/Transform · EAI/);
-    fireEvent.change(within(dialog).getByPlaceholderText('e.g., North site'), { target: { value: 'Sud bis' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
-
-    const preview = await screen.findByRole('dialog', { name: 'Add an instance for a company' });
-    expect(within(preview).getAllByRole('listitem').map((item) => item.textContent))
-      .toEqual(['Another instance of this environment already holds these legs: Transform, Load.']);
-    expect(screen.queryByRole('dialog', { name: /from Prod · Nord/ })).toBeNull();
-
-    // Cancel of the preview: the window comes back with the company and the name chosen.
-    change.state = { ...IDLE };
-    view.rerender(
-      <QueryClientProvider client={client}>
-        <ThemeProvider theme={createAppTheme('light')}><InterfaceInstancesTab interfaceId={id(99)} canManage /></ThemeProvider>
-      </QueryClientProvider>,
-    );
-    dialog = await screen.findByRole('dialog', { name: 'Add an instance for a company from Prod · Nord' });
-    expect(within(dialog).getByRole('combobox', { name: 'Company' })).toHaveTextContent('Fromage Sud');
-    expect(within(dialog).getByPlaceholderText('e.g., North site')).toHaveValue('Sud bis');
-  });
-
-  it('offers no company the instance is restricted to, and names another instance of its environment restricted to the one chosen', async () => {
-    const sud = { ...SUD, restriction: [id(92)] };
-    renderTab({ ...READ, instances: [NORD, sud, QA] });
-    post.mockResolvedValue({ data: { company: { id: id(92), name: 'Fromage Sud' }, interface_instances: [], bindings: [] } });
-    await openMenu('Prod · Sud');
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Add an instance for a company' }));
-    let dialog = await screen.findByRole('dialog', { name: 'Add an instance for a company from Prod · Sud' });
-    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Company' }));
-    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual(['Fromage Nord']);
-    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-
-    await openMenu('Prod · Nord');
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Add an instance for a company' }));
-    dialog = await screen.findByRole('dialog', { name: 'Add an instance for a company from Prod · Nord' });
-    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Company' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Fromage Sud' }));
-    expect(await within(dialog).findByText('Prod · Sud is already restricted to this company.')).toBeInTheDocument();
-  });
-
-  it('offers no instance for a company when the copy takes none of its bindings', async () => {
-    renderTab();
-    await openMenu('QA');
-    post.mockResolvedValue({ data: {
-      company: { id: id(91), name: 'Fromage Nord' },
-      interface_instances: [{ id: id(3), name: null, environment: 'qa', selected: true, copied: false }],
-      bindings: [{ binding_id: id(27), interface_instance_id: id(3), environment: 'qa', interface_leg_id: LEGS[0].id, leg_type: 'extract',
-        order_index: 0, copied: false, reason: 'no_deployment', side: 'source', source: null, target: null, candidates: [] }],
-    } });
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Add an instance for a company' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add an instance for a company from QA' });
-    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Company' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Fromage Nord' }));
-    expect(await within(dialog).findByText('None of its bindings can be copied: this instance is not created.')).toBeInTheDocument();
-    expect(dialog).toHaveTextContent('Extract · not copied, no deployment of DPI serves the company');
-    fireEvent.change(within(dialog).getByPlaceholderText('e.g., North site'), { target: { value: 'Labo bis' } });
-    expect(within(dialog).getByRole('button', { name: 'Continue' })).toBeDisabled();
-  });
-
-  it('deletes an instance in one write, counting from the preview and naming what the read knows', async () => {
-    renderTab();
-    await openMenu('Prod · Nord');
-    const command = { operation: 'delete_instance', interface_instance_id: id(1) };
-    change.requestPreview.mockImplementation(showChange({ preview: {
-      command, blockers: [], requires_confirmation: false, fingerprint: 'f', creates: [], usages: [], signals: [],
+    answer(effect({
       removes: [
         ...[21, 22, 23, 77].map((n) => ({ table: 'interface_bindings', id: id(n) })),
         { table: 'interface_connection_links', id: id(71) }, { table: 'interface_connection_links', id: id(72) },
         { table: 'interface_instances', id: id(1) },
       ],
-      gaps: { created: [], changed: [], removed: [] },
-    } }));
+    }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
-    expect(change.requestPreview).toHaveBeenCalledTimes(1);
-    expect(change.requestPreview).toHaveBeenCalledWith(command);
-    const dialog = await screen.findByRole('dialog', { name: 'Delete the instance Prod · Nord?' });
-    expect(dialog).toHaveTextContent('Active');
-    expect(dialog).toHaveTextContent('4 bindings removed:');
-    expect(dialog).toHaveTextContent('Extract · DPI Prod → EAI Prod');
-    expect(dialog).toHaveTextContent('and 1 other');
+    const command = { operation: 'edit_instance', change: { operation: 'delete_instance', interface_instance_id: id(1) }, sources: [] };
+    const dialog = await screen.findByRole('dialog', { name: 'Remove' });
+    expect(sent('/interfaces/changes/preview')).toEqual([['/interfaces/changes/preview', { command }]]);
+    expect(dialog).toHaveTextContent('Prod · Nord');
+    expect(dialog).toHaveTextContent('4 bindings removed');
     expect(dialog).toHaveTextContent('2 links to network connections removed');
-    expect(dialog).toHaveTextContent('Shared items kept: Shared configuration of DPI to EAI movements');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
-    expect(change.confirm).toHaveBeenCalledTimes(1);
+    expect(dialog).toHaveTextContent('This also deletes the instance.');
+    expect(sent('/interfaces/changes/apply')).toEqual([]);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(sent('/interfaces/changes/apply')).toEqual([['/interfaces/changes/apply', { command, fingerprint: 'fp' }]]));
     noUuid();
+  });
+
+  it('offers to add a binding on each leg from the instance menu, and no instance without legs', async () => {
+    renderTab();
+    expect(await screen.findByRole('button', { name: 'Add an instance' })).toBeInTheDocument();
+    await openMenu('Prod · Sud');
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Add a binding' }));
+    const picker = within(await screen.findByRole('dialog', { name: 'Add a binding' }));
+    expect(picker.getAllByRole('button').map((item) => item.textContent).filter((text) => text && text !== 'Cancel')).toEqual(['Extract', 'Transform', 'Load']);
+    cleanup();
+    renderTab({ ...READ, legs: [] });
+    await waitFor(() => expect(interfaceReads()).toBeGreaterThan(0));
+    expect(screen.queryByRole('button', { name: /^Add an instance/ })).toBeNull();
+  });
+
+  it('offers no gesture on an instance to a reader', async () => {
+    renderTab(READ, false);
+    await screen.findByRole('button', { name: 'Prod · Sud' });
+    expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Actions on/ })).toBeNull();
   });
 });
 

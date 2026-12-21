@@ -13,8 +13,6 @@ import type { ApplicationOption, InterfaceDetail } from '../components/interface
 import InterfaceDiagram from '../components/interface-flow/InterfaceDiagram';
 import FlowDialog from '../components/interface-flow/FlowDialog';
 import { getFlow, editor, relayName, messageSummary, type MappingLink, type FlowLeg } from '../components/interface-flow/flow';
-import { routeChangeOf } from '../components/interface-changes-route/routeChange';
-import RouteChangeDialog from '../components/interface-changes-route/RouteChangeDialog';
 
 type Props = {
   canManage: boolean;
@@ -29,7 +27,6 @@ export default function InterfaceFlowTab(props: Props) {
   const { data, canManage } = props;
   const { t } = useTranslation(['it', 'common']);
   const [dialog, open] = React.useState<{ type: FlowLeg['leg_type']; leg?: FlowLeg; relayBlock?: boolean }>();
-  const [command, preview] = React.useState<ReturnType<typeof routeChangeOf>>(null);
   // A restored exchange can have several origins or destinations. Its
   // header then has no single application on that side.
   const existing = !!data?.id;
@@ -59,13 +56,12 @@ export default function InterfaceFlowTab(props: Props) {
     detail: leg.flow_label || (leg.leg_type !== 'direct' && legTypeLabel(t, leg.leg_type)),
     onOpen: () => open({ type: leg.leg_type, leg }),
   });
-  const added = graph.complex_edits && canManage;
-  const reload = () => { open(undefined); preview(null); void flow.refetch(); props.onReload?.(); };
+  const reload = () => { open(undefined); void flow.refetch(); props.onReload?.(); };
   return (
     <Stack spacing={1.5}>
       <Stack direction="row" spacing={1} alignItems="center">
         <Typography component="h2" sx={{ fontSize: 14, fontWeight: 500, flex: 1 }}>{t(editor + 'exchanges')}</Typography>
-        {added && <>
+        {canManage && <>
           <Button variant="action" startIcon={<AddIcon />} onClick={() => open({ type: 'extract' })}>{t(editor + 'input')}</Button>
           <Button variant="action" startIcon={<AddIcon />} onClick={() => open({ type: 'load' })}>{t(editor + 'output')}</Button>
         </>}
@@ -80,9 +76,7 @@ export default function InterfaceFlowTab(props: Props) {
       })} /> : <Typography>{t('it:workspace.interface.flow.noLegs')}</Typography>}
       {dialog && <FlowDialog key={dialog.leg?.id || dialog.type} {...dialog} data={data} graph={graph} choices={choices} canManage={canManage}
         onClose={() => open(undefined)} onApplied={reload}
-        onRoute={patch => preview(routeChangeOf(data.id, patch))}
         onMapping={link => { open(undefined); props.onMapping?.(link); }} />}
-      {command && <RouteChangeDialog command={command} onClose={() => preview(null)} onApplied={reload} />}
     </Stack>
   );
 }

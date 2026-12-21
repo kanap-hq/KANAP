@@ -8,7 +8,7 @@ export const ownerOf = (data: DiagramData, u: InstanceUsage) =>
   data.treatments.find((o) => ownerKey(o) === (u.shared_config_id ?? u.id));
 
 export function candidates(data: DiagramData, leg: Stage, source: string, target: string, instance?: string) {
-  if (!data.complex_edits || leg.leg_type === 'direct') return [];
+  if (leg.leg_type === 'direct') return [];
   return data.treatments.filter(
     (o) =>
       o.leg_type === leg.leg_type &&

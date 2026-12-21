@@ -18,7 +18,7 @@ import { form } from './model';
 import { drawerMenuItemSx } from '../../../../theme/formSx';
 
 export type SettingsProps = {
-  detail: InterfaceDetail; canManage: boolean; onReplaceLegs: (legs: InterfaceLeg[]) => Promise<void>; onReload: () => void;
+  detail: InterfaceDetail; canManage: boolean; onReload: () => void;
 };
 const labels = 'it:workspace.interface.flow.';
 const columns = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(190px,100%),1fr))', gap: 1.5 };
@@ -50,7 +50,7 @@ export default function TechnicalSettings(props: SettingsProps & { outputId?: st
   </>;
 }
 
-function SettingsDialog({ startAdding, graph, leg, legs, detail, canManage, onReplaceLegs, onSelect, onApplied, onClose }: SettingsProps & {
+function SettingsDialog({ startAdding, graph, leg, legs, detail, canManage, onSelect, onApplied, onClose }: SettingsProps & {
   startAdding: boolean; graph: Flow; leg: FlowLeg; legs: FlowLeg[]; onSelect: (id: string) => void; onApplied: () => void; onClose: () => void;
 }) {
   const { t } = useTranslation(['it', 'common']);
@@ -62,7 +62,7 @@ function SettingsDialog({ startAdding, graph, leg, legs, detail, canManage, onRe
   const [reuse, setReuse] = React.useState<CandidateFilters | null>(null);
   const [draft, update] = React.useState<Partial<Values>>({});
   const local = adding || (leg.leg_type === 'transform' && leg.from_relay_id === leg.to_relay_id);
-  const editable = canManage && !leg.shared_leg_id && (graph.complex_edits || graph.singlePath);
+  const editable = canManage && !leg.shared_leg_id;
   const pending = Object.entries(draft).some(([k,v]) => v !== (adding ? null : leg[k as keyof Values]));
   const leave = useEditorChanges(pending, busy);
   const filters = canManage && graph.singlePath ? candidateFilters(leg, detail) : null;
@@ -77,18 +77,14 @@ function SettingsDialog({ startAdding, graph, leg, legs, detail, canManage, onRe
     setBusy(true);
     fail('');
     try {
-      if (graph.complex_edits) {
-        const relay = leg.from_relay_id ?? leg.middleware_application_id ?? (graph.middleware.length === 1 ? graph.middleware[0].id : null);
-        const command = adding ? {
-          operation: 'edit_flow', interface_id: detail.id, leg_id: null, leg_type: 'transform', output_id: leg.id,
-          flow_label: null, source_application_id: null, target_application_id: null,
-          from_relay_id: relay, to_relay_id: relay, input_ids: [], ...draft,
-        } : { operation: 'edit_flow', interface_id: detail.id, leg_id: leg.id, settings: draft };
-        const { fingerprint } = await previewChange(command);
-        await applyChange(command, fingerprint);
-      } else {
-        await onReplaceLegs(graph.legs.map(l => l.id === leg.id ? { ...l, ...draft } : l));
-      }
+      const relay = leg.from_relay_id ?? leg.middleware_application_id ?? (graph.middleware.length === 1 ? graph.middleware[0].id : null);
+      const command = adding ? {
+        operation: 'edit_flow', interface_id: detail.id, leg_id: null, leg_type: 'transform', output_id: leg.id,
+        flow_label: null, source_application_id: null, target_application_id: null,
+        from_relay_id: relay, to_relay_id: relay, input_ids: [], ...draft,
+      } : { operation: 'edit_flow', interface_id: detail.id, leg_id: leg.id, settings: draft };
+      const { fingerprint } = await previewChange(command);
+      await applyChange(command, fingerprint);
       onApplied();
     } catch (e) {
       fail(getApiErrorMessage(e, t, t('it:messages.saveInterfaceFailed')));
@@ -134,7 +130,7 @@ function SettingsDialog({ startAdding, graph, leg, legs, detail, canManage, onRe
             <LegSharingActions leg={leg} intf={detail} middlewareName={id => graph.middleware.find(o => o.id === id)?.name}
               reuse={reuse} onReuseClose={() => setReuse(null)} onApplied={onApplied} />
           </>}
-          {editable && graph.complex_edits && leg.leg_type === 'load' &&
+          {editable && leg.leg_type === 'load' &&
             <Button startIcon={<Add />} onClick={() => { update({}); add(true); }}>{t(editor + 'addProcessing')}</Button>}
         </Stack>}
       </Stack>

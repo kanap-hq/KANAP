@@ -38,7 +38,7 @@ describe('InterfaceFlowTab steps', () => {
       : [{ ...leg('out', 'direct'), source_name: 'Shop', target_name: 'ERP', source_application_id: 'shop', target_application_id: 'erp' }]
     ).filter(l => fed || l.id !== 'in');
     const graph = {
-      legs, middleware, contributions: [], complex_edits: true, singlePath: true,
+      legs, middleware, contributions: [], singlePath: true,
       deliveries: [{ output_leg_id: 'out', input_leg_ids: fed ? [via ? 'in' : 'out'] : [], step_leg_ids: [] }],
     };
     vi.mocked(api.get).mockImplementation(async url => ({
@@ -169,7 +169,7 @@ describe('InterfaceFlowTab steps', () => {
         { ...leg('access', 'load'), target_name: 'Access', target_application_id: 'access-app', from_relay_id: 'hub' },
         { ...leg('leave', 'direct'), source_name: 'HR', target_name: 'Time' },
       ],
-      middleware: [hub], complex_edits: true, singlePath: false,
+      middleware: [hub], singlePath: false,
       deliveries: [
         { output_leg_id: 'access', input_leg_ids: ['Directory', 'HR'], step_leg_ids: ['step'] },
         { output_leg_id: 'leave', input_leg_ids: ['leave'], step_leg_ids: [] },
@@ -245,7 +245,7 @@ describe('InterfaceFlowTab steps', () => {
       ...leg(name, 'direct'), source_name: 'Directory', target_name: name,
     }));
     vi.mocked(api.get).mockResolvedValueOnce({ data: {
-      legs, middleware: [], contributions: [], complex_edits: false, singlePath: false,
+      legs, middleware: [], contributions: [], singlePath: false,
       deliveries: legs.map(l => ({ output_leg_id: l.id, input_leg_ids: [l.id], step_leg_ids: [] })),
     } });
     render(

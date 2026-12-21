@@ -768,7 +768,6 @@
       "copyEnvBindings": "Umgebungs-Bindungen kopieren",
       "copyUnavailable": "Diese Version kann nicht alle Datenflüsse oder Verarbeitungseinstellungen der ausgewählten Schnittstellen kopieren.",
       "completeCopy": "Jede Instanz behält ihre Bereitstellungen, Ausschlüsse, Verarbeitungseinstellungen, Status und Netzwerkverbindungen. Die Kopie ist unabhängig vom Original.",
-      "copyEnvBindingsDescription": "Jede Bindung wird im Status „vorgeschlagen“ kopiert, mit ihrer Quell- und Zielbereitstellung und ihrem Integrationswerkzeug. Endpunkte, Authentifizierung, Jobnamen und die übrigen Details ihrer Umgebung bleiben leer.",
       "duplicating": "Wird dupliziert…",
       "duplicate": "Duplizieren",
       "columns": {
@@ -3305,9 +3304,6 @@
           "certificate": "Zertifikat",
           "none": "Keine"
         },
-        "triggerLine": "Auslöser: {{value}}",
-        "patternLine": "Muster: {{value}}",
-        "formatLine": "Format: {{value}}",
         "sourceInstance": "Quellbereitstellung",
         "targetInstance": "Zielbereitstellung",
         "integrationTool": "Integrationswerkzeug",
@@ -3329,9 +3325,7 @@
         "notesPlaceholder": "Umgebungsspezifische Notizen",
         "missingConnection": "Verbindung fehlt",
         "configured": "Konfiguriert",
-        "noLegs": "Für diese Schnittstelle sind noch keine Abschnitte definiert.",
-        "noPii": "Keine PII",
-        "outOfRule": "Die Bereitstellung von {{sides}} bedient keines der Unternehmen der Schnittstelle."
+        "noPii": "Keine PII"
       },
       "instances": {
         "count_one": "{{count}} Instanz",
@@ -3356,7 +3350,6 @@
         "coverage_one": "{{covered}} von {{count}} Abschnitt",
         "coverage_other": "{{covered}} von {{count}} Abschnitten",
         "discontinuous": "Unterbrochener Pfad",
-        "missingBinding": "Fehlende Bindung",
         "halfInterface": "Halbschnittstelle {{name}}",
         "sharedConfiguration": "Gemeinsame Konfiguration von {{name}}",
         "outOfRoute_one": "{{count}} Bindung außerhalb der Route",
@@ -3364,7 +3357,6 @@
         "actions": "Aktionen für {{name}}",
         "addBindingAction": "Bindung hinzufügen",
         "changeEnvironment": "Umgebung ändern",
-        "move": "Verschieben",
         "editTitle": "Instanz {{name}} bearbeiten",
         "moveTitle": "Umgebung der Instanz {{name}} ändern",
         "deleteTitle": "Instanz {{name}} löschen?",
@@ -3372,7 +3364,6 @@
         "environmentChange": "Umgebung: {{from}} → {{to}}",
         "rulesApplicable": "Zuordnungsregeln, die jetzt gelten: {{names}}",
         "rulesInapplicable": "Zuordnungsregeln, die nicht mehr gelten: {{names}}",
-        "sameName": "Eine andere Instanz dieser Umgebung trägt denselben Namen. Benennen Sie eine davon um, um sie zu unterscheiden.",
         "bindingsRemoved_one": "{{count}} Bindung entfernt:",
         "bindingsRemoved_other": "{{count}} Bindungen entfernt:",
         "otherBindings_one": "und {{count}} weitere",
@@ -3380,7 +3371,6 @@
         "linksRemoved_one": "{{count}} Verknüpfung mit einer Netzwerkverbindung entfernt",
         "linksRemoved_other": "{{count}} Verknüpfungen mit Netzwerkverbindungen entfernt",
         "sharedKept": "Gemeinsame Elemente bleiben erhalten: {{names}}",
-        "gapOfLeg": "{{leg}}: {{gap}}",
         "gaps": {
           "created": "Neue Abweichungen",
           "changed": "Geänderte Abweichungen",
@@ -3391,98 +3381,24 @@
           "runnerMoved": "Prüfen Sie vor dem Ersetzen dieser Bereitstellung, wo der Job ausgeführt wird.",
           "companiesOutOfScope": "Die Unternehmen einer Instanz müssen zu den Unternehmen der Schnittstelle gehören.",
           "duplicatePath": "Eine Instanz verwendet diesen Pfad bereits für dieselben Unternehmen in dieser Umgebung. Geben Sie für eine parallele Übertragung einen anderen Job oder eine andere Adresse an.",
-          "deploymentOutOfRule": "{{leg}}: Die Bereitstellung {{deployment}} bedient keines dieser Unternehmen ({{companies}}).",
-          "bindingTaken": "{{binding}}: Eine andere Instanz dieser Umgebung belegt diesen Abschnitt bereits.",
           "deploymentOutOfRuleUnnamed": "Eine Bereitstellung dieser Instanz bedient keines dieser Unternehmen ({{companies}}).",
           "duplicateCell": "Dieser Abschnitt hat in dieser Instanz bereits eine Bindung.",
           "contradictsStep": "Diese Bereitstellung weicht von der des benachbarten Abschnitts der Instanz ab.",
           "wrongApplication": "Diese Bereitstellung gehört nicht zur Anwendung dieses Endes.",
           "middlewareNotDeclared": "Diese Bereitstellung gehört zu keiner Middleware der Schnittstelle.",
           "legOutOfRoute": "Dieser Abschnitt passt nicht mehr zur Route der Schnittstelle.",
-          "bindingTakenHere": "Eine andere Instanz dieser Umgebung belegt diesen Abschnitt bereits.",
-          "bindingTakenLegs_one": "Eine andere Instanz dieser Umgebung belegt diesen Abschnitt bereits: {{legs}}.",
-          "bindingTakenLegs_other": "Eine andere Instanz dieser Umgebung belegt diese Abschnitte bereits: {{legs}}.",
           "cellMiddleware": "Eine Bindung dieses Abschnitts nutzt eine andere Middleware als seine Halbschnittstelle.",
           "cellApplication": "Eine Bindung dieses Abschnitts nutzt eine andere Fachanwendung als seine Halbschnittstelle."
         },
         "add": "Instanz hinzufügen",
-        "addIn": "Instanz in {{environment}} hinzufügen",
-        "forCompany": {
-          "action": "Instanz für ein Unternehmen hinzufügen",
-          "title": "Instanz für ein Unternehmen ausgehend von {{name}} hinzufügen",
-          "company": "Unternehmen",
-          "twin_one": "{{names}} ist bereits auf dieses Unternehmen beschränkt.",
-          "twin_other": "{{names}} sind bereits auf dieses Unternehmen beschränkt.",
-          "private_one": "Die neuen Bindungen sind privat. {{names}} bleibt bei den Instanzen, die sie verwenden.",
-          "private_other": "Die neuen Bindungen sind privat. {{names}} bleiben bei den Instanzen, die sie verwenden."
-        },
-        "instanceRemoved": "Die Instanz {{name}} wird mit ihrer letzten Bindung entfernt.",
         "path": {
-          "choose": "Bereitstellung wählen",
-          "suggested": "Vorschlag: {{deployment}}",
-          "useSuggestion": "Übernehmen",
-          "useSuggestionFor": "Vorschlag für {{role}} übernehmen",
-          "showOthers": "Andere Umgebungen anzeigen",
-          "loadFailed": "Die Bereitstellungen konnten nicht gelesen werden.",
-          "addBinding": "Bindung hinzufügen: {{name}}",
-          "removeTitle": "Bindung {{name}} entfernen?",
-          "conflicts": {
-            "path": "Der benachbarte Abschnitt der Instanz nutzt eine Bereitstellung, die dieses Ende nicht übernehmen kann.",
-            "none": "Für dieses Ende kann keine Bereitstellung gewählt werden.",
-            "noneIn": "In {{environment}} kann keine Bereitstellung gewählt werden.",
-            "pathElsewhere": "Der benachbarte Abschnitt der Instanz verlangt eine Bereitstellung aus einer anderen Umgebung, aufgeführt mit den anderen Umgebungen."
-          },
-          "roleSource": "{{role}} · Quelle",
-          "roleTarget": "{{role}} · Ziel"
+          "choose": "Bereitstellung wählen"
         },
         "attachment": "Umgebung",
         "choose": "Auswählen",
         "changedMeanwhile": "Dieses Element wurde inzwischen geändert. Die Schnittstelle zeigt jetzt ihren aktuellen Stand.",
         "scopeUnread": "Die Schnittstellen, die diese Änderung betrifft, konnten nicht gelesen werden.",
         "sharedConfig": {
-          "gapLine": "{{change}}: {{gap}}",
-          "toolGone": "Das gewählte Integrationswerkzeug existiert nicht mehr. Wählen Sie ein anderes.",
-          "makeIndependent": "Unabhängig machen",
-          "use": "Gemeinsame Konfiguration verwenden",
-          "none": "Keine passende gemeinsame Konfiguration.",
-          "choicesFailed": "Die gemeinsamen Konfigurationen konnten nicht gelesen werden.",
-          "inEnvironment": "In {{environment}}",
-          "otherEnvironments": "Andere Umgebungen",
-          "usedIn": "Verwendet in {{environments}}",
-          "otherDeployment": "eine andere Bereitstellung",
-          "otherApplication": "eine andere Anwendung",
-          "lifecycleKept": "Die Instanz {{name}} behält ihren Lebenszyklus ({{lifecycle}}).",
-          "promote": {
-            "title": "Diese Konfiguration teilen",
-            "saveFirst": "Speichern Sie Ihre Änderungen, bevor Sie diese Konfiguration teilen oder ersetzen.",
-            "keeps": "Die neue gemeinsame Konfiguration von {{name}} übernimmt die Bereitstellungen, Werte und den Status dieser Bindung.",
-            "links_one": "{{count}} Verknüpfung mit einer Netzwerkverbindung geht auf die gemeinsame Konfiguration über.",
-            "links_other": "{{count}} Verknüpfungen mit Netzwerkverbindungen gehen auf die gemeinsame Konfiguration über.",
-            "refused": "Sie haben keine Berechtigung, diese Konfiguration zu teilen."
-          },
-          "attach": {
-            "compared": "Werte der Bindung → Werte der Konfiguration:",
-            "same": "Die Bindung hat bereits die Werte dieser Konfiguration.",
-            "takes": "Die Bindung übernimmt die Werte dieser Konfiguration, mit dem Status {{status}}.",
-            "lost": "Bei diesem Ersetzen verlorene Werte: {{fields}}",
-            "linksLost_one": "{{count}} Verknüpfung mit einer Netzwerkverbindung geht verloren.",
-            "linksLost_other": "{{count}} Verknüpfungen mit Netzwerkverbindungen gehen verloren.",
-            "linksLostNamed_one": "{{count}} Verknüpfung mit einer Netzwerkverbindung geht verloren: {{names}}.",
-            "linksLostNamed_other": "{{count}} Verknüpfungen mit Netzwerkverbindungen gehen verloren: {{names}}.",
-            "replace": "Ersetzen",
-            "confirm": "Verwenden"
-          },
-          "detach": {
-            "keeps": "Die Bindung behält ihre Werte als eigene.",
-            "links_one": "{{count}} Verbindungsverknüpfung wird in diese Bindung kopiert.",
-            "links_other": "{{count}} Verbindungsverknüpfungen werden in diese Bindung kopiert.",
-            "stays": "Die gemeinsame Konfiguration bleibt in Verwendung bei",
-            "unused": "Keine andere Instanz verwendet diese gemeinsame Konfiguration. Sie bleibt verfügbar."
-          },
-          "edit": {
-            "linksToCheck_one": "{{count}} Verknüpfung mit einer Netzwerkverbindung bleibt an der Konfiguration: bitte prüfen.",
-            "linksToCheck_other": "{{count}} Verknüpfungen mit Netzwerkverbindungen bleiben an der Konfiguration: bitte prüfen."
-          },
           "links": {
             "title": "Netzwerkverbindungen",
             "none": "Keine Netzwerkverbindung.",
@@ -3490,23 +3406,11 @@
             "withheld": "Zum Lesen der Netzwerkverbindungen ist Zugriff auf Infrastruktur nötig.",
             "remove": "{{name}} entfernen",
             "addTitle": "Netzwerkverbindung hinzufügen",
-            "removeTitle": "Netzwerkverbindung entfernen",
-            "adds": "Die Verknüpfung mit {{name}} wird für jede Bindung hinzugefügt, die diese Konfiguration verwendet.",
-            "removes": "Die Verknüpfung mit {{name}} wird für jede Bindung entfernt, die diese Konfiguration verwendet.",
             "connectionGone": "Diese Verbindung existiert nicht mehr. Wählen Sie eine andere.",
             "refine": "Weitere Verbindungen passen: Suche eingrenzen.",
             "searchFailed": "Die Verbindungen konnten nicht gelesen werden.",
             "readRefused": "Ihr Zugriff umfasst die Netzwerkverbindungen dieser Bindung nicht.",
             "writeRefused": "Ihr Zugriff erlaubt es nicht, diese Netzwerkverbindungen zu ändern."
-          },
-          "blockers": {
-            "INTERFACE_SHARING_BINDING_SHARED": "Diese Bindung verwendet bereits eine gemeinsame Konfiguration. Machen Sie sie zuerst unabhängig.",
-            "INTERFACE_SHARING_BINDING_PRIVATE": "Diese Bindung verwendet keine gemeinsame Konfiguration mehr.",
-            "INTERFACE_SHARING_OTHER_DEFINITION": "Diese Konfiguration gehört zu einer anderen Halbschnittstelle als der dieses Abschnitts.",
-            "INTERFACE_SHARING_CONFIGURATION_APPLICATION": "Eine Bereitstellung dieser Konfiguration gehört nicht zu der Anwendung, die ihre Halbschnittstelle verlangt.",
-            "INTERFACE_SHARED_LINK_TAKEN": "Diese Konfiguration ist bereits mit dieser Verbindung verknüpft.",
-            "INTERFACE_SHARING_LINK_PRIVATE": "Diese Verknüpfung gehört nur zu einer Bindung. Entfernen Sie sie dort.",
-            "outOfRule": "Eine Bereitstellung dieser Konfiguration bedient keines der Unternehmen einer Instanz, die sie verwendet."
           }
         },
         "editor": {
@@ -3949,7 +3853,6 @@
       "copyContracts": "Verträge",
       "copyInstances": "Bereitstellungen",
       "copyBindings": "Bereitstellungsbindungen",
-      "bindingsHint": "Bindungen verbinden Schnittstellenabschnitte mit Bereitstellungen, und umgebungsspezifische Details werden gelöscht.",
       "suitesNotCopied": "Nicht kopiert: Suiten, Anhänge, Datumsangaben, der letzte Wiederherstellungstest und die Klassifizierungsprüfung.",
       "loadingInterfaces": "Schnittstellen werden geladen…",
       "noInterfaces": "Keine Schnittstellen für diese Anwendung gefunden.",

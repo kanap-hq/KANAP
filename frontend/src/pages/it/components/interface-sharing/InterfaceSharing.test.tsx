@@ -85,7 +85,7 @@ const reload = vi.fn();
 function renderTab({ canManage = true, data = DATA as object } = {}) {
   const source = data as typeof DATA;
   routes[`/interfaces/${INTF}/flow`] = async () => ({
-    singlePath: true, complex_edits: false, contributions: [],
+    singlePath: true, contributions: [],
     legs: source.legs.map(l => l.leg_type === 'extract'
       ? { ...l, source_name: 'ERP', source_application_id: SOURCE_APP }
       : { ...l, target_name: 'WMS', target_application_id: TARGET_APP, from_role: 'middleware', to_role: 'target' }),
@@ -95,7 +95,7 @@ function renderTab({ canManage = true, data = DATA as object } = {}) {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ThemeProvider theme={createAppTheme('light')}>
-        <KanapDialogProvider><TechnicalSettings canManage={canManage} detail={data as never} onReplaceLegs={async () => undefined} onReload={reload} /></KanapDialogProvider>
+        <KanapDialogProvider><TechnicalSettings canManage={canManage} detail={data as never} onReload={reload} /></KanapDialogProvider>
       </ThemeProvider>
     </QueryClientProvider>,
   );
@@ -142,8 +142,6 @@ describe('Sharing in instance settings', () => {
 
   it('saves only the changed common setting, even before there are any deployments', async () => {
     renderTab();
-    const flow = routes[`/interfaces/${INTF}/flow`];
-    routes[`/interfaces/${INTF}/flow`] = async () => ({ ...await flow() as object, complex_edits: true });
     mocks.post.mockResolvedValue({ data: { fingerprint: 'settings-preview' } });
     await openSpec('Extract');
     fireEvent.change(screen.getByLabelText('Suggested job name'), { target: { value: 'Night job' } });
@@ -156,7 +154,7 @@ describe('Sharing in instance settings', () => {
   it('keeps transport settings off a processing step on the same relay', async () => {
     renderTab();
     routes[`/interfaces/${INTF}/flow`] = async () => ({
-      complex_edits: true, singlePath: false, middleware: [], contributions: [],
+      singlePath: false, middleware: [], contributions: [],
       legs: [leg(EXTRACT, 'transform', { from_relay_id: MIDDLEWARE, to_relay_id: MIDDLEWARE, job_name: 'Calculate badge' })],
       deliveries: [{ step_leg_ids: [EXTRACT] }],
     });

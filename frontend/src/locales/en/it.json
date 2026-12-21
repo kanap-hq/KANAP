@@ -768,7 +768,6 @@
       "copyEnvBindings": "Copy environment bindings",
       "copyUnavailable": "This version cannot copy all the flows or processing settings of the selected interfaces.",
       "completeCopy": "Each instance keeps its deployments, exclusions, processing settings, statuses and network links. The copy is independent of the original.",
-      "copyEnvBindingsDescription": "Each binding is copied as proposed, with its source and target deployments and its integration tool. Endpoints, authentication, job names and the other details of its environment are left empty.",
       "duplicating": "Duplicating…",
       "duplicate": "Duplicate",
       "columns": {
@@ -3305,9 +3304,6 @@
           "certificate": "Certificate",
           "none": "None"
         },
-        "triggerLine": "Trigger: {{value}}",
-        "patternLine": "Pattern: {{value}}",
-        "formatLine": "Format: {{value}}",
         "sourceInstance": "Source deployment",
         "targetInstance": "Target deployment",
         "integrationTool": "Integration tool",
@@ -3329,9 +3325,7 @@
         "notesPlaceholder": "Environment-specific notes",
         "missingConnection": "Missing connection",
         "configured": "Configured",
-        "noLegs": "No legs defined for this interface yet.",
-        "noPii": "No PII",
-        "outOfRule": "The deployment of {{sides}} serves none of the interface's companies."
+        "noPii": "No PII"
       },
       "instances": {
         "count_one": "{{count}} instance",
@@ -3356,7 +3350,6 @@
         "coverage_one": "{{covered}} of {{count}} leg",
         "coverage_other": "{{covered}} of {{count}} legs",
         "discontinuous": "Discontinuous path",
-        "missingBinding": "Missing binding",
         "halfInterface": "Half-interface {{name}}",
         "sharedConfiguration": "Shared configuration of {{name}}",
         "outOfRoute_one": "{{count}} binding outside the route",
@@ -3364,7 +3357,6 @@
         "actions": "Actions on {{name}}",
         "addBindingAction": "Add a binding",
         "changeEnvironment": "Change the environment",
-        "move": "Move",
         "editTitle": "Edit the instance {{name}}",
         "moveTitle": "Change the environment of the instance {{name}}",
         "deleteTitle": "Delete the instance {{name}}?",
@@ -3372,7 +3364,6 @@
         "environmentChange": "Environment: {{from}} → {{to}}",
         "rulesApplicable": "Mapping rules that now apply: {{names}}",
         "rulesInapplicable": "Mapping rules that no longer apply: {{names}}",
-        "sameName": "Another instance of this environment has the same name. Rename one of them to tell them apart.",
         "bindingsRemoved_one": "{{count}} binding removed:",
         "bindingsRemoved_other": "{{count}} bindings removed:",
         "otherBindings_one": "and {{count}} other",
@@ -3380,7 +3371,6 @@
         "linksRemoved_one": "{{count}} link to a network connection removed",
         "linksRemoved_other": "{{count}} links to network connections removed",
         "sharedKept": "Shared items kept: {{names}}",
-        "gapOfLeg": "{{leg}}: {{gap}}",
         "gaps": {
           "created": "New gaps",
           "changed": "Changed gaps",
@@ -3391,98 +3381,24 @@
           "runnerMoved": "Check where the job runs before replacing this deployment.",
           "companiesOutOfScope": "The companies of an instance must be among the companies of the interface.",
           "duplicatePath": "An instance already uses this path for the same companies in this environment. Specify a different job or endpoint for a parallel transfer.",
-          "deploymentOutOfRule": "{{leg}}: the deployment {{deployment}} serves none of these companies ({{companies}}).",
-          "bindingTaken": "{{binding}}: another instance of this environment already holds this leg.",
           "deploymentOutOfRuleUnnamed": "A deployment of this instance serves none of these companies ({{companies}}).",
           "duplicateCell": "This leg already has a binding in this instance.",
           "contradictsStep": "This deployment differs from the one the adjacent leg of the instance uses.",
           "wrongApplication": "This deployment does not belong to the application of this end.",
           "middlewareNotDeclared": "This deployment does not belong to a middleware of the interface.",
           "legOutOfRoute": "This leg no longer fits the route of the interface.",
-          "bindingTakenHere": "Another instance of this environment already holds this leg.",
-          "bindingTakenLegs_one": "Another instance of this environment already holds this leg: {{legs}}.",
-          "bindingTakenLegs_other": "Another instance of this environment already holds these legs: {{legs}}.",
           "cellMiddleware": "A binding of this leg uses another middleware than its half-interface.",
           "cellApplication": "A binding of this leg uses another business application than its half-interface."
         },
         "add": "Add an instance",
-        "addIn": "Add an instance in {{environment}}",
-        "forCompany": {
-          "action": "Add an instance for a company",
-          "title": "Add an instance for a company from {{name}}",
-          "company": "Company",
-          "twin_one": "{{names}} is already restricted to this company.",
-          "twin_other": "{{names}} are already restricted to this company.",
-          "private_one": "The new bindings are private. {{names}} stays with the instances that use it.",
-          "private_other": "The new bindings are private. {{names}} stay with the instances that use them."
-        },
-        "instanceRemoved": "The instance {{name}} is removed with its last binding.",
         "path": {
-          "choose": "Choose a deployment",
-          "suggested": "Suggestion: {{deployment}}",
-          "useSuggestion": "Use",
-          "useSuggestionFor": "Use the suggestion for {{role}}",
-          "showOthers": "See the other environments",
-          "loadFailed": "The deployments could not be read.",
-          "addBinding": "Add a binding: {{name}}",
-          "removeTitle": "Remove the binding {{name}}?",
-          "conflicts": {
-            "path": "The adjacent leg of the instance uses a deployment this end cannot take.",
-            "none": "No deployment can be chosen for this end.",
-            "noneIn": "No deployment can be chosen in {{environment}}.",
-            "pathElsewhere": "The adjacent leg of the instance requires a deployment from another environment, listed with the other environments."
-          },
-          "roleSource": "{{role}} · source",
-          "roleTarget": "{{role}} · target"
+          "choose": "Choose a deployment"
         },
         "attachment": "Environment",
         "choose": "Choose",
         "changedMeanwhile": "This changed meanwhile. The interface now shows its current state.",
         "scopeUnread": "The interfaces this change reaches could not be read.",
         "sharedConfig": {
-          "gapLine": "{{change}}: {{gap}}",
-          "toolGone": "The integration tool chosen no longer exists. Choose another one.",
-          "makeIndependent": "Make independent",
-          "use": "Use a shared configuration",
-          "none": "No compatible shared configuration.",
-          "choicesFailed": "The shared configurations could not be read.",
-          "inEnvironment": "In {{environment}}",
-          "otherEnvironments": "Other environments",
-          "usedIn": "Used in {{environments}}",
-          "otherDeployment": "another deployment",
-          "otherApplication": "another application",
-          "lifecycleKept": "The instance {{name}} keeps its lifecycle ({{lifecycle}}).",
-          "promote": {
-            "title": "Share this configuration",
-            "saveFirst": "Save your changes before sharing or replacing this configuration.",
-            "keeps": "The new shared configuration of {{name}} keeps the deployments, values and status of this binding.",
-            "links_one": "{{count}} network connection link moves to the shared configuration.",
-            "links_other": "{{count}} network connection links move to the shared configuration.",
-            "refused": "Your access does not allow sharing this configuration."
-          },
-          "attach": {
-            "compared": "Values of the binding → values of the configuration:",
-            "same": "The binding already holds the values of this configuration.",
-            "takes": "The binding takes the values of this configuration, with the status {{status}}.",
-            "lost": "Values lost with this replacement: {{fields}}",
-            "linksLost_one": "{{count}} link to a network connection is lost.",
-            "linksLost_other": "{{count}} links to network connections are lost.",
-            "linksLostNamed_one": "{{count}} link to a network connection is lost: {{names}}.",
-            "linksLostNamed_other": "{{count}} links to network connections are lost: {{names}}.",
-            "replace": "Replace",
-            "confirm": "Use"
-          },
-          "detach": {
-            "keeps": "The binding keeps its values, as its own.",
-            "links_one": "{{count}} connection link is copied to this binding.",
-            "links_other": "{{count}} connection links are copied to this binding.",
-            "stays": "The shared configuration stays in use by",
-            "unused": "No other instance uses this shared configuration. It stays available."
-          },
-          "edit": {
-            "linksToCheck_one": "{{count}} network connection link stays on the configuration: check it.",
-            "linksToCheck_other": "{{count}} network connection links stay on the configuration: check them."
-          },
           "links": {
             "title": "Network connections",
             "none": "No network connection.",
@@ -3490,23 +3406,11 @@
             "withheld": "Reading the network connections requires access to Infrastructure.",
             "remove": "Remove {{name}}",
             "addTitle": "Add a network connection",
-            "removeTitle": "Remove a network connection",
-            "adds": "The link to {{name}} is added for every binding that uses this configuration.",
-            "removes": "The link to {{name}} is removed for every binding that uses this configuration.",
             "connectionGone": "This connection no longer exists. Choose another one.",
             "refine": "More connections match: refine the search.",
             "searchFailed": "The connections could not be read.",
             "readRefused": "Your access does not include the network connections of this binding.",
             "writeRefused": "Your access does not allow changing these network connections."
-          },
-          "blockers": {
-            "INTERFACE_SHARING_BINDING_SHARED": "This binding already uses a shared configuration. Make it independent first.",
-            "INTERFACE_SHARING_BINDING_PRIVATE": "This binding no longer uses a shared configuration.",
-            "INTERFACE_SHARING_OTHER_DEFINITION": "This configuration belongs to another half-interface than the one of this leg.",
-            "INTERFACE_SHARING_CONFIGURATION_APPLICATION": "A deployment of this configuration is not of the application its half-interface requires.",
-            "INTERFACE_SHARED_LINK_TAKEN": "This configuration is already linked to this connection.",
-            "INTERFACE_SHARING_LINK_PRIVATE": "This link belongs to one binding only. Remove it from that binding.",
-            "outOfRule": "A deployment of this configuration serves none of the companies of an instance that uses it."
           }
         },
         "editor": {
@@ -3949,7 +3853,6 @@
       "copyContracts": "Contracts",
       "copyInstances": "Deployments",
       "copyBindings": "Deployment bindings",
-      "bindingsHint": "Bindings connect interface legs to deployments, and their environment-specific details are cleared.",
       "suitesNotCopied": "Not copied: suites, attachments, dates, the last recovery test and the classification review.",
       "loadingInterfaces": "Loading interfaces…",
       "noInterfaces": "No interfaces found for this application.",

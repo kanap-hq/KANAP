@@ -27,7 +27,6 @@ import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 interface InterfaceForMigration {
   fingerprint: string;
-  complete_copy?: boolean;
   id: string;
   name: string | null;
   interface_reference?: string | null;
@@ -219,7 +218,7 @@ export default function CreateVersionDialog({ open, onClose, sourceApp, onSucces
       label: t('components.createVersion.copyBindings'),
       disabled: !copyOptions.copyInstances,
       indent: true,
-      hint: interfaces.some(i => i.complete_copy) ? t('pages.interfaces.completeCopy') : t('components.createVersion.bindingsHint'),
+      hint: t('pages.interfaces.completeCopy'),
     },
   ];
 

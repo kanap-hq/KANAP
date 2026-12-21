@@ -82,29 +82,6 @@ export interface CreateInterfaceMappingGroupInput {
 
 export type UpdateInterfaceMappingGroupInput = Partial<CreateInterfaceMappingGroupInput>;
 
-export interface CreateInterfaceMappingRuleInput {
-  group_id?: string | null;
-  rule_key?: string | null;
-  title: string;
-  order_index?: number;
-  applies_to_leg_id?: string | null;
-  operation_kind?: string | null;
-  lifecycle?: string | null;
-  environment_scope?: string[] | null;
-  source_bindings?: Array<Record<string, unknown>>;
-  target_bindings?: Array<Record<string, unknown>>;
-  condition_text?: string | null;
-  business_rule_text?: string | null;
-  middleware_rule_text?: string | null;
-  remarks?: string | null;
-  example_input?: string | null;
-  example_output?: string | null;
-  implementation_status?: string | null;
-  test_status?: string | null;
-}
-
-export type UpdateInterfaceMappingRuleInput = Partial<CreateInterfaceMappingRuleInput>;
-
 /**
  * Interfaces API endpoints
  */
@@ -155,22 +132,4 @@ export const interfacesApi = {
 
   getMappingRule: (id: string): Promise<InterfaceMappingRule> =>
     api.get<InterfaceMappingRule>(`/interfaces/mapping-rules/${id}`),
-
-  /**
-   * Create a mapping rule
-   */
-  createMappingRule: (mappingSetId: string, data: CreateInterfaceMappingRuleInput): Promise<InterfaceMappingRule> =>
-    api.post<InterfaceMappingRule, CreateInterfaceMappingRuleInput>(`/interfaces/mapping-sets/${mappingSetId}/rules`, data),
-
-  /**
-   * Update a mapping rule
-   */
-  updateMappingRule: (ruleId: string, data: UpdateInterfaceMappingRuleInput): Promise<InterfaceMappingRule> =>
-    api.patch<InterfaceMappingRule, UpdateInterfaceMappingRuleInput>(`/interfaces/mapping-rules/${ruleId}`, data),
-
-  /**
-   * Delete a mapping rule
-   */
-  deleteMappingRule: (ruleId: string): Promise<{ deleted: boolean }> =>
-    api.delete<{ deleted: boolean }>(`/interfaces/mapping-rules/${ruleId}`),
 };

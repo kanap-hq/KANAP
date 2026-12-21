@@ -27,7 +27,7 @@ const deployment = (companies: Array<{ id: string; name: string }>) => ({ enviro
 /** The reads of the window as the server answers them today. */
 async function readToday(url: string) {
   if (url === '/interfaces/int-1') return { data: { source_application_id: 'app-s', target_application_id: 'app-t', source_application_name: 'Caves', target_application_name: 'ERP' } };
-  if (url.endsWith('/duplicate/options')) return { data: { fingerprint: 'whole', companies: COMPANIES, complete: false } };
+  if (url.endsWith('/duplicate/options')) return { data: { fingerprint: 'whole', companies: COMPANIES } };
   throw new Error(`unexpected ${url}`);
 }
 
@@ -71,8 +71,8 @@ describe('InterfaceDuplicateDialog', () => {
   });
 
   it('skips the company details when unavailable and requires a fresh selection after a stale preview', async () => {
-    apiGet.mockResolvedValueOnce({ data: { fingerprint: 'old', companies: [], complete: true } })
-      .mockResolvedValueOnce({ data: { fingerprint: 'new', companies: [], complete: true } });
+    apiGet.mockResolvedValueOnce({ data: { fingerprint: 'old', companies: [] } })
+      .mockResolvedValueOnce({ data: { fingerprint: 'new', companies: [] } });
     apiPost.mockRejectedValueOnce({ response: { status: 409, data: { code: 'INTERFACE_CHANGE_PREVIEW_CHANGED' } } });
     const onDuplicated = renderDialog();
     const button = () => screen.getByRole('button', { name: 'it:pages.interfaces.duplicate' });

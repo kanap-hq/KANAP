@@ -849,7 +849,6 @@
   "INTERFACE_FILE_SHARED_CHANGE": "Diese Zeile ändert eine gemeinsame Konfiguration für alle Schnittstellen, die sie nutzen: {{interfaces}}, {{instances}}, {{environments}}.",
   "INTERFACE_FILE_SHARED_CHANGE_halfInterface": "Diese Zeile ändert eine Halbschnittstelle für alle Schnittstellen, die sie nutzen: {{interfaces}}, {{instances}}, {{environments}}.",
   "INTERFACE_FILE_INCOMPATIBLE": "Diese Schnittstellen lassen sich mit dieser Datei nicht ändern. Exportieren Sie sie erneut und behalten Sie die Dateistruktur bei.",
-  "INTERFACE_FILE_READ_ONLY": "Sie können diese erweiterte Datei prüfen. Das Laden von Änderungen ist derzeit deaktiviert.",
   "INTERFACE_FILE_STRUCTURE": "Die Datei entspricht nicht mehr dem Export. Lassen Sie alle Zeilen, Spalten und Referenzen auf einem Blatt.",
   "INTERFACE_FILE_TOO_HEAVY": "Diese Datei ist größer als {{max_mb}} MB: Teilen Sie sie auf mehrere Dateien auf.",
   "INTERFACE_FILE_TOO_MANY_INTERFACES": "Diese Datei legt {{count}} Schnittstellen an oder ändert sie, erlaubt sind höchstens {{max}}: Teilen Sie sie auf mehrere Dateien auf.",
@@ -903,7 +902,6 @@
     "INTERFACE_PATH_CONTRADICTS_STEP": "Die Bereitstellungen dieser Bindung passen nicht zu denen des vorherigen oder nächsten Abschnitts: Gleichen Sie die Bereitstellungen der Instanz an.",
     "INTERFACE_COMMAND_INVALID": "Ein Wert dieser Zeile ist ungültig: Vergleichen Sie die Zeile mit der exportierten Datei."
   },
-  "INTERFACE_EDITOR_UNAVAILABLE": "Diese Änderung ist nicht verfügbar.",
   "INTERFACE_CHANGE_PREVIEW_CHANGED": "Die Schnittstelle hat sich geändert. Prüfen Sie die Änderungen erneut.",
   "INTERFACE_FLOW_INVALID": "Prüfen Sie den Weg, die Anwendungen und die Eingänge der Zuordnungsregeln.",
   "INTERFACE_MAPPING_INVALID_REFERENCE": "Prüfen Sie die Feldherkunft, das Ziel und den Geltungsbereich.",
