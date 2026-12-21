@@ -3715,7 +3715,7 @@
         "links_other": "{{count}} network links will be removed.",
         "remap": "Fields will follow the new route.",
         "perInstance": "By instance",
-        "feeds": "Inputs feeding this output",
+        "feeds": "Inputs for this interface",
         "confirmed": "No other input feeds this output",
         "spec": "Format and trigger",
         "suggestedJob": "Suggested job name",

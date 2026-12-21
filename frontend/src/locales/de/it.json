@@ -3715,7 +3715,7 @@
         "links_other": "{{count}} Netzwerkverknüpfungen werden entfernt.",
         "remap": "Die Felder folgen dem neuen Weg.",
         "perInstance": "Je nach Instanz",
-        "feeds": "Eingänge für diesen Ausgang",
+        "feeds": "Eingänge dieser Schnittstelle",
         "confirmed": "Kein weiterer Eingang speist diesen Ausgang",
         "spec": "Format und Auslöser",
         "suggestedJob": "Vorgeschlagener Jobname",

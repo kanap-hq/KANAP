@@ -3715,7 +3715,7 @@
         "links_other": "Se eliminarán {{count}} enlaces de red.",
         "remap": "Los campos seguirán la nueva ruta.",
         "perInstance": "Según la instancia",
-        "feeds": "Entradas que alimentan esta salida",
+        "feeds": "Entradas de esta interfaz",
         "confirmed": "Ninguna otra entrada alimenta esta salida",
         "spec": "Formato y activación",
         "suggestedJob": "Nombre de tarea propuesto",

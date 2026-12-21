@@ -3715,7 +3715,7 @@
         "links_other": "{{count}} liens réseau seront retirés.",
         "remap": "Les champs suivront le nouveau trajet.",
         "perInstance": "Selon l’instance",
-        "feeds": "Entrées qui alimentent cette sortie",
+        "feeds": "Entrées de cette interface",
         "confirmed": "Aucune autre entrée n’alimente cette sortie",
         "spec": "Format et déclenchement",
         "suggestedJob": "Nom du job proposé",
