@@ -4,8 +4,7 @@ import { InterfaceMappingsService } from '../interfaces/services/interface-mappi
 import { editMapping } from '../interfaces/interface-mapping-change';
 import { flowEdit, instanceEdit, mappingEdit, messageEdit, settingsEdit } from '../interfaces/interface-editor-command';
 import { IsolatedInterfaceEditor } from '../interfaces/isolated-interface-editor';
-export { IsolatedInterfaceEditor };
-import { ForbiddenException, Injectable, Optional } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { AppInstancesService, type DeploymentEnvironmentCommand } from '../app-instances/app-instances.service';
 import type { AuditSourceOptions } from '../audit/audit.service';
@@ -92,21 +91,20 @@ export class InterfaceChangesService {
     private readonly route: InterfaceRouteChangeService,
     private readonly deployments: AppInstancesService,
     private readonly series: InterfaceSeriesService,
-    @Optional() private readonly editor?: IsolatedInterfaceEditor,
+    private readonly editor: IsolatedInterfaceEditor,
     @Optional() private readonly mappings?: InterfaceMappingsService,
   ) {}
 
   async flow(id: string, actor: InterfaceUsageReader, opts: InterfaceChangeOptions) {
-    return { ...await readFlow(opts.manager, actor, id), complex_edits: !!this.editor };
+    return readFlow(opts.manager, actor, id);
   }
 
   instanceEditor(id: string, actor: InterfaceUsageReader, opts: InterfaceChangeOptions) {
-    return this.instances.editor(id, actor, opts.manager, !!this.editor);
+    return this.instances.editor(id, actor, opts.manager);
   }
 
   private async edit(command: Record<string, unknown>, actor: InterfaceUsageReader, opts: InterfaceChangeOptions, fingerprint?: string) {
     const mg = opts.manager;
-    if (!this.editor) throw new ForbiddenException({ code: 'INTERFACE_EDITOR_UNAVAILABLE' });
     if (command.operation === 'edit_instance') {
       const parsed = instanceEdit.safeParse(command);
       if (!parsed.success || fingerprint === '') throw invalid('command');

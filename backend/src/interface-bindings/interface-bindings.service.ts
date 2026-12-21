@@ -31,7 +31,7 @@ import type { lockInterfaceInstances } from '../interfaces/interface-instance-wr
 import { connectionLinkEntries, readConnectionLinks, writeConnectionLinkEffects } from './connection-link-effects';
 
 import { normalizeBindingLifecycle, type BindingLifecycle } from '../interfaces/usage-lifecycle';
-export { normalizeBindingLifecycle, type BindingLifecycle };
+export { normalizeBindingLifecycle };
 
 function pickLifecycleFallback(candidate: string, allowed: string[]): string {
   const normalized = String(candidate || '').trim().toLowerCase();

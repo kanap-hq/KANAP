@@ -51,6 +51,7 @@ import { ConnectionsCrudService } from '../../connections/services/connections-c
 import { ConnectionsListService } from '../../connections/services/connections-list.service';
 import { InterfaceChangesController } from '../../interface-changes/interface-changes.controller';
 import { InterfaceChangesService } from '../../interface-changes/interface-changes.service';
+import { IsolatedInterfaceEditor } from '../../interfaces/isolated-interface-editor';
 import { InterfaceFileExportService } from '../../interface-files/interface-file-export';
 import { InterfaceFileLoadService } from '../../interface-files/interface-file-load';
 import { InterfaceFilesController } from '../../interface-files/interface-files.controller';
@@ -142,7 +143,7 @@ const none = {} as any;
     {
       provide: InterfaceChangesService,
       useValue: new InterfaceChangesService(new InterfaceInstanceCommandsService(settings), new InterfaceSharingCommandsService(settings),
-        new InterfaceRouteChangeService(settings), deployments, none),
+        new InterfaceRouteChangeService(settings), deployments, none, new IsolatedInterfaceEditor(settings)),
     },
     { provide: AssetsService, useValue: new AssetsService(new AssetsListService(m.getRepository(Asset), settings), none, none, none, none, none) },
     { provide: AppAssetAssignmentsService, useValue: new AppAssetAssignmentsService(m.getRepository(AppAssetAssignment),

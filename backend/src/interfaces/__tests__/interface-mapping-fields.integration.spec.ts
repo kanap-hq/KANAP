@@ -71,7 +71,9 @@ async function orders(runner: QueryRunner) {
   assert.equal(original.instances[0].usages.length, 1);
   assert.equal(original.deliveries.length, 1);
   assert.equal(original.contributions.length, 0);
-  const copy = await crud.duplicate(id, tenantId, actor.userId, { manager, copyBindings: true });
+  const copyOpts = { manager, usageReader: actor, copyBindings: true };
+  const { fingerprint } = await crud.previewCopy(id, copyOpts);
+  const copy = await crud.duplicate(id, tenantId, actor.userId, { ...copyOpts, fingerprint });
   const copied = await read(copy.id);
   assert.equal(copied.mapping.rules.length, 40);
   assert.equal(copied.instances[0].usages.length, 1);
@@ -172,7 +174,6 @@ async function employees(runner: QueryRunner) {
   assert.equal((await readFieldReferences(manager, tenantId, [id])).length, 0);
   const denied = { ...actor, permissions: { applications: 'reader' as const } };
   await assert.rejects(applyMappingChange(manager, denied, change, preview.fingerprint), { status: 403 });
-  await assert.rejects(previewMappingChange(manager, { ...actor, covers: () => false }, change), { status: 403 });
   await runner.query('SAVEPOINT lost_right');
   await manager.query("UPDATE users SET status = 'disabled' WHERE tenant_id = $1 AND id = $2", [tenantId, actor.userId]);
   await assert.rejects(applyMappingChange(manager, actor, change, preview.fingerprint), { status: 403 });

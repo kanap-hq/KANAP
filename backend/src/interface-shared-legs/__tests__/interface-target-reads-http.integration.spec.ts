@@ -36,6 +36,7 @@ import { ConnectionsCrudService } from '../../connections/services/connections-c
 import { ConnectionsListService } from '../../connections/services/connections-list.service';
 import { InterfaceChangesController } from '../../interface-changes/interface-changes.controller';
 import { InterfaceChangesService } from '../../interface-changes/interface-changes.service';
+import { IsolatedInterfaceEditor } from '../../interfaces/isolated-interface-editor';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { InterfaceBindingsController } from '../../interface-bindings/interface-bindings.controller';
 import { InterfaceBindingsService } from '../../interface-bindings/interface-bindings.service';
@@ -96,7 +97,7 @@ const deployments = new AppInstancesService(m.getRepository(AppInstance), m.getR
     {
       provide: InterfaceChangesService,
       useValue: new InterfaceChangesService(new InterfaceInstanceCommandsService(settings), new InterfaceSharingCommandsService(settings),
-        new InterfaceRouteChangeService(settings), deployments, {} as any), // no series command in these reads
+        new InterfaceRouteChangeService(settings), deployments, {} as any, new IsolatedInterfaceEditor(settings)), // no series command in these reads
     },
     { provide: StorageService, useValue: {} },
     { provide: IntegratedDocumentsService, useValue: {} },

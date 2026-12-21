@@ -74,7 +74,11 @@ async function historicalContract() {
     assert.deepEqual(full, await detail('INT-31'));
     assert.deepEqual(full.environment_coverage.environments, legacy.environment_coverage.environments);
     assert.deepEqual([full.interface_instance_count, full.usage_count, full.configuration_count, full.shared_leg_count], [2, 4, 3, 1]);
-    assert.deepEqual((await interfaces.listLegs(id, opts)).items, full.legs);
+    // The detail with a reader carries the local route of each leg; the list of legs leaves it out.
+    const route = ['flow_label', 'source_application_id', 'target_application_id', 'from_relay_id', 'to_relay_id', 'sources_confirmed'];
+    assert.ok(full.legs.every((leg: object) => route.every((field) => field in leg)));
+    const withoutRoute = (leg: object) => Object.fromEntries(Object.entries(leg).filter(([field]) => !route.includes(field)));
+    assert.deepEqual((await interfaces.listLegs(id, opts)).items, full.legs.map(withoutRoute));
     const qa = full.instances[1];
     assert.deepEqual([qa.id, qa.used_environments, qa.cross_environment, qa.outside_interface_instance_environment],
       [w.labQa.id, ['prod', 'qa'], true, true]);

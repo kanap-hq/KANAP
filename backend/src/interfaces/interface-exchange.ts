@@ -11,8 +11,6 @@ import type { InterfaceInstance } from './interface-instance.entity';
 import type { InterfaceMappingGroup } from './interface-mapping-group.entity';
 import type { InterfaceMappingRule } from './interface-mapping-rule.entity';
 import type { InterfaceMappingSet } from './interface-mapping-set.entity';
-import { instanceMessages, type MessageLink } from './interface-messages';
-import { mappingRulesApplying } from './interface-mapping-scope';
 import { treatmentOutput } from './interface-treatment';
 import { anyTrue, continuity, type EffectiveBinding } from './interface-usage-read';
 import { ENVIRONMENTS } from './services/interfaces-base.service';
@@ -24,7 +22,6 @@ export type ExchangeHeader = PathInterface & { tenant_id: string; lifecycle: str
 export type ExchangeRows = {
   interfaces: ExchangeHeader[];
   legs: LocalLeg[];
-  messageLinks?: MessageLink[];
   fields?: FieldReference[];
   proofs?: Proof[];
   declarations?: Declaration[];
@@ -106,7 +103,6 @@ export function assembleInterfaceExchanges(rows: ExchangeRows) {
   const choices = groupBy(rows.choices ?? [], (row) => row.interface_instance_id);
   const parents = groupBy(rows.instances, ofInterface);
   const bindings = groupBy(rows.bindings, ofInterface);
-  const linksByInterface = groupBy(rows.messageLinks ?? [], l => l.interface_id);
   const sets = groupBy(rows.mapping_sets, ofInterface);
   const groups = groupBy(rows.groups, ofInterface);
   const rules = groupBy(rows.rules, ofInterface);
@@ -177,18 +173,13 @@ export function assembleInterfaceExchanges(rows: ExchangeRows) {
         { deliveries, choices: choices.get(parent.id) ?? [], excluded_leg_ids: excluded }, singlePath);
       if (!scope) anomalies.push({ code: 'missing_coverage', id: parent.id });
       const used = new Set(own.flatMap((u) => [u.source_environment, u.target_environment]));
-      const message_ids = [...instanceMessages(linksByInterface.get(intf.id) ?? [], parent.id,
-        deliveries.map(d => d.output_leg_id))];
-      const applicable = mappingRulesApplying(mapping.rules.filter(r => message_ids.includes(r.mapping_set_id)), {
-        interface_id: intf.id, leg_ids: [...byLeg.keys()].filter((id) => legById.has(id)),
-      }, parent.environment);
       const computed = computedLifecycle(own.map((u) => u.status), rows.lifecycle_codes);
       return {
         ...parent, ...titles.get(parent.id), ...facts, ...scope,
         legacy_lifecycle: lifecycle, computed_lifecycle: computed, lifecycle_differs: lifecycle !== computed,
         contributions: scoped.contributions.filter(c => !excluded.includes(c.output_leg_id)
           && !excluded.includes(c.input_leg_id ?? '')), deliveries,
-        usages: own, usages_by_leg: byLeg, message_ids, mapping_rule_ids: applicable.map((rule) => rule.id),
+        usages: own, usages_by_leg: byLeg,
         used_environments: ENVIRONMENTS.filter((env) => used.has(env)),
         cross_environment: anyTrue(own.map((u) => u.cross_environment)),
         outside_interface_instance_environment: anyTrue(own.map((u) => u.outside_interface_instance_environment)),

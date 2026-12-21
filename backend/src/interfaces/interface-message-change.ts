@@ -2,7 +2,6 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { createHash, randomUUID } from 'node:crypto';
 import type { EntityManager } from 'typeorm';
 import { writeAuditLogs } from '../audit/audit.service';
-import { moduleRightRequired } from '../auth/module-right-required';
 import { touchUpdatedAt } from '../common/updated-at-trigger';
 import { stable } from '../interface-bindings/interface-instance-commands.service';
 import { treatmentAccess } from '../interface-bindings/interface-treatment-reuse';
@@ -43,10 +42,6 @@ export async function editMessage(mg: EntityManager, actor: InterfaceImpactAcces
     'SELECT id, leg_type FROM interface_legs WHERE tenant_id=$1 AND interface_id=$2 ORDER BY id', [tenant, id]);
   const bindings = await mg.query<Array<{ id: string; interface_instance_id: string; interface_leg_id: string }>>(
     'SELECT id, interface_instance_id, interface_leg_id FROM interface_bindings WHERE tenant_id=$1 AND interface_id=$2 ORDER BY id', [tenant, id]);
-  if (actor.covers && !actor.covers({ interface_ids: [id], interface_leg_ids: ends.map(l => l.id),
-    interface_instance_ids: [...new Set(bindings.map(b => b.interface_instance_id))], binding_ids: bindings.map(b => b.id),
-    unused_interface_leg_ids: [], shared_config_ids: [], unused_shared_config_ids: [], connection_link_ids: [],
-  })) throw moduleRightRequired('applications', 'member');
   if (route && (!ends.some(l => l.id === output && ['load','direct'].includes(l.leg_type))
     || (instance && !bindings.some(b => b.interface_instance_id === instance && b.interface_leg_id === output)))) throw invalid();
   const previous = output ? messagesFor(links, output, instance) : [];

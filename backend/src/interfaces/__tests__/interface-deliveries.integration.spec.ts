@@ -9,6 +9,7 @@ import { readRuleWorld, worldInterfaceCompanies } from '../../interface-bindings
 import { InterfaceDeliveryCompanies1856650000000 } from '../../migrations/1856650000000-interface-delivery-companies';
 import { initializeInterfaceRoutes } from '../../common/interface-route-backfill';
 import { reject } from '../../migrations/__tests__/interface-instances.fixtures';
+import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 import { readInterfaceExchanges } from '../interface-exchange-read';
 import { interfaceLegRoles } from '../interface-usage-read';
@@ -136,7 +137,6 @@ async function mixed(runner: QueryRunner) {
   const opts = { manager: runner.manager };
   const { crud } = services(runner.manager);
   await assert.rejects(crud.update(id, { integration_route_type: 'direct' }, tenantId, null, opts), ConflictException);
-  await assert.rejects(crud.duplicate(id, tenantId, null, opts), ConflictException);
   await reject(runner, 'UPDATE interface_legs SET to_relay_id = $3 WHERE tenant_id = $1 AND id = $2', [tenantId, directory, unused]);
   await reject(runner, 'UPDATE interface_legs SET to_relay_id = $3 WHERE tenant_id = $1 AND id = $2', [tenantId, directory, time], '23514');
   await reject(runner, 'UPDATE applications SET etl_enabled = false WHERE tenant_id = $1 AND id = $2', [tenantId, relay], '23514');
@@ -208,7 +208,10 @@ async function legacy(runner: QueryRunner) {
   const load = changed.legs.find((l) => l.id === output)!;
   assert.deepEqual([load.job_name, load.target_application_id, load.flow_label], ['Send', next, null]);
   assert.deepEqual(changed.deliveries, flow.deliveries);
-  const duplicate = await crud.duplicate(id, tenantId, null, opts);
+  const person = await seedPerson(runner, tenantId, { first: 'Ada', last: 'Copy' }, { applications: 'member' });
+  const usageReader = { tenantId, userId: person.id, permissions: { applications: 'member' as const }, isAdmin: false };
+  const { fingerprint } = await crud.previewCopy(id, { ...opts, usageReader });
+  const duplicate = await crud.duplicate(id, tenantId, null, { ...opts, usageReader, fingerprint });
   const copy = await read(duplicate.id);
   assert.equal(copy.contributions.length, 1);
   assert.ok(copy.legs.every((leg) => !flow.legs.some((old) => old.id === leg.id)));

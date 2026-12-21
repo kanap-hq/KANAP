@@ -155,24 +155,6 @@ export async function treatmentScope(mg: EntityManager, tenant: string, ids: str
   };
 }
 
-export function canUseTreatments(
-  actor: InterfaceImpactAccess, owners: Treatment[],
-  destination?: { interfaceId: string; instanceId?: string; legs: string[]; bindings?: string[] },
-) {
-  if (!actor.covers) return true;
-  const usages = owners.flatMap(o => o.usages);
-  const unique = (ids: string[]) => [...new Set(ids)].sort();
-  return actor.covers({
-    binding_ids: unique([...usages.map(u => u.id), ...(destination?.bindings ?? [])]),
-    interface_ids: unique([...usages.map(u => u.interface_id), ...(destination ? [destination.interfaceId] : [])]),
-    interface_instance_ids: unique([...usages.map(u => u.interface_instance_id), ...(destination?.instanceId ? [destination.instanceId] : [])]),
-    interface_leg_ids: unique([...usages.map(u => u.interface_leg_id), ...(destination?.legs ?? [])]),
-    shared_config_ids: unique(owners.flatMap(o => o.shared_config_id ?? [])),
-    connection_link_ids: unique(owners.flatMap(o => o.connections?.map(l => l.id) ?? [])),
-    unused_shared_config_ids: [], unused_interface_leg_ids: [],
-  }) === true;
-}
-
 export type ReuseChoice = { shared_config_id?: string; source_binding_id?: string };
 export type ReuseEffect = {
   binding: string;
@@ -194,9 +176,6 @@ export async function planReuse(
     else if (previous) bindings.push(previous.id);
   }
   const owners = await readTreatments(mg, tenant, { bindings, configs }, true);
-  if (!canUseTreatments(actor, owners, { interfaceId: requests[0].leg.interface_id, instanceId, legs: requests.map(r => r.leg.id) })) {
-    throw moduleRightRequired('applications', 'member');
-  }
   requireNetworkAccess(network, owners.some(o => o.connections!.length > 0));
   const privateRows = await mg.query<BindingRow[]>(
     'SELECT * FROM interface_bindings WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND is_private', [tenant, bindings]);

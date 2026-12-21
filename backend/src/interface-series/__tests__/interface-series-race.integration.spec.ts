@@ -8,7 +8,6 @@ import { AuditLog } from '../../audit/audit.entity';
 import { AuditService } from '../../audit/audit.service';
 import { InterfaceInstanceCommandsService } from '../../interface-bindings/interface-instance-commands.service';
 import { InterfaceSharingCommandsService } from '../../interface-bindings/interface-sharing-commands.service';
-import { IsolatedInterfaceEditor } from '../../interfaces/isolated-interface-editor';
 import { services } from '../../interfaces/__tests__/interface-instance.fixtures';
 import { InterfacesService } from '../../interfaces/services/interfaces.service';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
@@ -21,13 +20,12 @@ import { InterfaceSeriesService } from '../interface-series.service';
 // data (a double click, a request sent again after a lost answer): the first one holds the key's
 // lock until it commits, the second waits for it, then answers the first result. One series.
 
-function seriesService(mg: EntityManager, complete: boolean) {
+function seriesService(mg: EntityManager) {
   const settings = new ItOpsSettingsService(mg.getRepository(Tenant), mg.getRepository(Location), new AuditService(mg.getRepository(AuditLog)));
-  const editor = complete ? new IsolatedInterfaceEditor(settings) : undefined;
-  const base = services(mg, editor);
+  const base = services(mg);
   (base.crud as any).integratedDocuments.provisionForInterface = async () => undefined;
   return new InterfaceSeriesService(new InterfacesService({} as any, base.crud, base.management, {} as any),
-    new InterfaceInstanceCommandsService(settings), new InterfaceSharingCommandsService(settings), settings, editor);
+    new InterfaceInstanceCommandsService(settings), new InterfaceSharingCommandsService(settings), settings);
 }
 
 async function testOneKeyTwoConfirmations(complete: boolean) {
@@ -51,9 +49,9 @@ async function testOneKeyTwoConfirmations(complete: boolean) {
         rows: [{ source_application_id: source, target_application_id: other, name: 'ERP → Warehouse' }] } };
     });
     const actor = { tenantId, userId: command.userId, permissions: { applications: 'member' }, isAdmin: false };
-    const shown = await race.seedWith((runner) => seriesService(runner.manager, complete).preview(command.body, actor, { manager: runner.manager }));
+    const shown = await race.seedWith((runner) => seriesService(runner.manager).preview(command.body, actor, { manager: runner.manager }));
     const key = randomUUID();
-    const confirm = (mg: EntityManager) => seriesService(mg, complete).apply(command.body, actor, { manager: mg, fingerprint: shown.fingerprint, idempotencyKey: key });
+    const confirm = (mg: EntityManager) => seriesService(mg).apply(command.body, actor, { manager: mg, fingerprint: shown.fingerprint, idempotencyKey: key });
 
     const [first, second] = [await race.open('first'), await race.open('second')];
     const gate = race.gate(first, { label: 'after the key lock', when: 'after', match: (text) => text.includes('pg_advisory_xact_lock') });

@@ -153,7 +153,7 @@ export async function copyUsages(
     if (binding.shared_config_id) binding.shared_leg_id = byConfig.get(binding.shared_config_id)!.shared_leg_id;
   }
   if (configs.size) await treatments.insert([...configs.values()]);
-  const written = await insertCopiedFlows(mg, tenant, instances, true);
+  const written = await insertCopiedFlows(mg, tenant, instances);
   if (written.size !== instances.length) throw copyChanged();
   // A set name is unique within its interface. Both sides are locked and the
   // target sets were cloned unchanged before copying the instances.

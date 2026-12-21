@@ -2,7 +2,7 @@ import { readInstanceEditor } from '../interfaces/interface-instance-editor';
 import type { InterfaceImpactAccess } from '../interfaces/interface-usage-impact';
 import { writeSharingPlan } from './interface-sharing-write';
 import {
-  canUseTreatments, incompatibleTreatment, ownerValues, planReuse, readTreatments, requireNetworkAccess,
+  incompatibleTreatment, ownerValues, planReuse, readTreatments, requireNetworkAccess,
   treatmentAccess, treatmentChanged, treatmentScope, type ReuseChoice, type ReuseEffect,
 } from './interface-treatment-reuse';
 import { duplicateAfter, duplicatePath, readDuplicateState } from './interface-duplicates';
@@ -504,8 +504,8 @@ type Run = { tenantId: string; command: InterfaceInstanceCommand; plan: Plan; pr
 export class InterfaceInstanceCommandsService {
   constructor(private readonly itOpsSettings: ItOpsSettingsService) {}
 
-  editor(id: string, actor: InterfaceImpactAccess, mg: EntityManager, complex: boolean) {
-    return readInstanceEditor(mg, actor, id, this.itOpsSettings, complex);
+  editor(id: string, actor: InterfaceImpactAccess, mg: EntityManager) {
+    return readInstanceEditor(mg, actor, id, this.itOpsSettings);
   }
 
   /** The effect of `command` on the state under its locks, without any write. */
@@ -716,16 +716,6 @@ export class InterfaceInstanceCommandsService {
     ) : [];
     const removedOwners = deleting ? await readTreatments(mg, tenantId, { bindings: removedIds, configs: configIds }, true) : [];
     requireNetworkAccess(network, links.length > 0);
-    if (treatments) {
-      if (!canUseTreatments(actor, reuse?.owners ?? removedOwners, {
-        interfaceId, instanceId: plan.instance?.id, legs: [
-          ...plan.after.map(row => row.interface_leg_id), ...(plan.occurrences?.scope.map(x => x.leg_id) ?? []),
-          ...(plan.removesInstance ? plan.occurrences?.before.excluded_leg_ids ?? [] : [])],
-        bindings: plan.before.map(row => row.key),
-      })) {
-        throw moduleRightRequired('applications', 'member');
-      }
-    }
     const scope = treatments ? await treatmentScope(mg, tenantId, interfaceIds) : undefined;
     const fingerprint = interfaceChangeFingerprint({
       tenant_id: tenantId, user_id: actor.userId, operation: stable({

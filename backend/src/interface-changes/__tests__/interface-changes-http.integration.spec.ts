@@ -49,6 +49,7 @@ import { User } from '../../users/user.entity';
 import { UsersService } from '../../users/users.service';
 import { InterfaceChangesController } from '../interface-changes.controller';
 import { InterfaceChangesService } from '../interface-changes.service';
+import { IsolatedInterfaceEditor } from '../../interfaces/isolated-interface-editor';
 import { InterfaceSeriesService } from '../../interface-series/interface-series.service';
 
 // The interface change routes over HTTP, beside the interfaces and bindings controllers (same
@@ -84,7 +85,8 @@ const deployments = new AppInstancesService(dataSource.getRepository(AppInstance
     {
       provide: InterfaceChangesService,
       useValue: new InterfaceChangesService(instanceCommands, sharingCommands, new InterfaceRouteChangeService(settings), deployments,
-        new InterfaceSeriesService(new InterfacesService({} as any, fixtures.crud, fixtures.management, {} as any), instanceCommands, sharingCommands, settings)),
+        new InterfaceSeriesService(new InterfacesService({} as any, fixtures.crud, fixtures.management, {} as any), instanceCommands, sharingCommands, settings),
+        new IsolatedInterfaceEditor(settings)),
     },
     { provide: StorageService, useValue: {} },
     { provide: IntegratedDocumentsService, useValue: {} },
@@ -210,24 +212,16 @@ function newRoutes(): Array<{ method: string; path: string; body?: unknown; serv
 async function publicReads() {
   const flow = await call('GET', `/interfaces/${w.intf}/flow`, w.reader);
   expectAnswer(flow, 200, null, 'read flow');
-  assert.equal(flow.body.complex_edits, false);
   assert.ok(flow.body.deliveries.length);
   for (const [person, status] of [[w.restricted, 403], [w.stranger, 404]] as const) {
     expectAnswer(await call('GET', `/interfaces/${w.intf}/flow`, person), status, null, 'restricted flow');
   }
   const editor = await call('GET', `/interfaces/${w.intf}/instance-editor`, w.reader);
   expectAnswer(editor, 200, null, 'instance diagram');
-  assert.equal(editor.body.complex_edits, false);
   assert.ok(editor.body.instances.some((p: any) => p.id === w.prodFlow && p.branches.length));
   assert.ok(editor.body.treatments.every((t: any) => t.connections === null));
   for (const [person, status] of [[w.restricted, 403], [w.stranger, 404]] as const) {
     expectAnswer(await call('GET', `/interfaces/${w.intf}/instance-editor`, person), status, null, 'restricted diagram');
-  }
-  for (const operation of ['edit_flow', 'edit_mapping', 'edit_instance']) {
-    for (const action of ['preview', 'apply']) {
-      expectAnswer(await call('POST', '/interfaces/changes/' + action, w.member,
-        { command: { operation, interface_id: w.intf, complex_edits: true } }), 403, 'INTERFACE_EDITOR_UNAVAILABLE', 'closed editor');
-    }
   }
   const detail = await call('GET', `/interfaces/${w.intf}`, w.member);
   expectAnswer(detail, 200, null, 'GET /interfaces/:id');

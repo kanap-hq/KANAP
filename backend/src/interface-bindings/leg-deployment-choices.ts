@@ -1,5 +1,5 @@
 import type { InterfaceImpactAccess } from '../interfaces/interface-usage-impact';
-import { canUseTreatments, readTreatments, treatmentAccess } from './interface-treatment-reuse';
+import { readTreatments, treatmentAccess } from './interface-treatment-reuse';
 import { checkInterfacePath } from './interface-path-rule';
 import { definitionCellBlockers } from './interface-sharing-rule';
 import { planOccurrences } from './interface-occurrence-plan';
@@ -196,6 +196,5 @@ export async function readTreatmentChoices(
     || definitionCellBlockers(after.intf, [leg], [cell]).length
     || bindingBreaks(world, { ...leg, ...input, id: 'new', environment: instance.environment, interface_instance_id: id }).length) return [];
   const owners = await readTreatments(mg, tenantId, { source: source.id, target: target.id, role: leg.leg_type }, network);
-  return owners.filter(owner => owner.produced_format === leg.data_format && !owner.usages.some(u => u.interface_instance_id === id)
-    && canUseTreatments(actor, [owner], { interfaceId: intf.id, instanceId: input.interface_instance_id, legs: [leg.id] }));
+  return owners.filter(owner => owner.produced_format === leg.data_format && !owner.usages.some(u => u.interface_instance_id === id));
 }

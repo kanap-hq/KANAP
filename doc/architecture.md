@@ -571,13 +571,12 @@ source can clear the source summary while leaving the target and route
 intact. The compatibility trigger follows changes between two complete
 headers only. Losing a summary must preserve each historical endpoint.
 
-The API composes the interface editor in both deployment modes:
-`AppModule` imports `InterfaceEditorModule`. Its server-only provider
-enables the editors, complete copies, versions, series and file updates
-together. An API started before the migration step has finished receives
-no traffic until `/health/ready` answers. Clients read capabilities from
-the API. A caller cannot grant them with a request flag. Legacy routes
-retain their shape checks.
+The API always composes the interface editor, in both deployment modes:
+`AppModule` imports the global `InterfaceEditorModule`, which provides
+`IsolatedInterfaceEditor`. The editors, copies, versions, series and file
+updates always run the complete path. An API started before the migration
+step has finished receives no traffic until `/health/ready` answers.
+Legacy routes retain their shape checks.
 
 Before changing writers, stop incompatible writers, back up the database
 and object storage, then restore into an empty isolated environment.
@@ -666,13 +665,11 @@ Mapping fields, rule scope, processing location and upstream choices require
 a local replacement. The transaction rolls back on a missing reference.
 The stored compatibility columns do not determine the ends of a mixed route.
 
-The ordinary services accept simple routes. The editor composition
-provides `IsolatedInterfaceEditor`. Its complete copies retain empty
-instances, exclusions, usage status, technical ownership and links to the
-same connections. A series in this composition can replace one business end
-by `model_leg_id` and side, with a deployment map per new application.
-The server tests the resulting paths before releasing the savepoint.
-This capability applies to all participating services in the same process.
+Copies retain empty instances, exclusions, usage status, technical
+ownership and links to the same connections. A series can replace one
+business end by `model_leg_id` and side, with a deployment map per new
+application. The server tests the resulting paths before releasing the
+savepoint.
 
 ### Company coverage and duplicate interface instances
 
@@ -777,9 +774,8 @@ any stage rolls back both.
 The audited `/interface-files/export` route serves the filtered business
 selection. Its [versioned table](api-reference.md) records declared routes
 and instance choices. Import compares the extended table against the
-same projection under the interface and sharing locks. Only the editor
-composition with `IsolatedInterfaceEditor` can apply extended changes.
-There is no request option to grant that capability.
+same projection under the interface and sharing locks, then applies the
+extended changes through the instance commands.
 
 For a full move, run `scripts/tenant-export.sh` with `--include-audit` to
 carry history, copy the objects listed in `storage-keys.csv` separately

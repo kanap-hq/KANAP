@@ -3,9 +3,8 @@ import { ItOpsSettingsModule } from '../it-ops-settings/it-ops-settings.module';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { IsolatedInterfaceEditor } from './isolated-interface-editor';
 
-/** The editor of the three interface tabs, for commands, copies, versions, series and files.
- * The application always composes it. No request parameter, tenant preference or client header
- * grants it. A service built without it (a spec) keeps the simple-route writer. */
+/** The editor of the three interface tabs (`InterfaceChangesService`). The application always
+ * composes it, in both deployment modes. */
 @Global()
 @Module({
   imports: [ItOpsSettingsModule],

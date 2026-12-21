@@ -12,6 +12,8 @@ import { dropUnboundMessageLists, messageCatalog, messagesFor } from '../interfa
 import { readDeliveryRoutes, scopedProofs } from '../interface-deliveries';
 import { readInstanceEditor } from '../interface-instance-editor';
 import { readFlow } from '../interface-flow-editor';
+import { readInterfaceUsageImpact } from '../interface-usage-impact';
+import { InterfaceInstanceCommandsService, type InterfaceInstanceChangePreview } from '../../interface-bindings/interface-instance-commands.service';
 import { editorFixture } from './interface-editor.fixtures';
 import { services } from './interface-instance.fixtures';
 
@@ -20,7 +22,7 @@ async function exercise(runner: QueryRunner) {
   const { actor, interface_id, mapping_set_id, accounts, badge, direct, course } = await editorFixture(runner);
   const { settings, mappings } = services(manager);
   const read = () => readFlow(manager, actor, interface_id);
-  const diagram = () => readInstanceEditor(manager, actor, interface_id, settings, true);
+  const diagram = () => readInstanceEditor(manager, actor, interface_id, settings);
   const first = await diagram();
   const instance = first.instances[0].id;
   const route = { output_leg_id: badge, interface_instance_id: null };
@@ -33,7 +35,6 @@ async function exercise(runner: QueryRunner) {
   const preview = await run(create);
   assert.deepEqual(await read(), before);
   await assert.rejects(run(create, preview.fingerprint, { ...actor, permissions: { applications: 'reader' } }), { status: 403 });
-  await assert.rejects(run(create, preview.fingerprint, { ...actor, covers: () => false }), { status: 403 });
   await assert.rejects(run({ ...create, route: { ...route, output_leg_id: accounts } }), { status: 400 });
   await assert.rejects(run({ ...create, route: { ...route, interface_instance_id: randomUUID() } }), { status: 400 });
   await assert.rejects(run({ action: 'link', route, message_id: randomUUID() }), { status: 400 });
@@ -119,6 +120,42 @@ async function exercise(runner: QueryRunner) {
   assert.ok(!left.some(l => l.interface_instance_id === instance && l.output_leg_id === badge));
   assert.deepEqual(left.filter(l => l.output_leg_id === course), [{ interface_id, output_leg_id: course, interface_instance_id: null, mapping_set_id }]);
 }
+/** An instance uses no message of an output it excludes: a move of the instance leaves that message's rules out. */
+async function excludedOutput(runner: QueryRunner) {
+  const { manager } = runner;
+  const { actor, interface_id, card, direct } = await editorFixture(runner);
+  const { tenantId } = actor;
+  const { settings, mappings } = services(manager);
+  const [{ id: instance }] = await manager.query('SELECT id FROM interface_instances WHERE tenant_id=$1 AND interface_id=$2', [tenantId, interface_id]);
+  const run = (change: MessageEdit['change'], hash?: string) =>
+    editMessage(manager, actor, mappings, messageEdit.parse({ operation: 'edit_message', interface_id, change }), hash);
+  const create = { action: 'create' as const, name: 'Absences', route: { output_leg_id: direct, interface_instance_id: null } };
+  const created = await run(create, (await run(create)).fingerprint!);
+  assert.ok('message_id' in created && created.message_id);
+  const message = created.message_id;
+  const draft = { operation: 'edit_mapping' as const, interface_id, mapping_set_id: message, rule_id: null,
+    revision: (await mappings.getSet(message, { manager })).revision_number,
+    value: { title: 'Day', group_id: null, operation_kind: 'direct', order_index: 1, lifecycle: 'active' as const,
+      environment_scope: ['prod'], applies_to_leg_id: null, rule_key: null, source_bindings: [{ path: 'input.day' }],
+      target_bindings: [{ path: 'output.day' }], condition_text: null, business_rule_text: null, middleware_rule_text: null,
+      remarks: null, example_input: null, example_output: null, implementation_status: null, test_status: null } };
+  await editMapping(manager, actor, draft, (await editMapping(manager, actor, draft)).fingerprint);
+  const [{ id: absence }] = await manager.query('SELECT id FROM interface_mapping_rules WHERE tenant_id=$1 AND mapping_set_id=$2', [tenantId, message]);
+  await manager.query("UPDATE interface_mapping_rules SET environment_scope=ARRAY['prod'] WHERE tenant_id=$1 AND id=$2", [tenantId, card]);
+  // The instance stops running the direct output: its only message there is the flow's.
+  await manager.query('DELETE FROM interface_bindings WHERE tenant_id=$1 AND interface_instance_id=$2 AND interface_leg_id=$3', [tenantId, instance, direct]);
+  await manager.query(`INSERT INTO interface_instance_exclusions(tenant_id, interface_id, interface_instance_id, interface_leg_id)
+    VALUES ($1,$2,$3,$4)`, [tenantId, interface_id, instance, direct]);
+  const impact = await readInterfaceUsageImpact(manager, tenantId, { kind: 'mapping_rule', id: absence }, actor);
+  assert.deepEqual(impact.interface_instance_ids, [], 'the impact leaves the instance out');
+  const commands = new InterfaceInstanceCommandsService(settings);
+  const move = { operation: 'reclassify_instance', interface_instance_id: instance, environment: 'dev' };
+  const preview = await commands.preview(move, actor, { manager, treatments: true }) as InterfaceInstanceChangePreview;
+  assert.deepEqual(preview.mapping_rules?.inapplicable.map(r => r.id), [card], 'a move carries the messages of the outputs it runs only');
+  assert.deepEqual(preview.mapping_rules?.applicable, []);
+}
+
 void runSpecs('Interface messages', [
   ['links outlive rules, local lists can be empty, routes and rights are checked', () => inRolledBackTransaction(exercise)],
+  ['an excluded output brings no message to the instance', () => inRolledBackTransaction(excludedOutput)],
 ]);

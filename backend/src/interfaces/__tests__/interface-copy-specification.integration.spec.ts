@@ -37,6 +37,7 @@ import { PermissionsService } from '../../permissions/permissions.service';
 import { RolePermission } from '../../permissions/role-permission.entity';
 import { UserPageRole } from '../../permissions/user-page-role.entity';
 import { User } from '../../users/user.entity';
+import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 
 // Duplicating an interface, and migrating it onto a new application version, gives the copy its
 // own `INT-n` reference and its own specification document with the source's text. A missing
@@ -175,8 +176,12 @@ async function testDuplicateAndMigrateKeepTheSpecification() {
       integratedDocuments: integrated,
     });
 
-    const ordersCopy = await crud.duplicate(orders.id, tenantId, null, { manager });
-    const billingCopy = await crud.duplicate(billing.id, tenantId, null, { manager });
+    const person = await seedPerson(runner, tenantId, { first: 'Ada', last: 'Copy' }, { applications: 'member' });
+    const usageReader = { tenantId, userId: person.id, permissions: { applications: 'member' as const }, isAdmin: false };
+    const duplicate = async (id: string) => crud.duplicate(id, tenantId, person.id,
+      { manager, usageReader, fingerprint: (await crud.previewCopy(id, { manager, usageReader })).fingerprint });
+    const ordersCopy = await duplicate(orders.id);
+    const billingCopy = await duplicate(billing.id);
 
     assert.match(ordersCopy.interface_reference, /^INT-\d+$/);
     assert.notEqual(ordersCopy.interface_reference, orders.interface_reference, 'the duplicate gets its own reference');
@@ -211,11 +216,13 @@ async function testDuplicateAndMigrateKeepTheSpecification() {
       settings,
       integrated,
     );
+    const shown = await lifecycle.getInterfacesForMigration(sourceApp, { manager, usageReader });
+    const interfaceVersions = Object.fromEntries(shown.map((row) => [row.id, row.fingerprint]));
     const version = await lifecycle.createVersion(
       sourceApp,
-      { name: 'CRM 2', interfaceIds: [orders.id, billing.id] } as any,
-      null,
-      { manager },
+      { name: 'CRM 2', interfaceIds: [orders.id, billing.id], interfaceVersions } as any,
+      person.id,
+      { manager, usageReader },
     );
     const migrated = await runner.query(
       `SELECT id::text AS id, name, interface_reference, interface_id

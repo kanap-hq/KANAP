@@ -23,8 +23,6 @@ export type InterfaceUsageImpact = {
 
 export type InterfaceImpactAccess = Pick<TenantRequest, 'tenantId' | 'userId' | 'permissions' | 'isAdmin'> & {
   requiredLevel?: 'reader' | 'member' | 'admin';
-  /** Additional server-side scope, checked on the whole result before disclosing any of it. */
-  covers?: (impact: InterfaceUsageImpact) => boolean;
 };
 
 // Direct references only. In particular, keep an empty local leg or an unused configuration
@@ -165,6 +163,5 @@ export async function readInterfaceUsageImpact(
        FROM refs`,
     [tenantId, subject.id],
   );
-  if (access.covers && access.covers(impact) !== true) throw moduleRightRequired('applications', level);
   return impact;
 }

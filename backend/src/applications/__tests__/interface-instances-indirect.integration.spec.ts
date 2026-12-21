@@ -5,6 +5,7 @@ import type { QueryRunner } from 'typeorm';
 import { AppInstancesService } from '../../app-instances/app-instances.service';
 import { AuditLog } from '../../audit/audit.entity';
 import { AuditService } from '../../audit/audit.service';
+import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { assertCreatorAloneSinceCreation } from '../../common/creation/creation-changes';
 import { seedRoute, services } from '../../interfaces/__tests__/interface-instance.fixtures';
 import { InterfaceEntity } from '../../interfaces/interface.entity';
@@ -160,6 +161,9 @@ async function undeclaredMiddleware() {
 async function applicationVersion() {
   await inRolledBackTransaction(async (runner) => {
     const { route, opts, query, applications, audit, settings, add, apps, groups } = await seed(runner);
+    const permissions = { applications: 'member', infrastructure: 'reader' } as const;
+    const person = await seedPerson(runner, opts.tenantId, { first: 'Ada', last: 'Version' }, permissions);
+    const actor = { tenantId: opts.tenantId, userId: person.id, permissions, isAdmin: false };
     await add(route.extract);
     await add(route.load);
     await add(route.qaLoad);
@@ -169,18 +173,22 @@ async function applicationVersion() {
       mg.getRepository(InterfaceMappingSet), mg.getRepository(InterfaceMappingGroup), mg.getRepository(InterfaceMappingRule), audit);
     const lifecycle = new ApplicationsLifecycleService(applications, audit, mappings, settings);
     const copy = async (name: string, copyBindings: boolean) => {
-      const version = await lifecycle.createVersion(apps.hub, { name, copyInstances: true, copyBindings, interfaceIds: [route.id] }, null, opts);
+      const editing = { ...opts, usageReader: actor };
+      const shown = await lifecycle.getInterfacesForMigration(apps.hub, editing);
+      const interfaceVersions = Object.fromEntries(shown.map((row) => [row.id, row.fingerprint]));
+      const version = await lifecycle.createVersion(apps.hub,
+        { name, copyInstances: true, copyBindings, interfaceIds: [route.id], interfaceVersions }, person.id, editing);
       const [{ interface_id }] = await query('SELECT interface_id FROM interface_middleware_applications WHERE tenant_id = $1 AND application_id = $2', version.id);
       return interface_id;
     };
     const copied = await copy('Hub 2', true);
     const [prod, qa] = await groups(copied);
-    assert.deepEqual([prod, qa], [
-      { id: prod.id, environment: 'prod', lifecycle: 'proposed', n: 2 },
-      { id: qa.id, environment: 'qa', lifecycle: 'proposed', n: 1 },
-    ]);
-    assert.deepEqual(await query('SELECT DISTINCT status, env_notes FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2', copied),
-      [{ status: 'proposed', env_notes: null }]);
+    // Each instance keeps its status and its bindings keep their environment details.
+    assert.deepEqual([prod, qa], original.map((group: any, i: number) => ({ ...group, id: [prod, qa][i].id })));
+    assert.deepEqual([prod.n, qa.n], [2, 1]);
+    const details = (id: string) => query('SELECT DISTINCT status, env_notes FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2', id);
+    assert.deepEqual(await details(copied), await details(route.id));
+    assert.deepEqual((await details(copied)).map((row: any) => row.env_notes), ['Source notes']);
     assert.deepEqual(await groups(await copy('Hub 3', false)), []);
     assert.deepEqual(await groups(), original);
   });

@@ -122,10 +122,6 @@ async function testAccess() {
     const all = await read(member);
     assert.deepEqual(all.interface_ids, [w.first.id, w.second.id].sort());
     assert.deepEqual(all.unused_shared_config_ids, []);
-    await assert.rejects(read({ ...member, covers: (scope) => scope.binding_ids.every((id) => id === w.left.extract) }),
-      (error: unknown) => error instanceof ForbiddenException
-        && !JSON.stringify(error.getResponse()).includes(w.right.extract)
-        && !JSON.stringify(error.getResponse()).includes(w.second.id));
   });
 }
 

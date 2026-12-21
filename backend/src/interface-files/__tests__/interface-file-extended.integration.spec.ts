@@ -11,7 +11,6 @@ import { InterfaceInstanceCommandsService } from '../../interface-bindings/inter
 import { InterfaceSharingCommandsService } from '../../interface-bindings/interface-sharing-commands.service';
 import { copyModel } from '../../interfaces/__tests__/interface-copy.fixtures';
 import { seedRoute, services } from '../../interfaces/__tests__/interface-instance.fixtures';
-import { IsolatedInterfaceEditor } from '../../interfaces/isolated-interface-editor';
 import { InterfacesService } from '../../interfaces/services/interfaces.service';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 import { InterfaceFileExportService } from '../interface-file-export';
@@ -27,9 +26,8 @@ async function roundTrip(runner: QueryRunner) {
   const { settings, bindings, list, crud, management } = services(mg);
   const interfaces = new InterfacesService(list, crud, management, {} as any);
   const exporter = new InterfaceFileExportService(interfaces);
-  const service = (editor?: IsolatedInterfaceEditor) => new InterfaceFileLoadService(interfaces,
-    new InterfaceInstanceCommandsService(settings), new InterfaceSharingCommandsService(settings), bindings, settings, editor);
-  const isolated = service(new IsolatedInterfaceEditor(settings));
+  const isolated = new InterfaceFileLoadService(interfaces,
+    new InterfaceInstanceCommandsService(settings), new InterfaceSharingCommandsService(settings), bindings, settings);
   const read = (content: Buffer | string, fingerprint?: string, loader = isolated, version = 'auto') =>
     loader.importFile(mg, actor, { buffer: Buffer.from(content) } as Express.Multer.File, 'en',
       { dryRun: !fingerprint, fingerprint, version });
@@ -39,7 +37,7 @@ async function roundTrip(runner: QueryRunner) {
       (SELECT count(*) FROM audit_log WHERE tenant_id=$1) events`, [tenantId]))[0];
   const initial = await state();
   await assert.rejects(exporter.exportInterfaceFile(mg, actor, {}, 'en', 'csv'), { status: 409 });
-  await assert.rejects(read('row_type,ref,name\ninterface,INT-49,Replaced\n', undefined, service()), { status: 409 });
+  await assert.rejects(read('row_type,ref,name\ninterface,INT-49,Replaced\n', undefined, isolated), { status: 409 });
   const headers = EXTENDED_HEADERS;
   const data = async (format: 'csv' | 'xlsx', filters = {}) => {
     const { content, rows } = await exporter.exportInterfaceFile(mg, actor, { file_version: 'auto', ...filters }, 'en', format);
@@ -80,15 +78,14 @@ async function roundTrip(runner: QueryRunner) {
     { name: 'Interfaces', headers, rows: csv.map(c => headers.map(k => c[k])) }, { name: 'Missing rows', headers, rows: [] },
   ] });
   await assert.rejects(read(workbook, 'invalid'), { status: 400 });
-  await assert.rejects(read(encode(csv), undefined, service(), '1'), { status: 409 });
-  assert.equal((await read(encode([...csv].reverse()), undefined, service())).unchanged, csv.length);
+  await assert.rejects(read(encode(csv), undefined, isolated, '1'), { status: 409 });
+  assert.equal((await read(encode([...csv].reverse()), undefined, isolated)).unchanged, csv.length);
   // A stale calculated cell is not an instruction to rewrite any usage.
   assert.equal((await read(change('instance', { lifecycle: 'retired' }))).unchanged, csv.length);
   const sourceOnly = await read(change('source', { upstream_usage: shared }));
   assert.deepEqual([sourceOnly.updated, sourceOnly.errors], [1, []]);
   const changed = encode(csv.map(c => c.ref === shared ? { ...c, status: 'retired' }
     : c.row_type === 'source' ? { ...c, upstream_usage: shared } : c));
-  await assert.rejects(read(changed, undefined, service()), { status: 409 });
   const preview = await read(changed);
   assert.deepEqual([preview.updated, preview.errors], [2, []]);
   await assert.rejects(read(changed, 'stale'), { status: 409 });
@@ -137,6 +134,6 @@ async function roundTrip(runner: QueryRunner) {
   const plain = await exporter.exportInterfaceFile(mg, actor, { q: record.interface_reference, file_version: 'auto' }, 'en', 'csv');
   assert.ok(!plain.content.toString().includes('file_version'));
   assert.equal(plain.rows, 3);
-  assert.equal((await read(plain.content, undefined, service(), '1')).unchanged, 3);
+  assert.equal((await read(plain.content, undefined, isolated, '1')).unchanged, 3);
 }
 void runSpecs('Extended interface file', [['CSV and Excel preserve the selected graph', () => inRolledBackTransaction(roundTrip)]]);

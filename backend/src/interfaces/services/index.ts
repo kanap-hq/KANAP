@@ -1,15 +1,3 @@
-// Base utilities (internal)
-export {
-  InterfacesBaseService,
-  ServiceOpts,
-  ROUTE_TYPES,
-  ENVIRONMENTS,
-  EnvironmentValue,
-  Lifecycle,
-  Criticality,
-  RouteType,
-} from './interfaces-base.service';
-
 // Specialized sub-services
 export { InterfacesListService } from './interfaces-list.service';
 export { InterfacesCrudService } from './interfaces-crud.service';

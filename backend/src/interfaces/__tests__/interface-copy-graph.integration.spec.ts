@@ -12,7 +12,6 @@ import { readExclusions } from '../../interface-bindings/interface-instance-scop
 import { readDeliveryRoutes } from '../interface-deliveries';
 import { readEffectiveBindings, readEffectiveLegs } from '../interface-usage-read';
 import { readFieldReferences } from '../interface-mapping-fields';
-import { IsolatedInterfaceEditor } from '../isolated-interface-editor';
 import { InterfacesService } from '../services/interfaces.service';
 import { services } from './interface-instance.fixtures';
 import { copyModel } from './interface-copy.fixtures';
@@ -25,11 +24,9 @@ async function copies(runner: QueryRunner) {
   const person = await seedPerson(runner,tenantId,{ first: 'Ada', last: 'Example' },permissions);
   const actor = { tenantId, userId: person.id, permissions, isAdmin: false };
   const opts = { manager, usageReader: actor, copyBindings: true };
-  const plain = services(manager);
-  const editor = new IsolatedInterfaceEditor(plain.settings);
-  const { crud, settings } = services(manager, editor);
-  const { lifecycle, sharing, instances } = versionServices(manager, editor);
-  const series = new InterfaceSeriesService(new InterfacesService(plain.list,crud,plain.management,{} as any), instances,sharing,settings,editor);
+  const { crud, settings, list, management } = services(manager);
+  const { lifecycle, sharing, instances } = versionServices(manager);
+  const series = new InterfaceSeriesService(new InterfacesService(list,crud,management,{} as any), instances,sharing,settings);
   const count = async () => (await runner.query(`SELECT
     (SELECT count(*) FROM applications WHERE tenant_id=$1) AS apps,
     (SELECT count(*) FROM interfaces WHERE tenant_id=$1) AS copies,
@@ -80,7 +77,7 @@ async function copies(runner: QueryRunner) {
     assert.ok(refs.every(r => local.has(r.leg_id) && r.rule_id !== rule));
   };
   const before = await count();
-  await assert.rejects(plain.crud.duplicate(id,tenantId,person.id,opts),{status:409});
+  await assert.rejects(crud.duplicate(id,tenantId,person.id,opts),{status:409});
   const restricted = { ...actor, permissions: { applications: 'member' } };
   await assert.rejects(crud.previewCopy(id,{...opts,usageReader:restricted}),{status:403});
   const preview = await crud.previewCopy(id,opts);
@@ -96,7 +93,6 @@ async function copies(runner: QueryRunner) {
   const versionInput = { name:'Training 2', copyInstances:true,copyBindings:true, interfaceIds:[id],interfaceVersions:{[id]:selected.fingerprint} };
   await assert.rejects(lifecycle.createVersion(other,{ ...versionInput, interfaceVersions:{} },person.id,opts),{status:409});
   await assert.rejects(lifecycle.createVersion(other, versionInput,person.id,{...opts,usageReader:restricted}),{status:403});
-  await assert.rejects(versionServices(manager).lifecycle.createVersion(other,versionInput,person.id,opts),{status:409});
   assert.deepEqual(await count(),beforeVersion);
   assert.equal(selected.app_role,'target');
   const app = await lifecycle.createVersion(other,versionInput,person.id,opts);
@@ -106,8 +102,6 @@ async function copies(runner: QueryRunner) {
   const command = { operation:'create_interface_series', interface_id:id, model_leg_id:direct, side:'targets',
     rows:[{name:'Learning',application_id:next,deployments:[{from:c,to:d}]}] };
   const held = await count();
-  const ordinary = new InterfaceSeriesService(new InterfacesService(plain.list,plain.crud,plain.management,{} as any),instances,sharing,settings);
-  await assert.rejects(ordinary.preview(command,actor,opts),{status:400});
   await assert.rejects(series.preview({ ...command, model_leg_id: randomUUID() },actor,opts),{status:400});
   await assert.rejects(series.preview({ ...command, rows: [{...command.rows[0],deployments:[{from:c,to:c}]}] },actor,opts),{status:400});
   const shown = await series.preview(command,actor,opts);

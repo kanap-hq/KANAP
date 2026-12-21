@@ -11,6 +11,8 @@ import { InterfaceLeg } from '../interface-leg.entity';
 import { InterfaceMiddlewareApplication } from '../interface-middleware-application.entity';
 import { InterfacesCrudService } from '../services/interfaces-crud.service';
 import { interfaceInstanceOf } from './interface-seed-helpers';
+import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
+import type { InterfaceUsageReader } from '../services/interfaces-base.service';
 
 /**
  * Duplicating an interface for a company (`interface-copy-for-company.ts`). Ledger (Armor A, Bretagne
@@ -19,7 +21,7 @@ import { interfaceInstanceOf } from './interface-seed-helpers';
  * Vault A) and in QA.
  */
 
-type Ctx = World & { crud: InterfacesCrudService; intf: string; vaultA: string; vaultQa: string };
+type Ctx = World & { crud: InterfacesCrudService; intf: string; vaultA: string; vaultQa: string; reader: InterfaceUsageReader };
 
 async function inWorld(fn: (ctx: Ctx) => Promise<void>) {
   await inRolledBackTransaction(async (runner) => {
@@ -48,11 +50,14 @@ async function inWorld(fn: (ctx: Ctx) => Promise<void>) {
       m.getRepository(InterfaceBinding), { lockSettingsForWrite: async () => {} } as any, new AuditService(m.getRepository(AuditLog)),
       { copyInterfaceSpecification: async () => undefined } as any, { cloneInterfaceMappings: async () => undefined } as any, {} as any,
     );
-    await fn({ ...w, crud, intf: intf.id, vaultA: vaultA.id, vaultQa: vaultQa.id });
+    const permissions = { applications: 'member', infrastructure: 'reader', companies: 'reader' } as const;
+    const person = await seedPerson(runner, w.tenantId, { first: 'Ada', last: 'Copy' }, permissions);
+    const reader = { tenantId: w.tenantId, userId: person.id, permissions, isAdmin: false };
+    await fn({ ...w, crud, intf: intf.id, vaultA: vaultA.id, vaultQa: vaultQa.id, reader });
   });
 }
 
-const m = (ctx: Ctx) => ({ manager: ctx.manager });
+const m = (ctx: Ctx) => ({ manager: ctx.manager, usageReader: ctx.reader });
 const bindingsOf = async (ctx: Ctx, id: string) => (await ctx.manager.query(
   `SELECT environment, source_instance_id::text AS source, target_instance_id::text AS target FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 ORDER BY environment`,
   [ctx.tenantId, id],
@@ -60,7 +65,7 @@ const bindingsOf = async (ctx: Ctx, id: string) => (await ctx.manager.query(
 
 async function testCopied() {
   await inWorld(async (ctx) => {
-    const coverage = await ctx.crud.get(ctx.intf, { include: 'environment_coverage' }, m(ctx));
+    const coverage = await ctx.crud.get(ctx.intf, { include: 'environment_coverage' }, { manager: ctx.manager });
     assert.deepEqual(coverage.environment_coverage, {
       total_legs: 1, environments: [{ environment: 'prod', linked_legs: 1 }, { environment: 'qa', linked_legs: 1 }],
     });
@@ -76,7 +81,7 @@ async function testCopied() {
       `INSERT INTO users (tenant_id, role_id, email, first_name, last_name, locale)
        VALUES ($1, $2, 'owner@example.test', 'Anne', 'Dupont', 'fr') RETURNING id`, [ctx.tenantId, role.id],
     );
-    const copy = await ctx.crud.duplicate(ctx.intf, ctx.tenantId, actor.id, { ...m(ctx), copyBindings: true, companyId: ctx.A });
+    const copy = await ctx.crud.duplicate(ctx.intf, ctx.tenantId, actor.id, { ...m(ctx), copyBindings: true, companyId: ctx.A, fingerprint: plan.fingerprint });
     assert.equal(copy.name, 'Ledger to Vault - copie');
     const restriction = (await ctx.manager.query(`SELECT company_id::text AS id FROM interface_companies WHERE tenant_id = $1 AND interface_id = $2`, [ctx.tenantId, copy.id]))
       .map((row: { id: string }) => row.id);
@@ -90,7 +95,7 @@ async function testNoDeploymentAndTie() {
     // Vault serves Bretagne in no production: that binding is left out.
     const forB = await ctx.crud.previewDuplicate(ctx.intf, { company_id: ctx.B }, m(ctx));
     assert.deepEqual(forB.bindings.map((b) => [b.environment, b.copied, b.reason, b.side]), [['prod', false, 'no_deployment', 'target'], ['qa', true, null, null]]);
-    const copyB = await ctx.crud.duplicate(ctx.intf, ctx.tenantId, null, { ...m(ctx), copyBindings: true, companyId: ctx.B });
+    const copyB = await ctx.crud.duplicate(ctx.intf, ctx.tenantId, null, { ...m(ctx), copyBindings: true, companyId: ctx.B, fingerprint: forB.fingerprint });
     const copiedGroups = await ctx.manager.query(
       `SELECT p.environment, count(b.id)::int AS n FROM interface_instances p
          LEFT JOIN interface_bindings b ON b.tenant_id = p.tenant_id AND b.interface_instance_id = p.id

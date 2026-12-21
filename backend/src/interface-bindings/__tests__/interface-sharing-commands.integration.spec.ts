@@ -1318,10 +1318,6 @@ async function treatmentReuse() {
     const edit = { operation: 'update_shared_config', shared_config_id: config, target_endpoint: '/new', job_runner_instance_id: to, env_notes: 'revised' };
     await refused(runner, tenantId, () => sharing.apply({ ...edit, status: 'retired' }, actor, opts), 'INTERFACE_COMMAND_INVALID');
     const change = await sharing.preview(edit, actor, opts);
-    const limited = { ...actor, covers: (impact: { interface_ids: string[] }) => !impact.interface_ids.includes(a.id) };
-    assert.deepEqual(await readTreatmentChoices(manager, limited, lookup), []);
-    const denied = await refused(runner, tenantId, () => sharing.apply(edit, limited, { ...opts, fingerprint: change.fingerprint }), 'MODULE_RIGHT_REQUIRED');
-    assert.ok(!JSON.stringify(denied).includes(a.id) && !('preview' in denied) && !('scope' in denied));
     await refused(runner, tenantId, () => sharing.preview(edit, restricted, opts), 'MODULE_RIGHT_REQUIRED');
     await assert.rejects(underSavepoint(runner, async () => {
       await runner.query("DELETE FROM role_permissions WHERE tenant_id = $1 AND resource = 'infrastructure'", [tenantId]);

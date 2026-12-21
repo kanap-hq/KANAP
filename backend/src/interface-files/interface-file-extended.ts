@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { validate as isUuid } from 'uuid';
 import { readImportCell } from '../common/csv-sheet/clear';
@@ -26,7 +26,7 @@ const invalid = () => new BadRequestException({
  * as a load. An omitted association is not a request to delete it. No matching
  * by role, name, deployment pair or row order, even for a single occurrence.
  */
-export async function extendedFilePlan(mg: EntityManager, actor: InterfaceUsageReader, read: MasterDataFileRead, editable: boolean) {
+export async function extendedFilePlan(mg: EntityManager, actor: InterfaceUsageReader, read: MasterDataFileRead) {
   const { tenantId } = actor;
   if (read.notices.firstSheetOnly !== undefined || EXTENDED_HEADERS.some(key => !read.present.includes(key))
     || read.rows.some(r => r.errors.length || r.cells.file_version !== '2' || r.cells.row_count !== String(read.rows.length))) throw invalid();
@@ -84,9 +84,6 @@ export async function extendedFilePlan(mg: EntityManager, actor: InterfaceUsageR
       }
     }
     const fields = Object.keys(values);
-    if (fields.length && !editable) throw new ConflictException({
-      code: 'INTERFACE_FILE_READ_ONLY', message: 'Changes to this extended file are not enabled.',
-    });
     const usage = source ? usages.get(held.usage) : held;
     if (source && !usage) throw invalid();
     return {

@@ -13,7 +13,6 @@ import type { MappingEdit } from './interface-editor-command';
 import { InterfaceMappingRule } from './interface-mapping-rule.entity';
 import { readEffectiveLegs } from './interface-usage-read';
 import type { InterfaceImpactAccess } from './interface-usage-impact';
-import { moduleRightRequired } from '../auth/module-right-required';
 import { ENVIRONMENTS } from './services/interfaces-base.service';
 
 /** Internal only. A complete replacement names the legs for both arrays in order.
@@ -106,11 +105,6 @@ async function plan(mg: EntityManager, actor: InterfaceImpactAccess, command: Ma
     SELECT p.id, p.environment, array_agg(DISTINCT b.interface_leg_id ORDER BY b.interface_leg_id) AS legs
       FROM interface_instances p LEFT JOIN interface_bindings b ON b.tenant_id = p.tenant_id AND b.interface_instance_id = p.id
      WHERE p.tenant_id = $1 AND p.interface_id = $2 GROUP BY p.id ORDER BY p.id`, [tenant, id]);
-  if (actor.covers && !actor.covers({
-    interface_ids: [id], interface_instance_ids: instances.map(p => p.id), interface_leg_ids: local.map(l => l.id),
-    binding_ids: scope.versions.map((b: { id: string }) => b.id), connection_link_ids: [], shared_config_ids: [],
-    unused_interface_leg_ids: [], unused_shared_config_ids: [],
-  })) throw moduleRightRequired('applications', 'member');
   // A pre-upgrade, untouched route may still carry an implicit historical pair.
   const [intf] = await mg.query('SELECT integration_route_type AS route FROM interfaces WHERE tenant_id = $1 AND id = $2', [tenant, id]);
   const { contributions } = describeDeliveries(intf, local, scope.declarations, scope.steps, []);

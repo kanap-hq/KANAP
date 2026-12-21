@@ -1,11 +1,10 @@
 import { seriesCopies, repeatCopies, type SeriesCopies } from './series-copies';
-import { IsolatedInterfaceEditor } from '../interfaces/isolated-interface-editor';
 import { checkCopyRelays, copyVersions } from '../interfaces/interface-copy';
 import { requireLinkScope, treatmentAccess } from '../interface-bindings/interface-treatment-reuse';
 import { assertSimpleRoutes } from '../interfaces/interface-legacy-route';
 import { duplicateAfter, duplicatePath, readDuplicateState } from '../interface-bindings/interface-duplicates';
 import { createHash, randomUUID } from 'node:crypto';
-import { BadRequestException, ConflictException, Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { type AuditSourceOptions, writeAuditLog } from '../audit/audit.service';
 import { UUID_RE } from '../common/relations/relation-target';
@@ -258,11 +257,10 @@ export class InterfaceSeriesService {
     private readonly instances: InterfaceInstanceCommandsService,
     private readonly sharing: InterfaceSharingCommandsService,
     private readonly settings: ItOpsSettingsService,
-    @Optional() private readonly editor?: IsolatedInterfaceEditor,
   ) {}
 
   private normalize(raw: unknown) {
-    if (this.editor && isObject(raw) && 'model_leg_id' in raw) {
+    if (isObject(raw) && 'model_leg_id' in raw) {
       const parsed = seriesCopies.safeParse(raw);
       if (!parsed.success) throw invalid('command');
       return parsed.data;

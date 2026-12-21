@@ -1,6 +1,6 @@
 import { assertMiddlewareEligible } from '../interfaces/middleware-eligibility';
 import type { InterfaceImpactAccess } from '../interfaces/interface-usage-impact';
-import { canUseTreatments, readTreatments, requireNetworkAccess, treatmentAccess, treatmentChanged, treatmentScope, type Treatment } from './interface-treatment-reuse';
+import { readTreatments, requireNetworkAccess, treatmentAccess, treatmentChanged, treatmentScope, type Treatment } from './interface-treatment-reuse';
 import { instanceRoutes } from './interface-instance-scope';
 import { describeDeliveries, scopedProofs } from '../interfaces/interface-deliveries';
 import type { OccurrencePaths } from './interface-delivery-paths';
@@ -280,7 +280,6 @@ export class InterfaceSharingCommandsService {
     requireNetworkAccess(network, linkCommand);
     if (treatments) {
       owners = await readTreatments(mg, tenantId, { bindings: [], configs: target.sharing.sharedConfigIds }, true);
-      if (!canUseTreatments(actor, owners)) throw moduleRightRequired('applications', 'member');
       requireNetworkAccess(network, command.operation === 'create_shared_link' || command.operation === 'delete_shared_link'
         || owners.some(owner => owner.connections!.length > 0));
     }

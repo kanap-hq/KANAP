@@ -1,6 +1,6 @@
 import type { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 
-// Only the explicitly composed editor server provides this capability.
+// The editor of the three interface tabs: `InterfaceEditorModule` composes it in every deployment.
 export class IsolatedInterfaceEditor {
   constructor(readonly settings: ItOpsSettingsService) {}
 }

@@ -111,14 +111,12 @@ export async function readCopyFlows(mg: EntityManager, tenantId: string, interfa
 }
 
 /**
- * Writes the flows of copied interfaces (`interface_id`: the copy), with their interface's lifecycle. A
- * flow's own companies stay within the companies of its copied interface (rule I2): it keeps those, and
- * a flow that would keep none is not created, since it would serve more companies. Returns the ids of
- * the flows written: the caller leaves out the bindings of the others.
+ * Writes the flows of copied interfaces (`interface_id`: the copy), with their own lifecycle, else their
+ * interface's. A flow's own companies stay within the companies of its copied interface (rule I2): a
+ * company outside them refuses the copy (`copyChanged`). Returns the ids of the flows written.
  */
-export async function insertCopiedFlows(mg: EntityManager, tenantId: string, flows: CopyFlow[], exact = false): Promise<Set<string>> {
+export async function insertCopiedFlows(mg: EntityManager, tenantId: string, flows: CopyFlow[]): Promise<Set<string>> {
   const restricted = flows.filter((flow) => flow.company_ids.length > 0);
-  const companies = new Map(flows.map((flow) => [flow.id, flow.company_ids]));
   if (restricted.length) {
     const scopes: Array<{ id: string; company_ids: string[] }> = await mg.query(
       `SELECT i.id::text AS id, ${effectiveCompanyIdsSql('i')}::text[] AS company_ids
@@ -128,22 +126,19 @@ export async function insertCopiedFlows(mg: EntityManager, tenantId: string, flo
     const scope = new Map(scopes.map((row) => [row.id, new Set(row.company_ids)]));
     for (const flow of restricted) {
       const kept = flow.company_ids.filter((id) => scope.get(flow.interface_id.toLowerCase())?.has(id));
-      if (exact && kept.length !== flow.company_ids.length) throw copyChanged();
-      if (kept.length) companies.set(flow.id, kept);
-      else companies.delete(flow.id);
+      if (kept.length !== flow.company_ids.length) throw copyChanged();
     }
   }
-  const written = flows.filter((flow) => companies.has(flow.id));
-  if (!written.length) return new Set();
+  if (!flows.length) return new Set();
   await mg.query(
     `INSERT INTO interface_instances (id, tenant_id, interface_id, environment, name, lifecycle)
      SELECT g.id, i.tenant_id, i.id, g.environment, g.name, coalesce(g.lifecycle,i.lifecycle)
        FROM unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[], $6::text[]) AS g(id, interface_id, environment, name, lifecycle)
        JOIN interfaces i ON i.tenant_id = $1 AND i.id = g.interface_id`,
-    [tenantId, written.map((flow) => flow.id), written.map((flow) => flow.interface_id),
-      written.map((flow) => flow.environment), written.map((flow) => flow.name), written.map(flow => exact ? flow.lifecycle : null)],
+    [tenantId, flows.map((flow) => flow.id), flows.map((flow) => flow.interface_id),
+      flows.map((flow) => flow.environment), flows.map((flow) => flow.name), flows.map(flow => flow.lifecycle)],
   );
-  const links = written.flatMap((flow) => companies.get(flow.id)!.map((companyId) => [flow.id, companyId]));
+  const links = flows.flatMap((flow) => flow.company_ids.map((companyId) => [flow.id, companyId]));
   if (links.length) {
     await mg.query(
       `INSERT INTO interface_instance_companies (tenant_id, interface_instance_id, company_id)
@@ -151,7 +146,7 @@ export async function insertCopiedFlows(mg: EntityManager, tenantId: string, flo
       [tenantId, links.map(([flowId]) => flowId), links.map(([, companyId]) => companyId)],
     );
   }
-  return new Set(written.map((flow) => flow.id));
+  return new Set(flows.map((flow) => flow.id));
 }
 
 function selectedFlows(value: unknown, ids: string[]): Set<string> | null {
