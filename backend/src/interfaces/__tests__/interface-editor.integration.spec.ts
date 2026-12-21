@@ -36,6 +36,9 @@ async function exercise(runner: QueryRunner) {
   await assert.rejects(run({ ...plan, flow_label: 'Else' }, preview.fingerprint), { status: 409 });
   await run(plan, preview.fingerprint);
   const after = await graph();
+  assert.deepEqual(await manager.query(`SELECT source_application_id, target_application_id, integration_route_type
+    FROM interfaces WHERE tenant_id=$1 AND id=$2`, [actor.tenantId, interface_id]),
+  [{ source_application_id: null, target_application_id: null, integration_route_type: null }]);
   assert.deepEqual(after.deliveries.find(d => d.output_leg_id === badge), original.deliveries.find(d => d.output_leg_id === badge));
   assert.deepEqual(await get(card), before);
   assert.deepEqual((await get(job)).field_legs, { source: [course], target: [course], place: null });
@@ -121,6 +124,9 @@ async function orders(runner: QueryRunner) {
   const check = await editFlow(manager, actor, extra, settings);
   assert.deepEqual(check.checks, [output]);
   await editFlow(manager, actor, extra, settings, check.fingerprint);
+  assert.deepEqual(await manager.query(`SELECT source_application_id, target_application_id, integration_route_type
+    FROM interfaces WHERE tenant_id=$1 AND id=$2`, [tenantId, interface_id]),
+  [{ source_application_id: null, target_application_id: target, integration_route_type: 'via_middleware' }]);
   const uncertain = await readFlow(manager, actor, interface_id);
   assert.deepEqual(uncertain.deliveries[0].input_leg_ids, [input.id]);
   assert.equal(uncertain.deliveries[0].sources_confirmed, false);

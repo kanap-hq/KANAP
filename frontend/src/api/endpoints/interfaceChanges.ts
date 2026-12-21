@@ -35,7 +35,7 @@ export type InterfaceBindingEdit = InterfaceBindingValues & { interface_binding_
 export type InterfaceInstanceCommand =
   | { operation: 'create_instance'; interface_id: string; environment: string; name?: string | null; lifecycle?: string;
       company_ids?: string[]; bindings: InterfaceBindingInput[] }
-  | { operation: 'update_instance'; interface_instance_id: string; environment?: string; name?: string | null; lifecycle?: string; company_ids?: string[] }
+  | { operation: 'update_instance'; interface_instance_id: string; environment?: string; name?: string | null; company_ids?: string[] }
   | { operation: 'delete_instance'; interface_instance_id: string }
   | ({ operation: 'create_binding'; interface_instance_id: string; environment?: string } & InterfaceBindingInput)
   | ({ operation: 'update_binding'; environment?: string } & InterfaceBindingEdit)
@@ -89,7 +89,7 @@ export type InterfaceInstanceChangePreview = InterfaceChangePreviewBase & {
 
 /** The instance an instance command answers (null once removed); the reads of the model type the rest. */
 export type InterfaceInstanceResult = {
-  id: string; interface_id: string; name: string | null; environment: string; lifecycle: string;
+  id: string; interface_id: string; name: string | null; environment: string; lifecycle: string | null;
 } | null;
 
 // ---- Shared definitions and configurations

@@ -1,13 +1,6 @@
 # Interface Entity Specification
 
-One record = one end-to-end business interface (e.g. “PLM → ERP Item Master Sync”).
-Sections (mirrored by the Interface workspace tabs):
-1. Overview
-2. Business Ownership & Criticality
-3. Functional Definition
-4. Technical Definition
-5. Environments
-6. Data & Compliance
+An interface describes a business exchange. The [workspace guide](../../help/docs/en/interfaces.md) covers the current tabs, including Flow, Data mapping and Instances. The numbered sections below describe the original simple exchange.
 
 ## 0. Entity & Relationships
 
@@ -15,8 +8,8 @@ See [Interface Map Visualization](../components/interface-map-visualization.md) 
 
 **Entity name:** `Interface`
 **Relations:**
-- `source_application` → `Application` (single)
-- `target_application` → `Application` (single)
+- `source_application` → `Application` (summary when unique)
+- `target_application` → `Application` (summary when unique)
 - `middleware_applications` → `Application` (multiple declared relays)
 - `business_process` → `BusinessProcess`
 - `impacted_companies` → `Company` (multi)
@@ -25,7 +18,7 @@ See [Interface Map Visualization](../components/interface-map-visualization.md) 
 - Flows → bindings → application deployments (section 5)
 
 **Cardinality note**
-- An interface has one source application and one main target. A series creates or completes separate interfaces for additional sources or targets. Extracts on the source side or loads on the target side can share a definition and configurations.
+- One interface can have several sources, targets and routes. A leg records its own ends. A series creates separate interfaces. Several usages can share a treatment while keeping their own status.
 
 **Configurable lists**
 - All enum fields used by Interfaces (e.g. `data_category`, `trigger_type`, `integration_pattern`, `data_format`, `authentication_mode`, `data_classification`) are tenant-configurable via IT Landscape settings. The default sets are provided out-of-the-box; tenants can extend or deprecate values without breaking existing records.

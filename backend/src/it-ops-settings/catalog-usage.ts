@@ -44,11 +44,7 @@ export const CATALOG_USAGE: Record<string, UsageSource[]> = {
   applicationCategories: [applications('category')],
   lifecycleStates: [
     applications('lifecycle'), assets('status'), technologies('lifecycle'),
-    // A retained lifecycle on a path still protects the value. Count its interface just once.
-    { ...interfaces('lifecycle'), predicates: [
-      { kind: 'scalar', table: 'interfaces', column: 'lifecycle' },
-      { kind: 'scalar', table: 'interface_instances', column: 'lifecycle', recordId: 'interface_id' },
-    ] },
+    interfaces('lifecycle'),
     connections('lifecycle'),
     { record: 'app_instances', table: 'app_instances', predicates: [{ kind: 'scalar', table: 'app_instances', column: 'lifecycle' }] },
     { record: 'interface_bindings', table: 'interface_bindings', predicates: [{ kind: 'scalar', table: 'interface_bindings', column: 'status' }] },

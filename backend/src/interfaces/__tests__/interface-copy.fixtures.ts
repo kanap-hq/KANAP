@@ -3,7 +3,6 @@ import { reference } from './interface-usage-reference';
 import { seedConnection, seedConnectionLink } from './interface-seed-helpers';
 
 export async function copyModel(runner: QueryRunner) {
-  await runner.query('ALTER TABLE interface_bindings DROP CONSTRAINT uq_interface_binding_cell');
   const { tenantId, add, flush, app, deploy, intf, leg } = await reference(runner, 'copy');
   const source = app('Directory'), target = app('Access'), other = app('Training'), next = app('Learning');
   const hub = add('applications', { name: 'Relay', etl_enabled: true });

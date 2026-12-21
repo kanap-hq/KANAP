@@ -108,7 +108,7 @@ Le fichier des interfaces est un fichier CSV ou un classeur Excel à une seule f
 
 Avec le niveau Lecteur sur les applications, cliquez sur **Exporter** pour télécharger les résultats au format CSV ou Excel. L'export tient compte de la recherche, des filtres de colonne, du menu **Instances** et du filtre par demi-interface. Il inclut les tronçons, les instances, les liaisons, les demi-interfaces et les configurations partagées. L'export des liens réseau demande un accès en lecture à l'infrastructure. Un message vous avertit si ces liens ont été omis.
 
-Les échanges simples gardent le format habituel. Si un tronçon est utilisé plusieurs fois dans une instance, par exemple, Kadratis ajoute des lignes pour décrire les liens entre les étapes. La colonne `file_version` indique alors 2. Vous pouvez vérifier ce fichier dans le même espace. Gardez toutes les lignes, colonnes et références sur une seule feuille. Le chargement des modifications d’un fichier étendu est désactivé pour le moment.
+Les échanges simples gardent le format habituel. Si un tronçon est utilisé plusieurs fois dans une instance, par exemple, Kadratis ajoute des lignes pour décrire les liens entre les étapes. La colonne `file_version` indique alors 2. Vous pouvez vérifier ce fichier dans le même espace. Gardez toutes les lignes, colonnes et références sur une seule feuille. Avec l’éditeur étendu, vous pouvez modifier le statut d’un usage, les réglages d’un traitement privé ou le choix d’une entrée existante. Vérifiez le rapport avant le chargement. Kadratis calcule le statut de l’instance à partir des usages.
 
 Pour transférer tout l’espace avec les règles de mappage des champs, demandez à votre administrateur de transférer le tenant en incluant l’historique.
 
@@ -161,7 +161,7 @@ Les modifications de champs dans le panneau latéral sont enregistrées automati
 
 ### Sociétés d'une interface { #companies-of-an-interface }
 
-Kadratis calcule les sociétés d'une interface à partir de ses deux applications (voir [Applications](applications.md#panneau-proprietes)) :
+Kadratis réunit les sociétés desservies par chaque livraison. Avec une seule source et une seule cible, il tient compte des deux applications (voir [Applications](applications.md#panneau-proprietes)) :
 
 - les sociétés que la source et la cible ont en commun ;
 - sans société commune, les sociétés des deux.
@@ -199,6 +199,8 @@ Ouvrez une sortie pour vérifier son trajet. Si une règle de mappage fournit un
 Ouvrez **Format et déclenchement** pour consulter le déclencheur, le modèle, le format et le nom de traitement proposé. Ces valeurs décrivent le tronçon pour tous les environnements. Une spécification commune synchronise cette définition entre interfaces. Un traitement partagé concerne les paramètres techniques d’un déploiement donné.
 
 #### Changer de route { #changing-the-route }
+
+Pour modifier une seule livraison, ouvrez sa destination. Choisissez un trajet direct ou un relais et vérifiez les entrées qui alimentent cette destination. Par exemple, changer le trajet vers Formation conserve les livraisons Badge et Absences. Vérifiez les règles et les déploiements concernés avant de confirmer.
 
 Quand vous modifiez le type de route, la source, la cible ou le middleware, un aperçu peut s’ouvrir. Kadratis demande une confirmation si le changement supprime une instance ou une liaison, ou s'il touche une règle de mappage liée à un tronçon qui disparaît. L'aperçu indique les éléments suivants.
 
@@ -239,6 +241,8 @@ Sélectionnez une instance pour isoler ses trajets. **Toutes les instances** ré
 
 Avec le droit `applications:member`, choisissez **Ajouter une instance**. Vérifiez le rattachement, le statut initial des tronçons et les déploiements. Lorsqu’un seul déploiement est compatible dans cet environnement, il est présélectionné. Choisissez explicitement les déploiements des autres environnements. Ouvrez **Nom et exceptions** pour nommer l’instance, la limiter à certaines sociétés ou préciser un autre job ou statut pour un tronçon. Vous pouvez compléter un tronçon manquant plus tard.
 
+Pour un démarrage commun, cliquez sur **Ajouter une destination** à côté de la première destination et choisissez chaque déploiement supplémentaire. Pour des démarrages séparés, créez une instance par site. Chaque transfert peut avoir son propre statut.
+
 L’instance est active dès qu’une liaison est active. Son statut est recalculé quand vous modifiez ou retirez une liaison. Les sociétés desservies dépendent des déploiements. Une restriction réduit ce périmètre. Une deuxième instance dans le même environnement doit se distinguer par son transfert ou les sociétés concernées. Changer seulement le nom ou le statut laisse le transfert identique.
 
 Sélectionnez une instance pour modifier son nom ou sa restriction, ajouter une liaison, la copier pour une autre société, la déplacer ou la supprimer. Un déplacement conserve les déploiements. Vérifiez les écarts d’environnement et les règles de mappage qui deviennent applicables ou cessent de l’être. Retirer la dernière liaison supprime aussi l’instance.
@@ -249,9 +253,9 @@ Ouvrez une liaison pour vérifier ses déploiements, son job, l’authentificati
 
 #### Configurations partagées { #shared-configurations }
 
-Sur une demi-interface, **Utiliser une configuration partagée** propose les traitements compatibles. Vérifiez les paramètres et les liens qui seront remplacés. **Partager cette configuration** permet de réutiliser une liaison privée. Le format et le job enregistrés sont conservés si les valeurs par défaut changent.
+Quand Kadratis propose un résultat existant, vérifiez le job, le format, les adresses et les connexions réseau. Choisissez ce résultat pour reprendre le traitement ou cliquez sur **Garder un traitement indépendant**. Le retour au formulaire conserve votre saisie. Chaque usage garde son statut.
 
-**Modifier pour tous** concerne tous les usages, y compris ceux hors filtre. Vérifiez les instances avant de confirmer. **Rendre indépendant** copie les paramètres et les liens vers les mêmes connexions. Les modifications ultérieures de la copie restent locales. Les configurations inutilisées restent accessibles dans [l’onglet Tronçons](applications.md#legs).
+La modification d’une adresse partagée concerne tous les usages de l’aperçu, y compris ceux hors filtre. Pour modifier ce seul usage, cliquez d’abord sur **Rendre indépendant**. Il conserve ses réglages et ses liens vers les mêmes connexions.
 
 ---
 
@@ -302,12 +306,12 @@ Utilisez cela lorsque vous voulez une copie indépendante d'une interface, typiq
 2. Cliquez sur **Dupliquer l'interface**
 3. Choisissez si vous voulez copier les liaisons d'environnement :
    - **Sans liaisons** reprend uniquement la définition de l'interface, les tronçons, les responsables et les métadonnées.
-   - **Avec liaisons** (option **Copier les liaisons d'environnement**) inclut les instances et leurs liaisons. Chaque liaison conserve ses déploiements source et cible et son outil d'intégration. Elle démarre au statut **Proposé**. Les points de terminaison, l'authentification, les noms de jobs et les autres détails propres à l'environnement restent vides.
+   - **Avec liaisons** inclut aussi les instances et les liaisons. Vérifiez le descriptif de la copie avant de confirmer.
 4. Choisissez au besoin une société dans **Pour une société** (voir ci-dessous). **Non, garder ses sociétés** est la valeur par défaut
 
 Les groupes et les règles de mappage gardent leur ordre. Les affectations des champs, les conditions et les lieux de traitement se rapportent aux étapes correspondantes de la copie. Le choix d’une société nécessite le droit de lire les sociétés. Si l’interface change avant la confirmation, vérifiez les options de copie mises à jour.
 
-La copie est indépendante. Un tronçon partagé devient un tronçon privé de même définition. Toutes les liaisons copiées sont privées. Les mêmes champs sont effacés, que la liaison d'origine soit privée ou partagée. Chaque instance conserve son nom, son environnement et ses sociétés. Les liens réseau restent sur l'original.
+La copie complète conserve les déploiements, les réglages, les statuts, les exclusions et les liens réseau. Elle est indépendante de l’original. Si la fenêtre propose une copie simplifiée, les liaisons commencent au statut **Proposé** avec des réglages techniques vides.
 
 **Pour une société** : utilisez-le quand les deux mêmes applications échangent les mêmes données pour une autre société, sur d'autres déploiements. Le champ propose les sociétés de la source et de la cible, et s'affiche quand elles en ont. La copie est restreinte à la société choisie. Chaque liaison copiée passe, côté par côté, sur le déploiement qui sert la société dans son environnement : parmi ceux qui la servent, celui qui a le moins de sociétés. Un côté dont l'application n'utilise pas la société garde son déploiement, de même que ceux du middleware.
 
@@ -333,14 +337,18 @@ Si vous cochez **Copier les liaisons d'environnement** et choisissez une sociét
 | Résidence des données | Oui |
 | Spécification | Oui, avec ses images |
 | Instances et liaisons | Facultatif |
-| Groupes et règles de mappage | Non |
+| Groupes et règles de mappage | Oui |
 | Pièces jointes | Non |
 
 La copie reçoit sa propre référence. En français, son nom se termine par « - copie ». Le code d’interface conserve le suffixe technique `-copy`. Un code vide reste vide.
 
 ### Créer une série { #creating-a-series }
 
-Cliquez sur **Créer une série** dans l'en-tête d'une interface quand une application envoie les mêmes données à plusieurs autres ou les reçoit de plusieurs applications. L'interface de départ sert de modèle. Ce bouton demande le droit `applications:member` et une interface avec une source et une cible.
+Cliquez sur **Créer une série** dans l'en-tête d'une interface quand une application envoie les mêmes données à plusieurs autres ou les reçoit de plusieurs applications. L'interface de départ sert de modèle. Ce bouton demande le droit `applications:member`.
+
+Choisissez une extrémité de flux. Chaque nouvelle application reçoit une copie de l’interface. Les autres flux restent identiques. Pour chaque copie, nommez l’interface et choisissez les déploiements de remplacement. Vérifiez l’aperçu avant de créer la série.
+
+Si la fenêtre demande quelles applications envoient ou reçoivent les données, suivez les étapes de la série simple.
 
 1. Sous **Cette interface**, choisissez **Alimente plusieurs cibles** (la source reste la même, les cibles changent) ou **Reçoit de plusieurs sources**.
 2. Sous **Applications de l'autre côté**, sélectionnez les applications. Chacune donne lieu à une ligne.
@@ -375,6 +383,8 @@ Demandez à Kad quelles sont les instances d'une interface, à quels environneme
 [Kad](ai-assistant.md) lit les sociétés de chaque interface, calculées ou restreintes. Il restreint aussi une interface à certaines sociétés, ou efface la restriction, sous forme d'aperçu que vous approuvez. Quand la modification supprime des liaisons, l'aperçu les liste, et l'approbation les vérifie de nouveau. Une telle modification ne peut pas être annulée : changez de nouveau les sociétés par un nouvel aperçu.
 
 Kad peut rattacher une instance à un autre environnement en conservant ses déploiements. Il peut partager une liaison enregistrée sur une demi-interface ou préparer une série pour créer ou compléter des interfaces. Vérifiez l'aperçu et approuvez la modification. Vous pouvez aussi demander à Kad de changer une route. Indiquez-lui quelles règles de mappage déplacer vers un nouveau tronçon et lesquelles supprimer. Vérifiez les instances, les liaisons et les liens réseau concernés avant d'approuver.
+
+Demandez à Kad de modifier le statut d’un seul usage. Si le même tronçon sert plusieurs fois, demandez à Kad de lister les usages de l’instance et précisez le numéro souhaité. Vérifiez les déploiements et le statut proposé avant d’approuver.
 
 ---
 

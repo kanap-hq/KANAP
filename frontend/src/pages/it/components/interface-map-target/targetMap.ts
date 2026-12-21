@@ -10,7 +10,7 @@ export type TargetMapInstance = {
   /** Its attachment. */
   environment: string;
   name: string | null;
-  lifecycle: string;
+  lifecycle: string | null;
   computed_lifecycle?: string | null;
   used_environments: string[];
   cross_environment: boolean | null;

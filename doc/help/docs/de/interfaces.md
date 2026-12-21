@@ -110,7 +110,7 @@ Die Schnittstellendatei ist eine CSV-Datei oder eine Excel-Arbeitsmappe mit eine
 
 Mit der Stufe Leser für Anwendungen laden Sie über **Exportieren** die Ergebnisse als CSV- oder Excel-Datei herunter. Der Export berücksichtigt die Suche, die Spaltenfilter, das Menü **Instanzen** und den Filter für die Halbschnittstelle. Er enthält Abschnitte, Instanzen, Bindungen, Halbschnittstellen und gemeinsame Konfigurationen. Für Netzwerkverknüpfungen benötigen Sie Leserechte für die Infrastruktur. Ein Hinweis informiert Sie, wenn diese Verknüpfungen fehlen.
 
-Einfache Übertragungen behalten das bisherige Dateiformat. Wenn eine Instanz zum Beispiel denselben Abschnitt mehrmals nutzt, fügt Kadratis Zeilen für die Verbindungen zwischen den Schritten hinzu. Die Spalte `file_version` enthält dann den Wert 2. Sie können diese Datei im selben Arbeitsbereich prüfen. Lassen Sie alle Zeilen, Spalten und Referenzen auf einem Blatt. Das Laden von Änderungen aus einer erweiterten Datei ist derzeit deaktiviert.
+Einfache Übertragungen behalten das bisherige Dateiformat. Wenn eine Instanz zum Beispiel denselben Abschnitt mehrmals nutzt, fügt Kadratis Zeilen für die Verbindungen zwischen den Schritten hinzu. Die Spalte `file_version` enthält dann den Wert 2. Sie können diese Datei im selben Arbeitsbereich prüfen. Lassen Sie alle Zeilen, Spalten und Referenzen auf einem Blatt. Im erweiterten Editor können Sie den Status einer Nutzung, die Einstellungen einer privaten Verarbeitung oder die Auswahl eines vorhandenen Eingangs ändern. Prüfen Sie vor dem Laden den Bericht. Kadratis berechnet den Instanzstatus aus den Nutzungen.
 
 Um den gesamten Arbeitsbereich mit den Feldzuordnungen zu übertragen, bitten Sie Ihre Administration um einen Mandantentransfer einschließlich des Verlaufs.
 
@@ -163,7 +163,7 @@ Feldänderungen im Seitenpanel werden automatisch gespeichert, sodass Sie Eigens
 
 ### Unternehmen einer Schnittstelle { #companies-of-an-interface }
 
-Kadratis berechnet die Unternehmen einer Schnittstelle aus ihren beiden Anwendungen (siehe [Anwendungen](applications.md#eigenschaftenbereich)):
+Kadratis fasst die Unternehmen aller Lieferungen zusammen. Bei einer einzigen Quelle und einem einzigen Ziel berücksichtigt es die beiden Anwendungen (siehe [Anwendungen](applications.md#eigenschaftenbereich)):
 
 - die Unternehmen, die Quelle und Ziel gemeinsam haben;
 - ohne gemeinsames Unternehmen die Unternehmen beider.
@@ -201,6 +201,8 @@ Folgen Sie nach dem Speichern der Linie von links nach rechts. Zeigen Sie mit de
 Unter **Format und Auslöser** finden Sie den Auslöser, das Muster, das Format und den vorgeschlagenen Jobnamen. Diese Werte beschreiben den Abschnitt für alle Umgebungen. Eine gemeinsame Spezifikation hält diese Definition über mehrere Schnittstellen hinweg einheitlich. Die gemeinsame Verarbeitung betrifft die technischen Einstellungen einer bestimmten Bereitstellung.
 
 #### Die Route ändern { #changing-the-route }
+
+Um eine einzelne Lieferung zu ändern, öffnen Sie deren Ziel. Wählen Sie eine direkte Übertragung oder eine Vermittlung und prüfen Sie die Eingänge für dieses Ziel. Eine Änderung der Route zur Schulung erhält zum Beispiel die Lieferungen für Ausweise und Abwesenheiten. Prüfen Sie vor der Bestätigung die betroffenen Regeln und Bereitstellungen.
 
 Wenn Sie den Routentyp, die Quelle, das Ziel oder die Middleware ändern, kann sich eine Vorschau öffnen. Kadratis verlangt eine Bestätigung, wenn eine Instanz oder Bindung entfällt oder eine Zuordnungsregel für einen entfallenden Abschnitt betroffen ist. Die Vorschau zeigt folgende Angaben.
 
@@ -241,6 +243,8 @@ Wählen Sie eine Instanz, um ihre Wege einzeln zu sehen. **Alle Instanzen** zeig
 
 Mit `applications:member` wählen Sie **Instanz hinzufügen**. Prüfen Sie die Umgebung, den Anfangsstatus der Abschnitte und die Bereitstellungen. Gibt es in dieser Umgebung genau eine passende Bereitstellung, ist sie vorausgewählt. Bereitstellungen anderer Umgebungen wählen Sie ausdrücklich aus. Unter **Name und Ausnahmen** können Sie die Instanz benennen, auf Unternehmen beschränken oder einen anderen Job oder Status für einen Abschnitt angeben. Fehlende Abschnitte können Sie später ergänzen.
 
+Für einen gemeinsamen Start wählen Sie neben dem ersten Ziel **Ziel hinzufügen** und dann jede weitere Bereitstellung. Für getrennte Starts legen Sie eine Instanz pro Standort an. Jede Übertragung kann einen eigenen Status haben.
+
 Die Instanz ist aktiv, sobald eine Bindung aktiv ist. Wenn Sie eine Bindung ändern oder entfernen, wird der Status neu berechnet. Die Bereitstellungen bestimmen die abgedeckten Unternehmen. Eine Einschränkung verkleinert diesen Umfang. Eine zweite Instanz in derselben Umgebung braucht eine andere Übertragung oder andere Unternehmen. Eine Änderung von Name oder Status allein lässt die Übertragung unverändert.
 
 Wählen Sie eine Instanz, um den Namen oder die Einschränkung zu ändern, eine Bindung hinzuzufügen, die Instanz für ein anderes Unternehmen zu kopieren, zu verschieben oder zu löschen. Beim Verschieben bleiben die Bereitstellungen erhalten. Prüfen Sie die Abweichungen zwischen Umgebungen und die Zuordnungsregeln, die neu gelten oder entfallen. Entfernen Sie die letzte Bindung, entfällt auch die Instanz.
@@ -251,9 +255,9 @@ Wählen Sie eine Instanz, um den Namen oder die Einschränkung zu ändern, eine 
 
 #### Gemeinsame Konfigurationen { #shared-configurations }
 
-Bei einer Halbschnittstelle bietet **Gemeinsame Konfiguration verwenden** passende Verarbeitungen an. Prüfen Sie die Einstellungen und Verknüpfungen, die ersetzt werden. Mit **Diese Konfiguration teilen** stellen Sie eine private Bindung zur Wiederverwendung bereit. Gespeichertes Format und Job bleiben bei geänderten Standardwerten erhalten.
+Wenn Kadratis ein vorhandenes Ergebnis vorschlägt, prüfen Sie Job, Format, Adressen und Netzwerkverbindungen. Wählen Sie das Ergebnis zur Wiederverwendung oder **Getrennt verarbeiten**. Beim Zurückgehen bleiben Ihre Eingaben erhalten. Jede Nutzung behält ihren Status.
 
-**Für alle bearbeiten** betrifft auch die Verwendungen außerhalb des Filters. Prüfen Sie die Instanzen vor der Bestätigung. **Unabhängig machen** kopiert Einstellungen und Verknüpfungen zu denselben Verbindungen. Spätere Änderungen der Kopie bleiben lokal. Unbenutzte Konfigurationen bleiben auf dem [Reiter Abschnitte](applications.md#legs) verfügbar.
+Eine Änderung der gemeinsamen Adresse betrifft alle Nutzungen in der Vorschau, auch außerhalb des Filters. Wählen Sie zuerst **Unabhängig machen**, um nur diese Nutzung zu ändern. Sie behält ihre Einstellungen und die Verknüpfungen zu denselben Verbindungen.
 
 ---
 
@@ -304,12 +308,12 @@ Verwenden Sie dies, wenn Sie eine unabhängige Kopie einer Schnittstelle wünsch
 2. Klicken Sie auf **Schnittstelle duplizieren**
 3. Wählen Sie, ob Umgebungs-Bindungen kopiert werden sollen:
    - **Ohne Bindungen** übernehmen Sie nur die Schnittstellendefinition, Abschnitte, Verantwortlichen und Metadaten
-   - **Mit Bindungen** (**Umgebungs-Bindungen kopieren**) übernehmen Sie auch die Instanzen und ihre Bindungen. Jede Bindung behält ihre Quell- und Zielbereitstellung und ihr Integrationswerkzeug. Sie startet mit dem Status **Vorgeschlagen**. Endpunkte, Authentifizierungsdaten, Jobnamen und weitere umgebungsspezifische Angaben bleiben leer
+   - **Mit Bindungen** übernehmen Sie auch die Instanzen und Bindungen. Prüfen Sie vor der Bestätigung die Beschreibung der Kopie.
 4. Wählen Sie bei Bedarf ein Unternehmen unter **Für ein Unternehmen** (siehe unten). **Nein, Unternehmen beibehalten** ist die Voreinstellung
 
 Die Reihenfolge der Zuordnungsgruppen und Regeln bleibt erhalten. Feldzuordnungen, Bedingungen und Verarbeitungsorte beziehen sich auf die entsprechenden Schritte der Kopie. Für die Auswahl eines Unternehmens benötigen Sie Leserechte für Unternehmen. Wenn sich die Schnittstelle vor der Bestätigung ändert, prüfen Sie die aktualisierten Kopieroptionen.
 
-Die Kopie ist unabhängig. Aus einem gemeinsamen Abschnitt wird ein privater Abschnitt mit derselben Definition. Alle kopierten Bindungen sind privat. Bei ursprünglich privaten und gemeinsam genutzten Bindungen werden dieselben Felder geleert. Jede Instanz behält ihren Namen, ihre Umgebung und ihre Unternehmen. Die Netzwerkverknüpfungen bleiben beim Original.
+Eine vollständige Kopie behält Bereitstellungen, Einstellungen, Status, Ausschlüsse und Netzwerkverknüpfungen. Die Kopie ist unabhängig vom Original. Bei einer vereinfachten Kopie beginnen die Bindungen mit dem Status **Vorgeschlagen** und leeren technischen Einstellungen.
 
 **Für ein Unternehmen**: Verwenden Sie es, wenn dieselben zwei Anwendungen dieselben Daten für ein anderes Unternehmen austauschen, über andere Bereitstellungen. Das Feld bietet die Unternehmen der Quelle und des Ziels an und erscheint, wenn sie welche haben. Die Kopie wird auf das gewählte Unternehmen beschränkt. Jede kopierte Bindung geht, Seite für Seite, auf die Bereitstellung über, die dem Unternehmen in ihrer Umgebung dient: unter denen, die ihm dienen, die mit den wenigsten Unternehmen. Eine Seite, deren Anwendung das Unternehmen nicht nutzt, behält ihre Bereitstellung, ebenso die der Middleware.
 
@@ -335,14 +339,18 @@ Wenn Sie **Umgebungs-Bindungen kopieren** aktivieren und ein Unternehmen auswäh
 | Datenhaltung | Ja |
 | Spezifikation | Ja, mit ihren Bildern |
 | Instanzen und Bindungen | Optional |
-| Zuordnungsgruppen und -regeln | Nein |
+| Zuordnungsgruppen und -regeln | Ja |
 | Anhänge | Nein |
 
 Die Kopie erhält eine eigene Referenz. Auf Deutsch endet der Name mit „ - Kopie“. Der Schnittstellencode behält den technischen Zusatz `-copy`. Ein leerer Code bleibt leer.
 
 ### Eine Serie erstellen { #creating-a-series }
 
-Wählen Sie in der Kopfzeile einer Schnittstelle **Serie erstellen**, wenn eine Anwendung dieselben Daten an mehrere andere sendet oder von mehreren anderen empfängt. Die geöffnete Schnittstelle dient als Vorlage. Sie benötigen `applications:member` und eine Schnittstelle mit Quelle und Ziel.
+Wählen Sie in der Kopfzeile einer Schnittstelle **Serie erstellen**, wenn eine Anwendung dieselben Daten an mehrere andere sendet oder von mehreren anderen empfängt. Die geöffnete Schnittstelle dient als Vorlage. Sie benötigen `applications:member`.
+
+Wählen Sie ein Ende eines Datenflusses. Jede neue Anwendung erhält eine eigene Kopie der Schnittstelle. Die übrigen Datenflüsse bleiben unverändert. Geben Sie jeder Kopie einen Namen und wählen Sie die neuen Bereitstellungen aus. Prüfen Sie die Vorschau, bevor Sie die Serie erstellen.
+
+Fragt der Dialog nach den sendenden oder empfangenden Anwendungen, gehen Sie wie bei einer einfachen Serie vor.
 
 1. Wählen Sie unter **Diese Schnittstelle** entweder **Versorgt mehrere Ziele** (die Quelle bleibt gleich, die Ziele wechseln) oder **Empfängt von mehreren Quellen**.
 2. Wählen Sie unter **Anwendungen auf der anderen Seite** die Anwendungen aus. Für jede Anwendung erscheint eine Zeile.
@@ -377,6 +385,8 @@ Fragen Sie Kad, welche Instanzen eine Schnittstelle hat, in welchen Umgebungen s
 [Kad](ai-assistant.md) liest die Unternehmen jeder Schnittstelle, berechnet oder beschränkt. Er beschränkt eine Schnittstelle auch auf einige Unternehmen oder hebt die Beschränkung auf, als Vorschau, die Sie genehmigen. Löscht die Änderung Bindungen, listet die Vorschau sie auf, und die Genehmigung prüft sie erneut. Eine solche Änderung kann nicht rückgängig gemacht werden: Ändern Sie die Unternehmen erneut mit einer neuen Vorschau.
 
 Kad kann eine Instanz in eine andere Umgebung verschieben und dabei ihre Bereitstellungen beibehalten, eine gespeicherte Bindung einer Halbschnittstelle teilen oder eine Serie zum Erstellen oder Ergänzen von Schnittstellen vorbereiten. Prüfen Sie die Vorschau und genehmigen Sie die Änderung. Auch eine Route kann Kad ändern. Geben Sie an, welche Zuordnungsregeln auf einen neuen Abschnitt wechseln und welche entfallen sollen. Prüfen Sie vor der Genehmigung die betroffenen Instanzen, Bindungen und Netzwerkverbindungen.
+
+Bitten Sie Kad, den Status einer einzelnen Nutzung zu ändern. Bei mehreren Nutzungen eines Abschnitts bitten Sie Kad um eine Liste der Nutzungen dieser Instanz und geben die gewünschte Nummer an. Prüfen Sie vor der Freigabe die Bereitstellungen und den vorgeschlagenen Status.
 
 ---
 

@@ -28,17 +28,17 @@ export class InterfaceEntity {
   @Column('text')
   business_purpose!: string;
 
-  @Column('uuid')
-  source_application_id!: string;
+  @Column('uuid', { nullable: true })
+  source_application_id!: string | null;
 
-  @Column('uuid')
-  target_application_id!: string;
+  @Column('uuid', { nullable: true })
+  target_application_id!: string | null;
 
   @Column('text')
   data_category!: string;
 
-  @Column('text')
-  integration_route_type!: 'direct' | 'via_middleware';
+  @Column('text', { nullable: true })
+  integration_route_type!: 'direct' | 'via_middleware' | null;
 
   @Column('text', { default: 'proposed' })
   lifecycle!: string;

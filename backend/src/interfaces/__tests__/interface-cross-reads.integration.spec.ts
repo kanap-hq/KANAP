@@ -77,7 +77,7 @@ async function mixed() {
     const after = await map();
     assert.equal(after.interfaces[0].business_pairs.length, 3);
     assert.equal(after.interfaces[0].instances[0].computed_lifecycle, 'retired');
-    assert.equal(after.interfaces[0].instances[0].lifecycle, 'active');
+    assert.equal(after.interfaces[0].instances[0].lifecycle, 'retired');
     assert.equal(after.nodes.some(n => n.id === w.training), false);
     assert.deepEqual(await peers(w.hr), ['Access', 'Time']);
     const [unbound] = (await readApplicationInterfaces(manager, tenantId, actor, w.training)).items;

@@ -6,7 +6,7 @@ import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
 
 // Kad changes an existing interface instance (`change_interface_instances`): renames it or
-// changes its lifecycle and companies, deletes it, adds, changes or removes one of its bindings, through
+// changes its companies, deletes it, adds, changes or removes one of its bindings, through
 // the commands and the preview of the Environments tab, under the person's approval.
 //
 // - Each action end to end, audited `ai_chat` with the card as operation reference.
@@ -144,12 +144,12 @@ function context(seed: Seed, runner: QueryRunner, userId = seed.users.member) {
 
 async function createHarness(): Promise<Harness> {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for ai-interface-instance-changes.integration.spec.ts.');
-  const { AppModule } = require('../../app.module');
+  const { InterfaceCandidateModule } = require('../../interface-candidate.module');
   const { AiToolRegistry } = require('../ai-tool.registry');
   const { AiMutationPreviewService } = require('../ai-mutation-preview.service');
   const { ChangeInterfaceInstancesAiMutationOperation } = require('../mutation/operations/change-interface-instances.ai-mutation-operation');
   const { InterfaceChangesService } = require('../../interface-changes/interface-changes.service');
-  const app = await NestFactory.createApplicationContext(AppModule, { logger: false, abortOnError: false });
+  const app = await NestFactory.createApplicationContext(InterfaceCandidateModule, { logger: false, abortOnError: false });
   return {
     app, dataSource: app.get(DataSource), tools: app.get(AiToolRegistry), previews: app.get(AiMutationPreviewService),
     operation: app.get(ChangeInterfaceInstancesAiMutationOperation, { strict: false }),
@@ -221,14 +221,23 @@ async function testEachAction(harness: Harness) {
       return done;
     };
 
-    const update = await card(harness, ctx, { action: 'update_instance', ...base, name: 'North', lifecycle: 'retired', companies: ['Acme'] });
+    const update = await card(harness, ctx, { action: 'update_instance', ...base, name: 'North', companies: ['Acme'] });
     assert.equal(update.summary, `Change the instance Prod "Main" of ${seed.ref}.`);
-    assert.equal(textOf(update), 'Instance Prod "Main"\nName: Main → North.\nLifecycle: Active → Retired.\nRestricted to: all companies of the interface → Acme.');
+    assert.equal(textOf(update), 'Instance Prod "Main"\nName: Main → North.\nRestricted to: all companies of the interface → Acme.');
     const fr = harness.operation.presentPreview(await storedPreview(runner, update.preview_id), 'fr');
     assert.equal(fr.summary, `Modification de l'instance Prod « Main » de ${seed.ref}.`);
-    assert.match(fr.changes.interface_instance.to, /^Instance Prod « Main »\nNom : Main → North\.\nCycle de vie : .+ → .+\.\nLimitée à : toutes les sociétés de l'interface → Acme\.$/);
+    assert.match(fr.changes.interface_instance.to, /^Instance Prod « Main »\nNom : Main → North\.\nLimitée à : toutes les sociétés de l'interface → Acme\.$/);
     assert.equal((await approve(update, [['interface_instances', 'update']])).summary, `Instance Prod "Main" of ${seed.ref} changed.`);
-    assert.deepEqual((await state(runner, seed)).instances, [['prod', 'North', 'retired']]);
+    assert.deepEqual((await state(runner, seed)).instances, [['prod', 'North', 'active']]);
+
+    const local = await card(harness, ctx, { action: 'update_binding', ...base, leg: 'extract', usage_number: 1, status: 'proposed' });
+    assert.match(textOf(local), /Extract #1/);
+    assert.match(textOf(local), /Active → Proposed/);
+    const held = async () => (await runner.query('SELECT status FROM interface_bindings WHERE tenant_id=$1 AND interface_id=$2',
+      [seed.tenantId, seed.interfaceId]))[0].status;
+    assert.equal(await held(), 'active');
+    await approve(local, [['interface_bindings', 'update']]);
+    assert.equal(await held(), 'proposed');
 
     const added = await card(harness, ctx, { action: 'create_binding', ...base, instance: 'North', leg: 'load', source: { application: seed.apps.hub }, target: { application: seed.apps.warehouse } });
     assert.match(textOf(added), /^Instance Prod "North"\n\nNew binding:\n- Load: .*Hub.* · Prod → .*Warehouse.* · Prod\n\nStatus: .+\.$/);
@@ -351,7 +360,9 @@ async function testDriftBetweenCardAndApproval(harness: Harness) {
       (runner, seed) => runner.query("UPDATE interfaces SET name = 'Renamed' WHERE tenant_id = $1 AND id = $2", [seed.tenantId, seed.interfaceId])],
     ['deployment renamed before move', { action: 'update_instance', new_environment: 'qa' },
       (runner, seed) => runner.query("UPDATE applications SET name = 'Changed relay' WHERE tenant_id = $1 AND id = $2", [seed.tenantId, seed.appIds[1]])],
-    ['instance renamed', { action: 'update_instance', lifecycle: 'retired' },
+    ['usage state changed', { action: 'update_binding', leg: 'load', status: 'proposed', usage_number: 2 },
+      (runner, seed, ids) => runner.query("UPDATE interface_bindings SET status='retired' WHERE tenant_id=$1 AND id=$2", [seed.tenantId, ids.bindings.load])],
+    ['instance renamed', { action: 'update_instance', name: 'Changed' },
       (runner, seed, ids) => runner.query(`UPDATE interface_instances SET name = 'Other', updated_at = now() WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, ids.instanceId])],
     ['instance deleted', { action: 'create_binding', leg: 'transform', source: { application: 'hub' }, target: { application: 'hub' } },
       (runner, seed, ids) => runner.query('DELETE FROM interface_instances WHERE tenant_id = $1 AND id = $2', [seed.tenantId, ids.instanceId])],
@@ -488,7 +499,7 @@ async function testOrphanInstances(harness: Harness) {
       source: { application: seed.apps.erp }, target: { application: seed.apps.hub } }] });
     assert.match(textOf(created), /Instances kept without a binding: QA/);
     // A neighbour without a binding appears after both cards: each refuses.
-    const other = await card(harness, ctx, { action: 'update_instance', interface: seed.ref, environment: 'prod', lifecycle: 'retired' });
+    const other = await card(harness, ctx, { action: 'update_instance', interface: seed.ref, environment: 'prod', name: 'Changed' });
     await seedInstance(runner, seed, 'test', 'Empty', []);
     const before = await state(runner, seed);
     for (const preview of [created, other]) {
@@ -508,11 +519,10 @@ async function testUpdateWithoutChange(harness: Harness) {
     await seedInstance(runner, seed, 'prod', 'Main', [fullPath[0]]);
     const ctx = context(seed, runner);
     await ensureConversation(ctx);
-    await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'update_instance', interface: seed.ref, environment: 'prod', name: 'Main', lifecycle: 'active' }),
-      'The instance already has this name, lifecycle and companies: nothing to change.');
-    const partial = await card(harness, ctx, { action: 'update_instance', interface: seed.ref, environment: 'prod', name: 'Main', lifecycle: 'retired' });
-    assert.equal(textOf(partial), 'Instance Prod "Main"\nLifecycle: Active → Retired.');
-    assert.ok(!('name' in (await storedPreview(runner, partial.preview_id)).mutation_input.command));
+    await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'update_instance', interface: seed.ref, environment: 'prod', name: 'Main' }),
+      'The instance already has this name and companies: nothing to change.');
+    await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'update_instance', interface: seed.ref, environment: 'prod', lifecycle: 'retired' }),
+      /does not take lifecycle/);
   });
 }
 
@@ -582,7 +592,7 @@ async function testMove(harness: Harness) {
     await ensureConversation(ctx);
     const name = await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, instance: undefined }), /has 2 instances/);
     assert.match(name, /North.*South/);
-    for (const other of [{ name: 'Elsewhere' }, { companies: [] }, { lifecycle: 'active' }]) {
+    for (const other of [{ name: 'Elsewhere' }, { companies: [] }]) {
       await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, ...other }), /Move the instance separately/);
     }
     await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, new_environment: 'prod' }), /already belongs/);

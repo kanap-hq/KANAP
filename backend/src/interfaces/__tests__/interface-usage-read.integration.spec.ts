@@ -74,7 +74,7 @@ async function testOwnership() {
     const { paths, bindings } = await read();
     assert.equal(bindings.length, 2, 'two links never repeat an extraction');
     const usage = paths[0].usages[0];
-    assert.deepEqual([usage.status, paths[0].lifecycle, paths[0].interface_lifecycle], ['technical', 'active', 'old_lifecycle']);
+    assert.deepEqual([usage.status, paths[0].lifecycle, paths[0].interface_lifecycle], ['technical', null, 'old_lifecycle']);
     assert.deepEqual([usage.source_endpoint, usage.target_endpoint, usage.trigger_details, usage.env_job_name,
       usage.authentication_mode, usage.monitoring_url, usage.env_notes], ['Queue', 'Inbox', 'Night', 'Job', 'key', 'monitor', 'Shared']);
     assert.deepEqual([usage.integration_tool_application_id, usage.target_application_id], [w.target, w.hub]);

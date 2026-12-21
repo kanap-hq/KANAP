@@ -8,7 +8,6 @@ import { readDeliveryRoutes } from '../interface-deliveries';
 import { treatmentAccess } from '../../interface-bindings/interface-treatment-reuse';
 import { requireLinkScope } from '../../interface-bindings/interface-treatment-reuse';
 import { businessEnds, businessEndSql, endNamesSql, only, routeTypesSql } from '../interface-business';
-import { computedLifecycle } from '../interface-exchange';
 import { assertMiddlewareEligible } from '../middleware-eligibility';
 import { assertDistinctInstances } from '../../interface-bindings/interface-duplicates';
 import { randomUUID } from 'node:crypto';
@@ -232,14 +231,12 @@ export class InterfacesCrudService extends InterfacesBaseService {
         const names = new Map<string, string>((companyIds.length ? await mg.query(
           'SELECT id, name FROM companies WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [entity.tenant_id, companyIds],
         ) : []).map((row: { id: string; name: string }) => [row.id, row.name]));
-        const settings = await this.itOpsSettings.getSettings(entity.tenant_id, { manager: mg });
-        const codes = new Set(settings.lifecycleStates.map(s => s.code));
         const assigned = new Set(paths.map(p => p.id));
         const missing = bindings.filter(b => !assigned.has(b.interface_instance_id));
         if (r.empty_instances) data.instances_without_usage = r.empty_instances;
         if (missing.length) data.unassigned_usage_count = missing.length;
         data.instances = paths.map((path) => ({
-          computed_lifecycle: computedLifecycle(path.usages.map(u => u.status), codes),
+          computed_lifecycle: path.lifecycle,
           ...path, usages: path.usages.map(usageResponse),
           effective_companies: path.effective_company_ids.filter((id) => names.has(id)).map((id) => ({ id, name: names.get(id)! })),
         }));
@@ -942,8 +939,8 @@ export class InterfacesCrudService extends InterfacesBaseService {
       const current = await readEffectiveLegs(mg, tenantId, [savedInterface.id], true);
       const ends = businessEnds(source, current);
       await repo.update({ tenant_id: tenantId, id: savedInterface.id }, {
-        source_application_id: only(ends.sources.values()) ?? source.source_application_id,
-        target_application_id: only(ends.targets.values()) ?? source.target_application_id,
+        source_application_id: only(ends.sources.values()),
+        target_application_id: only(ends.targets.values()),
       });
       Object.assign(savedInterface, await repo.findOneByOrFail({ tenant_id: tenantId, id: savedInterface.id }));
     }

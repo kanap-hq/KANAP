@@ -99,7 +99,7 @@ async function creationNeedsABinding() {
     const sourceRef = randomUUID();
     const path = await commands.apply(create([{ ...route.extract, env_notes: ' Nightly ' }]), actor, { ...opts, audit: { sourceRef } });
     assert.ok(path);
-    assert.deepEqual([path.environment, path.lifecycle, path.name, path.covered_legs, path.total_legs], ['prod', 'deprecated', null, 1, 2]);
+    assert.deepEqual([path.environment, path.lifecycle, path.name, path.covered_legs, path.total_legs], ['prod', 'proposed', null, 1, 2]);
     assert.equal(path.usages[0].env_notes, 'Nightly');
     const history = await runner.query(
       `SELECT table_name, action, parent_table, parent_id, source_ref, user_id FROM audit_log

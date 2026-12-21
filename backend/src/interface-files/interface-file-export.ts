@@ -121,8 +121,8 @@ export async function readInterfaceTable(mg: EntityManager, reader: InterfaceUsa
   const references = new Map(intfs.map((row) => [row.id, row.reference]));
   const referenceOf = (id: string) => references.get(id) ?? null;
   const legs = byKey(await readEffectiveLegs(mg, tenantId, ids, true), (leg) => [position.get(leg.interface_id)!, leg.order_index, leg.id]);
-  const instances: Array<{ id: string; interface_id: string; environment: string; name: string | null; lifecycle: string; companies: number[] }> = byKey(await mg.query(
-    `SELECT p.id, p.interface_id, p.environment, p.name, p.lifecycle
+  const instances: Array<{ id: string; interface_id: string; environment: string; name: string | null; companies: number[] }> = byKey(await mg.query(
+    `SELECT p.id, p.interface_id, p.environment, p.name
        FROM interface_instances p WHERE p.tenant_id = $1 AND p.id = ANY($2::uuid[]) AND p.interface_id = ANY($3::uuid[])`, [tenantId, [...kept], ids]),
   (row: any) => [position.get(row.interface_id)!, rank(row.environment), row.name ?? '', row.id]);
   // The companies of the instances, read once for the file, in the order of their COMP-n.
@@ -141,6 +141,7 @@ export async function readInterfaceTable(mg: EntityManager, reader: InterfaceUsa
   const instanceAt = new Map(instances.map((row, i) => [row.id, i]));
   const allUsages = await readEffectiveBindings(mg, tenantId, ids, new Map(legs.map(l => [l.id, l])));
   if (allUsages.some(u => !u.interface_instance_id || !u.leg_type)) throw incompatibleFile();
+  const lifecycles = new Map(allUsages.map(u => [u.interface_instance_id, u.interface_instance_lifecycle]));
   const usages = byKey(allUsages
     .filter((usage) => usage.interface_instance_id && instanceAt.has(usage.interface_instance_id)),
   (usage) => [instanceAt.get(usage.interface_instance_id!)!, usage.order_index ?? Number.MAX_SAFE_INTEGER, usage.id]);
@@ -256,7 +257,7 @@ export async function readInterfaceTable(mg: EntityManager, reader: InterfaceUsa
       ...(extended && { leg_type: row.leg_type }), ...ends(row), ...technical(row),
     }, { ...deploymentsOf(row), ...output(row) })),
     ...instances.map((row) => rowOf('instance', {
-      ref: row.id, interface: referenceOf(row.interface_id), name: row.name, environment: row.environment, lifecycle: row.lifecycle,
+      ref: row.id, interface: referenceOf(row.interface_id), name: row.name, environment: row.environment, lifecycle: lifecycles.get(row.id) ?? null,
       companies: writeDesignationList(row.companies.map((number) => `COMP-${number}`)) || null,
     })),
     ...usages.map((usage) => rowOf('usage', {

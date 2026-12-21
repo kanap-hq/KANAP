@@ -1,5 +1,4 @@
 import { businessEnds, businessPairs, only, type BusinessPair } from './interface-business';
-import { computedLifecycle } from './interface-exchange';
 import type { EntityManager } from 'typeorm';
 import { moduleRightRequired } from '../auth/module-right-required';
 import { readKeptInterfaceInstances, type InterfaceEndRole, type InterfaceInstanceSelection } from './interface-instance-selection';
@@ -16,7 +15,6 @@ export type InterfaceMapOptions = {
   lifecycles: string[];
   /** Without it, the technical view is left out. */
   includeBindings: boolean;
-  lifecycleCodes?: ReadonlySet<string>;
 };
 
 /** A visible usage, as an edge or a deployment lists it. */
@@ -285,7 +283,7 @@ export async function readInterfaceMap(
       has_middleware: row.middleware_application_ids.length > 0,
       instances: instances.map((path) => ({
         interface_instance_id: path.id, environment: path.environment, name: path.name, lifecycle: path.lifecycle,
-        computed_lifecycle: computedLifecycle(path.usages.map(u => u.status), options.lifecycleCodes ?? new Set()),
+        computed_lifecycle: path.lifecycle,
         excluded_leg_ids: path.excluded_leg_ids ?? [],
         used_environments: path.used_environments, cross_environment: path.cross_environment,
         outside_interface_instance_environment: path.outside_interface_instance_environment,

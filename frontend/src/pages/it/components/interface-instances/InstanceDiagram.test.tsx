@@ -227,6 +227,25 @@ describe('Instance diagram', () => {
     expect(document.body.textContent).not.toContain(id(81));
   });
 
+  it('reviews a shared address across instances without treating its scope as exclusions', async () => {
+    const row = instance(1, 'Site', 'prod', [usage(21, 1, 0, ['prod', 'prod'], { shared_config_id: id(81), source_endpoint: '/accounts' })]);
+    const shared = { ...owner, shared_config_id: id(81) };
+    await open({ ...data, instances: [row], treatments: [shared] }, true, false);
+    fireEvent.click(await button(/^DPI/));
+    fireEvent.click(screen.getByText('Addresses, format and network'));
+    fireEvent.change(screen.getByDisplayValue('/accounts'), { target: { value: '/new' } });
+    post.mockResolvedValueOnce({ data: {
+      ...effect, requires_confirmation: true, treatments: [shared], gaps: [],
+      scope: { interface_ids: [id(99), id(4)], interface_instances: [], environments: ['prod'] },
+      differences: [{ field: 'source_endpoint', before: '/accounts', after: '/new' }],
+    } });
+    fireEvent.click(await button('Save'));
+    const review = await screen.findByRole('dialog', { name: 'Review changes' });
+    expect(within(review).getByText(/INT-4/)).toBeInTheDocument();
+    expect(within(review).getByText(/\/accounts → \/new/)).toBeInTheDocument();
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
   it('requires a new confirmation after a concurrent change and preserves the local status command', async () => {
     const row = instance(1, 'Site', 'prod', [usage(21, 1, 0, ['prod', 'prod'], { shared_config_id: id(81) })]);
     const shared = { ...owner, shared_config_id: id(81) };

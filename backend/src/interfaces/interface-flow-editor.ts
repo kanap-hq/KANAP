@@ -104,12 +104,15 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
   const targets = new Set([target, ...unchanged.map(l => l.target_application_id)].filter(Boolean));
   const routes = new Set([...unchanged.map(l => l.leg_type), type].filter(k => k === 'load' || k === 'direct'));
   const header = {
-    source_application_id: sources.size === 1 ? [...sources][0] : before.source_application_id,
-    target_application_id: targets.size === 1 ? [...targets][0] : before.target_application_id,
-    integration_route_type: routes.size !== 1 ? before.integration_route_type : routes.has('direct') ? 'direct' : 'via_middleware',
+    source_application_id: sources.size === 1 ? [...sources][0] : null,
+    target_application_id: targets.size === 1 ? [...targets][0] : null,
+    integration_route_type: routes.size !== 1 ? null : routes.has('direct') ? 'direct' : 'via_middleware',
   };
   const changeHeader = stable(before) !== stable(header);
-  if (changeHeader) await assertRestrictionFollowsApplications(mg, tenant, id, before, header);
+  if (switching) await assertRestrictionFollowsApplications(mg, tenant, id, before, header, {
+    before: graph.legs.flatMap(l => [l.source_application_id, l.target_application_id]),
+    after: [...sources, ...targets],
+  });
   const fields = await readFieldReferences(mg, tenant, [id]);
   const grouped = groupBy(fields, f => f.rule_id);
   const affected = new Set(fields.filter(f => f.leg_id === key && f.side === 'target').map(f => f.rule_id));

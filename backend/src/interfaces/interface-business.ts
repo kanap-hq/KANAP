@@ -53,7 +53,7 @@ export function only<T>(values: Iterable<T>) {
   return unique.size === 1 ? [...unique][0] : null;
 }
 
-type Header = { id: string; source_application_id: string | null; target_application_id: string | null; integration_route_type: string };
+type Header = { id: string; source_application_id: string | null; target_application_id: string | null; integration_route_type: string | null };
 
 /** Functional view, before any selection. Query count independent of the number of deliveries. */
 export async function readBusinessRoutes(mg: EntityManager, tenant: string, rows: Header[]) {
@@ -71,7 +71,7 @@ export async function readBusinessRoutes(mg: EntityManager, tenant: string, rows
     return {
       sources: present(local.length ? ends.sources.values() : [row.source_application_id]),
       targets: present(local.length ? ends.targets.values() : [row.target_application_id]),
-      routes: routes.length ? [...new Set(routes)].sort() : [row.integration_route_type],
+      routes: routes.length ? [...new Set(routes)].sort() : row.integration_route_type ? [row.integration_route_type] : [],
     };
   }
   return new Map(rows.map(row => [row.id, summarize(row)]));

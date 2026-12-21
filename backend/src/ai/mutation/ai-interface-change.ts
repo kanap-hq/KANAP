@@ -1,3 +1,4 @@
+import { instanceLifecycles } from '../../interfaces/usage-lifecycle';
 import { BadRequestException, ConflictException, HttpException, NotFoundException } from '@nestjs/common';
 import { readDeploymentDesignations, type DeploymentDesignation } from '../../app-instances/deployment-designation';
 import { deploymentOfCompany } from '../../app-instances/deployment-label';
@@ -384,7 +385,7 @@ const cardDeployment = (row: DeploymentDesignation, application: string, readsCo
 /** What a card names of an instance, with the person's rights on companies and on connections (Infrastructure). */
 export type InstanceReadRights = { companies: boolean; connections: boolean };
 export type InstanceFactsBinding = {
-  id: string; leg: string; leg_id: string; shared: boolean; source: ResolvedDeployment; target: ResolvedDeployment; links: number; connections: string[] | null;
+  id: string; leg: string; leg_id: string; status: string | null; shared: boolean; source: ResolvedDeployment; target: ResolvedDeployment; links: number; connections: string[] | null;
 };
 /**
  * An instance and its bindings as a card says them and its approval reads them again: lifecycle, the
@@ -398,19 +399,19 @@ export async function readInstanceFacts(
 ) {
   const { manager, tenantId } = context;
   const [row] = await manager.query(
-    `SELECT p.lifecycle, ARRAY(SELECT r.company_id::text FROM interface_instance_companies r
+    `SELECT ARRAY(SELECT r.company_id::text FROM interface_instance_companies r
                                 WHERE r.tenant_id = p.tenant_id AND r.interface_instance_id = p.id ORDER BY 1) AS company_ids,
             ARRAY(SELECT c.name FROM interface_instance_companies r JOIN companies c ON c.tenant_id = r.tenant_id AND c.id = r.company_id
                    WHERE r.tenant_id = p.tenant_id AND r.interface_instance_id = p.id ORDER BY lower(c.name), c.id) AS companies,
             COALESCE((SELECT json_agg(json_build_object('id', b.id, 'leg', b.interface_leg_id, 'source', b.source_instance_id,
-                        'target', b.target_instance_id, 'shared', b.shared_config_id IS NOT NULL OR b.shared_leg_id IS NOT NULL,
+                        'target', b.target_instance_id, 'status', b.status, 'shared', b.shared_config_id IS NOT NULL OR b.shared_leg_id IS NOT NULL,
                         'connections', ARRAY(SELECT k.connection_id FROM interface_connection_links k
                                               WHERE k.tenant_id = b.tenant_id AND k.interface_binding_id = b.id ORDER BY k.connection_id, k.id))
                         ORDER BY b.created_at, b.id)
                         FROM interface_bindings b WHERE b.tenant_id = p.tenant_id AND b.interface_instance_id = p.id), '[]') AS bindings
        FROM interface_instances p WHERE p.tenant_id = $1 AND p.id = $2 AND p.interface_id = $3`, [tenantId, instanceId, interfaceId]);
   if (!row) return null;
-  const bindings = row.bindings as Array<{ id: string; leg: string; source: string; target: string; shared: boolean; connections: string[] }>;
+  const bindings = row.bindings as Array<{ id: string; leg: string; source: string; target: string; status: string | null; shared: boolean; connections: string[] }>;
   const legs = new Map((await readEffectiveLegs(manager, tenantId, [interfaceId])).map((leg) => [leg.id, leg]));
   const designations = await readDeploymentDesignations(manager, tenantId, bindings.flatMap((binding) => [binding.source, binding.target]));
   const applicationIds = [...new Set([...designations.values()].map((item) => item.application_id))];
@@ -427,11 +428,13 @@ export async function readInstanceFacts(
   const sharing: Pick<AiInterfaceDeleteSharing, 'configs_kept' | 'configs_unused'> = deletes
     ? await readSharedConfigUsages(context, 'interface_instance_id', instanceId) : { configs_kept: [], configs_unused: [] };
   return {
-    lifecycle: String(row.lifecycle), company_ids: row.company_ids as string[], companies: rights.companies ? (row.companies as string[]) : null, ...sharing,
+    lifecycle: (await instanceLifecycles(manager, tenantId, bindings.map(({ status }) =>
+      ({ interface_instance_id: instanceId, status })))).get(instanceId) ?? null,
+    company_ids: row.company_ids as string[], companies: rights.companies ? (row.companies as string[]) : null, ...sharing,
     // In the order of the route, as the tab shows them.
     bindings: bindings.sort((a, b) => Number(legs.get(a.leg)?.order_index ?? 0) - Number(legs.get(b.leg)?.order_index ?? 0)).map((binding): InstanceFactsBinding => {
       const leg = legs.get(binding.leg);
-      return { id: binding.id, leg: leg?.leg_type ?? '?', leg_id: binding.leg, shared: binding.shared || !!leg?.shared_leg_id, source: end(binding.source), target: end(binding.target),
+      return { id: binding.id, status: binding.status, leg: leg?.leg_type ?? '?', leg_id: binding.leg, shared: binding.shared || !!leg?.shared_leg_id, source: end(binding.source), target: end(binding.target),
         links: binding.connections.length, connections: rights.connections ? binding.connections.map((id) => labels.get(id) ?? '?') : null };
     }),
   };

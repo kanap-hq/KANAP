@@ -3,7 +3,7 @@ import { Box, Stack } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { KanapDialog } from '../../../../components/design';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
-import type { EnvironmentGap } from '../../../../api/endpoints/interfaceChanges';
+import type { EnvironmentGap, InterfaceSharingChangePreview } from '../../../../api/endpoints/interfaceChanges';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { applyChange, previewChange } from '../interface-flow/flow';
 import { deploymentText, gapKeys, instanceLabel } from './labels';
@@ -17,7 +17,7 @@ type Effect = {
     | Array<{ interface_instance_id: string; gaps: EnvironmentGap[] }>;
   fingerprint: string;
   requires_confirmation: boolean;
-  scope?: ScopeChange[];
+  scope?: ScopeChange[] | InterfaceSharingChangePreview['scope'];
   blockers: Array<{ code: string }>;
   treatments?: Treatment[];
   removed_treatments?: Treatment[];
@@ -85,7 +85,7 @@ export function useTreatmentChange(
       // Choosing a known result explicitly confirms a new use. Ask again only
       // if the server found other effects or the result has changed meanwhile.
       const reviewed =
-        !effect.scope?.length &&
+        !(Array.isArray(effect.scope) && effect.scope.length) &&
         change.operation === 'create_instance' &&
         effect.reuses?.length &&
         !Array.isArray(effect.gaps) &&
@@ -134,6 +134,8 @@ export function useTreatmentChange(
     (p) => p.id === command?.interface_instance_id || p.usages.some((u) => u.id === command?.interface_binding_id),
   );
   const local = effect?.removes.filter((item) => item.table === 'interface_connection_links').length;
+  // Sharing reports affected owners in an object. Only instance edits return branch decisions.
+  const decisions = Array.isArray(effect?.scope) ? effect.scope : [];
   const scope = effect?.gaps;
   const gapsFor = (key: EnvironmentGap['change']) =>
     Array.isArray(scope) ? scope.flatMap((group) => group.gaps.filter((g) => g.change === key)) : scope?.[key];
@@ -171,10 +173,10 @@ export function useTreatmentChange(
             })}
           </Box>
         )}
-        {effect?.scope?.length && op === 'create_instance' && (
+        {decisions.length > 0 && op === 'create_instance' && (
           <Box>{[environmentLabel(t, String(command?.environment)), command?.name].filter(Boolean).join(' · ')}</Box>
         )}
-        {effect?.scope?.map(({ leg_id, excluded }) => {
+        {decisions.map(({ leg_id, excluded }) => {
           const leg = data.legs.find((l) => l.id === leg_id);
           const app = leg?.leg_type === 'extract' ? leg.source_name : leg?.target_name;
           return (

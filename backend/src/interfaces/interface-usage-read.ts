@@ -1,3 +1,4 @@
+import { instanceLifecycles } from './usage-lifecycle';
 import { treatmentFields } from './interface-treatment';
 import { scopedProofs, describeDeliveries, groupBy, isSinglePath, readDeliveryRoutes, type LocalLeg, type Delivery } from './interface-deliveries';
 import { instanceRoutes } from '../interface-bindings/interface-instance-scope';
@@ -60,8 +61,9 @@ export type EffectiveBinding = BindingRow & EnvironmentFlags & {
  * `out_of_rule` (from `InterfaceInstanceCompanies`) concerns the whole path: rule I2 (including a local restriction
  * outside the interface's companies) and rule I3 on its business ends. A usage's own I3 flag is `usages[].out_of_rule`.
  */
-export type InterfacePath = Pick<InterfaceInstance, 'id' | 'interface_id' | 'name' | 'environment' | 'lifecycle'>
+export type InterfacePath = Pick<InterfaceInstance, 'id' | 'interface_id' | 'name' | 'environment'>
   & InterfaceInstanceCompanies & EnvironmentFlags & {
+    lifecycle: string | null;
     interface_lifecycle: string | null;
     deliveries: Delivery[];
     branches: ReturnType<typeof deliveryPaths>['branches'];
@@ -202,8 +204,9 @@ export async function readBindingRows(mg: EntityManager, tenantId: string, inter
   };
   const intfs = await byId(`SELECT i.id, i.lifecycle, i.integration_route_type, i.source_application_id, i.target_application_id
     FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`, bindings.map((b) => b.interface_id));
-  const paths = await byId(`SELECT p.id, p.interface_id, p.environment, p.name, p.lifecycle FROM interface_instances p
+  const paths = await byId(`SELECT p.id, p.interface_id, p.environment, p.name FROM interface_instances p
     WHERE p.tenant_id = $1 AND p.id = ANY($2::uuid[])`, bindings.map((b) => b.interface_instance_id));
+  const lifecycles = await instanceLifecycles(mg, tenantId, bindings.map(b => ({ interface_instance_id: b.interface_instance_id, status: b.status })));
   const legs = await byId(`SELECT l.id, l.interface_id, l.leg_type, l.from_role, l.to_role, l.order_index, l.shared_leg_id FROM interface_legs l
     WHERE l.tenant_id = $1 AND l.id = ANY($2::uuid[])`, bindings.map((b) => b.interface_leg_id));
   const definitions = await byId(`SELECT sl.id, sl.name, sl.business_application_id, sl.middleware_application_id FROM interface_shared_legs sl
@@ -230,7 +233,7 @@ export async function readBindingRows(mg: EntityManager, tenantId: string, inter
     return { row: {
       ...binding, ...(b.shared_config_id != null && !configs.has(b.shared_config_id) ? { missing_config: true } : {}),
       ...Object.fromEntries(technicalFields.map((field) => [field, effective(b, field)])),
-      interface_instance_name: p?.name ?? null, interface_instance_lifecycle: p?.lifecycle ?? null,
+      interface_instance_name: p?.name ?? null, interface_instance_lifecycle: lifecycles.get(p?.id) ?? null,
       interface_lifecycle: i?.lifecycle ?? null, route: i?.integration_route_type ?? null,
       expected_source: i?.source_application_id ?? null, expected_target: i?.target_application_id ?? null,
       leg_type: l?.leg_type ?? null, from_role: l?.from_role ?? null, to_role: l?.to_role ?? null, order_index: l?.order_index ?? null,
@@ -324,7 +327,7 @@ export async function readInterfaceUsage(mg: EntityManager, tenantId: string, in
   for (const binding of bindings) {
     const parent = binding.interface_instance_id;
     // Keep an unassigned row in bindings without giving it a path by guessing from its environment.
-    if (!parent || binding.interface_instance_lifecycle == null) continue;
+    if (!parent) continue;
     const usages = byInterfaceInstance.get(parent) ?? [];
     usages.push(binding);
     byInterfaceInstance.set(parent, usages);
@@ -363,7 +366,7 @@ export async function readInterfaceUsage(mg: EntityManager, tenantId: string, in
     }, groupBy(usages.map(pathBinding), (b) => b.interface_leg_id), [], []);
     paths.push({
       id, interface_id: first.interface_id, name: first.interface_instance_name, environment: first.environment,
-      lifecycle: first.interface_instance_lifecycle!, interface_lifecycle: first.interface_lifecycle,
+      lifecycle: first.interface_instance_lifecycle, interface_lifecycle: first.interface_lifecycle,
       usages, usage_count: usages.length,
       covered_legs: new Set(usages.filter((u) => u.leg_type).map((u) => u.interface_leg_id)).size,
       total_legs: (definitions.get(first.interface_id)?.length ?? 0) - excluded.length - unusedSteps.size,

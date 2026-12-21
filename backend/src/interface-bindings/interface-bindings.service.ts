@@ -30,15 +30,8 @@ import { connectionLinkUsagesSql, readCrossReadAccess } from '../interface-conne
 import type { lockInterfaceInstances } from '../interfaces/interface-instance-write';
 import { connectionLinkEntries, readConnectionLinks, writeConnectionLinkEffects } from './connection-link-effects';
 
-export type BindingLifecycle = string;
-
-export function normalizeBindingLifecycle(value: unknown): BindingLifecycle {
-  const raw = String(value || '').trim().toLowerCase();
-  if (!raw) return '';
-  if (raw === 'enabled') return 'active';
-  if (raw === 'paused') return 'active';
-  return raw;
-}
+import { normalizeBindingLifecycle, type BindingLifecycle } from '../interfaces/usage-lifecycle';
+export { normalizeBindingLifecycle, type BindingLifecycle };
 
 function pickLifecycleFallback(candidate: string, allowed: string[]): string {
   const normalized = String(candidate || '').trim().toLowerCase();

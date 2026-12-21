@@ -60,7 +60,7 @@ export async function copyVersions(mg: EntityManager, tenant: string, ids: strin
 }
 
 export function endpointIds(header: InterfaceEntity, legs: LocalLeg[]) {
-  if (!legs.length) return [header.source_application_id, header.target_application_id].filter(Boolean);
+  if (!legs.length) return [header.source_application_id, header.target_application_id].filter((id): id is string => !!id);
   const ends = businessEnds(header, legs);
   return [...new Set([...ends.sources.values(), ...ends.targets.values()].filter((id): id is string => !!id))];
 }

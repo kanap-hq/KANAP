@@ -55,7 +55,7 @@ async function localStatuses(runner: QueryRunner) {
   await assert.rejects(instances.apply({ ...create(1), localStatuses: true }, actor, { manager }), BadRequestException);
   const paths: InterfacePath[] = [];
   for (const i of destinations.keys()) paths.push((await instances.apply(create(i), actor, opts))!);
-  assert.ok(paths.every((p) => p.lifecycle === 'proposed' && !('computed_lifecycle' in p)));
+  assert.deepEqual(paths.map(p => p.lifecycle), ['active', 'proposed', 'proposed', 'proposed']);
   const [first, second] = paths;
   const active = first.usages.find((u) => u.shared_config_id)!.id;
   const other = second.usages.find((u) => u.shared_config_id)!.id;
@@ -102,7 +102,7 @@ async function localStatuses(runner: QueryRunner) {
   await assert.rejects(instances.apply(update, actor, { ...opts, fingerprint: fresh.fingerprint }), ConflictException);
   assert.deepEqual(await changed(), [{ id: other }]);
   assert.equal((await compare()).filter((p) => p.lifecycle_differs).length, 2);
-  assert.ok((await readInterfacePaths(manager, tenantId, [flow.id])).every((p) => p.lifecycle === 'proposed'));
+  assert.deepEqual((await readInterfacePaths(manager, tenantId, [flow.id])).map(p => p.lifecycle).sort(), ['active', 'active', 'proposed', 'proposed']);
   const edits = { operation: 'update_bindings', interface_instance_id: second.id,
     bindings: second.usages.map((u) => ({ interface_binding_id: u.id, status: 'proposed' })) };
   await instances.apply(edits, actor, opts);

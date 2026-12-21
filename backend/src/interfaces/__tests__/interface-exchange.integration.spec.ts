@@ -118,7 +118,7 @@ async function compare(runner: QueryRunner, tenantId: string, flows: Flow[]) {
       'outside_interface_instance_environment', 'provisional', 'restriction', 'effective_company_ids', 'out_of_rule'] as const) {
       assert.deepEqual(current[key], path[key], key);
     }
-    assert.equal(current.legacy_lifecycle, path.lifecycle);
+    assert.equal(current.computed_lifecycle, path.lifecycle);
     assert.deepEqual(current.usages.map((u) => u.id), path.usages.map((u) => u.id));
     const applicable = mappingRulesApplying(rules, { interface_id: path.interface_id,
       leg_ids: path.usages.map((u) => u.interface_leg_id) }, path.environment);

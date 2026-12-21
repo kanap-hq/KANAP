@@ -3,7 +3,7 @@ import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 @Entity('interface_bindings')
 @Index(['tenant_id', 'interface_id'])
 @Index(['tenant_id', 'interface_leg_id', 'environment'])
-@Index(['tenant_id', 'interface_instance_id', 'interface_leg_id'], { unique: true })
+@Index(['tenant_id', 'interface_instance_id', 'interface_leg_id'])
 @Index(['tenant_id', 'id', 'is_private'], { unique: true })
 @Index(['tenant_id', 'interface_leg_id', 'interface_id'])
 @Index(['tenant_id', 'shared_leg_id', 'interface_leg_id'])

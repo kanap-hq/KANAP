@@ -40,7 +40,7 @@ export type InterfaceInstanceRow = {
   id: string;
   name: string | null;
   environment: string;
-  lifecycle: string;
+  lifecycle: string | null;
   usages: InstanceUsage[];
   covered_legs: number;
   total_legs: number;

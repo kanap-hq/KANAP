@@ -183,7 +183,8 @@ export default function InterfaceSeriesDialog({ interfaceId, onClose, onApplied 
   };
   const instanceCount = sent.reduce((sum, row) => sum + row.instances.length, 0);
   const copies = useSeriesCopies(data, applications.data ?? [], applications.isLoading, applications.isError);
-  const ready = copies.enabled ? !!copies.command : !!data && !!side && rows.length > 0 && instanceCount <= MAX_INSTANCES && sent.every((row) => row.target !== null
+  const simple = !!(data?.source_application_id && data.target_application_id && data.integration_route_type);
+  const ready = copies.enabled ? !!copies.command : simple && !!side && rows.length > 0 && instanceCount <= MAX_INSTANCES && sent.every((row) => row.target !== null
     && (row.target !== 'new' || !!row.name.trim()) && (!row.completed || !!row.completed.present.data)
     && row.instances.length <= MAX_ROW_INSTANCES && indistinctEnvironments(row.instances, proposals).length === 0
     && row.instances.every((draft) => draft.deploymentId));

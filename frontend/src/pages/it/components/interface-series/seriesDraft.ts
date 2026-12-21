@@ -76,7 +76,7 @@ function bindings({ kept, relay }: Proposal, side: SeriesSide, share: boolean, l
 export function seriesCommand(
   model: InterfaceInstancesRead, side: SeriesSide, share: boolean, rows: RowDraft[], proposals: Map<string, Proposal>,
 ): SimpleSeriesCommand {
-  const kept = side === 'targets' ? model.source_application_id : model.target_application_id;
+  const kept = (side === 'targets' ? model.source_application_id : model.target_application_id)!;
   const legs: Array<{ leg_type: string; provenance?: string }> = model.legs ?? [];
   const common = legs.filter(leg => leg.leg_type === keptLegType(model, side));
   const legShared = common.length === 1 && common[0].provenance === 'shared';

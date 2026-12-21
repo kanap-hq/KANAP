@@ -479,7 +479,7 @@ class FileClassifier {
     }
     const stored = byId ?? this.pick(iface && env ? this.state.instances.filter((p) => p.interface_id === iface && p.environment === env
       && key(p.name) === key(name)) : [], 'ref', name ?? env ?? '', (p) => p.id);
-    const all: Field[] = [['name', stored?.name, name, true], ['lifecycle', stored?.lifecycle, this.value('lifecycle')],
+    const all: Field[] = [['name', stored?.name, name, true], ['lifecycle', undefined, stored ? undefined : this.value('lifecycle')],
       ['companies', stored?.company_ids, this.resolved('companies', (text) => readDesignationList('company', text).map((d) => this.company('companies', d, text))), true]];
     const fields = this.changes(all);
     if (stored) return { id: stored.id, name: stored.name, matched: !byId, key: stored.id, fields, given: givenOf(all), of: { interface: stored.interface_id } };

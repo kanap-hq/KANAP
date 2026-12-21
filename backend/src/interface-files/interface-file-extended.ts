@@ -67,6 +67,8 @@ export async function extendedFilePlan(mg: EntityManager, actor: InterfaceUsageR
     const source = held.row_type === 'source';
     for (const column of EXTENDED_HEADERS) {
       const value = cells[column];
+      // The instance state is an output. A usage update can invalidate it in the same file.
+      if (held.row_type === 'instance' && column === 'lifecycle') continue;
       if (value === held[column] || (value === "'-" && held[column] === '-')) continue;
       if (source && column === 'upstream_usage') {
         const input = usages.get(value);

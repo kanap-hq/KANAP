@@ -225,6 +225,8 @@ async function textCodes(): Promise<Map<string, TextCodes>> {
       }
     }
   }
+  // The retired input still occurs in historical entries.
+  out.set('interface_instances.lifecycle', out.get('interfaces.lifecycle')!);
   for (const [field, codes] of [...Object.entries(DECLARED_CODES), ...Object.entries(SURVEYED_CODES), ...Object.entries(RETIRED_COLUMNS)]) out.set(field, { values: [...codes] });
   return out;
 }

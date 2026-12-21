@@ -30,7 +30,7 @@ export const AI_INTERFACE_DETAIL_CHARS = 58_000;
 const ROW_NAMES = 100;
 const REST_NAMES = 1_500;
 
-export const AI_INTERFACE_DETAIL_NOTE = 'instances_without_usage counts additional instances with no binding. unassigned_usage_count counts bindings without an instance. interface_instances lists the bound instances with the attachment and the name or sequence number. computed_lifecycle is calculated from local usage statuses as on the Instances tab. lifecycle is the legacy value, '
+export const AI_INTERFACE_DETAIL_NOTE = 'instances_without_usage counts additional instances with no binding. unassigned_usage_count counts bindings without an instance. interface_instances lists the bound instances with the attachment and the name or sequence number. computed_lifecycle is calculated from local usage statuses as on the Instances tab. lifecycle has the same calculated value, '
   + 'interface_instance_bindings their bindings, including repeated uses of a leg, each with the title of its instance; the deployments are named as on the tab. '
   + 'A binding\'s environments are those of its deployments: outside_interface_instance_environment is true when a deployment is not in the '
   + 'instance\'s attachment, cross_environment when the binding goes from one environment to another (null: unknown). half_interface names '
@@ -181,14 +181,14 @@ export async function aiInterfaceInstancesDetail(
   const legNames = new Map(graph.legs.map(l => [l.id, l.flow_label || l.leg_type]));
   const numberOf = new Map(all.flatMap(p => p.usages.map((u: any, i: number) => [u.id, i + 1] as const)));
   const instances = all.slice(0, AI_INTERFACE_DETAIL_INSTANCES).map((instance) => {
+    const lifecycle = instance.computed_lifecycle === undefined
+      ? computedLifecycle(instance.usages.map((usage: any) => usage.status), codes) : instance.computed_lifecycle;
     const restricted = (instance.restriction as string[]).filter((id) => companyNames.has(id));
     return {
       label: title(instance),
       environment: instance.environment,
       name: instance.name?.trim() || null,
-      lifecycle: instance.lifecycle,
-      computed_lifecycle: instance.computed_lifecycle === undefined
-        ? computedLifecycle(instance.usages.map((usage: any) => usage.status), codes) : instance.computed_lifecycle,
+      lifecycle, computed_lifecycle: lifecycle,
       ...(instance.branches && { delivery_paths: instance.branches.map((b: any) => ({
         input: legNames.get(b.input_leg_id) ?? null, output: legNames.get(b.output_leg_id) ?? null,
         input_usage: numberOf.get(b.input_binding_id) ?? null, output_usage: numberOf.get(b.output_binding_id) ?? null,

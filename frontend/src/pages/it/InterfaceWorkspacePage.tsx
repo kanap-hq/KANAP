@@ -6,6 +6,7 @@ import {
   Button,
   IconButton,
   Typography,
+  useMediaQuery,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
@@ -177,6 +178,7 @@ export default function InterfaceWorkspacePage() {
   const isCreate = idParam === 'new';
   const id = idParam;
   const isInterfaceReferenceRoute = INTERFACE_REFERENCE_ROUTE_RE.test(idParam);
+  const narrowWorkspace = useMediaQuery('(max-width: 1240px)', { noSsr: true });
   const rawRouteTab = (params.tab as RouteTabKey | undefined) || 'overview';
   const routeTab: WorkspaceTabKey = WORKSPACE_TABS.has(rawRouteTab as WorkspaceTabKey)
     ? rawRouteTab as WorkspaceTabKey
@@ -890,6 +892,7 @@ export default function InterfaceWorkspacePage() {
         onTabChange={handleTabChange}
         saveStatus={isCreate ? undefined : saveStatus}
         drawerStorageKey="kanap.interfaces.drawerOpen"
+        defaultDrawerOpen={!narrowWorkspace}
         backLabel={t('pages.interfaces.title')}
         onBack={() => { void closeWorkspace(); }}
         itemReference={!isCreate ? current?.interface_reference || null : null}

@@ -893,7 +893,7 @@ export class InterfacesListService extends InterfacesBaseService {
       const lifecycles = this.normalizeLifecycleFilters(query?.lifecycles, (settings.lifecycleStates || []).map((item) => item.code));
       const includeBindings = String(query?.includeBindings ?? 'true').toLowerCase() !== 'false';
       const selection = opts.interfaceInstanceSelection ?? parseInterfaceInstanceSelection({ environment: 'prod' });
-      return readInterfaceMap(manager, tenantId, opts.usageReader, { selection, lifecycles, includeBindings, lifecycleCodes: new Set(settings.lifecycleStates.map(s => s.code)) });
+      return readInterfaceMap(manager, tenantId, opts.usageReader, { selection, lifecycles, includeBindings });
     }
     if (opts?.interfaceInstanceSelection) throw new Error('An interface instance selection needs its usage reader.');
     return this.historicalMap(query, tenantId, opts);

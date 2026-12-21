@@ -1243,7 +1243,17 @@ async function rewrittenAsBefore(tenantId: string, person: Person) {
     const mg = runner.manager;
     const rows = await readBindingRows(mg, tenantId, all);
     assert.ok(rows.length > 0);
-    assert.deepEqual(rows, await runner.query(BEFORE.bindingRows, [tenantId, all]), 'usages');
+    const historical = await runner.query(BEFORE.bindingRows, [tenantId, all]);
+    const statuses = new Map<string, Set<string>>();
+    for (const row of historical) {
+      if (!statuses.has(row.interface_instance_id)) statuses.set(row.interface_instance_id, new Set());
+      statuses.get(row.interface_instance_id)!.add(row.status);
+    }
+    for (const row of historical) {
+      const codes = statuses.get(row.interface_instance_id)!;
+      row.interface_instance_lifecycle = codes.has('active') ? 'active' : row.status;
+    }
+    assert.deepEqual(rows, historical, 'usages including their calculated instance status');
     const legs = await readEffectiveLegs(mg, tenantId, all);
     const legsBefore: object[] = await runner.query(BEFORE.effectiveLegs, [tenantId, all]);
     assert.ok(legs.some((leg) => leg.shared_leg_id) && legs.some((leg) => !leg.shared_leg_id), 'shared and private legs');

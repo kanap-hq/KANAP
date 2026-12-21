@@ -1,6 +1,7 @@
 import { instanceRoutes } from '../interface-bindings/interface-instance-scope';
 import { mappingFields, type FieldReference } from './interface-mapping-fields';
-import { normalizeBindingLifecycle } from '../interface-bindings/interface-bindings.service';
+import { effectiveStatus, computedLifecycle } from './usage-lifecycle';
+export { computedLifecycle };
 import type { InterfaceInstanceCompanies } from '../interface-bindings/interface-instance-companies';
 import { pathBinding, type BindingSource, type OccurrencePaths } from '../interface-bindings/interface-delivery-paths';
 import { checkInterfacePath, type PathInterface } from '../interface-bindings/interface-path-rule';
@@ -79,25 +80,6 @@ function instanceTitles(parents: Parent[], byParent: Map<string, EffectiveBindin
     }
   }
   return titles;
-}
-
-// Missing or blank values have no lifecycle.
-function effectiveStatus(status: string | null) {
-  return status?.trim() ? normalizeBindingLifecycle(status) : null;
-}
-
-/** All usages of one instance, before any selection or grouping by configuration. */
-export function computedLifecycle(states: readonly (string | null)[], catalog: ReadonlySet<string>): string | null {
-  const codes = new Set(states.map(effectiveStatus));
-  if (codes.has('active')) return 'active';
-  if (!codes.size || codes.has(null)) return null;
-  const priority = ['deprecated', 'proposed', 'retired'];
-  if (codes.size === 1) {
-    const [code] = codes;
-    return code && (priority.includes(code) || catalog.has(code)) ? code : null;
-  }
-  if ([...codes].some((code) => !code || !priority.includes(code))) return null;
-  return priority.find((code) => codes.has(code)) ?? null;
 }
 
 function pathFacts(intf: ExchangeHeader, legs: LocalLeg[], environment: string, usages: EffectiveBinding[],

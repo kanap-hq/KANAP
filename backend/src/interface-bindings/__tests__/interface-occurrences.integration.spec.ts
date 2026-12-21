@@ -56,10 +56,6 @@ async function fixture(runner: QueryRunner) {
   return { source, hub, target, tenantId, flow, settings, actor, manager, bindings, crud, service, opts, read, create, input, load, step, relay, alternate, targets, common };
 }
 
-async function enableInTransaction(runner: QueryRunner) {
-  assert.ok(runner.isTransactionActive);
-  await runner.query('ALTER TABLE interface_bindings DROP CONSTRAINT uq_interface_binding_cell');
-}
 
 async function independentReleases(runner: QueryRunner) {
   const { tenantId, flow, actor, service, opts, read, create, load, targets, common, source, hub, target, relay } = await fixture(runner);
@@ -73,7 +69,6 @@ async function independentReleases(runner: QueryRunner) {
   await runner.query(`INSERT INTO app_instance_companies (tenant_id, app_instance_id, application_id, company_id)
     SELECT $1::uuid, unnest($2::uuid[]), $3::uuid, unnest($4::uuid[]) UNION ALL SELECT $1, $5, $6, $7`,
   [tenantId, targets, target, companies, relay, hub, unrelated]);
-  await enableInTransaction(runner);
   const input = { interface_leg_id: flow.extract, shared_config_id: common };
   const outputs = targets.map((_, i) => ({ ...load(i), status: 'proposed' }));
   const single = (await service.apply(create(input, ...outputs), actor, opts))!;
@@ -100,7 +95,6 @@ async function independentReleases(runner: QueryRunner) {
 
 async function duplicateChoices(runner: QueryRunner) {
   const { actor, manager, service, opts, read, create, input, load } = await fixture(runner);
-  await enableInTransaction(runner);
   const choices = (a: string, b: string) => ({ manager, occurrences: { sources: [pair(a, 'new:1'), pair(b, 'new:3')] } });
   const first = create(input('A'), load(0), input('B'), load(1));
   await service.apply(first, actor, choices('new:0', 'new:2'));
@@ -127,12 +121,10 @@ async function fanOut(runner: QueryRunner) {
   await migration.up(runner);
   assert.deepEqual(await read(), old);
   await assert.rejects(migration.down(), /lose delivery paths/);
-  await assert.rejects(underSavepoint(runner, () => service.apply(make, actor, opts)), { code: '23505', constraint: 'uq_interface_binding_cell' });
   assert.deepEqual(await read(), old);
   await service.apply({ operation: 'update_binding', interface_binding_id: simple.usages[0].id, env_job_name: 'Edited' }, actor, { manager });
   await service.apply({ operation: 'delete_instance', interface_instance_id: simple.id }, actor, { manager });
   const link = await seedConnectionLink(runner, tenantId, await seedConnection(runner, tenantId, 'Shared'), { shared_config_id: common });
-  await enableInTransaction(runner);
   await assert.rejects(service.apply(make, actor, { manager }), BadRequestException);
   await assert.rejects(service.apply({ ...make, occurrences: {} }, actor, { manager }), BadRequestException);
   const preview = await service.preview(make, actor, opts);
@@ -182,7 +174,6 @@ async function fanOut(runner: QueryRunner) {
 
 async function independent(runner: QueryRunner) {
   const { tenantId, flow, actor, manager, service, opts, read, create, input, load, alternate, targets } = await fixture(runner);
-  await enableInTransaction(runner);
   const make = create(input('A'), load(1), input('B'), load(0));
   const sources = [pair('new:0', 'new:3'), pair('new:2', 'new:1')];
   const chosen = { manager, occurrences: { sources } };
@@ -261,7 +252,6 @@ async function independent(runner: QueryRunner) {
 
 async function relays(runner: QueryRunner) {
   const { actor, manager, service, opts, read, create, input, load, step, relay, alternate } = await fixture(runner);
-  await enableInTransaction(runner);
   const command = create(input('Only'), step(relay, alternate), step(relay, relay),
     load(0), { ...load(1), source_instance_id: alternate });
   const choose = (a: number, b: number) => ({
@@ -294,7 +284,6 @@ async function relays(runner: QueryRunner) {
 
 async function unresolved(runner: QueryRunner) {
   const { actor, manager, service, opts, read, create, input, load, tenantId, source, target, flow } = await fixture(runner);
-  await enableInTransaction(runner);
   const [{ id: site }] = await runner.query(`INSERT INTO companies (tenant_id, name, country_iso, city)
     VALUES ($1, 'Shared', 'FR', 'Lyon') RETURNING id`, [tenantId]);
   await runner.query(`INSERT INTO application_companies (tenant_id, application_id, company_id)
@@ -328,7 +317,6 @@ async function unresolved(runner: QueryRunner) {
 
 async function mixedOwners(runner: QueryRunner) {
   const { actor, service, settings, opts, read, create, input, load, flow, common, manager } = await fixture(runner);
-  await enableInTransaction(runner);
   const shared = { interface_leg_id: flow.extract, shared_config_id: common };
   const existing = (await service.apply(create(shared, load(0)), actor, opts))!;
   const local = (await service.apply(create(input('Other'), load(1)), actor, opts))!;

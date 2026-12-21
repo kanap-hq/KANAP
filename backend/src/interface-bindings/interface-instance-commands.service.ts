@@ -59,7 +59,7 @@ export type InterfaceBindingEdit = InterfaceBindingValues & ReuseChoice & { inte
 export type InterfaceInstanceCommand =
   | { operation: 'create_instance'; interface_id: string; environment: string; name?: string | null; lifecycle?: string;
       company_ids?: string[]; bindings: InterfaceBindingInput[] }
-  | { operation: 'update_instance'; interface_instance_id: string; environment?: string; name?: string | null; lifecycle?: string; company_ids?: string[] }
+  | { operation: 'update_instance'; interface_instance_id: string; environment?: string; name?: string | null; company_ids?: string[] }
   | { operation: 'delete_instance'; interface_instance_id: string }
   | ({ operation: 'create_binding'; interface_instance_id: string; environment?: string } & InterfaceBindingInput)
   | ({ operation: 'update_binding'; environment?: string } & InterfaceBindingEdit)
@@ -73,7 +73,7 @@ export type Shape = [required: readonly string[], optional: readonly string[]];
 const EDIT_SHAPE: Shape = [['interface_binding_id'], [...ENDS, ...LEGACY_VALUES]];
 const SHAPES: Record<InterfaceInstanceCommand['operation'], Shape> = {
   create_instance: [['interface_id', 'environment', 'bindings'], ['name', 'lifecycle', 'company_ids']],
-  update_instance: [['interface_instance_id'], ['environment', 'name', 'lifecycle', 'company_ids']],
+  update_instance: [['interface_instance_id'], ['environment', 'name', 'company_ids']],
   delete_instance: [['interface_instance_id'], []],
   create_binding: [['interface_instance_id', 'interface_leg_id'], ['environment', ...ENDS, ...LEGACY_VALUES, 'shared_config_id']],
   update_binding: [['interface_binding_id'], ['environment', ...EDIT_SHAPE[1]]],
@@ -352,7 +352,7 @@ function planCommand(command: InterfaceInstanceCommand, interfaceId: string, sta
     const config = reuse?.selected.get(`${NEW}:${i}`) ?? (input.shared_config_id ? state.configurations.get(input.shared_config_id)
       ?? (() => { throw notFound('INTERFACE_SHARED_CONFIG_NOT_FOUND', 'Shared configuration not found'); })() : null);
     const initial = command.operation === 'create_instance' ? command.lifecycle : undefined;
-    const status = localStatuses ? input.status?.trim() || initial || 'active' : input.status;
+    const status = localStatuses ? input.status?.trim() || initial || 'active' : input.status || initial;
     return {
       key: `${NEW}:${i}`, interface_leg_id: input.interface_leg_id,
       source_instance_id: config?.source_instance_id ?? input.source_instance_id, target_instance_id: config?.target_instance_id ?? input.target_instance_id,
@@ -378,7 +378,6 @@ function planCommand(command: InterfaceInstanceCommand, interfaceId: string, sta
       return {
         ...plain(instance, steps),
         name: command.name === undefined ? instance.name : normalizeBindingText(command.name),
-        lifecycle: command.lifecycle === undefined ? instance.lifecycle : lifecycleOf(command.lifecycle, instance.lifecycle),
         restriction: command.company_ids ?? instance.company_ids,
       };
     }
@@ -808,11 +807,11 @@ export class InterfaceInstanceCommandsService {
       instanceId = row.id as string;
       await restrict(row.id);
       log('interface_instances', row.id, 'create', null, { ...row, company_ids: plan.restriction, ...scoped('after') }, parent);
-    } else if (!plan.removesInstance && (occurrences?.scope.length || restricted || plan.name !== plan.instance.name || plan.lifecycle !== plan.instance.lifecycle
+    } else if (!plan.removesInstance && (occurrences?.scope.length || restricted || plan.name !== plan.instance.name
         || plan.environment !== plan.instance.environment)) {
       const [row] = await mg.query(
-        `WITH changed AS (UPDATE interface_instances SET name = $3, lifecycle = $4, environment = $5, updated_at = now()
-          WHERE tenant_id = $1 AND id = $2 RETURNING *) SELECT * FROM changed`, [tenantId, plan.instance.id, plan.name, plan.lifecycle, plan.environment],
+        `WITH changed AS (UPDATE interface_instances SET name = $3, environment = $4, updated_at = now()
+          WHERE tenant_id = $1 AND id = $2 RETURNING *) SELECT * FROM changed`, [tenantId, plan.instance.id, plan.name, plan.environment],
       );
       if (restricted) await restrict(row.id);
       log('interface_instances', row.id, 'update', { ...plan.instance, ...scoped('before') }, { ...row, company_ids: plan.restriction, ...scoped('after') }, parent);

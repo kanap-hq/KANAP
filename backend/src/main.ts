@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { ConsoleLogger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { InterfaceCandidateModule } from './interface-candidate.module';
 import { DataSource } from 'typeorm';
 import { parseBoolean, requireEnv, validateStartupEnv } from './common/env';
 import { shouldColourLogs } from './common/log-colours';
@@ -82,7 +83,8 @@ async function bootstrap() {
   const markdownWorkers = startMarkdownWorkers();
   // Colours only on a terminal. A non-empty NO_COLOR turns them off (log-colours.ts).
   // A container has no terminal, so `docker compose logs` and log files stay plain.
-  const app = await NestFactory.create(AppModule, {
+  const root = process.argv.includes('--interface-editor') ? InterfaceCandidateModule : AppModule;
+  const app = await NestFactory.create(root, {
     bufferLogs: true,
     logger: new ConsoleLogger({ colors: shouldColourLogs(process.stdout.isTTY, process.env) }),
   });

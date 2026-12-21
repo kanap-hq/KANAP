@@ -83,10 +83,10 @@ export type InterfaceDetail = {
   specification_markdown?: string | null;
   business_process_id: string | null;
   business_purpose: string;
-  source_application_id: string;
-  target_application_id: string;
+  source_application_id: string | null;
+  target_application_id: string | null;
   data_category: string;
-  integration_route_type: 'direct' | 'via_middleware';
+  integration_route_type: 'direct' | 'via_middleware' | null;
   lifecycle: string;
   overview_notes: string | null;
   criticality: string;

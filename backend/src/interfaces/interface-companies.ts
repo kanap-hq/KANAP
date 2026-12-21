@@ -243,6 +243,7 @@ export async function assertRestrictionFollowsApplications(
   interfaceId: string,
   before: { source_application_id: string | null; target_application_id: string | null },
   after: { source_application_id: string | null; target_application_id: string | null },
+  local?: { before: (string | null)[]; after: (string | null)[] },
 ): Promise<void> {
   const links: Array<{ company_id: string }> = await mg.query(
     `SELECT company_id::text AS company_id FROM interface_companies WHERE tenant_id = $1 AND interface_id = $2`,
@@ -250,8 +251,8 @@ export async function assertRestrictionFollowsApplications(
   );
   const ids = links.map((link) => link.company_id);
   if (ids.length === 0) return;
-  const appsOf = (apps: typeof before) => [apps.source_application_id, apps.target_application_id].filter((id): id is string => !!id);
-  const outsideBefore = new Set((await companiesOutside(mg, tenantId, appsOf(before), ids)).map((row) => row.id));
-  const [broken] = (await companiesOutside(mg, tenantId, appsOf(after), ids)).filter((row) => !outsideBefore.has(row.id));
+  const appsOf = (apps: typeof before, ends?: (string | null)[]) => (ends ?? [apps.source_application_id, apps.target_application_id]).filter((id): id is string => !!id);
+  const outsideBefore = new Set((await companiesOutside(mg, tenantId, appsOf(before, local?.before), ids)).map((row) => row.id));
+  const [broken] = (await companiesOutside(mg, tenantId, appsOf(after, local?.after), ids)).filter((row) => !outsideBefore.has(row.id));
   if (broken) throw outsideRefusal(broken);
 }

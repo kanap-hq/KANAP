@@ -108,7 +108,7 @@ The interface file is a CSV file or a single-sheet Excel workbook. Each row desc
 
 Use **Export** with Reader access to Applications to download the results in CSV or Excel. The export respects the search, column filters, **Instances** menu and half-interface filter. It includes legs, instances, bindings, half-interfaces and shared configurations. Network links require read access to Infrastructure. A message tells you if they were omitted.
 
-Simple exchanges keep the original file format. If the same leg runs several times in one instance, for example, Kadratis adds rows for the connections between steps and marks the file with `file_version` 2. You can check this file in the same workspace. Keep all rows, columns and references together on one sheet. Loading changes to an extended file is currently disabled.
+Simple exchanges keep the original file format. If the same leg runs several times in one instance, for example, Kadratis adds rows for the connections between steps and marks the file with `file_version` 2. You can check this file in the same workspace. Keep all rows, columns and references together on one sheet. With the extended editor, you can change a usage status, private processing settings or the choice of an existing input. Review the report before loading. Kadratis calculates instance status from the usages.
 
 To move an entire workspace with its field mappings, ask your administrator for a tenant transfer. Request the audit history as part of the transfer.
 
@@ -161,7 +161,7 @@ Field changes in the side panel are saved automatically, so you can update prope
 
 ### Companies of an interface { #companies-of-an-interface }
 
-Kadratis computes the companies of an interface from its two applications (see [Applications](applications.md#properties-panel)):
+Kadratis combines the companies served by each delivery. For a single source and target, it uses the two applications (see [Applications](applications.md#properties-panel)):
 
 - the companies that the source and the target have in common;
 - with no company in common, the companies of both.
@@ -200,6 +200,8 @@ Open **Format and trigger** for the trigger, pattern, format and suggested job n
 
 #### Changing the route { #changing-the-route }
 
+To change one delivery, open its destination. Choose a direct transfer or a relay and check the inputs that feed this destination. For example, changing the route to Training leaves the Badge and Absences deliveries in place. Review any affected rules and deployments before confirming.
+
 When you change the route type, source, target or middleware, you may see a preview. Kadratis requires confirmation whenever the change removes an instance or binding, or affects a mapping rule tied to a leg that disappears. The preview shows the following details.
 
 - the instances and bindings removed, or **Nothing is removed. The instances and their bindings stay.**
@@ -237,6 +239,8 @@ Choose an instance to isolate its paths. **All instances** restores the whole di
 
 With `applications:member`, choose **Add an instance**. Check the environment, initial leg status and deployments. A unique compatible deployment in that environment is preselected. Choose deployments in other environments explicitly. Open **Name and exceptions** for a name, a company restriction or a different job or status on one leg. You can complete a missing leg later.
 
+For a joint start, use **Add a destination** beside the first destination and choose each additional deployment. For separate launches, create one instance per site. You can give each transfer its own status.
+
 The instance is active as soon as one binding is active. Its status is calculated again when you change or remove a binding. Companies served depend on the deployments. A restriction narrows the scope. A second instance in the same environment needs a distinct transfer or company scope. Changing the name or status alone leaves the transfer identical.
 
 Select an instance to edit its name or restriction, add a binding, copy it for another company, move it or delete it. Moving it keeps the deployments. Review the environment differences and the mapping rules that start or stop applying. Removing the last binding removes the instance too.
@@ -247,9 +251,9 @@ Open a binding to check its deployments, job, authentication, endpoints, trigger
 
 #### Shared configurations { #shared-configurations }
 
-On a half-interface, **Use a shared configuration** offers compatible processing. Check the settings and links that would be replaced. **Share this configuration** makes a private binding available for reuse. The saved format and job stay in place when defaults change.
+When Kadratis offers an existing result, check the job, format, addresses and network connections. Choose that result to reuse the processing, or **Keep separate**. Going back preserves your draft. Each usage keeps its own status.
 
-**Edit for all** affects every use, including those outside the filter. Review the instance names before confirming. **Make independent** copies the settings and links to the same connections. Future edits to that copy are local. Unused configurations remain available on the [Legs tab](applications.md#legs).
+Changing a shared address affects every usage in the preview, including those outside the filter. Choose **Make independent** before editing to change only this usage. Its settings and links to the same connections are copied.
 
 ---
 
@@ -300,12 +304,12 @@ Use this when you want an independent copy of an interface, typically to create 
 2. Click **Duplicate interface**
 3. Choose whether to copy environment bindings:
    - **Without bindings**: A clean copy: just the interface definition, legs, owners, and metadata
-   - **With bindings** (**Copy environment bindings**): Also copies the instances and their bindings. Each binding keeps its source and target deployments and its integration tool, and starts **Proposed**. Endpoints, authentication, job names and the other details of its environment are left empty
+   - **With bindings** also includes instances and bindings. Check the description of the copy before confirming.
 4. Optionally, choose a company in **For one company** (see below). **No, keep its companies** is the default
 
 Mapping groups and rules keep their order. Field assignments, conditions and processing locations point to the corresponding steps in the copy. Choosing a company requires permission to read companies. If the interface changes before you confirm, review the updated copy options.
 
-The copy is independent. A shared leg becomes a private leg with the same definition. All copied bindings are private. The same fields are cleared whether the original binding was private or shared. Each instance keeps its name, environment and companies. Network links stay with the original.
+A complete copy keeps deployments, processing settings, statuses, exclusions and network links. The copy is independent of the original. If the dialog offers a simplified copy, the bindings start as **Proposed** with empty technical settings.
 
 **For one company**: use it when the same two applications exchange the same data for another company, on other deployments. The field offers the companies of the source and of the target, and shows when they have some. The copy is restricted to the company chosen. Each binding copied moves, side by side, to the deployment that serves the company in its environment: among those that serve it, the one with the fewest companies. A side whose application does not use the company keeps its deployment, and so do the middleware's.
 
@@ -331,14 +335,18 @@ With **Copy environment bindings** ticked and a company chosen, **Instances to c
 | Data residency | Yes |
 | Specification | Yes, with its images |
 | Instances and bindings | Optional |
-| Mapping groups and rules | No |
+| Mapping groups and rules | Yes |
 | Attachments | No |
 
 The copy gets its own reference. Its name ends in “ - copy” in English, with a translated suffix in the other languages. The interface code keeps the technical suffix `-copy`. An empty code stays empty.
 
 ### Creating a series { #creating-a-series }
 
-Use **Create a series**, in the header of an interface, when one application sends the same data to several others, or receives it from several. The interface you start from is the model. The button needs `applications:member` and an interface with a source and a target.
+Use **Create a series**, in the header of an interface, when one application sends the same data to several others, or receives it from several. The interface you start from is the model. You need `applications:member`.
+
+Choose one end of a flow. Each new application gets a separate copy of the interface. All other flows stay the same. For each copy, name the interface and choose the replacement deployments. Review the preview before creating the series.
+
+If the dialog asks which applications the interface feeds or receives data from, follow these steps for a simple series.
 
 1. **This interface**: choose **Feeds several targets** (the source stays, the targets change) or **Receives from several sources**
 2. **Applications on the other side**: pick the applications. Each one makes a row
@@ -373,6 +381,8 @@ Ask Kad which instances an interface has, in which environments, and which deplo
 [Kad](ai-assistant.md) reads the companies of each interface, computed or restricted. It also restricts an interface to some companies, or clears the restriction, as a preview that you approve. When the change deletes bindings, the preview lists them, and approving it checks them again. Such a change cannot be undone: change the companies again with a new preview.
 
 Kad can move an instance to another environment while keeping its deployments. It can share a saved binding on a half-interface, or prepare a series that creates or completes interfaces. Check the preview and approve the change. You can also ask Kad to change a route. Tell it which mapping rules to move to a new leg and which to remove. Check the affected instances, bindings and network links before approving.
+
+Ask Kad to change a single usage status. If the same leg runs several times, ask Kad to list the usages for that instance and specify the number you want. Check the deployments and the proposed status before approving.
 
 ---
 

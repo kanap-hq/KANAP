@@ -108,7 +108,7 @@ El archivo de interfaces puede ser un CSV o un libro de Excel de una sola hoja. 
 
 Con el nivel Lector en Aplicaciones, use **Exportar** para descargar los resultados en CSV o Excel. La exportación respeta la búsqueda, los filtros de columna, el menú **Instancias** y el filtro por media interfaz. Incluye tramos, instancias, enlaces, medias interfaces y configuraciones compartidas. Para incluir los vínculos a conexiones de red necesita acceso de lectura a Infraestructura. Un mensaje le avisa si se han omitido.
 
-Los intercambios sencillos conservan el formato habitual. Si una instancia utiliza varias veces el mismo tramo, por ejemplo, Kadratis añade filas para describir los vínculos entre los pasos. La columna `file_version` indica entonces 2. Puede comprobar este archivo en el mismo espacio de trabajo. Conserve todas las filas, columnas y referencias en una sola hoja. La carga de cambios de un archivo ampliado está desactivada por el momento.
+Los intercambios sencillos conservan el formato habitual. Si una instancia utiliza varias veces el mismo tramo, por ejemplo, Kadratis añade filas para describir los vínculos entre los pasos. La columna `file_version` indica entonces 2. Puede comprobar este archivo en el mismo espacio de trabajo. Conserve todas las filas, columnas y referencias en una sola hoja. Con el editor ampliado puede cambiar el estado de un uso, los ajustes de un tratamiento privado o la selección de una entrada existente. Revise el informe antes de cargar los cambios. Kadratis calcula el estado de la instancia a partir de sus usos.
 
 Para trasladar todo el espacio de trabajo con las asignaciones de campos, pida al administrador que transfiera el entorno completo con el historial de auditoría.
 
@@ -161,7 +161,7 @@ Los cambios en los campos del panel lateral se guardan automáticamente, de modo
 
 ### Empresas de una interfaz { #companies-of-an-interface }
 
-Kadratis calcula las empresas de una interfaz a partir de sus dos aplicaciones (consulte [Aplicaciones](applications.md#panel-de-propiedades)):
+Kadratis reúne las empresas atendidas por cada entrega. Cuando hay un solo origen y un solo destino, tiene en cuenta las dos aplicaciones (consulte [Aplicaciones](applications.md#panel-de-propiedades)):
 
 - las empresas que el origen y el destino tienen en común;
 - sin empresa en común, las empresas de ambas.
@@ -200,6 +200,8 @@ Abra **Formato y activación** para consultar el desencadenante, el patrón, el 
 
 #### Cambiar la ruta { #changing-the-route }
 
+Para cambiar una sola entrega, abra su destino. Elija una transferencia directa o un intermediario y compruebe las entradas que alimentan ese destino. Por ejemplo, al cambiar la ruta a Formación se conservan las entregas de Credenciales y Ausencias. Revise las reglas y los despliegues afectados antes de confirmar.
+
 Al cambiar el tipo de ruta, el origen, el destino o el middleware, puede aparecer una vista previa. Kadratis exige confirmación siempre que el cambio elimine una instancia o un enlace, o afecte a una regla de mapeo asociada a un tramo que desaparece. La vista previa muestra los siguientes datos.
 
 - Las instancias y los enlaces que se eliminan, o el mensaje **No se elimina nada. Las instancias y sus enlaces se conservan.**
@@ -237,6 +239,8 @@ Seleccione una instancia para aislar sus rutas. **Todas las instancias** recuper
 
 Con el permiso `applications:member`, elija **Añadir una instancia**. Compruebe el entorno, el estado inicial de los tramos y los despliegues. Si solo hay un despliegue compatible en ese entorno, aparece preseleccionado. Elija expresamente los despliegues de otros entornos. Abra **Nombre y excepciones** para indicar el nombre, limitar la instancia a determinadas empresas o precisar otro trabajo o estado para un tramo. Puede completar más tarde los tramos pendientes.
 
+Para una puesta en marcha conjunta, pulse **Añadir un destino** junto al primer destino y elija cada despliegue adicional. Para iniciar cada centro por separado, cree una instancia por centro. Cada transferencia puede tener su propio estado.
+
 La instancia está activa en cuanto hay un enlace activo. Su estado se vuelve a calcular al modificar o retirar un enlace. Las empresas atendidas dependen de los despliegues. Una restricción reduce el alcance. Una segunda instancia en el mismo entorno requiere otra transferencia u otras empresas. Cambiar solo el nombre o el estado deja la transferencia idéntica.
 
 Seleccione una instancia para modificar su nombre o restricción, añadir un enlace, copiarla para otra empresa, trasladarla o eliminarla. Al trasladarla se mantienen los despliegues. Revise las diferencias entre entornos y las reglas de mapeo que empiezan o dejan de aplicarse. Al retirar el último enlace también se elimina la instancia.
@@ -247,9 +251,9 @@ Abra un enlace para consultar los despliegues, el trabajo, la autenticación, la
 
 #### Configuraciones compartidas { #shared-configurations }
 
-En una media interfaz, **Usar una configuración compartida** ofrece los tratamientos compatibles. Revise la configuración y vínculos que se sustituirán. **Compartir esta configuración** permite reutilizar un enlace privado. El formato y el trabajo guardados se conservan cuando cambian los valores predeterminados.
+Cuando Kadratis proponga un resultado existente, compruebe la tarea, el formato, las direcciones y las conexiones de red. Elija ese resultado para reutilizar el tratamiento o pulse **Mantener independiente**. Al volver al formulario se conservan los datos introducidos. Cada uso mantiene su estado.
 
-**Editar para todos** afecta también a los usos fuera del filtro. Compruebe las instancias antes de confirmar. **Hacer independiente** copia la configuración y vínculos a las mismas conexiones. Los cambios posteriores en la copia quedan limitados a ella. Las configuraciones sin uso siguen disponibles en la [pestaña Tramos](applications.md#legs).
+El cambio de una dirección compartida afecta a todos los usos de la vista previa, incluso fuera del filtro. Para cambiar solo este uso, pulse primero **Hacer independiente**. Se conservan sus ajustes y los enlaces a las mismas conexiones.
 
 ---
 
@@ -300,12 +304,12 @@ Use esto cuando desee una copia independiente de una interfaz, típicamente para
 2. Haga clic en **Duplicar interfaz**
 3. Elija si copiar los enlaces de entorno:
    - **Sin enlaces**: Una copia limpia: solo la definición de la interfaz, los tramos, los responsables y los metadatos
-   - **Con enlaces** (**Copiar enlaces de entorno**) incluye también las instancias y sus enlaces. Cada enlace conserva los despliegues de origen y destino y la herramienta de integración, y comienza en estado **Propuesto**. Los puntos de conexión, la autenticación, los nombres de trabajo y los demás detalles del entorno quedan vacíos
+   - **Con enlaces** incluye también las instancias y sus enlaces. Revise la descripción de la copia antes de confirmar.
 4. Si lo necesita, elija una empresa en **Para una empresa** (vea más abajo). **No, conservar sus empresas** es el valor por defecto
 
 Los grupos y las reglas de mapeo conservan su orden. Las asignaciones de campos, las condiciones y los lugares de procesamiento se refieren a los pasos correspondientes de la copia. Para elegir una empresa necesita permiso de lectura de empresas. Si la interfaz cambia antes de confirmar, revise las opciones de copia actualizadas.
 
-La copia es independiente. Un tramo compartido se convierte en un tramo privado con la misma definición. Todos los enlaces copiados son privados. Se vacían los mismos campos tanto si el enlace original era privado como si era compartido. Cada instancia conserva su nombre, entorno y empresas. Los vínculos a conexiones de red se quedan en la interfaz original.
+Una copia completa conserva los despliegues, ajustes, estados, exclusiones y enlaces de red. Es independiente del original. Si el cuadro de diálogo ofrece una copia simplificada, los enlaces se crean con el estado **Propuesto** y los ajustes técnicos vacíos.
 
 **Para una empresa**: úselo cuando las mismas dos aplicaciones intercambian los mismos datos para otra empresa, en otros despliegues. El campo ofrece las empresas del origen y del destino, y aparece cuando tienen alguna. La copia se restringe a la empresa elegida. Cada enlace copiado pasa, lado por lado, al despliegue que sirve a la empresa en su entorno: entre los que la sirven, el que tiene menos empresas. Un lado cuya aplicación no usa la empresa conserva su despliegue, igual que los del middleware.
 
@@ -331,14 +335,18 @@ Si marca **Copiar enlaces de entorno** y elige una empresa, **Instancias que cop
 | Residencia de datos | Sí |
 | Especificación | Sí, con sus imágenes |
 | Instancias y enlaces | Opcional |
-| Grupos y reglas de mapeo | No |
+| Grupos y reglas de mapeo | Sí |
 | Adjuntos | No |
 
 La copia recibe su propia referencia. En español, su nombre termina en « - copia ». El código de interfaz conserva el sufijo técnico `-copy`. Un código vacío sigue vacío.
 
 ### Crear una serie { #creating-a-series }
 
-Use **Crear una serie** en el encabezado de una interfaz cuando una aplicación envíe los mismos datos a varias aplicaciones o los reciba de varias. La interfaz de partida sirve de modelo. Para utilizar el botón necesita `applications:member` y una interfaz con origen y destino.
+Use **Crear una serie** en el encabezado de una interfaz cuando una aplicación envíe los mismos datos a varias aplicaciones o los reciba de varias. La interfaz de partida sirve de modelo. Para utilizar el botón necesita `applications:member`.
+
+Elija un extremo de un flujo. Cada nueva aplicación recibe una copia de la interfaz. Los demás flujos se mantienen. Asigne un nombre a cada copia y elija los nuevos despliegues. Revise la vista previa antes de crear la serie.
+
+Si la ventana pregunta qué aplicaciones envían o reciben datos, siga los pasos de la serie sencilla.
 
 1. En **Esta interfaz**, elija **Alimenta varios destinos** (se mantiene el origen y cambian los destinos) o **Recibe de varios orígenes**
 2. En **Aplicaciones del otro lado**, elija las aplicaciones. Se crea una fila por aplicación
@@ -373,6 +381,8 @@ Pregunte a Kad qué instancias tiene una interfaz, en qué entornos están y qu�
 [Kad](ai-assistant.md) lee las empresas de cada interfaz, calculadas o restringidas. También restringe una interfaz a algunas empresas, o quita la restricción, como una vista previa que usted aprueba. Cuando el cambio elimina enlaces, la vista previa los lista, y la aprobación los comprueba de nuevo. Ese cambio no se puede deshacer: cambie de nuevo las empresas con una nueva vista previa.
 
 Kad puede mover una instancia a otro entorno sin cambiar sus despliegues. Puede compartir un enlace guardado en una media interfaz o preparar una serie para crear o completar interfaces. Revise la vista previa y apruebe el cambio. También puede pedir a Kad que cambie una ruta. Indíquele qué reglas de mapeo debe trasladar a un nuevo tramo y cuáles debe eliminar. Antes de aprobar, revise las instancias, los enlaces y los vínculos a conexiones de red afectados.
+
+Pida a Kad que cambie el estado de un solo uso. Si el mismo tramo se utiliza varias veces, pida a Kad la lista de usos de la instancia e indique el número deseado. Revise los despliegues y el estado propuesto antes de aprobar el cambio.
 
 ---
 

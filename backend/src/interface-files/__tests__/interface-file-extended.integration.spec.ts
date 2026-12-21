@@ -82,6 +82,8 @@ async function roundTrip(runner: QueryRunner) {
   await assert.rejects(read(workbook, 'invalid'), { status: 400 });
   await assert.rejects(read(encode(csv), undefined, service(), '1'), { status: 409 });
   assert.equal((await read(encode([...csv].reverse()), undefined, service())).unchanged, csv.length);
+  // A stale calculated cell is not an instruction to rewrite any usage.
+  assert.equal((await read(change('instance', { lifecycle: 'retired' }))).unchanged, csv.length);
   const sourceOnly = await read(change('source', { upstream_usage: shared }));
   assert.deepEqual([sourceOnly.updated, sourceOnly.errors], [1, []]);
   const changed = encode(csv.map(c => c.ref === shared ? { ...c, status: 'retired' }
