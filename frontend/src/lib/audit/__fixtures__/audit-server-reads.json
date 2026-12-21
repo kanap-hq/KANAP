@@ -1155,6 +1155,7 @@
       "leg_type": null,
       "order_index": null,
       "shared_leg_id": null,
+      "sources_confirmed": null,
       "tenant_id": null,
       "to_role": null,
       "trigger_type": null,
@@ -1188,6 +1189,7 @@
       "environment_scope": null,
       "example_input": null,
       "example_output": null,
+      "field_legs": null,
       "group_id": null,
       "id": null,
       "implementation_status": null,
@@ -5736,6 +5738,9 @@
       "shared_leg_id": {
         "kind": "id"
       },
+      "sources_confirmed": {
+        "kind": "boolean"
+      },
       "tenant_id": {
         "kind": "id"
       },
@@ -5842,6 +5847,9 @@
       },
       "example_output": {
         "kind": "text"
+      },
+      "field_legs": {
+        "kind": "payload"
       },
       "group_id": {
         "kind": "id"
@@ -9971,6 +9979,7 @@
     "interface_leg_contributions",
     "interface_legs",
     "interface_links",
+    "interface_mapping_fields",
     "interface_mapping_groups",
     "interface_mapping_rules",
     "interface_mapping_sets",

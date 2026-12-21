@@ -96,6 +96,7 @@ function testThrowawayOnly() {
     'src/migrations/__tests__/interface-leg-routes.integration.spec.ts',
     'src/migrations/__tests__/interface-usage-status.integration.spec.ts',
     'src/migrations/__tests__/interface-treatment-owners.integration.spec.ts',
+    'src/migrations/__tests__/interface-mapping-fields.integration.spec.ts',
     'src/interface-bindings/__tests__/interface-occurrences.integration.spec.ts',
   ];
   for (const file of expectedMarked) {

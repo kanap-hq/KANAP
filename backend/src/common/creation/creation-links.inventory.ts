@@ -60,6 +60,8 @@ export const CREATION_CANCEL_KEPT: Readonly<Record<string, Readonly<Record<strin
   interfaces: {
     'interface_legs.interface_id>interface_binding_sources.upstream_leg_id': 'an upstream choice belongs to the output usage and is audited with it',
     'interface_bindings.interface_id>interface_binding_sources.interface_id': 'the output usage owns the source choices in its history',
+    'interface_mapping_fields.interface_id': 'field references belong to the mapping rule and are audited with it',
+    'interface_mapping_rules.interface_id>interface_mapping_fields.interface_id': 'the rule owns its field references and application place',
     'interface_legs.interface_id>interface_leg_contributions.interface_id': 'a simple route creates its own contribution with its legs',
     'interface_legs.interface_id>interface_delivery_steps.interface_id': 'the optional relay step belongs to the initial route',
     'interface_instances.interface_id>interface_instance_companies.interface_instance_id': 'a local company restriction belongs to the interface instance, audited with it',

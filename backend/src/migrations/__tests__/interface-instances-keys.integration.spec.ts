@@ -149,6 +149,8 @@ async function testKeys(runner: QueryRunner) {
   });
   await fail('DELETE FROM app_instances WHERE tenant_id = $1 AND id = $2', hub);
   assert.deepEqual(await read(), rows);
+  // A scoped rule must be removed or reassigned before its leg can disappear.
+  await runner.query('DELETE FROM interface_mapping_rules WHERE tenant_id = $1 AND applies_to_leg_id = $2', [a.tenantId, a.extract]);
   await runner.query('DELETE FROM interface_legs WHERE tenant_id = $1 AND id = $2', [a.tenantId, a.extract]);
   assert.equal((await read()).length, 1, 'deleting a leg deletes its usages');
   assert.equal(await count('interface_connection_links'), 3, 'shared links survive');

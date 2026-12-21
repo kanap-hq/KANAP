@@ -54,7 +54,7 @@ async function upgrade(runner: QueryRunner) {
     DROP TRIGGER retain_interface_relay ON applications;
     DROP TRIGGER review_interface_sources ON interface_legs;
     DROP TRIGGER check_interface_relay ON interface_legs;
-    DROP TABLE interface_leg_contributions, interface_delivery_steps;
+    DROP TABLE interface_mapping_fields, interface_leg_contributions, interface_delivery_steps;
     ALTER TABLE interface_legs DROP COLUMN source_application_id, DROP COLUMN target_application_id,
       DROP COLUMN from_relay_id, DROP COLUMN to_relay_id, DROP COLUMN sources_confirmed, DROP COLUMN flow_label;
     ALTER TABLE interface_bindings DROP CONSTRAINT fk_interface_binding_role;
@@ -110,6 +110,8 @@ async function upgrade(runner: QueryRunner) {
     [a.tenantId, a.extract, b.source]);
   await reject(runner, "UPDATE interface_legs SET from_role = 'target' WHERE tenant_id = $1 AND id = $2",
     [a.tenantId, a.extract], '23514');
+  // A scoped rule must be removed or reassigned before its leg can disappear.
+  await runner.query('DELETE FROM interface_mapping_rules WHERE tenant_id = $1 AND applies_to_leg_id = $2', [a.tenantId, a.extract]);
   await runner.query('DELETE FROM interface_legs WHERE tenant_id = $1 AND id = $2', [a.tenantId, a.extract]);
   await setTenant(runner, '');
   await migration.up(runner);

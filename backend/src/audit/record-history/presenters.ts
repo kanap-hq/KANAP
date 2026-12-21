@@ -1747,7 +1747,7 @@ function setChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
       if (!previous) continue;
       const sharing = sharingChange(row, ctx, previous.shared_leg_id, leg.shared_leg_id, leg.shared_leg_id);
       if (sharing) changes.push(sharing);
-      for (const field of ['leg_type', 'from_role', 'to_role', 'trigger_type', 'integration_pattern', 'data_format', 'job_name', 'order_index']) {
+      for (const field of ['leg_type', 'from_role', 'to_role', 'trigger_type', 'integration_pattern', 'data_format', 'job_name', 'order_index', 'sources_confirmed']) {
         if (!deepEqual(previous[field], leg[field])) {
           changes.push({ field, before: previous[field] ?? null, after: leg[field] ?? null });
         }

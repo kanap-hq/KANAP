@@ -26,6 +26,7 @@ const TABLES_TO_CHECK_RLS = Array.from(new Set([
   'integrated_document_bindings', 'integrated_document_slot_settings',
   'roles', 'role_permissions', 'subscriptions',
   'audit_log', 'company_metrics', 'department_metrics', 'user_page_roles',
+  'interface_mapping_fields',
   'applications', 'assets', 'app_instances', 'app_asset_assignments',
   'application_suites', 'asset_relations',
   'portfolio_projects', 'portfolio_requests', 'portfolio_criteria', 'portfolio_criterion_values',

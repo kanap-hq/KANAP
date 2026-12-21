@@ -1,3 +1,7 @@
+import { groupBy } from '../../interfaces/interface-deliveries';
+import { bindingPath, mappingFields, readFieldReferences } from '../../interfaces/interface-mapping-fields';
+import type { InterfaceMappingRule } from '../../interfaces/interface-mapping-rule.entity';
+import { readEffectiveLegs } from '../../interfaces/interface-usage-read';
 import type { DeploymentOption } from '../../interface-bindings/binding-rule';
 import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
 import type { InterfacesService } from '../../interfaces/services';
@@ -34,6 +38,8 @@ export const AI_INTERFACE_DETAIL_NOTE = 'interface_instances lists the instances
   + 'restricted_to lists the companies an instance is restricted to (empty: it runs for every company of the interface); '
   + 'companies_provisional means its companies are not settled, and companies_out_of_rule that its bindings break the company rules. '
   + 'unknown_environment is true when an environment is outside the known list (the label then shows it as stored). '
+  + 'Mapping rules follow attachment environments and require a binding on requires_leg when set. Only active rules with assigned '
+  + 'origins establish contributions. Suggested origins are unconfirmed. Report partial mappings when mapping_rules_not_shown is present. '
   + 'The lists are bounded by the size '
   + 'of the answer: interface_instances_not_shown, interface_instance_bindings_not_shown and each instance\'s bindings_not_shown count what '
   + 'they leave out and are the reference. Say the answer is partial, and point to the Environments tab of the interface page, which shows them all.';
@@ -72,6 +78,36 @@ export function fitting<T>(items: T[], budget: number, extra: number): T[] {
     kept.push(item);
   }
   return kept;
+}
+
+// The same application permission as the mapping tab. Only field paths go to the
+// tools. Arbitrary vendor extensions, examples and internal keys stay out.
+async function mappingDetail(context: AiExecutionContextWithManager, id: string) {
+  const { manager, tenantId } = context;
+  const rules = await manager.query<Array<InterfaceMappingRule & { set_name: string; group_name: string | null }>>(`
+    SELECT r.id, r.interface_id, r.title, r.operation_kind, r.lifecycle, r.applies_to_leg_id, r.environment_scope,
+           r.source_bindings, r.target_bindings, s.name AS set_name, g.title AS group_name
+      FROM interface_mapping_rules r
+      JOIN interface_mapping_sets s ON s.tenant_id = r.tenant_id AND s.id = r.mapping_set_id
+      LEFT JOIN interface_mapping_groups g ON g.tenant_id = r.tenant_id AND g.id = r.group_id
+     WHERE r.tenant_id = $1 AND r.interface_id = $2 ORDER BY s.name, g.order_index, r.order_index, r.id`, [tenantId, id]);
+  if (!rules.length) return [];
+  const refs = groupBy(await readFieldReferences(manager, tenantId, [id]), f => f.rule_id);
+  const legs = await readEffectiveLegs(manager, tenantId, [id], true);
+  const labels = new Map(legs.map(l => [l.id, l.flow_label || l.leg_type]));
+  const label = (key?: string | null) => key ? labels.get(key) ?? null : null;
+  return rules.map(rule => {
+    const { field_legs, origin } = mappingFields(rule, refs.get(rule.id), legs);
+    const fields = (side: 'source' | 'target') => {
+      const items = rule[`${side}_bindings`];
+      return Array.isArray(items) ? items.map((item, index) => ({
+        path: bindingPath(item), leg: label(field_legs?.[side][index]),
+      })) : null;
+    };
+    return { title: rule.title, set: rule.set_name, group: rule.group_name, operation: rule.operation_kind,
+      lifecycle: rule.lifecycle, attachment_environments: rule.environment_scope, requires_leg: label(rule.applies_to_leg_id),
+      field_origin: origin, sources: fields('source'), targets: fields('target'), applied_at: label(field_legs?.place) };
+  });
 }
 
 /**
@@ -163,9 +199,14 @@ export async function aiInterfaceInstancesDetail(
   })).slice(0, AI_INTERFACE_DETAIL_BINDINGS);
   const bindingTotal = all.reduce((sum, instance) => sum + instance.usages.length, 0);
   const { instances: _instances, environment_coverage: _coverage, configuration_count: _configurations, ...rest } = row;
+  const mappings = await mappingDetail(context, row.id);
+  let shownRules: typeof mappings = [];
   const detail = (shownInstances: unknown[], shownBindings: unknown[]): Record<string, unknown> => ({
     ...rest,
     ...(Array.isArray(row.legs) ? { legs: row.legs.map(publicLeg) } : {}),
+    mapping_rule_count: mappings.length,
+    mapping_rules: shownRules,
+    ...(mappings.length > shownRules.length ? { mapping_rules_not_shown: mappings.length - shownRules.length } : {}),
     interface_instances: shownInstances,
     interface_instance_bindings: shownBindings,
     ...(all.length > shownInstances.length ? { interface_instances_not_shown: all.length - shownInstances.length } : {}),
@@ -174,6 +215,7 @@ export async function aiInterfaceInstancesDetail(
   });
   // What the rest of the answer leaves: a quarter at most for instances, from the start, then the bindings of the kept
   // ones, which come first in their order. Past the budget, the counts alone say what is left out.
+  shownRules = fitting(mappings, Math.max(0, AI_INTERFACE_DETAIL_CHARS - measure(detail([], [])) - REST_NAMES) / 4, ROW_NAMES);
   const budget = Math.max(0, AI_INTERFACE_DETAIL_CHARS - measure(detail([], [])) - REST_NAMES);
   const keptInstances = fitting(instances, budget / 4, ROW_NAMES);
   const reachable = all.slice(0, keptInstances.length).reduce((sum, instance) => sum + instance.usages.length, 0);

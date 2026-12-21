@@ -5,6 +5,7 @@ import { TENANT_SCOPED_TABLES } from '../../../common/tenant-isolation.inventory
 const INTERFACE_MAPPING_TABLES = [
   'interface_mapping_sets',
   'interface_mapping_groups',
+  'interface_mapping_fields',
   'interface_mapping_rules',
 ] as const;
 

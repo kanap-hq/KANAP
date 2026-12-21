@@ -1,3 +1,4 @@
+import { mappingRulesApplying, type MappingRuleScope } from './interface-mapping-scope';
 import { interfaceLegRoles, type EffectiveBinding, type EffectiveLeg } from './interface-usage-read';
 import type { BindingSource } from '../interface-bindings/interface-delivery-paths';
 import type { PathInterface } from '../interface-bindings/interface-path-rule';
@@ -13,6 +14,14 @@ export type LocalEnds = {
 };
 export type LocalLeg = EffectiveLeg & Partial<LocalEnds>;
 export type Declaration = { interface_id: string; input_leg_id: string; output_leg_id: string; historical: boolean };
+export type Contribution = { input_leg_id: string | null; output_leg_id: string;
+  evidence: 'declared' | 'mapping' | 'historical_pair' | 'unknown'; rule_ids?: string[] };
+export type Proof = Pick<MappingRuleScope, 'interface_id' | 'environment_scope' | 'applies_to_leg_id'> & {
+  rule_id: string; input_leg_id: string; output_leg_id: string;
+};
+export function scopedProofs(proofs: Proof[], interface_id: string, environment: string, bindings: readonly { interface_leg_id: string }[]) {
+  return mappingRulesApplying(proofs, { interface_id, leg_ids: bindings.map(b => b.interface_leg_id) }, environment);
+}
 export type DeliveryStep = { interface_id: string; output_leg_id: string; step_leg_id: string; position: number };
 
 const validRole = (leg: LocalLeg) => {
@@ -24,7 +33,7 @@ const validRole = (leg: LocalLeg) => {
  * even when a single potential input remains. No matching by deployment, name or order. */
 export function describeDeliveries(
   intf: Pick<PathInterface, 'route'>, legs: LocalLeg[], declarations: Declaration[], steps: DeliveryStep[],
-  usages: readonly Pick<EffectiveBinding, 'interface_leg_id'>[], choices: readonly BindingSource[] = [],
+  usages: readonly Pick<EffectiveBinding, 'interface_leg_id'>[], choices: readonly BindingSource[] = [], proofs: Proof[] = [],
 ) {
   const inputs = legs.filter((leg) => leg.leg_type === 'extract');
   const outputs = legs.filter((leg) => leg.leg_type === 'load');
@@ -43,6 +52,22 @@ export function describeDeliveries(
   for (const pair of declarations) {
     if (!byOutput.has(pair.output_leg_id)) byOutput.set(pair.output_leg_id, []);
     byOutput.get(pair.output_leg_id)!.push(pair);
+  }
+  // The same input may be declared and used by many fields or rules. Keep its origin and all proofs.
+  const evidence = new Map<string, Set<string>>();
+  const key = (pair: Pick<Proof, 'input_leg_id' | 'output_leg_id'>) => pair.input_leg_id + ':' + pair.output_leg_id;
+  if (legacy) byOutput.set(outputs[0].id, [{ interface_id: outputs[0].interface_id,
+    input_leg_id: inputs[0].id, output_leg_id: outputs[0].id, historical: true }]);
+  const declared = new Set(declarations.map(key));
+  for (const proof of proofs) {
+    const id = key(proof);
+    if (!evidence.has(id) && !declared.has(id) && !legacy) {
+      const pairs = byOutput.get(proof.output_leg_id) ?? [];
+      pairs.push({ ...proof, historical: false });
+      byOutput.set(proof.output_leg_id, pairs);
+    }
+    if (!evidence.has(id)) evidence.set(id, new Set());
+    evidence.get(id)!.add(proof.rule_id);
   }
   const via = new Map<string, string[]>();
   for (const step of steps.sort((a, b) => a.position - b.position)) {
@@ -64,14 +89,15 @@ export function describeDeliveries(
       historical,
     };
   });
-  const contributions = outputs.flatMap((leg) => {
+  const contributions = outputs.flatMap((leg): Contribution[] => {
     const pairs = byOutput.get(leg.id) ?? [];
     if (!pairs.length) return [{
-      input_leg_id: legacy ? inputs[0].id : null, output_leg_id: leg.id,
-      evidence: legacy ? 'historical_pair' : 'unknown',
+      input_leg_id: null, output_leg_id: leg.id, evidence: 'unknown',
     }];
     return pairs.sort((a, b) => a.input_leg_id.localeCompare(b.input_leg_id)).map((p) => ({
-      input_leg_id: p.input_leg_id, output_leg_id: p.output_leg_id, evidence: p.historical ? 'historical_pair' : 'declared',
+      input_leg_id: p.input_leg_id, output_leg_id: p.output_leg_id,
+      evidence: p.historical ? 'historical_pair' : declared.has(key(p)) ? 'declared' : 'mapping',
+      ...(evidence.has(key(p)) ? { rule_ids: [...evidence.get(key(p))!].sort() } : {}),
     }));
   });
   const singlePath = (simpleVia && deliveries[0].historical) || !deliveries.length
@@ -88,6 +114,8 @@ export type Delivery = ReturnType<typeof describeDeliveries>['deliveries'][numbe
 
 export async function readDeliveryRoutes(mg: EntityManager, tenantId: string, ids: string[]) {
   return {
+    proofs: await mg.query<Proof[]>(`SELECT * FROM interface_mapping_pairs($1, $2::uuid[])
+      ORDER BY interface_id, output_leg_id, input_leg_id, rule_id`, [tenantId, ids]),
     declarations: await mg.query<Declaration[]>(`SELECT interface_id, input_leg_id, output_leg_id, historical
       FROM interface_leg_contributions WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])`, [tenantId, ids]),
     steps: await mg.query<DeliveryStep[]>(`SELECT interface_id, output_leg_id, step_leg_id, position

@@ -413,7 +413,7 @@ async function main() {
   await runner.startTransaction();
   try {
     // A previous spec may already have populated parallel paths or shared cells.
-    await runner.query('TRUNCATE interface_binding_sources, interface_connection_links, interface_bindings, interface_mapping_rules, interface_leg_contributions, interface_delivery_steps, interface_legs');
+    await runner.query('TRUNCATE interface_mapping_fields, interface_binding_sources, interface_connection_links, interface_bindings, interface_mapping_rules, interface_leg_contributions, interface_delivery_steps, interface_legs');
     await testUpgrade(runner);
     await orphanedRestrictionsAndMappings(runner);
     await testCutover(runner);
