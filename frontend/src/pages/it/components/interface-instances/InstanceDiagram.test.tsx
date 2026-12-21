@@ -140,7 +140,7 @@ describe('Instance diagram', () => {
     const scope = [{ leg_id: load.id, excluded: false }];
     post.mockResolvedValueOnce({ data: { ...effect, scope, requires_confirmation: true } });
     fireEvent.click(await button(/Out of scope/));
-    const review = await screen.findByRole('dialog', { name: 'Review changes' });
+    const review = await screen.findByRole('dialog', { name: 'Include in this instance' });
     fireEvent.click(within(review).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
     expect(post.mock.calls[1][1]).toMatchObject({
@@ -268,6 +268,16 @@ describe('Instance diagram', () => {
     fireEvent.click(screen.getAllByRole('button', { name: /^DPI/ })[0]);
     expect(await screen.findByRole('dialog', { name: /Extract.*Prod · Site 1/ })).toBeInTheDocument();
     expect(document.body.textContent).not.toContain(id(81));
+  });
+
+  it.each([[1, false], [2, true]])('offers to part from a shared job used %i time(s): %s', async (count, offered) => {
+    const row = instance(1, 'Site 1', 'prod', [usage(21, 1, 0, ['prod', 'prod'], { shared_config_id: id(81) })]);
+    const usages = [{ ...owner.usages[0], id: id(21), interface_instance_id: row.id }, ...owner.usages].slice(0, count);
+    await open({ ...data, instances: [row], treatments: [{ ...owner, source_binding_id: null, shared_config_id: id(81), usages }] }, true, false);
+    fireEvent.click(await button(/^DPI/));
+    const dialog = within(await screen.findByRole('dialog', { name: /Extract/ }));
+    expect(!!dialog.queryByRole('button', { name: 'Make independent' })).toBe(offered);
+    expect(!!dialog.queryByText(/apply to this use/)).toBe(offered);
   });
 
   it('distinguishes an unconfigured input from a broken middleware and opens a relay overview', async () => {

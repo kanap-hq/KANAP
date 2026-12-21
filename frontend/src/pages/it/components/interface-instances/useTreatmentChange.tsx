@@ -141,7 +141,9 @@ export function useTreatmentChange(
     Array.isArray(scope) ? scope.flatMap((group) => group.gaps.filter((g) => g.change === key)) : scope?.[key];
   const remove = op.startsWith('delete_');
   const rules = effect?.mapping_rules;
-  const title = op === 'detach_binding' ? t(form + 'detach') : remove ? t('common:buttons.remove') : t(form + 'review');
+  // Bringing a leg back into the instance changes nothing else: the window says that.
+  const restores = op === 'update_instance' && decisions.length > 0 && decisions.every((d) => !d.excluded);
+  const title = op === 'detach_binding' ? t(form + 'detach') : remove ? t('common:buttons.remove') : t(form + (restores ? 'restore' : 'review'));
   const reset = () => {
     if (!saving) {
       setPending(undefined);

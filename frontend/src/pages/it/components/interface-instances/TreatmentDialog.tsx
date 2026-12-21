@@ -41,6 +41,8 @@ export default function TreatmentDialog({
   const { instance, usage, leg } = cell;
   const shared = usage?.shared_config_id;
   const held = usage && ownerOf(data, usage);
+  // A copy can hold a shared configuration that nothing else uses yet: there is nothing to share or to part from.
+  const several = !!shared && (held?.usages.length ?? 1) > 1;
   const local = leg.leg_type === 'transform';
   const options = (side: 'source' | 'target') => {
     const list = ends(data, leg, side, instance.environment, instance.restriction);
@@ -178,7 +180,7 @@ export default function TreatmentDialog({
               disabled={disable}
             />
           </Stack>
-          {shared && <Box sx={{ color: 'kanap.text.secondary' }}>{t(form + 'statusScope')}</Box>}
+          {several && <Box sx={{ color: 'kanap.text.secondary' }}>{t(form + 'statusScope')}</Box>}
           <StatusField
             label={t(binding + 'status')}
             value={status}
@@ -311,9 +313,9 @@ export default function TreatmentDialog({
                 ))}
             </Stack>
           </TechnicalDetails>
-          {!!shared && (
+          {several && (
             <Stack direction="row" alignItems="center" spacing={1}>
-              <span>{t(form + 'uses', { count: held?.usages.length ?? 1 })}</span>
+              <span>{t(form + 'uses', { count: held!.usages.length })}</span>
               {!readOnly && (
                 <Button
                   variant="action"
