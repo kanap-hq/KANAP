@@ -52,9 +52,8 @@ export default function FlowDialog({ data, graph, choices, leg, type, canManage,
   }) : [];
   const requiredOutputs = new Set(graph.contributions.filter(p => p.input_leg_id === leg?.id && p.rule_ids?.length).map(p => p.output_leg_id));
   const initialOutputs = outputs.map(o => o.output.id);
-  // As a new output takes the only input, a new input feeds the only output while nothing feeds it yet.
+  // As a new output takes the only input, a new input feeds the only output.
   const [linked, setLinked] = React.useState(() => adding && type === 'extract' && loads.length === 1 && !loads[0].shared_leg_id
-    && !graph.deliveries.some(d => d.output_leg_id === loads[0].id && d.input_leg_ids.some(id => id !== loads[0].id))
     ? [loads[0].id] : initialOutputs);
   const linksChanged = linked.length !== initialOutputs.length || linked.some(id => !initialOutputs.includes(id));
   const eligible = outputs.filter(o => o.single && !o.output.shared_leg_id);

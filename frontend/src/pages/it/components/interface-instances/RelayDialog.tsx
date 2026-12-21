@@ -66,7 +66,7 @@ export default function RelayDialog({ data, row, output, settings, canManage, on
       <Stack spacing={1.5} sx={{ fontSize: 13 }}>
         {!!delivery?.input_leg_ids.length && <Box>
           {heading(t(editor + 'inputs'))}
-          {delivery.input_leg_ids.map(id => items(id, branches.filter(b => b.input_leg_id === id).map(b => b.input_binding_id)))}
+          {[...data.legs].sort((a, b) => a.order_index - b.order_index).filter(l => delivery.input_leg_ids.includes(l.id)).map(l => items(l.id, branches.filter(b => b.input_leg_id === l.id).map(b => b.input_binding_id)))}
         </Box>}
         {!!steps.length && <Box>
           {heading(t(form + 'processing'))}

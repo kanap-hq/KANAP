@@ -99,15 +99,16 @@ describe('InterfaceFlowTab steps', () => {
     }));
   });
 
-  it.each(['Input', /^Shop/])('edits the output list from %s without changing the other sources', async button => {
+  it.each(['Input', /^Shop/])('links or unlinks the only output from %s without changing the other sources', async button => {
     const form = await openEditor(button);
     expect(form.getByRole('button', { name: 'Via middleware' })).toHaveAttribute('aria-pressed', 'true');
     expect(form.getByRole('button', { name: 'Direct' })).toBeEnabled();
     const add = typeof button === 'string';
     if (add) fireEvent.change(form.getByLabelText('Source application'), { target: { value: 'extra' } });
     const output = form.getByRole('checkbox', { name: 'ERP' });
-    expect(output).toHaveProperty('checked', !add);
-    fireEvent.click(output);
+    // A new input feeds the only output from the start, as a new output takes the only input.
+    expect(output).toHaveProperty('checked', true);
+    if (!add) fireEvent.click(output);
     fireEvent.click(form.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/interfaces/changes/apply', {
       command: expect.objectContaining({ leg_id: add ? null : 'in', leg_type: 'extract', output_ids: add ? ['out'] : [] }),
@@ -115,7 +116,7 @@ describe('InterfaceFlowTab steps', () => {
     }));
   });
 
-  it('sends a new input through the middleware to the only output that nothing feeds yet', async () => {
+  it('sends a new input through the middleware to the only output, fed or not', async () => {
     const form = await openEditor('Input', true, [hub], false);
     expect(form.getByRole('button', { name: 'Via middleware' })).toHaveAttribute('aria-pressed', 'true');
     expect(form.getByRole('checkbox', { name: 'ERP' })).toHaveProperty('checked', true);

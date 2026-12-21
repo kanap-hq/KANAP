@@ -120,10 +120,13 @@ export default function AddInstanceDialog({
       relays.set(key, group);
     }
   const multiple = data.deliveries.length > 1;
+  // A side that shows several transfers names each of them: three sources to one destination too.
+  const several = (side: 'source' | 'target') => multiple
+    || new Set(available.filter((r) => r.leg[side === 'source' ? 'from_role' : 'to_role'] !== 'middleware').map((r) => r.leg.id)).size > 1;
   const field = (r: Draft, side: 'source' | 'target') => {
     const append =
       !r.excluded && repeats(r).slice(-1)[0] === r && (side === 'target' || r.leg.leg_type === 'extract');
-    const label = multiple ? [t(form + side), labels(r, side)].join(' · ') : t(form + side);
+    const label = several(side) ? [t(form + side), labels(r, side)].join(' · ') : t(form + side);
     const appendLabel = t(form + (side === 'target' ? 'addTarget' : 'addSource'));
     return (
       <Stack key={r.key + side} spacing={0.5}>
@@ -158,9 +161,11 @@ export default function AddInstanceDialog({
               <IconButton
                 size="small"
                 aria-label={appendLabel}
-                onClick={() =>
-                  setDraft([...draft, { ...r, key: Math.max(...draft.map((d) => d.key)) + 1, [side]: '', job: '', status: '' }])
-                }
+                onClick={() => {
+                  const at = draft.indexOf(r) + 1;
+                  const twin = { ...r, key: Math.max(...draft.map((d) => d.key)) + 1, [side]: '', job: '', status: '' };
+                  setDraft([...draft.slice(0, at), twin, ...draft.slice(at)]);
+                }}
               >
                 <Add fontSize="small" />
               </IconButton>

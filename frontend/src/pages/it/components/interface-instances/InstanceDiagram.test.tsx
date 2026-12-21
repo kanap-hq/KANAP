@@ -212,6 +212,47 @@ describe('Instance diagram', () => {
     ]);
   });
 
+  it('names each source when several feed one destination, and leaves a single side plain', async () => {
+    const hours = { ...extract, id: id(77), flow_label: 'Hours', order_index: 1 };
+    await open({
+      ...data,
+      legs: [extract, hours, load],
+      deliveries: [{ output_leg_id: load.id, input_leg_ids: [extract.id, hours.id], step_leg_ids: [] }],
+    });
+    expect(await screen.findByRole('combobox', { name: 'Source · Hours' })).toBeVisible();
+    expect(screen.getAllByRole('combobox', { name: /^Source · / })).toHaveLength(2);
+    expect(screen.getByRole('combobox', { name: 'Destination' })).toBeVisible();
+  });
+
+  it('puts a doubled destination under the row it doubles', async () => {
+    const training = { ...load, id: id(17), flow_label: 'Training' };
+    await open({
+      ...data,
+      legs: [extract, load, training],
+      deliveries: [...data.deliveries, { ...data.deliveries[0], output_leg_id: training.id }],
+    });
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Add a destination' }))[0]);
+    const rows = screen.getAllByRole('combobox', { name: /^Destination/ });
+    expect(rows).toHaveLength(3);
+    expect(rows.indexOf(screen.getByRole('combobox', { name: 'Destination · Training' }))).toBe(2);
+  });
+
+  it('lists the inputs of a relay in the order of the drawing', async () => {
+    const branch = { output_leg_id: load.id, output_binding_id: id(22), step_binding_ids: [] };
+    const hours = { ...extract, id: id(77), flow_label: 'Hours', order_index: 1 };
+    const row = { ...instance(1, null, 'qa', [usage(21, 1, 0, ['qa','qa']), usage(22, 1, 2, ['qa','qa'])]),
+      provisional: true, effective_companies: [],
+      // The server lists the inputs of a delivery by identifier.
+      deliveries: [{ output_leg_id: load.id, input_leg_ids: [hours.id, extract.id], step_leg_ids: [] }],
+      branches: [{ ...branch, input_leg_id: extract.id, input_binding_id: id(21), continuity: 'continuous' },
+        { ...branch, input_leg_id: hours.id, input_binding_id: null, continuity: 'incomplete' }] };
+    await open({ ...data, legs: [extract, hours, load], instances: [row] }, true, false);
+    fireEvent.click(await button(/^Via EAI/));
+    const dialog = within(await screen.findByRole('dialog', { name: /EAI QA/ }));
+    const first = dialog.getByText('DPI QA'), second = dialog.getByText('Hours');
+    expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('shows a shared job in each instance with a shortcut to the exact usage and respects network access', async () => {
     const rows = [1, 2, 3].map((n) =>
       instance(n, 'Site ' + n, 'prod', [usage(n + 20, n, 0, ['prod', 'prod'], { shared_config_id: n < 3 ? id(81) : null })]),
