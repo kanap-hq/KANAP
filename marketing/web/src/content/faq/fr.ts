@@ -71,7 +71,7 @@ const content: FaqContent = {
         },
         {
           q: 'Comment un incident bloquant est-il traité en Entreprise ?',
-          a: 'Nous nous engageons à prendre en charge l’incident sous 4 heures ouvrées. Nos objectifs sont de proposer un contournement sous 1 jour ouvré et un correctif sous 5 jours ouvrés. En cas d’urgence, vous pouvez demander une escalade par téléphone et un diagnostic en visioconférence.',
+          a: 'Nous nous engageons à prendre en charge l’incident sous 4 heures ouvrées. Nos objectifs sont de proposer un contournement sous 1 jour ouvré et un correctif sous 5 jours ouvrés. Vous pouvez aussi demander une escalade par téléphone et un diagnostic en visioconférence.',
         },
       ],
     },

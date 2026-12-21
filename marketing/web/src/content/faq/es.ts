@@ -71,7 +71,7 @@ const content: FaqContent = {
         },
         {
           q: '¿Cómo se atiende una incidencia bloqueante con el soporte Enterprise?',
-          a: 'Nos comprometemos a empezar a atender la incidencia en un máximo de 4 horas laborables. Nuestro objetivo es ofrecer una solución provisional en 1 día laborable y una corrección en 5 días laborables. En casos urgentes puede solicitar un escalado telefónico y un diagnóstico por videollamada.',
+          a: 'Nos comprometemos a empezar a atender la incidencia en un máximo de 4 horas laborables. Nuestro objetivo es ofrecer una solución provisional en 1 día laborable y una corrección en 5 días laborables. También puede solicitar un escalado telefónico y un diagnóstico por videollamada.',
         },
       ],
     },

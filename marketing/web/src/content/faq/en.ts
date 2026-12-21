@@ -70,7 +70,7 @@ const content: FaqContent = {
         },
         {
           q: 'How do you handle blocking incidents under Enterprise support?',
-          a: 'We commit to starting work on the incident within 4 business hours. We aim to provide a workaround within 1 business day and a fix within 5 business days. For urgent issues, you can escalate by phone and request a video call for diagnosis.',
+          a: 'We commit to starting work on the incident within 4 business hours. We aim to provide a workaround within 1 business day and a fix within 5 business days. You can also escalate by phone and request a video call for diagnosis.',
         },
       ],
     },

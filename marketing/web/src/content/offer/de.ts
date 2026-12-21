@@ -78,16 +78,16 @@ const content: OfferContent = {
     {
       title: 'Das Kadratis-Team gibt Ihnen verbindliche Zusagen',
       name: 'Enterprise-Support',
-      badge: 'Vor Ort oder in der dedizierten Cloud mit Servicezusagen',
+      badge: 'Auf Ihren Servern oder in einer dedizierten Cloud',
       price: '12.490 €',
       period: 'netto/Jahr',
       subPrice: 'Ein Preis, persönliche Betreuung',
       groups: [
         {
           headline: 'Ein Vertrag für die Anforderungen Ihres Unternehmens',
-          lines: ['Fristen bei blockierenden Vorfällen'],
+          lines: ['Servicezusagen'],
           deadlines: [
-            { label: 'Verbindlicher Bearbeitungsbeginn', time: '4 Geschäftsstunden' },
+            { label: 'Verbindlicher Bearbeitungsbeginn bei blockierenden Vorfällen', time: '4 Geschäftsstunden' },
             { label: 'Ziel für eine Übergangslösung', time: '1 Arbeitstag' },
             { label: 'Ziel für die Fehlerbehebung', time: '5 Arbeitstage' },
           ],
@@ -96,10 +96,10 @@ const content: OfferContent = {
           features: [
             'Quartalsgespräch zu unseren Supportzusagen, kommenden Versionen und Ihren Prioritäten für die Weiterentwicklung',
             { label: 'Update-Hinweise speziell für Ihre Installation', highlight: true },
-            'Alle Leistungen des Standardsupports',
             'Support für Produktion und Abnahmeumgebung',
-            'Bei dringenden Fällen telefonische Eskalation und Diagnose per Video',
+            'Telefonische Eskalation und Diagnose per Video',
             'Updates in Ihrem Tempo, ein Jahr Support pro Version',
+            'Ihr Abonnement unterstützt das Open-Source-Projekt.',
           ],
         },
       ],
@@ -137,7 +137,7 @@ const content: OfferContent = {
     support: {
       title: 'Prioritärer Support',
       subtitle: 'In jedem kostenpflichtigen Plan enthalten',
-      body: 'Sie erreichen unser Team direkt per E-Mail. Mit Enterprise-Support können Sie dringende Fälle telefonisch eskalieren und per Video untersuchen lassen.',
+      body: 'Sie erreichen unser Team direkt per E-Mail. Mit dem Enterprise-Support können Sie Vorfälle telefonisch eskalieren und per Video untersuchen lassen.',
       items: [
         'Bugs, Fehler, Ausfälle, Zugriffsprobleme',
         'Hilfe bei On-Premise-Installation',

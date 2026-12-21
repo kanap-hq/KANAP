@@ -71,7 +71,7 @@ const content: FaqContent = {
         },
         {
           q: 'Wie bearbeiten Sie blockierende Vorfälle im Enterprise-Support?',
-          a: 'Wir verpflichten uns, innerhalb von 4 Geschäftsstunden mit der Bearbeitung zu beginnen. Wir streben eine Übergangslösung innerhalb eines Arbeitstags und eine Korrektur innerhalb von 5 Arbeitstagen an. Dringende Fälle können Sie telefonisch eskalieren und per Video untersuchen lassen.',
+          a: 'Wir verpflichten uns, innerhalb von 4 Geschäftsstunden mit der Bearbeitung zu beginnen. Wir streben eine Übergangslösung innerhalb eines Arbeitstags und eine Korrektur innerhalb von 5 Arbeitstagen an. Sie können den Vorfall auch telefonisch eskalieren und per Video untersuchen lassen.',
         },
       ],
     },

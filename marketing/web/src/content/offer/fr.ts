@@ -78,16 +78,16 @@ const content: OfferContent = {
     {
       title: 'L’équipe Kadratis s’engage à vos côtés',
       name: 'Support Entreprise',
-      badge: 'Sur site ou cloud dédié, avec engagements de service',
+      badge: 'Sur vos serveurs ou en hébergement cloud dédié',
       price: '12 490 €',
       period: 'HT/an',
       subPrice: 'Tarif unique, suivi personnalisé',
       groups: [
         {
           headline: 'Un contrat adapté à votre organisation',
-          lines: ['Délais en cas d’incident bloquant'],
+          lines: ['Engagements de service'],
           deadlines: [
-            { label: 'Prise en charge garantie', time: '4 heures ouvrées' },
+            { label: 'Prise en charge garantie d’un incident bloquant', time: '4 heures ouvrées' },
             { label: 'Objectif de contournement', time: '1 jour ouvré' },
             { label: 'Objectif de correctif', time: '5 jours ouvrés' },
           ],
@@ -96,10 +96,10 @@ const content: OfferContent = {
           features: [
             'Point trimestriel sur les engagements de support, les prochaines versions et vos priorités d’évolution',
             { label: 'Une note de mise à jour rédigée spécifiquement pour votre installation', highlight: true },
-            'Tout ce qui est inclus dans le support standard',
             'Production et recette couvertes',
-            'Escalade par téléphone et diagnostic en visioconférence pour les urgences',
+            'Escalade par téléphone et diagnostic en visioconférence',
             'Mises à jour à votre rythme, versions couvertes un an',
+            'Votre abonnement soutient le projet open source.',
           ],
         },
       ],
@@ -137,7 +137,7 @@ const content: OfferContent = {
     support: {
       title: 'Support prioritaire',
       subtitle: 'Inclus avec tout plan payant',
-      body: 'Votre équipe échange directement avec la nôtre par écrit. Le support Entreprise ajoute l’escalade téléphonique et le diagnostic en visioconférence pour les urgences.',
+      body: 'Votre équipe échange directement avec la nôtre par écrit. Le support Entreprise ajoute l’escalade téléphonique et le diagnostic en visioconférence.',
       items: [
         'Bugs, erreurs, incidents, problèmes d\'accès',
         'Aide à l\'installation auto-hébergée',

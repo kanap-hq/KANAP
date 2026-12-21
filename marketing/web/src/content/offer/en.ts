@@ -78,16 +78,16 @@ const content: OfferContent = {
     {
       title: 'The Kadratis team commits to service levels',
       name: 'Enterprise support',
-      badge: 'On-premises or dedicated cloud with service commitments',
+      badge: 'On your servers or in a dedicated cloud',
       price: '€12,490',
       period: '/year excl. VAT',
       subPrice: 'One price, personalized support',
       groups: [
         {
           headline: 'A contract tailored to your organization',
-          lines: ['Time frames for blocking incidents'],
+          lines: ['Service commitments'],
           deadlines: [
-            { label: 'Work starts within', time: '4 business hours' },
+            { label: 'Work on blocking incidents starts within', time: '4 business hours' },
             { label: 'Workaround target', time: '1 business day' },
             { label: 'Fix target', time: '5 business days' },
           ],
@@ -96,10 +96,10 @@ const content: OfferContent = {
           features: [
             'Quarterly review of our support commitments, upcoming releases and your development priorities',
             { label: 'Release notes written specifically for your installation', highlight: true },
-            'Everything in standard support',
             'Coverage for production and user acceptance testing',
-            'Phone escalation and video diagnostics for urgent issues',
+            'Phone escalation and video diagnostics',
             'Update at your own pace with one year of version support',
+            'Your subscription helps fund the open source project.',
           ],
         },
       ],
@@ -137,7 +137,7 @@ const content: OfferContent = {
     support: {
       title: 'Priority support',
       subtitle: 'Included with any paid plan',
-      body: 'Your team works directly with ours in writing. Enterprise support adds phone escalation and video diagnostics for urgent issues.',
+      body: 'Your team works directly with ours in writing. Enterprise support adds phone escalation and video diagnostics.',
       items: [
         'Bugs, errors, outages, access issues',
         'On-prem installation troubleshooting',

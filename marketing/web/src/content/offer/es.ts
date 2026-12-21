@@ -78,16 +78,16 @@ const content: OfferContent = {
     {
       title: 'El equipo de Kadratis se compromete con usted',
       name: 'Soporte Enterprise',
-      badge: 'En sus servidores o en nube dedicada con compromisos de servicio',
+      badge: 'En sus servidores o en una nube dedicada',
       price: '12 490 €',
       period: 'sin IVA/año',
       subPrice: 'Precio único, seguimiento personalizado',
       groups: [
         {
           headline: 'Un contrato adaptado a su organización',
-          lines: ['Plazos para incidencias bloqueantes'],
+          lines: ['Compromisos de servicio'],
           deadlines: [
-            { label: 'Inicio de atención garantizado', time: '4 horas laborables' },
+            { label: 'Inicio de atención garantizado ante incidencias bloqueantes', time: '4 horas laborables' },
             { label: 'Objetivo de solución provisional', time: '1 día laborable' },
             { label: 'Objetivo de corrección', time: '5 días laborables' },
           ],
@@ -96,10 +96,10 @@ const content: OfferContent = {
           features: [
             'Reunión trimestral sobre nuestros compromisos de soporte, las próximas versiones y sus prioridades de desarrollo',
             { label: 'Una nota de actualización redactada específicamente para su instalación', highlight: true },
-            'Todo lo incluido en el soporte estándar',
             'Cobertura de producción y del entorno de pruebas de aceptación',
-            'Escalado telefónico y diagnóstico por videollamada en casos urgentes',
+            'Escalado telefónico y diagnóstico por videollamada',
             'Actualizaciones a su ritmo, con un año de cobertura por versión',
+            'Su suscripción contribuye a financiar el proyecto de código abierto.',
           ],
         },
       ],
@@ -137,7 +137,7 @@ const content: OfferContent = {
     support: {
       title: 'Soporte prioritario',
       subtitle: 'Incluido con cualquier plan de pago',
-      body: 'Su equipo se comunica directamente con el nuestro por escrito. El soporte Enterprise añade escalado telefónico y diagnóstico por videollamada para urgencias.',
+      body: 'Su equipo se comunica directamente con el nuestro por escrito. El soporte Enterprise añade escalado telefónico y diagnóstico por videollamada.',
       items: [
         'Bugs, errores, caídas, problemas de acceso',
         'Ayuda con la instalación on-prem',
