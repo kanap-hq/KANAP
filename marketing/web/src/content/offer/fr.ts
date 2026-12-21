@@ -148,7 +148,7 @@ const content: OfferContent = {
     consulting: {
       title: 'Conseil',
       subtitle: 'Payant · facturé à la journée',
-      body: 'Assuré par un DSI expérimenté, qui connaît vos enjeux de l\'intérieur. Aide optionnelle pour tirer plus de valeur de Kadratis : appels programmés, travail approfondi, advisory, fonctionnalités développées pour vous. Tarif : 1 150 € la journée, 900 € pour les clients sous contrat de support ou d\'hébergement.',
+      body: 'Assuré par un DSI expérimenté, qui connaît vos enjeux de l\'intérieur. Aide optionnelle pour tirer plus de valeur de Kadratis : appels programmés, travail approfondi, advisory, fonctionnalités développées pour vous. La journée de conseil coûte 1 190 € hors contrat et 950 € avec un contrat de support ou d’hébergement.',
       items: [
         'Installation, configuration, onboarding, formation',
         'Conception de workflows et bonnes pratiques',

@@ -148,7 +148,7 @@ const content: OfferContent = {
     consulting: {
       title: 'Consulting',
       subtitle: 'Paid · billed by the day',
-      body: 'Delivered by an experienced CIO who knows your challenges first-hand. Optional help to get more value from Kadratis: scheduled calls, deeper work, advisory, features built for you. Rate: €1,150 a day, €900 for customers with a support or hosting plan.',
+      body: 'Delivered by an experienced CIO who knows your challenges first-hand. Optional help to get more value from Kadratis: scheduled calls, deeper work, advisory, features built for you. The daily rate is €1,190 without a contract and €950 with a support or hosting contract.',
       items: [
         'Setup, configuration, onboarding, training',
         'Workflow design and best practices',
