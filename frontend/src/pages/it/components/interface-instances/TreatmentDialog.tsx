@@ -5,6 +5,7 @@ import { KanapDialog } from '../../../../components/design';
 import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../../utils/catalogOffered';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
+import TechnicalDetails from './TechnicalDetails';
 import BindingValuesFields from './BindingValuesFields';
 import ConfigurationChoice from './ConfigurationChoice';
 import { deploymentText, instanceLabel, stepLabel, usageText } from './labels';
@@ -72,26 +73,29 @@ export default function TreatmentDialog({
       upstream_binding_id,
       output_binding_id: usage?.id ?? 'new:0',
     }));
+  // These two choices stay local even when the job has been explicitly shared.
+  const { trigger_type, integration_pattern, ...job } = patch;
+  const settings = { ...(trigger_type && { trigger_type }), ...(integration_pattern && { integration_pattern }) };
   const technical = {
-    ...patch,
+    ...job,
     ...(usage?.source_deployment?.id === source ? {} : { source_instance_id: source }),
     ...(usage?.target_deployment?.id === target ? {} : { target_instance_id: target }),
   };
   const changed = Object.keys(technical).length > 0;
-  const localChange = !!usage && ((usage.status ?? '') !== status || sources.length > 0);
+  const localChange = !!usage && (!!trigger_type || !!integration_pattern || (usage.status ?? '') !== status || sources.length > 0);
   const locked = !!shared && localChange;
   const blocked = readOnly || linking || saving;
   const offers = candidates(data, leg, source, target, instance.id);
   const save = () => {
     if (!usage) {
       onSave(
-        { operation: 'create_binding', interface_instance_id: instance.id, interface_leg_id: leg.id, ...technical, status },
+        { operation: 'create_binding', interface_instance_id: instance.id, interface_leg_id: leg.id, ...technical, ...settings, status },
         sources,
       );
     } else if (shared && changed) {
       onSave({ operation: 'update_shared_config', shared_config_id: shared, ...technical });
     } else {
-      onSave({ operation: 'update_binding', interface_binding_id: usage.id, ...technical, ...(status && { status }) }, sources);
+      onSave({ operation: 'update_binding', interface_binding_id: usage.id, ...technical, ...settings, ...(status && { status }) }, sources);
     }
   };
   const coverage = instance.coverage?.find((c) => c.output_binding_id === usage?.id);
@@ -113,6 +117,7 @@ export default function TreatmentDialog({
       <KanapDialog
         open
         title={title}
+        subtitle={usage?.result_name || undefined}
         onClose={() => !busy && onClose()}
         onSave={save}
         showSave={!readOnly}
@@ -237,33 +242,33 @@ export default function TreatmentDialog({
               onChange={(v) => update('job_runner_label', v)}
             />
           )}
-          <Box component="details" open={network}>
-            <Box component="summary" sx={{ cursor: 'pointer', color: 'kanap.teal' }}>
-              {t(form + 'details')}
-            </Box>
+          <TechnicalDetails network={network}>
             <Stack spacing={1} sx={{ pt: 1 }}>
-              {(!local || source !== target) && <Choice
-                label={t(form + 'format')}
-                disabled={disable}
-                value={value('produced_format') || leg.data_format}
-                options={offeredCatalogOptions(byField.interfaceFormat, usage?.data_format || leg.data_format).map((o) => ({
-                  id: o.code,
-                  name: catalogOptionLabel(o, t),
-                }))}
-                onChange={(v) =>
-                  set({
-                    ...patch,
-                    produced_format: v,
-                    env_job_name: value('env_job_name') || usage?.effective_job_name || leg.job_name || null,
-                  })
-                }
-              />}
-              <TextValue
-                label={t(form + 'result')}
-                value={value('result_name')}
-                disabled={disable}
-                onChange={(v) => update('result_name', v)}
-              />
+              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(150px,100%),1fr))', gap: 1 }}>
+                <Choice label={t('workspace.interface.flow.triggerType')}
+                  disabled={blocked || (!!shared && changed)}
+                  value={value('trigger_type') || leg.trigger_type || ''}
+                  options={offeredCatalogOptions(byField.interfaceTriggerType ?? [], usage?.trigger_type || leg.trigger_type)
+                    .map(o => ({ id: o.code, name: catalogOptionLabel(o, t) }))}
+                  onChange={v => update('trigger_type', v)} />
+                {(!local || source !== target) && <>
+                  <Choice label={t('workspace.interface.flow.pattern')}
+                    disabled={blocked || (!!shared && changed)}
+                    value={value('integration_pattern') || leg.integration_pattern || ''}
+                    options={offeredCatalogOptions(byField.interfacePattern ?? [], usage?.integration_pattern || leg.integration_pattern)
+                      .map(o => ({ id: o.code, name: catalogOptionLabel(o, t) }))}
+                    onChange={v => update('integration_pattern', v)} />
+                  <Choice label={t(form + 'format')}
+                    disabled={disable}
+                    value={value('produced_format') || leg.data_format}
+                    options={offeredCatalogOptions(byField.interfaceFormat, usage?.data_format || leg.data_format)
+                      .map(o => ({ id: o.code, name: catalogOptionLabel(o, t) }))}
+                    onChange={v => set({
+                      ...patch, produced_format: v,
+                      env_job_name: value('env_job_name') || usage?.effective_job_name || leg.job_name || null,
+                    })} />
+                </>}
+              </Box>
               <BindingValuesFields
                 held={usage ?? {}}
                 readOnly={disable}
@@ -297,7 +302,7 @@ export default function TreatmentDialog({
                   <BindingLinks bindingId={usage.id} busy={linking} setBusy={setLinking} onGone={refresh} />
                 ))}
             </Stack>
-          </Box>
+          </TechnicalDetails>
           {!!shared && (
             <Stack direction="row" alignItems="center" spacing={1}>
               <span>{t(form + 'uses', { count: held?.usages.length ?? 1 })}</span>

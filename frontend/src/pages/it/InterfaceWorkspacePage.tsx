@@ -981,7 +981,13 @@ export default function InterfaceWorkspacePage() {
           <Alert severity="info">{t('workspace.interface.environmentsAfterCreate')}</Alert>
         ) : routeMatchesLoadedInterface && interfaceApiId && (
           <InterfaceInstancesTab key={interfaceApiId} interfaceId={interfaceApiId} canManage={canManage}
-            openInstanceId={searchParams.get('instance')} detail={current} onReplaceLegs={persistLegs} onReload={() => { void load(); }} />
+            openInstanceId={searchParams.get('instance')}
+            onMapping={mappingDirty ? undefined : outputId => {
+              const qs = new URLSearchParams(queryWithoutInstance());
+              qs.set('mappingOutput', outputId);
+              navigate(`/it/interfaces/${workspaceRouteId}/data-mapping?${qs}`);
+            }}
+            detail={current} onReplaceLegs={persistLegs} onReload={() => { void load(); }} />
         ))}
 
         {!isCreate && interfaceApiId && routeMatchesLoadedInterface && (routeTab === 'data-mapping' || mappingDirty) && (

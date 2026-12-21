@@ -20,7 +20,9 @@ vi.mock('../../../../hooks/useItOpsEnumOptions', () => ({
         { code: 'active', label: 'Active' },
         { code: 'proposed', label: 'Proposed' },
       ],
-      interfaceFormat: [],
+      interfaceFormat: [{ code: 'csv', label: 'CSV' }, { code: 'xml', label: 'XML' }],
+      interfaceTriggerType: [{ code: 'scheduled', label: 'Scheduled' }, { code: 'event_based', label: 'Event' }],
+      interfacePattern: [{ code: 'file', label: 'File' }, { code: 'api', label: 'API' }],
     },
     labelFor: (_: string, code: string) => (code === 'active' ? 'Active' : 'Proposed'),
   }),
@@ -130,14 +132,15 @@ describe('Instance diagram', () => {
     const south = instance(2, 'South', 'prod', [usage(22, 2, 0, ['prod', 'prod'])]);
     const input = { ...data, instances: [north, south] };
     const reader = await open(input, false, false);
-    expect(await screen.findByText(/North.*Out of scope/)).toBeInTheDocument();
-    expect(screen.getByText(/South.*To complete/)).toBeInTheDocument();
+    const northBlock = (await button('Prod · North')).closest('section')!;
+    expect(within(northBlock).getByText(/Out of scope/)).toBeInTheDocument();
+    expect(within((await button('Prod · South')).closest('section')!).getByText(/To complete/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Out of scope/ })).toBeNull();
     reader.unmount();
     await open(input, true, false);
     const scope = [{ leg_id: load.id, excluded: false }];
     post.mockResolvedValueOnce({ data: { ...effect, scope, requires_confirmation: true } });
-    fireEvent.click(await button(/North.*Out of scope/));
+    fireEvent.click(await button(/Out of scope/));
     const review = await screen.findByRole('dialog', { name: 'Review changes' });
     fireEvent.click(within(review).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
@@ -210,7 +213,7 @@ describe('Instance diagram', () => {
     ]);
   });
 
-  it('keeps distinct private jobs on identical deployments, groups only actual sharing and shows which network details are withheld', async () => {
+  it('shows a shared job in each instance with a shortcut to the exact usage and respects network access', async () => {
     const rows = [1, 2, 3].map((n) =>
       instance(n, 'Site ' + n, 'prod', [usage(n + 20, n, 0, ['prod', 'prod'], { shared_config_id: n < 3 ? id(81) : null })]),
     );
@@ -219,12 +222,61 @@ describe('Instance diagram', () => {
       false,
       false,
     );
-    expect(await screen.findAllByText('DPI')).toHaveLength(2);
+    expect(await screen.findAllByText('DPI')).toHaveLength(3);
     expect(screen.queryByRole('button', { name: 'Add an instance' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Missing connection/ })).toBeNull();
     fireEvent.click(screen.getAllByRole('button', { name: /^DPI/ })[0]);
-    expect(within(await screen.findByRole('dialog')).getByText(/Prod · Site 1/)).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: /Extract.*Prod · Site 1/ })).toBeInTheDocument();
     expect(document.body.textContent).not.toContain(id(81));
+  });
+
+  it('distinguishes an unconfigured input from a broken middleware and opens a relay overview', async () => {
+    const branch = { output_leg_id: load.id, output_binding_id: id(22), step_binding_ids: [] };
+    const missing = { ...extract, id: id(77), flow_label: 'Hours' };
+    const row = { ...instance(1, null, 'qa', [usage(21, 1, 0, ['qa','qa']), usage(22, 1, 2, ['qa','qa'])]),
+      provisional: true, effective_companies: [],
+      deliveries: [{ output_leg_id: load.id, input_leg_ids: [extract.id, missing.id], step_leg_ids: [] }],
+      branches: [{ ...branch, input_leg_id: extract.id, input_binding_id: id(21), continuity: 'continuous' },
+        { ...branch, input_leg_id: missing.id, input_binding_id: null, continuity: 'incomplete' }] };
+    await open({ ...data, legs: [extract, missing, load], instances: [row] }, true, false);
+    const relay = await button(/^Via EAI/);
+    expect(relay).not.toHaveTextContent('To clarify');
+    expect(screen.queryByText('Companies to confirm')).toBeNull();
+    expect(await button(/Hours.*To complete/)).toBeVisible();
+    fireEvent.click(relay);
+    const dialog = within(await screen.findByRole('dialog', { name: /EAI QA/ }));
+    expect(dialog.getByText('DPI QA')).toBeVisible();
+    expect(dialog.getByText('Lab QA')).toBeVisible();
+    fireEvent.click(dialog.getByText('Hours'));
+    expect(await button('Exclude from this instance')).toBeVisible();
+  });
+
+  it('remembers explicit expansion and saves technical settings only on the current binding', async () => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => storage.get(k), setItem: (k: string, v: string) => storage.set(k, v) });
+    try {
+      const row = instance(1, null, 'prod', [usage(21, 1, 0, ['prod', 'prod'], { trigger_type: 'scheduled', integration_pattern: 'file', result_name: 'Active accounts' })]);
+      await open({ ...data, instances: [row] }, true, false);
+      fireEvent.click(await button(/^DPI/));
+      const details = () => screen.getByText('Addresses, format and network').closest('details')!;
+      expect(details().open).toBe(false);
+      fireEvent.click(details().querySelector('summary')!);
+      await waitFor(() => expect([...storage.values()]).toContain('open'));
+      fireEvent.click(await button('Cancel'));
+      fireEvent.click(await button(/^DPI/));
+      expect(details().open).toBe(true);
+      expect(screen.getByText('Active accounts')).toBeVisible();
+      expect(screen.queryByLabelText('Result')).toBeNull();
+      await pick('Trigger type', /^Event$/);
+      await pick('Pattern', /API/);
+      await pick('Output format', /XML/);
+      fireEvent.click(await button('Save'));
+      await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+      expect(post.mock.calls[1][1].command.change).toMatchObject({
+        operation: 'update_binding', interface_binding_id: id(21), trigger_type: 'event_based',
+        integration_pattern: 'api', produced_format: 'xml',
+      });
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it('reviews a shared address across instances without treating its scope as exclusions', async () => {

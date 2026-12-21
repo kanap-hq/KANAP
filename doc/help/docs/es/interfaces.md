@@ -198,9 +198,11 @@ Para añadir una transferencia directa, haga clic en **Entrada** o **Salida**, e
 
 Elija el middleware en **Flujo**. Si la interfaz ya utiliza uno solo, Kadratis lo preselecciona. En **Instancias**, elija uno de sus despliegues. En una transferencia existente, **Según la instancia** indica que cada instancia puede usar un middleware distinto.
 
-Abra una salida para elegir sus entradas. El diagrama reúne las entradas que seleccione y las que usan las reglas de mapeo activas. Para quitar una entrada que una regla necesita, edite esa regla en **Mapeo de datos**.
+Abra una entrada para elegir sus salidas o una salida para elegir sus entradas. Para quitar una conexión que una regla activa necesita, edite primero la regla en **Mapeo de datos**.
 
-Haga clic en el título de la regla en la ruta para abrirla. Si varias reglas activas alimentan la salida, haga clic en el número para ver la lista. Una regla que combina dos entradas aparece una sola vez. Una transferencia directa también puede tener reglas de mapeo.
+Puede elegir **Directo** desde una entrada existente si es la única que alimenta una salida independiente. Si hay varias salidas posibles, elija la que desea cambiar. La entrada sigue disponible a través del middleware.
+
+Abra el middleware para ver las entradas de ese destino. El enlace **Mapeo de datos** abre la regla o la lista de reglas. Si la lista está vacía, pulse **Añadir regla** para conservar el destino. Una transferencia directa también puede tener reglas.
 
 #### Cambiar la ruta { #changing-the-route }
 
@@ -220,23 +222,21 @@ Si se abre la vista previa, nada se guarda hasta que confirme. Los cambios sin v
 
 ### Instancias { #instances }
 
-El diagrama sigue el de **Flujo**. Cada extremo indica el despliegue real y el estado del enlace. En una transferencia directa, ambos extremos abren la misma configuración. Si pasa por middleware, abra por separado la entrada, la transformación o la salida. Sitúe el foco en una salida para ver qué entradas la alimentan.
+Cada instancia tiene su propio diagrama. Pulse su nombre para contraerlo o expandirlo. Un enlace desde el [mapa de interfaces](interface-map.md) le lleva a la instancia correspondiente. El encabezado indica su entorno. Una instancia de QA puede leer un despliegue de producción.
 
-Abra **Formato y activación** y elija un tramo. El tipo de desencadenante, el patrón, el formato y el nombre de tarea sugerido se aplican a todas las instancias. Abra un enlace para indicar la tarea y el formato de salida de esa instancia.
+Abra la entrada o la salida que desea configurar. En una transferencia directa, ambos extremos abren la misma configuración. En **Direcciones, formato y red**, elija el desencadenador, el patrón y el formato de esta transferencia en esta instancia. Por ejemplo, puede recibir CSV y enviar XML. El navegador recuerda si dejó la sección abierta o cerrada.
 
-Si el middleware ejecuta una tarea independiente, elija la salida y pulse **Añadir un proceso**. Indique el desencadenante y el nombre de la tarea. Describa el cálculo en **Mapeo de datos**.
+Abra el middleware para ver las entradas, los trabajos y la salida de esta ruta. Pulse una fila para editarla. Si el middleware ejecuta un trabajo independiente, elija **Añadir un trabajo técnico**. Esta acción añade un paso al flujo. Configúrelo en cada instancia. Describa el cálculo en **Mapeo de datos**.
 
-Seleccione una instancia para aislar sus rutas. **Todas las instancias** recupera el diagrama completo. Un enlace desde el [mapa de interfaces](interface-map.md) selecciona la instancia correspondiente. Arriba figura el entorno al que pertenece la instancia. Una instancia de QA puede, por ejemplo, leer un despliegue de producción.
-
-**Pendiente** indica que la instancia aún necesita la transferencia. **Fuera del alcance** indica que la transferencia no corresponde a esta instancia. Por ejemplo, dos centros pueden usar los mismos expedientes de empleados y solo uno enviarlos a Formación. La transferencia excluida no interviene en el cálculo del estado ni de las empresas atendidas.
+**Pendiente** indica que falta una transferencia. Ábrala para elegir los despliegues. Si la instancia no necesita esa transferencia, elija **Excluir de esta instancia**. Las transferencias **Fuera del alcance** no intervienen en el cálculo del estado ni de las empresas atendidas.
 
 #### Medias interfaces { #half-interfaces }
 
-Una media interfaz es una extracción o una carga que varias interfaces comparten a través del mismo middleware. Coinciden la aplicación de negocio, el middleware y el sentido. El nombre, el tipo de disparador, el patrón, el formato y el nombre de trabajo se definen una sola vez y se aplican a todas las interfaces que la utilizan. En cada entorno, sus [configuraciones compartidas](#shared-configurations) contienen los despliegues y los valores técnicos.
+Una media interfaz es una extracción o una carga compartida por varias interfaces con la misma aplicación de negocio, el mismo middleware y el mismo sentido. Proporciona valores predeterminados para cada enlace. Sus [configuraciones compartidas](#shared-configurations) contienen los despliegues y los valores técnicos. Cada enlace puede tener su propio desencadenador y patrón.
 
-En **Instancias**, abra **Formato y activación** y elija el tramo. La especificación compartida muestra sus valores en modo de solo lectura. Haga clic en el nombre para ver el lado, la aplicación, el middleware, las interfaces e instancias que la utilizan (**Usada por**) y su historial. Para eliminar una media interfaz o una configuración sin uso, abra la [pestaña Tramos del middleware](applications.md#legs). Necesita el nivel Administrador en Aplicaciones.
+En **Flujo**, abra la entrada o salida y pulse el nombre de la media interfaz para ver su aplicación, middleware, usos e historial. Para eliminar una media interfaz o una configuración sin uso, abra la [pestaña Tramos del middleware](applications.md#legs). Necesita el nivel Administrador en Aplicaciones.
 
-Con `applications:member`, abra **Formato y activación** para acceder a las acciones siguientes.
+Con `applications:member`, abra el bloque correspondiente de una ruta sencilla para acceder a las acciones siguientes.
 
 - **Compartir este tramo** está disponible en una extracción o carga cuando se conocen la aplicación y el middleware. Asigne un nombre a la media interfaz. Si solo hay un middleware, Kadratis propone «aplicación → middleware · interfaz». El tramo conserva sus valores. Confirme con **Compartir**
 - **Reutilizar una media interfaz** aparece debajo de un tramo privado cuando existe una media interfaz con el mismo lado, aplicación y middleware. Elija una. La vista previa muestra los valores del tramo que se sustituirán y las instancias de esta interfaz. Confirme con **Reutilizar**

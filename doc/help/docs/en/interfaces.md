@@ -198,9 +198,11 @@ To add a direct transfer, click **Input** or **Output**, choose **Direct** and s
 
 Choose the middleware application in **Flow**. If the interface already uses just one, Kadratis preselects it. In **Instances**, choose a deployment of that application. On an existing transfer, **By instance** means that each instance can use a different middleware application.
 
-Open an output to choose its inputs. The diagram combines the inputs you select with those used by active mapping rules. To remove an input required by a rule, edit that rule in **Data mapping**.
+Open an input to choose its outputs, or an output to choose its inputs. To remove a link required by an active mapping rule, first edit the rule in **Data mapping**.
 
-Select the rule title on a route to open it. If several active rules supply the output, select their count to see the list. A rule using two inputs appears once. A direct transfer can also have mapping rules.
+You can switch to **Direct** from an existing input if it alone feeds an independent output. If several outputs qualify, choose one. The input remains available through the middleware.
+
+Open the middleware to see the inputs for that destination. Follow **Data mapping** to open the rule or list of rules. If the list is empty, choose **Add rule** to start with that destination. Direct transfers can also have rules.
 
 #### Changing the route { #changing-the-route }
 
@@ -220,23 +222,21 @@ If a preview opens, nothing is saved until you confirm. Changes that need no pre
 
 ### Instances { #instances }
 
-The diagram follows **Flow**. Each end shows the actual deployment and the status of the binding. Open either end of a direct transfer to see the same settings. For a transfer through middleware, open the input, transformation or output separately. Focus an output to follow its inputs.
+Each instance has its own diagram. Click its name to collapse or expand it. A link from the [Interface Map](interface-map.md) takes you to the relevant instance. The heading gives its environment. A QA instance can read a production deployment.
 
-Open **Format and trigger** and select a leg. Its trigger type, pattern, format and suggested job name apply to all instances. Open an individual binding to specify its actual job and output format.
+Open the input or output you want to configure. In a direct transfer, both ends open the same settings. Under **Addresses, format and network**, set the trigger, pattern and format for this transfer in this instance. For example, receive CSV and send XML. Your browser remembers whether you left this section open.
 
-For a separate job on the middleware, select the output and choose **Add a processing step**. Give it a trigger and a job name. Describe the calculation in **Data mapping**.
+Open the middleware to see the inputs, jobs and output for this delivery. Select a row to edit it. If the middleware runs a separate job, choose **Add a technical job**. This adds a step to the flow. Configure it in each instance. Describe the calculation in **Data mapping**.
 
-Choose an instance to isolate its paths. **All instances** restores the whole diagram. A link from the [Interface Map](interface-map.md) selects the corresponding instance. The environment at the top is where the instance belongs. For example, a QA instance can read a production deployment.
-
-**To complete** means the instance still needs this transfer. **Out of scope** means it does not apply to this instance. For example, two sites can use the same employee data while only one sends it to Training. The excluded transfer contributes no status or company coverage.
+**To complete** identifies a missing transfer. Open it to choose the deployments. If this instance does not use it, choose **Exclude from this instance**. An **Out of scope** transfer contributes no status or company coverage.
 
 #### Half-interfaces { #half-interfaces }
 
-A half-interface is an extract or a load that several interfaces share through the same middleware: the same business application, the same middleware, the same direction. Its name, trigger type, pattern, format and job name are set once and apply to every interface that uses it. In each environment, its [shared configurations](#shared-configurations) hold the deployments and technical values.
+A half-interface is an extract or load shared by several interfaces with the same application, middleware and direction. It provides defaults for each binding. Its [shared configurations](#shared-configurations) hold deployments and technical values. Each binding can have its own trigger and pattern.
 
-In **Instances**, open **Format and trigger** and select the leg. The shared specification appears with its read-only values. Click the name to open the half-interface: its side, its application, its middleware, the interfaces and instances that use it (**Used by**), and its history. To delete an unused half-interface or configuration, open the [Legs tab of the middleware](applications.md#legs). This requires administrator access to Applications.
+In **Flow**, open the input or output and click the shared name to see its application, middleware, usages and history. To delete an unused half-interface or configuration, open the [Legs tab of the middleware](applications.md#legs). This requires administrator access to Applications.
 
-With `applications:member`, open **Format and trigger** to access the following actions.
+With `applications:member`, open the relevant block on a single route to access these actions.
 
 - **Share this leg**, on an extract or a load whose application and middleware are known. Give the half-interface a name. With one middleware, Kadratis proposes "application → middleware · interface". The leg keeps its values. Confirm with **Share**
 - **Reuse a half-interface** appears under a private leg when a half-interface with the same side, application and middleware exists. Pick one: the preview lists the values of the leg it replaces and the instances of this interface. Confirm with **Reuse**

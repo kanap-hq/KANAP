@@ -23,7 +23,7 @@ const labels = 'it:workspace.interface.flow.';
 const columns = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(190px,100%),1fr))', gap: 1.5 };
 type Values = Pick<InterfaceLeg, 'trigger_type' | 'integration_pattern' | 'data_format' | 'job_name'>;
 
-export default function TechnicalSettings(props: SettingsProps) {
+export default function TechnicalSettings(props: SettingsProps & { outputId?: string }) {
   const { t } = useTranslation(['it', 'common']);
   const [open, show] = React.useState(false);
   const [selected, select] = React.useState('');
@@ -34,12 +34,12 @@ export default function TechnicalSettings(props: SettingsProps) {
   const graph = read.data;
   const legs = graph?.legs.filter(l => l.leg_type !== 'transform' || stepLabel(l) ||
     graph.deliveries.some(d => d.step_leg_ids.includes(l.id))) ?? [];
-  const leg = legs.find(l => l.id === selected) ?? legs[0];
+  const leg = props.outputId ? legs.find(l => l.id === props.outputId) : legs.find(l => l.id === selected) ?? legs[0];
   const close = () => { show(false); select(''); };
-  if (!id) return null;
+  if (!id || (props.outputId && !props.canManage)) return null;
   return <>
-    <Button variant="action" disabled={open && read.isLoading} onClick={() => show(true)}>{t(editor + 'spec')}</Button>
-    {open && graph && leg && <SettingsDialog key={leg.id} {...props} graph={graph} leg={leg} legs={legs}
+    <Button variant="action" disabled={open && read.isLoading} onClick={() => show(true)}>{t(editor + (props.outputId ? 'addProcessing' : 'spec'))}</Button>
+    {open && graph && leg && <SettingsDialog key={leg.id} startAdding={!!props.outputId} {...props} graph={graph} leg={leg} legs={legs}
       onSelect={select} onClose={close} onApplied={() => { close(); props.onReload(); }} />}
     {open && !leg && (read.isError || graph) && <KanapDialog open title={t(editor + 'spec')} onClose={close}
       showSave={false} onSave={() => undefined} cancelLabel={t('common:buttons.close')}>
@@ -49,12 +49,12 @@ export default function TechnicalSettings(props: SettingsProps) {
   </>;
 }
 
-function SettingsDialog({ graph, leg, legs, detail, canManage, onReplaceLegs, onSelect, onApplied, onClose }: SettingsProps & {
-  graph: Flow; leg: FlowLeg; legs: FlowLeg[]; onSelect: (id: string) => void; onApplied: () => void; onClose: () => void;
+function SettingsDialog({ startAdding, graph, leg, legs, detail, canManage, onReplaceLegs, onSelect, onApplied, onClose }: SettingsProps & {
+  startAdding: boolean; graph: Flow; leg: FlowLeg; legs: FlowLeg[]; onSelect: (id: string) => void; onApplied: () => void; onClose: () => void;
 }) {
   const { t } = useTranslation(['it', 'common']);
   const { byField } = useItOpsEnumOptions();
-  const [adding, add] = React.useState(false);
+  const [adding, add] = React.useState(startAdding);
   const [busy, setBusy] = React.useState(false);
   const [error, fail] = React.useState('');
   const [shared, showShared] = React.useState(false);
@@ -99,7 +99,7 @@ function SettingsDialog({ graph, leg, legs, detail, canManage, onReplaceLegs, on
     return t(editor + (l.leg_type === 'load' ? 'output' : 'input')) + ' · ' + legName(t, l);
   };
   return <>
-    <KanapDialog open title={t(adding ? editor + 'addProcessing' : editor + 'spec')} subtitle={t(editor + 'allInstances')}
+    <KanapDialog open title={t(adding ? editor + 'addProcessing' : editor + 'spec')} subtitle={t(editor + (adding ? 'processingScope' : 'allInstances'))}
       showSave={editable} onSave={save} saveLoading={busy} closeDisabled={busy}
       onClose={async () => { if (await leave()) onClose(); }}
       saveDisabled={!pending || (adding && (!spec.trigger_type || !spec.job_name?.trim()))}>

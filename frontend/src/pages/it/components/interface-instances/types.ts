@@ -7,6 +7,7 @@ export type UsageDeployment = DeploymentLabelPieces & { id: string; application_
 
 /** One usage (binding) of `GET /interfaces/:id?include=instances`, the fields the screen reads (its values are the effective ones). */
 export type InstanceUsage = InterfaceBindingValues & {
+  trigger_type?: string | null; integration_pattern?: string | null;
   effective_job_name?: string; data_format?: string; result_name?: string; produced_format?: string;
   job_runner_instance_id?: string; job_runner_label?: string;
   id: string;

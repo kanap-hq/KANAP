@@ -83,9 +83,6 @@ const noUuid = () => expect(document.body.textContent).not.toMatch(/[0-9a-f]{8}-
 /** The reads of the interface itself; the tab also reads its network links once. */
 const interfaceReads = () => get.mock.calls.filter(([url]) => url === `/interfaces/${id(99)}/instance-editor`).length;
 const openMenu = async (name: string) => {
-  const filter = await screen.findByRole('combobox', { name: 'Instance' });
-  fireEvent.mouseDown(filter);
-  fireEvent.click(await screen.findByRole('option', { name: new RegExp('^' + name) }));
   fireEvent.click(await screen.findByRole('button', { name: 'Actions on ' + name }));
 };
 /** Shows what the change window would show: a preview, a refusal or a new preview. */
@@ -349,19 +346,24 @@ describe('InterfaceInstancesTab opened on an instance', () => {
       </QueryClientProvider>,
     );
   }
-  it('filters by the instance in a legacy deep link and returns to the complete diagram', async () => {
+  it('keeps every instance open on a legacy deep link and collapses just one section on request', async () => {
     renderOpened(id(2));
-    const filter = await screen.findByRole('combobox', { name: 'Instance' });
-    expect(filter).toHaveTextContent('Prod · Sud');
+    const south = await screen.findByRole('button', { name: 'Prod · Sud' });
+    expect(screen.queryByRole('combobox', { name: 'Instance' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Actions on Prod/ })).toBeNull();
-    fireEvent.mouseDown(filter);
-    fireEvent.click(await screen.findByRole('option', { name: 'All instances' }));
-    expect(filter).toHaveTextContent('All instances');
+    const diagrams = () => screen.getAllByRole('region', { name: 'Dependencies between inputs and outputs' });
+    expect(diagrams()).toHaveLength(3);
+    fireEvent.click(south);
+    expect(south).toHaveAttribute('aria-expanded', 'false');
+    expect(diagrams()).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'QA' })).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(south);
+    expect(diagrams()).toHaveLength(3);
     noUuid();
   });
-  it('keeps the whole diagram for an unknown instance', async () => {
+  it('keeps all instances for an unknown instance', async () => {
     renderOpened(id(55));
-    expect(await screen.findByRole('combobox')).toHaveTextContent('All instances');
+    expect(await screen.findAllByRole('region', { name: 'Dependencies between inputs and outputs' })).toHaveLength(3);
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });

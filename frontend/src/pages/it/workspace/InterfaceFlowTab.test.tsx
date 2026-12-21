@@ -34,7 +34,7 @@ describe('InterfaceFlowTab steps', () => {
 
   async function openEditor(button: string | RegExp, via = true, middleware = via ? [hub] : []) {
     const legs = via
-      ? [{ ...leg('in', 'extract'), source_name: 'Shop', source_application_id: 'shop' }, { ...leg('out', 'load'), target_name: 'ERP' }]
+      ? [{ ...leg('in', 'extract'), source_name: 'Shop', source_application_id: 'shop' }, { ...leg('out', 'load'), target_name: 'ERP', target_application_id: 'erp' }]
       : [{ ...leg('out', 'direct'), source_name: 'Shop', target_name: 'ERP', source_application_id: 'shop', target_application_id: 'erp' }];
     const graph = {
       legs, middleware, contributions: [], complex_edits: true, singlePath: true,
@@ -98,6 +98,31 @@ describe('InterfaceFlowTab steps', () => {
     }));
   });
 
+  it.each(['Input', /^Shop/])('edits the output list from %s without changing the other sources', async button => {
+    const form = await openEditor(button);
+    expect(form.getByRole('button', { name: 'Via middleware' })).toHaveAttribute('aria-pressed', 'true');
+    expect(form.getByRole('button', { name: 'Direct' })).toBeEnabled();
+    const add = typeof button === 'string';
+    if (add) fireEvent.change(form.getByLabelText('Source application'), { target: { value: 'extra' } });
+    const output = form.getByRole('checkbox', { name: 'ERP' });
+    expect(output).toHaveProperty('checked', !add);
+    fireEvent.click(output);
+    fireEvent.click(form.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/interfaces/changes/apply', {
+      command: expect.objectContaining({ leg_id: add ? null : 'in', leg_type: 'extract', output_ids: add ? ['out'] : [] }),
+      fingerprint: 'fp',
+    }));
+  });
+
+  it('switches the delivery to direct from the existing input and keeps the extraction', async () => {
+    const form = await openEditor(/^Shop/);
+    fireEvent.click(form.getByRole('button', { name: 'Direct' }));
+    fireEvent.click(form.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/interfaces/changes/preview', {
+      command: expect.objectContaining({ leg_id: 'out', leg_type: 'direct', source_application_id: 'shop', target_application_id: 'erp' }),
+    }));
+  });
+
   it('uses the only declared middleware when changing a direct delivery', async () => {
     const form = await openEditor(/^ERP/, false, [hub]);
     fireEvent.click(form.getByRole('button', { name: 'Via middleware' }));
@@ -149,10 +174,23 @@ describe('InterfaceFlowTab steps', () => {
       <KanapDialogProvider><InterfaceFlowTab canManage data={{ id: 'i' } as never} onPatch={vi.fn()} onMapping={onMapping} /></KanapDialogProvider>
     </ThemeProvider></QueryClientProvider>);
     fireEvent.click(await screen.findByText('Badge'));
-    expect(onMapping).toHaveBeenCalledWith({ ruleId: 'r' });
+    expect(onMapping).not.toHaveBeenCalled();
+    const relay = within(await screen.findByRole('dialog', { name: 'Via Hub' }));
+    expect(relay.getByText('Access')).toBeVisible();
+    expect(relay.getByRole('checkbox', { name: 'HR' })).toBeDisabled();
+    fireEvent.click(relay.getByRole('button', { name: /Badge/ }));
+    await waitFor(() => expect(onMapping).toHaveBeenCalledWith({ ruleId: 'r' }));
     fireEvent.click(screen.getByText('2 mapping rules'));
-    expect(onMapping).toHaveBeenCalledWith({ outputId: 'leave' });
+    expect(onMapping).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /2 mapping rules/ }));
+    await waitFor(() => expect(onMapping).toHaveBeenCalledWith({ outputId: 'leave' }));
     expect(screen.queryByText(/Technical process|Night job|Inputs to check/)).toBeNull();
+    fireEvent.click(screen.getByText('Directory'));
+    const source = within(await screen.findByRole('dialog'));
+    expect(source.getByRole('button', { name: 'Direct' })).toBeDisabled();
+    expect(source.getByRole('checkbox', { name: 'Access' })).toBeDisabled();
+    fireEvent.click(source.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     fireEvent.click(screen.getByText('Access'));
     const form = within(await screen.findByRole('dialog'));
     expect(form.getAllByRole('checkbox')).toHaveLength(3);

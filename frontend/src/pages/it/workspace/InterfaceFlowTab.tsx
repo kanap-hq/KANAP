@@ -28,7 +28,7 @@ type Props = {
 export default function InterfaceFlowTab(props: Props) {
   const { data, canManage } = props;
   const { t } = useTranslation(['it', 'common']);
-  const [dialog, open] = React.useState<{ type: FlowLeg['leg_type']; leg?: FlowLeg }>();
+  const [dialog, open] = React.useState<{ type: FlowLeg['leg_type']; leg?: FlowLeg; relayBlock?: boolean }>();
   const [command, preview] = React.useState<ReturnType<typeof routeChangeOf>>(null);
   // A restored exchange can have several origins or destinations. Its
   // header then has no single application on that side.
@@ -75,8 +75,8 @@ export default function InterfaceFlowTab(props: Props) {
         const mapping = outputMapping(t, graph, l.id);
         return {
           ...node(l, false), inputs: d.input_leg_ids, route: relayName(t, graph, l), direct: l.leg_type === 'direct',
-          steps: mapping?.label, mapping: !!mapping,
-          onRoute: mapping && props.onMapping ? () => props.onMapping!(mapping.link) : node(l, false).onOpen,
+          steps: mapping?.label,
+          onRoute: () => open({ type: l.leg_type, leg: l, relayBlock: l.leg_type === 'load' }),
         };
       })} /> : <Typography>{t('it:workspace.interface.flow.noLegs')}</Typography>}
       {dialog && <FlowDialog key={dialog.leg?.id || dialog.type} {...dialog} data={data} graph={graph} choices={choices} canManage={canManage}

@@ -11,7 +11,7 @@ export type DiagramNode = {
   id: string; name: string; detail?: React.ReactNode; action?: React.ReactNode; onOpen: () => void;
 };
 export type DiagramOutput = DiagramNode & {
-  inputs: string[]; route: string; direct: boolean; steps?: string; mapping?: boolean; onRoute: () => void;
+  inputs: string[]; route: string; direct: boolean; steps?: string; onRoute: () => void;
 };
 
 /** The same geometry accepts functional legs or instance occurrences. Keys
@@ -96,7 +96,7 @@ export default function InterfaceDiagram({ inputs, outputs }: { inputs: DiagramN
                   {!out.direct && <LayersOutlined sx={{ fontSize: 15, color: 'kanap.teal' }} />}
                   <Box component="span" sx={{ overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{out.route}</Box>
                 </Stack>
-                {out.steps && <Box sx={{ color: out.mapping ? 'kanap.teal' : 'kanap.text.secondary', textDecoration: out.mapping ? 'underline' : undefined, maxWidth: '100%', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{out.steps}</Box>}
+                {out.steps && <Box sx={{ color: 'kanap.text.secondary', maxWidth: '100%', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{out.steps}</Box>}
               </ButtonBase>
               {nodeButton(out, i, 'out', !!focus && related(out), [out.route, ...inputs.filter(n => out.inputs.includes(n.id)).map(n => n.name)].join(' · '))}
             </React.Fragment>

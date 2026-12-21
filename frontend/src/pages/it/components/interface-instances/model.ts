@@ -85,11 +85,17 @@ export function diagramGroups(rows: InterfaceInstanceRow[]) {
     const through = new Set(branches.flatMap((b) => b.step_binding_ids));
     const selected = row.usages.filter((u) => through.has(u.id));
     selected.forEach((u) => steps.add(u.id));
+    // A branch with no binding already has a named action under its instance.
+    // Only show a gap on the relay when the deployments disagree or a choice remains.
+    const undecided = branches.some(b => b.continuity === 'incomplete' && (
+      !b.input_leg_id || (!b.input_binding_id && row.usages.some(u => u.interface_leg_id === b.input_leg_id))
+      || b.step_binding_ids.some((id, i) => !id && row.usages.some(u => u.interface_leg_id ===
+        row.deliveries?.find(d => d.output_leg_id === b.output_leg_id)?.step_leg_ids[i]))));
     return {
       usage,
       row,
       steps: selected,
-      broken: branches.some((b) => b.continuity !== 'continuous'),
+      gap: branches.some(b => b.continuity === 'discontinuous') ? 'relayMismatch' : undecided ? 'selectUpstream' : null,
       inputs:
         usage.leg_type === 'direct'
           ? [usage.id]

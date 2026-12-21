@@ -7,12 +7,16 @@ import MultiChoiceField from '../../../../components/fields/MultiChoiceField';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
 import type { InterfaceDetail } from '../interface-workspace/types';
+import LegSharingActions, { ReuseSuggestions, candidateFilters } from '../interface-sharing/LegSharingActions';
+import SharedLegDialog from '../interface-sharing/SharedLegDialog';
+import type { CandidateFilters } from '../interface-sharing/sharedLegs';
 import { useEditorChanges } from './useEditorChanges';
-import { applyChange, editor, legName, outputMapping, previewChange, type MappingLink, type Flow, type FlowLeg, type Named } from './flow';
+import { applyChange, editor, legName, outputMapping, relayName, previewChange, type MappingLink, type Flow, type FlowLeg, type Named } from './flow';
 
 type Props = {
   data: InterfaceDetail; graph: Flow; choices: Named[]; leg?: FlowLeg; type: FlowLeg['leg_type'];
   canManage: boolean; onClose: () => void; onApplied: () => void;
+  relayBlock?: boolean;
   onRoute: (patch: Partial<InterfaceDetail>) => void; onMapping: (link: MappingLink) => void;
 };
 type Preview = { adds_input: boolean; removed: string[]; links: number; rules: string[]; route_changed: boolean; fingerprint: string };
@@ -20,7 +24,7 @@ const columns = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(
 const labels = 'it:workspace.interface.flow.';
 
 export default function FlowDialog({ data, graph, choices, leg, type, canManage, onClose, onApplied,
-  onRoute, onMapping }: Props) {
+  onRoute, onMapping, relayBlock }: Props) {
   const { t } = useTranslation(['it', 'common']);
   const extended = graph.complex_edits;
   const delivery = graph.deliveries.find(d => d.output_leg_id === leg?.id);
@@ -34,6 +38,22 @@ export default function FlowDialog({ data, graph, choices, leg, type, canManage,
   const initialKind = adding && !extracts.length ? 'direct' : type;
   const [kind, setKind] = React.useState(initialKind);
   const direct = kind === 'direct';
+  // A direct route belongs to its destination. Changing one destination never rewrites
+  // the extraction or disconnects the other outputs that use it.
+  const fromInput = !!leg && type === 'extract';
+  const outputs = fromInput ? graph.deliveries.flatMap(d => {
+    const output = graph.legs.find(l => l.id === d.output_leg_id);
+    return output && d.input_leg_ids.includes(leg.id) ? [{ output, single: d.input_leg_ids.length === 1 }] : [];
+  }) : [];
+  const loads = graph.legs.filter(l => l.leg_type === 'load');
+  const requiredOutputs = new Set(graph.contributions.filter(p => p.input_leg_id === leg?.id && p.rule_ids?.length).map(p => p.output_leg_id));
+  const initialOutputs = outputs.map(o => o.output.id);
+  const [linked, setLinked] = React.useState(initialOutputs);
+  const linksChanged = linked.length !== initialOutputs.length || linked.some(id => !initialOutputs.includes(id));
+  const eligible = outputs.filter(o => o.single && !o.output.shared_leg_id);
+  const [chosen, choose] = React.useState(eligible.length === 1 ? eligible[0].output.id : '');
+  const destination = eligible.find(o => o.output.id === chosen)?.output;
+  const convert = direct && fromInput;
   const singleInput = extracts.find(l => l.id === original[0]);
   const [source, setSource] = React.useState(leg?.source_application_id ?? singleInput?.source_application_id ?? null);
   const [target, setTarget] = React.useState(leg?.target_application_id ?? null);
@@ -48,6 +68,10 @@ export default function FlowDialog({ data, graph, choices, leg, type, canManage,
   const relayRequired = extended && (kind === 'extract' || kind === 'load') && !byInstance;
   // Pinning an implicit relay counts as a route change and retires its instance settings.
   const selectedRelay = openRelay && relay === initialRelay ? null : relay || null;
+  const [shared, showShared] = React.useState(false);
+  const [reuse, setReuse] = React.useState<CandidateFilters | null>(null);
+  const sharing = extended && canManage && !relayBlock && graph.singlePath && leg && type !== 'direct';
+  const filters = sharing && candidateFilters(leg, data);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
   const [preview, showPreview] = React.useState<Preview>();
@@ -56,26 +80,31 @@ export default function FlowDialog({ data, graph, choices, leg, type, canManage,
   const canEdit = canManage && !leg?.shared_leg_id && (extended || graph.singlePath);
   const legacyChange = !extended && via.map(m => m.id).join() !== graph.middleware.map(m => m.id).join();
   const pending = legacyChange || kind !== initialKind || label !== (leg?.flow_label || '') || relay !== initialRelay
-    || inputs.join() !== initialInputs.join()
+    || inputs.join() !== initialInputs.join() || (kind === 'extract' && linksChanged)
     || (sourceShown && source !== (leg?.source_application_id ?? null))
     || (targetShown && target !== (leg?.target_application_id ?? null));
   const leave = useEditorChanges(pending, busy);
-  const command = {
+  const command = convert && destination ? {
+    operation: 'edit_flow', interface_id: data.id, leg_id: destination.id, leg_type: 'direct',
+    flow_label: destination.flow_label || null, source_application_id: leg.source_application_id,
+    target_application_id: destination.target_application_id, from_relay_id: null, to_relay_id: null, input_ids: [],
+  } : {
     operation: 'edit_flow', interface_id: data.id, leg_id: leg?.id ?? null, leg_type: kind,
     flow_label: label || null, source_application_id: sourceShown ? source : null,
     target_application_id: targetShown ? target : null,
     from_relay_id: kind === 'load' ? selectedRelay : null,
     to_relay_id: kind === 'extract' ? selectedRelay : null,
     input_ids: kind === 'load' ? inputs : [],
+    ...(kind === 'extract' && linksChanged && { output_ids: linked }),
   };
   const save = async () => {
-    if (busy || !canEdit) return;
+    if (busy || !canEdit || (convert && !destination)) return;
     setBusy(true);
     setError('');
     try {
       if (!extended) {
         onRoute({
-          ...(sourceShown ? { source_application_id: source! } : {}), ...(targetShown ? { target_application_id: target! } : {}),
+          ...(sourceShown ? { source_application_id: source! } : {}), ...(targetShown ? { target_application_id: command.target_application_id! } : {}),
           integration_route_type: direct ? 'direct' : 'via_middleware', middleware_application_ids: direct ? [] : via.map(m => m.id),
         });
         return;
@@ -100,17 +129,18 @@ export default function FlowDialog({ data, graph, choices, leg, type, canManage,
         disabled={!canEdit || (extended && type === 'load' && direct && !!singleInput)} />
     </PropertyRow>;
   };
-  const heading = leg ? legName(t, leg) : t(editor + (type === 'extract' ? 'input' : 'output'));
+  const heading = leg && relayBlock ? relayName(t, graph, leg) : leg ? legName(t, leg) : t(editor + (type === 'extract' ? 'input' : 'output'));
   return (
     <KanapDialog open title={preview ? t(editor + 'review') : heading}
       showSave={canEdit} onSave={save} saveLoading={busy} closeDisabled={busy}
       onClose={preview ? () => showPreview(undefined) : async () => { if (await leave()) onClose(); }}
-      saveDisabled={!pending || (sourceShown && !source) || (targetShown && !target) || (relayRequired && !relay)}
+      saveDisabled={!pending || (sourceShown && !source) || (targetShown && !command.target_application_id) || (relayRequired && !relay)}
       saveLabel={preview ? t('it:workspace.interface.mapping.apply') : t('common:buttons.save')}>
       {preview ? <Stack spacing={1}>
         <Box>{heading} → {direct ? t('it:enums.routeType.direct') : relay
           ? t(editor + 'via', { name: relayOptions.find(o => o.id === relay)?.name })
           : t('it:enums.routeType.viaMiddleware')}</Box>
+        {convert && destination && <Box>{legName(t, destination)} · {t(editor + 'keepInput')}</Box>}
         {preview.adds_input && <Box>{t(editor + 'addInput')}</Box>}
         {!!preview.removed.length && <Box>{t(editor + 'reset', { count: preview.removed.length })} {preview.removed.map(e => environmentLabel(t, e)).join(', ')}</Box>}
         {!!preview.links && <Box>{t(editor + 'links', { count: preview.links })}</Box>}
@@ -124,7 +154,7 @@ export default function FlowDialog({ data, graph, choices, leg, type, canManage,
         </Box>}
       </Stack> : <Stack spacing={1.5}>
         {error && <Alert severity="error">{error}</Alert>}
-        {(adding || targetShown) && <ToggleButtonGroup exclusive fullWidth size="small" value={kind}
+        {!relayBlock && <ToggleButtonGroup exclusive fullWidth size="small" value={kind}
           disabled={!canEdit} onChange={(_, value) => {
             if (!value) return;
             setKind(value);
@@ -134,16 +164,25 @@ export default function FlowDialog({ data, graph, choices, leg, type, canManage,
             }
           }}>
           <ToggleButton value={type === 'extract' ? 'extract' : 'load'}>{t('it:enums.routeType.viaMiddleware')}</ToggleButton>
-          <ToggleButton value="direct" disabled={extended && original.length > 1}>{t('it:enums.routeType.direct')}</ToggleButton>
+          <ToggleButton value="direct" disabled={(extended && original.length > 1) || (fromInput && (!eligible.length || (!direct && pending)))}>{t('it:enums.routeType.direct')}</ToggleButton>
         </ToggleButtonGroup>}
-        <Box sx={columns}>
+        {convert ? <>
+          <PropertyRow label={t('it:workspace.interface.fields.sourceApplication')}>{legName(t, leg)}</PropertyRow>
+          <PropertyRow label={t(editor + 'output')} required>
+            {eligible.length === 1 ? legName(t, destination) :
+              <TextField select variant="standard" fullWidth value={chosen} onChange={event => choose(event.target.value)}
+                SelectProps={{ inputProps: { 'aria-label': t(editor + 'output') } }}>
+                {eligible.map(({ output }) => <MenuItem key={output.id} value={output.id}>{legName(t, output)}</MenuItem>)}
+              </TextField>}
+          </PropertyRow>
+        </> : relayBlock ? <PropertyRow label={t(editor + 'output')}>{legName(t, leg)}</PropertyRow> : <Box sx={columns}>
           {sourceShown && pick('source', source, setSource)}
           {targetShown && pick('target', target, setTarget)}
           {extended && <PropertyRow label={t(editor + 'label')}>
             <TextField fullWidth variant="standard" value={label} disabled={!canEdit} inputProps={{ 'aria-label': t(editor + 'label') }}
               onChange={e => setLabel(e.target.value)} />
           </PropertyRow>}
-        </Box>
+        </Box>}
         {!direct && <PropertyRow label={t(labels + 'middleware')} required={relayRequired}>
           {extended ? <TextField select fullWidth variant="standard" value={relay} disabled={!canEdit}
             SelectProps={{ displayEmpty: true, inputProps: { 'aria-label': t(labels + 'middleware') },
@@ -155,7 +194,18 @@ export default function FlowDialog({ data, graph, choices, leg, type, canManage,
             getOptionKey={a => a.id} isOptionEqualToValue={(a,b) => a.id === b.id} ariaLabel={t(labels + 'middleware')}
             disabled={!canEdit} placeholder={t('it:workspace.interface.fields.addMiddleware')} />}
         </PropertyRow>}
-        {kind === 'load' && extended && original.length > 1 && <Box sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>{t(editor + 'multiSource')}</Box>}
+        {kind === 'extract' && !!loads.length && <PropertyRow label={t(editor + 'destinations')}>
+          <Stack>
+            {loads.map(output => <FormControlLabel key={output.id} label={legName(t, output)}
+              sx={{ '& .MuiFormControlLabel-label.Mui-disabled': { color: 'kanap.text.secondary' } }}
+              control={<Checkbox size="small" checked={linked.includes(output.id)}
+                disabled={!canEdit || !extended || !!output.shared_leg_id || requiredOutputs.has(output.id)}
+                onChange={(_, yes) => setLinked(yes ? [...linked, output.id] : linked.filter(id => id !== output.id))} />} />)}
+          </Stack>
+        </PropertyRow>}
+        {fromInput && !direct && canEdit && !eligible.length &&
+          <Box sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>{t(editor + 'directNeedsOutput')}</Box>}
+        {kind === 'load' && !relayBlock && extended && original.length > 1 && <Box sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>{t(editor + 'multiSource')}</Box>}
         {kind === 'load' && extracts.length > 0 && <PropertyRow label={t(editor + 'feeds')}>
           <Stack>
             {extracts.map(l => <FormControlLabel key={l.id} label={legName(t, l)}
@@ -166,10 +216,18 @@ export default function FlowDialog({ data, graph, choices, leg, type, canManage,
                 onChange={(_, yes) => setInputs(type === 'direct' ? [l.id] : yes ? [...inputs, l.id] : inputs.filter(i => i !== l.id))} />} />)}
           </Stack>
         </PropertyRow>}
-        {mapping && <Button sx={{ alignSelf: 'flex-start' }} onClick={async () => { if (await leave()) onMapping(mapping.link); }}>
-          {t('it:workspace.interface.tabs.dataMapping')} · {mapping.label} →
+        {delivery && <Button sx={{ alignSelf: 'flex-start' }} onClick={async () => {
+          if (await leave()) onMapping(mapping?.link ?? { outputId: delivery.output_leg_id });
+        }}>
+          {t('it:workspace.interface.tabs.dataMapping')}{mapping && ' · ' + mapping.label} →
         </Button>}
-        {leg?.shared_leg_id && <Box sx={{ color: 'kanap.text.secondary' }}>{t(editor + 'shared')} · {leg.shared_leg_name}</Box>}
+        {leg?.shared_leg_id && <Button onClick={() => showShared(true)}>{t(editor + 'shared')} · {leg.shared_leg_name}</Button>}
+        {sharing && !pending && <Stack direction="row" alignItems="center">
+          {filters && <ReuseSuggestions filters={filters} onOpen={setReuse} />}
+          <LegSharingActions leg={leg} intf={data} middlewareName={id => graph.middleware.find(o => o.id === id)?.name}
+            reuse={reuse} onReuseClose={() => setReuse(null)} onApplied={onApplied} />
+        </Stack>}
+        {shared && leg?.shared_leg_id && <SharedLegDialog id={leg.shared_leg_id} onClose={() => showShared(false)} onDeleted={onApplied} />}
       </Stack>}
     </KanapDialog>
   );

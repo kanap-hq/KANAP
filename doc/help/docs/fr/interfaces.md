@@ -198,9 +198,11 @@ Pour ajouter un transfert direct, cliquez sur **Entrée** ou **Sortie**, choisis
 
 Choisissez le middleware dans **Flux**. Si l’interface en utilise déjà un seul, Kadratis le présélectionne. Dans **Instances**, choisissez l’un de ses déploiements. Sur un transfert existant, **Selon l’instance** indique que chaque instance peut utiliser un middleware différent.
 
-Ouvrez une sortie pour choisir ses entrées. Le dessin réunit les entrées que vous cochez et celles qu’utilisent les règles de mappage actives. Pour retirer une entrée imposée par une règle, modifiez cette règle dans **Mappage des données**.
+Ouvrez une entrée pour choisir ses sorties, ou une sortie pour choisir ses entrées. Pour retirer une liaison imposée par une règle active, modifiez d’abord la règle dans **Mappage des données**.
 
-Sur le trajet, cliquez sur le titre de la règle pour l’ouvrir. Si plusieurs règles actives alimentent la sortie, cliquez sur leur nombre pour afficher la liste. Une règle qui combine deux entrées apparaît une seule fois. Un transfert direct peut aussi avoir des règles de mappage.
+Depuis une entrée existante, vous pouvez passer en **Direct** si cette entrée alimente seule une sortie indépendante. Si plusieurs sorties conviennent, choisissez celle à modifier. L’entrée reste disponible via le middleware.
+
+Ouvrez le middleware pour voir les entrées de cette destination. Le lien **Mappage des données** ouvre la règle ou la liste des règles. Si la liste est vide, cliquez sur **Ajouter une règle** pour reprendre cette destination. Un transfert direct peut aussi avoir des règles.
 
 #### Changer de route { #changing-the-route }
 
@@ -222,23 +224,21 @@ Si l’aperçu s’ouvre, rien n’est enregistré avant votre confirmation. Les
 
 ### Instances { #instances }
 
-Le dessin reprend celui de **Flux**. Chaque extrémité indique le déploiement réel et le statut de la liaison. En direct, les deux extrémités ouvrent les mêmes paramètres. Avec un middleware, ouvrez séparément l’entrée, la transformation ou la sortie. Placez le focus sur une sortie pour suivre ses entrées.
+Chaque instance a son propre dessin. Cliquez sur son nom pour le replier ou le déplier. Un lien depuis la [carte des interfaces](interface-map.md) vous amène à l’instance concernée. L’en-tête indique son environnement. Une instance de QA peut lire un déploiement de production.
 
-Ouvrez **Format et déclenchement** et choisissez un tronçon. Le type de déclencheur, le modèle, le format et le nom du job proposé sont communs à toutes les instances. Ouvrez une liaison pour préciser le job et le format réellement produit dans cette instance.
+Ouvrez l’entrée ou la sortie à configurer. En direct, les deux extrémités ouvrent les mêmes paramètres. Dans **Adresses, format et réseau**, choisissez le déclencheur, le modèle et le format du transfert pour cette instance. Vous pouvez par exemple recevoir du CSV et envoyer du XML. Votre navigateur conserve le dernier état de la section, ouvert ou replié.
 
-Si le middleware exécute un job distinct, choisissez la sortie puis **Ajouter un traitement**. Précisez le déclencheur et le nom du job. Décrivez le calcul dans **Mappage des données**.
+Ouvrez le middleware pour voir les entrées, les jobs et la sortie de ce trajet. Cliquez sur une ligne pour la modifier. Si le middleware exécute un job distinct, choisissez **Ajouter un job technique**. Cette étape s’ajoute au flux. Configurez-la dans chaque instance. Décrivez le calcul dans **Mappage des données**.
 
-Sélectionnez une instance pour isoler ses trajets. **Toutes les instances** rétablit le dessin complet. Un lien depuis la [carte des interfaces](interface-map.md) sélectionne l’instance correspondante. L’environnement affiché en haut est celui du rattachement. Une instance de QA peut par exemple lire un déploiement de production.
-
-**À compléter** indique que le transfert reste attendu. **Hors périmètre** indique qu’il ne concerne pas cette instance. Par exemple, deux sites peuvent utiliser les mêmes dossiers salariés et un seul les transmettre à Formation. Le transfert exclu ne compte ni dans le statut ni dans les sociétés desservies.
+**À compléter** signale un transfert manquant. Ouvrez-le pour choisir ses déploiements. Si cette instance ne l’utilise pas, choisissez **Exclure de cette instance**. Un transfert **Hors périmètre** ne compte ni dans le statut ni dans les sociétés desservies.
 
 #### Demi-interfaces { #half-interfaces }
 
-Une demi-interface est une extraction ou un chargement que plusieurs interfaces partagent. L'application métier, le middleware et le sens de l'échange sont les mêmes. Vous définissez une seule fois le nom, le type de déclencheur, le modèle, le format et le nom du job pour toutes les interfaces qui l'utilisent. Dans chaque environnement, les [configurations partagées](#shared-configurations) de la demi-interface contiennent les déploiements et les valeurs techniques.
+Une demi-interface est une extraction ou un chargement que plusieurs interfaces partagent. L’application métier, le middleware et le sens de l’échange sont les mêmes. Elle fournit les valeurs par défaut de chaque liaison. Ses [configurations partagées](#shared-configurations) contiennent les déploiements et les valeurs techniques. Chaque liaison peut avoir son propre déclencheur et son propre modèle.
 
-Dans **Instances**, ouvrez **Format et déclenchement** et choisissez le tronçon. La spécification commune apparaît avec ses valeurs en lecture seule. Cliquez sur le nom pour consulter le sens de l'échange, l'application, le middleware, les interfaces et les instances qui utilisent la demi-interface (**Utilisée par**), ainsi que son historique. Pour supprimer une demi-interface ou une configuration inutilisée, ouvrez l'[onglet Tronçons du middleware](applications.md#legs). Cette opération demande le niveau Administrateur sur les applications.
+Dans **Flux**, ouvrez l’entrée ou la sortie et cliquez sur le nom de la demi-interface pour consulter son application, son middleware, ses usages et son historique. Pour supprimer une demi-interface ou une configuration inutilisée, ouvrez l’[onglet Tronçons du middleware](applications.md#legs). Cette opération demande le niveau Administrateur sur les applications.
 
-Avec le droit `applications:member`, ouvrez **Format et déclenchement** pour accéder aux actions suivantes.
+Avec le droit `applications:member`, ouvrez le bloc concerné sur un trajet simple pour accéder aux actions suivantes.
 
 - **Partager ce tronçon** pour une extraction ou un chargement dont l'application et le middleware sont connus. Donnez un nom à la demi-interface. Avec un seul middleware, Kadratis propose « application → middleware · interface ». Le tronçon conserve ses valeurs. Confirmez avec **Partager**.
 - **Réutiliser une demi-interface** apparaît sous un tronçon privé s'il existe une demi-interface de même sens pour la même application et le même middleware. Choisissez-en une. L'aperçu liste les valeurs du tronçon qu'elle remplace et les instances de cette interface. Confirmez avec **Réutiliser**.
