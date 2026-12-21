@@ -84,12 +84,6 @@ const content: OfferContent = {
       subPrice: 'Tarif unique, suivi personnalisé',
       groups: [
         {
-          features: [
-            'Point trimestriel sur les engagements de support, les prochaines versions et vos priorités d’évolution',
-            { label: 'Une note de mise à jour rédigée spécifiquement pour votre installation', highlight: true },
-          ],
-        },
-        {
           headline: 'Un contrat adapté à votre organisation',
           lines: ['Délais en cas d’incident bloquant'],
           deadlines: [
@@ -100,6 +94,8 @@ const content: OfferContent = {
         },
         {
           features: [
+            'Point trimestriel sur les engagements de support, les prochaines versions et vos priorités d’évolution',
+            { label: 'Une note de mise à jour rédigée spécifiquement pour votre installation', highlight: true },
             'Tout ce qui est inclus dans le support standard',
             'Production et recette couvertes',
             'Escalade par téléphone et diagnostic en visioconférence pour les urgences',

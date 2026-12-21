@@ -84,12 +84,6 @@ const content: OfferContent = {
       subPrice: 'Precio único, seguimiento personalizado',
       groups: [
         {
-          features: [
-            'Reunión trimestral sobre nuestros compromisos de soporte, las próximas versiones y sus prioridades de desarrollo',
-            { label: 'Una nota de actualización redactada específicamente para su instalación', highlight: true },
-          ],
-        },
-        {
           headline: 'Un contrato adaptado a su organización',
           lines: ['Plazos para incidencias bloqueantes'],
           deadlines: [
@@ -100,6 +94,8 @@ const content: OfferContent = {
         },
         {
           features: [
+            'Reunión trimestral sobre nuestros compromisos de soporte, las próximas versiones y sus prioridades de desarrollo',
+            { label: 'Una nota de actualización redactada específicamente para su instalación', highlight: true },
             'Todo lo incluido en el soporte estándar',
             'Cobertura de producción y del entorno de pruebas de aceptación',
             'Escalado telefónico y diagnóstico por videollamada en casos urgentes',

@@ -84,12 +84,6 @@ const content: OfferContent = {
       subPrice: 'One price, personalized support',
       groups: [
         {
-          features: [
-            'Quarterly review of our support commitments, upcoming releases and your development priorities',
-            { label: 'Release notes written specifically for your installation', highlight: true },
-          ],
-        },
-        {
           headline: 'A contract tailored to your organization',
           lines: ['Time frames for blocking incidents'],
           deadlines: [
@@ -100,6 +94,8 @@ const content: OfferContent = {
         },
         {
           features: [
+            'Quarterly review of our support commitments, upcoming releases and your development priorities',
+            { label: 'Release notes written specifically for your installation', highlight: true },
             'Everything in standard support',
             'Coverage for production and user acceptance testing',
             'Phone escalation and video diagnostics for urgent issues',

@@ -84,12 +84,6 @@ const content: OfferContent = {
       subPrice: 'Ein Preis, persönliche Betreuung',
       groups: [
         {
-          features: [
-            'Quartalsgespräch zu unseren Supportzusagen, kommenden Versionen und Ihren Prioritäten für die Weiterentwicklung',
-            { label: 'Update-Hinweise speziell für Ihre Installation', highlight: true },
-          ],
-        },
-        {
           headline: 'Ein Vertrag für die Anforderungen Ihres Unternehmens',
           lines: ['Fristen bei blockierenden Vorfällen'],
           deadlines: [
@@ -100,6 +94,8 @@ const content: OfferContent = {
         },
         {
           features: [
+            'Quartalsgespräch zu unseren Supportzusagen, kommenden Versionen und Ihren Prioritäten für die Weiterentwicklung',
+            { label: 'Update-Hinweise speziell für Ihre Installation', highlight: true },
             'Alle Leistungen des Standardsupports',
             'Support für Produktion und Abnahmeumgebung',
             'Bei dringenden Fällen telefonische Eskalation und Diagnose per Video',
