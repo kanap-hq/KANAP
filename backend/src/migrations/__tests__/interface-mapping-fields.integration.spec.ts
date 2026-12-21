@@ -48,6 +48,20 @@ async function upgrade(runner: QueryRunner) {
   assert.ok(state.relrowsecurity && state.relforcerowsecurity);
   const messages = new InterfaceMessages1856710000000();
   await runner.query('DROP TABLE interface_message_links');
+  // Tenant b, as a route written before this release: rules without field references, the empty
+  // technical set of another interface, and two outputs on a third one.
+  await setTenant(runner, b.tenantId);
+  const set = (interfaceId: string, name: string, isDefault = false) => runner.query(`INSERT INTO interface_mapping_sets
+    (tenant_id, interface_id, name, is_default) VALUES ($1,$2,$3,$4) RETURNING id`, [b.tenantId, interfaceId, name, isDefault]);
+  await set(b.direct, 'Default', true);
+  const [split] = await runner.query(`INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id,
+    target_application_id, data_category, integration_route_type, lifecycle)
+    VALUES ($1,'Split','Two outputs',$2,$3,'reporting','direct','active') RETURNING id`, [b.tenantId, b.source, b.target]);
+  for (const index of [0, 1]) await runner.query(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role,
+    trigger_type, integration_pattern, data_format, order_index) VALUES ($1,$2,'direct','source','target','t','p','f',$3)`,
+  [b.tenantId, split.id, index]);
+  await set(split.id, 'Orders');
+  await setTenant(runner, '');
   await assert.rejects(underSavepoint(runner, async () => {
     await messages.up(runner);
     throw new Error('forced rollback');
@@ -59,6 +73,10 @@ async function upgrade(runner: QueryRunner) {
     WHERE tenant_id=$1 AND interface_id=$2`, [a.tenantId, a.via]);
   await setTenant(runner, b.tenantId);
   assert.deepEqual(await links(), []);
+  assert.deepEqual(await runner.query(`SELECT a.interface_id, a.output_leg_id, s.name FROM interface_message_links a
+    JOIN interface_mapping_sets s ON s.tenant_id=a.tenant_id AND s.id=a.mapping_set_id WHERE a.tenant_id=$1`, [b.tenantId]),
+  [{ interface_id: b.via, output_leg_id: b.load, name: 'Mapping' }],
+  'a single output carries its messages; the empty technical set and an interface with two outputs are left alone');
   const add = `INSERT INTO interface_message_links(tenant_id,interface_id,output_leg_id,output_type,mapping_set_id)
     VALUES ($1,$2,$3,'load',$4)`;
   await reject(runner, add, [a.tenantId, a.via, a.load, a.extract], '42501');

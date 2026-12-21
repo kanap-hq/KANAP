@@ -35,7 +35,7 @@ export class InterfaceMessages1856710000000 implements MigrationInterface {
     `);
     // Only on first installation. Re-running must never reattach a detached message.
     if (install) {
-      await runner.query('LOCK TABLE interface_mapping_sets, interface_mapping_rules, interface_mapping_fields IN SHARE MODE');
+      await runner.query('LOCK TABLE interface_mapping_sets, interface_mapping_rules, interface_mapping_groups, interface_mapping_fields, interface_legs IN SHARE MODE');
       const [old] = await runner.query("SELECT current_setting('app.current_tenant', true) AS value");
       let total = 0;
       for (const { id } of await runner.query('SELECT id FROM tenants ORDER BY id')) {
@@ -49,6 +49,25 @@ export class InterfaceMessages1856710000000 implements MigrationInterface {
           ON CONFLICT DO NOTHING RETURNING 1
         ) SELECT count(*)::int AS n FROM added`, [id]);
         total += row.n;
+        // An interface that has a single output (every route written before this release) carries
+        // each of its messages there. The empty technical set is not a message.
+        const [single] = await runner.query(`WITH added AS (
+          INSERT INTO interface_message_links(tenant_id, interface_id, output_leg_id, output_type, mapping_set_id)
+          SELECT s.tenant_id, s.interface_id, o.id, o.leg_type, s.id
+            FROM interface_mapping_sets s
+            JOIN interface_legs o ON o.tenant_id = s.tenant_id AND o.interface_id = s.interface_id
+             AND o.leg_type IN ('load','direct')
+           WHERE s.tenant_id = $1
+             AND (SELECT count(*) FROM interface_legs l WHERE l.tenant_id = s.tenant_id
+                   AND l.interface_id = s.interface_id AND l.leg_type IN ('load','direct')) = 1
+             AND (NOT (s.is_default AND s.name = 'Default')
+               OR EXISTS (SELECT 1 FROM interface_mapping_rules r WHERE r.tenant_id = s.tenant_id AND r.mapping_set_id = s.id)
+               OR EXISTS (SELECT 1 FROM interface_mapping_groups g WHERE g.tenant_id = s.tenant_id
+                    AND g.mapping_set_id = s.id AND g.title NOT IN ('Head','Item')))
+             AND NOT EXISTS (SELECT 1 FROM interface_message_links a WHERE a.tenant_id = s.tenant_id AND a.mapping_set_id = s.id)
+          ON CONFLICT DO NOTHING RETURNING 1
+        ) SELECT count(*)::int AS n FROM added`, [id]);
+        total += single.n;
       }
       await runner.query("SELECT set_config('app.current_tenant', $1, true)", [old.value ?? '']);
       console.log('[Migration] Interface message links created:', total);
