@@ -4,6 +4,8 @@ import { api } from '../client';
  * Interface binding used to select mapping environments
  */
 export interface InterfaceBinding {
+  interface_instance_id?: string | null;
+  interface_leg_id?: string | null;
   id: string;
   interface_id: string;
   environment: 'prod' | 'pre_prod' | 'qa' | 'test' | 'dev' | 'sandbox';
@@ -44,6 +46,8 @@ export interface InterfaceMappingGroup {
 }
 
 export interface InterfaceMappingRule {
+  origin?: 'assigned' | 'suggested' | 'unresolved';
+  field_legs?: { source: string[]; target: string[]; place: string | null } | null;
   id: string;
   tenant_id: string;
   interface_id: string;
@@ -148,6 +152,9 @@ export const interfacesApi = {
     api.get<{ items: InterfaceMappingRule[] }>(`/interfaces/mapping-sets/${mappingSetId}/rules`, {
       params: groupId === undefined ? undefined : { group_id: groupId },
     }),
+
+  getMappingRule: (id: string): Promise<InterfaceMappingRule> =>
+    api.get<InterfaceMappingRule>(`/interfaces/mapping-rules/${id}`),
 
   /**
    * Create a mapping rule

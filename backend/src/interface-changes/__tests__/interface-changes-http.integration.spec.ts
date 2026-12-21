@@ -208,6 +208,19 @@ function newRoutes(): Array<{ method: string; path: string; body?: unknown; serv
 
 /** The public reads of today: an interface, its bindings. */
 async function publicReads() {
+  const flow = await call('GET', `/interfaces/${w.intf}/flow`, w.reader);
+  expectAnswer(flow, 200, null, 'read flow');
+  assert.equal(flow.body.complex_edits, false);
+  assert.ok(flow.body.deliveries.length);
+  for (const [person, status] of [[w.restricted, 403], [w.stranger, 404]] as const) {
+    expectAnswer(await call('GET', `/interfaces/${w.intf}/flow`, person), status, null, 'restricted flow');
+  }
+  for (const operation of ['edit_flow', 'edit_mapping']) {
+    for (const action of ['preview', 'apply']) {
+      expectAnswer(await call('POST', '/interfaces/changes/' + action, w.member,
+        { command: { operation, interface_id: w.intf, complex_edits: true } }), 403, 'INTERFACE_EDITOR_UNAVAILABLE', 'closed editor');
+    }
+  }
   const detail = await call('GET', `/interfaces/${w.intf}`, w.member);
   expectAnswer(detail, 200, null, 'GET /interfaces/:id');
   assert.equal(detail.body.id, w.intf);

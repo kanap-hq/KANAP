@@ -3,6 +3,13 @@ import { getDocUrl } from './docUrls';
 import { STEP_SCREENS, stepHref } from '../components/onboarding/onboardingPaths';
 
 describe('getDocUrl', () => {
+  it('opens the current interface tab in the localized manual, including an old mapping link', () => {
+    expect(getDocUrl('/it/interfaces/INT-12/flow', 'es')).toBe('https://doc.kadratis.com/es/interfaces/#flow');
+    for (const tab of ['mapping', 'data-mapping']) {
+      expect(getDocUrl('/it/interfaces/INT-12/' + tab, 'fr')).toBe('https://doc.kadratis.com/fr/interfaces/#data-mapping');
+    }
+  });
+
   it('opens the budget lines manual from the list and a line', () => {
     expect(getDocUrl('/ops/budget')).toBe('https://doc.kadratis.com/budget-lines/');
     expect(getDocUrl('/ops/budget/BL-12/overview', 'fr')).toBe('https://doc.kadratis.com/fr/budget-lines/');

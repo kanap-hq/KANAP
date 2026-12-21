@@ -184,26 +184,15 @@ Décrivez dans cet onglet l'objectif et le périmètre de l'interface et résume
 
 ---
 
-### Flux
+### Flux { #flow }
 
-L'onglet Flux définit la route de l'interface, puis les **tronçons** partagés qui la composent.
+À la création, choisissez les applications source et cible et le trajet. Pour un trajet via middleware, sélectionnez les applications qui acheminent les données. La liste propose les applications signalées comme ETL ou middleware.
 
-**Flux logique** :
+Après enregistrement, suivez une liaison de gauche à droite. Survolez une sortie ou sélectionnez-la au clavier pour repérer les entrées qui l’alimentent. Les deux extrémités d’un transfert direct ouvrent le même détail. Un relais peut transmettre les données sans les transformer.
 
-- **Application source** et **Application cible** (obligatoires)
-- **Type de route** : Direct ou Via middleware
-- **Applications middleware** : Affiché uniquement lorsque le type de route est Via middleware. La liste est restreinte aux applications marquées comme ETL/middleware.
+Ouvrez une sortie pour vérifier son trajet. Si une règle de mappage fournit un champ, cliquez sur son titre pour retrouver les chemins source et cible. La mention **Entrées à préciser** indique que la liste des sources peut être incomplète.
 
-Le **modèle de tronçons** décrit les étapes du flux. La même définition s'applique dans tous les environnements. Vous pouvez modifier les champs suivants pour chaque tronçon.
-
-- **Type de tronçon** : Extraction, Transformation, Chargement ou Direct (défini automatiquement en fonction de la route d'intégration)
-- **De -> Vers** : Quel rôle gère chaque étape (App source, App cible ou Middleware)
-- Le **Type de déclencheur** détermine comment le tronçon démarre (sur planification, sur événement ou manuellement, par exemple).
-- Le **Modèle** indique le mode d'intégration (traitement par lots, temps réel, publication et abonnement, par exemple).
-- **Format** : Le format des données (ex. : JSON, XML, CSV, fichier plat)
-- **Nom du job** : Un nom de job ou de processus par défaut optionnel
-
-Si aucun tronçon n'apparaît encore, choisissez les applications source et cible. Kadratis génère les tronçons à partir de l'**Application source**, de l'**Application cible** et du **Type de route**.
+Ouvrez **Format et déclenchement** pour consulter le déclencheur, le modèle, le format et le nom de traitement proposé. Ces valeurs décrivent le tronçon pour tous les environnements. Une spécification commune synchronise cette définition entre interfaces. Un traitement partagé concerne les paramètres techniques d’un déploiement donné.
 
 #### Changer de route { #changing-the-route }
 
@@ -221,9 +210,9 @@ Si l’aperçu s’ouvre, rien n’est enregistré avant votre confirmation. Les
 
 Une demi-interface est une extraction ou un chargement que plusieurs interfaces partagent. L'application métier, le middleware et le sens de l'échange sont les mêmes. Vous définissez une seule fois le nom, le type de déclencheur, le modèle, le format et le nom du job pour toutes les interfaces qui l'utilisent. Dans chaque environnement, les [configurations partagées](#shared-configurations) de la demi-interface contiennent les déploiements et les valeurs techniques.
 
-Quand un tronçon utilise une demi-interface, la mention **Demi-interface** et son nom figurent sous le type du tronçon. Les valeurs sont en lecture seule dans cet onglet. Cliquez sur le nom pour consulter le sens de l'échange, l'application, le middleware, les interfaces et les instances qui utilisent la demi-interface (**Utilisée par**), ainsi que son historique. Pour supprimer une demi-interface ou une configuration inutilisée, ouvrez l'[onglet Tronçons du middleware](applications.md#legs). Cette opération demande le niveau Administrateur sur les applications.
+Ouvrez le tronçon pour voir le nom de sa spécification commune. Les valeurs sont en lecture seule dans cet onglet. Cliquez sur le nom pour consulter le sens de l'échange, l'application, le middleware, les interfaces et les instances qui utilisent la demi-interface (**Utilisée par**), ainsi que son historique. Pour supprimer une demi-interface ou une configuration inutilisée, ouvrez l'[onglet Tronçons du middleware](applications.md#legs). Cette opération demande le niveau Administrateur sur les applications.
 
-Avec le droit `applications:member`, le menu en bout de ligne du tronçon propose les actions suivantes.
+Avec le droit `applications:member`, ouvrez **Format et déclenchement** pour accéder aux actions suivantes.
 
 - **Partager ce tronçon** pour une extraction ou un chargement dont l'application et le middleware sont connus. Donnez un nom à la demi-interface. Avec un seul middleware, Kadratis propose « application → middleware · interface ». Le tronçon conserve ses valeurs. Confirmez avec **Partager**.
 - **Réutiliser une demi-interface** apparaît sous un tronçon privé s'il existe une demi-interface de même sens pour la même application et le même middleware. Choisissez-en une. L'aperçu liste les valeurs du tronçon qu'elle remplace et les instances de cette interface. Confirmez avec **Réutiliser**.
@@ -304,53 +293,18 @@ Pour partager une liaison privée, enregistrez vos modifications puis choisissez
 
 ---
 
-### Mappage des données
+### Mappage des données { #data-mapping }
 
-L'onglet Mappage des données est l'endroit où vous décrivez comment les champs source deviennent des champs cibles. Il est organisé autour de deux concepts :
+Chaque section rassemble les règles d’une destination et d’un groupe. Lisez chaque ligne du chemin source au chemin cible en passant par l’opération. Repliez chaque groupe séparément. Les flèches dans son en-tête donnent accès aux règles suivantes.
 
-- **Les règles de mappage** décrivent une seule décision de mappage : un ou plusieurs champs source, un ou plusieurs champs cibles, une opération (copie directe, transformation, lookup, division, fusion, filtre, valeur par défaut ou opération personnalisée), et des notes optionnelles de condition / métier / middleware.
-- **Les groupes de mappage** sont des dossiers qui organisent les règles en sections thématiques (par exemple « En-tête », « Bloc client », « Lignes d'articles », « Pied de page »). Les règles peuvent être assignées à un groupe ou laissées non groupées. Deux groupes de base, **En-tête** et **Article**, sont toujours présents ; vous pouvez en ajouter d'autres.
+Recherchez un titre, un groupe ou un chemin de champ. Par exemple, la recherche `devise` peut retrouver la devise de la commande dans l’en-tête et le même champ source repris sur chaque ligne. Effacez la recherche pour retrouver toutes les règles.
 
-L'onglet fonctionne sur le **jeu de mappage par défaut** de l'interface. La barre d'en-tête affiche le nom du jeu, le numéro de révision actuel, et les nombres de règles et de groupes.
+1. Cliquez sur **+** à côté du groupe ou sur **Ajouter une règle**. Vérifiez les préfixes de chemin proposés et complétez les noms des champs.
+2. Indiquez un titre, une opération et les chemins source et cible. Les types des champs sont facultatifs. Une règle peut lire plusieurs champs ou fixer une valeur par défaut sans source.
+3. Ouvrez **Règle métier, condition et portée** pour expliquer quand la règle s’applique, la limiter à un tronçon ou à un environnement et indiquer son statut. Si vous ne cochez rien, tous les environnements déclarés sont concernés. **Mise en œuvre et exemples** contient les notes techniques et les exemples de valeurs.
+4. Enregistrez la règle. Cliquez sur sa ligne pour la modifier. **Dupliquer** prépare une règle distincte avec les mêmes champs et paramètres. Donnez-lui un titre et vérifiez ses chemins avant de l’enregistrer.
 
-**Filtrage des règles** :
-
-Utilisez le menu déroulant **Vue de groupe** au-dessus du tableau des règles pour vous concentrer sur :
-
-- **Toutes les règles** (par défaut)
-- Règles **Non groupées** (avec le compte)
-- Un groupe spécifique (affichant l'ordre, le titre et le nombre de règles)
-
-**Gérer les groupes** :
-
-Cliquez sur **Gérer les groupes** pour ouvrir le gestionnaire de groupes. Depuis là, vous pouvez :
-
-- Ajouter un nouveau groupe (titre, description optionnelle, ordre)
-- Modifier un groupe existant
-- Supprimer un groupe non-base (les règles qui lui sont assignées sont déplacées vers Non groupées)
-
-Les groupes de base **En-tête** et **Article** peuvent être sélectionnés mais ne peuvent être ni modifiés ni supprimés.
-
-**Ajouter ou modifier une règle** :
-
-Cliquez sur **Ajouter une règle** ou cliquez sur n'importe quelle ligne de règle pour ouvrir le tiroir de règle sur la droite. Champs de la règle :
-
-- **Titre de la règle** (obligatoire) et **Clé de règle** optionnelle (un identifiant technique stable pour les exports ou systèmes en aval)
-- **Groupe** : Assigner à un groupe ou laisser Non groupée
-- **Champ(s) source** : Une ligne par liaison source. Chaque ligne a un **chemin** (ex. : `origin.customerId`) et un **type** optionnel (string, number, date, etc., ou tout descripteur en texte libre). Utilisez plusieurs lignes pour modéliser des mappages 1:N ou N:1.
-- **Champ(s) cible** : Même structure, une ligne par liaison de destination
-- **Opération** : Copie directe, Transformation, Lookup, Division, Fusion, Filtre, Valeur par défaut, ou **Autre** (avec un libellé en texte libre)
-- **S'applique au tronçon** permet de limiter la règle à un tronçon, par exemple celui d'extraction. Sinon, gardez **Tous les tronçons**.
-- **Environnements** permet de restreindre la règle à certains environnements où l'interface a des liaisons. Sinon, gardez **Tous les environnements déclarés**.
-- **Ordre** : Ordre d'affichage dans le groupe
-- **Condition** : Quand la règle s'applique
-- **Règle métier** : Explication en langage naturel de la logique métier
-- **Note middleware / transformation** : Notes d'implémentation pour l'équipe middleware ou ETL
-- **Remarques** : Tout autre point à noter
-
-Le tableau de mappage résume chaque règle en listant les liaisons source, une flèche, et les liaisons cibles, plus l'opération, le groupe auquel elle appartient et le tronçon auquel elle s'applique. Cliquez sur une ligne pour la modifier, ou utilisez les icônes de la ligne pour modifier ou supprimer.
-
-**Conseil** : Gardez une règle par décision logique plutôt qu'une règle par champ. Une règle qui prend trois champs source et produit un champ cible concaténé est plus claire que trois lignes presque identiques, et le champ opération rend l'intention explicite.
+Utilisez **Gérer les groupes** pour créer, renommer ou supprimer un groupe. **En-tête** et **Lignes** sont permanents. Changez de groupe dans une règle pour la déplacer en conservant ses chemins. Supprimer un groupe personnalisé laisse ses règles dans **Sans groupe**.
 
 ---
 

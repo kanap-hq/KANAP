@@ -1747,7 +1747,17 @@ function setChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
       if (!previous) continue;
       const sharing = sharingChange(row, ctx, previous.shared_leg_id, leg.shared_leg_id, leg.shared_leg_id);
       if (sharing) changes.push(sharing);
-      for (const field of ['leg_type', 'from_role', 'to_role', 'trigger_type', 'integration_pattern', 'data_format', 'job_name', 'order_index', 'sources_confirmed']) {
+      for (const field of ['source_application_id', 'target_application_id', 'from_relay_id', 'to_relay_id']) {
+        if (previous[field] !== leg[field]) changes.push({ field,
+          before: referenceValue(ctx, 'application', previous[field]), after: referenceValue(ctx, 'application', leg[field]) });
+      }
+      for (const field of ['flow_inputs', 'flow_steps']) {
+        if (deepEqual(previous[field], leg[field])) continue;
+        const refs = (value: unknown, index: typeof beforeById) => Array.isArray(value)
+          ? value.flatMap(key => index.has(key) ? [interfaceLegRef(index.get(key)!)] : []) : [];
+        changes.push({ field, before: refs(previous[field], beforeById), after: refs(leg[field], afterById) });
+      }
+      for (const field of ['flow_label', 'leg_type', 'from_role', 'to_role', 'trigger_type', 'integration_pattern', 'data_format', 'job_name', 'order_index', 'sources_confirmed']) {
         if (!deepEqual(previous[field], leg[field])) {
           changes.push({ field, before: previous[field] ?? null, after: leg[field] ?? null });
         }

@@ -184,26 +184,15 @@ La pestaña Vista general contiene la **Especificación**, un documento de texto
 
 ---
 
-### Flujo
+### Flujo { #flow }
 
-La pestaña Flujo define la ruta de la interfaz y, después, los **tramos** compartidos que la componen.
+Al crear una interfaz, elija las aplicaciones de origen y destino y la ruta. Para una ruta a través de middleware, seleccione las aplicaciones que transportan los datos. La lista muestra las aplicaciones marcadas como ETL o middleware.
 
-**Flujo lógico**:
+Después de guardar, siga la línea de izquierda a derecha. Sitúe el puntero sobre una salida o selecciónela con el teclado para resaltar las entradas que la alimentan. Ambos extremos de una transferencia directa abren los mismos detalles. Un intermediario puede enviar datos sin transformarlos.
 
-- **Aplicación de origen** y **Aplicación de destino** (obligatorias)
-- **Tipo de ruta**: Directo o Vía middleware
-- **Aplicaciones middleware**: Solo se muestra cuando el tipo de ruta es Vía middleware. La lista se restringe a las aplicaciones marcadas como ETL/middleware.
+Abra una salida para comprobar su ruta. Si una regla de mapeo proporciona un campo, seleccione su título para ver las rutas de origen y destino. **Revisar entradas** indica que la lista de orígenes puede estar incompleta.
 
-**Plantilla de tramos**: Los tramos describen lo que hace cada paso en general (la misma definición se aplica en todos los entornos). Para cada tramo puede editar:
-
-- **Tipo de tramo**: Extracción, Transformación, Carga o Directo (definido automáticamente según la ruta de integración)
-- **De -> A**: Qué rol maneja cada paso (App de origen, App de destino o Middleware)
-- **Tipo de disparador**: Qué inicia este tramo (p. ej., programado, basado en eventos, manual)
-- **Patrón**: El patrón de integración (p. ej., lote, tiempo real, pub/sub)
-- **Formato**: El formato de datos (p. ej., JSON, XML, CSV, archivo plano)
-- **Nombre de trabajo**: Un nombre opcional de trabajo o proceso predeterminado
-
-Si aún no aparecen tramos, seleccione las aplicaciones de origen y destino. Los tramos se generan a partir de **Aplicación de origen**, **Aplicación de destino** y **Tipo de ruta**.
+Abra **Formato y activación** para consultar el desencadenante, el patrón, el formato y el nombre de tarea sugerido. Estos valores describen el tramo en todos los entornos. Una especificación compartida mantiene esta definición sincronizada entre interfaces. El procesamiento compartido se refiere a los parámetros técnicos de un despliegue concreto.
 
 #### Cambiar la ruta { #changing-the-route }
 
@@ -221,9 +210,9 @@ Si se abre la vista previa, nada se guarda hasta que confirme. Los cambios sin v
 
 Una media interfaz es una extracción o una carga que varias interfaces comparten a través del mismo middleware. Coinciden la aplicación de negocio, el middleware y el sentido. El nombre, el tipo de disparador, el patrón, el formato y el nombre de trabajo se definen una sola vez y se aplican a todas las interfaces que la utilizan. En cada entorno, sus [configuraciones compartidas](#shared-configurations) contienen los despliegues y los valores técnicos.
 
-Si un tramo utiliza una media interfaz, debajo del tipo de tramo aparecen **Media interfaz** y su nombre. Los valores son de solo lectura en esta pestaña. Haga clic en el nombre para ver el lado, la aplicación, el middleware, las interfaces e instancias que la utilizan (**Usada por**) y su historial. Para eliminar una media interfaz o una configuración sin uso, abra la [pestaña Tramos del middleware](applications.md#legs). Necesita el nivel Administrador en Aplicaciones.
+Abra el tramo para ver el nombre de la especificación compartida. Los valores son de solo lectura en esta pestaña. Haga clic en el nombre para ver el lado, la aplicación, el middleware, las interfaces e instancias que la utilizan (**Usada por**) y su historial. Para eliminar una media interfaz o una configuración sin uso, abra la [pestaña Tramos del middleware](applications.md#legs). Necesita el nivel Administrador en Aplicaciones.
 
-Con `applications:member`, el menú situado al final de cada tramo ofrece las opciones siguientes.
+Con `applications:member`, abra **Formato y activación** para acceder a las acciones siguientes.
 
 - **Compartir este tramo** está disponible en una extracción o carga cuando se conocen la aplicación y el middleware. Asigne un nombre a la media interfaz. Si solo hay un middleware, Kadratis propone «aplicación → middleware · interfaz». El tramo conserva sus valores. Confirme con **Compartir**
 - **Reutilizar una media interfaz** aparece debajo de un tramo privado cuando existe una media interfaz con el mismo lado, aplicación y middleware. Elija una. La vista previa muestra los valores del tramo que se sustituirán y las instancias de esta interfaz. Confirme con **Reutilizar**
@@ -304,53 +293,18 @@ Para compartir un enlace privado, guarde los cambios y elija **Compartir esta co
 
 ---
 
-### Mapeo de datos
+### Mapeo de datos { #data-mapping }
 
-La pestaña Mapeo de datos es donde describe cómo los campos de origen se convierten en campos de destino. Está organizada alrededor de dos conceptos:
+Cada sección reúne las reglas de un destino y un grupo. Lea cada fila desde la ruta de origen hasta la de destino, pasando por la operación. Puede plegar cada grupo por separado. Utilice las flechas de la cabecera para ver más reglas.
 
-- Las **reglas de mapeo** describen una única decisión de mapeo: uno o más campos de origen, uno o más campos de destino, una operación (copia directa, transformación, búsqueda, división, fusión, filtro, valor predeterminado o una operación personalizada) y notas opcionales de condición / negocio / middleware.
-- Los **grupos de mapeo** son carpetas que organizan las reglas en secciones temáticas (por ejemplo "Cabecera", "Bloque del cliente", "Líneas de detalle", "Pie"). Las reglas pueden asignarse a un grupo o dejarse sin agrupar. Dos grupos base, **Head** e **Item**, están siempre presentes; puede añadir más.
+Busque por título, grupo o ruta de campo. Por ejemplo, al buscar `divisa` puede encontrar la divisa del pedido en la cabecera y el mismo campo de origen en cada línea. Borre el texto de búsqueda para volver a ver todas las reglas.
 
-La pestaña trabaja sobre el **conjunto de mapeo predeterminado** de la interfaz. La barra del encabezado muestra el nombre del conjunto, el número de revisión actual, los conteos de reglas y grupos.
+1. Seleccione **+** junto al grupo o **Añadir regla**. Revise los prefijos de ruta sugeridos y complete los nombres de los campos.
+2. Introduzca un título, una operación y las rutas de origen y destino. Los tipos de campo son opcionales. Una regla puede leer varios campos o asignar un valor predeterminado sin origen.
+3. Abra **Regla de negocio, condición y alcance** para explicar cuándo se aplica la regla, limitarla a un tramo o entorno e indicar su estado. Si no selecciona ningún entorno, se incluyen todos los declarados. **Implementación y ejemplos** contiene notas técnicas y valores de ejemplo.
+4. Guarde la regla. Seleccione su fila para editarla. **Duplicar** prepara una regla independiente con los mismos campos y parámetros. Asígnele un título y revise las rutas antes de guardarla.
 
-**Filtrado de reglas**:
-
-Use el desplegable **Vista de grupo** encima de la tabla de reglas para centrarse en:
-
-- **Todas las reglas** (predeterminado)
-- Reglas **Sin agrupar** (con el conteo)
-- Un grupo específico (mostrando el orden, el título y el conteo de reglas)
-
-**Gestionar grupos**:
-
-Haga clic en **Gestionar grupos** para abrir el gestor de grupos. Desde ahí puede:
-
-- Añadir un nuevo grupo (título, descripción opcional, orden)
-- Editar un grupo existente
-- Eliminar un grupo no base (las reglas asignadas a él pasan a Sin agrupar)
-
-Los grupos base **Head** e **Item** pueden seleccionarse pero no editarse ni eliminarse.
-
-**Añadir o editar una regla**:
-
-Haga clic en **Añadir regla** o haga clic en cualquier fila de regla para abrir el panel de regla a la derecha. Campos de la regla:
-
-- **Título de la regla** (obligatorio) y **Clave de regla** opcional (un identificador técnico estable para exportaciones o sistemas posteriores)
-- **Grupo**: Asignar a un grupo o dejar Sin agrupar
-- **Campo(s) de origen**: Una fila por enlace de origen. Cada fila tiene una **ruta** (p. ej., `origin.customerId`) y un **tipo** opcional (cadena, número, fecha, etc., o cualquier descriptor de texto libre). Use múltiples filas para modelar mapeos 1:N o N:1.
-- **Campo(s) de destino**: Misma estructura, una fila por enlace de destino
-- **Operación**: Copia directa, Transformación, Búsqueda, División, Fusión, Filtro, Valor predeterminado u **Otra** (con una etiqueta de texto libre)
-- **Se aplica al tramo**: Restringir la regla a un tramo específico (p. ej., solo el tramo EXTRACT) o dejar como **Todos los tramos**
-- **Entornos** permite limitar la regla a algunos de los entornos en los que la interfaz tiene enlaces o mantener **Todos los entornos declarados**
-- **Orden**: Orden de visualización dentro del grupo
-- **Condición**: Cuándo se aplica la regla
-- **Regla de negocio**: Explicación en lenguaje claro de la lógica de negocio
-- **Nota de middleware / transformación**: Notas de implementación para el equipo de middleware o ETL
-- **Observaciones**: Cualquier otra cosa que valga la pena anotar
-
-La tabla de mapeo resume cada regla listando los enlaces de origen, una flecha y los enlaces de destino, además de la operación, el grupo al que pertenece y el alcance del tramo. Haga clic en una fila para editarla, o use los iconos de la fila para editar o eliminar.
-
-**Consejo**: Mantenga una regla por decisión lógica en lugar de una regla por campo. Una regla que toma tres campos de origen y produce un campo de destino concatenado es más clara que tres filas casi idénticas, y el campo de operación hace explícita la intención.
+Utilice **Gestionar grupos** para crear, cambiar el nombre o eliminar un grupo. **Cabecera** y **Líneas** son permanentes. Cambie el grupo de una regla para moverla sin cambiar sus rutas. Al eliminar un grupo personalizado, sus reglas aparecen en **Sin grupo**.
 
 ---
 

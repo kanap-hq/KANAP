@@ -1309,7 +1309,12 @@
       "nvd_api_key_replaced": "NVD-API-Schlüssel ersetzt",
       "daily_rate": "Tageskosten",
       "cost_nature": "Kostenart",
-      "project_column": "Von Projekten gelesene Spalte"
+      "project_column": "Von Projekten gelesene Spalte",
+      "flow_label": "Flussbezeichnung",
+      "flow_inputs": "Beteiligte Eingänge",
+      "flow_steps": "Transformationsschritte",
+      "from_relay_id": "Sendendes Zwischensystem",
+      "to_relay_id": "Empfangendes Zwischensystem"
     },
     "history": {
       "empty": "Noch kein Verlauf",

@@ -1147,6 +1147,10 @@
     "interface_legs": {
       "created_at": null,
       "data_format": null,
+      "flow_inputs": null,
+      "flow_label": null,
+      "flow_steps": null,
+      "from_relay_id": "application",
       "from_role": null,
       "id": null,
       "integration_pattern": null,
@@ -1155,8 +1159,11 @@
       "leg_type": null,
       "order_index": null,
       "shared_leg_id": null,
+      "source_application_id": "application",
       "sources_confirmed": null,
+      "target_application_id": "application",
       "tenant_id": null,
+      "to_relay_id": "application",
       "to_role": null,
       "trigger_type": null,
       "updated_at": null
@@ -5673,6 +5680,19 @@
           "xml": "XML"
         }
       },
+      "flow_inputs": {
+        "kind": "payload"
+      },
+      "flow_label": {
+        "kind": "text"
+      },
+      "flow_steps": {
+        "kind": "payload"
+      },
+      "from_relay_id": {
+        "kind": "reference",
+        "family": "application"
+      },
       "from_role": {
         "kind": "code",
         "values": [
@@ -5738,11 +5758,23 @@
       "shared_leg_id": {
         "kind": "id"
       },
+      "source_application_id": {
+        "kind": "reference",
+        "family": "application"
+      },
       "sources_confirmed": {
         "kind": "boolean"
       },
+      "target_application_id": {
+        "kind": "reference",
+        "family": "application"
+      },
       "tenant_id": {
         "kind": "id"
+      },
+      "to_relay_id": {
+        "kind": "reference",
+        "family": "application"
       },
       "to_role": {
         "kind": "code",

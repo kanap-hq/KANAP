@@ -896,5 +896,9 @@
     "INTERFACE_PATH_DUPLICATE_CELL": "The instance has two bindings for this leg: keep one row per leg and instance.",
     "INTERFACE_PATH_CONTRADICTS_STEP": "The deployments of this binding do not meet those of the leg before or after it: align the deployments of the instance.",
     "INTERFACE_COMMAND_INVALID": "A value of this row is not valid: compare the row with the exported file."
-  }
+  },
+  "INTERFACE_EDITOR_UNAVAILABLE": "This change is unavailable.",
+  "INTERFACE_CHANGE_PREVIEW_CHANGED": "The interface changed. Review the changes again.",
+  "INTERFACE_FLOW_INVALID": "Check the route, applications and inputs used by the mapping rules.",
+  "INTERFACE_MAPPING_INVALID_REFERENCE": "Check the field origins, destination and scope."
 }

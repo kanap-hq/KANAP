@@ -1309,7 +1309,12 @@
       "nvd_api_key_replaced": "NVD API key replaced",
       "daily_rate": "Daily cost",
       "cost_nature": "Cost pool",
-      "project_column": "Column read by projects"
+      "project_column": "Column read by projects",
+      "flow_label": "Flow label",
+      "flow_inputs": "Contributing inputs",
+      "flow_steps": "Transformation steps",
+      "from_relay_id": "Sending relay",
+      "to_relay_id": "Receiving relay"
     },
     "history": {
       "empty": "No history yet",

@@ -9,7 +9,8 @@ import { describeDeliveries, groupBy, scopedProofs, type Proof } from './interfa
 import { lockInterfaceInstances } from './interface-instance-write';
 import { assignFields, fieldLegs, insertFieldReferences, invalidReference, readFieldReferences,
   type FieldLegs, type FieldReference } from './interface-mapping-fields';
-import type { InterfaceMappingRule } from './interface-mapping-rule.entity';
+import type { MappingEdit } from './interface-editor-command';
+import { InterfaceMappingRule } from './interface-mapping-rule.entity';
 import { readEffectiveLegs } from './interface-usage-read';
 import type { InterfaceImpactAccess } from './interface-usage-impact';
 import { moduleRightRequired } from '../auth/module-right-required';
@@ -25,11 +26,11 @@ export type MappingDecision = { rule_id: string } & ({ remove: true } | {
   environment_scope?: string[] | null;
   applies_to_leg_id?: string | null;
 });
-type MappingChange = { interface_id: string; decisions: MappingDecision[] };
+type MappingChange = { interface_id: string; decisions: MappingDecision[]; edit?: MappingEdit };
 type Pair = Pick<Proof, 'input_leg_id' | 'output_leg_id'>;
 const pairKey = (p: Pair) => p.input_leg_id + ':' + p.output_leg_id;
 
-function proofsFor(rule: InterfaceMappingRule, rows: FieldReference[]): Proof[] {
+function proofsFor(rule: Pick<InterfaceMappingRule, 'id' | 'interface_id' | 'lifecycle' | 'applies_to_leg_id' | 'environment_scope'>, rows: FieldReference[]): Proof[] {
   if (rule.lifecycle !== 'active') return [];
   const output = rows.find(r => r.leg_type === 'load' && r.side === 'target');
   if (!output) return [];
@@ -51,17 +52,31 @@ async function plan(mg: EntityManager, actor: InterfaceImpactAccess, command: Ma
   const byId = new Map(rules.map(rule => [rule.id, rule]));
   const fields = await readFieldReferences(mg, tenant, [id]);
   const byRule = groupBy(fields, f => f.rule_id);
+  const edit = command.edit;
+  if (edit) {
+    const [set] = await mg.query(`SELECT revision_number FROM interface_mapping_sets
+      WHERE tenant_id = $1 AND interface_id = $2 AND id = $3 FOR UPDATE`, [tenant, id, edit.mapping_set_id]);
+    if (!set || (edit.rule_id && byId.get(edit.rule_id)?.mapping_set_id !== edit.mapping_set_id)) throw invalidReference();
+    if (edit.revision !== set.revision_number) throw new ConflictException({ code: 'edit_conflict' });
+    const group = edit.value?.group_id;
+    if (group && !(await mg.query(`SELECT id FROM interface_mapping_groups
+        WHERE tenant_id = $1 AND interface_id = $2 AND mapping_set_id = $3 AND id = $4 FOR SHARE`,
+    [tenant, id, edit.mapping_set_id, group])).length) throw invalidReference();
+    if (!edit.rule_id && !edit.value) throw invalidReference();
+  }
   const changed = new Set(command.decisions.map(d => d.rule_id));
   if (!changed.size || changed.size !== command.decisions.length) throw invalidReference();
   const updates = command.decisions.map(d => {
-    const rule = byId.get(d.rule_id);
+    const rule = byId.get(d.rule_id) ?? (edit && !edit.rule_id && edit.value
+      ? { ...edit.value, id: d.rule_id, tenant_id: tenant, interface_id: id, mapping_set_id: edit.mapping_set_id }
+      : null);
     if (!rule) throw invalidReference();
     const before = { ...rule, field_legs: fieldLegs(byRule.get(rule.id) ?? []) };
     if ('remove' in d) {
       if (d.remove !== true) throw invalidReference();
       return { before, after: null, rows: [] };
     }
-    const after = { ...rule, field_legs: d.field_legs };
+    const after = { ...rule, ...edit?.value, field_legs: d.field_legs };
     if (d.lifecycle !== undefined) after.lifecycle = d.lifecycle;
     if (d.environment_scope !== undefined) after.environment_scope = d.environment_scope;
     if (d.applies_to_leg_id !== undefined) after.applies_to_leg_id = d.applies_to_leg_id;
@@ -69,7 +84,7 @@ async function plan(mg: EntityManager, actor: InterfaceImpactAccess, command: Ma
       || (after.environment_scope !== null && (!Array.isArray(after.environment_scope) || !after.environment_scope.length
         || after.environment_scope.some(env => !ENVIRONMENTS.some(e => e === env))))
       || (after.applies_to_leg_id !== null && !legs.has(after.applies_to_leg_id))) throw invalidReference();
-    const rows = assignFields(rule, d.field_legs, legs);
+    const rows = assignFields(after, d.field_legs, legs);
     if (d.field_legs.target.length > 1 && new Set(d.field_legs.source).size > 1 && !d.same_inputs) {
       throw new BadRequestException('Split targets that use different sources into separate rules.');
     }
@@ -123,6 +138,21 @@ export async function applyMappingChange(mg: EntityManager, actor: InterfaceImpa
   if (!fingerprint) throw new BadRequestException('Confirm the mapping preview first.');
   if (fingerprint !== preview.fingerprint) throw new ConflictException({ code: 'INTERFACE_CHANGE_PREVIEW_CHANGED' });
   const tenant = actor.tenantId, id = change.interface_id;
+  const edit = change.edit;
+  const creating = edit && !edit.rule_id;
+  if (edit?.value) {
+    if (creating) {
+      const row = mg.create(InterfaceMappingRule, { ...edit.value, tenant_id: tenant, interface_id: id, mapping_set_id: edit.mapping_set_id });
+      const { id: created } = await mg.save(row);
+      const update = updates[0];
+      update.before.id = created;
+      update.after!.id = created;
+      for (const field of update.rows) field.rule_id = created;
+    } else {
+      await mg.save(InterfaceMappingRule, { ...edit.value, id: edit.rule_id!, tenant_id: tenant,
+        interface_id: id, mapping_set_id: edit.mapping_set_id, updated_at: new Date() });
+    }
+  }
   const ids = updates.map(u => u.before.id);
   await mg.query('DELETE FROM interface_mapping_fields WHERE tenant_id = $1 AND interface_id = $2 AND rule_id = ANY($3::uuid[])',
     [tenant, id, ids]);
@@ -131,7 +161,7 @@ export async function applyMappingChange(mg: EntityManager, actor: InterfaceImpa
     [tenant, id, removed]);
   const kept = updates.flatMap(u => u.after ? [{ id: u.after.id, lifecycle: u.after.lifecycle,
     applies_to_leg_id: u.after.applies_to_leg_id, environment_scope: u.after.environment_scope }] : []);
-  if (kept.length) await mg.query(`UPDATE interface_mapping_rules r SET lifecycle = x.lifecycle, applies_to_leg_id = x.applies_to_leg_id,
+  if (!edit && kept.length) await mg.query(`UPDATE interface_mapping_rules r SET lifecycle = x.lifecycle, applies_to_leg_id = x.applies_to_leg_id,
     environment_scope = x.environment_scope, updated_at = clock_timestamp()
     FROM jsonb_to_recordset($3::jsonb) AS x(id uuid, lifecycle text, applies_to_leg_id uuid, environment_scope text[])
     WHERE r.tenant_id = $1 AND r.interface_id = $2 AND r.id = x.id`, [tenant, id, JSON.stringify(kept)]);
@@ -141,7 +171,7 @@ export async function applyMappingChange(mg: EntityManager, actor: InterfaceImpa
   const sourceRef = randomUUID();
   const audit = { parent: { table: 'interfaces' as const, id }, sourceRef, userId: actor.userId };
   const entries: AuditEntry[] = updates.map(({ before, after }) => ({
-    ...audit, table: 'interface_mapping_rules', recordId: before.id, action: after ? 'update' : 'delete', before, after,
+    ...audit, table: 'interface_mapping_rules', recordId: before.id, action: creating ? 'create' : after ? 'update' : 'delete', before: creating ? null : before, after,
   }));
   const review = new Set(preview.effects.flatMap(e => e.review.map(p => p.output_leg_id)));
   const outputs = local.filter(l => l.sources_confirmed && review.has(l.id));
@@ -156,4 +186,16 @@ export async function applyMappingChange(mg: EntityManager, actor: InterfaceImpa
   }
   await writeAuditLogs(mg, entries);
   return preview;
+}
+
+/** The editor submits a single complete rule. A temporary identity is local to
+ * planning only. PostgreSQL generates the real identity after confirmation. */
+export function editMapping(mg: EntityManager, actor: InterfaceImpactAccess, edit: MappingEdit, fingerprint?: string) {
+  const rule_id = edit.rule_id ?? 'new';
+  if (edit.value && !edit.field_legs) throw invalidReference();
+  const decision: MappingDecision = edit.value
+    ? { rule_id, field_legs: edit.field_legs!, same_inputs: edit.same_inputs }
+    : { rule_id, remove: true };
+  const change = { interface_id: edit.interface_id, decisions: [decision], edit };
+  return fingerprint === undefined ? previewMappingChange(mg, actor, change) : applyMappingChange(mg, actor, change, fingerprint);
 }

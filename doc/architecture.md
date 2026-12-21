@@ -721,6 +721,16 @@ The previous scope key cleared the scope on deletion. Its replacement checks
 the same columns and permits deferral inside a route replacement. A complete
 interface deletion cascades directly to the assignments too.
 
+The Flow and Data mapping tabs read the same functional graph through
+`GET /interfaces/:id/flow`. An output keeps its identity when switching
+routes. In the isolated editor, a direct transfer moved behind a relay can
+split off one input and reassign existing fields in the same transaction.
+The preview lists affected rules, removed bindings, links and outputs whose
+input lists need review. The editor checks the fingerprint and permissions
+again before writing. Only the isolated test composition supplies
+`IsolatedInterfaceEditor`. Regular Nest modules omit this provider in both
+deployment modes, so clients cannot enable the new writes.
+
 During upgrade no rule acquires a reference from its JSON. An unambiguous
 origin can be suggested on read. Until all clients support assignments, only
 isolated server transactions can set them. `previewMappingChange` and

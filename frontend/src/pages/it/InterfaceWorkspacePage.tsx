@@ -191,19 +191,12 @@ export default function InterfaceWorkspacePage() {
   const mappingEditorRef = React.useRef<InterfaceMappingTabHandle>(null);
   const [createDirty, setCreateDirty] = React.useState(false);
   const [mappingDirty, setMappingDirty] = React.useState(false);
-  const [mappingActivated, setMappingActivated] = React.useState(() => rawRouteTab === 'data-mapping' || rawRouteTab === 'mapping');
   const [error, setError] = React.useState<string | null>(null);
   const [createTitleError, setCreateTitleError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [seriesOpen, setSeriesOpen] = React.useState(false);
   const queryClient = useQueryClient();
   const { status: saveStatus, track } = useRecordSaveStatus(id);
-
-  React.useEffect(() => {
-    if (routeTab === 'data-mapping') {
-      setMappingActivated(true);
-    }
-  }, [routeTab]);
 
   const replaceCurrent = React.useCallback((next: Partial<InterfaceDetail> | InterfaceDetail | null) => {
     if (isCreate) {
@@ -272,8 +265,7 @@ export default function InterfaceWorkspacePage() {
 
   React.useEffect(() => {
     setMappingDirty(false);
-    setMappingActivated(rawRouteTab === 'data-mapping' || rawRouteTab === 'mapping');
-  }, [rawRouteTab, routeEntityKey]);
+  }, [routeEntityKey]);
 
   const load = React.useCallback(async () => {
     if (isCreate) return;
@@ -304,7 +296,8 @@ export default function InterfaceWorkspacePage() {
       ? LEGACY_ROUTE_MAP[rawRouteTab as LegacyTabKey]
       : null;
     if (legacyRoute) {
-      navigate(`/it/interfaces/${workspaceRouteId}/${legacyRoute}`, { replace: true });
+      const qs = searchParams.toString();
+      navigate(`/it/interfaces/${workspaceRouteId}/${legacyRoute}${qs ? '?' + qs : ''}`, { replace: true });
       return;
     }
 
@@ -317,7 +310,7 @@ export default function InterfaceWorkspacePage() {
     if (isCreate && rawRouteTab !== 'overview' && rawRouteTab !== 'flow') {
       navigate(`/it/interfaces/${workspaceRouteId}/flow`, { replace: true });
     }
-  }, [isCreate, navigate, params.tab, rawRouteTab, workspaceRouteId]);
+  }, [isCreate, navigate, params.tab, rawRouteTab, searchParams, workspaceRouteId]);
 
   React.useEffect(() => {
     if (isCreate || routeMatchesLoadedInterface) return;
@@ -646,6 +639,10 @@ export default function InterfaceWorkspacePage() {
     confirmLabel: t('common:buttons.discard'),
     intent: 'danger',
   }), [dialogs, t]);
+  const canLeaveMapping = React.useCallback(async () => !mappingDirty || dialogs.confirm({
+    title: t('workspace.interface.exchange.discard'), message: t('workspace.interface.exchange.discardText'),
+    confirmLabel: t('common:buttons.discard'), intent: 'danger',
+  }), [mappingDirty, dialogs, t]);
   useLeaveGuard(() => isCreate && createDirty, confirmDiscard);
 
   const closeWorkspace = React.useCallback(async () => {
@@ -656,13 +653,15 @@ export default function InterfaceWorkspacePage() {
       navigate(creationReturn);
       return;
     }
+    if (mappingDirty && !(await canLeaveMapping())) return;
     navigate(listPath);
-  }, [confirmDiscard, createDirty, creation.writing, creationReturn, isCreate, listPath, navigate]);
+  }, [mappingDirty, canLeaveMapping, confirmDiscard, createDirty, creation.writing, creationReturn, isCreate, listPath, navigate]);
 
   // `instance` opens one instance of the Environments tab of this interface: it does not follow to another tab or interface.
   const queryWithoutInstance = React.useCallback(() => {
     const next = new URLSearchParams(searchParams);
     next.delete('instance');
+    next.delete('rule');
     return next.toString();
   }, [searchParams]);
 
@@ -674,11 +673,11 @@ export default function InterfaceWorkspacePage() {
     navigate(`/it/interfaces/${workspaceRouteId}/${nextTab}${qs ? `?${qs}` : ''}`, { replace: isCreate });
   }, [isCreate, navigate, queryWithoutInstance, routeTab, workspaceRouteId]);
 
-  const navigateToInterface = React.useCallback((targetId: string | null) => {
-    if (!targetId) return;
+  const navigateToInterface = React.useCallback(async (targetId: string | null) => {
+    if (!targetId || (mappingDirty && !(await canLeaveMapping()))) return;
     const qs = queryWithoutInstance();
     navigate(`/it/interfaces/${targetId}/${routeTab}${qs ? `?${qs}` : ''}`);
-  }, [navigate, queryWithoutInstance, routeTab]);
+  }, [mappingDirty, canLeaveMapping, navigate, queryWithoutInstance, routeTab]);
 
   const [titleFocusRequest, setTitleFocusRequest] = React.useState(0);
   const [fieldDrawerRequest, setFieldDrawerRequest] = React.useState(0);
@@ -834,6 +833,7 @@ export default function InterfaceWorkspacePage() {
       targetName={current.target_application_name}
       sourceApplicationId={current.source_application_id}
       targetApplicationId={current.target_application_id}
+      legs={current.legs}
       routeType={current.integration_route_type || 'direct'}
       dataClass={current.data_class || ''}
       containsPii={!!current.contains_pii}
@@ -866,7 +866,6 @@ export default function InterfaceWorkspacePage() {
         <RouteChangeDialog
           command={routeChange}
           onClose={() => setRouteChange(null)}
-          // The mapping tab is not mounted here (it leaves with its tab): it reads its rules again when opened.
           onApplied={() => { setRouteChange(null); void load(); }}
         />
       )}
@@ -952,7 +951,13 @@ export default function InterfaceWorkspacePage() {
 
         {routeTab === 'flow' && (
           <InterfaceFlowTab
-            canManage={canManage}
+            key={idParam}
+            onMapping={rule => {
+              const qs = new URLSearchParams(queryWithoutInstance());
+              if (!mappingDirty) qs.set('rule', rule);
+              navigate(`/it/interfaces/${workspaceRouteId}/data-mapping?${qs}`);
+            }}
+            canManage={canManage && !mappingDirty}
             data={current}
             onPatch={persistPatch}
             onReplaceLegs={persistLegs}
@@ -971,9 +976,16 @@ export default function InterfaceWorkspacePage() {
           )
         )}
 
-        {!isCreate && interfaceApiId && mappingActivated && (
+        {!isCreate && interfaceApiId && routeMatchesLoadedInterface && (routeTab === 'data-mapping' || mappingDirty) && (
           <Box sx={{ display: routeTab === 'data-mapping' ? 'block' : 'none' }}>
             <InterfaceMappingTab
+              key={interfaceApiId}
+              active={routeTab === 'data-mapping'}
+              openRuleId={searchParams.get('rule')}
+              onRuleClose={() => {
+                const qs = queryWithoutInstance();
+                navigate(`/it/interfaces/${workspaceRouteId}/data-mapping${qs ? '?' + qs : ''}`, { replace: true });
+              }}
               ref={mappingEditorRef}
               canManage={canManage}
               interfaceId={interfaceApiId}

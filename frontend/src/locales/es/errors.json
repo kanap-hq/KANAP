@@ -896,5 +896,9 @@
     "INTERFACE_PATH_DUPLICATE_CELL": "La instancia tiene dos enlaces para este tramo: conserve una fila por tramo e instancia.",
     "INTERFACE_PATH_CONTRADICTS_STEP": "Los despliegues de este enlace no coinciden con los del tramo anterior o siguiente: alinee los despliegues de la instancia.",
     "INTERFACE_COMMAND_INVALID": "Un valor de esta fila no es válido: compare la fila con el archivo exportado."
-  }
+  },
+  "INTERFACE_EDITOR_UNAVAILABLE": "Este cambio no está disponible.",
+  "INTERFACE_CHANGE_PREVIEW_CHANGED": "La interfaz ha cambiado. Revise los cambios de nuevo.",
+  "INTERFACE_FLOW_INVALID": "Revise la ruta, las aplicaciones y las entradas de las reglas de asignación.",
+  "INTERFACE_MAPPING_INVALID_REFERENCE": "Revise los orígenes de los campos, el destino y el alcance."
 }

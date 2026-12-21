@@ -46,7 +46,7 @@ describe('InterfaceMetadataBar personal data', () => {
 describe('InterfaceMetadataBar flow', () => {
   afterEach(() => cleanup());
 
-  function renderFlow(names: { sourceName?: string; targetName?: string }) {
+  function renderFlow(names: { sourceName?: string; targetName?: string; legs?: { leg_type: string }[] }) {
     return render(
       <MemoryRouter>
         <ThemeProvider theme={createAppTheme('light')}>
@@ -75,6 +75,13 @@ describe('InterfaceMetadataBar flow', () => {
     expect(screen.getByRole('link', { name: 'Figma' })).toHaveAttribute('href', '/it/applications/app-t/overview');
     expect(screen.getAllByRole('link')).toHaveLength(2);
     expect(screen.getByText('Adobe Acrobat Pro').parentElement).toHaveTextContent('Adobe Acrobat Pro -> Figma');
+  });
+
+  it('summarises several transfers without presenting the first pair as the only route', () => {
+    renderFlow({ sourceName: 'First', targetName: 'Last', legs: ['direct','extract','load'].map(leg_type => ({ leg_type })) });
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText('Inputs (2) → Outputs (2)')).toBeInTheDocument();
+    expect(screen.getByText(/Direct · Via middleware/i)).toBeInTheDocument();
   });
 
   it('keeps the missing applications as text', () => {

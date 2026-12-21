@@ -1,7 +1,7 @@
 import { groupBy } from '../../interfaces/interface-deliveries';
 import { bindingPath, mappingFields, readFieldReferences } from '../../interfaces/interface-mapping-fields';
 import type { InterfaceMappingRule } from '../../interfaces/interface-mapping-rule.entity';
-import { readEffectiveLegs } from '../../interfaces/interface-usage-read';
+import { readFlow } from '../../interfaces/interface-flow-editor';
 import type { DeploymentOption } from '../../interface-bindings/binding-rule';
 import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
 import type { InterfacesService } from '../../interfaces/services';
@@ -38,6 +38,8 @@ export const AI_INTERFACE_DETAIL_NOTE = 'interface_instances lists the instances
   + 'restricted_to lists the companies an instance is restricted to (empty: it runs for every company of the interface); '
   + 'companies_provisional means its companies are not settled, and companies_out_of_rule that its bindings break the company rules. '
   + 'unknown_environment is true when an environment is outside the known list (the label then shows it as stored). '
+  + 'flow_deliveries shows functional routes. Each direct has one source. Incomplete inputs are unknown. '
+  + 'Report partial flows when flow_deliveries_not_shown is present. '
   + 'Mapping rules follow attachment environments and require a binding on requires_leg when set. Only active rules with assigned '
   + 'origins establish contributions. Suggested origins are unconfirmed. Report partial mappings when mapping_rules_not_shown is present. '
   + 'The lists are bounded by the size '
@@ -82,7 +84,26 @@ export function fitting<T>(items: T[], budget: number, extra: number): T[] {
 
 // The same application permission as the mapping tab. Only field paths go to the
 // tools. Arbitrary vendor extensions, examples and internal keys stay out.
-async function mappingDetail(context: AiExecutionContextWithManager, id: string) {
+type FunctionalFlow = Awaited<ReturnType<typeof readFlow>>;
+
+function deliveryDetail(graph: FunctionalFlow) {
+  const legs = new Map(graph.legs.map(l => [l.id, l]));
+  const relay = (id?: string | null) => graph.middleware.find(m => m.id === id)?.name ?? null;
+  const describe = (id: string) => {
+    const leg = legs.get(id)!;
+    return {
+      label: leg.flow_label, source: leg.source_name, target: leg.target_name,
+      from_middleware: relay(leg.from_relay_id), to_middleware: relay(leg.to_relay_id),
+      shared_specification: leg.shared_leg_name, shared_processing: leg.reused,
+    };
+  };
+  return graph.deliveries.map(d => ({
+    route: d.route, inputs_complete: d.sources_confirmed, output: describe(d.output_leg_id),
+    inputs: d.input_leg_ids.map(describe), steps: d.step_leg_ids.map(describe),
+  }));
+}
+
+async function mappingDetail(context: AiExecutionContextWithManager, id: string, legs: FunctionalFlow['legs']) {
   const { manager, tenantId } = context;
   const rules = await manager.query<Array<InterfaceMappingRule & { set_name: string; group_name: string | null }>>(`
     SELECT r.id, r.interface_id, r.title, r.operation_kind, r.lifecycle, r.applies_to_leg_id, r.environment_scope,
@@ -93,7 +114,6 @@ async function mappingDetail(context: AiExecutionContextWithManager, id: string)
      WHERE r.tenant_id = $1 AND r.interface_id = $2 ORDER BY s.name, g.order_index, r.order_index, r.id`, [tenantId, id]);
   if (!rules.length) return [];
   const refs = groupBy(await readFieldReferences(manager, tenantId, [id]), f => f.rule_id);
-  const legs = await readEffectiveLegs(manager, tenantId, [id], true);
   const labels = new Map(legs.map(l => [l.id, l.flow_label || l.leg_type]));
   const label = (key?: string | null) => key ? labels.get(key) ?? null : null;
   return rules.map(rule => {
@@ -199,11 +219,16 @@ export async function aiInterfaceInstancesDetail(
   })).slice(0, AI_INTERFACE_DETAIL_BINDINGS);
   const bindingTotal = all.reduce((sum, instance) => sum + instance.usages.length, 0);
   const { instances: _instances, environment_coverage: _coverage, configuration_count: _configurations, ...rest } = row;
-  const mappings = await mappingDetail(context, row.id);
+  const graph = await readFlow(context.manager, usageReader, row.id);
+  const routes = deliveryDetail(graph);
+  let shownRoutes: typeof routes = [];
+  const mappings = await mappingDetail(context, row.id, graph.legs);
   let shownRules: typeof mappings = [];
   const detail = (shownInstances: unknown[], shownBindings: unknown[]): Record<string, unknown> => ({
     ...rest,
     ...(Array.isArray(row.legs) ? { legs: row.legs.map(publicLeg) } : {}),
+    flow_deliveries: shownRoutes,
+    ...(routes.length > shownRoutes.length ? { flow_deliveries_not_shown: routes.length - shownRoutes.length } : {}),
     mapping_rule_count: mappings.length,
     mapping_rules: shownRules,
     ...(mappings.length > shownRules.length ? { mapping_rules_not_shown: mappings.length - shownRules.length } : {}),
@@ -215,6 +240,7 @@ export async function aiInterfaceInstancesDetail(
   });
   // What the rest of the answer leaves: a quarter at most for instances, from the start, then the bindings of the kept
   // ones, which come first in their order. Past the budget, the counts alone say what is left out.
+  shownRoutes = fitting(routes, Math.max(0, AI_INTERFACE_DETAIL_CHARS - measure(detail([], [])) - REST_NAMES) / 5, ROW_NAMES);
   shownRules = fitting(mappings, Math.max(0, AI_INTERFACE_DETAIL_CHARS - measure(detail([], [])) - REST_NAMES) / 4, ROW_NAMES);
   const budget = Math.max(0, AI_INTERFACE_DETAIL_CHARS - measure(detail([], [])) - REST_NAMES);
   const keptInstances = fitting(instances, budget / 4, ROW_NAMES);
