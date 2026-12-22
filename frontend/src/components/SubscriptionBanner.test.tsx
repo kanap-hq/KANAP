@@ -99,7 +99,7 @@ describe('SubscriptionBanner', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Your trial has expired. Choose a plan before 10 Dec 2099. After that date, the workspace and all its data will be deleted.',
     );
-    expect(screen.getByRole('button', { name: 'Choose a plan to continue' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Choose a plan' })).toBeInTheDocument();
   });
 
   it('gives the other users the deletion date once the trial has ended', () => {
@@ -113,6 +113,7 @@ describe('SubscriptionBanner', () => {
   it('says only that the trial has ended without a deletion date', () => {
     renderBanner({ ...TRIAL_ENDED, trial_deletion_at: null });
     expect(screen.getByRole('alert').querySelector('.MuiAlert-message')).toHaveTextContent(/^Your trial has expired\.$/);
+    expect(screen.getByRole('button', { name: 'Choose a plan to continue' })).toBeInTheDocument();
     renderBanner({ ...TRIAL_ENDED, trial_deletion_at: null }, false);
     expect(screen.getAllByRole('alert')[1]).toHaveTextContent(/^Your trial has expired\. Contact your billing admin\.$/);
   });
