@@ -21,6 +21,7 @@ const FULL_SUMMARY = {
   is_subscription_healthy: true,
   access_allowed: true,
   freeze_effective_at: null,
+  trial_deletion_at: '2026-12-01T00:00:00.000Z',
   amount: 24900,
   currency: 'eur',
   default_payment_method_id: 'pm_1',
@@ -34,14 +35,15 @@ const FULL_SUMMARY = {
   payment_due_at: '2026-11-01T00:00:00.000Z',
 } as any;
 
-// Whether the workspace is usable and when it freezes: the banners and the redirect to billing
+// Whether the workspace is usable, when it freezes and when an ended trial is deleted: the banners and the redirect to billing
 // follow the access rule for everybody; the amount due stays with the billing permission.
-const STATUS_KEYS = ['access_allowed', 'freeze_effective_at', 'is_subscription_healthy', 'status', 'trial_days_remaining', 'trial_end'];
+const STATUS_KEYS = ['access_allowed', 'freeze_effective_at', 'is_subscription_healthy', 'status', 'trial_days_remaining', 'trial_deletion_at', 'trial_end'];
 
 function testStatusViewHoldsNoPaymentDetail() {
   const view = subscriptionStatusView(FULL_SUMMARY);
   assert.deepEqual(Object.keys(view).sort(), STATUS_KEYS);
   assert.equal(view.trial_days_remaining, 19);
+  assert.equal(view.trial_deletion_at, '2026-12-01T00:00:00.000Z', 'every signed-in user reads the deletion date');
 }
 
 function testSubscriptionRouteNeedsBillingReader() {
