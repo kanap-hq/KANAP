@@ -3,7 +3,8 @@ import { AiEntityFilterRegistry, AiFilterFieldDef } from '../ai-filter.types';
 import { ENVIRONMENTS } from '../../../interfaces/services/interfaces-base.service';
 import { flowGroup } from '../../../interfaces/interface-flow-values';
 import { middlewareJoins } from '../../../interfaces/interface-middleware';
-import { effectiveCompanyIdsSql, hasOutOfRuleSql } from '../../../interfaces/interface-companies';
+import { hasOutOfRuleSql } from '../../../interfaces/interface-companies';
+import { readServedCompanyIds } from '../../../interfaces/interface-served-companies';
 
 const baseRegistry: AiEntityFilterRegistry = {
   entityType: 'interfaces',
@@ -130,8 +131,9 @@ const baseRegistry: AiEntityFilterRegistry = {
       ai: 'companies',
       grid: 'companies',
       type: 'set',
-      description: 'The companies of the interface, by name. Unless restricted, they are computed: the companies common to its source and target applications, '
-        + 'else the companies of both (none when neither application has a company). Its restriction (restricted_companies), when it names any, gives them instead. '
+      description: 'The companies the interface serves, by name, as the interfaces list shows them: those its instances run for, every environment together. '
+        + 'An interface without an instance in use has those it could serve: its restriction (restricted_companies), when it names any, else the companies common '
+        + 'to its source and target applications, else the companies of both (none when neither application has a company). '
         + 'Read with the right on companies (Master data). [null] matches the interfaces without a company. Values come from get_filter_values.',
       dynamic: true,
       discoverable: true,
@@ -144,7 +146,7 @@ const baseRegistry: AiEntityFilterRegistry = {
       grid: 'restricted_companies',
       type: 'set',
       description: 'The restriction of the interface: the companies entered by hand, each a company of its source or target application. '
-        + '[null] matches the interfaces without a restriction, whose companies are computed. Read with the right on companies (Master data).',
+        + '[null] matches the interfaces without a restriction. Read with the right on companies (Master data).',
       dynamic: true,
       discoverable: true,
       sortable: false,
@@ -205,10 +207,8 @@ const baseRegistry: AiEntityFilterRegistry = {
       // An interface of several companies counts in each.
       companies: {
         expression: 'co_g.name',
-        joins: [
-          `LEFT JOIN LATERAL unnest(${effectiveCompanyIdsSql('i')}) AS ec_g(company_id) ON true`,
-          'LEFT JOIN companies co_g ON co_g.id = ec_g.company_id AND co_g.tenant_id = i.tenant_id',
-        ],
+        links: readServedCompanyIds,
+        joins: ['LEFT JOIN companies co_g ON co_g.id = linked.value_id AND co_g.tenant_id = i.tenant_id'],
       },
       restricted_companies: {
         expression: 'rc_g.name',
@@ -358,19 +358,18 @@ export const interfacesRegistry: AiEntityFilterRegistry = {
     ...baseRegistry.fields,
     companies: {
       ...baseRegistry.fields.companies,
-      description: `${baseRegistry.fields.companies.description} These are the companies of the interface; `
-        + 'for the companies one of its instances runs for, use interface_instance_companies.',
+      description: `${baseRegistry.fields.companies.description} `
+        + 'With a condition on an instance (its environment for example), use interface_instance_companies.',
     },
     ...INTERFACE_INSTANCE_FIELDS,
     [HALF_INTERFACE_FIELD]: HALF_INTERFACE,
   },
-  // The values of the instance companies are the companies of the interfaces (get_filter_values), those of the
-  // half-interface the names of the definitions the legs use; no group (two half-interfaces may share a name).
+  // The values of the half-interface filter are the names of the definitions the legs use (get_filter_values); no group
+  // (two half-interfaces may share a name).
   aggregate: {
     ...baseRegistry.aggregate,
     groupFields: {
       ...baseRegistry.aggregate.groupFields,
-      interface_instance_companies: baseRegistry.aggregate.groupFields.companies,
       [HALF_INTERFACE_FIELD]: {
         expression: 'sl_g.name',
         joins: ['LEFT JOIN interface_legs l_g ON l_g.tenant_id = i.tenant_id AND l_g.interface_id = i.id AND l_g.shared_leg_id IS NOT NULL',

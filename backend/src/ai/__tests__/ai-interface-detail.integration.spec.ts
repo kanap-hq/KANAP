@@ -242,6 +242,7 @@ async function testTwoSites(h: Harness, runner: QueryRunner, mixed: { tenantId: 
     assert.deepEqual(result.data.interface_instances.map(companies), [
       ['Prod · North', ['North'], ['North'], false, false], ['Prod · South', ['South'], ['South'], false, false],
       ['QA · Group', ['North', 'South'], [], false, false]]);
+    assert.deepEqual([result.data.companies, result.data.companies_in_scope], [['North', 'South'], ['North', 'South']], 'served, and those it could serve');
     assert.deepEqual(result.data.interface_instance_bindings.map((b: any) => [b.instance, b.source_deployment, b.target_deployment]), [
       ['Prod · North', 'Prod · North', 'Prod'], ['Prod · North', 'Prod', 'Prod · North'],
       ['Prod · South', 'Prod · South', 'Prod'], ['Prod · South', 'Prod', 'Prod · South'],
@@ -254,6 +255,7 @@ async function testTwoSites(h: Harness, runner: QueryRunner, mixed: { tenantId: 
       ['Prod · North', null, null, null, null], ['Prod · South', null, null, null, null], ['QA · Group', null, null, null, null]]);
     assert.deepEqual(withheld.data.interface_instance_bindings.slice(0, 2).map((b: any) => [b.source_deployment, b.target_deployment]),
       [['Prod', 'Prod'], ['Prod', 'Prod']], 'the deployments without their companies');
+    assert.deepEqual([withheld.data.companies, withheld.data.companies_in_scope], [null, null]);
     assert.deepEqual(withheldFields(withheld), ['companies', 'companies_out_of_rule', 'deployments.companies', 'interface_instances.companies',
       'restricted_companies']);
 

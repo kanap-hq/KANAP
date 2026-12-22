@@ -851,6 +851,9 @@ async function volume() {
       ['connection links of an interface', `/interfaces/${volumeIds[0]}/connection-links`],
       ['list by a flow code', `/interfaces?filters=${encodeURIComponent(JSON.stringify({ integration_pattern: { filterType: 'set', values: ['batch'] } }))}`],
       ['list by a flow code with view', `/interfaces?view=usages&filters=${encodeURIComponent(JSON.stringify({ data_format: { filterType: 'text', type: 'contains', filter: 's' } }))}`],
+      // The volume's applications have no company: every interface is under None.
+      ['list by a company', `/interfaces?view=usages&filters=${encodeURIComponent(JSON.stringify({ companies: { filterType: 'set', values: [randomUUID(), null] } }))}`],
+      ['companies of the filter', '/interfaces/filter-values/companies'],
     ];
     // Measured and printed, not held to the proof: the assistant's reads still run the selection's SQL.
     const measured: Array<[string, string | ((mg: EntityManager) => Promise<unknown>)]> = [

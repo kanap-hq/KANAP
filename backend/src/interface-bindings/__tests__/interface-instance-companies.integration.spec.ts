@@ -1,6 +1,8 @@
 // @database-spec
 import 'dotenv/config';
 import 'reflect-metadata';
+import { effectiveCompanyIdsSql } from '../../interfaces/interface-companies';
+import { readServedCompanyIds } from '../../interfaces/interface-served-companies';
 import { randomUUID } from 'node:crypto';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant } from '../../spend/__tests__/round-inputs.fixtures';
 import {
@@ -101,6 +103,17 @@ async function testParity() {
       assert.equal(bindingBreaks(world, binding).length > 0, expected.out_of_rule);
       assert.deepEqual(sql.get(binding.interface_instance_id!), expected);
     }
+
+    // The companies the list shows (`interface-served-companies.ts`): the instance's, or those the interface could serve when
+    // its instance has no usage.
+    const unused = ids.filter((_, index) => index % 7 === 0);
+    await runner.query('DELETE FROM interface_bindings WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])', [tenantId, unused]);
+    const could = new Map((await runner.query(`SELECT i.id, ${effectiveCompanyIdsSql('i')} AS company_ids FROM interfaces i
+      WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`, [tenantId, unused])).map((row: any) => [row.id, row.company_ids]));
+    const served = await readServedCompanyIds(runner.manager, tenantId, ids);
+    assert.equal(served.size, ids.length);
+    for (const id of ids) assert.deepEqual([...served.get(id)!].sort(), could.get(id) ?? (sql.get(byInterface.get(id)!.interface_instance_id!) as any).effective_company_ids);
+    assert.ok([...served.values()].some((companies) => !companies.length) && [...could.values()].some((companies: any) => companies.length));
   });
 }
 

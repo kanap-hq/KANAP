@@ -1,3 +1,4 @@
+import type { EntityManager } from 'typeorm';
 import type { BudgetNature } from '../../spend/budget-nature';
 import { AiEntitySummaryDto, AiQueryScope } from '../ai.types';
 import type { AiChargebackReport } from './ai-chargeback.query';
@@ -96,6 +97,12 @@ export type AiFilterFieldDef = {
 export type AiAggregateGroupDef = {
   expression: string;
   joins?: string[];
+  /**
+   * The linked records of each base row, for a group whose rule a service reads rather than the
+   * statement (the companies an interface serves): read first, then joined before `joins` as
+   * `linked(record_id, value_id)`. The values of the filter come from that service too.
+   */
+  links?: (manager: EntityManager, tenantId: string, ids: string[]) => Promise<Map<string, string[]>>;
   /**
    * Counts the distinct base rows of the group instead of every joined row: a many-to-many group
    * whose links can repeat the same name (two IT owners named alike) counts the record once.

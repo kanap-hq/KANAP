@@ -73,7 +73,7 @@ type InterfaceRow = {
   interface_type: string | null;
   data_category: string | null;
   contains_pii: boolean;
-  /** The companies of the interface by name: its restriction, else those of its applications. */
+  /** The companies the interface serves, by name: those of its instances, else those its applications could serve. */
   companies?: string[];
   restricted_companies?: string[];
   /** The restriction holds a company of neither application (rule I2, stored before it). */

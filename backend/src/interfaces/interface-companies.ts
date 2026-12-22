@@ -5,8 +5,9 @@ import type { EntityManager } from 'typeorm';
  * The companies of an interface combine the scopes of its deliveries. Each delivery uses
  * the companies common to its required business ends, or their union when disjoint. Its restriction (`interface_companies`), when it names any, gives
  * them instead. The SQL function `interface_effective_company_ids` (migration 1856650000000) is the
- * one place that computes them: the list, its filters, the map and Kad read it. Adding or removing a
- * company of an application changes the companies of its interfaces without a restriction.
+ * one place that computes them. They are the scope of its instances, which the panel shows; the list, its filters and Kad
+ * read the companies really served (`interface-served-companies.ts`). Adding or removing a company of an application
+ * changes the companies of its interfaces without a restriction.
  *
  * Rule I2: a restriction names only companies of the sources and targets. The writers refuse
  * a company outside it (`INTERFACE_COMPANY_OUTSIDE_APPLICATIONS`), when the restriction is written
@@ -59,7 +60,16 @@ export async function readInterfaceCompanies(mg: EntityManager, tenantId: string
       ORDER BY lower(c.name), c.name, c.id`,
     [tenantId, ids],
   );
-  const restriction: Array<{ interface_id: string; company_id: string; name: string; out_of_rule: boolean }> = await mg.query(
+  for (const row of effective) result.get(row.interface_id)?.effective.push({ id: row.id, name: row.name });
+  for (const [id, links] of await readInterfaceRestrictions(mg, tenantId, ids)) result.get(id)!.restriction = links;
+  return result;
+}
+
+/** The restriction of the interfaces `ids`, each link with its I2 flag, by name. */
+export async function readInterfaceRestrictions(mg: EntityManager, tenantId: string, ids: string[]): Promise<Map<string, InterfaceRestrictionLink[]>> {
+  const result = new Map<string, InterfaceRestrictionLink[]>(ids.map((id) => [id, []]));
+  if (ids.length === 0) return result;
+  const rows: Array<{ interface_id: string; company_id: string; name: string; out_of_rule: boolean }> = await mg.query(
     `SELECT r.interface_id::text AS interface_id, r.company_id::text AS company_id, c.name, ${outOfRuleSql('r', 'i')} AS out_of_rule
        FROM interface_companies r
        JOIN interfaces i ON i.tenant_id = r.tenant_id AND i.id = r.interface_id
@@ -68,10 +78,7 @@ export async function readInterfaceCompanies(mg: EntityManager, tenantId: string
       ORDER BY lower(c.name), c.name, c.id`,
     [tenantId, ids],
   );
-  for (const row of effective) result.get(row.interface_id)?.effective.push({ id: row.id, name: row.name });
-  for (const row of restriction) {
-    result.get(row.interface_id)?.restriction.push({ company_id: row.company_id, name: row.name, out_of_rule: row.out_of_rule === true });
-  }
+  for (const row of rows) result.get(row.interface_id)?.push({ company_id: row.company_id, name: row.name, out_of_rule: row.out_of_rule === true });
   return result;
 }
 
