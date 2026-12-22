@@ -81,17 +81,21 @@ needs the whole server. Advisory locks are safe on a copy: PostgreSQL keys them 
   it: run it by hand when the sizing of the Kubernetes installation page needs new figures.
 - The node tests of the sample data fixture (`backend/fixtures/fromage-co/__tests__/*.test.mjs`)
   and of `backend/scripts/lib` (`backend/scripts/lib/__tests__/*.test.mjs`) run in `build (onprem)`.
-- The backend check runs as three `backend tests (i/3)` shards in parallel, each with its own
+- The backend check runs as seven `backend tests (i/7)` shards in parallel, each with its own
   PostgreSQL, compilation, migrations and lanes: `run-ci-tests.js --shard i/n` runs part i, chosen
-  by a hash of each spec's path (the slowest specs, `SLOW_SPECS`, are dealt over the parts), and
-  checks that each spec of its part runs once. The `backend (cloud)` job gathers them: it passes
+  by a hash of each spec's path (the slowest specs, `SLOW_SPECS`, are dealt over the parts and
+  start first), and checks that each spec of its part runs once. The `backend (cloud)` job gathers them: it passes
   when every shard passed, or when `changes` says the backend is not reached and the shards were
   skipped, and fails otherwise. The specs that read the manual run in shard 1 only. The CI
   PostgreSQL is not durable (data in memory, `fsync`, `synchronous_commit` and
   `full_page_writes` off); a local run without `--shard` runs every spec, as before.
-- The frontend check runs as a `frontend build` job and three `frontend tests (i/3)` shards in
+- The frontend check runs as a `frontend build` job and five `frontend tests (i/5)` shards in
   parallel (`vitest run --shard`, split by file); the `frontend (cloud)` job only gathers their
-  results. To rerun one shard locally: `npm test -- --shard=2/3` in `frontend/`.
+  results. To rerun one shard locally: `npm test -- --shard=2/5` in `frontend/`.
+- The number of shards is the size of the `shard` list of each matrix in `ci.yml`. A full run has at
+  most 15 jobs at once; the organisation is limited to 20 (GitHub Free). When one backend shard
+  lasts much longer than the others, refresh `SLOW_SPECS` in `run-ci-tests.js` from the durations
+  printed in the logs of a queue run.
 
 ## Test data
 

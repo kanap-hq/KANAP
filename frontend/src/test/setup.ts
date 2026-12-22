@@ -2,7 +2,7 @@ import '@testing-library/jest-dom';
 import { configure } from '@testing-library/react';
 import { afterAll, vi } from 'vitest';
 
-// findBy* and waitFor give up after one second by default. A shard of the merge queue runs a third
+// findBy* and waitFor give up after one second by default. A shard of the merge queue runs a part
 // of the suite on a shared runner, where the first render of a page with MUI can take longer than
 // that (a sub-location rename refusal showed after 1.3 s): wait up to five seconds. A test that
 // passes is not slowed down, only a failing one takes longer to report.

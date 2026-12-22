@@ -33,6 +33,7 @@ const runner = require(backendPath('scripts', 'run-ci-tests.js')) as {
   parseShard: (value?: string) => { index: number; count: number };
   shardOf: (file: string, count: number) => number;
   selectShard: (files: string[], shard: { index: number; count: number } | null) => string[];
+  slowestFirst: (files: string[]) => string[];
   SLOW_SPECS: Array<[string, number]>;
 };
 
@@ -271,7 +272,7 @@ function testSpecJwtSecret() {
   });
 }
 
-// `--shard i/n`: CI runs the specs in three parts on three runners. Every spec
+// `--shard i/n`: CI runs the specs in seven parts on seven runners. Every spec
 // discovered today belongs to exactly one part, whatever the order of
 // discovery; an empty part passes; anything but 1 <= i <= n is refused.
 function runRunner(args: string[]) {
@@ -285,7 +286,7 @@ function runRunner(args: string[]) {
 function testShards() {
   const specs = runner.discover();
   assert.ok(specs.length > 1000, `the real list of specs (${specs.length})`);
-  for (const count of [2, 3, 4]) {
+  for (const count of [2, 3, 7]) {
     const parts = Array.from({ length: count }, (_, i) => runner.selectShard(specs, { index: i + 1, count }));
     const joined = parts.flat();
     assert.equal(joined.length, specs.length, `n=${count}: no spec in two parts`);
@@ -315,6 +316,10 @@ function testShards() {
   const listed = runner.SLOW_SPECS.map(([, seconds]) => seconds);
   assert.deepEqual(listed, [...listed].sort((a, b) => b - a), 'SLOW_SPECS lists the slowest first');
   assert.equal(runner.selectShard(specs, null), specs, 'without --shard every spec runs');
+  const started = runner.slowestFirst(specs);
+  assert.deepEqual(started.slice(0, listed.length).sort(), runner.SLOW_SPECS.map(([file]) => file).sort(), 'the slow specs start first');
+  assert.equal(started[0], runner.SLOW_SPECS[0][0], 'the slowest one before the others');
+  assert.deepEqual([...started].sort(), [...specs].sort(), 'the order drops no spec');
 
   assert.deepEqual(runner.parseShard('2/3'), { index: 2, count: 3 });
   assert.deepEqual(runner.parseShard('1/1'), { index: 1, count: 1 });
