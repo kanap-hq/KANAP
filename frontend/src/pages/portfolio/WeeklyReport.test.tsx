@@ -519,6 +519,28 @@ describe('WeeklyReport', () => {
                 fields: [{ key: 'scheduling_mode', before: 'old_mode', after: null, kind: 'text' }],
               },
             }),
+            projectRow({
+              projectId: 'p4',
+              ref: 'PRJ-19',
+              changes: {
+                statusChain: [],
+                fields: [
+                  { key: 'baseline_effort_it', before: null, after: '12', kind: 'number' },
+                  { key: 'baseline_effort_business', before: null, after: '8', kind: 'number' },
+                ],
+              },
+            }),
+            projectRow({
+              projectId: 'p5',
+              ref: 'PRJ-20',
+              changes: {
+                statusChain: [],
+                fields: [
+                  { key: 'baseline_start_date', before: '2026-09-01', after: null, kind: 'date' },
+                  { key: 'baseline_end_date', before: '2026-09-30', after: null, kind: 'date' },
+                ],
+              },
+            }),
           ],
           closed: [],
         },
@@ -546,6 +568,8 @@ describe('WeeklyReport', () => {
         'IT effort allocation mode: Automatic → Manual; Business effort allocation mode: Manual → Automatic',
         // An unknown code (old data) stays as stored.
         'Teamwork: old_mode → empty',
+        'Baseline IT effort: empty → 12; Baseline business effort: empty → 8',
+        /^Baseline start: .+ → empty; Baseline end: .+ → empty$/,
         'Priority: Medium → Blocker; Converted to request: empty → Cave twin',
       ]],
       ['fr', [
@@ -553,6 +577,8 @@ describe('WeeklyReport', () => {
         'Travail en équipe : Ensemble → Chacun pour soi; Origine : Fast-track → Historique',
         'Mode de ventilation de la charge IT : Automatique → Manuel; Mode de ventilation de la charge métier : Manuel → Automatique',
         'Travail en équipe : old_mode → vide',
+        'Charge IT de référence : vide → 12; Charge métier de référence : vide → 8',
+        /^Début de référence : .+ → vide; Fin de référence : .+ → vide$/,
         'Priorité : Moyenne → Bloquant; Converti en demande : vide → Cave twin',
       ]],
     ])('in %s', async (language, lines) => {

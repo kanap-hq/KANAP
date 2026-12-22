@@ -78,6 +78,11 @@ const TASK_FIELD_KEYS: Record<string, string> = {
 const OTHER_FIELD_LABEL_KEYS: Record<string, string> = {
   origin: 'reports.weekly.columns.origin',
   converted_to_project_id: 'admin:auditLogs.fields.converted_to_project_id',
+  baseline_start_date: 'admin:auditLogs.fields.baseline_start_date',
+  baseline_end_date: 'admin:auditLogs.fields.baseline_end_date',
+  baseline_effort_it: 'admin:auditLogs.fields.baseline_effort_it',
+  baseline_effort_business: 'admin:auditLogs.fields.baseline_effort_business',
+  created_by_id: 'admin:auditLogs.fields.created_by_id',
 };
 
 /**
