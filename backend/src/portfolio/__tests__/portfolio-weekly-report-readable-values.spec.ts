@@ -6,14 +6,16 @@ import { backendPath } from '../../common/__tests__/backend-root';
 import { PRIORITY_LEVELS, Task } from '../../tasks/task.entity';
 import { PortfolioProject, PROJECT_SCHEDULING_MODES } from '../portfolio-project.entity';
 import { PortfolioRequest } from '../portfolio-request.entity';
+import { DEFAULT_TASK_TYPES } from '../portfolio-task-type.entity';
+import { WEEKLY_EXPORT_LABELS } from '../services/portfolio-weekly-report-labels';
 import { PortfolioWeeklyReportService } from '../services/portfolio-weekly-report.service';
 
 /**
- * The "Changes" of the period report never print a code or an id: a coded value reads with the
- * word its screen shows, in the file's language, and an id reads as the name of its record. The
- * columns come from the entities, so a new text or id column fails here until it is sorted.
+ * The "Changes" of the period report never print a code, an id or a column name: a coded value
+ * reads with the word its screen shows, in the file's language, an id reads as the name of its
+ * record, and every column has its label. The columns come from the entities, so a new text or id column fails here until it is sorted.
  * The words are compared to the frontend locale files (`ci-changes.sh` runs the backend suite
- * when `portfolio.json` or `admin.json` changes).
+ * when `portfolio.json`, `admin.json` or `common.json` changes).
  */
 
 const LANGUAGES = ['en', 'fr', 'de', 'es'] as const;
@@ -47,6 +49,16 @@ const EXTRA_IDS: Record<ReportEntity, string[]> = {
   project: [],
   task: ['converted_to_request_id'],
 };
+
+/** Columns whose label is the one of the History tab (`admin.json`), in the export as on screen. */
+const HISTORY_LABELS = [
+  'baseline_start_date',
+  'baseline_end_date',
+  'baseline_effort_it',
+  'baseline_effort_business',
+  'converted_to_project_id',
+  'created_by_id',
+];
 
 const words = (language: Language, [file, key]: readonly [string, string]): Record<string, string> => {
   const tree = JSON.parse(
@@ -157,10 +169,65 @@ async function testEveryIdColumn() {
   }
 }
 
+/** No column is left to the humanised key. */
+async function testEveryColumnLabel() {
+  const missing: string[] = [];
+  for (const entity of Object.keys(ENTITIES) as ReportEntity[]) {
+    const columns = getMetadataArgsStorage()
+      .columns.filter((column) => column.target === ENTITIES[entity].target)
+      .map((column) => column.propertyName)
+      .filter((name) => !NOT_LISTED.has(name) && !['item_number', 'created_at', 'updated_at'].includes(name));
+    for (const key of [...columns, ...EXTRA_IDS[entity]]) {
+      for (const language of LANGUAGES) {
+        const labels = WEEKLY_EXPORT_LABELS[language];
+        const label = (entity === 'task' ? labels.taskFields : labels.portfolioFields)[key];
+        if (!label) missing.push(`${language} ${entity}.${key}`);
+        else if (HISTORY_LABELS.includes(key)) {
+          assert.equal(label, words(language, ['admin', 'auditLogs.fields'])[key], `${language} ${key}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(missing, []);
+}
+
+/** A shipped type the tenant kept reads in the file's language; a renamed or added one as written. */
+async function testTaskTypeChange() {
+  const types = [
+    ...DEFAULT_TASK_TYPES.map((type) => ({ id: `tt-${type.code}`, name: type.name as string, code: type.code as string | null })),
+    { id: 'tt-own', name: 'Audit', code: null },
+  ];
+  const lineOf = async (language: Language, rows: typeof types, before: string, after: string) => {
+    const { svc, query, manager } = reportOf('task', [{ key: 'task_type_id', before, after }]);
+    const reads: any = {
+      query: async (sql: string, params: any[]) => {
+        if (!sql.includes('FROM portfolio_task_types')) return manager.query(sql, params);
+        assert.ok(sql.includes('tenant_id = $1'));
+        assert.equal(params[0], query.tenantId);
+        return rows.filter((row) => !params[1] || params[1].includes(row.id));
+      },
+    };
+    const csv = await svc.exportCsv(query, { manager: reads, language });
+    const line = csv.content.split('\n').find((entry) => entry.startsWith('T-1'));
+    return line!.replace(/"$/, '');
+  };
+  for (const language of LANGUAGES) {
+    const shown = words(language, ['common', 'taskTypes']) as unknown as Record<string, { label: string }>;
+    for (const { code } of DEFAULT_TASK_TYPES) {
+      const line = await lineOf(language, types, 'tt-own', `tt-${code}`);
+      assert.ok(line.endsWith(`Audit → ${shown[code].label}`), `${language} ${code}: ${line}`);
+    }
+  }
+  // The customer's own names: a shipped type renamed, and an added type that happens to be called "Problem".
+  const own = [{ id: 'tt-1', name: 'Ticket', code: 'problem' }, { id: 'tt-2', name: 'Problem', code: null }];
+  const line = await lineOf('fr', own, 'tt-1', 'tt-2');
+  assert.ok(line.endsWith('Ticket → Problem'), line);
+}
+
 async function run() {
   // Every part runs, so one failure does not hide the others.
   const failures: unknown[] = [];
-  for (const test of [testExamples, testUnknownCode, testEveryCodedColumn, testEveryIdColumn]) {
+  for (const test of [testExamples, testUnknownCode, testEveryCodedColumn, testEveryIdColumn, testEveryColumnLabel, testTaskTypeChange]) {
     try {
       await test();
     } catch (error) {

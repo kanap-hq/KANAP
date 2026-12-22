@@ -297,11 +297,16 @@ const REF_TABLES: Record<string, RefTable> = {
 };
 
 /** The words and the language of one export: the screen's (`WEEKLY_EXPORT_LABELS`). */
-type ExportWords = { labels: WeeklyExportLabels; language: CsvLanguage };
+type ExportWords = {
+  labels: WeeklyExportLabels;
+  language: CsvLanguage;
+  /** The shipped type each task type of the tenant started as, by stored name (unique per tenant). */
+  taskTypeCodes: Map<string, string>;
+};
 
-const wordsOf = (language: CsvLanguage | undefined): ExportWords => {
+const wordsOf = (language: CsvLanguage | undefined, taskTypeCodes: Map<string, string>): ExportWords => {
   const lang = language ?? 'en';
-  return { labels: WEEKLY_EXPORT_LABELS[lang], language: lang };
+  return { labels: WEEKLY_EXPORT_LABELS[lang], language: lang, taskTypeCodes };
 };
 
 /**
@@ -406,11 +411,16 @@ const CODED_VALUES: Record<string, (labels: WeeklyExportLabels) => Record<string
 
 /**
  * One changed value in the export, the way the screen writes it, in the screen language:
- * yes or no, a count of items, a day the language's way, a code in words (as stored when unknown).
+ * yes or no, a count of items, a day the language's way, a code in words (as stored when unknown),
+ * a task type as its own column shows it.
  */
-const formatExportChangeValue = ({ key, kind }: WeeklyFieldChange, value: string | null, { labels, language }: ExportWords): string => {
+const formatExportChangeValue = ({ key, kind }: WeeklyFieldChange, value: string | null, words: ExportWords): string => {
+  const { labels, language } = words;
   if (value === null) return labels.values.empty;
   if (kind === 'ref' && value === '') return labels.values.unknown;
+  if (key === 'task_type_id') {
+    return taskTypeCell({ taskTypeName: value, taskTypeCode: words.taskTypeCodes.get(value) ?? null }, words) ?? value;
+  }
   if (kind === 'boolean') return value === 'true' ? labels.values.yes : labels.values.no;
   if (kind === 'list') {
     const count = Number(value) || 0;
@@ -684,13 +694,31 @@ export class PortfolioWeeklyReportService {
   }
 
   /**
+   * The codes of the tenant's task types by name, retired types included: a past change may name
+   * one. Read only when a task changed type.
+   */
+  private async fetchTaskTypeCodes(tenantId: string, modified: WeeklyTaskRow[], opts?: ServiceOpts): Promise<Map<string, string>> {
+    if (!modified.some((row) => row.changes?.fields.some((field) => field.key === 'task_type_id'))) return new Map();
+    const rows: Array<{ name: string; code: string | null }> = (await opts?.manager?.query(
+      `
+      SELECT name, code
+      FROM portfolio_task_types
+      WHERE tenant_id = $1
+        AND code IS NOT NULL
+      `,
+      [tenantId],
+    )) ?? [];
+    return new Map(rows.flatMap((row) => (row.code ? [[row.name, row.code] as const] : [])));
+  }
+
+  /**
    * The CSV of the report through the shared layer (`csv-sheet`): the separator, the days and
    * the decimal mark follow `language`, the screen's; the formula guard and quoting are the
    * shared writer's.
    */
   async exportCsv(query: WeeklyReportQuery, opts?: ServiceOpts & { language?: CsvLanguage }): Promise<ExportResult<string>> {
     const { requests, projects, tasks, byPerson } = await this.list(query, opts);
-    const words = wordsOf(opts?.language);
+    const words = wordsOf(opts?.language, await this.fetchTaskTypeCodes(query.tenantId, tasks.modified, opts));
     const { labels, language } = words;
     const listIndex = { created: 0, modified: 1, closed: 2 } as const;
 
@@ -762,7 +790,7 @@ export class PortfolioWeeklyReportService {
   ): Promise<ExportResult<Buffer>> {
     const { requests, projects, tasks, byPerson } = await this.list(query, opts);
     // The words and the days of the screen language, as in the CSV.
-    const words = wordsOf(opts?.language);
+    const words = wordsOf(opts?.language, await this.fetchTaskTypeCodes(query.tenantId, tasks.modified, opts));
     const { labels } = words;
     const eventLabel = labels.lists;
     const listKeys = ['created', 'modified', 'closed'] as const;

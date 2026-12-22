@@ -4,8 +4,8 @@
  * the screen shows (`frontend/src/locales/<lang>/portfolio.json`: `reports.weekly.*`,
  * `statuses.*`, `origin.*`, `priority.*`, `workspace.project.schedulingModes.*`,
  * `activity.history.*`, `workspace.task.history.fields.*`; `admin.json`:
- * `auditLogs.values.allocationMode.*`), so the file reads like the page. A value missing here
- * falls back to the humanised key.
+ * `auditLogs.fields.*`, `auditLogs.values.allocationMode.*`), so the file reads like the page.
+ * A value missing here falls back to the humanised key.
  */
 import type { CsvLanguage } from '../../common/csv-sheet';
 
@@ -186,7 +186,12 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
       "it_effort_allocation_mode": "IT effort allocation mode",
       "business_effort_allocation_mode": "Business effort allocation mode",
       "origin": "Origin",
-      "converted_to_project_id": "Converted to project"
+      "converted_to_project_id": "Converted to project",
+      "baseline_start_date": "Baseline start",
+      "baseline_end_date": "Baseline end",
+      "baseline_effort_it": "Baseline IT effort",
+      "baseline_effort_business": "Baseline business effort",
+      "created_by_id": "Created by"
     },
     "taskFields": {
       "title": "Title",
@@ -370,7 +375,12 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
       "it_effort_allocation_mode": "Mode de ventilation de la charge IT",
       "business_effort_allocation_mode": "Mode de ventilation de la charge métier",
       "origin": "Origine",
-      "converted_to_project_id": "Converti en projet"
+      "converted_to_project_id": "Converti en projet",
+      "baseline_start_date": "Début de référence",
+      "baseline_end_date": "Fin de référence",
+      "baseline_effort_it": "Charge IT de référence",
+      "baseline_effort_business": "Charge métier de référence",
+      "created_by_id": "Créé par"
     },
     "taskFields": {
       "title": "Titre",
@@ -554,7 +564,12 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
       "it_effort_allocation_mode": "Zuordnungsmodus IT-Aufwand",
       "business_effort_allocation_mode": "Zuordnungsmodus Fachbereichs-Aufwand",
       "origin": "Herkunft",
-      "converted_to_project_id": "In Projekt umgewandelt"
+      "converted_to_project_id": "In Projekt umgewandelt",
+      "baseline_start_date": "Beginn (Baseline)",
+      "baseline_end_date": "Ende (Baseline)",
+      "baseline_effort_it": "IT-Aufwand (Baseline)",
+      "baseline_effort_business": "Fachbereichs-Aufwand (Baseline)",
+      "created_by_id": "Erstellt von"
     },
     "taskFields": {
       "title": "Titel",
@@ -738,7 +753,12 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
       "it_effort_allocation_mode": "Modo de asignación de esfuerzo IT",
       "business_effort_allocation_mode": "Modo de asignación de esfuerzo de negocio",
       "origin": "Procedencia",
-      "converted_to_project_id": "Convertida en proyecto"
+      "converted_to_project_id": "Convertida en proyecto",
+      "baseline_start_date": "Inicio de referencia",
+      "baseline_end_date": "Fin de referencia",
+      "baseline_effort_it": "Esfuerzo IT de referencia",
+      "baseline_effort_business": "Esfuerzo de negocio de referencia",
+      "created_by_id": "Creado por"
     },
     "taskFields": {
       "title": "Título",
