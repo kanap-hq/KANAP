@@ -39,8 +39,11 @@ export const usageTransfer = (usage: InstanceUsage): Transfer => ({
   runner: usage.job_runner_instance_id || usage.job_runner_label?.trim() || '',
 });
 
-/** The labels of the transfers that share a card. */
-export const cardLabels = (labels: Array<string | null | undefined>) => [...new Set(labels.map(l => l?.trim()).filter(Boolean))].join(', ');
+/** The labels of the transfers that share a card, when each has one: a single label would seem to speak for the others. */
+export const cardLabels = (labels: Array<string | null | undefined>) => {
+  const given = labels.map(l => l?.trim() ?? '');
+  return given.includes('') ? '' : [...new Set(given)].join(', ');
+};
 
 /** Groups in the order of their first item. */
 function by<T>(items: T[], keyOf: (item: T, index: number) => string | number): T[][] {

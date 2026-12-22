@@ -43,7 +43,8 @@ describe('direct transfers drawn together', () => {
     expect(others).toEqual([]);
     expect(job.inputs.map(card => card.ids)).toEqual([['a', 'c', 'd'], ['b']]);
     expect(job.boxes.map(box => box.outputs.map(card => card.ids))).toEqual([[['a', 'b', 'c', 'd']]]);
-    expect(cardLabels(legs.map(l => l.flow_label))).toBe('Results, Orders');
+    expect(cardLabels(legs.map(l => l.flow_label))).toBe('');
+    expect(cardLabels(legs.slice(1).map(l => l.flow_label))).toBe('Results, Orders');
     expect(legCards({ source_application_id: null })).toEqual(legCards({}));
   });
 
