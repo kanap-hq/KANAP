@@ -116,6 +116,52 @@ Tâche;3;open`;
   assert.deepEqual(result.warnings.filter((warning: any) => warning.row === 0), []);
 }
 
+/**
+ * A column named twice is refused with its code and the column's title, at the check and at the load,
+ * in a CSV file and in a workbook, whatever names the column (its technical name, a title, another case).
+ */
+async function testDuplicatedColumnIsNamed() {
+  const service = new CsvImportService(new CsvResolverService(), new CsvJsonValidators());
+  const config: CsvEntityConfig = {
+    ...createTestConfig(),
+    fields: [
+      ...createTestConfig().fields,
+      { csvColumn: 'detected_at', entityProperty: 'detected_at', type: CsvFieldType.DATE, zonedDateTime: true },
+    ],
+    headerLabels: { title: { fr: 'Titre' } },
+  };
+  const check = async (file: Express.Multer.File, dryRun: boolean) => {
+    const manager = createMockManager({ tasks: [] });
+    const result = await service.import(config, file, { ...defaultParams, dryRun }, {
+      manager,
+      tenantId: 't1',
+      language: 'fr',
+    });
+    assert.equal(manager.getSaved().length, 0);
+    return result;
+  };
+
+  const csv = ' Title ;status;Titre;detected_at;Note;detected_at;Note\nA;open;B;2024-01-15;x;2024-01-16;y';
+  const workbook = { ...createMockFile(csv), originalname: 'test.xlsx', buffer: workbookOfCsv(csv, 'fr') };
+  for (const file of [createMockFile(csv), workbook]) {
+    for (const dryRun of [true, false]) {
+      const result = await withImportXlsx(true, () => check(file, dryRun));
+      assert.equal(result.ok, false);
+      assert.equal(result.total, 0);
+      assert.deepEqual(result.errors, [{
+        row: 0,
+        message: "Column 'Titre' appears twice. Column 'detected_at' appears twice. Column 'Note' appears twice.",
+        code: 'CSV_HEADER_DUPLICATE_COLUMN',
+        params: { columns: 'Titre, detected_at, Note' },
+      }]);
+      assert.equal(
+        result.warnings.find((warning) => warning.code === 'CSV_HEADER_ZONELESS_DATE_TIMES')?.params?.columns,
+        'detected_at',
+      );
+    }
+  }
+}
+
 async function testDryRunDoesNotCommit() {
   const resolver = new CsvResolverService();
   const validators = new CsvJsonValidators();
@@ -1304,6 +1350,7 @@ async function testTimeZoneColumnsAreNamedInTheScreenLanguage() {
   await testImportContextCarriesTheFileLanguage();
   await testClearWithoutStoredColumnsIsRefused();
   await testTranslatedTitlesAreRead();
+  await testDuplicatedColumnIsNamed();
 
   console.log('CSV import service tests passed.');
 })().catch((err) => {
