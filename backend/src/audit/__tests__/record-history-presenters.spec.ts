@@ -279,6 +279,23 @@ function testCalcLinePairing() {
   console.log('  lines paired by unique description, else by rank; added and removed lines unchanged: OK');
 }
 
+// The reference of a record is never a change: old audit rows of a CAPEX line carry the number it
+// had before the lines took one numbering.
+function testBusinessReference() {
+  for (const [table, label] of [['spend_items', 'spend_items'], ['spend_items', 'capex_items'], ['technologies', 'technologies']]) {
+    const entry = recordHistoryEntry(table)!;
+    const item = presentItem(row({
+      table_name: label,
+      record_id: LINE,
+      action: 'update',
+      before_json: { item_number: 136, notes: 'Old' },
+      after_json: { item_number: 16, notes: 'New' },
+    }), entry, { ...context(), entry });
+    assert.deepEqual(item.changes, [{ field: 'notes', before: 'Old', after: 'New' }], `${label}: no reference change`);
+  }
+  console.log('  a record\'s reference is never a change: OK');
+}
+
 function testCalendarDaysRecomputed() {
   const entry = recordHistoryEntry('spend_items')!;
   const before = ['18', '18', '20', '20', '15', '20', '15', '16', '20', '19', '18', '19'];
@@ -508,6 +525,7 @@ function run() {
   testDimensionCreation();
   testCalcLineProperties();
   testCalcLinePairing();
+  testBusinessReference();
   testCalendarDaysRecomputed();
   testColumnCopyCalendarIssues();
   testRestoreAndCapex();
