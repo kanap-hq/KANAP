@@ -86,9 +86,11 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
   const tenant = actor.tenantId, id = edit.interface_id;
   const { leg_type: type, leg_id: key, source_application_id: source, target_application_id: target,
     from_relay_id: from, to_relay_id: to, input_ids: inputs } = edit;
+  const also = edit.also ?? [];
+  const pairs = [{ source_application_id: source, target_application_id: target }, ...also];
   await treatmentAccess(mg, actor, true);
   const catalog = await settings.getSettingsForWrite(tenant, mg);
-  const apps = [...new Set([source, target, from, to].filter((x): x is string => !!x))];
+  const apps = [...new Set([...pairs.flatMap(p => [p.source_application_id, p.target_application_id]), from, to].filter((x): x is string => !!x))];
   if (!await lockInterfaceWriteScope(mg, tenant, [id], { applicationIds: apps })) throw new NotFoundException();
   const lock = await lockInterfaceInstances(mg, tenant, [id], { occurrences: true, checkDuplicates: true, lockLinks: true });
   const network = await treatmentAccess(mg, actor, true);
@@ -102,6 +104,7 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
   if ((key && !held) || held?.shared_leg_id || (changedRoute && (!delivery || right !== 'target'))
       || (left === 'source') !== !!source || (right === 'target') !== !!target
       || (left !== 'middleware' && from) || (right !== 'middleware' && to)
+      || (edit.also && (key || type !== 'direct'))
       || (type !== 'load' && inputs.length) || new Set(inputs).size !== inputs.length
       || inputs.some(i => legs.get(i)?.leg_type !== 'extract')
       || (type === 'transform' && !held && (!edit.output_id || legs.get(edit.output_id)?.leg_type !== 'load'))
@@ -133,8 +136,9 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
   const relays = [...new Set([from, to].filter((x): x is string => !!x))];
   if (eligible.length !== apps.length || eligible.some(a => relays.includes(a.id) && !a.etl_enabled)) throw invalid();
   const label = edit.flow_label?.trim() || null;
-  if (graph.legs.some(l => l.id !== key && l.leg_type === type && type !== 'transform'
-    && l.source_application_id === source && l.target_application_id === target && (l.flow_label ?? null) === label)) throw invalid();
+  if (new Set(pairs.map(p => `${p.source_application_id}:${p.target_application_id}`)).size !== pairs.length
+    || graph.legs.some(l => l.id !== key && l.leg_type === type && type !== 'transform' && (l.flow_label ?? null) === label
+      && pairs.some(p => l.source_application_id === p.source_application_id && l.target_application_id === p.target_application_id))) throw invalid();
   const switching = !!held && (changedRoute || source !== held.source_application_id || target !== held.target_application_id
     || from !== held.from_relay_id || to !== held.to_relay_id);
   // Keep the historical header usable for a single delivery. Never select
@@ -142,9 +146,9 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
   const [before] = await mg.query(`SELECT source_application_id, target_application_id, integration_route_type
     FROM interfaces WHERE tenant_id=$1 AND id=$2`, [tenant, id]);
   const unchanged = graph.legs.filter(l => l.id !== key);
-  const sources = new Set([source, ...unchanged.map(l => l.source_application_id)].filter(Boolean));
+  const sources = new Set([...pairs.map(p => p.source_application_id), ...unchanged.map(l => l.source_application_id)].filter(Boolean));
   if (type === 'load' && changedRoute) sources.add(held.source_application_id);
-  const targets = new Set([target, ...unchanged.map(l => l.target_application_id)].filter(Boolean));
+  const targets = new Set([...pairs.map(p => p.target_application_id), ...unchanged.map(l => l.target_application_id)].filter(Boolean));
   const routes = new Set([...unchanged.map(l => l.leg_type), type].filter(k => k === 'load' || k === 'direct'));
   const header = {
     source_application_id: sources.size === 1 ? [...sources][0] : null,
@@ -231,6 +235,14 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
     await mg.query(`INSERT INTO interface_legs(tenant_id, interface_id, id, leg_type, from_role, to_role, source_application_id,
       target_application_id, from_relay_id, to_relay_id, flow_label, sources_confirmed, trigger_type, integration_pattern, data_format, job_name, order_index)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`, [...values, nextOrder]);
+    // The other pairs copy the leg just written: same label, same settings, next positions.
+    if (also.length) await mg.query(`INSERT INTO interface_legs(tenant_id, interface_id, leg_type, from_role, to_role, source_application_id,
+      target_application_id, flow_label, trigger_type, integration_pattern, data_format, job_name, order_index)
+      SELECT l.tenant_id, l.interface_id, l.leg_type, l.from_role, l.to_role, p.source, p.target,
+        l.flow_label, l.trigger_type, l.integration_pattern, l.data_format, l.job_name, l.order_index + p.position
+        FROM interface_legs l CROSS JOIN unnest($4::uuid[], $5::uuid[]) WITH ORDINALITY AS p(source, target, position)
+       WHERE l.tenant_id=$1 AND l.interface_id=$2 AND l.id=$3`,
+    [tenant, id, legId, also.map(p => p.source_application_id), also.map(p => p.target_application_id)]);
   }
   // An input checked only because a rule uses it stays evidence, not a declaration.
   const declared = selected.filter(i => !proofIds.has(i) || scope.declarations.some(d => d.input_leg_id === i && d.output_leg_id === key));

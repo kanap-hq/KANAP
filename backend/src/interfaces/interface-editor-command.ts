@@ -38,6 +38,8 @@ export const flowEdit = z.strictObject({
   ...specification.shape,
   // A new local transformation belongs to the selected output.
   output_id: id.optional(),
+  // A new direct leg can come with others, one per pair, that share its label and settings.
+  also: z.array(z.strictObject({ source_application_id: id.toLowerCase(), target_application_id: id.toLowerCase() })).min(1).max(50).optional(),
 });
 export type FlowEdit = z.infer<typeof flowEdit>;
 
