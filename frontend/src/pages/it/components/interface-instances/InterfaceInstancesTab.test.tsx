@@ -68,7 +68,7 @@ function renderTab(read: object = READ, canManage = true, client = newClient()) 
 const noUuid = () => expect(document.body.textContent).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
 /** The reads of the interface itself; the tab also reads its network links once. */
 const interfaceReads = () => get.mock.calls.filter(([url]) => url === `/interfaces/${id(99)}/instance-editor`).length;
-const act = async (gesture: 'Add a transfer' | 'Edit' | 'Delete', name: string) => {
+const act = async (gesture: 'Edit' | 'Delete', name: string) => {
   fireEvent.click(await screen.findByRole('button', { name: gesture + ' · ' + name }));
 };
 /** The server's answer to a preview: nothing to confirm unless the test says so. */
@@ -119,7 +119,7 @@ describe('InterfaceInstancesTab', () => {
     ['a duplicate path', 'INTERFACE_INSTANCE_DUPLICATE_PATH',
       'Two instances would be duplicates: same deployments, same companies. Give one of them a different job, or delete one.'],
     ['a transfer the instance already has', 'INTERFACE_INSTANCE_DUPLICATE_BINDING',
-      'This instance already has a transfer between these deployments. Choose another deployment, or give each one its own job name.'],
+      'These deployments are already linked in this instance. Choose another deployment, or give each one its own job name.'],
     ['a refusal of the screen', 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE', 'The companies of an instance must be among the companies of the interface.'],
     ['a refusal it has no words for', 'INTERFACE_SOMETHING_NEW', 'The change could not be made.'],
   ])('shows %s', async (_, code, text) => {
@@ -170,7 +170,7 @@ describe('InterfaceInstancesTab', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Remove' });
     expect(sent('/interfaces/changes/preview')).toEqual([['/interfaces/changes/preview', { command }]]);
     expect(dialog).toHaveTextContent('Prod · Nord');
-    expect(dialog).toHaveTextContent('4 transfers removed');
+    expect(dialog).toHaveTextContent('4 configurations removed');
     expect(dialog).toHaveTextContent('2 links to network connections removed');
     expect(dialog).toHaveTextContent('This also deletes the instance.');
     expect(sent('/interfaces/changes/apply')).toEqual([]);
@@ -179,20 +179,10 @@ describe('InterfaceInstancesTab', () => {
     noUuid();
   });
 
-  it('adds a transfer on any leg in one window, the missing leg first, and no instance without legs', async () => {
-    const sides = LEGS.map((leg) => ({ ...leg, source: [], target: [] }));
-    renderTab({ ...READ, legs: sides });
-    expect(await screen.findByRole('button', { name: 'Add an instance' })).toBeInTheDocument();
-    await act('Add a transfer', 'Prod · Sud');
-    const form = within(await screen.findByRole('dialog', { name: 'Add a transfer · Prod · Sud' }));
-    const transfer = form.getByRole('combobox', { name: 'Transfer' });
-    expect(transfer).toHaveTextContent('Transform');
-    fireEvent.mouseDown(transfer);
-    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual(['Extract', 'Transform', 'Load']);
-    cleanup();
+  it('offers no instance without legs', async () => {
     renderTab({ ...READ, legs: [] });
     await waitFor(() => expect(interfaceReads()).toBeGreaterThan(0));
-    expect(screen.queryByRole('button', { name: /^Add an instance/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull();
   });
 
   it('offers no gesture on an instance to a reader', async () => {

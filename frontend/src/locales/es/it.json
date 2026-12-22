@@ -3361,7 +3361,6 @@
         "sharedConfiguration": "Configuración compartida de {{name}}",
         "outOfRoute_one": "{{count}} transferencia fuera de la ruta",
         "outOfRoute_other": "{{count}} transferencias fuera de la ruta",
-        "addTransfer": "Añadir una transferencia",
         "editTitle": "Editar la instancia {{name}}",
         "deleteTitle": "¿Eliminar la instancia {{name}}?",
         "namePlaceholder": "p. ej., sitio Norte",

@@ -66,6 +66,8 @@ export type InterfaceInstanceCommand =
   | { operation: 'update_instance'; interface_instance_id: string; environment?: string; name?: string | null; company_ids?: string[] }
   | { operation: 'delete_instance'; interface_instance_id: string }
   | ({ operation: 'create_binding'; interface_instance_id: string; environment?: string } & InterfaceBindingInput)
+  /** A deployment added to the instance with everything it exchanges there: all of it, or nothing. */
+  | { operation: 'create_bindings'; interface_instance_id: string; environment?: string; bindings: InterfaceBindingInput[] }
   | ({ operation: 'update_binding'; environment?: string } & InterfaceBindingEdit)
   /** A grouped correction of the instance's bindings, checked on the final path only. */
   | { operation: 'update_bindings'; interface_instance_id: string; environment?: string; bindings: InterfaceBindingEdit[] }
@@ -80,6 +82,7 @@ const SHAPES: Record<InterfaceInstanceCommand['operation'], Shape> = {
   update_instance: [['interface_instance_id'], ['environment', 'name', 'company_ids']],
   delete_instance: [['interface_instance_id'], []],
   create_binding: [['interface_instance_id', 'interface_leg_id'], ['environment', ...ENDS, ...LEGACY_VALUES, 'shared_config_id']],
+  create_bindings: [['interface_instance_id', 'bindings'], ['environment']],
   update_binding: [['interface_binding_id'], ['environment', ...EDIT_SHAPE[1]]],
   update_bindings: [['interface_instance_id', 'bindings'], ['environment']],
   delete_binding: [['interface_binding_id'], []],
@@ -136,6 +139,9 @@ export const notFound = (code: string, message: string) => new NotFoundException
 export const interfaceNotFound = () => notFound('INTERFACE_NOT_FOUND', 'Interface not found');
 export const instanceNotFound = () => notFound('INTERFACE_INSTANCE_NOT_FOUND', 'Interface flow not found');
 export const bindingNotFound = () => notFound('INTERFACE_BINDING_NOT_FOUND', 'Binding not found');
+
+/** The commands whose `bindings` are created. */
+const createsRows = (operation: string) => operation === 'create_instance' || operation === 'create_bindings';
 
 /** `items` is the shape of the entries of `bindings`: a creation's bindings, or the edits of `update_bindings`. */
 export function normalizeObject(raw: unknown, [required, optional]: Shape, at: string, items = BINDING_SHAPE, localStatuses = false): Record<string, unknown> {
@@ -199,14 +205,14 @@ function sharedOrPrivate(binding: Record<string, unknown>, at: string, localStat
 export function normalizeInterfaceInstanceCommand(raw: unknown, localStatuses = false, treatments = false): InterfaceInstanceCommand {
   const operation = (raw as { operation?: unknown } | null)?.operation;
   if (typeof operation !== 'string' || !Object.hasOwn(SHAPES, operation)) throw invalid('operation');
-  if (treatments && ['create_instance', 'create_binding', 'update_binding'].includes(operation)) {
+  if (treatments && (createsRows(operation) || operation === 'create_binding' || operation === 'update_binding')) {
     const replace = operation === 'update_binding';
     const extra = ['source_binding_id', ...treatmentFields, ...LOCAL_SETTINGS];
     const shape = SHAPES[operation as InterfaceInstanceCommand['operation']];
     const rowShape: Shape = [BINDING_SHAPE[0], [...BINDING_SHAPE[1], ...extra]];
-    const out = normalizeObject(raw, operation === 'create_instance' ? shape :
+    const out = normalizeObject(raw, createsRows(operation) ? shape :
       [shape[0], [...shape[1], ...extra, ...(replace ? ['shared_config_id'] : [])]], '', rowShape);
-    const rows = operation === 'create_instance' ? out.bindings as Record<string, unknown>[] : [out];
+    const rows = createsRows(operation) ? out.bindings as Record<string, unknown>[] : [out];
     for (const row of rows) {
       if (row.source_binding_id || row.shared_config_id) {
         if ((row.source_binding_id && row.shared_config_id) || [...ENDS, ...VALUES].some(field =>
@@ -409,6 +415,11 @@ function planCommand(command: InterfaceInstanceCommand, interfaceId: string, sta
       const created = [proposed(command, 0)];
       return { ...plain(instance, steps), after: [...steps, ...created], written: new Set([created[0].key]), created };
     }
+    case 'create_bindings': {
+      const { instance, steps } = instanceOf(command.interface_instance_id, command.environment);
+      const created = command.bindings.map(proposed);
+      return { ...plain(instance, steps), after: [...steps, ...created], written: new Set(created.map((step) => step.key)), created };
+    }
     case 'update_binding': {
       const row = bindingOf(command.interface_binding_id);
       const { instance, steps } = instanceOf(row.interface_instance_id, command.environment);
@@ -555,7 +566,7 @@ export class InterfaceInstanceCommandsService {
     else await assertInterfaceWriter(mg, actor);
     const command = normalizeInterfaceInstanceCommand(raw, localStatuses, treatments);
     const { tenantId } = actor;
-    const inputs: Array<Partial<InterfaceBindingInput>> = command.operation === 'create_instance' || command.operation === 'update_bindings'
+    const inputs: Array<Partial<InterfaceBindingInput>> = 'bindings' in command
       ? command.bindings : command.operation === 'create_binding' || command.operation === 'update_binding' ? [command] : [];
     const deploymentIds = inputs.flatMap((input) => [input.source_instance_id, input.target_instance_id, input.job_runner_instance_id]).filter((id): id is string => !!id);
     const toolIds = [...new Set(inputs.map((input) => input.integration_tool_application_id).filter((id): id is string => !!id))];
@@ -615,7 +626,7 @@ export class InterfaceInstanceCommandsService {
     const network = await treatmentAccess(mg, actor, true);
     const previous = replacing ? state.bindings.find(row => row.id === replacing) : undefined;
     if (replacing && (!previous || previous.shared_config_id !== previousConfig)) throw treatmentChanged();
-    const targetInstance = previous?.interface_instance_id ?? (command.operation === 'create_binding' ? command.interface_instance_id : undefined);
+    const targetInstance = previous?.interface_instance_id ?? (command.operation === 'create_binding' || command.operation === 'create_bindings' ? command.interface_instance_id : undefined);
     const reuse = requested.length ? await planReuse(mg, actor, network, interfaceIds, targetInstance, requested.map(input => {
       const leg = state.legs.find(l => l.id === (previous?.interface_leg_id ?? input.interface_leg_id));
       if (!leg) throw incompatibleTreatment();

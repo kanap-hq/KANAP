@@ -1,5 +1,5 @@
 import { APPLICATION_ENVIRONMENTS } from '../../../../utils/applicationEnvironments';
-import type { BindingEnd, DiagramData, InstanceUsage, InterfaceInstanceRow, Place, Stage, Treatment } from './types';
+import type { BindingEnd, DiagramData, InstanceUsage, InterfaceInstanceRow, Place, SourceChoice, Stage, Treatment } from './types';
 
 export const ui = 'it:workspace.interface.instances.';
 export const form = ui + 'editor.';
@@ -40,6 +40,58 @@ export const suggest = (options: BindingEnd[], environment: string) => {
   const exact = options.filter((d) => d.environment === environment);
   return exact.length === 1 ? exact[0].id : '';
 };
+
+export type Side = 'source' | 'target';
+/** A deployment an instance can still take on one side, with every exchange it brings. */
+export type Addition = {
+  id: string; leg: Stage; deployment: BindingEnd;
+  bindings: { interface_leg_id: string; source_instance_id: string; target_instance_id: string }[];
+};
+/**
+ * What an instance can still take as a source or as a destination, its own environment first. A deployment
+ * exchanges with the ones its application already exchanges with there, else with those already on the
+ * other side. The direct flows of one deployment come together, as its card draws them.
+ */
+export function additions(data: DiagramData, instance: InterfaceInstanceRow, side: Side): Addition[] {
+  const peer = side === 'source' ? 'target' : 'source';
+  const at = (u: InstanceUsage, end: Side) => u[`${end}_deployment`]?.id;
+  const found = new Map<string, Addition>();
+  for (const leg of data.legs) {
+    if (leg.leg_type !== 'direct' && leg.leg_type !== (side === 'source' ? 'extract' : 'load')) continue;
+    if (instance.excluded_leg_ids?.includes(leg.id)) continue;
+    const held = instance.usages.filter((u) => u.interface_leg_id === leg.id);
+    // Through a middleware, an output reads one deployment of each source: a second one would feed nothing.
+    if (leg.leg_type === 'extract' && held.length) continue;
+    const options = ends(data, leg, peer, instance.environment, instance.restriction);
+    const there = held.length ? held.flatMap((u) => at(u, peer) ?? [])
+      : options.filter((d) => instance.usages.some((u) => at(u, peer) === d.id)).map((d) => d.id);
+    const peers = there.length ? [...new Set(there)] : [suggest(options, instance.environment)].filter(Boolean);
+    for (const deployment of ends(data, leg, side, instance.environment, instance.restriction)) {
+      const bindings = peers.filter((id) => !held.some((u) => at(u, side) === deployment.id && at(u, peer) === id))
+        .map((id) => ({ interface_leg_id: leg.id,
+          source_instance_id: side === 'source' ? deployment.id : id, target_instance_id: side === 'source' ? id : deployment.id }));
+      if (!bindings.length) continue;
+      const id = leg.leg_type === 'direct' ? deployment.id : leg.id + deployment.id;
+      const same = found.get(id);
+      if (same) same.bindings.push(...bindings);
+      else found.set(id, { id, leg, deployment, bindings });
+    }
+  }
+  const here = (row: Addition) => Number(row.deployment.environment === instance.environment);
+  return [...found.values()].sort((a, b) => here(b) - here(a));
+}
+
+/** A new output reads what the first one of its leg reads, where the instance leaves a choice. */
+export function sameSources(instance: InterfaceInstanceRow, bindings: Addition['bindings']): SourceChoice[] {
+  return bindings.flatMap(({ interface_leg_id }, i) => {
+    const twin = instance.usages.find((u) => u.interface_leg_id === interface_leg_id);
+    const read = new Set(instance.branches?.filter((b) => b.output_binding_id === twin?.id)
+      .flatMap((b) => [b.input_binding_id, ...b.step_binding_ids]));
+    return instance.usages
+      .filter((u) => read.has(u.id) && u.id !== twin?.id && instance.usages.some((o) => o.id !== u.id && o.interface_leg_id === u.interface_leg_id))
+      .map((u) => ({ output_binding_id: `new:${i}`, upstream_binding_id: u.id }));
+  });
+}
 
 /**
  * The environments a new instance can take: those where the applications of the interface are deployed,

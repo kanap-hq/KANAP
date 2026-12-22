@@ -38,6 +38,7 @@ export type InterfaceInstanceCommand =
   | { operation: 'update_instance'; interface_instance_id: string; environment?: string; name?: string | null; company_ids?: string[] }
   | { operation: 'delete_instance'; interface_instance_id: string }
   | ({ operation: 'create_binding'; interface_instance_id: string; environment?: string } & InterfaceBindingInput)
+  | { operation: 'create_bindings'; interface_instance_id: string; environment?: string; bindings: InterfaceBindingInput[] }
   | ({ operation: 'update_binding'; environment?: string } & InterfaceBindingEdit)
   | { operation: 'update_bindings'; interface_instance_id: string; environment?: string; bindings: InterfaceBindingEdit[] }
   | { operation: 'delete_binding'; interface_binding_id: string }

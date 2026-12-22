@@ -271,6 +271,15 @@ async function restrictions(runner: QueryRunner) {
   const privateUsage = lab.usages_by_id.get(w.labQa.extract)!;
   assert.deepEqual([privateUsage.provenance, privateUsage.format_origin, privateUsage.effective_job_name],
     ['private', 'shared', 'Default job']);
+  // Fed by two deployments of the records, the instance of the north is no longer named after one of them.
+  await runner.query("UPDATE app_instances SET name = 'Lille' WHERE tenant_id = $1 AND id = (SELECT source_instance_id FROM interface_bindings WHERE tenant_id = $1 AND id = $2)", [w.tenantId, w.pharmacyNorth.extract]);
+  const titled = async () => (await read(runner, who, [w.pharmacyRoute.id]))[0].instances.find((p) => p.id === w.pharmacyNorth.id)!.auto_name;
+  assert.equal(await titled(), 'Lille');
+  await runner.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, environment, interface_leg_id, source_instance_id, target_instance_id, status)
+    SELECT n.tenant_id, n.interface_id, n.interface_instance_id, n.environment, n.interface_leg_id, s.source_instance_id, n.target_instance_id, 'active'
+      FROM interface_bindings n JOIN interface_bindings s ON s.tenant_id = n.tenant_id AND s.id = $3 WHERE n.tenant_id = $1 AND n.id = $2`,
+  [w.tenantId, w.pharmacyNorth.extract, w.pharmacySouth.extract]);
+  assert.equal(await titled(), undefined);
   const all = flows.flatMap((f) => [...f.usages_by_id.values()]);
   assert.equal(new Set(all.map((u) => u.configuration_key)).size, 7, 'shared across interfaces, private in QA');
 }

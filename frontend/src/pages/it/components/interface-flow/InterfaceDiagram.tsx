@@ -21,10 +21,12 @@ const cutSx = { overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsi
 
 /** The same geometry accepts functional legs or instance occurrences. Keys
  * are local to each column, so the two ends of a direct may share an id. */
-export default function InterfaceDiagram({ inputs, outputs, bare }: {
+export default function InterfaceDiagram({ inputs, outputs, bare, addInput, addOutput }: {
   inputs: DiagramNode[]; outputs: DiagramOutput[];
   /** Inside a card that already draws the frame. */
   bare?: boolean;
+  /** Buttons next to the title of a column, to add a card to it. */
+  addInput?: React.ReactNode; addOutput?: React.ReactNode;
 }) {
   const { t } = useTranslation('it');
   const [focus, setFocus] = React.useState<{ side: 'in' | 'box' | 'out'; key: string }>();
@@ -111,7 +113,9 @@ export default function InterfaceDiagram({ inputs, outputs, bare }: {
     })}>
       <Box sx={{ minWidth: 548 }}>
         <Stack direction="row" justifyContent="space-between" sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>
-          <span>{t(editor + 'inputs')}</span><span>{t(editor + 'outputs')}</span>
+          {([['inputs', addInput], ['outputs', addOutput]] as const).map(([title, add]) => (
+            <Stack key={title} direction="row" alignItems="center" gap={0.25} sx={{ minHeight: 26 }}>{t(editor + title)}{add}</Stack>
+          ))}
         </Stack>
         <Box sx={{ position: 'relative', height }}>
           <Box component="svg" aria-hidden="true" viewBox={`0 0 100 ${height}`} preserveAspectRatio="none"

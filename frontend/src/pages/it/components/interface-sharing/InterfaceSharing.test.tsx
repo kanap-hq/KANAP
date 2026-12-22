@@ -164,7 +164,7 @@ describe('Sharing in instance settings', () => {
   });
 
   it.each([
-    ['INTERFACE_SHARING_CELL_MIDDLEWARE', 'A transfer of this leg uses another middleware than the half-interface.'],
+    ['INTERFACE_SHARING_CELL_MIDDLEWARE', 'A configuration of this leg uses another middleware than the half-interface.'],
     ['INTERFACE_SHARING_LEG_PRIVATE', 'This leg no longer uses a half-interface.'],
     ['INTERFACE_SHARING_LEG_TYPE', 'Only an extract or a load can use a half-interface.'],
   ])('shows the blocker %s in the screen\'s words and keeps the confirmation off', async (code, words) => {
@@ -222,8 +222,8 @@ describe('Sharing in instance settings', () => {
     const command = { operation: 'detach_leg', interface_leg_id: LOAD };
     await waitFor(() => expect(mocks.preview).toHaveBeenCalledWith(command, expect.anything()));
     expect(await screen.findByText('The half-interface Hub → WMS · Stock stays for the other interfaces.')).toBeInTheDocument();
-    expect(screen.getByText('2 transfers of this leg leave their shared configuration and keep their values.')).toBeInTheDocument();
-    expect(screen.getByText('1 connection link is copied to these transfers.')).toBeInTheDocument();
+    expect(screen.getByText('2 configurations of this leg are no longer shared and keep their values.')).toBeInTheDocument();
+    expect(screen.getByText('1 connection link is copied to these configurations.')).toBeInTheDocument();
     await confirmIn('Make independent');
     await waitFor(() => expect(mocks.apply).toHaveBeenCalledWith(command, 'fp-1'));
     await waitFor(() => expect(reload).toHaveBeenCalled());

@@ -60,7 +60,9 @@ function instanceTitles(parents: Parent[], byParent: Map<string, EffectiveBindin
       const restriction = rows.companies.get(p.id)?.restriction ?? [];
       const company = restriction.length === 1 ? rows.company_names.get(restriction[0]) : null;
       const own = byParent.get(p.id) ?? [];
-      const deployments = shortest(own.flatMap((u) => [u.source_deployment?.name ?? null, u.target_deployment?.name ?? null]));
+      const ends = [...new Map(own.flatMap((u) => [u.source_deployment, u.target_deployment]).flatMap((d) => (d ? [[d.id, d] as const] : []))).values()];
+      // A deployment next to another one of its application says nothing of the whole instance.
+      const deployments = shortest(ends.filter((d) => ends.every((other) => other === d || other.application_id !== d.application_id)).map((d) => d.name));
       const jobs = shortest(own.map((u) => u.env_job_name)).filter((job) => !job.includes('/'));
       const hints = [...(company ? [company] : []), ...deployments, ...jobs];
       const keys = new Set([...hints, p.name ?? ''].map((s) => s.trim().toLowerCase()));

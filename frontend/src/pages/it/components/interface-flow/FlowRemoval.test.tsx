@@ -115,7 +115,7 @@ describe('removing an input or an output in Flow', () => {
     expect(screen.getByRole('dialog', { name: 'Remove ERP?' })).toBeInTheDocument();
     expect(api.post).toHaveBeenCalledWith('/interfaces/changes/preview', { command: removalOf('erp') });
     for (const line of [
-      '3 transfers removed: Prod (2), QA',
+      '3 configurations removed: Prod (2), QA',
       '2 network links will be removed.',
       '2 instances deleted because they would be empty: QA · North, Dev',
       'Left without an input: BI',
@@ -155,7 +155,7 @@ describe('removing an input or an output in Flow', () => {
   it('removes only the transfer chosen among the grouped ones', async () => {
     open(transfers);
     const form = await dialogFrom('SAP');
-    fireEvent.mouseDown(form.getByRole('combobox', { name: 'Transfer' }));
+    fireEvent.mouseDown(form.getByRole('combobox', { name: 'Flow' }));
     fireEvent.click(await screen.findByRole('option', { name: 'SAP → Planon' }));
     fireEvent.click(removeButton(form)!);
     const dialog = within(await screen.findByRole('dialog', { name: 'Remove SAP → Planon?' }));

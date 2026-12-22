@@ -198,7 +198,7 @@ describe('Direct transfers in the instances', () => {
     for (const [place, transfer] of [['SAP', 'SAP Prod → Salesforce Prod'], ['Direct', 'SAP Prod → Salesforce Prod'], ['Planon', 'SAP Prod → Planon Prod']]) {
       fireEvent.click(card(place));
       const form = await dialog();
-      expect(field(form, 'Transfer')).toHaveTextContent(transfer);
+      expect(field(form, 'Flow')).toHaveTextContent(transfer);
       fireEvent.click(form.getByRole('button', { name: 'Close' }));
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     }
@@ -208,7 +208,7 @@ describe('Direct transfers in the instances', () => {
     await open(reading([usage(1, 0, 1, named('Night'))], [leg(1, 0, 1)]));
     fireEvent.click(card('SAP'));
     const form = await dialog();
-    expect(form.queryByRole('combobox', { name: 'Transfer' })).toBeNull();
+    expect(form.queryByRole('combobox', { name: 'Flow' })).toBeNull();
     expect(form.queryByRole('combobox', { name: 'Applies to' })).toBeNull();
     type(form, 'Job name', 'Day');
     expect(await written()).toEqual({ operation: 'update_binding', interface_binding_id: id(21), env_job_name: 'Day', status: 'active' });
@@ -247,13 +247,13 @@ describe('Direct transfers in the instances', () => {
     expect(form.queryByRole('combobox', { name: 'Applies to' })).toBeNull();
     // A refusal stays in the window, beside the value.
     post.mockResolvedValueOnce({ data: { ...effect, blockers: [{ code: 'INTERFACE_INSTANCE_DUPLICATE_PATH' }] } });
-    type(form, 'Job name · 3 transfers', 'Dusk');
+    type(form, 'Job name · 3 flows', 'Dusk');
     expect(await form.findByText(/^Two instances would be duplicates/)).toBeVisible();
-    expect(form.getByRole('textbox', { name: 'Job name · 3 transfers' })).toHaveValue('Dusk');
+    expect(form.getByRole('textbox', { name: 'Job name · 3 flows' })).toHaveValue('Dusk');
     expect(form.queryByRole('combobox', { name: 'Applies to' })).toBeNull();
     post.mockClear();
     post.mockResolvedValueOnce({ data: { ...effect, requires_confirmation: true } });
-    type(form, 'Job name · 3 transfers', 'Night');
+    type(form, 'Job name · 3 flows', 'Night');
     const review = within(await screen.findByRole('dialog', { name: 'Review changes' }));
     expect(post).toHaveBeenCalledTimes(1);
     fireEvent.click(review.getByRole('button', { name: 'Save' }));
@@ -266,8 +266,8 @@ describe('Direct transfers in the instances', () => {
     await open(reading(three(named('Night'), named('Night'), {})));
     fireEvent.click(card('Entra'));
     const form = await dialog();
-    expect(field(form, 'Applies to')).toHaveTextContent('The 3 transfers');
-    await pick(form, 'Applies to', 'This transfer only');
+    expect(field(form, 'Applies to')).toHaveTextContent('The 3 flows');
+    await pick(form, 'Applies to', 'This flow only');
     // With the same job it is still drawn with the others: its own fields alone are written.
     await pick(form, 'Status', 'Proposed');
     expect(await written()).toEqual({ operation: 'update_binding', interface_binding_id: id(22), status: 'proposed' });
@@ -284,12 +284,12 @@ describe('Direct transfers in the instances', () => {
     await open(reading(three(named('Night'), named('Night'), named('Night'))));
     fireEvent.click(card('Entra'));
     const form = await dialog();
-    await pick(form, 'Applies to', 'This transfer only');
+    await pick(form, 'Applies to', 'This flow only');
     type(form, 'Job name', 'Day');
     expect(await written()).toEqual({ operation: 'update_binding', interface_binding_id: id(22), env_job_name: 'Day' });
     await form.findByText('Saved');
-    await pick(form, 'Applies to', 'The 3 transfers');
-    expect(form.getByRole('textbox', { name: 'Job name · 3 transfers' })).toHaveValue('Night');
+    await pick(form, 'Applies to', 'The 3 flows');
+    expect(form.getByRole('textbox', { name: 'Job name · 3 flows' })).toHaveValue('Night');
   });
 
   it('saves each transfer as it changes, and the job on all of them', async () => {
@@ -299,7 +299,7 @@ describe('Direct transfers in the instances', () => {
     await pick(form, 'Status', 'Proposed');
     expect(await written(1)).toEqual({ operation: 'update_binding', interface_binding_id: id(21), status: 'proposed' });
     await form.findByText('Saved');
-    await pick(form, 'Transfer', 'SAP Prod → Planon Prod');
+    await pick(form, 'Flow', 'SAP Prod → Planon Prod');
     expect(field(form, 'Status')).toHaveTextContent('Active');
     fireEvent.click(form.getByText('Addresses, format and network'));
     type(form, 'Target address', '/rooms');
@@ -347,9 +347,9 @@ describe('Direct transfers in the instances', () => {
     await open(reading(three(named('Night'), {}, {})), false);
     fireEvent.click(card('SAP'));
     const form = await dialog();
-    await pick(form, 'Transfer', 'SAP Prod → Planon Prod');
+    await pick(form, 'Flow', 'SAP Prod → Planon Prod');
     expect(field(form, 'Destination')).toHaveTextContent('Planon Prod');
-    expect(form.getByRole('textbox', { name: 'Job name · 3 transfers' })).toBeDisabled();
+    expect(form.getByRole('textbox', { name: 'Job name · 3 flows' })).toBeDisabled();
     expect(form.queryByRole('combobox', { name: 'Applies to' })).toBeNull();
     expect(form.queryByRole('button', { name: 'Save' })).toBeNull();
     expect(form.queryByRole('button', { name: 'Remove' })).toBeNull();
@@ -427,7 +427,7 @@ describe('Direct transfers of a new instance', () => {
     await open(reading([usage(1, 0, 1, named('Night')), { ...usage(1, 0, 1), id: id(150) }], [leg(1, 0, 1)]));
     fireEvent.click(screen.getByRole('button', { name: /^Direct/ }));
     const form = await dialog();
-    fireEvent.mouseDown(field(form, 'Transfer'));
+    fireEvent.mouseDown(field(form, 'Flow'));
     expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual(
       ['SAP Prod → Salesforce Prod · Night · 1', 'SAP Prod → Salesforce Prod · 2']);
     fireEvent.click(screen.getByRole('option', { name: /· 2$/ }));
@@ -437,36 +437,34 @@ describe('Direct transfers of a new instance', () => {
     expect(post.mock.calls[0][1].command.change).toEqual({ operation: 'delete_binding', interface_binding_id: id(150) });
   });
 
-  it('never proposes the transfer the instance already has, and says why it is refused', async () => {
-    await open(reading([usage(1, 0, 1)], [leg(1, 0, 1)]));
-    fireEvent.click(screen.getByRole('button', { name: 'Add a transfer · Prod' }));
+  it('adds a destination with all that feeds the ones of its application, and no gesture without a free deployment', async () => {
+    const north = { ...deployment(1), id: id(350), name: 'North' };
+    const legs = [leg(1, 0, 1), leg(2, 4, 1)].map((l) => ({ ...l, target: [id(301), id(350)] }));
+    const data = reading([usage(1, 0, 1), usage(2, 4, 1)], legs);
+    await open({ ...data, deployments: [...data.deployments, north] });
+    // SAP and HR have one deployment each, both there already.
+    expect(screen.queryByRole('button', { name: /^Add a source/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a destination · Prod' }));
     const form = await dialog();
-    // One transfer in the flow: nothing to choose first.
-    expect(form.queryByRole('combobox', { name: 'Transfer' })).toBeNull();
-    expect(field(form, 'Source')).toHaveTextContent('SAP Prod');
-    expect(field(form, 'Destination')).not.toHaveTextContent('Salesforce');
-    expect(form.getByRole('button', { name: 'Add' })).toBeDisabled();
-    await pick(form, 'Destination', 'Salesforce Prod');
-    post.mockResolvedValue({ data: { ...effect, blockers: [{ code: 'INTERFACE_INSTANCE_DUPLICATE_BINDING', params: {} }] } });
+    expect(field(form, 'Destination')).toHaveTextContent('Salesforce Prod · North');
+    type(form, 'Job name', 'Night');
     fireEvent.click(form.getByRole('button', { name: 'Add', hidden: true }));
-    expect(await screen.findByText(/^This instance already has a transfer between these deployments/)).toBeVisible();
-    expect(writes()).toEqual([]);
+    const common = { target_instance_id: id(350), status: 'active', env_job_name: 'Night' };
+    expect(await written()).toEqual({ operation: 'create_bindings', interface_instance_id: id(1), bindings: [
+      { interface_leg_id: id(11), source_instance_id: id(300), ...common }, { interface_leg_id: id(12), source_instance_id: id(304), ...common }] });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('proposes the deployment that has no transfer yet, on the flow chosen', async () => {
-    const other = { ...deployment(1), id: id(350), name: 'North' };
-    const data = reading([usage(1, 0, 1), usage(2, 0, 2)], [{ ...leg(1, 0, 1), target: [id(301), id(350)] }, leg(2, 0, 2)]);
-    await open({ ...data, deployments: [...data.deployments, other] });
-    fireEvent.click(screen.getByRole('button', { name: 'Add a transfer · Prod' }));
+  it('chooses nothing by itself between two free deployments', async () => {
+    const more = ['North', 'South'].map((name, i) => ({ ...deployment(1), id: id(350 + i), name }));
+    const data = reading([usage(1, 0, 1)], [{ ...leg(1, 0, 1), target: [id(301), id(350), id(351)] }]);
+    await open({ ...data, deployments: [...data.deployments, ...more] });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a destination · Prod' }));
     const form = await dialog();
-    expect(field(form, 'Transfer')).toHaveTextContent('SAP → Salesforce');
-    expect(field(form, 'Destination')).toHaveTextContent('North');
-    await pick(form, 'Transfer', 'SAP → Entra');
-    expect(form.getByRole('button', { name: 'Add', hidden: true })).toBeDisabled();
-    await pick(form, 'Transfer', 'SAP → Salesforce');
-    fireEvent.click(form.getByRole('button', { name: 'Add', hidden: true }));
-    expect(await written()).toEqual({ operation: 'create_binding', interface_instance_id: id(1), interface_leg_id: id(11),
-      source_instance_id: id(300), target_instance_id: id(350), status: 'active' });
+    expect(form.getByRole('button', { name: 'Add' })).toBeDisabled();
+    fireEvent.mouseDown(field(form, 'Destination'));
+    expect((await screen.findAllByRole('option')).slice(1).map((option) => option.textContent)).toEqual(
+      ['Salesforce Prod · North', 'Salesforce Prod · South']);
   });
 
   it('excludes the transfers of one card, and leaves one to complete without blocking the others', async () => {

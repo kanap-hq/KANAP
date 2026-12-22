@@ -31,7 +31,7 @@ type Operation = 'edit_instance' | 'edit_message' | 'edit_flow' | 'edit_mapping'
 const FAMILIES: Record<Operation, Family> = {
   edit_instance: 'editor', edit_message: 'editor', edit_flow: 'editor', edit_mapping: 'editor',
   create_instance: 'instance', update_instance: 'instance', delete_instance: 'instance', reclassify_instance: 'instance',
-  create_binding: 'instance', update_binding: 'instance', update_bindings: 'instance', delete_binding: 'instance',
+  create_binding: 'instance', create_bindings: 'instance', update_binding: 'instance', update_bindings: 'instance', delete_binding: 'instance',
   create_shared_leg: 'sharing', create_shared_config: 'sharing', promote_leg: 'sharing', attach_leg: 'sharing',
   promote_binding: 'sharing', attach_binding: 'sharing', detach_binding: 'sharing', detach_leg: 'sharing', delete_shared_config: 'sharing',
   delete_shared_leg: 'sharing', update_shared_leg: 'sharing', update_shared_config: 'sharing',

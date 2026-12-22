@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button, Stack } from '@mui/material';
+import { Button, IconButton, Stack } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import { useQueryClient } from '@tanstack/react-query';
@@ -9,6 +9,7 @@ import { useNotify } from '../../../../components/notify/NotifyProvider';
 import DeleteIconButton from '../../../../components/workspace/DeleteIconButton';
 import TextTooltip from '../../../../components/workspace/TextTooltip';
 import { APPLICATION_ENVIRONMENTS } from '../../../../utils/applicationEnvironments';
+import AddDeploymentDialog from './AddDeploymentDialog';
 import AddInstanceDialog from './AddInstanceDialog';
 import TreatmentDialog from './TreatmentDialog';
 import { useTreatmentChange } from './useTreatmentChange';
@@ -17,7 +18,7 @@ import InstanceEditDialog from './InstanceEditDialog';
 import { INTERFACE_LINKS_KEY } from './UsageLinks';
 import type { InterfaceLegRow } from './types';
 import { instanceLabel } from './labels';
-import { instanceEnvironments } from './model';
+import { additions, form, instanceEnvironments, type Side } from './model';
 import type { InstanceUsage, InterfaceInstanceRow } from './types';
 
 /** The path refusals a binding written here may meet, in the screen's words. */
@@ -36,8 +37,7 @@ const PATH_BLOCKERS: Record<string, string> = {
   INTERFACE_SHARING_FORMAT: 'outputFormat',
   INTERFACE_JOB_RUNNER_MOVED: 'runnerMoved',
 };
-/** `among`: the legs a new transfer of the instance can take. */
-type Cell = { instance: InterfaceInstanceRow; leg: InterfaceLegRow; usage: InstanceUsage | null; job?: InstanceUsage[]; among?: InterfaceLegRow[] };
+type Cell = { instance: InterfaceInstanceRow; leg: InterfaceLegRow; usage: InstanceUsage | null; job?: InstanceUsage[] };
 
 /** The same cell in a newer read. Its transfers stay together in the window, even once they no longer share a job. */
 function current(data: DiagramData, cell: Cell): Cell {
@@ -48,7 +48,7 @@ function current(data: DiagramData, cell: Cell): Cell {
 
 /**
  * The gestures on an interface instance: add one with its first binding, edit its environment, name and
- * companies, add a transfer to it, delete it; and on its cells: open the treatment of a binding.
+ * companies, add a source or a destination to it, delete it; and on its cells: open the treatment of a binding.
  * Each goes through one change of the interface model, one write at a time. A window closes on its
  * write, except that of a binding, whose fields save themselves; `onApplied` reads again.
  */
@@ -58,6 +58,7 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
   const [editing, setEditing] = React.useState<InterfaceInstanceRow | null>(null);
   const [cell, setCell] = React.useState<Cell | null>(null);
   const [adding, setAdding] = React.useState(false);
+  const [taking, setTaking] = React.useState<{ instance: InterfaceInstanceRow; side: Side } | null>(null);
   const [network, setNetwork] = React.useState(false);
   const queryClient = useQueryClient();
   const reread = React.useRef(onApplied);
@@ -67,7 +68,7 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
     void queryClient.invalidateQueries({ queryKey: INTERFACE_LINKS_KEY });
     return reread.current(id);
   }, [queryClient]);
-  const done = (id?: string) => { setEditing(null); setCell(null); setAdding(false); void readAgain(id); };
+  const done = (id?: string) => { setEditing(null); setCell(null); setAdding(false); setTaking(null); void readAgain(id); };
   // The window of a binding saves its fields one after the other: it stays, on what the server now holds.
   const written = async () => {
     const next = await readAgain();
@@ -94,7 +95,6 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
 
   const instances = data?.instances ?? [];
   const companies = data?.effective_companies ?? [];
-  const ordered = [...(data?.legs ?? [])].sort((a, b) => a.order_index - b.order_index);
 
   const save = (next: InterfaceInstanceCommand) => editor.submit(next);
 
@@ -105,18 +105,23 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
   );
   const renderActions = (row: InterfaceInstanceRow) => {
     const name = instanceLabel(t, row, instances);
-    const among = ordered.filter((leg) => !row.excluded_leg_ids?.includes(leg.id));
-    // The leg the instance lacks first, then another transfer of one it has.
-    const next = among.find((leg) => !row.usages.some((usage) => usage.interface_leg_id === leg.id)) ?? among[0];
     return (
       <Stack direction="row" gap={0.5} flexShrink={0}>
-        {next && action(t(`${base}.addTransfer`), name, <AddIcon sx={{ fontSize: 16 }} />, () => {
-          setNetwork(false);
-          setCell({ instance: row, leg: next, usage: null, among });
-        })}
         {action(t('common:buttons.edit'), name, <EditIcon sx={{ fontSize: 16 }} />, () => setEditing(row))}
         <DeleteIconButton of={name} onClick={() => void editor.submit({ operation: 'delete_instance', interface_instance_id: row.id })} />
       </Stack>
+    );
+  };
+  /** Next to the title of a column of the drawing, while a deployment of the instance's environment is still free there. */
+  const renderAdd = (row: InterfaceInstanceRow, side: Side) => {
+    if (!canManage || !data || !additions(data, row, side).some((o) => o.deployment.environment === row.environment)) return null;
+    const label = t(form + (side === 'source' ? 'addSource' : 'addTarget'));
+    return (
+      <TextTooltip asChild title={label}>
+        <IconButton size="small" aria-label={label + ' · ' + instanceLabel(t, row, instances)} onClick={() => setTaking({ instance: row, side })}>
+          <AddIcon sx={{ fontSize: 16 }} />
+        </IconButton>
+      </TextTooltip>
     );
   };
   const openCell = (instance: InterfaceInstanceRow, leg: InterfaceLegRow, usage: InstanceUsage | null, links = false, job?: InstanceUsage[]) => {
@@ -135,10 +140,10 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
     return APPLICATION_ENVIRONMENTS.filter((e) => e.value === held || offered.some((o) => o.value === e.value))
       .map((e) => ({ id: e.value as string, name: t(e.labelKey) }));
   };
-  const tabAction = ordered.length > 0 && <Button variant="action-primary" startIcon={<AddIcon />} onClick={() => setAdding(true)}>{t(`${base}.add`)}</Button>;
+  const tabAction = !!data?.legs.length && <Button variant="action-primary" startIcon={<AddIcon />} onClick={() => setAdding(true)}>{t(`${base}.add`)}</Button>;
 
   const cellDialog = cell && data && (
-    <TreatmentDialog data={data} onMapping={onMapping} cell={{ ...cell, leg: cell.leg as Stage, among: cell.among as Stage[] | undefined }} readOnly={!canManage}
+    <TreatmentDialog data={data} onMapping={onMapping} cell={{ ...cell, leg: cell.leg as Stage }} readOnly={!canManage}
       refresh={() => void readAgain()} saving={editor.saving} onSave={editor.submit} onWrite={write} onClose={() => setCell(null)} network={network} />
   );
 
@@ -146,6 +151,9 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
     <>
       {adding && data && (
         <AddInstanceDialog data={data} saving={editor.saving} onSave={editor.submit} onClose={() => setAdding(false)} />
+      )}
+      {taking && data && (
+        <AddDeploymentDialog key={taking.instance.id + taking.side} data={data} {...taking} saving={editor.saving} onSave={editor.submit} onClose={() => setTaking(null)} />
       )}
       {cellDialog}
       {editing && (
@@ -156,5 +164,5 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
     </>
   );
 
-  return { renderActions, openCell, tabAction, dialogs };
+  return { renderActions, renderAdd, openCell, tabAction, dialogs };
 }

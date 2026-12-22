@@ -266,7 +266,8 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
           {canManage && gestures.renderActions(active)}
         </Stack>
         {expanded && <Box sx={{ borderTop: '1px solid', borderColor: 'kanap.border.soft' }}>
-        {!!(inputs.length || outputs.length) && <InterfaceDiagram bare inputs={inputs} outputs={outputs} />}
+        {!!(inputs.length || outputs.length) && <InterfaceDiagram bare inputs={inputs} outputs={outputs}
+          addInput={gestures.renderAdd(active, 'source')} addOutput={gestures.renderAdd(active, 'target')} />}
         {!!(missing.length || groups.other.length) && (
           <Stack direction="row" flexWrap="wrap" gap={1} sx={{ px: 2, pb: 2, pt: inputs.length || outputs.length ? 0 : 2 }}>
             {missing.map(({ leg, excluded }) => {

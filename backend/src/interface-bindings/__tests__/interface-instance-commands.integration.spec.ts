@@ -791,9 +791,12 @@ async function duplicatePath() {
         await refused(runner, tenantId, () => commands.apply(replay, actor, { ...opts, fingerprint }), code);
       }
     }
+    // Those that run the job of the first between the same addresses: a trigger left blank parts it from neither.
+    const alike = [first!.id];
     for (const change of [{ source_endpoint: '/other' }, { target_endpoint: '/other' }, { env_job_name: 'Day' }, { trigger_details: 'On request' }]) {
       const values = { ...load, ...change };
-      assert.ok(await create(values));
+      const made = (await create(values))!;
+      if ('trigger_details' in change) alike.push(made.id);
       await refused(runner, tenantId, () => create(values), code);
     }
     const qa = { ...command(load), environment: 'qa' };
@@ -810,7 +813,7 @@ async function duplicatePath() {
       const [blocker, ...others] = (await commands.preview(command, actor, opts)).blockers;
       assert.deepEqual([blocker.code, blocker.params.instance, others], [code, parallel!.id, []]);
       assert.notEqual(blocker.params.twin, parallel!.id);
-      if ('interface_binding_id' in command) assert.equal(blocker.params.twin, first!.id, 'the instance that has this job');
+      if ('interface_binding_id' in command) assert.ok(alike.includes(String(blocker.params.twin)), 'an instance that has this job');
       await refused(runner, tenantId, () => commands.apply(command, actor, opts), code);
     }
     await runner.query("UPDATE interface_legs SET job_name = 'Default' WHERE tenant_id = $1 AND id = $2", [tenantId, route.load.interface_leg_id]);
@@ -874,6 +877,28 @@ async function repeatedTransfer() {
   });
 }
 
+/** A destination added next to another takes all its sources in one command: every binding, or none. */
+async function severalAtOnce() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, manager, commands, actor } = await setup(runner, 'several');
+    const opts = { manager, treatments: true, occurrences: { sources: [] } };
+    const f = await seedFlow(runner, tenantId, 'direct');
+    const [first, second] = [await f.deploy(f.source), await f.deploy(f.source, 'prod', 'Second')];
+    const target = await f.deploy(f.target), added = await f.deploy(f.target, 'prod', 'Added'), other = await f.deploy(f.target, 'prod', 'Other');
+    const to = (end: string) => [first, second].map((source) => ({ ...bind(f.legs[0], source, end), status: 'active' }));
+    const path = (await commands.apply({ operation: 'create_instance', interface_id: f.intf, environment: 'prod', bindings: to(target) }, actor, opts))!;
+    const add = (bindings: object[]) => ({ operation: 'create_bindings', interface_instance_id: path.id, bindings });
+    const preview = await commands.preview(add(to(added)), actor, opts);
+    assert.deepEqual([preview.creates.map((row) => row.id), preview.blockers, preview.requires_confirmation], [['new:0', 'new:1'], [], false]);
+    const after = (await commands.apply(add(to(added)), actor, { ...opts, fingerprint: preview.fingerprint }))!;
+    assert.deepEqual([after.id, after.usages.length], [path.id, 4]);
+    // One of the two is there already: the other is not written either.
+    await refused(runner, tenantId, () => commands.apply(add([to(other)[0], to(target)[1]]), actor, opts), 'INTERFACE_INSTANCE_DUPLICATE_BINDING');
+    await refused(runner, tenantId, () => commands.apply(add([]), actor, opts), 'INTERFACE_COMMAND_INVALID');
+    await refused(runner, tenantId, () => commands.apply({ ...add(to(other)), interface_instance_id: randomUUID() }, actor, opts), 'INTERFACE_INSTANCE_NOT_FOUND');
+  });
+}
+
 /** The window of an instance changes its environment with its name and its companies, in one command. */
 async function reclassifiedWithName() {
   await inRolledBackTransaction(async (runner) => {
@@ -892,6 +917,7 @@ async function reclassifiedWithName() {
 
 void runSpecs('interface-instance-commands', [
   ['two transfers of one instance on the same deployments', repeatedTransfer],
+  ['a destination added with all its sources', severalAtOnce],
   ['a new environment with a new name', reclassifiedWithName],
   ['a technical path is unique on the complete final state', duplicatePath],
   ['T16: a flow needs a binding, history', creationNeedsABinding],

@@ -3361,7 +3361,6 @@
         "sharedConfiguration": "Gemeinsame Konfiguration von {{name}}",
         "outOfRoute_one": "{{count}} Übertragung außerhalb der Route",
         "outOfRoute_other": "{{count}} Übertragungen außerhalb der Route",
-        "addTransfer": "Übertragung hinzufügen",
         "editTitle": "Instanz {{name}} bearbeiten",
         "deleteTitle": "Instanz {{name}} löschen?",
         "namePlaceholder": "z. B. Standort Nord",

@@ -334,7 +334,7 @@ describe('InterfaceSeriesDialog', () => {
     const [pharma, radio] = await screen.findAllByTestId('series-preview-row');
     // The shared leg: what becomes common, the model's instances by name, the links that move.
     expect(screen.getByText('The Extract leg of this interface becomes a half-interface shared by the series.')).toBeInTheDocument();
-    expect(screen.getByText('2 transfers of this interface become shared configurations')).toBeInTheDocument();
+    expect(screen.getByText('2 configurations of this interface become shared')).toBeInTheDocument();
     expect(screen.getByText('2 instances of this interface are reached: Prod · Nord, QA')).toBeInTheDocument();
     expect(screen.getByText('2 links to network connections move to the shared configuration')).toBeInTheDocument();
     // A completed interface: its replaced values and its instances; a signal in words.
@@ -527,7 +527,7 @@ describe('InterfaceSeriesDialog', () => {
     fireEvent.click(button('Check'));
     const [pharma, radio] = await screen.findAllByTestId('series-preview-row');
     expect(screen.getByText('A value of this interface is no longer offered in the settings. Correct this interface first.')).toBeInTheDocument();
-    expect(within(pharma).getByText(/^A transfer of this interface uses no shared configuration/)).toBeInTheDocument();
+    expect(within(pharma).getByText(/^A configuration of this interface is not shared/)).toBeInTheDocument();
     expect(within(pharma).getByText('A deployment of this instance serves none of these companies (Fromage Nord).')).toBeInTheDocument();
     expect(within(pharma).getByText('INT-12 · DPI → Pharma no longer joins these two applications.')).toBeInTheDocument();
     expect(within(radio).getByText('This change cannot be made as composed.')).toBeInTheDocument();

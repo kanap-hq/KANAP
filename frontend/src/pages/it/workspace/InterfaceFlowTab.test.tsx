@@ -148,7 +148,7 @@ describe('InterfaceFlowTab steps', () => {
       [screen.getByText('Planon'), 'SAP → Planon']] as const) {
       fireEvent.click(open);
       const form = within(await screen.findByRole('dialog'));
-      expect(form.getByRole('combobox', { name: 'Transfer' })).toHaveTextContent(transfer);
+      expect(form.getByRole('combobox', { name: 'Flow' })).toHaveTextContent(transfer);
       fireEvent.click(form.getByRole('button', { name: 'Close' }));
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     }
@@ -159,14 +159,14 @@ describe('InterfaceFlowTab steps', () => {
     fireEvent.click(screen.getByText('SAP'));
     const form = within(await screen.findByRole('dialog'));
     expect(form.getByText('Orders')).toBeVisible();
-    fireEvent.mouseDown(form.getByRole('combobox', { name: 'Transfer' }));
+    fireEvent.mouseDown(form.getByRole('combobox', { name: 'Flow' }));
     fireEvent.click(await screen.findByRole('option', { name: 'SAP → Planon' }));
     expect(form.getByLabelText('Target application')).toHaveValue('planon');
     expect(form.getByText('Rooms')).toBeVisible();
     fireEvent.change(form.getByLabelText('Label'), { target: { value: 'Rooms' } });
     // Nothing goes while the text is typed, and nothing waits for it.
     expect(api.post).not.toHaveBeenCalled();
-    expect(form.getByRole('combobox', { name: 'Transfer', hidden: true })).not.toHaveAttribute('aria-disabled');
+    expect(form.getByRole('combobox', { name: 'Flow', hidden: true })).not.toHaveAttribute('aria-disabled');
     expect(form.queryByRole('button', { name: 'Save', hidden: true })).toBeNull();
     fireEvent.blur(form.getByLabelText('Label'));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/interfaces/changes/apply', { fingerprint: 'fp',
@@ -229,7 +229,7 @@ describe('InterfaceFlowTab steps', () => {
     fireEvent.click(screen.getByText('SAP'));
     const form = within(await screen.findByRole('dialog'));
     expect(form.queryByRole('button', { name: 'Save' })).toBeNull();
-    fireEvent.mouseDown(form.getByRole('combobox', { name: 'Transfer' }));
+    fireEvent.mouseDown(form.getByRole('combobox', { name: 'Flow' }));
     fireEvent.click(await screen.findByRole('option', { name: 'SAP → Entra' }));
     expect(form.getByLabelText('Target application')).toHaveValue('entra');
   });
