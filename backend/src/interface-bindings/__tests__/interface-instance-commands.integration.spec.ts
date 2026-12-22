@@ -786,7 +786,7 @@ async function duplicatePath() {
       { status: 'proposed', env_notes: 'Different note', monitoring_url: 'https://monitor.example' }]) {
       const replay = { ...command(values, true), lifecycle: 'active', name: 'Another name', company_ids: [] };
       const seen = await commands.preview(replay, actor, opts);
-      assert.deepEqual(seen.blockers.map((row) => row.code), [code]);
+      assert.deepEqual(seen.blockers.map((row) => [row.code, row.params]), [[code, { instance: 'new', twin: first!.id }]]);
       for (const fingerprint of [undefined, seen.fingerprint]) {
         await refused(runner, tenantId, () => commands.apply(replay, actor, { ...opts, fingerprint }), code);
       }
@@ -807,7 +807,10 @@ async function duplicatePath() {
       { operation: 'update_bindings', interface_instance_id: parallel!.id,
         bindings: [{ interface_binding_id: usage.id, env_job_name: null }] },
     ]) {
-      assert.deepEqual((await commands.preview(command, actor, opts)).blockers.map((b) => b.code), [code]);
+      const [blocker, ...others] = (await commands.preview(command, actor, opts)).blockers;
+      assert.deepEqual([blocker.code, blocker.params.instance, others], [code, parallel!.id, []]);
+      assert.notEqual(blocker.params.twin, parallel!.id);
+      if ('interface_binding_id' in command) assert.equal(blocker.params.twin, first!.id, 'the instance that has this job');
       await refused(runner, tenantId, () => commands.apply(command, actor, opts), code);
     }
     await runner.query("UPDATE interface_legs SET job_name = 'Default' WHERE tenant_id = $1 AND id = $2", [tenantId, route.load.interface_leg_id]);

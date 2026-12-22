@@ -60,7 +60,6 @@ describe('Delivery messages', () => {
     vi.mocked(api.post).mockResolvedValueOnce({ data: { fingerprint: 'review' } })
       .mockResolvedValueOnce({ data: { message_id: 'new' } });
     const onOpen = panel('qa');
-    expect(screen.getByRole('button', { name: 'Use flow messages' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Create a message' }));
     const dialog = within(await screen.findByRole('dialog'));
     const save = dialog.getByRole('button', { name: 'Create and link' });
@@ -74,6 +73,28 @@ describe('Delivery messages', () => {
     expect(api.post).toHaveBeenNthCalledWith(1, '/interfaces/changes/preview', { command });
     expect(api.post).toHaveBeenNthCalledWith(2, '/interfaces/changes/apply', { command, fingerprint: 'review' });
     expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('returns to the list of the flow from the words that say the instance has its own', async () => {
+    vi.mocked(api.post).mockResolvedValueOnce({ data: { fingerprint: 'review' } }).mockResolvedValueOnce({ data: { message_id: null } });
+    panel('qa');
+    expect(screen.getByText('List specific to this instance')).toBeVisible();
+    const back = screen.getByRole('button', { name: "Return to the flow's list" });
+    fireEvent.mouseOver(back);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Order');
+    fireEvent.click(back);
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Use flow messages' })).getByRole('button', { name: 'Save' }));
+    const command = { operation: 'edit_message', interface_id: 'int', change: { action: 'inherit',
+      route: { output_leg_id: output, interface_instance_id: 'qa' } } };
+    await waitFor(() => expect(api.post).toHaveBeenNthCalledWith(2, '/interfaces/changes/apply', { command, fingerprint: 'review' }));
+    cleanup();
+    panel('qa', false);
+    expect(screen.getByText('List specific to this instance')).toBeVisible();
+    expect(screen.queryByRole('button')).toBeNull();
+    cleanup();
+    panel('prod');
+    expect(screen.getByText('Same as Flow')).toBeVisible();
+    expect(screen.queryByRole('button', { name: "Return to the flow's list" })).toBeNull();
   });
 
   it('deletes a message without rules after saying its routes, and keeps one that holds rules', async () => {

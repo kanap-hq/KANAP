@@ -3383,11 +3383,13 @@
           "changed": "Geänderte Abweichungen",
           "removed": "Aufgehobene Abweichungen"
         },
+        "thisInstance": "Diese Instanz",
         "blockers": {
           "outputFormat": "Das Ausgabeformat weicht vom erwarteten Format dieses Abschnitts ab.",
           "runnerMoved": "Prüfen Sie vor dem Ersetzen dieser Bereitstellung, wo der Job ausgeführt wird.",
           "companiesOutOfScope": "Die Unternehmen einer Instanz müssen zu den Unternehmen der Schnittstelle gehören.",
-          "duplicatePath": "Eine Instanz verwendet diesen Pfad bereits für dieselben Unternehmen in dieser Umgebung. Geben Sie für eine parallele Übertragung einen anderen Job oder eine andere Adresse an.",
+          "duplicatePath": "Zwei Instanzen wären Duplikate: gleiche Bereitstellungen, gleiche Unternehmen. Geben Sie einer davon einen anderen Job oder löschen Sie eine.",
+          "duplicatePair": "{{first}} und {{second}} wären Duplikate: gleiche Bereitstellungen, gleiche Unternehmen. Geben Sie einer davon einen anderen Job oder löschen Sie eine.",
           "deploymentOutOfRuleUnnamed": "Eine Bereitstellung dieser Instanz bedient keines dieser Unternehmen ({{companies}}).",
           "duplicateCell": "Dieser Abschnitt hat in dieser Instanz bereits eine Bindung.",
           "contradictsStep": "Diese Bereitstellung weicht von der des benachbarten Abschnitts der Instanz ab.",
@@ -3671,6 +3673,8 @@
         "inheritNote": "Die Nachrichten aus dem Fluss ersetzen die Liste dieser Instanz.",
         "same": "Wie im Fluss",
         "localOnly": "Nur diese Instanz",
+        "ownList": "Eigene Liste dieser Instanz",
+        "backToFlow": "Zur Liste des Flusses zurückkehren",
         "emptyMessages": "Keine Nachricht mit dieser Route verknüpft",
         "noMessages": "Noch keine Nachrichten",
         "viewMapping": "Zuordnung anzeigen",

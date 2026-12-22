@@ -99,7 +99,7 @@ const BLOCKER_SENTENCES: Record<string, (deployment: string) => string> = {
   INTERFACE_PATH_LEG_OUT_OF_ROUTE: () => 'this leg does not fit the route of the interface.',
   INTERFACE_PATH_WRONG_APPLICATION: (deployment) => `${deployment} is not a deployment of the application of its end.`,
   INTERFACE_PATH_MIDDLEWARE_NOT_DECLARED: (deployment) => `${deployment} is not a deployment of a middleware of the interface.`,
-  INTERFACE_INSTANCE_DUPLICATE_PATH: () => 'an instance already uses this path for the same companies and environment.',
+  INTERFACE_INSTANCE_DUPLICATE_PATH: () => 'it would duplicate another instance of this environment: same deployments, same companies. It needs a different job.',
   INTERFACE_PATH_DUPLICATE_CELL: () => 'this leg already has a binding in this instance.',
   INTERFACE_PATH_CONTRADICTS_STEP: (deployment) => `${deployment} does not meet the transformation on the same deployment.`,
   INTERFACE_SHARING_CELL_MIDDLEWARE: (deployment) => `${deployment} is not a deployment of the middleware of the shared half-interface of this leg.`,

@@ -8,9 +8,11 @@ import { interfaceInstanceRestrictionSql } from './interface-instance-companies'
 
 export const duplicatePath = {
   code: 'INTERFACE_INSTANCE_DUPLICATE_PATH',
-  message: 'An instance already uses this path for the same companies in this environment. Specify a different job or endpoint for a parallel transfer.',
+  message: 'Two instances would be duplicates: same deployments, same companies. Give one of them a different job, or delete one.',
   params: {},
 };
+/** The same refusal with the two instances by id, for a screen that knows their names. */
+export const duplicateOf = ({ id, twin_id }: { id: string; twin_id: string }) => ({ ...duplicatePath, params: { instance: id, twin: twin_id } });
 
 type Parent = { id: string; interface_id: string; environment: string; company_ids: string[]; excluded_leg_ids: string[] };
 type Usage = Record<string, unknown> & {
@@ -132,7 +134,7 @@ export function duplicateAfter(before: State | null, after: State) {
         const old = previous.get(path.parent.id), other = previous.get(peer.parent.id);
         // Keep pre-existing identical pairs when a common change affects both.
         if (old && other && old.key === other.key && matches(old, other, false, true) && matches(other, old, false, true)) continue;
-        return path.parent;
+        return { ...path.parent, twin_id: peer.parent.id };
       }
     }
   }

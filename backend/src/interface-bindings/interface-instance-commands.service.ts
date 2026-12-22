@@ -5,7 +5,7 @@ import {
   incompatibleTreatment, ownerValues, planReuse, readTreatments, requireNetworkAccess,
   treatmentAccess, treatmentChanged, treatmentScope, withheldTreatment, type ReuseChoice, type ReuseEffect,
 } from './interface-treatment-reuse';
-import { duplicateAfter, duplicatePath, readDuplicateState } from './interface-duplicates';
+import { duplicateAfter, duplicateOf, readDuplicateState } from './interface-duplicates';
 import { planOccurrences, writeBindingSources, type OccurrenceOptions, type OccurrencePlan } from './interface-occurrence-plan';
 import type { DeliveryBranch } from './interface-delivery-paths';
 import { groupBy, type LocalLeg } from '../interfaces/interface-deliveries';
@@ -723,7 +723,7 @@ export class InterfaceInstanceCommandsService {
         choices: plan.occurrences ? [...snapshot.choices.filter((c) => byId.get(c.output_binding_id)?.interface_instance_id !== id),
           ...plan.occurrences.after.choices] : snapshot.choices,
       });
-      if (collision) blockers.push(duplicatePath);
+      if (collision) blockers.push(duplicateOf(collision));
     }
     const moved = plan.instance !== null && plan.environment !== plan.instance.environment;
     const messages = moved ? await readMessageLinks(mg, tenantId, [interfaceId]) : [];

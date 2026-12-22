@@ -2039,10 +2039,10 @@ const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLang
     de: 'Eine Bereitstellung gehört nicht mehr zur Anwendung ihres Endpunkts.', es: 'Un despliegue ya no pertenece a la aplicación de su extremo.',
   },
   duplicate_path: {
-    en: 'An instance already uses this path for the same companies in this environment.',
-    fr: 'Une instance utilise déjà ce trajet pour les mêmes sociétés dans cet environnement.',
-    de: 'Eine Instanz verwendet diesen Weg bereits für dieselben Unternehmen in dieser Umgebung.',
-    es: 'Una instancia ya utiliza esta ruta para las mismas empresas en este entorno.',
+    en: 'The instance would duplicate another one: same deployments, same companies. It needs a different job.',
+    fr: "L'instance ferait doublon avec une autre : mêmes déploiements, mêmes sociétés. Il lui faut un autre job.",
+    de: 'Die Instanz wäre ein Duplikat einer anderen: gleiche Bereitstellungen, gleiche Unternehmen. Sie braucht einen anderen Job.',
+    es: 'La instancia duplicaría otra: mismos despliegues, mismas empresas. Necesita otro trabajo.',
   },
   taken: {
     en: 'A leg already has a binding in this environment.', fr: 'Un tronçon a déjà une liaison dans cet environnement.',

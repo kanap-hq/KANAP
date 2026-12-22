@@ -231,7 +231,9 @@ async function firstSharedBinding() {
       { operation: 'attach_binding', interface_binding_id: parallel.bindings[0], shared_config_id: config },
       { operation: 'update_shared_config', shared_config_id: config, env_job_name: 'Parallel' },
     ]) {
-      assert.deepEqual((await s.preview(command)).blockers.map((b) => b.code), [code]);
+      const { blockers } = await s.preview(command);
+      assert.deepEqual(blockers.map((b) => b.code), [code]);
+      assert.deepEqual(new Set(Object.values(blockers[0].params)), new Set([north.id, parallel.id]), 'both instances are given');
       await refused(runner, s.tenantId, () => s.confirmed(command), code);
     }
     const cell = await s.binding(path!.usages[0].id);

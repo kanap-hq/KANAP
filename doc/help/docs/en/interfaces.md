@@ -247,9 +247,11 @@ A small terminal icon marks the application or the middleware where a job runs. 
 
 Transfers with different job names are drawn separately, each with its own source and destinations. The same applies to one job name that runs in different places. To separate one destination, open it, choose **This transfer only** in **Applies to** and enter another job name. This choice appears once the group has a job name. Transfers without a job name stay grouped with the others while only one job name is known.
 
+Two instances of one environment can use the same deployments for the same companies, as long as something sets them apart, usually the job name. If a change would make them duplicates, for example clearing a job name, Kadratis refuses it and names both instances. Give one of them a different job, or delete one.
+
 Open the middleware to see the inputs, jobs and output for this delivery. Select a row to edit it. If the middleware runs a separate job, choose **Add a technical job**. This adds a step to the flow. Configure it in each instance. Describe the calculation in **Data mapping**.
 
-The middleware and direct transfer use the messages defined in **Flow**. Adding or removing a message here gives this instance its own list for this destination. Removing the last one leaves the list empty. Select **Use flow messages** to follow changes in **Flow** again. The message icon in the middle box lists the messages of this instance. Editing the rules of a message affects every route that uses it.
+The middleware and direct transfer use the messages defined in **Flow**. Adding or removing a message here gives this instance its own list for this destination. Removing the last one leaves the list empty. Select **Return to the flow's list** to follow changes in **Flow** again. The message icon in the middle box lists the messages of this instance. Editing the rules of a message affects every route that uses it.
 
 **To complete** identifies a missing transfer. Open it to choose the deployments. If this instance does not use it, choose **Exclude from this instance**. An **Out of scope** transfer contributes no status or company coverage.
 

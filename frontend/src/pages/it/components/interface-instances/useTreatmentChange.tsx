@@ -19,7 +19,7 @@ type Effect = {
   fingerprint: string;
   requires_confirmation: boolean;
   scope?: ScopeChange[] | InterfaceSharingChangePreview['scope'];
-  blockers: Array<{ code: string }>;
+  blockers: Array<{ code: string; params?: Record<string, unknown> }>;
   treatments?: Treatment[];
   removed_treatments?: Treatment[];
   reuses?: Array<{ before?: Treatment; after: Treatment }>;
@@ -64,6 +64,16 @@ export function useTreatmentChange(
   const [error, setError] = React.useState('');
   const [saving, setSaving] = React.useState(false);
   const locked = React.useRef(false);
+  /** The two instances a change would leave alike: the one being edited or added, then the others by name. */
+  const duplicated = (change: Edit, params: Record<string, unknown> = {}) => {
+    const [first, second] = [params.instance, params.twin].map((id) => {
+      const row = data?.instances.find((one) => one.id === id);
+      const edited = row ? row.id === change.interface_instance_id || row.usages.some((u) => u.id === change.interface_binding_id)
+        : !!id && change.operation === 'create_instance';
+      return { edited, name: edited ? t(ui + 'thisInstance') : row && instanceLabel(t, row, data!.instances) };
+    }).sort((a, b) => Number(b.edited) - Number(a.edited));
+    return first.name && second.name ? { first: first.name, second: second.name } : null;
+  };
   const submit = async (
     change: Edit,
     sources: SourceChoice[] = [],
@@ -87,8 +97,9 @@ export function useTreatmentChange(
       const blocker = effect.blockers[0];
       if (blocker) {
         setPending(undefined);
+        const pair = blocker.code === 'INTERFACE_INSTANCE_DUPLICATE_PATH' && duplicated(change, blocker.params);
         refuse(
-          t(blockers[blocker.code] ? ui + 'blockers.' + blockers[blocker.code] : 'errors:' + blocker.code, {
+          pair ? t(ui + 'blockers.duplicatePair', pair) : t(blockers[blocker.code] ? ui + 'blockers.' + blockers[blocker.code] : 'errors:' + blocker.code, {
             defaultValue: t('components.interfaceChanges.failed'),
           }),
         );

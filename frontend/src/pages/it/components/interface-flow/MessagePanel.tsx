@@ -107,12 +107,17 @@ export default function MessagePanel({ interfaceId, outputId, instanceId, catalo
   const { t } = useTranslation('it');
   const [draft, edit] = React.useState<Edit>();
   const { selected, available, inherited } = messageSelection(catalog, outputId, instanceId);
+  const flow = messageSelection(catalog, outputId).selected.map(m => m.name);
   const close = () => edit(undefined);
   return <Stack spacing={0.75} sx={{ fontSize: 13 }}>
     <Stack direction="row" flexWrap="wrap" alignItems="baseline" gap={1}>
       <Box sx={{ fontWeight: 500 }}>{t(editor + 'messages')}</Box>
       {instanceId && <Box sx={{ color: 'kanap.text.secondary', fontSize: 12 }}>
-        {t(editor + (inherited ? 'same' : 'localOnly'))}
+        {t(editor + (inherited ? 'same' : 'ownList'))}
+        {canManage && !inherited && <TextTooltip asChild title={flow.join('\n') || t(editor + 'emptyMessages')}>
+          <Button variant="text" size="small" sx={{ ml: 0.5, minWidth: 0, py: 0, fontSize: 12 }}
+            onClick={() => edit({ action: 'inherit' })}>{t(editor + 'backToFlow')}</Button>
+        </TextTooltip>}
       </Box>}
     </Stack>
     {!selected.length && <Box sx={{ color: 'kanap.text.secondary' }}>{t(editor + 'emptyMessages')}</Box>}
@@ -133,7 +138,6 @@ export default function MessagePanel({ interfaceId, outputId, instanceId, catalo
     {canManage && <Stack direction="row" flexWrap="wrap" gap={0.75}>
       <Button variant="action" startIcon={<Add />} onClick={() => edit({ action: 'create' })}>{t(editor + 'newMessage')}</Button>
       {!!available.length && <Button variant="action" onClick={() => edit({ action: 'link' })}>{t(editor + 'linkMessage')}</Button>}
-      {instanceId && !inherited && <Button variant="action" onClick={() => edit({ action: 'inherit' })}>{t(editor + 'inherit')}</Button>}
     </Stack>}
     {draft && <MessageDialog {...draft} interfaceId={interfaceId} catalog={catalog}
       route={{ output_leg_id: outputId, interface_instance_id: instanceId ?? null }} after={after} onClose={close} onApplied={close} />}

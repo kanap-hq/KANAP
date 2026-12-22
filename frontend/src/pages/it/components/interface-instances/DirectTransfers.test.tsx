@@ -216,6 +216,30 @@ describe('Direct transfers in the instances', () => {
     expect(form.getByRole('button', { name: 'Close' })).toBeEnabled();
   });
 
+  it.each([[1, 2], [2, 1]])('names the two instances a cleared job would leave alike (%i, %i)', async (one, two) => {
+    const qa = [1, 2].map((n) => ({ ...usage(1, 0, 1, named(n === 1 ? 'job-qa' : 'job2')), id: id(20 + n), interface_instance_id: id(n) }));
+    await open({ ...reading(qa, [leg(1, 0, 1)]),
+      instances: qa.map((u, i) => ({ ...instance(i + 1, null, 'qa', [u] as never), auto_name: u.env_job_name })) });
+    fireEvent.click(screen.getAllByRole('button', { name: /^SAP/ })[1]);
+    const form = await dialog();
+    post.mockResolvedValue({ data: { ...effect, blockers: [{ code: 'INTERFACE_INSTANCE_DUPLICATE_PATH', params: { instance: id(one), twin: id(two) } }] } });
+    type(form, 'Job name', '');
+    expect(await form.findByText('This instance and QA · job-qa would be duplicates: same deployments, same companies. Give one of them a different job, or delete one.')).toBeVisible();
+    expect(post.mock.calls[0][1].command.change).toMatchObject({ interface_binding_id: id(22), env_job_name: null });
+    expect(writes()).toEqual([]);
+    // The name just cleared does not come back in grey, as a default would.
+    expect(form.getByRole('textbox', { name: 'Job name' })).toHaveValue('');
+    expect(form.getByRole('textbox', { name: 'Job name' })).not.toHaveAttribute('placeholder', 'job2');
+  });
+
+  it('keeps in grey the job a transfer takes from its flow', async () => {
+    await open(reading([usage(1, 0, 1, named('Night'))], [{ ...leg(1, 0, 1), job_name: 'Nightly' as never }]));
+    fireEvent.click(card('SAP'));
+    const form = await dialog();
+    fireEvent.change(form.getByRole('textbox', { name: 'Job name' }), { target: { value: '' } });
+    expect(form.getByRole('textbox', { name: 'Job name' })).toHaveAttribute('placeholder', 'Nightly');
+  });
+
   it('gives a first name to every transfer in one confirmed command, with no scope to choose', async () => {
     await open(reading(three()));
     fireEvent.click(card('Entra'));
@@ -224,7 +248,7 @@ describe('Direct transfers in the instances', () => {
     // A refusal stays in the window, beside the value.
     post.mockResolvedValueOnce({ data: { ...effect, blockers: [{ code: 'INTERFACE_INSTANCE_DUPLICATE_PATH' }] } });
     type(form, 'Job name · 3 transfers', 'Dusk');
-    expect(await form.findByText(/already uses this path/)).toBeVisible();
+    expect(await form.findByText(/^Two instances would be duplicates/)).toBeVisible();
     expect(form.getByRole('textbox', { name: 'Job name · 3 transfers' })).toHaveValue('Dusk');
     expect(form.queryByRole('combobox', { name: 'Applies to' })).toBeNull();
     post.mockClear();
@@ -387,6 +411,16 @@ describe('Direct transfers of a new instance', () => {
     const { change } = await created(form);
     expect(change.bindings).toEqual([expect.objectContaining({ job_runner_asset_id: id(502) })]);
     expect(change.bindings[0]).not.toHaveProperty('job_runner_instance_id');
+  });
+
+  it('names the instance a new one would duplicate', async () => {
+    await open(reading([usage(1, 0, 1, named('Night'))], [leg(1, 0, 1)]));
+    fireEvent.click(screen.getByRole('button', { name: 'Add an instance' }));
+    const form = await dialog();
+    post.mockResolvedValue({ data: { ...effect, blockers: [{ code: 'INTERFACE_INSTANCE_DUPLICATE_PATH', params: { instance: 'new', twin: id(1) } }] } });
+    fireEvent.click(form.getByRole('button', { name: 'Add', hidden: true }));
+    expect(await screen.findByText(/^This instance and Prod would be duplicates/)).toBeVisible();
+    expect(writes()).toEqual([]);
   });
 
   it('excludes the transfers of one card, and leaves one to complete without blocking the others', async () => {

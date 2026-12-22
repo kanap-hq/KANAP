@@ -118,7 +118,7 @@ describe('InterfaceInstancesTab', () => {
 
   it.each([
     ['a duplicate path', 'INTERFACE_INSTANCE_DUPLICATE_PATH',
-      'An instance already uses this path for the same companies in this environment. Specify a different job or endpoint for a parallel transfer.'],
+      'Two instances would be duplicates: same deployments, same companies. Give one of them a different job, or delete one.'],
     ['a refusal of the screen', 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE', 'The companies of an instance must be among the companies of the interface.'],
     ['a refusal it has no words for', 'INTERFACE_SOMETHING_NEW', 'The change could not be made.'],
   ])('shows %s', async (_, code, text) => {

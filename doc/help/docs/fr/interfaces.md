@@ -249,9 +249,11 @@ Une petite icône de terminal signale l’application ou le middleware où un jo
 
 Les transferts dont les noms de job diffèrent sont dessinés séparément, chacun avec sa source et ses destinations. Il en va de même pour un même nom de job exécuté à des endroits différents. Pour séparer une destination, ouvrez-la, choisissez **Ce transfert uniquement** dans **S’applique à** et saisissez un autre nom de job. Ce choix apparaît dès que le groupe a un nom de job. Les transferts sans nom de job restent regroupés avec les autres tant qu’un seul nom de job est connu.
 
+Deux instances d’un même environnement peuvent utiliser les mêmes déploiements pour les mêmes sociétés, à condition que quelque chose les distingue, le plus souvent le nom du job. Si une modification en faisait des doublons, par exemple en vidant un nom de job, Kadratis la refuse et nomme les deux instances. Donnez un autre job à l’une des deux, ou supprimez-en une.
+
 Ouvrez le middleware pour voir les entrées, les jobs et la sortie de ce trajet. Cliquez sur une ligne pour la modifier. Si le middleware exécute un job distinct, choisissez **Ajouter un job technique**. Cette étape s’ajoute au flux. Configurez-la dans chaque instance. Décrivez le calcul dans **Mappage des données**.
 
-Par défaut, le middleware et le transfert direct reprennent les messages définis dans **Flux**. Dès que vous ajoutez ou retirez un message ici, cette instance a sa propre liste pour cette destination. Si vous retirez le dernier message, la liste reste vide. Choisissez **Reprendre les messages du flux** pour suivre à nouveau les changements du flux. L’icône de message de la boîte centrale liste les messages de cette instance. Toute modification des règles d’un message s’applique à tous les trajets qui l’utilisent.
+Par défaut, le middleware et le transfert direct reprennent les messages définis dans **Flux**. Dès que vous ajoutez ou retirez un message ici, cette instance a sa propre liste pour cette destination. Si vous retirez le dernier message, la liste reste vide. Choisissez **Revenir à celle du flux** pour suivre à nouveau les changements du flux. L’icône de message de la boîte centrale liste les messages de cette instance. Toute modification des règles d’un message s’applique à tous les trajets qui l’utilisent.
 
 **À compléter** signale un transfert manquant. Ouvrez-le pour choisir ses déploiements. Si cette instance ne l’utilise pas, choisissez **Exclure de cette instance**. Un transfert **Hors périmètre** ne compte ni dans le statut ni dans les sociétés desservies.
 

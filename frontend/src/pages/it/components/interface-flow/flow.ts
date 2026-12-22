@@ -60,7 +60,6 @@ export function messageSelection(catalog: Messages, outputId: string, instanceId
   return { selected: catalog.items.filter(m => ids.has(m.id)), available: catalog.items.filter(m => !ids.has(m.id)), inherited };
 }
 
-/** Several outputs share a box: one name stands for them only when they all carry that single message. */
 /** The messages these outputs send, in the order of the catalog. */
 export function messagesOf(catalog: Messages | undefined, outputs: string[], instance?: string) {
   if (!catalog) return [];

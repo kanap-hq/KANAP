@@ -3383,11 +3383,13 @@
           "changed": "Écarts modifiés",
           "removed": "Écarts levés"
         },
+        "thisInstance": "Cette instance",
         "blockers": {
           "outputFormat": "Le format produit diffère du format attendu par ce tronçon.",
           "runnerMoved": "Vérifiez où le job s’exécute avant de remplacer ce déploiement.",
           "companiesOutOfScope": "Les sociétés d'une instance doivent faire partie des sociétés de l'interface.",
-          "duplicatePath": "Une instance utilise déjà ce chemin pour les mêmes sociétés dans cet environnement. Pour un transfert parallèle, indiquez un autre job ou une autre adresse.",
+          "duplicatePath": "Deux instances feraient doublon : mêmes déploiements, mêmes sociétés. Donnez un autre job à l'une d'elles, ou supprimez-en une.",
+          "duplicatePair": "{{first}} et {{second}} feraient doublon : mêmes déploiements, mêmes sociétés. Donnez un autre job à l'une des deux, ou supprimez-en une.",
           "deploymentOutOfRuleUnnamed": "Un déploiement de cette instance ne sert aucune de ces sociétés ({{companies}}).",
           "duplicateCell": "Ce tronçon a déjà une liaison dans cette instance.",
           "contradictsStep": "Ce déploiement diffère de celui du tronçon voisin de l'instance.",
@@ -3671,6 +3673,8 @@
         "inheritNote": "Les messages sélectionnés dans Flux remplacent la liste de cette instance.",
         "same": "Identiques au flux",
         "localOnly": "Cette instance uniquement",
+        "ownList": "Liste propre à cette instance",
+        "backToFlow": "Revenir à celle du flux",
         "emptyMessages": "Aucun message lié à ce trajet",
         "noMessages": "Aucun message pour le moment",
         "viewMapping": "Voir le mappage",

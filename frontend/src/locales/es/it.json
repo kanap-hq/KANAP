@@ -3383,11 +3383,13 @@
           "changed": "Diferencias modificadas",
           "removed": "Diferencias resueltas"
         },
+        "thisInstance": "Esta instancia",
         "blockers": {
           "outputFormat": "El formato de salida difiere del formato previsto para este tramo.",
           "runnerMoved": "Compruebe dónde se ejecuta el trabajo antes de sustituir este despliegue.",
           "companiesOutOfScope": "Las empresas de una instancia deben estar entre las empresas de la interfaz.",
-          "duplicatePath": "Una instancia ya usa esta ruta para las mismas empresas en este entorno. Para una transferencia en paralelo, indique otro trabajo u otra dirección.",
+          "duplicatePath": "Dos instancias quedarían duplicadas: mismos despliegues, mismas empresas. Asigne otro trabajo a una de ellas o elimine una.",
+          "duplicatePair": "{{first}} y {{second}} quedarían duplicadas: mismos despliegues, mismas empresas. Asigne otro trabajo a una de las dos o elimine una.",
           "deploymentOutOfRuleUnnamed": "Un despliegue de esta instancia no da servicio a ninguna de estas empresas ({{companies}}).",
           "duplicateCell": "Este tramo ya tiene un enlace en esta instancia.",
           "contradictsStep": "Este despliegue difiere del que usa el tramo contiguo de la instancia.",
@@ -3671,6 +3673,8 @@
         "inheritNote": "Los mensajes del flujo sustituyen a la lista de esta instancia.",
         "same": "Iguales al flujo",
         "localOnly": "Solo esta instancia",
+        "ownList": "Lista propia de esta instancia",
+        "backToFlow": "Volver a la del flujo",
         "emptyMessages": "No hay mensajes vinculados a esta ruta",
         "noMessages": "Todavía no hay mensajes",
         "viewMapping": "Ver mapeo",

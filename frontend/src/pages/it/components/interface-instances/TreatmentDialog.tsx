@@ -108,6 +108,8 @@ export default function TreatmentDialog({
   const nameOf = (u: InstanceUsage) =>
     (!('env_job_name' in valuesOf(u).patch) ? u.effective_job_name
       : read(u, 'env_job_name') || (read(u, 'produced_format') ? '' : legOf(u).job_name))?.trim() ?? '';
+  /** The name a job runs under once its field is left as it is: a name just cleared is gone, only its flow's remains. */
+  const jobName = (u: InstanceUsage | null) => (u ? nameOf(u) : read(u, 'env_job_name') || leg.job_name || '');
   const runnerOf = (rows: Array<InstanceUsage | null>): Patch =>
     Object.fromEntries(RUNNER.map((key) => [key, common(rows, key) || null]));
   /** The values once taken apart: a blank the drawing filled with the job of the others is written down. */
@@ -339,7 +341,7 @@ export default function TreatmentDialog({
           <JobFields
             label={job.length > 1 ? t(form + 'jobShared', { count: job.length }) : undefined}
             name={jobValue('env_job_name')}
-            placeholder={job.map((u) => u?.effective_job_name).find(Boolean) || leg.job_name || ''}
+            placeholder={job.map(jobName).find(Boolean) ?? ''}
             value={runner}
             own={own}
             environment={instance.environment}
@@ -399,7 +401,7 @@ export default function TreatmentDialog({
                       .map(o => ({ id: o.code, name: catalogOptionLabel(o, t) }))}
                     onChange={v => edit([usage], () => ({ patch: {
                       ...patch, produced_format: v,
-                      env_job_name: value('env_job_name') || usage?.effective_job_name || leg.job_name || null,
+                      env_job_name: jobName(usage) || null,
                     } }))} />
                 </>}
               </Box>

@@ -7,7 +7,7 @@ import { instanceRoutes } from './interface-instance-scope';
 import { describeDeliveries, scopedProofs } from '../interfaces/interface-deliveries';
 import type { OccurrencePaths } from './interface-delivery-paths';
 import { runnerBlocker, runnerWouldLoseEndpoint, treatmentFields, treatmentOutput } from '../interfaces/interface-treatment';
-import { duplicateAfter, duplicatePath, readDuplicateState } from './interface-duplicates';
+import { duplicateAfter, duplicateOf, readDuplicateState } from './interface-duplicates';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
@@ -315,9 +315,8 @@ export class InterfaceSharingCommandsService {
       for (const row of plan.links.removed) links.delete(row.id);
       for (const { after } of plan.links.moved) links.set(after.id, after);
       for (const row of plan.links.created) links.set(row.id, row);
-      if (duplicateAfter(snapshot, { ...snapshot, legs: [...legs.values()], usages: [...usages.values()], links: [...links.values()] })) {
-        plan.blockers.push(duplicatePath);
-      }
+      const collision = duplicateAfter(snapshot, { ...snapshot, legs: [...legs.values()], usages: [...usages.values()], links: [...links.values()] });
+      if (collision) plan.blockers.push(duplicateOf(collision));
     }
     const touchedIds = new Set([...plan.bindings.flatMap(({ before }) => (before ? [before.id] : [])), ...plan.links.removed.map((link) => link.id)]);
     const access = plan.losses.length ? await readCrossReadAccess(mg, actor) : null;

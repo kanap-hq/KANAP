@@ -3383,11 +3383,13 @@
           "changed": "Changed gaps",
           "removed": "Gaps lifted"
         },
+        "thisInstance": "This instance",
         "blockers": {
           "outputFormat": "The output format differs from the format this leg expects.",
           "runnerMoved": "Check where the job runs before replacing this deployment.",
           "companiesOutOfScope": "The companies of an instance must be among the companies of the interface.",
-          "duplicatePath": "An instance already uses this path for the same companies in this environment. Specify a different job or endpoint for a parallel transfer.",
+          "duplicatePath": "Two instances would be duplicates: same deployments, same companies. Give one of them a different job, or delete one.",
+          "duplicatePair": "{{first}} and {{second}} would be duplicates: same deployments, same companies. Give one of them a different job, or delete one.",
           "deploymentOutOfRuleUnnamed": "A deployment of this instance serves none of these companies ({{companies}}).",
           "duplicateCell": "This leg already has a binding in this instance.",
           "contradictsStep": "This deployment differs from the one the adjacent leg of the instance uses.",
@@ -3671,6 +3673,8 @@
         "inheritNote": "The messages selected in Flow replace the list for this instance.",
         "same": "Same as Flow",
         "localOnly": "Only this instance",
+        "ownList": "List specific to this instance",
+        "backToFlow": "Return to the flow's list",
         "emptyMessages": "No messages linked to this route",
         "noMessages": "No messages yet",
         "viewMapping": "View mapping",

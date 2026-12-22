@@ -247,9 +247,11 @@ Un pequeño icono de terminal señala la aplicación o el middleware donde se ej
 
 Las transferencias con nombres de trabajo diferentes se dibujan por separado, cada una con su origen y sus destinos. Lo mismo ocurre con un mismo nombre de trabajo que se ejecuta en lugares distintos. Para separar un destino, ábralo, elija **Solo esta transferencia** en **Se aplica a** e introduzca otro nombre de trabajo. Esta opción aparece cuando el grupo ya tiene un nombre de trabajo. Las transferencias sin nombre de trabajo siguen agrupadas con las demás mientras solo se conozca un nombre de trabajo.
 
+Dos instancias de un mismo entorno pueden usar los mismos despliegues para las mismas empresas, siempre que algo las distinga, casi siempre el nombre del trabajo. Si un cambio las dejara duplicadas, por ejemplo al vaciar un nombre de trabajo, Kadratis lo rechaza e indica las dos instancias. Asigne otro trabajo a una de las dos o elimine una.
+
 Abra el middleware para ver las entradas, los trabajos y la salida de esta ruta. Pulse una fila para editarla. Si el middleware ejecuta un trabajo independiente, elija **Añadir un trabajo técnico**. Esta acción añade un paso al flujo. Configúrelo en cada instancia. Describa el cálculo en **Mapeo de datos**.
 
-El middleware y la transferencia directa usan los mensajes de **Flujo**. En cuanto añada o quite un mensaje aquí, esta instancia tendrá su propia lista para ese destino. Si quita el último mensaje, la lista permanecerá vacía. Elija **Usar los mensajes del flujo** para volver a seguir los cambios del flujo. El icono de mensaje del cuadro central muestra la lista de mensajes de esta instancia. Los cambios en las reglas afectan a todas las rutas que usan el mensaje.
+El middleware y la transferencia directa usan los mensajes de **Flujo**. En cuanto añada o quite un mensaje aquí, esta instancia tendrá su propia lista para ese destino. Si quita el último mensaje, la lista permanecerá vacía. Elija **Volver a la del flujo** para volver a seguir los cambios del flujo. El icono de mensaje del cuadro central muestra la lista de mensajes de esta instancia. Los cambios en las reglas afectan a todas las rutas que usan el mensaje.
 
 **Pendiente** indica que falta una transferencia. Ábrala para elegir los despliegues. Si la instancia no necesita esa transferencia, elija **Excluir de esta instancia**. Las transferencias **Fuera del alcance** no intervienen en el cálculo del estado ni de las empresas atendidas.
 
