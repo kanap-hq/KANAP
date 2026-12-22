@@ -666,7 +666,7 @@ export class InterfaceInstanceCommandsService {
       }
       // Replacing an existing owner keeps the occurrence and all its delivery choices.
       if (replacing && occurrences.sources.length) throw invalid('sources');
-      if (occurrences.sources.length && ['delete_instance', 'delete_binding', 'reclassify_instance'].includes(command.operation)) {
+      if (occurrences.sources.length && ['delete_instance', 'reclassify_instance'].includes(command.operation)) {
         throw invalid('sources');
       }
       plan.occurrences = await planOccurrences(mg, tenantId, plan.instance?.id, before, after, occurrences);

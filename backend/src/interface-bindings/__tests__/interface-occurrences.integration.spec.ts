@@ -421,6 +421,13 @@ async function relayJobs(runner: QueryRunner) {
   assert.deepEqual(await jobs(), { [outputs[0]]: [first], [outputs[1]]: [first, third] }, 'it does not take the job of the other one');
   assert.equal((await runner.query('SELECT count(*)::int AS n FROM interface_binding_sources WHERE tenant_id = $1 AND upstream_leg_id = $2',
     [tenantId, next]))[0].n, 2);
+  // Back with the other one: its own job goes, and it takes theirs.
+  const fourth = await add(next, 'Fourth', [pair('new:0', outputs[0])]);
+  const back = (job: string) => service.apply({ operation: 'delete_binding', interface_binding_id: third }, actor,
+    { manager, occurrences: { sources: [pair(job, outputs[1])] } });
+  await assert.rejects(back(third), BadRequestException, 'not the one that goes');
+  await back(fourth);
+  assert.deepEqual(await jobs(), { [outputs[0]]: [first, fourth], [outputs[1]]: [first, fourth] });
 }
 
 /** A job named for some destinations is not that of the others, and that alone tells two instances or two links apart. */
