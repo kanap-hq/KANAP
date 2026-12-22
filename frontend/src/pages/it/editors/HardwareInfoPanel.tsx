@@ -258,7 +258,7 @@ export default function HardwareInfoPanel({
 
       <PropertyRow label={t('workspace.asset.hardware.purchaseDate')} valueSx={{ maxWidth: 180 }}>
         <DateEUField
-          label=""
+          label={t('workspace.asset.hardware.purchaseDate')}
           hideLabel
           valueYmd={purchaseDate}
           onChangeYmd={setPurchaseDate}

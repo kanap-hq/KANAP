@@ -209,7 +209,7 @@ export default function TaskLogTimeDialog({
 
         <PropertyRow label={t('portfolio:dialogs.logTime.fields.date')} required>
           <DateEUField
-            label=""
+            label={t('portfolio:dialogs.logTime.fields.date')}
             hideLabel
             valueYmd={loggedAt}
             onChangeYmd={setLoggedAt}

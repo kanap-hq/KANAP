@@ -97,6 +97,7 @@ export default function IncidentMetadataBar({
       >
         <Box sx={{ fontSize: 13 }}>
           <IncidentDateTimeField
+            label={t('workspace.incident.metadata.detected')}
             value={incident.detected_at}
             autoFocus
             onChange={(next) => {

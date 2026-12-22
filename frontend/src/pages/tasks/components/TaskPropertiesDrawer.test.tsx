@@ -74,14 +74,14 @@ const task = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-function renderDrawer(props: { readOnly: boolean; task?: ReturnType<typeof task>; onPatch?: (patch: Record<string, unknown>) => void }) {
+function renderDrawer(props: { readOnly: boolean; task?: ReturnType<typeof task>; onPatch?: (patch: Record<string, unknown>) => void; onRelationChange?: () => void }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <ThemeModeProvider>
         <ThemeProvider theme={createAppTheme('light')}>
           <MemoryRouter>
-            <TaskPropertiesDrawer task={props.task ?? task()} open onToggle={() => {}} onPatch={props.onPatch ?? (() => {})} readOnly={props.readOnly} isCreate />
+            <TaskPropertiesDrawer task={props.task ?? task()} open onToggle={() => {}} onPatch={props.onPatch ?? (() => {})} readOnly={props.readOnly} onRelationChange={props.onRelationChange} isCreate />
           </MemoryRouter>
         </ThemeProvider>
       </ThemeModeProvider>
@@ -325,5 +325,17 @@ describe('TaskPropertiesDrawer phase while its list loads', () => {
     const listbox = await screen.findByRole('listbox');
     await waitFor(() => expect(within(listbox).getAllByRole('option').map((option) => option.textContent)).toEqual(['Project-level', 'Verify']));
     expect(within(listbox).queryByText('Build')).toBeNull();
+  });
+});
+
+describe('TaskPropertiesDrawer field names', () => {
+  it('names each field after its property row', () => {
+    renderDrawer({ readOnly: false, onRelationChange: () => {}, task: task({ assets: [], asset_ids: [] }) });
+    for (const name of ['Company', 'Viewers', 'Assets', 'Related to']) {
+      expect(screen.getByRole('combobox', { name })).toBeInTheDocument();
+    }
+    for (const name of ['Start date', 'Due date']) {
+      expect(screen.getByRole('textbox', { name })).toBeInTheDocument();
+    }
   });
 });

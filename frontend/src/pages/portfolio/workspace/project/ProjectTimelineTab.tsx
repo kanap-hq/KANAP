@@ -1567,7 +1567,8 @@ export default function ProjectTimelineTab({
                     <TableCell>
                       <DateEUField
                         valueYmd={milestone.target_date || ''}
-                        label=""
+                        label={t('workspace.project.timeline.fields.targetDate')}
+                        hideLabel
                         textFieldSx={[tableCellTextFieldSx, {
                           '& .MuiInputBase-input': { minWidth: 0 },
                           '& .MuiInputAdornment-root': { ml: 0 },
