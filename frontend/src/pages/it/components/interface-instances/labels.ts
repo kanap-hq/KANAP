@@ -10,6 +10,15 @@ export function stepLabel(leg: { leg_type: string; flow_label?: string | null; j
   return leg.flow_label || (leg.leg_type === 'transform' ? leg.job_name : null);
 }
 
+/** Tells a leg from the others of its interface: a direct transfer by its two ends, any other leg by its application. */
+export function legText(t: TFunction, leg: Parameters<typeof stepLabel>[0] & { source_name?: string; target_name?: string }) {
+  const label = stepLabel(leg);
+  if (leg.leg_type === 'direct') return [[leg.source_name, leg.target_name].filter(Boolean).join(' → ') || legTypeLabel(t, 'direct'), label].filter(Boolean).join(' · ');
+  const app = leg.leg_type === 'extract' ? leg.source_name : leg.target_name;
+  const name = label || legTypeLabel(t, leg.leg_type);
+  return [app !== name && app, name].filter(Boolean).join(' · ');
+}
+
 type Company = { id: string; name: string };
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
 

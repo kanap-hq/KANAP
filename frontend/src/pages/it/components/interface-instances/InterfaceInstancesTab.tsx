@@ -20,7 +20,7 @@ import { cardLabels, directJobs, usageTransfer } from '../interface-flow/directG
 import RelayDialog from './RelayDialog';
 import type { SettingsProps } from './TechnicalSettings';
 import { StatusText } from './InstanceSummary';
-import { deploymentText, instanceLabel, instanceTitle, restrictionText, stepLabel, usageText } from './labels';
+import { deploymentText, instanceLabel, instanceTitle, legText, restrictionText, usageText } from './labels';
 import { binding, diagramGroups, form, ownerOf, ui } from './model';
 import { useInstanceGestures } from './useInstanceGestures';
 import type { DiagramData, InstanceUsage, InterfaceInstanceRow } from './types';
@@ -239,11 +239,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
           <Stack direction="row" flexWrap="wrap" gap={1} sx={{ px: 2, pb: 2, pt: inputs.length || outputs.length ? 0 : 2 }}>
             {missing.map(({ leg, excluded }) => {
               const state = excluded ? 'outOfScope' : leg.target.length && leg.source.length ? 'later' : 'noDeployment';
-              const app = leg.leg_type === 'extract' ? leg.source_name : leg.target_name;
-              const name = stepLabel(leg) || legTypeLabel(t, leg.leg_type);
-              const label = [!leg.flow_label && app !== name && app, name, t(form + state)]
-                .filter(Boolean)
-                .join(' · ');
+              const label = [legText(t, leg), t(form + state)].join(' · ');
               return !canManage ? (
                 <Box key={leg.id} sx={{ color: 'kanap.text.secondary' }}>
                   {label}

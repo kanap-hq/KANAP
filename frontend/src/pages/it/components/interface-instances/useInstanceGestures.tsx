@@ -7,7 +7,6 @@ import { useTranslation } from 'react-i18next';
 import type { InterfaceInstanceCommand } from '../../../../api/endpoints/interfaceChanges';
 import { useNotify } from '../../../../components/notify/NotifyProvider';
 import { APPLICATION_ENVIRONMENTS } from '../../../../utils/applicationEnvironments';
-import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import { drawerMenuItemSx } from '../../../../theme/formSx';
 import AddInstanceDialog from './AddInstanceDialog';
 import TreatmentDialog from './TreatmentDialog';
@@ -17,7 +16,7 @@ import InstanceEditDialog from './InstanceEditDialog';
 import PickDialog from './PickDialog';
 import { INTERFACE_LINKS_KEY } from './UsageLinks';
 import type { InterfaceLegRow } from './types';
-import { instanceLabel, stepLabel } from './labels';
+import { instanceLabel, legText } from './labels';
 import type { InstanceUsage, InterfaceInstanceRow } from './types';
 
 /** The path refusals a binding written here may meet, in the screen's words. */
@@ -122,7 +121,7 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
       </Menu>
       {picking?.what === 'leg' && (
         <PickDialog title={t(`${base}.addBindingAction`)} subtitle={instanceLabel(t, picking.instance, instances)}
-          items={addableLegs(picking.instance).map((leg) => ({ key: leg.id, label: [legTypeLabel(t, leg.leg_type), stepLabel(leg)].filter(Boolean).join(' · ') }))}
+          items={addableLegs(picking.instance).map((leg) => ({ key: leg.id, label: legText(t, leg as Stage) }))}
           onPick={(id) => { const leg = legs.get(id); setPicking(null); if (leg) openCell(picking.instance, leg, null); }}
           onClose={() => setPicking(null)} />
       )}

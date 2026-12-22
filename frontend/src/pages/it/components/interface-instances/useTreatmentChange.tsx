@@ -6,7 +6,7 @@ import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
 import type { EnvironmentGap, InterfaceSharingChangePreview } from '../../../../api/endpoints/interfaceChanges';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { applyChange, previewChange } from '../interface-flow/flow';
-import { deploymentText, gapKeys, instanceLabel } from './labels';
+import { deploymentText, gapKeys, instanceLabel, legText } from './labels';
 import { binding, form, ownerKey, ui } from './model';
 import { TreatmentDetails } from './TreatmentFields';
 import type { DiagramData, Edit, ScopeChange, SourceChoice, Treatment } from './types';
@@ -180,10 +180,9 @@ export function useTreatmentChange(
         )}
         {decisions.map(({ leg_id, excluded }) => {
           const leg = data.legs.find((l) => l.id === leg_id);
-          const app = leg?.leg_type === 'extract' ? leg.source_name : leg?.target_name;
           return (
             <Box key={leg_id}>
-              {[leg?.flow_label, app, t(form + (excluded ? 'outOfScope' : 'later'))].filter(Boolean).join(' · ')}
+              {[leg && legText(t, leg), t(form + (excluded ? 'outOfScope' : 'later'))].filter(Boolean).join(' · ')}
             </Box>
           );
         })}
