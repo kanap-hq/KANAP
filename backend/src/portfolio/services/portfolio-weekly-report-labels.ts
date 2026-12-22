@@ -2,8 +2,10 @@
  * The words of the weekly report exports (CSV and XLSX) in the four screen languages, as the
  * incident report keeps its own table (`incident-report.service.ts`). The values are the ones
  * the screen shows (`frontend/src/locales/<lang>/portfolio.json`: `reports.weekly.*`,
- * `statuses.*`, `origin.*`, `activity.history.*`, `workspace.task.history.fields.*`), so the
- * file reads like the page. A value missing here falls back to the humanised key.
+ * `statuses.*`, `origin.*`, `priority.*`, `workspace.project.schedulingModes.*`,
+ * `activity.history.*`, `workspace.task.history.fields.*`; `admin.json`:
+ * `auditLogs.values.allocationMode.*`), so the file reads like the page. A value missing here
+ * falls back to the humanised key.
  */
 import type { CsvLanguage } from '../../common/csv-sheet';
 
@@ -25,6 +27,9 @@ export interface WeeklyExportLabels {
   unassigned: string;
   statuses: { request: Record<string, string>; project: Record<string, string>; task: Record<string, string> };
   origins: Record<string, string>;
+  schedulingModes: Record<string, string>;
+  effortAllocationModes: Record<string, string>;
+  taskPriorities: Record<string, string>;
   /** Changed columns of requests and projects, then of tasks, by column name. */
   portfolioFields: Record<string, string>;
   taskFields: Record<string, string>;
@@ -125,6 +130,21 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
       "fast_track": "Fast-track",
       "legacy": "Legacy"
     },
+    "schedulingModes": {
+      "collaborative": "Together",
+      "independent": "Each on their own"
+    },
+    "effortAllocationModes": {
+      "auto": "Automatic",
+      "manual": "Manual"
+    },
+    "taskPriorities": {
+      "blocker": "Blocker",
+      "high": "High",
+      "normal": "Medium",
+      "low": "Low",
+      "optional": "Optional"
+    },
     "portfolioFields": {
       "name": "Name",
       "purpose": "Purpose",
@@ -164,7 +184,9 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
       "deadline": "Deadline",
       "not_before": "Not before",
       "it_effort_allocation_mode": "IT effort allocation mode",
-      "business_effort_allocation_mode": "Business effort allocation mode"
+      "business_effort_allocation_mode": "Business effort allocation mode",
+      "origin": "Origin",
+      "converted_to_project_id": "Converted to project"
     },
     "taskFields": {
       "title": "Title",
@@ -184,7 +206,8 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
       "owner_ids": "Owners",
       "viewer_ids": "Viewers",
       "related_object_id": "Related to",
-      "related_object_type": "Related to"
+      "related_object_type": "Related to",
+      "converted_to_request_id": "Converted to request"
     },
     "values": {
       "empty": "empty",
@@ -291,6 +314,21 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
       "fast_track": "Fast-track",
       "legacy": "Historique"
     },
+    "schedulingModes": {
+      "collaborative": "Ensemble",
+      "independent": "Chacun pour soi"
+    },
+    "effortAllocationModes": {
+      "auto": "Automatique",
+      "manual": "Manuel"
+    },
+    "taskPriorities": {
+      "blocker": "Bloquant",
+      "high": "Haute",
+      "normal": "Moyenne",
+      "low": "Basse",
+      "optional": "Optionnelle"
+    },
     "portfolioFields": {
       "name": "Nom",
       "purpose": "Objectif",
@@ -330,7 +368,9 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
       "deadline": "Échéance",
       "not_before": "Pas avant",
       "it_effort_allocation_mode": "Mode de ventilation de la charge IT",
-      "business_effort_allocation_mode": "Mode de ventilation de la charge métier"
+      "business_effort_allocation_mode": "Mode de ventilation de la charge métier",
+      "origin": "Origine",
+      "converted_to_project_id": "Converti en projet"
     },
     "taskFields": {
       "title": "Titre",
@@ -350,7 +390,8 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
       "owner_ids": "Responsables",
       "viewer_ids": "Observateurs",
       "related_object_id": "Lié à",
-      "related_object_type": "Lié à"
+      "related_object_type": "Lié à",
+      "converted_to_request_id": "Converti en demande"
     },
     "values": {
       "empty": "vide",
@@ -457,6 +498,21 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
       "fast_track": "Fast-track",
       "legacy": "Altbestand"
     },
+    "schedulingModes": {
+      "collaborative": "Gemeinsam",
+      "independent": "Jeder für sich"
+    },
+    "effortAllocationModes": {
+      "auto": "Automatisch",
+      "manual": "Manuell"
+    },
+    "taskPriorities": {
+      "blocker": "Blocker",
+      "high": "Hoch",
+      "normal": "Mittel",
+      "low": "Niedrig",
+      "optional": "Optional"
+    },
     "portfolioFields": {
       "name": "Name",
       "purpose": "Zweck",
@@ -496,7 +552,9 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
       "deadline": "Frist",
       "not_before": "Nicht vor",
       "it_effort_allocation_mode": "Zuordnungsmodus IT-Aufwand",
-      "business_effort_allocation_mode": "Zuordnungsmodus Fachbereichs-Aufwand"
+      "business_effort_allocation_mode": "Zuordnungsmodus Fachbereichs-Aufwand",
+      "origin": "Herkunft",
+      "converted_to_project_id": "In Projekt umgewandelt"
     },
     "taskFields": {
       "title": "Titel",
@@ -516,7 +574,8 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
       "owner_ids": "Verantwortliche",
       "viewer_ids": "Beobachter",
       "related_object_id": "Verknüpft mit",
-      "related_object_type": "Verknüpft mit"
+      "related_object_type": "Verknüpft mit",
+      "converted_to_request_id": "In Anfrage konvertiert"
     },
     "values": {
       "empty": "leer",
@@ -623,6 +682,21 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
       "fast_track": "Fast-track",
       "legacy": "Histórico"
     },
+    "schedulingModes": {
+      "collaborative": "Juntos",
+      "independent": "Cada uno por su cuenta"
+    },
+    "effortAllocationModes": {
+      "auto": "Automático",
+      "manual": "Manual"
+    },
+    "taskPriorities": {
+      "blocker": "Bloqueante",
+      "high": "Alta",
+      "normal": "Media",
+      "low": "Baja",
+      "optional": "Opcional"
+    },
     "portfolioFields": {
       "name": "Nombre",
       "purpose": "Objetivo",
@@ -662,7 +736,9 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
       "deadline": "Fecha límite",
       "not_before": "No antes de",
       "it_effort_allocation_mode": "Modo de asignación de esfuerzo IT",
-      "business_effort_allocation_mode": "Modo de asignación de esfuerzo de negocio"
+      "business_effort_allocation_mode": "Modo de asignación de esfuerzo de negocio",
+      "origin": "Procedencia",
+      "converted_to_project_id": "Convertida en proyecto"
     },
     "taskFields": {
       "title": "Título",
@@ -682,7 +758,8 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
       "owner_ids": "Responsables",
       "viewer_ids": "Observadores",
       "related_object_id": "Relacionado con",
-      "related_object_type": "Relacionado con"
+      "related_object_type": "Relacionado con",
+      "converted_to_request_id": "Convertida en solicitud"
     },
     "values": {
       "empty": "vacío",

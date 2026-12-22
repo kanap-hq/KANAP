@@ -68,7 +68,8 @@ export type WeeklyChangeKind = 'text' | 'date' | 'number' | 'boolean' | 'list' |
  * Values are strings, ready to format: a day as `YYYY-MM-DD`, a number as written, a boolean as
  * `true` / `false`, a list as its item count, a text in plain words cut at 60 characters, and a
  * reference as the name of what it points to (`''` when that record no longer exists). `null`
- * is an empty value.
+ * is an empty value. A coded column (`CODED_VALUES`) travels as a text holding its code: the
+ * screen and the export each put it in words.
  */
 export type WeeklyFieldChange = {
   key: string;
@@ -290,6 +291,9 @@ const REF_TABLES: Record<string, RefTable> = {
   // The report lists only tasks with no parent or hanging off a project.
   related_object_id: namedTable('portfolio_projects'),
   origin_task_id: namedTable('tasks', 'title'),
+  // Beside the saved row in the audit entry of a conversion.
+  converted_to_project_id: namedTable('portfolio_projects'),
+  converted_to_request_id: namedTable('portfolio_requests'),
 };
 
 /** The words and the language of one export: the screen's (`WEEKLY_EXPORT_LABELS`). */
@@ -391,11 +395,20 @@ const humanizeStatus = (status: string): string =>
 const statusLabel = (entity: ExportChangeEntity, status: string, { labels }: ExportWords): string =>
   labels.statuses[entity][status] ?? humanizeStatus(status);
 
+/** Changed columns that hold a code, and the words of its values. The screen keeps the same list (`CODED_VALUE_KEYS`). */
+const CODED_VALUES: Record<string, (labels: WeeklyExportLabels) => Record<string, string>> = {
+  scheduling_mode: (labels) => labels.schedulingModes,
+  it_effort_allocation_mode: (labels) => labels.effortAllocationModes,
+  business_effort_allocation_mode: (labels) => labels.effortAllocationModes,
+  origin: (labels) => labels.origins,
+  priority_level: (labels) => labels.taskPriorities,
+};
+
 /**
  * One changed value in the export, the way the screen writes it, in the screen language:
- * yes or no, a count of items, a day the language's way.
+ * yes or no, a count of items, a day the language's way, a code in words (as stored when unknown).
  */
-export const formatExportChangeValue = (kind: WeeklyChangeKind, value: string | null, { labels, language }: ExportWords): string => {
+const formatExportChangeValue = ({ key, kind }: WeeklyFieldChange, value: string | null, { labels, language }: ExportWords): string => {
   if (value === null) return labels.values.empty;
   if (kind === 'ref' && value === '') return labels.values.unknown;
   if (kind === 'boolean') return value === 'true' ? labels.values.yes : labels.values.no;
@@ -405,7 +418,7 @@ export const formatExportChangeValue = (kind: WeeklyChangeKind, value: string | 
     return form.replace('{{count}}', () => String(count));
   }
   if (kind === 'date') return exportDay(value, language) ?? value;
-  return value;
+  return CODED_VALUES[key]?.(labels)[value] ?? value;
 };
 
 /**
@@ -419,8 +432,8 @@ export const formatChanges = (changes: WeeklyChangeSummary | null, entity: Expor
     parts.push(changes.statusChain.map((status) => statusLabel(entity, status, words)).join(' → '));
   }
   changes.fields.forEach((field) => {
-    const before = formatExportChangeValue(field.kind, field.before, words);
-    const after = formatExportChangeValue(field.kind, field.after, words);
+    const before = formatExportChangeValue(field, field.before, words);
+    const after = formatExportChangeValue(field, field.after, words);
     parts.push(`${changeLabel(entity, field.key, words)}${words.labels.labelSeparator}${before} → ${after}`);
   });
   return parts.join('; ');
