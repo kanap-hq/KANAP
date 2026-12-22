@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { InstanceUsage } from '../interface-instances/types';
-import { directJobs, legCards, legTransfer, usageTransfer, type Transfer } from './directGroups';
+import { cardLabels, directJobs, legCards, legTransfer, usageTransfer, type Transfer } from './directGroups';
 
 /** 'SAP>CRM#night@server': a transfer, its job and its place of execution. */
 const read = (text: string, i: number): Transfer => {
@@ -36,11 +36,14 @@ describe('direct transfers drawn together', () => {
     expect(jobs[1].boxes[0].outputs.map(card => card.ids)).toEqual([['t1', 't2']]);
   });
 
-  it('separates the flow labels of one target, and gathers the legs the header names', () => {
-    const leg = (id: string, flow_label: string | null) => ({ id, source_application_id: 'sap', target_application_id: 'crm', flow_label });
-    const [job] = directJobs([leg('a', 'Orders'), leg('b', 'Clients'), leg('c', ' Orders ')].map(legTransfer));
-    expect(job.inputs).toHaveLength(1);
-    expect(job.boxes[0].outputs.map(card => card.ids)).toEqual([['a', 'c'], ['b']]);
+  it('keeps one card per application whatever the flow labels, and gathers the legs the header names', () => {
+    const leg = (id: string, source: string, flow_label: string | null) => ({ id, source_application_id: source, target_application_id: 'crm', flow_label });
+    const legs = [leg('a', 'sap', null), leg('b', 'hr', 'Results'), leg('c', 'sap', ' Orders '), leg('d', 'sap', 'Orders')];
+    const [job, ...others] = directJobs(legs.map(legTransfer));
+    expect(others).toEqual([]);
+    expect(job.inputs.map(card => card.ids)).toEqual([['a', 'c', 'd'], ['b']]);
+    expect(job.boxes.map(box => box.outputs.map(card => card.ids))).toEqual([[['a', 'b', 'c', 'd']]]);
+    expect(cardLabels(legs.map(l => l.flow_label))).toBe('Results, Orders');
     expect(legCards({ source_application_id: null })).toEqual(legCards({}));
   });
 

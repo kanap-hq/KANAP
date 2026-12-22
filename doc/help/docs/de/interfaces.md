@@ -196,7 +196,7 @@ Wählen Sie beim Anlegen die Quell- und die Zielanwendung sowie die Route. Wähl
 
 Folgen Sie nach dem Speichern der Linie von links nach rechts. Zeigen Sie mit der Maus auf einen Ausgang oder setzen Sie den Tastaturfokus darauf. Die zugehörigen Eingänge werden hervorgehoben. Ein Zwischensystem kann Daten unverändert weiterleiten.
 
-Direkte Übertragungen werden gruppiert. Jede Anwendung erscheint auf jeder Seite einmal, mit einem Feld **Direkt** zwischen den Quellen und den Zielen, die sie versorgen. Sendet SAP Daten an Schulung, Ausweise und Abwesenheiten, steht im Kopf **Eingänge (1) → Ausgänge (3)**. Ziele teilen sich ein Feld nur, wenn dieselben Quellen sie versorgen. Übertragungen an dieselbe Anwendung mit unterschiedlichen Bezeichnungen haben getrennte Zielkarten.
+Direkte Übertragungen werden gruppiert. Jede Anwendung erscheint auf jeder Seite einmal, mit einem Feld **Direkt** zwischen den Quellen und den Zielen, die sie versorgen. Sendet SAP Daten an Schulung, Ausweise und Abwesenheiten, steht im Kopf **Eingänge (1) → Ausgänge (3)**. Ziele teilen sich ein Feld nur, wenn dieselben Quellen sie versorgen. Teilen sich Übertragungen mit unterschiedlichen Bezeichnungen eine Karte, zeigt diese ihre Bezeichnungen an, ebenso das Feld **Übertragung**.
 
 Die Quelle, das Feld und das Ziel öffnen dasselbe Fenster. Enthält das Feld mehrere Übertragungen, wählen Sie oben im Fenster unter **Übertragung** die gewünschte aus.
 

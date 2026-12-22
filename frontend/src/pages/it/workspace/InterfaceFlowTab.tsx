@@ -12,7 +12,8 @@ import { legTypeLabel } from '../../../utils/interfaceLegType';
 import type { ApplicationOption, InterfaceDetail } from '../components/interface-workspace/types';
 import InterfaceDiagram, { type DiagramNode, type DiagramOutput } from '../components/interface-flow/InterfaceDiagram';
 import FlowDialog from '../components/interface-flow/FlowDialog';
-import { directJobs, legTransfer } from '../components/interface-flow/directGroups';
+import TextTooltip from '../../../components/workspace/TextTooltip';
+import { cardLabels, directJobs, legTransfer } from '../components/interface-flow/directGroups';
 import { getFlow, editor, relayName, messageSummary, type MappingLink, type FlowLeg } from '../components/interface-flow/flow';
 
 type Props = {
@@ -53,11 +54,10 @@ export default function InterfaceFlowTab(props: Props) {
   const legsOf = (ids: string[]) => ids.map(id => byId.get(id)!);
   const node = (items: FlowLeg[], source: boolean, group?: FlowLeg[]): DiagramNode => {
     const leg = items[0];
-    // A card shared by several transfers shows a label only when they all carry it.
-    const label = items.every(l => (l.flow_label || '') === (leg.flow_label || '')) && leg.flow_label;
+    const label = cardLabels(items.map(l => l.flow_label));
     return {
       id: leg.id, name: (source ? leg.source_name : leg.target_name) || t(editor + 'unknown'),
-      detail: label || (leg.leg_type !== 'direct' && legTypeLabel(t, leg.leg_type)),
+      detail: label ? <TextTooltip cutOnly title={label}>{label}</TextTooltip> : leg.leg_type !== 'direct' && legTypeLabel(t, leg.leg_type),
       onOpen: () => open({ type: leg.leg_type, leg, group }),
     };
   };

@@ -160,7 +160,7 @@ export default function FlowDialog({ data, graph, choices, leg: opened, type, ca
   };
   const heading = leg && relayBlock ? relayName(t, graph, leg) : leg ? legName(t, leg) : t(editor + (type === 'extract' ? 'input' : 'output'));
   return (
-    <KanapDialog open title={preview ? t(editor + 'review') : heading}
+    <KanapDialog open title={preview ? t(editor + 'review') : group.length > 1 ? t('it:enums.routeType.direct') : heading}
       cancelLabel={delivery && graph.messages && (relayBlock || type === 'direct') && !pending ? t('common:buttons.close') : undefined}
       showSave={canEdit} onSave={save} saveLoading={busy} closeDisabled={busy}
       onClose={preview ? () => showPreview(undefined) : onClose}

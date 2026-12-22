@@ -194,7 +194,7 @@ Décrivez dans cet onglet l'objectif et le périmètre de l'interface et résume
 
 Après enregistrement, suivez une liaison de gauche à droite. Survolez une sortie ou sélectionnez-la au clavier pour repérer les entrées qui l’alimentent. Un relais peut transmettre les données sans les transformer.
 
-Les transferts directs sont regroupés. Chaque application apparaît une fois de chaque côté, avec une boîte **Direct** entre les sources et les destinations qu’elles alimentent. Si SAP envoie des données à Formation, Badge et Absences, l’en-tête indique **Entrées (1) → Sorties (3)**. Des destinations partagent une boîte seulement si les mêmes sources les alimentent. Des transferts vers la même application avec des libellés différents ont chacun leur carte de destination.
+Les transferts directs sont regroupés. Chaque application apparaît une fois de chaque côté, avec une boîte **Direct** entre les sources et les destinations qu’elles alimentent. Si SAP envoie des données à Formation, Badge et Absences, l’en-tête indique **Entrées (1) → Sorties (3)**. Des destinations partagent une boîte seulement si les mêmes sources les alimentent. Quand des transferts aux libellés différents partagent une carte, celle-ci affiche leurs libellés, tout comme le champ **Transfert**.
 
 La source, la boîte et la destination ouvrent la même fenêtre. Quand la boîte contient plusieurs transferts, choisissez celui à afficher dans **Transfert**, en haut de la fenêtre.
 

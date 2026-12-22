@@ -18,27 +18,29 @@ export type DirectJob = { key: string; ids: string[]; inputs: Card[]; boxes: Box
 
 type LegEnds = {
   source_application_id?: string | null; target_application_id?: string | null;
-  source_name?: string; target_name?: string; flow_label?: string | null;
+  source_name?: string; target_name?: string;
 };
-const outputCard = (target: string, label?: string | null) => target + '\n' + (label?.trim() ?? '');
 
-/** A leg without an application is the only one of a simple interface: the header names its two ends. */
+/** One card per application, whatever the labels. A leg without one is the only one of a simple interface: the header names its two ends. */
 export const legCards = (leg: LegEnds) => ({
   source: leg.source_application_id ?? leg.source_name ?? '',
-  target: outputCard(leg.target_application_id ?? leg.target_name ?? '', leg.flow_label),
+  target: leg.target_application_id ?? leg.target_name ?? '',
 });
 
 /** A transfer of the flow: jobs belong to the instances. */
 export const legTransfer = (leg: LegEnds & { id: string }): Transfer => ({ id: leg.id, ...legCards(leg), job: '', runner: '' });
 
 /** A transfer of an instance. A shared configuration has its own life: it never joins the others. */
-export const usageTransfer = (usage: InstanceUsage, label?: string | null): Transfer => ({
+export const usageTransfer = (usage: InstanceUsage): Transfer => ({
   id: usage.id,
   source: (!usage.shared_config_id && usage.source_deployment?.id) || usage.id,
-  target: outputCard((!usage.shared_config_id && usage.target_deployment?.id) || usage.id, label),
+  target: (!usage.shared_config_id && usage.target_deployment?.id) || usage.id,
   job: usage.effective_job_name?.trim() ?? '',
   runner: usage.job_runner_instance_id || usage.job_runner_label?.trim() || '',
 });
+
+/** The labels of the transfers that share a card. */
+export const cardLabels = (labels: Array<string | null | undefined>) => [...new Set(labels.map(l => l?.trim()).filter(Boolean))].join(', ');
 
 /** Groups in the order of their first item. */
 function by<T>(items: T[], keyOf: (item: T, index: number) => string | number): T[][] {

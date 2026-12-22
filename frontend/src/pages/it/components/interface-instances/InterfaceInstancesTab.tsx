@@ -16,7 +16,7 @@ import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import InterfaceDiagram, { type DiagramNode, type DiagramOutput } from '../interface-flow/InterfaceDiagram';
 import { messageSummary } from '../interface-flow/flow';
-import { directJobs, usageTransfer } from '../interface-flow/directGroups';
+import { cardLabels, directJobs, usageTransfer } from '../interface-flow/directGroups';
 import RelayDialog from './RelayDialog';
 import type { SettingsProps } from './TechnicalSettings';
 import { StatusText } from './InstanceSummary';
@@ -95,9 +95,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
     const linked = links.every((l) => l?.length);
     const networks = links.flatMap((l) => l ?? []).map((l) => [l.connection_reference, l.name].filter(Boolean).join(' · '));
     const deployment = dep && deploymentLabelFull(t, dep);
-    // A card shared by several transfers shows a label only when they all carry it.
-    const labels = new Set(group.map((g) => legs.get(g.interface_leg_id ?? '')?.flow_label || ''));
-    const details = [labels.size === 1 && leg?.flow_label, deployment].filter(Boolean);
+    const details = [cardLabels(group.map((g) => legs.get(g.interface_leg_id ?? '')?.flow_label)), deployment].filter(Boolean);
     const line = [...new Set(details)].join(' · ');
     const count = owner?.usages.length ?? (job ? 1 : group.length);
     const caption = withheld
@@ -176,7 +174,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
     });
     const direct = new Map(active.usages.filter((u) => u.leg_type === 'direct').map((u) => [u.id, u]));
     const pick = (ids: string[]) => ids.map((key) => direct.get(key)!);
-    for (const drawn of directJobs([...direct.values()].map((u) => usageTransfer(u, legs.get(u.interface_leg_id ?? '')?.flow_label)))) {
+    for (const drawn of directJobs([...direct.values()].map(usageTransfer))) {
       const job = pick(drawn.ids);
       const runner = job.find((u) => u.job_runner_instance_id || u.job_runner_label);
       const place = data.deployments.find((d) => d.id === runner?.job_runner_instance_id);

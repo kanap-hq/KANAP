@@ -194,7 +194,7 @@ Al crear una interfaz, elija las aplicaciones de origen y destino y la ruta. Par
 
 Después de guardar, siga la línea de izquierda a derecha. Sitúe el puntero sobre una salida o selecciónela con el teclado para resaltar las entradas que la alimentan. Un intermediario puede enviar datos sin transformarlos.
 
-Las transferencias directas se agrupan. Cada aplicación aparece una vez en cada lado, con un cuadro **Directo** entre los orígenes y los destinos que alimentan. Si SAP envía datos a Formación, Credenciales y Ausencias, la cabecera muestra **Entradas (1) → Salidas (3)**. Los destinos comparten un cuadro solo cuando los alimentan los mismos orígenes. Las transferencias a la misma aplicación con etiquetas diferentes tienen tarjetas de destino separadas.
+Las transferencias directas se agrupan. Cada aplicación aparece una vez en cada lado, con un cuadro **Directo** entre los orígenes y los destinos que alimentan. Si SAP envía datos a Formación, Credenciales y Ausencias, la cabecera muestra **Entradas (1) → Salidas (3)**. Los destinos comparten un cuadro solo cuando los alimentan los mismos orígenes. Cuando varias transferencias con etiquetas diferentes comparten una tarjeta, esta muestra sus etiquetas, al igual que el campo **Transferencia**.
 
 El origen, el cuadro y el destino abren la misma ventana. Cuando el cuadro contiene varias transferencias, elija la que desea ver en **Transferencia**, en la parte superior de la ventana.
 

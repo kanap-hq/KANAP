@@ -88,7 +88,7 @@ describe('InterfaceMetadataBar flow', () => {
   it.each([
     ['one source to three targets', [['sap', 'a'], ['sap', 'b'], ['sap', 'c']], 'Inputs (1) → Outputs (3)'],
     ['three sources to one target', [['sap', 'a'], ['hr', 'a'], ['crm', 'a']], 'Inputs (3) → Outputs (1)'],
-    ['two labels to one target', [['sap', 'a', 'Orders'], ['sap', 'a', 'Clients']], 'Inputs (1) → Outputs (2)'],
+    ['two labels to one target of two', [['sap', 'a', 'Orders'], ['sap', 'a', 'Clients'], ['sap', 'b']], 'Inputs (1) → Outputs (2)'],
   ])('counts the cards of the Flow tab: %s', (_, legs, text) => {
     renderFlow({ legs: legs.map(([source_application_id, target_application_id, flow_label = null]) =>
       ({ leg_type: 'direct', source_application_id, target_application_id, flow_label })) });

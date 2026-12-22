@@ -194,7 +194,7 @@ When creating an interface, choose the source, target and route. For a route thr
 
 After saving, follow a line from left to right. Hover over an output or focus it with the keyboard to highlight its inputs. A relay can forward the data without transforming it.
 
-Direct transfers are grouped. Each application appears once on each side, with a **Direct** box between the sources and the destinations they feed. If SAP sends data to Training, Badge and Absences, the header reads **Inputs (1) → Outputs (3)**. Destinations share a box only when the same sources feed them. Transfers to the same application with different labels have separate destination cards.
+Direct transfers are grouped. Each application appears once on each side, with a **Direct** box between the sources and the destinations they feed. If SAP sends data to Training, Badge and Absences, the header reads **Inputs (1) → Outputs (3)**. Destinations share a box only when the same sources feed them. When transfers with different labels share a card, the card shows their labels, and so does the **Transfer** field.
 
 The source, the box and the destination open the same window. When the box holds several transfers, choose the one to display in **Transfer**, at the top of the window.
 
