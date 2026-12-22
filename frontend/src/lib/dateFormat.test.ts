@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatShortDate } from './dateFormat';
+import { formatDateInWords, formatShortDate, formatShortDateTime } from './dateFormat';
 
 describe('formatShortDate', () => {
   const thisYear = new Date().getFullYear();
@@ -28,5 +28,27 @@ describe('formatShortDate', () => {
     expect(formatShortDate('2001-10-19', 'fr')).toBe('19 oct. 2001');
     expect(formatShortDate('2001-10-19', 'de')).toBe('19. Okt. 2001');
     expect(formatShortDate('2001-10-19', 'es')).toBe('19 oct 2001');
+  });
+});
+
+describe('the first day of a month in French', () => {
+  const thisYear = new Date().getFullYear();
+  const long = new Intl.DateTimeFormat('fr', { day: 'numeric', month: 'long', year: 'numeric' });
+
+  it('is an ordinal when the month is in words', () => {
+    expect(formatShortDate(`${thisYear}-09-01`, 'fr')).toBe('1er sept.');
+    expect(formatShortDate('2001-09-01', 'fr')).toBe('1er sept. 2001');
+    expect(formatShortDateTime(new Date(2001, 8, 1, 10, 5), 'fr')).toBe('1er sept. 2001, 10:05');
+    expect(formatDateInWords(long, new Date(2001, 8, 1), 'fr')).toBe('1er septembre 2001');
+    expect(formatDateInWords(new Intl.DateTimeFormat('fr', { day: '2-digit', month: 'short' }), new Date(2001, 8, 1), 'fr-FR')).toBe('1er sept.');
+  });
+
+  it('leaves the other days, the numeric dates and the other languages as they are', () => {
+    expect(formatShortDate('2001-09-02', 'fr')).toBe('2 sept. 2001');
+    expect(formatDateInWords(long, new Date(2001, 8, 21), 'fr')).toBe('21 septembre 2001');
+    expect(formatDateInWords(new Intl.DateTimeFormat('fr'), new Date(2001, 8, 1), 'fr')).toBe('01/09/2001');
+    expect(formatShortDate('2001-09-01', 'en')).toBe('1 Sep 2001');
+    expect(formatShortDate('2001-09-01', 'de')).toBe('1. Sept. 2001');
+    expect(formatShortDate('2001-09-01', 'es')).toBe('1 sept 2001');
   });
 });

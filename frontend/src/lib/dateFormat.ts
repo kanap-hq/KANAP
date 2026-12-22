@@ -60,6 +60,22 @@ function toDate(value: string | Date | null | undefined): Date | null {
   return new Date(year, month - 1, day);
 }
 
+/**
+ * The parts of a formatted date, with the French ordinal on the first day of a month written in words
+ * ("1er sept.", "1er septembre"). Numeric dates and the other languages keep what Intl writes.
+ */
+export function dateParts(formatter: Intl.DateTimeFormat, date: Date | number, locale: string): Intl.DateTimeFormatPart[] {
+  const parts = formatter.formatToParts(date);
+  const monthInWords = parts.some((part) => part.type === 'month' && !/^\d+$/.test(part.value));
+  if (!monthInWords || !locale.toLowerCase().startsWith('fr')) return parts;
+  return parts.map((part) => (part.type === 'day' && Number(part.value) === 1 ? { ...part, value: '1er' } : part));
+}
+
+/** `formatter.format(date)` under the same rule, for a date written with its own options. */
+export function formatDateInWords(formatter: Intl.DateTimeFormat, date: Date | number, locale: string): string {
+  return dateParts(formatter, date, locale).map((part) => part.value).join('');
+}
+
 export function formatShortDate(
   value: string | Date | null | undefined,
   locale = 'en',
@@ -70,11 +86,11 @@ export function formatShortDate(
   if (!date) return empty;
 
   const showYear = yearMode === 'always' || (yearMode === 'auto' && date.getFullYear() !== new Date().getFullYear());
-  const parts = cachedFormatter(dayMonthYearFormatters, locale, {
+  const parts = dateParts(cachedFormatter(dayMonthYearFormatters, locale, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
-  }).formatToParts(date);
+  }), date, locale);
   const dayIndex = parts.findIndex((part) => part.type === 'day');
   // German writes the day as an ordinal ("19. Okt."): keep the period Intl puts after it.
   const dayPart = dayIndex >= 0

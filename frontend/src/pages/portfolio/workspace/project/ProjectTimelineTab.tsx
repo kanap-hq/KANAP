@@ -95,6 +95,7 @@ import {
   useElementWidth,
   useFontsLoaded,
 } from './timelineColumns';
+import { dateParts } from '../../../../lib/dateFormat';
 
 type ProjectTimelineTabProps = {
   canManage: boolean;
@@ -178,11 +179,11 @@ function formatShortDate(value: string | null | undefined, locale: string): stri
   if (!year || !month || !day) return '–';
 
   const date = new Date(year, month - 1, day);
-  const parts = new Intl.DateTimeFormat(locale, {
+  const parts = dateParts(new Intl.DateTimeFormat(locale, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
-  }).formatToParts(date);
+  }), date, locale);
   const dayPart = parts.find((part) => part.type === 'day')?.value;
   const monthPart = parts.find((part) => part.type === 'month')?.value;
   const yearPart = parts.find((part) => part.type === 'year')?.value;

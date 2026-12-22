@@ -15,6 +15,7 @@ import { useLocale } from '../../../i18n/useLocale';
 import DashboardTile, { TileEmptyState } from './DashboardTile';
 import { projectStatusLabel } from './tileLabels';
 import { getDotColor, getPillBg, PROJECT_STATUS_COLORS } from '../../../utils/statusColors';
+import { formatDateInWords } from '../../../lib/dateFormat';
 
 interface MyLeadershipProject {
   id: string;
@@ -57,7 +58,7 @@ export default function ProjectsILeadTile({ config }: ProjectsILeadTileProps) {
 
   const formatDate = (date: string | null) => {
     if (!date) return null;
-    return new Date(date).toLocaleDateString(locale, { month: 'short', day: 'numeric' });
+    return formatDateInWords(new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }), new Date(date), locale);
   };
 
   return (

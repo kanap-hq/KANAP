@@ -949,7 +949,7 @@ describe('PreviewCard in French', () => {
       },
     }));
 
-    expect(screen.getByText('1 janv. 2031')).toBeInTheDocument();
+    expect(screen.getByText('1er janv. 2031')).toBeInTheDocument();
     expect(screen.getByText('3 nov. 2031')).toBeInTheDocument();
     expect(screen.queryByText('2031-11-03')).not.toBeInTheDocument();
   });

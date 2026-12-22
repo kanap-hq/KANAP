@@ -4,6 +4,7 @@
  * runs of a project bar (waiting for a place, work, pause). Dates are read in UTC.
  */
 import type { RoadmapProject, RoadmapResponse, RoadmapScale, RoadmapWeek, RoadmapWho } from './types';
+import { formatDateInWords } from '../../../../lib/dateFormat';
 
 const DAY_MS = 86_400_000;
 /** Width of one week in the week view. */
@@ -143,7 +144,7 @@ export function dayOfMonth(day: number): string {
 
 /** A date in the reader's language ("18 Jan 2027"). */
 export function formatDay(day: number, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(dayDate(day));
+  return formatDateInWords(new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }), dayDate(day), locale);
 }
 
 /** A month in the reader's language ("December 2026"). */

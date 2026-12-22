@@ -17,6 +17,7 @@ import { useAuth } from '../../../auth/AuthContext';
 import DashboardTile, { TileEmptyState } from './DashboardTile';
 import { taskPriorityLabel } from './tileLabels';
 import { ACTIVE_TASK_STATUSES } from '../../tasks/task.constants';
+import { formatDateInWords } from '../../../lib/dateFormat';
 
 interface Task {
   id: string;
@@ -93,7 +94,7 @@ export default function MyTasksTile({ config }: MyTasksTileProps) {
   const formatDueDate = (date: string | null) => {
     if (!date) return t('dashboard.tiles.noDueDate');
     const d = new Date(date);
-    return d.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
+    return formatDateInWords(new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }), d, locale);
   };
 
   const renderTaskList = (items: Task[], emptyMessage: string) => {

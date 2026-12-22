@@ -3,6 +3,7 @@ import { useTheme } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
 import { BuiltinUsage } from '../aiTypes';
 import { getDotColor } from '../../utils/statusColors';
+import { formatDateInWords } from '../../lib/dateFormat';
 
 type BuiltinUsageIndicatorProps = {
   usage: BuiltinUsage | null;
@@ -13,11 +14,11 @@ function formatResetDate(value: string, locale: string): string {
   if (Number.isNaN(date.getTime())) {
     return value;
   }
-  return new Intl.DateTimeFormat(locale, {
+  return formatDateInWords(new Intl.DateTimeFormat(locale, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
-  }).format(date);
+  }), date, locale);
 }
 
 export default function BuiltinUsageIndicator({ usage }: BuiltinUsageIndicatorProps) {

@@ -13,6 +13,7 @@ import { buildItemPath, itemAddress } from '../../../utils/item-ref';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../../../i18n/useLocale';
 import DashboardTile, { TileEmptyState } from './DashboardTile';
+import { formatDateInWords } from '../../../lib/dateFormat';
 
 interface PortfolioRequest {
   id: string;
@@ -62,7 +63,7 @@ export default function NewRequestsTile({ config }: NewRequestsTileProps) {
 
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
-    return date.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
+    return formatDateInWords(new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }), date, locale);
   };
 
   return (

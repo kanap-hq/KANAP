@@ -784,7 +784,7 @@ describe('costed line causes of a budget input (H1)', () => {
       { label: 'Ligne chiffrée Consultant, calendrier', before: 'France', after: 'Germany' },
       { label: 'Ligne chiffrée Consultant, prix unitaire', before: '12\u202f000', after: '12\u202f450,5' },
       { label: 'Ligne chiffrée Consultant, jours par mois', before: 'Temps plein', after: '5' },
-      { label: 'Ligne chiffrée Consultant, période', before: 'du 1 févr. 2026 au 30 oct. 2026', after: '20 mars 2026' },
+      { label: 'Ligne chiffrée Consultant, période', before: 'du 1er févr. 2026 au 30 oct. 2026', after: '20 mars 2026' },
     ]);
   });
 

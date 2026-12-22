@@ -4,6 +4,7 @@ import {
   TASK_STATUS_OPTIONS,
   type TaskStatus,
 } from '../pages/tasks/task.constants';
+import { formatDateInWords } from '../lib/dateFormat';
 
 export const PROJECT_STATUS_ORDER = [
   'waiting_list',
@@ -111,5 +112,5 @@ export function formatRelativeTime(t: TFunction, dateStr: string, locale = 'en')
   if (hours < 24) return t('activity.relative.hoursAgo', { count: hours });
   if (days < 7) return t('activity.relative.daysAgo', { count: days });
 
-  return date.toLocaleDateString(locale, { day: '2-digit', month: 'short' });
+  return formatDateInWords(new Intl.DateTimeFormat(locale, { day: '2-digit', month: 'short' }), date, locale);
 }

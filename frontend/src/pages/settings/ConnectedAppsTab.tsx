@@ -11,7 +11,7 @@ import { useFeatures } from '../../config/FeaturesContext';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import { useKanapDialogs } from '../../components/design/KanapDialogProvider';
 import { useLocale } from '../../i18n/useLocale';
-import { formatShortDateTime } from '../../lib/dateFormat';
+import { formatDateInWords, formatShortDateTime } from '../../lib/dateFormat';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { getDocPageUrl } from '../../utils/docUrls';
 import { clientDisplayName } from '../oauth/clientName';
@@ -65,7 +65,7 @@ export default function ConnectedAppsTab() {
   });
 
   const formatDate = (value: string | null) =>
-    value ? new Date(value).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }) : t('connectedApps.never');
+    value ? formatDateInWords(new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' }), new Date(value), locale) : t('connectedApps.never');
   // Last use: the time matters (did my client call just now?).
   const formatLastUsed = (value: string | null) =>
     value ? formatShortDateTime(value, locale) : t('connectedApps.never');

@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import { decimalMark, formatDigits } from '../../i18n/formatters';
 import { formatFte } from './amountColumns';
+import { formatDateInWords } from '../../lib/dateFormat';
 
 /**
  * Period of a budget column (a "round" on the server) and the texts built from
@@ -403,9 +404,7 @@ export function longDate(locale: string, ymd: string): string {
     format = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
     longDateFormats.set(locale, format);
   }
-  const text = format.format(new Date(`${ymd}T00:00:00Z`));
-  // French writes the first day of a month as an ordinal.
-  return locale.toLowerCase().startsWith('fr') && ymd.endsWith('-01') ? text.replace(/^1(?=\s)/, '1er') : text;
+  return formatDateInWords(format, new Date(`${ymd}T00:00:00Z`), locale);
 }
 
 /** "9 months, April to December", "1 month, April". Empty when no month counts. */

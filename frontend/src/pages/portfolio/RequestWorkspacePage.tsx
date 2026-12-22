@@ -11,7 +11,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import TransformIcon from '@mui/icons-material/Transform';
 import api from '../../api';
 import { useNotify } from '../../components/notify/NotifyProvider';
-import { formatShortDate } from '../../lib/dateFormat';
+import { formatDateInWords, formatShortDate } from '../../lib/dateFormat';
 import { useRequestNav } from '../../hooks/useRequestNav';
 import { useClassificationDefaults } from '../../hooks/useClassificationDefaults';
 import { useAuth } from '../../auth/AuthContext';
@@ -895,13 +895,13 @@ export default function RequestWorkspacePage() {
   const latestRecommendationAuthor = formatUserName(latestAnalysisRecommendation)
     || t('portfolio:activity.authorUnknown');
   const latestRecommendationCreatedAt = latestAnalysisRecommendation?.created_at
-    ? new Date(latestAnalysisRecommendation.created_at).toLocaleString(locale, {
+    ? formatDateInWords(new Intl.DateTimeFormat(locale, {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
-    })
+    }), new Date(latestAnalysisRecommendation.created_at), locale)
     : '';
   const latestRecommendationStatusChange = latestAnalysisRecommendation?.changed_fields?.status;
   if (!isCreate && isLoading && !data) {

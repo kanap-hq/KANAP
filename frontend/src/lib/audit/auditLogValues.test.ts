@@ -561,7 +561,7 @@ describe('formatAuditValue', () => {
       [number('inRange', 0.25, 1000000), 'Name: 0.25 – 1,000,000', 'Nom : 0,25 – 1 000 000'],
       [date('equals', '2024-02-29 00:00:00'), 'Name: = 29 Feb 2024', 'Nom : = 29 févr. 2024'],
       [date('greaterThan', '2026-01-31 00:00:00'), 'Name: > 31 Jan 2026', 'Nom : > 31 janv. 2026'],
-      [{ filterType: 'date', type: 'inRange', dateFrom: '2025-12-01 00:00:00', dateTo: '2026-03-01 00:00:00' }, 'Name: 1 Dec 2025 – 1 Mar 2026', 'Nom : 1 déc. 2025 – 1 mars 2026'],
+      [{ filterType: 'date', type: 'inRange', dateFrom: '2025-12-01 00:00:00', dateTo: '2026-03-01 00:00:00' }, 'Name: 1 Dec 2025 – 1 Mar 2026', 'Nom : 1er déc. 2025 – 1er mars 2026'],
     ];
     for (const [model, english, french] of cases) {
       expect(said('en', model), JSON.stringify(model)).toBe(english);

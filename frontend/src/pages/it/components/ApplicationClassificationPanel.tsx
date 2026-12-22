@@ -12,6 +12,7 @@ import DateEUField from '../../../components/fields/DateEUField';
 import { drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx } from '../../../theme/formSx';
 import useApplicationClassificationCatalog from '../../../hooks/useApplicationClassificationCatalog';
 import DurationEditor, { formatDuration } from './DurationEditor';
+import { formatDateInWords } from '../../../lib/dateFormat';
 
 export type ApplicationClassification = {
   id: string;
@@ -188,7 +189,7 @@ export default function ApplicationClassificationPanel({ app, canManage, onPatch
           <Stack direction="row" spacing={2} alignItems="center">
             <Box>
               {hasReview
-                ? <Typography sx={(theme) => ({ fontSize: 13, color: theme.palette.kanap.text.primary })}>{t('classification.reviewed_on', { date: new Date(app.classification_reviewed_at!).toLocaleString(i18n.resolvedLanguage, { dateStyle: 'medium', timeStyle: 'short' }) })}{app.classification_reviewer_name ? ` · ${app.classification_reviewer_name}` : ''}</Typography>
+                ? <Typography sx={(theme) => ({ fontSize: 13, color: theme.palette.kanap.text.primary })}>{t('classification.reviewed_on', { date: formatDateInWords(new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: 'medium', timeStyle: 'short' }), new Date(app.classification_reviewed_at!), i18n.resolvedLanguage ?? 'en') })}{app.classification_reviewer_name ? ` · ${app.classification_reviewer_name}` : ''}</Typography>
                 : <Typography sx={(theme) => ({ fontSize: 13, color: theme.palette.kanap.text.primary })}>{classificationText('Never reviewed')}</Typography>}
               {changedSinceReview && <Typography sx={(theme) => ({ fontSize: 11, color: theme.palette.kanap.text.tertiary })}>{classificationText('Changed since review')}</Typography>}
               {missingFields.length > 0 && <Typography sx={(theme) => ({ fontSize: 12, color: theme.palette.kanap.text.secondary })}>{t('classification.complete_before_review', { fields: missingFields.join(', ') })}</Typography>}

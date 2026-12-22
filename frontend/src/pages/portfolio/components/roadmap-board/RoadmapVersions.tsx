@@ -9,6 +9,7 @@ import { compactSelectMenuProps, drawerMenuItemSx, drawerSelectSx } from '../../
 import { formatDay, toDay } from './geometry';
 import type { Exploration, RoadmapSettingsValue } from './types';
 import { roadmapPath, useRoadmapScope } from './useRoadmap';
+import { formatDateInWords } from '../../../../lib/dateFormat';
 
 interface History {
   versions: { number: number; savedAt: string; author: string | null }[];
@@ -62,7 +63,7 @@ export default function RoadmapVersions({ close, simulate }: { close: () => void
               {query.data.versions.map((v, i) => (
                 <MenuItem key={v.number} value={v.number} sx={drawerMenuItemSx}>
                   {v.number === 0 ? t(K + '.before') : t(K + (i ? '.number' : '.active'), { number: v.number })}
-                  {' · '}{date.format(new Date(v.savedAt))}{v.author && ' · ' + v.author}
+                  {' · '}{formatDateInWords(date, new Date(v.savedAt), locale)}{v.author && ' · ' + v.author}
                 </MenuItem>
               ))}
             </Select>
