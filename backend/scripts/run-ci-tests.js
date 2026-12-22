@@ -24,13 +24,14 @@
  *     each lane has a database of its own, a copy of the migrated database:
  *     `<db>_1` ... `<db>_N`, where `<db>` is the database of DATABASE_URL.
  *     A lane runs its specs one after the other and reuses its database, as
- *     specs always shared `appdb`; the lanes pull from one queue, largest file
- *     first (a cheap stand-in for the slowest spec first). The runner creates
- *     the lane databases when CI_ADMIN_DATABASE_URL names a role allowed to
- *     create databases (`CREATE DATABASE <db>_n TEMPLATE <db>`, dropped and
- *     made again on every run), or uses `<db>_1..N` when they all exist
- *     (CI makes them in the workflow). Otherwise it says so in one line and
- *     runs every database spec in series on `<db>`, as before;
+ *     specs always shared `appdb`; the lanes pull from one queue: the specs of
+ *     SLOW_SPECS, slowest first, then the largest file first (a cheap stand-in
+ *     for the slowest spec first). The runner creates the lane databases when
+ *     CI_ADMIN_DATABASE_URL names a role allowed to create databases
+ *     (`CREATE DATABASE <db>_n TEMPLATE <db>`, dropped and made again on every
+ *     run), or uses `<db>_1..N` when they all exist (CI makes them in the
+ *     workflow). Otherwise it says so in one line and runs every database spec
+ *     in series on `<db>`, as before;
  *   - exclusive database specs touch state the whole PostgreSQL server
  *     shares, so they run alone: first, one after the other, on lane 1,
  *     while no other lane runs a database spec (unit specs keep running).
@@ -59,7 +60,7 @@
  *     discovered).
  * A spec can still be run alone from its source: `npx ts-node <spec>.ts`.
  *
- * `--shard i/n` runs part i of n (CI runs three parts on three runners). A
+ * `--shard i/n` runs part i of n (CI runs each part on its own runner). A
  * spec's part comes from a hash of its path, so every runner puts it in the
  * same part whatever the order of discovery; the slowest specs (SLOW_SPECS,
  * with their time in CI) are dealt over the parts instead, each to the part
@@ -268,37 +269,43 @@ function discover() {
   return [...EXTRA, ...found.sort()].filter((file) => !EXCLUDE.has(file));
 }
 
-// The specs of 45 s or more in CI, with their seconds in a queue run (the same
-// spec can take a third more or less on another runner). `--shard` deals them
-// slowest first, each to the part whose slow specs add up to the least time
-// (the lowest part on a tie), so the parts carry the same slow time; a path
-// that no longer exists fails the runner's spec.
+// The specs of 45 s or more in CI, with their seconds (median of three queue
+// runs of 2026-12-21; the same spec can take a third more or less on another
+// runner). They start first in every run. `--shard` deals them slowest first,
+// each to the part whose slow specs add up to the least time (the lowest part
+// on a tie), so the parts carry the same slow time; a path that no longer
+// exists fails the runner's spec.
 const SLOW_SPECS = [
-  ['src/ai/__tests__/ai-query-registry-contract.integration.spec.ts', 190],
-  ['src/demo-data/__tests__/demo-data.e2e-language-es.integration.spec.ts', 126],
-  ['src/demo-data/__tests__/demo-data.e2e-language-de.integration.spec.ts', 124],
-  ['src/demo-data/__tests__/demo-data.e2e.integration.spec.ts', 111],
-  ['src/demo-data/__tests__/demo-data.e2e-language-fr.integration.spec.ts', 103],
-  ['src/spend/__tests__/budget-list-differential.integration.spec.ts', 86],
-  ['src/applications/__tests__/applications-bulk-update.integration.spec.ts', 75],
-  ['src/demo-data/__tests__/demo-data.e2e-older-workspace.integration.spec.ts', 67],
-  ['src/common/__tests__/list-filter-contract.integration.spec.ts', 62],
-  ['src/common/__tests__/updated-at.history.integration.spec.ts', 62],
-  ['src/ai/__tests__/ai-incident-writes.integration.spec.ts', 58],
-  ['src/ai/__tests__/ai-application-bulk-edit.integration.spec.ts', 56],
-  ['src/data-access/__tests__/data-access-plaid-mcp.spec.ts', 55],
-  ['src/spend/__tests__/budget-aggregate-differential.integration.spec.ts', 53],
-  ['src/ai/__tests__/ai-budget-line-bulk-edit.integration.spec.ts', 49],
-  ['src/public/__tests__/trial-provision.integration.spec.ts', 48],
-  ['src/demo-data/__tests__/demo-data.service.integration.spec.ts', 45],
+  ['src/interfaces/__tests__/interface-wired-reads-http.integration.spec.ts', 215],
+  ['src/ai/__tests__/ai-query-registry-contract.integration.spec.ts', 194],
+  ['src/demo-data/__tests__/demo-data.e2e-language-fr.integration.spec.ts', 120],
+  ['src/demo-data/__tests__/demo-data.e2e-language-es.integration.spec.ts', 116],
+  ['src/demo-data/__tests__/demo-data.e2e-language-de.integration.spec.ts', 108],
+  ['src/demo-data/__tests__/demo-data.e2e.integration.spec.ts', 108],
+  ['src/interface-shared-legs/__tests__/interface-leg-inventory-http.integration.spec.ts', 105],
+  ['src/common/__tests__/list-filter-contract.integration.spec.ts', 91],
+  ['src/ai/__tests__/ai-application-bulk-edit.integration.spec.ts', 81],
+  ['src/ai/__tests__/ai-budget-line-bulk-edit.integration.spec.ts', 81],
+  ['src/ai/__tests__/ai-write-capabilities.integration.spec.ts', 80],
+  ['src/applications/__tests__/applications-bulk-update.integration.spec.ts', 80],
+  ['src/spend/__tests__/budget-list-differential.integration.spec.ts', 73],
+  ['src/ai/__tests__/ai-interface-shared-definition.integration.spec.ts', 71],
+  ['src/ai/__tests__/ai-interface-series.integration.spec.ts', 70],
+  ['src/data-access/__tests__/data-access-plaid-mcp.spec.ts', 65],
+  ['src/demo-data/__tests__/demo-data.e2e-older-workspace.integration.spec.ts', 55],
+  ['src/ai/__tests__/ai-incident-writes.integration.spec.ts', 48],
+  ['src/ai/__tests__/ai-technology-writes.integration.spec.ts', 48],
+  ['src/demo-data/__tests__/demo-data.service.integration.spec.ts', 48],
+  ['src/spend/__tests__/budget-aggregate-differential.integration.spec.ts', 46],
+  ['src/interface-bindings/__tests__/interface-instance-companies.integration.spec.ts', 45],
 ];
 
 /** The part of each slow spec for `count` parts (see SLOW_SPECS), by path. */
 function slowParts(count) {
   const sums = Array(count).fill(0);
   const parts = new Map();
-  const slowestFirst = [...SLOW_SPECS].sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
-  for (const [file, seconds] of slowestFirst) {
+  const ordered = [...SLOW_SPECS].sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
+  for (const [file, seconds] of ordered) {
     const least = sums.indexOf(Math.min(...sums));
     sums[least] += seconds;
     parts.set(file, least + 1);
@@ -327,10 +334,11 @@ function selectShard(files, shard) {
   return shard ? files.filter((file) => shardOf(file, shard.count) === shard.index) : files;
 }
 
-/** Largest file first: the slow specs start early, so the lanes end close together. */
-function largestFirst(files) {
+/** SLOW_SPECS first, slowest first, then the largest file first: the lanes end close together. */
+function slowestFirst(files) {
+  const seconds = new Map(SLOW_SPECS);
   const size = new Map(files.map((f) => [f, fs.statSync(path.join(root, f)).size]));
-  return [...files].sort((a, b) => size.get(b) - size.get(a) || a.localeCompare(b));
+  return [...files].sort((a, b) => (seconds.get(b) ?? 0) - (seconds.get(a) ?? 0) || size.get(b) - size.get(a) || a.localeCompare(b));
 }
 
 /**
@@ -540,14 +548,14 @@ async function main() {
   const unit = specs.filter((f) => !db.includes(f));
   const reasons = new Map(db.map((f) => [f, exclusiveReason(f)]).filter(([, reason]) => reason));
   const exclusive = db.filter((f) => reasons.has(f));
-  const database = largestFirst(db.filter((f) => !reasons.has(f)));
+  const database = slowestFirst(db.filter((f) => !reasons.has(f)));
   console.log(
     `${specs.length} specs: ${unit.length} unit, ${database.length} database on ${urls.length} lane${urls.length > 1 ? 's' : ''}, `
       + `${exclusive.length} exclusive database (${jobs} at once)`,
   );
 
   const started = Date.now();
-  const { results, lanes, exclusiveTimes } = await schedule({ unit: largestFirst(unit), database, exclusive, urls, jobs });
+  const { results, lanes, exclusiveTimes } = await schedule({ unit: slowestFirst(unit), database, exclusive, urls, jobs });
   const failed = results.filter((r) => r.code !== 0);
   const at = (ms) => `${((ms - started) / 1000).toFixed(0)}s`;
 
@@ -597,5 +605,5 @@ if (require.main === module) {
 module.exports = {
   failure, lastLines, databaseName, racesRefused, RACE_SPEC, throwawayOnly, compiledPath, laneUrl, exclusiveReason, exclusiveMatch, prepareLanes, EXCLUSIVE_PATTERNS, DB_PATTERN,
   specEnv, DEFAULT_SPEC_JWT_SECRET, runSpec,
-  discover, parseShard, shardOf, selectShard, SLOW_SPECS,
+  discover, parseShard, shardOf, selectShard, slowestFirst, SLOW_SPECS,
 };
