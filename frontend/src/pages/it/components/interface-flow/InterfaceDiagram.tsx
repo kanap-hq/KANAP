@@ -140,8 +140,8 @@ export default function InterfaceDiagram({ inputs, outputs, bare }: {
                   </Stack>
                   {steps && <TextTooltip cutOnly title={steps} sx={{ color: 'kanap.text.secondary', maxWidth: '100%', ...cutSx }}>{steps}</TextTooltip>}
                 </ButtonBase>
-                {boxActions && <Stack direction="row" justifyContent="center" sx={{ position: 'absolute', bottom: 4, left: 0, right: 0,
-                  pointerEvents: 'none', '& > *': { pointerEvents: 'auto' } }}>{boxActions}</Stack>}
+                {/* In the corner, as on the cards: the middle of the box opens its window. */}
+                {boxActions && <Stack direction="row" sx={{ position: 'absolute', right: 6, bottom: 2 }}>{boxActions}</Stack>}
                 </Box>
                 {outs.map(out => nodeButton(out, 'out', active(out),
                   [route, ...inputs.filter(n => out.inputs.includes(n.id)).map(n => n.name)].join(' · ')))}
