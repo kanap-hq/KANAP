@@ -7,7 +7,7 @@ import { treatmentAccess, treatmentScope } from '../interface-bindings/interface
 import { lockInterfaceWriteScope } from './interface-companies';
 import { describeDeliveries, groupBy, scopedProofs, inFlow, selectProof, type Proof } from './interface-deliveries';
 import { lockInterfaceInstances } from './interface-instance-write';
-import { assignFields, bindingPath, fieldLegs, insertFieldReferences, invalidReference, readFieldReferences,
+import { assignFields, bindingPath, fieldLegs, insertFieldReferences, invalidReference, missesSource, readFieldReferences,
   type FieldLegs, type FieldReference } from './interface-mapping-fields';
 import type { MappingEdit } from './interface-editor-command';
 import { InterfaceMappingRule } from './interface-mapping-rule.entity';
@@ -89,9 +89,12 @@ async function plan(mg: EntityManager, actor: InterfaceImpactAccess, command: Ma
       if ((after.applies_to_leg_id && after.applies_to_leg_id !== byId.get(rule.id)?.applies_to_leg_id)
         || (d.field_legs.place && d.field_legs.place !== before.field_legs.place)) throw invalidReference();
       if (!edit.field_legs) {
-        if (byRule.has(rule.id) || !after.target_bindings.length ||
-          ![...after.source_bindings, ...after.target_bindings].every(bindingPath)) throw invalidReference();
-        return { before, after, rows: [] };
+        const held = byRule.get(rule.id);
+        // A rule that waits for an input can be renamed before somebody chooses it. Its references hold by position.
+        const paths = (r: typeof after) => [r.source_bindings, r.target_bindings].map(fields => fields.map(bindingPath));
+        if (held && (!missesSource(before, before.field_legs) || stable(paths(before)) !== stable(paths(after)))) throw invalidReference();
+        if (!after.target_bindings.length || ![...after.source_bindings, ...after.target_bindings].every(bindingPath)) throw invalidReference();
+        return { before, after: { ...after, field_legs: held ? before.field_legs : after.field_legs }, rows: held ?? [] };
       }
     }
     const rows = assignFields(after, d.field_legs, legs);

@@ -155,7 +155,8 @@ function checkRoute(row: CheckedRow): string[] {
   const type = row.leg_type;
   if (!type || !Object.hasOwn(interfaceLegRoles, type)) return [...issues, 'missing_leg'];
   const [from, to] = interfaceLegRoles[type];
-  if (row.from_role !== from || row.to_role !== to || row.route !== (type === 'direct' ? 'direct' : 'via_middleware')) {
+  // Several routes in one interface: the header names none, and each leg follows its own.
+  if (row.from_role !== from || row.to_role !== to || (row.route && row.route !== (type === 'direct' ? 'direct' : 'via_middleware'))) {
     issues.push('invalid_roles');
   }
   if (row.source_application_id && (from === 'source' ? row.source_application_id !== row.expected_source : !row.source_middleware)) {

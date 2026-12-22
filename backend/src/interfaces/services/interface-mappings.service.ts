@@ -1,6 +1,6 @@
 import { insertMessageLinks, instanceMessages, readMessageLinks } from '../interface-messages';
 import { describeDeliveries, groupBy, readDeliveryRoutes, scopedProofs } from '../interface-deliveries';
-import { assignFields, bindingKeys, fieldLegs, guardMappingWrite, insertFieldReferences, invalidReference, mappingFields,
+import { assignFields, bindingKeys, fieldLegs, guardMappingWrite, insertFieldReferences, invalidReference, mappingFields, missesSource,
   readFieldReferences, requiredId } from '../interface-mapping-fields';
 import { readEffectiveLegs } from '../interface-usage-read';
 import { assertSimpleRoutes } from '../interface-legacy-route';
@@ -1045,6 +1045,8 @@ export class InterfaceMappingsService {
       if (rule.applies_to_leg_id) remap(rule.applies_to_leg_id);
       if (!rows) return [];
       const refs = fieldLegs(rows);
+      // A rule that waits for an input is copied as it is, with the references it still has.
+      if (missesSource(rule, refs)) return rows.map(f => ({ ...f, interface_id: targetInterfaceId, leg_id: remap(f.leg_id) }));
       return assignFields({ ...rule, interface_id: targetInterfaceId }, {
         source: refs.source.map(remap), target: refs.target.map(remap), place: refs.place && remap(refs.place),
       }, targetLegs);

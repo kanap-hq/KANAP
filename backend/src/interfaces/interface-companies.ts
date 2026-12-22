@@ -205,7 +205,7 @@ async function companiesOutside(mg: EntityManager, tenantId: string, appIds: str
   );
 }
 
-function outsideRefusal(company: InterfaceCompanyName): BadRequestException {
+export function outsideRefusal(company: InterfaceCompanyName): BadRequestException {
   return interfaceBadRequest(
     'INTERFACE_COMPANY_OUTSIDE_APPLICATIONS',
     `The company "${company.name}" belongs to none of the source and target applications of the interface.`,

@@ -552,6 +552,18 @@ job. Job and format already use `env_job_name` and `produced_format` on the
 private binding or explicitly shared configuration. The extended interface
 file uses its existing trigger and pattern columns on usage rows.
 
+The Flow tab removes an input or an output with `removeLeg`. The bindings of the
+leg in every instance, their private network links, its contributions, choices,
+exclusions and message links follow it by key, with the steps that only this
+output used. An instance left without a binding goes too, unless it leaves legs
+out. The other legs, the messages, a shared definition and its configurations
+stay. The interface keeps at least one input and one output. When no input or
+relayed output remains, the declared middleware goes, as it does when the last
+relayed output becomes direct. A relayed output that becomes direct leaves the
+steps that only it used, with their bindings. The unused transformation of an old
+template goes with the historical pair, unless a rule names it. An instance
+restricted to a company that no transfer would cover any more refuses the change.
+
 The migration takes exclusive locks and initializes simple routes in one transaction.
 It reports counts per tenant. A single valid historical extract and load establish a
 pair even when the technical path is incomplete. Ambiguous routes keep their original
@@ -816,8 +828,14 @@ Migration `1856670000000` keeps those objects intact. The only owner of an
 explicit assignment is `interface_mapping_fields`. Its key selects the
 tenant, interface, rule, side and zero-based array position. Side `place`
 uses position zero. Composite keys enforce both parents and the leg type.
-Removing a rule removes its assignments. Removing a referenced leg requires
-reassignment or explicit removal of the rules, including those scoped to it.
+Removing a rule removes its assignments. A referenced leg cannot
+be deleted on its own: a route change reassigns or removes the rules, including
+those scoped to it. The removal of a leg from the Flow tab clears every
+reference of a rule that targets it, is limited to it, or loses the last input
+of its output. The rule then reads as any rule without assignment, and a
+suggestion may name the only output left. When the output has another input, only
+the missing source is cleared: the rule reads as `unresolved` until somebody
+chooses an input.
 The previous scope key cleared the scope on deletion. Its replacement checks
 the same columns and permits deferral inside a route replacement. A complete
 interface deletion cascades directly to the assignments too.

@@ -327,7 +327,7 @@ const INTERFACE_MAPPING_RULE_FIELDS: HistoryFields = {
   source_bindings: hiddenChanged('structured source fields, read on the mapping screen', 'sourceBindingsChanged'),
   target_bindings: hiddenChanged('structured target fields, read on the mapping screen', 'targetBindingsChanged'),
   group_id: hidden('group link, named by the mapping screen'),
-  applies_to_leg_id: hidden('leg link, named by the mapping screen'),
+  applies_to_leg_id: hiddenChanged('leg link, named by the mapping screen', 'fieldAssignmentsChanged'),
   mapping_set_id: hidden('mapping set link'),
   interface_id: hidden('interface link', 'interface'),
   id: hidden('identity'),

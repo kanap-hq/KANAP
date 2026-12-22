@@ -43,6 +43,12 @@ export const flowEdit = z.strictObject({
 });
 export type FlowEdit = z.infer<typeof flowEdit>;
 
+/** An input or an output leaves the interface. */
+export const legRemoval = z.strictObject({
+  operation: z.literal('edit_flow'), interface_id: id, leg_id: id.toLowerCase(), remove: z.literal(true),
+});
+export type LegRemoval = z.infer<typeof legRemoval>;
+
 const messageRoute = z.strictObject({ output_leg_id: id, interface_instance_id: id.nullable() });
 export const messageEdit = z.strictObject({
   operation: z.literal('edit_message'), interface_id: id,

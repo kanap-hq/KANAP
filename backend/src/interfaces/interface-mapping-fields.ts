@@ -37,6 +37,11 @@ export function fieldLegs(rows: FieldReference[]): FieldLegs {
   return result;
 }
 
+/** An input was removed from the interface, and the output of the rule has others: a source waits for one of them. */
+export function missesSource(rule: Pick<Fields, 'source_bindings'>, refs: FieldLegs) {
+  return rule.source_bindings.some((_, i) => !refs.source[i]);
+}
+
 export const invalidReference = () => new BadRequestException({
   code: 'INTERFACE_MAPPING_INVALID_REFERENCE', message: 'Check the mapping fields, scope and application place.',
 });
@@ -77,7 +82,12 @@ export function assignFields(rule: Fields, refs: FieldLegs, legs: Map<string, Ma
 
 /** Suggestions for old rows are never persisted or interpreted as declarations. */
 export function mappingFields(rule: Fields, rows: FieldReference[] | undefined, legs: MappingLeg[]) {
-  if (rows?.length) return { field_legs: fieldLegs(rows), origin: 'assigned' as const };
+  if (rows?.length) {
+    const refs = fieldLegs(rows);
+    return missesSource(rule, refs)
+      ? { field_legs: { ...refs, source: rule.source_bindings.map((_, i) => refs.source[i] ?? null) }, origin: 'unresolved' as const }
+      : { field_legs: refs, origin: 'assigned' as const };
+  }
   const outputs = legs.filter(l => l.leg_type === 'direct' || l.leg_type === 'load');
   const target = outputs.length === 1 ? outputs[0] : null;
   const inputs = target?.leg_type === 'direct' ? [target] : legs.filter(l => l.leg_type === 'extract');

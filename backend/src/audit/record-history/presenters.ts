@@ -2247,8 +2247,8 @@ function genericChanges(row: AuditRow, ctx: PageContext, options: GenericOptions
     if (isEmptyHistoryValue(b) && isEmptyHistoryValue(a)) continue;
     if (rule.hidden) {
       // A hidden value never comes out; a field that declares a word still tells that it changed,
-      // on an update only (a creation or a deletion is the entry itself).
-      if (rule.changedWord && !creating && !deleting) changes.push({ field, text: rule.changedWord });
+      // on an update only (a creation or a deletion is the entry itself), and once for the fields that share it.
+      if (rule.changedWord && !creating && !deleting && !changes.some((change) => change.text === rule.changedWord)) changes.push({ field, text: rule.changedWord });
       continue;
     }
     if (field === 'analytics_values') {

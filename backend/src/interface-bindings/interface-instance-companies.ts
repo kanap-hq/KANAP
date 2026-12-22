@@ -1,7 +1,8 @@
 import { readExclusions } from './interface-instance-scope';
-import { groupBy } from '../interfaces/interface-deliveries';
+import { groupBy, scopedProofs, type Declaration, type LocalLeg, type Proof } from '../interfaces/interface-deliveries';
+import { interfaceBadRequest, outsideRefusal } from '../interfaces/interface-companies';
 import { readBindingSources, sourceKey } from './interface-delivery-paths';
-import { readRuleWorld } from './binding-rule';
+import { flowEnds, readRuleWorld, type BusinessEnd, type RuleWorld } from './binding-rule';
 import type { EntityManager } from 'typeorm';
 
 export type InterfaceInstanceCompanies = {
@@ -117,6 +118,54 @@ export function interfaceInstanceCompaniesSql(tenantSql: string, interfaceIdsSql
      FROM parents p WHERE NOT EXISTS (SELECT 1 FROM ends e WHERE e.instance_id = p.pid)`;
 }
 
+const common = (sets: string[][]) => sets[0].filter((id) => sets.every((set) => set.includes(id)));
+const heldBy = (world: RuleWorld, ends: BusinessEnd[]) => ends.map((e) => world.applicationCompanies.get(e.application_id ?? '') ?? []);
+/** The companies of one delivery: common to its ends, or of any of them. */
+const automaticCompanies = (held: string[][]) => {
+  const overlap = common(held);
+  return overlap.length ? overlap : [...new Set(held.flat())].sort();
+};
+
+/**
+ * Rule I2 of the instances when legs of the interface leave or change application: a company an instance is restricted to,
+ * in rule today, that no delivery it runs would cover is refused. An instance already out of rule stays as it is. `next` is
+ * the interface after the change, `left` the bindings and the instances that go with it. The caller holds the locks.
+ */
+export async function assertInstancesFollowFlow(
+  mg: EntityManager, tenantId: string,
+  next: { id: string; route: string | null; source_application_id: string | null; target_application_id: string | null;
+    legs: LocalLeg[]; declarations: Declaration[]; proofs: Proof[] },
+  left: { bindings: ReadonlySet<string>; instances: ReadonlySet<string> },
+): Promise<void> {
+  const [restricted] = await mg.query(`SELECT 1 FROM interface_instance_companies r
+    JOIN interface_instances p ON p.tenant_id = r.tenant_id AND p.id = r.interface_instance_id
+    WHERE r.tenant_id = $1 AND p.interface_id = $2 LIMIT 1`, [tenantId, next.id]);
+  if (!restricted) return;
+  const apps = [...next.legs, next].flatMap((l) => [l.source_application_id, l.target_application_id]).filter((id): id is string => !!id);
+  const world = await readRuleWorld(mg, tenantId, [next.id], apps);
+  // A restriction of the interface is the scope of its instances, whatever its legs.
+  if (world.interfaces.get(next.id)!.restriction.length) return;
+  const exclusions = new Map((await readExclusions(mg, tenantId, [next.id])).map((x) => [x.instance_id, x.leg_ids]));
+  for (const instance of [...world.interfaceInstances.values()].sort((a, b) => a.id.localeCompare(b.id))) {
+    if (!instance.restriction.length || left.instances.has(instance.id)) continue;
+    const excluded = exclusions.get(instance.id) ?? [];
+    const outside = (ends: BusinessEnd[]) => {
+      const run = groupBy(ends.filter((e) => !excluded.includes(e.output_id) && !excluded.includes(e.leg_id ?? '')), (e) => e.output_id);
+      const scope = new Set([...run.values()].flatMap((required) => automaticCompanies(heldBy(world, required))));
+      return run.size ? instance.restriction.filter((id) => !scope.has(id)) : [];
+    };
+    const usages = world.bindings.filter((b) => b.interface_instance_id === instance.id && !left.bindings.has(b.id));
+    const was = outside(world.instanceEnds?.get(instance.id) ?? world.businessEnds!.get(next.id)!);
+    const lost = outside(flowEnds(next, next.legs, next.declarations, [], scopedProofs(next.proofs, next.id, instance.environment, usages, instance.id)).ends)
+      .find((id) => !was.includes(id));
+    if (!lost) continue;
+    const name = world.companyNames.get(lost) ?? '';
+    if (!apps.some((id) => world.applicationCompanies.get(id)?.includes(lost))) throw outsideRefusal({ id: lost, name });
+    throw interfaceBadRequest('INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE', 'The companies of this flow must be among the companies of its interface.',
+      { interface_instance: instance.id, name });
+  }
+}
+
 /** The same calculation for large reads, one table at a time. Joining all usages
  * to all legs with stale statistics can scan the workspace once per output. */
 export async function readInterfaceInstanceCompanies(
@@ -129,7 +178,6 @@ export async function readInterfaceInstanceCompanies(
     .map((c) => [sourceKey(c.output_binding_id, c.upstream_leg_id), c.upstream_binding_id]));
   const bindings = groupBy(world.bindings, (b) => b.interface_instance_id);
   const sorted = (ids: string[]) => [...new Set(ids)].sort();
-  const common = (sets: string[][]) => sets[0].filter((id) => sets.every((set) => set.includes(id)));
   const out = new Map<string, InterfaceInstanceCompanies>();
   for (const parent of world.interfaceInstances.values()) {
     const rows = bindings.get(parent.id) ?? [];
@@ -144,10 +192,9 @@ export async function readInterfaceInstanceCompanies(
     const deliveries: NonNullable<InterfaceInstanceCompanies['delivery_coverage']> = [];
     let broken = false;
     for (const [output, required] of groupBy(ends, (e) => e.output_id)) {
-      const held = required.map((e) => world.applicationCompanies.get(e.application_id ?? '') ?? []);
+      const held = heldBy(world, required);
       held.flat().forEach((id) => possible.add(id));
-      const overlap = common(held);
-      const automatic = limits.length ? limits : overlap.length ? overlap : sorted(held.flat());
+      const automatic = limits.length ? limits : automaticCompanies(held);
       automatic.forEach((id) => scope.add(id));
       const wanted = restriction.length ? restriction : automatic;
       const outputs = cells.get(output) ?? [null];
