@@ -10,9 +10,8 @@ Navegue a **Panorama IT > Interfaces** para ver su registro de integraciones. Ha
 
 - El título: un nombre descriptivo para la integración
 - **Aplicación de origen** y **Aplicación de destino**, en la pestaña **Flujo**
-- **Categoría de datos**, en el panel de propiedades: el tipo de datos transferidos
 
-Puede rellenarlos en cualquier orden. No se guarda nada hasta que los cuatro estén rellenados. En cuanto lo están, Kadratis crea la interfaz con todo lo que contiene el borrador y le asigna su referencia (`INT-4`). La página pasa a la interfaz, y **Instancias**, **Mapeo de datos**, **Relaciones** e **Historial** se abren.
+Puede rellenarlos en cualquier orden. No se guarda nada hasta que los tres estén rellenados. En cuanto lo están, Kadratis crea la interfaz con todo lo que contiene el borrador y le asigna su referencia (`INT-4`). La página pasa a la interfaz, y **Instancias**, **Mapeo de datos**, **Relaciones** e **Historial** se abren.
 
 **Consejo**. Defina pronto el **Tipo de ruta**. Determina qué tramos se generan automáticamente y qué aparece en las pestañas Flujo y Instancias.
 
@@ -53,6 +52,7 @@ Busque una aplicación, la etiqueta de un flujo, el título de una regla de mape
 
 - **Proceso de negocio**: Proceso de negocio vinculado
 - **Código de interfaz**: Su propio código corto, si lo ha definido
+- **Tipo de interfaz**: Su propia clasificación de la interfaz
 - **Categoría de datos**: Tipo de datos transferidos
 - **Contiene PII**: Si la interfaz maneja datos personales
 - **Restringida a**: Las empresas a las que la interfaz está restringida, cuando lo está
@@ -72,7 +72,7 @@ Los puntos de **Entornos** y los cuatro recuentos reflejan los filtros del menú
 - En **Patrón** o **Formato** basta con que coincida uno de los valores seleccionados. Al combinar REST y XML, encontrará las interfaces que utilizan ambos, aunque sea en tramos distintos. Cada interfaz aparece una sola vez.
 - **Empresas** y **Restringida a** filtran por empresa. **Ninguna** encuentra las interfaces sin empresa
 - **Empresa fuera de las aplicaciones** filtra por **Sí** para encontrar las restricciones que revisar
-- **Ciclo de vida**, **Criticidad**, **Proceso de negocio**, **Categoría de datos** y **Contiene PII** usan filtros de casillas, así que puede elegir varios valores a la vez. El filtro **Criticidad** ofrece también **(Vacío)** para las interfaces sin criticidad
+- **Ciclo de vida**, **Criticidad**, **Proceso de negocio**, **Tipo de interfaz**, **Categoría de datos** y **Contiene PII** usan filtros de casillas, así que puede elegir varios valores a la vez. Los filtros **Criticidad**, **Tipo de interfaz** y **Categoría de datos** ofrecen también **(Vacío)** para las interfaces sin valor
 
 Use **Instancias**, encima de la cuadrícula, para filtrar las interfaces por sus [instancias](#instances). El botón indica el número de filtros activos. Haga clic en la cruz para borrarlos.
 
@@ -104,7 +104,7 @@ Elija **Por media interfaz** encima de la cuadrícula para agrupar los resultado
 
 ## El archivo de interfaces { #the-interface-file }
 
-El archivo de interfaces puede ser un CSV o un libro de Excel de una sola hoja. Cada fila describe una interfaz, un tramo, una media interfaz, una configuración compartida, una instancia, un enlace o un vínculo a una conexión de red. La columna `row_type` identifica el tipo de fila. Los nombres de las columnas se mantienen en inglés en todos los idiomas. Para los valores de las listas de configuración, el archivo utiliza códigos.
+El archivo de interfaces puede ser un CSV o un libro de Excel de una sola hoja. Cada fila describe una interfaz, un tramo, una media interfaz, una configuración compartida, una instancia, un enlace o un vínculo a una conexión de red. La columna `row_type` identifica el tipo de fila. Los nombres de las columnas se mantienen en inglés en todos los idiomas. Para los valores de las listas de configuración, el archivo utiliza códigos. En una interfaz, `interface_type` y `data_category` son opcionales.
 
 Con el nivel Lector en Aplicaciones, use **Exportar** para descargar los resultados en CSV o Excel. La exportación respeta la búsqueda, los filtros de columna, el menú **Instancias** y el filtro por media interfaz. Incluye tramos, instancias, enlaces, medias interfaces y configuraciones compartidas. Para incluir los vínculos a conexiones de red necesita acceso de lectura a Infraestructura. Un mensaje le avisa si se han omitido.
 
@@ -127,7 +127,7 @@ Exporte algunas interfaces sencillas para usarlas como plantilla.
 
 Haga clic en cualquier fila para abrir el espacio de trabajo. Una de sus seis pestañas es **Historial**, donde puede revisar los [cambios del registro](record-history.md). Edite el nombre en el encabezado y las propiedades de la interfaz en el panel derecho.
 
-**Valores que ya no se proponen**: la categoría de datos, el ciclo de vida, la criticidad, la clasificación de datos, y el estado y el modo de autenticación de un enlace ofrecen los valores que siguen disponibles en [Configuración del Panorama IT](it-ops-settings.md). Un valor con **Dejar de proponer** marcado permanece en las interfaces y los enlaces que ya lo tienen, que lo conservan al guardarse. Los demás no pueden tomarlo, ni en esta página ni a través de Kad. En la pestaña **Flujo**, un disparador, un patrón o un formato que ya no se propone sigue disponible mientras un tramo de la interfaz lo tenga.
+**Valores que ya no se proponen**: el tipo de interfaz, la categoría de datos, el ciclo de vida, la criticidad, la clasificación de datos, y el estado y el modo de autenticación de un enlace ofrecen los valores que siguen disponibles en [Configuración del Panorama IT](it-ops-settings.md). Un valor con **Dejar de proponer** marcado permanece en las interfaces y los enlaces que ya lo tienen, que lo conservan al guardarse. Los demás no pueden tomarlo, ni en esta página ni a través de Kad. En la pestaña **Flujo**, un disparador, un patrón o un formato que ya no se propone sigue disponible mientras un tramo de la interfaz lo tenga.
 
 El encabezado ofrece **Ver en el mapa**, **Crear una serie** (consulte [Crear una serie](#creating-a-series)) y **Eliminar**, el icono de papelera con el nombre en la información emergente (`applications:admin`). La confirmación realiza la misma comprobación que **Eliminar** en la lista e indica que la acción no se puede deshacer. Si la interfaz tiene enlaces, los detalla y ofrece **Eliminar también los enlaces relacionados**. Marque esta opción para habilitar la eliminación. Se eliminan la interfaz y sus enlaces, y se conservan las conexiones. Después se vuelve a abrir la lista.
 
@@ -151,8 +151,9 @@ El panel lateral permanece visible en cada pestaña. Haga clic en su pestaña **
 
 **Datos y conformidad**:
 
+- **Tipo de interfaz** (opcional): Su propia clasificación de la interfaz. Sus valores provienen de la lista **Tipos de interfaz** de la [Configuración del Panorama IT](it-ops-settings.md#interface-types)
+- **Categoría de datos** (opcional): El tipo de datos transferidos
 - **Criticidad**: Importancia para el negocio
-- **Categoría de datos** (obligatoria): El tipo de datos transferidos
 - **Clasificación de datos**: Nivel de sensibilidad
 - **Contiene PII**: Cuando está activado, aparece un campo **Descripción de PII** para que pueda detallar qué PII está incluido
 - **Residencia de los datos**: Países por donde fluyen los datos
@@ -198,6 +199,10 @@ Las transferencias directas se agrupan. Cada aplicación aparece una vez en cada
 
 El origen, el cuadro y el destino abren la misma ventana. Cuando el cuadro contiene varias transferencias, elija la que desea ver en **Transferencia**, en la parte superior de la ventana.
 
+En la ventana de una entrada, una salida, un intermediario o una transferencia directa existente, cada campo se guarda solo: una selección al instante, un texto al salir del campo. La ventana permanece abierta hasta que pulse **Cerrar**. Si un cambio elimina también ajustes de instancias o afecta a reglas de mapeo, Kadratis pide antes una confirmación. **Volver** restablece los campos.
+
+Al añadir una entrada o una salida, o al cambiar entre **Directo** y **Vía middleware**, pulse **Guardar** para aplicar sus elecciones.
+
 Para añadir transferencias directas, haga clic en **Salida** y elija **Directo**. Seleccione la aplicación de destino y una o varias aplicaciones de origen. Con **Entrada**, seleccione la aplicación de origen y una o varias aplicaciones de destino. Si la interfaz tiene un solo origen o un solo destino, Kadratis lo propone. Cada par de aplicaciones tiene su propia transferencia. En una transferencia directa, una regla de mapeo lee los campos de un solo origen. Para combinar campos de varios orígenes en una misma regla, use un middleware.
 
 Con **Vía middleware**, **Entrada** añade una transferencia del origen al middleware y **Salida** una del middleware al destino. Si la interfaz tiene una sola salida detrás del middleware, una nueva entrada se abre en **Vía middleware** y alimenta esa salida, aunque otras entradas ya la alimenten. Si hay varias salidas, el cuadro de diálogo las muestra: marque las que alimenta la nueva entrada.
@@ -224,7 +229,7 @@ Al cambiar el tipo de ruta, el origen, el destino o el middleware, puede aparece
 - Las reglas de mapeo limitadas a un tramo que desaparece. Elija para cada una un tramo de la nueva ruta o **Eliminar la regla**. Use **Para cada regla sin elección** y **Aplicar** para asignar la misma opción a todas las demás
 - Lo que impide el cambio, por ejemplo, un despliegue que no pertenece a la nueva aplicación o una media interfaz incompatible con las nuevas aplicaciones
 
-Si se abre la vista previa, nada se guarda hasta que confirme. Los cambios sin vista previa se guardan de inmediato. Si pulsa **Cancelar** o la tecla Esc, la interfaz se conserva tal como estaba.
+Si se abre la vista previa, nada se guarda hasta que confirme. Los cambios sin vista previa se guardan de inmediato. Si vuelve atrás sin confirmar, la interfaz se conserva tal como estaba.
 
 ---
 
@@ -234,7 +239,11 @@ Cada instancia tiene su propio diagrama. Pulse su nombre para contraerlo o expan
 
 Abra la entrada o la salida que desea configurar. En una transferencia directa, el origen, el cuadro y el destino abren la misma ventana. En **Direcciones, formato y red**, elija el desencadenador, el patrón y el formato de esta transferencia en esta instancia. Por ejemplo, puede recibir CSV y enviar XML. El navegador recuerda si dejó la sección abierta o cerrada.
 
-Las transferencias directas se agrupan por despliegue. El cuadro muestra el nombre del trabajo y dónde se ejecuta si están indicados; de lo contrario, muestra **Directo**. Introduzca el nombre del trabajo y **Se ejecuta en** una sola vez para todas las transferencias del cuadro. Cada transferencia conserva sus despliegues, su estado, sus mensajes, sus direcciones y sus conexiones de red.
+La ventana de un enlace existente guarda cada campo por sí sola, como en [Flujo](#flow), y se cierra con **Cerrar**. Un cambio de mayor alcance, por ejemplo en una configuración compartida, pide antes una confirmación.
+
+Las transferencias directas se agrupan por despliegue. El cuadro muestra el nombre del trabajo si está indicado; de lo contrario, muestra **Directo**. Introduzca el nombre del trabajo y **Se ejecuta en** una sola vez para todas las transferencias del cuadro. Cada transferencia conserva sus despliegues, su estado, sus mensajes, sus direcciones y sus conexiones de red.
+
+Un pequeño icono de terminal señala la aplicación o el middleware donde se ejecuta un trabajo. Sitúe el puntero sobre él para ver el nombre del trabajo, o púlselo para abrir el trabajo. Cuando un trabajo se ejecuta fuera de las aplicaciones dibujadas, el cuadro central indica el lugar.
 
 Las transferencias con nombres de trabajo diferentes se dibujan por separado, cada una con su origen y sus destinos. Lo mismo ocurre con un mismo nombre de trabajo que se ejecuta en lugares distintos. Para separar un destino, ábralo, elija **Solo esta transferencia** en **Se aplica a** e introduzca otro nombre de trabajo. Esta opción aparece cuando el grupo ya tiene un nombre de trabajo. Las transferencias sin nombre de trabajo siguen agrupadas con las demás mientras solo se conozca un nombre de trabajo.
 
@@ -259,9 +268,15 @@ Cuando un tramo usa una media interfaz, la ventana de la entrada o la salida ofr
 
 #### Añadir o modificar una instancia { #environments }
 
-Con el permiso `applications:member`, elija **Añadir una instancia**. Compruebe el entorno, el estado inicial de los tramos y los despliegues. Si solo hay un despliegue compatible en ese entorno, aparece preseleccionado. Elija expresamente los despliegues de otros entornos. En las transferencias directas, elija un despliegue por aplicación de origen y uno por destino. Abra **Nombre y excepciones** para indicar el nombre, limitar la instancia a determinadas empresas o precisar otro trabajo o estado para un tramo. Puede completar más tarde los tramos pendientes.
+Con el permiso `applications:member`, elija **Añadir una instancia** y rellene la ventana.
 
-Para una puesta en marcha conjunta, pulse **Añadir un destino** junto al primer destino y elija cada despliegue adicional. Para iniciar cada centro por separado, cree una instancia por centro. Cada transferencia puede tener su propio estado.
+1. **Entorno**: la lista ofrece los entornos donde están desplegadas las aplicaciones de la interfaz.
+2. **Estado**: se aplica a la instancia y a todos sus enlaces. Después puede modificar cada enlace en su propia ventana.
+3. **Nombre** y la restricción a determinadas empresas son opcionales.
+4. Elija los despliegues de origen y de destino, y el del middleware si lo hay. Si solo hay un despliegue compatible en ese entorno, aparece preseleccionado. Elija expresamente los despliegues de otros entornos. En las transferencias directas, elija un despliegue por aplicación de origen y uno por destino. Puede completar más tarde los tramos pendientes.
+5. **Nombre del trabajo** y **Se ejecuta en**: elija uno de los despliegues, u **Otro…** para escribir otro lugar. Si la instancia tiene varios trabajos, abra **Trabajos** para rellenar cada uno.
+
+Para una puesta en marcha conjunta, pulse **Añadir un destino** junto al primer destino y elija cada despliegue adicional. Para iniciar cada centro por separado, cree una instancia por centro.
 
 La instancia está activa en cuanto hay un enlace activo. Su estado se vuelve a calcular al modificar o retirar un enlace. Las empresas atendidas dependen de los despliegues. Una restricción reduce el alcance. Una segunda instancia en el mismo entorno requiere otra transferencia u otras empresas. Cambiar solo el nombre o el estado deja la transferencia idéntica.
 
@@ -270,6 +285,8 @@ Abra el menú a la derecha de la cabecera de una instancia para modificar su nom
 #### Despliegues y conexiones de red
 
 Abra un enlace para consultar los despliegues, el trabajo, la autenticación, las direcciones, el desencadenante, la supervisión y las notas. Un aviso naranja señala un despliegue fuera del entorno o del ámbito de empresas previsto. Un eslabón roto naranja indica un enlace activo sin conexión de red. Abra el icono para ver las conexiones. Se requiere acceso a Infraestructura. Al quitar el vínculo, la [conexión](connections.md) permanece en el registro.
+
+Para vincular una conexión, pulse **Añadir** en las conexiones de red del enlace. La lista ofrece primero las conexiones en las que interviene un servidor del despliegue de origen o de destino. Desmarque **Solo los servidores de estos despliegues** para verlas todas. Si estos servidores no tienen ninguna conexión que ofrecer, la lista muestra todas las conexiones desde el principio.
 
 #### Configuraciones compartidas { #shared-configurations }
 
@@ -378,7 +395,7 @@ Si la ventana pregunta qué aplicaciones envían o reciben datos, siga los pasos
 4. En una ruta vía middleware, **Compartir el tramo común** permite usar la misma media interfaz en toda la serie. Si el tramo era privado, solo los enlaces reutilizados por la serie se convierten en configuraciones compartidas. Sus vínculos a conexiones de red pasan a esas configuraciones. Si el tramo ya se compartía, sus enlaces privados siguen siendo privados
 5. **Verificar** muestra la vista previa fila por fila. Revise la interfaz que se crea o completa, cada nueva instancia y sus enlaces con sus entornos reales y sus diferencias, lo que falta por completar y el alcance del tramo compartido. Confirme con **Crear N interfaces** o **Completar las interfaces**
 
-La nueva interfaz toma del modelo la ruta, el middleware, la categoría de datos, el propósito y el proceso de negocio, la clasificación de datos, los campos de datos personales, los objetos de negocio, los principales casos de uso y las reglas funcionales. Solo el tramo del lado que se mantiene conserva sus valores. La serie no copia puntos de conexión, transformaciones, mapeos, vínculos a conexiones de red ni dependencias. Las instancias que reutilizan una configuración compartida usan directamente sus puntos de conexión y sus vínculos a conexiones de red. Una serie admite hasta 50 filas, 10 instancias por fila y 100 instancias en total.
+La nueva interfaz toma del modelo la ruta, el middleware, el tipo de interfaz, la categoría de datos, el propósito y el proceso de negocio, la clasificación de datos, los campos de datos personales, los objetos de negocio, los principales casos de uso y las reglas funcionales. Solo el tramo del lado que se mantiene conserva sus valores. La serie no copia puntos de conexión, transformaciones, mapeos, vínculos a conexiones de red ni dependencias. Las instancias que reutilizan una configuración compartida usan directamente sus puntos de conexión y sus vínculos a conexiones de red. Una serie admite hasta 50 filas, 10 instancias por fila y 100 instancias en total.
 
 ### Migración de versión (desde el versionado de aplicaciones)
 
@@ -402,7 +419,7 @@ Use esto al actualizar una aplicación a una nueva versión y necesite migrar in
 
 Pregunte a Kad qué instancias tiene una interfaz, en qué entornos están y qué despliegues utilizan sus enlaces, tramo por tramo.
 
-[Kad](ai-assistant.md) lee las empresas de cada interfaz, calculadas o restringidas. También restringe una interfaz a algunas empresas, o quita la restricción, como una vista previa que usted aprueba. Cuando el cambio elimina enlaces, la vista previa los lista, y la aprobación los comprueba de nuevo. Ese cambio no se puede deshacer: cambie de nuevo las empresas con una nueva vista previa.
+[Kad](ai-assistant.md) lee el tipo de cada interfaz y puede encontrar interfaces por tipo. También lee sus empresas, calculadas o restringidas. Puede restringir una interfaz a algunas empresas, o quitar la restricción, como una vista previa que usted aprueba. Cuando el cambio elimina enlaces, la vista previa los lista, y la aprobación los comprueba de nuevo. Ese cambio no se puede deshacer: cambie de nuevo las empresas con una nueva vista previa.
 
 Kad puede mover una instancia a otro entorno sin cambiar sus despliegues. Puede compartir un enlace guardado en una media interfaz o preparar una serie para crear o completar interfaces. Revise la vista previa y apruebe el cambio. También puede pedir a Kad que cambie una ruta. Indíquele qué reglas de mapeo debe trasladar a un nuevo tramo y cuáles debe eliminar. Antes de aprobar, revise las instancias, los enlaces y los vínculos a conexiones de red afectados.
 

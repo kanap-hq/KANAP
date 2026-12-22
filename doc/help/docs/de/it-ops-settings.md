@@ -345,7 +345,7 @@ Die Liste **Datenvertraulichkeit** enthält die Datenklassen, die Anwendungen un
 
 **Verwendung**:
 - Anwendungen-Arbeitsbereich → Reiter Compliance → Feld **Datenklasse**
-- Schnittstellen-Arbeitsbereich → Reiter Übersicht → Feld **Datenklasse**
+- Schnittstellen-Arbeitsbereich → Eigenschaftenbereich → Feld **Datenklasse**
 - Anwendungsliste → Spalte **Datenklasse**
 
 ### Integrationsmuster
@@ -401,6 +401,18 @@ Auslösertypen für Schnittstellenabschnitte (z. B. Ereignisbasiert, Geplant, Ec
 
 **Verwendung**:
 - Schnittstellenabschnitte und Halbschnittstellen → Feld **Auslösertyp**
+
+### Schnittstellentypen { #interface-types }
+
+Ihre eigene Einteilung der Schnittstellen. Das Feld ist optional. Sie können alle Werte umbenennen, ergänzen und entfernen; ein verwendeter Wert kann nicht gelöscht werden.
+
+**Spalten**: Name, Nicht mehr anbieten
+
+**Standardwerte**: Intern, Partner, Regulatorisch
+
+**Verwendung**:
+- Schnittstellen-Arbeitsbereich → Feld **Schnittstellentyp**
+- Schnittstellenliste → Spalte und Filter **Schnittstellentyp**
 
 ### Lebenszyklus-Status
 
@@ -459,6 +471,7 @@ So können Sie Ihre Taxonomie im Laufe der Zeit weiterentwickeln, ohne bestehend
 | **Datenformate für Schnittstellen** | Schnittstellenabschnitte und Halbschnittstellen (Format) |
 | **Schnittstellenprotokolle** | Nur Einstellungen |
 | **Auslösertypen für Schnittstellen** | Schnittstellenabschnitte und Halbschnittstellen (Auslösertyp) |
+| **Schnittstellentypen** | Schnittstellen (Schnittstellentyp) |
 | **Vorfallkategorien** | Vorfälle (Kategorie) |
 | **IP-Adresstypen** | Assets (Reiter Netzwerk → IP-Adressen → Typ) |
 | **Lebenszyklus-Status** | Anwendungen, Anwendungsinstanzen, Schnittstellen, Schnittstelleninstanzen, Bindungen, gemeinsame Konfigurationen, Assets |

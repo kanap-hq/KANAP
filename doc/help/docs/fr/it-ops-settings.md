@@ -345,7 +345,7 @@ La liste **Confidentialité des données** contient les classes de données util
 
 **Où c'est utilisé** :
 - Espace de travail Applications > Onglet Conformité > Champ **Classification données**
-- Espace de travail Interfaces > Onglet Vue d'ensemble > Champ **Classification données**
+- Espace de travail Interfaces > Panneau Propriétés > Champ **Classification données**
 - Liste Applications > Colonne **Classification données**
 
 ### Modèles d'intégration
@@ -401,6 +401,18 @@ Types de déclenchement des tronçons d'interface (ex. : Événementiel, Planifi
 
 **Où c'est utilisé** :
 - Tronçons d'interface et demi-interfaces > Champ **Type de déclencheur**
+
+### Types d'interface { #interface-types }
+
+Votre propre classement des interfaces. Le champ est facultatif. Vous pouvez renommer, ajouter et retirer toutes les valeurs ; une valeur utilisée ne peut pas être supprimée.
+
+**Colonnes** : Nom, Ne plus proposer
+
+**Valeurs par défaut** : Interne, Partenaire, Réglementaire
+
+**Où c'est utilisé** :
+- Espace de travail Interfaces > Champ **Type d'interface**
+- Liste Interfaces > Colonne et filtre **Type d'interface**
 
 ### Statuts du cycle de vie
 
@@ -459,6 +471,7 @@ Cette approche vous permet de faire évoluer votre taxonomie au fil du temps san
 | **Formats de données d'interface** | Tronçons d'interface et demi-interfaces (Format) |
 | **Protocoles d'interface** | Paramètres uniquement |
 | **Types de déclenchement d'interface** | Tronçons d'interface et demi-interfaces (Type de déclencheur) |
+| **Types d'interface** | Interfaces (Type d'interface) |
 | **Catégories d'incident** | Incidents (Catégorie) |
 | **Types d'adresse IP** | Actifs (Onglet Réseau > Adresses IP > Type) |
 | **Statuts du cycle de vie** | Applications, instances d'application, interfaces, instances d'interface, liaisons, configurations partagées, actifs |

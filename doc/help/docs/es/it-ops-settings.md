@@ -345,7 +345,7 @@ La lista **Confidencialidad de los datos** contiene las clases de datos que usan
 
 **Dónde se usa**:
 - Espacio de trabajo de Aplicaciones → pestaña Conformidad → campo **Clase de datos**
-- Espacio de trabajo de Interfaces → pestaña Visión general → campo **Clase de datos**
+- Espacio de trabajo de Interfaces → panel de propiedades → campo **Clase de datos**
 - Lista de Aplicaciones → columna **Clase de datos**
 
 ### Patrones de integración
@@ -401,6 +401,18 @@ Tipos de disparador de los segmentos de interfaz (p. ej., Basado en eventos, Pro
 
 **Dónde se usa**:
 - Tramos de interfaz y medias interfaces → campo **Tipo de disparador**
+
+### Tipos de interfaz { #interface-types }
+
+Su propia clasificación de las interfaces. El campo es opcional. Puede renombrar, añadir y quitar cualquier valor; un valor en uso no se puede eliminar.
+
+**Columnas**: Nombre, Dejar de proponer
+
+**Valores predeterminados**: Interna, Socio, Normativa
+
+**Dónde se usa**:
+- Espacio de trabajo de Interfaces → campo **Tipo de interfaz**
+- Lista de Interfaces → columna y filtro **Tipo de interfaz**
 
 ### Estados del ciclo de vida
 
@@ -459,6 +471,7 @@ Este enfoque le permite evolucionar su taxonomía con el tiempo sin romper los r
 | **Formatos de datos de interfaz** | Tramos de interfaz y medias interfaces (Formato) |
 | **Protocolos de interfaz** | Solo en la configuración |
 | **Tipos de disparador de interfaz** | Tramos de interfaz y medias interfaces (Tipo de disparador) |
+| **Tipos de interfaz** | Interfaces (Tipo de interfaz) |
 | **Categorías de incidente** | Incidentes (Categoría) |
 | **Tipos de dirección IP** | Activos (pestaña Red → Direcciones IP → Tipo) |
 | **Estados del ciclo de vida** | Aplicaciones, instancias de aplicación, interfaces, instancias de interfaz, enlaces, configuraciones compartidas y activos |

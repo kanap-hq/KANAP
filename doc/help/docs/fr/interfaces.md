@@ -10,9 +10,8 @@ Rendez-vous dans **Cartographie > Interfaces** pour voir votre registre d'intég
 
 - Le titre : un nom descriptif pour l'intégration
 - **Application source** et **Application cible**, dans l'onglet **Flux**
-- **Catégorie de données**, dans le panneau Propriétés : le type de données transférées
 
-Vous pouvez les remplir dans l'ordre de votre choix. Rien n'est enregistré tant que les quatre ne sont pas remplis. Dès qu'ils le sont, Kadratis crée l'interface avec tout ce que contient le brouillon et lui attribue sa référence (`INT-4`). La page passe à l'interface, et **Instances**, **Mappage des données**, **Relations** et **Historique** s'ouvrent.
+Vous pouvez les remplir dans l'ordre de votre choix. Rien n'est enregistré tant que les trois ne sont pas remplis. Dès qu'ils le sont, Kadratis crée l'interface avec tout ce que contient le brouillon et lui attribue sa référence (`INT-4`). La page passe à l'interface, et **Instances**, **Mappage des données**, **Relations** et **Historique** s'ouvrent.
 
 Définissez le **Type de route** dès le départ. Il détermine les tronçons générés automatiquement et le contenu des onglets Flux et Instances.
 
@@ -53,6 +52,7 @@ Recherchez une application, un libellé de flux, un titre de règle de mappage o
 
 - **Processus métier** : Processus métier lié
 - **Code d'interface** : Votre propre code court, s'il est renseigné
+- **Type d'interface** : Votre propre classement de l'interface
 - **Catégorie de données** : Type de données transférées
 - **Contient des PII** : Si l'interface manipule des données personnelles
 - **Restreint à** : Les sociétés auxquelles l'interface est restreinte, quand elle l'est
@@ -72,7 +72,7 @@ Les points de couleur de la colonne **Environnements** et les quatre décomptes 
 - Dans **Modèle** ou **Format**, il suffit qu’une des valeurs cochées soit présente. En combinant REST et XML, vous retrouvez les interfaces qui utilisent les deux, même sur des tronçons différents. Chaque interface apparaît une seule fois.
 - **Sociétés** et **Restreint à** filtrent par société. **Aucune** retrouve les interfaces sans société
 - **Société hors des applications** filtre sur **Oui** pour retrouver les restrictions à revoir
-- **Cycle de vie**, **Criticité**, **Processus métier**, **Catégorie de données** et **Contient des PII** utilisent des filtres par cases à cocher : vous pouvez choisir plusieurs valeurs à la fois. Le filtre **Criticité** propose aussi **(Vide)** pour les interfaces sans criticité
+- **Cycle de vie**, **Criticité**, **Processus métier**, **Type d'interface**, **Catégorie de données** et **Contient des PII** utilisent des filtres par cases à cocher : vous pouvez choisir plusieurs valeurs à la fois. Les filtres **Criticité**, **Type d'interface** et **Catégorie de données** proposent aussi **(Vide)** pour les interfaces sans valeur
 
 Au-dessus de la grille, cliquez sur **Instances** pour filtrer les interfaces en fonction de leurs [instances](#instances). Le bouton indique le nombre de filtres actifs. Cliquez sur la croix pour les effacer.
 
@@ -104,7 +104,7 @@ Au-dessus de la grille, choisissez **Par demi-interface** pour regrouper les ré
 
 ## Le fichier des interfaces { #the-interface-file }
 
-Le fichier des interfaces est un fichier CSV ou un classeur Excel à une seule feuille. Chaque ligne décrit une interface, un tronçon, une demi-interface, une configuration partagée, une instance, une liaison ou un lien vers une connexion réseau. La colonne `row_type` indique le type de ligne. Les noms de colonnes restent en anglais dans toutes les langues. Le fichier utilise les codes des valeurs des listes de vos paramètres.
+Le fichier des interfaces est un fichier CSV ou un classeur Excel à une seule feuille. Chaque ligne décrit une interface, un tronçon, une demi-interface, une configuration partagée, une instance, une liaison ou un lien vers une connexion réseau. La colonne `row_type` indique le type de ligne. Les noms de colonnes restent en anglais dans toutes les langues. Le fichier utilise les codes des valeurs des listes de vos paramètres. Pour une interface, `interface_type` et `data_category` sont facultatifs.
 
 Avec le niveau Lecteur sur les applications, cliquez sur **Exporter** pour télécharger les résultats au format CSV ou Excel. L'export tient compte de la recherche, des filtres de colonne, du menu **Instances** et du filtre par demi-interface. Il inclut les tronçons, les instances, les liaisons, les demi-interfaces et les configurations partagées. L'export des liens réseau demande un accès en lecture à l'infrastructure. Un message vous avertit si ces liens ont été omis.
 
@@ -127,7 +127,7 @@ Pour obtenir un modèle, exportez quelques interfaces simples.
 
 Cliquez sur une ligne pour ouvrir l'espace de travail. Parmi ses six onglets, **Historique** permet de consulter les [modifications de la fiche](record-history.md). Modifiez le nom dans l'en-tête et les propriétés de l'interface dans le panneau de droite.
 
-**Valeurs qui ne sont plus proposées** : la catégorie de données, le cycle de vie, la criticité, la classification des données, ainsi que le statut et le mode d'authentification d'une liaison listent les valeurs encore proposées dans les [Paramètres de la cartographie](it-ops-settings.md). Une valeur dont la case **Ne plus proposer** est cochée reste sur les interfaces et les liaisons qui l'ont déjà, et elles la gardent quand elles sont enregistrées. Les autres ne peuvent pas la prendre, sur cette page ou par Kad. Dans l'onglet **Flux**, un déclencheur, un modèle ou un format qui n'est plus proposé reste disponible tant qu'un tronçon de l'interface l'utilise.
+**Valeurs qui ne sont plus proposées** : le type d'interface, la catégorie de données, le cycle de vie, la criticité, la classification des données, ainsi que le statut et le mode d'authentification d'une liaison listent les valeurs encore proposées dans les [Paramètres de la cartographie](it-ops-settings.md). Une valeur dont la case **Ne plus proposer** est cochée reste sur les interfaces et les liaisons qui l'ont déjà, et elles la gardent quand elles sont enregistrées. Les autres ne peuvent pas la prendre, sur cette page ou par Kad. Dans l'onglet **Flux**, un déclencheur, un modèle ou un format qui n'est plus proposé reste disponible tant qu'un tronçon de l'interface l'utilise.
 
 L'en-tête propose **Voir sur la carte**, **Créer une série** (voir [Créer une série](#creating-a-series)) et **Supprimer**. L'icône de corbeille affiche le nom de cette dernière action en infobulle (`applications:admin`). La confirmation effectue les mêmes vérifications que le bouton **Supprimer** de la liste et précise que la suppression est irréversible. Si l'interface a des liaisons, la fenêtre les décrit et propose **Supprimer également les liaisons associées**. Cochez cette option pour activer la suppression. Les liaisons sont supprimées avec l'interface et les connexions sont conservées. La liste s'ouvre ensuite.
 
@@ -151,8 +151,9 @@ Le panneau latéral reste visible sur chaque onglet. Cliquez sur son onglet **Pr
 
 **Données et conformité** :
 
+- **Type d'interface** (facultatif) : Votre propre classement de l'interface. Ses valeurs viennent de la liste **Types d'interface** des [Paramètres de la cartographie](it-ops-settings.md#interface-types)
+- **Catégorie de données** (facultative) : Le type de données transférées
 - **Criticité** : Importance métier
-- **Catégorie de données** (obligatoire) : Le type de données transférées
 - **Classification des données** : Niveau de sensibilité
 - **Contient des PII** : Lorsque cette option est activée, un champ **Description des PII** apparaît pour vous permettre de détailler quelles PII sont incluses
 - **Résidence des données** : Pays où circulent les données
@@ -198,6 +199,10 @@ Les transferts directs sont regroupés. Chaque application apparaît une fois de
 
 La source, la boîte et la destination ouvrent la même fenêtre. Quand la boîte contient plusieurs transferts, choisissez celui à afficher dans **Transfert**, en haut de la fenêtre.
 
+Dans la fenêtre d’une entrée, d’une sortie, d’un relais ou d’un transfert direct existant, chaque champ s’enregistre tout seul : un choix aussitôt, un texte quand vous quittez le champ. La fenêtre reste ouverte jusqu’à ce que vous cliquiez sur **Fermer**. Si une modification supprime aussi des paramètres d’instance ou touche des règles de mappage, Kadratis demande d’abord une confirmation. **Retour** rétablit les champs.
+
+Quand vous ajoutez une entrée ou une sortie, ou passez de **Direct** à **Via middleware** ou l’inverse, cliquez sur **Enregistrer** pour appliquer vos choix.
+
 Pour ajouter des transferts directs, cliquez sur **Sortie** et choisissez **Direct**. Sélectionnez l’application cible et une ou plusieurs applications sources. Avec **Entrée**, sélectionnez l’application source et une ou plusieurs applications cibles. Si l’interface n’a qu’une source ou qu’une cible, Kadratis la propose. Chaque couple d’applications a son propre transfert. En direct, une règle de mappage lit les champs d’une seule source. Pour combiner les champs de plusieurs sources dans une même règle, utilisez un middleware.
 
 Avec **Via middleware**, **Entrée** ajoute un transfert de la source vers le middleware et **Sortie** un transfert du middleware vers la cible. Si l’interface n’a qu’une sortie derrière le middleware, une nouvelle entrée s’ouvre en **Via middleware** et alimente cette sortie, même si d’autres entrées l’alimentent déjà. S’il y a plusieurs sorties, la fenêtre les liste : cochez celles que la nouvelle entrée alimente.
@@ -224,7 +229,7 @@ Quand vous modifiez le type de route, la source, la cible ou le middleware, un a
 - Les règles de mappage limitées à un tronçon qui disparaît. Pour chacune, choisissez un tronçon de la nouvelle route ou **Supprimer la règle**. Pour faire le même choix pour toutes les règles restantes, sélectionnez-le dans **Pour chaque règle sans choix** et cliquez sur **Appliquer**.
 - Les obstacles au changement, par exemple un déploiement qui n'appartient pas à la nouvelle application ou une demi-interface incompatible avec les nouvelles applications
 
-Si l’aperçu s’ouvre, rien n’est enregistré avant votre confirmation. Les changements sans aperçu sont enregistrés directement. Cliquez sur **Annuler** ou appuyez sur Échap pour conserver l'interface en l'état.
+Si l’aperçu s’ouvre, rien n’est enregistré avant votre confirmation. Les changements sans aperçu sont enregistrés directement. Si vous revenez en arrière sans confirmer, l'interface reste en l'état.
 
 ---
 
@@ -236,7 +241,11 @@ Chaque instance a son propre dessin. Cliquez sur son nom pour le replier ou le d
 
 Ouvrez l’entrée ou la sortie à configurer. En direct, la source, la boîte et la destination ouvrent la même fenêtre. Dans **Adresses, format et réseau**, choisissez le déclencheur, le modèle et le format du transfert pour cette instance. Vous pouvez par exemple recevoir du CSV et envoyer du XML. Votre navigateur conserve le dernier état de la section, ouvert ou replié.
 
-Les transferts directs sont regroupés par déploiement. La boîte indique le nom du job et l’endroit où il s’exécute s’ils sont renseignés, sinon **Direct**. Saisissez le nom du job et **Exécuté sur** une seule fois pour tous les transferts de la boîte. Chaque transfert garde ses déploiements, son statut, ses messages, ses adresses et ses connexions réseau.
+La fenêtre d’une liaison existante enregistre chaque champ tout seul, comme dans [Flux](#flow), et se ferme avec **Fermer**. Une modification aux effets plus larges, par exemple sur une configuration partagée, demande d’abord une confirmation.
+
+Les transferts directs sont regroupés par déploiement. La boîte indique le nom du job s’il est renseigné, sinon **Direct**. Saisissez le nom du job et **Exécuté sur** une seule fois pour tous les transferts de la boîte. Chaque transfert garde ses déploiements, son statut, ses messages, ses adresses et ses connexions réseau.
+
+Une petite icône de terminal signale l’application ou le middleware où un job s’exécute. Survolez-la pour voir le nom du job, ou cliquez dessus pour ouvrir le job. Quand un job s’exécute en dehors des applications dessinées, la boîte centrale indique l’endroit.
 
 Les transferts dont les noms de job diffèrent sont dessinés séparément, chacun avec sa source et ses destinations. Il en va de même pour un même nom de job exécuté à des endroits différents. Pour séparer une destination, ouvrez-la, choisissez **Ce transfert uniquement** dans **S’applique à** et saisissez un autre nom de job. Ce choix apparaît dès que le groupe a un nom de job. Les transferts sans nom de job restent regroupés avec les autres tant qu’un seul nom de job est connu.
 
@@ -261,9 +270,15 @@ Quand un tronçon utilise une demi-interface, la fenêtre de l’entrée ou de l
 
 #### Ajouter ou modifier une instance { #environments }
 
-Avec le droit `applications:member`, choisissez **Ajouter une instance**. Vérifiez le rattachement, le statut initial des tronçons et les déploiements. Lorsqu’un seul déploiement est compatible dans cet environnement, il est présélectionné. Choisissez explicitement les déploiements des autres environnements. En direct, choisissez un déploiement par application source et un par destination. Ouvrez **Nom et exceptions** pour nommer l’instance, la limiter à certaines sociétés ou préciser un autre job ou statut pour un tronçon. Vous pouvez compléter un tronçon manquant plus tard.
+Avec le droit `applications:member`, choisissez **Ajouter une instance** et remplissez la fenêtre.
 
-Pour un démarrage commun, cliquez sur **Ajouter une destination** à côté de la première destination et choisissez chaque déploiement supplémentaire. Pour des démarrages séparés, créez une instance par site. Chaque transfert peut avoir son propre statut.
+1. **Rattachement** : la liste propose les environnements où les applications de l’interface sont déployées.
+2. **Statut** : il s’applique à l’instance et à toutes ses liaisons. Vous pouvez ensuite modifier chaque liaison dans sa propre fenêtre.
+3. **Nom** et la restriction à certaines sociétés sont facultatifs.
+4. Choisissez les déploiements source et destination, et celui du middleware s’il y en a un. Lorsqu’un seul déploiement est compatible dans cet environnement, il est présélectionné. Choisissez explicitement les déploiements des autres environnements. En direct, choisissez un déploiement par application source et un par destination. Vous pouvez compléter un tronçon manquant plus tard.
+5. **Nom du job** et **Exécuté sur** : choisissez l’un des déploiements, ou **Autre…** pour saisir un autre endroit. Quand l’instance a plusieurs jobs, ouvrez **Jobs** pour renseigner chacun d’eux.
+
+Pour un démarrage commun, cliquez sur **Ajouter une destination** à côté de la première destination et choisissez chaque déploiement supplémentaire. Pour des démarrages séparés, créez une instance par site.
 
 L’instance est active dès qu’une liaison est active. Son statut est recalculé quand vous modifiez ou retirez une liaison. Les sociétés desservies dépendent des déploiements. Une restriction réduit ce périmètre. Une deuxième instance dans le même environnement doit se distinguer par son transfert ou les sociétés concernées. Changer seulement le nom ou le statut laisse le transfert identique.
 
@@ -272,6 +287,8 @@ Ouvrez le menu à droite de l’en-tête d’une instance pour modifier son nom 
 #### Déploiements et connexions réseau
 
 Ouvrez une liaison pour vérifier ses déploiements, son job, l’authentification, les adresses, le déclenchement, la supervision et les notes. Un avertissement orange signale un déploiement hors de l’environnement ou du périmètre attendu. Un lien brisé orange indique une liaison active sans connexion réseau. Ouvrez l’icône du lien pour consulter les connexions. Il faut avoir accès à l’infrastructure. Retirer un lien conserve la [connexion](connections.md) dans le registre.
+
+Pour lier une connexion, cliquez sur **Ajouter** dans les connexions réseau de la liaison. La liste propose d’abord les connexions qui concernent un serveur du déploiement source ou destination. Décochez **Serveurs de ces déploiements uniquement** pour les voir toutes. Quand ces serveurs n’ont aucune connexion à proposer, la liste affiche d’emblée toutes les connexions.
 
 #### Configurations partagées { #shared-configurations }
 
@@ -380,7 +397,7 @@ Si la fenêtre demande quelles applications envoient ou reçoivent les données,
 4. Si la route passe par un middleware, **Partager le tronçon commun** permet à toute la série d’utiliser la même demi-interface. Si le tronçon était privé, seules les liaisons réutilisées par la série deviennent des configurations partagées. Leurs liens réseau les suivent. Si le tronçon était déjà partagé, ses liaisons privées restent privées.
 5. Cliquez sur **Vérifier** pour consulter l'aperçu ligne par ligne. Il indique l'interface créée ou complétée, chaque nouvelle instance et ses liaisons, les environnements réellement utilisés et les écarts éventuels, les éléments à compléter et les effets du partage du tronçon. Confirmez avec **Créer N interfaces** ou **Compléter les interfaces**.
 
-Une nouvelle interface reprend du modèle la route, le middleware, la catégorie de données, la finalité et le processus métier, la classification des données, les champs de données personnelles, les objets métier, les principaux cas d’utilisation et les règles fonctionnelles. Seul le tronçon du côté conservé garde ses valeurs. La série ne copie ni les points de terminaison, ni les transformations, ni le mappage, ni les liens réseau, ni les dépendances. Les instances qui réutilisent une configuration partagée utilisent directement ses points de terminaison et ses liens réseau. Une série peut contenir jusqu'à 50 lignes, 10 instances par ligne et 100 instances au total.
+Une nouvelle interface reprend du modèle la route, le middleware, le type d’interface, la catégorie de données, la finalité et le processus métier, la classification des données, les champs de données personnelles, les objets métier, les principaux cas d’utilisation et les règles fonctionnelles. Seul le tronçon du côté conservé garde ses valeurs. La série ne copie ni les points de terminaison, ni les transformations, ni le mappage, ni les liens réseau, ni les dépendances. Les instances qui réutilisent une configuration partagée utilisent directement ses points de terminaison et ses liens réseau. Une série peut contenir jusqu'à 50 lignes, 10 instances par ligne et 100 instances au total.
 
 ### Migration de version (depuis le versionnage d'application)
 
@@ -404,7 +421,7 @@ Utilisez cela lors de la mise à niveau d'une application vers une nouvelle vers
 
 Demandez à Kad quelles sont les instances d'une interface, à quels environnements elles sont rattachées et quels déploiements leurs liaisons utilisent, tronçon par tronçon.
 
-[Kad](ai-assistant.md) lit les sociétés de chaque interface, calculées ou restreintes. Il restreint aussi une interface à certaines sociétés, ou efface la restriction, sous forme d'aperçu que vous approuvez. Quand la modification supprime des liaisons, l'aperçu les liste, et l'approbation les vérifie de nouveau. Une telle modification ne peut pas être annulée : changez de nouveau les sociétés par un nouvel aperçu.
+[Kad](ai-assistant.md) lit le type de chaque interface et peut retrouver les interfaces par type. Il lit aussi leurs sociétés, calculées ou restreintes. Il peut restreindre une interface à certaines sociétés, ou effacer la restriction, sous forme d'aperçu que vous approuvez. Quand la modification supprime des liaisons, l'aperçu les liste, et l'approbation les vérifie de nouveau. Une telle modification ne peut pas être annulée : changez de nouveau les sociétés par un nouvel aperçu.
 
 Kad peut rattacher une instance à un autre environnement en conservant ses déploiements. Il peut partager une liaison enregistrée sur une demi-interface ou préparer une série pour créer ou compléter des interfaces. Vérifiez l'aperçu et approuvez la modification. Vous pouvez aussi demander à Kad de changer une route. Indiquez-lui quelles règles de mappage déplacer vers un nouveau tronçon et lesquelles supprimer. Vérifiez les instances, les liaisons et les liens réseau concernés avant d'approuver.
 

@@ -345,7 +345,7 @@ The **Data confidentiality** list holds the data classes used by applications an
 
 **Where used**:
 - Applications workspace → Compliance tab → **Data Class** field
-- Interfaces workspace → Overview tab → **Data Class** field
+- Interfaces workspace → properties panel → **Data Class** field
 - Applications list → **Data Class** column
 
 ### Integration patterns
@@ -401,6 +401,18 @@ Trigger types for interface legs (e.g., Event-based, Scheduled, Real-time, Manua
 
 **Where used**:
 - Interface legs and half-interfaces → **Trigger type** field
+
+### Interface types { #interface-types }
+
+Your own classification of interfaces. The field is optional. You can rename, add and remove any value; a value in use cannot be deleted.
+
+**Columns**: Name, Stop offering
+
+**Default values**: Internal, Partner, Regulatory
+
+**Where used**:
+- Interfaces workspace → **Interface type** field
+- Interfaces list → **Interface type** column and filter
 
 ### Lifecycle statuses
 
@@ -459,6 +471,7 @@ This approach lets you evolve your taxonomy over time without breaking existing 
 | **Interface data formats** | Interface legs and half-interfaces (Format) |
 | **Interface protocols** | Settings only |
 | **Interface trigger types** | Interface legs and half-interfaces (Trigger type) |
+| **Interface types** | Interfaces (Interface type) |
 | **Incident categories** | Incidents (Category) |
 | **IP address types** | Assets (Network tab → IP Addresses → Type) |
 | **Lifecycle statuses** | Applications, App Instances, Interfaces, Interface instances, Bindings, Shared configurations, Assets |

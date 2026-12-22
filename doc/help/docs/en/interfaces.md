@@ -10,9 +10,8 @@ Navigate to **IT Landscape > Interfaces** to see your integration registry. Clic
 
 - The title: a descriptive name for the integration
 - **Source application** and **Target application**, on the **Flow** tab
-- **Data category**, in the properties panel: the type of data being transferred
 
-You can fill them in any order. Nothing is saved until all four are filled. As soon as they are, Kadratis creates the interface with everything the draft holds and assigns its reference (`INT-4`). The page moves to the interface, and **Instances**, **Data mapping**, **Relations** and **History** open.
+You can fill them in any order. Nothing is saved until all three are filled. As soon as they are, Kadratis creates the interface with everything the draft holds and assigns its reference (`INT-4`). The page moves to the interface, and **Instances**, **Data mapping**, **Relations** and **History** open.
 
 **Tip**: Set the **Route type** early. It controls which legs are generated automatically and what shows up on the Flow and Instances tabs.
 
@@ -53,6 +52,7 @@ Search for an application, a flow label, a mapping rule title or a mapped field.
 
 - **Business process**: Linked business process
 - **Interface code**: Your own short code, when set
+- **Interface type**: Your own classification of the interface
 - **Data category**: Type of data being transferred
 - **Contains PII**: Whether the interface handles personal data
 - **Restricted to**: The companies the interface is restricted to, when it is
@@ -72,7 +72,7 @@ The **Environments** dots and the four counts reflect the filters in the **Insta
 - Select one or more values in **Pattern** or **Format**. Any selected value matches. Combining REST and XML finds interfaces that use both, even on different legs. Each interface appears once.
 - **Companies** and **Restricted to** filter by company. **None** finds the interfaces without a company
 - **Company outside the applications** filters on **Yes** to find the restrictions to review
-- **Lifecycle**, **Criticality**, **Business process**, **Data category** and **Contains PII** use checkbox filters, so you can pick several values at once. The **Criticality** filter also offers **(Blank)** for interfaces without a criticality
+- **Lifecycle**, **Criticality**, **Business process**, **Interface type**, **Data category** and **Contains PII** use checkbox filters, so you can pick several values at once. The **Criticality**, **Interface type** and **Data category** filters also offer **(Blank)** for interfaces without a value
 
 Use **Instances** above the grid to filter interfaces by their [instances](#instances). The button shows the number of active filters. Click the cross to clear them.
 
@@ -104,7 +104,7 @@ Choose **By half-interface** above the grid to group the results by shared leg. 
 
 ## The interface file { #the-interface-file }
 
-The interface file is a CSV file or a single-sheet Excel workbook. Each row describes an interface, a leg, a half-interface, a shared configuration, an instance, a binding or a link to a network connection. The `row_type` column identifies the type. The column names stay in English in all languages. The file uses codes for values from your settings lists.
+The interface file is a CSV file or a single-sheet Excel workbook. Each row describes an interface, a leg, a half-interface, a shared configuration, an instance, a binding or a link to a network connection. The `row_type` column identifies the type. The column names stay in English in all languages. The file uses codes for values from your settings lists. For an interface, `interface_type` and `data_category` are optional.
 
 Use **Export** with Reader access to Applications to download the results in CSV or Excel. The export respects the search, column filters, **Instances** menu and half-interface filter. It includes legs, instances, bindings, half-interfaces and shared configurations. Network links require read access to Infrastructure. A message tells you if they were omitted.
 
@@ -127,7 +127,7 @@ To create a template, export a few simple interfaces.
 
 Click any row to open the workspace. Its six tabs include **History**, where you can review [record changes](record-history.md). Edit the name in the header and the interface properties in the right panel.
 
-**Values no longer offered**: The data category, the lifecycle, the criticality, the data class, and the status and the authentication mode of a binding list the values still offered in [IT Landscape Settings](it-ops-settings.md). A value with **Stop offering** ticked stays on the interfaces and bindings that already have it, which keep it when they are saved. The others cannot take it, on this page or through Kad. On the **Flow** tab, a trigger, a pattern or a format no longer offered stays available while a leg of the interface has it.
+**Values no longer offered**: The interface type, the data category, the lifecycle, the criticality, the data class, and the status and the authentication mode of a binding list the values still offered in [IT Landscape Settings](it-ops-settings.md). A value with **Stop offering** ticked stays on the interfaces and bindings that already have it, which keep it when they are saved. The others cannot take it, on this page or through Kad. On the **Flow** tab, a trigger, a pattern or a format no longer offered stays available while a leg of the interface has it.
 
 The header carries **View in map**, **Create a series** (see [Creating a series](#creating-a-series)) and **Delete**, a trash icon with its name in a tooltip (`applications:admin`). The confirmation uses the same check as **Delete**. It says this cannot be undone. When the interface has bindings, it explains them and offers **Also delete related bindings**: the delete is available once that option is checked, the bindings go with the interface, and the connections stay. The list opens again afterwards.
 
@@ -151,8 +151,9 @@ The side panel stays visible across every tab. Click its **Properties** tab to c
 
 **Data and compliance**:
 
+- **Interface type** (optional): Your own classification of the interface. Its values come from **Interface types** in the [IT landscape settings](it-ops-settings.md#interface-types)
+- **Data category** (optional): The kind of data being transferred
 - **Criticality**: Business importance
-- **Data category** (required): The kind of data being transferred
 - **Data class**: Sensitivity level
 - **Contains PII**: When switched on, a **PII description** field appears so you can detail what PII is included
 - **Data residency**: Countries where the data flows
@@ -198,6 +199,10 @@ Direct transfers are grouped. Each application appears once on each side, with a
 
 The source, the box and the destination open the same window. When the box holds several transfers, choose the one to display in **Transfer**, at the top of the window.
 
+In the window of an existing input, output, relay or direct transfer, each field saves by itself: a choice at once, a text when you leave the field. The window stays open until you click **Close**. If a change also removes instance settings or affects mapping rules, Kadratis asks for confirmation first. **Back** restores the fields.
+
+When you add an input or an output, or switch between **Direct** and **Via middleware**, click **Save** to apply your choices.
+
 To add direct transfers, click **Output** and choose **Direct**. Select the target application and one or several source applications. With **Input**, select the source application and one or several target applications. If the interface has only one source or one target, Kadratis proposes it. Each pair of applications gets its own transfer. In a direct transfer, a mapping rule reads the fields of one source. To combine fields from several sources in one rule, use a middleware.
 
 With **Via middleware**, **Input** adds a transfer from the source to the middleware and **Output** adds one from the middleware to the target. When the interface has a single output behind the middleware, a new input opens on **Via middleware** and feeds that output, even if other inputs already feed it. With several outputs, the dialog lists them: tick the ones the new input feeds.
@@ -224,7 +229,7 @@ When you change the route type, source, target or middleware, you may see a prev
 - the mapping rules limited to a leg that disappears. Choose a leg of the new route for each one, or **Remove the rule**. **For every rule without a choice** and **Apply** set the same choice for all the others
 - what prevents the change, for example a deployment that does not belong to the new application, or a half-interface that does not fit the new applications
 
-If a preview opens, nothing is saved until you confirm. Changes that need no preview are saved immediately. **Cancel** or Escape keeps the interface as it was.
+If a preview opens, nothing is saved until you confirm. Changes that need no preview are saved immediately. If you go back without confirming, the interface stays as it was.
 
 ---
 
@@ -234,7 +239,11 @@ Each instance has its own diagram. Click its name to collapse or expand it. A li
 
 Open the input or output you want to configure. In a direct transfer, the source, the box and the destination open the same window. Under **Addresses, format and network**, set the trigger, pattern and format for this transfer in this instance. For example, receive CSV and send XML. Your browser remembers whether you left this section open.
 
-Direct transfers are grouped by deployment. The box shows the job name and where the job runs when you have entered them, otherwise **Direct**. Enter the job name and **Runs on** once for all the transfers of the box. Each transfer keeps its own deployments, status, messages, addresses and network connections.
+The window of an existing binding saves each field by itself, as in [Flow](#flow), and closes with **Close**. A change with wider effects, for example on a shared configuration, asks for confirmation first.
+
+Direct transfers are grouped by deployment. The box shows the job name when you have entered it, otherwise **Direct**. Enter the job name and **Runs on** once for all the transfers of the box. Each transfer keeps its own deployments, status, messages, addresses and network connections.
+
+A small terminal icon marks the application or the middleware where a job runs. Hover over it to see the job name, or click it to open the job. When a job runs outside the applications drawn, the middle box names the place.
 
 Transfers with different job names are drawn separately, each with its own source and destinations. The same applies to one job name that runs in different places. To separate one destination, open it, choose **This transfer only** in **Applies to** and enter another job name. This choice appears once the group has a job name. Transfers without a job name stay grouped with the others while only one job name is known.
 
@@ -259,9 +268,15 @@ When a leg uses a half-interface, the window of the input or output offers two a
 
 #### Add or change an instance { #environments }
 
-With `applications:member`, choose **Add an instance**. Check the environment, initial leg status and deployments. A unique compatible deployment in that environment is preselected. Choose deployments in other environments explicitly. For direct transfers, choose one deployment per source application and one per destination. Open **Name and exceptions** for a name, a company restriction or a different job or status on one leg. You can complete a missing leg later.
+With `applications:member`, choose **Add an instance** and fill in the window.
 
-For a joint start, use **Add a destination** beside the first destination and choose each additional deployment. For separate launches, create one instance per site. You can give each transfer its own status.
+1. **Environment**: the list offers the environments where the applications of the interface are deployed.
+2. **Status**: it applies to the instance and all its bindings. You can then change each binding in its own window.
+3. **Name** and the restriction to some companies are optional.
+4. Choose the source and destination deployments, and that of the middleware if there is one. A unique compatible deployment in that environment is preselected. Choose deployments in other environments explicitly. For direct transfers, choose one deployment per source application and one per destination. You can complete a missing leg later.
+5. **Job name** and **Runs on**: choose one of the deployments, or **Other…** to enter another place. When the instance has several jobs, open **Jobs** to fill in each one.
+
+For a joint start, use **Add a destination** beside the first destination and choose each additional deployment. For separate launches, create one instance per site.
 
 The instance is active as soon as one binding is active. Its status is calculated again when you change or remove a binding. Companies served depend on the deployments. A restriction narrows the scope. A second instance in the same environment needs a distinct transfer or company scope. Changing the name or status alone leaves the transfer identical.
 
@@ -270,6 +285,8 @@ Open the menu at the right of an instance header to edit its name or restriction
 #### Deployments and network connections
 
 Open a binding to check its deployments, job, authentication, endpoints, trigger, monitoring and notes. An orange warning identifies a deployment outside the expected environment or company scope. An orange broken link marks an active binding without a network connection. Open the link icon to inspect the connections. This requires access to Infrastructure. Removing a link keeps the [connection](connections.md) in the registry.
+
+To link a connection, click **Add** in the network connections of the binding. The list first offers the connections that involve a server of the source or destination deployment. Clear **Servers of these deployments only** to see them all. When these servers have no connection to offer, the list shows all connections from the start.
 
 #### Shared configurations { #shared-configurations }
 
@@ -378,7 +395,7 @@ If the dialog asks which applications the interface feeds or receives data from,
 4. On a route through middleware, **Share the common leg** uses one half-interface for the whole series. If the leg was private, only the bindings reused by the series become shared configurations. Their network links follow them. If the leg was already shared, its private bindings stay private
 5. **Check** shows the preview, row by row: the interface created or completed, each new instance and its bindings with their real environments and gaps, what is left to complete, and what the shared leg reaches. Then confirm with **Create N interfaces** or **Complete the interfaces**
 
-A new interface takes the model's route, middleware, data category, business purpose and process, data class, personal data fields, business objects, main use cases and functional rules. Only the leg on the unchanged side keeps its values. The series does not copy endpoints, transformations, mapping, network links or dependencies. Instances that reuse a shared configuration use its endpoints and network links directly. A series holds 50 rows, 10 instances per row and 100 instances in all.
+A new interface takes the model's route, middleware, interface type, data category, business purpose and process, data class, personal data fields, business objects, main use cases and functional rules. Only the leg on the unchanged side keeps its values. The series does not copy endpoints, transformations, mapping, network links or dependencies. Instances that reuse a shared configuration use its endpoints and network links directly. A series holds 50 rows, 10 instances per row and 100 instances in all.
 
 ### Version Migration (from Application versioning)
 
@@ -402,7 +419,7 @@ Use this when upgrading an application to a new version and you need to migrate 
 
 Ask Kad which instances an interface has, in which environments, and which deployments their bindings use, leg by leg.
 
-[Kad](ai-assistant.md) reads the companies of each interface, computed or restricted. It also restricts an interface to some companies, or clears the restriction, as a preview that you approve. When the change deletes bindings, the preview lists them, and approving it checks them again. Such a change cannot be undone: change the companies again with a new preview.
+[Kad](ai-assistant.md) reads the type of each interface and can find interfaces by type. It also reads their companies, computed or restricted. It can restrict an interface to some companies, or clears the restriction, as a preview that you approve. When the change deletes bindings, the preview lists them, and approving it checks them again. Such a change cannot be undone: change the companies again with a new preview.
 
 Kad can move an instance to another environment while keeping its deployments. It can share a saved binding on a half-interface, or prepare a series that creates or completes interfaces. Check the preview and approve the change. You can also ask Kad to change a route. Tell it which mapping rules to move to a new leg and which to remove. Check the affected instances, bindings and network links before approving.
 
