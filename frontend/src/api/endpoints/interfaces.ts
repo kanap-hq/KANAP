@@ -47,7 +47,8 @@ export interface InterfaceMappingGroup {
 
 export interface InterfaceMappingRule {
   origin?: 'assigned' | 'suggested' | 'unresolved';
-  field_legs?: { source: string[]; target: string[]; place: string | null } | null;
+  /** A source is null when its input left the interface: the rule waits for another one. */
+  field_legs?: { source: Array<string | null>; target: string[]; place: string | null } | null;
   id: string;
   tenant_id: string;
   interface_id: string;

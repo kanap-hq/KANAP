@@ -208,6 +208,8 @@ Open an input to choose its outputs, or an output to choose its inputs. To remov
 
 You can switch to **Direct** from an existing input if it alone feeds an independent output. If several outputs qualify, choose one. The input remains available through the middleware.
 
+To remove an input, an output or a direct transfer, open it and click **Remove**. Before you confirm, the window lists the bindings, network links and empty instances deleted with it, the messages left without a destination and the mapping rules that read the removed input. The messages and their rules stay in **Data mapping**. In the rules listed, choose the input again: the field shows **To clarify** until then. When a box holds several direct transfers, only the one chosen in **Transfer** is removed. The last input and the last output have no **Remove** button: delete the interface instead.
+
 Open the middleware or the direct transfer to see the messages sent to this destination. Choose **Create a message**, give it a name and click **Create and link**. **Link a message** adds an existing message. **Unlink** keeps the message and all its rules in **Data mapping**. Choose **View mapping** beside a message to open it.
 
 #### Changing the route { #changing-the-route }
@@ -248,12 +250,12 @@ A half-interface is an extract or load shared by several interfaces with the sam
 
 In **Flow**, open the input or output and click the shared name to see its application, middleware, usages and history. To delete an unused half-interface or configuration, open the [Legs tab of the middleware](applications.md#legs). This requires administrator access to Applications.
 
-With `applications:member`, open the relevant block on a single route to access these actions.
+A half-interface is created by a [series](#creating-a-series) with **Share the common leg**, by the [interface file](#the-interface-file) or by Kad. To run one job for several interfaces, open the input or output in **Instances** and choose **Reuse processing**. The button appears when another instance already has processing between the same deployments and in the same format.
 
-- **Share this leg**, on an extract or a load whose application and middleware are known. Give the half-interface a name. With one middleware, Kadratis proposes "application → middleware · interface". The leg keeps its values. Confirm with **Share**
-- **Reuse a half-interface** appears under a private leg when a half-interface with the same side, application and middleware exists. Pick one: the preview lists the values of the leg it replaces and the instances of this interface. Confirm with **Reuse**
-- **Edit for all**, on a shared leg: its name and four values. The preview lists the interfaces and instances that change. Confirm with **Save for all**
-- **Make independent**, on a shared leg: the leg keeps its current values as its own, and so do its bindings that used a shared configuration. Their network links are copied to them. The half-interface stays for the other interfaces
+When a leg uses a half-interface, the window of the input or output offers two actions with `applications:member`.
+
+- **Edit for all** changes the name and the four values of the half-interface. The preview lists the interfaces and instances that change. Confirm with **Save for all**
+- **Make independent**: the leg keeps its current values as its own, and so do its bindings that used a shared configuration. Their network links are copied to them. The half-interface stays for the other interfaces
 
 #### Add or change an instance { #environments }
 
@@ -413,7 +415,7 @@ Ask Kad to change a single usage status. If the same leg runs several times, ask
 - **Document the "why" first**: Use the **Specification** on the Overview tab to capture intent before diving into legs and bindings.
 - **Use the side panel from any tab**: Owners, criticality, PII flag and the rest persist immediately, so you can update them while reviewing rules or bindings.
 - **One interface, many environments**: Don't create separate interfaces for each environment. Use one interface with one instance per environment, and more instances where sites or companies run it on their own deployments.
-- **Share what is the same**: When a middleware receives the same extract for several interfaces, share that leg once as a half-interface and use one shared configuration per environment.
+- **Share what is the same**: When one job serves several interfaces, choose **Reuse processing** in **Instances**. When you create a series, **Share the common leg** gives all its interfaces the same half-interface.
 - **Group your mapping rules**: For interfaces with more than a handful of fields, organise rules into mapping groups (Header, Item lines, Footer, etc.). It makes review and impact analysis far easier.
 - **Keep middleware explicit**: If data flows through middleware, set the route type to **Via middleware** on the Flow tab and pick the middleware applications. The Interface Map will then render the real data path.
 - **Duplicate for similar interfaces**: When creating a new interface that's similar to an existing one, use **Duplicate interface** to copy all settings, then modify what's different. For one sender and many receivers, use **Create a series**.

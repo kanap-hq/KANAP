@@ -3629,6 +3629,13 @@
         "links_one": "Se eliminará un enlace de red.",
         "links_other": "Se eliminarán {{count}} enlaces de red.",
         "remap": "Los campos seguirán la nueva ruta.",
+        "removeTitle": "¿Quitar {{name}}?",
+        "emptied_one": "{{count}} instancia eliminada porque quedaría vacía: {{names}}",
+        "emptied_other": "{{count}} instancias eliminadas porque quedarían vacías: {{names}}",
+        "unfed": "Sin entrada tras este cambio: {{names}}",
+        "unused": "Sin salida tras este cambio: {{names}}",
+        "messagesUnlinked": "Mensajes sin destino tras este cambio: {{names}}",
+        "rulesToReview": "Reglas de mapeo por revisar: {{names}}",
         "perInstance": "Según la instancia",
         "feeds": "Entradas de esta interfaz",
         "message": "Mensaje",
@@ -3961,31 +3968,10 @@
       "usages": "Usada por",
       "noUsage": "Ninguna interfaz usa esta media interfaz.",
       "gone": "Esta media interfaz ya no existe.",
-      "interfaceCount_one": "{{count}} interfaz",
-      "interfaceCount_other": "{{count}} interfaces",
-      "instanceCount_one": "{{count}} instancia",
-      "instanceCount_other": "{{count}} instancias",
       "configurationPath": "{{source}} ({{sourceDeployment}}) → {{target}} ({{targetDeployment}})",
       "actions": {
         "editForAll": "Modificar para todas",
-        "makeIndependent": "Hacer independiente",
-        "share": "Compartir este tramo"
-      },
-      "reuse": {
-        "suggest": "Reutilizar una media interfaz",
-        "suggestVia": "Reutilizar una media interfaz vía {{middleware}}",
-        "title": "Reutilizar una media interfaz",
-        "confirm": "Reutilizar",
-        "replaced": "Estos valores del tramo se sustituyen por los de la media interfaz y no se conservan:",
-        "sameValues": "El tramo ya tiene los valores de la media interfaz.",
-        "instances": "Instancias de esta interfaz",
-        "noInstance": "Esta interfaz aún no tiene ninguna instancia."
-      },
-      "share": {
-        "title": "Compartir este tramo",
-        "confirm": "Compartir",
-        "nothingChanges": "El tramo pasa a ser la media interfaz {{name}}. Ningún valor mostrado cambia.",
-        "nothingChangesProposed": "El tramo pasa a ser una media interfaz, con el nombre de sus aplicaciones y de esta interfaz. Ningún valor mostrado cambia."
+        "makeIndependent": "Hacer independiente"
       },
       "edit": {
         "title": "Modificar para todas",
@@ -4022,9 +4008,7 @@
         "INTERFACE_SHARED_LEG_IN_USE_other": "{{count}} interfaces todavía usan esta media interfaz. Haga primero independientes sus tramos.",
         "INTERFACE_SHARING_LEG_PRIVATE": "Este tramo ya no usa una media interfaz.",
         "INTERFACE_SHARING_LEG_TYPE": "Solo una extracción o una carga puede usar una media interfaz."
-      },
-      "actionsHeader": "Acciones",
-      "menuLabel": "Acciones del tramo {{leg}}"
+      }
     },
     "interfaceSelection": {
       "button": "Instancias",

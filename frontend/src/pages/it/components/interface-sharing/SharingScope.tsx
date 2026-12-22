@@ -49,8 +49,6 @@ type Props = {
   current: InterfaceRef;
   /** The definition whose usages name the other interfaces and their instances. */
   sharedLegId: string | null;
-  /** Only the interface the gesture starts from. */
-  onlyCurrent?: boolean;
   empty: string;
   /** What the change does to one instance (its gaps), said after its name. */
   detail?: (interfaceInstanceId: string) => string | null;
@@ -78,7 +76,7 @@ export function gateOnScope<C extends InterfaceChangeCommand>(change: InterfaceC
 }
 
 /** The interfaces and instances of a preview's scope, named by the reads: never an identifier, nothing while a read runs or failed. */
-export default function SharingScope({ scope, current, sharedLegId, onlyCurrent, empty, detail }: Props) {
+export default function SharingScope({ scope, current, sharedLegId, empty, detail }: Props) {
   const words = useSharingWords();
   const { own, usages, state } = useScopeReads(current.id, sharedLegId);
   if (state === 'failed') return <Typography role="alert" sx={{ ...lineSx, color: 'kanap.danger' }}>{words.t('it:workspace.interface.instances.scopeUnread')}</Typography>;
@@ -91,12 +89,11 @@ export default function SharingScope({ scope, current, sharedLegId, onlyCurrent,
     instances.set(usage.interface_instance_id, words.instanceLabel(usage.interface_instance_name, usage.environment));
   }
   for (const item of usages.data?.unbound_interfaces ?? []) interfaces.set(item.id, words.interfaceLabel(item));
-  const ids = onlyCurrent ? [current.id] : scope.interface_ids;
-  const groups = ids.map((id) => ({
+  const groups = scope.interface_ids.map((id) => ({
     id,
     label: interfaces.get(id) ?? words.text('anotherInterface'),
     instances: scope.interface_instances.filter((row) => row.interface_id === id)
       .map((row) => [instances.get(row.id) ?? words.instanceLabel(null, row.environment), detail?.(row.id)].filter(Boolean).join(' · ')),
   }));
-  return <ScopeList groups={onlyCurrent && !groups[0].instances.length ? [] : groups} empty={empty} />;
+  return <ScopeList groups={groups} empty={empty} />;
 }

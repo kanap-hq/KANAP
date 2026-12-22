@@ -4,16 +4,15 @@ import { useTranslation } from 'react-i18next';
 import { KanapDialog, PropertyRow } from '../../../../components/design';
 import ApplicationSelect from '../../../../components/fields/ApplicationSelect';
 import ApplicationMultiSelect from '../../../../components/fields/ApplicationMultiSelect';
-import { environmentLabel } from '../../../../utils/applicationEnvironments';
+import { compareEnvironments, environmentLabel } from '../../../../utils/applicationEnvironments';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
 import type { InterfaceDetail } from '../interface-workspace/types';
-import LegSharingActions, { ReuseSuggestions, candidateFilters } from '../interface-sharing/LegSharingActions';
+import LegSharingActions from '../interface-sharing/LegSharingActions';
 import SharedLegDialog from '../interface-sharing/SharedLegDialog';
-import type { CandidateFilters } from '../interface-sharing/sharedLegs';
 import { useEditorChanges } from './useEditorChanges';
 import MessagePanel from './MessagePanel';
 import { Choice } from '../interface-instances/TreatmentFields';
-import { applyChange, editor, legName, relayName, previewChange, transferName, type MappingLink, type Flow, type FlowLeg, type Named } from './flow';
+import { applyChange, editor, exchangeName, legName, relayName, previewChange, transferName, type MappingLink, type Flow, type FlowLeg, type Named } from './flow';
 import { drawerMenuItemSx } from '../../../../theme/formSx';
 
 type Props = {
@@ -25,6 +24,10 @@ type Props = {
   onMapping: (link: MappingLink) => void;
 };
 type Preview = { adds_input: boolean; removed: string[]; links: number; rules: string[]; route_changed: boolean; fingerprint: string };
+type Removal = {
+  fingerprint: string; removed: string[]; links: number; rules: string[]; messages: string[]; unfed: string[]; unused: string[];
+  emptied: Array<{ id: string; environment: string; name: string | null }>;
+};
 const columns = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(190px,100%),1fr))', gap: 1.5 };
 const labels = 'it:workspace.interface.flow.';
 const checkSx = { ml: '-7px', '& .MuiCheckbox-root': { p: '5px' }, '& .MuiFormControlLabel-label': { fontSize: 13 },
@@ -87,12 +90,10 @@ export default function FlowDialog({ data, graph, choices, leg: opened, type, ca
   // Pinning an implicit relay counts as a route change and retires its instance settings.
   const selectedRelay = openRelay && relay === initialRelay ? null : relay || null;
   const [shared, showShared] = React.useState(false);
-  const [reuse, setReuse] = React.useState<CandidateFilters | null>(null);
-  const sharing = canManage && !relayBlock && graph.singlePath && leg && type !== 'direct';
-  const filters = sharing && candidateFilters(leg, data);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
   const [preview, showPreview] = React.useState<Preview>();
+  const [removal, showRemoval] = React.useState<Removal>();
   const sourceShown = kind === 'extract' || direct;
   const targetShown = kind === 'load' || direct;
   const canEdit = canManage && !leg?.shared_leg_id;
@@ -128,23 +129,38 @@ export default function FlowDialog({ data, graph, choices, leg: opened, type, ca
     input_ids: kind === 'load' ? inputs : [],
     ...(kind === 'extract' && linksChanged && { output_ids: linked }),
   };
-  const save = async () => {
-    if (busy || !canEdit || (convert && !destination)) return;
+  const attempt = async (step: () => Promise<void>) => {
+    if (busy) return;
     setBusy(true);
     setError('');
     try {
-      const check = preview || await previewChange<Preview>(command);
-      if (!preview && (check.route_changed || check.removed.length || check.rules.length)) {
-        showPreview(check);
-        return;
-      }
-      await applyChange(command, check.fingerprint);
-      onApplied();
+      await step();
     } catch (e) {
       showPreview(undefined);
+      showRemoval(undefined);
       setError(getApiErrorMessage(e, t, t('it:messages.saveInterfaceFailed')));
     } finally { setBusy(false); }
   };
+  const save = () => attempt(async () => {
+    if (!canEdit || (convert && !destination)) return;
+    const check = preview || await previewChange<Preview>(command);
+    if (!preview && (check.route_changed || check.removed.length || check.rules.length)) {
+      showPreview(check);
+      return;
+    }
+    await applyChange(command, check.fingerprint);
+    onApplied();
+  });
+  // What remains must still take data in and deliver it. A shared half-interface can be removed too.
+  const rest = graph.legs.filter(l => l.id !== leg?.id);
+  const removable = canManage && !!leg && !relayBlock && rest.some(l => l.leg_type === 'extract' || l.leg_type === 'direct')
+    && rest.some(l => l.leg_type === 'load' || l.leg_type === 'direct');
+  const removeCommand = { operation: 'edit_flow', interface_id: data.id, leg_id: leg?.id, remove: true };
+  const askRemoval = () => attempt(async () => showRemoval(await previewChange<Removal>(removeCommand)));
+  const remove = () => attempt(async () => {
+    await applyChange(removeCommand, removal!.fingerprint);
+    onApplied();
+  });
   const pick = (side: 'source' | 'target', value: string | null, onChange: (id: string | null) => void) => {
     if (side === manySide) {
       const name = t(editor + side + 'Applications');
@@ -160,13 +176,18 @@ export default function FlowDialog({ data, graph, choices, leg: opened, type, ca
   };
   const heading = leg && relayBlock ? relayName(t, graph, leg) : leg ? legName(t, leg) : t(editor + (type === 'extract' ? 'input' : 'output'));
   return (
-    <KanapDialog open title={preview ? t(editor + 'review') : group.length > 1 ? t('it:enums.routeType.direct') : heading}
-      cancelLabel={delivery && graph.messages && (relayBlock || type === 'direct') && !pending ? t('common:buttons.close') : undefined}
-      showSave={canEdit} onSave={save} saveLoading={busy} closeDisabled={busy}
-      onClose={preview ? () => showPreview(undefined) : onClose}
-      saveDisabled={!pending || (sourceShown && !command.source_application_id) || (targetShown && !command.target_application_id) || (relayRequired && !relay)}
-      saveLabel={preview ? t('it:workspace.interface.mapping.apply') : t('common:buttons.save')}>
-      {preview ? <Stack spacing={1}>
+    <KanapDialog open title={removal ? t(editor + 'removeTitle', { name: exchangeName(t, leg) })
+      : preview ? t(editor + 'review') : group.length > 1 ? t('it:enums.routeType.direct') : heading}
+      cancelLabel={removal ? t('common:buttons.back')
+        : delivery && graph.messages && (relayBlock || type === 'direct') && !pending ? t('common:buttons.close') : undefined}
+      showSave={!!removal || canEdit} onSave={removal ? remove : save} saveLoading={busy} closeDisabled={busy}
+      onClose={removal ? () => showRemoval(undefined) : preview ? () => showPreview(undefined) : onClose}
+      saveDisabled={!removal && (!pending || (sourceShown && !command.source_application_id) || (targetShown && !command.target_application_id) || (relayRequired && !relay))}
+      saveLabel={removal ? t('common:buttons.remove') : preview ? t('it:workspace.interface.mapping.apply') : t('common:buttons.save')}
+      saveVariant={removal ? 'action-danger' : undefined}
+      footerLeft={removable && !preview && !removal &&
+        <Button variant="action-danger" disabled={pending || busy} onClick={askRemoval}>{t('common:buttons.remove')}</Button>}>
+      {removal ? <RemovalEffects removal={removal} legs={graph.legs} /> : preview ? <Stack spacing={1}>
         <Box>{heading} → {direct ? t('it:enums.routeType.direct') : relay
           ? t(editor + 'via', { name: relayOptions.find(o => o.id === relay)?.name })
           : t('it:enums.routeType.viaMiddleware')}</Box>
@@ -174,14 +195,7 @@ export default function FlowDialog({ data, graph, choices, leg: opened, type, ca
         {preview.adds_input && <Box>{t(editor + 'addInput')}</Box>}
         {!!preview.removed.length && <Box>{t(editor + 'reset', { count: preview.removed.length })} {preview.removed.map(e => environmentLabel(t, e)).join(', ')}</Box>}
         {!!preview.links && <Box>{t(editor + 'links', { count: preview.links })}</Box>}
-        {!!preview.rules.length && <Box>{t(editor + 'remap')} {preview.rules.length <= 4 ? preview.rules.join(', ') :
-          <Box component="details">
-            <Box component="summary" sx={{ cursor: 'pointer', color: 'kanap.teal' }}>
-              {t('it:workspace.interface.mapping.ruleCount', { count: preview.rules.length })}
-            </Box>
-            {preview.rules.join(', ')}
-          </Box>}
-        </Box>}
+        {!!preview.rules.length && <Box>{t(editor + 'remap')} <RuleTitles titles={preview.rules} /></Box>}
       </Stack> : <Stack spacing={1.5}>
         {error && <Alert severity="error">{error}</Alert>}
         {group.length > 1 && <Choice label={t(editor + 'transfer')} value={leg?.id ?? ''} disabled={pending || busy}
@@ -250,14 +264,46 @@ export default function FlowDialog({ data, graph, choices, leg: opened, type, ca
           <MessagePanel key={delivery.output_leg_id} catalog={graph.messages} interfaceId={data.id} outputId={delivery.output_leg_id}
             canManage={canManage} disabled={pending || busy}
             onOpen={messageId => onMapping({ messageId })} />}
-        {leg?.shared_leg_id && <Button onClick={() => showShared(true)}>{t(editor + 'shared')} · {leg.shared_leg_name}</Button>}
-        {sharing && !pending && <Stack direction="row" alignItems="center">
-          {filters && <ReuseSuggestions filters={filters} onOpen={setReuse} />}
-          <LegSharingActions leg={leg} intf={data} middlewareName={id => graph.middleware.find(o => o.id === id)?.name}
-            reuse={reuse} onReuseClose={() => setReuse(null)} onApplied={onApplied} />
+        {leg?.shared_leg_id && <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}>
+          <Button onClick={() => showShared(true)}>{t(editor + 'shared')} · {leg.shared_leg_name}</Button>
+          {canManage && !relayBlock && !pending &&
+            <LegSharingActions leg={{ ...leg, shared_leg_id: leg.shared_leg_id }} intf={data} onApplied={onApplied} />}
         </Stack>}
         {shared && leg?.shared_leg_id && <SharedLegDialog id={leg.shared_leg_id} onClose={() => showShared(false)} onDeleted={onApplied} />}
       </Stack>}
     </KanapDialog>
   );
+}
+
+function RuleTitles({ titles }: { titles: string[] }) {
+  const { t } = useTranslation('it');
+  if (titles.length <= 4) return <>{titles.join(', ')}</>;
+  return <Box component="details">
+    <Box component="summary" sx={{ cursor: 'pointer', color: 'kanap.teal' }}>
+      {t('workspace.interface.mapping.ruleCount', { count: titles.length })}
+    </Box>
+    {titles.join(', ')}
+  </Box>;
+}
+
+function RemovalEffects({ removal, legs }: { removal: Removal; legs: FlowLeg[] }) {
+  const { t } = useTranslation(['it', 'common']);
+  const { removed, links, emptied, unfed, unused, messages, rules } = removal;
+  const names = (ids: string[]) => ids.map(id => exchangeName(t, legs.find(l => l.id === id))).join(', ');
+  const environments = [...new Set(removed)].sort(compareEnvironments).map(environment => {
+    const count = removed.filter(e => e === environment).length;
+    return environmentLabel(t, environment) + (count > 1 ? ` (${count})` : '');
+  });
+  return <Stack spacing={1}>
+    {!!removed.length && <Box>{t('workspace.interface.instances.bindingsRemoved', { count: removed.length })} {environments.join(', ')}</Box>}
+    {!!links && <Box>{t(editor + 'links', { count: links })}</Box>}
+    {!!emptied.length && <Box>{t(editor + 'emptied', { count: emptied.length,
+      names: emptied.map(i => [environmentLabel(t, i.environment), i.name].filter(Boolean).join(' · ')).join(', ') })}</Box>}
+    {!!unfed.length && <Box>{t(editor + 'unfed', { names: names(unfed) })}</Box>}
+    {!!unused.length && <Box>{t(editor + 'unused', { names: names(unused) })}</Box>}
+    {!!messages.length && <Box>{t(editor + 'messagesUnlinked', { names: messages.join(', ') })}</Box>}
+    {!!rules.length && <Box>{t(editor + 'rulesToReview', { names: '' })}<RuleTitles titles={rules} /></Box>}
+    {![removed.length, links, emptied.length, unfed.length, unused.length, messages.length, rules.length].some(Boolean)
+      && <Box>{t('common:delete.cannotUndo')}</Box>}
+  </Stack>;
 }

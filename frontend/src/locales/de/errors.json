@@ -305,6 +305,7 @@
   "TECHNOLOGY_VERSION_TAKEN": "Diese Technologie hat bereits die Version {{label}}.",
   "INTERFACE_BINDING_TAKEN": "Dieser Abschnitt hat bereits eine Bindung für die Umgebung {{environment}}.",
   "INTERFACE_INSTANCE_DUPLICATE_PATH": "Eine Instanz verwendet diesen Pfad bereits für dieselben Unternehmen in dieser Umgebung. Geben Sie für eine parallele Übertragung einen anderen Job oder eine andere Adresse an.",
+  "INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE": "Eine Instanz ist auf das Unternehmen „{{name}}“ beschränkt, das von keiner ihrer Übertragungen mehr abgedeckt würde. Ändern Sie zuerst die Unternehmen der Instanz.",
   "INTERFACE_MAPPING_GROUP_TITLE_TAKEN": "Eine Gruppe mit dem Titel {{title}} existiert bereits.",
   "INTERFACE_MAPPING_RULE_KEY_TAKEN": "Eine Regel mit dem Schlüssel {{key}} existiert bereits.",
   "DOCUMENT_TYPE_NAME_TAKEN": "Ein Dokumenttyp mit dem Namen {{name}} existiert bereits.",
@@ -905,6 +906,7 @@
   },
   "INTERFACE_CHANGE_PREVIEW_CHANGED": "Die Schnittstelle hat sich geändert. Prüfen Sie die Änderungen erneut.",
   "INTERFACE_FLOW_INVALID": "Prüfen Sie den Weg, die Anwendungen und die Eingänge der Zuordnungsregeln.",
+  "INTERFACE_FLOW_LAST_END": "Eine Schnittstelle behält mindestens einen Eingang und einen Ausgang. Fügen Sie zuerst einen weiteren hinzu oder löschen Sie die Schnittstelle.",
   "INTERFACE_MAPPING_INVALID_REFERENCE": "Prüfen Sie die Feldherkunft, das Ziel und den Geltungsbereich.",
   "INTERFACE_MESSAGE_HAS_RULES": "Diese Nachricht enthält noch Regeln. Löschen Sie sie zuerst."
 }

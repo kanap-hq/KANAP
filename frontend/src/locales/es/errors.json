@@ -305,6 +305,7 @@
   "TECHNOLOGY_VERSION_TAKEN": "Esta tecnología ya tiene la versión {{label}}.",
   "INTERFACE_BINDING_TAKEN": "Este tramo ya tiene un enlace para el entorno {{environment}}.",
   "INTERFACE_INSTANCE_DUPLICATE_PATH": "Una instancia ya usa esta ruta para las mismas empresas en este entorno. Para una transferencia en paralelo, indique otro trabajo u otra dirección.",
+  "INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE": "Una instancia está restringida a la empresa «{{name}}», a la que ya no atendería ninguna de sus transferencias. Cambie primero las empresas de la instancia.",
   "INTERFACE_MAPPING_GROUP_TITLE_TAKEN": "Ya existe un grupo con el título {{title}}.",
   "INTERFACE_MAPPING_RULE_KEY_TAKEN": "Ya existe una regla con la clave {{key}}.",
   "DOCUMENT_TYPE_NAME_TAKEN": "Ya existe un tipo de documento con el nombre {{name}}.",
@@ -905,6 +906,7 @@
   },
   "INTERFACE_CHANGE_PREVIEW_CHANGED": "La interfaz ha cambiado. Revise los cambios de nuevo.",
   "INTERFACE_FLOW_INVALID": "Revise la ruta, las aplicaciones y las entradas de las reglas de asignación.",
+  "INTERFACE_FLOW_LAST_END": "Una interfaz conserva al menos una entrada y una salida. Añada otra primero o elimine la interfaz.",
   "INTERFACE_MAPPING_INVALID_REFERENCE": "Revise los orígenes de los campos, el destino y el alcance.",
   "INTERFACE_MESSAGE_HAS_RULES": "Este mensaje aún contiene reglas. Elimínelas primero."
 }

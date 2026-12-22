@@ -21,7 +21,7 @@ export type Messages = {
 };
 export type Flow = {
   messages?: Messages;
-  singlePath: boolean; middleware: Named[]; legs: FlowLeg[];
+  middleware: Named[]; legs: FlowLeg[];
   deliveries: Delivery[]; contributions: Array<{ input_leg_id: string | null; output_leg_id: string; rule_ids?: string[]; evidence: string }>;
 };
 export const editor = 'it:workspace.interface.exchange.';
@@ -39,6 +39,8 @@ export function legName(t: TFunction, leg?: FlowLeg, side?: 'source' | 'target')
 
 export const transferName = (t: TFunction, leg: FlowLeg) =>
   [`${leg.source_name || t(editor + 'unknown')} → ${leg.target_name || t(editor + 'unknown')}`, leg.flow_label].filter(Boolean).join(' · ');
+
+export const exchangeName = (t: TFunction, leg?: FlowLeg) => leg?.leg_type === 'direct' ? transferName(t, leg) : legName(t, leg);
 
 export function relayName(t: TFunction, graph: Flow, output: FlowLeg) {
   if (output.leg_type === 'direct') return t('it:enums.routeType.direct');

@@ -208,6 +208,8 @@ Ouvrez une entrée pour choisir ses sorties, ou une sortie pour choisir ses entr
 
 Depuis une entrée existante, vous pouvez passer en **Direct** si cette entrée alimente seule une sortie indépendante. Si plusieurs sorties conviennent, choisissez celle à modifier. L’entrée reste disponible via le middleware.
 
+Pour retirer une entrée, une sortie ou un transfert direct, ouvrez-le et cliquez sur **Retirer**. Avant votre confirmation, la fenêtre liste les liaisons, les liens réseau et les instances vides supprimés avec lui, les messages sans destination et les règles de mappage qui lisent l’entrée retirée. Les messages et leurs règles restent dans **Mappage des données**. Dans les règles listées, choisissez à nouveau l’entrée : le champ affiche **À préciser** en attendant. Quand une boîte contient plusieurs transferts directs, seul celui choisi dans **Transfert** est retiré. La dernière entrée et la dernière sortie n’ont pas de bouton **Retirer** : supprimez plutôt l’interface.
+
 Ouvrez le middleware ou le transfert direct pour voir les messages transmis à cette destination. Choisissez **Créer un message**, nommez-le puis cliquez sur **Créer et lier**. **Lier un message** ajoute un message existant. **Délier** conserve le message et toutes ses règles dans **Mappage des données**. Cliquez sur **Voir le mappage** à côté d’un message pour l’ouvrir.
 
 #### Changer de route { #changing-the-route }
@@ -250,12 +252,12 @@ Une demi-interface est une extraction ou un chargement que plusieurs interfaces 
 
 Dans **Flux**, ouvrez l’entrée ou la sortie et cliquez sur le nom de la demi-interface pour consulter son application, son middleware, ses usages et son historique. Pour supprimer une demi-interface ou une configuration inutilisée, ouvrez l’[onglet Tronçons du middleware](applications.md#legs). Cette opération demande le niveau Administrateur sur les applications.
 
-Avec le droit `applications:member`, ouvrez le bloc concerné sur un trajet simple pour accéder aux actions suivantes.
+Une demi-interface est créée par une [série](#creating-a-series) avec **Partager le tronçon commun**, par le [fichier des interfaces](#the-interface-file) ou par Kad. Pour qu’un même job serve à plusieurs interfaces, ouvrez l’entrée ou la sortie dans **Instances** et choisissez **Réutiliser un traitement**. Le bouton apparaît quand une autre instance a déjà un traitement entre les mêmes déploiements et dans le même format.
 
-- **Partager ce tronçon** pour une extraction ou un chargement dont l'application et le middleware sont connus. Donnez un nom à la demi-interface. Avec un seul middleware, Kadratis propose « application → middleware · interface ». Le tronçon conserve ses valeurs. Confirmez avec **Partager**.
-- **Réutiliser une demi-interface** apparaît sous un tronçon privé s'il existe une demi-interface de même sens pour la même application et le même middleware. Choisissez-en une. L'aperçu liste les valeurs du tronçon qu'elle remplace et les instances de cette interface. Confirmez avec **Réutiliser**.
-- **Modifier pour tous** permet de modifier le nom et les quatre valeurs d'un tronçon partagé. L'aperçu liste les interfaces et les instances concernées. Confirmez avec **Enregistrer pour tous**.
-- **Rendre indépendant** donne au tronçon partagé sa propre copie des valeurs actuelles. Ses liaisons qui utilisaient une configuration partagée reçoivent aussi leur propre copie des valeurs et des liens réseau. La demi-interface reste disponible pour les autres interfaces.
+Quand un tronçon utilise une demi-interface, la fenêtre de l’entrée ou de la sortie propose deux actions avec le droit `applications:member`.
+
+- **Modifier pour tous** permet de modifier le nom et les quatre valeurs de la demi-interface. L'aperçu liste les interfaces et les instances concernées. Confirmez avec **Enregistrer pour tous**.
+- **Rendre indépendant** donne au tronçon sa propre copie des valeurs actuelles. Ses liaisons qui utilisaient une configuration partagée reçoivent aussi leur propre copie des valeurs et des liens réseau. La demi-interface reste disponible pour les autres interfaces.
 
 #### Ajouter ou modifier une instance { #environments }
 
@@ -415,7 +417,7 @@ Demandez à Kad de modifier le statut d’un seul usage. Si le même tronçon se
 - **Documentez d'abord l'objectif** dans la **Spécification** de l'onglet Vue d'ensemble avant de détailler les tronçons et les liaisons.
 - **Utilisez le panneau latéral depuis n'importe quel onglet** : Responsables, criticité, indicateur PII et le reste persistent immédiatement, vous pouvez donc les mettre à jour pendant que vous examinez les règles ou les liaisons.
 - **Utilisez une seule interface pour plusieurs environnements** en créant une instance par environnement. Ajoutez des instances quand des sites ou des sociétés l'exécutent sur leurs propres déploiements.
-- **Partagez les tronçons communs** quand un middleware reçoit la même extraction pour plusieurs interfaces. Créez une seule demi-interface pour le tronçon et utilisez une configuration partagée par environnement.
+- **Partagez ce qui est commun** : quand un même job sert à plusieurs interfaces, choisissez **Réutiliser un traitement** dans **Instances**. Quand vous créez une série, **Partager le tronçon commun** donne la même demi-interface à toutes ses interfaces.
 - **Groupez vos règles de mappage** : Pour les interfaces ayant plus de quelques champs, organisez les règles en groupes de mappage (En-tête, Lignes d'articles, Pied de page, etc.). Cela rend la revue et l'analyse d'impact bien plus faciles.
 - **Gardez le middleware explicite** : Si les données passent par un middleware, définissez le type de route sur **Via middleware** dans l'onglet Flux et choisissez les applications middleware. La Carte des interfaces affichera alors le chemin de données réel.
 - Pour créer une interface semblable à une autre, cliquez sur **Dupliquer l'interface** afin de copier tous ses paramètres, puis modifiez ce qui diffère. Pour un seul émetteur et plusieurs destinataires, utilisez **Créer une série**.

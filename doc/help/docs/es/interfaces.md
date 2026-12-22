@@ -208,6 +208,8 @@ Abra una entrada para elegir sus salidas o una salida para elegir sus entradas. 
 
 Puede elegir **Directo** desde una entrada existente si es la única que alimenta una salida independiente. Si hay varias salidas posibles, elija la que desea cambiar. La entrada sigue disponible a través del middleware.
 
+Para quitar una entrada, una salida o una transferencia directa, ábrala y pulse **Quitar**. Antes de confirmar, la ventana muestra los enlaces, los vínculos de red y las instancias vacías que se eliminan con ella, los mensajes sin destino y las reglas de mapeo que leen la entrada retirada. Los mensajes y sus reglas se conservan en **Mapeo de datos**. En las reglas indicadas, vuelva a elegir la entrada: el campo muestra **Por definir** hasta entonces. Cuando un cuadro contiene varias transferencias directas, solo se quita la elegida en **Transferencia**. La última entrada y la última salida no tienen el botón **Quitar**: elimine la interfaz en su lugar.
+
 Abra el middleware o la transferencia directa para ver los mensajes enviados a este destino. Elija **Crear un mensaje**, escriba un nombre y pulse **Crear y vincular**. Con **Vincular un mensaje** puede añadir uno existente. **Desvincular** conserva el mensaje y todas sus reglas en **Mapeo de datos**. Pulse **Ver mapeo** junto a un mensaje para abrirlo.
 
 #### Cambiar la ruta { #changing-the-route }
@@ -248,12 +250,12 @@ Una media interfaz es una extracción o una carga compartida por varias interfac
 
 En **Flujo**, abra la entrada o salida y pulse el nombre de la media interfaz para ver su aplicación, middleware, usos e historial. Para eliminar una media interfaz o una configuración sin uso, abra la [pestaña Tramos del middleware](applications.md#legs). Necesita el nivel Administrador en Aplicaciones.
 
-Con `applications:member`, abra el bloque correspondiente de una ruta sencilla para acceder a las acciones siguientes.
+Una media interfaz se crea mediante una [serie](#creating-a-series) con **Compartir el tramo común**, mediante el [archivo de interfaces](#the-interface-file) o con Kad. Para que un mismo trabajo sirva a varias interfaces, abra la entrada o la salida en **Instancias** y elija **Reutilizar procesamiento**. El botón aparece cuando otra instancia ya tiene un procesamiento entre los mismos despliegues y con el mismo formato.
 
-- **Compartir este tramo** está disponible en una extracción o carga cuando se conocen la aplicación y el middleware. Asigne un nombre a la media interfaz. Si solo hay un middleware, Kadratis propone «aplicación → middleware · interfaz». El tramo conserva sus valores. Confirme con **Compartir**
-- **Reutilizar una media interfaz** aparece debajo de un tramo privado cuando existe una media interfaz con el mismo lado, aplicación y middleware. Elija una. La vista previa muestra los valores del tramo que se sustituirán y las instancias de esta interfaz. Confirme con **Reutilizar**
-- **Modificar para todas** permite cambiar el nombre y los cuatro valores de un tramo compartido. La vista previa enumera las interfaces y las instancias afectadas. Confirme con **Guardar para todas**
-- **Hacer independiente** permite que un tramo compartido conserve sus valores actuales como propios. Los enlaces que utilizaban una configuración compartida también conservan sus valores y reciben una copia de sus vínculos a conexiones de red. Las demás interfaces siguen utilizando la media interfaz
+Cuando un tramo usa una media interfaz, la ventana de la entrada o la salida ofrece dos acciones con `applications:member`.
+
+- **Modificar para todas** permite cambiar el nombre y los cuatro valores de la media interfaz. La vista previa enumera las interfaces y las instancias afectadas. Confirme con **Guardar para todas**
+- **Hacer independiente** permite que el tramo conserve sus valores actuales como propios. Los enlaces que utilizaban una configuración compartida también conservan sus valores y reciben una copia de sus vínculos a conexiones de red. Las demás interfaces siguen utilizando la media interfaz
 
 #### Añadir o modificar una instancia { #environments }
 
@@ -413,7 +415,7 @@ Pida a Kad que cambie el estado de un solo uso. Si el mismo tramo se utiliza var
 - **Documente primero el "por qué"**: Use la **Especificación** de la pestaña Vista general para capturar la intención antes de sumergirse en tramos y enlaces.
 - **Use el panel lateral desde cualquier pestaña**: Responsables, criticidad, indicador PII y el resto persisten inmediatamente, de modo que puede actualizarlos mientras revisa reglas o enlaces.
 - **Una interfaz, varios entornos**. Use una sola interfaz con una instancia por entorno. Añada más instancias cuando las sedes o las empresas utilicen sus propios despliegues.
-- **Comparta lo que tengan en común**. Si un middleware recibe el mismo extracto para varias interfaces, comparta ese tramo una sola vez como media interfaz y utilice una configuración compartida por entorno.
+- **Comparta lo que tengan en común**: si un mismo trabajo sirve a varias interfaces, elija **Reutilizar procesamiento** en **Instancias**. Al crear una serie, **Compartir el tramo común** asigna la misma media interfaz a todas sus interfaces.
 - **Agrupe sus reglas de mapeo**: Para interfaces con más de un puñado de campos, organice las reglas en grupos de mapeo (Cabecera, Líneas de detalle, Pie, etc.). Hace que la revisión y el análisis de impacto sean mucho más fáciles.
 - **Mantenga el middleware explícito**: Si los datos fluyen a través de middleware, defina el tipo de ruta como **Vía middleware** en la pestaña Flujo y elija las aplicaciones middleware. El Mapa de interfaces renderizará entonces la ruta de datos real.
 - **Duplique las interfaces similares**. Para crear una interfaz parecida a otra, use **Duplicar interfaz** y modifique lo que cambie. Si hay un emisor y varios destinatarios, use **Crear una serie**.

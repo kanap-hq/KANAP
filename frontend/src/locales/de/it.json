@@ -3629,6 +3629,13 @@
         "links_one": "Eine Netzwerkverknüpfung wird entfernt.",
         "links_other": "{{count}} Netzwerkverknüpfungen werden entfernt.",
         "remap": "Die Felder folgen dem neuen Weg.",
+        "removeTitle": "{{name}} entfernen?",
+        "emptied_one": "{{count}} Instanz wird gelöscht, weil sie leer wäre: {{names}}",
+        "emptied_other": "{{count}} Instanzen werden gelöscht, weil sie leer wären: {{names}}",
+        "unfed": "Danach ohne Eingang: {{names}}",
+        "unused": "Danach ohne Ausgang: {{names}}",
+        "messagesUnlinked": "Nachrichten danach ohne Ziel: {{names}}",
+        "rulesToReview": "Zu prüfende Zuordnungsregeln: {{names}}",
         "perInstance": "Je nach Instanz",
         "feeds": "Eingänge dieser Schnittstelle",
         "message": "Nachricht",
@@ -3961,31 +3968,10 @@
       "usages": "Verwendet von",
       "noUsage": "Keine Schnittstelle verwendet diese Halbschnittstelle.",
       "gone": "Diese Halbschnittstelle existiert nicht mehr.",
-      "interfaceCount_one": "{{count}} Schnittstelle",
-      "interfaceCount_other": "{{count}} Schnittstellen",
-      "instanceCount_one": "{{count}} Instanz",
-      "instanceCount_other": "{{count}} Instanzen",
       "configurationPath": "{{source}} ({{sourceDeployment}}) → {{target}} ({{targetDeployment}})",
       "actions": {
         "editForAll": "Für alle bearbeiten",
-        "makeIndependent": "Unabhängig machen",
-        "share": "Diesen Abschnitt teilen"
-      },
-      "reuse": {
-        "suggest": "Eine Halbschnittstelle wiederverwenden",
-        "suggestVia": "Eine Halbschnittstelle über {{middleware}} wiederverwenden",
-        "title": "Eine Halbschnittstelle wiederverwenden",
-        "confirm": "Wiederverwenden",
-        "replaced": "Diese Werte des Abschnitts werden durch die der Halbschnittstelle ersetzt und nicht behalten:",
-        "sameValues": "Der Abschnitt hat bereits die Werte der Halbschnittstelle.",
-        "instances": "Instanzen dieser Schnittstelle",
-        "noInstance": "Diese Schnittstelle hat noch keine Instanz."
-      },
-      "share": {
-        "title": "Diesen Abschnitt teilen",
-        "confirm": "Teilen",
-        "nothingChanges": "Der Abschnitt wird zur Halbschnittstelle {{name}}. Kein angezeigter Wert ändert sich.",
-        "nothingChangesProposed": "Der Abschnitt wird zu einer Halbschnittstelle, benannt nach seinen Anwendungen und dieser Schnittstelle. Kein angezeigter Wert ändert sich."
+        "makeIndependent": "Unabhängig machen"
       },
       "edit": {
         "title": "Für alle bearbeiten",
@@ -4022,9 +4008,7 @@
         "INTERFACE_SHARED_LEG_IN_USE_other": "{{count}} Schnittstellen verwenden diese Halbschnittstelle noch. Machen Sie zuerst ihre Abschnitte unabhängig.",
         "INTERFACE_SHARING_LEG_PRIVATE": "Dieser Abschnitt verwendet keine Halbschnittstelle mehr.",
         "INTERFACE_SHARING_LEG_TYPE": "Nur eine Extraktion oder ein Laden kann eine Halbschnittstelle verwenden."
-      },
-      "actionsHeader": "Aktionen",
-      "menuLabel": "Aktionen für den Abschnitt {{leg}}"
+      }
     },
     "interfaceSelection": {
       "button": "Instanzen",

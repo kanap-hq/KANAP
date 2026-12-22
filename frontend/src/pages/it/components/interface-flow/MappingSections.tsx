@@ -50,6 +50,8 @@ export default function MappingSections({ graph, output, rules, groups, hidden, 
         return <Box key={i}>
           {source && (side === 'source' ? graph.legs.filter(l => l.from_role === 'source').length > 1 : destinations.length > 1) &&
             <Box sx={{ ...quiet, fontFamily: 'typography.fontFamily' }}>{legName(t, source, side)}</Box>}
+          {!source && side === 'source' && rule.field_legs?.target[0] &&
+            <Box sx={{ ...quiet, fontFamily: 'typography.fontFamily' }}>{t(editor + 'unknown')}</Box>}
           <Box component="span" sx={{ color: 'kanap.text.secondary' }}>{path(f).slice(0,split)}</Box>
           {path(f).slice(split) || t(editor + 'unknown')}
         </Box>;

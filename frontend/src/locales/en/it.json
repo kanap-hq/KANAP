@@ -3629,6 +3629,13 @@
         "links_one": "One network link will be removed.",
         "links_other": "{{count}} network links will be removed.",
         "remap": "Fields will follow the new route.",
+        "removeTitle": "Remove {{name}}?",
+        "emptied_one": "{{count}} instance deleted because it would be empty: {{names}}",
+        "emptied_other": "{{count}} instances deleted because they would be empty: {{names}}",
+        "unfed": "Left without an input: {{names}}",
+        "unused": "Left without an output: {{names}}",
+        "messagesUnlinked": "Messages left without a destination: {{names}}",
+        "rulesToReview": "Mapping rules to review: {{names}}",
         "perInstance": "By instance",
         "feeds": "Inputs for this interface",
         "message": "Message",
@@ -3961,31 +3968,10 @@
       "usages": "Used by",
       "noUsage": "No interface uses this half-interface.",
       "gone": "This half-interface no longer exists.",
-      "interfaceCount_one": "{{count}} interface",
-      "interfaceCount_other": "{{count}} interfaces",
-      "instanceCount_one": "{{count}} instance",
-      "instanceCount_other": "{{count}} instances",
       "configurationPath": "{{source}} ({{sourceDeployment}}) → {{target}} ({{targetDeployment}})",
       "actions": {
         "editForAll": "Edit for all",
-        "makeIndependent": "Make independent",
-        "share": "Share this leg"
-      },
-      "reuse": {
-        "suggest": "Reuse a half-interface",
-        "suggestVia": "Reuse a half-interface via {{middleware}}",
-        "title": "Reuse a half-interface",
-        "confirm": "Reuse",
-        "replaced": "These values of the leg are replaced by those of the half-interface and are not kept:",
-        "sameValues": "The leg already has the values of the half-interface.",
-        "instances": "Instances of this interface",
-        "noInstance": "This interface has no instance yet."
-      },
-      "share": {
-        "title": "Share this leg",
-        "confirm": "Share",
-        "nothingChanges": "The leg becomes the half-interface {{name}}. No value shown changes.",
-        "nothingChangesProposed": "The leg becomes a half-interface, named after its applications and this interface. No value shown changes."
+        "makeIndependent": "Make independent"
       },
       "edit": {
         "title": "Edit for all",
@@ -4022,9 +4008,7 @@
         "INTERFACE_SHARED_LEG_IN_USE_other": "{{count}} interfaces still use this half-interface. Make their legs independent first.",
         "INTERFACE_SHARING_LEG_PRIVATE": "This leg no longer uses a half-interface.",
         "INTERFACE_SHARING_LEG_TYPE": "Only an extract or a load can use a half-interface."
-      },
-      "actionsHeader": "Actions",
-      "menuLabel": "Actions on the leg {{leg}}"
+      }
     },
     "interfaceSelection": {
       "button": "Instances",

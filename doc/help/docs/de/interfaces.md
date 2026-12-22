@@ -210,6 +210,8 @@ Wählen Sie unter **Fluss** die Middleware aus. Nutzt die Schnittstelle bereits 
 
 Sie können bei einem bestehenden Eingang **Direkt** wählen, wenn er allein einen unabhängigen Ausgang versorgt. Kommen mehrere Ausgänge infrage, wählen Sie den gewünschten Ausgang aus. Der Eingang bleibt über Middleware verfügbar.
 
+Um einen Eingang, einen Ausgang oder eine direkte Übertragung zu entfernen, öffnen Sie das Element und klicken Sie auf **Entfernen**. Vor der Bestätigung zeigt das Fenster die Bindungen, Netzwerkverknüpfungen und leeren Instanzen, die mit entfallen, die Nachrichten ohne Ziel und die Zuordnungsregeln, die den entfernten Eingang lesen. Die Nachrichten und ihre Regeln bleiben unter **Datenzuordnung** erhalten. Wählen Sie in den genannten Regeln den Eingang neu aus: Bis dahin zeigt das Feld **Zu klären**. Enthält ein Feld im Diagramm mehrere direkte Übertragungen, wird nur die unter **Übertragung** gewählte entfernt. Beim letzten Eingang und beim letzten Ausgang fehlt die Schaltfläche **Entfernen**: Löschen Sie stattdessen die Schnittstelle.
+
 Öffnen Sie die Middleware oder die direkte Übertragung, um die Nachrichten für dieses Ziel zu sehen. Wählen Sie **Nachricht erstellen**, geben Sie einen Namen ein und klicken Sie auf **Erstellen und verknüpfen**. Mit **Nachricht verknüpfen** fügen Sie eine vorhandene Nachricht hinzu. Mit **Verknüpfung aufheben** bleiben die Nachricht und ihre Regeln unter **Datenzuordnung** erhalten. **Zuordnung anzeigen** öffnet die gewählte Nachricht.
 
 #### Die Route ändern { #changing-the-route }
@@ -252,11 +254,11 @@ Eine Halbschnittstelle ist ein gemeinsamer Abschnitt für die Extraktion oder da
 
 Öffnen Sie unter **Fluss** den Eingang oder Ausgang. Klicken Sie auf den Namen der Halbschnittstelle, um die Anwendung, die Middleware, die Verwendungen und den Verlauf zu sehen. Eine ungenutzte Halbschnittstelle oder Konfiguration löschen Sie auf dem [Reiter Abschnitte der Middleware](applications.md#legs). Dafür benötigen Sie Administratorrechte für Anwendungen.
 
-Mit `applications:member` stehen Ihnen im jeweiligen Block einer einfachen Route folgende Aktionen zur Verfügung.
+Eine Halbschnittstelle entsteht durch eine [Serie](#creating-a-series) mit **Gemeinsamen Abschnitt teilen**, durch die [Schnittstellendatei](#the-interface-file) oder durch Kad. Soll ein Job für mehrere Schnittstellen laufen, öffnen Sie unter **Instanzen** den Eingang oder Ausgang und wählen Sie **Verarbeitung wiederverwenden**. Die Schaltfläche erscheint, wenn eine andere Instanz bereits eine Verarbeitung zwischen denselben Bereitstellungen und im selben Format hat.
 
-- **Diesen Abschnitt teilen** ist für die Extraktion oder das Laden verfügbar, wenn Anwendung und Middleware bekannt sind. Geben Sie der Halbschnittstelle einen Namen. Bei einer einzigen Middleware schlägt Kadratis „Anwendung → Middleware · Schnittstelle“ vor. Der Abschnitt behält seine Werte. Bestätigen Sie mit **Teilen**
-- **Eine Halbschnittstelle wiederverwenden** erscheint unter einem privaten Abschnitt, wenn es für dieselbe Seite, Anwendung und Middleware eine Halbschnittstelle gibt. Wählen Sie eine aus. Die Vorschau zeigt, welche Werte des Abschnitts ersetzt werden und welche Instanzen die Schnittstelle hat. Bestätigen Sie mit **Wiederverwenden**
-- **Für alle bearbeiten** ändert den Namen und die vier Werte eines gemeinsamen Abschnitts. Die Vorschau nennt die betroffenen Schnittstellen und Instanzen. Bestätigen Sie mit **Für alle speichern**
+Nutzt ein Abschnitt eine Halbschnittstelle, bietet das Fenster des Eingangs oder Ausgangs mit `applications:member` zwei Aktionen.
+
+- **Für alle bearbeiten** ändert den Namen und die vier Werte der Halbschnittstelle. Die Vorschau nennt die betroffenen Schnittstellen und Instanzen. Bestätigen Sie mit **Für alle speichern**
 - **Unabhängig machen** übernimmt die aktuellen Werte als eigene Werte des Abschnitts. Dasselbe gilt für seine Bindungen, die eine gemeinsame Konfiguration genutzt haben. Sie erhalten eine Kopie der Netzwerkverknüpfungen. Die Halbschnittstelle bleibt für die anderen Schnittstellen erhalten
 
 #### Instanz hinzufügen oder ändern { #environments }
@@ -417,7 +419,7 @@ Bitten Sie Kad, den Status einer einzelnen Nutzung zu ändern. Bei mehreren Nutz
 - **Dokumentieren Sie zuerst den Zweck** der Schnittstelle in der **Spezifikation** auf dem Reiter Übersicht, bevor Sie die Abschnitte und Bindungen einrichten.
 - **Verwenden Sie das Seitenpanel von jedem Reiter aus**: Verantwortliche, Kritikalität, PII-Flag und der Rest werden sofort gespeichert, sodass Sie sie aktualisieren können, während Sie Regeln oder Bindungen überprüfen.
 - Verwenden Sie **eine Schnittstelle für mehrere Umgebungen** und richten Sie je eine Instanz pro Umgebung ein. Legen Sie weitere Instanzen an, wenn Standorte oder Unternehmen eigene Bereitstellungen nutzen.
-- **Teilen Sie gemeinsame Abschnitte**, wenn eine Middleware denselben Extrakt für mehrere Schnittstellen empfängt. Verwenden Sie dafür eine Halbschnittstelle mit einer gemeinsamen Konfiguration pro Umgebung.
+- **Teilen Sie, was gemeinsam ist**: Dient ein Job mehreren Schnittstellen, wählen Sie unter **Instanzen** die Option **Verarbeitung wiederverwenden**. Beim Erstellen einer Serie erhalten mit **Gemeinsamen Abschnitt teilen** alle Schnittstellen dieselbe Halbschnittstelle.
 - **Gruppieren Sie Ihre Zuordnungsregeln** bei umfangreichen Schnittstellen nach Themen wie Kopfzeile, Positionen und Fußzeile. Das erleichtert die Prüfung und die Analyse der Auswirkungen.
 - **Halten Sie Middleware explizit**: Wenn Daten durch Middleware fließen, setzen Sie den Routentyp im Reiter Fluss auf **Über Middleware** und wählen Sie die Middleware-Anwendungen aus. Die Schnittstellenkarte rendert dann den echten Datenpfad.
 - Für **ähnliche Schnittstellen** kopieren Sie mit **Schnittstelle duplizieren** die Einstellungen einer bestehenden Schnittstelle und passen anschließend die Unterschiede an. Bei einem Sender und mehreren Empfängern wählen Sie **Serie erstellen**.

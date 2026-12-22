@@ -305,6 +305,7 @@
   "TECHNOLOGY_VERSION_TAKEN": "This technology already has version {{label}}.",
   "INTERFACE_BINDING_TAKEN": "This leg already has a binding for the {{environment}} environment.",
   "INTERFACE_INSTANCE_DUPLICATE_PATH": "An instance already uses this path for the same companies in this environment. Specify a different job or endpoint for a parallel transfer.",
+  "INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE": "An instance is restricted to the company \"{{name}}\", which none of its transfers would serve any more. Change the companies of the instance first.",
   "INTERFACE_MAPPING_GROUP_TITLE_TAKEN": "A group titled {{title}} already exists.",
   "INTERFACE_MAPPING_RULE_KEY_TAKEN": "A rule with the key {{key}} already exists.",
   "DOCUMENT_TYPE_NAME_TAKEN": "A document type named {{name}} already exists.",
@@ -905,6 +906,7 @@
   },
   "INTERFACE_CHANGE_PREVIEW_CHANGED": "The interface changed. Review the changes again.",
   "INTERFACE_FLOW_INVALID": "Check the route, applications and inputs used by the mapping rules.",
+  "INTERFACE_FLOW_LAST_END": "An interface keeps at least one input and one output. Add another one first, or delete the interface.",
   "INTERFACE_MAPPING_INVALID_REFERENCE": "Check the field origins, destination and scope.",
   "INTERFACE_MESSAGE_HAS_RULES": "This message still holds rules. Delete them first."
 }

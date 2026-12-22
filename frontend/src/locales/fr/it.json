@@ -3629,6 +3629,13 @@
         "links_one": "Un lien réseau sera retiré.",
         "links_other": "{{count}} liens réseau seront retirés.",
         "remap": "Les champs suivront le nouveau trajet.",
+        "removeTitle": "Retirer {{name}} ?",
+        "emptied_one": "{{count}} instance supprimée, car elle serait vide : {{names}}",
+        "emptied_other": "{{count}} instances supprimées, car elles seraient vides : {{names}}",
+        "unfed": "Sans entrée après ce retrait : {{names}}",
+        "unused": "Sans sortie après ce retrait : {{names}}",
+        "messagesUnlinked": "Messages sans destination après ce retrait : {{names}}",
+        "rulesToReview": "Règles de mappage à revoir : {{names}}",
         "perInstance": "Selon l’instance",
         "feeds": "Entrées de cette interface",
         "message": "Message",
@@ -3961,31 +3968,10 @@
       "usages": "Utilisée par",
       "noUsage": "Aucune interface n'utilise cette demi-interface.",
       "gone": "Cette demi-interface n'existe plus.",
-      "interfaceCount_one": "{{count}} interface",
-      "interfaceCount_other": "{{count}} interfaces",
-      "instanceCount_one": "{{count}} instance",
-      "instanceCount_other": "{{count}} instances",
       "configurationPath": "{{source}} ({{sourceDeployment}}) → {{target}} ({{targetDeployment}})",
       "actions": {
         "editForAll": "Modifier pour tous",
-        "makeIndependent": "Rendre indépendant",
-        "share": "Partager ce tronçon"
-      },
-      "reuse": {
-        "suggest": "Réutiliser une demi-interface",
-        "suggestVia": "Réutiliser une demi-interface via {{middleware}}",
-        "title": "Réutiliser une demi-interface",
-        "confirm": "Réutiliser",
-        "replaced": "Ces valeurs du tronçon sont remplacées par celles de la demi-interface et ne sont pas conservées :",
-        "sameValues": "Le tronçon a déjà les valeurs de la demi-interface.",
-        "instances": "Instances de cette interface",
-        "noInstance": "Cette interface n'a pas encore d'instance."
-      },
-      "share": {
-        "title": "Partager ce tronçon",
-        "confirm": "Partager",
-        "nothingChanges": "Le tronçon devient la demi-interface {{name}}. Aucune valeur affichée ne change.",
-        "nothingChangesProposed": "Le tronçon devient une demi-interface, nommée d'après ses applications et cette interface. Aucune valeur affichée ne change."
+        "makeIndependent": "Rendre indépendant"
       },
       "edit": {
         "title": "Modifier pour tous",
@@ -4022,9 +4008,7 @@
         "INTERFACE_SHARED_LEG_IN_USE_other": "{{count}} interfaces utilisent encore cette demi-interface. Rendez d'abord leurs tronçons indépendants.",
         "INTERFACE_SHARING_LEG_PRIVATE": "Ce tronçon n'utilise plus de demi-interface.",
         "INTERFACE_SHARING_LEG_TYPE": "Seule une extraction ou un chargement peut utiliser une demi-interface."
-      },
-      "actionsHeader": "Actions",
-      "menuLabel": "Actions sur le tronçon {{leg}}"
+      }
     },
     "interfaceSelection": {
       "button": "Instances",

@@ -7,9 +7,8 @@ import { KanapDialog, PropertyRow } from '../../../../components/design';
 import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { offeredCatalogOptions, catalogOptionLabel } from '../../../../utils/catalogOffered';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
-import LegSharingActions, { ReuseSuggestions, candidateFilters } from '../interface-sharing/LegSharingActions';
+import LegSharingActions from '../interface-sharing/LegSharingActions';
 import SharedLegDialog from '../interface-sharing/SharedLegDialog';
-import type { CandidateFilters } from '../interface-sharing/sharedLegs';
 import type { InterfaceDetail, InterfaceLeg } from '../interface-workspace/types';
 import { useEditorChanges } from '../interface-flow/useEditorChanges';
 import { applyChange, editor, getFlow, legName, previewChange, type Flow, type FlowLeg } from '../interface-flow/flow';
@@ -59,13 +58,11 @@ function SettingsDialog({ startAdding, graph, leg, legs, detail, canManage, onSe
   const [busy, setBusy] = React.useState(false);
   const [error, fail] = React.useState('');
   const [shared, showShared] = React.useState(false);
-  const [reuse, setReuse] = React.useState<CandidateFilters | null>(null);
   const [draft, update] = React.useState<Partial<Values>>({});
   const local = adding || (leg.leg_type === 'transform' && leg.from_relay_id === leg.to_relay_id);
   const editable = canManage && !leg.shared_leg_id;
   const pending = Object.entries(draft).some(([k,v]) => v !== (adding ? null : leg[k as keyof Values]));
   const leave = useEditorChanges(pending, busy);
-  const filters = canManage && graph.singlePath ? candidateFilters(leg, detail) : null;
   const catalogs = {
     trigger_type: [byField.interfaceTriggerType, 'triggerType'], integration_pattern: [byField.interfacePattern, 'pattern'],
     data_format: [byField.interfaceFormat, 'format'],
@@ -109,7 +106,11 @@ function SettingsDialog({ startAdding, graph, leg, legs, detail, canManage, onSe
             {legs.map(l => <MenuItem sx={drawerMenuItemSx} key={l.id} value={l.id}>{name(l)}</MenuItem>)}
           </TextField>
         </PropertyRow>}
-        {leg.shared_leg_id && <Button onClick={() => showShared(true)}>{t(editor + 'shared')} · {leg.shared_leg_name}</Button>}
+        {leg.shared_leg_id && <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}>
+          <Button onClick={() => showShared(true)}>{t(editor + 'shared')} · {leg.shared_leg_name}</Button>
+          {canManage && !adding && !pending &&
+            <LegSharingActions leg={{ ...leg, shared_leg_id: leg.shared_leg_id }} intf={detail} onApplied={onApplied} />}
+        </Stack>}
         <Box sx={columns}>
           {keys.filter(k => !local || k === 'trigger_type').map(k => <PropertyRow key={k} label={t(labels + catalogs[k][1])} required={adding}>
             <TextField select fullWidth variant="standard" value={spec[k] ?? ''} disabled={!editable || busy}
@@ -124,15 +125,9 @@ function SettingsDialog({ startAdding, graph, leg, legs, detail, canManage, onSe
               inputProps={{ 'aria-label': t(editor + 'suggestedJob') }} onChange={e => update({ ...draft, job_name: e.target.value || null })} />
           </PropertyRow>
         </Box>
-        {!adding && !pending && canManage && <Stack direction="row" alignItems="center">
-          {graph.singlePath && <>
-            {filters && <ReuseSuggestions filters={filters} onOpen={setReuse} />}
-            <LegSharingActions leg={leg} intf={detail} middlewareName={id => graph.middleware.find(o => o.id === id)?.name}
-              reuse={reuse} onReuseClose={() => setReuse(null)} onApplied={onApplied} />
-          </>}
-          {editable && leg.leg_type === 'load' &&
-            <Button startIcon={<Add />} onClick={() => { update({}); add(true); }}>{t(editor + 'addProcessing')}</Button>}
-        </Stack>}
+        {!adding && !pending && editable && leg.leg_type === 'load' && <Box>
+          <Button startIcon={<Add />} onClick={() => { update({}); add(true); }}>{t(editor + 'addProcessing')}</Button>
+        </Box>}
       </Stack>
     </KanapDialog>
     {shared && leg.shared_leg_id && <SharedLegDialog id={leg.shared_leg_id} onClose={() => showShared(false)} onDeleted={onApplied} />}
