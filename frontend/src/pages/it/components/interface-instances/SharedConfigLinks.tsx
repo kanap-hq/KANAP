@@ -44,8 +44,8 @@ const optionText = (option: ConnectionOption) => [option.name, option.connection
  * connections of the servers of the two deployments come alone while there are some, every connection a
  * box away; with none, or no server known, every connection is offered at once.
  */
-function AddLinkDialog({ linked, deployments = [], onClose, onChoose }: {
-  linked: Set<string>; deployments?: string[]; onClose: () => void; onChoose: (option: ConnectionOption) => void;
+function AddLinkDialog({ linked, deployments = [], saveLabel, onClose, onChoose }: {
+  linked: Set<string>; deployments?: string[]; saveLabel: string; onClose: () => void; onChoose: (option: ConnectionOption) => void;
 }) {
   const { t } = useTranslation(['it', 'common']);
   const [search, setSearch] = React.useState('');
@@ -74,7 +74,7 @@ function AddLinkDialog({ linked, deployments = [], onClose, onChoose }: {
   const more = !!options.data && options.data.total > options.data.items.length;
   return (
     <KanapDialog open title={t(`${base}.addTitle`)} onClose={onClose} onSave={() => { if (selected) onChoose(selected); }}
-      saveLabel={t('common:buttons.continue')} saveDisabled={!selected}>
+      saveLabel={saveLabel} saveDisabled={!selected}>
       <Stack spacing={1}>
         <TextField variant="standard" fullWidth value={search} onChange={(event) => setSearch(event.target.value)}
           placeholder={t('workspace.interface.bindings.searchConnections')} inputProps={{ 'aria-label': t('workspace.interface.bindings.searchConnections') }} />
@@ -166,7 +166,7 @@ export default function SharedConfigLinks({ bindingId, owner = 'shared_config', 
     <Box sx={{ mt: 1.5 }}>
       <PropertyRow label={t(`${base}.title`)}>{body}</PropertyRow>
       {adding && onAdd && links.data && !links.data.withheld && !links.isError && (
-        <AddLinkDialog deployments={deployments} linked={new Set(own.map((link) => link.connection_id))} onClose={() => setAdding(false)}
+        <AddLinkDialog deployments={deployments} saveLabel={t(owner === 'binding' ? 'common:buttons.add' : 'common:buttons.continue')} linked={new Set(own.map((link) => link.connection_id))} onClose={() => setAdding(false)}
           onChoose={(option) => { setAdding(false); onAdd(option); }} />
       )}
     </Box>

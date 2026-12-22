@@ -288,11 +288,11 @@ describe('Instance diagram', () => {
         step_binding_ids: [], continuity: 'continuous' }] });
     const onRelay = { job_runner_instance_id: relay.id, effective_job_name: 'Pull accounts' };
     const view = await open({ ...data, instances: [path(onRelay)] }, true, false);
-    fireEvent.click(await button('Pull accounts · Runs on EAI · Prod'));
+    fireEvent.click(await button('Pull accounts · Runs on EAI Prod'));
     expect(await screen.findByRole('dialog', { name: /^Extract/ })).toBeInTheDocument();
     view.unmount();
     const both = await open({ ...data, instances: [path(onRelay, { job_runner_instance_id: relay.id })] }, true, false);
-    fireEvent.click(await button('Pull accounts · Runs on EAI · Prod'));
+    fireEvent.click(await button('Pull accounts · Runs on EAI Prod'));
     expect(await screen.findByRole('dialog', { name: /EAI Prod/ })).toBeInTheDocument();
     both.unmount();
     await open({ ...data, instances: [path({ job_runner_instance_id: source.id }, { job_runner_label: 'Batch host' })] }, true, false);

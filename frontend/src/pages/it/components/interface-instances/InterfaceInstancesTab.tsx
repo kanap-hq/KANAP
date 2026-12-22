@@ -195,7 +195,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
           .filter(Boolean)
           .join(', '),
         place: [...new Set(elsewhere.map(placeText))].filter(Boolean).join(', ') || undefined,
-        boxAction: onRelay.length > 0 && runs(onRelay, relay, () => (onRelay.length === 1 ? open(onRelay) : setRelay(u))),
+        boxAction: onRelay.length > 0 && runs(onRelay, deploymentText(t, u.source_application_name, u.source_deployment), () => (onRelay.length === 1 ? open(onRelay) : setRelay(u))),
         onRoute: () => setRelay(u),
       };
     });
