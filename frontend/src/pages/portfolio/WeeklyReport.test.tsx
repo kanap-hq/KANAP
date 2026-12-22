@@ -596,6 +596,38 @@ describe('WeeklyReport', () => {
     });
   });
 
+  it.each([
+    ['en', ['Baseline IT effort: 9 → 11', 'Baseline business effort: 7.5 → 1,250', 'Name: 0042 → 2026.00']],
+    ['fr', ['Charge IT de référence : 9 → 11', 'Charge métier de référence : 7,5 → 1 250', 'Nom : 0042 → 2026.00']],
+  ])('writes a quantity as the project page does and a name as typed, in %s', async (language, lines) => {
+    const fields = [
+      { key: 'baseline_effort_it', before: '9.00', after: '11.00', kind: 'number' },
+      { key: 'baseline_effort_business', before: '7.50', after: '1250.00', kind: 'number' },
+      { key: 'name', before: '0042', after: '2026.00', kind: 'number' },
+    ];
+    mockApi(
+      report({
+        projects: {
+          created: [],
+          modified: fields.map((field, index) =>
+            projectRow({ projectId: `p${index}`, ref: `PRJ-${index + 1}`, changes: { statusChain: [], fields: [field] } }),
+          ),
+          closed: [],
+        },
+      }),
+    );
+    await i18n.changeLanguage(language);
+    try {
+      renderReport();
+      for (const line of lines) {
+        // The default matcher reads a non-breaking space as a space.
+        expect(await screen.findByText(line)).toBeTruthy();
+      }
+    } finally {
+      await i18n.changeLanguage('en');
+    }
+  });
+
   it('reads a status with the labels of the row object', async () => {
     // Projects and tasks share `in_progress`: give the project its own wording to tell them apart.
     i18n.addResource('en', 'portfolio', 'statuses.project.in_progress', 'Running');

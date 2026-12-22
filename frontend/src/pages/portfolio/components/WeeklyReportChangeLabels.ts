@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 import { formatShortDate } from '../../../lib/dateFormat';
+import { formatFigure } from '../figures';
 
 /**
  * Human labels for the columns the weekly report reports as changed.
@@ -97,6 +98,23 @@ const CODED_VALUE_KEYS: Record<string, string> = {
   priority_level: 'priority',
 };
 
+/**
+ * Columns that hold a quantity. The server reads the kind from the value, so a name such as `2026`
+ * is a `number` too: only these columns are written as numbers. The export keeps the same list
+ * (`QUANTITY_KEYS`).
+ */
+const QUANTITY_FIELDS = new Set([
+  'estimated_effort_it',
+  'estimated_effort_business',
+  'actual_effort_it',
+  'actual_effort_business',
+  'baseline_effort_it',
+  'baseline_effort_business',
+  'execution_progress',
+  'priority_score',
+  'override_value',
+]);
+
 const humanize = (field: string): string =>
   field
     .replace(/_id$/, '')
@@ -128,9 +146,10 @@ export type WeeklyChangeKind = 'text' | 'date' | 'number' | 'boolean' | 'list' |
 /**
  * One changed value as the report cell writes it. The server sends the values ready to format:
  * a day as `YYYY-MM-DD`, a boolean as `true` / `false`, a list as its item count, a reference
- * as a name (`''` when the record is gone) and `null` for an empty value. A code reads with its
- * word, or as stored when it is unknown. The export writes the same rules in the screen language
- * on the server (`formatExportChangeValue`).
+ * as a name (`''` when the record is gone) and `null` for an empty value. A quantity reads as on
+ * the project page, with the two decimals the columns may hold. A code reads with its word, or as
+ * stored when it is unknown. The export writes the same rules in the screen language on the
+ * server (`formatExportChangeValue`).
  */
 export function formatChangeValue(
   { key, kind }: { key: string; kind: WeeklyChangeKind },
@@ -143,6 +162,7 @@ export function formatChangeValue(
   if (kind === 'boolean') return value === 'true' ? t('activity.history.values.yes') : t('activity.history.values.no');
   if (kind === 'list') return t('reports.weekly.changeValues.items', { count: Number(value) || 0 });
   if (kind === 'date') return formatShortDate(value, locale) || value;
+  if (kind === 'number' && QUANTITY_FIELDS.has(key)) return formatFigure(Number(value), locale, 2);
   const codedKey = CODED_VALUE_KEYS[key];
   return codedKey ? t(`${codedKey}.${value}`, { defaultValue: value }) : value;
 }
