@@ -273,7 +273,7 @@ describe('Direct transfers of a new instance', () => {
 
   it('asks for one source and three destinations, and one job for all', async () => {
     const form = await add();
-    expect(labels(form)).toEqual(['Source · SAP', 'Destination · Direct · Salesforce', 'Destination · Direct · Entra', 'Destination · Direct · Planon']);
+    expect(labels(form)).toEqual(['Source · SAP', 'Destination · Salesforce', 'Destination · Entra', 'Destination · Planon']);
     fireEvent.click(form.getByText('Name and exceptions'));
     type(form, 'Job name · 3 transfers', 'Night');
     await pick(form, 'SAP → Entra', 'Proposed');
@@ -284,9 +284,9 @@ describe('Direct transfers of a new instance', () => {
 
   it('excludes the transfers of one card, and leaves one to complete without blocking the others', async () => {
     const form = await add();
-    await pick(form, 'Destination · Direct · Entra', 'Out of scope');
+    await pick(form, 'Destination · Entra', 'Out of scope');
     expect(field(form, 'Source · SAP')).toHaveTextContent('SAP Prod');
-    await pick(form, 'Destination · Direct · Planon', 'To complete');
+    await pick(form, 'Destination · Planon', 'To complete');
     const { change, scope } = await created(form);
     expect(change.bindings.map((b: { interface_leg_id: string }) => b.interface_leg_id)).toEqual([id(11)]);
     expect(scope).toEqual([{ leg_id: id(12), excluded: true }]);
@@ -294,15 +294,15 @@ describe('Direct transfers of a new instance', () => {
 
   it('refuses a source that serves no complete transfer, and empties it with its last destination', async () => {
     const form = await add([leg(1, 0, 1), leg(2, 4, 1)]);
-    expect(labels(form)).toEqual(['Source · SAP', 'Source · HR', 'Destination · Direct · Salesforce']);
+    expect(labels(form)).toEqual(['Source · SAP', 'Source · HR', 'Destination · Salesforce']);
     await pick(form, 'Source · SAP', 'To complete');
     // HR still feeds the shared destination.
-    expect(field(form, 'Destination · Direct · Salesforce')).toHaveTextContent('Salesforce Prod');
+    expect(field(form, 'Destination · Salesforce')).toHaveTextContent('Salesforce Prod');
     expect(form.getByRole('button', { name: 'Add', hidden: true })).toBeEnabled();
     await pick(form, 'Source · HR', 'To complete');
-    expect(field(form, 'Destination · Direct · Salesforce')).toHaveTextContent('To complete');
+    expect(field(form, 'Destination · Salesforce')).toHaveTextContent('To complete');
     expect(form.getByRole('button', { name: 'Add', hidden: true })).toBeDisabled();
-    await pick(form, 'Destination · Direct · Salesforce', 'Salesforce Prod');
+    await pick(form, 'Destination · Salesforce', 'Salesforce Prod');
     expect(field(form, 'Source · SAP')).toHaveTextContent('SAP Prod');
     expect(field(form, 'Source · HR')).toHaveTextContent('HR Prod');
   });
@@ -311,7 +311,7 @@ describe('Direct transfers of a new instance', () => {
     const form = await add();
     fireEvent.click(form.getAllByRole('button', { name: 'Add a destination' })[0]);
     expect(labels(form)).toHaveLength(5);
-    const twin = form.getAllByRole('combobox', { name: 'Destination · Direct · Salesforce' })[1];
+    const twin = form.getAllByRole('combobox', { name: 'Destination · Salesforce' })[1];
     expect(twin).toHaveTextContent('To complete');
     fireEvent.mouseDown(twin);
     fireEvent.click(await screen.findByRole('option', { name: 'Salesforce Prod' }));

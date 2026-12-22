@@ -50,7 +50,7 @@ export default function AddInstanceDialog({
   const applied = available.filter((r) => r.source && r.target);
   const update = (row: Draft, change: Partial<Draft>) => setDraft(draft.map((r) => (r === row ? { ...r, ...change } : r)));
   const labels = (r: Draft, side?: 'source' | 'target') =>
-    side === 'source' && r.leg.leg_type === 'direct' ? r.leg.source_name ?? '' : [
+    side && r.leg.leg_type === 'direct' ? r.leg[`${side}_name`] ?? '' : [
       stepLabel(r.leg) || legTypeLabel(t, r.leg.leg_type),
       side === 'source' || r.leg.leg_type === 'extract' ? r.leg.source_name : r.leg.target_name,
     ]
