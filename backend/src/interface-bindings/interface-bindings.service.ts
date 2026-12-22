@@ -1,6 +1,8 @@
 import { requireLinkScope, requireNetworkAccess, treatmentAccess } from './interface-treatment-reuse';
 import { lockLinkPaths } from './interface-duplicates';
-import { assertSingleOccurrences } from '../interfaces/interface-legacy-route';
+import { assertLegacyStructure, assertSingleOccurrences } from '../interfaces/interface-legacy-route';
+import { dropUnboundMessageLists } from '../interfaces/interface-messages';
+import { releaseUpstreams } from './interface-occurrence-plan';
 import { BadRequestException, ConflictException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { resolveBusinessContributorScopeForUser } from '../auth/business-contributor-scope';
 import { takenRefusal } from '../common/duplicate-name';
@@ -438,6 +440,8 @@ export class InterfaceBindingsService {
     if (shared) await assertSharedConfigurationKept(mg, existing, payload, settings);
     const before = { ...existing };
     if (payload.source_instance_id || payload.target_instance_id) {
+      // The checks below know one source, one target and one relay per interface.
+      await assertLegacyStructure(mg, tenantId, [existing.interface_id], true);
       const targetInterface = await this.ensureInterface(existing.interface_id, mg);
       const leg = await this.ensureLeg(existing.interface_leg_id, existing.interface_id, tenantId, mg);
       const { sourceDeployment, targetDeployment } = await this.deployments(
@@ -521,7 +525,10 @@ export class InterfaceBindingsService {
     const { existing, parents } = await this.lockExisting(mg, bindingId);
     if (opts?.usageReader) await requireLinkScope(mg, opts.usageReader, [bindingId], 'id');
     const links = await readConnectionLinks(mg, existing.tenant_id, { bindingIds: [bindingId] });
+    const outputs = await releaseUpstreams(mg, existing.tenant_id, [bindingId]);
     await this.getRepo(mg).delete({ tenant_id: existing.tenant_id, id: bindingId });
+    await dropUnboundMessageLists(mg, existing.tenant_id, [existing.interface_id]);
+    if (outputs.length) await this.audit.logMany(outputs.map((entry) => ({ ...entry, userId, ...opts?.audit })), { manager: mg });
     await this.audit.log(
       { table: 'interface_bindings', recordId: bindingId, action: 'delete', before: existing, after: null, userId, ...opts?.audit },
       { manager: mg },

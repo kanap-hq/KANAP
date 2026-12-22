@@ -638,7 +638,7 @@
   "APPLICATION_DEPLOYMENT_AMBIGUOUS": "\"{{value}}\" could change several deployments. Write each deployment with its companies, or give them names.",
   "APPLICATION_DEPLOYMENT_NOT_SHARED": "\"{{value}}\" names no company, and the deployment it would change serves named companies. Write its companies.",
   "DEPLOYMENT_COMPANY_REMOVAL_HAS_EFFECTS": "Removing the company \"{{name}}\" from a deployment deletes interface bindings. Change it from the application's page, which shows what goes with it.",
-  "INTERFACE_COMPANY_OUTSIDE_APPLICATIONS": "The company \"{{name}}\" is a company of neither the source application nor the target application.",
+  "INTERFACE_COMPANY_OUTSIDE_APPLICATIONS": "The company \"{{name}}\" belongs to none of the source and target applications of the interface.",
   "INTERFACE_COMPANY_NOT_FOUND": "One of the companies no longer exists. Reload the page to see the current list.",
   "INTERFACE_COMPANY_INVALID": "The companies could not be read. Reload the page and try again.",
   "APPLICATION_HIDDEN_LINKS": "This application is linked to {{lines}} and {{contracts}} outside your access.",

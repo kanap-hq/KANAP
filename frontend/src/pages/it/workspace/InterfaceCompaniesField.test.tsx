@@ -20,8 +20,8 @@ const COMPANIES = [
   { id: 'c-2', name: 'Kaas BV' },
   { id: 'c-3', name: 'Formaggio SRL' },
 ];
-// The source holds Fromage SA and Kaas BV, the target Kaas BV only; Formaggio SRL is in neither.
-const APPLICATION_COMPANIES: Record<string, string[]> = { 'app-s': ['c-1', 'c-2'], 'app-t': ['c-2'] };
+// The source holds Fromage SA and Kaas BV, the target Kaas BV only; Formaggio SRL is in neither, a second source holds it.
+const APPLICATION_COMPANIES: Record<string, string[]> = { 'app-s': ['c-1', 'c-2'], 'app-t': ['c-2'], 'app-u': ['c-3'] };
 const FIELD = 'it:workspace.interface.fields.companies';
 const AUTO = 'it:workspace.interface.fields.companiesAutomatic';
 
@@ -95,6 +95,17 @@ describe('InterfaceCompaniesField', () => {
     await screen.findByRole('option', { name: 'Kaas BV' });
     fireEvent.click(screen.getByRole('option', { name: 'Fromage SA' }));
     expect(onReplace).toHaveBeenCalledWith(['c-1']);
+  });
+
+  it('offers the companies of every source and target when the interface has several', async () => {
+    const leg = (id: string, source: string | null, target: string | null) => ({ id, source_application_id: source, target_application_id: target });
+    const onReplace = renderField(detail({ source_application_id: null, target_application_id: null,
+      legs: [leg('in-1', 'app-s', null), leg('in-2', 'app-u', null), leg('out', null, 'app-t')] } as never));
+    fireEvent.mouseDown(field());
+    // The company of the second source, that no header names.
+    fireEvent.click(await screen.findByRole('option', { name: 'Formaggio SRL' }));
+    expect(onReplace).toHaveBeenCalledWith(['c-3']);
+    expect(screen.getByRole('option', { name: 'Kaas BV' })).toBeInTheDocument();
   });
 
   it('writes nothing when Automatic is unticked alone', async () => {

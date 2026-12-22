@@ -22,8 +22,8 @@ const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensiti
  * applications, and the closed field names them after the word. Ticking a company restricts the
  * interface to it (and to the next ones ticked); ticking "Automatic" again, or unticking the last
  * company, goes back to the calculation. "Automatic" cannot be unticked alone: an empty restriction
- * does not exist. A restriction offers only the companies of the source and of the target; a
- * company it holds that is neither (stored before the rule) carries a warning and is removed by
+ * does not exist. A restriction offers only the companies of the sources and targets; a company it
+ * holds that is of none of them (stored before the rule) carries a warning and is removed by
  * unticking it.
  */
 export default function InterfaceCompaniesField({
@@ -36,7 +36,9 @@ export default function InterfaceCompaniesField({
   onReplace: (companyIds: string[]) => void;
 }) {
   const { t } = useTranslation(['it', 'common']);
-  const applicationIds = [data?.source_application_id, data?.target_application_id].filter((id): id is string => !!id);
+  // With several inputs or outputs the header names no application: each leg names its own.
+  const applicationIds = [...new Set([data, ...(data?.legs ?? [])].flatMap((end) => [end?.source_application_id, end?.target_application_id])
+    .filter((id): id is string => !!id))];
   const offered = useQuery({
     queryKey: ['interface-company-options', ...applicationIds],
     queryFn: async ({ signal }) => {

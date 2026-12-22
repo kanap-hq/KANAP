@@ -44,7 +44,7 @@ import { LocationsService } from '../../locations/locations.service';
 import { ApplicationsOwnersService } from '../../applications/services/applications-owners.service';
 import { bindingUsageFingerprint, type CompanyRemoval, type CompanyRemovalItem } from '../../applications/application-company-removal';
 import { InterfacesService } from '../../interfaces/services/interfaces.service';
-import { assertRestrictionAdds } from '../../interfaces/interface-companies';
+import { assertRestrictionAdds, interfaceEndApplications } from '../../interfaces/interface-companies';
 import { AiMutationPreview } from '../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager, AiMutationPreviewChangeDto, AiPreviewRelationItem } from '../ai.types';
 import { AiMutationAuditOptions, buildAiMutationAudit } from './ai-mutation-audit.util';
@@ -1301,8 +1301,8 @@ export class AiRelationMutationSupportService {
   }
 
   /**
-   * Rule I2 at the card of an interface's restriction: a company added must be a company of its
-   * source or target application (400 `INTERFACE_COMPANY_OUTSIDE_APPLICATIONS`), as its service
+   * Rule I2 at the card of an interface's restriction: a company added must be a company of one of its
+   * source or target applications (400 `INTERFACE_COMPANY_OUTSIDE_APPLICATIONS`), as its service
    * refuses it at the approval. A link already out of rule may stay or go.
    */
   private async assertInterfaceRestriction(
@@ -1317,12 +1317,7 @@ export class AiRelationMutationSupportService {
     const stored = new Set(ids(currentItems));
     const added = ids(nextItems).filter((id) => !stored.has(id));
     if (added.length === 0) return;
-    const [apps] = await context.manager.query(
-      `SELECT source_application_id::text AS source_application_id, target_application_id::text AS target_application_id
-         FROM interfaces WHERE tenant_id = $1 AND id = $2`,
-      [context.tenantId, interfaceId],
-    );
-    if (!apps) throw new NotFoundException('Interface not found.');
+    const apps = await interfaceEndApplications(context.manager, context.tenantId, interfaceId);
     await assertRestrictionAdds(context.manager, context.tenantId, apps, added);
   }
 

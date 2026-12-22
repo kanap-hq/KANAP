@@ -168,11 +168,11 @@ Kadratis réunit les sociétés desservies par chaque livraison. Avec une seule 
 
 Par exemple, SAP utilisé par A, B et C qui envoie vers Salesforce utilisé par A et B sert A et B. Une application de A qui envoie vers une application de B sert A et B. Les sociétés suivent les changements des deux applications. Le champ **Sociétés** a alors **Automatique** coché, suivi de ces sociétés. Il est coché par défaut.
 
-**Restreindre une interface** : quand les deux mêmes applications échangent des données différentes pour chaque société, créez une interface par société et cochez ses sociétés dans le champ **Sociétés**. Cocher une société décoche **Automatique** et restreint l'interface aux sociétés cochées. Le champ ne propose que les sociétés de la source et de la cible. Recochez **Automatique**, ou décochez la dernière société, pour revenir aux sociétés calculées. Changer la source ou la cible est refusé quand la restriction nomme une société d'aucune des deux nouvelles applications.
+**Restreindre une interface** : quand les deux mêmes applications échangent des données différentes pour chaque société, créez une interface par société et cochez ses sociétés dans le champ **Sociétés**. Cocher une société décoche **Automatique** et restreint l'interface aux sociétés cochées. Le champ ne propose que les sociétés des applications sources et cibles. Recochez **Automatique**, ou décochez la dernière société, pour revenir aux sociétés calculées. Changer une source ou une cible est refusé quand la restriction nomme une société qui n'appartiendrait plus à aucune application source ou cible.
 
 Si les données sont identiques et que seuls les déploiements varient d'une société à l'autre, gardez une seule interface et créez une [instance](#instances) par société.
 
-Une société de la restriction qui n'est plus une société de la source ni de la cible porte une icône d'avertissement. Décochez-la pour la retirer. Le filtre **Société hors des applications** de la liste retrouve ces interfaces.
+Une société de la restriction qui n'appartient plus à aucune application source ou cible porte une icône d'avertissement. Décochez-la pour la retirer. Le filtre **Société hors des applications** de la liste retrouve ces interfaces.
 
 Quand une société est retirée d'une application, les interfaces restreintes à cette société la perdent, ou sont supprimées quand c'était leur seule société. La fiche de l'application les liste avant tout enregistrement. Voir [Retirer une société](applications.md#removing-a-company).
 

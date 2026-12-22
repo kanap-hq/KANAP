@@ -638,7 +638,7 @@
   "APPLICATION_DEPLOYMENT_AMBIGUOUS": "«{{value}}» podría cambiar varios despliegues. Escriba cada despliegue con sus empresas, o deles un nombre.",
   "APPLICATION_DEPLOYMENT_NOT_SHARED": "«{{value}}» no nombra ninguna empresa, y el despliegue que modificaría sirve a empresas nombradas. Escriba sus empresas.",
   "DEPLOYMENT_COMPANY_REMOVAL_HAS_EFFECTS": "Quitar la empresa «{{name}}» de un despliegue elimina enlaces de interfaz. Cámbielo desde la ficha de la aplicación, que muestra lo que se va con ello.",
-  "INTERFACE_COMPANY_OUTSIDE_APPLICATIONS": "La empresa «{{name}}» no es una empresa ni de la aplicación de origen ni de la aplicación de destino.",
+  "INTERFACE_COMPANY_OUTSIDE_APPLICATIONS": "La empresa «{{name}}» no pertenece a ninguna de las aplicaciones de origen y de destino de la interfaz.",
   "INTERFACE_COMPANY_NOT_FOUND": "Una de las empresas ya no existe. Recargue la página para ver la lista actual.",
   "INTERFACE_COMPANY_INVALID": "No se pudieron leer las empresas. Recargue la página e inténtelo de nuevo.",
   "APPLICATION_HIDDEN_LINKS": "Esta aplicación está vinculada a {{lines}} y {{contracts}} fuera de su acceso.",

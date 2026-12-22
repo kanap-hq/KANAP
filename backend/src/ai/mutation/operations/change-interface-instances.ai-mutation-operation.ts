@@ -499,7 +499,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     await this.settings.lockSettingsForWrite(tenantId, manager);
     const deploymentIds = ['source_instance_id', 'target_instance_id'].flatMap((field) => (typeof command[field] === 'string' ? [command[field] as string] : []));
     if (!await lockInterfaceWriteScope(manager, tenantId, [interfaceId], { deploymentIds })) throw interfaceNotFound();
-    await lockInterfaceInstances(manager, tenantId, [interfaceId]);
+    await lockInterfaceInstances(manager, tenantId, [interfaceId], { occurrences: true });
     // The command stored is the card's (its ids), whatever wrote it.
     if (card.move || command.operation === 'reclassify_instance') {
       if (!card.move || stable(command) !== stable({ operation: 'reclassify_instance', interface_instance_id: card.instance_id, environment: card.move.environment })) {
@@ -564,7 +564,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     await this.settings.lockSettingsForWrite(tenantId, manager);
     const deploymentIds = command.bindings.flatMap((row) => [row.source_instance_id, row.target_instance_id]);
     if (!await lockInterfaceWriteScope(manager, tenantId, [command.interface_id], { deploymentIds })) throw interfaceNotFound();
-    await lockInterfaceInstances(manager, tenantId, [command.interface_id]);
+    await lockInterfaceInstances(manager, tenantId, [command.interface_id], { occurrences: true });
     const peers = await readAttachmentInstances(context, command.interface_id, command.environment);
     const [intf] = await manager.query('SELECT lifecycle FROM interfaces WHERE tenant_id = $1 AND id = $2', [tenantId, command.interface_id]);
     if (peers.length !== card.peers || sameName(peers, card.name) !== card.same_name

@@ -239,7 +239,8 @@ export class InterfaceRouteChangeService {
     if (!await lockInterfaceWriteScope(mg, tenantId, interfaceIds, { applicationIds: named })) throw interfaceNotFound();
     const sharing = { sharedLegIds: used.leg_ids as string[], sharedConfigIds: used.config_ids as string[] };
     const shared = sharing.sharedLegIds.length || sharing.sharedConfigIds.length;
-    const locks = (await lockInterfaceInstances(mg, tenantId, interfaceIds, shared ? { sharing } : undefined)).sharing;
+    // The routes of this interface alone are checked below: those that share a leg with it do not change.
+    const locks = (await lockInterfaceInstances(mg, tenantId, interfaceIds, { occurrences: true, ...(shared ? { sharing } : {}) })).sharing;
 
     const network = await treatmentAccess(mg, actor, true);
     const [intf]: InterfaceRow[] = await mg.query(

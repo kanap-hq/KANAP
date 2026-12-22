@@ -410,7 +410,10 @@ export function bindingDeploymentChoices(
   }));
 }
 
-/** Lock both the old and requested ends before reading the binding and applying rule I3. */
+/**
+ * Lock both the old and requested ends before reading the binding and applying rule I3. A new binding names
+ * its cell by environment and leg: it needs one usage per cell. A stored one is named by its id.
+ */
 export async function lockBindingWrite(
   mg: EntityManager, tenantId: string, interfaceId: string, bindingId: string | null,
   payload: { source_instance_id?: string; target_instance_id?: string; integration_tool_application_id?: string } = {},
@@ -421,7 +424,7 @@ export async function lockBindingWrite(
     applicationIds: [payload.integration_tool_application_id],
   });
   if (!found) throw new NotFoundException('Interface not found');
-  return lockInterfaceInstances(mg, tenantId, [interfaceId], { checkDuplicates: true });
+  return lockInterfaceInstances(mg, tenantId, [interfaceId], { checkDuplicates: true, occurrences: bindingId !== null });
 }
 
 /** The instance a binding is written into: an existing one (its stored restriction) or one to create (its proposed restriction). */

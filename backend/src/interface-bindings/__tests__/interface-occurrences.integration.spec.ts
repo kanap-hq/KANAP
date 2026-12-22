@@ -154,16 +154,24 @@ async function fanOut(runner: QueryRunner) {
   const id = outputs[0].id;
   const files = new InterfaceFileExportService({ listIds: async () => ({ ids: [flow.id], total: 1 }) } as any);
   const sharing = new InterfaceSharingCommandsService(settings);
-  await assert.rejects(service.apply({ operation: 'delete_instance', interface_instance_id: path.id }, actor, { manager }), ConflictException);
+  // A plain command names its rows by id: it takes the instance with each repeated usage. One that names a cell is refused below.
+  const removal = await service.preview({ operation: 'delete_instance', interface_instance_id: path.id }, actor, { manager });
+  assert.deepEqual([removal.blockers, removal.removes.filter((row) => row.table === 'interface_bindings').length], [[], 5]);
   assert.equal((await bindings.list(flow.id, { manager, usageReader: actor })).items.length, 5);
   await assert.rejects(bindings.deploymentChoices(flow.id, { manager }), ConflictException);
   const detail = await crud.get(flow.id, { include: 'instances' }, { manager, usageReader: actor });
   assert.equal(detail.instances[0].branches.length, 4);
   assert.equal(detail.instances[0].computed_lifecycle, 'active');
-  await assert.rejects(bindings.delete(id, actor.userId, { manager }), ConflictException);
+  await runner.query('SAVEPOINT one_usage');
+  await bindings.delete(id, actor.userId, { manager });
+  const [others] = (await read()).instances;
+  assert.deepEqual(others.usages.map((row) => row.id).sort(), p.usages.map((row) => row.id).filter((row) => row !== id).sort());
+  assert.ok(others.branches.every((b) => b.input_binding_id === upstream.id), 'the other deliveries keep their source');
+  await runner.query('ROLLBACK TO SAVEPOINT one_usage');
   await assert.rejects(crud.update(flow.id, { integration_route_type: 'direct' }, tenantId, actor.userId, { manager }), ConflictException);
   await assert.rejects(crud.duplicate(flow.id, tenantId, actor.userId, { manager }), ConflictException);
-  await assert.rejects(sharing.preview({ operation: 'detach_binding', interface_binding_id: upstream.id }, actor, { manager }), ConflictException);
+  // The configuration's network links would be copied to the usage: only the right to read them is missing.
+  await assert.rejects(sharing.preview({ operation: 'detach_binding', interface_binding_id: upstream.id }, actor, { manager }), ForbiddenException);
   await assert.rejects(files.exportInterfaceFile(manager, actor, {}, 'en', 'csv'), ConflictException);
   await assert.rejects(readInterfaceFileState(manager, actor, [{
     line: 2, cells: { instance: path.id, row_type: 'usage' }, dates: {}, amounts: {}, errors: [],
@@ -307,7 +315,10 @@ async function unresolved(runner: QueryRunner) {
   await check(second, true);
   assert.equal(second.branches[0].input_binding_id, null);
   const change = { operation: 'update_instance', interface_instance_id: path.id };
-  await assert.rejects(service.apply(change, actor, { manager }), ConflictException);
+  await service.apply(change, actor, { manager });
+  const [kept] = (await read()).instances;
+  await check(kept, true);
+  assert.equal(kept.branches[0].input_binding_id, null, 'a command that says nothing of the source answers nothing');
   await service.apply(change, actor, { manager, occurrences: { sources: [pair(b.id, output)] } });
   const [last] = (await read()).instances;
   await check(last, false);

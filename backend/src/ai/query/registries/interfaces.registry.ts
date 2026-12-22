@@ -145,7 +145,7 @@ const baseRegistry: AiEntityFilterRegistry = {
       ai: 'companies_out_of_rule',
       grid: 'companies_out_of_rule',
       type: 'set',
-      description: 'Whether the restriction names a company of neither the source nor the target application (entered before the rule; removing it stays allowed).',
+      description: 'Whether the restriction names a company of none of the source and target applications (entered before the rule; removing it stays allowed).',
       values: ['true', 'false'],
       discoverable: true,
       sortable: false,

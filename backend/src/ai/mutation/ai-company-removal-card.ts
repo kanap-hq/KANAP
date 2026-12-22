@@ -1,6 +1,7 @@
 import { BadRequestException, type HttpException } from '@nestjs/common';
 import {
   INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE_MESSAGE,
+  INTERFACE_INSTANCE_DUPLICATE_LEFT_MESSAGE,
   INTERFACE_INSTANCE_RESTRICTION_EMPTIED_MESSAGE,
   type CompanyRemoval,
   type CompanyRemovalEffects,
@@ -191,7 +192,7 @@ export function storedUnboundSteps(value: unknown): UnboundStep[] {
  * an interface: the administrator level on applications; deleting a deployment with its servers: the
  * member level on infrastructure; changing the companies of an interface instance: no limited Business
  * Contributor), a deployment that would be left as another of its environment, or an interface instance
- * that would be left with none of its interface's companies.
+ * that would be left with none of its interface's companies or on the path of another one.
  * `gesture` opens the sentence ("Removing "Armor SA"", "Clearing the whole group").
  */
 export function companyRemovalRefusal(removal: CompanyRemoval, gesture: string): HttpException {
@@ -214,6 +215,9 @@ export function companyRemovalRefusal(removal: CompanyRemoval, gesture: string):
   }
   if (blocker?.code === 'INTERFACE_INSTANCE_RESTRICTION_EMPTIED') {
     return new BadRequestException(`${INTERFACE_INSTANCE_RESTRICTION_EMPTIED_MESSAGE} Interfaces: ${named(blocker.item_ids)}. Nothing was proposed.`);
+  }
+  if (blocker?.code === 'INTERFACE_INSTANCE_DUPLICATE_PATH') {
+    return new BadRequestException(`${INTERFACE_INSTANCE_DUPLICATE_LEFT_MESSAGE} Interfaces or deployments: ${named(blocker.item_ids)}. Nothing was proposed.`);
   }
   return new BadRequestException(
     `${gesture} would leave the deployments ${named(blocker?.item_ids ?? [])} with the same companies and name as another deployment of their environment. `

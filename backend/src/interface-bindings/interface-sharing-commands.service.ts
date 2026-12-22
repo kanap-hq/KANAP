@@ -18,6 +18,7 @@ import { readCrossReadAccess } from '../interface-connection-links/connection-li
 import { resolveOfferedCatalogCode } from '../it-ops-settings/catalog-resolve';
 import { ItOpsSettingsService, type ItOpsSettings } from '../it-ops-settings/it-ops-settings.service';
 import { interfaceBadRequest, lockInterfaceApplications, lockInterfaceWriteScope } from '../interfaces/interface-companies';
+import { assertLegacyStructure, hasLocalStructure } from '../interfaces/interface-legacy-route';
 import { lockInterfaceInstances, lockInterfaceSharing, type InterfaceSharingIds } from '../interfaces/interface-instance-write';
 import { readEffectiveLegs, type EffectiveLeg } from '../interfaces/interface-usage-read';
 import { readRuleWorld } from './binding-rule';
@@ -188,6 +189,8 @@ type State = {
   definitions: Map<string, DefinitionRow>;
   configurations: Map<string, ConfigRow>;
   links: LinkRow[];
+  /** The routes, usages and choices of the INTs, when one of them has its own (`hasLocalStructure`). */
+  local?: Awaited<ReturnType<typeof treatmentScope>>;
   /** The connections locked: those of the links read, and the ones the command names. */
   connectionIds: string[];
 };
@@ -216,6 +219,11 @@ export type SharingPlan = {
   scope: { definitions: string[]; configurations: string[]; interfaces: string[]; instances: string[] };
 };
 type Plan = SharingPlan;
+/**
+ * The commands that read the source, the target or the route of the INT itself. On an INT with several of
+ * them they keep their refusal. The others name one leg or binding, or a shared resource, by id.
+ */
+const HEADER_COMMANDS: readonly Operation[] = ['promote_leg', 'attach_leg', 'attach_binding'];
 /** The INT a command starts from, the shared resources it names, and whether their users are locked with it. */
 type Target = { interfaceId: string | null; sharing: InterfaceSharingIds; users: boolean; deploymentIds: string[]; applicationIds: string[]; connectionIds: string[] };
 
@@ -273,6 +281,7 @@ export class InterfaceSharingCommandsService {
     const target = await this.target(mg, tenantId, command, treatments);
     const settings = await this.itOpsSettings.getSettingsForWrite(tenantId, mg);
     const state = await this.lockAndRead(mg, tenantId, target, treatments);
+    if (target.interfaceId && HEADER_COMMANDS.includes(command.operation)) await assertLegacyStructure(mg, tenantId, [target.interfaceId], true);
     const ids = [...state.interfaces.keys()];
     let owners: Treatment[] | undefined;
     const network = await treatmentAccess(mg, actor, true,
@@ -348,7 +357,7 @@ export class InterfaceSharingCommandsService {
       requires_confirmation: treatments || plan.confirm,
       fingerprint: interfaceChangeFingerprint({
         tenant_id: tenantId, user_id: actor.userId, operation: stable({
-          command, localStatuses, snapshot, details, owners, statuses: plan.bindings.map(({ before, after }) => [before?.id, before?.status, after.status]),
+          command, localStatuses, snapshot, details, owners, ...(state.local ? { local: state.local } : {}), statuses: plan.bindings.map(({ before, after }) => [before?.id, before?.status, after.status]),
           ...(command.operation === 'promote_binding'
             ? { binding: plan.bindings[0]?.before, links: plan.links.moved.map(({ before }) => before) } : {}),
         }),
@@ -459,7 +468,7 @@ export class InterfaceSharingCommandsService {
       await lockInterfaceApplications(mg, tenantId, applicationIds);
       if (deploymentIds.length) await mg.query('SELECT id FROM app_instances WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR SHARE', [tenantId, deploymentIds]);
     }
-    const locks = target.users ? (await lockInterfaceInstances(mg, tenantId, interfaceIds, { lockLinks: false, occurrences: treatments, sharing: target.sharing })).sharing!
+    const locks = target.users ? (await lockInterfaceInstances(mg, tenantId, interfaceIds, { lockLinks: false, occurrences: true, sharing: target.sharing })).sharing!
       : await lockInterfaceSharing(mg, tenantId, target.sharing);
     const lockedDeployments = new Set(deploymentIds);
     const lockedApplications = new Set(applicationIds);
@@ -502,9 +511,11 @@ export class InterfaceSharingCommandsService {
     const deployments: PathDeployment[] = ends.length ? await mg.query(
       'SELECT id, application_id, environment FROM app_instances WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [tenantId, [...new Set(ends)]],
     ) : [];
+    const local = !treatments && await hasLocalStructure(mg, tenantId, interfaceIds) ? await treatmentScope(mg, tenantId, interfaceIds) : undefined;
     return {
       interfaces: new Map(interfaces.map((row) => [row.id, row])),
-      legs: await readEffectiveLegs(mg, tenantId, interfaceIds, treatments),
+      local,
+      legs: await readEffectiveLegs(mg, tenantId, interfaceIds, treatments || !!local),
       instances: new Map(instances.map((row) => [row.id, row])),
       bindings,
       deployments: new Map(deployments.map((row) => [row.id, row])),
@@ -841,14 +852,15 @@ export class InterfaceSharingCommandsService {
           const next = { environment: instance.environment, bindings: steps.map((cell) => pathOf(moved.get(cell.id) ?? cell)) };
           const owner = state.interfaces.get(instance.interface_id)!;
           let occurrences: OccurrencePaths | undefined;
-          if (details) {
+          const routes = details ?? state.local;
+          if (routes) {
             const legs = state.legs.filter(l => l.interface_id === owner.id);
-            const choices = details.choices.filter(r => r.interface_instance_id === instance.id);
-            const { deliveries } = describeDeliveries(owner, legs, details.declarations.filter(r => r.interface_id === owner.id),
-              details.steps.filter(r => r.interface_id === owner.id), steps, choices, scopedProofs(details.proofs, owner.id, instance.environment, steps, instance.id));
-            const excluded = details.exclusions.find(x => x.instance_id === instance.id)?.leg_ids ?? [];
+            const choices = routes.choices.filter(r => r.interface_instance_id === instance.id);
+            const { deliveries } = describeDeliveries(owner, legs, routes.declarations.filter(r => r.interface_id === owner.id),
+              routes.steps.filter(r => r.interface_id === owner.id), steps, choices, scopedProofs(routes.proofs, owner.id, instance.environment, steps, instance.id));
+            const excluded = routes.exclusions.find(x => x.instance_id === instance.id)?.leg_ids ?? [];
             occurrences = { deliveries: instanceRoutes(deliveries, excluded), choices, excluded_leg_ids: excluded };
-            plan.blockers.push(...definitionCellBlockers(owner, legs, [...moved.values()].map(pathOf)));
+            if (details) plan.blockers.push(...definitionCellBlockers(owner, legs, [...moved.values()].map(pathOf)));
           }
           plan.blockers.push(...pathBlockers(owner, was, next, occurrences));
           plan.blockers.push(...(await ruleBlockers(mg, tenantId, {

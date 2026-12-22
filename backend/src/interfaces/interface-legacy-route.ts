@@ -63,6 +63,17 @@ export async function assertLegacyStructure(mg: EntityManager, tenantId: string,
   if (unsupported) throw new ConflictException({ code: 'edit_conflict', message: 'This operation cannot preserve the interface routes.' });
 }
 
+/** Whether a command must follow the local routes, usages and choices of these interfaces, read under their locks. */
+export async function hasLocalStructure(mg: EntityManager, tenantId: string, ids: readonly string[]): Promise<boolean> {
+  try {
+    await assertLegacyStructure(mg, tenantId, ids, true);
+    return false;
+  } catch (error) {
+    if (error instanceof ConflictException) return true;
+    throw error;
+  }
+}
+
 /** The old copy resets environment details. It cannot reproduce a different owner,
  * a named result or an executor. The file must also preserve the exact output. */
 export async function assertLegacyTreatments(

@@ -3144,7 +3144,7 @@
         "businessOwners": "Responsables métier",
         "itOwners": "Responsables IT",
         "companies": "Sociétés",
-        "companyOutOfRule": "Pas une société de l'application source ou cible : {{names}}.",
+        "companyOutOfRule": "Pas une société d'une application source ou cible : {{names}}.",
         "companiesAutomatic": "Automatique",
         "companiesAutomaticHint": "Sociétés communes aux deux applications, sinon celles des deux. Suit leurs changements.",
         "piiDescription": "Description des PII",

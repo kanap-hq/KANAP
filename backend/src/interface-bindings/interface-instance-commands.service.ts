@@ -20,6 +20,7 @@ import { resolveOfferedCatalogCode } from '../it-ops-settings/catalog-resolve';
 import { ItOpsSettingsService, type ItOpsSettings } from '../it-ops-settings/it-ops-settings.service';
 import { interfaceBadRequest, lockInterfaceWriteScope } from '../interfaces/interface-companies';
 import { lockInterfaceInstances } from '../interfaces/interface-instance-write';
+import { hasLocalStructure } from '../interfaces/interface-legacy-route';
 import { runnerBlocker, runnerWouldLoseEndpoint, treatmentFields } from '../interfaces/interface-treatment';
 import { readEffectiveLegs, readInterfacePaths, type EffectiveLeg, type InterfacePath } from '../interfaces/interface-usage-read';
 import { dropUnboundMessageLists, instanceMessages, readMessageLinks } from '../interfaces/interface-messages';
@@ -103,6 +104,7 @@ export type InterfaceInstanceChangePreview = {
   branches?: DeliveryBranch[];
   scope?: OccurrenceOptions['scope'];
   creates: InterfaceChangeItem[];
+  /** What a reuse writes on the objects kept; otherwise, the outputs whose choice of upstream changes. */
   updates?: InterfaceChangeItem[];
   removes: InterfaceChangeItem[];
   usages: PathBindingEnvironments[];
@@ -539,8 +541,8 @@ export class InterfaceInstanceCommandsService {
 
   private async run(raw: unknown, actor: InterfaceImpactAccess, opts: InterfaceInstanceCommandOptions): Promise<Run> {
     const { manager: mg, treatments = false } = opts;
-    const occurrences = opts.occurrences ?? (treatments ? { sources: [] } : undefined);
-    const localStatuses = treatments || (opts.localStatuses ?? !!occurrences);
+    const asked = opts.occurrences ?? (treatments ? { sources: [] } : undefined);
+    const localStatuses = treatments || (opts.localStatuses ?? !!asked);
     if (treatments) await treatmentAccess(mg, actor, true);
     else await assertInterfaceWriter(mg, actor);
     const command = normalizeInterfaceInstanceCommand(raw, localStatuses, treatments);
@@ -591,8 +593,11 @@ export class InterfaceInstanceCommandsService {
     const named = [...deploymentIds, ...originDeployments.filter((id): id is string => !!id), ...shared.deployment_ids as string[]];
     if (!await lockInterfaceWriteScope(mg, tenantId, interfaceIds, { deploymentIds: named, applicationIds: toolIds })) throw interfaceNotFound();
     const parents = await lockInterfaceInstances(mg, tenantId, interfaceIds, {
-      occurrences: !!occurrences, sharing: configIds.length ? { sharedLegIds: [], sharedConfigIds: configIds } : undefined,
+      occurrences: true, sharing: configIds.length ? { sharedLegIds: [], sharedConfigIds: configIds } : undefined,
     });
+    // A command names its instance, legs and bindings by id. On an interface with local routes, usages or
+    // choices it keeps them, as the editor does; on any other one its preview stays what it always was.
+    const occurrences = asked ?? (await hasLocalStructure(mg, tenantId, [interfaceId]) ? { sources: [] } as OccurrenceOptions : undefined);
     const configurations = parents.sharing?.configurations ?? [];
     if (configurations.some((row) => !named.includes(row.source_instance_id) || !named.includes(row.target_instance_id))) {
       throw new ConflictException({ code: 'retry', message: 'The interface changed meanwhile. Reload the page.' });
@@ -659,6 +664,13 @@ export class InterfaceInstanceCommandsService {
       code: refusal.code, message: PATH_MESSAGES[refusal.code],
       params: { binding: refusal.binding_id, ...(refusal.side ? { side: refusal.side } : {}), ...(refusal.with_binding_id ? { with_binding: refusal.with_binding_id } : {}) },
     }));
+    if (occurrences && !asked) {
+      // Only the editor runs a leg again in an instance: it says which usage each output takes.
+      for (const step of plan.created) {
+        if (!plan.after.some((other) => other.key !== step.key && other.interface_leg_id === step.interface_leg_id)) continue;
+        blockers.push({ code: 'INTERFACE_PATH_DUPLICATE_CELL', message: PATH_MESSAGES.INTERFACE_PATH_DUPLICATE_CELL, params: { binding: step.key } });
+      }
+    }
     // A binding created on a shared configuration is checked against it (`sharedBlockers`); a private one written, against the definition.
     const writtenPrivate = after.bindings.filter((binding) => plan.written.has(binding.id)
       && (treatments || !plan.created.some((step) => step.key === binding.id && step.values.shared_config_id)));
@@ -731,13 +743,15 @@ export class InterfaceInstanceCommandsService {
       link_ids: links.map((link) => link.id),
       shared: [...state.configurations.values()].map((row) => ({ id: row.id, updated_at: row.updated_at })),
     });
+    // The stored outputs whose choice of upstream the command writes (a new one is among `creates`).
+    const rewritten = state.bindings.filter((row) => plan.occurrences?.changes.some((change) => change.output_binding_id === row.id));
     const preview: InterfaceInstanceChangePreview = {
       command,
       ...(reuse ? { reuses: reuse.effects, updates: [
         ...reuse.plan.bindings.map(({ after }) => ({ table: 'interface_bindings' as const, id: after.id })),
         ...reuse.plan.links.moved.map(({ after }) => ({ table: 'interface_connection_links' as const, id: after.id })),
         ...plan.updated.map(({ after }) => ({ table: 'interface_bindings' as const, id: after.id })),
-      ] } : {}),
+      ] } : rewritten.length ? { updates: rewritten.map(({ id }) => ({ table: 'interface_bindings' as const, id })) } : {}),
       ...(deleting ? { removed_treatments: removedOwners.map(owner => network ? owner : { ...owner, connections: null }) } : {}),
       ...(plan.occurrences?.scope.length && { scope: plan.occurrences.scope }),
       ...(checked.paths ? { branches: checked.paths.branches } : {}),

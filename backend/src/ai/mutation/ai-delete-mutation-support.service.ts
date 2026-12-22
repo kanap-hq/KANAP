@@ -738,6 +738,8 @@ export class AiDeleteMutationSupportService {
             UNION
             SELECT target_application_id FROM interfaces WHERE tenant_id = $1 AND id = $2
             UNION
+            SELECT unnest(ARRAY[source_application_id, target_application_id]) FROM interface_legs WHERE tenant_id = $1 AND interface_id = $2
+            UNION
             SELECT application_id FROM interface_middleware_applications WHERE tenant_id = $1 AND interface_id = $2
           ) a) AS applications`,
       [context.tenantId, interfaceId],
@@ -893,7 +895,7 @@ export class AiDeleteMutationSupportService {
       }
       case 'interfaces': {
         await lockInterfaceForRestriction(context.manager, context.tenantId, targetId);
-        await lockInterfaceInstances(context.manager, context.tenantId, [targetId]);
+        await lockInterfaceInstances(context.manager, context.tenantId, [targetId], { occurrences: true });
         const found = await this.businessRecords.resolveRecordReference(context, 'interfaces', targetId);
         this.assertNotChanged(entityType, expectedUpdatedAt, isoTimestamp(found.row.updated_at));
         if (preview.mutation_input?.binding_usage !== await bindingUsageFingerprint(context.manager, context.tenantId, { interfaceId: found.id })) {

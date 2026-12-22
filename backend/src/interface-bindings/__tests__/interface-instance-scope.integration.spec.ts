@@ -113,7 +113,8 @@ async function exercise(runner: QueryRunner) {
   }]), { status: 409 });
   await assert.rejects(crud.duplicate(interface_id, tenantId, userId, { manager }), { status: 409 });
   await assert.rejects(readSeriesModel(manager, tenantId, interface_id), { status: 409 });
-  await assert.rejects(commands.apply({ operation: 'delete_instance', interface_instance_id: north.id }, actor, { manager }), { status: 409 });
+  const removal = await commands.preview({ operation: 'delete_instance', interface_instance_id: north.id }, actor, { manager });
+  assert.deepEqual([removal.blockers, removal.removes.at(-1)], [[], { table: 'interface_instances', id: north.id }], 'named by its id, an instance with an excluded leg can go');
   const other = (await reference(runner, 'foreign')).tenantId;
   assert.deepEqual(await manager.query('SELECT * FROM interface_instance_exclusions WHERE tenant_id = $1', [tenantId]), []);
   const insert = 'INSERT INTO interface_instance_exclusions (tenant_id,interface_id,interface_instance_id,interface_leg_id) VALUES ($1,$2,$3,$4)';

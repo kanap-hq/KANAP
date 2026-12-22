@@ -612,7 +612,14 @@ Read local legs, contributions and binding choices in batches by tenant and
 interface. Derive business pairs from the inputs of each delivery after the
 instance exclusions. Scope network details to the occurrences on that branch.
 An application or deployment used as middleware can serve unrelated branches.
-Legacy writes refuse structures they cannot preserve. Commands recheck the
+`lockInterfaceInstances` refuses such an interface unless the caller passes
+`occurrences: true`. Pass it when the operation acts on the whole interface or
+names its rows by id, and nothing after the lock assumes one leg per type or one
+binding per cell. A command that locks the neighbours of its interface through a
+shared resource passes it too, then checks its own interface. Only writes that
+address a cell by environment and leg, or read the header's source, target or
+route, keep the refusal. The spec `interface-branched-operations` runs the
+everyday operations on such an interface. Commands recheck the
 actor's current grants after locking when they affect network links.
 
 The editor enables the internal command option `localStatuses`. It
@@ -652,6 +659,14 @@ Each draft usage has its own temporary key. The command allocates the real ids
 before inserting the batch, checks the preview against the selected sources
 and records each source change in the output usage's history. A transaction
 covers usages, choices and history.
+
+A plain instance command (Kad, the instance routes) plans the same way when
+the interface has local routes, usages or choices (`hasLocalStructure`). It
+still creates one binding per instance and leg, and its preview names the
+outputs whose choice it writes (`updates`). A binding deleted outside these
+commands, by a guided company removal or by its id, calls `releaseUpstreams`
+first, which keeps the choices of the remaining outputs and returns their
+history.
 
 Older writers still enforce one binding per instance and leg in their
 locked write paths. Requests that would flatten a graph fail before writing.

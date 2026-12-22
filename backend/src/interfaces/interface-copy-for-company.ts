@@ -56,15 +56,10 @@ export type CopyForCompanyPlan = {
  * (400 `INTERFACE_COMPANY_NOT_FOUND`) of the source or the target (400
  * `INTERFACE_COMPANY_OUTSIDE_APPLICATIONS`, rule I2).
  */
-export async function checkCopyCompany(
-  mg: EntityManager,
-  tenantId: string,
-  apps: { source_application_id: string | null; target_application_id: string | null },
-  value: unknown, localApps?: string[],
-): Promise<string> {
+export async function checkCopyCompany(mg: EntityManager, tenantId: string, appIds: string[], value: unknown): Promise<string> {
   const companyId = String(value ?? '').trim().toLowerCase();
   if (!isUuid(companyId)) throw interfaceBadRequest('INTERFACE_COMPANY_INVALID', 'company_id must be a company id.');
-  await assertRestrictionAdds(mg, tenantId, apps, [companyId], localApps);
+  await assertRestrictionAdds(mg, tenantId, appIds, [companyId]);
   return companyId;
 }
 

@@ -651,7 +651,8 @@ export class InterfacesCrudService extends InterfacesBaseService {
       if (ids.some((id) => !held.has(id))) throw new NotFoundException('Interface not found');
     } else {
       await lockInterfaceWriteScope(mg, tenantId, ids);
-      await lockInterfaceInstances(mg, tenantId, ids);
+      // The whole interface goes, whatever its routes: nothing here addresses a cell.
+      await lockInterfaceInstances(mg, tenantId, ids, { occurrences: true });
     }
     const records = await this.getRepo(mg).findBy({ tenant_id: tenantId, id: In(ids) });
     const counts: { interface_id: string; n: number }[] = await mg.query(
@@ -798,7 +799,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
       throw interfaceBadRequest('INTERFACE_COMPANY_INVALID', 'company_id must be a company id.');
     }
     if (opts.companyId && !await this.canChooseCompany(mg, opts)) throw moduleRightRequired('companies', 'reader');
-    const company = opts.companyId ? await checkCopyCompany(mg, tenant, source, opts.companyId, apps) : null;
+    const company = opts.companyId ? await checkCopyCompany(mg, tenant, apps, opts.companyId) : null;
     const plan = company && opts.copyBindings ? await planCopyForCompany(mg, tenant, id, company, opts.interfaceInstanceIds, legs) : null;
     const version = (await copyVersions(mg, tenant, [id])).get(id)!;
     const fingerprint = createHash('sha256').update(JSON.stringify([version, opts.usageReader?.userId, plan])).digest('hex');

@@ -638,7 +638,7 @@
   "APPLICATION_DEPLOYMENT_AMBIGUOUS": "« {{value}} » pourrait modifier plusieurs déploiements. Écrivez chaque déploiement avec ses sociétés, ou donnez-leur un nom.",
   "APPLICATION_DEPLOYMENT_NOT_SHARED": "« {{value}} » ne nomme aucune société, et le déploiement qu'il modifierait sert des sociétés nommées. Écrivez ses sociétés.",
   "DEPLOYMENT_COMPANY_REMOVAL_HAS_EFFECTS": "Retirer la société « {{name}} » d'un déploiement supprime des liaisons d'interface. Faites-le depuis la fiche de l'application, qui montre ce qui part avec.",
-  "INTERFACE_COMPANY_OUTSIDE_APPLICATIONS": "La société « {{name}} » n'est une société ni de l'application source ni de l'application cible.",
+  "INTERFACE_COMPANY_OUTSIDE_APPLICATIONS": "La société « {{name}} » n'appartient à aucune des applications sources et cibles de l'interface.",
   "INTERFACE_COMPANY_NOT_FOUND": "Une des sociétés n'existe plus. Rechargez la page pour voir la liste à jour.",
   "INTERFACE_COMPANY_INVALID": "Les sociétés n'ont pas pu être lues. Rechargez la page et réessayez.",
   "APPLICATION_HIDDEN_LINKS": "Cette application est liée à {{lines}} et {{contracts}} hors de votre accès.",

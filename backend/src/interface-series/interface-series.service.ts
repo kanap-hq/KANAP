@@ -345,7 +345,8 @@ export class InterfaceSeriesService {
     await this.settings.lockSettingsForWrite(tenantId, mg);
     const applicationIds = [...command.rows.flatMap((row) => [row.source_application_id, row.target_application_id]), ...seen.model.middleware_application_ids];
     if (!await lockInterfaceWriteScope(mg, tenantId, interfaceIds, { deploymentIds, applicationIds })) throw interfaceNotFound();
-    const locked = await lockInterfaceInstances(mg, tenantId, interfaceIds, { sharing: { sharedLegIds: legIds, sharedConfigIds: configIds } });
+    // The model and the interfaces completed are checked below (`selected`): those that share a leg with them do not change.
+    const locked = await lockInterfaceInstances(mg, tenantId, interfaceIds, { occurrences: true, sharing: { sharedLegIds: legIds, sharedConfigIds: configIds } });
     await treatmentAccess(mg, actor, true);
     const selected = uniq([seen.model.id, ...command.rows.map(r => r.interface_id)]);
     if (command.share_leg) await requireLinkScope(mg, actor, [seen.model.id], 'interface_id');

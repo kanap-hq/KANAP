@@ -18,7 +18,7 @@ import { InterfaceDataResidency } from '../interface-data-residency.entity';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { Application } from '../../applications/application.entity';
 import { AuditService, AuditSourceOptions } from '../../audit/audit.service';
-import { assertRestrictionAdds, interfaceBadRequest, lockInterfaceForRestriction, readInterfaceCompanies } from '../interface-companies';
+import { assertRestrictionAdds, interfaceBadRequest, interfaceEndApplications, lockInterfaceForRestriction, readInterfaceCompanies } from '../interface-companies';
 import { assertWebLinkUrl } from '../../common/web-link-url';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { resolveCatalogCode } from '../../it-ops-settings/catalog-resolve';
@@ -576,10 +576,10 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
     const nextSet = new Set(next);
     const added = next.filter((cid) => !storedSet.has(cid));
     const removed = stored.filter((cid) => !nextSet.has(cid));
-    await assertRestrictionAdds(mg, tenantId, intf, added);
+    await assertRestrictionAdds(mg, tenantId, await interfaceEndApplications(mg, tenantId, id), added);
     let audit = opts?.audit;
     if (added.length > 0 || removed.length > 0 || opts?.removalFingerprint) {
-      const parents = await lockInterfaceInstances(mg, tenantId, [id], { checkDuplicates: true });
+      const parents = await lockInterfaceInstances(mg, tenantId, [id], { checkDuplicates: true, occurrences: true });
       const removal = await planRestrictionChange(mg, tenantId, id, next, userId ?? null);
       if (removal.items.length > 0 || opts?.removalFingerprint) {
         assertRemovalRuns(removal, opts?.removalFingerprint ?? null, 'INTERFACE');

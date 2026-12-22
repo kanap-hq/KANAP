@@ -168,11 +168,11 @@ Kadratis combines the companies served by each delivery. For a single source and
 
 For example, SAP used by A, B and C sending to Salesforce used by A and B serves A and B. An application of A sending to an application of B serves A and B. The companies follow the changes of the two applications. The **Companies** field then has **Automatic** ticked, followed by these companies. It is ticked by default.
 
-**Restricting an interface**: when the same two applications exchange different data for each company, create one interface per company and tick its companies in the **Companies** field. Ticking a company unticks **Automatic** and restricts the interface to the companies ticked. The field offers only the companies of the source and of the target. Tick **Automatic** again, or untick the last company, to go back to the computed companies. Changing the source or the target is refused when the restriction names a company of neither new application.
+**Restricting an interface**: when the same two applications exchange different data for each company, create one interface per company and tick its companies in the **Companies** field. Ticking a company unticks **Automatic** and restricts the interface to the companies ticked. The field offers only the companies of the source and target applications. Tick **Automatic** again, or untick the last company, to go back to the computed companies. Changing a source or a target is refused when the restriction names a company that would then belong to none of the source and target applications.
 
 When the data is the same and only the deployments differ by company, keep one interface and give it one [instance](#instances) per company instead.
 
-A company of the restriction that is no longer a company of the source or of the target carries a warning icon. Untick it to remove it. The **Company outside the applications** filter of the list finds these interfaces.
+A company of the restriction that no longer belongs to any source or target application carries a warning icon. Untick it to remove it. The **Company outside the applications** filter of the list finds these interfaces.
 
 When a company is removed from an application, the interfaces restricted to it lose it, or are deleted when it was their only company. The application's page lists them before anything is saved. See [Removing a company](applications.md#removing-a-company).
 

@@ -53,7 +53,7 @@ export async function lockDeploymentEnvironmentChange(mg: EntityManager, tenantI
     [tenantId, deploymentId],
   );
   // A user of these configurations outside the INTs read here answers 409 `retry`.
-  const parents = await lockInterfaceInstances(mg, tenantId, named.interface_ids, { lockLinks: false, sharing: { sharedLegIds: [], sharedConfigIds: named.config_ids } });
+  const parents = await lockInterfaceInstances(mg, tenantId, named.interface_ids, { lockLinks: false, occurrences: true, sharing: { sharedLegIds: [], sharedConfigIds: named.config_ids } });
   const configurations: InterfaceSharedConfig[] = parents.sharing?.configurations ?? [];
   const bindings: BindingRow[] = await mg.query(
     `SELECT id, interface_id, interface_instance_id, environment, interface_leg_id, shared_config_id, source_instance_id, target_instance_id, updated_at

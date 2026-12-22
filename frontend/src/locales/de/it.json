@@ -3144,7 +3144,7 @@
         "businessOwners": "Fachliche Verantwortliche",
         "itOwners": "IT-Verantwortliche",
         "companies": "Unternehmen",
-        "companyOutOfRule": "Kein Unternehmen der Quell- oder Zielanwendung: {{names}}.",
+        "companyOutOfRule": "Kein Unternehmen einer Quell- oder Zielanwendung: {{names}}.",
         "companiesAutomatic": "Automatisch",
         "companiesAutomaticHint": "Gemeinsame Unternehmen beider Anwendungen, sonst die Unternehmen beider. Folgt ihren Änderungen.",
         "piiDescription": "Beschreibung der PII",

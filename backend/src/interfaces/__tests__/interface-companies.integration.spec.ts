@@ -146,6 +146,35 @@ async function testRuleI2() {
   });
 }
 
+/** With several inputs the header names no source: the companies of each source and target are in rule. */
+async function testSeveralEnds() {
+  await inWorld(async (w) => {
+    const first = await w.app('First source', ['A']), second = await w.app('Second source', ['B']), target = await w.app('Target', []);
+    const hub = await w.app('Hub', ['C']);
+    const query = (sql: string, ...values: unknown[]) => w.runner.query(sql, [w.tenantId, ...values]);
+    const [{ id }] = await query(`INSERT INTO interfaces (tenant_id, name, business_purpose, data_category, integration_route_type, lifecycle)
+      VALUES ($1, 'Two sources', 'Test', 'master_data', 'via_middleware', 'active') RETURNING id::text`);
+    await query('UPDATE applications SET etl_enabled = true WHERE tenant_id = $1 AND id = $2', hub);
+    await query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)', id, hub);
+    const leg = async (type: string, ends: Record<string, string>, order: number) => {
+      const load = type === 'load', columns = Object.keys(ends);
+      const [row] = await query(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern,
+          data_format, order_index, sources_confirmed, ${columns.join(', ')})
+        VALUES ($1, $2, $3, $4, $5, 'schedule', 'batch', 'csv', $6, $7, ${columns.map((_, i) => '$' + (i + 8)).join(', ')}) RETURNING id`,
+      id, type, load ? 'middleware' : 'source', load ? 'target' : 'middleware', order, load ? false : null, ...Object.values(ends));
+      return row.id as string;
+    };
+    const inputs = [await leg('extract', { source_application_id: first, to_relay_id: hub }, 0), await leg('extract', { source_application_id: second, to_relay_id: hub }, 1)];
+    const output = await leg('load', { target_application_id: target, from_relay_id: hub }, 2);
+    for (const input of inputs) await query('INSERT INTO interface_leg_contributions (tenant_id, interface_id, input_leg_id, output_leg_id) VALUES ($1, $2, $3, $4)', id, input, output);
+    const bindings = new InterfaceBindingsManagementService(...repos(w.runner.manager), { log: async () => {} } as any);
+    const written = await bindings.bulkReplaceCompanies(id, [w.company.B], null, { manager: w.runner.manager });
+    assert.deepEqual(written.map((link: any) => [link.name, link.out_of_rule]), [['Company B', false]], 'a company of the second source is in rule');
+    await assert.rejects(() => bindings.bulkReplaceCompanies(id, [w.company.C], null, { manager: w.runner.manager }),
+      (error: any) => codeOf(error) === 'INTERFACE_COMPANY_OUTSIDE_APPLICATIONS', 'the middleware\'s own company is not');
+  });
+}
+
 async function testListAndMap() {
   await inWorld(async (w) => {
     const sap = await w.app('SAP', ['A', 'B', 'C']);
@@ -194,7 +223,7 @@ async function testListAndMap() {
 async function main() {
   await dataSource.initialize();
   const failures: string[] = [];
-  for (const [label, test] of [['computed', testComputed], ['rule I2', testRuleI2], ['list and map', testListAndMap]] as const) {
+  for (const [label, test] of [['computed', testComputed], ['rule I2', testRuleI2], ['several ends', testSeveralEnds], ['list and map', testListAndMap]] as const) {
     try {
       await test();
     } catch (error) {

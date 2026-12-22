@@ -15,9 +15,13 @@ import {
   type RuleWorld,
 } from '../interface-bindings/binding-rule';
 import { readConnectionLinks, writeConnectionLinkEffects } from '../interface-bindings/connection-link-effects';
+import { duplicateAfter, readDuplicateState } from '../interface-bindings/interface-duplicates';
+import { readExclusions } from '../interface-bindings/interface-instance-scope';
+import { releaseUpstreams } from '../interface-bindings/interface-occurrence-plan';
 import { resolveBusinessContributorScopeForUser } from '../auth/business-contributor-scope';
 import { outOfRuleSql, readInterfaceWriteScope } from '../interfaces/interface-companies';
 import { lockInterfaceInstances } from '../interfaces/interface-instance-write';
+import { dropUnboundMessageLists } from '../interfaces/interface-messages';
 import { RecordInUseException } from '../common/record-in-use';
 import { LEVEL_RANK, readRolesPermissions, type PermissionLevel } from '../permissions/permissions.service';
 
@@ -27,8 +31,8 @@ import { LEVEL_RANK, readRolesPermissions, type PermissionLevel } from '../permi
  * in the transaction of the removal, under the locks, after the plan is computed again and its
  * fingerprint compared. Three entry points:
  *
- * - from an application X (`planCompanyRemoval`): the interfaces of X (source or target) whose
- *   restriction names a company that would then be a company of neither of their applications lose it
+ * - from an application X (`planCompanyRemoval`): the interfaces of X (one of their sources or targets)
+ *   whose restriction names a company that none of their sources and targets would then hold lose it
  *   (`interface`, `remove_companies`) or, when it was the last one in rule I2 (links already out of
  *   rule do not count), are deleted (`delete`); the deployments of X that name it lose it
  *   (`deployment`, `remove_companies`) or, when it was their only company, are deleted (`delete`);
@@ -43,14 +47,19 @@ import { LEVEL_RANK, readRolesPermissions, type PermissionLevel } from '../permi
  * companies of its interface: a company that leaves them leaves the restriction (`interface_instance`,
  * `remove_companies`), and rule I3 is measured on what the restriction keeps. A restriction that would
  * lose its last company is never widened: the thread is blocked until the person changes or removes
- * the instance. An instance left without bindings goes with them (`lockInterfaceInstances`' cleanup).
+ * the instance. An instance left without bindings goes with them (`lockInterfaceInstances`' cleanup),
+ * unless it leaves legs out: it stays, narrowed or blocked as any other. A thread that would leave two
+ * instances of an attachment on the same path for the same companies is blocked too.
  *
  * A binding stored out of rule before stays out of rule: only the bindings the change would break are
  * in the thread. Deleting a deployment takes its server assignments, its bindings in every interface
  * (those of a middleware included) and their links to network flows: counted in its `contents`; the
  * thread's `effects` name the interfaces left with a step without binding in an environment and the
  * network flows left without an interface. The links of the bindings it deletes are recorded, and a
- * connection left without links is `manual` again (`connection-link-effects.ts`).
+ * connection left without links is `manual` again (`connection-link-effects.ts`). On an instance that
+ * runs a leg several times, an output that named the binding deleted, or never said which one it takes,
+ * keeps that question open (`releaseUpstreams`); a message list of an instance goes with the last
+ * binding of its output there.
  *
  * Rights: removing a company, deleting a deployment or a binding need the member level on applications
  * (the routes'); deleting an interface needs the administrator level (`DELETE /interfaces/:id`);
@@ -121,9 +130,11 @@ export type CompanyRemovalBlocker = {
    * limited to their own records cannot change the companies of an interface instance;
    * `INTERFACE_INSTANCE_RESTRICTION_EMPTIED` (no right): an interface instance would be left with none
    * of its interface's companies; change its companies or remove it first.
+   * `INTERFACE_INSTANCE_DUPLICATE_PATH` (no right): an interface instance would be left on the path of
+   * another one of its attachment, for the same companies; change or remove one of them first.
    */
   code: 'INTERFACE_DELETE_ADMIN_REQUIRED' | 'DEPLOYMENT_SERVERS_MEMBER_REQUIRED' | 'DEPLOYMENT_SET_TAKEN'
-    | 'INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE' | 'INTERFACE_INSTANCE_RESTRICTION_EMPTIED';
+    | 'INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE' | 'INTERFACE_INSTANCE_RESTRICTION_EMPTIED' | 'INTERFACE_INSTANCE_DUPLICATE_PATH';
   resource: 'applications' | 'infrastructure' | null;
   level: PermissionLevel | null;
   item_ids: string[];
@@ -274,11 +285,16 @@ async function completeThread(
   // The bindings of the deployments deleted, in every interface, and those of the interfaces deleted.
   const deleted = [...deletedDeployments];
   if (deleted.length) {
+    // A shared configuration that names the deployment, or a usage that stays and only runs its job there.
     const [used] = await mg.query(
       `SELECT d.environment, count(*)::int AS total FROM app_instances d
-         JOIN interface_shared_configs c ON c.tenant_id = d.tenant_id AND (c.source_instance_id = d.id OR c.target_instance_id = d.id)
+         JOIN (SELECT id, source_instance_id, target_instance_id, job_runner_instance_id FROM interface_shared_configs WHERE tenant_id = $1
+               UNION ALL SELECT id, NULL, NULL, job_runner_instance_id FROM interface_bindings
+                WHERE tenant_id = $1 AND job_runner_instance_id = ANY($2::uuid[]) AND NOT source_instance_id = ANY($2::uuid[])
+                  AND NOT target_instance_id = ANY($2::uuid[]) AND NOT interface_id = ANY($3::uuid[]) AND NOT id = ANY($4::uuid[])) c
+           ON d.id IN (c.source_instance_id, c.target_instance_id, c.job_runner_instance_id)
         WHERE d.tenant_id = $1 AND d.id = ANY($2::uuid[]) GROUP BY d.id, d.environment ORDER BY d.id LIMIT 1`,
-      [tenantId, deleted],
+      [tenantId, deleted, [...deletedInterfaces], broken.map((entry) => entry.binding.id)],
     );
     if (used) throw new RecordInUseException('DEPLOYMENT_IN_USE', 'deployment', used.environment, [{ type: 'interface_bindings', total: used.total }]);
   }
@@ -323,6 +339,11 @@ async function completeThread(
   const removedSet = new Set(removedBindings);
   const kept = world.bindings.filter((b) => !removedSet.has(b.id) && !deletedInterfaces.has(b.interface_id));
   const livingInstances = new Set(kept.map((b) => b.interface_instance_id));
+  // One that leaves legs out stays without any (the cleanup keeps it), with its restriction.
+  const unbound = [...world.interfaceInstances.values()].filter((entry) => !livingInstances.has(entry.id) && !deletedInterfaces.has(entry.interface_id));
+  if (unbound.length) {
+    for (const row of await readExclusions(mg, tenantId, [...new Set(unbound.map((entry) => entry.interface_id))])) livingInstances.add(row.instance_id);
+  }
   const instanceItems = narrowed.filter((entry) => livingInstances.has(entry.id));
 
   const deploymentItems = items.filter((item) => item.type === 'deployment' && item.action === 'delete');
@@ -347,12 +368,15 @@ async function completeThread(
   // Effects: the steps of the interfaces kept left without a binding, the flows left without an interface.
   const steps = new Map<string, CompanyRemovalEffects['unbound_steps'][number]>();
   const covered = new Set(kept.map((b) => `${b.interface_id}|${b.environment}|${b.interface_leg_id}`));
+  const runs = new Set(kept.map((b) => `${b.interface_instance_id}|${b.interface_leg_id}`));
   const addStep = (row: StepRow) => {
     if (deletedInterfaces.has(row.interface_id)) return;
     const instanceId = row.interface_instance_id;
+    // A leg deployed several times in the instance still runs there.
+    if (runs.has(`${instanceId}|${row.interface_leg_id}`)) return;
     // An instance gone whole leaves no gap where another instance of its attachment still binds the step.
     if (!livingInstances.has(instanceId) && covered.has(`${row.interface_id}|${row.environment}|${row.interface_leg_id}`)) return;
-    const key = `${row.interface_id}|${instanceId}|${row.order_index}|${row.environment}`;
+    const key = `${row.interface_id}|${instanceId}|${row.interface_leg_id}|${row.environment}`;
     if (!steps.has(key)) {
       steps.set(key, {
         interface_id: row.interface_id, reference: row.reference, name: row.name, environment: row.environment, leg_type: row.leg_type, order_index: row.order_index,
@@ -443,6 +467,15 @@ async function completeThread(
   // Never widened: the person changes or removes the instance first (no company named).
   const emptied = instanceItems.filter((entry) => entry.emptied).map((entry) => entry.id).sort();
   if (emptied.length > 0) blockers.push({ code: 'INTERFACE_INSTANCE_RESTRICTION_EMPTIED', resource: null, level: null, item_ids: emptied });
+  // Two instances may differ only by what the thread removes.
+  const touched = [...narrowed, ...ofDeployments, ...broken.map((entry) => entry.binding)].map((row) => row.interface_id).filter((id) => !deletedInterfaces.has(id));
+  const twin = await duplicateLeft(mg, tenantId, [...new Set(touched)], after, removedSet);
+  if (twin) {
+    // Named by what the thread changes in it.
+    const changes = new Set([twin.id, ...broken.filter(({ binding }) => binding.interface_instance_id === twin.id).map(({ binding }) => binding.id),
+      ...ofDeployments.filter((row) => row.interface_instance_id === twin.id).flatMap((row) => [row.source, row.target]).filter((id) => deletedDeployments.has(id))]);
+    blockers.push({ code: 'INTERFACE_INSTANCE_DUPLICATE_PATH', resource: null, level: null, item_ids: items.map((item) => item.id).filter((id) => changes.has(id)).sort() });
+  }
   const order = { binding: 0, deployment: 1, interface: 2, interface_instance: 3 } as const;
   items.sort((a, b) => order[a.type] - order[b.type] || a.id.localeCompare(b.id));
   if (items.length === 0) return { ...emptyRemoval(companies), blockers };
@@ -454,6 +487,21 @@ async function completeThread(
     companies, items, blockers, effects,
     fingerprint: fingerprintOf(companies, items, effects, { bindings: removedBindings, assignments: removedAssignments, usage, restrictions }),
   };
+}
+
+/** The instance the thread would leave on the path of another one: what the writers refuse once it ran (`assertDistinctInstances`). */
+async function duplicateLeft(mg: EntityManager, tenantId: string, interfaceIds: string[], after: RuleWorld, removed: ReadonlySet<string>) {
+  if (!interfaceIds.length) return null;
+  const before = await readDuplicateState(mg, tenantId, interfaceIds);
+  return duplicateAfter(before, {
+    ...before,
+    parents: before.parents.map((row) => ({ ...row, company_ids: after.interfaceInstances.get(row.id)?.restriction ?? row.company_ids })),
+    usages: before.usages.filter((row) => !removed.has(row.id)),
+    links: before.links.filter((row) => !row.interface_binding_id || !removed.has(row.interface_binding_id)),
+    // As `releaseUpstreams` leaves them.
+    choices: before.choices.filter((row) => !removed.has(row.output_binding_id))
+      .map((row) => (row.upstream_binding_id && removed.has(row.upstream_binding_id) ? { ...row, upstream_binding_id: null } : row)),
+  });
 }
 
 type StepRow = {
@@ -473,10 +521,12 @@ async function writesInterfaceInstances(mg: EntityManager, tenantId: string, use
   return !(await resolveBusinessContributorScopeForUser({ manager: mg, userId, tenantId }, 'applications', 'reader'));
 }
 
-/** Include every deployment endpoint, even when the interface has no middleware declaration. */
+/** The interfaces at one of whose ends an application stands (the header, or a leg when there are several), and every deployment endpoint, even without a middleware declaration. */
 async function interfacesOfApplications(mg: EntityManager, tenantId: string, appIds: string[]): Promise<string[]> {
   const rows: Array<{ id: string }> = await mg.query(
     `SELECT id FROM interfaces WHERE tenant_id = $1 AND (source_application_id = ANY($2::uuid[]) OR target_application_id = ANY($2::uuid[]))
+     UNION SELECT interface_id FROM interface_legs WHERE tenant_id = $1 AND source_application_id = ANY($2::uuid[])
+     UNION SELECT interface_id FROM interface_legs WHERE tenant_id = $1 AND target_application_id = ANY($2::uuid[])
      UNION SELECT b.interface_id FROM app_instances d
        JOIN interface_bindings b ON b.tenant_id = d.tenant_id AND (b.source_instance_id = d.id OR b.target_instance_id = d.id)
       WHERE d.tenant_id = $1 AND d.application_id = ANY($2::uuid[]) ORDER BY id`,
@@ -502,22 +552,25 @@ export async function planCompanyRemoval(
 ): Promise<CompanyRemoval> {
   if (companyIds.length === 0) return emptyRemoval();
   const gone = new Set(companyIds);
-  // The restricted companies that would be a company of neither application.
+  const interfaceIds = await interfacesOfApplications(mg, tenantId, [appId]);
+  // The restricted companies that none of the other sources and targets of their interface would hold.
   const lost: Array<{ interface_id: string; reference: string | null; name: string; company_id: string; company_name: string }> = await mg.query(
-    `SELECT i.id::text AS interface_id, i.interface_reference AS reference, i.name,
+    `WITH ends AS (SELECT e.interface_id, e.application_id FROM interface_delivery_ends($1, $4::uuid[]) e
+         UNION SELECT h.id, unnest(ARRAY[h.source_application_id, h.target_application_id]) FROM interfaces h WHERE h.tenant_id = $1 AND h.id = ANY($4::uuid[]))
+     SELECT i.id::text AS interface_id, i.interface_reference AS reference, i.name,
             r.company_id::text AS company_id, c.name AS company_name
        FROM interfaces i
        JOIN interface_companies r ON r.tenant_id = i.tenant_id AND r.interface_id = i.id
        JOIN companies c ON c.tenant_id = r.tenant_id AND c.id = r.company_id
-      WHERE i.tenant_id = $1
-        AND (i.source_application_id = $2 OR i.target_application_id = $2)
+      WHERE i.tenant_id = $1 AND i.id = ANY($4::uuid[])
+        AND EXISTS (SELECT 1 FROM ends e WHERE e.interface_id = i.id AND e.application_id = $2)
         AND r.company_id = ANY($3::uuid[])
         AND NOT EXISTS (
-          SELECT 1 FROM application_companies ac
-           WHERE ac.tenant_id = i.tenant_id AND ac.company_id = r.company_id AND ac.application_id <> $2
-             AND ac.application_id IN (i.source_application_id, i.target_application_id))
+          SELECT 1 FROM ends e
+            JOIN application_companies ac ON ac.tenant_id = i.tenant_id AND ac.application_id = e.application_id AND ac.company_id = r.company_id
+           WHERE e.interface_id = i.id AND e.application_id <> $2)
       ORDER BY i.id, lower(c.name), c.id`,
-    [tenantId, appId, companyIds],
+    [tenantId, appId, companyIds, interfaceIds],
   );
   const restricted = Array.from(new Set(lost.map((row) => row.interface_id)));
   // The links in rule I2 of each restriction: one left with links out of rule only counts as emptied.
@@ -543,7 +596,7 @@ export async function planCompanyRemoval(
   });
   await countInterfaceContents(mg, tenantId, items);
 
-  const world = await readRuleWorld(mg, tenantId, await interfacesOfApplications(mg, tenantId, [appId]), [appId]);
+  const world = await readRuleWorld(mg, tenantId, interfaceIds, [appId]);
   const added = addedCompanyIds.filter((id) => !gone.has(id));
   for (const company of await companiesNamed(mg, tenantId, added.filter((id) => !world.companyNames.has(id)))) world.companyNames.set(company.id, company.name);
   const change: ThreadChange = { application: { id: appId, companyIds, added }, deployments: new Map(), interfaces: new Map() };
@@ -807,7 +860,7 @@ async function lockRemovalScope(
   );
   const deployments = new Set(rows.map((row) => row.id));
   if (deploymentId && !deployments.has(deploymentId)) changedScope();
-  const parents = await lockInterfaceInstances(mg, tenantId, interfaceIds, { lockLinks, checkDuplicates: true });
+  const parents = await lockInterfaceInstances(mg, tenantId, interfaceIds, { lockLinks, checkDuplicates: true, occurrences: true });
   if (interfaceIds.join() !== (await readIds()).join()) changedScope();
   if (interfaceIds.length) {
     const current = await readInterfaceWriteScope(mg, tenantId, interfaceIds);
@@ -846,16 +899,20 @@ export const INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE_MESSAGE =
 /** The refusal of the blocker `INTERFACE_INSTANCE_RESTRICTION_EMPTIED` (the assistant says it too). */
 export const INTERFACE_INSTANCE_RESTRICTION_EMPTIED_MESSAGE =
   'A flow of an interface would be left without any of its companies. Change its companies or remove it first, then check again.';
+/** The refusal of the blocker `INTERFACE_INSTANCE_DUPLICATE_PATH` (the assistant says it too). */
+export const INTERFACE_INSTANCE_DUPLICATE_LEFT_MESSAGE =
+  'Two flows of an interface would be left on the same path for the same companies. Change or remove one of them first, then check again.';
 
 /** The answer of a removal refused, with its thread (`removal`): `<ORIGIN>_COMPANY_REMOVAL_HAS_EFFECTS`, `…_CHANGED` or `…_BLOCKED`. */
 export function removalConflict(code: string, removal: CompanyRemoval): ConflictException {
   const name = removal.items.flatMap((item) => item.companies)[0]?.name ?? removal.companies[0]?.name ?? '';
+  const stopped = removal.blockers.find((blocker) => !blocker.resource)?.code;
   const message = code.endsWith('_CHANGED')
     ? 'What removing the company takes with it changed since the preview. Check it again.'
     : code.endsWith('_BLOCKED')
-      ? (removal.blockers.find((blocker) => !blocker.resource)?.code === 'INTERFACE_INSTANCE_RESTRICTION_EMPTIED'
-        ? INTERFACE_INSTANCE_RESTRICTION_EMPTIED_MESSAGE
-        : 'A deployment would be left with the same companies and name as another one of its environment. Rename or delete one of them first.')
+      ? (stopped === 'INTERFACE_INSTANCE_RESTRICTION_EMPTIED' ? INTERFACE_INSTANCE_RESTRICTION_EMPTIED_MESSAGE
+        : stopped === 'INTERFACE_INSTANCE_DUPLICATE_PATH' ? INTERFACE_INSTANCE_DUPLICATE_LEFT_MESSAGE
+          : 'A deployment would be left with the same companies and name as another one of its environment. Rename or delete one of them first.')
       : `Removing the company "${name}" changes interfaces or deployments. Remove it from the page, which shows what goes with it.`;
   return new ConflictException({ code, message, params: { name }, removal });
 }
@@ -882,7 +939,7 @@ export function removalForbidden(removal: CompanyRemoval, origin: RemovalOrigin 
 /**
  * The checks of a thread computed again under its locks, before it runs: the fingerprint of its
  * preview (none: 409 `<ORIGIN>_COMPANY_REMOVAL_HAS_EFFECTS`; another: `…_CHANGED`, with the new
- * thread), then its blockers (rights: 403 `…_FORBIDDEN`; a deployment left as another: 409 `…_BLOCKED`).
+ * thread), then its blockers (rights: 403 `…_FORBIDDEN`; a deployment or an instance left as another, an instance left without companies: 409 `…_BLOCKED`).
  */
 export function assertRemovalRuns(removal: CompanyRemoval, fingerprint: string | null, origin: RemovalOrigin): void {
   if (!fingerprint) throw removalConflict(`${origin}_COMPANY_REMOVAL_HAS_EFFECTS`, removal);
@@ -923,7 +980,9 @@ export async function runCompanyRemoval(
          (id = ANY($2::uuid[]) OR source_instance_id = ANY($3::uuid[]) OR target_instance_id = ANY($3::uuid[]))`,
       [tenantId, bindingIds, deploymentIds],
     );
-    const links = doomed.length ? await readConnectionLinks(mg, tenantId, { bindingIds: doomed.map((row) => row.id) }) : [];
+    const doomedIds = doomed.map((row) => row.id);
+    const links = doomed.length ? await readConnectionLinks(mg, tenantId, { bindingIds: doomedIds }) : [];
+    entries.push(...await releaseUpstreams(mg, tenantId, doomedIds));
     const bindings = await mg.query(
       `WITH removed AS (
          DELETE FROM interface_bindings WHERE tenant_id = $1 AND
@@ -935,6 +994,7 @@ export async function runCompanyRemoval(
     for (const before of bindings) {
       entries.push({ table: 'interface_bindings', recordId: before.id, action: 'delete', before, parent: { table: 'interfaces', id: before.interface_id } });
     }
+    if (bindings.length) await dropUnboundMessageLists(mg, tenantId, [...new Set<string>(bindings.map((row: { interface_id: string }) => row.interface_id))]);
     if (links.length) await writeConnectionLinkEffects(mg, tenantId, { removed: links }, deps.userId, deps.source);
   }
   if (deploymentIds.length) {

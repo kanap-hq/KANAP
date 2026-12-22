@@ -8,9 +8,9 @@ import type { EntityManager } from 'typeorm';
  * one place that computes them: the list, its filters, the map and Kad read it. Adding or removing a
  * company of an application changes the companies of its interfaces without a restriction.
  *
- * Rule I2: a restriction names only companies of the source or of the target. The writers refuse
+ * Rule I2: a restriction names only companies of the sources and targets. The writers refuse
  * a company outside it (`INTERFACE_COMPANY_OUTSIDE_APPLICATIONS`), when the restriction is written
- * and when the source or the target changes. Links stored before the rule may break it: they are
+ * and when a source or a target changes. Links stored before the rule may break it: they are
  * flagged (`out_of_rule`), never corrected, and removing them stays allowed.
  */
 
@@ -19,12 +19,13 @@ export function effectiveCompanyIdsSql(alias: string): string {
   return `interface_effective_company_ids(${alias}.tenant_id, ${alias}.id)`;
 }
 
-/** True when the restriction row `link` of the interface `intf` names a company of neither of its applications. */
+/** True when the restriction row `link` of the interface `intf` names a company of none of its sources and targets. */
 export function outOfRuleSql(link: string, intf: string): string {
   return `NOT EXISTS (SELECT 1 FROM application_companies ac_rule
       WHERE ac_rule.tenant_id = ${link}.tenant_id AND ac_rule.company_id = ${link}.company_id
         AND ac_rule.application_id IN (SELECT e.application_id
-          FROM interface_delivery_ends(${intf}.tenant_id, ARRAY[${intf}.id]) e))`;
+          FROM interface_delivery_ends(${intf}.tenant_id, ARRAY[${intf}.id]) e
+          UNION ALL SELECT unnest(ARRAY[${intf}.source_application_id, ${intf}.target_application_id])))`;
 }
 
 /** True when the interface aliased `intf` has a restriction row out of rule I2. */
@@ -207,27 +208,35 @@ async function companiesOutside(mg: EntityManager, tenantId: string, appIds: str
 function outsideRefusal(company: InterfaceCompanyName): BadRequestException {
   return interfaceBadRequest(
     'INTERFACE_COMPANY_OUTSIDE_APPLICATIONS',
-    `The company "${company.name}" is a company of neither the source application nor the target application.`,
+    `The company "${company.name}" belongs to none of the source and target applications of the interface.`,
     { name: company.name },
   );
 }
 
 /**
- * Rule I2 for the companies a restriction gains (`added`): each one exists (400
- * `INTERFACE_COMPANY_NOT_FOUND`) and belongs to the source or the target (400
- * `INTERFACE_COMPANY_OUTSIDE_APPLICATIONS`). The companies it already names are not checked again.
+ * The applications at the ends of an interface, as the "out of rule" flag reads them: every source and target of its
+ * exchanges, and its header's (an old interface whose legs say nothing of their sources names them there only).
  */
-export async function assertRestrictionAdds(
-  mg: EntityManager,
-  tenantId: string,
-  apps: { source_application_id: string | null; target_application_id: string | null },
-  added: string[],
-  localApps?: string[],
-): Promise<void> {
+export async function interfaceEndApplications(mg: EntityManager, tenantId: string, interfaceId: string): Promise<string[]> {
+  const rows: Array<{ id: string }> = await mg.query(
+    `SELECT e.application_id::text AS id FROM interface_delivery_ends($1, ARRAY[$2::uuid]) e WHERE e.application_id IS NOT NULL
+     UNION SELECT h.id::text FROM (SELECT unnest(ARRAY[source_application_id, target_application_id]) AS id FROM interfaces WHERE tenant_id = $1 AND id = $2) h
+      WHERE h.id IS NOT NULL ORDER BY 1`,
+    [tenantId, interfaceId],
+  );
+  return rows.map((row) => row.id);
+}
+
+/**
+ * Rule I2 for the companies a restriction gains (`added`): each one exists (400
+ * `INTERFACE_COMPANY_NOT_FOUND`) and belongs to one of `appIds`, the sources and targets of the
+ * interface (400 `INTERFACE_COMPANY_OUTSIDE_APPLICATIONS`). The companies it already names are not
+ * checked again.
+ */
+export async function assertRestrictionAdds(mg: EntityManager, tenantId: string, appIds: string[], added: string[]): Promise<void> {
   if (added.length === 0) return;
   const found: Array<{ id: string }> = await mg.query(`SELECT id::text AS id FROM companies WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, added]);
   if (found.length !== added.length) throw interfaceBadRequest('INTERFACE_COMPANY_NOT_FOUND', 'One or more companies not found');
-  const appIds = localApps ?? [apps.source_application_id, apps.target_application_id].filter((id): id is string => !!id);
   const [outside] = await companiesOutside(mg, tenantId, appIds, added);
   if (outside) throw outsideRefusal(outside);
 }

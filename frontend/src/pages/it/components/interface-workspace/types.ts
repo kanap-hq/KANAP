@@ -58,6 +58,9 @@ export type InterfaceLeg = {
   data_format: string;
   job_name: string | null;
   order_index: number;
+  /** The application at a business end of the leg; empty on a simple interface, whose header names it. */
+  source_application_id?: string | null;
+  target_application_id?: string | null;
 };
 
 export type InterfaceOption = {
