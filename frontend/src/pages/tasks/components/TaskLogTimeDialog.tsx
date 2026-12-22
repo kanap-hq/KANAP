@@ -273,7 +273,7 @@ export default function TaskLogTimeDialog({
                   const raw = e.target.value;
                   if (raw === '' || /^\d+$/.test(raw)) setDays(raw);
                 }}
-                inputProps={{ inputMode: 'numeric', style: { textAlign: 'center' } }}
+                inputProps={{ inputMode: 'numeric', style: { textAlign: 'center' }, 'aria-label': t('portfolio:dialogs.logTime.fields.days') }}
                 sx={[drawerFieldValueSx, { width: 56 }]}
               />
             </Box>

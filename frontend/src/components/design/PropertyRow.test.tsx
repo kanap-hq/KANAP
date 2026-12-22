@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
+import { Autocomplete, Checkbox, MenuItem, Select, Switch, TextField } from '@mui/material';
 import { describe, expect, it } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
 import { PropertyRow } from './PropertyRow';
@@ -27,12 +28,12 @@ describe('PropertyRow missing', () => {
   it('turns the label red and marks the field invalid while missing, and puts it back after', () => {
     const theme = createAppTheme('light');
     const { rerender } = renderRow(<PropertyRow label="Site" required missing><input aria-label="site" /></PropertyRow>);
-    const label = screen.getByText('Site');
+    const label = screen.getByText('Site').closest('.kanap-field-label') as HTMLElement;
     expect(label).toHaveAttribute('data-missing');
     expect(label).toHaveStyle({ color: theme.palette.kanap.danger });
     expect(screen.getByRole('textbox', { name: 'site' })).toHaveAttribute('aria-invalid', 'true');
     rerender(<ThemeProvider theme={theme}><PropertyRow label="Site" required><input aria-label="site" /></PropertyRow></ThemeProvider>);
-    expect(screen.getByText('Site')).not.toHaveAttribute('data-missing');
+    expect(screen.getByText('Site').closest('.kanap-field-label')).not.toHaveAttribute('data-missing');
     expect(screen.getByRole('textbox', { name: 'site' })).not.toHaveAttribute('aria-invalid');
   });
 });
@@ -41,7 +42,7 @@ describe('PropertyRow missing signal beyond the colour', () => {
   it('draws an icon with a name and a tooltip after the label and its asterisk, and says why the field is invalid', async () => {
     renderRow(<PropertyRow label="Account" required missing><input aria-label="account" /></PropertyRow>);
     const icon = screen.getByRole('img', { name: 'common:creation.missingMark' });
-    const label = screen.getByText('Account');
+    const label = screen.getByText('Account').closest('.kanap-field-label') as HTMLElement;
     expect(label).toContainElement(icon);
     expect(label.textContent).toBe('Account*');
     expect(label.lastElementChild).toBe(icon);
@@ -81,5 +82,104 @@ describe('PropertyRow missing signal beyond the colour', () => {
     expect(screen.getByRole('textbox', { name: 'site' })).toHaveAttribute('aria-describedby');
     rerender(<ThemeProvider theme={theme}><PropertyRow label="Site"><input aria-label="site" /></PropertyRow></ThemeProvider>);
     expect(screen.getByRole('textbox', { name: 'site' })).not.toHaveAttribute('aria-describedby');
+  });
+});
+
+describe('PropertyRow names its field', () => {
+  const themed = (node: React.ReactNode) => <ThemeProvider theme={createAppTheme('light')}>{node}</ThemeProvider>;
+
+  it('names a plain input after the label', () => {
+    renderRow(<PropertyRow label="Host name"><input /></PropertyRow>);
+    expect(screen.getByRole('textbox', { name: 'Host name' })).toBeInTheDocument();
+  });
+
+  it('names a MUI Select, also one whose aria-labelledby points only to itself', () => {
+    renderRow(
+      <>
+        <PropertyRow label="Category"><Select value="a" variant="standard"><MenuItem value="a">Alpha</MenuItem></Select></PropertyRow>
+        <PropertyRow label="Team"><TextField select name="team" value="a" variant="standard"><MenuItem value="a">Alpha</MenuItem></TextField></PropertyRow>
+      </>,
+    );
+    expect(screen.getByRole('combobox', { name: 'Category' })).toHaveTextContent('Alpha');
+    expect(screen.getByRole('combobox', { name: 'Team' })).toHaveTextContent('Alpha');
+  });
+
+  it('names an autocomplete', () => {
+    renderRow(
+      <PropertyRow label="Currency">
+        <Autocomplete options={['EUR']} value="EUR" renderInput={(params) => <TextField {...params} variant="standard" />} />
+      </PropertyRow>,
+    );
+    expect(screen.getByRole('combobox', { name: 'Currency' })).toHaveValue('EUR');
+  });
+
+  it('names a multiline field, whose hidden copy does not count', () => {
+    renderRow(<PropertyRow label="Notes"><TextField multiline variant="standard" /></PropertyRow>);
+    expect(screen.getByRole('textbox', { name: 'Notes' })).toBeInTheDocument();
+  });
+
+  it('leaves the asterisk and the missing icon out of the name', () => {
+    renderRow(<PropertyRow label="Site" required missing><input /></PropertyRow>);
+    expect(screen.getByRole('textbox', { name: 'Site' })).toBeInTheDocument();
+  });
+
+  it('keeps the name a control already has', () => {
+    renderRow(
+      <>
+        <PropertyRow label="Row one"><input aria-label="Own aria" /></PropertyRow>
+        <PropertyRow label="Row two"><label htmlFor="own-field">Own label</label><input id="own-field" /></PropertyRow>
+        <PropertyRow label="Row three"><span id="own-ref">Own ref</span><input aria-labelledby="own-ref" /></PropertyRow>
+        {/* A row hides a nested label by CSS: it still names its input in a browser, not in jsdom. */}
+        <PropertyRow label="Row four"><TextField label="Own text field" variant="standard" inputProps={{ 'data-testid': 'own-text-field' }} /></PropertyRow>
+      </>,
+    );
+    for (const name of ['Own aria', 'Own label', 'Own ref']) {
+      expect(screen.getByRole('textbox', { name })).toBeInTheDocument();
+    }
+    expect(screen.getByTestId('own-text-field')).not.toHaveAttribute('aria-labelledby');
+    expect(screen.getByRole('textbox', { name: 'Own aria' })).not.toHaveAttribute('aria-labelledby');
+  });
+
+  it('names the one unnamed control beside a named one, and none of two unnamed ones', () => {
+    renderRow(
+      <>
+        <PropertyRow label="Related to"><input aria-label="Type" /><input data-testid="item" /></PropertyRow>
+        <PropertyRow label="Period"><input data-testid="from" /><input data-testid="to" /></PropertyRow>
+      </>,
+    );
+    expect(screen.getByTestId('item')).toHaveAccessibleName('Related to');
+    expect(screen.getByTestId('from')).not.toHaveAttribute('aria-labelledby');
+    expect(screen.getByTestId('to')).not.toHaveAttribute('aria-labelledby');
+  });
+
+  it('takes the name back once a second unnamed control appears, or the control gets its own', () => {
+    const row = (second: boolean, ariaLabel?: string) => themed(
+      <PropertyRow label="Period"><input data-testid="from" aria-label={ariaLabel} />{second ? <input data-testid="to" /> : null}</PropertyRow>,
+    );
+    const { rerender } = render(row(false));
+    expect(screen.getByTestId('from')).toHaveAccessibleName('Period');
+    rerender(row(true));
+    expect(screen.getByTestId('from')).not.toHaveAttribute('aria-labelledby');
+    rerender(row(false));
+    expect(screen.getByTestId('from')).toHaveAccessibleName('Period');
+    rerender(row(false, 'Start'));
+    expect(screen.getByTestId('from')).not.toHaveAttribute('aria-labelledby');
+    expect(screen.getByTestId('from')).toHaveAccessibleName('Start');
+  });
+
+  it('does not rename a check box, a switch or a button, and they do not stop the field from being named', () => {
+    renderRow(
+      <PropertyRow label="Server">
+        <Checkbox />
+        <Switch />
+        <button type="button">Add</button>
+        <input type="button" value="Run" />
+        <input data-testid="field" />
+      </PropertyRow>,
+    );
+    expect(screen.getByRole('button', { name: 'Add' })).not.toHaveAttribute('aria-labelledby');
+    expect(screen.getByRole('button', { name: 'Run' })).not.toHaveAttribute('aria-labelledby');
+    screen.getAllByRole('checkbox').forEach((box) => expect(box).not.toHaveAttribute('aria-labelledby'));
+    expect(screen.getByTestId('field')).toHaveAccessibleName('Server');
   });
 });

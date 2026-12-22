@@ -71,7 +71,8 @@ describe('name and description dialog', () => {
   it('draws its labels above the fields, the name required', () => {
     const { dialog } = openDialog();
     for (const label of ['settings.fields.name', 'settings.fields.description']) {
-      expect(within(dialog).getByText(label, { selector: '.kanap-field-label' })).toBeInTheDocument();
+      // A required label holds its text in a span, apart from the asterisk.
+      expect(within(dialog).getByText(label, { selector: '.kanap-field-label, .kanap-field-label > span' })).toBeInTheDocument();
     }
     expect(dialog.querySelector('.MuiInputLabel-root')).toBeNull();
     expect(within(dialog).getByRole('button', { name: 'buttons.save' })).toBeDisabled();

@@ -86,7 +86,8 @@ describe('ContractPropertiesDrawer start', () => {
     renderDrawer();
     const input = screen.getByLabelText('Start', { exact: true });
     expect(input).toHaveAttribute('placeholder', 'labels.datePlaceholder');
-    expect(screen.getByText('Start', { selector: '.kanap-field-label' })).toBeInTheDocument();
+    // A required label holds its text in a span, apart from the asterisk.
+    expect(screen.getByText('Start', { selector: '.kanap-field-label, .kanap-field-label > span' })).toBeInTheDocument();
   });
 });
 
