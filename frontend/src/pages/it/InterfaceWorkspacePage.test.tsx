@@ -83,11 +83,8 @@ vi.mock('./workspace/InterfaceMappingTab', async () => {
 vi.mock('./workspace/InterfaceMetadataBar', () => ({ default: () => null }));
 vi.mock('./workspace/InterfaceOverviewTab', () => ({ default: () => null }));
 vi.mock('./workspace/InterfacePropertyPanel', () => ({
-  default: ({ onPatch, missingFields }: { onPatch: (patch: Record<string, unknown>) => Promise<void>; missingFields?: ReadonlySet<string> }) => (
-    <>
-      <div data-creation-field="data_category"><input aria-label="data category" data-missing={String(!!missingFields?.has('data_category'))} /></div>
-      <button type="button" onClick={() => void onPatch({ data_category: 'orders' })}>pick category</button>
-    </>
+  default: ({ onPatch }: { onPatch: (patch: Record<string, unknown>) => Promise<void> }) => (
+    <button type="button" onClick={() => void onPatch({ interface_type: 'partner', data_category: 'orders' })}>pick type and category</button>
   ),
 }));
 vi.mock('./workspace/InterfaceRelationsTab', () => ({ default: () => null }));
@@ -206,14 +203,13 @@ function renderNew(path = '/it/interfaces/new/flow') {
 
 const CREATED = { id: 'int-9', interface_reference: 'INT-9', creation_token: 'tok-9' };
 
-/** Fills the draft: the title, then the applications and the data category. */
-async function fillDraft(options: { category?: boolean } = {}) {
+/** Fills the draft: the title, then the two applications, all it requires. */
+async function fillDraft(options: { target?: boolean } = {}) {
   const title = await screen.findByLabelText('title');
   fireEvent.change(title, { target: { value: 'Orders sync' } });
   fireEvent.blur(title);
   fireEvent.click(screen.getByRole('button', { name: 'pick source' }));
-  fireEvent.click(screen.getByRole('button', { name: 'pick target' }));
-  if (options.category !== false) fireEvent.click(screen.getByRole('button', { name: 'pick category' }));
+  if (options.target !== false) fireEvent.click(screen.getByRole('button', { name: 'pick target' }));
 }
 
 describe('InterfaceWorkspacePage (draft)', () => {
@@ -263,14 +259,9 @@ describe('InterfaceWorkspacePage (draft)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     await waitFor(() => expect(screen.getByLabelText('target')).toHaveFocus());
     expect(screen.getByLabelText('target')).toHaveAttribute('data-missing', 'true');
-    expect(screen.getByLabelText('data category')).toHaveAttribute('data-missing', 'true');
     expect(screen.getByLabelText('source')).toHaveAttribute('data-missing', 'false');
     // No banner.
     expect(screen.getByTestId('workspace-notices').textContent).toBe('');
-    // A field given a value loses its mark.
-    fireEvent.click(screen.getByRole('button', { name: 'pick category' }));
-    await waitFor(() => expect(screen.getByLabelText('data category')).toHaveAttribute('data-missing', 'false'));
-    expect(screen.getByLabelText('target')).toHaveAttribute('data-missing', 'true');
     expect(post).not.toHaveBeenCalled();
   });
 
@@ -283,7 +274,8 @@ describe('InterfaceWorkspacePage (draft)', () => {
       name: 'Orders sync',
       source_application_id: 'app-1',
       target_application_id: 'app-2',
-      data_category: 'orders',
+      interface_type: null,
+      data_category: null,
     }));
     expect(await screen.findByRole('button', { name: 'Cancel' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
@@ -298,7 +290,6 @@ describe('InterfaceWorkspacePage (draft)', () => {
     renderNew();
     fireEvent.click(await screen.findByRole('button', { name: 'pick source' }));
     fireEvent.click(screen.getByRole('button', { name: 'pick target' }));
-    fireEvent.click(screen.getByRole('button', { name: 'pick category' }));
     const title = screen.getByLabelText('title');
     fireEvent.change(title, { target: { value: 'Orders sync' } });
     // In a browser the click's mousedown blurs the title first, which puts the name in the draft.
@@ -348,7 +339,6 @@ describe('InterfaceWorkspacePage (draft)', () => {
     const title = await screen.findByLabelText('title');
     fireEvent.change(title, { target: { value: 'Orders sync' } });
     fireEvent.blur(title);
-    fireEvent.click(screen.getByRole('button', { name: 'pick category' }));
     fireEvent.click(screen.getByRole('button', { name: 'go to flow tab' }));
     fireEvent.click(await screen.findByRole('button', { name: 'pick source' }));
     fireEvent.click(screen.getByRole('button', { name: 'pick target' }));
@@ -382,9 +372,16 @@ describe('InterfaceWorkspacePage (draft)', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
+  it('creates the interface with the type and the category given on the draft', async () => {
+    renderNew();
+    fireEvent.click(await screen.findByRole('button', { name: 'pick type and category' }));
+    await fillDraft();
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/interfaces', expect.objectContaining({ interface_type: 'partner', data_category: 'orders' })));
+  });
+
   it('creates nothing while a required field is missing', async () => {
     renderNew();
-    await fillDraft({ category: false });
+    await fillDraft({ target: false });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(post).not.toHaveBeenCalled();
     expect(screen.getByTestId('where')).toHaveTextContent('/it/interfaces/new/flow');

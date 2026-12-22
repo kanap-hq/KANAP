@@ -785,6 +785,7 @@
         "criticality": "Criticality",
         "created": "Created on",
         "businessProcess": "Business process",
+        "interfaceType": "Interface type",
         "dataCategory": "Data category",
         "containsPii": "Contains PII",
         "envCoverage": "Env coverage",
@@ -1166,6 +1167,10 @@
           "title": "Interface protocols",
           "usage": "Interface bindings / Transport"
         },
+        "interfaceTypes": {
+          "title": "Interface types",
+          "usage": "Interfaces / Type"
+        },
         "interfaceDataCategories": {
           "title": "Interface data categories",
           "usage": "Interfaces / Data profile"
@@ -1267,6 +1272,7 @@
         "serverProviderName": "e.g., AWS",
         "lifecycleStateName": "e.g., Active",
         "interfaceProtocolName": "e.g., HTTPS",
+        "interfaceTypeName": "e.g., Partner",
         "interfaceDataCategoryName": "e.g., Master data",
         "interfaceTriggerTypeName": "e.g., Scheduled",
         "interfacePatternName": "e.g., Webhook",
@@ -3133,6 +3139,7 @@
         "selectSource": "Select source",
         "targetApplication": "Target application",
         "selectTarget": "Select target",
+        "interfaceType": "Interface type",
         "dataCategory": "Data category",
         "routeType": "Route type",
         "middlewareApplications": "Middleware applications",
@@ -4382,6 +4389,11 @@
     "interfaceProtocols": {
       "smb": "SMB / Windows share",
       "other": "Other"
+    },
+    "interfaceTypes": {
+      "internal": "Internal",
+      "partner": "Partner",
+      "regulatory": "Regulatory"
     },
     "interfaceDataCategories": {
       "master_data": "Master data",

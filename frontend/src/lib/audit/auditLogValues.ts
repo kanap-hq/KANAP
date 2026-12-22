@@ -134,6 +134,8 @@ export type AuditCatalogList =
   | 'entities'
   | 'pathHopFunctions'
   | 'connectionTypes'
+  | 'interfaceTypes'
+  | 'interfaceDataCategories'
   | 'interfaceTriggerTypes'
   | 'interfaceFormats'
   | 'interfacePatterns'
@@ -162,6 +164,8 @@ export function auditCatalogList(field: string, table: string | undefined): Audi
   if (field === 'role_map' && table === 'ai_adapter_configs') return 'serverKinds';
   if (field === 'provider' && (table === 'assets' || table === 'locations')) return 'serverProviders';
   if (field === 'hosting_type') return 'hostingTypes';
+  if (field === 'interface_type' && table === 'interfaces') return 'interfaceTypes';
+  if (field === 'data_category' && table === 'interfaces') return 'interfaceDataCategories';
   // An interface leg's trigger, format and pattern, a binding's authentication, and the same of a
   // shared leg and a shared configuration: as the interface screens name them.
   const leg = table === 'interface_legs' || table === 'interface_shared_legs';
@@ -303,9 +307,10 @@ const ENUM_GROUPS: Record<string, string> = {
   // A task's priority, named as the task screen names it.
   priority_level: 'portfolio:priority',
   // The IT landscape's enum values the record history reaches: the data class uses the
-  // classification catalog's own labels, the interface data categories and the endpoint entity
+  // classification catalog's own labels, the interface types, the data categories and the endpoint entity
   // codes the IT settings' shipped labels.
   data_class: 'classification-catalog:dataClasses',
+  interface_type: 'it:catalogDefaults.interfaceTypes',
   data_category: 'it:catalogDefaults.interfaceDataCategories',
   source_entity_code: 'it:catalogDefaults.entities',
   destination_entity_code: 'it:catalogDefaults.entities',
@@ -1075,6 +1080,7 @@ const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: s
   // The interface and connection pages both label it `workspace.connection.compliance.dataClass`.
   'interfaces.data_class': { key: 'it:workspace.connection.compliance.dataClass', fallback: 'Data class' },
   'connections.data_class': { key: 'it:workspace.connection.compliance.dataClass', fallback: 'Data class' },
+  'interfaces.interface_type': { key: 'it:workspace.interface.fields.interfaceType', fallback: 'Interface type' },
   'interfaces.data_category': { key: 'it:workspace.interface.fields.dataCategory', fallback: 'Data category' },
   'cost_centers.owner_user_id': { key: 'auditLogs.fields.costCenterOwner', fallback: 'Budget holder' },
   'business_processes.parent_id': { key: 'master-data:businessProcesses.fields.parent', fallback: 'Parent process' },
@@ -1411,12 +1417,12 @@ function screenLabel(context: AuditValueContext, key: string): string | null {
 
 /**
  * Snake case as stored, camelCase as the IT enum keys name it. Status keys stay snake case, and so
- * do the catalog lists whose locale keys are the stored codes (`data_category`, entity codes) and
+ * do the catalog lists whose locale keys are the stored codes (`interface_type`, `data_category`, entity codes) and
  * the classification catalog's `{ label, description }` rows (`data_class`).
  */
 function enumerationCode(field: string, code: string): string {
   if (field === 'status' || field === 'lifecycle' || field === 'vulnerability_state'
-    || field === 'data_class' || field === 'data_category' || field === 'compliance_state'
+    || field === 'data_class' || field === 'interface_type' || field === 'data_category' || field === 'compliance_state'
     || field === 'source_entity_code' || field === 'destination_entity_code' || field === 'equipment_entity_code'
     || field === 'access_methods' || field === 'phase_status' || field === 'milestone_status'
     || field === 'provider_validation_codes') return code;

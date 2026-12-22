@@ -98,7 +98,7 @@ const VALUE_RULES: ValueRule[] = [
 const CATALOG_FIELDS: Record<string, Record<string, Parameters<ReturnType<typeof useItOpsEnumOptions>['labelFor']>[0]>> = {
   assets: { kind: 'serverKind', provider: 'serverProvider', domain: 'domain', admin_zone: 'adminZone', status: 'lifecycleStatus' },
   connections: { lifecycle: 'lifecycleStatus', source_entity_code: 'entity', destination_entity_code: 'entity' },
-  interfaces: { lifecycle: 'lifecycleStatus', data_category: 'interfaceDataCategory' },
+  interfaces: { lifecycle: 'lifecycleStatus', interface_type: 'interfaceType', data_category: 'interfaceDataCategory' },
 };
 
 /** The label key of each field on the screen of its record: the card names a field as that screen does. */
@@ -235,6 +235,7 @@ const SCREEN_FIELD_KEYS: Record<string, Record<string, string>> = {
     business_process_id: 'it:workspace.interface.fields.businessProcess',
     source_application_id: 'it:workspace.interface.fields.sourceApplication',
     target_application_id: 'it:workspace.interface.fields.targetApplication',
+    interface_type: 'it:workspace.interface.fields.interfaceType',
     data_category: 'it:workspace.interface.fields.dataCategory',
     integration_route_type: 'it:workspace.interface.fields.routeType',
     middleware_application_ids: 'it:workspace.interface.fields.middlewareApplications',

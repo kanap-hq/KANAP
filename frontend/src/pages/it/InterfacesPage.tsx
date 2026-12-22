@@ -70,7 +70,8 @@ type InterfaceRow = {
   lifecycle: string;
   criticality: string;
   classification_incomplete?: boolean;
-  data_category: string;
+  interface_type: string | null;
+  data_category: string | null;
   contains_pii: boolean;
   /** The companies of the interface by name: its restriction, else those of its applications. */
   companies?: string[];
@@ -460,10 +461,19 @@ export default function InterfacesPage() {
       defaultHidden: true,
     },
     {
+      headerName: t('pages.interfaces.columns.interfaceType'),
+      field: 'interface_type',
+      width: 140,
+      ...setFilter([...byField.interfaceType.map((opt) => ({ value: opt.code, label: labelFor('interfaceType', opt.code) })), { value: null }]),
+      valueFormatter: (p) => labelFor('interfaceType', p.value) || p.value || '',
+      cellRenderer: ClickToWorkspace,
+      defaultHidden: true,
+    },
+    {
       headerName: t('pages.interfaces.columns.dataCategory'),
       field: 'data_category',
       width: 120,
-      ...setFilter(byField.interfaceDataCategory.map((opt) => ({ value: opt.code, label: labelFor('interfaceDataCategory', opt.code) }))),
+      ...setFilter([...byField.interfaceDataCategory.map((opt) => ({ value: opt.code, label: labelFor('interfaceDataCategory', opt.code) })), { value: null }]),
       valueFormatter: (p) => labelFor('interfaceDataCategory', p.value) || p.value || '',
       cellRenderer: ClickToWorkspace,
       defaultHidden: true,

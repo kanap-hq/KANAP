@@ -22,7 +22,7 @@ const LOCATIONS = [{ id: 'loc-1', location_reference: 'LOC-1', name: 'Site' }];
 const settings = {
   applicationCategories: [], dataClasses: [], networkSegments: [{ code: 'lan', label: 'LAN', deprecated: false }], entities: [],
   serverKinds: [], serverProviders: [], serverRoles: [], hostingTypes: [], lifecycleStates: [], interfaceProtocols: [],
-  interfaceDataCategories: [], interfaceTriggerTypes: [], interfacePatterns: [], interfaceFormats: [],
+  interfaceTypes: [], interfaceDataCategories: [], interfaceTriggerTypes: [], interfacePatterns: [], interfaceFormats: [],
   interfaceAuthModes: [], ipAddressTypes: [], accessMethods: [], incidentCategories: [], technologyFamilies: [],
   adminZones: [
     { code: 'zone_b', label: 'Zone B', deprecated: false },

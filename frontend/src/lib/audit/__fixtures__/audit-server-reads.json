@@ -1296,6 +1296,7 @@
       "integration_route_type": null,
       "interface_id": null,
       "interface_reference": null,
+      "interface_type": null,
       "lifecycle": null,
       "main_use_cases": null,
       "middleware_application_ids": "application",
@@ -6401,6 +6402,20 @@
       },
       "interface_reference": {
         "kind": "text"
+      },
+      "interface_type": {
+        "kind": "code",
+        "values": [
+          "internal",
+          "partner",
+          "regulatory"
+        ],
+        "catalog": "interfaceTypes",
+        "labels": {
+          "internal": "Internal",
+          "partner": "Partner",
+          "regulatory": "Regulatory"
+        }
       },
       "lifecycle": {
         "kind": "code",

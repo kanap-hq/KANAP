@@ -19,7 +19,7 @@ vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => tru
 vi.mock('../../api', () => ({ default: { get: vi.fn(async () => ({ data: [] })), post } }));
 vi.mock('../../hooks/useApplicationClassificationCatalog', () => ({ default: () => ({ data: { businessCriticalityLevels: [] } }) }));
 vi.mock('../../hooks/useItOpsEnumOptions', () => ({
-  default: () => ({ byField: { lifecycleStatus: [], interfaceDataCategory: [] }, labelFor: (_field: string, code: string) => code }),
+  default: () => ({ byField: { lifecycleStatus: [], interfaceType: [], interfaceDataCategory: [] }, labelFor: (_field: string, code: string) => code }),
 }));
 vi.mock('../../components/ServerDataGrid', () => ({ default: () => null }));
 vi.mock('../../components/DeleteSelectedButton', () => ({

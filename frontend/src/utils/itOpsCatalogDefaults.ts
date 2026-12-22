@@ -83,6 +83,11 @@ const SHIPPED_LABELS: Record<string, Record<string, string>> = {
     smb: 'SMB / Windows share',
     other: 'Other',
   },
+  interfaceTypes: {
+    internal: 'Internal',
+    partner: 'Partner',
+    regulatory: 'Regulatory',
+  },
   interfaceDataCategories: {
     master_data: 'Master Data',
     transactional: 'Transactional',

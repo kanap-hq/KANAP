@@ -785,6 +785,7 @@
         "criticality": "Kritikalität",
         "created": "Erstellt am",
         "businessProcess": "Geschäftsprozess",
+        "interfaceType": "Schnittstellentyp",
         "dataCategory": "Datenkategorie",
         "containsPii": "Enthält PII",
         "envCoverage": "Umgebungsabdeckung",
@@ -1166,6 +1167,10 @@
           "title": "Schnittstellenprotokolle",
           "usage": "Schnittstellen-Bindungen / Transport"
         },
+        "interfaceTypes": {
+          "title": "Schnittstellentypen",
+          "usage": "Schnittstellen / Typ"
+        },
         "interfaceDataCategories": {
           "title": "Datenkategorien für Schnittstellen",
           "usage": "Schnittstellen / Datenprofil"
@@ -1267,6 +1272,7 @@
         "serverProviderName": "z. B. AWS",
         "lifecycleStateName": "z. B. Aktiv",
         "interfaceProtocolName": "z. B. HTTPS",
+        "interfaceTypeName": "z. B. Partner",
         "interfaceDataCategoryName": "z. B. Stammdaten",
         "interfaceTriggerTypeName": "z. B. Geplant",
         "interfacePatternName": "z. B. Webhook",
@@ -3133,6 +3139,7 @@
         "selectSource": "Quelle auswählen",
         "targetApplication": "Zielanwendung",
         "selectTarget": "Ziel auswählen",
+        "interfaceType": "Schnittstellentyp",
         "dataCategory": "Datenkategorie",
         "routeType": "Routentyp",
         "middlewareApplications": "Middleware-Anwendungen",
@@ -4382,6 +4389,11 @@
     "interfaceProtocols": {
       "smb": "SMB / Windows-Freigabe",
       "other": "Sonstiges"
+    },
+    "interfaceTypes": {
+      "internal": "Intern",
+      "partner": "Partner",
+      "regulatory": "Regulatorisch"
     },
     "interfaceDataCategories": {
       "master_data": "Stammdaten",

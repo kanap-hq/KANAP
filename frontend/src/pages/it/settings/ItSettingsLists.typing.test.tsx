@@ -34,7 +34,7 @@ const LOCATIONS = [{ id: 'loc-1', location_reference: 'LOC-1', name: 'Site' }];
 const settings = {
   applicationCategories: [], dataClasses: [], networkSegments: [{ code: 'lan', label: 'LAN', deprecated: false }], entities: [],
   serverKinds: [], serverProviders: [], serverRoles: [], hostingTypes: [], lifecycleStates: [], interfaceProtocols: [],
-  interfaceDataCategories: [], interfaceTriggerTypes: [], interfacePatterns: [], interfaceFormats: [],
+  interfaceTypes: [], interfaceDataCategories: [], interfaceTriggerTypes: [], interfacePatterns: [], interfaceFormats: [],
   interfaceAuthModes: [], ipAddressTypes: [], accessMethods: [], incidentCategories: [], technologyFamilies: [],
   adminZones: [], connectionTypes: [], domains: [],
   subnets: [{ location_id: 'loc-1', cidr: '10.1.0.0/24', vlan_number: 20, network_zone: 'lan', description: 'Office', deprecated: false }],

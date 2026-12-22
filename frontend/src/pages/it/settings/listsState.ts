@@ -38,6 +38,7 @@ export type EnumListId =
   | 'hostingTypes'
   | 'lifecycleStates'
   | 'interfaceProtocols'
+  | 'interfaceTypes'
   | 'interfaceDataCategories'
   | 'interfaceTriggerTypes'
   | 'interfacePatterns'
@@ -56,7 +57,7 @@ export type ListId = EnumListId | 'connectionTypes' | 'subnets' | 'domains';
 export const enumListIds: EnumListId[] = [
   'adminZones', 'applicationCategories', 'dataClasses', 'networkSegments', 'entities', 'serverKinds',
   'serverProviders', 'serverRoles', 'hostingTypes', 'lifecycleStates', 'interfaceProtocols',
-  'interfaceDataCategories', 'interfaceTriggerTypes', 'interfacePatterns', 'interfaceFormats',
+  'interfaceTypes', 'interfaceDataCategories', 'interfaceTriggerTypes', 'interfacePatterns', 'interfaceFormats',
   'interfaceAuthModes', 'ipAddressTypes', 'accessMethods', 'incidentCategories', 'technologyFamilies',
   'businessCriticalityLevels', 'cyberCriticalityLevels', 'recoveryWaves',
 ];

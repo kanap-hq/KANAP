@@ -344,6 +344,7 @@ describe('formatAuditValue', () => {
     const fr = (table?: string) => context({ locale: 'fr', t: tFrAll, table });
     expect(formatAuditValue('on_prem', 'provider', fr('assets')).text).toBe('Sur site');
     expect(formatAuditValue('internal', 'data_class', fr('interfaces')).text).toBe('Interne');
+    expect(formatAuditValue('partner', 'interface_type', fr('interfaces')).text).toBe('Partenaire');
     expect(formatAuditValue('transactional', 'data_category', fr('interfaces')).text).toBe('Transactionnelles');
     expect(formatAuditValue('internal_users', 'source_entity_code', fr('connections')).text).toBe('Utilisateurs internes');
     expect(formatAuditValue('par_dc1', 'destination_entity_code', fr('connections')).text).toBe('par_dc1');
@@ -875,7 +876,8 @@ const SAMPLE_AUDIT_FIELD_KEYS = [
   'implementation_status', 'incidentCategories', 'incident_id', 'input_grain', 'integrated_binding',
   'integration_route_type', 'integration_tool_application_id', 'interfaceAuthModes',
   'interfaceDataCategories', 'interfaceFormats', 'interfacePatterns', 'interfaceProtocols',
-  'interfaceTriggerTypes', 'interface_id', 'interface_leg_id', 'interface_reference', 'investment_type',
+  'interfaceTriggerTypes', 'interfaceTypes', 'interface_id', 'interface_leg_id', 'interface_reference',
+  'interface_type', 'investment_type',
   'ip', 'ipAddressTypes', 'ip_addresses', 'is_approved', 'is_cluster', 'is_consolidation', 'is_default',
   'is_frozen', 'is_global_default', 'is_operating_system', 'is_primary', 'is_suite',
   'it_effort_allocation_mode', 'it_lead_id', 'it_owner_user_id', 'it_sponsor_id', 'it_users', 'item_number',

@@ -103,7 +103,8 @@ function createInitialForm(): Partial<InterfaceDetail> {
     business_purpose: '',
     source_application_id: '',
     target_application_id: '',
-    data_category: '',
+    interface_type: null,
+    data_category: null,
     integration_route_type: 'direct',
     lifecycle: 'active',
     overview_notes: null,
@@ -141,7 +142,8 @@ function buildCreatePayload(current: Partial<InterfaceDetail>) {
     business_purpose: String(current.business_purpose || current.name || '').trim(),
     source_application_id: current.source_application_id,
     target_application_id: current.target_application_id,
-    data_category: current.data_category,
+    interface_type: current.interface_type || null,
+    data_category: current.data_category || null,
     integration_route_type: current.integration_route_type || 'direct',
     lifecycle: current.lifecycle || 'active',
     overview_notes: current.overview_notes ?? null,
@@ -570,7 +572,7 @@ export default function InterfaceWorkspacePage() {
   const listPath = `/it/interfaces${listContextParams.toString() ? `?${listContextParams.toString()}` : ''}`;
   // Where the creation started: a new interface created, cancelled or left goes back there.
   const creationReturn = useCreationReturn(listPath);
-  // The draft creates the interface once it has its title, both applications and its data category:
+  // The draft creates the interface once it has its title and both applications:
   // the page moves to it, every tab open, with Done and Cancel. Create on a complete draft creates it
   // the same way.
   const creation = useDraftCreation({
@@ -656,20 +658,17 @@ export default function InterfaceWorkspacePage() {
   }, [mappingDirty, canLeaveMapping, navigate, queryWithoutInstance, routeTab]);
 
   const [titleFocusRequest, setTitleFocusRequest] = React.useState(0);
-  const [fieldDrawerRequest, setFieldDrawerRequest] = React.useState(0);
-  // The first field Create names gets the focus: source and target on Flow, the data category in the panel.
+  // The first field Create names gets the focus: source or target, on Flow.
   const focusField = (key: string) => {
-    if (key === 'data_category') setFieldDrawerRequest((n) => n + 1);
-    else if (routeTab !== 'flow') handleTabChange('flow');
+    if (routeTab !== 'flow') handleTabChange('flow');
     focusWhenMounted(() => document.querySelector<HTMLElement>(`[data-creation-field="${key}"] input`));
   };
 
-  // What the interface still needs, in screen order: both applications and its data category (the
-  // title is checked on its own).
+  // What the interface still needs, in screen order: both applications (the title is checked on
+  // its own).
   const missingOf = (state: Partial<InterfaceDetail>) => [
     !state.source_application_id && 'source',
     !state.target_application_id && 'target',
-    !state.data_category && 'data_category',
   ].filter((key): key is string => !!key);
   const isComplete = (state: Partial<InterfaceDetail>) => !!String(state.name || '').trim() && missingOf(state).length === 0;
   // The fields Create found missing, marked on their label until each one gets a value.
@@ -677,7 +676,7 @@ export default function InterfaceWorkspacePage() {
   const missingMarks = useMissingMarks({
     recordKey: isCreate ? 'new' : current?.id,
     missingNow: () => missingOf(shownState),
-    valueOf: (key) => (key === 'source' ? shownState.source_application_id : key === 'target' ? shownState.target_application_id : shownState.data_category) ?? null,
+    valueOf: (key) => (key === 'source' ? shownState.source_application_id : shownState.target_application_id) ?? null,
   });
 
   // A refused creation is not tried again until the draft changes.
@@ -886,7 +885,6 @@ export default function InterfaceWorkspacePage() {
         titleFocusRequest={titleFocusRequest}
         isCreate={isCreate}
         forceDrawerOpen={isCreate}
-        drawerOpenRequest={fieldDrawerRequest}
         metadata={metadata}
         actions={actions}
         nav={!isCreate && current && nav.total > 0 ? {
@@ -912,7 +910,6 @@ export default function InterfaceWorkspacePage() {
             onReplaceCompanies={persistCompanies}
             onReplaceDataResidency={persistDataResidency}
             onReplaceOwners={persistOwners}
-            missingFields={missingMarks.marked}
           />
         )}
       >

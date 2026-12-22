@@ -785,6 +785,7 @@
         "criticality": "Criticidad",
         "created": "Creado el",
         "businessProcess": "Proceso de negocio",
+        "interfaceType": "Tipo de interfaz",
         "dataCategory": "Categoría de datos",
         "containsPii": "Contiene PII",
         "envCoverage": "Cobertura de entorno",
@@ -1166,6 +1167,10 @@
           "title": "Protocolos de interfaz",
           "usage": "Enlaces de interfaz / Transporte"
         },
+        "interfaceTypes": {
+          "title": "Tipos de interfaz",
+          "usage": "Interfaces / Tipo"
+        },
         "interfaceDataCategories": {
           "title": "Categorías de datos de interfaz",
           "usage": "Interfaces / Perfil de datos"
@@ -1267,6 +1272,7 @@
         "serverProviderName": "p. ej., AWS",
         "lifecycleStateName": "p. ej., Activo",
         "interfaceProtocolName": "p. ej., HTTPS",
+        "interfaceTypeName": "p. ej., Socio",
         "interfaceDataCategoryName": "p. ej., Datos maestros",
         "interfaceTriggerTypeName": "p. ej., Programado",
         "interfacePatternName": "p. ej., Webhook",
@@ -3133,6 +3139,7 @@
         "selectSource": "Seleccionar origen",
         "targetApplication": "Aplicación de destino",
         "selectTarget": "Seleccionar destino",
+        "interfaceType": "Tipo de interfaz",
         "dataCategory": "Categoría de datos",
         "routeType": "Tipo de ruta",
         "middlewareApplications": "Aplicaciones middleware",
@@ -4382,6 +4389,11 @@
     "interfaceProtocols": {
       "smb": "SMB / recurso compartido de Windows",
       "other": "Otro"
+    },
+    "interfaceTypes": {
+      "internal": "Interna",
+      "partner": "Socio",
+      "regulatory": "Normativa"
     },
     "interfaceDataCategories": {
       "master_data": "Datos maestros",

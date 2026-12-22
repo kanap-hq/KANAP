@@ -53,7 +53,7 @@ const instance = (n: number, environment: string, extra: Record<string, unknown>
 });
 const route = (n: number, name: string, source: string, target: string, middlewares: string[], instances: unknown[]) => ({
   id: id(100 + n), interface_id: `MOV-${n}`, interface_reference: `INT-${n}`, name, source_application_id: source, target_application_id: target,
-  lifecycle: 'active', criticality: 'high', classification_incomplete: false, data_category: 'operational', contains_pii: false,
+  lifecycle: 'active', criticality: 'high', classification_incomplete: false, interface_type: null, data_category: 'operational', contains_pii: false,
   integration_route_type: middlewares.length ? 'via_middleware' : 'direct', bindings_count: 2, has_middleware: middlewares.length > 0,
   middleware_application_ids: middlewares, instances,
 });

@@ -79,6 +79,7 @@ export const SETTINGS_AUDIT_PAYLOADS: Record<string, Record<string, unknown>> = 
     hostingTypes: [option('on_premise')],
     lifecycleStates: [option('active')],
     interfaceProtocols: [option('https')],
+    interfaceTypes: [option('partner')],
     interfaceDataCategories: [option('master_data')],
     interfaceTriggerTypes: [option('event')],
     interfacePatterns: [option('rest')],

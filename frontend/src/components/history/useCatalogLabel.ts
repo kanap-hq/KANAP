@@ -21,6 +21,8 @@ const IT_SETTINGS_LISTS: Record<ItCatalogList, string> = {
   entities: 'entities',
   pathHopFunctions: 'pathHopFunctions',
   connectionTypes: 'connectionTypes',
+  interfaceTypes: 'interfaceTypes',
+  interfaceDataCategories: 'interfaceDataCategories',
   interfaceTriggerTypes: 'interfaceTriggerTypes',
   interfaceFormats: 'interfaceFormats',
   interfacePatterns: 'interfacePatterns',
@@ -36,8 +38,8 @@ export function isItCatalogList(list: AuditCatalogList): list is ItCatalogList {
 /**
  * The records whose history names IT settings codes, as the audit log detail names them: categories,
  * access methods and server roles; an asset's type and provider; a location's provider and hosting
- * type; a technology's hosting type; a connection hop's function and protocols; an interface leg's
- * trigger, format and pattern, and a binding's authentication.
+ * type; a technology's hosting type; a connection hop's function and protocols; an interface's type and
+ * data category, its legs' trigger, format and pattern, and a binding's authentication.
  */
 const CATALOG_TABLES = new Set(['applications', 'incidents', 'assets', 'locations', 'technologies', 'connections', 'interfaces']);
 

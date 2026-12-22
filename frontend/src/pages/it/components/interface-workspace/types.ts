@@ -87,7 +87,8 @@ export type InterfaceDetail = {
   business_purpose: string;
   source_application_id: string | null;
   target_application_id: string | null;
-  data_category: string;
+  interface_type: string | null;
+  data_category: string | null;
   integration_route_type: 'direct' | 'via_middleware' | null;
   lifecycle: string;
   overview_notes: string | null;
