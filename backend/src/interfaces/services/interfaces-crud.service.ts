@@ -207,7 +207,8 @@ export class InterfacesCrudService extends InterfacesBaseService {
       ? await readInterfaceUsage(mg, entity.tenant_id, [interfaceDbId]) : undefined;
 
     if (include.has('legs')) {
-      const legs = usage?.legs ?? await readEffectiveLegs(mg, entity.tenant_id, [interfaceDbId]);
+      // With a reader, each leg names its own applications: the header names none when there are several.
+      const legs = usage?.legs ?? await readEffectiveLegs(mg, entity.tenant_id, [interfaceDbId], !!opts?.usageReader);
       data.legs = !opts?.usageReader ? legs.map(publicLeg) : usage?.local ?? legs;
     }
 

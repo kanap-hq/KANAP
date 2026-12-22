@@ -77,6 +77,8 @@ async function historicalContract() {
     // The detail with a reader carries the local route of each leg; the list of legs leaves it out.
     const route = ['flow_label', 'source_application_id', 'target_application_id', 'from_relay_id', 'to_relay_id', 'sources_confirmed'];
     assert.ok(full.legs.every((leg: object) => route.every((field) => field in leg)));
+    // The record page asks for the legs without the instances, and reads the applications of each input and output there.
+    assert.deepEqual((await controller.get(id, { include: 'relations,legs' }, ctx)).legs, full.legs);
     const withoutRoute = (leg: object) => Object.fromEntries(Object.entries(leg).filter(([field]) => !route.includes(field)));
     assert.deepEqual((await interfaces.listLegs(id, opts)).items, full.legs.map(withoutRoute));
     const qa = full.instances[1];
