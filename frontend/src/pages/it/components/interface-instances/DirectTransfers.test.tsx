@@ -423,6 +423,20 @@ describe('Direct transfers of a new instance', () => {
     expect(writes()).toEqual([]);
   });
 
+  it('tells apart two transfers alike, so that the right one is removed', async () => {
+    await open(reading([usage(1, 0, 1, named('Night')), { ...usage(1, 0, 1), id: id(150) }], [leg(1, 0, 1)]));
+    fireEvent.click(screen.getByRole('button', { name: /^Direct/ }));
+    const form = await dialog();
+    fireEvent.mouseDown(field(form, 'Transfer'));
+    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual(
+      ['SAP Prod → Salesforce Prod · Night · 1', 'SAP Prod → Salesforce Prod · 2']);
+    fireEvent.click(screen.getByRole('option', { name: /· 2$/ }));
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    fireEvent.click(form.getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(post).toHaveBeenCalled());
+    expect(post.mock.calls[0][1].command.change).toEqual({ operation: 'delete_binding', interface_binding_id: id(150) });
+  });
+
   it('never proposes the transfer the instance already has, and says why it is refused', async () => {
     await open(reading([usage(1, 0, 1)], [leg(1, 0, 1)]));
     fireEvent.click(screen.getByRole('button', { name: 'Add a transfer · Prod' }));

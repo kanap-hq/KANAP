@@ -287,7 +287,12 @@ export default function TreatmentDialog({
             <Choice
               label={t(editor + 'transfer')}
               value={usage.id}
-              options={transfers.map((u) => ({ id: u.id, name: [endsText(t, u), legOf(u).flow_label].filter(Boolean).join(' · ') }))}
+              options={transfers.map((u, i) => {
+                const text = (row: InstanceUsage) => [endsText(t, row), legOf(row).flow_label].filter(Boolean).join(' · ');
+                // Two alike, stored before they were refused: the job and the order tell which one is removed.
+                const twin = transfers.some((other) => other.id !== u.id && text(other) === text(u));
+                return { id: u.id, name: [text(u), twin && u.effective_job_name, twin && i + 1].filter(Boolean).join(' · ') };
+              })}
               onChange={(key) => {
                 if (regrouped) setAlone(false);
                 select(key);
