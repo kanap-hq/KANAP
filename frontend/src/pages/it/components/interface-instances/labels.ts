@@ -67,7 +67,7 @@ export function deploymentText(t: TFunction, application: string | null, deploym
 /** The place that runs a job, as the server names it. */
 export const runnerText = (t: TFunction, runner: Runner) => runner.kind === 'server'
   ? runner.name ?? t(form + 'runnerHidden')
-  : [runner.application_name, environmentLabel(t, runner.environment), runner.name].filter(Boolean).join(' · ');
+  : [runner.application_name, [environmentLabel(t, runner.environment), runner.name].filter(Boolean).join(' · ')].join(' ');
 
 /** Where the job of a usage runs. Null when it is not said, or on a server the person may not read. */
 export function placeOf(t: TFunction, data: DiagramData, usage: InstanceUsage): Place | null {

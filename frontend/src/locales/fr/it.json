@@ -3448,6 +3448,7 @@
           "appliesAll_other": "Les {{count}} transferts",
           "appliesOne": "Ce transfert uniquement",
           "runner": "Exécuté sur",
+          "runnerPlaceholder": "Application ou serveur",
           "runnerOwn": "Cette interface",
           "runnerApplications": "Applications",
           "runnerServers": "Serveurs",

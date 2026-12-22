@@ -70,9 +70,10 @@ export default function RunnerSelect({ value, own, environment, withheld, disabl
         onInputChange={(_, typed, reason) => { if (reason === 'input' || reason === 'clear') setText(typed); }}
         onChange={(_, row) => onChange(row && { kind: row.kind, id: row.id, name: row.name })}
         ListboxProps={{ sx: drawerAutocompleteListboxSx }}
+        slotProps={{ paper: { sx: { border: '1px solid', borderColor: 'kanap.border.default' } } }}
         renderOption={(props, row) => <OptionWithHint key={row.id} optionProps={props} label={row.name} />}
         renderInput={(params) => (
-          <TextField {...params} variant="standard" placeholder={t(withheld ? form + 'runnerHidden' : editor + 'unknown')}
+          <TextField {...params} variant="standard" placeholder={t(withheld ? form + 'runnerHidden' : disabled ? editor + 'unknown' : form + 'runnerPlaceholder')}
             inputProps={{ ...params.inputProps, 'aria-label': label }} />
         )}
       />

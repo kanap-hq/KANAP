@@ -3448,6 +3448,7 @@
           "appliesAll_other": "Die {{count}} Übertragungen",
           "appliesOne": "Nur diese Übertragung",
           "runner": "Ausgeführt auf",
+          "runnerPlaceholder": "Anwendung oder Server",
           "runnerOwn": "Diese Schnittstelle",
           "runnerApplications": "Anwendungen",
           "runnerServers": "Server",
