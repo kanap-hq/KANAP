@@ -106,13 +106,13 @@ Choose **By half-interface** above the grid to group the results by shared leg. 
 
 The interface file is a CSV file or a single-sheet Excel workbook. Each row describes an interface, a leg, a half-interface, a shared configuration, an instance, a binding or a link to a network connection. The `row_type` column identifies the type. The column names stay in English in all languages. The file uses codes for values from your settings lists. For an interface, `interface_type` and `data_category` are optional.
 
-Use **Export** with Reader access to Applications to download the results in CSV or Excel. The export respects the search, column filters, **Instances** menu and half-interface filter. It includes legs, instances, bindings, half-interfaces and shared configurations. Network links require read access to Infrastructure. A message tells you if they were omitted.
+Use **Export** with Reader access to Applications to download the results in CSV or Excel. The export respects the search, column filters, **Instances** menu and half-interface filter. It includes legs, instances, bindings, half-interfaces and shared configurations. Network links and the servers that run jobs require read access to Infrastructure. A message tells you if they were omitted.
 
 Simple exchanges keep the original file format. If the same leg runs several times in one instance, for example, Kadratis adds rows for the connections between steps and marks the file with `file_version` 2. You can check this file in the same workspace. Keep all rows, columns and references together on one sheet. With the extended editor, you can change a usage status, private processing settings or the choice of an existing input. Review the report before loading. Kadratis calculates instance status from the usages.
 
 To move an entire workspace with its field mappings, ask your administrator for a tenant transfer. Request the audit history as part of the transfer.
 
-With Member access to Applications, click **Import** and choose a file or drop it in **Import the interface file**. Files with network links also require read access to Infrastructure.
+With Member access to Applications, click **Import** and choose a file or drop it in **Import the interface file**. Files with network links or servers that run jobs also require read access to Infrastructure.
 
 1. Review the report. It lists records to create or update and explains any rejected rows. **To confirm** flags bindings that use a deployment outside their instance environment. It also shows how many other interfaces a change to a half-interface or shared configuration affects.
 2. Click **Load** or, if the report lists changes to confirm, **Confirm and load**.
@@ -215,7 +215,7 @@ You can switch to **Direct** from an existing input if it alone feeds an indepen
 
 To remove an input, an output or a direct transfer, open it and click **Remove**. Before you confirm, the window lists the bindings, network links and empty instances deleted with it, the messages left without a destination and the mapping rules that read the removed input. The messages and their rules stay in **Data mapping**. In the rules listed, choose the input again: the field shows **To clarify** until then. When a box holds several direct transfers, only the one chosen in **Transfer** is removed. The last input and the last output have no **Remove** button: delete the interface instead.
 
-Open the middleware or the direct transfer to see the messages sent to this destination. Choose **Create a message**, give it a name and click **Create and link**. **Link a message** adds an existing message. **Unlink** keeps the message and all its rules in **Data mapping**. Choose **View mapping** beside a message to open it.
+Open the middleware or the direct transfer to see the messages sent to this destination. Choose **Create a message**, give it a name and click **Create and link**. **Link a message** adds an existing message. **Unlink** keeps the message and all its rules in **Data mapping**. Choose **View mapping** beside a message to open it. In the diagram, a message icon in the middle box shows that messages are linked. Hover over it to list them, or click it to open the first one in **Data mapping**.
 
 #### Changing the route { #changing-the-route }
 
@@ -241,15 +241,15 @@ Open the input or output you want to configure. In a direct transfer, the source
 
 The window of an existing binding saves each field by itself, as in [Flow](#flow), and closes with **Close**. A change with wider effects, for example on a shared configuration, asks for confirmation first.
 
-Direct transfers are grouped by deployment. The box shows the job name when you have entered it, otherwise **Direct**. Enter the job name and **Runs on** once for all the transfers of the box. Each transfer keeps its own deployments, status, messages, addresses and network connections.
+Direct transfers are grouped by deployment, around a **Direct** box. Enter the job name and **Runs on** once for all the transfers of the box. Each transfer keeps its own deployments, status, messages, addresses and network connections.
 
-A small terminal icon marks the application or the middleware where a job runs. Hover over it to see the job name, or click it to open the job. When a job runs outside the applications drawn, the middle box names the place.
+A small terminal icon marks the application or the middleware where a job runs. When a job runs outside the applications drawn, or when its place is not specified, the icon is in the middle box. Hover over it to see the job name, and the place if it is outside the diagram. Click it to open the job.
 
 Transfers with different job names are drawn separately, each with its own source and destinations. The same applies to one job name that runs in different places. To separate one destination, open it, choose **This transfer only** in **Applies to** and enter another job name. This choice appears once the group has a job name. Transfers without a job name stay grouped with the others while only one job name is known.
 
 Open the middleware to see the inputs, jobs and output for this delivery. Select a row to edit it. If the middleware runs a separate job, choose **Add a technical job**. This adds a step to the flow. Configure it in each instance. Describe the calculation in **Data mapping**.
 
-The middleware and direct transfer use the messages defined in **Flow**. Adding or removing a message here gives this instance its own list for this destination. Removing the last one leaves the list empty. Select **Use flow messages** to follow changes in **Flow** again. Editing the rules of a message affects every route that uses it.
+The middleware and direct transfer use the messages defined in **Flow**. Adding or removing a message here gives this instance its own list for this destination. Removing the last one leaves the list empty. Select **Use flow messages** to follow changes in **Flow** again. The message icon in the middle box lists the messages of this instance. Editing the rules of a message affects every route that uses it.
 
 **To complete** identifies a missing transfer. Open it to choose the deployments. If this instance does not use it, choose **Exclude from this instance**. An **Out of scope** transfer contributes no status or company coverage.
 
@@ -274,7 +274,7 @@ With `applications:member`, choose **Add an instance** and fill in the window.
 2. **Status**: it applies to the instance and all its bindings. You can then change each binding in its own window.
 3. **Name** and the restriction to some companies are optional.
 4. Choose the source and destination deployments, and that of the middleware if there is one. A unique compatible deployment in that environment is preselected. Choose deployments in other environments explicitly. For direct transfers, choose one deployment per source application and one per destination. You can complete a missing leg later.
-5. **Job name** and **Runs on**: choose one of the deployments, or **Other…** to enter another place. When the instance has several jobs, open **Jobs** to fill in each one.
+5. **Job name** and **Runs on**: search for the place where the job runs. The list starts with the deployments the job reads or feeds. The other deployed applications follow (a scheduler, for example), then the servers (for a scheduled task, for example). Choosing or seeing a server requires access to Infrastructure. Without it, the field says that the server is hidden and you cannot change it. A server cannot be deleted while a job runs on it. When the instance has several jobs, open **Jobs** to fill in each one.
 
 For a joint start, use **Add a destination** beside the first destination and choose each additional deployment. For separate launches, create one instance per site.
 

@@ -106,13 +106,13 @@ Au-dessus de la grille, choisissez **Par demi-interface** pour regrouper les ré
 
 Le fichier des interfaces est un fichier CSV ou un classeur Excel à une seule feuille. Chaque ligne décrit une interface, un tronçon, une demi-interface, une configuration partagée, une instance, une liaison ou un lien vers une connexion réseau. La colonne `row_type` indique le type de ligne. Les noms de colonnes restent en anglais dans toutes les langues. Le fichier utilise les codes des valeurs des listes de vos paramètres. Pour une interface, `interface_type` et `data_category` sont facultatifs.
 
-Avec le niveau Lecteur sur les applications, cliquez sur **Exporter** pour télécharger les résultats au format CSV ou Excel. L'export tient compte de la recherche, des filtres de colonne, du menu **Instances** et du filtre par demi-interface. Il inclut les tronçons, les instances, les liaisons, les demi-interfaces et les configurations partagées. L'export des liens réseau demande un accès en lecture à l'infrastructure. Un message vous avertit si ces liens ont été omis.
+Avec le niveau Lecteur sur les applications, cliquez sur **Exporter** pour télécharger les résultats au format CSV ou Excel. L'export tient compte de la recherche, des filtres de colonne, du menu **Instances** et du filtre par demi-interface. Il inclut les tronçons, les instances, les liaisons, les demi-interfaces et les configurations partagées. L'export des liens réseau et des serveurs qui exécutent des jobs demande un accès en lecture à l'infrastructure. Un message vous avertit s'ils ont été omis.
 
 Les échanges simples gardent le format habituel. Si un tronçon est utilisé plusieurs fois dans une instance, par exemple, Kadratis ajoute des lignes pour décrire les liens entre les étapes. La colonne `file_version` indique alors 2. Vous pouvez vérifier ce fichier dans le même espace. Gardez toutes les lignes, colonnes et références sur une seule feuille. Avec l’éditeur étendu, vous pouvez modifier le statut d’un usage, les paramètres d’un traitement privé ou le choix d’une entrée existante. Vérifiez le rapport avant le chargement. Kadratis calcule le statut de l’instance à partir des usages.
 
 Pour transférer tout l’espace avec les règles de mappage des champs, demandez à votre administrateur de transférer le tenant en incluant l’historique.
 
-Avec le niveau Membre sur les applications, cliquez sur **Importer** et choisissez un fichier ou déposez-le dans la fenêtre **Importer le fichier des interfaces**. Si le fichier contient des liens réseau, il faut aussi un accès en lecture à l’infrastructure.
+Avec le niveau Membre sur les applications, cliquez sur **Importer** et choisissez un fichier ou déposez-le dans la fenêtre **Importer le fichier des interfaces**. Si le fichier contient des liens réseau ou des serveurs qui exécutent des jobs, il faut aussi un accès en lecture à l’infrastructure.
 
 1. Consultez le rapport. Il liste les enregistrements à créer ou à mettre à jour et explique les rejets éventuels. La section **À confirmer** signale les liaisons qui utilisent un déploiement hors de l'environnement de rattachement de leur instance. Elle indique aussi combien d'autres interfaces sont concernées par la modification d'une demi-interface ou d'une configuration partagée.
 2. Cliquez sur **Charger** ou, si le rapport indique des changements à confirmer, sur **Confirmer et charger**.
@@ -215,7 +215,7 @@ Depuis une entrée existante, vous pouvez passer en **Direct** si cette entrée 
 
 Pour retirer une entrée, une sortie ou un transfert direct, ouvrez-le et cliquez sur **Retirer**. Avant votre confirmation, la fenêtre liste les liaisons, les liens réseau et les instances vides supprimés avec lui, les messages sans destination et les règles de mappage qui lisent l’entrée retirée. Les messages et leurs règles restent dans **Mappage des données**. Dans les règles listées, choisissez à nouveau l’entrée : le champ affiche **À préciser** en attendant. Quand une boîte contient plusieurs transferts directs, seul celui choisi dans **Transfert** est retiré. La dernière entrée et la dernière sortie n’ont pas de bouton **Retirer** : supprimez plutôt l’interface.
 
-Ouvrez le middleware ou le transfert direct pour voir les messages transmis à cette destination. Choisissez **Créer un message**, nommez-le puis cliquez sur **Créer et lier**. **Lier un message** ajoute un message existant. **Délier** conserve le message et toutes ses règles dans **Mappage des données**. Cliquez sur **Voir le mappage** à côté d’un message pour l’ouvrir.
+Ouvrez le middleware ou le transfert direct pour voir les messages transmis à cette destination. Choisissez **Créer un message**, nommez-le puis cliquez sur **Créer et lier**. **Lier un message** ajoute un message existant. **Délier** conserve le message et toutes ses règles dans **Mappage des données**. Cliquez sur **Voir le mappage** à côté d’un message pour l’ouvrir. Dans le dessin, une icône de message dans la boîte centrale indique que des messages sont liés. Survolez-la pour en voir la liste, ou cliquez dessus pour ouvrir le premier dans **Mappage des données**.
 
 #### Changer de route { #changing-the-route }
 
@@ -243,15 +243,15 @@ Ouvrez l’entrée ou la sortie à configurer. En direct, la source, la boîte e
 
 La fenêtre d’une liaison existante enregistre chaque champ tout seul, comme dans [Flux](#flow), et se ferme avec **Fermer**. Une modification aux effets plus larges, par exemple sur une configuration partagée, demande d’abord une confirmation.
 
-Les transferts directs sont regroupés par déploiement. La boîte indique le nom du job s’il est renseigné, sinon **Direct**. Saisissez le nom du job et **Exécuté sur** une seule fois pour tous les transferts de la boîte. Chaque transfert garde ses déploiements, son statut, ses messages, ses adresses et ses connexions réseau.
+Les transferts directs sont regroupés par déploiement, autour d’une boîte **Direct**. Saisissez le nom du job et **Exécuté sur** une seule fois pour tous les transferts de la boîte. Chaque transfert garde ses déploiements, son statut, ses messages, ses adresses et ses connexions réseau.
 
-Une petite icône de terminal signale l’application ou le middleware où un job s’exécute. Survolez-la pour voir le nom du job, ou cliquez dessus pour ouvrir le job. Quand un job s’exécute en dehors des applications dessinées, la boîte centrale indique l’endroit.
+Une petite icône de terminal signale l’application ou le middleware où un job s’exécute. Quand un job s’exécute en dehors des applications dessinées, ou quand l’endroit n’est pas précisé, l’icône est dans la boîte centrale. Survolez-la pour voir le nom du job, et l’endroit s’il est hors du dessin. Cliquez dessus pour ouvrir le job.
 
 Les transferts dont les noms de job diffèrent sont dessinés séparément, chacun avec sa source et ses destinations. Il en va de même pour un même nom de job exécuté à des endroits différents. Pour séparer une destination, ouvrez-la, choisissez **Ce transfert uniquement** dans **S’applique à** et saisissez un autre nom de job. Ce choix apparaît dès que le groupe a un nom de job. Les transferts sans nom de job restent regroupés avec les autres tant qu’un seul nom de job est connu.
 
 Ouvrez le middleware pour voir les entrées, les jobs et la sortie de ce trajet. Cliquez sur une ligne pour la modifier. Si le middleware exécute un job distinct, choisissez **Ajouter un job technique**. Cette étape s’ajoute au flux. Configurez-la dans chaque instance. Décrivez le calcul dans **Mappage des données**.
 
-Par défaut, le middleware et le transfert direct reprennent les messages définis dans **Flux**. Dès que vous ajoutez ou retirez un message ici, cette instance a sa propre liste pour cette destination. Si vous retirez le dernier message, la liste reste vide. Choisissez **Reprendre les messages du flux** pour suivre à nouveau les changements du flux. Toute modification des règles d’un message s’applique à tous les trajets qui l’utilisent.
+Par défaut, le middleware et le transfert direct reprennent les messages définis dans **Flux**. Dès que vous ajoutez ou retirez un message ici, cette instance a sa propre liste pour cette destination. Si vous retirez le dernier message, la liste reste vide. Choisissez **Reprendre les messages du flux** pour suivre à nouveau les changements du flux. L’icône de message de la boîte centrale liste les messages de cette instance. Toute modification des règles d’un message s’applique à tous les trajets qui l’utilisent.
 
 **À compléter** signale un transfert manquant. Ouvrez-le pour choisir ses déploiements. Si cette instance ne l’utilise pas, choisissez **Exclure de cette instance**. Un transfert **Hors périmètre** ne compte ni dans le statut ni dans les sociétés desservies.
 
@@ -276,7 +276,7 @@ Avec le droit `applications:member`, choisissez **Ajouter une instance** et remp
 2. **Statut** : il s’applique à l’instance et à toutes ses liaisons. Vous pouvez ensuite modifier chaque liaison dans sa propre fenêtre.
 3. **Nom** et la restriction à certaines sociétés sont facultatifs.
 4. Choisissez les déploiements source et destination, et celui du middleware s’il y en a un. Lorsqu’un seul déploiement est compatible dans cet environnement, il est présélectionné. Choisissez explicitement les déploiements des autres environnements. En direct, choisissez un déploiement par application source et un par destination. Vous pouvez compléter un tronçon manquant plus tard.
-5. **Nom du job** et **Exécuté sur** : choisissez l’un des déploiements, ou **Autre…** pour saisir un autre endroit. Quand l’instance a plusieurs jobs, ouvrez **Jobs** pour renseigner chacun d’eux.
+5. **Nom du job** et **Exécuté sur** : recherchez l’endroit où le job s’exécute. La liste commence par les déploiements que le job lit ou alimente. Viennent ensuite les autres applications déployées (un ordonnanceur, par exemple), puis les serveurs (pour une tâche planifiée, par exemple). Pour choisir ou voir un serveur, il faut avoir accès à Infrastructure. Sans cet accès, le champ indique que le serveur est masqué et vous ne pouvez pas le modifier. Un serveur ne peut pas être supprimé tant qu’un job s’y exécute. Quand l’instance a plusieurs jobs, ouvrez **Jobs** pour renseigner chacun d’eux.
 
 Pour un démarrage commun, cliquez sur **Ajouter une destination** à côté de la première destination et choisissez chaque déploiement supplémentaire. Pour des démarrages séparés, créez une instance par site.
 

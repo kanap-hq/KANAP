@@ -106,13 +106,13 @@ Elija **Por media interfaz** encima de la cuadrícula para agrupar los resultado
 
 El archivo de interfaces puede ser un CSV o un libro de Excel de una sola hoja. Cada fila describe una interfaz, un tramo, una media interfaz, una configuración compartida, una instancia, un enlace o un vínculo a una conexión de red. La columna `row_type` identifica el tipo de fila. Los nombres de las columnas se mantienen en inglés en todos los idiomas. Para los valores de las listas de configuración, el archivo utiliza códigos. En una interfaz, `interface_type` y `data_category` son opcionales.
 
-Con el nivel Lector en Aplicaciones, use **Exportar** para descargar los resultados en CSV o Excel. La exportación respeta la búsqueda, los filtros de columna, el menú **Instancias** y el filtro por media interfaz. Incluye tramos, instancias, enlaces, medias interfaces y configuraciones compartidas. Para incluir los vínculos a conexiones de red necesita acceso de lectura a Infraestructura. Un mensaje le avisa si se han omitido.
+Con el nivel Lector en Aplicaciones, use **Exportar** para descargar los resultados en CSV o Excel. La exportación respeta la búsqueda, los filtros de columna, el menú **Instancias** y el filtro por media interfaz. Incluye tramos, instancias, enlaces, medias interfaces y configuraciones compartidas. Para incluir los vínculos a conexiones de red y los servidores que ejecutan trabajos necesita acceso de lectura a Infraestructura. Un mensaje le avisa si se han omitido.
 
 Los intercambios sencillos conservan el formato habitual. Si una instancia utiliza varias veces el mismo tramo, por ejemplo, Kadratis añade filas para describir los vínculos entre los pasos. La columna `file_version` indica entonces 2. Puede comprobar este archivo en el mismo espacio de trabajo. Conserve todas las filas, columnas y referencias en una sola hoja. Con el editor ampliado puede cambiar el estado de un uso, la configuración de un tratamiento privado o la selección de una entrada existente. Revise el informe antes de cargar los cambios. Kadratis calcula el estado de la instancia a partir de sus usos.
 
 Para trasladar todo el espacio de trabajo con las asignaciones de campos, pida al administrador que transfiera el entorno completo con el historial de auditoría.
 
-Con el nivel Miembro en Aplicaciones, haga clic en **Importar** y seleccione un archivo o arrástrelo a **Importar el archivo de interfaces**. Si el archivo contiene vínculos a conexiones de red, también necesita acceso de lectura a Infraestructura.
+Con el nivel Miembro en Aplicaciones, haga clic en **Importar** y seleccione un archivo o arrástrelo a **Importar el archivo de interfaces**. Si el archivo contiene vínculos a conexiones de red o servidores que ejecutan trabajos, también necesita acceso de lectura a Infraestructura.
 
 1. Revise el informe. Enumera los registros que se crearán o actualizarán y explica por qué se han rechazado ciertas filas. **Por confirmar** señala los enlaces que utilizan un despliegue fuera del entorno de su instancia. También muestra a cuántas otras interfaces afecta un cambio en una media interfaz o en una configuración compartida.
 2. Haga clic en **Cargar** o, si el informe indica cambios que requieren confirmación, en **Confirmar y cargar**.
@@ -215,7 +215,7 @@ Puede elegir **Directo** desde una entrada existente si es la única que aliment
 
 Para quitar una entrada, una salida o una transferencia directa, ábrala y pulse **Quitar**. Antes de confirmar, la ventana muestra los enlaces, los vínculos de red y las instancias vacías que se eliminan con ella, los mensajes sin destino y las reglas de mapeo que leen la entrada retirada. Los mensajes y sus reglas se conservan en **Mapeo de datos**. En las reglas indicadas, vuelva a elegir la entrada: el campo muestra **Por definir** hasta entonces. Cuando un cuadro contiene varias transferencias directas, solo se quita la elegida en **Transferencia**. La última entrada y la última salida no tienen el botón **Quitar**: elimine la interfaz en su lugar.
 
-Abra el middleware o la transferencia directa para ver los mensajes enviados a este destino. Elija **Crear un mensaje**, escriba un nombre y pulse **Crear y vincular**. Con **Vincular un mensaje** puede añadir uno existente. **Desvincular** conserva el mensaje y todas sus reglas en **Mapeo de datos**. Pulse **Ver mapeo** junto a un mensaje para abrirlo.
+Abra el middleware o la transferencia directa para ver los mensajes enviados a este destino. Elija **Crear un mensaje**, escriba un nombre y pulse **Crear y vincular**. Con **Vincular un mensaje** puede añadir uno existente. **Desvincular** conserva el mensaje y todas sus reglas en **Mapeo de datos**. Pulse **Ver mapeo** junto a un mensaje para abrirlo. En el diagrama, un icono de mensaje en el cuadro central indica que hay mensajes vinculados. Sitúe el puntero sobre él para ver la lista, o púlselo para abrir el primero en **Mapeo de datos**.
 
 #### Cambiar la ruta { #changing-the-route }
 
@@ -241,15 +241,15 @@ Abra la entrada o la salida que desea configurar. En una transferencia directa, 
 
 La ventana de un enlace existente guarda cada campo por sí sola, como en [Flujo](#flow), y se cierra con **Cerrar**. Un cambio de mayor alcance, por ejemplo en una configuración compartida, pide antes una confirmación.
 
-Las transferencias directas se agrupan por despliegue. El cuadro muestra el nombre del trabajo si está indicado; de lo contrario, muestra **Directo**. Introduzca el nombre del trabajo y **Se ejecuta en** una sola vez para todas las transferencias del cuadro. Cada transferencia conserva sus despliegues, su estado, sus mensajes, sus direcciones y sus conexiones de red.
+Las transferencias directas se agrupan por despliegue, en torno a un cuadro **Directo**. Introduzca el nombre del trabajo y **Se ejecuta en** una sola vez para todas las transferencias del cuadro. Cada transferencia conserva sus despliegues, su estado, sus mensajes, sus direcciones y sus conexiones de red.
 
-Un pequeño icono de terminal señala la aplicación o el middleware donde se ejecuta un trabajo. Sitúe el puntero sobre él para ver el nombre del trabajo, o púlselo para abrir el trabajo. Cuando un trabajo se ejecuta fuera de las aplicaciones dibujadas, el cuadro central indica el lugar.
+Un pequeño icono de terminal señala la aplicación o el middleware donde se ejecuta un trabajo. Cuando un trabajo se ejecuta fuera de las aplicaciones dibujadas, o cuando no se ha indicado el lugar, el icono está en el cuadro central. Sitúe el puntero sobre él para ver el nombre del trabajo, y el lugar si está fuera del diagrama. Púlselo para abrir el trabajo.
 
 Las transferencias con nombres de trabajo diferentes se dibujan por separado, cada una con su origen y sus destinos. Lo mismo ocurre con un mismo nombre de trabajo que se ejecuta en lugares distintos. Para separar un destino, ábralo, elija **Solo esta transferencia** en **Se aplica a** e introduzca otro nombre de trabajo. Esta opción aparece cuando el grupo ya tiene un nombre de trabajo. Las transferencias sin nombre de trabajo siguen agrupadas con las demás mientras solo se conozca un nombre de trabajo.
 
 Abra el middleware para ver las entradas, los trabajos y la salida de esta ruta. Pulse una fila para editarla. Si el middleware ejecuta un trabajo independiente, elija **Añadir un trabajo técnico**. Esta acción añade un paso al flujo. Configúrelo en cada instancia. Describa el cálculo en **Mapeo de datos**.
 
-El middleware y la transferencia directa usan los mensajes de **Flujo**. En cuanto añada o quite un mensaje aquí, esta instancia tendrá su propia lista para ese destino. Si quita el último mensaje, la lista permanecerá vacía. Elija **Usar los mensajes del flujo** para volver a seguir los cambios del flujo. Los cambios en las reglas afectan a todas las rutas que usan el mensaje.
+El middleware y la transferencia directa usan los mensajes de **Flujo**. En cuanto añada o quite un mensaje aquí, esta instancia tendrá su propia lista para ese destino. Si quita el último mensaje, la lista permanecerá vacía. Elija **Usar los mensajes del flujo** para volver a seguir los cambios del flujo. El icono de mensaje del cuadro central muestra la lista de mensajes de esta instancia. Los cambios en las reglas afectan a todas las rutas que usan el mensaje.
 
 **Pendiente** indica que falta una transferencia. Ábrala para elegir los despliegues. Si la instancia no necesita esa transferencia, elija **Excluir de esta instancia**. Las transferencias **Fuera del alcance** no intervienen en el cálculo del estado ni de las empresas atendidas.
 
@@ -274,7 +274,7 @@ Con el permiso `applications:member`, elija **Añadir una instancia** y rellene 
 2. **Estado**: se aplica a la instancia y a todos sus enlaces. Después puede modificar cada enlace en su propia ventana.
 3. **Nombre** y la restricción a determinadas empresas son opcionales.
 4. Elija los despliegues de origen y de destino, y el del middleware si lo hay. Si solo hay un despliegue compatible en ese entorno, aparece preseleccionado. Elija expresamente los despliegues de otros entornos. En las transferencias directas, elija un despliegue por aplicación de origen y uno por destino. Puede completar más tarde los tramos pendientes.
-5. **Nombre del trabajo** y **Se ejecuta en**: elija uno de los despliegues, u **Otro…** para escribir otro lugar. Si la instancia tiene varios trabajos, abra **Trabajos** para rellenar cada uno.
+5. **Nombre del trabajo** y **Se ejecuta en**: busque el lugar donde se ejecuta el trabajo. La lista empieza por los despliegues que el trabajo lee o alimenta. Siguen las demás aplicaciones desplegadas (un planificador, por ejemplo) y después los servidores (para una tarea programada, por ejemplo). Para elegir o ver un servidor necesita acceso a Infraestructura. Sin ese acceso, el campo indica que el servidor está oculto y no puede modificarlo. Un servidor no se puede eliminar mientras se ejecute un trabajo en él. Si la instancia tiene varios trabajos, abra **Trabajos** para rellenar cada uno.
 
 Para una puesta en marcha conjunta, pulse **Añadir un destino** junto al primer destino y elija cada despliegue adicional. Para iniciar cada centro por separado, cree una instancia por centro.
 
