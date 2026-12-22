@@ -1335,6 +1335,8 @@
     "choosePlan": "Choisir un plan",
     "trialExpired": "Votre période d'essai a expiré.",
     "trialExpiredContactAdmin": "Votre période d'essai a expiré. Contactez votre administrateur de facturation.",
+    "trialExpiredDeletion": "Votre période d'essai a expiré. Choisissez un plan avant le {{date}}. Après cette date, l'espace de travail et toutes ses données seront supprimés.",
+    "trialExpiredDeletionContactAdmin": "Votre période d'essai a expiré. Après le {{date}}, l'espace de travail et toutes ses données seront supprimés. Contactez votre administrateur de facturation.",
     "subscriptionNeedsAttention": "Votre abonnement nécessite une intervention.",
     "goToBilling": "Accéder à la facturation",
     "accountAccessLimited": "L'accès au compte est limité. Contactez votre administrateur de facturation.",

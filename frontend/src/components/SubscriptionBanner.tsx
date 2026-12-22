@@ -66,6 +66,7 @@ export default function SubscriptionBanner() {
 
   // Trial expired
   if (isTrialing && (trialDaysRemaining == null || trialDaysRemaining <= 0)) {
+    const deletionDate = formatShortDate(subscription.trial_deletion_at, locale, { year: 'always' });
     if (isBillingAdmin) {
       return (
         <Alert
@@ -77,13 +78,17 @@ export default function SubscriptionBanner() {
             </Button>
           }
         >
-          {t('subscription.trialExpired')}
+          {deletionDate
+            ? t('subscription.trialExpiredDeletion', { date: deletionDate })
+            : t('subscription.trialExpired')}
         </Alert>
       );
     }
     return (
       <Alert severity="warning" sx={bannerSx}>
-        {t('subscription.trialExpiredContactAdmin')}
+        {deletionDate
+          ? t('subscription.trialExpiredDeletionContactAdmin', { date: deletionDate })
+          : t('subscription.trialExpiredContactAdmin')}
       </Alert>
     );
   }
