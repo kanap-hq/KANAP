@@ -142,7 +142,8 @@ describe('InterfaceFlowTab steps', () => {
   it('draws one source and one box for the transfers of an interface, and opens one window from the three places', async () => {
     await renderDirect(true);
     expect(screen.getAllByText('SAP')).toHaveLength(1);
-    const box = screen.getByRole('button', { name: 'Direct · Salesforce, Entra, Planon · 2 messages' });
+    const box = screen.getByRole('button', { name: 'Direct · Salesforce, Entra, Planon' });
+    expect(screen.getByRole('button', { name: 'Messages sent · Orders, Rooms' })).toBeVisible();
     for (const [open, transfer] of [[screen.getByText('SAP'), 'SAP → Salesforce'], [box, 'SAP → Salesforce'],
       [screen.getByText('Planon'), 'SAP → Planon']] as const) {
       fireEvent.click(open);
@@ -326,7 +327,7 @@ describe('InterfaceFlowTab steps', () => {
     render(<QueryClientProvider client={new QueryClient()}><ThemeProvider theme={createAppTheme('light')}>
       <KanapDialogProvider><InterfaceFlowTab canManage data={{ id: 'i' } as never} onPatch={vi.fn()} onMapping={onMapping} /></KanapDialogProvider>
     </ThemeProvider></QueryClientProvider>);
-    fireEvent.click(await screen.findByText('Permissions'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Via Hub · Access' }));
     expect(screen.queryByText('Badge')).toBeNull();
     expect(onMapping).not.toHaveBeenCalled();
     const relay = within(await screen.findByRole('dialog', { name: 'Via Hub' }));
@@ -334,7 +335,7 @@ describe('InterfaceFlowTab steps', () => {
     expect(relay.getByRole('checkbox', { name: 'HR' })).toBeDisabled();
     fireEvent.click(relay.getByRole('button', { name: /View mapping/ }));
     await waitFor(() => expect(onMapping).toHaveBeenCalledWith({ messageId: 'rights' }));
-    fireEvent.click(screen.getByText('2 messages'));
+    fireEvent.click(screen.getByRole('button', { name: 'Direct · Time' }));
     expect(onMapping).toHaveBeenCalledTimes(1);
     const direct = within(await screen.findByRole('dialog'));
     expect(direct.getByText('Cancellation')).toBeVisible();
@@ -355,6 +356,11 @@ describe('InterfaceFlowTab steps', () => {
     expect(form.queryByText(/Format and trigger|Transformation|No other input/)).toBeNull();
     expect(form.queryByText('Permissions')).toBeNull();
     expect(onMapping).toHaveBeenCalledTimes(2);
+    fireEvent.click(form.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // The mark of a box goes straight to its first message.
+    fireEvent.click(screen.getByRole('button', { name: 'Messages sent · Request, Cancellation' }));
+    expect(onMapping).toHaveBeenLastCalledWith({ messageId: 'request' });
   });
 
   it('names each step in the reader\'s language, never as an upper-case code', async () => {

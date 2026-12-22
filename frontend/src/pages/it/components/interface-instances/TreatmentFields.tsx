@@ -5,9 +5,10 @@ import { PropertyRow } from '../../../../components/design';
 import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../../utils/catalogOffered';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
-import { instanceLabel, deploymentText } from './labels';
-import { binding, elsewhere, form, outside, ui } from './model';
-import type { BindingEnd, DiagramData, Treatment } from './types';
+import { instanceLabel, deploymentText, runnerText } from './labels';
+import { form, outside, ui, binding } from './model';
+import RunnerSelect from './RunnerSelect';
+import type { BindingEnd, DiagramData, Place, Treatment } from './types';
 import { drawerMenuItemSx } from '../../../../theme/formSx';
 
 export function Choice({
@@ -129,27 +130,18 @@ export function TextValue({
   );
 }
 
-/** A job: its name and the deployment that runs it, or another place typed by name. */
-export function JobFields({ label, name, placeholder, runner, runners, place, disabled, onChange }: {
+/** A job: its name and the place that runs it. */
+export function JobFields({ label, name, placeholder, disabled, onChange, ...runner }: {
   label?: string; name: string; placeholder?: string; disabled?: boolean;
-  /** The deployment, `elsewhere` for a typed place, '' while unknown. */
-  runner: string; runners: { id: string; name: string }[]; place: string;
-  onChange: (change: { name?: string; runner?: string; place?: string }) => void;
-}) {
+  onChange: (change: { name?: string; runner?: Place | null }) => void;
+} & Omit<React.ComponentProps<typeof RunnerSelect>, 'onChange'>) {
   const { t } = useTranslation('it');
   return (
-    <>
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ '& > *': { flex: 1, minWidth: 0 } }}>
-        <TextValue label={label ?? t(form + 'job')} value={name} placeholder={placeholder} disabled={disabled}
-          onChange={(v) => onChange({ name: v })} />
-        <Choice label={t(form + 'runner')} options={[...runners, { id: elsewhere, name: t(form + 'other') }]} value={runner}
-          empty={t('workspace.interface.exchange.unknown')} disabled={disabled}
-          onChange={(v) => onChange({ runner: v, place: '' })} />
-      </Stack>
-      {runner === elsewhere && (
-        <TextValue label={t(form + 'executor')} value={place} disabled={disabled} onChange={(v) => onChange({ runner, place: v })} />
-      )}
-    </>
+    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ '& > *': { flex: 1, minWidth: 0 } }}>
+      <TextValue label={label ?? t(form + 'job')} value={name} placeholder={placeholder} disabled={disabled}
+        onChange={(v) => onChange({ name: v })} />
+      <RunnerSelect {...runner} disabled={disabled} onChange={(place) => onChange({ runner: place })} />
+    </Stack>
   );
 }
 
@@ -162,9 +154,7 @@ export function TreatmentDetails({ owner, data }: { owner: Treatment; data: Diag
     return d && deploymentText(t, d.application_name, d);
   });
   const job = owner.env_job_name || owner.usages[0]?.leg_label || t(form + 'processing');
-  const place = runner
-    ? [runner.application_name, environmentLabel(t, runner.environment), runner.name].filter(Boolean).join(' · ')
-    : owner.job_runner_label;
+  const place = runner && runnerText(t, runner);
   return (
     <Box sx={{ fontSize: 13, overflowWrap: 'anywhere' }}>
       <Box sx={{ fontWeight: 500 }}>

@@ -39,7 +39,7 @@ const names: Record<string, string> = {
   target_endpoint: binding + 'targetEndpoint',
   env_job_name: form + 'job',
   job_runner_instance_id: form + 'runner',
-  job_runner_label: form + 'runner',
+  job_runner_asset_id: form + 'runner',
   produced_format: form + 'format',
   result_name: form + 'result',
   authentication_mode: binding + 'authMode',

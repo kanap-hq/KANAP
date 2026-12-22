@@ -9,7 +9,9 @@ export type UsageDeployment = DeploymentLabelPieces & { id: string; application_
 export type InstanceUsage = InterfaceBindingValues & {
   trigger_type?: string | null; integration_pattern?: string | null;
   effective_job_name?: string; data_format?: string; result_name?: string; produced_format?: string;
-  job_runner_instance_id?: string; job_runner_label?: string;
+  job_runner_instance_id?: string | null; job_runner_asset_id?: string | null;
+  /** The job runs on a server that the person may not read. */
+  job_runner_withheld?: boolean;
   id: string;
   interface_instance_id: string;
   interface_leg_id: string | null;
@@ -89,11 +91,15 @@ export type Origin = {
   id: string; interface_id: string; interface_reference: string; interface_name: string; environment: string;
   instance_name: string | null; interface_instance_id: string; status: string | null; leg_label: string | null;
 };
+export type Runner =
+  | { kind: 'deployment'; application_name: string; environment: string; name?: string | null }
+  | { kind: 'server'; name?: string; withheld?: boolean };
+/** Where a job runs, named: a deployment of an application, or a server. */
+export type Place = { kind: 'deployment' | 'server'; id: string; name: string };
 export type Treatment = InterfaceBindingValues & {
   shared_config_id: string | null; source_binding_id: string | null; leg_type: string;
   source_instance_id: string; target_instance_id: string; result_name?: string; produced_format?: string;
-  job_runner_instance_id?: string; job_runner_label?: string;
-  runner?: { application_name: string; environment: string; name?: string };
+  runner?: Runner | null;
   usages: Origin[]; connections: Array<{ connection_reference: string; name: string; notes?: string }> | null;
 };
 export type Delivery = import('../interface-flow/flow').Delivery & { historical?: boolean };

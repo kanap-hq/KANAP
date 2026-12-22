@@ -651,6 +651,13 @@ export default function InterfaceWorkspacePage() {
     navigate(`/it/interfaces/${workspaceRouteId}/${nextTab}${qs ? `?${qs}` : ''}`, { replace: isCreate });
   }, [isCreate, navigate, queryWithoutInstance, routeTab, workspaceRouteId]);
 
+  /** The mapping tab on one message; with a change still to save there, on the message it is about. */
+  const openMapping = (messageId: string) => {
+    const qs = new URLSearchParams(queryWithoutInstance());
+    if (!mappingDirty) qs.set('message', messageId);
+    navigate(`/it/interfaces/${workspaceRouteId}/data-mapping?${qs}`);
+  };
+
   const navigateToInterface = React.useCallback(async (targetId: string | null) => {
     if (!targetId || (mappingDirty && !(await canLeaveMapping()))) return;
     const qs = queryWithoutInstance();
@@ -926,11 +933,7 @@ export default function InterfaceWorkspacePage() {
         {routeTab === 'flow' && (
           <InterfaceFlowTab
             key={idParam}
-            onMapping={link => {
-              const qs = new URLSearchParams(queryWithoutInstance());
-              if (!mappingDirty) qs.set('message', link.messageId);
-              navigate(`/it/interfaces/${workspaceRouteId}/data-mapping?${qs}`);
-            }}
+            onMapping={link => openMapping(link.messageId)}
             canManage={canManage && !mappingDirty}
             data={current}
             onPatch={persistPatch}
@@ -944,11 +947,7 @@ export default function InterfaceWorkspacePage() {
         ) : routeMatchesLoadedInterface && interfaceApiId && (
           <InterfaceInstancesTab key={interfaceApiId} interfaceId={interfaceApiId} canManage={canManage && !mappingDirty}
             openInstanceId={searchParams.get('instance')}
-            onMapping={mappingDirty ? undefined : messageId => {
-              const qs = new URLSearchParams(queryWithoutInstance());
-              qs.set('message', messageId);
-              navigate(`/it/interfaces/${workspaceRouteId}/data-mapping?${qs}`);
-            }}
+            onMapping={openMapping}
             onReload={() => { void load(); }} />
         ))}
 

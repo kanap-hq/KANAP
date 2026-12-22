@@ -36,7 +36,7 @@ export const usageTransfer = (usage: InstanceUsage): Transfer => ({
   source: (!usage.shared_config_id && usage.source_deployment?.id) || usage.id,
   target: (!usage.shared_config_id && usage.target_deployment?.id) || usage.id,
   job: usage.effective_job_name?.trim() ?? '',
-  runner: usage.job_runner_instance_id || usage.job_runner_label?.trim() || '',
+  runner: usage.job_runner_instance_id || usage.job_runner_asset_id || (usage.job_runner_withheld ? 'withheld' : ''),
 });
 
 /** The labels of the transfers that share a card, when each has one: a single label would seem to speak for the others. */

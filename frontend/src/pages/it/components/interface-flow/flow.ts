@@ -61,9 +61,9 @@ export function messageSelection(catalog: Messages, outputId: string, instanceId
 }
 
 /** Several outputs share a box: one name stands for them only when they all carry that single message. */
-export function messageSummary(t: TFunction, catalog: Messages | undefined, outputs: string | string[], instance?: string) {
-  if (!catalog) return;
-  const sets = [outputs].flat().map(id => messageSelection(catalog, id, instance).selected);
-  const all = new Set(sets.flat());
-  return all.size > 1 || sets.some(s => s.length !== all.size) ? t(editor + 'messageCount', { count: all.size }) : sets[0]?.[0]?.name;
+/** The messages these outputs send, in the order of the catalog. */
+export function messagesOf(catalog: Messages | undefined, outputs: string[], instance?: string) {
+  if (!catalog) return [];
+  const sent = new Set(outputs.flatMap(id => messageSelection(catalog, id, instance).selected));
+  return catalog.items.filter(m => sent.has(m));
 }

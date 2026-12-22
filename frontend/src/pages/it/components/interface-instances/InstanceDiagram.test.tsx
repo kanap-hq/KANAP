@@ -292,12 +292,13 @@ describe('Instance diagram', () => {
     expect(await screen.findByRole('dialog', { name: /^Extract/ })).toBeInTheDocument();
     view.unmount();
     const both = await open({ ...data, instances: [path(onRelay, { job_runner_instance_id: relay.id })] }, true, false);
-    fireEvent.click(await button('Pull accounts · Runs on EAI Prod'));
+    fireEvent.click(await button('Pull accounts · Runs on EAI Prod, Unnamed job · Runs on EAI Prod'));
     expect(await screen.findByRole('dialog', { name: /EAI Prod/ })).toBeInTheDocument();
     both.unmount();
-    await open({ ...data, instances: [path({ job_runner_instance_id: source.id }, { job_runner_label: 'Batch host' })] }, true, false);
+    await open({ ...data, instances: [path({ job_runner_instance_id: source.id }, { job_runner_asset_id: id(500), effective_job_name: 'Push' })] }, true, false);
     expect(await button('Unnamed job · Runs on DPI Prod')).toBeVisible();
-    expect(await button(/^Via EAI · Prod · Batch host/)).toBeVisible();
+    // A job run on none of the cards is marked on the box.
+    expect(await button(/^Push · Runs on/)).toBeVisible();
   });
 
   it('adds a technical job before an output from its relay, once it has a trigger and a name', async () => {

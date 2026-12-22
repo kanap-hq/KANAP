@@ -12,16 +12,16 @@ import { useLiveSave, type Outcome } from '../interface-flow/useLiveSave';
 import TechnicalDetails from './TechnicalDetails';
 import BindingValuesFields from './BindingValuesFields';
 import ConfigurationChoice from './ConfigurationChoice';
-import { deploymentText, endsText, instanceLabel, stepLabel, usageText } from './labels';
-import { binding, candidates, elsewhere, ends, form, ownerOf, suggest } from './model';
+import { deploymentText, endsText, instanceLabel, placeOf, stepLabel, usageText } from './labels';
+import { binding, candidates, ends, form, ownerOf, suggest } from './model';
 import SharedConfigLinks, { BindingLinks } from './SharedConfigLinks';
 import { Choice, Deployment, JobFields, StatusField, TextValue } from './TreatmentFields';
-import type { Cell, DiagramData, Edit, InstanceUsage, SourceChoice, Submit } from './types';
+import type { Cell, DiagramData, Edit, InstanceUsage, Place, SourceChoice, Submit } from './types';
 
 type Patch = Record<string, string | null>;
 /** What the window shows for one transfer: what the server holds, under what the person changed since. */
-type Values = { source: string; target: string; status: string; patch: Patch; external: boolean; choices: Record<string, string> };
-const RUNNER = ['job_runner_instance_id', 'job_runner_label'] as const;
+type Values = { source: string; target: string; status: string; patch: Patch; choices: Record<string, string> };
+const RUNNER = ['job_runner_instance_id', 'job_runner_asset_id'] as const;
 
 /**
  * A binding, or the direct transfers of one job. The fields of an existing binding save themselves and
@@ -79,7 +79,6 @@ export default function TreatmentDialog({
     target: u?.target_deployment?.id ?? (transfers ? '' : suggest(options('target'), instance.environment)),
     status: u ? (u.status ?? '') : 'active',
     patch: {},
-    external: !!u?.job_runner_label,
     choices: {},
   });
   const [drafts, setDrafts] = React.useState<ReadonlyMap<string | undefined, Partial<Values>>>(new Map());
@@ -104,7 +103,6 @@ export default function TreatmentDialog({
   const alone = !!usage && apart.has(usage.id);
   const team = transfers?.filter((u) => !apart.has(u.id)) ?? [];
   const job = transfers && !alone ? team : [usage];
-  const external = job.some((u) => valuesOf(u).external);
   const common = (rows: Array<InstanceUsage | null>, key: string) => rows.map((u) => read(u, key)).find(Boolean) ?? '';
   const jobValue = (key: string) => common(job, key);
   const nameOf = (u: InstanceUsage) =>
@@ -130,19 +128,18 @@ export default function TreatmentDialog({
     if (!yes && others.length)
       edit([usage], (v) => ({
         patch: { ...v.patch, env_job_name: others.map(nameOf).find(Boolean) ?? null, ...runnerOf(others) },
-        external: others.some((u) => valuesOf(u).external),
       }));
   };
 
   // Sources first, as they are drawn.
-  const deployments = [...new Set([
-    ...job.map((u) => valuesOf(u).source), ...job.map((u) => valuesOf(u).target), jobValue('job_runner_instance_id'),
-  ])];
-  const runnerOptions = deployments.flatMap((d) => data.deployments.find((row) => row.id === d) ?? [])
-    .map((d) => ({ id: d.id, name: deploymentText(t, d.application_name, d) }));
-  if (held?.runner && held.job_runner_instance_id && !runnerOptions.some((d) => d.id === held.job_runner_instance_id)) {
-    runnerOptions.push({ id: held.job_runner_instance_id, name: held.runner.application_name });
-  }
+  const own = [...new Set([...job.map((u) => valuesOf(u).source), ...job.map((u) => valuesOf(u).target)])]
+    .flatMap((id) => data.deployments.find((d) => d.id === id) ?? [])
+    .map((d): Place => ({ kind: 'deployment', id: d.id, name: deploymentText(t, d.application_name, d) }));
+  // The place just chosen is named here until the next read names it.
+  const [place, setPlace] = React.useState<Place>();
+  const runnerId = RUNNER.map(jobValue).find(Boolean);
+  const runner = !runnerId ? null
+    : [place, ...own, ...job.map((u) => u && placeOf(t, data, u))].find((p) => p?.id === runnerId) ?? null;
   const sources: SourceChoice[] = Object.values(choices)
     .filter(Boolean)
     .map((upstream_binding_id) => ({
@@ -157,10 +154,8 @@ export default function TreatmentDialog({
     const v = valuesOf(u);
     const patch = regrouped ? v.patch : written(u);
     const differs = (key: string) => key in patch && (patch[key] || null) !== ((u?.[key as keyof InstanceUsage] as string | null | undefined) || null);
-    // The two forms of the place exclude each other: the server wants both as soon as one changes.
-    // A place to type counts once typed.
-    const unnamed = v.external && !read(u, 'job_runner_label').trim();
-    const runner = !unnamed && RUNNER.some(differs) ? Object.fromEntries(RUNNER.map((key) => [key, (key in patch ? patch[key] : u?.[key]) || null])) : {};
+    // The two kinds of place exclude each other: the server wants both as soon as one changes.
+    const runner = RUNNER.some(differs) ? Object.fromEntries(RUNNER.map((key) => [key, (key in patch ? patch[key] : u?.[key]) || null])) : {};
     // These two choices stay local even when the job has been explicitly shared.
     const { trigger_type, integration_pattern, ...rest } =
       Object.fromEntries(Object.entries(patch).filter(([key]) => !(RUNNER as readonly string[]).includes(key) && differs(key)));
@@ -182,7 +177,7 @@ export default function TreatmentDialog({
     return Object.keys(fields).length ? [{ interface_binding_id: u.id, ...fields }] : [];
   });
   const dirty = changed || localChange || bindings.length > 0;
-  const incomplete = !source || !target || (external && !jobValue('job_runner_label').trim());
+  const incomplete = !source || !target;
   const offers = candidates(data, leg, source, target, instance.id);
   // What a shared configuration shares goes first, then what stays local to this use.
   const change: Edit | null = !usage || !dirty || readOnly ? null
@@ -345,20 +340,24 @@ export default function TreatmentDialog({
             label={job.length > 1 ? t(form + 'jobShared', { count: job.length }) : undefined}
             name={jobValue('env_job_name')}
             placeholder={job.map((u) => u?.effective_job_name).find(Boolean) || leg.job_name || ''}
-            runner={external ? elsewhere : jobValue('job_runner_instance_id')}
-            runners={runnerOptions}
-            place={jobValue('job_runner_label')}
+            value={runner}
+            own={own}
+            environment={instance.environment}
+            withheld={!runner && job.some((u) => u?.job_runner_withheld)}
             disabled={disable}
-            onChange={({ name, runner, place }) => edit(job, (was) => ({
-              ...(runner !== undefined && { external: runner === elsewhere }),
-              patch: {
-                ...was.patch,
-                ...(name !== undefined && { env_job_name: name || null }),
-                ...(runner !== undefined && {
-                  job_runner_instance_id: runner && runner !== elsewhere ? runner : null, job_runner_label: place || null,
-                }),
-              },
-            }))}
+            onChange={({ name, runner: next }) => {
+              if (next) setPlace(next);
+              edit(job, (was) => ({
+                patch: {
+                  ...was.patch,
+                  ...(name !== undefined && { env_job_name: name || null }),
+                  ...(next !== undefined && {
+                    job_runner_instance_id: next?.kind === 'deployment' ? next.id : null,
+                    job_runner_asset_id: next?.kind === 'server' ? next.id : null,
+                  }),
+                },
+              }));
+            }}
           />
           {/* Without a common name yet, the name typed goes to all. */}
           {transfers && !readOnly && (alone || job.length > 1) && transfers.some((u) => u.effective_job_name?.trim()) && (

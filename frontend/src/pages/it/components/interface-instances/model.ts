@@ -1,5 +1,5 @@
 import { APPLICATION_ENVIRONMENTS } from '../../../../utils/applicationEnvironments';
-import type { BindingEnd, DiagramData, InstanceUsage, InterfaceInstanceRow, Stage, Treatment } from './types';
+import type { BindingEnd, DiagramData, InstanceUsage, InterfaceInstanceRow, Place, Stage, Treatment } from './types';
 
 export const ui = 'it:workspace.interface.instances.';
 export const form = ui + 'editor.';
@@ -54,12 +54,8 @@ export function instanceEnvironments(data: DiagramData) {
 }
 
 export const outside = 'out-of-scope';
-/** The choice of a place that is no deployment of the interface: its name is typed. */
-export const elsewhere = 'other';
 /** `twin`: a direct transfer deployed once more, on a destination card of its own. */
-export type Draft = { excluded?: boolean; twin?: number; leg: Stage; source: string; target: string; job: string; key: number;
-  /** Where its job runs: a deployment, or a place outside them typed by name. */
-  runner: string; place: string };
+export type Draft = { excluded?: boolean; twin?: number; leg: Stage; source: string; target: string; job: string; key: number; runner: Place | null };
 /** Along the way of the data, whatever the order the legs were added in. */
 const along = ['direct', 'extract', 'transform', 'load'];
 export function initialDraft(data: DiagramData, environment: string, companies: string[]): Draft[] {
@@ -76,8 +72,7 @@ export function initialDraft(data: DiagramData, environment: string, companies: 
       leg,
       key,
       job: '',
-      runner: '',
-      place: '',
+      runner: null,
       source: suggest(ends(data, leg, 'source', environment, companies), environment),
       target: suggest(ends(data, leg, 'target', environment, companies), environment),
     }));

@@ -3,7 +3,8 @@ import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { deploymentLabelFull } from '../../../../utils/deploymentLabel';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import type { InterfacePathStop } from '../../../../components/interface-changes/InterfacePath';
-import type { BindingEnd, BindingEnds, InstanceUsage, InterfaceInstanceRow, UsageDeployment } from './types';
+import { form, ownerOf } from './model';
+import type { BindingEnd, BindingEnds, DiagramData, InstanceUsage, InterfaceInstanceRow, Place, Runner, UsageDeployment } from './types';
 
 const base = 'it:workspace.interface.instances';
 export function stepLabel(leg: { leg_type: string; flow_label?: string | null; job_name: string | null }) {
@@ -61,6 +62,21 @@ export function restrictionText(t: TFunction, instance: InterfaceInstanceRow, co
 export function deploymentText(t: TFunction, application: string | null, deployment: UsageDeployment | null): string {
   if (!deployment) return t('it:components.interfacePath.missingLink');
   return [application, deploymentLabelFull(t, deployment)].filter(Boolean).join(' ');
+}
+
+/** The place that runs a job, as the server names it. */
+export const runnerText = (t: TFunction, runner: Runner) => runner.kind === 'server'
+  ? runner.name ?? t(form + 'runnerHidden')
+  : [runner.application_name, environmentLabel(t, runner.environment), runner.name].filter(Boolean).join(' · ');
+
+/** Where the job of a usage runs. Null when it is not said, or on a server the person may not read. */
+export function placeOf(t: TFunction, data: DiagramData, usage: InstanceUsage): Place | null {
+  const id = usage.job_runner_instance_id || usage.job_runner_asset_id;
+  if (!id) return null;
+  const own = data.deployments.find((d) => d.id === id);
+  const runner = ownerOf(data, usage)?.runner;
+  return { id, kind: usage.job_runner_instance_id ? 'deployment' : 'server',
+    name: own ? deploymentText(t, own.application_name, own) : runner ? runnerText(t, runner) : '' };
 }
 
 /** The two deployments of a usage. */

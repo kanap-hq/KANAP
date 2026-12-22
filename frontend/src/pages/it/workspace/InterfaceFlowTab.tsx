@@ -14,7 +14,8 @@ import InterfaceDiagram, { type DiagramNode, type DiagramOutput } from '../compo
 import FlowDialog from '../components/interface-flow/FlowDialog';
 import TextTooltip from '../../../components/workspace/TextTooltip';
 import { cardLabels, directJobs, legTransfer } from '../components/interface-flow/directGroups';
-import { getFlow, editor, relayName, messageSummary, type MappingLink, type FlowLeg } from '../components/interface-flow/flow';
+import MessageMark from '../components/interface-flow/MessageMark';
+import { getFlow, editor, relayName, messagesOf, type MappingLink, type FlowLeg } from '../components/interface-flow/flow';
 
 type Props = {
   canManage: boolean;
@@ -61,10 +62,14 @@ export default function InterfaceFlowTab(props: Props) {
       onOpen: () => open({ type: leg.leg_type, id: leg.id }),
     };
   };
+  const marks = (ids: string[]) => {
+    const messages = messagesOf(graph.messages, ids);
+    return messages.length > 0 && <MessageMark messages={messages} onOpen={messageId => props.onMapping?.({ messageId })} />;
+  };
   const inputs = legs.filter(l => l.leg_type === 'extract').map(l => node([l], true));
   const outputs: DiagramOutput[] = legs.filter(l => l.leg_type === 'load').map(l => ({
     ...node([l], false), inputs: graph.deliveries.find(item => item.output_leg_id === l.id)!.input_leg_ids,
-    route: relayName(t, graph, l), steps: messageSummary(t, graph.messages, l.id),
+    route: relayName(t, graph, l), boxActions: marks([l.id]),
     onRoute: () => open({ type: 'load', id: l.id, relayBlock: true }),
   }));
   const jobs = directJobs(legs.filter(l => l.leg_type === 'direct').map(legTransfer));
@@ -72,7 +77,7 @@ export default function InterfaceFlowTab(props: Props) {
     inputs.push(...job.inputs.map(card => ({ ...node(legsOf(card.ids), true), id: card.key })));
     outputs.push(...job.boxes.flatMap(box => box.outputs.map(card => ({
       ...node(legsOf(card.ids), false), id: card.key, box: box.key, inputs: box.inputs,
-      route: t('it:enums.routeType.direct'), steps: messageSummary(t, graph.messages, box.ids),
+      route: t('it:enums.routeType.direct'), boxActions: marks(box.ids),
       onRoute: () => open({ type: 'direct', id: box.ids[0] }),
     }))));
   }

@@ -4,10 +4,10 @@ import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../../config/ThemeContext';
 import { KanapDialogProvider } from '../../../../components/design';
-import { messageSelection, messageSummary, type Messages } from './flow';
+import { messageSelection, messagesOf, type Messages } from './flow';
 import MessagePanel, { MessageDialog } from './MessagePanel';
 import api from '../../../../api';
-import i18n from '../../../../i18n';
+import '../../../../i18n';
 
 vi.mock('../../../../api', () => ({ default: { post: vi.fn() } }));
 
@@ -39,16 +39,13 @@ describe('Delivery messages', () => {
   it('distinguishes a local empty list, inheritance and another destination', () => {
     expect(messageSelection(catalog, output, 'qa')).toEqual({ selected: [], inherited: false, available: items });
     expect(messageSelection(catalog, output, 'prod')).toEqual({ selected: [items[0]], inherited: true, available: [items[1]] });
-    expect(messageSummary(i18n.t.bind(i18n), catalog, output, 'qa')).toBeUndefined();
-    expect(messageSummary(i18n.t.bind(i18n), catalog, 'other', 'qa')).toBe('Cancellation');
   });
 
-  it('names the message of a box only when all its transfers carry it, and counts them otherwise', () => {
-    const summary = (...outputs: string[]) => messageSummary(i18n.t.bind(i18n), catalog, outputs);
-    expect(summary('other', 'other')).toBe('Cancellation');
-    expect(summary('other', output)).toBe('2 messages');
-    expect(summary('other', 'none')).toBe('1 message');
-    expect(summary('none')).toBeUndefined();
+  it('lists the messages of a box once each, as its instance sends them', () => {
+    const names = (outputs: string[], instance?: string) => messagesOf(catalog, outputs, instance).map(m => m.name);
+    expect(names(['other', output])).toEqual(['Order', 'Cancellation']);
+    expect(names(['other', output], 'qa')).toEqual(['Cancellation']);
+    expect(names(['none'])).toEqual([]);
   });
 
   it('lets a reader open a message without rules and never edits the local list', () => {

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -33,18 +33,20 @@ const usage = (n: number, source: number, target: number, extra: object = {}) =>
   shared_config_id: null, shared_leg_name: null, leg_type: 'direct', source_application_name: APPS[source], target_application_name: APPS[target],
   source_environment: 'prod', target_environment: 'prod', source_deployment: deployment(source), target_deployment: deployment(target),
   cross_environment: false, outside_interface_instance_environment: false, env_job_name: null, effective_job_name: null,
-  job_runner_instance_id: null, job_runner_label: null, ...extra,
+  job_runner_instance_id: null, job_runner_asset_id: null, ...extra,
 });
+const server = (n: number, name: string) => ({ job_runner_asset_id: id(500 + n), runner: { kind: 'server', name } });
 const named = (job: string, extra: object = {}) => ({ env_job_name: job, effective_job_name: job, ...extra });
 const link = (name: string) => ({ connection_reference: 'CON-1', name });
-function reading(usages: ReturnType<typeof usage>[], legs = [leg(1, 0, 1), leg(2, 0, 2), leg(3, 0, 3)], networks: Record<string, object[]> = {}) {
+function reading(usages: ReturnType<typeof usage>[], legs = [leg(1, 0, 1), leg(2, 0, 2), leg(3, 0, 3)], networks: Record<string, object[]> = {},
+  messages: object = { items: [], links: [] }) {
   return {
     id: id(99), legs, middleware: [], effective_companies: [], deployments: APPS.map((_, n) => deployment(n)),
     deliveries: legs.map((l) => ({ route: 'direct', output_leg_id: l.id, input_leg_ids: [l.id], step_leg_ids: [] })),
     treatments: usages.map((u) => ({ leg_type: 'direct', shared_config_id: null, source_binding_id: u.id,
       source_instance_id: u.source_deployment.id, target_instance_id: u.target_deployment.id,
-      connections: networks[u.id] ?? [], usages: [{ id: u.id, interface_instance_id: id(1), environment: 'prod', status: u.status }] })),
-    messages: { items: [], links: [] },
+      runner: (u as { runner?: object }).runner, connections: networks[u.id] ?? [], usages: [{ id: u.id, interface_instance_id: id(1), environment: 'prod', status: u.status }] })),
+    messages,
     instances: usages.length ? [instance(1, null, 'prod', usages as never)] : [],
   };
 }
@@ -56,10 +58,16 @@ const wrap = (node: React.ReactNode) => render(
     <ThemeProvider theme={createAppTheme('light')}>{node}</ThemeProvider>
   </QueryClientProvider>,
 );
-async function open(data: object, canManage = true) {
-  get.mockImplementation((url: string) => Promise.resolve({ data: url.endsWith('/instance-editor') ? data : { items: [] } }));
+const runners = (q = '') => ({
+  deployments: [{ ...deployment(3), id: id(390), application_name: 'Scheduler' }].filter((d) => d.application_name.includes(q)),
+  servers: [{ id: id(501), name: 'BATCH-01' }, { id: id(502), name: 'BATCH-02' }].filter((s) => s.name.includes(q)),
+});
+const served = (data: object) => (url: string, config?: { params?: { q?: string } }) =>
+  Promise.resolve({ data: url.endsWith('/instance-editor') ? data : url.endsWith('/job-runners') ? runners(config?.params?.q) : { items: [] } });
+async function open(data: object, canManage = true, onMapping = vi.fn()) {
+  get.mockImplementation(served(data));
   post.mockResolvedValue({ data: effect });
-  wrap(<InterfaceInstancesTab interfaceId={id(99)} canManage={canManage} />);
+  wrap(<InterfaceInstancesTab interfaceId={id(99)} canManage={canManage} onMapping={onMapping} />);
   await screen.findByRole('button', { name: canManage ? 'Add an instance' : 'Prod' });
 }
 const card = (name: string) => screen.getByRole('button', { name: new RegExp('^' + name) });
@@ -94,7 +102,8 @@ describe('Direct transfers in the instances', () => {
     await open(reading(three(named('Night', { job_runner_instance_id: id(300) }), {}, { status: 'proposed' }), undefined,
       { [id(21)]: [link('Fibre West')], [id(22)]: [link('Fibre East')] }));
     expect(screen.getAllByText('SAP')).toHaveLength(1);
-    expect(card('Night · Salesforce, Entra, Planon')).toBeVisible();
+    // The box keeps its word: a name there would read as a middleware.
+    expect(card('Direct · Salesforce, Entra, Planon$')).toBeVisible();
     // The job runs on the source: its mark is there, and opens its window.
     fireEvent.click(screen.getByRole('button', { name: 'Night · Runs on SAP Prod' }));
     fireEvent.click((await dialog()).getByRole('button', { name: 'Close' }));
@@ -104,14 +113,39 @@ describe('Direct transfers in the instances', () => {
     expect(screen.getByRole('button', { name: 'Missing connection, CON-1 · Fibre West, CON-1 · Fibre East · SAP' })).toBeVisible();
   });
 
-  it('names in the box a place that no card shows, and marks the destination that runs its job', async () => {
-    await open(reading([usage(1, 0, 1, named('Night', { job_runner_label: 'Batch host' }))], [leg(1, 0, 1)]));
-    expect(card('Night · Batch host · Salesforce')).toBeVisible();
-    expect(screen.queryByRole('button', { name: /Runs on/ })).toBeNull();
-    cleanup();
+  it('marks a job on the card that runs it, else on the box, with its place when it is known and readable', async () => {
+    for (const [extra, mark] of [
+      [server(1, 'BATCH-01'), 'Night · Runs on BATCH-01'],
+      [{}, 'Night'],
+      [{ job_runner_asset_id: undefined, job_runner_withheld: true }, 'Night · Server hidden without access to Infrastructure'],
+    ] as const) {
+      await open(reading([usage(1, 0, 1, named('Night', extra))], [leg(1, 0, 1)]));
+      expect(card('Direct · Salesforce$')).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: mark }));
+      const form = await dialog();
+      expect(field(form, 'Runs on')).toHaveValue(mark.endsWith('BATCH-01') ? 'BATCH-01' : '');
+      if (mark.includes('hidden')) expect(field(form, 'Runs on')).toBeDisabled();
+      cleanup();
+    }
     await open(reading([usage(1, 0, 1, { job_runner_instance_id: id(301) })], [leg(1, 0, 1)]));
     expect(screen.getByRole('button', { name: 'Unnamed job · Runs on Salesforce Prod' })).toBeVisible();
     expect(card('Direct · Salesforce$')).toBeVisible();
+  });
+
+  it('marks the messages of a box, names them on hover and opens their mapping', async () => {
+    const messages = { items: [{ id: 'orders', name: 'Orders', rule_count: 1 }, { id: 'rooms', name: 'Rooms', rule_count: 0 }],
+      links: [[id(11), 'rooms'], [id(12), 'orders']].map(([output_leg_id, mapping_set_id]) =>
+        ({ output_leg_id, mapping_set_id, interface_instance_id: null })) };
+    const onMapping = vi.fn();
+    await open(reading(three(), undefined, undefined, messages), false, onMapping);
+    const mark = screen.getByRole('button', { name: 'Messages sent · Orders, Rooms' });
+    fireEvent.mouseOver(mark);
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Orders\nRooms');
+    fireEvent.click(mark);
+    expect(onMapping).toHaveBeenCalledWith('orders');
+    cleanup();
+    await open(reading(three()));
+    expect(screen.queryByRole('button', { name: /Messages/ })).toBeNull();
   });
 
   it('offers the connections of the servers of both deployments, then every one on request', async () => {
@@ -147,8 +181,11 @@ describe('Direct transfers in the instances', () => {
   it('draws two job names as two rows, and a pair that does not exist as two boxes', async () => {
     await open(reading(three(named('Night'), named('Day'), named('Day'))));
     expect(screen.getAllByText('SAP')).toHaveLength(2);
-    expect(card('Night · Salesforce$')).toBeVisible();
-    expect(card('Day · Entra, Planon$')).toBeVisible();
+    expect(card('Direct · Salesforce$')).toBeVisible();
+    expect(card('Direct · Entra, Planon$')).toBeVisible();
+    // Nobody said where they run: their marks name them on the boxes.
+    expect(card('Night$')).toBeVisible();
+    expect(card('Day$')).toBeVisible();
     cleanup();
     await open(reading([usage(1, 0, 1), usage(2, 0, 2), usage(3, 4, 2)], [leg(1, 0, 1), leg(2, 0, 2), leg(3, 4, 2)]));
     expect(card('Direct · Salesforce$')).toBeVisible();
@@ -245,27 +282,27 @@ describe('Direct transfers in the instances', () => {
     expect(await written(2)).toEqual({ operation: 'update_binding', interface_binding_id: id(23), target_endpoint: '/rooms' });
     await form.findByText('Saved');
     await pick(form, 'Runs on', 'SAP Prod');
-    const runner = { job_runner_instance_id: id(300), job_runner_label: null };
+    const runner = { job_runner_instance_id: id(300), job_runner_asset_id: null };
     expect(await written(3)).toEqual({ operation: 'update_bindings', interface_instance_id: id(1),
       bindings: [21, 22, 23].map((n) => ({ interface_binding_id: id(n), ...runner })) });
   });
 
   it.each([
-    ['a deployment', 'SAP Prod', { job_runner_instance_id: id(300), job_runner_label: null }, [21, 22]],
-    ['a free label', 'Other…', { job_runner_instance_id: null, job_runner_label: 'Host 2' }, [21, 22]],
-  ])('sends both forms of the place for every binding when the job moves to %s', async (_, option, runner, moved) => {
-    // One held a free label, the other a deployment: each refuses the other form unless its own is emptied.
-    const usages = [usage(1, 0, 1, { job_runner_label: 'Host 1' }), usage(2, 0, 2, { job_runner_instance_id: id(302) })];
+    ['a deployment of the interface', 'SAP Prod', { job_runner_instance_id: id(300), job_runner_asset_id: null }],
+    ['a scheduler', 'Scheduler Prod', { job_runner_instance_id: id(390), job_runner_asset_id: null }],
+    ['a server', 'BATCH-02', { job_runner_instance_id: null, job_runner_asset_id: id(502) }],
+  ])('sends both kinds of place for every binding when the job moves to %s', async (_, option, runner) => {
+    // One held a server, the other a deployment: each refuses the other kind unless its own is emptied.
+    const usages = [usage(1, 0, 1, server(1, 'BATCH-01')), usage(2, 0, 2, { job_runner_instance_id: id(302) })];
     const data = reading(usages, [leg(1, 0, 1), leg(2, 0, 2)]);
     const onWrite = vi.fn(async () => 'saved' as const);
-    get.mockResolvedValue({ data: { items: [] } });
+    get.mockImplementation(served({}));
     wrap(<TreatmentDialog data={data as never} cell={{ instance: data.instances[0], leg: data.legs[0], usage: usages[0], job: usages } as never}
       onSave={vi.fn()} onWrite={onWrite} onClose={vi.fn()} saving={false} readOnly={false} network={false} refresh={vi.fn()} />);
     const form = await dialog();
-    if (option === 'SAP Prod') await pick(form, 'Runs on', option);
-    else type(form, 'Execution host', 'Host 2');
+    await pick(form, 'Runs on', option);
     await waitFor(() => expect(onWrite).toHaveBeenCalledWith({ operation: 'update_bindings', interface_instance_id: id(1),
-      bindings: moved.map((n) => ({ interface_binding_id: id(n), ...runner })) }, []));
+      bindings: [21, 22].map((n) => ({ interface_binding_id: id(n), ...runner })) }, []));
   });
 
   it('removes the selected transfer only, named in the confirmation', async () => {
@@ -336,13 +373,19 @@ describe('Direct transfers of a new instance', () => {
     expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual(['Prod', 'QA']);
   });
 
-  it('writes a place typed by name, and asks for it before adding', async () => {
+  it('offers the deployments of the interface, then the other applications and the servers, and searches them', async () => {
     const form = await add([leg(1, 0, 1)]);
-    await pick(form, 'Runs on', 'Other…');
-    expect(form.getByRole('button', { name: 'Add', hidden: true })).toBeDisabled();
-    type(form, 'Execution host', 'Batch host');
+    act(() => field(form, 'Runs on').focus());
+    fireEvent.mouseDown(field(form, 'Runs on'));
+    await screen.findByRole('option', { name: 'BATCH-01' });
+    expect(screen.getByRole('listbox')).toHaveTextContent('This interfaceSAP ProdSalesforce ProdApplicationsScheduler ProdServersBATCH-01BATCH-02');
+    fireEvent.change(field(form, 'Runs on'), { target: { value: 'BATCH-02' } });
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/interfaces/job-runners', expect.objectContaining({ params: { environment: 'prod', q: 'BATCH-02' } })));
+    await waitFor(() => expect(screen.getByRole('listbox')).toHaveTextContent(/^ServersBATCH-02$/));
+    fireEvent.click(await screen.findByRole('option', { name: 'BATCH-02' }));
+    await waitFor(() => expect(field(form, 'Runs on')).toHaveValue('BATCH-02'));
     const { change } = await created(form);
-    expect(change.bindings).toEqual([expect.objectContaining({ job_runner_label: 'Batch host' })]);
+    expect(change.bindings).toEqual([expect.objectContaining({ job_runner_asset_id: id(502) })]);
     expect(change.bindings[0]).not.toHaveProperty('job_runner_instance_id');
   });
 

@@ -11,9 +11,9 @@ import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import { directJobs, legCards } from '../interface-flow/directGroups';
 import ConfigurationChoice, { type Suggestion } from './ConfigurationChoice';
 import { CompanyScope } from './InstanceEditDialog';
-import { binding, candidates, elsewhere, ends, form, initialDraft, instanceEnvironments, outside, suggest, ui, type Draft } from './model';
+import { binding, candidates, ends, form, initialDraft, instanceEnvironments, outside, suggest, ui, type Draft } from './model';
 import { Choice, Deployment, JobFields, StatusField, TextValue } from './TreatmentFields';
-import type { DiagramData, Submit, Treatment } from './types';
+import type { DiagramData, Place, Submit, Treatment } from './types';
 import { deploymentText, legText, stepLabel } from './labels';
 
 export default function AddInstanceDialog({
@@ -78,14 +78,13 @@ export default function AddInstanceDialog({
     ...available.filter((r) => r.leg.leg_type !== 'direct').map((r) => [r]),
   ].map((rows) => {
     const ends = [...new Set(rows.flatMap((r) => [r.source, r.target]))].filter(Boolean);
-    const held = rows.map((r) => r.runner).find(Boolean) ?? '';
+    const held = rows.map((r) => r.runner).find(Boolean) ?? null;
     return {
       rows,
       name: rows.map((r) => r.job).find(Boolean) ?? '',
-      runners: ends.map((id) => ({ id, name: nameOf(id) })),
-      // A deployment the job no longer reads nor feeds cannot run it any more.
-      runner: held === elsewhere || ends.includes(held) ? held : '',
-      place: rows.map((r) => r.place).find(Boolean) ?? '',
+      own: ends.map((id): Place => ({ kind: 'deployment', id, name: nameOf(id) })),
+      // A deployment of the interface that the job no longer reads nor feeds does not run it any more.
+      runner: held && data.deployments.some((d) => d.id === held.id) && !ends.includes(held.id) ? null : held,
     };
   });
   const change = (r: Draft, side: 'source' | 'target', v: string) => {
@@ -129,7 +128,7 @@ export default function AddInstanceDialog({
         bindings: applied.map((r) => {
           const owner = picked.get(r.key);
           const initial = { interface_leg_id: r.leg.id, status };
-          const { name, runner, place } = jobs.find(({ rows }) => rows.includes(r))!;
+          const { name, runner } = jobs.find(({ rows }) => rows.includes(r))!;
           if (owner)
             return {
               ...initial,
@@ -142,7 +141,7 @@ export default function AddInstanceDialog({
             source_instance_id: r.source,
             target_instance_id: r.target,
             ...(name.trim() && { env_job_name: name.trim() }),
-            ...(runner === elsewhere ? { job_runner_label: place.trim() } : runner && { job_runner_instance_id: runner }),
+            ...(runner && { [runner.kind === 'server' ? 'job_runner_asset_id' : 'job_runner_instance_id']: runner.id }),
           };
         }),
       },
@@ -207,7 +206,7 @@ export default function AddInstanceDialog({
                   const at = draft.indexOf(rows[rows.length - 1]) + 1;
                   const key = Math.max(...draft.map((d) => d.key)) + 1;
                   const twins = rows.filter((d) => !d.excluded)
-                    .map((d, i) => ({ ...d, key: key + i, twin: key, [side]: '', job: '', runner: '', place: '' }));
+                    .map((d, i) => ({ ...d, key: key + i, twin: key, [side]: '', job: '', runner: null }));
                   setDraft([...draft.slice(0, at), ...twins, ...draft.slice(at)]);
                 }}
               >
@@ -234,13 +233,13 @@ export default function AddInstanceDialog({
       </Stack>
     );
   };
-  const unnamedPlace = jobs.some((job) => job.runner === elsewhere && !job.place.trim());
-  const jobFields = ({ rows, name, runner, runners, place }: (typeof jobs)[number]) => (
+  const jobFields = ({ rows, name, runner, own }: (typeof jobs)[number]) => (
     <JobFields
-      {...{ name, runner, runners, place }}
+      {...{ name, own, environment }}
+      value={runner}
       placeholder={rows.every((r) => r.leg.job_name === rows[0].leg.job_name) ? rows[0].leg.job_name ?? '' : ''}
       onChange={(next) => setDraft(draft.map((r) => (rows.includes(r)
-        ? { ...r, job: next.name ?? name, runner: next.runner ?? runner, place: next.place ?? place } : r)))}
+        ? { ...r, job: next.name ?? name, runner: next.runner === undefined ? runner : next.runner } : r)))}
     />
   );
   // A deployment chosen must serve a complete transfer; the other transfers of its card may wait.
@@ -255,7 +254,7 @@ export default function AddInstanceDialog({
         onSave={proceed}
         saveLabel={t(relays.size ? 'common:buttons.continue' : 'common:buttons.add')}
         saveLoading={saving}
-        saveDisabled={!applied.length || !status || incompleteDirect || unnamedPlace}
+        saveDisabled={!applied.length || !status || incompleteDirect}
       >
         <Stack spacing={1.5}>
           <Stack direction="row" spacing={1.5} sx={{ '& > *': { flex: 1, minWidth: 0 } }}>

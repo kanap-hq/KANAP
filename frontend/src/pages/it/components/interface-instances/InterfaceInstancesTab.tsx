@@ -16,11 +16,12 @@ import { deploymentLabelFull } from '../../../../utils/deploymentLabel';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import InterfaceDiagram, { type DiagramNode, type DiagramOutput } from '../interface-flow/InterfaceDiagram';
-import { messageSummary } from '../interface-flow/flow';
+import MessageMark from '../interface-flow/MessageMark';
+import { messagesOf } from '../interface-flow/flow';
 import { cardLabels, directJobs, usageTransfer } from '../interface-flow/directGroups';
 import RelayDialog from './RelayDialog';
 import { StatusText } from './InstanceSummary';
-import { deploymentText, instanceLabel, instanceTitle, legText, restrictionText, usageText } from './labels';
+import { deploymentText, instanceLabel, instanceTitle, placeOf, legText, restrictionText, usageText } from './labels';
 import { binding, diagramGroups, form, ownerOf, ui } from './model';
 import { useInstanceGestures } from './useInstanceGestures';
 import type { DiagramData, InstanceUsage, InterfaceInstanceRow } from './types';
@@ -84,24 +85,28 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
   };
   const unknown = t('workspace.interface.exchange.unknown');
   const status = (code: string | null) => (code ? <StatusText code={code} /> : <span>{unknown}</span>);
-  const jobOf = (usages: InstanceUsage[]) => usages.map((u) => u.effective_job_name?.trim()).find(Boolean);
-  /** Marks the place where a job runs: its name on hover, its window on click. */
-  const runs = (usages: InstanceUsage[], place: string, onClick: () => void) => {
-    const job = jobOf(usages) ?? t(form + 'jobUnnamed');
+  const named = (u: InstanceUsage) => !!u.effective_job_name?.trim();
+  /** Where a job runs: on this deployment, on none of the cards, or not said yet. */
+  const runner = (usages: InstanceUsage[]) => usages.find((u) => u.job_runner_instance_id || u.job_runner_asset_id || u.job_runner_withheld);
+  /** Marks the place where jobs run: their names on hover, with the place unless the mark is on its card (`here`); their window on click. */
+  const runs = (jobs: InstanceUsage[][], here: string | undefined, onClick: () => void) => {
+    const lines = (whole: boolean) => [...new Set(jobs.map((usages) => {
+      const u = runner(usages);
+      const place = u?.job_runner_withheld ? t(form + 'runnerHidden')
+        : u && (whole || u.job_runner_instance_id !== here) && `${t(form + 'runner')} ${placeOf(t, data, u)?.name}`;
+      return [usages.find(named)?.effective_job_name?.trim() ?? t(form + 'jobUnnamed'), place].filter(Boolean).join(' · ');
+    }))];
     return (
-      <TextTooltip asChild title={job}>
-        <IconButton size="small" aria-label={[job, t(form + 'runner') + ' ' + place].join(' · ')} onClick={onClick}>
+      <TextTooltip asChild title={lines(false).join('\n')}>
+        <IconButton size="small" aria-label={lines(true).join(', ')} onClick={onClick}>
           <Terminal sx={{ fontSize: 16 }} />
         </IconButton>
       </TextTooltip>
     );
   };
-  const runner = (usages: InstanceUsage[]) => usages.find((u) => u.job_runner_instance_id || u.job_runner_label);
-  /** The place of a job in words, for one that runs on no card of the drawing. */
-  const placeText = (u: InstanceUsage | undefined) => {
-    const place = data.deployments.find((d) => d.id === u?.job_runner_instance_id);
-    return place ? deploymentText(t, place.application_name, place)
-      : u?.job_runner_label || (u && ownerOf(data, u)?.runner?.application_name) || undefined;
+  const onCards = (usages: InstanceUsage[], rows: InstanceUsage[]) => {
+    const place = runner(usages)?.job_runner_instance_id;
+    return !!place && rows.some((u) => [u.source_deployment?.id, u.target_deployment?.id].includes(place));
   };
   const node = (id: string, group: InstanceUsage[], side: 'source' | 'target', job?: InstanceUsage[]): DiagramNode => {
     const u = group[0];
@@ -153,7 +158,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
       ),
       action: (
         <Stack direction="row">
-          {here && runs(job ?? group, deploymentText(t, name, dep), () => open(group, false, job))}
+          {here && runs([job ?? group], dep.id, () => open(group, false, job))}
           <TextTooltip asChild title={caption}>
             <IconButton size="small" aria-label={caption + ' · ' + name} onClick={() => open(group, true, job)}>
               {linked ? (
@@ -167,21 +172,25 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
       ),
     };
   };
+  /** The foot of a middle box: the jobs no card shows, then the messages sent. */
+  const marks = (jobs: React.ReactNode, usages: InstanceUsage[], instanceId: string) => {
+    const messages = messagesOf(data.messages, usages.map((u) => u.interface_leg_id ?? ''), instanceId);
+    return (jobs || messages.length > 0) && <>{jobs}<MessageMark messages={messages} onOpen={(id) => onMapping?.(id)} /></>;
+  };
   const section = (active: InterfaceInstanceRow) => {
     const groups = diagramGroups([active]);
     const inputs = [...groups.inputs].map(([key, usages]) => node(key, usages, 'source'));
     const outputs: DiagramOutput[] = groups.deliveries.filter(d => d.usage.leg_type === 'load').map(({ usage: u, inputs, steps, gap }) => {
       const relay = [u.source_application_name, environmentLabel(t, u.source_environment)].filter(Boolean).join(' · ');
-      // The jobs of this path that the middleware runs, then those run by none of the applications drawn.
-      const path = [...inputs.flatMap((key) => groups.inputs.get(key) ?? []), ...steps, u];
-      const onRelay = path.filter((p) => p.job_runner_instance_id && p.job_runner_instance_id === u.source_deployment?.id);
-      const elsewhere = path.filter((p) => runner([p]) && ![p.source_deployment?.id, p.target_deployment?.id].includes(p.job_runner_instance_id));
+      // The jobs of this path that no card shows: run by the middleware, elsewhere, or nobody said where.
+      const middleware = u.source_deployment?.id;
+      const jobs = [...inputs.flatMap((key) => groups.inputs.get(key) ?? []), ...steps, u].filter((p) =>
+        (named(p) || runner([p])) && (!onCards([p], [p]) || p.job_runner_instance_id === middleware));
       return {
         ...node(u.id, [u], 'target'),
         inputs,
         route: t('workspace.interface.exchange.via', { name: relay || unknown }),
         steps: [
-          messageSummary(t, data.messages, u.interface_leg_id ?? '', active.id),
           gap && t(form + gap),
           ...steps.map((s) =>
             [
@@ -194,8 +203,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
         ]
           .filter(Boolean)
           .join(', '),
-        place: [...new Set(elsewhere.map(placeText))].filter(Boolean).join(', ') || undefined,
-        boxAction: onRelay.length > 0 && runs(onRelay, deploymentText(t, u.source_application_name, u.source_deployment), () => (onRelay.length === 1 ? open(onRelay) : setRelay(u))),
+        boxActions: marks(jobs.length > 0 && runs(jobs.map((p) => [p]), middleware, () => (jobs.length === 1 ? open(jobs) : setRelay(u))), [u], active.id),
         onRoute: () => setRelay(u),
       };
     });
@@ -203,8 +211,6 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
     const pick = (ids: string[]) => ids.map((key) => direct.get(key)!);
     for (const drawn of directJobs([...direct.values()].map(usageTransfer))) {
       const job = pick(drawn.ids);
-      const run = runner(job);
-      const drawnHere = job.some((u) => run?.job_runner_instance_id && [u.source_deployment?.id, u.target_deployment?.id].includes(run.job_runner_instance_id));
       inputs.push(...drawn.inputs.map((card) => node(card.key, pick(card.ids), 'source', job)));
       for (const box of drawn.boxes) {
         const usages = pick(box.ids);
@@ -212,10 +218,10 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
         const shared = {
           box: box.key,
           inputs: box.inputs,
-          route: jobOf(job) ?? t('enums.routeType.direct'),
-          place: drawnHere ? undefined : placeText(run),
-          steps: [messageSummary(t, data.messages, usages.map((u) => u.interface_leg_id ?? ''), active.id), gap && t(form + gap)]
-            .filter(Boolean).join(', '),
+          route: t('enums.routeType.direct'),
+          steps: gap ? t(form + gap) : undefined,
+          boxActions: marks((job.some(named) || runner(job)) && !onCards(job, job)
+            && runs([job], undefined, () => open(usages, false, job)), usages, active.id),
           onRoute: () => open(usages, false, job),
         };
         outputs.push(...box.outputs.map((card) => ({ ...node(card.key, pick(card.ids), 'target', job), ...shared })));
