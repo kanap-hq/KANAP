@@ -410,8 +410,31 @@ const CODED_VALUES: Record<string, (labels: WeeklyExportLabels) => Record<string
 };
 
 /**
+ * Changed columns that hold a quantity. The kind is read from the value, so a name such as `2026`
+ * is a `number` too: only these columns are written as numbers. The screen keeps the same list
+ * (`QUANTITY_FIELDS`).
+ */
+const QUANTITY_KEYS = new Set([
+  'estimated_effort_it',
+  'estimated_effort_business',
+  'actual_effort_it',
+  'actual_effort_business',
+  'baseline_effort_it',
+  'baseline_effort_business',
+  'execution_progress',
+  'priority_score',
+  'override_value',
+]);
+
+/** A quantity with the separators of the language and no useless decimals, as the screen writes it (`formatFigure`). */
+const exportFigure = (value: string, language: CsvLanguage): string =>
+  // `useGrouping: 'always'` is ES2023: the compiler's library does not know it yet.
+  new Intl.NumberFormat(language, { maximumFractionDigits: 2, useGrouping: 'always' } as unknown as Intl.NumberFormatOptions)
+    .format(Number(value));
+
+/**
  * One changed value in the export, the way the screen writes it, in the screen language:
- * yes or no, a count of items, a day the language's way, a code in words (as stored when unknown),
+ * yes or no, a count of items, a day or a quantity the language's way, a code in words (as stored when unknown),
  * a task type as its own column shows it.
  */
 const formatExportChangeValue = ({ key, kind }: WeeklyFieldChange, value: string | null, words: ExportWords): string => {
@@ -428,6 +451,7 @@ const formatExportChangeValue = ({ key, kind }: WeeklyFieldChange, value: string
     return form.replace('{{count}}', () => String(count));
   }
   if (kind === 'date') return exportDay(value, language) ?? value;
+  if (kind === 'number' && QUANTITY_KEYS.has(key)) return exportFigure(value, language);
   return CODED_VALUES[key]?.(labels)[value] ?? value;
 };
 

@@ -1,6 +1,7 @@
 import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import AdmZip = require('adm-zip');
 import { getMetadataArgsStorage } from 'typeorm';
 import { backendPath } from '../../common/__tests__/backend-root';
 import { PRIORITY_LEVELS, Task } from '../../tasks/task.entity';
@@ -130,6 +131,44 @@ async function testExamples() {
   assert.ok(task.includes('Converti en demande : vide → Name of r-1'), task);
 }
 
+/** The number as the language writes it, the no-break spaces of French read as plain spaces. */
+const plainSpaces = (line: string): string => line.replace(/[\u00a0\u202f]/g, ' ').replace(/"$/, '');
+
+/** A quantity reads as on the project page; a text made of digits stays as written. */
+async function testNumbers() {
+  const expected: Record<Language, string[]> = {
+    en: ['9 → 11', '7.5 → 1,250', '44.44 → 0'],
+    fr: ['9 → 11', '7,5 → 1 250', '44,44 → 0'],
+    de: ['9 → 11', '7,5 → 1.250', '44,44 → 0'],
+    es: ['9 → 11', '7,5 → 1.250', '44,44 → 0'],
+  };
+  const changes = [['9.00', '11.00'], ['7.50', '1250.00'], ['44.44', 0]];
+  for (const entity of ['request', 'project'] as const) {
+    const keys = columnsOf(entity, 'numeric');
+    assert.ok(keys.length > 0);
+    for (const key of keys) {
+      for (const language of LANGUAGES) {
+        for (const [index, [before, after]] of changes.entries()) {
+          const line = plainSpaces(await exportedLine(entity, language, { key, before, after }));
+          // The space before the value: `9 → 11` is not the end of `x9 → 11`.
+          assert.ok(line.endsWith(` ${expected[language][index]}`), `${language} ${entity}.${key}: ${line}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(columnsOf('task', 'numeric'), []);
+  const { svc, query, manager } = reportOf('project', [{ key: 'estimated_effort_it', before: '7.50', after: '1250.00' }]);
+  const xlsx = await svc.exportXlsx(query, null, { manager, language: 'fr' });
+  const cells = new AdmZip(xlsx.content).getEntries().map((entry) => entry.getData().toString('utf8')).join('');
+  assert.ok(plainSpaces(cells).includes(' 7,5 → 1 250<'), 'the Excel file writes the same numbers');
+  for (const [entity, key] of [['project', 'name'], ['request', 'name'], ['task', 'title'], ['task', 'description']] as const) {
+    for (const language of LANGUAGES) {
+      const line = plainSpaces(await exportedLine(entity, language, { key, before: '0042', after: '2026.00' }));
+      assert.ok(line.endsWith(' 0042 → 2026.00'), `${language} ${entity}.${key}: ${line}`);
+    }
+  }
+}
+
 /** A value the lists do not hold (old data) is written as stored. */
 async function testUnknownCode() {
   for (const language of LANGUAGES) {
@@ -227,7 +266,7 @@ async function testTaskTypeChange() {
 async function run() {
   // Every part runs, so one failure does not hide the others.
   const failures: unknown[] = [];
-  for (const test of [testExamples, testUnknownCode, testEveryCodedColumn, testEveryIdColumn, testEveryColumnLabel, testTaskTypeChange]) {
+  for (const test of [testExamples, testNumbers, testUnknownCode, testEveryCodedColumn, testEveryIdColumn, testEveryColumnLabel, testTaskTypeChange]) {
     try {
       await test();
     } catch (error) {
