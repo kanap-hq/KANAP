@@ -279,6 +279,66 @@ function testCalcLinePairing() {
   console.log('  lines paired by unique description, else by rank; added and removed lines unchanged: OK');
 }
 
+// A renamed row of the grid: the audit row holds no key that survives a save (a new `id` each
+// time), so a rename is read only when a removed and an added line at the same place differ, the
+// description aside, by at most the quantity or the unit price.
+function testCalcLineRename() {
+  const entry = recordHistoryEntry('spend_items')!;
+  const renamed = presentItem(linesRow(
+    [calcLine({ label: 'Consultant' })],
+    [calcLine({ label: 'Senior consultant' })],
+  ), entry, context());
+  assert.deepEqual(renamed.changes, [
+    { field: 'description', line: 'Senior consultant', lineNumber: 1, before: 'Consultant', after: 'Senior consultant' },
+  ], 'a renamed line is one changed line: nothing added, removed or redistributed');
+
+  for (const [key, field, before, after] of [
+    ['unit_price', 'line_unit_price', '400', '450'],
+    ['quantity', 'line_quantity', '1', '2'],
+  ]) {
+    const moved = presentItem(linesRow(
+      [calcLine({ label: 'Architect' }), calcLine({ label: 'Consultant', sort: 2 })],
+      [calcLine({ label: 'Architect' }), calcLine({ label: 'Senior consultant', sort: 2, [key]: after })],
+    ), entry, context());
+    assert.deepEqual(moved.changes, [
+      { field: 'description', line: 'Senior consultant', lineNumber: 2, before: 'Consultant', after: 'Senior consultant' },
+      { field, line: 'Senior consultant', lineNumber: 2, before, after },
+    ], `a rename with a changed ${key} is one changed line`);
+  }
+
+  const appended = presentItem(linesRow(
+    [calcLine({ label: 'Consultant' })],
+    [calcLine({ label: 'Senior consultant' }), calcLine({ label: 'Tester', sort: 2 })],
+  ), entry, context());
+  assert.deepEqual(appended.changes, [
+    { field: 'line', event: 'added', after: 'Tester' },
+    { field: 'description', line: 'Senior consultant', lineNumber: 1, before: 'Consultant', after: 'Senior consultant' },
+  ], 'a rename beside an added line');
+
+  const replaced = (next: Record<string, unknown>) => presentItem(linesRow(
+    [calcLine({ label: 'Architect' }), calcLine({ label: 'Developer', sort: 2 })],
+    [calcLine({ label: 'Architect' }), calcLine({ sort: 2, ...next })],
+  ), entry, context()).changes;
+  const twoEvents = [
+    { field: 'line', event: 'added', after: 'Tester' },
+    { field: 'line', event: 'removed', before: 'Developer' },
+  ];
+  assert.deepEqual(replaced({ label: 'Tester', quantity: '2', unit_price: '350' }), twoEvents,
+    'quantity and price both differ: a removal and an addition');
+  assert.deepEqual(replaced({ label: 'Tester', period_end: '2026-12-31' }), twoEvents,
+    'another period: a removal and an addition');
+
+  const elsewhere = presentItem(linesRow(
+    [calcLine({ label: 'Developer' }), calcLine({ label: 'Architect', sort: 2 })],
+    [calcLine({ label: 'Architect' }), calcLine({ label: 'Tester', sort: 2 })],
+  ), entry, context());
+  assert.deepEqual(elsewhere.changes.filter((change) => change.field !== 'lines'), [
+    { field: 'line', event: 'added', after: 'Tester' },
+    { field: 'line', event: 'removed', before: 'Developer' },
+  ], 'the same values at another place: a removal and an addition');
+  console.log('  a renamed line reads as one changed line; a removal and an addition stay two: OK');
+}
+
 // The reference of a record is never a change: old audit rows of a CAPEX line carry the number it
 // had before the lines took one numbering.
 function testBusinessReference() {
@@ -526,6 +586,7 @@ function run() {
   testCalcLineProperties();
   testCalcLinePairing();
   testBusinessReference();
+  testCalcLineRename();
   testCalendarDaysRecomputed();
   testColumnCopyCalendarIssues();
   testRestoreAndCapex();
