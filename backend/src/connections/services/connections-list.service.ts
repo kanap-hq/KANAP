@@ -484,11 +484,8 @@ export class ConnectionsListService extends ConnectionsBaseService {
 
     // The connections that name a server of one of these deployments, clusters read as everywhere else.
     if (query.deployments) {
-      qb.andWhere(`c.id IN (
-        SELECT near_c.connection_id
-          FROM (${effectiveConnectionAssetsSql({ tenant: ':listTenant' })}) near_c
-          JOIN (${effectiveAssignmentsSql({ tenant: ':listTenant', instances: ':nearDeployments' })}) near_a
-            ON near_a.tenant_id = near_c.tenant_id AND near_a.asset_id = near_c.asset_id)`,
+      const servers = `ARRAY(SELECT near_a.asset_id FROM (${effectiveAssignmentsSql({ tenant: ':listTenant', instances: ':nearDeployments' })}) near_a)`;
+      qb.andWhere(`c.id IN (SELECT near_c.connection_id FROM (${effectiveConnectionAssetsSql({ tenant: ':listTenant', assets: servers })}) near_c)`,
       { nearDeployments: String(query.deployments).split(',').filter((id) => isUUID(id)) });
     }
 
