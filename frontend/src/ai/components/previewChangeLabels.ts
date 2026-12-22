@@ -499,7 +499,7 @@ export function usePreviewChangeLabels(preview?: AiMutationPreview) {
       if (ISO_DATE_RE.test(value)) {
         return DATE_TIME_FIELDS.has(field) && ISO_DATE_TIME_RE.test(value)
           ? formatShortDateTime(value, locale, { empty: value })
-          : formatShortDate(value, locale, { empty: value });
+          : formatShortDate(value, locale, { empty: value, year: 'always' });
       }
       if (field === 'classification_review_state') return known([CLASSIFICATION_REVIEW[value] ?? '']) ?? value;
       const entity = preview.target.entity_type;

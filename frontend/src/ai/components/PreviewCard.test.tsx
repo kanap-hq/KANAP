@@ -954,6 +954,20 @@ describe('PreviewCard in French', () => {
     expect(screen.queryByText('2031-11-03')).not.toBeInTheDocument();
   });
 
+  it('writes the year of a proposed date, the current year included', () => {
+    const year = new Date().getFullYear();
+    renderCard(preview({
+      tool_name: 'update_task_fields',
+      target: { entity_type: 'tasks', entity_id: 'task-1', ref: 'T-4', title: 'Migration' },
+      changes: {
+        due_date: { label: 'Due Date', from: `${year}-11-03`, to: `${year}-11-05`, format: 'text' },
+      },
+    }));
+
+    expect(screen.getByText(`3 nov. ${year}`)).toBeInTheDocument();
+    expect(screen.getByText(`5 nov. ${year}`)).toBeInTheDocument();
+  });
+
   // Intl separates thousands and the currency with no-break spaces: compare the visible words.
   const byText = (expected: string) => (_: string, element: Element | null) =>
     element?.tagName === 'P' && (element.textContent ?? '').replace(/[\u00a0\u202f]/g, ' ') === expected;
