@@ -473,6 +473,103 @@ describe('WeeklyReport', () => {
     ]);
   });
 
+  describe('reads coded values with the words of their screens', () => {
+    const coded = () =>
+      report({
+        requests: {
+          created: [],
+          modified: [
+            requestRow({
+              changes: {
+                statusChain: [],
+                fields: [{ key: 'converted_to_project_id', before: null, after: 'Cheese grading', kind: 'ref' }],
+              },
+            }),
+          ],
+          closed: [],
+        },
+        projects: {
+          created: [],
+          modified: [
+            projectRow({
+              changes: {
+                statusChain: [],
+                fields: [
+                  { key: 'scheduling_mode', before: 'collaborative', after: 'independent', kind: 'text' },
+                  { key: 'origin', before: 'fast_track', after: 'legacy', kind: 'text' },
+                ],
+              },
+            }),
+            projectRow({
+              projectId: 'p2',
+              ref: 'PRJ-17',
+              changes: {
+                statusChain: [],
+                fields: [
+                  { key: 'it_effort_allocation_mode', before: 'auto', after: 'manual', kind: 'text' },
+                  { key: 'business_effort_allocation_mode', before: 'manual', after: 'auto', kind: 'text' },
+                ],
+              },
+            }),
+            projectRow({
+              projectId: 'p3',
+              ref: 'PRJ-18',
+              changes: {
+                statusChain: [],
+                fields: [{ key: 'scheduling_mode', before: 'old_mode', after: null, kind: 'text' }],
+              },
+            }),
+          ],
+          closed: [],
+        },
+        tasks: {
+          created: [],
+          modified: [
+            taskRow({
+              changes: {
+                statusChain: [],
+                fields: [
+                  { key: 'priority_level', before: 'normal', after: 'blocker', kind: 'text' },
+                  { key: 'converted_to_request_id', before: null, after: 'Cave twin', kind: 'ref' },
+                ],
+              },
+            }),
+          ],
+          closed: [],
+        },
+      });
+
+    it.each([
+      ['en', [
+        'Converted to project: empty → Cheese grading',
+        'Teamwork: Together → Each on their own; Origin: Fast-track → Legacy',
+        'IT effort allocation mode: Automatic → Manual; Business effort allocation mode: Manual → Automatic',
+        // An unknown code (old data) stays as stored.
+        'Teamwork: old_mode → empty',
+        'Priority: Medium → Blocker; Converted to request: empty → Cave twin',
+      ]],
+      ['fr', [
+        'Converti en projet : vide → Cheese grading',
+        'Travail en équipe : Ensemble → Chacun pour soi; Origine : Fast-track → Historique',
+        'Mode de ventilation de la charge IT : Automatique → Manuel; Mode de ventilation de la charge métier : Manuel → Automatique',
+        'Travail en équipe : old_mode → vide',
+        'Priorité : Moyenne → Bloquant; Converti en demande : vide → Cave twin',
+      ]],
+    ])('in %s', async (language, lines) => {
+      mockApi(coded());
+      await i18n.changeLanguage(language);
+      try {
+        renderReport();
+        for (const line of lines) {
+          // The default matcher reads a non-breaking space as a space.
+          expect(await screen.findByText(line)).toBeTruthy();
+        }
+      } finally {
+        await i18n.changeLanguage('en');
+      }
+    });
+  });
+
   it('reads a status with the labels of the row object', async () => {
     // Projects and tasks share `in_progress`: give the project its own wording to tell them apart.
     i18n.addResource('en', 'portfolio', 'statuses.project.in_progress', 'Running');

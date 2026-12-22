@@ -71,6 +71,25 @@ const TASK_FIELD_KEYS: Record<string, string> = {
   viewer_ids: 'viewers',
   related_object_id: 'relatedTo',
   related_object_type: 'relatedTo',
+  converted_to_request_id: 'convertedToRequest',
+};
+
+/** Columns whose label lives elsewhere: the report's own column, the History tab's field. */
+const OTHER_FIELD_LABEL_KEYS: Record<string, string> = {
+  origin: 'reports.weekly.columns.origin',
+  converted_to_project_id: 'admin:auditLogs.fields.converted_to_project_id',
+};
+
+/**
+ * Columns that hold a code, and where the words of its values are: the ones the project page, the
+ * task page and the History tab show. The export keeps the same list (`CODED_VALUES`).
+ */
+const CODED_VALUE_KEYS: Record<string, string> = {
+  scheduling_mode: 'workspace.project.schedulingModes',
+  it_effort_allocation_mode: 'admin:auditLogs.values.allocationMode',
+  business_effort_allocation_mode: 'admin:auditLogs.values.allocationMode',
+  origin: 'origin',
+  priority_level: 'priority',
 };
 
 const humanize = (field: string): string =>
@@ -94,6 +113,7 @@ export function getWeeklyFieldLabel(
   }
   const key = PORTFOLIO_FIELD_KEYS[field];
   if (key) return t(`activity.history.fields.${key}`);
+  if (OTHER_FIELD_LABEL_KEYS[field]) return t(OTHER_FIELD_LABEL_KEYS[field]);
   return humanize(field);
 }
 
@@ -103,11 +123,12 @@ export type WeeklyChangeKind = 'text' | 'date' | 'number' | 'boolean' | 'list' |
 /**
  * One changed value as the report cell writes it. The server sends the values ready to format:
  * a day as `YYYY-MM-DD`, a boolean as `true` / `false`, a list as its item count, a reference
- * as a name (`''` when the record is gone) and `null` for an empty value. The export writes the
- * same rules in the screen language on the server (`formatExportChangeValue`).
+ * as a name (`''` when the record is gone) and `null` for an empty value. A code reads with its
+ * word, or as stored when it is unknown. The export writes the same rules in the screen language
+ * on the server (`formatExportChangeValue`).
  */
 export function formatChangeValue(
-  kind: WeeklyChangeKind,
+  { key, kind }: { key: string; kind: WeeklyChangeKind },
   value: string | null,
   t: TFunction,
   locale: string,
@@ -117,5 +138,6 @@ export function formatChangeValue(
   if (kind === 'boolean') return value === 'true' ? t('activity.history.values.yes') : t('activity.history.values.no');
   if (kind === 'list') return t('reports.weekly.changeValues.items', { count: Number(value) || 0 });
   if (kind === 'date') return formatShortDate(value, locale) || value;
-  return value;
+  const codedKey = CODED_VALUE_KEYS[key];
+  return codedKey ? t(`${codedKey}.${value}`, { defaultValue: value }) : value;
 }
