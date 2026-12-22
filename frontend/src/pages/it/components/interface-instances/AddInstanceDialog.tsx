@@ -9,6 +9,7 @@ import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { offeredCatalogOptions } from '../../../../utils/catalogOffered';
 import { APPLICATION_ENVIRONMENTS } from '../../../../utils/applicationEnvironments';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
+import { directJobs, legCards } from '../interface-flow/directGroups';
 import ConfigurationChoice, { type Suggestion } from './ConfigurationChoice';
 import { CompanyScope } from './InstanceEditDialog';
 import { candidates, ends, form, initialDraft, outside, suggest, ui, type Draft } from './model';
@@ -49,7 +50,7 @@ export default function AddInstanceDialog({
   const applied = available.filter((r) => r.source && r.target);
   const update = (row: Draft, change: Partial<Draft>) => setDraft(draft.map((r) => (r === row ? { ...r, ...change } : r)));
   const labels = (r: Draft, side?: 'source' | 'target') =>
-    [
+    side === 'source' && r.leg.leg_type === 'direct' ? r.leg.source_name ?? '' : [
       stepLabel(r.leg) || legTypeLabel(t, r.leg.leg_type),
       side === 'source' || r.leg.leg_type === 'extract' ? r.leg.source_name : r.leg.target_name,
     ]
@@ -60,6 +61,37 @@ export default function AddInstanceDialog({
     return d ? deploymentText(t, d.application_name, d) : '';
   };
   const repeats = (r: Draft) => draft.filter((d) => d.leg.id === r.leg.id);
+  // Direct transfers share one field per source application and one per destination card.
+  const cardOf = (r: Draft, side: 'source' | 'target') => legCards(r.leg)[side] + (side === 'target' ? '\n' + (r.twin ?? '') : '');
+  const sharing = (r: Draft, side: 'source' | 'target') => r.leg.leg_type !== 'direct' ? [r]
+    : draft.filter((d) => d.leg.leg_type === 'direct' && cardOf(d, side) === cardOf(r, side));
+  const clusters = (rows: Draft[]) => {
+    const byKey = new Map(rows.filter((r) => r.leg.leg_type === 'direct').map((r) => [String(r.key), r]));
+    return directJobs([...byKey].map(([id, r]) => ({ id, source: cardOf(r, 'source'), target: cardOf(r, 'target'), job: '', runner: '' })))
+      .map((job) => {
+        const first = (card: { ids: string[] }) => byKey.get(card.ids[0])!;
+        return { rows: job.ids.map((id) => byKey.get(id)!), sources: job.inputs.map(first), targets: job.boxes.flatMap((b) => b.outputs).map(first) };
+      });
+  };
+  const change = (r: Draft, side: 'source' | 'target', v: string) => {
+    const rows = sharing(r, side);
+    if (v === outside) return setDraft(draft.map((d) => (rows.includes(d) ? { ...d, excluded: true } : d)));
+    const restored = rows.every((d) => d.excluded);
+    let next = draft.map((d) => (rows.includes(d) ? { ...d, [side]: v, excluded: restored ? false : d.excluded } : d));
+    // The other end of a direct transfer follows: suggested with the first choice, emptied when nothing uses it any more.
+    // A destination left to complete stays so when only the shared source changes.
+    if (r.leg.leg_type === 'direct' && multiple && (!v || !r[side] || rows.length === 1)) {
+      const peer = side === 'source' ? 'target' : 'source';
+      for (const row of rows) {
+        const keys = new Set(sharing(row, peer).map((d) => d.key));
+        const card = next.filter((d) => keys.has(d.key));
+        if (v ? card[0][peer] : card.some((d) => !d.excluded && d[side])) continue;
+        const value = v ? suggest(ends(data, row.leg, peer, environment, companies), environment) : '';
+        next = next.map((d) => (keys.has(d.key) ? { ...d, [peer]: value } : d));
+      }
+    }
+    setDraft(next);
+  };
   const dependencies = (r: Draft) => {
     const delivery = data.deliveries.find((d) => d.output_leg_id === r.leg.id && d.route !== 'direct');
     return delivery ? [...delivery.input_leg_ids, ...delivery.step_leg_ids] : [];
@@ -124,8 +156,11 @@ export default function AddInstanceDialog({
   const several = (side: 'source' | 'target') => multiple
     || new Set(available.filter((r) => r.leg[side === 'source' ? 'from_role' : 'to_role'] !== 'middleware').map((r) => r.leg.id)).size > 1;
   const field = (r: Draft, side: 'source' | 'target') => {
+    const rows = sharing(r, side);
+    const excluded = rows.every((d) => d.excluded);
+    const single = rows.every((d) => repeats(d).length === 1);
     const append =
-      !r.excluded && repeats(r).slice(-1)[0] === r && (side === 'target' || r.leg.leg_type === 'extract');
+      !excluded && rows.includes(repeats(r).slice(-1)[0]) && (side === 'target' || r.leg.leg_type === 'extract');
     const label = several(side) ? [t(form + side), labels(r, side)].join(' · ') : t(form + side);
     const appendLabel = t(form + (side === 'target' ? 'addTarget' : 'addSource'));
     return (
@@ -135,24 +170,14 @@ export default function AddInstanceDialog({
             <Deployment
               label={label}
               options={ends(data, r.leg, side, environment, companies)}
-              value={r.excluded ? outside : r[side]}
-              allowExclusion={repeats(r).length === 1 && (multiple || r.leg.leg_type !== 'direct')}
-              onChange={(v) => {
-                if (v === outside) return update(r, { excluded: true });
-                const peer = side === 'source' ? 'target' : 'source';
-                const pair = r.leg.leg_type === 'direct' && multiple;
-                update(r, {
-                  excluded: false,
-                  [side]: v,
-                  ...(pair && !v && { [peer]: '' }),
-                  ...(pair && v && !r[peer] && { [peer]: suggest(ends(data, r.leg, peer, environment, companies), environment) }),
-                });
-              }}
+              value={excluded ? outside : r[side]}
+              allowExclusion={single && (multiple || r.leg.leg_type !== 'direct')}
+              onChange={(v) => change(r, side, v)}
               optional={r.leg.leg_type !== 'direct' || multiple}
             />
           </Box>
-          {repeats(r).length > 1 && (side === 'target' || r.leg.leg_type !== 'direct') && (
-            <IconButton aria-label={t('common:buttons.remove')} onClick={() => setDraft(draft.filter((d) => d !== r))}>
+          {!single && (side === 'target' || r.leg.leg_type !== 'direct') && (
+            <IconButton aria-label={t('common:buttons.remove')} onClick={() => setDraft(draft.filter((d) => !rows.includes(d)))}>
               <Close fontSize="small" />
             </IconButton>
           )}
@@ -162,9 +187,11 @@ export default function AddInstanceDialog({
                 size="small"
                 aria-label={appendLabel}
                 onClick={() => {
-                  const at = draft.indexOf(r) + 1;
-                  const twin = { ...r, key: Math.max(...draft.map((d) => d.key)) + 1, [side]: '', job: '', status: '' };
-                  setDraft([...draft.slice(0, at), twin, ...draft.slice(at)]);
+                  const at = draft.indexOf(rows[rows.length - 1]) + 1;
+                  const key = Math.max(...draft.map((d) => d.key)) + 1;
+                  const twins = rows.filter((d) => !d.excluded)
+                    .map((d, i) => ({ ...d, key: key + i, twin: key, [side]: '', job: '', status: '' }));
+                  setDraft([...draft.slice(0, at), ...twins, ...draft.slice(at)]);
                 }}
               >
                 <Add fontSize="small" />
@@ -190,7 +217,10 @@ export default function AddInstanceDialog({
       </Stack>
     );
   };
-  const incompleteDirect = available.some((r) => r.leg.leg_type === 'direct' && !!r.source !== !!r.target);
+  const jobs = clusters(available).filter(({ rows }) => rows.length > 1);
+  // A deployment chosen must serve a complete transfer; the other transfers of its card may wait.
+  const incompleteDirect = available.some((r) => r.leg.leg_type === 'direct' && (['source', 'target'] as const).some((side) =>
+    r[side] && !sharing(r, side).some((d) => applied.includes(d))));
   return (
     <>
       <KanapDialog
@@ -221,14 +251,12 @@ export default function AddInstanceDialog({
             />
             <StatusField label={t(form + 'initial')} value={status} onChange={setStatus} />
           </Stack>
-          {draft
-            .filter((r) => r.leg.leg_type === 'direct')
-            .map((r) => (
-              <Stack key={r.key} spacing={1}>
-                {field(r, 'source')}
-                {field(r, 'target')}
-              </Stack>
-            ))}
+          {clusters(draft).map(({ rows, sources, targets }) => (
+            <Stack key={rows[0].key} spacing={1}>
+              {sources.map((r) => field(r, 'source'))}
+              {targets.map((r) => field(r, 'target'))}
+            </Stack>
+          ))}
           {draft.filter((r) => r.leg.leg_type === 'extract').map((r) => field(r, 'source'))}
           {[...relays].map(([key, group]) => {
             const { row, side } = group[0];
@@ -279,7 +307,25 @@ export default function AddInstanceDialog({
                   }}
                 />
               )}
-              {available.map((r) => (
+              {jobs.map(({ rows }) => (
+                <Stack key={rows[0].key} spacing={0.75}>
+                  <TextValue
+                    label={t(form + 'jobShared', { count: rows.length })}
+                    value={rows.find((r) => r.job)?.job ?? ''}
+                    onChange={(job) => setDraft(draft.map((r) => (rows.includes(r) ? { ...r, job } : r)))}
+                    placeholder={rows.every((r) => r.leg.job_name === rows[0].leg.job_name) ? rows[0].leg.job_name ?? '' : ''}
+                  />
+                  {rows.map((r) => (
+                    <StatusField
+                      key={r.key}
+                      label={[[r.leg.source_name, r.leg.target_name].filter(Boolean).join(' → '), r.leg.flow_label, r.twin && nameOf(r.target)].filter(Boolean).join(' · ')}
+                      value={r.status || status}
+                      onChange={(v) => update(r, { status: v })}
+                    />
+                  ))}
+                </Stack>
+              ))}
+              {available.filter((r) => !jobs.some(({ rows }) => rows.includes(r))).map((r) => (
                 <Stack key={r.key} spacing={0.75}>
                   <Box sx={{ fontSize: 13 }}>
                     {repeats(r).length > 1 ? nameOf(r.source) + ' → ' + nameOf(r.target) : labels(r)}

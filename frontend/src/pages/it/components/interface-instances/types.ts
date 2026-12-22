@@ -107,4 +107,5 @@ export type SourceChoice = { output_binding_id: string; upstream_binding_id: str
 export type Edit = { operation: string; [field: string]: unknown };
 export type ScopeChange = { leg_id: string; excluded: boolean };
 export type Submit = (change: Edit, sources?: SourceChoice[], connection?: string, scope?: ScopeChange[]) => void;
-export type Cell = { instance: InterfaceInstanceRow; leg: Stage; usage: InstanceUsage | null };
+/** `job`: the direct transfers drawn with `usage`; the same window edits each of them. */
+export type Cell = { instance: InterfaceInstanceRow; leg: Stage; usage: InstanceUsage | null; job?: InstanceUsage[] };

@@ -1,3 +1,4 @@
+import type React from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter } from 'react-router-dom';
@@ -46,7 +47,7 @@ describe('InterfaceMetadataBar personal data', () => {
 describe('InterfaceMetadataBar flow', () => {
   afterEach(() => cleanup());
 
-  function renderFlow(names: { sourceName?: string; targetName?: string; legs?: { leg_type: string }[] }) {
+  function renderFlow(names: { sourceName?: string; targetName?: string; legs?: React.ComponentProps<typeof InterfaceMetadataBar>['legs'] }) {
     return render(
       <MemoryRouter>
         <ThemeProvider theme={createAppTheme('light')}>
@@ -82,6 +83,21 @@ describe('InterfaceMetadataBar flow', () => {
     expect(screen.queryByRole('link')).toBeNull();
     expect(screen.getByText('Inputs (2) → Outputs (2)')).toBeInTheDocument();
     expect(screen.getByText(/Direct · Via middleware/i)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['one source to three targets', [['sap', 'a'], ['sap', 'b'], ['sap', 'c']], 'Inputs (1) → Outputs (3)'],
+    ['three sources to one target', [['sap', 'a'], ['hr', 'a'], ['crm', 'a']], 'Inputs (3) → Outputs (1)'],
+    ['two labels to one target', [['sap', 'a', 'Orders'], ['sap', 'a', 'Clients']], 'Inputs (1) → Outputs (2)'],
+  ])('counts the cards of the Flow tab: %s', (_, legs, text) => {
+    renderFlow({ legs: legs.map(([source_application_id, target_application_id, flow_label = null]) =>
+      ({ leg_type: 'direct', source_application_id, target_application_id, flow_label })) });
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it('counts a direct leg without applications once', () => {
+    renderFlow({ sourceName: 'Shop', targetName: 'ERP', legs: [{ leg_type: 'direct', source_application_id: null, target_application_id: null }] });
+    expect(screen.getAllByRole('link')).toHaveLength(2);
   });
 
   it('keeps the missing applications as text', () => {

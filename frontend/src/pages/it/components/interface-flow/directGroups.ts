@@ -1,0 +1,88 @@
+import type { InstanceUsage } from '../interface-instances/types';
+
+/**
+ * Each direct transfer is stored alone, on its own leg and binding. On screen, the transfers of one
+ * job share their cards and one box, as the exchanges of a middleware do. Nothing here is written.
+ */
+export type Transfer = {
+  id: string;
+  /** The input and the output card of the transfer. */
+  source: string; target: string;
+  /** Empty when not specified. */
+  job: string; runner: string;
+};
+export type Card = { key: string; ids: string[] };
+/** The outputs one job feeds from exactly the same inputs: a box never suggests a transfer that does not exist. */
+export type Box = { key: string; ids: string[]; inputs: string[]; outputs: Card[] };
+export type DirectJob = { key: string; ids: string[]; inputs: Card[]; boxes: Box[] };
+
+type LegEnds = {
+  source_application_id?: string | null; target_application_id?: string | null;
+  source_name?: string; target_name?: string; flow_label?: string | null;
+};
+const outputCard = (target: string, label?: string | null) => target + '\n' + (label?.trim() ?? '');
+
+/** A leg without an application is the only one of a simple interface: the header names its two ends. */
+export const legCards = (leg: LegEnds) => ({
+  source: leg.source_application_id ?? leg.source_name ?? '',
+  target: outputCard(leg.target_application_id ?? leg.target_name ?? '', leg.flow_label),
+});
+
+/** A transfer of the flow: jobs belong to the instances. */
+export const legTransfer = (leg: LegEnds & { id: string }): Transfer => ({ id: leg.id, ...legCards(leg), job: '', runner: '' });
+
+/** A transfer of an instance. A shared configuration has its own life: it never joins the others. */
+export const usageTransfer = (usage: InstanceUsage, label?: string | null): Transfer => ({
+  id: usage.id,
+  source: (!usage.shared_config_id && usage.source_deployment?.id) || usage.id,
+  target: outputCard((!usage.shared_config_id && usage.target_deployment?.id) || usage.id, label),
+  job: usage.effective_job_name?.trim() ?? '',
+  runner: usage.job_runner_instance_id || usage.job_runner_label?.trim() || '',
+});
+
+/** Groups in the order of their first item. */
+function by<T>(items: T[], keyOf: (item: T, index: number) => string | number): T[][] {
+  const groups = new Map<string | number, T[]>();
+  items.forEach((item, i) => {
+    const key = keyOf(item, i);
+    groups.set(key, [...(groups.get(key) ?? []), item]);
+  });
+  return [...groups.values()];
+}
+
+/** The transfers connected by a shared input or output card. */
+function clusters(transfers: Transfer[]) {
+  const cluster = transfers.map((_, i) => i);
+  transfers.forEach((a, i) => transfers.slice(0, i).forEach((b, j) => {
+    if (a.source !== b.source && a.target !== b.target) return;
+    const [kept, joined] = [cluster[i], cluster[j]].sort((x, y) => x - y);
+    cluster.forEach((key, k) => { if (key === joined) cluster[k] = kept; });
+  }));
+  return by(transfers, (_, i) => cluster[i]);
+}
+
+/** One specified value takes the unspecified ones with it; several part, and the unspecified ones stay together. */
+const split = (transfers: Transfer[], field: 'job' | 'runner') =>
+  new Set(transfers.map(t => t[field]).filter(Boolean)).size > 1 ? by(transfers, t => t[field]) : [transfers];
+
+/** The jobs of one cluster: by name, then by place of execution within one name. */
+export const splitJobs = (transfers: Transfer[]) => split(transfers, 'job').flatMap(job => split(job, 'runner'));
+
+export function directJobs(transfers: Transfer[]): DirectJob[] {
+  return clusters(transfers).flatMap(splitJobs).map(job => {
+    // Two jobs that read the same source each draw their own card.
+    const key = 'job ' + job[0].id;
+    const card = (side: 'source' | 'target') => (items: Transfer[]) => ({ key: key + ' ' + items[0][side], ids: items.map(t => t.id) });
+    const fed = by(by(job, t => t.target), items => [...new Set(items.map(t => t.source))].sort().join('\n'));
+    return {
+      key, ids: job.map(t => t.id),
+      inputs: by(job, t => t.source).map(card('source')),
+      boxes: fed.map(outputs => ({
+        key: key + ' box ' + outputs[0][0].id,
+        ids: outputs.flat().map(t => t.id),
+        inputs: [...new Set(outputs[0].map(t => key + ' ' + t.source))],
+        outputs: outputs.map(card('target')),
+      })),
+    };
+  });
+}

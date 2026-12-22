@@ -35,7 +35,7 @@ const PATH_BLOCKERS: Record<string, string> = {
   INTERFACE_SHARING_FORMAT: 'outputFormat',
   INTERFACE_JOB_RUNNER_MOVED: 'runnerMoved',
 };
-type Cell = { instance: InterfaceInstanceRow; leg: InterfaceLegRow; usage: InstanceUsage | null };
+type Cell = { instance: InterfaceInstanceRow; leg: InterfaceLegRow; usage: InstanceUsage | null; job?: InstanceUsage[] };
 
 /**
  * The gestures on an interface instance: add one with its first binding, edit its name and companies,
@@ -66,9 +66,9 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
   const editor = useTreatmentChange(data, done, PATH_BLOCKERS);
   // The cell's binding gone, or no longer private or shared as shown, once read again: its window closes and says so.
   const notify = useNotify();
-  const cellUsage = cell?.usage;
-  const current = cellUsage && data ? data.instances.flatMap((row) => row.usages).find((row) => row.id === cellUsage.id) : undefined;
-  const stale = !!cellUsage && !!data && (!current || current.shared_config_id !== cellUsage.shared_config_id);
+  const held = cell?.job ?? (cell?.usage ? [cell.usage] : []);
+  const stored = new Map(data?.instances.flatMap((row) => row.usages).map((row) => [row.id, row]));
+  const stale = !!data && held.some((row) => stored.get(row.id)?.shared_config_id !== row.shared_config_id);
   React.useEffect(() => {
     if (!stale) return;
     setCell(null);
@@ -89,7 +89,7 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
       <MoreHorizIcon sx={{ fontSize: 16 }} />
     </Button>
   );
-  const openCell = (instance: InterfaceInstanceRow, leg: InterfaceLegRow, usage: InstanceUsage | null, links = false) => {
+  const openCell = (instance: InterfaceInstanceRow, leg: InterfaceLegRow, usage: InstanceUsage | null, links = false, job?: InstanceUsage[]) => {
     if (!usage && instance.excluded_leg_ids?.includes(leg.id)) {
       if (canManage) void editor.submit(
         { operation: 'update_instance', interface_instance_id: instance.id }, [], undefined, [{ leg_id: leg.id, excluded: false }],
@@ -97,7 +97,7 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
       return;
     }
     setNetwork(links);
-    setCell({ instance, leg, usage });
+    setCell({ instance, leg, usage, job });
   };
   // A leg takes several bindings in one instance.
   const addableLegs = (row: InterfaceInstanceRow) => ordered.filter((leg) => !row.excluded_leg_ids?.includes(leg.id));

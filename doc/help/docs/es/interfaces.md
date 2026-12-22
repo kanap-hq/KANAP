@@ -192,9 +192,15 @@ La pestaña Vista general contiene la **Especificación**, un documento de texto
 
 Al crear una interfaz, elija las aplicaciones de origen y destino y la ruta. Para una ruta a través de middleware, seleccione las aplicaciones que transportan los datos. La lista muestra las aplicaciones marcadas como ETL o middleware.
 
-Después de guardar, siga la línea de izquierda a derecha. Sitúe el puntero sobre una salida o selecciónela con el teclado para resaltar las entradas que la alimentan. Ambos extremos de una transferencia directa abren los mismos detalles. Un intermediario puede enviar datos sin transformarlos.
+Después de guardar, siga la línea de izquierda a derecha. Sitúe el puntero sobre una salida o selecciónela con el teclado para resaltar las entradas que la alimentan. Un intermediario puede enviar datos sin transformarlos.
 
-Para añadir una transferencia directa, haga clic en **Entrada** o **Salida**, elija **Directo** y seleccione ambas aplicaciones. Con **Vía middleware**, **Entrada** añade una transferencia del origen al middleware y **Salida** una del middleware al destino. Si la interfaz tiene una sola salida detrás del middleware, una nueva entrada se abre en **Vía middleware** y alimenta esa salida, aunque otras entradas ya la alimenten. Si hay varias salidas, el cuadro de diálogo las muestra: marque las que alimenta la nueva entrada.
+Las transferencias directas se agrupan. Cada aplicación aparece una vez en cada lado, con un cuadro **Directo** entre los orígenes y los destinos que alimentan. Si SAP envía datos a Formación, Credenciales y Ausencias, la cabecera muestra **Entradas (1) → Salidas (3)**. Los destinos comparten un cuadro solo cuando los alimentan los mismos orígenes. Las transferencias a la misma aplicación con etiquetas diferentes tienen tarjetas de destino separadas.
+
+El origen, el cuadro y el destino abren la misma ventana. Cuando el cuadro contiene varias transferencias, elija la que desea ver en **Transferencia**, en la parte superior de la ventana.
+
+Para añadir transferencias directas, haga clic en **Salida** y elija **Directo**. Seleccione la aplicación de destino y una o varias aplicaciones de origen. Con **Entrada**, seleccione la aplicación de origen y una o varias aplicaciones de destino. Si la interfaz tiene un solo origen o un solo destino, Kadratis lo propone. Cada par de aplicaciones tiene su propia transferencia. En una transferencia directa, una regla de mapeo lee los campos de un solo origen. Para combinar campos de varios orígenes en una misma regla, use un middleware.
+
+Con **Vía middleware**, **Entrada** añade una transferencia del origen al middleware y **Salida** una del middleware al destino. Si la interfaz tiene una sola salida detrás del middleware, una nueva entrada se abre en **Vía middleware** y alimenta esa salida, aunque otras entradas ya la alimenten. Si hay varias salidas, el cuadro de diálogo las muestra: marque las que alimenta la nueva entrada.
 
 Elija el middleware en **Flujo**. Si la interfaz ya utiliza uno solo, Kadratis lo preselecciona. En **Instancias**, elija uno de sus despliegues. En una transferencia existente, **Según la instancia** indica que cada instancia puede usar un middleware distinto.
 
@@ -224,7 +230,11 @@ Si se abre la vista previa, nada se guarda hasta que confirme. Los cambios sin v
 
 Cada instancia tiene su propio diagrama. Pulse su nombre para contraerlo o expandirlo. Un enlace desde el [mapa de interfaces](interface-map.md) le lleva a la instancia correspondiente. El encabezado indica su entorno. Una instancia de QA puede leer un despliegue de producción.
 
-Abra la entrada o la salida que desea configurar. En una transferencia directa, ambos extremos abren la misma configuración. En **Direcciones, formato y red**, elija el desencadenador, el patrón y el formato de esta transferencia en esta instancia. Por ejemplo, puede recibir CSV y enviar XML. El navegador recuerda si dejó la sección abierta o cerrada.
+Abra la entrada o la salida que desea configurar. En una transferencia directa, el origen, el cuadro y el destino abren la misma ventana. En **Direcciones, formato y red**, elija el desencadenador, el patrón y el formato de esta transferencia en esta instancia. Por ejemplo, puede recibir CSV y enviar XML. El navegador recuerda si dejó la sección abierta o cerrada.
+
+Las transferencias directas se agrupan por despliegue. El cuadro muestra el nombre del trabajo y dónde se ejecuta si están indicados; de lo contrario, muestra **Directo**. Introduzca el nombre del trabajo y **Se ejecuta en** una sola vez para todas las transferencias del cuadro. Cada transferencia conserva sus despliegues, su estado, sus mensajes, sus direcciones y sus conexiones de red.
+
+Las transferencias con nombres de trabajo diferentes se dibujan por separado, cada una con su origen y sus destinos. Lo mismo ocurre con un mismo nombre de trabajo que se ejecuta en lugares distintos. Para separar un destino, ábralo, elija **Solo esta transferencia** en **Se aplica a** e introduzca otro nombre de trabajo. Esta opción aparece cuando el grupo ya tiene un nombre de trabajo. Las transferencias sin nombre de trabajo siguen agrupadas con las demás mientras solo se conozca un nombre de trabajo.
 
 Abra el middleware para ver las entradas, los trabajos y la salida de esta ruta. Pulse una fila para editarla. Si el middleware ejecuta un trabajo independiente, elija **Añadir un trabajo técnico**. Esta acción añade un paso al flujo. Configúrelo en cada instancia. Describa el cálculo en **Mapeo de datos**.
 
@@ -247,7 +257,7 @@ Con `applications:member`, abra el bloque correspondiente de una ruta sencilla p
 
 #### Añadir o modificar una instancia { #environments }
 
-Con el permiso `applications:member`, elija **Añadir una instancia**. Compruebe el entorno, el estado inicial de los tramos y los despliegues. Si solo hay un despliegue compatible en ese entorno, aparece preseleccionado. Elija expresamente los despliegues de otros entornos. Abra **Nombre y excepciones** para indicar el nombre, limitar la instancia a determinadas empresas o precisar otro trabajo o estado para un tramo. Puede completar más tarde los tramos pendientes.
+Con el permiso `applications:member`, elija **Añadir una instancia**. Compruebe el entorno, el estado inicial de los tramos y los despliegues. Si solo hay un despliegue compatible en ese entorno, aparece preseleccionado. Elija expresamente los despliegues de otros entornos. En las transferencias directas, elija un despliegue por aplicación de origen y uno por destino. Abra **Nombre y excepciones** para indicar el nombre, limitar la instancia a determinadas empresas o precisar otro trabajo o estado para un tramo. Puede completar más tarde los tramos pendientes.
 
 Para una puesta en marcha conjunta, pulse **Añadir un destino** junto al primer destino y elija cada despliegue adicional. Para iniciar cada centro por separado, cree una instancia por centro. Cada transferencia puede tener su propio estado.
 

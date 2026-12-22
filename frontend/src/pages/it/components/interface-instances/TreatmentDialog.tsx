@@ -6,14 +6,21 @@ import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../../utils/catalogOffered';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import MessagePanel from '../interface-flow/MessagePanel';
+import { splitJobs, usageTransfer } from '../interface-flow/directGroups';
+import { editor } from '../interface-flow/flow';
 import TechnicalDetails from './TechnicalDetails';
 import BindingValuesFields from './BindingValuesFields';
 import ConfigurationChoice from './ConfigurationChoice';
-import { deploymentText, instanceLabel, stepLabel, usageText } from './labels';
+import { deploymentText, endsText, instanceLabel, stepLabel, usageText } from './labels';
 import { binding, candidates, ends, form, ownerOf, suggest } from './model';
 import SharedConfigLinks, { BindingLinks } from './SharedConfigLinks';
 import { Choice, Deployment, StatusField, TextValue } from './TreatmentFields';
-import type { Cell, DiagramData, SourceChoice, Submit } from './types';
+import type { Cell, DiagramData, InstanceUsage, SourceChoice, Submit } from './types';
+
+type Patch = Record<string, string | null>;
+/** What the person typed for one transfer: kept while the window shows another one of its job. */
+type Values = { source: string; target: string; status: string; patch: Patch; external: boolean; choices: Record<string, string> };
+const RUNNER = ['job_runner_instance_id', 'job_runner_label'] as const;
 
 export default function TreatmentDialog({
   data,
@@ -38,7 +45,11 @@ export default function TreatmentDialog({
 }) {
   const { t } = useTranslation(['it', 'common']);
   const { byField } = useItOpsEnumOptions();
-  const { instance, usage, leg } = cell;
+  const { instance } = cell;
+  const [usage, select] = React.useState(cell.usage);
+  const legOf = (u: InstanceUsage | null) => (u && data.legs.find((l) => l.id === u.interface_leg_id)) || cell.leg;
+  const leg = legOf(usage);
+  const transfers = cell.job && cell.job.length > 1 ? cell.job : null;
   const shared = usage?.shared_config_id;
   const held = usage && ownerOf(data, usage);
   // A copy can hold a shared configuration that nothing else uses yet: there is nothing to share or to part from.
@@ -54,20 +65,69 @@ export default function TreatmentDialog({
       });
     return list;
   };
-  const [source, setSource] = React.useState(usage?.source_deployment?.id ?? suggest(options('source'), instance.environment));
-  const [target, setTarget] = React.useState(usage?.target_deployment?.id ?? suggest(options('target'), instance.environment));
-  const [status, setStatus] = React.useState(usage ? (usage.status ?? '') : 'active');
-  const [patch, set] = React.useState<Record<string, string | null>>({});
+  // Among several transfers, a missing deployment is never filled in behind the person's back.
+  const start = (u: InstanceUsage | null): Values => ({
+    source: u?.source_deployment?.id ?? (transfers ? '' : suggest(options('source'), instance.environment)),
+    target: u?.target_deployment?.id ?? (transfers ? '' : suggest(options('target'), instance.environment)),
+    status: u ? (u.status ?? '') : 'active',
+    patch: {},
+    external: !!u?.job_runner_label,
+    choices: {},
+  });
+  const [initial] = React.useState(() => new Map((transfers ?? [usage]).map((u) => [u?.id, start(u)])));
+  const [drafts, setDrafts] = React.useState(initial);
+  const valuesOf = (u: InstanceUsage | null) => drafts.get(u?.id)!;
+  const { source, target, status, patch, choices } = valuesOf(usage);
+  const edit = (rows: Array<InstanceUsage | null>, change: (values: Values) => Partial<Values>) =>
+    setDrafts((was) => new Map([...was].map(([key, v]) => [key, rows.some((u) => u?.id === key) ? { ...v, ...change(v) } : v])));
   const [reuse, setReuse] = React.useState(false);
   const [linking, setLinking] = React.useState(false);
-  const [choices, choose] = React.useState<Record<string, string>>({});
-  const [external, setExternal] = React.useState(!!usage?.job_runner_label);
-  const value = (key: string) =>
-    key in patch ? (patch[key] ?? '') : ((usage?.[key as keyof typeof usage] as string | null) ?? '');
-  const update = (key: string, next: string) => set({ ...patch, [key]: next || null });
-  const selected = new Set([source, target, value('job_runner_instance_id')]);
+  const read = (u: InstanceUsage | null, key: string) => {
+    const typed = valuesOf(u).patch;
+    return key in typed ? (typed[key] ?? '') : ((u?.[key as keyof InstanceUsage] as string | null | undefined) ?? '');
+  };
+  const value = (key: string) => read(usage, key);
+  const update = (key: string, next: string) => edit([usage], (v) => ({ patch: { ...v.patch, [key]: next || null } }));
+
+  // The name of the job and its place belong to the job: they are read and written on all its transfers,
+  // but the ones the person took apart to give them another job.
+  const [apart, setApart] = React.useState<ReadonlySet<string>>(new Set());
+  const alone = !!usage && apart.has(usage.id);
+  const team = transfers?.filter((u) => !apart.has(u.id)) ?? [];
+  const job = transfers && !alone ? team : [usage];
+  const external = job.some((u) => valuesOf(u).external);
+  const common = (rows: Array<InstanceUsage | null>, key: string) => rows.map((u) => read(u, key)).find(Boolean) ?? '';
+  const jobValue = (key: string) => common(job, key);
+  const nameOf = (u: InstanceUsage) =>
+    (!('env_job_name' in valuesOf(u).patch) ? u.effective_job_name
+      : read(u, 'env_job_name') || (read(u, 'produced_format') ? '' : legOf(u).job_name))?.trim() ?? '';
+  const runnerOf = (rows: Array<InstanceUsage | null>): Patch =>
+    Object.fromEntries(RUNNER.map((key) => [key, common(rows, key) || null]));
+  /** The values to write. Once a transfer is apart, a blank the drawing filled with the job of the others is written down. */
+  const written = (u: InstanceUsage | null): Patch => {
+    const typed = valuesOf(u).patch;
+    if (!u || !apart.size || apart.has(u.id)) return typed;
+    const name = team.map(nameOf).find(Boolean);
+    return {
+      ...typed,
+      ...(!nameOf(u) && name && { env_job_name: name }),
+      ...(RUNNER.every((key) => !read(u, key)) && runnerOf(team)),
+    };
+  };
+  const setAlone = (yes: boolean) => {
+    const others = team.filter((u) => u !== usage);
+    setApart(new Set(yes ? [...apart, usage!.id] : [...apart].filter((key) => key !== usage!.id)));
+    // Back with the others, the transfer takes their job.
+    if (!yes && others.length)
+      edit([usage], (v) => ({
+        patch: { ...v.patch, env_job_name: others.map(nameOf).find(Boolean) ?? null, ...runnerOf(others) },
+        external: others.some((u) => valuesOf(u).external),
+      }));
+  };
+
+  const deployments = new Set([...job.flatMap((u) => [valuesOf(u).source, valuesOf(u).target]), jobValue('job_runner_instance_id')]);
   const runnerOptions = data.deployments
-    .filter((d) => selected.has(d.id))
+    .filter((d) => deployments.has(d.id))
     .map((d) => ({ id: d.id, name: deploymentText(t, d.application_name, d) }));
   if (held?.runner && held.job_runner_instance_id && !runnerOptions.some((d) => d.id === held.job_runner_instance_id)) {
     runnerOptions.push({ id: held.job_runner_instance_id, name: held.runner.application_name });
@@ -78,16 +138,39 @@ export default function TreatmentDialog({
       upstream_binding_id,
       output_binding_id: usage?.id ?? 'new:0',
     }));
-  // These two choices stay local even when the job has been explicitly shared.
-  const { trigger_type, integration_pattern, ...job } = patch;
-  const settings = { ...(trigger_type && { trigger_type }), ...(integration_pattern && { integration_pattern }) };
-  const technical = {
-    ...job,
-    ...(usage?.source_deployment?.id === source ? {} : { source_instance_id: source }),
-    ...(usage?.target_deployment?.id === target ? {} : { target_instance_id: target }),
+  const changesOf = (u: InstanceUsage | null) => {
+    const v = valuesOf(u);
+    const patch = written(u);
+    const differs = (key: string) => key in patch && (patch[key] || null) !== ((u?.[key as keyof InstanceUsage] as string | null | undefined) || null);
+    // The two forms of the place exclude each other: the server wants both as soon as one changes.
+    const runner = RUNNER.some(differs) ? Object.fromEntries(RUNNER.map((key) => [key, (key in patch ? patch[key] : u?.[key]) || null])) : {};
+    // These two choices stay local even when the job has been explicitly shared.
+    const { trigger_type, integration_pattern, ...rest } =
+      Object.fromEntries(Object.entries(patch).filter(([key]) => !(RUNNER as readonly string[]).includes(key) && differs(key)));
+    const technical: Patch = {
+      ...rest,
+      ...runner,
+      ...((u?.source_deployment?.id ?? '') === v.source ? {} : { source_instance_id: v.source }),
+      ...((u?.target_deployment?.id ?? '') === v.target ? {} : { target_instance_id: v.target }),
+    };
+    const settings = { ...(trigger_type && { trigger_type }), ...(integration_pattern && { integration_pattern }) };
+    return { technical, settings, restated: !!u && (u.status ?? '') !== v.status };
   };
+  const { technical, settings, restated } = changesOf(usage);
   const changed = Object.keys(technical).length > 0;
-  const localChange = !!usage && (!!trigger_type || !!integration_pattern || (usage.status ?? '') !== status || sources.length > 0);
+  const localChange = !!usage && (Object.keys(settings).length > 0 || restated || sources.length > 0);
+  const bindings = (transfers ?? []).flatMap((u) => {
+    const change = changesOf(u);
+    const fields = { ...change.technical, ...change.settings, ...(change.restated && { status: valuesOf(u).status }) };
+    return Object.keys(fields).length ? [{ interface_binding_id: u.id, ...fields }] : [];
+  });
+  const dirty = changed || localChange || bindings.length > 0;
+  // A transfer apart with the job of the others would be drawn with them again.
+  const regrouped = alone && splitJobs(transfers!.map((u) =>
+    usageTransfer({ ...u, ...written(u), effective_job_name: written(u).env_job_name || nameOf(u) } as InstanceUsage),
+  )).some((drawn) => drawn.some((row) => row.id === usage.id) && drawn.some((row) => !apart.has(row.id)));
+  const incomplete = (transfers ? bindings.some((b) => Object.entries(b).some(([key, v]) => /^(source|target)_instance_id$/.test(key) && !v)) : !source || !target)
+    || (transfers ?? [usage]).some((u) => valuesOf(u).external && !read(u, 'job_runner_label').trim());
   const locked = !!shared && localChange;
   const blocked = readOnly || linking || saving;
   const offers = candidates(data, leg, source, target, instance.id);
@@ -99,6 +182,9 @@ export default function TreatmentDialog({
       );
     } else if (shared && changed) {
       onSave({ operation: 'update_shared_config', shared_config_id: shared, ...technical });
+    } else if (transfers) {
+      onSave(bindings.length === 1 ? { operation: 'update_binding', ...bindings[0] }
+        : { operation: 'update_bindings', interface_instance_id: instance.id, bindings });
     } else {
       onSave({ operation: 'update_binding', interface_binding_id: usage.id, ...technical, ...settings, ...(status && { status }) }, sources);
     }
@@ -106,7 +192,7 @@ export default function TreatmentDialog({
   const coverage = instance.coverage?.find((c) => c.output_binding_id === usage?.id);
   const branch = instance.deliveries?.find((d) => d.output_leg_id === leg.id && d.route !== 'direct');
   const from = instance.branches?.filter((b) => b.output_binding_id === usage?.id) ?? [];
-  const title = [legTypeLabel(t, leg.leg_type), stepLabel(leg), instanceLabel(t, instance, data.instances)]
+  const title = [legTypeLabel(t, leg.leg_type), !transfers && stepLabel(leg), instanceLabel(t, instance, data.instances)]
     .filter(Boolean)
     .join(' · ');
   const destinations = instance.usages.filter((row) =>
@@ -125,12 +211,10 @@ export default function TreatmentDialog({
         subtitle={usage?.result_name || undefined}
         onClose={() => !busy && onClose()}
         onSave={save}
-        cancelLabel={usage && leg.leg_type === 'direct' && data.messages && !localChange && !changed ? t('common:buttons.close') : undefined}
+        cancelLabel={usage && leg.leg_type === 'direct' && data.messages && !dirty ? t('common:buttons.close') : undefined}
         showSave={!readOnly}
         saveLabel={t('common:buttons.save')}
-        saveDisabled={
-          !source || !target || (!localChange && !changed) || linking || (external && !value('job_runner_label').trim())
-        }
+        saveDisabled={!dirty || linking || incomplete || regrouped}
         saveLoading={saving}
         footerLeft={
           !readOnly &&
@@ -154,7 +238,7 @@ export default function TreatmentDialog({
             !readOnly && (
               <Button
                 variant="action-danger"
-                disabled={busy || localChange || changed}
+                disabled={busy || dirty}
                 onClick={() => onSave({ operation: 'delete_binding', interface_binding_id: usage.id })}
               >
                 {t('common:buttons.remove')}
@@ -164,19 +248,31 @@ export default function TreatmentDialog({
         }
       >
         <Stack spacing={1.5} sx={{ fontSize: 13 }}>
+          {transfers && usage && (
+            <Choice
+              label={t(editor + 'transfer')}
+              value={usage.id}
+              options={transfers.map((u) => ({ id: u.id, name: [endsText(t, u), legOf(u).flow_label].filter(Boolean).join(' · ') }))}
+              disabled={busy}
+              onChange={(key) => {
+                if (regrouped) setAlone(false);
+                select(transfers.find((u) => u.id === key)!);
+              }}
+            />
+          )}
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ '& > *': { flex: 1, minWidth: 0 } }}>
             <Deployment
               label={t(form + 'source')}
               value={source}
               options={options('source')}
-              onChange={setSource}
+              onChange={(next) => edit([usage], () => ({ source: next }))}
               disabled={disable}
             />
             <Deployment
               label={t(form + 'target')}
               value={target}
               options={options('target')}
-              onChange={setTarget}
+              onChange={(next) => edit([usage], () => ({ target: next }))}
               disabled={disable}
             />
           </Stack>
@@ -184,7 +280,7 @@ export default function TreatmentDialog({
           <StatusField
             label={t(binding + 'status')}
             value={status}
-            onChange={setStatus}
+            onChange={(next) => edit([usage], () => ({ status: next }))}
             disabled={blocked || (!!shared && changed)}
           />
           {branch &&
@@ -205,7 +301,7 @@ export default function TreatmentDialog({
                     name: [u.effective_job_name, usageText(t, u), i + 1].filter(Boolean).join(' · '),
                   }))}
                   empty={!current ? t(form + 'later') : undefined}
-                  onChange={(v) => choose({ ...choices, [id]: v })}
+                  onChange={(v) => edit([usage], () => ({ choices: { ...choices, [id]: v } }))}
                 />
               );
             })}
@@ -222,35 +318,50 @@ export default function TreatmentDialog({
           )}
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ '& > *': { flex: 1, minWidth: 0 } }}>
             <TextValue
-              label={t(form + 'job')}
-              value={value('env_job_name')}
-              placeholder={usage?.effective_job_name || leg.job_name || ''}
+              label={job.length > 1 ? t(form + 'jobShared', { count: job.length }) : t(form + 'job')}
+              value={jobValue('env_job_name')}
+              placeholder={job.map((u) => u?.effective_job_name).find(Boolean) || leg.job_name || ''}
               disabled={disable}
-              onChange={(v) => update('env_job_name', v)}
+              onChange={(v) => edit(job, (was) => ({ patch: { ...was.patch, env_job_name: v || null } }))}
             />
             <Choice
               label={t(form + 'runner')}
               options={[...runnerOptions, { id: 'other', name: t(form + 'other') }]}
-              value={external ? 'other' : value('job_runner_instance_id')}
+              value={external ? 'other' : jobValue('job_runner_instance_id')}
               empty={t('workspace.interface.exchange.unknown')}
               disabled={disable}
-              onChange={(v) => {
-                setExternal(v === 'other');
-                set({ ...patch, job_runner_instance_id: v && v !== 'other' ? v : null, job_runner_label: null });
-              }}
+              onChange={(v) => edit(job, (was) => ({
+                external: v === 'other',
+                patch: { ...was.patch, job_runner_instance_id: v && v !== 'other' ? v : null, job_runner_label: null },
+              }))}
             />
           </Stack>
           {external && (
             <TextValue
               label={t(form + 'executor')}
-              value={value('job_runner_label')}
+              value={jobValue('job_runner_label')}
               disabled={disable}
-              onChange={(v) => update('job_runner_label', v)}
+              onChange={(v) => edit(job, (was) => ({
+                external: true, patch: { ...was.patch, job_runner_instance_id: null, job_runner_label: v || null },
+              }))}
+            />
+          )}
+          {/* Without a common name yet, the name typed goes to all. */}
+          {transfers && !readOnly && (alone || job.length > 1) && transfers.some((u) => u.effective_job_name?.trim()) && (
+            <Choice
+              label={t(form + 'appliesTo')}
+              value={alone ? 'one' : 'all'}
+              disabled={disable}
+              options={[
+                { id: 'all', name: t(form + 'appliesAll', { count: team.length + Number(alone) }) },
+                { id: 'one', name: t(form + 'appliesOne') },
+              ]}
+              onChange={(v) => setAlone(v === 'one')}
             />
           )}
           {usage && leg.leg_type === 'direct' && data.messages &&
-            <MessagePanel catalog={data.messages} interfaceId={data.id} outputId={leg.id} instanceId={instance.id}
-              canManage={!readOnly} disabled={busy || changed || localChange}
+            <MessagePanel key={leg.id} catalog={data.messages} interfaceId={data.id} outputId={leg.id} instanceId={instance.id}
+              canManage={!readOnly} disabled={busy || dirty}
               onOpen={onMapping && (id => { onClose(); onMapping(id); })} />}
           <TechnicalDetails network={network}>
             <Stack spacing={1} sx={{ pt: 1 }}>
@@ -273,10 +384,10 @@ export default function TreatmentDialog({
                     value={value('produced_format') || leg.data_format}
                     options={offeredCatalogOptions(byField.interfaceFormat, usage?.data_format || leg.data_format)
                       .map(o => ({ id: o.code, name: catalogOptionLabel(o, t) }))}
-                    onChange={v => set({
+                    onChange={v => edit([usage], () => ({ patch: {
                       ...patch, produced_format: v,
                       env_job_name: value('env_job_name') || usage?.effective_job_name || leg.job_name || null,
-                    })} />
+                    } }))} />
                 </>}
               </Box>
               <BindingValuesFields
@@ -309,7 +420,7 @@ export default function TreatmentDialog({
                     }
                   />
                 ) : (
-                  <BindingLinks bindingId={usage.id} busy={linking} setBusy={setLinking} onGone={refresh} />
+                  <BindingLinks key={usage.id} bindingId={usage.id} busy={linking} setBusy={setLinking} onGone={refresh} />
                 ))}
             </Stack>
           </TechnicalDetails>

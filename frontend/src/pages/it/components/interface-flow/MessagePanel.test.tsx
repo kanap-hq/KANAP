@@ -43,6 +43,14 @@ describe('Delivery messages', () => {
     expect(messageSummary(i18n.t.bind(i18n), catalog, 'other', 'qa')).toBe('Cancellation');
   });
 
+  it('names the message of a box only when all its transfers carry it, and counts them otherwise', () => {
+    const summary = (...outputs: string[]) => messageSummary(i18n.t.bind(i18n), catalog, outputs);
+    expect(summary('other', 'other')).toBe('Cancellation');
+    expect(summary('other', output)).toBe('2 messages');
+    expect(summary('other', 'none')).toBe('1 message');
+    expect(summary('none')).toBeUndefined();
+  });
+
   it('lets a reader open a message without rules and never edits the local list', () => {
     const onOpen = panel('prod', false);
     expect(screen.getAllByRole('button')).toHaveLength(1);

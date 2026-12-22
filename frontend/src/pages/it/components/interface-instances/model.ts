@@ -41,7 +41,8 @@ export const suggest = (options: BindingEnd[], environment: string) => {
 };
 
 export const outside = 'out-of-scope';
-export type Draft = { excluded?: boolean; leg: Stage; source: string; target: string; job: string; status: string; key: number };
+/** `twin`: a direct transfer deployed once more, on a destination card of its own. */
+export type Draft = { excluded?: boolean; twin?: number; leg: Stage; source: string; target: string; job: string; status: string; key: number };
 export function initialDraft(data: DiagramData, environment: string, companies: string[]): Draft[] {
   return data.legs
     .filter(
@@ -62,14 +63,15 @@ export function initialDraft(data: DiagramData, environment: string, companies: 
 }
 
 // Group only actual shared inputs. The dialog chooses the local usage to edit.
+// Direct transfers bring no input here: `directJobs` draws their cards.
 export function diagramGroups(rows: InterfaceInstanceRow[]) {
   const inputs = new Map<string, InstanceUsage[]>(),
     outputs: InstanceUsage[] = [];
   const keyOf = new Map<string, string>();
   for (const row of rows)
     for (const u of row.usages) {
-      if (u.leg_type === 'extract' || u.leg_type === 'direct') {
-        const key = u.leg_type === 'direct' ? u.id : (u.shared_config_id ?? u.id);
+      if (u.leg_type === 'extract') {
+        const key = u.shared_config_id ?? u.id;
         const group = inputs.get(key) ?? [];
         group.push(u);
         inputs.set(key, group);
@@ -96,16 +98,11 @@ export function diagramGroups(rows: InterfaceInstanceRow[]) {
       row,
       steps: selected,
       gap: branches.some(b => b.continuity === 'discontinuous') ? 'relayMismatch' : undecided ? 'selectUpstream' : null,
-      inputs:
-        usage.leg_type === 'direct'
-          ? [usage.id]
-          : [
-              ...new Set(
-                branches.flatMap((b) =>
-                  b.input_binding_id && keyOf.has(b.input_binding_id) ? [keyOf.get(b.input_binding_id)!] : [],
-                ),
-              ),
-            ],
+      inputs: [
+        ...new Set(
+          branches.flatMap((b) => (b.input_binding_id && keyOf.has(b.input_binding_id) ? [keyOf.get(b.input_binding_id)!] : [])),
+        ),
+      ],
     };
   });
   const other = rows.flatMap((r) => r.usages).filter((u) => !steps.has(u.id) && u.leg_type === 'transform');

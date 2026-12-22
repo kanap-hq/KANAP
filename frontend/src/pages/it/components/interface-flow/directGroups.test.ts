@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import type { InstanceUsage } from '../interface-instances/types';
+import { directJobs, legCards, legTransfer, usageTransfer, type Transfer } from './directGroups';
+
+/** 'SAP>CRM#night@server': a transfer, its job and its place of execution. */
+const read = (text: string, i: number): Transfer => {
+  const [, source, target, job = '', runner = ''] = /^(\w+)>(\w+)(?:#(\w+))?(?:@(\w+))?$/.exec(text)!;
+  return { id: 't' + i, source, target, job, runner };
+};
+/** Each job, as its boxes: the inputs, then the outputs they feed. */
+const drawn = (...texts: string[]) => {
+  const last = (key: string) => key.split(' ').slice(-1)[0];
+  return directJobs(texts.map(read)).map(job => job.boxes.map(box =>
+    box.inputs.map(last).join('+') + ' > ' + box.outputs.map(card => last(card.key)).join('+')));
+};
+
+describe('direct transfers drawn together', () => {
+  it.each([
+    ['one source to three targets', ['SAP>A', 'SAP>B', 'SAP>C'], [['SAP > A+B+C']]],
+    ['three sources to one target', ['SAP>A', 'HR>A', 'CRM>A'], [['SAP+HR+CRM > A']]],
+    ['every source to every target', ['SAP>A', 'SAP>B', 'HR>A', 'HR>B'], [['SAP+HR > A+B']]],
+    ['a missing pair, never suggested', ['SAP>A', 'SAP>B', 'HR>B'], [['SAP > A', 'SAP+HR > B']]],
+    ['unrelated transfers', ['SAP>A', 'HR>B'], [['SAP > A'], ['HR > B']]],
+    ['transfers linked by a later one', ['SAP>A', 'HR>B', 'SAP>B'], [['SAP > A', 'HR+SAP > B']]],
+    ['one name takes the blanks', ['SAP>A#night', 'SAP>B', 'SAP>C#night'], [['SAP > A+B+C']]],
+    ['two names and a blank', ['SAP>A#night', 'SAP>B#day', 'SAP>C', 'SAP>D'], [['SAP > A'], ['SAP > B'], ['SAP > C+D']]],
+    ['one name in two places', ['SAP>A#night@one', 'SAP>B#night@two', 'SAP>C#night'], [['SAP > A'], ['SAP > B'], ['SAP > C']]],
+    ['one place takes the blanks', ['SAP>A#night@one', 'SAP>B#night'], [['SAP > A+B']]],
+    ['a name met in an unrelated cluster', ['SAP>A#night', 'HR>B#night'], [['SAP > A'], ['HR > B']]],
+  ])('%s', (_, texts, expected) => expect(drawn(...texts)).toEqual(expected));
+
+  it('gives each job its own cards and keeps every transfer behind a merged one', () => {
+    const jobs = directJobs(['SAP>A#night', 'SAP>B#day', 'HR>B#day'].map(read));
+    expect(jobs[0].inputs[0].key).not.toBe(jobs[1].inputs[0].key);
+    expect(jobs[1].inputs.map(card => card.ids)).toEqual([['t1'], ['t2']]);
+    expect(jobs[1].boxes[0].outputs.map(card => card.ids)).toEqual([['t1', 't2']]);
+  });
+
+  it('separates the flow labels of one target, and gathers the legs the header names', () => {
+    const leg = (id: string, flow_label: string | null) => ({ id, source_application_id: 'sap', target_application_id: 'crm', flow_label });
+    const [job] = directJobs([leg('a', 'Orders'), leg('b', 'Clients'), leg('c', ' Orders ')].map(legTransfer));
+    expect(job.inputs).toHaveLength(1);
+    expect(job.boxes[0].outputs.map(card => card.ids)).toEqual([['a', 'c'], ['b']]);
+    expect(legCards({ source_application_id: null })).toEqual(legCards({}));
+  });
+
+  it('reads the job and the place of a usage, and never consolidates a shared configuration', () => {
+    const usage = (id: string, extra: object = {}) => usageTransfer({
+      id, shared_config_id: null, source_deployment: { id: 'sap' }, target_deployment: { id: 'crm ' + id },
+      effective_job_name: null, job_runner_instance_id: null, job_runner_label: null, ...extra,
+    } as unknown as InstanceUsage);
+    expect(usage('a', { effective_job_name: ' Night ', job_runner_label: ' Host ' })).toMatchObject({ job: 'Night', runner: 'Host' });
+    const jobs = directJobs([usage('a'), usage('b', { shared_config_id: 'config' }), usage('c')]);
+    expect(jobs.map(job => job.ids)).toEqual([['a', 'c'], ['b']]);
+  });
+});

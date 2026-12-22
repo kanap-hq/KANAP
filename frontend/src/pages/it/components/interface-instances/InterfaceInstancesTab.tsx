@@ -16,10 +16,11 @@ import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import InterfaceDiagram, { type DiagramNode, type DiagramOutput } from '../interface-flow/InterfaceDiagram';
 import { messageSummary } from '../interface-flow/flow';
+import { directJobs, usageTransfer } from '../interface-flow/directGroups';
 import RelayDialog from './RelayDialog';
 import type { SettingsProps } from './TechnicalSettings';
 import { StatusText } from './InstanceSummary';
-import { instanceLabel, instanceTitle, restrictionText, stepLabel, usageText } from './labels';
+import { deploymentText, instanceLabel, instanceTitle, restrictionText, stepLabel, usageText } from './labels';
 import { binding, diagramGroups, form, ownerOf, ui } from './model';
 import { useInstanceGestures } from './useInstanceGestures';
 import type { DiagramData, InstanceUsage, InterfaceInstanceRow } from './types';
@@ -71,48 +72,51 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
   );
   const byId = new Map(all.map(r => [r.id, r]));
   const legs = new Map(data.legs.map((l) => [l.id, l]));
-  const open = (usages: InstanceUsage[], links = false) => {
-    if (usages.length > 1) {
+  const open = (usages: InstanceUsage[], links = false, job?: InstanceUsage[]) => {
+    if (!job && usages.length > 1) {
       setChooser({ usages, links });
       return;
     }
     const u = usages[0];
     const p = byId.get(u.interface_instance_id);
     const leg = legs.get(u.interface_leg_id ?? '');
-    if (leg && p) gestures.openCell(p, leg, u, links);
+    if (leg && p) gestures.openCell(p, leg, u, links, job);
   };
   const unknown = t('workspace.interface.exchange.unknown');
   const status = (code: string | null) => (code ? <StatusText code={code} /> : <span>{unknown}</span>);
-  const node = (id: string, group: InstanceUsage[], side: 'source' | 'target'): DiagramNode => {
+  const node = (id: string, group: InstanceUsage[], side: 'source' | 'target', job?: InstanceUsage[]): DiagramNode => {
     const u = group[0];
     const leg = legs.get(u.interface_leg_id ?? '');
     const dep = u[`${side}_deployment`];
     const name = u[`${side}_application_name`] || unknown;
     const owner = ownerOf(data, u);
-    const links = owner?.connections;
+    const links = group.map((g) => ownerOf(data, g)?.connections);
+    const withheld = links.some((l) => !l);
+    const linked = links.every((l) => l?.length);
+    const networks = links.flatMap((l) => l ?? []).map((l) => [l.connection_reference, l.name].filter(Boolean).join(' · '));
     const deployment = dep && deploymentLabelFull(t, dep);
-    const details = [leg?.flow_label, deployment].filter(Boolean);
+    // A card shared by several transfers shows a label only when they all carry it.
+    const labels = new Set(group.map((g) => legs.get(g.interface_leg_id ?? '')?.flow_label || ''));
+    const details = [labels.size === 1 && leg?.flow_label, deployment].filter(Boolean);
     const line = [...new Set(details)].join(' · ');
-    const count = owner?.usages.length ?? group.length;
-    const caption = !links
+    const count = owner?.usages.length ?? (job ? 1 : group.length);
+    const caption = withheld
       ? t(ui + 'sharedConfig.links.withheld')
-      : links.length
-        ? links.map((l) => [l.connection_reference, l.name].filter(Boolean).join(' · ')).join(', ')
-        : t(binding + 'missingConnection');
+      : [!linked && t(binding + 'missingConnection'), ...new Set(networks)].filter(Boolean).join(', ');
     const warning = group.some((r) => r.out_of_rule || r.outside_interface_instance_environment || r.cross_environment);
     const common = group.every((g) => g.status === u.status);
     const tip = [
       u.shared_leg_name && t(ui + 'halfInterface', { name: u.shared_leg_name }),
       count > 1 && t(form + 'uses', { count }),
       line,
-      warning && t(u.out_of_rule ? ui + 'blockers.companiesOutOfScope' : form + 'outside'),
+      warning && t(group.some((g) => g.out_of_rule) ? ui + 'blockers.companiesOutOfScope' : form + 'outside'),
     ]
       .filter(Boolean)
       .join(' · ');
     return {
       id,
       name,
-      onOpen: () => open(group),
+      onOpen: () => open(group, false, job),
       detail: (
         <Stack spacing={0.75}>
           <TextTooltip title={tip} sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -132,11 +136,11 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
       action: (
         <Stack direction="row">
           <TextTooltip asChild title={caption}>
-            <IconButton size="small" aria-label={caption + ' · ' + name} onClick={() => open(group, true)}>
-              {links?.length ? (
+            <IconButton size="small" aria-label={caption + ' · ' + name} onClick={() => open(group, true, job)}>
+              {linked ? (
                 <Link sx={{ fontSize: 16 }} />
               ) : (
-                <LinkOff sx={{ fontSize: 16, color: links && u.status === 'active' ? 'kanap.orange' : 'kanap.text.tertiary' }} />
+                <LinkOff sx={{ fontSize: 16, color: !withheld && group.some((g, i) => g.status === 'active' && !links[i]!.length) ? 'kanap.orange' : 'kanap.text.tertiary' }} />
               )}
             </IconButton>
           </TextTooltip>
@@ -147,14 +151,12 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
   const section = (active: InterfaceInstanceRow) => {
     const groups = diagramGroups([active]);
     const inputs = [...groups.inputs].map(([key, usages]) => node(key, usages, 'source'));
-    const outputs: DiagramOutput[] = groups.deliveries.map(({ usage: u, inputs, steps, gap }) => {
-      const direct = u.leg_type === 'direct';
+    const outputs: DiagramOutput[] = groups.deliveries.filter(d => d.usage.leg_type === 'load').map(({ usage: u, inputs, steps, gap }) => {
       const relay = [u.source_application_name, environmentLabel(t, u.source_environment)].filter(Boolean).join(' · ');
       return {
         ...node(u.id, [u], 'target'),
-        direct,
         inputs,
-        route: direct ? t('enums.routeType.direct') : t('workspace.interface.exchange.via', { name: relay || unknown }),
+        route: t('workspace.interface.exchange.via', { name: relay || unknown }),
         steps: [
           messageSummary(t, data.messages, u.interface_leg_id ?? '', active.id),
           gap && t(form + gap),
@@ -169,9 +171,32 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
         ]
           .filter(Boolean)
           .join(', '),
-        onRoute: () => direct ? open([u]) : setRelay(u),
+        onRoute: () => setRelay(u),
       };
     });
+    const direct = new Map(active.usages.filter((u) => u.leg_type === 'direct').map((u) => [u.id, u]));
+    const pick = (ids: string[]) => ids.map((key) => direct.get(key)!);
+    for (const drawn of directJobs([...direct.values()].map((u) => usageTransfer(u, legs.get(u.interface_leg_id ?? '')?.flow_label)))) {
+      const job = pick(drawn.ids);
+      const runner = job.find((u) => u.job_runner_instance_id || u.job_runner_label);
+      const place = data.deployments.find((d) => d.id === runner?.job_runner_instance_id);
+      inputs.push(...drawn.inputs.map((card) => node(card.key, pick(card.ids), 'source', job)));
+      for (const box of drawn.boxes) {
+        const usages = pick(box.ids);
+        const gap = groups.deliveries.find((d) => d.gap && box.ids.includes(d.usage.id))?.gap;
+        const shared = {
+          box: box.key,
+          inputs: box.inputs,
+          route: job.map((u) => u.effective_job_name?.trim()).find(Boolean) ?? t('enums.routeType.direct'),
+          place: (place ? deploymentText(t, place.application_name, place)
+            : runner?.job_runner_label || (runner && ownerOf(data, runner)?.runner?.application_name)) || undefined,
+          steps: [messageSummary(t, data.messages, usages.map((u) => u.interface_leg_id ?? ''), active.id), gap && t(form + gap)]
+            .filter(Boolean).join(', '),
+          onRoute: () => open(usages, false, job),
+        };
+        outputs.push(...box.outputs.map((card) => ({ ...node(card.key, pick(card.ids), 'target', job), ...shared })));
+      }
+    }
     const missing = data.legs
         .filter(
           (l) =>

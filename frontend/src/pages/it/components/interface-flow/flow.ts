@@ -37,6 +37,9 @@ export function legName(t: TFunction, leg?: FlowLeg, side?: 'source' | 'target')
   return [app || legTypeLabel(t, leg.leg_type), leg.flow_label || (leg.leg_type === 'transform' && leg.job_name)].filter(Boolean).join(' · ');
 }
 
+export const transferName = (t: TFunction, leg: FlowLeg) =>
+  [`${leg.source_name || t(editor + 'unknown')} → ${leg.target_name || t(editor + 'unknown')}`, leg.flow_label].filter(Boolean).join(' · ');
+
 export function relayName(t: TFunction, graph: Flow, output: FlowLeg) {
   if (output.leg_type === 'direct') return t('it:enums.routeType.direct');
   const delivery = graph.deliveries.find(d => d.output_leg_id === output.id);
@@ -55,8 +58,10 @@ export function messageSelection(catalog: Messages, outputId: string, instanceId
   return { selected: catalog.items.filter(m => ids.has(m.id)), available: catalog.items.filter(m => !ids.has(m.id)), inherited };
 }
 
-export function messageSummary(t: TFunction, catalog: Messages | undefined, output: string, instance?: string) {
+/** Several outputs share a box: one name stands for them only when they all carry that single message. */
+export function messageSummary(t: TFunction, catalog: Messages | undefined, outputs: string | string[], instance?: string) {
   if (!catalog) return;
-  const { selected } = messageSelection(catalog, output, instance);
-  return selected.length > 1 ? t(editor + 'messageCount', { count: selected.length }) : selected[0]?.name;
+  const sets = [outputs].flat().map(id => messageSelection(catalog, id, instance).selected);
+  const all = new Set(sets.flat());
+  return all.size > 1 || sets.some(s => s.length !== all.size) ? t(editor + 'messageCount', { count: all.size }) : sets[0]?.[0]?.name;
 }

@@ -192,9 +192,15 @@ Décrivez dans cet onglet l'objectif et le périmètre de l'interface et résume
 
 À la création, choisissez les applications source et cible et le trajet. Pour un trajet via middleware, sélectionnez les applications qui acheminent les données. La liste propose les applications signalées comme ETL ou middleware.
 
-Après enregistrement, suivez une liaison de gauche à droite. Survolez une sortie ou sélectionnez-la au clavier pour repérer les entrées qui l’alimentent. Les deux extrémités d’un transfert direct ouvrent le même détail. Un relais peut transmettre les données sans les transformer.
+Après enregistrement, suivez une liaison de gauche à droite. Survolez une sortie ou sélectionnez-la au clavier pour repérer les entrées qui l’alimentent. Un relais peut transmettre les données sans les transformer.
 
-Pour ajouter un transfert direct, cliquez sur **Entrée** ou **Sortie**, choisissez **Direct** et sélectionnez les deux applications. Avec **Via middleware**, **Entrée** ajoute un transfert de la source vers le middleware et **Sortie** un transfert du middleware vers la cible. Si l’interface n’a qu’une sortie derrière le middleware, une nouvelle entrée s’ouvre en **Via middleware** et alimente cette sortie, même si d’autres entrées l’alimentent déjà. S’il y a plusieurs sorties, la fenêtre les liste : cochez celles que la nouvelle entrée alimente.
+Les transferts directs sont regroupés. Chaque application apparaît une fois de chaque côté, avec une boîte **Direct** entre les sources et les destinations qu’elles alimentent. Si SAP envoie des données à Formation, Badge et Absences, l’en-tête indique **Entrées (1) → Sorties (3)**. Des destinations partagent une boîte seulement si les mêmes sources les alimentent. Des transferts vers la même application avec des libellés différents ont chacun leur carte de destination.
+
+La source, la boîte et la destination ouvrent la même fenêtre. Quand la boîte contient plusieurs transferts, choisissez celui à afficher dans **Transfert**, en haut de la fenêtre.
+
+Pour ajouter des transferts directs, cliquez sur **Sortie** et choisissez **Direct**. Sélectionnez l’application cible et une ou plusieurs applications sources. Avec **Entrée**, sélectionnez l’application source et une ou plusieurs applications cibles. Si l’interface n’a qu’une source ou qu’une cible, Kadratis la propose. Chaque couple d’applications a son propre transfert. En direct, une règle de mappage lit les champs d’une seule source. Pour combiner les champs de plusieurs sources dans une même règle, utilisez un middleware.
+
+Avec **Via middleware**, **Entrée** ajoute un transfert de la source vers le middleware et **Sortie** un transfert du middleware vers la cible. Si l’interface n’a qu’une sortie derrière le middleware, une nouvelle entrée s’ouvre en **Via middleware** et alimente cette sortie, même si d’autres entrées l’alimentent déjà. S’il y a plusieurs sorties, la fenêtre les liste : cochez celles que la nouvelle entrée alimente.
 
 Choisissez le middleware dans **Flux**. Si l’interface en utilise déjà un seul, Kadratis le présélectionne. Dans **Instances**, choisissez l’un de ses déploiements. Sur un transfert existant, **Selon l’instance** indique que chaque instance peut utiliser un middleware différent.
 
@@ -226,7 +232,11 @@ Si l’aperçu s’ouvre, rien n’est enregistré avant votre confirmation. Les
 
 Chaque instance a son propre dessin. Cliquez sur son nom pour le replier ou le déplier. Un lien depuis la [carte des interfaces](interface-map.md) vous amène à l’instance concernée. L’en-tête indique son environnement. Une instance de QA peut lire un déploiement de production.
 
-Ouvrez l’entrée ou la sortie à configurer. En direct, les deux extrémités ouvrent les mêmes paramètres. Dans **Adresses, format et réseau**, choisissez le déclencheur, le modèle et le format du transfert pour cette instance. Vous pouvez par exemple recevoir du CSV et envoyer du XML. Votre navigateur conserve le dernier état de la section, ouvert ou replié.
+Ouvrez l’entrée ou la sortie à configurer. En direct, la source, la boîte et la destination ouvrent la même fenêtre. Dans **Adresses, format et réseau**, choisissez le déclencheur, le modèle et le format du transfert pour cette instance. Vous pouvez par exemple recevoir du CSV et envoyer du XML. Votre navigateur conserve le dernier état de la section, ouvert ou replié.
+
+Les transferts directs sont regroupés par déploiement. La boîte indique le nom du job et l’endroit où il s’exécute s’ils sont renseignés, sinon **Direct**. Saisissez le nom du job et **Exécuté sur** une seule fois pour tous les transferts de la boîte. Chaque transfert garde ses déploiements, son statut, ses messages, ses adresses et ses connexions réseau.
+
+Les transferts dont les noms de job diffèrent sont dessinés séparément, chacun avec sa source et ses destinations. Il en va de même pour un même nom de job exécuté à des endroits différents. Pour séparer une destination, ouvrez-la, choisissez **Ce transfert uniquement** dans **S’applique à** et saisissez un autre nom de job. Ce choix apparaît dès que le groupe a un nom de job. Les transferts sans nom de job restent regroupés avec les autres tant qu’un seul nom de job est connu.
 
 Ouvrez le middleware pour voir les entrées, les jobs et la sortie de ce trajet. Cliquez sur une ligne pour la modifier. Si le middleware exécute un job distinct, choisissez **Ajouter un job technique**. Cette étape s’ajoute au flux. Configurez-la dans chaque instance. Décrivez le calcul dans **Mappage des données**.
 
@@ -249,7 +259,7 @@ Avec le droit `applications:member`, ouvrez le bloc concerné sur un trajet simp
 
 #### Ajouter ou modifier une instance { #environments }
 
-Avec le droit `applications:member`, choisissez **Ajouter une instance**. Vérifiez le rattachement, le statut initial des tronçons et les déploiements. Lorsqu’un seul déploiement est compatible dans cet environnement, il est présélectionné. Choisissez explicitement les déploiements des autres environnements. Ouvrez **Nom et exceptions** pour nommer l’instance, la limiter à certaines sociétés ou préciser un autre job ou statut pour un tronçon. Vous pouvez compléter un tronçon manquant plus tard.
+Avec le droit `applications:member`, choisissez **Ajouter une instance**. Vérifiez le rattachement, le statut initial des tronçons et les déploiements. Lorsqu’un seul déploiement est compatible dans cet environnement, il est présélectionné. Choisissez explicitement les déploiements des autres environnements. En direct, choisissez un déploiement par application source et un par destination. Ouvrez **Nom et exceptions** pour nommer l’instance, la limiter à certaines sociétés ou préciser un autre job ou statut pour un tronçon. Vous pouvez compléter un tronçon manquant plus tard.
 
 Pour un démarrage commun, cliquez sur **Ajouter une destination** à côté de la première destination et choisissez chaque déploiement supplémentaire. Pour des démarrages séparés, créez une instance par site. Chaque transfert peut avoir son propre statut.
 

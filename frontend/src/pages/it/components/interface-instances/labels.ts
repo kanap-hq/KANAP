@@ -54,10 +54,13 @@ export function deploymentText(t: TFunction, application: string | null, deploym
   return [application, deploymentLabelFull(t, deployment)].filter(Boolean).join(' ');
 }
 
+/** The two deployments of a usage. */
+export const endsText = (t: TFunction, usage: InstanceUsage) =>
+  `${deploymentText(t, usage.source_application_name, usage.source_deployment)} → ${deploymentText(t, usage.target_application_name, usage.target_deployment)}`;
+
 /** The leg of a usage, when known, and its two deployments. */
 export function usageText(t: TFunction, usage: InstanceUsage): string {
-  const ends = `${deploymentText(t, usage.source_application_name, usage.source_deployment)} → ${deploymentText(t, usage.target_application_name, usage.target_deployment)}`;
-  return [legTypeLabel(t, usage.leg_type), ends].filter(Boolean).join(' · ');
+  return [legTypeLabel(t, usage.leg_type), endsText(t, usage)].filter(Boolean).join(' · ');
 }
 
 /**

@@ -14,6 +14,7 @@ import { drawerMenuItemSx } from '../../../theme/formSx';
 import { CRITICALITY_COLORS, getDotColor, LIFECYCLE_COLORS } from '../../../utils/statusColors';
 import { classificationText } from '../../../utils/applicationClassification';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';
+import { legCards } from '../components/interface-flow/directGroups';
 
 type Props = {
   lifecycle: string;
@@ -23,7 +24,7 @@ type Props = {
   targetName?: string | null;
   sourceApplicationId?: string | null;
   targetApplicationId?: string | null;
-  legs?: readonly { leg_type: string }[];
+  legs?: readonly { leg_type: string; source_application_id?: string | null; target_application_id?: string | null; flow_label?: string | null }[];
   routeType: 'direct' | 'via_middleware';
   dataClass: string;
   containsPii: boolean;
@@ -92,10 +93,11 @@ export default function InterfaceMetadataBar({
   ), [byField.dataClass, dataClass]);
 
   // Each application opens its own page; the arrow stays text. Without both, the item leads to the Flow tab.
-  const direct = legs.filter(l => l.leg_type === 'direct').length;
+  const direct = legs.filter(l => l.leg_type === 'direct').map(legCards);
   const loads = legs.filter(l => l.leg_type === 'load').length;
-  const inputs = direct + legs.filter(l => l.leg_type === 'extract').length;
-  const outputs = direct + loads;
+  // As many as the Flow tab draws: direct transfers share their cards.
+  const inputs = new Set(direct.map(c => c.source)).size + legs.filter(l => l.leg_type === 'extract').length;
+  const outputs = new Set(direct.map(c => c.target)).size + loads;
   const several = inputs > 1 || outputs > 1;
   const flowLinked = !several && !!(sourceName && targetName && sourceApplicationId && targetApplicationId);
   const applicationLink = (applicationId: string, name: string) => (
@@ -116,7 +118,7 @@ export default function InterfaceMetadataBar({
     : sourceName && targetName
       ? `${sourceName} -> ${targetName}`
       : t('it:workspace.interface.metadata.applicationsMissing');
-  const routeLabel = direct && loads
+  const routeLabel = direct.length && loads
     ? [t('it:enums.routeType.direct'), t('it:enums.routeType.viaMiddleware')].join(' · ')
     : routeType === 'via_middleware' ? t('it:enums.routeType.viaMiddleware') : t('it:enums.routeType.direct');
   const dataClassLabel = classificationCatalog?.dataClasses.find((item) => item.code === dataClass)?.label || dataClass || classificationText('Not set');

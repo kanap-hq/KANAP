@@ -10,8 +10,9 @@ import { PropertyRow } from '../../../components/design';
 import { drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx } from '../../../theme/formSx';
 import { legTypeLabel } from '../../../utils/interfaceLegType';
 import type { ApplicationOption, InterfaceDetail } from '../components/interface-workspace/types';
-import InterfaceDiagram from '../components/interface-flow/InterfaceDiagram';
+import InterfaceDiagram, { type DiagramNode, type DiagramOutput } from '../components/interface-flow/InterfaceDiagram';
 import FlowDialog from '../components/interface-flow/FlowDialog';
+import { directJobs, legTransfer } from '../components/interface-flow/directGroups';
 import { getFlow, editor, relayName, messageSummary, type MappingLink, type FlowLeg } from '../components/interface-flow/flow';
 
 type Props = {
@@ -26,7 +27,7 @@ type Props = {
 export default function InterfaceFlowTab(props: Props) {
   const { data, canManage } = props;
   const { t } = useTranslation(['it', 'common']);
-  const [dialog, open] = React.useState<{ type: FlowLeg['leg_type']; leg?: FlowLeg; relayBlock?: boolean }>();
+  const [dialog, open] = React.useState<{ type: FlowLeg['leg_type']; leg?: FlowLeg; relayBlock?: boolean; group?: FlowLeg[] }>();
   // A restored exchange can have several origins or destinations. Its
   // header then has no single application on that side.
   const existing = !!data?.id;
@@ -48,14 +49,33 @@ export default function InterfaceFlowTab(props: Props) {
   if (flow.isError && !graph) return <Alert severity="error">{t('it:workspace.interface.mapping.errors.loadFailed')}</Alert>;
   if (!graph) return null;
   const legs = graph.legs;
-  const extracts = legs.filter(l => l.leg_type === 'extract');
-  const outputs = [...legs.filter(l => l.leg_type === 'load'), ...legs.filter(l => l.leg_type === 'direct')];
-  const inputs = [...extracts, ...outputs.filter(l => l.leg_type === 'direct')];
-  const node = (leg: FlowLeg, source: boolean) => ({
-    id: leg.id, name: (source ? leg.source_name : leg.target_name) || t(editor + 'unknown'),
-    detail: leg.flow_label || (leg.leg_type !== 'direct' && legTypeLabel(t, leg.leg_type)),
-    onOpen: () => open({ type: leg.leg_type, leg }),
-  });
+  const byId = new Map(legs.map(l => [l.id, l]));
+  const legsOf = (ids: string[]) => ids.map(id => byId.get(id)!);
+  const node = (items: FlowLeg[], source: boolean, group?: FlowLeg[]): DiagramNode => {
+    const leg = items[0];
+    // A card shared by several transfers shows a label only when they all carry it.
+    const label = items.every(l => (l.flow_label || '') === (leg.flow_label || '')) && leg.flow_label;
+    return {
+      id: leg.id, name: (source ? leg.source_name : leg.target_name) || t(editor + 'unknown'),
+      detail: label || (leg.leg_type !== 'direct' && legTypeLabel(t, leg.leg_type)),
+      onOpen: () => open({ type: leg.leg_type, leg, group }),
+    };
+  };
+  const inputs = legs.filter(l => l.leg_type === 'extract').map(l => node([l], true));
+  const outputs: DiagramOutput[] = legs.filter(l => l.leg_type === 'load').map(l => ({
+    ...node([l], false), inputs: graph.deliveries.find(item => item.output_leg_id === l.id)!.input_leg_ids,
+    route: relayName(t, graph, l), steps: messageSummary(t, graph.messages, l.id),
+    onRoute: () => open({ type: 'load', leg: l, relayBlock: true }),
+  }));
+  for (const job of directJobs(legs.filter(l => l.leg_type === 'direct').map(legTransfer))) {
+    const group = legsOf(job.ids);
+    inputs.push(...job.inputs.map(card => ({ ...node(legsOf(card.ids), true, group), id: card.key })));
+    outputs.push(...job.boxes.flatMap(box => box.outputs.map(card => ({
+      ...node(legsOf(card.ids), false, group), id: card.key, box: box.key, inputs: box.inputs,
+      route: t('it:enums.routeType.direct'), steps: messageSummary(t, graph.messages, box.ids),
+      onRoute: () => open({ type: 'direct', leg: byId.get(box.ids[0]), group }),
+    }))));
+  }
   const reload = () => { open(undefined); void flow.refetch(); props.onReload?.(); };
   return (
     <Stack spacing={1.5}>
@@ -66,14 +86,8 @@ export default function InterfaceFlowTab(props: Props) {
           <Button variant="action" startIcon={<AddIcon />} onClick={() => open({ type: 'load' })}>{t(editor + 'output')}</Button>
         </>}
       </Stack>
-      {legs.length ? <InterfaceDiagram inputs={inputs.map(l => node(l, true))} outputs={outputs.map(l => {
-        const d = graph.deliveries.find(item => item.output_leg_id === l.id)!;
-        return {
-          ...node(l, false), inputs: d.input_leg_ids, route: relayName(t, graph, l), direct: l.leg_type === 'direct',
-          steps: messageSummary(t, graph.messages, l.id),
-          onRoute: () => open({ type: l.leg_type, leg: l, relayBlock: l.leg_type === 'load' }),
-        };
-      })} /> : <Typography>{t('it:workspace.interface.flow.noLegs')}</Typography>}
+      {legs.length ? <InterfaceDiagram inputs={inputs} outputs={outputs} />
+        : <Typography>{t('it:workspace.interface.flow.noLegs')}</Typography>}
       {dialog && <FlowDialog key={dialog.leg?.id || dialog.type} {...dialog} data={data} graph={graph} choices={choices} canManage={canManage}
         onClose={() => open(undefined)} onApplied={reload}
         onMapping={link => { open(undefined); props.onMapping?.(link); }} />}

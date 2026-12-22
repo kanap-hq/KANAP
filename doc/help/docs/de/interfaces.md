@@ -194,9 +194,15 @@ Beschreiben Sie in der **Spezifikation** den Zweck und Umfang der Schnittstelle 
 
 Wählen Sie beim Anlegen die Quell- und die Zielanwendung sowie die Route. Wählen Sie bei einer Route über Middleware die Anwendungen aus, die die Daten weiterleiten. Die Liste enthält Anwendungen, die als ETL oder Middleware gekennzeichnet sind.
 
-Folgen Sie nach dem Speichern der Linie von links nach rechts. Zeigen Sie mit der Maus auf einen Ausgang oder setzen Sie den Tastaturfokus darauf. Die zugehörigen Eingänge werden hervorgehoben. Beide Enden einer direkten Übertragung öffnen dieselben Details. Ein Zwischensystem kann Daten unverändert weiterleiten.
+Folgen Sie nach dem Speichern der Linie von links nach rechts. Zeigen Sie mit der Maus auf einen Ausgang oder setzen Sie den Tastaturfokus darauf. Die zugehörigen Eingänge werden hervorgehoben. Ein Zwischensystem kann Daten unverändert weiterleiten.
 
-Für eine direkte Übertragung klicken Sie auf **Eingang** oder **Ausgang**, wählen **Direkt** und geben beide Anwendungen an. Bei **Über Middleware** fügen Sie mit **Eingang** eine Übertragung von der Quelle zur Middleware hinzu, mit **Ausgang** eine Übertragung von der Middleware zum Ziel. Hat die Schnittstelle hinter der Middleware nur einen Ausgang, öffnet sich ein neuer Eingang auf **Über Middleware** und versorgt diesen Ausgang, auch wenn andere Eingänge ihn bereits versorgen. Bei mehreren Ausgängen listet der Dialog sie auf: Aktivieren Sie die Ausgänge, die der neue Eingang versorgt.
+Direkte Übertragungen werden gruppiert. Jede Anwendung erscheint auf jeder Seite einmal, mit einem Feld **Direkt** zwischen den Quellen und den Zielen, die sie versorgen. Sendet SAP Daten an Schulung, Ausweise und Abwesenheiten, steht im Kopf **Eingänge (1) → Ausgänge (3)**. Ziele teilen sich ein Feld nur, wenn dieselben Quellen sie versorgen. Übertragungen an dieselbe Anwendung mit unterschiedlichen Bezeichnungen haben getrennte Zielkarten.
+
+Die Quelle, das Feld und das Ziel öffnen dasselbe Fenster. Enthält das Feld mehrere Übertragungen, wählen Sie oben im Fenster unter **Übertragung** die gewünschte aus.
+
+Um direkte Übertragungen hinzuzufügen, klicken Sie auf **Ausgang** und wählen **Direkt**. Wählen Sie die Zielanwendung und eine oder mehrere Quellanwendungen aus. Bei **Eingang** wählen Sie die Quellanwendung und eine oder mehrere Zielanwendungen aus. Hat die Schnittstelle nur eine Quelle oder nur ein Ziel, schlägt Kadratis diese Anwendung vor. Jedes Anwendungspaar erhält eine eigene Übertragung. Bei einer direkten Übertragung liest eine Zuordnungsregel die Felder einer einzigen Quelle. Um Felder mehrerer Quellen in einer Regel zu kombinieren, nutzen Sie eine Middleware.
+
+Bei **Über Middleware** fügen Sie mit **Eingang** eine Übertragung von der Quelle zur Middleware hinzu, mit **Ausgang** eine Übertragung von der Middleware zum Ziel. Hat die Schnittstelle hinter der Middleware nur einen Ausgang, öffnet sich ein neuer Eingang auf **Über Middleware** und versorgt diesen Ausgang, auch wenn andere Eingänge ihn bereits versorgen. Bei mehreren Ausgängen listet der Dialog sie auf: Aktivieren Sie die Ausgänge, die der neue Eingang versorgt.
 
 Wählen Sie unter **Fluss** die Middleware aus. Nutzt die Schnittstelle bereits eine einzige Middleware, wählt Kadratis sie vorab aus. Wählen Sie unter **Instanzen** eine ihrer Bereitstellungen aus. Bei einer bestehenden Übertragung bedeutet **Je nach Instanz**, dass jede Instanz eine andere Middleware nutzen kann.
 
@@ -228,7 +234,11 @@ Bei einer Vorschau speichert Kadratis erst nach Ihrer Bestätigung. Änderungen 
 
 Jede Instanz hat ein eigenes Diagramm. Klicken Sie zum Ein- oder Ausklappen auf ihren Namen. Ein Link aus der [Schnittstellenkarte](interface-map.md) führt zur zugehörigen Instanz. Die Überschrift zeigt ihre Umgebung. Eine QA-Instanz kann eine Bereitstellung aus der Produktion lesen.
 
-Öffnen Sie den gewünschten Eingang oder Ausgang. Bei einer direkten Übertragung öffnen beide Enden dieselben Einstellungen. Wählen Sie unter **Adressen, Format und Netzwerk** Auslöser, Muster und Format für diese Übertragung in dieser Instanz. Sie können beispielsweise CSV empfangen und XML senden. Ihr Browser merkt sich, ob der Abschnitt zuletzt geöffnet war.
+Öffnen Sie den gewünschten Eingang oder Ausgang. Bei einer direkten Übertragung öffnen die Quelle, das Feld und das Ziel dasselbe Fenster. Wählen Sie unter **Adressen, Format und Netzwerk** Auslöser, Muster und Format für diese Übertragung in dieser Instanz. Sie können beispielsweise CSV empfangen und XML senden. Ihr Browser merkt sich, ob der Abschnitt zuletzt geöffnet war.
+
+Direkte Übertragungen werden nach Bereitstellung gruppiert. Das Feld zeigt den Jobnamen und den Ausführungsort, sofern sie angegeben sind, sonst **Direkt**. Geben Sie den Jobnamen und **Ausgeführt auf** einmal für alle Übertragungen des Feldes ein. Jede Übertragung behält ihre eigenen Bereitstellungen, ihren Status, ihre Nachrichten, Adressen und Netzwerkverbindungen.
+
+Übertragungen mit unterschiedlichen Jobnamen werden getrennt dargestellt, jeweils mit eigener Quelle und eigenen Zielen. Dasselbe gilt für einen Jobnamen, der an verschiedenen Orten ausgeführt wird. Um ein Ziel abzutrennen, öffnen Sie es, wählen unter **Gilt für** die Option **Nur diese Übertragung** und geben einen anderen Jobnamen ein. Diese Auswahl erscheint, sobald die Gruppe einen Jobnamen hat. Übertragungen ohne Jobnamen bleiben mit den anderen gruppiert, solange nur ein Jobname bekannt ist.
 
 Öffnen Sie die Middleware, um Eingänge, Jobs und Ausgang für diesen Weg zu sehen. Klicken Sie zum Bearbeiten auf eine Zeile. Führt die Middleware einen eigenen Job aus, wählen Sie **Technischen Job hinzufügen**. Das ergänzt den Datenfluss um einen Schritt. Konfigurieren Sie ihn in jeder Instanz. Beschreiben Sie die Berechnung unter **Datenzuordnung**.
 
@@ -251,7 +261,7 @@ Mit `applications:member` stehen Ihnen im jeweiligen Block einer einfachen Route
 
 #### Instanz hinzufügen oder ändern { #environments }
 
-Mit `applications:member` wählen Sie **Instanz hinzufügen**. Prüfen Sie die Umgebung, den Anfangsstatus der Abschnitte und die Bereitstellungen. Gibt es in dieser Umgebung genau eine passende Bereitstellung, ist sie vorausgewählt. Bereitstellungen anderer Umgebungen wählen Sie ausdrücklich aus. Unter **Name und Ausnahmen** können Sie die Instanz benennen, auf Unternehmen beschränken oder einen anderen Job oder Status für einen Abschnitt angeben. Fehlende Abschnitte können Sie später ergänzen.
+Mit `applications:member` wählen Sie **Instanz hinzufügen**. Prüfen Sie die Umgebung, den Anfangsstatus der Abschnitte und die Bereitstellungen. Gibt es in dieser Umgebung genau eine passende Bereitstellung, ist sie vorausgewählt. Bereitstellungen anderer Umgebungen wählen Sie ausdrücklich aus. Bei direkten Übertragungen wählen Sie eine Bereitstellung pro Quellanwendung und eine pro Ziel. Unter **Name und Ausnahmen** können Sie die Instanz benennen, auf Unternehmen beschränken oder einen anderen Job oder Status für einen Abschnitt angeben. Fehlende Abschnitte können Sie später ergänzen.
 
 Für einen gemeinsamen Start wählen Sie neben dem ersten Ziel **Ziel hinzufügen** und dann jede weitere Bereitstellung. Für getrennte Starts legen Sie eine Instanz pro Standort an. Jede Übertragung kann einen eigenen Status haben.
 

@@ -192,9 +192,15 @@ The Overview tab holds the **Specification**, a managed rich-text document where
 
 When creating an interface, choose the source, target and route. For a route through middleware, select the applications that carry the data. The list offers applications marked as ETL or middleware.
 
-After saving, follow a line from left to right. Hover over an output or focus it with the keyboard to highlight its inputs. Both ends of a direct transfer open the same details. A relay can forward the data without transforming it.
+After saving, follow a line from left to right. Hover over an output or focus it with the keyboard to highlight its inputs. A relay can forward the data without transforming it.
 
-To add a direct transfer, click **Input** or **Output**, choose **Direct** and select both applications. With **Via middleware**, **Input** adds a transfer from the source to the middleware and **Output** adds one from the middleware to the target. When the interface has a single output behind the middleware, a new input opens on **Via middleware** and feeds that output, even if other inputs already feed it. With several outputs, the dialog lists them: tick the ones the new input feeds.
+Direct transfers are grouped. Each application appears once on each side, with a **Direct** box between the sources and the destinations they feed. If SAP sends data to Training, Badge and Absences, the header reads **Inputs (1) → Outputs (3)**. Destinations share a box only when the same sources feed them. Transfers to the same application with different labels have separate destination cards.
+
+The source, the box and the destination open the same window. When the box holds several transfers, choose the one to display in **Transfer**, at the top of the window.
+
+To add direct transfers, click **Output** and choose **Direct**. Select the target application and one or several source applications. With **Input**, select the source application and one or several target applications. If the interface has only one source or one target, Kadratis proposes it. Each pair of applications gets its own transfer. In a direct transfer, a mapping rule reads the fields of one source. To combine fields from several sources in one rule, use a middleware.
+
+With **Via middleware**, **Input** adds a transfer from the source to the middleware and **Output** adds one from the middleware to the target. When the interface has a single output behind the middleware, a new input opens on **Via middleware** and feeds that output, even if other inputs already feed it. With several outputs, the dialog lists them: tick the ones the new input feeds.
 
 Choose the middleware application in **Flow**. If the interface already uses just one, Kadratis preselects it. In **Instances**, choose a deployment of that application. On an existing transfer, **By instance** means that each instance can use a different middleware application.
 
@@ -224,7 +230,11 @@ If a preview opens, nothing is saved until you confirm. Changes that need no pre
 
 Each instance has its own diagram. Click its name to collapse or expand it. A link from the [Interface Map](interface-map.md) takes you to the relevant instance. The heading gives its environment. A QA instance can read a production deployment.
 
-Open the input or output you want to configure. In a direct transfer, both ends open the same settings. Under **Addresses, format and network**, set the trigger, pattern and format for this transfer in this instance. For example, receive CSV and send XML. Your browser remembers whether you left this section open.
+Open the input or output you want to configure. In a direct transfer, the source, the box and the destination open the same window. Under **Addresses, format and network**, set the trigger, pattern and format for this transfer in this instance. For example, receive CSV and send XML. Your browser remembers whether you left this section open.
+
+Direct transfers are grouped by deployment. The box shows the job name and where the job runs when you have entered them, otherwise **Direct**. Enter the job name and **Runs on** once for all the transfers of the box. Each transfer keeps its own deployments, status, messages, addresses and network connections.
+
+Transfers with different job names are drawn separately, each with its own source and destinations. The same applies to one job name that runs in different places. To separate one destination, open it, choose **This transfer only** in **Applies to** and enter another job name. This choice appears once the group has a job name. Transfers without a job name stay grouped with the others while only one job name is known.
 
 Open the middleware to see the inputs, jobs and output for this delivery. Select a row to edit it. If the middleware runs a separate job, choose **Add a technical job**. This adds a step to the flow. Configure it in each instance. Describe the calculation in **Data mapping**.
 
@@ -247,7 +257,7 @@ With `applications:member`, open the relevant block on a single route to access 
 
 #### Add or change an instance { #environments }
 
-With `applications:member`, choose **Add an instance**. Check the environment, initial leg status and deployments. A unique compatible deployment in that environment is preselected. Choose deployments in other environments explicitly. Open **Name and exceptions** for a name, a company restriction or a different job or status on one leg. You can complete a missing leg later.
+With `applications:member`, choose **Add an instance**. Check the environment, initial leg status and deployments. A unique compatible deployment in that environment is preselected. Choose deployments in other environments explicitly. For direct transfers, choose one deployment per source application and one per destination. Open **Name and exceptions** for a name, a company restriction or a different job or status on one leg. You can complete a missing leg later.
 
 For a joint start, use **Add a destination** beside the first destination and choose each additional deployment. For separate launches, create one instance per site. You can give each transfer its own status.
 
