@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { InstanceUsage } from '../interface-instances/types';
-import { cardLabels, directJobs, legCards, legTransfer, usageTransfer, type Transfer } from './directGroups';
+import { cardLabels, directJobs, legCards, legTransfer, relayBoxes, usageTransfer, type Transfer } from './directGroups';
 
 /** 'SAP>CRM#night@server': a transfer, its job and its place of execution. */
 const read = (text: string, i: number): Transfer => {
@@ -13,6 +13,21 @@ const drawn = (...texts: string[]) => {
   return directJobs(texts.map(read)).map(job => job.boxes.map(box =>
     box.inputs.map(last).join('+') + ' > ' + box.outputs.map(card => last(card.key)).join('+')));
 };
+
+describe('outputs of a middleware drawn together', () => {
+  /** 'hub>A<SAP+HR#night': the middleware, the output, its inputs and the jobs run for it. */
+  const boxes = (...texts: string[]) => relayBoxes(texts.map((text) => {
+    const [, relay, id, inputs, job = ''] = /^(\w+)>(\w+)<([\w+]*)(?:#(\w+))?$/.exec(text)!;
+    return { id, relay, inputs: inputs.split('+'), job, runner: '' };
+  })).map(ids => ids.join('+'));
+  it.each([
+    ['one box for all that leaves a middleware', ['hub>A<SAP', 'hub>B<SAP', 'hub>C<SAP'], ['A+B+C']],
+    ['one per middleware', ['hub>A<SAP', 'esb>B<SAP', 'hub>C<SAP'], ['A+C', 'B']],
+    ['one per set of inputs', ['hub>A<SAP+HR', 'hub>B<SAP', 'hub>C<HR+SAP'], ['A+C', 'B']],
+    ['one job name takes the blanks', ['hub>A<SAP#night', 'hub>B<SAP'], ['A+B']],
+    ['two job names part', ['hub>A<SAP#night', 'hub>B<SAP#day', 'hub>C<SAP#night'], ['A+C', 'B']],
+  ])('%s', (_, texts, expected) => expect(boxes(...texts)).toEqual(expected));
+});
 
 describe('direct transfers drawn together', () => {
   it.each([

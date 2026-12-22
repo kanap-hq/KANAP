@@ -6,6 +6,7 @@ import type { MasterDataFileRead } from '../common/csv-sheet/master-data';
 import { treatmentAccess } from '../interface-bindings/interface-treatment-reuse';
 import { lockInterfaceWriteScope } from '../interfaces/interface-companies';
 import { readSharingReach } from '../interfaces/interface-composition';
+import { groupBy } from '../interfaces/interface-deliveries';
 import { lockInterfaceInstances } from '../interfaces/interface-instance-write';
 import type { InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 import { INTERFACE_FILE_TECHNICAL, type InterfaceFileRowResult } from './interface-file-classify';
@@ -50,20 +51,27 @@ export async function extendedFilePlan(mg: EntityManager, actor: InterfaceUsageR
   }
   const table = await readInterfaceTable(mg, actor, { ids, kept, definitions, configurations, version: '2', network });
   if (table.rows.length !== read.rows.length) throw invalid();
-  const expected = new Map<string, Cells>();
+  const expected = new Map<string, Cells[]>();
   const usages = new Map<string, Cells>();
   const parents = new Map<string, string>();
   for (const row of table.rows) {
     const c: Cells = Object.fromEntries(EXTENDED_HEADERS.map((key, index) => [key, row[index]?.trim() ?? '']));
-    expected.set(rowKey(c), c);
+    expected.set(rowKey(c), [...expected.get(rowKey(c)) ?? [], c]);
     if (c.row_type === 'usage') usages.set(c.ref, c);
     if (c.row_type === 'interface') parents.set(c.ref, c.interface_key);
   }
+  // An output fed by several usages has one row for each: those left as they are first, then the changed ones.
+  const pairs = new Map<Cells, Cells>();
+  for (const same of [true, false]) {
+    for (const { cells } of read.rows) {
+      const rows = expected.get(rowKey(cells)) ?? [];
+      const at = same ? rows.findIndex(row => row.upstream_usage === cells.upstream_usage) : 0;
+      if (!pairs.has(cells) && rows[at]) pairs.set(cells, rows.splice(at, 1)[0]);
+    }
+  }
   const results: InterfaceFileRowResult[] = read.rows.map(({ line, cells }) => {
-    const key = rowKey(cells);
-    const held = expected.get(key);
+    const held = pairs.get(cells);
     if (!held) throw invalid();
-    expected.delete(key);
     const values: Record<string, string | null> = {};
     const source = held.row_type === 'source';
     for (const column of EXTENDED_HEADERS) {
@@ -92,6 +100,11 @@ export async function extendedFilePlan(mg: EntityManager, actor: InterfaceUsageR
       of: { interface: parents.get(usage?.interface ?? '') ?? null, instance: held.instance, source: source ? held.usage : null },
     };
   });
-  if (expected.size) throw invalid();
+  if ([...expected.values()].some(rows => rows.length)) throw invalid();
+  const sources = groupBy(read.rows.map(({ cells }, i) => ({ cells, result: results[i] })).filter(r => r.cells.row_type === 'source'), r => rowKey(r.cells));
+  for (const rows of sources.values()) {
+    const changed = rows.find(r => r.result.fields.length);
+    if (changed) changed.result.sources = rows.map(r => r.cells.upstream_usage);
+  }
   return { scope, locked, table, results };
 }

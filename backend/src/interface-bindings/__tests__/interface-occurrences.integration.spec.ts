@@ -15,7 +15,9 @@ import { services } from '../../interfaces/__tests__/interface-instance.fixtures
 import { seedConnection, seedConnectionLink } from '../../interfaces/__tests__/interface-seed-helpers';
 import { reference } from '../../interfaces/__tests__/interface-usage-reference';
 import { readInterfaceExchanges } from '../../interfaces/interface-exchange-read';
+import { editFlow } from '../../interfaces/interface-flow-editor';
 import { InterfaceBindingSources1856640000000 } from '../../migrations/1856640000000-interface-binding-sources';
+import { InterfaceBindingSeveralSources1856740000000 } from '../../migrations/1856740000000-interface-binding-several-sources';
 import { reject, setTenant } from '../../migrations/__tests__/interface-instances.fixtures';
 import { assert, inRolledBackTransaction, runSpecs, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
 import { interfaceInstanceCompaniesSql } from '../interface-instance-companies';
@@ -23,8 +25,10 @@ import { InterfaceInstanceCommandsService } from '../interface-instance-commands
 import { InterfaceSharingCommandsService } from '../interface-sharing-commands.service';
 
 const pair = (upstream_binding_id: string, output_binding_id: string) => ({ upstream_binding_id, output_binding_id });
+const refusal = (code: string) => (error: any) => error.getResponse?.().code === code;
 const endpoints = { source_endpoint: '/exports/accounts.csv', target_endpoint: '/in/accounts.csv' };
 const migration = new InterfaceBindingSources1856640000000();
+const several = new InterfaceBindingSeveralSources1856740000000();
 
 async function fixture(runner: QueryRunner) {
   await assertThrowawayConnection(runner.connection, 'occurrences');
@@ -34,6 +38,7 @@ async function fixture(runner: QueryRunner) {
   const flow = route(1, 'Accounts', source, target, hub, sharedLeg);
   const origin = deploy(source), relay = deploy(hub);
   const alternate = add('app_instances', { application_id: hub, environment: 'prod', name: 'Other' });
+  const annex = add('app_instances', { application_id: source, environment: 'prod', name: 'Annex' });
   const targets = Array.from({ length: 4 }, (_, i) =>
     add('app_instances', { application_id: target, environment: 'prod', name: `Site ${i + 1}` }));
   const common = add('interface_shared_configs', {
@@ -53,7 +58,7 @@ async function fixture(runner: QueryRunner) {
   const input = (job: string) => ({ interface_leg_id: flow.extract, source_instance_id: origin, target_instance_id: relay, env_job_name: job, ...endpoints });
   const load = (i: number) => ({ interface_leg_id: flow.load, source_instance_id: relay, target_instance_id: targets[i] });
   const step = (from: string, to: string) => ({ interface_leg_id: flow.transform, source_instance_id: from, target_instance_id: to });
-  return { source, hub, target, tenantId, flow, settings, actor, manager, bindings, crud, service, opts, read, create, input, load, step, relay, alternate, targets, common };
+  return { source, hub, target, tenantId, flow, settings, actor, manager, bindings, crud, service, opts, read, create, input, load, step, origin, annex, relay, alternate, targets, common };
 }
 
 
@@ -101,7 +106,7 @@ async function duplicateChoices(runner: QueryRunner) {
   const check = async (command: object, options: typeof opts | ReturnType<typeof choices>) =>
     assert.deepEqual((await service.preview(command, actor, options)).blockers.map((b) => b.code), ['INTERFACE_INSTANCE_DUPLICATE_PATH']);
   await check(create(input('B'), load(1), input('A'), load(0)), choices('new:0', 'new:2'));
-  await check(first, opts);
+  assert.deepEqual((await service.preview(first, actor, opts)).blockers, [], 'each destination fed by both sources is another path');
   const swapped = (await service.apply(first, actor, choices('new:2', 'new:0')))!;
   assert.equal((await read()).instances.length, 2);
   const ids = swapped.usages.map((b) => b.id);
@@ -119,6 +124,7 @@ async function fanOut(runner: QueryRunner) {
   const old = await read();
   await runner.query('DROP TABLE interface_binding_sources; DROP INDEX uq_binding_occurrence');
   await migration.up(runner);
+  await several.up(runner);
   assert.deepEqual(await read(), old);
   await assert.rejects(migration.down(), /lose delivery paths/);
   assert.deepEqual(await read(), old);
@@ -185,14 +191,14 @@ async function independent(runner: QueryRunner) {
   const make = create(input('A'), load(1), input('B'), load(0));
   const sources = [pair('new:0', 'new:3'), pair('new:2', 'new:1')];
   const chosen = { manager, occurrences: { sources } };
-  const unresolved = await service.preview(make, actor, opts);
-  assert.equal(unresolved.branches?.length, 2);
-  assert.ok(unresolved.branches?.every((b) => !b.input_binding_id && b.continuity === 'incomplete'));
-  assert.equal(unresolved.signals.filter((s) => s.code === 'INTERFACE_PATH_SOURCE_UNRESOLVED').length, 2);
-  for (const extra of [pair('new:2', 'new:3'), pair('new:1', 'new:2'), pair('new:5', 'new:1')]) {
+  const both = await service.preview(make, actor, opts);
+  assert.equal(both.branches?.length, 4, 'without a choice, every source feeds every destination');
+  assert.ok(both.branches?.every((b) => b.input_binding_id && b.continuity === 'continuous'));
+  assert.deepEqual(both.signals, []);
+  for (const extra of [pair('new:0', 'new:3'), pair('new:1', 'new:2'), pair('new:5', 'new:1')]) {
     await assert.rejects(service.apply(make, actor, { manager, occurrences: { sources: [...sources, extra] } }), BadRequestException);
   }
-  await assert.rejects(service.apply(make, actor, { ...chosen, fingerprint: unresolved.fingerprint }), ConflictException);
+  await assert.rejects(service.apply(make, actor, { ...chosen, fingerprint: both.fingerprint }), ConflictException);
   const preview = await service.preview(make, actor, chosen);
   assert.equal(preview.branches?.length, 2);
   assert.deepEqual(preview.blockers, []);
@@ -227,7 +233,7 @@ async function independent(runner: QueryRunner) {
   const updated = await check(a, b);
   assert.equal(updated.usages.find((u) => u.id === x)?.env_job_name, 'East');
   assert.equal(updated.usages.find((u) => u.id === y)?.env_job_name, 'West');
-  await migration.up(runner);
+  await several.up(runner);
   await check(a, b);
   const command = { operation: 'update_binding', interface_binding_id: x, source_instance_id: alternate };
   const stale = await service.preview(command, actor, opts);
@@ -274,20 +280,22 @@ async function relays(runner: QueryRunner) {
   const [first] = (await read()).instances;
   assert.equal(first.branches.length, 2);
   assert.ok(first.branches.every((b) => b.continuity === 'continuous' && b.step_binding_ids.length === 1));
-  const upstream = first.usages.find((u) => u.env_job_name === 'Only')!.id;
+  const near = first.usages.find((u) => u.leg_type === 'load' && u.source_instance_id === relay)!.id;
+  const stepOf = (output: string) => first.branches.find((b) => b.output_binding_id === output)!.step_binding_ids[0];
+  const far = first.usages.find((u) => u.leg_type === 'load' && u.id !== near)!.id;
   await service.apply({ ...input('Another'), operation: 'create_binding', interface_instance_id: path.id }, actor, opts);
-  const [second] = (await read()).instances;
-  assert.deepEqual(second.branches, first.branches);
-  assert.ok(second.branches.every((b) => b.input_binding_id === upstream));
-  const remove = { operation: 'delete_binding', interface_binding_id: first.branches[0].step_binding_ids[0] };
+  const branchesOf = async (output: string) => (await read()).instances[0].branches.filter((b) => b.output_binding_id === output);
+  for (const output of [near, far]) {
+    const branches = await branchesOf(output);
+    assert.equal(new Set(branches.map((b) => b.input_binding_id)).size, 2, 'a source added feeds every destination');
+    assert.ok(branches.every((b) => b.continuity === 'continuous' && b.step_binding_ids[0] === stepOf(output)), 'through the job each had');
+  }
+  const remove = { operation: 'delete_binding', interface_binding_id: stepOf(near) };
   await service.apply(remove, actor, opts);
-  const [third] = (await read()).instances;
-  assert.deepEqual(third.branches[1], first.branches[1]);
-  assert.equal(third.branches[0].continuity, 'incomplete');
-  assert.deepEqual(third.branches[0].step_binding_ids, [null]);
-  await service.apply({ ...remove, interface_binding_id: first.branches[1].step_binding_ids[0] }, actor, opts);
-  const [last] = (await read()).instances;
-  assert.ok(last.branches.every((b) => b.continuity === 'incomplete' && b.step_binding_ids[0] === null));
+  assert.ok((await branchesOf(near)).every((b) => b.continuity === 'continuous' && !b.step_binding_ids.length), 'without its job, it does not take the other one');
+  assert.ok((await branchesOf(far)).every((b) => b.step_binding_ids[0] === stepOf(far)));
+  await service.apply({ ...remove, interface_binding_id: stepOf(far) }, actor, opts);
+  assert.ok((await branchesOf(far)).every((b) => b.continuity === 'discontinuous' && !b.step_binding_ids.length), 'nothing leads to its middleware any more');
 }
 
 async function unresolved(runner: QueryRunner) {
@@ -297,6 +305,9 @@ async function unresolved(runner: QueryRunner) {
   await runner.query(`INSERT INTO application_companies (tenant_id, application_id, company_id)
     SELECT $1, unnest($2::uuid[]), $3`, [tenantId, [source, target], site]);
   const path = (await service.apply(create(input('A'), load(1), input('B')), actor, opts))!;
+  const change = { operation: 'update_instance', interface_instance_id: path.id };
+  const choose = (...ids: string[]) => service.apply(change, actor, { manager, occurrences: { sources: ids.map((id) => pair(id, output)) } });
+  const rows = () => runner.query('SELECT upstream_binding_id AS id FROM interface_binding_sources WHERE tenant_id = $1 ORDER BY 1', [tenantId]);
   const check = async (instance: { provisional?: boolean; effective_company_ids?: string[] }, provisional: boolean) => {
     const expected = { provisional, effective_company_ids: provisional ? [] : [site] };
     const [scope] = await runner.query(`SELECT provisional, effective_company_ids FROM
@@ -305,25 +316,157 @@ async function unresolved(runner: QueryRunner) {
     assert.deepEqual({ provisional: instance.provisional, effective_company_ids: instance.effective_company_ids }, expected);
   };
   const [first] = (await read()).instances;
-  await check(first, true);
-  assert.equal(first.branches.length, 1);
-  assert.equal(first.branches[0].input_binding_id, null);
+  await check(first, false);
   const output = first.branches[0].output_binding_id!;
   const [a, b] = first.usages.filter((u) => u.leg_type === 'extract');
+  assert.deepEqual(first.branches.map((row) => row.input_binding_id).sort(), [a.id, b.id].sort());
+  await choose(b.id, a.id);
+  assert.deepEqual(await rows(), [], 'all of them is no choice');
+  await choose(a.id);
+  assert.deepEqual(await rows(), [{ id: a.id }]);
+  await check((await read()).instances[0], false);
   await service.apply({ operation: 'delete_binding', interface_binding_id: a.id }, actor, opts);
   const [second] = (await read()).instances;
   await check(second, true);
   assert.equal(second.branches[0].input_binding_id, null);
-  const change = { operation: 'update_instance', interface_instance_id: path.id };
   await service.apply(change, actor, { manager });
   const [kept] = (await read()).instances;
   await check(kept, true);
   assert.equal(kept.branches[0].input_binding_id, null, 'a command that says nothing of the source answers nothing');
-  await service.apply(change, actor, { manager, occurrences: { sources: [pair(b.id, output)] } });
+  await choose(b.id);
   const [last] = (await read()).instances;
   await check(last, false);
   assert.equal(last.branches[0].input_binding_id, b.id);
   assert.equal(last.continuity, 'continuous');
+}
+
+/** Two deployments of one source through a middleware: both feed a destination unless it names some, and it serves what they serve together. */
+async function severalSources(runner: QueryRunner) {
+  const { tenantId, flow, source, target, origin, annex, targets, actor, manager, service, opts, read, create, input, load } = await fixture(runner);
+  const [north, south] = await Promise.all(['North', 'South'].map(async (name) => (await runner.query(
+    `INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, $2, 'FR', 'Lyon') RETURNING id`, [tenantId, name]))[0].id as string));
+  await runner.query(`INSERT INTO application_companies (tenant_id, application_id, company_id)
+    SELECT $1, app, company FROM unnest($2::uuid[]) app CROSS JOIN unnest($3::uuid[]) company`, [tenantId, [source, target], [north, south]]);
+  await runner.query(`INSERT INTO app_instance_companies (tenant_id, app_instance_id, application_id, company_id)
+    VALUES ($1, $2, $4, $5), ($1, $3, $4, $6)`, [tenantId, origin, annex, source, north, south]);
+  const path = (await service.apply(create(input('A'), { ...input('B'), source_instance_id: annex }, load(0)), actor, opts))!;
+  const idOf = (job: string) => path.usages.find((u) => u.env_job_name === job)!.id;
+  const [a, b] = [idOf('A'), idOf('B')];
+  const output = path.usages.find((u) => u.leg_type === 'load')!.id;
+  const change = { operation: 'update_instance', interface_instance_id: path.id };
+  const choose = (...ids: string[]) => service.apply(change, actor, { manager, occurrences: { sources: ids.map((id) => pair(id, output)) } });
+  const check = async (inputs: Array<string | null>, companies: string[], of = output) => {
+    const [instance] = (await read()).instances;
+    assert.deepEqual(instance.branches.filter((row) => row.output_binding_id === of).map((row) => row.input_binding_id).sort(), [...inputs].sort());
+    const [scope] = await runner.query(`SELECT provisional, effective_company_ids FROM (${interfaceInstanceCompaniesSql('$1', '$2')}) c
+      WHERE c.interface_instance_id = $3`, [tenantId, [flow.id], path.id]);
+    assert.deepEqual([scope.effective_company_ids, instance.effective_company_ids], [companies, companies], 'the two calculations agree');
+    assert.equal(scope.provisional, instance.provisional);
+  };
+  await check([a, b], [north, south].sort());
+  await choose(b);
+  await check([b], [south]);
+  // One more deployment: what a destination named stays as it is, another destination reads them all.
+  const c = (await service.apply({ ...input('C'), operation: 'create_binding', interface_instance_id: path.id }, actor, opts))!
+    .usages.find((u) => u.env_job_name === 'C')!.id;
+  await check([b], [south]);
+  const other = (await service.apply({ ...load(1), operation: 'create_binding', interface_instance_id: path.id }, actor, opts))!
+    .usages.find((u) => u.target_instance_id === targets[1])!.id;
+  await check([a, b, c], [north, south].sort(), other);
+  await service.apply({ operation: 'delete_binding', interface_binding_id: other }, actor, opts);
+  await choose(a, b);
+  await check([a, b], [north, south].sort());
+  await assert.rejects(service.apply(change, actor, { manager, occurrences: { sources: [pair(a, output), pair(a, output)] } }), BadRequestException);
+  const sourceRef = randomUUID();
+  await service.apply({ operation: 'delete_binding', interface_binding_id: a }, actor, { ...opts, audit: { sourceRef } });
+  await check([b], [south]);
+  const [event] = await runner.query(`SELECT after_json->'upstream_sources' AS after FROM audit_log
+    WHERE tenant_id = $1 AND source_ref = $2 AND record_id = $3 AND action = 'update'`, [tenantId, sourceRef, output]);
+  assert.deepEqual(event.after, [{ leg: flow.extract, binding: b }], 'the one left is still its choice');
+  await service.apply({ operation: 'delete_binding', interface_binding_id: b }, actor, opts);
+  await check([null], []);
+  await choose(c);
+  await check([c], [north]);
+}
+
+/** The jobs of a middleware: one serves several destinations, two follow one another, a destination can do without. */
+async function relayJobs(runner: QueryRunner) {
+  const { flow, hub, tenantId, actor, manager, service, settings, opts, read, create, input, load, step, relay } = await fixture(runner);
+  const path = (await service.apply(create(input('In'), load(0), load(1)), actor, opts))!;
+  const outputs = path.usages.filter((u) => u.leg_type === 'load').map((u) => u.id).sort();
+  const jobs = async () => {
+    const [{ branches, continuity, signals }] = (await read()).instances;
+    assert.deepEqual([continuity, signals], ['continuous', []]);
+    return Object.fromEntries(branches.map((row) => [row.output_binding_id, row.step_binding_ids]));
+  };
+  assert.deepEqual(await jobs(), Object.fromEntries(outputs.map((id) => [id, []])), 'a middleware without a job lacks nothing');
+  const add = async (leg: string, name: string, sources: ReturnType<typeof pair>[] = []) => (await service.apply(
+    { ...step(relay, relay), interface_leg_id: leg, env_job_name: name, operation: 'create_binding', interface_instance_id: path.id },
+    actor, { manager, occurrences: { sources } }))!.usages.find((u) => u.env_job_name === name)!.id;
+  await runner.query('UPDATE applications SET etl_enabled = true WHERE tenant_id = $1 AND id = $2', [tenantId, hub]);
+  const first = await add(flow.transform, 'First');
+  assert.deepEqual(await jobs(), { [outputs[0]]: [first], [outputs[1]]: [first] });
+  const command = { operation: 'edit_flow' as const, interface_id: flow.id, leg_id: null, leg_type: 'transform' as const, output_ids: [flow.load],
+    flow_label: null, source_application_id: null, target_application_id: null, from_relay_id: hub, to_relay_id: hub, input_ids: [] };
+  const written = await editFlow(manager, actor, command, settings, (await editFlow(manager, actor, command, settings)).fingerprint);
+  const next = (written as { leg_id: string }).leg_id;
+  assert.deepEqual(await jobs(), { [outputs[0]]: [first], [outputs[1]]: [first] }, 'a place without a job shows nothing');
+  const second = await add(next, 'Second', [pair('new:0', outputs[0])]);
+  assert.deepEqual(await jobs(), { [outputs[0]]: [first, second], [outputs[1]]: [first] }, 'the destination that was not named goes without');
+  const third = await add(next, 'Third', [pair('new:0', outputs[1])]);
+  assert.deepEqual(await jobs(), { [outputs[0]]: [first, second], [outputs[1]]: [first, third] });
+  await assert.rejects(service.apply({ operation: 'update_instance', interface_instance_id: path.id }, actor,
+    { manager, occurrences: { sources: [pair(second, outputs[0]), pair(third, outputs[0])] } }), BadRequestException, 'one job per place');
+  await service.apply({ operation: 'delete_binding', interface_binding_id: second }, actor, opts);
+  assert.deepEqual(await jobs(), { [outputs[0]]: [first], [outputs[1]]: [first, third] }, 'it does not take the job of the other one');
+  assert.equal((await runner.query('SELECT count(*)::int AS n FROM interface_binding_sources WHERE tenant_id = $1 AND upstream_leg_id = $2',
+    [tenantId, next]))[0].n, 2);
+}
+
+/** A job named for some destinations is not that of the others, and that alone tells two instances or two links apart. */
+async function jobsApart(runner: QueryRunner) {
+  const { hub, tenantId, actor, manager, service, opts, read, create, input, load, step, relay } = await fixture(runner);
+  await runner.query('UPDATE applications SET etl_enabled = true WHERE tenant_id = $1 AND id = $2', [tenantId, hub]);
+  const job = { ...step(relay, relay), env_job_name: 'Compute' };
+  const naming = (...sources: ReturnType<typeof pair>[]) => ({ manager, occurrences: { sources } });
+  const served = async (id: string) => (await read()).instances.find((row) => row.id === id)!.branches
+    .map((row) => row.step_binding_ids.length).sort();
+  const draft = create(input('In'), job, load(0), load(1));
+  const some = (await service.apply(draft, actor, naming(pair('new:1', 'new:2'))))!;
+  assert.deepEqual(await served(some.id), [0, 1]);
+  const all = (await service.apply(draft, actor, opts))!;
+  assert.deepEqual(await served(all.id), [1, 1], 'the same deployments, with the job on both destinations');
+  await assert.rejects(service.apply(draft, actor, naming(pair('new:1', 'new:2'))), refusal('INTERFACE_INSTANCE_DUPLICATE_PATH'));
+  await assert.rejects(service.apply(draft, actor, opts), refusal('INTERFACE_INSTANCE_DUPLICATE_PATH'));
+  // Two links to one destination: one straight, one through the job.
+  const twice = (await service.apply(create(input('In'), job, load(2), load(2)), actor, naming(pair('new:1', 'new:2'))))!;
+  assert.deepEqual(await served(twice.id), [0, 1]);
+  await assert.rejects(service.apply(create(input('In'), job, load(3), load(3)), actor, opts), refusal('INTERFACE_INSTANCE_DUPLICATE_BINDING'));
+}
+
+/** Two deployments of the middleware in one instance: each destination takes what arrives, and what runs, on its own. */
+async function relaysApart(runner: QueryRunner) {
+  const { hub, tenantId, actor, manager, service, opts, read, create, input, load, step, relay, alternate, annex } = await fixture(runner);
+  await runner.query('UPDATE applications SET etl_enabled = true WHERE tenant_id = $1 AND id = $2', [tenantId, hub]);
+  const far = { ...input('Far'), source_instance_id: annex, target_instance_id: alternate };
+  const path = (await service.apply(create(input('Near'), far, { ...step(relay, relay), env_job_name: 'Compute' },
+    load(0), { ...load(1), source_instance_id: alternate }), actor, opts))!;
+  const idOf = (job: string) => path.usages.find((u) => u.env_job_name === job)!.id;
+  const [near, other] = [relay, alternate].map((from) => path.usages.find((u) => u.leg_type === 'load' && u.source_instance_id === from)!.id);
+  const branches = async () => Object.fromEntries((await read()).instances[0].branches
+    .map((row) => [row.output_binding_id, [row.input_binding_id, ...row.step_binding_ids, row.continuity]]));
+  assert.deepEqual(await branches(), { [near]: [idOf('Near'), idOf('Compute'), 'continuous'], [other]: [idOf('Far'), 'continuous'] });
+  // The deletion of an input goes through: the drawing shows what it leaves apart.
+  await service.apply({ operation: 'delete_binding', interface_binding_id: idOf('Near') }, actor, opts);
+  assert.deepEqual(await branches(), { [near]: [idOf('Far'), idOf('Compute'), 'discontinuous'], [other]: [idOf('Far'), 'continuous'] });
+  await service.apply({ operation: 'delete_instance', interface_instance_id: path.id }, actor, opts);
+  // By default a destination takes what reaches its middleware: one that names both inputs is another instance.
+  const draft = create(input('Near'), far, load(0));
+  await service.apply(draft, actor, opts);
+  const both = { manager, occurrences: { sources: [pair('new:0', 'new:2'), pair('new:1', 'new:2')] } };
+  await service.apply(draft, actor, both);
+  await assert.rejects(service.apply(draft, actor, both), refusal('INTERFACE_INSTANCE_DUPLICATE_PATH'));
+  await assert.rejects(service.apply(draft, actor, opts), refusal('INTERFACE_INSTANCE_DUPLICATE_PATH'));
 }
 
 async function mixedOwners(runner: QueryRunner) {
@@ -362,4 +505,8 @@ void runSpecs('Interface occurrences', [
   ['C09: explicit independent pairs', () => inRolledBackTransaction(independent)],
   ['one relay choice per delivery, local and transferred', () => inRolledBackTransaction(relays)],
   ['no inference after removal of another candidate', () => inRolledBackTransaction(unresolved)],
+  ['several deployments of one source through a middleware', () => inRolledBackTransaction(severalSources)],
+  ['the jobs of a middleware', () => inRolledBackTransaction(relayJobs)],
+  ['a job for some destinations only', () => inRolledBackTransaction(jobsApart)],
+  ['two deployments of a middleware in one instance', () => inRolledBackTransaction(relaysApart)],
 ]);

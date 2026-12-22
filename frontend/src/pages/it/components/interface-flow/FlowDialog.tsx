@@ -13,7 +13,7 @@ import { useEditorChanges } from './useEditorChanges';
 import { useLiveSave, type Outcome } from './useLiveSave';
 import MessagePanel from './MessagePanel';
 import { Choice } from '../interface-instances/TreatmentFields';
-import { applyChange, editor, exchangeName, legName, relayName, previewChange, transferName, type MappingLink, type Flow, type FlowLeg, type Named } from './flow';
+import { applyChange, editor, exchangeName, legName, relayName, previewChange, type MappingLink, type Flow, type FlowLeg, type Named } from './flow';
 import { drawerMenuItemSx } from '../../../../theme/formSx';
 
 type Props = {
@@ -24,7 +24,7 @@ type Props = {
   /** The leg is gone, or new: the window closes on a new read. */
   onApplied: () => void;
   relayBlock?: boolean;
-  /** The direct transfers drawn together with this one: the same window edits each of them. */
+  /** The direct transfers, or the outputs of one middleware, drawn together with this one: the same window edits each of them. */
   group?: FlowLeg[];
   onSelect: (legId: string) => void;
   onMapping: (link: MappingLink) => void;
@@ -202,7 +202,7 @@ export default function FlowDialog({ data, graph, choices, leg, type: opened, ca
   const shownError = error || live.error;
   return (
     <KanapDialog open title={removal ? t(editor + 'removeTitle', { name: exchangeName(t, leg) })
-      : review ? t(editor + 'review') : group.length > 1 ? t('it:enums.routeType.direct') : heading}
+      : review ? t(editor + 'review') : group.length > 1 && !relayBlock ? t('it:enums.routeType.direct') : heading}
       cancelLabel={removal || review ? t('common:buttons.back') : byButton ? undefined : t('common:buttons.close')}
       showSave={!!removal || !!review || (byButton && canEdit)}
       onSave={removal ? remove : review ? () => review.answer?.(true) : save}
@@ -227,8 +227,8 @@ export default function FlowDialog({ data, graph, choices, leg, type: opened, ca
       </Stack> : <Stack spacing={1.5} {...live.fields}>
         {shownError && <Alert severity="error" action={!byButton && live.error &&
           <Button size="small" variant="text" onClick={live.retry}>{t('common:buttons.retry')}</Button>}>{shownError}</Alert>}
-        {group.length > 1 && <Choice label={t(editor + 'transfer')} value={leg?.id ?? ''} disabled={rerouting}
-          options={group.map(l => ({ id: l.id, name: transferName(t, l) }))}
+        {group.length > 1 && <Choice label={t(editor + (relayBlock ? 'output' : 'transfer'))} value={leg?.id ?? ''} disabled={rerouting}
+          options={group.map(l => ({ id: l.id, name: exchangeName(t, l) }))}
           onChange={id => live.leave(() => { setDraft({}); setError(''); onSelect(id); })} />}
         {!relayBlock && <ToggleButtonGroup exclusive fullWidth size="small" value={kind}
           disabled={!canEdit} onChange={(_, value) => {
@@ -251,7 +251,7 @@ export default function FlowDialog({ data, graph, choices, leg, type: opened, ca
                 {eligible.map(({ output }) => <MenuItem sx={drawerMenuItemSx} key={output.id} value={output.id}>{legName(t, output)}</MenuItem>)}
               </TextField>}
           </PropertyRow>
-        </> : relayBlock ? <PropertyRow label={t(editor + 'output')}>{legName(t, leg)}</PropertyRow> : <Box sx={columns}>
+        </> : relayBlock ? group.length < 2 && <PropertyRow label={t(editor + 'output')}>{legName(t, leg)}</PropertyRow> : <Box sx={columns}>
           {sourceShown && pick('source', source, value => edit({ source: value }))}
           {targetShown && pick('target', target, value => edit({ target: value }))}
           <PropertyRow label={t(editor + 'label')}>

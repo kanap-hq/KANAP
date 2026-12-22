@@ -677,11 +677,12 @@ export class InterfaceInstanceCommandsService {
         if (changed.has(row.id)) plan.updated.push({ before: row, after: row });
       }
     }
-    // Only what the command adds is refused: a binding stored before the path rules stays as it is.
+    // Only what the command adds is refused: a binding stored before the path rules stays as it is, and a deletion
+    // writes no deployment. What it leaves apart shows on the drawing.
     const held = new Set(checkInterfacePath({ ...before, occurrences: plan.occurrences?.before }).refusals.map(refusalKeys(before)));
     const checked = checkInterfacePath({ ...after, occurrences: plan.occurrences?.after });
     const afterKey = refusalKeys(after);
-    const blockers: InterfaceChangeBlocker[] = checked.refusals.filter((refusal) => !held.has(afterKey(refusal))).map((refusal) => ({
+    const blockers: InterfaceChangeBlocker[] = checked.refusals.filter((refusal) => command.operation !== 'delete_binding' && !held.has(afterKey(refusal))).map((refusal) => ({
       code: refusal.code, message: PATH_MESSAGES[refusal.code],
       params: { binding: refusal.binding_id, ...(refusal.side ? { side: refusal.side } : {}), ...(refusal.with_binding_id ? { with_binding: refusal.with_binding_id } : {}) },
     }));

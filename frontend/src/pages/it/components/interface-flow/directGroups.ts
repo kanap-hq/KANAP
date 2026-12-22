@@ -67,11 +67,17 @@ function clusters(transfers: Transfer[]) {
 }
 
 /** One specified value takes the unspecified ones with it; several part, and the unspecified ones stay together. */
-const split = (transfers: Transfer[], field: 'job' | 'runner') =>
-  new Set(transfers.map(t => t[field]).filter(Boolean)).size > 1 ? by(transfers, t => t[field]) : [transfers];
+const split = <T extends Pick<Transfer, 'job' | 'runner'>>(rows: T[], field: 'job' | 'runner') =>
+  new Set(rows.map(t => t[field]).filter(Boolean)).size > 1 ? by(rows, t => t[field]) : [rows];
 
 /** The jobs of one cluster: by name, then by place of execution within one name. */
-export const splitJobs = (transfers: Transfer[]) => split(transfers, 'job').flatMap(job => split(job, 'runner'));
+export const splitJobs = <T extends Pick<Transfer, 'job' | 'runner'>>(rows: T[]) => split(rows, 'job').flatMap(job => split(job, 'runner'));
+
+/** An output, the middleware it leaves, the inputs that feed it there and the jobs the middleware runs for it. */
+export type Relayed = Pick<Transfer, 'id' | 'job' | 'runner'> & { relay: string; inputs: string[] };
+/** One box per middleware, on the same rules: several jobs part, and a box never suggests an exchange that does not exist. */
+export const relayBoxes = (outputs: Relayed[]): string[][] => by(outputs, o => o.relay).flatMap(splitJobs)
+  .flatMap(rows => by(rows, o => [...o.inputs].sort().join('\n'))).map(rows => rows.map(o => o.id));
 
 export function directJobs(transfers: Transfer[]): DirectJob[] {
   return clusters(transfers).flatMap(splitJobs).map(job => {

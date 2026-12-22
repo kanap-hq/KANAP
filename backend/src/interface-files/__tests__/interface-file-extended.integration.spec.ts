@@ -135,6 +135,24 @@ async function roundTrip(runner: QueryRunner) {
   await assert.rejects(read(same, refused.fingerprint!), { status: 400 });
   assert.deepEqual(await state(), distinct);
 
+  // An output that names two usages out of three has one row for each. Changing one keeps the other.
+  const [{ id: third }] = await mg.query(`INSERT INTO interface_bindings(tenant_id,interface_id,interface_instance_id,environment,interface_leg_id,
+      shared_leg_id,source_instance_id,target_instance_id,env_job_name,status)
+    SELECT tenant_id,interface_id,interface_instance_id,environment,interface_leg_id,shared_leg_id,source_instance_id,target_instance_id,'Third','active'
+      FROM interface_bindings WHERE tenant_id=$1 AND id=$2 RETURNING id`, [tenantId, extra]);
+  await mg.query(`INSERT INTO interface_binding_sources(tenant_id,interface_id,interface_instance_id,output_leg_id,output_binding_id,upstream_leg_id,upstream_binding_id)
+    SELECT tenant_id,interface_id,interface_instance_id,output_leg_id,output_binding_id,upstream_leg_id,$2
+      FROM interface_binding_sources WHERE tenant_id=$1`, [tenantId, third]);
+  const named = async () => (await state()).choices.map((c: any) => c.upstream_binding_id).sort();
+  const two = await data('csv');
+  assert.deepEqual(two.filter(c => c.row_type === 'source').map(c => c.upstream_usage).sort(), [shared, third].sort());
+  const swapped = encode(two.map(c => c.row_type === 'source' && c.upstream_usage === shared ? { ...c, upstream_usage: extra } : c));
+  const swap = await read(swapped);
+  assert.deepEqual([swap.updated, swap.errors], [1, []]);
+  assert.deepEqual(await named(), [shared, third].sort());
+  assert.equal((await read(swapped, swap.fingerprint!)).updated, 1);
+  assert.deepEqual(await named(), [extra, third].sort());
+
   // A filtered original-format file can name a different interface with the
   // same title as a complex route. Only the exact reference is its parent.
   const simple = await seedRoute(runner, tenantId);

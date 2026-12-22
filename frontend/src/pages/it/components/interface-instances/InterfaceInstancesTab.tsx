@@ -8,18 +8,15 @@ import Warning from '@mui/icons-material/WarningAmberRounded';
 import { useTranslation } from 'react-i18next';
 import { useInterfaceQuery } from '../../../../auth/useInterfaceQuery';
 import api from '../../../../api';
-import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { KanapDialog } from '../../../../components/design';
 import TextTooltip from '../../../../components/workspace/TextTooltip';
 import { environmentLabel, compareEnvironments } from '../../../../utils/applicationEnvironments';
 import { deploymentLabelFull } from '../../../../utils/deploymentLabel';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
-import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import InterfaceDiagram, { type DiagramNode, type DiagramOutput } from '../interface-flow/InterfaceDiagram';
 import MessageMark from '../interface-flow/MessageMark';
 import { messagesOf } from '../interface-flow/flow';
-import { cardLabels, directJobs, usageTransfer } from '../interface-flow/directGroups';
-import RelayDialog from './RelayDialog';
+import { cardLabels, directJobs, relayBoxes, usageTransfer } from '../interface-flow/directGroups';
 import { StatusText } from './InstanceSummary';
 import { deploymentText, instanceLabel, instanceTitle, placeOf, legText, restrictionText, usageText } from './labels';
 import { binding, diagramGroups, form, ownerOf, ui } from './model';
@@ -33,10 +30,7 @@ export type InterfaceInstancesTabProps = { interfaceId: string; canManage: boole
 
 export default function InterfaceInstancesTab({ interfaceId, canManage, openInstanceId, onReload, onMapping }: InterfaceInstancesTabProps) {
   const { t } = useTranslation(['it', 'common']);
-  const { labelFor } = useItOpsEnumOptions();
-  const statusName = (code: string) => labelFor('lifecycleStatus', code) || code;
   const [focus, select] = React.useState(openInstanceId ?? '');
-  const [relay, setRelay] = React.useState<InstanceUsage>();
   const [chooser, setChooser] = React.useState<{ usages: InstanceUsage[]; links: boolean }>();
   React.useEffect(() => {
     select(openInstanceId ?? '');
@@ -53,7 +47,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
       if (id) select(id);
       return (await read.refetch()).data;
     },
-    canManage, onMapping,
+    canManage, onMapping, onReload,
   );
   const error = read.isError && (
     <Alert severity="error">{getApiErrorMessage(read.error, t, t('messages.loadInterfaceFailed'))}</Alert>
@@ -85,7 +79,9 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
   };
   const unknown = t('workspace.interface.exchange.unknown');
   const status = (code: string | null) => (code ? <StatusText code={code} /> : <span>{unknown}</span>);
-  const named = (u: InstanceUsage) => !!u.effective_job_name?.trim();
+  /** The name of a job; that of a step of the flow stands for its own. */
+  const jobName = (u: InstanceUsage) => u.effective_job_name?.trim()
+    || (u.leg_type === 'transform' && legs.get(u.interface_leg_id ?? '')?.flow_label?.trim()) || '';
   /** Where a job runs: on this deployment, on none of the cards, or not said yet. */
   const runner = (usages: InstanceUsage[]) => usages.find((u) => u.job_runner_instance_id || u.job_runner_asset_id || u.job_runner_withheld);
   /** Marks the place where jobs run: their names on hover, with the place unless the mark is on its card (`here`); their window on click. */
@@ -94,7 +90,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
       const u = runner(usages);
       const place = u?.job_runner_withheld ? t(form + 'runnerHidden')
         : u && (whole || u.job_runner_instance_id !== here) && `${t(form + 'runner')} ${placeOf(t, data, u)?.name}`;
-      return [usages.find(named)?.effective_job_name?.trim() ?? t(form + 'jobUnnamed'), place].filter(Boolean).join(' · ');
+      return [usages.map(jobName).find(Boolean) ?? t(form + 'jobUnnamed'), place].filter(Boolean).join(' · ');
     }))];
     return (
       <TextTooltip asChild title={lines(false).join('\n')}>
@@ -180,32 +176,35 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
   const section = (active: InterfaceInstanceRow) => {
     const groups = diagramGroups([active]);
     const inputs = [...groups.inputs].map(([key, usages]) => node(key, usages, 'source'));
-    const outputs: DiagramOutput[] = groups.deliveries.filter(d => d.usage.leg_type === 'load').map(({ usage: u, inputs, steps, gap }) => {
+    const loads = new Map(groups.deliveries.filter(d => d.usage.leg_type === 'load').map(d => [d.usage.id, d]));
+    const boxes = relayBoxes([...loads.values()].map(({ usage: u, inputs, steps }) => ({
+      id: u.id, relay: u.source_deployment?.id ?? u.id, inputs,
+      job: steps.some(jobName) ? steps.map(jobName).join('\n') : '',
+      runner: steps.map((s) => usageTransfer(s).runner).join('\n').trim(),
+    })));
+    const outputs: DiagramOutput[] = boxes.flatMap((ids) => {
+      const served = ids.map((id) => loads.get(id)!);
+      const usages = served.map((d) => d.usage);
+      const [u] = usages;
       const relay = [u.source_application_name, environmentLabel(t, u.source_environment)].filter(Boolean).join(' · ');
-      // The jobs of this path that no card shows: run by the middleware, elsewhere, or nobody said where.
+      // The jobs of these paths that no card shows: run by the middleware, elsewhere, or nobody said where.
       const middleware = u.source_deployment?.id;
-      const jobs = [...inputs.flatMap((key) => groups.inputs.get(key) ?? []), ...steps, u].filter((p) =>
-        (named(p) || runner([p])) && (!onCards([p], [p]) || p.job_runner_instance_id === middleware));
-      return {
-        ...node(u.id, [u], 'target'),
-        inputs,
+      const steps = new Set(served.flatMap((d) => d.steps));
+      const jobs = [...served[0].inputs.flatMap((key) => groups.inputs.get(key) ?? []), ...steps, ...usages].filter((p) =>
+        (jobName(p) || runner([p])) && (!onCards([p], [p]) || p.job_runner_instance_id === middleware));
+      const wrong = served.find((d) => d.gap);
+      const openBox = () => gestures.openRelay(active, usages);
+      const shared = {
+        box: u.id,
+        inputs: served[0].inputs,
         route: t('workspace.interface.exchange.via', { name: relay || unknown }),
-        steps: [
-          gap && t(form + gap),
-          ...steps.map((s) =>
-            [
-              legs.get(s.interface_leg_id ?? '')?.flow_label || s.effective_job_name || legTypeLabel(t, s.leg_type),
-              s.status && statusName(s.status),
-            ]
-              .filter(Boolean)
-              .join(' · '),
-          ),
-        ]
-          .filter(Boolean)
-          .join(', '),
-        boxActions: marks(jobs.length > 0 && runs(jobs.map((p) => [p]), middleware, () => (jobs.length === 1 ? open(jobs) : setRelay(u))), [u], active.id),
-        onRoute: () => setRelay(u),
+        steps: wrong ? t(form + wrong.gap) : undefined,
+        boxActions: marks(jobs.length > 0 && runs(jobs.map((p) => [p]), middleware,
+          () => (jobs.every((p) => steps.has(p)) ? openBox() : open(jobs))), usages, active.id),
+        // An input to choose is chosen on the destination that lacks it.
+        onRoute: () => (wrong?.gap === 'selectUpstream' ? open([wrong.usage]) : openBox()),
       };
+      return usages.map((usage) => ({ ...node(usage.id, [usage], 'target'), ...shared }));
     });
     const direct = new Map(active.usages.filter((u) => u.leg_type === 'direct').map((u) => [u.id, u]));
     const pick = (ids: string[]) => ids.map((key) => direct.get(key)!);
@@ -217,10 +216,11 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
         const gap = groups.deliveries.find((d) => d.gap && box.ids.includes(d.usage.id))?.gap;
         const shared = {
           box: box.key,
+          direct: true,
           inputs: box.inputs,
           route: t('enums.routeType.direct'),
           steps: gap ? t(form + gap) : undefined,
-          boxActions: marks((job.some(named) || runner(job)) && !onCards(job, job)
+          boxActions: marks((job.some(jobName) || runner(job)) && !onCards(job, job)
             && runs([job], undefined, () => open(usages, false, job)), usages, active.id),
           onRoute: () => open(usages, false, job),
         };
@@ -228,12 +228,9 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
       }
     }
     const missing = data.legs
-        .filter(
-          (l) =>
-            !active.usages.some((u) => u.interface_leg_id === l.id) &&
-            (l.leg_type !== 'transform' || active.deliveries?.some((d) => d.step_leg_ids.includes(l.id))),
-        )
+        .filter((l) => l.leg_type !== 'transform' && !active.usages.some((u) => u.interface_leg_id === l.id))
         .map((leg) => ({ leg, excluded: active.excluded_leg_ids?.includes(leg.id) }));
+    const other = groups.other.filter((u) => jobName(u) || runner([u]));
     const served = active.effective_companies.map((c) => c.name).join(', ');
     const coverage =
       [
@@ -268,7 +265,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
         {expanded && <Box sx={{ borderTop: '1px solid', borderColor: 'kanap.border.soft' }}>
         {!!(inputs.length || outputs.length) && <InterfaceDiagram bare inputs={inputs} outputs={outputs}
           addInput={gestures.renderAdd(active, 'source')} addOutput={gestures.renderAdd(active, 'target')} />}
-        {!!(missing.length || groups.other.length) && (
+        {!!(missing.length || other.length) && (
           <Stack direction="row" flexWrap="wrap" gap={1} sx={{ px: 2, pb: 2, pt: inputs.length || outputs.length ? 0 : 2 }}>
             {missing.map(({ leg, excluded }) => {
               const state = excluded ? 'outOfScope' : leg.target.length && leg.source.length ? 'later' : 'noDeployment';
@@ -285,7 +282,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
                 </TextTooltip>
               );
             })}
-            {groups.other.map((u) => (
+            {other.map((u) => (
               <Button variant="action" key={u.id} onClick={() => open([u])}>
                 {usageText(t, u)}
               </Button>
@@ -296,7 +293,8 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
       </Box>
     );
   };
-  const instance = relay && byId.get(relay.interface_instance_id);
+  // The jobs a middleware runs are those of one instance.
+  const local = new Set(chooser?.usages.map((u) => u.interface_instance_id)).size === 1;
   return (
     <Stack spacing={2} sx={{ fontSize: 13 }}>
       {error}
@@ -305,15 +303,11 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
         {canManage && gestures.tabAction}
       </Stack>}
       {all.map(section)}
-      {relay && instance && <RelayDialog data={data} row={instance} output={relay} canManage={canManage}
-        onAdded={() => { setRelay(undefined); void read.refetch(); onReload?.(); }}
-        onClose={() => setRelay(undefined)} onMapping={onMapping}
-        onOpen={(leg, usage) => { setRelay(undefined); gestures.openCell(instance, leg, usage); }} />}
       {!!data.unassigned_count && <Box>{t(ui + 'outOfRoute', { count: data.unassigned_count })}</Box>}
       {chooser && (
         <KanapDialog
           open
-          title={t(form + 'filter')}
+          title={t(form + (local ? 'jobs' : 'filter'))}
           onClose={() => setChooser(undefined)}
           showSave={false}
           onSave={() => undefined}
@@ -327,7 +321,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
               }}
             >
               <Box sx={{ flex: 1 }}>
-                {title(byId.get(u.interface_instance_id)!)} · {usageText(t, u)}
+                {[!local && title(byId.get(u.interface_instance_id)!), usageText(t, u), jobName(u)].filter(Boolean).join(' · ')}
               </Box>
               {status(u.status)}
             </ListItemButton>

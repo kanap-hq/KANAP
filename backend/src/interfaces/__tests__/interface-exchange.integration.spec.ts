@@ -165,9 +165,7 @@ async function history(runner: QueryRunner) {
   assert.deepEqual([direct.environment, direct.cross_environment, direct.outside_interface_instance_environment], ['qa', true, true]);
   assert.equal(direct.usages.length, 1);
   assert.equal(at(1).legs.length, 1);
-  assert.deepEqual(at(2).instances[0].legacy_signals, [
-    { code: 'INTERFACE_PATH_INCOMPLETE', interface_leg_ids: [at(2).legs[1].id] },
-  ]);
+  assert.deepEqual(at(2).instances[0].legacy_signals, [], 'a middleware without a job lacks nothing');
   const { sets, groups, rules } = at(1).mapping;
   assert.equal(sets.length, 1);
   assert.deepEqual(groups.map((g) => [g.title, rules.filter((r) => r.group_id === g.id).length]), [['Head', 18], ['Item', 22]]);
@@ -181,7 +179,6 @@ async function history(runner: QueryRunner) {
   const [gap] = at(4).instances;
   assert.deepEqual(gap.signals, [
     { code: 'INTERFACE_PATH_MISSING_RELAY', binding_ids: gap.usages.map((u) => u.id) },
-    { code: 'INTERFACE_PATH_INCOMPLETE', interface_leg_ids: [at(4).legs[1].id] },
   ]);
   assert.equal(at(4).contributions[0].evidence, 'historical_pair');
   assert.equal(at(5).instances[0].signals?.[0].code, 'INTERFACE_PATH_INCOMPLETE');

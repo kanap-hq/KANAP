@@ -37,7 +37,7 @@ export function legName(t: TFunction, leg?: FlowLeg, side?: 'source' | 'target')
   return [app || legTypeLabel(t, leg.leg_type), leg.flow_label || (leg.leg_type === 'transform' && leg.job_name)].filter(Boolean).join(' · ');
 }
 
-export const transferName = (t: TFunction, leg: FlowLeg) =>
+const transferName = (t: TFunction, leg: FlowLeg) =>
   [`${leg.source_name || t(editor + 'unknown')} → ${leg.target_name || t(editor + 'unknown')}`, leg.flow_label].filter(Boolean).join(' · ');
 
 export const exchangeName = (t: TFunction, leg?: FlowLeg) => leg?.leg_type === 'direct' ? transferName(t, leg) : legName(t, leg);

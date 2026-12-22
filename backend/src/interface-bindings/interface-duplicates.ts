@@ -3,7 +3,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { groupBy } from '../interfaces/interface-deliveries';
 import { effectiveBindingValue, effectiveLegValue, sharedConfigJoin, sharedLegJoin } from '../interfaces/interface-usage-read';
-import { readBindingSources, type BindingSource } from './interface-delivery-paths';
+import { keyOf, reaching, readBindingSources, sourceKey, type BindingSource } from './interface-delivery-paths';
 import { interfaceInstanceRestrictionSql } from './interface-instance-companies';
 
 export const duplicatePath = {
@@ -58,10 +58,11 @@ function identities(state: State, previous?: State | null) {
   const legs = new Map(state.legs.map((l) => [l.id, l]));
   const usages = groupBy(state.usages, (b) => b.interface_instance_id);
   const links = groupBy(state.links, (l) => l.shared_config_id ?? l.interface_binding_id!);
-  const choices = groupBy(state.choices, (c) => c.output_binding_id);
+  const choices = groupBy(state.choices, keyOf);
   return state.parents.map((p) => {
     const rows = usages.get(p.id) ?? [];
-    const byLeg = groupBy(rows, (b) => b.interface_leg_id);
+    const upstreams = [...groupBy(rows, (b) => b.interface_leg_id)]
+      .filter(([leg]) => ['extract', 'transform'].includes(legs.get(leg)?.leg_type ?? '')).sort(([a], [b]) => a.localeCompare(b));
     const cells = rows.map((b) => {
       const leg = legs.get(b.interface_leg_id);
       const connections = links.get(value(b.shared_config_id) || b.id) ?? [];
@@ -80,10 +81,14 @@ function identities(state: State, previous?: State | null) {
         omitted, values: [job, value(output.data_format), value(b.result_name),
           value(b.trigger_type ?? leg?.trigger_type), value(b.integration_pattern ?? leg?.integration_pattern), runner,
           ...otherFields.map((f) => value(b[f])), connections.map((c) => c.connection_id).sort().join(',')],
-        // An explicitly selected sole candidate has the same effect as the automatic choice.
-        sources: (choices.get(b.id) ?? []).filter((c) => (byLeg.get(c.upstream_leg_id)?.length ?? 0) > 1)
-          .map(({ upstream_leg_id, upstream_binding_id }) => ({ upstream_leg_id, upstream_binding_id }))
-          .sort((a, b) => a.upstream_leg_id.localeCompare(b.upstream_leg_id)),
+        // What feeds an output, named or by default. Null: nobody knows, the chosen input is gone or two jobs could serve it.
+        sources: leg?.leg_type !== 'load' ? [] : upstreams.map(([leg, own]) => {
+          const said = choices.get(sourceKey(b.id, leg));
+          const ids = (said ? said.flatMap((c) => c.upstream_binding_id ?? [])
+            : reaching(b.source_instance_id, own, (row) => row.target_instance_id).map((row) => row.id)).sort();
+          const known = legs.get(leg)!.leg_type === 'transform' ? !!said || ids.length === 1 : ids.length > 0;
+          return { leg, ids: known ? ids : null };
+        }),
       };
     });
     const key = JSON.stringify([p.interface_id, p.environment, [...p.company_ids].sort(), p.excluded_leg_ids, cells.map((b) => b.key).sort()]);
@@ -103,15 +108,18 @@ function matches(next: Identity, peer: Identity, bothChanged: boolean, historica
   })).sort((a, b) => a.options.length - b.options.length);
   const assigned = new Map<string, string>();
   const taken = new Set<string>();
-  const compatible = (a: Identity['cells'][number], b: Identity['cells'][number]) => a.sources.every((source) => {
-    const target = b.sources.find((c) => c.upstream_leg_id === source.upstream_leg_id);
-    if (!source.upstream_binding_id || !target?.upstream_binding_id) return true;
-    const mapped = assigned.get(source.upstream_binding_id);
-    return mapped ? mapped === target.upstream_binding_id : !taken.has(target.upstream_binding_id);
+  type Cell = Identity['cells'][number];
+  // Same deployments on each side, so the same legs in the same order.
+  const compatible = (a: Cell, b: Cell) => a.sources.every(({ ids: mine }, i) => {
+    const theirs = b.sources[i].ids;
+    if (!mine || !theirs) return true;
+    if (mine.length !== theirs.length) return false;
+    const mapped = mine.flatMap((id) => assigned.get(id) ?? []);
+    return mapped.every((id) => theirs.includes(id)) && theirs.filter((id) => taken.has(id)).length === mapped.length;
   });
   const consistent = () => pairs.every(({ row, options }) => {
     const id = assigned.get(row.id);
-    return !id || !row.sources.length || compatible(row, options.find((opt) => opt.id === id)!);
+    return !id || compatible(row, options.find((opt) => opt.id === id)!);
   });
   function match(i: number): boolean {
     if (i === pairs.length) return true;

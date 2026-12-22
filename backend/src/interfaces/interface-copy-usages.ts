@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { EntityManager } from 'typeorm';
 import { writeAuditLogs } from '../audit/audit.service';
 import { InterfaceBinding } from '../interface-bindings/interface-binding.entity';
-import { readBindingSources } from '../interface-bindings/interface-delivery-paths';
+import { keepSources, readBindingSources } from '../interface-bindings/interface-delivery-paths';
 import { readExclusions } from '../interface-bindings/interface-instance-scope';
 import { ownerValues } from '../interface-bindings/interface-treatment-reuse';
 import { copyChanged, replaceApp, type Replacement } from './interface-copy';
@@ -128,9 +128,10 @@ export async function copyUsages(
       local.set(b.id, copy);
       bindings.push(copy);
     }
-    for (const row of sources.filter(s => s.interface_id === source)) {
+    // A copy for a company leaves some usages out: an output keeps the sources that follow it.
+    const follows = (id: string) => local.has(id) || !planned || !!planned.get(id)?.copied;
+    for (const row of keepSources(sources.filter(s => s.interface_id === source && follows(s.output_binding_id)), follows)) {
       const output = local.get(row.output_binding_id);
-      if (!output && planned && !planned.get(row.output_binding_id)?.copied) continue;
       const upstream = row.upstream_binding_id && local.get(row.upstream_binding_id);
       if (!output || (row.upstream_binding_id && !upstream)) throw copyChanged();
       choices.push([target, requiredId(parents,row.interface_instance_id), output.id, output.interface_leg_id,

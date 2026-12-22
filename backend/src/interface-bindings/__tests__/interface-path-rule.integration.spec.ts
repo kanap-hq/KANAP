@@ -92,7 +92,7 @@ async function testPartialPathAndRelay() {
   // T20: the extraction alone, then a transformation EAI Prod to EAI QA and a loading from that EAI QA.
   const extract = bind('e', 'extract', source, hub);
   const first = checkInterfacePath(qaPath(extract));
-  assert.deepEqual([first.refusals, first.signals], [[], [{ code: 'INTERFACE_PATH_INCOMPLETE', interface_leg_ids: ['transform', 'load'] }]]);
+  assert.deepEqual([first.refusals, first.signals], [[], [{ code: 'INTERFACE_PATH_INCOMPLETE', interface_leg_ids: ['load'] }]], 'the job of the middleware is optional');
   assert.deepEqual(flags(qaPath(extract)), { e: [false, true] }, 'outside its attachment from the first usage');
   const transform = bind('m', 'transform', hub, hubQa);
   const whole = qaPath(extract, transform, bind('l', 'load', hubQa, target));
@@ -117,11 +117,10 @@ async function testMissingRelay() {
     assert.deepEqual(check.refusals, []);
     assert.deepEqual(check.signals, [
       { code: 'INTERFACE_PATH_MISSING_RELAY', binding_ids: [relays.movement.extract, relays.movement.load] },
-      { code: 'INTERFACE_PATH_INCOMPLETE', interface_leg_ids: [relays.movements.transform] },
     ]);
   });
   const relay = checkInterfacePath(qaPath(bind('e', 'extract', source, hub), bind('l', 'load', hub, target)));
-  assert.deepEqual(relay.signals, [{ code: 'INTERFACE_PATH_INCOMPLETE', interface_leg_ids: ['transform'] }], 'one relay is traceable');
+  assert.deepEqual(relay.signals, [], 'one relay is traceable');
 }
 
 async function testRefusals() {

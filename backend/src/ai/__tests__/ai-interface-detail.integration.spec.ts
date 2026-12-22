@@ -78,7 +78,7 @@ async function testMixed(h: Harness, runner: QueryRunner) {
   const { interface_instances: instances, interface_instance_bindings: bindings } = result.data;
   assert.deepEqual(instances.map((i: any) => [i.label, i.environment, i.environment_name, i.used_environments, i.binding_count,
     i.discontinuous_path, i.covered_legs, i.total_legs]),
-  [['Prod', 'prod', 'Prod', 'prod', 2, false, 2, 3], ['QA', 'qa', 'QA', 'prod, qa', 2, false, 2, 3]], 'one instance each, alone in its attachment');
+  [['Prod', 'prod', 'Prod', 'prod', 2, false, 2, 2], ['QA', 'qa', 'QA', 'prod, qa', 2, false, 2, 2]], 'one instance each, alone in its attachment');
   assert.deepEqual(bindings.map(binding), [
     ['Prod', 'extract', 'Prod', 'Prod', false, false, 'Movements', true, 'active', [backup, primary]],
     ['Prod', 'load', 'Prod', 'Prod', false, false, null, false, 'active', []],

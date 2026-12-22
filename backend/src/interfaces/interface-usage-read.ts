@@ -359,12 +359,7 @@ export async function readInterfaceUsage(mg: EntityManager, tenantId: string, in
     const choices = byInstance.get(id) ?? [];
     const excluded = scope?.excluded_leg_ids ?? [];
     const deliveries = instanceRoutes(route?.deliveries ?? [], excluded);
-    // A missing step used only by excluded destinations is not expected here.
-    const unusedSteps = new Set(excluded.length ? route?.deliveries.flatMap(d => d.step_leg_ids) : []);
-    if (unusedSteps.size) {
-      for (const delivery of deliveries) for (const id of delivery.step_leg_ids) unusedSteps.delete(id);
-      for (const usage of usages) unusedSteps.delete(usage.interface_leg_id);
-    }
+    const covered = new Set(usages.filter((u) => u.leg_type).map((u) => u.interface_leg_id));
     const occurrences = deliveryPaths({
       deliveries, choices,
     }, groupBy(usages.map(pathBinding), (b) => b.interface_leg_id), [], []);
@@ -372,8 +367,10 @@ export async function readInterfaceUsage(mg: EntityManager, tenantId: string, in
       id, interface_id: first.interface_id, name: first.interface_instance_name, environment: first.environment,
       lifecycle: first.interface_instance_lifecycle, interface_lifecycle: first.interface_lifecycle,
       usages, usage_count: usages.length,
-      covered_legs: new Set(usages.filter((u) => u.leg_type).map((u) => u.interface_leg_id)).size,
-      total_legs: (definitions.get(first.interface_id)?.length ?? 0) - excluded.length - unusedSteps.size,
+      covered_legs: covered.size,
+      // A job of the middleware is optional: a step without one is not expected.
+      total_legs: (definitions.get(first.interface_id) ?? []).filter((leg) =>
+        covered.has(leg.id) || (leg.leg_type !== 'transform' && !excluded.includes(leg.id))).length,
       configuration_count: new Set(usages.map((u) => u.configuration_key)).size,
       used_environments: ENVIRONMENTS.filter((environment) => used.has(environment)),
       cross_environment: anyTrue(usages.map((u) => u.cross_environment)),

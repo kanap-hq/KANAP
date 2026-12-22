@@ -1,19 +1,45 @@
 import type { EntityManager } from 'typeorm';
-import type { Delivery } from '../interfaces/interface-deliveries';
+import { groupBy, type Delivery } from '../interfaces/interface-deliveries';
 import type { PathBinding, PathRefusal, PathSignal } from './interface-path-rule';
 
-/** A choice is scoped to one delivery occurrence, including for a repeated transformation. */
+/**
+ * What feeds one delivery occurrence, leg by leg. Without a row, every deployment of an input that reaches its
+ * middleware feeds it (`reaching`): rows restrict it to those they name, and a row that names none leaves
+ * the question open (the chosen one is gone). A step is a job: one at most per delivery, and a row that names
+ * none says the delivery has no such job.
+ */
 export type BindingSource = {
   output_binding_id: string;
   upstream_leg_id: string;
   upstream_binding_id: string | null;
 };
 
+export const sourceKey = (output: string, leg: string) => output + ':' + leg;
+export const keyOf = (row: BindingSource) => sourceKey(row.output_binding_id, row.upstream_leg_id);
+
+/** What feeds a delivery that names nothing: what arrives on the deployment it leaves from, else all of it. */
+export function reaching<T>(relay: string | undefined, rows: readonly T[], target: (row: T) => string): T[] {
+  const near = rows.filter((row) => target(row) === relay);
+  return near.length ? near : [...rows];
+}
+export const defaultSources = (output: PathBinding | null, candidates: readonly PathBinding[]) =>
+  reaching(output?.source.id, candidates, (row) => row.target.id);
+
+/** The rows once some of the upstreams they name are gone: those left, or the open question. */
+export function keepSources<T extends BindingSource>(rows: readonly T[], held: (id: string) => boolean): T[] {
+  return [...groupBy(rows, keyOf).values()].flatMap((group) => {
+    const left = group.filter((row) => row.upstream_binding_id && held(row.upstream_binding_id));
+    return left.length ? left : [{ ...group[0], upstream_binding_id: null }];
+  });
+}
+
 export async function readBindingSources(mg: EntityManager, tenantId: string, ids: string[]) {
-  return mg.query<Array<BindingSource & { interface_id: string; interface_instance_id: string }>>(`
+  const rows = await mg.query<Array<BindingSource & { interface_id: string; interface_instance_id: string }>>(`
     SELECT interface_id, interface_instance_id, output_binding_id, upstream_leg_id, upstream_binding_id
       FROM interface_binding_sources WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])
-     ORDER BY interface_instance_id, output_binding_id, upstream_leg_id`, [tenantId, ids]);
+     ORDER BY interface_instance_id, output_binding_id, upstream_leg_id, upstream_binding_id`, [tenantId, ids]);
+  // The foreign key empties the row of a deleted upstream: it says nothing next to one that is left.
+  return keepSources(rows, () => true);
 }
 
 type Continuity = 'continuous' | 'discontinuous' | 'incomplete';
@@ -28,16 +54,11 @@ export type DeliveryBranch = {
 
 export type OccurrencePaths = { excluded_leg_ids?: string[]; deliveries: Delivery[]; choices: BindingSource[] };
 
-export const sourceKey = (output: string, leg: string) => output + ':' + leg;
-
-/** Only declared inputs and ordered steps can feed a delivery. A unique occurrence is
- * implicit. An explicit unresolved choice survives the deletion of its previous source. */
+/** Only declared inputs and ordered steps can feed a delivery (`BindingSource`). */
 export function deliveryPaths(
   routes: OccurrencePaths, cells: Map<string, PathBinding[]>, refusals: PathRefusal[], signals: PathSignal[],
 ) {
-  const sources = new Map(routes.choices.map((row) => [sourceKey(row.output_binding_id, row.upstream_leg_id), row.upstream_binding_id]));
-  const byId = new Map<string, PathBinding>();
-  for (const cell of cells.values()) for (const usage of cell) byId.set(usage.id, usage);
+  const sources = groupBy(routes.choices, keyOf);
   const invalid = new Set(refusals.map((r) => r.binding_id));
   const branches: DeliveryBranch[] = [];
   const covered = new Set<string>();
@@ -45,24 +66,29 @@ export function deliveryPaths(
   for (const delivery of routes.deliveries) {
     const outputs = cells.get(delivery.output_leg_id) ?? [null];
     for (const output of outputs) {
-      const resolve = (leg: string) => {
+      const chosen = (leg: string) => {
+        const rows = output && sources.get(sourceKey(output.id, leg));
         const candidates = cells.get(leg) ?? [];
-        const key = output && sourceKey(output.id, leg);
-        if (key && sources.has(key)) {
-          const selected = sources.get(key);
-          const chosen = selected && byId.get(selected);
-          if (chosen && chosen.interface_leg_id === leg) return chosen;
-        } else if (candidates.length === 1) return candidates[0];
-        else if (!candidates.length) return null;
+        return { rows, found: rows ? candidates.filter((c) => rows.some((row) => row.upstream_binding_id === c.id)) : defaultSources(output, candidates) };
+      };
+      const unresolved = (leg: string) => {
         if (output) signals.push({ code: 'INTERFACE_PATH_SOURCE_UNRESOLVED', binding_id: output.id, interface_leg_id: leg });
-        return null;
       };
       const direct = delivery.route === 'direct';
-      const steps = delivery.step_leg_ids
-        .filter((leg) => !delivery.historical || cells.has(leg) || (output && sources.has(sourceKey(output.id, leg))))
-        .map(resolve);
-      for (const inputLeg of delivery.input_leg_ids.length ? delivery.input_leg_ids : [null]) {
-        const input = direct ? output : inputLeg ? resolve(inputLeg) : null;
+      // A delivery without a job on a step goes straight through it.
+      const steps = direct ? [] : delivery.step_leg_ids.flatMap((leg): Array<PathBinding | null> => {
+        const { found } = chosen(leg);
+        if (found.length <= 1) return found;
+        unresolved(leg);
+        return [null];
+      });
+      const inputs = (delivery.input_leg_ids.length ? delivery.input_leg_ids : [null]).flatMap((leg): Array<[string | null, PathBinding | null]> => {
+        if (direct) return [[leg, output]];
+        const { rows, found } = leg ? chosen(leg) : { rows: null, found: [] };
+        if (leg && rows && !found.length) unresolved(leg);
+        return found.length ? found.map((usage) => [leg, usage]) : [[leg, null]];
+      });
+      for (const [inputLeg, input] of inputs) {
         const chain = direct ? [output] : [input, ...steps, output];
         let continuity: Continuity = 'continuous';
         for (const [i, usage] of chain.entries()) {

@@ -34,10 +34,9 @@ export const flowEdit = z.strictObject({
   leg_type: z.enum(['extract', 'load', 'direct', 'transform']),
   flow_label: optional, source_application_id: id.nullable(), target_application_id: id.nullable(),
   from_relay_id: id.nullable(), to_relay_id: id.nullable(),
+  // The loads an extraction feeds, or those a new processing step serves.
   input_ids: z.array(id), output_ids: z.array(id).optional(),
   ...specification.shape,
-  // A new local transformation belongs to the selected output.
-  output_id: id.optional(),
   // A new direct leg can come with others, one per pair, that share its label and settings.
   also: z.array(z.strictObject({ source_application_id: id.toLowerCase(), target_application_id: id.toLowerCase() })).min(1).max(50).optional(),
 });

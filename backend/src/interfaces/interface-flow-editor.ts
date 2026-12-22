@@ -124,6 +124,15 @@ function ownSteps(steps: DeliveryStep[], output: string) {
 const declaredPairs = (graph: Flow, id: string): Declaration[] => graph.contributions.flatMap(p => p.input_leg_id && p.evidence !== 'mapping'
   ? [{ interface_id: id, input_leg_id: p.input_leg_id, output_leg_id: p.output_leg_id, historical: p.evidence === 'historical_pair' }] : []);
 
+/** The steps every output of a middleware goes through: one more output goes through them too. */
+function relaySteps(graph: Flow, relay: string | null, except: string | null): string[] {
+  const only = graph.middleware.length === 1 ? graph.middleware[0].id : null;
+  const loads = new Set(graph.legs.filter(l => l.leg_type === 'load' && l.id !== except
+    && (l.from_relay_id ?? l.middleware_application_id ?? only) === relay).map(l => l.id));
+  const paths = graph.deliveries.filter(d => loads.has(d.output_leg_id)).map(d => d.step_leg_ids);
+  return paths.length ? paths[0].filter(step => paths.every(steps => steps.includes(step))) : [];
+}
+
 /** An output that leaves its historical pairs keeps the steps it showed. The transformation of the
  * old template that nothing names, binds or chooses was never one of them: it goes with those pairs,
  * unless a rule still names it. */
@@ -218,15 +227,15 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
       || (edit.also && (key || type !== 'direct'))
       || (type !== 'load' && inputs.length) || new Set(inputs).size !== inputs.length
       || inputs.some(i => legs.get(i)?.leg_type !== 'extract')
-      || (type === 'transform' && !held && (!edit.output_id || legs.get(edit.output_id)?.leg_type !== 'load'))
-      || (edit.output_id && (held || type !== 'transform'))) throw invalid();
+      || (type === 'transform' && !!held === !!edit.output_ids)) throw invalid();
   // Editing the inverse side changes only the links of this extraction. A mapping
   // is already evidence for an input and must never become a manual declaration.
   const currentOutputs = new Set(graph.deliveries.filter(d => key && d.input_leg_ids.includes(key)).map(d => d.output_leg_id));
-  const outputs = edit.output_ids;
-  if (outputs && (type !== 'extract' || new Set(outputs).size !== outputs.length
-    || outputs.some(o => legs.get(o)?.leg_type !== 'load')
-    || scope.proofs.some(p => inFlow(p) && p.input_leg_id === key && !outputs.includes(p.output_leg_id))
+  if (edit.output_ids && (!['extract', 'transform'].includes(type) || (type === 'transform' && !edit.output_ids.length)
+    || new Set(edit.output_ids).size !== edit.output_ids.length
+    || edit.output_ids.some(o => legs.get(o)?.leg_type !== 'load'))) throw invalid();
+  const outputs = type === 'extract' ? edit.output_ids : undefined;
+  if (outputs && (scope.proofs.some(p => inFlow(p) && p.input_leg_id === key && !outputs.includes(p.output_leg_id))
     || graph.legs.some(l => l.leg_type === 'load' && l.shared_leg_id && currentOutputs.has(l.id) !== outputs.includes(l.id)))) {
     throw invalid();
   }
@@ -372,9 +381,12 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
       SELECT $1,$2,$3,unnest($4::uuid[])`, [tenant, id, legId, added]);
   }
   await dropTemplateSteps(mg, tenant, id, graph.deliveries);
-  if (edit.output_id) await mg.query(`INSERT INTO interface_delivery_steps(tenant_id, interface_id, output_leg_id, step_leg_id, position)
-    SELECT $1,$2,$3,$4,coalesce(max(position),-1)+1 FROM interface_delivery_steps
-      WHERE tenant_id=$1 AND interface_id=$2 AND output_leg_id=$3`, [tenant, id, edit.output_id, legId]);
+  if (type === 'transform' && edit.output_ids) await mg.query(`INSERT INTO interface_delivery_steps(tenant_id, interface_id, output_leg_id, step_leg_id, position)
+    SELECT $1,$2,o,$4,(SELECT coalesce(max(position),-1)+1 FROM interface_delivery_steps
+      WHERE tenant_id=$1 AND interface_id=$2 AND output_leg_id=o) FROM unnest($3::uuid[]) o`, [tenant, id, edit.output_ids, legId]);
+  const joined = type === 'load' && (!held || changedRoute) ? relaySteps(graph, from, key) : [];
+  if (joined.length) await mg.query(`INSERT INTO interface_delivery_steps(tenant_id, interface_id, output_leg_id, step_leg_id, position)
+    SELECT $1,$2,$3,step,position-1 FROM unnest($4::uuid[]) WITH ORDINALITY AS s(step, position)`, [tenant, id, legId, joined]);
   if (moved.length) {
     const references = fields.filter(f => movedIds.has(f.rule_id) && !gone.has(f.leg_id)).map(f => f.side === 'place' || !affected.has(f.rule_id) ? f :
       f.side === 'source' && type === 'load' ? { ...f, leg_type: 'extract', leg_id: selected[0] } : { ...f, leg_type: type, leg_id: legId });
@@ -388,7 +400,7 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
   entries.push(legsEntry(audit, graph, await readFlow(mg, actor, id)));
   await writeAuditLogs(mg, entries);
   if (links.length) await writeConnectionLinkEffects(mg, tenant, { removed: links }, actor.userId, audit);
-  return preview;
+  return { ...preview, leg_id: legId };
 }
 
 /** An input or an output the interface no longer has, with what only it used. Everything else stays: the

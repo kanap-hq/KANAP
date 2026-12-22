@@ -3,7 +3,7 @@ import { Stack } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { KanapDialog } from '../../../../components/design';
 import { deploymentText, instanceLabel, stepLabel } from './labels';
-import { additions, binding, form, sameSources, ui, type Side } from './model';
+import { additions, binding, fedByAdded, form, ui, type Side } from './model';
 import { Choice, JobFields, StatusField } from './TreatmentFields';
 import type { DiagramData, InterfaceInstanceRow, Place, Submit } from './types';
 
@@ -37,7 +37,7 @@ export default function AddDeploymentDialog({ data, instance, side, saving, onSa
       ...(job.trim() && { env_job_name: job.trim() }),
       ...(runner && { [runner.kind === 'server' ? 'job_runner_asset_id' : 'job_runner_instance_id']: runner.id }),
     })),
-  }, sameSources(instance, row.bindings));
+  }, fedByAdded(instance, row.bindings));
   return (
     <KanapDialog open title={`${t(form + (side === 'source' ? 'addSource' : 'addTarget'))} · ${instanceLabel(t, instance, data.instances)}`}
       onClose={() => !saving && onClose()} onSave={save} saveLabel={t('common:buttons.add')} saveLoading={saving} saveDisabled={!row}>

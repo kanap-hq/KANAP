@@ -17,7 +17,7 @@ import {
 import { readConnectionLinks, writeConnectionLinkEffects } from '../interface-bindings/connection-link-effects';
 import { duplicateAfter, readDuplicateState } from '../interface-bindings/interface-duplicates';
 import { readExclusions } from '../interface-bindings/interface-instance-scope';
-import { releaseUpstreams } from '../interface-bindings/interface-occurrence-plan';
+import { releaseUpstreams, upstreamsLeft } from '../interface-bindings/interface-occurrence-plan';
 import { resolveBusinessContributorScopeForUser } from '../auth/business-contributor-scope';
 import { outOfRuleSql, readInterfaceWriteScope } from '../interfaces/interface-companies';
 import { lockInterfaceInstances } from '../interfaces/interface-instance-write';
@@ -493,14 +493,14 @@ async function completeThread(
 async function duplicateLeft(mg: EntityManager, tenantId: string, interfaceIds: string[], after: RuleWorld, removed: ReadonlySet<string>) {
   if (!interfaceIds.length) return null;
   const before = await readDuplicateState(mg, tenantId, interfaceIds);
+  const left = new Map((await upstreamsLeft(mg, tenantId, [...removed])).map((row) => [row.interface_instance_id, row.plan.after.choices]));
+  const instanceOf = new Map(before.usages.map((row) => [row.id, row.interface_instance_id]));
   return duplicateAfter(before, {
     ...before,
     parents: before.parents.map((row) => ({ ...row, company_ids: after.interfaceInstances.get(row.id)?.restriction ?? row.company_ids })),
     usages: before.usages.filter((row) => !removed.has(row.id)),
     links: before.links.filter((row) => !row.interface_binding_id || !removed.has(row.interface_binding_id)),
-    // As `releaseUpstreams` leaves them.
-    choices: before.choices.filter((row) => !removed.has(row.output_binding_id))
-      .map((row) => (row.upstream_binding_id && removed.has(row.upstream_binding_id) ? { ...row, upstream_binding_id: null } : row)),
+    choices: [...before.choices.filter((row) => !left.has(instanceOf.get(row.output_binding_id) ?? '')), ...[...left.values()].flat()],
   });
 }
 

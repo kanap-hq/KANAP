@@ -338,9 +338,7 @@ export class InterfaceFileLoadService {
       const blamed = (params: Record<string, unknown>) => rows.find(r => r.handle === params.binding);
       if (!extended) await flow(rows[0], command, blamed);
       else {
-        const sources = rows.flatMap(r => r.of?.source ? [{
-          output_binding_id: r.of.source, upstream_binding_id: String(r.values?.upstream_usage),
-        }] : []);
+        const sources = rows.flatMap(r => (r.sources ?? []).map(usage => ({ output_binding_id: r.of!.source!, upstream_binding_id: usage })));
         await run(rows[0], () => this.instances.apply(command, actor, { ...opts, treatments: true, occurrences: { sources } }), blamed);
       }
     }

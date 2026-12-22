@@ -13,7 +13,7 @@ import type { ApplicationOption, InterfaceDetail } from '../components/interface
 import InterfaceDiagram, { type DiagramNode, type DiagramOutput } from '../components/interface-flow/InterfaceDiagram';
 import FlowDialog from '../components/interface-flow/FlowDialog';
 import TextTooltip from '../../../components/workspace/TextTooltip';
-import { cardLabels, directJobs, legTransfer } from '../components/interface-flow/directGroups';
+import { cardLabels, directJobs, legTransfer, relayBoxes } from '../components/interface-flow/directGroups';
 import MessageMark from '../components/interface-flow/MessageMark';
 import { getFlow, editor, relayName, messagesOf, type MappingLink, type FlowLeg } from '../components/interface-flow/flow';
 
@@ -67,16 +67,18 @@ export default function InterfaceFlowTab(props: Props) {
     return messages.length > 0 && <MessageMark messages={messages} onOpen={messageId => props.onMapping?.({ messageId })} />;
   };
   const inputs = legs.filter(l => l.leg_type === 'extract').map(l => node([l], true));
-  const outputs: DiagramOutput[] = legs.filter(l => l.leg_type === 'load').map(l => ({
-    ...node([l], false), inputs: graph.deliveries.find(item => item.output_leg_id === l.id)!.input_leg_ids,
-    route: relayName(t, graph, l), boxActions: marks([l.id]),
-    onRoute: () => open({ type: 'load', id: l.id, relayBlock: true }),
-  }));
+  const fed = (id: string) => graph.deliveries.find(item => item.output_leg_id === id)!.input_leg_ids;
+  const relays = relayBoxes(legs.filter(l => l.leg_type === 'load')
+    .map(l => ({ id: l.id, relay: relayName(t, graph, l), inputs: fed(l.id), job: '', runner: '' })));
+  const outputs: DiagramOutput[] = relays.flatMap(ids => legsOf(ids).map(l => ({
+    ...node([l], false), box: ids[0], inputs: fed(l.id), route: relayName(t, graph, l), boxActions: marks(ids),
+    onRoute: () => open({ type: 'load', id: ids[0], relayBlock: true }),
+  })));
   const jobs = directJobs(legs.filter(l => l.leg_type === 'direct').map(legTransfer));
   for (const job of jobs) {
     inputs.push(...job.inputs.map(card => ({ ...node(legsOf(card.ids), true), id: card.key })));
     outputs.push(...job.boxes.flatMap(box => box.outputs.map(card => ({
-      ...node(legsOf(card.ids), false), id: card.key, box: box.key, inputs: box.inputs,
+      ...node(legsOf(card.ids), false), id: card.key, box: box.key, direct: true, inputs: box.inputs,
       route: t('it:enums.routeType.direct'), boxActions: marks(box.ids),
       onRoute: () => open({ type: 'direct', id: box.ids[0] }),
     }))));
@@ -95,10 +97,10 @@ export default function InterfaceFlowTab(props: Props) {
       {legs.length ? <InterfaceDiagram inputs={inputs} outputs={outputs} />
         : <Typography>{t('it:workspace.interface.flow.noLegs')}</Typography>}
       {dialog && (leg || !dialog.id) && <FlowDialog type={dialog.type} leg={leg} relayBlock={dialog.relayBlock}
-        group={legsOf(jobs.find(job => job.ids.includes(dialog.id ?? ''))?.ids ?? [])}
+        group={legsOf((dialog.relayBlock ? relays : jobs.map(job => job.ids)).find(ids => ids.includes(dialog.id ?? '')) ?? [])}
         data={data} graph={graph} choices={choices} canManage={canManage}
         onClose={() => open(undefined)} onApplied={() => { open(undefined); void reread(); }} onSaved={reread}
-        onSelect={id => open({ type: dialog.type, id })}
+        onSelect={id => open({ ...dialog, id })}
         onMapping={link => { open(undefined); props.onMapping?.(link); }} />}
     </Stack>
   );

@@ -11,6 +11,7 @@ import TextTooltip from '../../../../components/workspace/TextTooltip';
 import { APPLICATION_ENVIRONMENTS } from '../../../../utils/applicationEnvironments';
 import AddDeploymentDialog from './AddDeploymentDialog';
 import AddInstanceDialog from './AddInstanceDialog';
+import RelayDialog from './RelayDialog';
 import TreatmentDialog from './TreatmentDialog';
 import { useTreatmentChange } from './useTreatmentChange';
 import type { DiagramData, Stage } from './types';
@@ -38,11 +39,17 @@ const PATH_BLOCKERS: Record<string, string> = {
   INTERFACE_JOB_RUNNER_MOVED: 'runnerMoved',
 };
 type Cell = { instance: InterfaceInstanceRow; leg: InterfaceLegRow; usage: InstanceUsage | null; job?: InstanceUsage[] };
+/** The box of a middleware: the outputs it draws together. */
+type Relay = { instance: InterfaceInstanceRow; outputs: InstanceUsage[] };
 
+/** An instance and its usages in a newer read. */
+function newer(data: DiagramData, was: InterfaceInstanceRow) {
+  const instance = data.instances.find((row) => row.id === was.id) ?? was;
+  return { instance, same: (usage: InstanceUsage) => instance.usages.find((row) => row.id === usage.id) ?? usage };
+}
 /** The same cell in a newer read. Its transfers stay together in the window, even once they no longer share a job. */
 function current(data: DiagramData, cell: Cell): Cell {
-  const instance = data.instances.find((row) => row.id === cell.instance.id) ?? cell.instance;
-  const same = (usage: InstanceUsage) => instance.usages.find((row) => row.id === usage.id) ?? usage;
+  const { instance, same } = newer(data, cell.instance);
   return { instance, leg: data.legs.find((leg) => leg.id === cell.leg.id) ?? cell.leg, usage: cell.usage && same(cell.usage), job: cell.job?.map(same) };
 }
 
@@ -52,11 +59,14 @@ function current(data: DiagramData, cell: Cell): Cell {
  * Each goes through one change of the interface model, one write at a time. A window closes on its
  * write, except that of a binding, whose fields save themselves; `onApplied` reads again.
  */
-export function useInstanceGestures(data: DiagramData | undefined, onApplied: (id?: string) => Promise<DiagramData | undefined>, canManage = true, onMapping?: (messageId: string) => void) {
+export function useInstanceGestures(data: DiagramData | undefined, onApplied: (id?: string) => Promise<DiagramData | undefined>, canManage = true, onMapping?: (messageId: string) => void,
+  /** The flow itself changed: a job of a middleware takes a place in it. */
+  onFlow?: () => void) {
   const { t } = useTranslation(['it', 'common']);
   const base = 'workspace.interface.instances';
   const [editing, setEditing] = React.useState<InterfaceInstanceRow | null>(null);
   const [cell, setCell] = React.useState<Cell | null>(null);
+  const [relay, setRelay] = React.useState<Relay | null>(null);
   const [adding, setAdding] = React.useState(false);
   const [taking, setTaking] = React.useState<{ instance: InterfaceInstanceRow; side: Side } | null>(null);
   const [network, setNetwork] = React.useState(false);
@@ -72,7 +82,12 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
   // The window of a binding saves its fields one after the other: it stays, on what the server now holds.
   const written = async () => {
     const next = await readAgain();
-    if (next) setCell((was) => was && current(next, was));
+    if (!next) return;
+    setCell((was) => was && current(next, was));
+    setRelay((was) => {
+      const now = was && newer(next, was.instance);
+      return now && { instance: now.instance, outputs: was.outputs.map(now.same) };
+    });
   };
   const editor = useTreatmentChange(data, done, PATH_BLOCKERS, written);
   // Its own write may change what `stale` compares, before the cell follows.
@@ -84,12 +99,13 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
   };
   // The cell's binding gone, or no longer private or shared as shown, once read again: its window closes and says so.
   const notify = useNotify();
-  const held = cell?.job ?? (cell?.usage ? [cell.usage] : []);
+  const held = relay?.outputs ?? cell?.job ?? (cell?.usage ? [cell.usage] : []);
   const stored = new Map(data?.instances.flatMap((row) => row.usages).map((row) => [row.id, row]));
   const stale = !!data && !writing.current && held.some((row) => stored.get(row.id)?.shared_config_id !== row.shared_config_id);
   React.useEffect(() => {
     if (!stale) return;
     setCell(null);
+    setRelay(null);
     notify({ message: t(`${base}.changedMeanwhile`), tone: 'info' });
   }, [stale, notify, t]);
 
@@ -147,7 +163,17 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
       refresh={() => void readAgain()} saving={editor.saving} onSave={editor.submit} onWrite={write} onClose={() => setCell(null)} network={network} />
   );
 
-  const dialogs = !canManage ? <>{cellDialog}</> : (
+  const relayDialog = relay && data && (
+    <RelayDialog key={relay.outputs[0].id} data={data} {...relay} readOnly={!canManage} onMapping={onMapping} onWrite={write} onFlow={onFlow}
+      onClose={() => setRelay(null)}
+      onOpen={(jobs) => {
+        const leg = data.legs.find((row) => row.id === jobs[0].interface_leg_id);
+        setRelay(null);
+        if (leg) openCell(relay.instance, leg, jobs[0], false, jobs.length > 1 ? jobs : undefined);
+      }} />
+  );
+
+  const dialogs = !canManage ? <>{cellDialog}{relayDialog}</> : (
     <>
       {adding && data && (
         <AddInstanceDialog data={data} saving={editor.saving} onSave={editor.submit} onClose={() => setAdding(false)} />
@@ -156,6 +182,7 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
         <AddDeploymentDialog key={taking.instance.id + taking.side} data={data} {...taking} saving={editor.saving} onSave={editor.submit} onClose={() => setTaking(null)} />
       )}
       {cellDialog}
+      {relayDialog}
       {editing && (
         <InstanceEditDialog instance={editing} title={t(`${base}.editTitle`, { name: instanceLabel(t, editing, instances) })}
           environments={environments(editing.environment)} companies={companies} saving={editor.saving} onSave={save} onClose={() => setEditing(null)} />
@@ -164,5 +191,7 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
     </>
   );
 
-  return { renderActions, renderAdd, openCell, tabAction, dialogs };
+  const openRelay = (instance: InterfaceInstanceRow, outputs: InstanceUsage[]) => setRelay({ instance, outputs });
+
+  return { renderActions, renderAdd, openCell, openRelay, tabAction, dialogs };
 }

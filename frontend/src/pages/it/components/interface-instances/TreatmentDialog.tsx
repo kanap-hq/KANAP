@@ -1,7 +1,8 @@
 import React from 'react';
 import { Alert, Box, Button, Stack } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { KanapDialog, SaveStatus } from '../../../../components/design';
+import { KanapDialog, PropertyRow, SaveStatus } from '../../../../components/design';
+import MultiChoiceField from '../../../../components/fields/MultiChoiceField';
 import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../../utils/catalogOffered';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
@@ -12,15 +13,17 @@ import { useLiveSave, type Outcome } from '../interface-flow/useLiveSave';
 import TechnicalDetails from './TechnicalDetails';
 import BindingValuesFields from './BindingValuesFields';
 import ConfigurationChoice from './ConfigurationChoice';
-import { deploymentText, endsText, instanceLabel, placeOf, stepLabel, usageText } from './labels';
-import { binding, candidates, ends, form, ownerOf, suggest } from './model';
+import { deploymentText, endsText, instanceLabel, placeOf, stepLabel } from './labels';
+import { binding, candidates, ends, fedByAdded, form, ownerOf, suggest, supply } from './model';
 import SharedConfigLinks, { BindingLinks } from './SharedConfigLinks';
 import { Choice, Deployment, JobFields, StatusField, TextValue } from './TreatmentFields';
 import type { Cell, DiagramData, Edit, InstanceUsage, Place, SourceChoice, Submit } from './types';
 
 type Patch = Record<string, string | null>;
 /** What the window shows for one transfer: what the server holds, under what the person changed since. */
-type Values = { source: string; target: string; status: string; patch: Patch; choices: Record<string, string> };
+type Values = { source: string; target: string; status: string; patch: Patch;
+  /** What feeds an output, by input. */
+  choices: Record<string, string[]> };
 const RUNNER = ['job_runner_instance_id', 'job_runner_asset_id'] as const;
 
 /**
@@ -142,12 +145,14 @@ export default function TreatmentDialog({
   const runnerId = RUNNER.map(jobValue).find(Boolean);
   const runner = !runnerId ? null
     : [place, ...own, ...job.map((u) => u && placeOf(t, data, u))].find((p) => p?.id === runnerId) ?? null;
-  const sources: SourceChoice[] = Object.values(choices)
-    .filter(Boolean)
-    .map((upstream_binding_id) => ({
-      upstream_binding_id,
-      output_binding_id: usage?.id ?? 'new:0',
-    }));
+  const inputs = usage && leg.leg_type === 'load' ? (instance.deliveries?.find((d) => d.output_leg_id === leg.id)?.input_leg_ids ?? [])
+    .map((id) => ({ id, ...supply(instance, usage, id) })) : [];
+  const sources: SourceChoice[] = !usage ? fedByAdded(instance, leg.leg_type === 'extract'
+    ? [{ interface_leg_id: leg.id, source_instance_id: source, target_instance_id: target }] : []) : inputs.flatMap(({ id, current }) => {
+    const chosen = choices[id];
+    return !chosen || (chosen.length === current.length && current.every((u) => chosen.includes(u.id))) ? []
+      : chosen.map((upstream_binding_id) => ({ upstream_binding_id, output_binding_id: usage.id }));
+  });
   // A transfer apart with the job of the others is still drawn with them: only its other fields are written.
   const regrouped = alone && splitJobs(transfers!.map((u) =>
     usageTransfer({ ...u, ...written(u), effective_job_name: written(u).env_job_name || nameOf(u) } as InstanceUsage),
@@ -206,8 +211,6 @@ export default function TreatmentDialog({
       sources,
     );
   const coverage = instance.coverage?.find((c) => c.output_binding_id === usage?.id);
-  const branch = instance.deliveries?.find((d) => d.output_leg_id === leg.id && d.route !== 'direct');
-  const from = instance.branches?.filter((b) => b.output_binding_id === usage?.id) ?? [];
   const title = [legTypeLabel(t, leg.leg_type), !transfers && stepLabel(leg), instanceLabel(t, instance, data.instances)]
     .filter(Boolean)
     .join(' · ');
@@ -310,28 +313,33 @@ export default function TreatmentDialog({
             onChange={(next) => edit([usage], () => ({ status: next }))}
             disabled={disable}
           />
-          {branch &&
-            [...branch.input_leg_ids, ...branch.step_leg_ids].map((id) => {
-              const options = instance.usages.filter((u) => u.interface_leg_id === id);
-              const current = from
-                .flatMap((b) => [b.input_binding_id, ...b.step_binding_ids])
-                .find((key) => options.some((o) => o.id === key));
-              if (!options.length || (options.length === 1 && (current || !usage))) return null;
-              return (
-                <Choice
-                  key={id}
-                  label={t(form + 'fedBy')}
-                  value={choices[id] ?? current ?? ''}
+          {inputs.map(({ id, options, current, all, open }) => {
+            if (options.length < 2 && !open) return null;
+            const chosen = choices[id] ?? (all ? [] : current.map((u) => u.id));
+            const input = data.legs.find((l) => l.id === id);
+            const label = [t(form + 'fedBy'), inputs.length > 1 && (input?.flow_label || input?.source_name)].filter(Boolean).join(' · ');
+            const text = (u: InstanceUsage) => deploymentText(t, u.source_application_name, u.source_deployment);
+            return (
+              <PropertyRow key={id} label={label}>
+                <MultiChoiceField<InstanceUsage>
+                  fullWidth
+                  keepOrder
+                  ariaLabel={label}
+                  options={options}
+                  value={options.filter((u) => chosen.includes(u.id) && chosen.length < options.length)}
+                  allLabel={open && !chosen.length ? undefined : t(form + 'fedByAll')}
+                  placeholder={t(form + 'later')}
+                  getOptionLabel={(u) => [text(u), options.some((o) => o !== u && text(o) === text(u))
+                    && (u.effective_job_name || options.indexOf(u) + 1)].filter(Boolean).join(' · ')}
+                  getOptionKey={(u) => u.id}
+                  isOptionEqualToValue={(a, b) => a.id === b.id}
                   disabled={disable}
-                  options={options.map((u, i) => ({
-                    id: u.id,
-                    name: [u.effective_job_name, usageText(t, u), i + 1].filter(Boolean).join(' · '),
-                  }))}
-                  empty={!current ? t(form + 'later') : undefined}
-                  onChange={(v) => edit([usage], () => ({ choices: { ...choices, [id]: v } }))}
+                  // None ticked is all of them, as in every list.
+                  onChange={(next) => edit([usage], () => ({ choices: { ...choices, [id]: (next.length ? next : options).map((u) => u.id) } }))}
                 />
-              );
-            })}
+              </PropertyRow>
+            );
+          })}
           {destinations.length > 1 && (
             <Box>
               {t(form + 'target')} ·{' '}

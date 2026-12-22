@@ -12,8 +12,10 @@ export type DiagramNode = {
 };
 export type DiagramOutput = DiagramNode & {
   inputs: string[]; route: string; steps?: string; onRoute: () => void;
-  /** Direct transfers of one job: consecutive outputs with the same key share one box. Without a key, an output has its own relay. */
+  /** Consecutive outputs with the same key share one box. */
   box?: string;
+  /** The box is a job, not a middleware. */
+  direct?: boolean;
   /** Buttons at the foot of the box, over it: a button cannot hold another. */
   boxActions?: React.ReactNode;
 };
@@ -130,7 +132,7 @@ export default function InterfaceDiagram({ inputs, outputs, bare, addInput, addO
           {bands.flatMap(b => b.inputs).map(node => nodeButton(node, 'in', !!focus && (focus.side === 'in'
             ? focus.key === node.id : outputs.some(o => related(o) && o.inputs.includes(node.id)))))}
           {[...boxes].map(([key, outs]) => {
-            const { route, steps, box, boxActions, onRoute } = outs[0];
+            const { route, steps, direct, boxActions, onRoute } = outs[0];
             return (
               <React.Fragment key={key}>
                 <Box {...events('box', key)} sx={{ position: 'absolute', left: '41%', width: '25%', top: boxY(outs), transform: 'translateY(-50%)' }}>
@@ -139,7 +141,7 @@ export default function InterfaceDiagram({ inputs, outputs, bare, addInput, addO
                   sx={{ ...style(outs.some(active)), position: 'static', transform: 'none', width: '100%',
                     fontSize: 12, flexDirection: 'column', minHeight: 40, pb: boxActions ? 4 : 1 }}>
                   <Stack direction="row" alignItems="center" spacing={0.5} sx={{ maxWidth: '100%' }}>
-                    {!box && <LayersOutlined sx={{ fontSize: 15, color: 'kanap.teal' }} />}
+                    {!direct && <LayersOutlined sx={{ fontSize: 15, color: 'kanap.teal' }} />}
                     <TextTooltip cutOnly title={route} sx={cutSx}>{route}</TextTooltip>
                   </Stack>
                   {steps && <TextTooltip cutOnly title={steps} sx={{ color: 'kanap.text.secondary', maxWidth: '100%', ...cutSx }}>{steps}</TextTooltip>}

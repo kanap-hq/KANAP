@@ -159,7 +159,28 @@ async function orders(runner: QueryRunner) {
   await assert.rejects(editFlow(manager, actor, extra, settings), { status: 400 });
 }
 
+/** A job of the middleware serves the outputs it names; one more output takes the jobs all the others share. */
+async function jobs(runner: QueryRunner) {
+  const { actor, interface_id, badge, course, step, people, hub, hr } = await editorFixture(runner);
+  const { manager } = runner;
+  const { settings } = services(manager);
+  const save = async (edit: FlowEdit) => editFlow(manager, actor, edit, settings, (await editFlow(manager, actor, edit, settings)).fingerprint);
+  const base = { operation: 'edit_flow' as const, interface_id, leg_id: null, flow_label: null, source_application_id: null, input_ids: [] };
+  const job: FlowEdit = { ...base, leg_type: 'transform', target_application_id: null, from_relay_id: hub, to_relay_id: hub, output_ids: [badge, course] };
+  for (const output_ids of [undefined, [], [people], [badge, badge]]) {
+    await assert.rejects(editFlow(manager, actor, { ...job, output_ids }, settings), { status: 400 });
+  }
+  await assert.rejects(editFlow(manager, actor, { ...job, leg_id: step }, settings), { status: 400 });
+  const { leg_id: added } = await save(job) as { leg_id: string };
+  const steps = async (output: string) => (await readFlow(manager, actor, interface_id)).deliveries.find(d => d.output_leg_id === output)!.step_leg_ids;
+  assert.deepEqual([await steps(badge), await steps(course)], [[step, added], [added]]);
+  const { leg_id: output } = await save({ ...base, leg_type: 'load', target_application_id: hr, from_relay_id: hub, to_relay_id: null,
+    input_ids: [people] }) as { leg_id: string };
+  assert.deepEqual(await steps(output), [added], 'not the job of the badges alone');
+}
+
 void runSpecs('Interface editor', [
+  ['the jobs of a middleware and its outputs', () => inRolledBackTransaction(jobs)],
   ['change one delivery and its evidence', () => inRolledBackTransaction(exercise)],
   ['split a direct without inventing steps, rules or dependencies', () => inRolledBackTransaction(orders)],
 ]);

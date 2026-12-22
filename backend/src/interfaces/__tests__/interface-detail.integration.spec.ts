@@ -115,7 +115,7 @@ async function twoSites() {
       assert.deepEqual([pharmacy.environment_count, pharmacy.interface_instance_count, pharmacy.usage_count,
         pharmacy.configuration_count, pharmacy.shared_leg_count], [1, 2, 4, 3, 2]);
       for (const path of lab.instances) {
-        assert.deepEqual([path.covered_legs, path.total_legs, path.continuity], [2, 3, 'continuous']);
+        assert.deepEqual([path.covered_legs, path.total_legs, path.continuity], [2, 2, 'continuous']);
       }
       const qa = lab.instances[2].usages[0];
       assert.deepEqual([qa.leg_shared_leg_id, qa.provenance, qa.shared_config_id], [w.extract, 'private', null]);

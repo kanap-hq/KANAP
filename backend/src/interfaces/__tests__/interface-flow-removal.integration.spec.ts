@@ -278,6 +278,7 @@ async function lastEnds(w: World) {
 
 async function twins(w: World) {
   await w.q('DELETE FROM interface_connection_links WHERE tenant_id = $1');
+  await w.q('DELETE FROM interface_binding_sources WHERE tenant_id = $1');
   const twin = await w.insert('interface_instances', { interface_id: w.id, environment: 'prod', name: 'Twin', lifecycle: 'active' });
   await w.q(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, environment, interface_leg_id, source_instance_id, target_instance_id, status, shared_config_id, shared_leg_id)
     SELECT tenant_id, interface_id, $2, environment, interface_leg_id, source_instance_id, target_instance_id, status, shared_config_id, shared_leg_id

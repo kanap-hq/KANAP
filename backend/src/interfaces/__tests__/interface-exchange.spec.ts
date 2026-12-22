@@ -83,11 +83,11 @@ for (const bindings of [[extraction, ...loads], [extraction, usage('b', input, '
     assert.deepEqual(instance.usages_by_leg.get(step.id)?.map((u) => u.id), ids);
   }
   assert.deepEqual(flow.anomalies, []);
-  const ambiguous = bindings.length === 4;
-  assert.equal(instance.continuity, ambiguous ? 'incomplete' : 'continuous');
-  assert.equal(instance.branches.length, ambiguous ? 2 : 4);
-  assert.ok(instance.branches.every((b) => b.input_binding_id === (ambiguous ? null : 'a')));
-  assert.equal(instance.signals.filter((s) => s.code === 'INTERFACE_PATH_SOURCE_UNRESOLVED').length, ambiguous ? 2 : 0);
+  assert.equal(instance.continuity, 'continuous');
+  assert.equal(instance.branches.length, 4);
+  const inputs = bindings.length === 4 ? ['a', 'b'] : ['a'];
+  assert.deepEqual([...new Set(instance.branches.map((b) => b.input_binding_id))], inputs, 'every deployment of an input feeds every output');
+  assert.deepEqual(instance.signals, []);
 }
 
 const [ambiguous] = assembleInterfaceExchanges({ ...rows, legs: [...rows.legs, leg('other', 'extract')] });

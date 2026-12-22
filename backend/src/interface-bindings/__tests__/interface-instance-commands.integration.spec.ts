@@ -180,7 +180,7 @@ async function partialPath() {
     const otherHubQa = await f.deploy(f.hub, 'qa', 'Second'), targetQa = await f.deploy(f.target, 'qa');
     const confirmed = async (command: object) => commands.apply(command, actor, { ...opts, fingerprint: (await commands.preview(command, actor, opts)).fingerprint });
     const first = await confirmed({ operation: 'create_instance', interface_id: f.intf, environment: 'qa', bindings: [bind(extract, sourceProd, hubProd)] });
-    assert.deepEqual([first?.covered_legs, first?.total_legs, first?.outside_interface_instance_environment], [1, 3, true]);
+    assert.deepEqual([first?.covered_legs, first?.total_legs, first?.outside_interface_instance_environment], [1, 2, true]);
     const add = (leg: string, source: string, target: string) => ({ operation: 'create_binding', interface_instance_id: first!.id, ...bind(leg, source, target) });
     await confirmed(add(transform, hubProd, hubQa));
     const contradiction = await refused(runner, tenantId, () => commands.apply(add(load, otherHubQa, targetQa), actor, opts), 'INTERFACE_PATH_CONTRADICTS_STEP');
@@ -419,15 +419,15 @@ async function previewSignals() {
   await inRolledBackTransaction(async (runner) => {
     const { tenantId, commands, actor, opts } = await setup(runner, 'signals');
     const f = await seedFlow(runner, tenantId, 'via_middleware');
-    const [extract, transform, load] = f.legs;
+    const [extract, , load] = f.legs;
     const source = await f.deploy(f.source), north = await f.deploy(f.hub, 'prod', 'North'), south = await f.deploy(f.hub, 'prod', 'South');
     const target = await f.deploy(f.target);
     const create = (bindings: object[]) => ({ operation: 'create_instance', interface_id: f.intf, environment: 'prod', bindings });
     const partial = await commands.preview(create([bind(extract, source, north)]), actor, opts);
-    assert.deepEqual(partial.signals, [{ code: 'INTERFACE_PATH_INCOMPLETE', interface_leg_ids: [transform, load] }]);
+    assert.deepEqual(partial.signals, [{ code: 'INTERFACE_PATH_INCOMPLETE', interface_leg_ids: [load] }], 'a job is optional');
     const t03 = await commands.preview(create([bind(extract, source, north), bind(load, south, target)]), actor, opts);
     assert.deepEqual([t03.blockers, t03.signals], [[], [
-      { code: 'INTERFACE_PATH_MISSING_RELAY', binding_ids: ['new:0', 'new:1'] }, { code: 'INTERFACE_PATH_INCOMPLETE', interface_leg_ids: [transform] },
+      { code: 'INTERFACE_PATH_MISSING_RELAY', binding_ids: ['new:0', 'new:1'] },
     ]]);
   });
 }

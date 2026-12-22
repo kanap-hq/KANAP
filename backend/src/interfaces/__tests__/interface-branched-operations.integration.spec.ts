@@ -103,16 +103,15 @@ async function changeDeployment(w: World, deployment: string, company_ids: strin
   return removal;
 }
 
-/** The second site of HR serves South alone: its usage goes, and what the outputs said of it stays open. */
+/** The second site of HR serves South alone: its usage goes, and the output that named it alone has to choose again. */
 async function deploymentOfAnInput(w: World) {
   const before = await w.read();
   const removal = await changeDeployment(w, w.secondHr, [w.south]);
   assert.deepEqual(removal.items.map((item: any) => [item.type, item.action, item.id]), [['binding', 'delete', w.secondPeople]]);
   assert.deepEqual(removal.effects.unbound_steps, [], 'the leg still runs in the same instance');
   assert.deepEqual(removal.effects.unlinked_connections.map((row: any) => row.id), [w.connection]);
-  assert.deepEqual((await w.sources()).sort((a, b) => a.output.localeCompare(b.output)),
-    [w.badge, w.course].sort().map((output) => ({ output, upstream: null })), 'the choice made is empty, the question never answered is not answered by the removal');
-  assert.deepEqual(await w.changes(before), { interface_bindings: [1, 0], interface_binding_sources: [1, 2], app_instances: [1, 1], app_instance_companies: [1, 0],
+  assert.deepEqual(await w.sources(), [{ output: w.badge, upstream: null }], 'the only one the badges named is gone; the jobs still read all that is left');
+  assert.deepEqual(await w.changes(before), { interface_bindings: [1, 0], interface_binding_sources: [1, 1], app_instances: [1, 1], app_instance_companies: [1, 0],
     interface_connection_links: [1, 0], connections: [1, 1] });
   const history = await w.q(`SELECT after_json->'upstream_sources' AS after FROM audit_log
     WHERE tenant_id = $1 AND table_name = 'interface_bindings' AND record_id = $2 AND action = 'update'`, w.badgeBinding);
@@ -227,16 +226,17 @@ async function twinsAfterRemoval(w: World) {
   assert.deepEqual((await changeDeployment(w, w.secondHr, [w.south])).blockers, []);
 }
 
-/** A plain command that writes the choice of an output it does not name says so. */
+/** A plain command says the choice it empties, on an output it does not name, and writes none otherwise. */
 async function announcedChoices(w: World) {
   const command = { operation: 'update_instance', interface_instance_id: w.instance, name: 'Main' };
   const before = await w.read();
   const preview = await w.h.changes.preview({ command }, w.actor, { manager: w.manager });
-  assert.deepEqual(preview.updates, [{ table: 'interface_bindings', id: w.courseBinding }], 'the jobs never said which second input they take');
+  assert.equal(preview.updates, undefined, 'the jobs read the two deployments of the second input: nothing to say');
   await w.apply(command);
-  assert.deepEqual(await w.changes(before), { interface_instances: [1, 1], interface_binding_sources: [0, 1] });
-  const next = await w.h.changes.preview({ command: { ...command, name: 'Other' } }, w.actor, { manager: w.manager });
-  assert.equal(next.updates, undefined, 'said once, it is not written again');
+  assert.deepEqual(await w.changes(before), { interface_instances: [1, 1] });
+  const removal = { operation: 'delete_binding', interface_binding_id: w.secondPeople };
+  const next = await w.h.changes.preview({ command: removal }, w.actor, { manager: w.manager });
+  assert.deepEqual(next.updates, [{ table: 'interface_bindings', id: w.badgeBinding }], 'the badges named it alone');
 }
 
 /** An interface older than the described routes: two inputs that name no source, which its header alone gives. */
@@ -265,8 +265,8 @@ async function bindingById(w: World) {
   assert.deepEqual(await w.changes(before), { interface_bindings: [1, 1] });
   before = await w.read();
   await w.h.bindings.delete(w.secondPeople, w.actor.userId, { manager: w.manager, usageReader: w.actor });
-  assert.deepEqual(await w.changes(before), { interface_bindings: [1, 0], interface_binding_sources: [1, 2], interface_connection_links: [1, 0], connections: [1, 1] },
-    'the outputs do not take the usage left without a choice');
+  assert.deepEqual(await w.changes(before), { interface_bindings: [1, 0], interface_binding_sources: [1, 1], interface_connection_links: [1, 0], connections: [1, 1] },
+    'the badges do not take the usage left without a choice');
   before = await w.read();
   await w.h.bindings.delete(w.qaBadge, w.actor.userId, { manager: w.manager, usageReader: w.actor });
   assert.deepEqual(await w.changes(before), { interface_bindings: [1, 0], interface_message_links: [1, 0] });
@@ -325,8 +325,7 @@ async function assistantInstances(w: World) {
     assert.deepEqual(await w.changes(before), expected, label);
     before = await w.read();
   };
-  // As from the editor, the first write keeps the question the jobs never answered (which second input they take).
-  await step('rename', { action: 'update_instance', ...prod, name: 'Main' }, { interface_instances: [1, 1], interface_binding_sources: [0, 1] });
+  await step('rename', { action: 'update_instance', ...prod, name: 'Main' }, { interface_instances: [1, 1] });
   await step('status of one usage of a repeated leg', { action: 'update_binding', ...prod, leg: 'extract', usage_number: 3, status: 'proposed' }, { interface_bindings: [1, 1] });
   await step('move', { action: 'update_instance', ...qa, new_environment: 'test' }, { interface_instances: [1, 1], interface_bindings: [2, 2] });
   const test = { ...qa, environment: 'test' };
@@ -336,7 +335,7 @@ async function assistantInstances(w: World) {
   assert.match(several.message, /This instance has 3 extract bindings: change them on the Environments tab/);
   await step('delete an instance', { action: 'delete_instance', ...test }, { interface_instances: [1, 0], interface_bindings: [1, 0], interface_instance_exclusions: [3, 0], interface_instance_companies: [1, 0] });
   await step('delete the other instance', { action: 'delete_instance', ...prod, instance: 'Main' },
-    { interface_instances: [1, 0], interface_bindings: [7, 0], interface_binding_sources: [2, 0], interface_message_links: [1, 0],
+    { interface_instances: [1, 0], interface_bindings: [7, 0], interface_binding_sources: [1, 0], interface_message_links: [1, 0],
       interface_connection_links: [1, 0], connections: [1, 1] });
 }
 

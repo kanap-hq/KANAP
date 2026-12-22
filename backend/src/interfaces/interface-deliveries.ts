@@ -63,7 +63,7 @@ export function describeDeliveries(
     && leg.to_relay_id == null && leg.flow_label == null && leg.sources_confirmed == null);
   const legacy = simpleVia && untouched;
   const documented = new Set(usages.map((u) => u.interface_leg_id));
-  // Clearing an explicit choice leaves a missing step, even for an optional historical template.
+  // An output that says which job it takes, or that it takes none, documents the step, even of a historical template.
   for (const choice of choices) documented.add(choice.upstream_leg_id);
   for (const step of transforms) if (step.job_name || step.flow_label) documented.add(step.id);
   const byOutput = new Map<string, Declaration[]>();

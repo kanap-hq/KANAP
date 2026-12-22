@@ -128,7 +128,7 @@ async function mixedEnvironments(runner: QueryRunner) {
   assert.deepEqual(qa.usages.map(b => [b.environment, b.source_environment, b.target_environment]),
     [['qa', 'prod', 'prod'], ['qa', 'prod', 'qa']]);
   for (const p of paths.filter(p => p.interface_id === w.labRoute.id)) {
-    assert.deepEqual([p.covered_legs, p.total_legs, p.usage_count, p.configuration_count], [2, 3, 2, 2]);
+    assert.deepEqual([p.covered_legs, p.total_legs, p.usage_count, p.configuration_count], [2, 2, 2, 2]);
   }
   const impact = checkImpact(runner, w.tenantId);
   const shared = [w.labProd.extract, w.labQa.extract], labPaths = [w.labProd.id, w.labQa.id];

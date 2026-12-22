@@ -39,7 +39,6 @@ export default function AddInstanceDialog({
   const [companies, setCompanies] = React.useState<string[]>([]);
   const [draft, setDraft] = React.useState(() => initialDraft(data, environment, []));
   const [suggestions, setSuggestions] = React.useState<Suggestion[]>([]);
-  const [upstream, setUpstream] = React.useState<Record<string, string>>({});
   const scope = draft.filter((r) => r.excluded).map((r) => ({ leg_id: r.leg.id, excluded: true }));
   const available = draft.filter((r) => {
     if (r.excluded) return false;
@@ -106,17 +105,7 @@ export default function AddInstanceDialog({
     }
     setDraft(next);
   };
-  const dependencies = (r: Draft) => {
-    const delivery = data.deliveries.find((d) => d.output_leg_id === r.leg.id && d.route !== 'direct');
-    return delivery ? [...delivery.input_leg_ids, ...delivery.step_leg_ids] : [];
-  };
   const save = (picked: Map<number, Treatment>) => {
-    const sources = applied.flatMap((r, i) =>
-      dependencies(r).flatMap((id) => {
-        const j = applied.findIndex((a) => a.leg.id === id && String(a.key) === upstream[r.key + id]);
-        return j < 0 ? [] : [{ output_binding_id: 'new:' + i, upstream_binding_id: 'new:' + j }];
-      }),
-    );
     onSave(
       {
         operation: 'create_instance',
@@ -145,7 +134,7 @@ export default function AddInstanceDialog({
           };
         }),
       },
-      sources,
+      [],
       undefined,
       scope.length ? scope : undefined,
     );
@@ -215,21 +204,6 @@ export default function AddInstanceDialog({
             </TextTooltip>
           )}
         </Stack>
-        {!r.excluded &&
-          side === 'target' &&
-          dependencies(r).map((id) => {
-            const items = applied.filter((d) => d.leg.id === id);
-            return items.length < 2 ? null : (
-              <Choice
-                key={id}
-                label={t(form + 'fedBy')}
-                value={upstream[r.key + id] ?? ''}
-                empty={t(form + 'later')}
-                options={items.map((a, i) => ({ id: String(a.key), name: a.job || nameOf(a.source) + ' · ' + (i + 1) }))}
-                onChange={(v) => setUpstream({ ...upstream, [r.key + id]: v })}
-              />
-            );
-          })}
       </Stack>
     );
   };
@@ -270,7 +244,6 @@ export default function AddInstanceDialog({
                     excluded: scope.some((x) => x.leg_id === r.leg.id),
                   })),
                 );
-                setUpstream({});
               }}
             />
             <StatusField label={t(binding + 'status')} value={status} onChange={setStatus} />

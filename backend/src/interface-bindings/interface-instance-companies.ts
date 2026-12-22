@@ -1,7 +1,7 @@
 import { readExclusions } from './interface-instance-scope';
 import { groupBy, scopedProofs, type Declaration, type LocalLeg, type Proof } from '../interfaces/interface-deliveries';
 import { interfaceBadRequest, outsideRefusal } from '../interfaces/interface-companies';
-import { readBindingSources, sourceKey } from './interface-delivery-paths';
+import { keyOf, reaching, readBindingSources, sourceKey } from './interface-delivery-paths';
 import { flowEnds, readRuleWorld, type BusinessEnd, type RuleWorld } from './binding-rule';
 import type { EntityManager } from 'typeorm';
 
@@ -23,11 +23,12 @@ export function interfaceInstanceRestrictionSql(path: string): string {
 }
 
 /** Resolve each business end of each output occurrence before intersecting companies.
- * The deployment of a relay is never a business end. An explicit NULL choice is a gap,
- * even when a single input remains. */
+ * The deployment of a relay is never a business end. Several deployments of one end serve what
+ * each serves. An explicit NULL choice is a gap, even when a single input remains. */
 export function interfaceInstanceCompaniesSql(tenantSql: string, interfaceIdsSql: string): string {
   return `WITH ends AS MATERIALIZED (
-    SELECT e.* FROM interface_scoped_delivery_ends(${tenantSql}, ${interfaceIdsSql}::uuid[], true) e
+    SELECT e.*, count(*) OVER (PARTITION BY e.instance_id, e.output_id) AS size
+      FROM interface_scoped_delivery_ends(${tenantSql}, ${interfaceIdsSql}::uuid[], true) e
      WHERE NOT EXISTS (SELECT 1 FROM interface_instance_exclusions x
        WHERE x.tenant_id = ${tenantSql} AND x.interface_id = e.interface_id AND x.interface_instance_id = e.instance_id
          AND x.interface_leg_id IN (e.output_id, e.leg_id))
@@ -35,6 +36,12 @@ export function interfaceInstanceCompaniesSql(tenantSql: string, interfaceIdsSql
     SELECT b.id, b.interface_instance_id, b.interface_leg_id, b.source_instance_id, b.target_instance_id,
            count(*) OVER (PARTITION BY interface_instance_id, interface_leg_id) AS occurrences
       FROM interface_bindings b WHERE b.tenant_id = ${tenantSql} AND b.interface_id = ANY(${interfaceIdsSql}::uuid[])
+  ), arrivals AS (
+    SELECT DISTINCT interface_instance_id, interface_leg_id, target_instance_id FROM bindings
+  ), chosen AS MATERIALIZED (
+    SELECT s.output_binding_id, s.upstream_leg_id, array_remove(array_agg(s.upstream_binding_id), NULL) AS ids
+      FROM interface_binding_sources s WHERE s.tenant_id = ${tenantSql} AND s.interface_id = ANY(${interfaceIdsSql}::uuid[])
+     GROUP BY s.output_binding_id, s.upstream_leg_id
   ), repeated AS (
     SELECT DISTINCT interface_instance_id FROM bindings WHERE occurrences > 1
   ), parents AS MATERIALIZED (
@@ -52,11 +59,12 @@ export function interfaceInstanceCompaniesSql(tenantSql: string, interfaceIdsSql
            coalesce(ac.ids, '{}') AS held, coalesce(dc.ids, '{}') AS served
       FROM parents p JOIN ends e ON e.interface_id = p.iid AND e.instance_id = p.pid
       LEFT JOIN bindings o ON o.interface_instance_id = p.pid AND o.interface_leg_id = e.output_id
-      LEFT JOIN interface_binding_sources s ON s.tenant_id = ${tenantSql} AND s.interface_instance_id = p.pid
-           AND s.output_binding_id = o.id AND s.upstream_leg_id = e.leg_id
+      LEFT JOIN chosen s ON s.output_binding_id = o.id AND s.upstream_leg_id = e.leg_id
+      LEFT JOIN arrivals n ON n.interface_instance_id = p.pid AND n.interface_leg_id = e.leg_id AND n.target_instance_id = o.source_instance_id
       LEFT JOIN bindings a ON NOT e.destination AND a.interface_instance_id = p.pid AND a.interface_leg_id = e.leg_id
            AND CASE WHEN e.leg_id = e.output_id THEN a.id = o.id
-                    WHEN s.output_binding_id IS NOT NULL THEN a.id = s.upstream_binding_id ELSE a.occurrences = 1 END
+                    WHEN s.output_binding_id IS NOT NULL THEN a.id = ANY(s.ids)
+                    ELSE n.target_instance_id IS NULL OR a.target_instance_id = n.target_instance_id END
       LEFT JOIN app_instances d ON d.tenant_id = ${tenantSql} AND d.application_id = e.application_id
            AND d.id = CASE WHEN e.destination THEN o.target_instance_id ELSE a.source_instance_id END
       LEFT JOIN (SELECT application_id, array_agg(company_id) AS ids FROM application_companies
@@ -64,11 +72,10 @@ export function interfaceInstanceCompaniesSql(tenantSql: string, interfaceIdsSql
       LEFT JOIN (SELECT app_instance_id, array_agg(company_id) AS ids FROM app_instance_companies
         WHERE tenant_id = ${tenantSql} GROUP BY app_instance_id) dc ON dc.app_instance_id = d.id
   ), candidates AS MATERIALIZED (
-    SELECT r.*, greatest(2, count(*) OVER (PARTITION BY pid, output_id, oid)) AS needed
-      FROM resolved r
+    SELECT r.*, greatest(2, size) AS needed FROM resolved r
   ), votes AS (
-    SELECT pid, output_id, oid, company, needed, count(*) = needed AS common,
-           count(*) FILTER (WHERE deployment IS NOT NULL AND (served = '{}' OR company = ANY(served))) AS votes
+    SELECT pid, output_id, oid, company, needed, count(DISTINCT (leg_id, destination)) = needed AS common,
+           count(DISTINCT (leg_id, destination)) FILTER (WHERE deployment IS NOT NULL AND (served = '{}' OR company = ANY(served))) AS votes
       FROM candidates CROSS JOIN LATERAL unnest(held) company
      GROUP BY pid, output_id, oid, company, needed
   ), totals AS (
@@ -88,14 +95,14 @@ export function interfaceInstanceCompaniesSql(tenantSql: string, interfaceIdsSql
       FROM candidates c LEFT JOIN scopes s ON s.pid = c.pid AND s.output_id IS NOT DISTINCT FROM c.output_id
         AND s.oid IS NOT DISTINCT FROM c.oid
   ), deliveries AS (
-    SELECT pid, iid, output_id, oid, restriction, limits, simple AND bool_and(implicit) AND count(*) >= 2 AS simple, wanted, scope, possible, any_served, all_served,
-           bool_or(deployment IS NULL) OR count(*) < 2 AS missing,
-           count(*) >= 2 AND bool_and(deployment IS NOT NULL AND EXISTS (SELECT 1 FROM unnest(held) x
-             WHERE x = ANY(wanted) AND (served = '{}' OR x = ANY(served)))) AS represented,
+    SELECT pid, iid, output_id, oid, restriction, limits, simple AND bool_and(implicit) AND size >= 2 AS simple, wanted, scope, possible, any_served, all_served,
+           bool_or(deployment IS NULL) OR size < 2 AS missing,
+           size >= 2 AND count(DISTINCT (leg_id, destination)) FILTER (WHERE deployment IS NOT NULL AND EXISTS (SELECT 1 FROM unnest(held) x
+             WHERE x = ANY(wanted) AND (served = '{}' OR x = ANY(served)))) = size AS represented,
            bool_or(deployment IS NOT NULL AND held && wanted AND served <> '{}'
              AND NOT EXISTS (SELECT 1 FROM unnest(held) x WHERE x = ANY(wanted) AND x = ANY(served))) AS broken
       FROM requested
-     GROUP BY pid, iid, output_id, oid, restriction, limits, simple, wanted, scope, possible, any_served, all_served
+     GROUP BY pid, iid, output_id, oid, restriction, limits, simple, size, wanted, scope, possible, any_served, all_served
   ), decisions AS (
     SELECT d.*, simple OR (represented AND (limits <> '{}' OR restriction <> '{}')) AS intercompany
       FROM deliveries d
@@ -174,8 +181,7 @@ export async function readInterfaceInstanceCompanies(
   if (!interfaceIds.length) return new Map();
   const world = await readRuleWorld(mg, tenantId, interfaceIds);
   const exclusions = new Map((await readExclusions(mg, tenantId, interfaceIds)).map(x => [x.instance_id, x.leg_ids]));
-  const choices = new Map((await readBindingSources(mg, tenantId, interfaceIds))
-    .map((c) => [sourceKey(c.output_binding_id, c.upstream_leg_id), c.upstream_binding_id]));
+  const choices = groupBy(await readBindingSources(mg, tenantId, interfaceIds), keyOf);
   const bindings = groupBy(world.bindings, (b) => b.interface_instance_id);
   const sorted = (ids: string[]) => [...new Set(ids)].sort();
   const out = new Map<string, InterfaceInstanceCompanies>();
@@ -203,19 +209,25 @@ export async function readInterfaceInstanceCompanies(
         let simple = required.length >= 2 && required[0].simple && cells.size === rows.length;
         const covered = required.map((e, index) => {
           const inputs = cells.get(e.leg_id ?? '') ?? [];
-          const key = sourceKey(usage?.id ?? '', e.leg_id ?? '');
-          if (choices.has(key)) simple = false;
-          const source = e.leg_id === output ? usage : choices.has(key)
-            ? inputs.find((b) => b.id === choices.get(key)) : inputs.length === 1 ? inputs[0] : null;
-          const deployment = world.deployments.get((e.destination ? usage?.target_instance_id : source?.source_instance_id) ?? '');
-          if (!deployment || deployment.application_id !== e.application_id) {
-            missing = true;
-            return [];
-          }
+          const chosen = choices.get(sourceKey(usage?.id ?? '', e.leg_id ?? ''));
+          if (chosen) simple = false;
+          const sources = e.leg_id === output || e.destination ? [usage]
+            : chosen ? inputs.filter((b) => chosen.some((c) => c.upstream_binding_id === b.id))
+              : reaching(usage?.source_instance_id, inputs, (b) => b.target_instance_id);
+          if (!sources.length) missing = true;
           const relevant = held[index].filter((id) => wanted.includes(id));
-          const served = relevant.filter((id) => !deployment.companies.length || deployment.companies.some((c) => c.id === id));
-          if (relevant.length && !served.length) broken = true;
-          return served;
+          const served = new Set<string>();
+          for (const source of sources) {
+            const deployment = world.deployments.get((e.destination ? source?.target_instance_id : source?.source_instance_id) ?? '');
+            if (!deployment || deployment.application_id !== e.application_id) {
+              missing = true;
+              continue;
+            }
+            const own = relevant.filter((id) => !deployment.companies.length || deployment.companies.some((c) => c.id === id));
+            if (relevant.length && !own.length) broken = true;
+            own.forEach((id) => served.add(id));
+          }
+          return relevant.filter((id) => served.has(id));
         });
         if (required.length < 2) covered.push([]);
         const shared = common(covered);

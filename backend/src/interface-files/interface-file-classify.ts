@@ -61,6 +61,8 @@ export type InterfaceFileRowResult = {
   values?: Record<string, unknown>;
   /** The handles of the records the row hangs on (`interface`, `leg`, `instance`, `definition`, `configuration`, `owner`...). */
   of?: Record<string, string | null>;
+  /** Every usage that feeds the output of `of.source` on this leg, on the first of its changed rows: they are written together. */
+  sources?: string[];
 };
 
 /** The kinds in the order they are classified: each names only kinds before it. */

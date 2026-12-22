@@ -60,8 +60,6 @@ export function additions(data: DiagramData, instance: InterfaceInstanceRow, sid
     if (leg.leg_type !== 'direct' && leg.leg_type !== (side === 'source' ? 'extract' : 'load')) continue;
     if (instance.excluded_leg_ids?.includes(leg.id)) continue;
     const held = instance.usages.filter((u) => u.interface_leg_id === leg.id);
-    // Through a middleware, an output reads one deployment of each source: a second one would feed nothing.
-    if (leg.leg_type === 'extract' && held.length) continue;
     const options = ends(data, leg, peer, instance.environment, instance.restriction);
     const there = held.length ? held.flatMap((u) => at(u, peer) ?? [])
       : options.filter((d) => instance.usages.some((u) => at(u, peer) === d.id)).map((d) => d.id);
@@ -81,15 +79,32 @@ export function additions(data: DiagramData, instance: InterfaceInstanceRow, sid
   return [...found.values()].sort((a, b) => here(b) - here(a));
 }
 
-/** A new output reads what the first one of its leg reads, where the instance leaves a choice. */
-export function sameSources(instance: InterfaceInstanceRow, bindings: Addition['bindings']): SourceChoice[] {
-  return bindings.flatMap(({ interface_leg_id }, i) => {
-    const twin = instance.usages.find((u) => u.interface_leg_id === interface_leg_id);
-    const read = new Set(instance.branches?.filter((b) => b.output_binding_id === twin?.id)
-      .flatMap((b) => [b.input_binding_id, ...b.step_binding_ids]));
-    return instance.usages
-      .filter((u) => read.has(u.id) && u.id !== twin?.id && instance.usages.some((o) => o.id !== u.id && o.interface_leg_id === u.interface_leg_id))
-      .map((u) => ({ output_binding_id: `new:${i}`, upstream_binding_id: u.id }));
+/**
+ * What one input of an output can take and what feeds it now. Every deployment that reaches its middleware
+ * does by default (`all`), as on the server; `open` when what it had named is gone.
+ */
+export function supply(instance: InterfaceInstanceRow, output: InstanceUsage, legId: string) {
+  const usages = instance.usages.filter((u) => u.interface_leg_id === legId);
+  const near = usages.filter((u) => u.target_deployment?.id === output.source_deployment?.id);
+  const reaching = near.length ? near : usages;
+  const read = new Set(instance.branches?.filter((b) => b.output_binding_id === output.id).map((b) => b.input_binding_id));
+  const current = usages.filter((u) => read.has(u.id));
+  return {
+    options: usages.filter((u) => reaching.includes(u) || read.has(u.id)), current,
+    all: current.length === reaching.length && current.every((u) => reaching.includes(u)),
+    open: usages.length > 0 && !current.length,
+  };
+}
+
+/** A source just added feeds the outputs that take them all. When each one names its own, it feeds every one: a source feeds something. */
+export function fedByAdded(instance: InterfaceInstanceRow, bindings: Addition['bindings']): SourceChoice[] {
+  return bindings.flatMap((row, i) => {
+    const outputs = instance.usages.filter((o) => o.source_deployment?.id === row.target_instance_id && instance.deliveries?.some((d) =>
+      d.output_leg_id === o.interface_leg_id && d.input_leg_ids.includes(row.interface_leg_id)))
+      .map((output) => ({ output, ...supply(instance, output, row.interface_leg_id) }));
+    const taking = outputs.filter((o) => o.all || o.open);
+    return (taking.length ? taking : outputs).flatMap(({ output, current }) =>
+      [...current.map((u) => u.id), `new:${i}`].map((id) => ({ output_binding_id: output.id, upstream_binding_id: id })));
   });
 }
 
@@ -112,13 +127,8 @@ export type Draft = { excluded?: boolean; twin?: number; leg: Stage; source: str
 const along = ['direct', 'extract', 'transform', 'load'];
 export function initialDraft(data: DiagramData, environment: string, companies: string[]): Draft[] {
   return data.legs
-    .filter(
-      (l) =>
-        l.leg_type !== 'transform' ||
-        data.deliveries.some((d) => d.step_leg_ids.includes(l.id) && !d.historical) ||
-        l.job_name ||
-        l.flow_label,
-    )
+    // A middleware needs no job: only those the flow names come with a new instance.
+    .filter((l) => l.leg_type !== 'transform' || l.job_name || l.flow_label)
     .sort((a, b) => along.indexOf(a.leg_type) - along.indexOf(b.leg_type))
     .map((leg, key) => ({
       leg,
@@ -129,6 +139,10 @@ export function initialDraft(data: DiagramData, environment: string, companies: 
       target: suggest(ends(data, leg, 'target', environment, companies), environment),
     }));
 }
+
+/** The jobs a middleware runs for an output, in their order. */
+export const jobsOf = (row: InterfaceInstanceRow, output: string): InstanceUsage[] =>
+  (row.branches?.find((b) => b.output_binding_id === output)?.step_binding_ids ?? []).flatMap((id) => row.usages.find((u) => u.id === id) ?? []);
 
 // Group only actual shared inputs. The dialog chooses the local usage to edit.
 // Direct transfers bring no input here: `directJobs` draws their cards.
@@ -148,23 +162,20 @@ export function diagramGroups(rows: InterfaceInstanceRow[]) {
       if (u.leg_type === 'direct' || u.leg_type === 'load') outputs.push(u);
     }
   const parents = new Map(rows.map((r) => [r.id, r]));
-  const steps = new Set<string>();
+  const known = new Set<string>();
   const deliveries = outputs.map((usage) => {
     const row = parents.get(usage.interface_instance_id)!;
     const branches = row.branches?.filter((b) => b.output_binding_id === usage.id) ?? [];
-    const through = new Set(branches.flatMap((b) => b.step_binding_ids));
-    const selected = row.usages.filter((u) => through.has(u.id));
-    selected.forEach((u) => steps.add(u.id));
+    const steps = jobsOf(row, usage.id);
+    steps.forEach((u) => known.add(u.id));
     // A branch with no binding already has a named action under its instance.
     // Only show a gap on the relay when the deployments disagree or a choice remains.
     const undecided = branches.some(b => b.continuity === 'incomplete' && (
-      !b.input_leg_id || (!b.input_binding_id && row.usages.some(u => u.interface_leg_id === b.input_leg_id))
-      || b.step_binding_ids.some((id, i) => !id && row.usages.some(u => u.interface_leg_id ===
-        row.deliveries?.find(d => d.output_leg_id === b.output_leg_id)?.step_leg_ids[i]))));
+      !b.input_leg_id || (!b.input_binding_id && row.usages.some(u => u.interface_leg_id === b.input_leg_id))));
     return {
       usage,
       row,
-      steps: selected,
+      steps,
       gap: branches.some(b => b.continuity === 'discontinuous') ? 'relayMismatch' : undecided ? 'selectUpstream' : null,
       inputs: [
         ...new Set(
@@ -173,6 +184,6 @@ export function diagramGroups(rows: InterfaceInstanceRow[]) {
       ],
     };
   });
-  const other = rows.flatMap((r) => r.usages).filter((u) => !steps.has(u.id) && u.leg_type === 'transform');
+  const other = rows.flatMap((r) => r.usages).filter((u) => !known.has(u.id) && u.leg_type === 'transform');
   return { inputs, deliveries, other };
 }
