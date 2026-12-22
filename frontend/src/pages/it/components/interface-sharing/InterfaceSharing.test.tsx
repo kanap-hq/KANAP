@@ -28,7 +28,6 @@ vi.mock('../../../../components/history/RecordHistoryButton', () => ({
 }));
 
 import { KanapDialogProvider } from '../../../../components/design';
-import TechnicalSettings from '../interface-instances/TechnicalSettings';
 import FlowDialog from '../interface-flow/FlowDialog';
 import type { Flow } from '../interface-flow/flow';
 
@@ -100,12 +99,8 @@ const show = (children: React.ReactNode) => render(
   </QueryClientProvider>,
 );
 type Shown = { canManage?: boolean; load?: object; branched?: boolean };
-function renderTab({ canManage = true, load = SHARED_LOAD, branched = false, data = DATA as object }: Shown & { data?: object } = {}) {
-  routes[`/interfaces/${INTF}/flow`] = async () => flowOf(load, branched);
-  return show(<TechnicalSettings canManage={canManage} detail={data as never} onReload={reload} />);
-}
 /** The window of the input or of the first output, as the Flow tab opens it. */
-function renderFlowWindow(legId: string, { canManage = true, load = SHARED_LOAD, branched = false }: Shown = {}) {
+function renderWindow(legId: string = LOAD, { canManage = true, load = SHARED_LOAD, branched = false }: Shown = {}) {
   const graph = flowOf(load, branched) as unknown as Flow;
   const opened = graph.legs.find(l => l.id === legId)!;
   return show(<FlowDialog data={DATA as never} graph={graph} choices={[]} leg={opened} type={opened.leg_type} canManage={canManage}
@@ -119,17 +114,8 @@ const expectNoSharing = () => {
   expect(mocks.get.mock.calls.filter(([url]) => String(url).startsWith('/interface-shared-legs'))).toHaveLength(0);
 };
 const dialog = () => screen.getByRole('dialog');
-async function openSpec(leg: 'Extract' | 'Load') {
-  fireEvent.click(await screen.findByText('Format and trigger'));
-  const select = await screen.findByRole('combobox', { name: 'Leg' });
-  if (leg === 'Load') {
-    fireEvent.mouseDown(select);
-    fireEvent.click(await screen.findByRole('option', { name: /WMS/ }));
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Leg' })).toHaveTextContent('WMS'));
-  }
-}
-const gesture = async (name: string) => {
-  await openSpec('Load');
+const gesture = (name: string) => {
+  renderWindow();
   fireEvent.click(screen.getByRole('button', { name }));
 };
 const confirmIn = async (label: string) => {
@@ -148,46 +134,17 @@ describe('Sharing in instance settings', () => {
   });
   afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-  it('saves only the changed common setting, even before there are any deployments', async () => {
-    renderTab();
-    mocks.post.mockResolvedValue({ data: { fingerprint: 'settings-preview' } });
-    await openSpec('Extract');
-    fireEvent.change(screen.getByLabelText('Suggested job name'), { target: { value: 'Night job' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    const command = { operation: 'edit_flow', interface_id: INTF, leg_id: EXTRACT, settings: { job_name: 'Night job' } };
-    await waitFor(() => expect(mocks.post).toHaveBeenCalledWith('/interfaces/changes/apply', { command, fingerprint: 'settings-preview' }));
-    expect(mocks.post).toHaveBeenCalledWith('/interfaces/changes/preview', { command });
-  });
-
-  it('keeps transport settings off a processing step on the same relay', async () => {
-    renderTab();
-    routes[`/interfaces/${INTF}/flow`] = async () => ({
-      singlePath: false, middleware: [], contributions: [],
-      legs: [leg(EXTRACT, 'transform', { from_relay_id: MIDDLEWARE, to_relay_id: MIDDLEWARE, job_name: 'Calculate badge' })],
-      deliveries: [{ step_leg_ids: [EXTRACT] }],
-    });
-    fireEvent.click(screen.getByText('Format and trigger'));
-    expect(await screen.findByDisplayValue('Calculate badge')).toBeInTheDocument();
-    expect(screen.getAllByRole('combobox')).toHaveLength(1);
-    expect(screen.getByRole('combobox', { name: 'Trigger type' })).toBeVisible();
-  });
-
-  it('shows a shared leg read only, with its two gestures', async () => {
-    renderTab();
-    await openSpec('Load');
+  it('shows a shared leg read only, with its two gestures', () => {
+    renderWindow();
     expect(screen.getByText('Shared specification · Hub → WMS · Stock')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('nightly')).toBeDisabled();
+    expect(screen.getByLabelText('Label')).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     expect(offered()).toEqual(GESTURES);
     expect(document.body.textContent).not.toMatch(UUID);
   });
 
-  it.each([['a simple interface', false], ['several branches', true]])('offers the two gestures on a shared leg in both windows: %s', async (_, branched) => {
-    const view = renderTab({ branched });
-    await openSpec('Load');
-    expect(offered()).toEqual(GESTURES);
-    view.unmount();
-    renderFlowWindow(LOAD, { branched });
+  it.each([['a simple interface', false], ['several branches', true]])('offers the two gestures on a shared leg: %s', async (_, branched) => {
+    renderWindow(LOAD, { branched });
     expect(offered()).toEqual(GESTURES);
     fireEvent.click(screen.getByRole('button', { name: 'Make independent' }));
     await confirmIn('Make independent');
@@ -195,28 +152,15 @@ describe('Sharing in instance settings', () => {
     await waitFor(() => expect(reload).toHaveBeenCalled());
   });
 
-  it.each(['Extract', 'Load'] as const)('offers no sharing gesture on a private leg of a simple interface: %s', async (name) => {
-    const view = renderTab({ load: PRIVATE_LOAD });
-    await openSpec(name);
-    expectNoSharing();
-    view.unmount();
-    renderFlowWindow(name === 'Extract' ? EXTRACT : LOAD, { load: PRIVATE_LOAD });
+  it.each([['Extract', EXTRACT], ['Load', LOAD]])('offers no sharing gesture on a private leg of a simple interface: %s', (_, legId) => {
+    renderWindow(legId, { load: PRIVATE_LOAD });
     expectNoSharing();
   });
 
-  it.each([false, true])('offers a reader the card of a shared leg without its gestures (several branches: %s)', async (branched) => {
-    const view = renderTab({ canManage: false, branched });
-    await openSpec('Load');
-    expect(offered()).toEqual([]);
-    view.unmount();
-    renderFlowWindow(LOAD, { canManage: false, branched });
+  it.each([false, true])('offers a reader the card of a shared leg without its gestures (several branches: %s)', (branched) => {
+    renderWindow(LOAD, { canManage: false, branched });
     expect(offered()).toEqual([]);
     expect(screen.getByText('Shared specification · Hub → WMS · Stock')).toBeInTheDocument();
-  });
-
-  it('offers nothing while the interface is being created', () => {
-    renderTab({ data: { ...DATA, id: undefined } });
-    expect(screen.queryByText('Format and trigger')).toBeNull();
   });
 
   it.each([
@@ -225,16 +169,14 @@ describe('Sharing in instance settings', () => {
     ['INTERFACE_SHARING_LEG_TYPE', 'Only an extract or a load can use a half-interface.'],
   ])('shows the blocker %s in the screen\'s words and keeps the confirmation off', async (code, words) => {
     answer({ blockers: [{ code, message: 'This step is refused.', params: { binding: 'b1', side: 'target' } }] });
-    renderTab();
-    await gesture('Make independent');
+    gesture('Make independent');
     expect(await screen.findByText(words)).toBeInTheDocument();
     expect(screen.queryByText(/step/)).toBeNull();
     expect(within(dialog()).getByRole('button', { name: 'Make independent' })).toBeDisabled();
   });
 
   it('closes a preview on Escape without writing', async () => {
-    renderTab();
-    await gesture('Make independent');
+    gesture('Make independent');
     await waitFor(() => expect(within(dialog()).getByRole('button', { name: 'Make independent' })).toBeEnabled());
     fireEvent.keyDown(dialog(), { key: 'Escape' });
     await waitFor(() => expect(screen.queryByText('The leg keeps its current values, as its own.')).toBeNull());
@@ -243,8 +185,7 @@ describe('Sharing in instance settings', () => {
 
   it('edits a definition for all: the new name, and each interface and instance it reaches', async () => {
     answer({ scope: { ...SCOPE, interface_ids: [INTF, OTHER], interface_instances: [...SCOPE.interface_instances, { id: OTHER_INSTANCE, interface_id: OTHER, environment: 'prod' }] } });
-    renderTab();
-    await gesture('Edit for all');
+    gesture('Edit for all');
     expect(within(dialog()).getByRole('button', { name: 'Continue' })).toBeDisabled();
     fireEvent.change(within(dialog()).getByDisplayValue('Hub → WMS · Stock'), { target: { value: 'Stock to WMS' } });
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Continue' }));
@@ -260,8 +201,7 @@ describe('Sharing in instance settings', () => {
   });
 
   it('offers the catalog and the value held, and sends a cleared job name as null', async () => {
-    renderTab();
-    await gesture('Edit for all');
+    gesture('Edit for all');
     fireEvent.mouseDown(within(dialog()).getAllByRole('combobox')[0]);
     const listbox = await screen.findByRole('listbox');
     expect(within(listbox).getAllByRole('option').map((option) => option.textContent)).toEqual(['Real time', 'Batch']);
@@ -278,8 +218,7 @@ describe('Sharing in instance settings', () => {
       updates: [{ table: 'interface_legs', id: LOAD }, { table: 'interface_bindings', id: 'b1' }, { table: 'interface_bindings', id: 'b3' }],
       creates: [{ table: 'interface_connection_links', id: 'new:l1:b1' }],
     });
-    renderTab();
-    await gesture('Make independent');
+    gesture('Make independent');
     const command = { operation: 'detach_leg', interface_leg_id: LOAD };
     await waitFor(() => expect(mocks.preview).toHaveBeenCalledWith(command, expect.anything()));
     expect(await screen.findByText('The half-interface Hub → WMS · Stock stays for the other interfaces.')).toBeInTheDocument();
@@ -292,8 +231,7 @@ describe('Sharing in instance settings', () => {
 
   it('says the half-interface stays available when no other interface uses it', async () => {
     answer({ requires_confirmation: false });
-    renderTab();
-    await gesture('Make independent');
+    gesture('Make independent');
     expect(await screen.findByText('The half-interface Hub → WMS · Stock stays available, without any interface that uses it.')).toBeInTheDocument();
   });
 
@@ -301,8 +239,7 @@ describe('Sharing in instance settings', () => {
     mocks.apply.mockImplementationOnce((command: unknown) => Promise.reject({ response: { status: 409, data: {
       code: 'INTERFACE_CHANGE_PREVIEW_CHANGED', preview: { command, creates: [], updates: [], removes: [], differences: [], losses: [], gaps: [], links_to_check: [],
         blockers: [], requires_confirmation: true, fingerprint: 'fp-2', scope: SCOPE } } } }));
-    renderTab();
-    await gesture('Make independent');
+    gesture('Make independent');
     await confirmIn('Make independent');
     expect(await screen.findByText('The situation changed. Check this preview before confirming.')).toBeInTheDocument();
     expect(reload).not.toHaveBeenCalled();
@@ -313,8 +250,7 @@ describe('Sharing in instance settings', () => {
 
   it('opens the card of a half-interface with its usages and history, without deletion while a leg uses it', async () => {
     mocks.admin.on = true;
-    renderTab();
-    await openSpec('Load');
+    renderWindow();
     fireEvent.click(screen.getByText('Shared specification · Hub → WMS · Stock'));
     expect(await within(dialog()).findByText('INT-2 · Returns')).toBeInTheDocument();
     expect(within(dialog()).getByText('Nord · Prod')).toBeInTheDocument();
@@ -323,8 +259,7 @@ describe('Sharing in instance settings', () => {
   });
 
   it('hides cached usages when reopening a half-interface before and after a refusal', async () => {
-    renderTab({ canManage: false });
-    await openSpec('Load');
+    renderWindow(LOAD, { canManage: false });
     const open = () => fireEvent.click(screen.getByText('Shared specification · Hub → WMS · Stock'));
     open();
     expect(await within(dialog()).findByText('INT-2 · Returns')).toBeInTheDocument();
@@ -341,8 +276,7 @@ describe('Sharing in instance settings', () => {
   it('never reads usages loading or refused as none', async () => {
     let fail: (reason: unknown) => void = () => undefined;
     routes[`/interface-shared-legs/${SHARED}/usages`] = () => new Promise((_resolve, reject) => { fail = reject; });
-    renderTab({ canManage: false });
-    await openSpec('Load');
+    renderWindow(LOAD, { canManage: false });
     fireEvent.click(screen.getByText('Shared specification · Hub → WMS · Stock'));
     expect(await within(dialog()).findByText('Loading…')).toBeInTheDocument();
     expect(screen.queryByText('No interface uses this half-interface.')).toBeNull();
@@ -358,8 +292,7 @@ describe('Sharing in instance settings', () => {
     routes[`/interface-shared-legs/${SHARED}/usages`] = async () => ({ items: [], unbound_interfaces: [] });
     routes[`/interface-shared-legs/${SHARED}/configurations`] = async () => ({ items: [{ id: CONFIG, source_deployment: end, target_deployment: end }] });
     answer({ removes: [{ table: 'interface_shared_configs', id: CONFIG }, { table: 'interface_connection_links', id: 'l1' }, { table: 'interface_shared_legs', id: SHARED }] });
-    renderTab();
-    await openSpec('Load');
+    renderWindow();
     fireEvent.click(screen.getByText('Shared specification · Hub → WMS · Stock'));
     expect(await within(dialog()).findByText('No interface uses this half-interface.')).toBeInTheDocument();
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Delete' }));
@@ -370,8 +303,7 @@ describe('Sharing in instance settings', () => {
   });
 
   it('lets a reader open the card', async () => {
-    renderTab({ canManage: false });
-    await openSpec('Load');
+    renderWindow(LOAD, { canManage: false });
     fireEvent.click(screen.getByText('Shared specification · Hub → WMS · Stock'));
     expect(await within(dialog()).findByText('INT-2 · Returns')).toBeInTheDocument();
   });

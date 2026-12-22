@@ -19,7 +19,6 @@ import InterfaceDiagram, { type DiagramNode, type DiagramOutput } from '../inter
 import { messageSummary } from '../interface-flow/flow';
 import { cardLabels, directJobs, usageTransfer } from '../interface-flow/directGroups';
 import RelayDialog from './RelayDialog';
-import type { SettingsProps } from './TechnicalSettings';
 import { StatusText } from './InstanceSummary';
 import { deploymentText, instanceLabel, instanceTitle, legText, restrictionText, usageText } from './labels';
 import { binding, diagramGroups, form, ownerOf, ui } from './model';
@@ -28,10 +27,10 @@ import type { DiagramData, InstanceUsage, InterfaceInstanceRow } from './types';
 
 export type InterfaceInstancesTabProps = { interfaceId: string; canManage: boolean; openInstanceId?: string | null;
   onMapping?: (messageId: string) => void;
-  detail?: SettingsProps['detail'] | null; onReload?: () => void;
+  onReload?: () => void;
 };
 
-export default function InterfaceInstancesTab({ interfaceId, canManage, openInstanceId, detail, onReload, onMapping }: InterfaceInstancesTabProps) {
+export default function InterfaceInstancesTab({ interfaceId, canManage, openInstanceId, onReload, onMapping }: InterfaceInstancesTabProps) {
   const { t } = useTranslation(['it', 'common']);
   const { labelFor } = useItOpsEnumOptions();
   const statusName = (code: string) => labelFor('lifecycleStatus', code) || code;
@@ -291,8 +290,6 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
     );
   };
   const instance = relay && byId.get(relay.interface_instance_id);
-  const settings = detail ? { detail, canManage,
-    onReload: () => { setRelay(undefined); void read.refetch(); onReload?.(); } } : undefined;
   return (
     <Stack spacing={2} sx={{ fontSize: 13 }}>
       {error}
@@ -301,7 +298,8 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
         {canManage && gestures.tabAction}
       </Stack>}
       {all.map(section)}
-      {relay && instance && <RelayDialog data={data} row={instance} output={relay} settings={settings} canManage={canManage}
+      {relay && instance && <RelayDialog data={data} row={instance} output={relay} canManage={canManage}
+        onAdded={() => { setRelay(undefined); void read.refetch(); onReload?.(); }}
         onClose={() => setRelay(undefined)} onMapping={onMapping}
         onOpen={(leg, usage) => { setRelay(undefined); gestures.openCell(instance, leg, usage); }} />}
       {!!data.unassigned_count && <Box>{t(ui + 'outOfRoute', { count: data.unassigned_count })}</Box>}

@@ -134,9 +134,11 @@ export default function TreatmentDialog({
       }));
   };
 
-  const deployments = new Set([...job.flatMap((u) => [valuesOf(u).source, valuesOf(u).target]), jobValue('job_runner_instance_id')]);
-  const runnerOptions = data.deployments
-    .filter((d) => deployments.has(d.id))
+  // Sources first, as they are drawn.
+  const deployments = [...new Set([
+    ...job.map((u) => valuesOf(u).source), ...job.map((u) => valuesOf(u).target), jobValue('job_runner_instance_id'),
+  ])];
+  const runnerOptions = deployments.flatMap((d) => data.deployments.find((row) => row.id === d) ?? [])
     .map((d) => ({ id: d.id, name: deploymentText(t, d.application_name, d) }));
   if (held?.runner && held.job_runner_instance_id && !runnerOptions.some((d) => d.id === held.job_runner_instance_id)) {
     runnerOptions.push({ id: held.job_runner_instance_id, name: held.runner.application_name });

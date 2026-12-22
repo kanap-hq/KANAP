@@ -9,22 +9,23 @@ import { editor } from '../interface-flow/flow';
 import { deploymentText, instanceTitle, stepLabel } from './labels';
 import { form } from './model';
 import { StatusText } from './InstanceSummary';
-import TechnicalSettings, { type SettingsProps } from './TechnicalSettings';
+import AddProcessing from './AddProcessing';
 import type { DiagramData, InstanceUsage, InterfaceInstanceRow, Stage } from './types';
 
 type Props = {
   data: DiagramData;
   row: InterfaceInstanceRow;
   output: InstanceUsage;
-  settings?: SettingsProps;
   canManage: boolean;
   onClose: () => void;
+  /** A job was added to every instance: the window closes on a new read. */
+  onAdded: () => void;
   onMapping?: (messageId: string) => void;
   onOpen: (leg: Stage, usage: InstanceUsage | null) => void;
 };
 
 /** The selected delivery only. A deployment shared with another route does not join their inputs. */
-export default function RelayDialog({ data, row, output, settings, canManage, onClose, onMapping, onOpen }: Props) {
+export default function RelayDialog({ data, row, output, canManage, onClose, onAdded, onMapping, onOpen }: Props) {
   const { t } = useTranslation(['it', 'common']);
   const { labelFor } = useItOpsEnumOptions();
   const branches = row.branches?.filter(b => b.output_binding_id === output.id) ?? [];
@@ -80,10 +81,9 @@ export default function RelayDialog({ data, row, output, settings, canManage, on
           <MessagePanel catalog={data.messages} interfaceId={data.id} outputId={output.interface_leg_id} instanceId={row.id}
             canManage={canManage}
             onOpen={onMapping && (id => { onClose(); onMapping(id); })} />}
-        <Stack direction="row" gap={1} flexWrap="wrap">
-          {settings && output.interface_leg_id &&
-            <TechnicalSettings {...settings} outputId={output.interface_leg_id} />}
-        </Stack>
+        {canManage && output.interface_leg_id && <Box>
+          <AddProcessing interfaceId={data.id} outputId={output.interface_leg_id} onAdded={onAdded} />
+        </Box>}
       </Stack>
     </KanapDialog>
   );

@@ -60,6 +60,8 @@ export const elsewhere = 'other';
 export type Draft = { excluded?: boolean; twin?: number; leg: Stage; source: string; target: string; job: string; key: number;
   /** Where its job runs: a deployment, or a place outside them typed by name. */
   runner: string; place: string };
+/** Along the way of the data, whatever the order the legs were added in. */
+const along = ['direct', 'extract', 'transform', 'load'];
 export function initialDraft(data: DiagramData, environment: string, companies: string[]): Draft[] {
   return data.legs
     .filter(
@@ -69,6 +71,7 @@ export function initialDraft(data: DiagramData, environment: string, companies: 
         l.job_name ||
         l.flow_label,
     )
+    .sort((a, b) => along.indexOf(a.leg_type) - along.indexOf(b.leg_type))
     .map((leg, key) => ({
       leg,
       key,

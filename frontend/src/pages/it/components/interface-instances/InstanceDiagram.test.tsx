@@ -4,6 +4,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../../i18n';
 import { createAppTheme } from '../../../../config/ThemeContext';
+import { KanapDialogProvider } from '../../../../components/design';
 import InterfaceInstancesTab from './InterfaceInstancesTab';
 import { deployment, id, instance, LEGS, usage } from './pathTestData';
 
@@ -72,7 +73,7 @@ async function open(input: object = data, canManage = true, add = true) {
   const result = render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ThemeProvider theme={createAppTheme('light')}>
-        <InterfaceInstancesTab interfaceId={id(99)} canManage={canManage} />
+        <KanapDialogProvider><InterfaceInstancesTab interfaceId={id(99)} canManage={canManage} /></KanapDialogProvider>
       </ThemeProvider>
     </QueryClientProvider>,
   );
@@ -297,6 +298,35 @@ describe('Instance diagram', () => {
     await open({ ...data, instances: [path({ job_runner_instance_id: source.id }, { job_runner_label: 'Batch host' })] }, true, false);
     expect(await button('Unnamed job · Runs on DPI Prod')).toBeVisible();
     expect(await button(/^Via EAI · Prod · Batch host/)).toBeVisible();
+  });
+
+  it('adds a technical job before an output from its relay, once it has a trigger and a name', async () => {
+    const row = { ...instance(1, null, 'prod', [usage(21, 1, 0, ['prod', 'prod']), usage(22, 1, 2, ['prod', 'prod'])]),
+      deliveries: [{ output_leg_id: load.id, input_leg_ids: [extract.id], step_leg_ids: [] }], branches: [] };
+    await open({ ...data, instances: [row] }, true, false);
+    fireEvent.click(await button(/^Via EAI/));
+    const flow = { legs: [extract, { ...load, target_name: 'Lab', from_relay_id: relay.application_id }], middleware: [], contributions: [], deliveries: [] };
+    get.mockImplementation((url: string) => Promise.resolve({ data: url.endsWith('/flow') ? flow : { ...data, instances: [row] } }));
+    fireEvent.click(await button('Add a technical job'));
+    const form = within(await screen.findByRole('dialog', { name: 'Add a technical job' }));
+    fireEvent.change(form.getByLabelText('Suggested job name'), { target: { value: 'Compute badge' } });
+    expect(form.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await pick('Trigger type', /^Event$/);
+    fireEvent.click(await button('Save'));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    expect(post.mock.calls[1]).toEqual(['/interfaces/changes/apply', { fingerprint: 'checked', command: expect.objectContaining({
+      operation: 'edit_flow', leg_type: 'transform', output_id: load.id, from_relay_id: relay.application_id, to_relay_id: relay.application_id,
+      trigger_type: 'event_based', job_name: 'Compute badge' }) }]);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('asks for the jobs of a new instance along the flow, whatever the order its legs were added in', async () => {
+    await open({ ...data, legs: [load, extract] });
+    const form = within(await screen.findByRole('dialog', { name: 'Add an instance' }));
+    fireEvent.click(form.getByText('Jobs'));
+    expect(form.getAllByLabelText('Job name')).toHaveLength(2);
+    const [first, second] = [/Extract/, /Load/].map((name) => within(form.getByText('Jobs').parentElement!).getByText(name));
+    expect(first.compareDocumentPosition(second)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('distinguishes an unconfigured input from a broken middleware and opens a relay overview', async () => {

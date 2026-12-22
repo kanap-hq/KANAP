@@ -949,7 +949,7 @@ export default function InterfaceWorkspacePage() {
               qs.set('message', messageId);
               navigate(`/it/interfaces/${workspaceRouteId}/data-mapping?${qs}`);
             }}
-            detail={current} onReload={() => { void load(); }} />
+            onReload={() => { void load(); }} />
         ))}
 
         {!isCreate && interfaceApiId && routeMatchesLoadedInterface && (routeTab === 'data-mapping' || mappingDirty) && (
