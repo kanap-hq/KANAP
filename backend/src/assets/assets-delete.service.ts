@@ -138,7 +138,8 @@ export class AssetsDeleteService extends BaseDeleteService<Asset> {
 
   /**
    * The interfaces whose jobs run on the asset, through a binding's own value or its shared
-   * configuration. A shared configuration no binding uses holds the asset too: its half-interface names it.
+   * configuration. A configuration no binding uses holds the asset too when its half-interface names it;
+   * without one, nobody can find it: `releaseLeftovers` empties it.
    */
   private async findJobs(assetId: string, tenantId: string, manager: EntityManager) {
     const rows: Array<NamedRecord & { count: number }> = await manager.query(
@@ -148,13 +149,32 @@ export class AssetsDeleteService extends BaseDeleteService<Asset> {
             named AS (
               SELECT i.interface_reference AS reference, i.name FROM interfaces i WHERE i.tenant_id = $1 AND i.id IN (SELECT interface_id FROM used)
               UNION ALL
-              SELECT NULL, l.name FROM configs c LEFT JOIN interface_shared_legs l ON l.tenant_id = $1 AND l.id = c.shared_leg_id
+              SELECT NULL, l.name FROM configs c JOIN interface_shared_legs l ON l.tenant_id = $1 AND l.id = c.shared_leg_id
                WHERE NOT EXISTS (SELECT 1 FROM used u WHERE u.shared_config_id = c.id))
        SELECT reference, name, count(*) OVER ()::int AS count FROM named
         ORDER BY length(reference), reference, name LIMIT $3`,
       [tenantId, assetId, NAMED_RECORDS],
     );
     return { count: Number(rows[0]?.count ?? 0), samples: rows };
+  }
+
+  /** The configurations left without any binding nor half-interface forget the server that goes. */
+  private async releaseLeftovers(assetId: string, tenantId: string, userId: string | null, manager: EntityManager): Promise<void> {
+    const rows: Array<{ id: string }> = await manager.query(
+      `WITH freed AS (
+         UPDATE interface_shared_configs c SET job_runner_asset_id = NULL, updated_at = now()
+          WHERE c.tenant_id = $1 AND c.job_runner_asset_id = $2 AND c.shared_leg_id IS NULL
+            AND NOT EXISTS (SELECT 1 FROM interface_bindings b WHERE b.tenant_id = $1 AND b.shared_config_id = c.id)
+         RETURNING c.*)
+       SELECT * FROM freed ORDER BY id`,
+      [tenantId, assetId],
+    );
+    for (const row of rows) {
+      await this.audit.log(
+        { table: 'interface_shared_configs', recordId: row.id, action: 'update', before: { ...row, job_runner_asset_id: assetId }, after: row, userId },
+        { manager },
+      );
+    }
   }
 
   private buildConflictMessage(
@@ -392,6 +412,7 @@ export class AssetsDeleteService extends BaseDeleteService<Asset> {
 
     // Its memberships and relations go with it (ON DELETE CASCADE): audited first, on the other side.
     const cascade = await this.auditCascade(asset, tenantId, userId, manager);
+    await this.releaseLeftovers(asset.id, tenantId, userId, manager);
     // Its technology links go with it: those technologies are matched again after the commit.
     await this.cpeEvents?.emitForSubjects(manager, tenantId, 'asset', [asset.id]);
     await this.getRepo(manager).delete({ id: asset.id, tenant_id: tenantId } as any);

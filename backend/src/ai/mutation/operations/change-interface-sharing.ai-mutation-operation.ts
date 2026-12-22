@@ -298,7 +298,7 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
          FROM interface_shared_configs WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, leaving.map((row) => row.config)]) : [])
       .map((row: Record<string, string | null>) => [row.id!, row]));
     const stored = [...configs.values()];
-    const ends = await readCardDeployments(context, [...ids((field) => field.endsWith('_instance_id')), ...(config ? [config.source, config.target] : []),
+    const ends = await readCardDeployments(context, [...ids((field) => field.endsWith('_instance_id') || field === 'job_runner'), ...(config ? [config.source, config.target] : []),
       ...stored.flatMap((row) => [row.source!, row.target!])], rights.companies);
     const tools = new Map<string, string>((await manager.query(
       `SELECT id::text AS id, concat_ws(' - ', sequential_id, name) AS label FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
@@ -311,7 +311,8 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
         const option = catalogs[list]?.find((row) => row.code === code);
         return { list, code, label: option?.label ?? code, ...(option?.translations ? { translations: option.translations } : {}) };
       }
-      if (field.endsWith('_instance_id')) return ends.has(code.toLowerCase()) ? { end: ends.get(code.toLowerCase())! } : { label: '?' };
+      if (field === 'job_runner' && !ends.has(code.toLowerCase())) return { label: preview.runners?.[code]?.kind === 'server' ? (preview.runners[code] as { name?: string }).name ?? '?' : '?' };
+      if (field.endsWith('_instance_id') || field === 'job_runner') return ends.has(code.toLowerCase()) ? { end: ends.get(code.toLowerCase())! } : { label: '?' };
       return { label: field === 'integration_tool_application_id' ? tools.get(code) ?? '?' : code };
     };
     const shared = { differences: rows.map((row) => ({ field: row.field, before: value(row.field, row.before), after: value(row.field, row.after) })),
@@ -402,7 +403,9 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
       .map((value) => (value && 'end' in value ? value.end : null)), ...(facts.leaving ?? []).flatMap((row) => [row.source, row.target])];
     const companies = ends.some((end) => !!end && !end.alone && (end.shared || !!end.companies?.length));
     const connections = !!facts.moved || [facts.links?.removed, facts.links?.serve, facts.copied].some(row => !!row?.count)
-      || facts.leaving?.some(row => !!row.links.count);
+      || facts.leaving?.some(row => !!row.links.count)
+      // A place that is no deployment is a server.
+      || facts.differences?.some(row => row.field === 'job_runner' && [row.before, row.after].some(value => !!value && !('end' in value)));
     return { applications: true, companies, infrastructure: connections };
   }
 

@@ -307,6 +307,25 @@ async function rights(w: World) {
     }
   }
   assert.deepEqual(await w.changes(before), {});
+  // A server that runs the job is held to the same right, for a removal as for a change of route.
+  const [{ id: server }] = await w.q(`INSERT INTO assets (tenant_id, name, kind, environment) VALUES ($1, 'batch-01', 'vm', 'prod') RETURNING id`);
+  const setServer = (id: string | null) => w.q('UPDATE interface_bindings SET job_runner_asset_id = $2 WHERE tenant_id = $1 AND interface_leg_id = ANY($3::uuid[]) AND shared_config_id IS NULL', id, [w.accounts, w.badge]);
+  const switched = (actor: object) => w.h.changes.preview({ command: toDirect(w) }, actor, { manager: w.manager });
+  await setServer(server);
+  assert.deepEqual((await preview(w, w.accounts)).removed, ['prod']);
+  const refusedByServer = async (act: () => Promise<unknown>) => {
+    const error = await refused(w, act);
+    assert.deepEqual([error.getStatus?.(), codeOf(error)], [403, 'MODULE_RIGHT_REQUIRED']);
+    assert.ok(![server, 'batch-01'].some((text) => JSON.stringify(error.getResponse()).includes(text)));
+  };
+  await refusedByServer(() => preview(w, w.accounts, member));
+  await w.runner.query('SAVEPOINT route');
+  await remove(w, w.people);
+  await refusedByServer(() => switched(member));
+  await setServer(null);
+  await switched(member);
+  await w.runner.query('ROLLBACK TO SAVEPOINT route');
+  await setServer(null);
   assert.deepEqual((await remove(w, w.accounts, member)).said, { ...nothing, removed: ['prod'], rules: ['Badge'] }, 'no network link goes');
 }
 

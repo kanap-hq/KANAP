@@ -2338,6 +2338,7 @@ const SHARING_FIELDS: Record<string, Record<AiWriteLanguage, string>> = {
   authentication_mode: { en: 'Authentication mode', fr: "Mode d'authentification", de: 'Authentifizierungsmodus', es: 'Modo de autenticación' },
   trigger_details: { en: 'Trigger details', fr: 'Détails du déclenchement', de: 'Auslöserdetails', es: 'Detalles del disparador' },
   env_job_name: { en: 'Job name override', fr: 'Nom du job propre', de: 'Eigener Jobname', es: 'Nombre del job propio' },
+  job_runner: { en: 'Runs on', fr: 'Exécuté sur', de: 'Ausgeführt auf', es: 'Se ejecuta en' },
   monitoring_url: { en: 'Monitoring URL', fr: 'URL de supervision', de: 'Überwachungs-URL', es: 'URL de supervisión' },
   env_notes: { en: 'Notes', fr: 'Notes', de: 'Notizen', es: 'Notas' },
   status: { en: 'Status', fr: 'Statut', de: 'Status', es: 'Estado' },

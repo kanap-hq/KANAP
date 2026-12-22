@@ -150,6 +150,11 @@ async function sharedConfigurations() {
 
     await w.share({ operation: 'detach_binding', interface_binding_id: second.id });
     assert.equal((await w.stored('interface_bindings', second.id)).server, w.batch, 'the detached binding keeps its server');
+    // One change, both places named, whichever kinds they are.
+    const moved = await w.sharing.preview(edit({ job_runner_asset_id: null, job_runner_instance_id: w.night }), w.actor, w.opts);
+    assert.deepEqual([...new Set(moved.differences.map(({ field, before, after }) => `${field} ${before} ${after}`))], [`job_runner ${w.batch} ${w.night}`]);
+    assert.deepEqual(moved.runners, { [w.batch]: { kind: 'server', name: 'batch-01', asset_reference: 'AST-907' },
+      [w.night]: { kind: 'deployment', application_name: 'Scheduler', environment: 'prod', name: 'Night' } });
     await w.share(edit({ job_runner_asset_id: null, job_runner_instance_id: w.night }));
     assert.deepEqual(await w.stored('interface_shared_configs', config), { deployment: w.night, server: null, notes: 'Checked' });
 
@@ -260,11 +265,24 @@ async function assetDeletion() {
     const south = await w.save({ operation: 'create_instance', interface_id: w.route.id, environment: 'prod', name: 'South',
       bindings: [{ interface_leg_id: w.route.extract.interface_leg_id, source_binding_id: first }, { ...w.route.load, status: 'active' }] });
     await refusal(usage);
-    // A configuration no binding uses still holds the server.
+    // A configuration left without any binding: held by the name of its half-interface, else nobody can find it and it lets the server go.
     const config = south!.usages.find((one) => one.shared_config_id)!.shared_config_id!;
     await runner.query('SAVEPOINT unused');
     await runner.query('DELETE FROM interface_bindings WHERE tenant_id = $1 AND shared_config_id = $2', [w.tenantId, config]);
-    await refusal({ code: usage.code, usages: usage.usages });
+    const [{ deployment: source, target }] = await runner.query('SELECT source_instance_id AS deployment, target_instance_id AS target FROM interface_shared_configs WHERE tenant_id = $1 AND id = $2', [w.tenantId, config]);
+    const applicationOf = async (id: string) => (await runner.query('SELECT application_id AS id FROM app_instances WHERE tenant_id = $1 AND id = $2', [w.tenantId, id]))[0].id;
+    const half = await w.one(`INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id, trigger_type, integration_pattern, data_format)
+      VALUES ($1, 'Orders feed', 'extract', $2, $3, 'schedule', 'batch', 'json') RETURNING id`, [w.tenantId, await applicationOf(source), await applicationOf(target)]);
+    const kept = await w.one(`INSERT INTO interface_shared_configs (tenant_id, shared_leg_id, source_instance_id, target_instance_id, job_runner_asset_id)
+      VALUES ($1, $2, $3, $4, $5) RETURNING id`, [w.tenantId, half, source, target, w.batch]);
+    await refusal({ code: usage.code, usages: usage.usages, interfaces: ['Orders feed'] });
+    await runner.query('DELETE FROM interface_shared_configs WHERE tenant_id = $1 AND id = $2', [w.tenantId, kept]);
+    assert.deepEqual((await assets.deleteCheck([w.batch], w.tenantId, { manager: w.manager })).refused, []);
+    assert.deepEqual(await remove(), { deleted: true });
+    assert.equal((await w.stored('interface_shared_configs', config)).server, null);
+    const [entry] = await runner.query(`SELECT before_json->>'job_runner_asset_id' AS before, after_json->>'job_runner_asset_id' AS after FROM audit_log
+      WHERE tenant_id = $1 AND table_name = 'interface_shared_configs' AND record_id = $2 AND action = 'update'`, [w.tenantId, config]);
+    assert.deepEqual(entry, { before: w.batch, after: null });
     await runner.query('ROLLBACK TO SAVEPOINT unused');
     await w.share({ operation: 'update_shared_config', shared_config_id: config, job_runner_asset_id: null });
     assert.deepEqual(await remove(), { deleted: true });

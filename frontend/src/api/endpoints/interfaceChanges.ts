@@ -135,7 +135,7 @@ export type InterfaceSharingChangePreview = InterfaceChangePreviewBase & {
   };
   differences: Array<{ table: 'interface_legs' | 'interface_bindings'; id: string; field: string; before: string | null; after: string | null }>;
   /** What a replacement drops; `connection_ids` only for an Infrastructure reader. */
-  losses: Array<{ interface_binding_id: string; fields: BindingValueField[]; connection_ids: string[] | null; connection_count: number }>;
+  losses: Array<{ interface_binding_id: string; fields: Array<BindingValueField | 'job_runner'>; connection_ids: string[] | null; connection_count: number }>;
   gaps: Array<{ interface_instance_id: string; gaps: EnvironmentGap[] }>;
   links_to_check: Array<{ table: 'interface_connection_links'; id: string }>;
 };

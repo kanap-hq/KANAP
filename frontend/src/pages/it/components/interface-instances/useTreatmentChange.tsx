@@ -7,10 +7,10 @@ import type { EnvironmentGap, InterfaceSharingChangePreview } from '../../../../
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { applyChange, previewChange } from '../interface-flow/flow';
 import type { Outcome } from '../interface-flow/useLiveSave';
-import { deploymentText, gapKeys, instanceLabel, legText } from './labels';
+import { deploymentText, gapKeys, instanceLabel, legText, runnerText } from './labels';
 import { binding, form, ownerKey, ui } from './model';
 import { TreatmentDetails } from './TreatmentFields';
-import type { DiagramData, Edit, ScopeChange, SourceChoice, Treatment } from './types';
+import type { DiagramData, Edit, Runner, ScopeChange, SourceChoice, Treatment } from './types';
 
 type Effect = {
   gaps?:
@@ -24,6 +24,8 @@ type Effect = {
   removed_treatments?: Treatment[];
   reuses?: Array<{ before?: Treatment; after: Treatment }>;
   differences?: Array<{ field: string; before: string | null; after: string | null }>;
+  /** The places of a job the differences name, by id. */
+  runners?: Record<string, Runner>;
   removes: Array<{ table: string }>;
   links_to_check?: unknown[];
   mapping_rules?: { applicable: { title: string }[]; inapplicable: { title: string }[] };
@@ -38,8 +40,7 @@ const names: Record<string, string> = {
   source_endpoint: binding + 'sourceEndpoint',
   target_endpoint: binding + 'targetEndpoint',
   env_job_name: form + 'job',
-  job_runner_instance_id: form + 'runner',
-  job_runner_asset_id: form + 'runner',
+  job_runner: form + 'runner',
   produced_format: form + 'format',
   result_name: form + 'result',
   authentication_mode: binding + 'authMode',
@@ -138,6 +139,7 @@ export function useTreatmentChange(
   if (!data) return { submit, write, saving, dialog: null };
   const display = (field: string, value: string | null) => {
     if (!value) return '∅';
+    if (field === 'job_runner') return effect?.runners?.[value] ? runnerText(t, effect.runners[value]) : t('workspace.interface.exchange.unknown');
     if (!field.endsWith('_id')) return value;
     const d = data.deployments.find((d) => d.id === value);
     return d

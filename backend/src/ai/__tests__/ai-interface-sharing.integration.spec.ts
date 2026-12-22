@@ -285,6 +285,12 @@ async function testEachGesture(harness: Harness) {
     // A private link to a connection the configuration serves too, with notes: removed as well, its notes not kept.
     await runner.query(`INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id, notes) VALUES ($1, $2, $3, 'Port 5672')`, [seed.tenantId, cell.id, shared]);
     const ends = { source: { application: seed.apps.erp }, target: { application: seed.apps.hub } };
+    // The server that runs its job is a value it loses too, named.
+    const server = await one(runner, `INSERT INTO assets (tenant_id, name, kind, environment) VALUES ($1, 'batch-01', 'vm', 'prod') RETURNING id`, [seed.tenantId]);
+    await runner.query('UPDATE interface_bindings SET job_runner_asset_id = $3 WHERE tenant_id = $1 AND id = $2', [seed.tenantId, cell.id, server]);
+    const placed = textOf(await card(harness, ctx, { action: 'attach_binding', interface: seed.b.ref, leg: 'extract', environment: 'prod', ...ends }));
+    assert.ok(placed.includes('- Runs on: batch-01 → none') && placed.includes('Values lost with this replacement: Source endpoint, Runs on.'), placed);
+    await runner.query('UPDATE interface_bindings SET job_runner_asset_id = NULL WHERE tenant_id = $1 AND id = $2', [seed.tenantId, cell.id]);
     const replace = await card(harness, ctx, { action: 'attach_binding', interface: seed.b.ref, leg: 'extract', environment: 'prod', ...ends });
     assert.equal(textOf(replace), `Instance: Prod "Main" · Leg Extract.\nShared configuration of "${name}": APP-1 - ${seed.apps.erp} · Prod → APP-2 - ${seed.apps.hub} · Prod.\n\n`
       + 'Values of the binding → values of the configuration:\n- Source endpoint: sftp://b → none\n\nValues lost with this replacement: Source endpoint.\n\n'

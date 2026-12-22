@@ -2,7 +2,6 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { createHash, randomUUID } from 'node:crypto';
 import type { EntityManager } from 'typeorm';
 import { writeAuditLogs, type AuditEntry } from '../audit/audit.service';
-import { moduleRightRequired } from '../auth/module-right-required';
 import { initializeInterfaceRoutes } from '../common/interface-route-backfill';
 import { UUID_RE } from '../common/relations/relation-target';
 import { touchUpdatedAt } from '../common/updated-at-trigger';
@@ -10,7 +9,7 @@ import { readConnectionLinks, writeConnectionLinkEffects } from '../interface-bi
 import { assertInstancesFollowFlow } from '../interface-bindings/interface-instance-companies';
 import { duplicateAfter, duplicatePath, readDuplicateState } from '../interface-bindings/interface-duplicates';
 import { stable } from '../interface-bindings/interface-instance-commands.service';
-import { treatmentAccess, treatmentScope } from '../interface-bindings/interface-treatment-reuse';
+import { requireNetworkAccess, treatmentAccess, treatmentScope } from '../interface-bindings/interface-treatment-reuse';
 import type { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { assertRestrictionFollowsApplications, lockInterfaceWriteScope } from './interface-companies';
 import { describeDeliveries, groupBy, inFlow, readDeliveryRoutes, type Declaration, type DeliveryStep, type LocalLeg } from './interface-deliveries';
@@ -293,7 +292,7 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
     }, { bindings: new Set(removed.map(b => b.id)), instances: new Set() });
   }
   const links = await readConnectionLinks(mg, tenant, { bindingIds: removed.map(b => b.id) });
-  if (links.length && !network) throw moduleRightRequired('infrastructure', 'reader');
+  requireNetworkAccess(network, links.length > 0 || removed.some(b => !!b.job_runner_asset_id));
   const limited = (r: MappingRuleScope) => !!r.applies_to_leg_id && gone.has(r.applies_to_leg_id);
   const moved = changedRoute ? scope.rules.filter(r => affected.has(r.id) || limited(r) || fields.some(f => f.rule_id === r.id && gone.has(f.leg_id))) : [];
   const movedIds = new Set(moved.map(r => r.id));
@@ -416,7 +415,7 @@ export async function removeLeg(mg: EntityManager, actor: InterfaceUsageReader, 
   const removed = bindings.filter(b => gone.has(b.interface_leg_id));
   const removedIds = new Set(removed.map(b => b.id));
   const links = await readConnectionLinks(mg, tenant, { bindingIds: [...removedIds] });
-  if (links.length && !network) throw moduleRightRequired('infrastructure', 'reader');
+  requireNetworkAccess(network, links.length > 0 || removed.some(b => !!b.job_runner_asset_id));
   const state = await readDuplicateState(mg, tenant, [id]);
   if (duplicateAfter(state, {
     ...state,

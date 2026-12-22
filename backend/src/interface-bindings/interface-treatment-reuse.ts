@@ -138,13 +138,30 @@ export async function requireLinkScope(
   mg: EntityManager, reader: InterfaceUsageReader, ids: string[], scope: 'interface_id' | 'id', admin = false,
 ) {
   const network = await treatmentAccess(mg, reader, true, admin);
-  if (network || !ids.length) return;
-  const linked = await mg.query(`SELECT 1 FROM interface_bindings b
+  if (!network) requireNetworkAccess(false, await usesNetwork(mg, reader.tenantId, ids, scope));
+}
+
+/** Whether these usages name a network link or a server, of their own or through a shared configuration. */
+export async function usesNetwork(mg: EntityManager, tenant: string, ids: string[], scope: 'interface_id' | 'id'): Promise<boolean> {
+  const rows = await mg.query(`SELECT 1 FROM interface_bindings b
     LEFT JOIN interface_shared_configs c ON c.tenant_id=b.tenant_id AND c.id=b.shared_config_id
     WHERE b.tenant_id=$1 AND b.${scope}=ANY($2::uuid[]) AND (b.job_runner_asset_id IS NOT NULL OR c.job_runner_asset_id IS NOT NULL
       OR EXISTS (SELECT 1 FROM interface_connection_links l WHERE l.tenant_id=b.tenant_id
-        AND (l.interface_binding_id=b.id OR l.shared_config_id=b.shared_config_id))) LIMIT 1`, [reader.tenantId, ids]);
-  requireNetworkAccess(network, linked.length > 0);
+        AND (l.interface_binding_id=b.id OR l.shared_config_id=b.shared_config_id))) LIMIT 1`, [tenant, ids]);
+  return rows.length > 0;
+}
+
+/** The places a change names, by id. The caller holds the right to read a server among them. */
+export async function readRunners(mg: EntityManager, tenant: string, ids: string[]): Promise<Record<string, JobRunner>> {
+  if (!ids.length) return {};
+  const rows: Array<{ id: string; runner: JobRunner }> = await mg.query(`
+    SELECT d.id, jsonb_build_object('kind', 'deployment', 'application_name', a.name, 'name', d.name, 'environment', d.environment) AS runner
+      FROM app_instances d JOIN applications a ON a.tenant_id = d.tenant_id AND a.id = d.application_id
+     WHERE d.tenant_id = $1 AND d.id = ANY($2::uuid[])
+    UNION ALL
+    SELECT s.id, jsonb_build_object('kind', 'server', 'name', s.name, 'asset_reference', s.asset_reference)
+      FROM assets s WHERE s.tenant_id = $1 AND s.id = ANY($2::uuid[])`, [tenant, ids]);
+  return Object.fromEntries(rows.map(row => [row.id, row.runner]));
 }
 
 export async function treatmentScope(mg: EntityManager, tenant: string, ids: string[]) {

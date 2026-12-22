@@ -1206,6 +1206,15 @@ async function testInterfaceCards(h: Harness, runner: QueryRunner, s: Seed) {
   await h.previews.rejectPreview(ctx(runner, s, 'infraMember'), card.preview_id);
   const context = ctx(runner, s, 'appsAdmin');
   const ask = { entity_type: 'interfaces', ref: 'INT-7', delete_related_bindings: true };
+  // Without the infrastructure right the delete is refused, for a link or a server of a shared configuration too: no card.
+  const denied = async () => assert.match(await refusal(() => h.previews.createPreview(ctx(runner, s, 'appsOnly'), 'delete_record', ask)), /do not have the rights for this action/);
+  await denied();
+  await runner.query('SAVEPOINT server_only');
+  await runner.query('DELETE FROM interface_connection_links WHERE tenant_id = $1 AND shared_config_id = $2', [t, sapConfig]);
+  const batch = await id("INSERT INTO assets (tenant_id, name, kind, environment) VALUES ($1, 'batch-01', 'vm', 'prod')", []);
+  await runner.query('UPDATE interface_shared_configs SET job_runner_asset_id = $3 WHERE tenant_id = $1 AND id = $2', [t, sapConfig, batch]);
+  await denied();
+  await runner.query('ROLLBACK TO SAVEPOINT server_only');
   const stored = async (previewId: string) => (await runner.query('SELECT current_values FROM ai_mutation_previews WHERE tenant_id = $1 AND id = $2', [t, previewId]))[0].current_values;
   const first = await h.previews.createPreview(context, 'delete_record', ask);
   const impact = String(first.changes.deletion.to);

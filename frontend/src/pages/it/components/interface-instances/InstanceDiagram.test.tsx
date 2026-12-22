@@ -392,12 +392,14 @@ describe('Instance diagram', () => {
     post.mockResolvedValueOnce({ data: {
       ...effect, requires_confirmation: true, treatments: [shared], gaps: [],
       scope: { interface_ids: [id(99), id(4)], interface_instances: [], environments: ['prod'] },
-      differences: [{ field: 'source_endpoint', before: '/accounts', after: '/new' }],
+      differences: [{ field: 'source_endpoint', before: '/accounts', after: '/new' }, { field: 'job_runner', before: id(500), after: id(390) }],
+      runners: { [id(500)]: { kind: 'server', name: 'BATCH-01' }, [id(390)]: { kind: 'deployment', application_name: 'Scheduler', environment: 'prod' } },
     } });
     fireEvent.blur(address);
     const review = await screen.findByRole('dialog', { name: 'Review changes' });
     expect(within(review).getByText(/INT-4/)).toBeInTheDocument();
     expect(within(review).getByText(/\/accounts → \/new/)).toBeInTheDocument();
+    expect(within(review).getByText('Runs on · BATCH-01 → Scheduler Prod')).toBeInTheDocument();
     expect(post).toHaveBeenCalledTimes(1);
   });
 
