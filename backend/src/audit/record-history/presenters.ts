@@ -119,7 +119,7 @@ export type RecordHistorySubject = {
 };
 
 /** One side of a binding, named as the interface's Environments screen names it. */
-export type BindingDeployment = { environment: string; name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean };
+export type BindingDeployment = { environment: string; name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean; application?: string | null };
 
 export type RecordHistoryItem = {
   id: string;
@@ -171,6 +171,8 @@ export type PageContext = {
   instances?: Map<string, string | null>;
   /** The label's pieces of those deployments, read when the page is built (an environment may hold several). */
   instanceLabels?: Map<string, DeploymentDesignation>;
+  /** The names of the applications whose deployments run a job, by application id. */
+  runnerApplications?: Map<string, string>;
   /** The type of each leg an interface's bindings name, by leg id (current, else as the journal keeps it). */
   bindingLegs?: Map<string, string>;
   /** The interface instances, bindings and shared configurations the page names, by id: current, else as the journal keeps them. */
@@ -1435,6 +1437,14 @@ function deploymentValue(ctx: PageContext, value: unknown): BindingDeployment | 
   return { environment: found.environment, name: found.name, companies: found.alone || !ctx.readable.company ? null : found.companies, shared: found.shared };
 }
 
+/** The deployment a job runs on, with its application: it may be any one of the workspace. */
+function runnerValue(ctx: PageContext, value: unknown): BindingDeployment | RecordHistoryHiddenReference | null {
+  const deployment = deploymentValue(ctx, value);
+  if (!deployment || 'hidden' in deployment) return deployment;
+  const owner = ctx.instanceLabels?.get(String(value).toLowerCase())?.application_id;
+  return { ...deployment, application: ctx.runnerApplications?.get(owner ?? '') ?? null };
+}
+
 /** The source or target deployment of a binding or a shared configuration replaced by another. */
 function deploymentChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
   if (row.action !== 'update' || !isPlainObject(row.before_json) || !isPlainObject(row.after_json)) return [];
@@ -2265,6 +2275,9 @@ function genericChanges(row: AuditRow, ctx: PageContext, options: GenericOptions
     } else if (family) {
       beforeValue = referenceValue(ctx, family, b);
       afterValue = referenceValue(ctx, family, a);
+    } else if (field === 'job_runner_instance_id') {
+      beforeValue = runnerValue(ctx, b);
+      afterValue = runnerValue(ctx, a);
     } else if (field.endsWith('_entity_code') && ctx.entry.table === 'connections') {
       const labelOfCode = (value: unknown) => (
         typeof value === 'string' && value.trim() && ctx.entityLabels.has(value.trim().toLowerCase())

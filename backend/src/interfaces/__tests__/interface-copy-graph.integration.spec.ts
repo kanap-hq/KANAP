@@ -42,7 +42,7 @@ async function copies(runner: QueryRunner) {
     assert.deepEqual(rows.flatMap(r => r.anomalies),[]);
     const placed = rows.find(r => r.leg_type === 'direct')!;
     assert.equal(placed.job_runner_instance_id,placed.target_instance_id);
-    assert.equal(rows.find(r => r.leg_type === 'transform')?.job_runner_label,'Batch server');
+    assert.equal(rows.find(r => r.leg_type === 'transform')?.job_runner_asset_id,fixture.server);
     const held = rows.find(r => r.shared_config_id)!;
     assert.notEqual(held.shared_config_id,owner);
     assert.deepEqual([held.status,held.result_name,held.source_endpoint,held.target_endpoint],[status,'People','/people','/in']);

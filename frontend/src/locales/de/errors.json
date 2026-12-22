@@ -842,7 +842,7 @@
   "INTERFACE_FILE_SHARED_VALUE": "Dieser Wert stammt aus der Halbschnittstelle oder der gemeinsamen Konfiguration: Lassen Sie die Spalte {{column}} in dieser Zeile leer.",
   "INTERFACE_FILE_CONFIGURATION_MISMATCH": "Diese gemeinsame Konfiguration passt nicht zu diesem Abschnitt oder seinen Bereitstellungen: Prüfen Sie die Spalte {{column}}.",
   "INTERFACE_FILE_ENVIRONMENT_MISMATCH": "„{{value}}“ ist nicht die Umgebung der Bereitstellung ({{environment}}): Korrigieren Sie die Spalte {{column}}.",
-  "INTERFACE_FILE_LINK_RIGHT_REQUIRED": "Netzwerkverbindungen erfordern das Leserecht für Infrastruktur: Entfernen Sie diese Zeile oder beantragen Sie dieses Recht.",
+  "INTERFACE_FILE_LINK_RIGHT_REQUIRED": "Netzwerkverbindungen und die Server, auf denen Jobs ausgeführt werden, erfordern das Leserecht für Infrastruktur: Entfernen Sie diese Zeile oder beantragen Sie dieses Recht.",
   "INTERFACE_FILE_LINK_NOTES_FIXED": "Die Notiz einer gespeicherten Netzwerkverbindung kann nicht über die Datei geändert werden: Behalten Sie die Notiz der exportierten Datei.",
   "INTERFACE_FILE_ROW_REFUSED": "Diese Zeile wird durch eine Regel der Schnittstellen abgelehnt.",
   "INTERFACE_FILE_INSTANCE_CREATED": "Eine Instanz von {{interface}} in {{environment}} wird für diese Bindung angelegt.",
@@ -857,7 +857,7 @@
   "INTERFACE_FILE_TOO_MANY_ROWS": "Diese Datei hat mehr als {{max, number}} Zeilen: Teilen Sie sie auf mehrere Dateien auf.",
   "INTERFACE_FILE_MISSING": "Wählen Sie eine Datei zum Importieren.",
   "INTERFACE_FILE_TOO_LARGE": "Die Datei hätte mehr als {{max}} Zeilen: Exportieren Sie weniger Schnittstellen.",
-  "INTERFACE_FILE_LINKS_WITHHELD": "Die Netzwerkverbindungen fehlen in der Datei: Dafür ist das Leserecht für Infrastruktur erforderlich.",
+  "INTERFACE_FILE_LINKS_WITHHELD": "Die Netzwerkverbindungen und die Server, auf denen Jobs ausgeführt werden, fehlen in der Datei: Dafür ist das Leserecht für Infrastruktur erforderlich.",
   "interfaceFileScope": {
     "interfaces_one": "{{count}} Schnittstelle",
     "interfaces_other": "{{count}} Schnittstellen",

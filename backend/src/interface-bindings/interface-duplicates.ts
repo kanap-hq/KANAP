@@ -67,7 +67,7 @@ function identities(state: State, previous?: State | null) {
         id: b.id, key: [b.interface_leg_id, b.source_instance_id, b.target_instance_id].join('/'),
         omitted, values: [value(output.effective_job_name), value(output.data_format), value(b.result_name),
           value(b.trigger_type ?? leg?.trigger_type), value(b.integration_pattern ?? leg?.integration_pattern),
-          b.job_runner_instance_id ? 'deployment:' + b.job_runner_instance_id : value(b.job_runner_label) && 'other:' + value(b.job_runner_label),
+          b.job_runner_instance_id ? 'deployment:' + b.job_runner_instance_id : value(b.job_runner_asset_id) && 'server:' + b.job_runner_asset_id,
           ...otherFields.map((f) => value(b[f])), connections.map((c) => c.connection_id).sort().join(',')],
         // An explicitly selected sole candidate has the same effect as the automatic choice.
         sources: (choices.get(b.id) ?? []).filter((c) => (byLeg.get(c.upstream_leg_id)?.length ?? 0) > 1)

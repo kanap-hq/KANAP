@@ -38,6 +38,7 @@ export const AI_INTERFACE_DETAIL_NOTE = 'instances_without_usage counts addition
   + 'instance\'s attachment, cross_environment when the binding goes from one environment to another (null: unknown). half_interface names '
   + 'the half-interface its leg uses; shared_configuration identifies shared processing, independent of the specification. '
   + 'discontinuous_path is true when the instance\'s bindings do not chain from source to target; covered_legs of total_legs have a binding. '
+  + 'runs_on is the deployment or the server that runs the binding\'s job (absent: not said). '
   + 'out_of_scope names explicitly excluded legs. They are outside total_legs and need no binding. '
   + 'restricted_to lists the companies an instance is restricted to (empty: it runs for every company of the interface); '
   + 'companies_provisional means its companies are not settled, and companies_out_of_rule that its bindings break the company rules. '
@@ -62,6 +63,12 @@ export const AI_INTERFACE_NETWORK_LINKS_WITHHELD: AiWithheldField = {
   field: 'interface_instance_bindings.network_links',
   reason: 'The network links of a binding (its connections) are read with the right on infrastructure (reader level), and this person does not have it. '
     + 'Tell them the network links are not available to them, and never say the interface has no network link.',
+};
+
+export const AI_INTERFACE_JOB_SERVER_WITHHELD: AiWithheldField = {
+  field: 'interface_instance_bindings.runs_on',
+  reason: 'Where runs_on is null, the job runs on a server: servers are read with the right on infrastructure (reader level), and this person does not have it. '
+    + 'Tell them the job runs on a server that is not available to them, and never say that where it runs is not recorded.',
 };
 
 /**
@@ -140,6 +147,22 @@ async function mappingDetail(context: AiExecutionContextWithManager, id: string,
   });
 }
 
+/** Where the jobs of the usages run, by the id of the deployment or of the server (those the detail's reader may read). */
+async function runnerNames(
+  context: AiExecutionContextWithManager, usages: Array<Record<string, string | null>>, environmentName: (code: string) => string,
+): Promise<Map<string | null, string>> {
+  const ids = (field: string) => [...new Set(usages.map((usage) => usage[field]).filter((id): id is string => !!id))];
+  const deployments = ids('job_runner_instance_id'), servers = ids('job_runner_asset_id');
+  if (!deployments.length && !servers.length) return new Map();
+  const rows: Array<{ id: string; name: string; environment: string | null; detail: string | null }> = await context.manager.query(
+    `SELECT d.id::text AS id, a.name, d.environment, d.name AS detail FROM app_instances d
+       JOIN applications a ON a.tenant_id = d.tenant_id AND a.id = d.application_id WHERE d.tenant_id = $1 AND d.id = ANY($2::uuid[])
+     UNION ALL SELECT s.id::text, s.name, NULL, s.asset_reference FROM assets s WHERE s.tenant_id = $1 AND s.id = ANY($3::uuid[])`,
+    [context.tenantId, deployments, servers]);
+  return new Map(rows.map((row) => [row.id, row.environment === null ? `${row.name}${row.detail ? ` (${row.detail})` : ''}`
+    : [row.name, environmentName(row.environment), row.detail].filter(Boolean).join(' · ')]));
+}
+
 /**
  * An interface's detail read with `usageReader` (`include=instances`), as Kad and the MCP server read it: today's
  * legs, the counters of the list instead of the coverage by attachment, and its instances and bindings by name and
@@ -188,6 +211,7 @@ export async function aiInterfaceInstancesDetail(
   const all: any[] = row.instances ?? [];
   const legNames = new Map(graph.legs.map(l => [l.id, l.flow_label || l.leg_type]));
   const numberOf = new Map(all.flatMap(p => p.usages.map((u: any, i: number) => [u.id, i + 1] as const)));
+  const runners = await runnerNames(context, all.slice(0, AI_INTERFACE_DETAIL_INSTANCES).flatMap((instance) => instance.usages), environmentName);
   const instances = all.slice(0, AI_INTERFACE_DETAIL_INSTANCES).map((instance) => {
     const lifecycle = instance.computed_lifecycle === undefined
       ? computedLifecycle(instance.usages.map((usage: any) => usage.status), codes) : instance.computed_lifecycle;
@@ -247,6 +271,8 @@ export async function aiInterfaceInstancesDetail(
       half_interface: usage.shared_leg_name ?? null,
       shared_configuration: !!usage.shared_config_id,
       status: usage.status == null ? null : normalizeBindingLifecycle(usage.status),
+      ...(usage.job_runner_withheld ? { runs_on: null }
+        : runners.has(usage.job_runner_instance_id ?? usage.job_runner_asset_id) && { runs_on: runners.get(usage.job_runner_instance_id ?? usage.job_runner_asset_id) }),
       network_links: links.withheld ? null : named.slice(0, AI_INTERFACE_DETAIL_LINKS),
       ...(!links.withheld && named.length > AI_INTERFACE_DETAIL_LINKS ? { network_links_not_shown: named.length - AI_INTERFACE_DETAIL_LINKS } : {}),
     };
@@ -286,5 +312,6 @@ export async function aiInterfaceInstancesDetail(
   const withheld: AiWithheldField[] = [];
   if (!readsCompanies && all.length) withheld.push(AI_INTERFACE_INSTANCE_COMPANIES_WITHHELD, AI_DEPLOYMENT_COMPANIES_WITHHELD);
   if (links.withheld) withheld.push(AI_INTERFACE_NETWORK_LINKS_WITHHELD);
+  if (keptBindings.some((binding) => binding.runs_on === null)) withheld.push(AI_INTERFACE_JOB_SERVER_WITHHELD);
   return { detail: detail(shown, keptBindings), fields_withheld: withheld };
 }

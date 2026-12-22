@@ -5,6 +5,8 @@ import { copiedRoutes, checkCopyRelays, copyChanged, copyLegs, copyVersions, end
 import { copyUsages } from '../interface-copy-usages';
 import { readDeliveryRoutes } from '../interface-deliveries';
 import { treatmentAccess } from '../../interface-bindings/interface-treatment-reuse';
+import { readCrossReadAccess } from '../../interface-connection-links/connection-link-usages';
+import { withholdServer } from '../interface-treatment';
 import { requireLinkScope } from '../../interface-bindings/interface-treatment-reuse';
 import { businessEnds, businessEndSql, endNamesSql, only, routeTypesSql } from '../interface-business';
 import { assertMiddlewareEligible } from '../middleware-eligibility';
@@ -231,9 +233,14 @@ export class InterfacesCrudService extends InterfacesBaseService {
         const missing = bindings.filter(b => !assigned.has(b.interface_instance_id));
         if (r.empty_instances) data.instances_without_usage = r.empty_instances;
         if (missing.length) data.unassigned_usage_count = missing.length;
+        const { infrastructure } = await readCrossReadAccess(mg, opts!.usageReader!);
+        const runner = (row: EffectiveBinding) => {
+          const { job_runner_instance_id, job_runner_asset_id, job_runner_withheld } = withholdServer(row, infrastructure);
+          return { job_runner_instance_id, ...(job_runner_withheld ? { job_runner_withheld } : { job_runner_asset_id }) };
+        };
         data.instances = paths.map((path) => ({
           computed_lifecycle: path.lifecycle,
-          ...path, usages: path.usages.map(usageResponse),
+          ...path, usages: path.usages.map((u) => ({ ...usageResponse(u), ...runner(u) })),
           effective_companies: path.effective_company_ids.filter((id) => names.has(id)).map((id) => ({ id, name: names.get(id)! })),
         }));
       }

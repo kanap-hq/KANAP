@@ -18,7 +18,7 @@ import { InterfaceFileLoadService } from '../interface-file-load';
 import { EXTENDED_HEADERS } from '../interface-file-version';
 
 async function roundTrip(runner: QueryRunner) {
-  const { tenantId, owner, shared, extra, qa, direct, id } = await copyModel(runner);
+  const { tenantId, server, owner, shared, extra, qa, direct, id } = await copyModel(runner);
   const mg = runner.manager;
   const permissions = { applications: 'member', infrastructure: 'reader' } as const;
   const user = await seedPerson(runner, tenantId, { first: 'Ada', last: 'Example' }, permissions);
@@ -63,7 +63,7 @@ async function roundTrip(runner: QueryRunner) {
     [owner, '', 'People', 'proposed', '/people', '/in']);
   assert.equal(common.job_runner_instance_id, common.target_deployment_id);
   assert.equal(type('usage').find(c => c.ref === shared)?.status, 'active');
-  assert.ok(type('usage').some(c => c.job_runner_label === 'Batch server'));
+  assert.ok(type('usage').some(c => c.job_runner_asset_id === server));
   assert.ok(type('link').some(c => c.configuration === owner));
   assert.ok(type('link').some(c => c.usage === type('usage').find(u => u.leg === direct)?.ref));
   assert.ok(!(await data('csv', { environment: 'prod' })).some(c => c.row_type === 'exclusion'));
@@ -80,6 +80,15 @@ async function roundTrip(runner: QueryRunner) {
   await assert.rejects(read(workbook, 'invalid'), { status: 400 });
   await assert.rejects(read(encode(csv), undefined, isolated, '1'), { status: 409 });
   assert.equal((await read(encode([...csv].reverse()), undefined, isolated)).unchanged, csv.length);
+  // The server a job runs on: read by its cell, changed on the screen, hidden from who cannot read the infrastructure.
+  await assert.rejects(read(encode(csv.map(c => c.job_runner_asset_id ? { ...c, job_runner_asset_id: randomUUID() } : c))), { status: 400 });
+  const blind = { ...actor, permissions: { applications: 'member' as const } };
+  const masked = await exporter.exportInterfaceFile(mg, blind, { file_version: 'auto' }, 'en', 'csv');
+  assert.ok(!masked.content.toString().includes(server));
+  const kept = csv.filter(c => c.row_type !== 'link');
+  const noLinks = encode(kept.map(c => c.row_count ? { ...c, row_count: String(kept.length) } : c));
+  await assert.rejects(isolated.importFile(mg, blind, { buffer: Buffer.from(noLinks) } as Express.Multer.File, 'en', { dryRun: true, version: 'auto' }),
+    (error: any) => error.getResponse().code === 'INTERFACE_FILE_LINK_RIGHT_REQUIRED');
   // A stale calculated cell is not an instruction to rewrite any usage.
   assert.equal((await read(change('instance', { lifecycle: 'retired' }))).unchanged, csv.length);
   const sourceOnly = await read(change('source', { upstream_usage: shared }));

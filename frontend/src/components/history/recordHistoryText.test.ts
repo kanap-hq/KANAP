@@ -520,6 +520,17 @@ describe('application history entries', () => {
     expect(historySubjectText({ kind: 'link' }, en)).toBeNull();
   });
 
+  it('says where a job runs, on a deployment or on a server', () => {
+    const night = { application: 'Scheduler', environment: 'prod', name: 'Night', companies: null, shared: false };
+    const moved = item({ kind: 'binding', label: 'prod' }, [
+      { field: 'job_runner_instance_id', before: night, after: null },
+      { field: 'job_runner_asset_id', before: null, after: { hidden: true, kind: 'asset' } },
+    ]);
+    expect(historyLines(moved, { t: en, locale: 'en' })).toEqual([
+      { label: 'Runs on', before: 'Scheduler · Prod · Night', after: '—' }, { label: 'Runs on', before: '—', after: 'an asset' }]);
+    expect(historyLines(moved, { t: fr, locale: 'fr' })[0].label).toBe('Exécuté sur');
+  });
+
   it('titles a shared configuration added, a binding created on one, and a web link changed', () => {
     const sides = { source: { environment: 'prod', name: 'Takeover', companies: null, shared: false }, target: { environment: 'prod', name: null, companies: null, shared: false } };
     expect(historyChildTitle({ ...item({ kind: 'shared_config', bindingDeployments: sides }, []), action: 'create' }, en)).toBe('Shared configuration added: Prod · Takeover → Prod');

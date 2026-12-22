@@ -199,6 +199,16 @@ describe('deleteFailureReason', () => {
     }
   });
 
+  it('names the interfaces whose jobs run on a server, in each language', () => {
+    const refusal = { code: 'ASSET_IN_USE', usages: [{ type: 'interface_jobs', total: 1 }], interfaces: ['INT-7 · Orders'] };
+    for (const language of LANGUAGES) {
+      expect(deleteFailureReason(refusal, i18n[language].t, language), language).toContain('INT-7 · Orders');
+      for (const count of [1, 2]) {
+        expect(i18n[language].t('common:delete.usages.interface_jobs', { count }), language).toMatch(new RegExp(`${count} \\S`));
+      }
+    }
+  });
+
   it('names up to five connections by reference and name, then how many more', () => {
     const one = {
       code: 'ASSET_IN_USE',

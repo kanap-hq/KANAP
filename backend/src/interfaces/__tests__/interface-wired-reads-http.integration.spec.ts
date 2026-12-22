@@ -934,7 +934,7 @@ async function volume() {
   }
 }
 
-const TECHNICAL = ['status', 'produced_format', 'result_name', 'job_runner_instance_id', 'job_runner_label', 'source_endpoint', 'target_endpoint', 'trigger_details', 'env_job_name', 'authentication_mode', 'monitoring_url',
+const TECHNICAL = ['status', 'produced_format', 'result_name', 'job_runner_instance_id', 'job_runner_asset_id', 'source_endpoint', 'target_endpoint', 'trigger_details', 'env_job_name', 'authentication_mode', 'monitoring_url',
   'env_notes', 'integration_tool_application_id'];
 
 /** The reads written one table at a time, as their SQL read them joined before (main 301a854fe). */

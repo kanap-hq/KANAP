@@ -34,12 +34,14 @@ export type AssetDeleteWarning = {
 };
 
 const WARNING_RELATIONS_LIMIT = 10;
-/** Connections a refusal names (reference and name). The screen says how many remain past these. */
-const NAMED_CONNECTIONS = 5;
+/** Connections or interfaces a refusal names (reference and name). The screen says how many remain past these. */
+const NAMED_RECORDS = 5;
+
+type NamedRecord = { reference?: string | null; name?: string | null };
 
 /** "CONN-4 · Paris to Gouda": the reference the lists show, then the name. */
-function connectionLabel(row: { connection_reference?: string | null; name?: string | null }): string {
-  const reference = String(row.connection_reference ?? '').trim();
+function recordLabel(row: NamedRecord): string {
+  const reference = String(row.reference ?? '').trim();
   const name = String(row.name ?? '').trim();
   if (reference && name) return `${reference} · ${name}`;
   return reference || name;
@@ -119,12 +121,12 @@ export class AssetsDeleteService extends BaseDeleteService<Asset> {
           OR cl.equipment_asset_id = $2
         )`;
 
-    const rows: Array<{ connection_reference: string; name: string }> = await manager.query(
-      `SELECT DISTINCT c.connection_reference, c.name
+    const rows: NamedRecord[] = await manager.query(
+      `SELECT DISTINCT c.connection_reference AS reference, c.name
        ${match}
-       ORDER BY c.connection_reference ASC, c.name ASC
+       ORDER BY reference ASC, c.name ASC
        LIMIT $3`,
-      [tenantId, assetId, NAMED_CONNECTIONS],
+      [tenantId, assetId, NAMED_RECORDS],
     );
 
     const [{ count }] = await manager.query(
@@ -134,10 +136,32 @@ export class AssetsDeleteService extends BaseDeleteService<Asset> {
     return { count: Number(count || 0), samples: rows };
   }
 
+  /**
+   * The interfaces whose jobs run on the asset, through a binding's own value or its shared
+   * configuration. A shared configuration no binding uses holds the asset too: its half-interface names it.
+   */
+  private async findJobs(assetId: string, tenantId: string, manager: EntityManager) {
+    const rows: Array<NamedRecord & { count: number }> = await manager.query(
+      `WITH configs AS (SELECT id, shared_leg_id FROM interface_shared_configs WHERE tenant_id = $1 AND job_runner_asset_id = $2),
+            used AS (SELECT interface_id, shared_config_id FROM interface_bindings
+                      WHERE tenant_id = $1 AND (job_runner_asset_id = $2 OR shared_config_id IN (SELECT id FROM configs))),
+            named AS (
+              SELECT i.interface_reference AS reference, i.name FROM interfaces i WHERE i.tenant_id = $1 AND i.id IN (SELECT interface_id FROM used)
+              UNION ALL
+              SELECT NULL, l.name FROM configs c LEFT JOIN interface_shared_legs l ON l.tenant_id = $1 AND l.id = c.shared_leg_id
+               WHERE NOT EXISTS (SELECT 1 FROM used u WHERE u.shared_config_id = c.id))
+       SELECT reference, name, count(*) OVER ()::int AS count FROM named
+        ORDER BY length(reference), reference, name LIMIT $3`,
+      [tenantId, assetId, NAMED_RECORDS],
+    );
+    return { count: Number(rows[0]?.count ?? 0), samples: rows };
+  }
+
   private buildConflictMessage(
     assetName: string,
     assignments: { count: number; samples: Array<{ name: string; environment: string }> },
-    connections: { count: number; samples: Array<{ connection_reference?: string | null; name?: string | null }> },
+    connections: { count: number; samples: NamedRecord[] },
+    jobs: { count: number; samples: NamedRecord[] },
   ): string {
     const parts: string[] = [];
     if (assignments.count > 0) {
@@ -146,35 +170,44 @@ export class AssetsDeleteService extends BaseDeleteService<Asset> {
       parts.push(`has ${assignments.count} application assignment(s): ${list.join(', ')}${extra}`);
     }
     if (connections.count > 0) {
-      const list = connections.samples.map((c) => connectionLabel(c)).filter(Boolean);
+      const list = connections.samples.map((c) => recordLabel(c)).filter(Boolean);
       const extra = connections.count > list.length ? ` +${connections.count - list.length} more` : '';
       parts.push(`is linked to ${connections.count} connection(s): ${list.join(', ')}${extra}`);
+    }
+    if (jobs.count > 0) {
+      const list = jobs.samples.map((c) => recordLabel(c)).filter(Boolean);
+      const extra = jobs.count > list.length ? ` +${jobs.count - list.length} more` : '';
+      parts.push(`runs the jobs of ${jobs.count} interface(s): ${list.join(', ')}${extra}`);
     }
     return `Cannot delete asset "${assetName}": ${parts.join('; ')}`;
   }
 
   /**
-   * The refusal of an asset's delete (`ASSET_IN_USE`, with its application assignments and
-   * connections counted, and up to five connections named by reference and name), or null when
+   * The refusal of an asset's delete (`ASSET_IN_USE`, with its application assignments, its
+   * connections and the interfaces whose jobs run on it counted, and up to five connections and interfaces named by reference and name), or null when
    * nothing uses it. Removing those links frees the asset.
    */
   private async refusalOf(asset: Asset, tenantId: string, manager: EntityManager): Promise<RecordInUseException | null> {
     const assignments = await this.findAssignments(asset.id, tenantId, manager);
     const connections = await this.findConnections(asset.id, tenantId, manager);
-    if (assignments.count === 0 && connections.count === 0) return null;
+    const jobs = await this.findJobs(asset.id, tenantId, manager);
+    if (assignments.count === 0 && connections.count === 0 && jobs.count === 0) return null;
     const usages: UsageCount[] = [];
     if (assignments.count > 0) usages.push({ type: 'app_assignments', total: assignments.count });
     if (connections.count > 0) usages.push({ type: 'connections', total: connections.count });
-    const namedConnections = connections.samples.map((row) => connectionLabel(row)).filter(Boolean);
+    if (jobs.count > 0) usages.push({ type: 'interface_jobs', total: jobs.count });
+    const namedConnections = connections.samples.map((row) => recordLabel(row)).filter(Boolean);
+    const namedInterfaces = jobs.samples.map((row) => recordLabel(row)).filter(Boolean);
     return new RecordInUseException(
       'ASSET_IN_USE',
       'asset',
       asset.name,
       usages,
-      this.buildConflictMessage(asset.name, assignments, connections),
+      this.buildConflictMessage(asset.name, assignments, connections, jobs),
       undefined,
       assignments.applications.length > 0 ? assignments.applications : undefined,
       namedConnections.length > 0 ? namedConnections : undefined,
+      namedInterfaces.length > 0 ? namedInterfaces : undefined,
     );
   }
 

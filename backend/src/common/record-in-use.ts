@@ -23,6 +23,7 @@ export type RefusalKind =
   | 'sub_teams'
   | 'contributors'
   | 'interface_bindings'
+  | 'interface_jobs'
   | 'server_assignments'
   | 'business_processes'
   | 'sub_processes'
@@ -66,6 +67,7 @@ const ENGLISH: Record<RefusalKind, [string, string]> = {
   sub_teams: ['sub-team', 'sub-teams'],
   contributors: ['contributor', 'contributors'],
   interface_bindings: ['interface binding', 'interface bindings'],
+  interface_jobs: ['interface with a job running on it', 'interfaces with jobs running on it'],
   server_assignments: ['server assignment', 'server assignments'],
   business_processes: ['business process', 'business processes'],
   sub_processes: ['sub-process', 'sub-processes'],
@@ -113,6 +115,8 @@ export class RecordInUseException extends ConflictException {
     readonly applications?: string[],
     /** The connections an asset delete refusal names (reference and name), at most five, for the screen. */
     readonly connections?: string[],
+    /** The interfaces whose jobs run on the asset (reference and name), at most five, for the screen. */
+    readonly interfaces?: string[],
   ) {
     super({
       statusCode: HttpStatus.CONFLICT,
@@ -123,6 +127,7 @@ export class RecordInUseException extends ConflictException {
       ...(params ? { params } : {}),
       ...(applications && applications.length > 0 ? { applications } : {}),
       ...(connections && connections.length > 0 ? { connections } : {}),
+      ...(interfaces && interfaces.length > 0 ? { interfaces } : {}),
     });
   }
 }
@@ -158,6 +163,8 @@ export type DeleteRefusal = {
   applications?: string[];
   /** Connections named on an asset refusal (reference and name), at most five. */
   connections?: string[];
+  /** Interfaces whose jobs run on the asset, named the same way. */
+  interfaces?: string[];
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -194,6 +201,7 @@ export async function refusalsFrom<R extends { id: string }>(
         ...(refusal.params ? { params: refusal.params } : {}),
         ...(refusal instanceof RecordInUseException && refusal.applications ? { applications: refusal.applications } : {}),
         ...(refusal instanceof RecordInUseException && refusal.connections ? { connections: refusal.connections } : {}),
+        ...(refusal instanceof RecordInUseException && refusal.interfaces ? { interfaces: refusal.interfaces } : {}),
       });
     }
   }
@@ -235,7 +243,7 @@ export async function refusalsOf(
  * record gone meanwhile (`not_found`); a database refusal's mapped code (`in_use`, `retry`, ...)
  * with its English sentence as `reason`, in place of the driver's. Spread after `reason`.
  */
-export function refusalDetails(error: unknown): { code?: string; usages?: UsageCount[]; params?: RefusalParams; applications?: string[]; connections?: string[]; reason?: string } {
+export function refusalDetails(error: unknown): { code?: string; usages?: UsageCount[]; params?: RefusalParams; applications?: string[]; connections?: string[]; interfaces?: string[]; reason?: string } {
   if (error instanceof RecordInUseException || error instanceof DataAccessHiddenLinesException) {
     return {
       code: error.code,
@@ -243,6 +251,7 @@ export function refusalDetails(error: unknown): { code?: string; usages?: UsageC
       ...(error.params ? { params: error.params } : {}),
       ...(error instanceof RecordInUseException && error.applications ? { applications: error.applications } : {}),
       ...(error instanceof RecordInUseException && error.connections ? { connections: error.connections } : {}),
+      ...(error instanceof RecordInUseException && error.interfaces ? { interfaces: error.interfaces } : {}),
     };
   }
   if (error instanceof NotFoundException) return { code: 'not_found' };

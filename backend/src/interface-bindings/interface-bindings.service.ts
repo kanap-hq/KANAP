@@ -167,7 +167,7 @@ function bindingTaken(environment: string) {
 
 /** The legacy response has no internal parent or sharing keys. */
 function bindingResponse(binding: InterfaceBinding) {
-  const { interface_instance_id, shared_config_id, shared_leg_id, is_private, trigger_type, integration_pattern, produced_format, result_name, job_runner_instance_id, job_runner_label, ...response } = binding;
+  const { interface_instance_id, shared_config_id, shared_leg_id, is_private, trigger_type, integration_pattern, produced_format, result_name, job_runner_instance_id, job_runner_asset_id, ...response } = binding;
   return response;
 }
 

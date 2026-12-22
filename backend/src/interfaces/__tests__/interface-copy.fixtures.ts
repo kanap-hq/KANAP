@@ -7,6 +7,7 @@ export async function copyModel(runner: QueryRunner) {
   const source = app('Directory'), target = app('Access'), other = app('Training'), next = app('Learning');
   const hub = add('applications', { name: 'Relay', etl_enabled: true });
   const a = deploy(source), b = deploy(target), c = deploy(other), d = deploy(next), relay = deploy(hub);
+  const server = add('assets', { name: 'Batch server', kind: 'vm', environment: 'prod' });
   const id = intf(49, 'People', source, target, 'via_middleware');
   const base = { interface_id: id };
   add('interface_middleware_applications', { ...base, application_id: hub });
@@ -24,7 +25,7 @@ export async function copyModel(runner: QueryRunner) {
       source_instance_id, target_instance_id, status: 'proposed', ...values });
   const shared = bind(input,a,relay,{ shared_config_id: owner, status: 'active' });
   const extra = bind(input,a,relay,{ result_name: 'Contractors', env_job_name: 'External' });
-  bind(step,relay,relay,{ job_runner_label: 'Batch server' });
+  bind(step,relay,relay,{ job_runner_asset_id: server });
   const load = bind(output,relay,b);
   const delivery = bind(direct,a,c,{ job_runner_instance_id: c, env_job_name: 'Publish' });
   const set = add('interface_mapping_sets', { ...base, name: 'Fields', is_default: true });
@@ -49,5 +50,5 @@ export async function copyModel(runner: QueryRunner) {
   const connection = await seedConnection(runner, tenantId, 'Directory service');
   await seedConnectionLink(runner,tenantId,connection,{ shared_config_id: owner });
   await seedConnectionLink(runner,tenantId,connection,{ interface_binding_id: delivery });
-  return { tenantId,id,other,next,c,d,direct,extra,owner,shared,rule,qa,prod };
+  return { tenantId,server,id,other,next,c,d,direct,extra,owner,shared,rule,qa,prod };
 }

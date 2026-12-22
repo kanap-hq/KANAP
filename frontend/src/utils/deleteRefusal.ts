@@ -18,6 +18,8 @@ export type DeleteFailure = {
   applications?: string[];
   /** The connections an asset delete refusal names (reference and name), at most five, in the server's order. */
   connections?: string[];
+  /** The interfaces whose jobs run on an asset (reference and name), at most five, in the server's order. */
+  interfaces?: string[];
 };
 
 /** "2 contracts and 1 application", in the interface language. */
@@ -64,6 +66,7 @@ function namedUsage(
   usage: { type: string; total: number },
   applications: string[] | undefined,
   connections: string[] | undefined,
+  interfaces: string[] | undefined,
   t: TFunction,
   language: string,
 ): string {
@@ -72,14 +75,16 @@ function namedUsage(
     ? applicationNames(applications, t, language)
     : usage.type === 'connections'
       ? firstFiveNames(connections, usage.total, t, language)
-      : usage.type === 'applications'
-        ? firstFiveNames(applications, usage.total, t, language)
-        : null;
+      : usage.type === 'interface_jobs'
+        ? firstFiveNames(interfaces, usage.total, t, language)
+        : usage.type === 'applications'
+          ? firstFiveNames(applications, usage.total, t, language)
+          : null;
   return names ? `${label} (${names})` : label;
 }
 
 /**
- * What uses a record, counted per kind, with the applications and connections named when the
+ * What uses a record, counted per kind, with the applications, connections and interfaces named when the
  * server sends them (`ASSET_IN_USE`: "1 connection (CONN-4 · Paris to Gouda)").
  */
 export function refusalUsages(
@@ -88,9 +93,10 @@ export function refusalUsages(
   t: TFunction,
   language: string,
   connections?: string[],
+  interfaces?: string[],
 ): string {
   return joinNames(
-    (usages ?? []).map((usage) => namedUsage(usage, applications, connections, t, language)),
+    (usages ?? []).map((usage) => namedUsage(usage, applications, connections, interfaces, t, language)),
     language,
   );
 }
@@ -110,14 +116,15 @@ export function refusalSentenceParams(
   t: TFunction,
   language: string,
   connections?: string[],
+  interfaces?: string[],
 ): Record<string, unknown> {
   if (!usages || usages.length === 0) return {};
   const chosen = CHOSEN_BY_APPLICATIONS.has(code ?? '') ? usages.find((usage) => usage.type === 'applications') : undefined;
-  if (!chosen) return { ...usageTotal(usages), usages: refusalUsages(usages, applications, t, language, connections) };
+  if (!chosen) return { ...usageTotal(usages), usages: refusalUsages(usages, applications, t, language, connections, interfaces) };
   const others = usages.filter((usage) => usage !== chosen);
   return {
     ...usageTotal(usages),
-    usages: refusalUsages(others, applications, t, language, connections),
+    usages: refusalUsages(others, applications, t, language, connections, interfaces),
     applications: refusalUsages([chosen], applications, t, language),
     context: others.length > 0 ? 'with_applications' : 'applications',
   };
@@ -156,8 +163,8 @@ export function deleteFailureReason(failure: DeleteFailure, t: TFunction, langua
   if (typeof params.columnKey === 'string' || typeof params.columnName === 'string') params.column = frozenColumnLabel(t, params);
   return t(`errors:${failure.code}`, {
     ...params,
-    usages: refusalUsages(failure.usages, failure.applications, t, language, failure.connections),
-    ...refusalSentenceParams(failure.code, failure.usages, failure.applications, t, language, failure.connections),
+    usages: refusalUsages(failure.usages, failure.applications, t, language, failure.connections, failure.interfaces),
+    ...refusalSentenceParams(failure.code, failure.usages, failure.applications, t, language, failure.connections, failure.interfaces),
     defaultValue: reason,
   }) as string;
 }

@@ -15,7 +15,7 @@ import { EXTENDED_HEADERS } from './interface-file-version';
 type Cells = Record<string, string>;
 const rowKey = (c: Cells) => JSON.stringify([c.row_type, c.ref, c.interface, c.instance, c.leg, c.usage, c.upstream_leg]);
 const localFields = new Set(['status', 'trigger_type', 'integration_pattern']);
-const privateFields = new Set<string>([...INTERFACE_FILE_TECHNICAL, ...localFields, 'result_name', 'job_runner_label', 'produced_format']);
+const privateFields = new Set<string>([...INTERFACE_FILE_TECHNICAL, ...localFields, 'result_name', 'produced_format']);
 const invalid = () => new BadRequestException({
   code: 'INTERFACE_FILE_STRUCTURE', message: 'Keep all rows and references of the export together.',
 });
@@ -45,8 +45,8 @@ export async function extendedFilePlan(mg: EntityManager, actor: InterfaceUsageR
     occurrences: true, sharing: { sharedLegIds: definitions, sharedConfigIds: configurations },
   });
   const network = await treatmentAccess(mg, actor, true);
-  if (!network && read.rows.some(r => r.cells.row_type === 'link')) {
-    throw new BadRequestException({ code: 'INTERFACE_FILE_LINK_RIGHT_REQUIRED', message: 'Network links need Infrastructure read access.' });
+  if (!network && read.rows.some(r => r.cells.row_type === 'link' || r.cells.job_runner_asset_id)) {
+    throw new BadRequestException({ code: 'INTERFACE_FILE_LINK_RIGHT_REQUIRED', message: 'Network links and the servers jobs run on need Infrastructure read access.' });
   }
   const table = await readInterfaceTable(mg, actor, { ids, kept, definitions, configurations, version: '2', network });
   if (table.rows.length !== read.rows.length) throw invalid();

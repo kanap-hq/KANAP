@@ -244,6 +244,8 @@
       "contributors_other": "{{count}} contributors",
       "interface_bindings_one": "{{count}} interface binding",
       "interface_bindings_other": "{{count}} interface bindings",
+      "interface_jobs_one": "{{count}} interface with a job running on it",
+      "interface_jobs_other": "{{count}} interfaces with jobs running on it",
       "server_assignments_one": "{{count}} server",
       "server_assignments_other": "{{count}} servers",
       "business_processes_one": "{{count}} business process",

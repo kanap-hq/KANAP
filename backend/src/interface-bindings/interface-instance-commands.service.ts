@@ -3,7 +3,7 @@ import type { InterfaceImpactAccess } from '../interfaces/interface-usage-impact
 import { writeSharingPlan } from './interface-sharing-write';
 import {
   incompatibleTreatment, ownerValues, planReuse, readTreatments, requireNetworkAccess,
-  treatmentAccess, treatmentChanged, treatmentScope, type ReuseChoice, type ReuseEffect,
+  treatmentAccess, treatmentChanged, treatmentScope, withheldTreatment, type ReuseChoice, type ReuseEffect,
 } from './interface-treatment-reuse';
 import { duplicateAfter, duplicatePath, readDuplicateState } from './interface-duplicates';
 import { planOccurrences, writeBindingSources, type OccurrenceOptions, type OccurrencePlan } from './interface-occurrence-plan';
@@ -86,7 +86,7 @@ const SHAPES: Record<InterfaceInstanceCommand['operation'], Shape> = {
   reclassify_instance: [['interface_instance_id', 'environment'], []],
 };
 const BINDING_SHAPE: Shape = [['interface_leg_id'], [...ENDS, ...LEGACY_VALUES, 'shared_config_id']];
-const IDS = new Set(['source_binding_id', 'job_runner_instance_id', 'interface_id', 'interface_instance_id', 'interface_binding_id', 'interface_leg_id', ...ENDS, 'integration_tool_application_id',
+const IDS = new Set(['source_binding_id', 'job_runner_instance_id', 'job_runner_asset_id', 'interface_id', 'interface_instance_id', 'interface_binding_id', 'interface_leg_id', ...ENDS, 'integration_tool_application_id',
   'shared_leg_id', 'shared_config_id', 'business_application_id', 'middleware_application_id']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The key of the instance a creation proposes; its bindings are `new:<index>`. */
@@ -122,6 +122,15 @@ export type InterfaceInstanceCommandOptions = { manager: EntityManager; localSta
 export type InterfaceInstanceApplyOptions = InterfaceInstanceCommandOptions & { fingerprint?: string | null; audit?: AuditSourceOptions };
 
 export const invalid = (field: string) => interfaceBadRequest('INTERFACE_COMMAND_INVALID', 'This change is not valid.', { field });
+
+/** The servers a command names exist in the workspace, and each row runs on a deployment or on a server, never both. */
+export async function assertJobRunner(
+  mg: EntityManager, tenantId: string, servers: Array<string | null | undefined>, rows: Array<Record<string, unknown>>,
+) {
+  const ids = [...new Set(servers.filter((id): id is string => !!id))];
+  const found: unknown[] = ids.length ? await mg.query('SELECT id FROM assets WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [tenantId, ids]) : [];
+  if (found.length !== ids.length || rows.some(r => r.job_runner_instance_id && r.job_runner_asset_id)) throw invalid('job_runner_asset_id');
+}
 const bindingRequired = () => interfaceBadRequest('INTERFACE_INSTANCE_BINDING_REQUIRED', 'A flow needs at least one binding.');
 export const notFound = (code: string, message: string) => new NotFoundException({ code, message });
 export const interfaceNotFound = () => notFound('INTERFACE_NOT_FOUND', 'Interface not found');
@@ -146,7 +155,7 @@ export function normalizeObject(raw: unknown, [required, optional]: Shape, at: s
 
 function normalizeField(key: string, value: unknown, at: string, items: Shape, localStatuses: boolean): unknown {
   if (IDS.has(key)) {
-    if (value === null && (key === 'integration_tool_application_id' || key === 'job_runner_instance_id')) return null;
+    if (value === null && (key === 'integration_tool_application_id' || key === 'job_runner_instance_id' || key === 'job_runner_asset_id')) return null;
     if (typeof value !== 'string' || !UUID.test(value)) throw invalid(at);
     return value.toLowerCase();
   }
@@ -615,11 +624,13 @@ export class InterfaceInstanceCommandsService {
     })) : undefined;
     const plan = planCommand(command, interfaceId, state, settings, localStatuses, reuse);
     plan.reuse = reuse;
+    // A server set, replaced or cleared needs the right to read the infrastructure, checked before the server is looked up.
+    const servers = inputs.map(r => r.job_runner_asset_id);
+    requireNetworkAccess(network, servers.some(id => !!id) || plan.removed.some(r => !!r.job_runner_asset_id)
+      || plan.updated.some(r => (r.before.job_runner_asset_id ?? null) !== (r.after.job_runner_asset_id ?? null)));
     if (treatments) {
-      if (inputs.some(r => r.job_runner_instance_id && !state.deployments.has(r.job_runner_instance_id))
-        || [...plan.created.map(r => r.values), ...plan.updated.map(r => r.after)].some(r => r.job_runner_instance_id && r.job_runner_label)) {
-        throw invalid('job_runner_instance_id');
-      }
+      if (inputs.some(r => r.job_runner_instance_id && !state.deployments.has(r.job_runner_instance_id))) throw invalid('job_runner_instance_id');
+      await assertJobRunner(mg, tenantId, servers, [...plan.created.map(r => r.values), ...plan.updated.map(r => r.after)]);
       if (plan.removed.some(b => b.shared_config_id && !state.configurations.has(b.shared_config_id))) throw treatmentChanged();
     }
 
@@ -752,7 +763,7 @@ export class InterfaceInstanceCommandsService {
         ...reuse.plan.links.moved.map(({ after }) => ({ table: 'interface_connection_links' as const, id: after.id })),
         ...plan.updated.map(({ after }) => ({ table: 'interface_bindings' as const, id: after.id })),
       ] } : rewritten.length ? { updates: rewritten.map(({ id }) => ({ table: 'interface_bindings' as const, id })) } : {}),
-      ...(deleting ? { removed_treatments: removedOwners.map(owner => network ? owner : { ...owner, connections: null }) } : {}),
+      ...(deleting ? { removed_treatments: removedOwners.map(owner => network ? owner : withheldTreatment(owner)) } : {}),
       ...(plan.occurrences?.scope.length && { scope: plan.occurrences.scope }),
       ...(checked.paths ? { branches: checked.paths.branches } : {}),
       creates: [

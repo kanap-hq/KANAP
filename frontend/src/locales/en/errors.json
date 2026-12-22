@@ -842,7 +842,7 @@
   "INTERFACE_FILE_SHARED_VALUE": "This value comes from the half-interface or the shared configuration: leave the {{column}} column empty on this row.",
   "INTERFACE_FILE_CONFIGURATION_MISMATCH": "This shared configuration does not match this leg or its deployments: check the {{column}} column.",
   "INTERFACE_FILE_ENVIRONMENT_MISMATCH": "\"{{value}}\" is not the environment of the deployment ({{environment}}): correct the {{column}} column.",
-  "INTERFACE_FILE_LINK_RIGHT_REQUIRED": "Network links need the Infrastructure read right: remove this row or ask for this right.",
+  "INTERFACE_FILE_LINK_RIGHT_REQUIRED": "Network links and the servers jobs run on need the Infrastructure read right: remove this row or ask for this right.",
   "INTERFACE_FILE_LINK_NOTES_FIXED": "The note of a stored network link cannot change through the file: keep the note of the exported file.",
   "INTERFACE_FILE_ROW_REFUSED": "This row is refused by a rule of the interfaces.",
   "INTERFACE_FILE_INSTANCE_CREATED": "An instance of {{interface}} in {{environment}} will be created for this binding.",
@@ -857,7 +857,7 @@
   "INTERFACE_FILE_TOO_MANY_ROWS": "This file has more than {{max, number}} rows: split it into several files.",
   "INTERFACE_FILE_MISSING": "Choose a file to import.",
   "INTERFACE_FILE_TOO_LARGE": "The file would hold more than {{max}} rows: export fewer interfaces.",
-  "INTERFACE_FILE_LINKS_WITHHELD": "The network links are left out of the file: they need the Infrastructure read right.",
+  "INTERFACE_FILE_LINKS_WITHHELD": "The network links and the servers jobs run on are left out of the file: they need the Infrastructure read right.",
   "interfaceFileScope": {
     "interfaces_one": "{{count}} interface",
     "interfaces_other": "{{count}} interfaces",

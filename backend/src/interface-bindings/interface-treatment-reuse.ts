@@ -11,7 +11,7 @@ import { readCrossReadAccess } from '../interface-connection-links/connection-li
 import { groupBy, readDeliveryRoutes } from '../interfaces/interface-deliveries';
 import { readExclusions } from './interface-instance-scope';
 import { readMappingRuleScopes } from '../interfaces/interface-mapping-scope';
-import { treatmentFields, treatmentOutput } from '../interfaces/interface-treatment';
+import { treatmentFields, treatmentOutput, withholdServer } from '../interfaces/interface-treatment';
 import { type EffectiveLeg, effectiveBindingValue, effectiveLegValue, sharedConfigJoin, sharedLegJoin } from '../interfaces/interface-usage-read';
 import { assertInterfaceUsageReader, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 import { readBindingSources } from './interface-delivery-paths';
@@ -53,9 +53,15 @@ type Origin = {
   interface_name: string; interface_reference: string | null; instance_name: string | null;
   environment: string; status: string | null; leg_label: string | null;
 };
-type Owner = OwnerValues & {
+/** Where a job runs, named for the screens. A server is only named to a person who reads the infrastructure. */
+export type JobRunner =
+  | { kind: 'deployment'; application_name: string; name: string | null; environment: string }
+  | { kind: 'server'; name: string; asset_reference: string | null }
+  | { kind: 'server'; withheld: true };
+type Owner = Omit<OwnerValues, 'job_runner_asset_id'> & {
+  job_runner_asset_id?: string | null; job_runner_withheld?: true;
   source_instance_id: string; target_instance_id: string; leg_type: string;
-  runner: { application_name: string; name: string | null; environment: string } | null;
+  runner: JobRunner | null;
   shared_config_id: string | null; source_binding_id: string | null;
 };
 type NetworkLink = LinkRow & { connection_reference: string | null; name: string };
@@ -71,8 +77,10 @@ export async function readTreatments(mg: EntityManager, tenant: string, selectio
     SELECT b.id, b.shared_config_id, b.interface_id, b.interface_instance_id, b.interface_leg_id, b.environment, b.status,
            b.source_instance_id, b.target_instance_id, l.leg_type, l.flow_label AS leg_label,
            i.interface_reference, i.name AS interface_name, inst.name AS instance_name,
-           CASE WHEN runner.id IS NOT NULL THEN jsonb_build_object('application_name', app.name,
-             'name', runner.name, 'environment', runner.environment) END AS runner,
+           CASE WHEN runner.id IS NOT NULL THEN jsonb_build_object('kind', 'deployment', 'application_name', app.name,
+             'name', runner.name, 'environment', runner.environment)
+             WHEN server.id IS NOT NULL THEN jsonb_build_object('kind', 'server', 'name', server.name,
+             'asset_reference', server.asset_reference) END AS runner,
            ${effectiveLegValue('job_name')} AS job_name, ${effectiveLegValue('data_format')} AS data_format,
            ${ownerFields.map(field => effectiveBindingValue(field) + ' AS ' + field).join(', ')}
       FROM interface_bindings b
@@ -82,6 +90,7 @@ export async function readTreatments(mg: EntityManager, tenant: string, selectio
       ${sharedLegJoin} ${sharedConfigJoin}
       LEFT JOIN app_instances runner ON runner.tenant_id = b.tenant_id AND runner.id = ${effectiveBindingValue('job_runner_instance_id')}
       LEFT JOIN applications app ON app.tenant_id = b.tenant_id AND app.id = runner.application_id
+      LEFT JOIN assets server ON server.tenant_id = b.tenant_id AND server.id = ${effectiveBindingValue('job_runner_asset_id')}
      WHERE b.tenant_id = $1 AND ${pair
        ? 'b.source_instance_id = $2 AND b.target_instance_id = $3 AND l.leg_type = $4'
        : '((b.shared_config_id IS NULL AND b.id = ANY($2::uuid[])) OR b.shared_config_id = ANY($3::uuid[]))'}
@@ -98,10 +107,11 @@ export async function readTreatments(mg: EntityManager, tenant: string, selectio
       usages: usages.map(({ id, interface_id, interface_instance_id, interface_leg_id, interface_reference, interface_name,
         instance_name, leg_label, environment, status }) => ({ id, interface_id, interface_instance_id, interface_leg_id,
         interface_reference, interface_name, instance_name, leg_label, environment, status })),
-      connections: network ? [] : null,
+      connections: [],
     });
   }
-  if (network && result.length) {
+  if (!network) return result.map(withheldTreatment);
+  if (result.length) {
     const links = await mg.query<NetworkLink[]>(`
       SELECT l.id, l.interface_binding_id, l.shared_config_id, l.connection_id, l.notes, c.name, c.connection_reference
         FROM interface_connection_links l JOIN connections c ON c.tenant_id = l.tenant_id AND c.id = l.connection_id
@@ -113,21 +123,27 @@ export async function readTreatments(mg: EntityManager, tenant: string, selectio
   return result;
 }
 
+/** A treatment as a person without the right to read the infrastructure sees it. */
+export function withheldTreatment(owner: Treatment): Treatment {
+  return { ...withholdServer(owner, false), runner: owner.job_runner_asset_id ? { kind: 'server', withheld: true } : owner.runner, connections: null };
+}
+
 /** Never put hidden names, link ids or counts in an effect, even on a failed confirmation. */
 export function requireNetworkAccess(network: boolean, linked: boolean) {
   if (!network && linked) throw moduleRightRequired('infrastructure', 'reader');
 }
 
-/** Deleting an occurrence can end its use of a shared link even when that link survives. */
+/** Deleting an occurrence can end its use of a shared link even when that link survives. A server is held to the same right. */
 export async function requireLinkScope(
   mg: EntityManager, reader: InterfaceUsageReader, ids: string[], scope: 'interface_id' | 'id', admin = false,
 ) {
   const network = await treatmentAccess(mg, reader, true, admin);
   if (network || !ids.length) return;
   const linked = await mg.query(`SELECT 1 FROM interface_bindings b
-    JOIN interface_connection_links l ON l.tenant_id=b.tenant_id
-      AND (l.interface_binding_id=b.id OR l.shared_config_id=b.shared_config_id)
-    WHERE b.tenant_id=$1 AND b.${scope}=ANY($2::uuid[]) LIMIT 1`, [reader.tenantId, ids]);
+    LEFT JOIN interface_shared_configs c ON c.tenant_id=b.tenant_id AND c.id=b.shared_config_id
+    WHERE b.tenant_id=$1 AND b.${scope}=ANY($2::uuid[]) AND (b.job_runner_asset_id IS NOT NULL OR c.job_runner_asset_id IS NOT NULL
+      OR EXISTS (SELECT 1 FROM interface_connection_links l WHERE l.tenant_id=b.tenant_id
+        AND (l.interface_binding_id=b.id OR l.shared_config_id=b.shared_config_id))) LIMIT 1`, [reader.tenantId, ids]);
   requireNetworkAccess(network, linked.length > 0);
 }
 
@@ -143,7 +159,7 @@ export async function treatmentScope(mg: EntityManager, tenant: string, ids: str
     // Keep PostgreSQL precision. A Date alone can miss two edits in the same millisecond.
     versions: await mg.query(`
       SELECT b.id, b.updated_at::text AS usage, p.updated_at::text AS instance, l.updated_at::text AS leg,
-             s.updated_at::text AS source, t.updated_at::text AS target, runner.updated_at::text AS executor
+             s.updated_at::text AS source, t.updated_at::text AS target, coalesce(runner.updated_at, server.updated_at)::text AS executor
         FROM interface_bindings b
         JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
         JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id
@@ -151,6 +167,7 @@ export async function treatmentScope(mg: EntityManager, tenant: string, ids: str
         JOIN app_instances t ON t.tenant_id = b.tenant_id AND t.id = b.target_instance_id
         ${sharedConfigJoin}
         LEFT JOIN app_instances runner ON runner.tenant_id = b.tenant_id AND runner.id = ${effectiveBindingValue('job_runner_instance_id')}
+        LEFT JOIN assets server ON server.tenant_id = b.tenant_id AND server.id = ${effectiveBindingValue('job_runner_asset_id')}
        WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[]) ORDER BY b.id`, [tenant, ids]),
   };
 }
@@ -176,7 +193,7 @@ export async function planReuse(
     else if (previous) bindings.push(previous.id);
   }
   const owners = await readTreatments(mg, tenant, { bindings, configs }, true);
-  requireNetworkAccess(network, owners.some(o => o.connections!.length > 0));
+  requireNetworkAccess(network, owners.some(o => o.connections!.length > 0 || !!o.job_runner_asset_id));
   const privateRows = await mg.query<BindingRow[]>(
     'SELECT * FROM interface_bindings WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND is_private', [tenant, bindings]);
   const plan = emptyPlan();

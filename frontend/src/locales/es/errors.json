@@ -842,7 +842,7 @@
   "INTERFACE_FILE_SHARED_VALUE": "Este valor procede de la media interfaz o de la configuración compartida: deje vacía la columna {{column}} en esta fila.",
   "INTERFACE_FILE_CONFIGURATION_MISMATCH": "Esta configuración compartida no corresponde a este tramo o a sus despliegues: revise la columna {{column}}.",
   "INTERFACE_FILE_ENVIRONMENT_MISMATCH": "«{{value}}» no es el entorno del despliegue ({{environment}}): corrija la columna {{column}}.",
-  "INTERFACE_FILE_LINK_RIGHT_REQUIRED": "Los enlaces de red requieren el derecho de lectura de Infraestructura: quite esta fila o solicite ese derecho.",
+  "INTERFACE_FILE_LINK_RIGHT_REQUIRED": "Los enlaces de red y los servidores donde se ejecutan los trabajos requieren el derecho de lectura de Infraestructura: quite esta fila o solicite ese derecho.",
   "INTERFACE_FILE_LINK_NOTES_FIXED": "La nota de un enlace de red guardado no se puede cambiar mediante el archivo: conserve la nota del archivo exportado.",
   "INTERFACE_FILE_ROW_REFUSED": "Una regla de las interfaces rechaza esta fila.",
   "INTERFACE_FILE_INSTANCE_CREATED": "Se creará una instancia de {{interface}} en {{environment}} para este enlace.",
@@ -857,7 +857,7 @@
   "INTERFACE_FILE_TOO_MANY_ROWS": "Este archivo tiene más de {{max, number}} filas: divídalo en varios archivos.",
   "INTERFACE_FILE_MISSING": "Elija un archivo para importar.",
   "INTERFACE_FILE_TOO_LARGE": "El archivo tendría más de {{max}} filas: exporte menos interfaces.",
-  "INTERFACE_FILE_LINKS_WITHHELD": "Los enlaces de red quedan fuera del archivo: requieren el derecho de lectura de Infraestructura.",
+  "INTERFACE_FILE_LINKS_WITHHELD": "Los enlaces de red y los servidores donde se ejecutan los trabajos quedan fuera del archivo: requieren el derecho de lectura de Infraestructura.",
   "interfaceFileScope": {
     "interfaces_one": "{{count}} interfaz",
     "interfaces_other": "{{count}} interfaces",

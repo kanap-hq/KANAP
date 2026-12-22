@@ -842,7 +842,7 @@
   "INTERFACE_FILE_SHARED_VALUE": "Cette valeur vient de la demi-interface ou de la configuration partagée : laissez la colonne {{column}} vide sur cette ligne.",
   "INTERFACE_FILE_CONFIGURATION_MISMATCH": "Cette configuration partagée ne correspond pas à ce tronçon ou à ses déploiements : vérifiez la colonne {{column}}.",
   "INTERFACE_FILE_ENVIRONMENT_MISMATCH": "« {{value}} » n'est pas l'environnement du déploiement ({{environment}}) : corrigez la colonne {{column}}.",
-  "INTERFACE_FILE_LINK_RIGHT_REQUIRED": "Les liens réseau demandent le droit de lecture Infrastructure : retirez cette ligne ou demandez ce droit.",
+  "INTERFACE_FILE_LINK_RIGHT_REQUIRED": "Les liens réseau et les serveurs d'exécution demandent le droit de lecture Infrastructure : retirez cette ligne ou demandez ce droit.",
   "INTERFACE_FILE_LINK_NOTES_FIXED": "La note d'un lien réseau enregistré ne change pas par le fichier : gardez la note du fichier exporté.",
   "INTERFACE_FILE_ROW_REFUSED": "Cette ligne est refusée par une règle des interfaces.",
   "INTERFACE_FILE_INSTANCE_CREATED": "Une instance de {{interface}} en {{environment}} sera créée pour cette liaison.",
@@ -857,7 +857,7 @@
   "INTERFACE_FILE_TOO_MANY_ROWS": "Ce fichier a plus de {{max, number}} lignes : répartissez-le en plusieurs fichiers.",
   "INTERFACE_FILE_MISSING": "Choisissez un fichier à importer.",
   "INTERFACE_FILE_TOO_LARGE": "Le fichier dépasserait {{max}} lignes : exportez moins d'interfaces.",
-  "INTERFACE_FILE_LINKS_WITHHELD": "Les liens réseau sont laissés hors du fichier : ils demandent le droit de lecture Infrastructure.",
+  "INTERFACE_FILE_LINKS_WITHHELD": "Les liens réseau et les serveurs d'exécution sont laissés hors du fichier : ils demandent le droit de lecture Infrastructure.",
   "interfaceFileScope": {
     "interfaces_one": "{{count}} interface",
     "interfaces_other": "{{count}} interfaces",

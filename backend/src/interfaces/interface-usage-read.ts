@@ -27,7 +27,10 @@ type EnvironmentFlags = {
   outside_interface_instance_environment: boolean | null;
 };
 
-type BindingRow = Omit<InterfaceBinding, 'tenant_id' | 'is_private'> & {
+type BindingRow = Omit<InterfaceBinding, 'tenant_id' | 'is_private' | 'job_runner_asset_id'> & {
+  /** Left out, with `job_runner_withheld`, for a person who does not read the infrastructure (`withholdServer`). */
+  job_runner_asset_id?: string | null;
+  job_runner_withheld?: true;
   interface_instance_name: string | null;
   interface_instance_lifecycle: string | null;
   interface_lifecycle: string | null;

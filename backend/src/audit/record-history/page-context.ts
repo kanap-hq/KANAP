@@ -92,6 +92,7 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
   const costLines = new Set<string>();
   const linkLines = new Set<string>();
   const instances = new Set<string>();
+  const runners = new Set<string>();
   const legs = new Set<string>();
   // The instances an interface's bindings name, and the binding or shared configuration of each network link.
   const interfaceInstances = new Set<string>();
@@ -289,6 +290,11 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
         for (const key of ['source_instance_id', 'target_instance_id'] as const) {
           if (isUuid(payload[key])) instances.add(payload[key].toLowerCase());
         }
+        // Where its job runs: any deployment of the workspace, named with its application.
+        if (isUuid(payload.job_runner_instance_id)) {
+          instances.add(payload.job_runner_instance_id.toLowerCase());
+          runners.add(payload.job_runner_instance_id.toLowerCase());
+        }
         // Its leg: named when the route has several.
         if (isUuid(payload.interface_leg_id)) legs.add(payload.interface_leg_id.toLowerCase());
         // Its instance, by name; the shared definition it joins.
@@ -321,7 +327,7 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
     const isRecord = entry.auditLabels.includes(row.table_name);
     collect(row.table_name, isRecord ? null : recordHistoryChildKind(entry, row.table_name), row);
   }
-  return { ids, versions, axes, categories, instances, legs, interfaceInstances, linkOwners, criteria, criterionOptions, costLines, linkLines };
+  return { ids, versions, axes, categories, instances, runners, legs, interfaceInstances, linkOwners, criteria, criterionOptions, costLines, linkLines };
 }
 
 /**
@@ -463,14 +469,15 @@ export async function loadPageContext(
   const readable = readableFamilies(ctx);
   const recordReadable = options.recordReadable !== false;
   if (!recordReadable) {
-    for (const set of [collected.versions, collected.axes, collected.categories, collected.instances, collected.legs, collected.interfaceInstances, collected.linkOwners, collected.criteria, collected.criterionOptions]) {
+    for (const set of [collected.versions, collected.axes, collected.categories, collected.instances, collected.runners, collected.legs, collected.interfaceInstances, collected.linkOwners, collected.criteria, collected.criterionOptions]) {
       set.clear();
     }
   }
   const interfacePage = recordReadable && (entry.table === 'interfaces' || entry.table === 'interface_shared_legs');
-  // The network links of an interface or a shared leg require unrestricted Infrastructure access.
-  if (interfacePage && readable.connection && await resolveBusinessContributorScopeForUser(reader, 'infrastructure')) {
+  // The network links of an interface or a shared leg, and the server a job runs on, require unrestricted Infrastructure access.
+  if (interfacePage && (readable.connection || readable.asset) && await resolveBusinessContributorScopeForUser(reader, 'infrastructure')) {
     readable.connection = false;
+    readable.asset = false;
   }
   const operations = interfacePage ? await readInterfaceOperations(reader, tenantId, rows, collected.ids) : new Map<string, InterfaceOperation>();
   const interfaceRows = interfacePage ? await readInterfaceRows(reader, tenantId, collected) : new Map<string, Record<string, unknown>>();
@@ -615,6 +622,14 @@ export async function loadPageContext(
     }
   }
 
+  const runnerApplications = new Map<string, string>();
+  const runnerOwners = Array.from(collected.runners).flatMap((instanceId) => instanceLabels.get(instanceId)?.application_id ?? []);
+  if (runnerOwners.length > 0) {
+    const rows: Array<{ id: string; name: string }> = await reader.manager.query(
+      `SELECT id::text AS id, name FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, runnerOwners]);
+    for (const row of rows) runnerApplications.set(row.id, row.name);
+  }
+
   // The leg of each binding, by its type: the current legs of the interface, else, for a leg removed
   // since, the type its last snapshot in the journal keeps (none when the journal never named it).
   const bindingLegs = new Map<string, string>();
@@ -689,6 +704,7 @@ export async function loadPageContext(
 
   return {
     entry, recordId: id, users, versions, references, deleted, readable, dimensions, categories, entityLabels, instances, instanceLabels,
+    ...(runnerApplications.size > 0 ? { runnerApplications } : {}),
     ...(bindingLegs.size > 0 ? { bindingLegs } : {}),
     ...(interfaceRows.size > 0 ? { interfaceRows } : {}),
     ...(operations.size > 0 ? { operations } : {}),

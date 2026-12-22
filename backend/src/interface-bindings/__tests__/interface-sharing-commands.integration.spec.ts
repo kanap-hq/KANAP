@@ -1140,7 +1140,7 @@ async function independentOwner() {
     assert.ok((await s.preview(move)).blockers.some((issue) => issue.code === 'INTERFACE_JOB_RUNNER_MOVED'));
     await refused(runner, s.tenantId, () => s.apply(move), 'INTERFACE_JOB_RUNNER_MOVED');
     await refused(runner, s.tenantId, () => s.apply({ operation: 'update_shared_config', shared_config_id: config,
-      job_runner_label: 'Other' }), 'INTERFACE_COMMAND_INVALID');
+      job_runner_asset_id: from }), 'INTERFACE_COMMAND_INVALID');
     await refused(runner, s.tenantId, () => s.apply({ operation: 'attach_binding', shared_config_id: config,
       interface_binding_id: second }), 'INTERFACE_SHARING_LEG_PRIVATE');
     await runner.query(`UPDATE interface_bindings SET shared_config_id = $3, status = 'proposed'
@@ -1193,7 +1193,7 @@ async function distinctOutputs() {
       ({ ...b, env_job_name: 'Night', ...(b.id === first.bindings[0] ? {} : values) })) });
     assert.ok(duplicateAfter(before, same({})));
     for (const [field, one, two] of [
-      ['job_runner_instance_id', from, to], ['job_runner_label', 'Worker 1', 'Worker 2'],
+      ['job_runner_instance_id', from, to], ['job_runner_asset_id', from, to],
       ['result_name', 'Accounts', 'Groups'], ['produced_format', 'csv', 'json'],
       ['source_endpoint', '/one', '/two'], ['target_endpoint', '/one', '/two'],
     ]) {
@@ -1234,14 +1234,15 @@ async function treatmentReuse() {
     assert.deepEqual([choice.source_binding_id, choice.env_job_name, choice.produced_format, choice.result_name, choice.job_runner_instance_id,
       choice.source_endpoint, choice.target_endpoint, choice.connections?.[0].notes, choice.usages[0].interface_name],
     [first, 'Night', 'json', 'All accounts', from, '/read', '/write', 'network instructions', 'Accounts']);
-    assert.deepEqual(choice.runner, { application_name: 'Directory', name: null, environment: 'prod' });
+    assert.deepEqual(choice.runner, { kind: 'deployment', application_name: 'Directory', name: null, environment: 'prod' });
     assert.deepEqual(await readTreatmentChoices(manager, actor, { ...lookup, interface_leg_id: b.load }), []);
     const restricted = { ...actor, permissions: { applications: 'member' as const } };
     const hidden = await readTreatmentChoices(manager, restricted, lookup);
     assert.equal(hidden[0].connections, null);
     assert.ok(!JSON.stringify(hidden).includes(connection));
+    const worker = await s.one("INSERT INTO assets (tenant_id, name, kind, environment) VALUES ($1, 'Worker', 'vm', 'prod') RETURNING id", [tenantId]);
     const reused = { interface_leg_id: b.extract, source_binding_id: first };
-    const fresh = { interface_leg_id: b.load, source_instance_id: to, target_instance_id: end, env_job_name: 'Load', job_runner_label: 'Worker', status: 'active' };
+    const fresh = { interface_leg_id: b.load, source_instance_id: to, target_instance_id: end, env_job_name: 'Load', job_runner_asset_id: worker, status: 'active' };
     const create = { operation: 'create_instance', interface_id: b.id, environment: 'prod', lifecycle: 'proposed', bindings: [reused, fresh] };
     const untouched = structuredClone(create);
     const initial = await counts(runner, tenantId);
@@ -1289,7 +1290,7 @@ async function treatmentReuse() {
     const config = usage.shared_config_id!;
     assert.ok(config);
     assert.deepEqual([usage.env_job_name, usage.job_runner_instance_id, usage.status, usage.env_notes], ['Night', from, 'proposed', 'original']);
-    assert.equal(created!.usages.find(u => u.interface_leg_id === b.load)!.job_runner_label, 'Worker');
+    assert.equal(created!.usages.find(u => u.interface_leg_id === b.load)!.job_runner_asset_id, worker);
     assert.equal((await s.binding(first)).status, 'active');
     assert.deepEqual(await definitions(), originals);
     const logs = await runner.query('SELECT table_name, after_json FROM audit_log WHERE tenant_id = $1 AND source_ref = $2', [tenantId, sourceRef]);

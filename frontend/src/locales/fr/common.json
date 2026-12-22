@@ -244,6 +244,8 @@
       "contributors_other": "{{count}} contributeurs",
       "interface_bindings_one": "{{count}} liaison d'interface",
       "interface_bindings_other": "{{count}} liaisons d'interface",
+      "interface_jobs_one": "{{count}} interface dont un job s'exécute dessus",
+      "interface_jobs_other": "{{count}} interfaces dont des jobs s'exécutent dessus",
       "server_assignments_one": "{{count}} serveur",
       "server_assignments_other": "{{count}} serveurs",
       "business_processes_one": "{{count}} processus métier",

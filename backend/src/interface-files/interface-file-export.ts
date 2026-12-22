@@ -61,7 +61,7 @@ export class InterfaceFileExportService {
    * owner: interfaces, legs, definitions, configurations, instances, usages, then network links. Definitions and
    * configurations nobody uses are written without any interface filter, or those of `middleware_application_id`,
    * which also keeps only the interfaces of that middleware (`interfacesOfMiddleware`): the file of its "Legs" inventory.
-   * Without Infrastructure, no link row and the warning `INTERFACE_FILE_LINKS_WITHHELD`. A constant number of queries.
+   * Without Infrastructure, no link row, no server a job runs on and the warning `INTERFACE_FILE_LINKS_WITHHELD`. A constant number of queries.
    * `maxRows` is the ceiling of the file; only a spec lowers it.
    */
   async exportInterfaceFile(
@@ -232,7 +232,9 @@ export async function readInterfaceTable(mg: EntityManager, reader: InterfaceUsa
   const deploymentsOf = (row: { source_instance_id: string; target_instance_id: string }) => ({
     source_deployment_id: row.source_instance_id, target_deployment_id: row.target_instance_id,
   });
-  const output = (row: Treatment) => Object.fromEntries(treatmentFields.map(field => [field, row[field]]));
+  const network = selection.network ?? (await readCrossReadAccess(mg, reader)).infrastructure;
+  const output = (row: Partial<Treatment>) => Object.fromEntries(treatmentFields.map(field =>
+    [field, field === 'job_runner_asset_id' && !network ? null : row[field] ?? null]));
   const rows: Row[] = [
     ...interfaceRows.map((row) => rowOf('interface', {
       ref: row.reference, business_code: row.business_code, name: row.name, business_purpose: row.business_purpose,
@@ -295,7 +297,7 @@ export async function readInterfaceTable(mg: EntityManager, reader: InterfaceUsa
   }
 
   const warnings: string[] = [];
-  if (selection.network ?? (await readCrossReadAccess(mg, reader)).infrastructure) {
+  if (network) {
     const links: Array<{ id: string; connection: string; notes: string | null; interface_binding_id: string | null; shared_config_id: string | null }> = await mg.query(
       `SELECT x.id, cn.connection_reference AS connection, x.notes, x.interface_binding_id, x.shared_config_id
          FROM interface_connection_links x

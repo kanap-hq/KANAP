@@ -1,6 +1,6 @@
 import { assertMiddlewareEligible } from '../interfaces/middleware-eligibility';
 import type { InterfaceImpactAccess } from '../interfaces/interface-usage-impact';
-import { readTreatments, requireNetworkAccess, treatmentAccess, treatmentChanged, treatmentScope, type Treatment } from './interface-treatment-reuse';
+import { readTreatments, requireNetworkAccess, treatmentAccess, treatmentChanged, treatmentScope, withheldTreatment, type Treatment } from './interface-treatment-reuse';
 import { instanceRoutes } from './interface-instance-scope';
 import { describeDeliveries, scopedProofs } from '../interfaces/interface-deliveries';
 import type { OccurrencePaths } from './interface-delivery-paths';
@@ -25,7 +25,7 @@ import { readRuleWorld } from './binding-rule';
 import { legacySharedStatus, normalizeBindingStatus, normalizeBindingText } from './interface-bindings.service';
 import { interfaceInstanceRestrictionSql } from './interface-instance-companies';
 import {
-  assertInterfaceWriter, bindingNotFound, bindingValues, instanceNotFound, interfaceNotFound, invalid,
+  assertInterfaceWriter, assertJobRunner, bindingNotFound, bindingValues, instanceNotFound, interfaceNotFound, invalid,
   normalizeObject, notFound, ruleBlockers, stable, type BindingRow, type InterfaceChangeBlocker, type Shape,
 } from './interface-instance-commands.service';
 import {
@@ -286,7 +286,7 @@ export class InterfaceSharingCommandsService {
     let owners: Treatment[] | undefined;
     const network = await treatmentAccess(mg, actor, true,
       command.operation === 'delete_shared_config' || command.operation === 'delete_shared_leg');
-    requireNetworkAccess(network, linkCommand);
+    requireNetworkAccess(network, linkCommand || (command.operation === 'update_shared_config' && !!command.job_runner_asset_id));
     if (treatments) {
       owners = await readTreatments(mg, tenantId, { bindings: [], configs: target.sharing.sharedConfigIds }, true);
       requireNetworkAccess(network, command.operation === 'create_shared_link' || command.operation === 'delete_shared_link'
@@ -323,6 +323,10 @@ export class InterfaceSharingCommandsService {
       || plan.losses.some(loss => loss.connection_ids.length > 0)
       || state.links.some(link => (link.shared_config_id && attached.has(link.shared_config_id)) || (replaced && link.shared_config_id === was!.id)
         || plan.deletedConfigs.some(row => row.id === link.shared_config_id)));
+    // So does a server set, cleared, or carried from one owner to another. The other values stay editable beside it.
+    requireNetworkAccess(network, [...plan.configs, ...plan.deletedConfigs].some(row => !!row.job_runner_asset_id)
+      || (was?.job_runner_asset_id ?? null) !== (next?.job_runner_asset_id ?? null)
+      || (!was && plan.bindings.some(({ before, after }) => !!before?.job_runner_asset_id || !!after.job_runner_asset_id)));
     const preview: InterfaceSharingChangePreview = {
       command,
       creates: [
@@ -347,7 +351,7 @@ export class InterfaceSharingCommandsService {
         ...(plan.deletedDefinition ? [{ table: 'interface_shared_legs' as const, id: plan.deletedDefinition.id }] : []),
       ],
       scope,
-      ...(owners ? { treatments: owners } : {}),
+      ...(owners ? { treatments: network ? owners : owners.map(withheldTreatment) } : {}),
       differences: plan.differences,
       // Nothing is said of a connection the author may not read but how many there are.
       losses: plan.losses.map((loss) => ({ ...loss, connection_ids: access?.infrastructure ? loss.connection_ids : null, connection_count: loss.connection_ids.length })),
@@ -818,7 +822,7 @@ export class InterfaceSharingCommandsService {
         const after: ConfigRow = { ...before, ...bindingValues(command, settings, before as unknown as BindingRow) as Values,
           source_instance_id: command.source_instance_id ?? before.source_instance_id, target_instance_id: command.target_instance_id ?? before.target_instance_id };
         const ends = (['source_instance_id', 'target_instance_id'] as const).filter((end) => before[end] !== after[end]);
-        if (after.job_runner_instance_id && after.job_runner_label) throw invalid('job_runner_label');
+        await assertJobRunner(mg, tenantId, [command.job_runner_asset_id], [after]);
         if (command.produced_format !== undefined) after.produced_format = catalog('data_format', command.produced_format, before.produced_format);
         const fields = [...storedFields.filter((field) => (before[field] ?? null) !== (after[field] ?? null)), ...ends];
         if (!fields.length) return plan;

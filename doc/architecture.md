@@ -746,8 +746,10 @@ the reference. Composite keys check the tenant, local leg and interface,
 the role and both deployments. The role on the binding is derived by a
 trigger. A configuration with users cannot be deleted. The last usage
 can go without deleting the configuration. The result and execution
-location start unknown. A runner can be a deployment in the tenant or a
-free-text designation. Neither a relay nor a scheduler implies execution.
+location start unknown. A runner is a deployment or an asset of
+the tenant (`job_runner_instance_id`, `job_runner_asset_id`, at most one;
+migration `1856730000000`). An asset a job runs on cannot be deleted, and
+its identity needs infrastructure read access. Neither a relay nor a scheduler implies execution.
 The duplicate check uses the effective format and job, result, runner and
 both addresses alongside the existing path and connection checks.
 

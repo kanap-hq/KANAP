@@ -27,7 +27,7 @@ export function usageResponse(row: EffectiveBinding) {
   const source = row.source_application_name == null ? null : row.source_deployment;
   const target = row.target_application_name == null ? null : row.target_deployment;
   // The runner and output are internal until clients can display independent treatments.
-  const { produced_format, result_name, job_runner_instance_id, job_runner_label, trigger_type, integration_pattern, ...legacy } = row;
+  const { produced_format, result_name, job_runner_instance_id, job_runner_asset_id, trigger_type, integration_pattern, ...legacy } = row;
   return {
     ...legacy,
     ...(trigger_type && { trigger_type }),

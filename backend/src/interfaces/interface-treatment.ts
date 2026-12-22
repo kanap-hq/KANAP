@@ -1,4 +1,4 @@
-export const treatmentFields = ['produced_format', 'result_name', 'job_runner_instance_id', 'job_runner_label'] as const;
+export const treatmentFields = ['produced_format', 'result_name', 'job_runner_instance_id', 'job_runner_asset_id'] as const;
 
 // A private usage can still inherit defaults. A snapshot owns even an explicitly absent job.
 export function treatmentOutput(owner: Record<string, unknown>, leg?: { job_name?: string | null; data_format?: string | null }) {
@@ -7,6 +7,13 @@ export function treatmentOutput(owner: Record<string, unknown>, leg?: { job_name
     effective_job_name: (owner.env_job_name as string | null) ?? (snapshot ? null : leg?.job_name ?? null),
     data_format: (owner.produced_format as string | null) ?? (snapshot ? null : leg?.data_format ?? null),
   };
+}
+
+/** A server names an asset: without the right to read the infrastructure, only its presence is said. */
+export function withholdServer<T extends { job_runner_asset_id?: string | null }>(row: T, network: boolean): T & { job_runner_withheld?: true } {
+  if (network || !row.job_runner_asset_id) return row;
+  const { job_runner_asset_id: _server, ...rest } = row;
+  return { ...rest, job_runner_withheld: true } as T & { job_runner_withheld?: true };
 }
 
 type Ends = { source_instance_id: string; target_instance_id: string };

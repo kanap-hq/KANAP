@@ -40,6 +40,7 @@ import { KnowledgeService } from '../knowledge/knowledge.service';
 import { ShareItemDto } from '../notifications/dto/share-item.dto';
 import { ShareRateLimit } from '../notifications/share-rate-limit';
 import { resolveBusinessContributorScopeForUser } from '../auth/business-contributor-scope';
+import { readJobRunnerChoices } from '../interface-bindings/job-runner-choices';
 import { interfaceRelationKindOrThrow } from './interface-relations';
 import { cancelCreation, readCreationChanges, withCreationToken } from '../common/creation/creation-routes';
 import { detailReader, instanceSelection, sharedLegFilter, usageView, wholeNumber } from './interface-read-query';
@@ -143,6 +144,15 @@ export class InterfacesController {
     await this.assertUnrestrictedApplicationReader(ctx);
     if (field !== 'integration_pattern' && field !== 'data_format') throw new BadRequestException('Unknown interface flow field.');
     return this.svc.flowFilterValues(field, { manager: ctx.manager });
+  }
+
+  // Where a job may run (a deployment or a server), for the editor of an instance; before ':id' too.
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'reader')
+  @Get('job-runners')
+  async jobRunners(@Query() query: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
+    await this.assertUnrestrictedApplicationReader(ctx);
+    return readJobRunnerChoices(ctx.manager!, ctx, query);
   }
 
   // The Companies column's values (the effective companies by name, null for none); before ':id' too.

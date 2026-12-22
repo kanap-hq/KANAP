@@ -1074,8 +1074,8 @@
       "interface_instance_id": null,
       "interface_leg_id": null,
       "is_private": null,
+      "job_runner_asset_id": "asset",
       "job_runner_instance_id": null,
-      "job_runner_label": null,
       "monitoring_url": null,
       "produced_format": null,
       "result_name": null,
@@ -1246,8 +1246,8 @@
       "env_notes": null,
       "id": null,
       "integration_tool_application_id": "application",
+      "job_runner_asset_id": "asset",
       "job_runner_instance_id": null,
-      "job_runner_label": null,
       "leg_type": null,
       "monitoring_url": null,
       "produced_format": null,
@@ -5423,11 +5423,12 @@
       "is_private": {
         "kind": "boolean"
       },
+      "job_runner_asset_id": {
+        "kind": "reference",
+        "family": "asset"
+      },
       "job_runner_instance_id": {
         "kind": "id"
-      },
-      "job_runner_label": {
-        "kind": "text"
       },
       "monitoring_url": {
         "kind": "text"
@@ -6092,11 +6093,12 @@
         "kind": "reference",
         "family": "application"
       },
+      "job_runner_asset_id": {
+        "kind": "reference",
+        "family": "asset"
+      },
       "job_runner_instance_id": {
         "kind": "id"
-      },
-      "job_runner_label": {
-        "kind": "text"
       },
       "leg_type": {
         "kind": "code",

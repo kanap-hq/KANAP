@@ -6,6 +6,7 @@ import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 @Index(['tenant_id', 'shared_leg_id', 'leg_type'])
 @Index(['tenant_id', 'id', 'leg_type', 'source_instance_id', 'target_instance_id'], { unique: true })
 @Index(['tenant_id', 'job_runner_instance_id'])
+@Index(['tenant_id', 'job_runner_asset_id'])
 @Index(['tenant_id', 'source_instance_id'])
 @Index(['tenant_id', 'target_instance_id'])
 @Index(['tenant_id', 'integration_tool_application_id'])
@@ -46,8 +47,8 @@ export class InterfaceSharedConfig {
   @Column('uuid', { nullable: true })
   job_runner_instance_id!: string | null;
 
-  @Column('text', { nullable: true })
-  job_runner_label!: string | null;
+  @Column('uuid', { nullable: true })
+  job_runner_asset_id!: string | null;
 
   @Column('text', { nullable: true })
   env_job_name!: string | null;

@@ -30,6 +30,9 @@ function readers(runner: QueryRunner, tenantId: string) {
   };
 }
 
+/** Where a job runs is said by the instances of an interface, not by the public list of its bindings. */
+const withoutRunner = ({ job_runner_instance_id, job_runner_asset_id, ...usage }: Record<string, unknown>) => usage;
+
 async function historicalContract() {
   await inRolledBackTransaction(async (runner) => {
     const w = await seedMixedEnvironments(runner);
@@ -89,7 +92,7 @@ async function historicalContract() {
       extraction.target_application_name, extraction.target_deployment.id, extraction.cross_environment,
       extraction.outside_interface_instance_environment], ['shared', 'technical', 'Patient records', 'Hub', w.hubProd, false, true]);
     assert.deepEqual([load.provenance, load.source_environment, load.target_environment], ['private', 'prod', 'qa']);
-    assert.deepEqual((await bindings.list(id, opts)).items, [...full.instances[0].usages, ...qa.usages]);
+    assert.deepEqual((await bindings.list(id, opts)).items, [...full.instances[0].usages, ...qa.usages].map(withoutRunner));
   });
 }
 
@@ -288,7 +291,7 @@ async function historicalOrphans() {
       assert.deepEqual(ids((await bindings.list(w.via, { manager: runner.manager })).items), [w.last]);
       const full = await interfaces.get(w.via, query, admin);
       const listed = await bindings.list(w.via, admin);
-      assert.deepEqual(listed.items, full.instances[0].usages);
+      assert.deepEqual(listed.items, full.instances[0].usages.map(withoutRunner));
       assert.ok(!JSON.stringify(full).includes(other.sourceDeployment));
       const first = full.instances[0].usages[0];
       assert.equal(first.source_instance_id, null);

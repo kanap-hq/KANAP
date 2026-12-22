@@ -133,6 +133,20 @@ async function testMixed(h: Harness, runner: QueryRunner) {
   assert.deepEqual(withheldFields(noNetwork), ['interface_instance_bindings.network_links']);
   assert.match(noNetwork.fields_withheld[0].reason, /never say the interface has no network link/);
 
+  // Where the jobs run: a server only for a person who reads the infrastructure, said to be withheld otherwise.
+  await runner.query('SAVEPOINT runners');
+  await runner.query(`WITH s AS (INSERT INTO assets (tenant_id, name, asset_reference, kind, environment) VALUES ($1, 'batch-01', 'AST-7', 'vm', 'prod') RETURNING id)
+    UPDATE interface_bindings SET job_runner_asset_id = s.id FROM s WHERE tenant_id = $1 AND interface_bindings.id = $2`, [w.tenantId, w.labQa.load]);
+  await runner.query(`UPDATE interface_bindings SET job_runner_instance_id = target_instance_id WHERE tenant_id = $1 AND interface_leg_id = $2 AND id <> $3`,
+    [w.tenantId, w.labRoute.load, w.labQa.load]);
+  const runsOn = (result: any) => result.data.interface_instance_bindings.map((b: any) => b.runs_on);
+  assert.deepEqual(runsOn(await detail(h, full, 'INT-31')), [undefined, 'Laboratory · Prod', undefined, 'batch-01 (AST-7)']);
+  const hiddenServer = await detail(h, landscape, 'INT-31');
+  assert.deepEqual(runsOn(hiddenServer), [undefined, 'Laboratory · Prod', undefined, null]);
+  assert.deepEqual(withheldFields(hiddenServer), ['interface_instance_bindings.network_links', 'interface_instance_bindings.runs_on']);
+  assert.ok(!/batch-01|AST-7/.test(JSON.stringify(hiddenServer)));
+  await runner.query('ROLLBACK TO SAVEPOINT runners');
+
   // Refused: without the right on applications, a restricted Business Contributor.
   const forbidden = (error: any) => error?.getStatus?.() === 403;
   const budget = ctx(runner, w.tenantId, await person(runner, w.tenantId, 'Budget', ['budget']));
