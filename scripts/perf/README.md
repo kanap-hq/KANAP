@@ -4,7 +4,7 @@ Scripts to build a large tenant and measure KANAP under load. No dependencies, N
 
 | File | Role |
 |---|---|
-| `generate-dataset.mjs` | Deterministic CSV dataset in the Fromage fixture formats, scaled (default 5,000 OPEX, 1,000 CAPEX, 1,500 suppliers, 800 accounts, 300 cost centres, 4 dimensions, 800 contracts, 5 budget years) |
+| `generate-dataset.mjs` | Deterministic CSV dataset in the Fromage fixture formats, scaled (default 5,000 OPEX, 1,000 CAPEX, 1,500 suppliers, 800 accounts, 300 cost centres, 4 dimensions of its own and 20 categories in the recommended `cost_pool` dimension, 800 contracts, 5 budget years) |
 | `load-tenant.mjs` | Loads the dataset through the API and the real CSV import endpoints, and times each step |
 | `bench.mjs` | `single`: one request at a time, warm, per heavy endpoint. `load`: N virtual users replaying the list and workspace request patterns, with server-side sampling |
 | `explain.sql` | `EXPLAIN (ANALYZE, BUFFERS)` of the list's main SQL and of the chargeback amounts query, read-only |
@@ -33,7 +33,7 @@ docker run -d --name kanap-perf-api --network kanap_default -p 127.0.0.1:18080:8
 node $W/scripts/perf/generate-dataset.mjs --out $S/dataset
 node $W/scripts/perf/load-tenant.mjs --base-url http://127.0.0.1:18080 \
   --email <admin> --password <pw> --data $S/dataset --results $S/results
-#   --only settings,master,items,budget,costed,allocations,links,projects,projectlinks,tasks,fx
+#   --only settings,master,capexdims,items,budget,costed,allocations,links,projects,projectlinks,tasks,fx
 #   reruns a subset. Imports are upserts; tasks are not (a second run duplicates them).
 
 # 3. Bench (bench-config.json: baseUrl, admin, members[], pg, container)
@@ -50,6 +50,18 @@ PGPASSWORD=app psql -h 127.0.0.1 -U app -d appdb_perf -v tenant=perf -f $W/scrip
 To start from an empty database again: stop the container, drop and recreate `appdb_perf` with the
 extensions `citext, pgcrypto, uuid-ossp, unaccent, pg_trgm` (owner `app`), start the container
 (migrations run at boot and create the tenant and the admin), then steps 2 to 4.
+
+## Quick check of the loader
+
+On an empty database, a few lines are enough to see that every step still passes (under a minute):
+
+```bash
+node scripts/perf/generate-dataset.mjs --out $S/ds-min --opex 40 --capex 10 --suppliers 12 --accounts 10 \
+  --users 8 --cost-centers 8 --divisions 2 --departments 3 --contracts 5 --projects 4 --tasks 10
+```
+
+Then `load-tenant.mjs --data $S/ds-min`. `bench.mjs` and `sql-bench.mjs` name lines of the large dataset
+(`OPX-2500`, the 2,500th OPEX line), so their figures need it.
 
 ## Dataset shape options
 

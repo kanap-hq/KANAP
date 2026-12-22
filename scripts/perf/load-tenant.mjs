@@ -17,7 +17,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { createClient, pool, parseCsv } from './lib/http.mjs';
-import { buildLinesFile, buildMonthlyFile, fetchDefaultDimensionCode, loadBudgetFile } from '../../backend/scripts/lib/budget-file.mjs';
+import { buildLinesFile, buildMonthlyFile, loadBudgetFile } from '../../backend/scripts/lib/budget-file.mjs';
 
 const opts = {
   baseUrl: 'http://127.0.0.1:18080',
@@ -225,12 +225,12 @@ const withRate = (result, csvText) => ({
 });
 
 /** One item file, converted to a lines file and loaded through the two routes. */
-async function budgetLines(scope, existing, defaultDimensionCode) {
+async function budgetLines(scope, existing) {
   const name = BUDGET_ITEM_FILES[scope];
   const source = readCsv(name);
   const disabled = source.filter((row) => lower(row.status) === 'disabled' && !row.disabled_at).length;
   if (disabled) findings.push({ step: `${name} (budget file)`, kind: 'disabled rows without a date', count: disabled });
-  const csvText = buildLinesFile(scope, source, { year: BUDGET_YEAR, defaultDimensionCode, existingNumbers: numbersByName(existing, scope) });
+  const csvText = buildLinesFile(scope, source, { year: BUDGET_YEAR, existingNumbers: numbersByName(existing, scope) });
   const result = await loadBudgetFiles({ scope, csvText, filename: name });
   return withRate(result, csvText);
 }
@@ -277,11 +277,13 @@ async function settings() {
   await ensure('/portfolio/classification/streams', [{ name: 'Socle SI', description: 'Perf' }], () => ({ category_id: categoryId }));
 
   const analytics = JSON.parse(readFileSync(file('analytics.json'), 'utf8'));
-  const existingCats = listItems(await api('GET', '/analytics-categories?limit=1000'));
-  for (const name of analytics.categories) {
-    if (!existingCats.some((c) => lower(c.name) === lower(name))) await api('POST', '/analytics-categories', { name, description: 'Perf' });
-  }
   const existingAxes = listItems(await api('GET', '/analytics-axes'));
+  const categoryAxis = existingAxes.find((a) => lower(a.code) === analytics.categoryDimension);
+  if (!categoryAxis) throw new Error(`The tenant has no '${analytics.categoryDimension}' dimension`);
+  const existingCats = listItems(await api('GET', `/analytics-categories?axis_id=${categoryAxis.id}&limit=1000&includeDisabled=true`));
+  for (const name of analytics.categories) {
+    if (!existingCats.some((c) => lower(c.name) === lower(name))) await api('POST', '/analytics-categories', { axis_id: categoryAxis.id, name, description: 'Perf' });
+  }
   for (const axis of analytics.axes) {
     if (!existingAxes.some((a) => lower(a.code) === axis.code)) await api('POST', '/analytics-axes', { ...axis, description: 'Perf' });
   }
@@ -495,9 +497,8 @@ async function main() {
       index = await collectItems();
       return { opex: index.opex.size, capex: index.capex.size };
     }).then(() => index);
-    const defaultDimensionCode = await step('default analytics dimension (analytics-axes)', () => fetchDefaultDimensionCode(budgetRequest));
     for (const scope of ['opex', 'capex']) {
-      await step(`import ${BUDGET_ITEM_FILES[scope]} (budget file)`, () => budgetLines(scope, existing, defaultDimensionCode));
+      await step(`import ${BUDGET_ITEM_FILES[scope]} (budget file)`, () => budgetLines(scope, existing));
     }
     // The lines changed: the index the budget rows resolve names against is read again.
     index = null;
