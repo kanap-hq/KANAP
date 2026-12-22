@@ -412,6 +412,53 @@ describe('Instance diagram', () => {
         bindings: [a, same].map((u) => ({ interface_binding_id: u.id, env_job_name: 'Compute all' })) });
     });
 
+    it('offers every deployment it exchanges with to run a job, and marks the one that does', async () => {
+      const offered = async () => {
+        fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Runs on' }));
+        return screen.findByRole('listbox');
+      };
+      const job = step(31, 'Compute');
+      await open(world([job]), true, false);
+      fireEvent.click(await box());
+      expect(await offered()).toHaveTextContent(/^This interfaceEAI ProdDPI ProdLab Prod/);
+      const onSource = { ...job, job_runner_instance_id: source.id };
+      get.mockResolvedValue({ data: world([onSource]) });
+      fireEvent.click(screen.getByRole('option', { name: 'DPI Prod' }));
+      await waitFor(() => expect(applied()).toHaveLength(1));
+      expect(applied()[0].change).toEqual({ operation: 'update_binding', interface_binding_id: job.id, job_runner_instance_id: source.id, job_runner_asset_id: null });
+      cleanup();
+      // On the card of the source, once, as a direct job; its window is that of the middleware.
+      await open(world([onSource]), true, false);
+      fireEvent.click(await button('Compute · Runs on DPI Prod'));
+      expect(await screen.findByRole('dialog', { name: /^EAI Prod/ })).toBeInTheDocument();
+      // The whole window of the job offers the same places.
+      fireEvent.click(await button('Addresses, format and network · Compute'));
+      await screen.findByRole('dialog', { name: /^Transform/ });
+      expect(await offered()).toHaveTextContent(/^This interfaceEAI ProdDPI ProdLab Prod/);
+      cleanup();
+      // The source runs a job of its own too: one mark for both, which lists them.
+      const read = world([onSource]);
+      Object.assign(read.instances[0].usages[0], { job_runner_instance_id: source.id, effective_job_name: 'Extract badges' });
+      await open(read, true, false);
+      fireEvent.click(await button('Extract badges · Runs on DPI Prod, Compute · Runs on DPI Prod'));
+      expect(await screen.findByRole('dialog', { name: 'Jobs' })).toHaveTextContent(/Extract badges.*Compute/);
+    });
+
+    it('marks two jobs apart, one on the middleware and one on a destination', async () => {
+      const run = (job: ReturnType<typeof step>, place: { id: string }) => ({ ...job, job_runner_instance_id: place.id });
+      await open(world([run(step(31, 'Read'), relay), run(step(32, 'Write', NEXT), target)], undefined, undefined, [STEP, NEXT]), true, false);
+      expect(await button('Read · Runs on EAI Prod')).toBeVisible();
+      expect(screen.getAllByRole('button', { name: 'Write · Runs on Lab Prod' })).toHaveLength(1);
+    });
+
+    it('offers them for the job of a new instance too', async () => {
+      await open({ ...world([], [], [], [{ ...STEP, flow_label: 'Compute' }] as never), instances: [] });
+      const form = within(await screen.findByRole('dialog', { name: 'Add an instance' }));
+      fireEvent.click(form.getByText('Jobs'));
+      fireEvent.mouseDown(form.getAllByRole('combobox', { name: 'Runs on' })[1]);
+      expect(await screen.findByRole('listbox')).toHaveTextContent(/^This interfaceEAI ProdDPI ProdLab Prod/);
+    });
+
     it('removes a job after a confirmation, and opens the whole window of one', async () => {
       await open(world([step(31, 'Compute')]), true, false);
       fireEvent.click(await box());

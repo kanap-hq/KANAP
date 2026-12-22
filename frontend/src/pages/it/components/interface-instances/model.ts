@@ -144,6 +144,16 @@ export function initialDraft(data: DiagramData, environment: string, companies: 
 export const jobsOf = (row: InterfaceInstanceRow, output: string): InstanceUsage[] =>
   (row.branches?.find((b) => b.output_binding_id === output)?.step_binding_ids ?? []).flatMap((id) => row.usages.find((u) => u.id === id) ?? []);
 
+/** The deployments a middleware exchanges with for these outputs, its own first: the places offered to run its jobs. */
+export function connected(row: InterfaceInstanceRow, outputs: InstanceUsage[]): string[] {
+  const fed = new Set(row.branches?.filter((b) => outputs.some((o) => o.id === b.output_binding_id)).map((b) => b.input_binding_id));
+  return [...new Set([
+    ...outputs.map((o) => o.source_deployment?.id),
+    ...row.usages.filter((u) => fed.has(u.id)).map((u) => u.source_deployment?.id),
+    ...outputs.map((o) => o.target_deployment?.id),
+  ])].flatMap((id) => id ?? []);
+}
+
 // Group only actual shared inputs. The dialog chooses the local usage to edit.
 // Direct transfers bring no input here: `directJobs` draws their cards.
 export function diagramGroups(rows: InterfaceInstanceRow[]) {

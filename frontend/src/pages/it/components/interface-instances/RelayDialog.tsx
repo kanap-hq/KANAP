@@ -11,8 +11,8 @@ import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
 import MessagePanel from '../interface-flow/MessagePanel';
 import { applyChange, previewChange } from '../interface-flow/flow';
 import { useLiveSave, type Outcome } from '../interface-flow/useLiveSave';
-import { deploymentText, instanceTitle, placeOf } from './labels';
-import { form, jobsOf } from './model';
+import { deploymentText, instanceTitle, placeOf, placesOf } from './labels';
+import { connected, form, jobsOf } from './model';
 import { Choice, JobFields } from './TreatmentFields';
 import type { DiagramData, Edit, InstanceUsage, InterfaceInstanceRow, Place, SourceChoice } from './types';
 
@@ -178,7 +178,7 @@ export default function RelayDialog({ data, instance, outputs, readOnly, onWrite
       .slice(0, 1).map((u) => ({ output_binding_id: output.id, upstream_binding_id: u.id })));
   };
 
-  const own: Place[] = relay ? [{ kind: 'deployment', id: relay.id, name: deploymentText(t, output.source_application_name, relay) }] : [];
+  const own = placesOf(t, data, connected(instance, outputs));
   const error = live.error || refused;
   return (
     <KanapDialog open title={deploymentText(t, output.source_application_name, relay)}

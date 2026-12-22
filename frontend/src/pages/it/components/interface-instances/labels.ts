@@ -79,6 +79,11 @@ export function placeOf(t: TFunction, data: DiagramData, usage: InstanceUsage): 
     name: own ? deploymentText(t, own.application_name, own) : runner ? runnerText(t, runner) : '' };
 }
 
+/** These deployments of the interface, as places to run a job. */
+export const placesOf = (t: TFunction, data: DiagramData, ids: string[]): Place[] =>
+  ids.flatMap((id) => data.deployments.find((d) => d.id === id) ?? [])
+    .map((d) => ({ kind: 'deployment', id: d.id, name: deploymentText(t, d.application_name, d) }));
+
 /** The two deployments of a usage. */
 export const endsText = (t: TFunction, usage: InstanceUsage) =>
   `${deploymentText(t, usage.source_application_name, usage.source_deployment)} → ${deploymentText(t, usage.target_application_name, usage.target_deployment)}`;

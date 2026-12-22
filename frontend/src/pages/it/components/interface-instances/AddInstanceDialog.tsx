@@ -13,8 +13,8 @@ import ConfigurationChoice, { type Suggestion } from './ConfigurationChoice';
 import { CompanyScope } from './InstanceEditDialog';
 import { binding, candidates, ends, form, initialDraft, instanceEnvironments, outside, suggest, ui, type Draft } from './model';
 import { Choice, Deployment, JobFields, StatusField, TextValue } from './TreatmentFields';
-import type { DiagramData, Place, Submit, Treatment } from './types';
-import { deploymentText, legText, stepLabel } from './labels';
+import type { DiagramData, Submit, Treatment } from './types';
+import { deploymentText, legText, placesOf, stepLabel } from './labels';
 
 export default function AddInstanceDialog({
   data,
@@ -71,18 +71,24 @@ export default function AddInstanceDialog({
         return { rows: job.ids.map((id) => byKey.get(id)!), sources: job.inputs.map(first), targets: job.boxes.flatMap((b) => b.outputs).map(first) };
       });
   };
+  /** Where the flows a job of the middleware serves start, then where they end: it can run there too. */
+  const around = (r: Draft) => {
+    const routes = r.leg.leg_type === 'transform' ? data.deliveries.filter((d) => d.historical || d.step_leg_ids.includes(r.leg.id)) : [];
+    const at = (side: 'source' | 'target', legs: string[]) => available.filter((d) => legs.includes(d.leg.id)).map((d) => d[side]);
+    return [...at('source', routes.flatMap((d) => d.input_leg_ids)), ...at('target', routes.map((d) => d.output_leg_id))];
+  };
   // The direct transfers that share a card are one job; any other leg is a job of its own.
   const jobs = [
     ...clusters(available).map(({ rows }) => rows),
     ...available.filter((r) => r.leg.leg_type !== 'direct').map((r) => [r]),
   ].map((rows) => {
-    const ends = [...new Set(rows.flatMap((r) => [r.source, r.target]))].filter(Boolean);
+    const ends = [...new Set(rows.flatMap((r) => [r.source, r.target, ...around(r)]))].filter(Boolean);
     const held = rows.map((r) => r.runner).find(Boolean) ?? null;
     return {
       rows,
       name: rows.map((r) => r.job).find(Boolean) ?? '',
-      own: ends.map((id): Place => ({ kind: 'deployment', id, name: nameOf(id) })),
-      // A deployment of the interface that the job no longer reads nor feeds does not run it any more.
+      own: placesOf(t, data, ends),
+      // A deployment of the interface that is no longer on the way of the job does not run it any more.
       runner: held && data.deployments.some((d) => d.id === held.id) && !ends.includes(held.id) ? null : held,
     };
   });

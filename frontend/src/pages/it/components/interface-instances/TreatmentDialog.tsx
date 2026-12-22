@@ -13,8 +13,8 @@ import { useLiveSave, type Outcome } from '../interface-flow/useLiveSave';
 import TechnicalDetails from './TechnicalDetails';
 import BindingValuesFields from './BindingValuesFields';
 import ConfigurationChoice from './ConfigurationChoice';
-import { deploymentText, endsText, instanceLabel, placeOf, stepLabel } from './labels';
-import { binding, candidates, ends, fedByAdded, form, ownerOf, suggest, supply } from './model';
+import { deploymentText, endsText, instanceLabel, placeOf, placesOf, stepLabel } from './labels';
+import { binding, candidates, connected, ends, fedByAdded, form, jobsOf, ownerOf, suggest, supply } from './model';
 import SharedConfigLinks, { BindingLinks } from './SharedConfigLinks';
 import { Choice, Deployment, JobFields, StatusField, TextValue } from './TreatmentFields';
 import type { Cell, DiagramData, Edit, InstanceUsage, Place, SourceChoice, Submit } from './types';
@@ -136,10 +136,9 @@ export default function TreatmentDialog({
       }));
   };
 
-  // Sources first, as they are drawn.
-  const own = [...new Set([...job.map((u) => valuesOf(u).source), ...job.map((u) => valuesOf(u).target)])]
-    .flatMap((id) => data.deployments.find((d) => d.id === id) ?? [])
-    .map((d): Place => ({ kind: 'deployment', id: d.id, name: deploymentText(t, d.application_name, d) }));
+  // Sources first, as they are drawn. A job of the middleware also takes the places its box offers.
+  const own = placesOf(t, data, [...new Set([...job.map((u) => valuesOf(u).source), ...job.map((u) => valuesOf(u).target),
+    ...(local ? connected(instance, instance.usages.filter((o) => jobsOf(instance, o.id).some((u) => u.id === usage?.id))) : [])])]);
   // The place just chosen is named here until the next read names it.
   const [place, setPlace] = React.useState<Place>();
   const runnerId = RUNNER.map(jobValue).find(Boolean);
