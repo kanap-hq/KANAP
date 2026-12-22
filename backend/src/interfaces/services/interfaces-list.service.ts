@@ -185,6 +185,7 @@ const INTERFACE_FILTER_TARGETS: Record<string, FilterTargetConfig> = {
   business_process_name: { expression: 'bp.name' },
   lifecycle: { expression: 'i.lifecycle' },
   criticality: { expression: 'i.criticality' },
+  interface_type: { expression: 'i.interface_type' },
   data_category: { expression: 'i.data_category' },
   data_class: { expression: 'i.data_class' },
   integration_route_type: { expression: 'i.integration_route_type' },
@@ -244,7 +245,7 @@ function mapCompanyIds(value: unknown): string[] {
 /**
  * Sort keys. Criticality sorts by its rank in the tenant catalog, from the least severe up,
  * as the connections list does; a value outside the catalog has no rank and sorts last.
- * The business process column sorts by the process name; data category by its stored code.
+ * The business process column sorts by the process name; interface type and data category by their stored code.
  */
 const INTERFACE_SORT_EXPRESSIONS: Record<string, string> = {
   interface_reference: 'i.interface_reference',
@@ -256,6 +257,7 @@ const INTERFACE_SORT_EXPRESSIONS: Record<string, string> = {
   integration_route_type: `array_to_string(${routeTypesSql}, ',')`,
   lifecycle: 'i.lifecycle',
   criticality: classificationRankSql('i.criticality', 'sortCritCodes', 'sortCritRanks'),
+  interface_type: 'i.interface_type',
   data_category: 'i.data_category',
   contains_pii: 'i.contains_pii',
   created_at: 'i.created_at',
@@ -936,7 +938,7 @@ export class InterfacesListService extends InterfacesBaseService {
       lifecycle: string;
       criticality: string | null;
       classification_incomplete: boolean;
-      data_category: string;
+      data_category: string | null;
       contains_pii: boolean;
       integration_route_type: RouteType;
       source_application_id: string;

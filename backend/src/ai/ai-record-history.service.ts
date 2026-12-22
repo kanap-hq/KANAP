@@ -187,6 +187,7 @@ export const RECORD_HISTORY_LISTS: {
       lifecycle: L.lifecycle,
       criticality: L.businessCriticality,
       data_class: L.dataClass,
+      interface_type: L.interfaceType,
       data_category: L.interfaceDataCategory,
       integration_route_type: L.routeType,
     },

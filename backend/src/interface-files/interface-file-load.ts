@@ -49,7 +49,7 @@ const KEYS: Record<string, string> = {
 };
 /** The file column a catalog refusal names, by the settings list it comes from. */
 const CATALOG_COLUMNS: Record<string, string> = {
-  interfaceDataCategories: 'data_category', interfaceTriggerTypes: 'trigger_type', interfacePatterns: 'integration_pattern', interfaceFormats: 'data_format',
+  interfaceTypes: 'interface_type', interfaceDataCategories: 'data_category', interfaceTriggerTypes: 'trigger_type', interfacePatterns: 'integration_pattern', interfaceFormats: 'data_format',
 };
 const uniq = (ids: Array<string | null | undefined>) => [...new Set(ids.filter((id): id is string => !!id))].sort();
 const isNew = (handle: string) => handle.startsWith('new:') || handle.startsWith('auto:');

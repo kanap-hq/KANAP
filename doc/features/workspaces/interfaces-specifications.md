@@ -21,7 +21,7 @@ See [Interface Map Visualization](../components/interface-map-visualization.md) 
 - One interface can have several sources, targets and routes. A leg records its own ends. A series creates separate interfaces. Several usages can share a treatment while keeping their own status.
 
 **Configurable lists**
-- All enum fields used by Interfaces (e.g. `data_category`, `trigger_type`, `integration_pattern`, `data_format`, `authentication_mode`, `data_classification`) are tenant-configurable via IT Landscape settings. The default sets are provided out-of-the-box; tenants can extend or deprecate values without breaking existing records.
+- All enum fields used by Interfaces (e.g. `interface_type`, `data_category`, `trigger_type`, `integration_pattern`, `data_format`, `authentication_mode`, `data_classification`) are tenant-configurable via IT Landscape settings. The default sets are provided out-of-the-box; tenants can extend or deprecate values without breaking existing records.
 
 ### Duplicate Interface
 
@@ -155,7 +155,8 @@ When upgrading SAP S/4HANA from 1909 to 2023:
 |`business_purpose`|Business Purpose|Multi-line text|Yes|2–3 lines describing what it does in business terms.|
 |`source_application`|Source Application|Ref → `Application`|Yes|Single application.|
 |`target_application`|Target Application|Ref → `Application`|Yes|One main target application. Additional targets are modeled as separate Interfaces.|
-|`data_category`|Data Category|Enum|Yes|Values configurable in settings (IT Ops). Default list: Master Data / Transactional / Reporting / Control.|
+|`interface_type`|Interface Type|Enum|No|Values configurable in settings (IT Ops). Default list: Internal / Partner / Regulatory.|
+|`data_category`|Data Category|Enum|No|Values configurable in settings (IT Ops). Default list: Master Data / Transactional / Reporting / Control.|
 |`integration_route_type`|Integration route type|Enum|Yes|Values: `Direct` / `Via middleware`.|
 |`middleware_applications`|Middleware application(s)|Multi-ref → `Application`|If needed|Only editable/visible when `integration_route_type = Via middleware`. Filter apps flagged ETL/middleware.|
 |`lifecycle`|Lifecycle|Enum|Yes|Options come from the tenant’s IT Ops lifecycle settings (defaults: Proposed, Active, Deprecated, Retired). Default = Active when both source/target apps are Active, otherwise Proposed.|

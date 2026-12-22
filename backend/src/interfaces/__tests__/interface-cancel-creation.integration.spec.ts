@@ -79,7 +79,7 @@ function setup(runner: QueryRunner) {
     computeDefaultLifecycle: () => 'active',
     computeDefaultCriticality: async () => ({ code: 'medium', incomplete: false }),
     normalizeLifecycle: async () => 'active',
-    normalizeDataCategory: async () => 'master_data',
+    normalizeOptionalCatalogCode: async (value: unknown) => value ?? null,
     normalizeDataClass: async () => null,
     syncMiddlewareApplications: async () => undefined,
     createDefaultLegs: async () => undefined,

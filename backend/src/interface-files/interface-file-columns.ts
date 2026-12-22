@@ -24,8 +24,10 @@ export const INTERFACE_FILE_COLUMNS = {
   business_code: { interface: O },
   name: { interface: R, definition: R, instance: O },
   business_purpose: { interface: R },
+  /** The code of the interface type catalog. */
+  interface_type: { interface: O },
   /** The code of the data category catalog. */
-  data_category: { interface: R },
+  data_category: { interface: O },
   source_application: { interface: R },
   target_application: { interface: R },
   route_type: { interface: R },

@@ -346,7 +346,7 @@ const TODAY: Record<string, string[]> = {
   '/interfaces': [
     '. items:a total:n page:n limit:n',
     '.items[] id:s tenant_id:s interface_reference:s interface_id:z name:s business_process_id:z business_purpose:s '
-      + 'source_application_id:s target_application_id:s data_category:s integration_route_type:s lifecycle:s '
+      + 'source_application_id:s target_application_id:s interface_type:z data_category:s integration_route_type:s lifecycle:s '
       + 'overview_notes:z criticality:z classification_incomplete:b impact_of_failure:z business_objects:z '
       + 'main_use_cases:z functional_rules:z core_transformations_summary:z error_handling_summary:z data_class:z '
       + 'contains_pii:b pii_description:z typical_data:z audit_logging:z security_controls_summary:z created_at:s '

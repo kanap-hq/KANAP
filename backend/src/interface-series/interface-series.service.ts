@@ -49,13 +49,13 @@ const MAX_INSTANCES = 100;
 const MAX_BINDINGS = 3;
 /** The model's field a catalog refusal of a copy names, by the settings list the refusal comes from. */
 const MODEL_CATALOG_FIELDS: Record<string, string> = {
-  interfaceDataCategories: 'data_category', dataClasses: 'data_class',
+  interfaceTypes: 'interface_type', interfaceDataCategories: 'data_category', dataClasses: 'data_class',
   interfaceTriggerTypes: 'trigger_type', interfacePatterns: 'integration_pattern', interfaceFormats: 'data_format',
 };
 const SAVEPOINT = 'interface_series';
 const LEG_TYPES = ['direct', 'extract', 'transform', 'load'] as const;
 /** What a new INT takes from its model besides its route, middleware and category. */
-const GENERAL = ['business_purpose', 'business_process_id', 'data_category', 'data_class', 'contains_pii', 'pii_description',
+const GENERAL = ['business_purpose', 'business_process_id', 'interface_type', 'data_category', 'data_class', 'contains_pii', 'pii_description',
   'business_objects', 'main_use_cases', 'functional_rules'] as const;
 const LEG_PROPS = ['trigger_type', 'integration_pattern', 'data_format', 'job_name'] as const;
 /** What a new INT never takes from its model. */

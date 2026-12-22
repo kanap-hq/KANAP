@@ -464,7 +464,7 @@ export class InterfacesController {
   /**
    * Creates the interface and hands its creator a creation token (`common/creation`), which opens
    * "Cancel" (`DELETE :id/creation`) for this record and this person only. The screen creates it
-   * once its draft has its title, both applications and its data category.
+   * once its draft has its title and both applications.
    */
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')

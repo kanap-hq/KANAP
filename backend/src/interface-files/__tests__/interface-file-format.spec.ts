@@ -9,7 +9,7 @@ import { assertInterfaceFileSize } from '../interface-file-export';
 // The interface file without a database: its columns, the designations written and read back, and the
 // example of an extraction serving two environments written in the format.
 
-const HEADER = 'row_type,ref,interface,business_code,name,business_purpose,data_category,source_application,target_application,route_type,'
+const HEADER = 'row_type,ref,interface,business_code,name,business_purpose,interface_type,data_category,source_application,target_application,route_type,'
   + 'middleware_applications,lifecycle,leg_type,definition,trigger_type,integration_pattern,data_format,job_name,'
   + 'business_application,middleware_application,configuration,instance,environment,companies,source_deployment,'
   + 'target_deployment,source_environment,target_environment,source_endpoint,target_endpoint,trigger_details,env_job_name,'
@@ -17,7 +17,7 @@ const HEADER = 'row_type,ref,interface,business_code,name,business_purpose,data_
 
 function columns() {
   assert.equal(INTERFACE_FILE_HEADERS.join(','), HEADER);
-  assert.equal(INTERFACE_FILE_HEADERS.length, 39);
+  assert.equal(INTERFACE_FILE_HEADERS.length, 40);
   for (const type of INTERFACE_FILE_ROW_TYPES) assert.equal(interfaceFileColumnUse('row_type', type), 'required');
   assert.deepEqual(INTERFACE_FILE_ROW_TYPES.filter((type) => interfaceFileColumnUse('ref', type)), ['interface', 'leg', 'definition', 'configuration', 'instance']);
   assert.equal(interfaceFileColumnUse('source_deployment', 'configuration'), 'required');
@@ -92,15 +92,15 @@ function example() {
     sheetNames: { en: sheet, fr: sheet, de: sheet, es: sheet }, headers: INTERFACE_FILE_HEADERS, rows });
   assert.equal(file.rows, 9);
   assert.equal(file.content, `\uFEFF${HEADER.replace(/,/g, ';')}\n${[
-'definition;#mvt;;;Patient movements;;;;;;;;extract;;scheduled;batch;hl7;;APP-4;APP-7;;;;;;;;;;;;;;;;;;;',
-'configuration;#dpi-prod;;;;;;;;;;;;#mvt;;;;;;;;;;;APP-4 prod;APP-7 prod;;;;;;;;;;;;;',
-'leg;;INT-31;;;;;;;;;;extract;#mvt;;;;;;;;;;;;;;;;;;;;;;;;;',
-'instance;#31-prod;INT-31;;;;;;;;;;;;;;;;;;;;prod;;;;;;;;;;;;;;;;',
-'instance;#31-qa;INT-31;;;;;;;;;;;;;;;;;;;;qa;;;;;;;;;;;;;;;;',
-'usage;;;;;;;;;;;;extract;;;;;;;;#dpi-prod;#31-prod;;;;;;;;;;;;;;;;;',
-'usage;;;;;;;;;;;;load;;;;;;;;;#31-prod;;;APP-7 prod;APP-9 prod/East:Armor SA|Brittany;;;;;;;;;;;;;',
-'usage;;;;;;;;;;;;extract;;;;;;;;#dpi-prod;#31-qa;;;;;;;;;;;;;;;;;',
-'usage;;;;;;;;;;;;load;;;;;;;;;#31-qa;;;APP-7 prod;APP-9 qa;;;;;;;;;;;;;',
+'definition;#mvt;;;Patient movements;;;;;;;;;extract;;scheduled;batch;hl7;;APP-4;APP-7;;;;;;;;;;;;;;;;;;;',
+'configuration;#dpi-prod;;;;;;;;;;;;;#mvt;;;;;;;;;;;APP-4 prod;APP-7 prod;;;;;;;;;;;;;',
+'leg;;INT-31;;;;;;;;;;;extract;#mvt;;;;;;;;;;;;;;;;;;;;;;;;;',
+'instance;#31-prod;INT-31;;;;;;;;;;;;;;;;;;;;;prod;;;;;;;;;;;;;;;;',
+'instance;#31-qa;INT-31;;;;;;;;;;;;;;;;;;;;;qa;;;;;;;;;;;;;;;;',
+'usage;;;;;;;;;;;;;extract;;;;;;;;#dpi-prod;#31-prod;;;;;;;;;;;;;;;;;',
+'usage;;;;;;;;;;;;;load;;;;;;;;;#31-prod;;;APP-7 prod;APP-9 prod/East:Armor SA|Brittany;;;;;;;;;;;;;',
+'usage;;;;;;;;;;;;;extract;;;;;;;;#dpi-prod;#31-qa;;;;;;;;;;;;;;;;;',
+'usage;;;;;;;;;;;;;load;;;;;;;;;#31-qa;;;APP-7 prod;APP-9 qa;;;;;;;;;;;;;',
   ].join('\n')}\n`);
 }
 

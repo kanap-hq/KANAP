@@ -101,7 +101,7 @@ export async function readInterfaceFileState(mg: EntityManager, reader: Interfac
     [references('CONN', cells('connection').map((text) => readDesignation('connection', text)))]);
   const interfaceTexts = cells('ref', 'interface', 'business_code');
   const interfaces = await q<InterfaceFileState['interfaces'][number]>(
-    `SELECT i.id, i.interface_reference AS reference, i.interface_id AS business_code, i.name, i.business_purpose, i.data_category, i.source_application_id,
+    `SELECT i.id, i.interface_reference AS reference, i.interface_id AS business_code, i.name, i.business_purpose, i.interface_type, i.data_category, i.source_application_id,
             i.target_application_id, i.integration_route_type AS route, i.lifecycle,
             ARRAY(SELECT m.application_id::text FROM interface_middleware_applications m
                    WHERE m.tenant_id = i.tenant_id AND m.interface_id = i.id AND i.integration_route_type = 'via_middleware' ORDER BY 1) AS middleware

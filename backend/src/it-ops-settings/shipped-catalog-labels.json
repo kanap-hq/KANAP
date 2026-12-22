@@ -103,6 +103,11 @@
       "smb": {"source": "SMB / Windows share", "en": "SMB / Windows share", "fr": "SMB / partage Windows", "de": "SMB / Windows-Freigabe", "es": "SMB / recurso compartido de Windows"},
       "other": {"source": "Other", "en": "Other", "fr": "Autre", "de": "Sonstiges", "es": "Otro"}
     },
+    "interfaceTypes": {
+      "internal": {"source": "Internal", "en": "Internal", "fr": "Interne", "de": "Intern", "es": "Interna"},
+      "partner": {"source": "Partner", "en": "Partner", "fr": "Partenaire", "de": "Partner", "es": "Socio"},
+      "regulatory": {"source": "Regulatory", "en": "Regulatory", "fr": "Réglementaire", "de": "Regulatorisch", "es": "Normativa"}
+    },
     "interfaceDataCategories": {
       "master_data": {"source": "Master Data", "en": "Master data", "fr": "Données de référence", "de": "Stammdaten", "es": "Datos maestros"},
       "transactional": {"source": "Transactional", "en": "Transactional", "fr": "Transactionnelles", "de": "Transaktionsdaten", "es": "Transaccionales"},

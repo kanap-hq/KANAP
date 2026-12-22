@@ -27,8 +27,11 @@ export const CreateInterfaceSchema = z.object({
   /** Target application ID */
   target_application_id: z.string().uuid('Target application ID must be a valid UUID'),
 
-  /** Data category */
-  data_category: z.string().min(1, 'Data category is required'),
+  /** Interface type (optional) */
+  interface_type: z.string().nullable().optional(),
+
+  /** Data category (optional) */
+  data_category: z.string().nullable().optional(),
 
   /** Integration route type */
   integration_route_type: z.enum(IntegrationRouteTypes),

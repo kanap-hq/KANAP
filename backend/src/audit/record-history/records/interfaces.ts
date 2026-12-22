@@ -84,6 +84,7 @@ const INTERFACE_FIELDS: HistoryFields = {
   business_purpose: shown(),
   source_application_id: shown('application'),
   target_application_id: shown('application'),
+  interface_type: shown(),
   data_category: shown(),
   integration_route_type: shown(),
   lifecycle: shown(),

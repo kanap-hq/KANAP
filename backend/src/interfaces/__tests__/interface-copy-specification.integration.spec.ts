@@ -145,8 +145,8 @@ async function testDuplicateAndMigrateKeepTheSpecification() {
       const [row] = await runner.query(
         `INSERT INTO interfaces (
            tenant_id, name, business_purpose, source_application_id, target_application_id,
-           data_category, integration_route_type, lifecycle, interface_id
-         ) VALUES ($1, $2, 'Sync', $3, $4, 'master_data', 'direct', 'active', $5)
+           interface_type, integration_route_type, lifecycle, interface_id
+         ) VALUES ($1, $2, 'Sync', $3, $4, 'partner', 'direct', 'active', $5)
          RETURNING id::text AS id, tenant_id::text AS tenant_id, name, interface_reference`,
         [tenantId, name, sourceApp, targetApp, interfaceId],
       );
@@ -187,6 +187,7 @@ async function testDuplicateAndMigrateKeepTheSpecification() {
     assert.notEqual(ordersCopy.interface_reference, orders.interface_reference, 'the duplicate gets its own reference');
     assert.equal(ordersCopy.interface_id, null, 'a missing interface id stays empty');
     assert.equal(billingCopy.interface_id, 'BILL-1-copy');
+    assert.deepEqual([ordersCopy.interface_type, ordersCopy.data_category], ['partner', null], 'the type is copied, a category not set stays so');
     const [ordersAudit] = await runner.query(
       `SELECT after_json->>'interface_reference' AS ref
        FROM audit_log

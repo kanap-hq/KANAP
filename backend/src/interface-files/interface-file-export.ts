@@ -108,9 +108,9 @@ export type FileSelection = {
 export async function readInterfaceTable(mg: EntityManager, reader: InterfaceUsageReader, selection: FileSelection) {
   const { ids, kept, middleware, unused, version, maxRows } = selection;
   const { tenantId } = reader;
-  const intfs: Array<{ id: string; reference: string; business_code: string | null; name: string; business_purpose: string | null; data_category: string | null;
+  const intfs: Array<{ id: string; reference: string; business_code: string | null; name: string; business_purpose: string | null; interface_type: string | null; data_category: string | null;
     source_application_id: string; target_application_id: string; route: string; lifecycle: string | null; middleware: string[] }> = await mg.query(
-    `SELECT i.id, i.interface_reference AS reference, i.interface_id AS business_code, i.name, i.business_purpose, i.data_category,
+    `SELECT i.id, i.interface_reference AS reference, i.interface_id AS business_code, i.name, i.business_purpose, i.interface_type, i.data_category,
             i.source_application_id, i.target_application_id, i.integration_route_type AS route, i.lifecycle
        FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`, [tenantId, ids]);
   // The declared middlewares of a route through one, read once for the file (the file sorts them by reference).
@@ -235,7 +235,8 @@ export async function readInterfaceTable(mg: EntityManager, reader: InterfaceUsa
   const output = (row: Treatment) => Object.fromEntries(treatmentFields.map(field => [field, row[field]]));
   const rows: Row[] = [
     ...interfaceRows.map((row) => rowOf('interface', {
-      ref: row.reference, business_code: row.business_code, name: row.name, business_purpose: row.business_purpose, data_category: row.data_category,
+      ref: row.reference, business_code: row.business_code, name: row.name, business_purpose: row.business_purpose,
+      interface_type: row.interface_type, data_category: row.data_category,
       source_application: app(row.source_application_id), target_application: app(row.target_application_id), route_type: row.route,
       middleware_applications: (extended || row.route === 'via_middleware') && row.middleware.every((id) => app(id))
         ? writeDesignationList(byKey(row.middleware.map((id) => app(id)!), (ref) => [numberOf(ref), ref])) || null : null,

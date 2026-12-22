@@ -410,7 +410,8 @@ export class InterfacesCrudService extends InterfacesBaseService {
       ? await this.normalizeCriticality(body.criticality, tenantId, opts?.manager)
       : inheritedCriticality.code;
 
-    const dataCategory = await this.normalizeDataCategory(body.data_category, tenantId, opts?.manager);
+    const interfaceType = await this.normalizeOptionalCatalogCode(body.interface_type, 'interfaceTypes', tenantId, opts?.manager);
+    const dataCategory = await this.normalizeOptionalCatalogCode(body.data_category, 'interfaceDataCategories', tenantId, opts?.manager);
     const dataClass = await this.normalizeDataClass(body.data_class ?? null, tenantId, opts?.manager);
     const routeType = this.normalizeRouteType(body.integration_route_type ?? 'direct');
 
@@ -422,6 +423,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
       business_purpose: businessPurpose,
       source_application_id: sourceApp.id,
       target_application_id: targetApp.id,
+      interface_type: interfaceType,
       data_category: dataCategory,
       integration_route_type: routeType,
       lifecycle,
@@ -482,7 +484,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
     const mg = opts?.manager ?? repo.manager;
     const interfaceDbId = await this.resolveInterfaceIdentifier(id, mg);
     const has = (key: string) => Object.prototype.hasOwnProperty.call(body, key);
-    if (['integration_route_type', 'middleware_application_ids', 'data_category', 'lifecycle', 'criticality', 'data_class'].some(has)) {
+    if (['integration_route_type', 'middleware_application_ids', 'interface_type', 'data_category', 'lifecycle', 'criticality', 'data_class'].some(has)) {
       await this.itOpsSettings.lockSettingsForWrite(tenantId, mg);
     }
     const routing = ['integration_route_type', 'source_application_id', 'target_application_id', 'middleware_application_ids'].some(has);
@@ -526,8 +528,11 @@ export class InterfacesCrudService extends InterfacesBaseService {
     if (existing.source_application_id !== before.source_application_id || existing.target_application_id !== before.target_application_id) {
       await assertRestrictionFollowsApplications(opts?.manager ?? repo.manager, existing.tenant_id, existing.id, before, existing);
     }
+    if (has('interface_type')) {
+      existing.interface_type = await this.normalizeOptionalCatalogCode(body.interface_type, 'interfaceTypes', tenantId, opts?.manager, existing.interface_type);
+    }
     if (has('data_category')) {
-      existing.data_category = await this.normalizeDataCategory(body.data_category, tenantId, opts?.manager, existing.data_category);
+      existing.data_category = await this.normalizeOptionalCatalogCode(body.data_category, 'interfaceDataCategories', tenantId, opts?.manager, existing.data_category);
     }
     if (has('integration_route_type')) {
       const nextRoute = this.normalizeRouteType(body.integration_route_type);
@@ -891,6 +896,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
       business_purpose: source.business_purpose,
       source_application_id: source.source_application_id,
       target_application_id: source.target_application_id,
+      interface_type: source.interface_type,
       data_category: source.data_category,
       integration_route_type: source.integration_route_type,
       lifecycle: series ? 'proposed' : source.lifecycle,

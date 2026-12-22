@@ -63,7 +63,8 @@ export type SeedInterface = {
   lifecycle?: string;
   criticality?: string | null;
   data_class?: string | null;
-  data_category?: string;
+  interface_type?: string | null;
+  data_category?: string | null;
   contains_pii?: boolean;
   business_process_id?: string | null;
 };
@@ -78,19 +79,20 @@ export async function seedInterface(
   const [row] = await runner.query(
     `INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id,
                              data_category, integration_route_type, lifecycle, criticality, data_class, contains_pii,
-                             business_process_id)
-     VALUES ($1, $2, 'Test purpose', $3, $4, $5, 'direct', $6, $7, $8, $9, $10) RETURNING id`,
+                             business_process_id, interface_type)
+     VALUES ($1, $2, 'Test purpose', $3, $4, $5, 'direct', $6, $7, $8, $9, $10, $11) RETURNING id`,
     [
       tenantId,
       spec.name,
       apps.source,
       apps.target,
-      spec.data_category ?? 'master_data',
+      spec.data_category === undefined ? 'master_data' : spec.data_category,
       spec.lifecycle ?? 'active',
       spec.criticality ?? null,
       spec.data_class ?? null,
       spec.contains_pii ?? false,
       spec.business_process_id ?? null,
+      spec.interface_type ?? null,
     ],
   );
   const [leg] = await runner.query(

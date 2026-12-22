@@ -2085,6 +2085,7 @@ export class AiQueryExecutor {
         source_application: scalar(row.source_application_name),
         target_application: scalar(row.target_application_name),
         business_process: scalar(row.business_process_name),
+        interface_type: scalar(row.interface_type),
         data_category: scalar(row.data_category),
         data_class: scalar(row.data_class),
         criticality: scalar(row.criticality),

@@ -56,11 +56,11 @@ async function run() {
     const [billing] = await runner.query(`INSERT INTO business_processes (tenant_id, name) VALUES ($1, 'Billing') RETURNING id`, [tenantA]);
     const [payroll] = await runner.query(`INSERT INTO business_processes (tenant_id, name) VALUES ($1, 'Payroll') RETURNING id`, [tenantA]);
     const invoices = await seedInterface(runner, tenantA, apps, {
-      name: 'Invoices', lifecycle: 'active', criticality: 'business_critical', data_category: 'transactional',
+      name: 'Invoices', lifecycle: 'active', criticality: 'business_critical', interface_type: 'partner', data_category: 'transactional',
       contains_pii: true, business_process_id: billing.id,
     });
     const payslips = await seedInterface(runner, tenantA, apps, {
-      name: 'Payslips', lifecycle: 'deprecated', criticality: 'high', data_category: 'master_data',
+      name: 'Payslips', lifecycle: 'deprecated', criticality: 'high', interface_type: 'internal', data_category: 'master_data',
       contains_pii: true, business_process_id: payroll.id,
     });
     const rates = await seedInterface(runner, tenantA, apps, {
@@ -176,6 +176,8 @@ async function run() {
     assert.deepEqual(await names({ lifecycle: set('active', 'deprecated') }), ['Invoices', 'Payslips']);
     assert.deepEqual(await names({ criticality: set('business_critical', 'low') }), ['Invoices', 'Rates']);
     assert.deepEqual(await names({ data_category: set('master_data', 'reference_data') }), ['Payslips', 'Rates']);
+    assert.deepEqual(await names({ interface_type: set('partner') }), ['Invoices']);
+    assert.deepEqual(await names({ interface_type: set('internal', null) }), ['Payslips', 'Rates']);
     assert.deepEqual(await names({ business_process_id: set(billing.id, payroll.id) }), ['Invoices', 'Payslips']);
     assert.deepEqual(await names({ business_process_id: set(null) }), ['Rates']);
     assert.deepEqual(await names({ contains_pii: set('false') }), ['Rates']);
@@ -255,7 +257,8 @@ async function run() {
     assert.deepEqual(byPii.slice(5).sort(), ['Invoices', 'Payslips']);
     assert.deepEqual((await byTarget('contains_pii:DESC')).slice(0, 2).sort(), ['Invoices', 'Payslips']);
 
-    // Data category sorts on the stored code.
+    // Interface type and data category sort on the stored code.
+    assert.deepEqual((await byTarget('interface_type:ASC')).slice(0, 2), ['Payslips', 'Invoices']);
     const byCategory = await byTarget('data_category:DESC');
     assert.deepEqual(byCategory.slice(0, 2), ['Invoices', 'Rates']);
     assert.equal((await byTarget('data_category:ASC'))[6], 'Invoices');

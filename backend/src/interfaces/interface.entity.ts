@@ -34,8 +34,11 @@ export class InterfaceEntity {
   @Column('uuid', { nullable: true })
   target_application_id!: string | null;
 
-  @Column('text')
-  data_category!: string;
+  @Column('text', { nullable: true })
+  interface_type!: string | null;
+
+  @Column('text', { nullable: true })
+  data_category!: string | null;
 
   @Column('text', { nullable: true })
   integration_route_type!: 'direct' | 'via_middleware' | null;

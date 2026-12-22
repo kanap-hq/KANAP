@@ -44,7 +44,8 @@ export type InterfaceMapInterface = {
   lifecycle: string;
   criticality: string | null;
   classification_incomplete: boolean;
-  data_category: string;
+  interface_type: string | null;
+  data_category: string | null;
   contains_pii: boolean;
   integration_route_type: RouteType | null;
   business_pairs: Array<BusinessPair & { instance_ids: string[]; binding_ids: string[] }>;
@@ -209,7 +210,7 @@ export async function readInterfaceMap(
   const interfaceRows: Array<Omit<InterfaceRow, 'interface_instance_id'>> = !selected.length ? [] : await mg.query(
     `SELECT i.id, i.interface_id, i.interface_reference, i.name,
             i.source_application_id, i.target_application_id, i.lifecycle, i.criticality,
-            COALESCE(i.classification_incomplete, false) AS classification_incomplete, i.data_category,
+            COALESCE(i.classification_incomplete, false) AS classification_incomplete, i.interface_type, i.data_category,
             COALESCE(i.contains_pii, false) AS contains_pii, i.integration_route_type
        FROM interfaces i
       WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[]) AND i.lifecycle = ANY($3::text[])`,

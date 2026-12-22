@@ -275,20 +275,21 @@ export abstract class InterfacesBaseService {
   }
 
   /**
-   * The catalog values of an interface follow rule P7 (`resolveOfferedCatalogCode`): a retired value,
-   * or one the catalog does not know, only on the interface that already holds it (`held`).
+   * The type and the data category of an interface, both optional: an empty value is stored as null.
+   * They follow rule P7 (`resolveOfferedCatalogCode`): a retired value, or one the catalog does not
+   * know, only on the interface that already holds it (`held`).
    */
-  protected async normalizeDataCategory(
+  protected async normalizeOptionalCatalogCode(
     value: unknown,
+    list: 'interfaceTypes' | 'interfaceDataCategories',
     tenantId: string,
     manager?: EntityManager,
     held?: string | null,
-  ): Promise<string> {
-    if (!String(value ?? '').trim()) {
-      throw new BadRequestException('data_category is required');
-    }
+  ): Promise<string | null> {
+    if (!String(value ?? '').trim()) return null;
     const settings = await this.itOpsSettings.getSettingsForWrite(tenantId, manager);
-    return resolveOfferedCatalogCode(value, settings.interfaceDataCategories || [], { held, what: 'data category', list: 'interfaceDataCategories' });
+    const what = list === 'interfaceTypes' ? 'interface type' : 'data category';
+    return resolveOfferedCatalogCode(value, settings[list] || [], { held, what, list });
   }
 
   protected normalizeRouteType(value: unknown): RouteType {

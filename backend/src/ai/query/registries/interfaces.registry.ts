@@ -28,6 +28,16 @@ const baseRegistry: AiEntityFilterRegistry = {
       sortable: true,
       groupable: true,
     },
+    interface_type: {
+      ai: 'interface_type',
+      grid: 'interface_type',
+      type: 'set',
+      description: 'Interface type.',
+      dynamic: true,
+      discoverable: true,
+      sortable: false,
+      groupable: true,
+    },
     data_category: {
       ai: 'data_category',
       grid: 'data_category',
@@ -173,6 +183,7 @@ const baseRegistry: AiEntityFilterRegistry = {
     groupFields: {
       lifecycle: { expression: 'i.lifecycle' },
       criticality: { expression: 'i.criticality' },
+      interface_type: { expression: 'i.interface_type' },
       data_category: { expression: 'i.data_category' },
       data_class: { expression: 'i.data_class' },
       integration_route_type: { expression: 'routes.code', joins: [`LEFT JOIN LATERAL unnest(${routeTypesSql}) routes(code) ON true`] },

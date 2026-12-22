@@ -59,7 +59,7 @@ function ctx(runner: QueryRunner, tenantId: string, userId: string) {
 const refs = (result: any): string[] => result.items.map((item: any) => item.metadata.interface_reference).sort();
 const groups = (result: any) => Object.fromEntries(result.groups.map((group: any) => [String(group.key), [group.count, group.interface_instance_count]]));
 
-const TARGET_KEYS = ['interface_reference', 'interface_id', 'source_application', 'target_application', 'business_process', 'data_category',
+const TARGET_KEYS = ['interface_reference', 'interface_id', 'source_application', 'target_application', 'business_process', 'interface_type', 'data_category',
   'data_class', 'criticality', 'integration_route_type', 'integration_pattern', 'data_format', 'middleware', 'contains_pii',
   'interface_instance_count', 'environment_count', 'interface_instance_environments', 'usage_count', 'shared_leg_count',
   'companies', 'restricted_companies', 'companies_out_of_rule'];

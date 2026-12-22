@@ -71,6 +71,7 @@ export const CATALOG_USAGE: Record<string, UsageSource[]> = {
   subnets: [{ record: 'assets', table: 'assets', predicates: [{ kind: 'jsonb_subnet' }] }],
   connectionTypes: [{ record: 'connections', table: 'connections', predicates: [{ kind: 'scalar', table: 'connection_protocols', column: 'connection_type_code', recordId: 'connection_id' }, { kind: 'array', table: 'connection_legs', column: 'protocol_codes', recordId: 'connection_id' }] }],
   pathHopFunctions: [connectionLegs('function_code')],
+  interfaceTypes: [interfaces('interface_type')],
   interfaceDataCategories: [interfaces('data_category')],
   interfaceTriggerTypes: [interfaceLegs('trigger_type'), sharedLegs('trigger_type'), binding('trigger_type')],
   interfacePatterns: [interfaceLegs('integration_pattern'), sharedLegs('integration_pattern'), binding('integration_pattern')],

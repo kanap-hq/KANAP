@@ -415,6 +415,7 @@ export const AI_CODE_LISTS = {
   interfacePattern: catalog('interfacePatterns'),
   interfaceFormat: catalog('interfaceFormats'),
   interfaceTrigger: catalog('interfaceTriggerTypes'),
+  interfaceType: catalog('interfaceTypes'),
   interfaceDataCategory: catalog('interfaceDataCategories'),
   environment: fixed('it:enums.environment', ENVIRONMENT_LABELS, { keys: camelKeys(ENVIRONMENT_LABELS) }),
   hostingModel: fixed('it:enums.hostingModel', HOSTING_MODEL_LABELS, { keys: camelKeys(HOSTING_MODEL_LABELS) }),
@@ -575,6 +576,7 @@ export const AI_NAMED_FIELDS: Readonly<Record<string, Readonly<Record<string, Ai
     lifecycle: one(L.lifecycle),
     criticality: one(L.businessCriticality),
     data_class: one(L.dataClass),
+    interface_type: one(L.interfaceType),
     data_category: one(L.interfaceDataCategory),
     binding_environments: many(L.environment),
     // An instance's attachment and the environments it uses.

@@ -665,7 +665,7 @@ function handWritten(code = 'IF-NEW') {
   const hubProd = `${refs.hub} prod:COMP-${w.armor}|Brest\\: North`;
   const values = { trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json' };
   return csv([
-    line('interface', { ref: '#new', business_code: code, name: `New ${code}`, business_purpose: 'New orders', data_category: 'transactional',
+    line('interface', { ref: '#new', business_code: code, name: `New ${code}`, business_purpose: 'New orders', interface_type: 'partner',
       source_application: refs.source, target_application: refs.target, route_type: 'via_middleware', middleware_applications: refs.hub }),
     line('definition', { ref: `#def-${code}`, name: `Extract ${code}`, leg_type: 'extract', business_application: refs.source, middleware_application: refs.hub, ...values }),
     line('leg', { interface: '#new', leg_type: 'extract', definition: `#def-${code}` }),
@@ -705,13 +705,13 @@ async function loadHandWritten() {
   const after = await stored(w.tenantId);
   assert.deepEqual(['interfaces', 'interface_legs', 'interface_instances', 'interface_bindings', 'interface_shared_legs', 'interface_shared_configs',
     'interface_connection_links', 'imports'].map((table) => Number(after[table]) - Number(before[table])), [1, 3, 1, 2, 1, 1, 2, 1]);
-  const made = await seed(w.tenantId, (runner) => one(runner, `SELECT i.data_category, i.interface_id AS code,
+  const made = await seed(w.tenantId, (runner) => one(runner, `SELECT i.interface_type, i.data_category, i.interface_id AS code,
       (SELECT json_agg(json_build_object('type', l.leg_type, 'shared', l.shared_leg_id IS NOT NULL, 'job', l.job_name, 'pattern', l.integration_pattern) ORDER BY l.order_index)
          FROM interface_legs l WHERE l.tenant_id = i.tenant_id AND l.interface_id = i.id) AS legs,
       (SELECT count(*)::int FROM audit_log a WHERE a.tenant_id = i.tenant_id AND a.table_name = 'interfaces' AND a.record_id::text = i.id::text) AS history
     FROM interfaces i WHERE i.tenant_id = $1 AND i.interface_id = 'IF-NEW'`, [w.tenantId]));
   // The transform leg of the route keeps the catalog's values; the other two take the file's.
-  assert.deepEqual(made, { data_category: 'transactional', code: 'IF-NEW', history: 1, legs: [
+  assert.deepEqual(made, { interface_type: 'partner', data_category: null, code: 'IF-NEW', history: 1, legs: [
     { type: 'extract', shared: true, job: null, pattern: null }, { type: 'transform', shared: false, job: null, pattern: made.legs[1].pattern },
     { type: 'load', shared: false, job: 'new-job', pattern: 'etl_batch' }] });
   // Loaded again: every row finds its record.

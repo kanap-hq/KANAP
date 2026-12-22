@@ -1,10 +1,11 @@
 import { InterfacesService } from '../services/interfaces.service';
 import { InterfaceBindingsService } from '../../interface-bindings/interface-bindings.service';
 import { seedManagedDocsKnowledgeAssets } from '../../knowledge/integrated-document-seed';
+import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { assert, inP7Tenant, refusedAsRetired, retiredCode, runP7Specs, type P7Harness } from '../../it-ops-settings/__tests__/catalog-p7.fixtures';
 
-// Lot K2c of 26.12.1: rule P7 (maintainer, 2026-11-23) on an interface's catalog values: data
-// category, lifecycle, a leg's trigger, pattern and format, a binding's authentication mode and
+// Lot K2c of 26.12.1: rule P7 (maintainer, 2026-11-23) on an interface's catalog values: type,
+// data category, lifecycle, a leg's trigger, pattern and format, a binding's authentication mode and
 // status. A retired value is refused on an interface (or binding) that does not hold it, kept on the
 // one that holds it. The interface is the record of its legs: a retired value one leg holds stays
 // offered to its other legs.
@@ -28,10 +29,12 @@ async function testRetiredValues(harness: P7Harness) {
     const base = { business_purpose: 'Invoices', data_category: 'master_data', source_application_id: source, target_application_id: target };
 
     await refusedAsRetired(() => interfaces.create({ ...base, name: 'i1', data_category: retiredCode('interfaceDataCategories') }, tenantId, null, opts), 'create data category');
+    await refusedAsRetired(() => interfaces.create({ ...base, name: 'i1', interface_type: retiredCode('interfaceTypes') }, tenantId, null, opts), 'create interface type');
     await refusedAsRetired(() => interfaces.create({ ...base, name: 'i2', lifecycle: retiredCode('lifecycleStates') }, tenantId, null, opts), 'create lifecycle');
 
     const other = await interfaces.create({ ...base, name: 'other' }, tenantId, null, opts) as any;
     await refusedAsRetired(() => interfaces.update(other.id, { data_category: retiredCode('interfaceDataCategories') }, tenantId, null, opts), 'update data category');
+    await refusedAsRetired(() => interfaces.update(other.id, { interface_type: retiredCode('interfaceTypes') }, tenantId, null, opts), 'update interface type');
     await refusedAsRetired(() => interfaces.update(other.id, { lifecycle: retiredCode('lifecycleStates') }, tenantId, null, opts), 'update lifecycle');
     const [otherLeg] = await runner.query(`SELECT id FROM interface_legs WHERE interface_id = $1 ORDER BY order_index LIMIT 1`, [other.id]);
     for (const [field, list] of [['trigger_type', 'interfaceTriggerTypes'], ['integration_pattern', 'interfacePatterns'], ['data_format', 'interfaceFormats']] as const) {
@@ -46,9 +49,9 @@ async function testRetiredValues(harness: P7Harness) {
 
     // The interface, its legs and its binding that hold them keep them.
     const holder = await interfaces.create({ ...base, name: 'holder' }, tenantId, null, opts) as any;
-    await runner.query(`UPDATE interfaces SET data_category = $2, lifecycle = $3 WHERE id = $1`,
-      [holder.id, retiredCode('interfaceDataCategories'), retiredCode('lifecycleStates')]);
-    await interfaces.update(holder.id, { name: 'holder 2', data_category: retiredCode('interfaceDataCategories'), lifecycle: retiredCode('lifecycleStates') }, tenantId, null, opts);
+    await runner.query(`UPDATE interfaces SET data_category = $2, lifecycle = $3, interface_type = $4 WHERE id = $1`,
+      [holder.id, retiredCode('interfaceDataCategories'), retiredCode('lifecycleStates'), retiredCode('interfaceTypes')]);
+    await interfaces.update(holder.id, { name: 'holder 2', interface_type: retiredCode('interfaceTypes'), data_category: retiredCode('interfaceDataCategories'), lifecycle: retiredCode('lifecycleStates') }, tenantId, null, opts);
     const legs = await runner.query(`SELECT id FROM interface_legs WHERE interface_id = $1 ORDER BY order_index`, [holder.id]);
     await runner.query(`UPDATE interface_legs SET trigger_type = $2 WHERE id = $1`, [legs[0].id, retiredCode('interfaceTriggerTypes')]);
     // Every leg of the interface may take the value one of its legs holds.
@@ -63,12 +66,49 @@ async function testRetiredValues(harness: P7Harness) {
     await bindings.update(binding.id, { authentication_mode: retiredCode('interfaceAuthModes'), status: retiredCode('lifecycleStates'), env_notes: 'Kept' }, tenantId, null, { manager: runner.manager });
     const [row] = await runner.query(`SELECT authentication_mode, status, env_notes FROM interface_bindings WHERE id = $1`, [binding.id]);
     assert.deepEqual([row.authentication_mode, row.status, row.env_notes], [retiredCode('interfaceAuthModes'), retiredCode('lifecycleStates'), 'Kept']);
-    const [stored] = await runner.query(`SELECT name, data_category, lifecycle FROM interfaces WHERE id = $1`, [holder.id]);
-    assert.deepEqual([stored.name, stored.data_category, stored.lifecycle], ['holder 2', retiredCode('interfaceDataCategories'), retiredCode('lifecycleStates')]);
+    const [stored] = await runner.query(`SELECT name, interface_type, data_category, lifecycle FROM interfaces WHERE id = $1`, [holder.id]);
+    assert.deepEqual([stored.name, stored.interface_type, stored.data_category, stored.lifecycle], ['holder 2', retiredCode('interfaceTypes'), retiredCode('interfaceDataCategories'), retiredCode('lifecycleStates')]);
   });
 }
 
-runP7Specs('interface-catalog-values.integration.spec.ts', [['retired values', testRetiredValues]]).catch((error) => {
+/** The type and the data category are optional: absent or empty is null, never ''. */
+async function testOptionalValues(harness: P7Harness) {
+  const interfaces = harness.get<InterfacesService>(InterfacesService);
+  const settings = harness.get<ItOpsSettingsService>(ItOpsSettingsService);
+  await inP7Tenant(harness, async ({ tenantId, runner }) => {
+    const opts = { manager: runner.manager, tenantId };
+    await seedManagedDocsKnowledgeAssets(runner.manager as any, tenantId);
+    const apps = await runner.query(`INSERT INTO applications (tenant_id, name, status, lifecycle)
+      VALUES ($1, 'Orders', 'enabled', 'active'), ($1, 'Billing', 'enabled', 'active') RETURNING id`, [tenantId]);
+    const base = { name: 'Bare', business_purpose: 'Invoices', source_application_id: apps[0].id, target_application_id: apps[1].id };
+    const values = async (id: string) => {
+      const [row] = await runner.query('SELECT interface_type, data_category FROM interfaces WHERE tenant_id = $1 AND id = $2', [tenantId, id]);
+      return [row.interface_type, row.data_category];
+    };
+    const update = (id: string, body: Record<string, unknown>) => interfaces.update(id, body, tenantId, null, opts);
+
+    const bare = await interfaces.create(base, tenantId, null, opts) as any;
+    assert.deepEqual(await values(bare.id), [null, null]);
+    const blank = await interfaces.create({ ...base, name: 'Blank', interface_type: '', data_category: ' ' }, tenantId, null, opts) as any;
+    assert.deepEqual(await values(blank.id), [null, null]);
+
+    await update(bare.id, { interface_type: 'partner', data_category: 'reporting' });
+    assert.deepEqual(await values(bare.id), ['partner', 'reporting']);
+    await assert.rejects(() => update(bare.id, { interface_type: 'nonsense' }), /interface type/);
+
+    // A type in use cannot leave the list, one that is not can.
+    const { interfaceTypes } = await settings.getSettings(tenantId, { manager: runner.manager });
+    const without = (code: string) => settings.updateSettings(tenantId, { interfaceTypes: interfaceTypes.filter((row) => row.code !== code) }, { manager: runner.manager });
+    await assert.rejects(() => without('partner'), (error: any) => error.getResponse().code === 'CATALOG_VALUE_IN_USE');
+    assert.deepEqual((await without('regulatory')).interfaceTypes.map((row) => row.code), ['internal', 'partner', retiredCode('interfaceTypes')]);
+
+    await update(bare.id, { interface_type: '', data_category: null });
+    assert.deepEqual(await values(bare.id), [null, null]);
+    assert.equal((await without('partner')).interfaceTypes.some((row) => row.code === 'partner'), false, 'none of the shipped types is protected');
+  });
+}
+
+runP7Specs('interface-catalog-values.integration.spec.ts', [['retired values', testRetiredValues], ['optional values', testOptionalValues]]).catch((error) => {
   console.error(error);
   process.exit(1);
 });

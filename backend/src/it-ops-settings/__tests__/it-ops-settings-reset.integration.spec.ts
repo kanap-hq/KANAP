@@ -304,7 +304,7 @@ async function main() {
     assert.deepEqual(result.ipAddressTypes.map((row) => [row.code, row.label]), [['host', 'Host'], ['ipmi', 'IPMI'], ['management', 'Management'], ['iscsi', 'iSCSI'], ['dup_a', 'Same'], ['dup_b', 'same']]);
     assert.deepEqual(codes(result.pathHopFunctions).slice(-2), ['service_mesh', 'nat2']);
     // The other lists are the shipped ones.
-    for (const key of ['interfaceDataCategories', 'interfaceTriggerTypes', 'interfacePatterns', 'interfaceFormats', 'interfaceAuthModes', 'accessMethods', 'incidentCategories', 'technologyFamilies', 'serverProviders', 'cyberCriticalityLevels', 'dataClasses']) {
+    for (const key of ['interfaceTypes', 'interfaceDataCategories', 'interfaceTriggerTypes', 'interfacePatterns', 'interfaceFormats', 'interfaceAuthModes', 'accessMethods', 'incidentCategories', 'technologyFamilies', 'serverProviders', 'cyberCriticalityLevels', 'dataClasses']) {
       assert.ok(((result as any)[key] as any[]).length > 0, key);
     }
     // A second restore changes nothing.

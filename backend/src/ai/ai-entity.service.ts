@@ -1904,6 +1904,7 @@ export class AiEntityService {
            OR COALESCE(i.overview_notes, '') ILIKE $1
            OR COALESCE(i.lifecycle, '') ILIKE $1
            OR COALESCE(i.criticality, '') ILIKE $1
+           OR COALESCE(i.interface_type, '') ILIKE $1
            OR COALESCE(i.data_category, '') ILIKE $1
            OR COALESCE(i.data_class, '') ILIKE $1
            OR EXISTS (SELECT 1 FROM interface_legs l WHERE l.tenant_id = i.tenant_id AND l.interface_id = i.id AND l.flow_label ILIKE $1)
