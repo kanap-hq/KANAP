@@ -24,6 +24,7 @@ import { getEmailStrings } from '../../../i18n/email-i18n';
 import type { SendEmailOptions } from '../../email.types';
 import { TrialMailsController } from '../trial-mails.controller';
 import { trialMailFounder } from '../trial-mail-founder';
+import { formatTrialDate } from '../trial-mail-templates';
 import { TrialMailsService } from '../trial-mails.service';
 import { PRODUCT_NAME } from '../../../config/product';
 
@@ -199,8 +200,7 @@ async function testFollowUpEndingAndNotice() {
       await trialMails.onSubscriptionChanged(t!.tenantId, new Date(end.getTime() + 60_000));
       const notice = email.to(t!.ownerEmail)[2];
       assert.equal(notice?.subject, `Votre essai ${PRODUCT_NAME} est arrivé à son terme`);
-      const deletion = new Intl.DateTimeFormat('fr', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
-        .format(new Date(end.getTime() + 30 * DAY));
+      const deletion = formatTrialDate('fr', new Date(end.getTime() + 30 * DAY));
       assert.ok(notice.text!.includes(`supprimé définitivement le ${deletion}`), 'the deletion date');
 
       await trialMails.onSubscriptionChanged(t!.tenantId, new Date(end.getTime() + 2 * DAY));
