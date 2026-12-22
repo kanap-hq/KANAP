@@ -19,7 +19,7 @@ import InstanceEditDialog from './InstanceEditDialog';
 import { INTERFACE_LINKS_KEY } from './UsageLinks';
 import type { InterfaceLegRow } from './types';
 import { instanceLabel } from './labels';
-import { additions, form, instanceEnvironments, type Side } from './model';
+import { additions, form, instanceEnvironments, jobsOf, type Side } from './model';
 import type { InstanceUsage, InterfaceInstanceRow } from './types';
 
 /** The path refusals a binding written here may meet, in the screen's words. */
@@ -53,6 +53,15 @@ function current(data: DiagramData, cell: Cell): Cell {
   return { instance, leg: data.legs.find((leg) => leg.id === cell.leg.id) ?? cell.leg, usage: cell.usage && same(cell.usage), job: cell.job?.map(same) };
 }
 
+/** The same box in a newer read, with the outputs that now run one of its jobs. */
+function currentRelay(data: DiagramData, relay: Relay): Relay {
+  const { instance, same } = newer(data, relay.instance);
+  const outputs = relay.outputs.map(same);
+  const run = new Set(outputs.flatMap((output) => jobsOf(instance, output.id)));
+  const joined = instance.usages.filter((usage) => !outputs.includes(usage) && jobsOf(instance, usage.id).some((job) => run.has(job)));
+  return { instance, outputs: [...outputs, ...joined] };
+}
+
 /**
  * The gestures on an interface instance: add one with its first binding, edit its environment, name and
  * companies, add a source or a destination to it, delete it; and on its cells: open the treatment of a binding.
@@ -84,10 +93,7 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
     const next = await readAgain();
     if (!next) return;
     setCell((was) => was && current(next, was));
-    setRelay((was) => {
-      const now = was && newer(next, was.instance);
-      return now && { instance: now.instance, outputs: was.outputs.map(now.same) };
-    });
+    setRelay((was) => was && currentRelay(next, was));
   };
   const editor = useTreatmentChange(data, done, PATH_BLOCKERS, written);
   // Its own write may change what `stale` compares, before the cell follows.

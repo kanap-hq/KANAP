@@ -32,6 +32,8 @@ type Props = {
 };
 type Draft = { name?: string; runner?: Place | null };
 type Fields = Record<string, string | null>;
+/** Change jobs, write a new one in a place of the flow (null: one to add), or run a job the instance has instead of these. */
+type Command = { bindings: ({ interface_binding_id: string } & Fields)[] } | { create: Fields; place: string | null } | { join: string; leave: string[] };
 
 const RUNNER = ['job_runner_instance_id', 'job_runner_asset_id'] as const;
 const runnerFields = (place: Place | null): Fields => ({
@@ -69,11 +71,14 @@ export default function RelayDialog({ data, instance, outputs, readOnly, onWrite
   const reset = (count = 1) => { want(count); setDrafts(new Map()); };
   const legOf = (id?: string | null) => data.legs.find((l) => l.id === id);
 
-  /** Where one more job goes: a place of the flow these outputs still have after their last job. */
-  const free = () => {
+  /** Where one more job goes: the places of the flow these outputs still have after their last job. */
+  const places = () => {
     const routes = scope.map((o) => ({ steps: routeOf(o)?.step_leg_ids ?? [], held: jobsOf(instance, o.id).map((u) => u.interface_leg_id!) }));
     const after = ({ steps, held }: (typeof routes)[number], id: string) => steps.indexOf(id) > Math.max(-1, ...held.map((h) => steps.indexOf(h)));
-    const place = routes[0].steps.find((id) => routes.every((route) => after(route, id)));
+    return routes[0].steps.filter((id) => routes.every((route) => after(route, id)));
+  };
+  const free = () => {
+    const [place] = places();
     if (place) return place;
     // A simple interface has one from its creation, which nothing shows until a job takes it.
     return scope.some((o) => routeOf(o)?.historical) && !stored.length
@@ -97,7 +102,7 @@ export default function RelayDialog({ data, instance, outputs, readOnly, onWrite
   const show = (i: number) => ({ name: drafts.get(i)?.name ?? nameOf(rows[i]), runner: drafts.has(i) && drafts.get(i)!.runner !== undefined
     ? drafts.get(i)!.runner! : placeIn(rows[i]) });
   /** What the first changed row asks for. A job that also serves other outputs stays theirs: this one takes a new job in the same place. */
-  const commandOf = (i: number) => {
+  const commandOf = (i: number): Command | null => {
     const { name, runner } = show(i);
     const draft = drafts.get(i);
     const wish: Fields = { ...(draft?.name !== undefined && { env_job_name: name.trim() || null }), ...(draft?.runner !== undefined && runnerFields(runner)) };
@@ -110,7 +115,13 @@ export default function RelayDialog({ data, instance, outputs, readOnly, onWrite
       return Object.keys(fields).length ? [{ interface_binding_id: u.id, ...fields }] : [];
     });
     if (rows[i].length ? !changed.length : !name.trim() && !runner) return null;
-    if (rows[i].length && !(alone && rows[i].some(servesOthers))) return { bindings: changed };
+    const leaves = rows[i].length > 0 && !(alone && rows[i].some(servesOthers));
+    // The name of a job the middleware already runs there, for others: it is that job.
+    const open = rows[i].length ? rows[i].map((u) => u.interface_leg_id) : places();
+    const twin = instance.usages.find((u) => u.leg_type === 'transform' && u.source_deployment?.id === relay?.id && open.includes(u.interface_leg_id)
+      && !rows[i].includes(u) && name.trim() && u.effective_job_name?.trim() === name.trim() && (!runner || placeOf(t, data, u)?.id === runner.id));
+    if (twin) return { join: twin.id, leave: leaves ? rows[i].map((u) => u.id) : [] };
+    if (leaves) return { bindings: changed };
     return { create: { ...runnerFields(runner), env_job_name: name.trim() || null }, place: rows[i][0]?.interface_leg_id ?? free() ?? null };
   };
   const command = readOnly ? null : rows.map((_, i) => commandOf(i)).find(Boolean) ?? null;
@@ -119,7 +130,14 @@ export default function RelayDialog({ data, instance, outputs, readOnly, onWrite
     send: async (next) => {
       const before = drafts;
       let outcome: Outcome;
-      if (next.create) {
+      if ('join' in next) {
+        const sources = scope.map((o) => ({ output_binding_id: o.id, upstream_binding_id: next.join }));
+        const [first, ...others] = next.leave;
+        outcome = await onWrite(first ? { operation: 'delete_binding', interface_binding_id: first }
+          : { operation: 'update_instance', interface_instance_id: instance.id }, sources);
+        for (const id of others) if (outcome === 'saved') outcome = await onWrite({ operation: 'delete_binding', interface_binding_id: id });
+        if (outcome === 'saved') setApart((now) => new Set([...now].filter((id) => !scope.some((o) => o.id === id))));
+      } else if ('create' in next) {
         try {
           outcome = await onWrite({
             operation: 'create_binding', interface_instance_id: instance.id, interface_leg_id: next.place ?? await addPlace(),
@@ -129,7 +147,7 @@ export default function RelayDialog({ data, instance, outputs, readOnly, onWrite
           outcome = { error: getApiErrorMessage(e, t, t('components.interfaceChanges.failed')) };
         }
       } else {
-        const [first, ...others] = next.bindings!;
+        const [first, ...others] = next.bindings;
         outcome = await onWrite(others.length ? { operation: 'update_bindings', interface_instance_id: instance.id, bindings: next.bindings }
           : { operation: 'update_binding', ...first });
       }
@@ -198,7 +216,7 @@ export default function RelayDialog({ data, instance, outputs, readOnly, onWrite
                   withheld={!runner && usages.some((u) => u.job_runner_withheld)}
                   onChange={(change) => edit(i, change)} />
               </Box>
-              <Stack direction="row" sx={{ visibility: usages.length ? undefined : 'hidden' }}>
+              <Stack direction="row" sx={{ pb: '5px', visibility: usages.length ? undefined : 'hidden' }}>
                 {removable && <TextTooltip asChild title={t('common:buttons.remove')}>
                   <IconButton size="small" aria-label={[t('common:buttons.remove'), name].filter(Boolean).join(' · ')}
                     onClick={() => remove(usages, () => reset(Math.max(1, rows.length - 1)))}><Close fontSize="small" /></IconButton>

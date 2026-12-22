@@ -383,6 +383,20 @@ describe('Instance diagram', () => {
       expect(await field()).toHaveValue('Compute');
     });
 
+    it('gives a destination the job of the others when it takes its name', async () => {
+      const [shared, own] = [step(31, 'Compute'), step(32, 'Send')];
+      await open(world([shared, own], [shared], [own]), true, false);
+      fireEvent.click(await button('Send'));
+      get.mockResolvedValue({ data: world([shared]) });
+      await type('Compute', 'Job name');
+      fireEvent.click(within(await screen.findByRole('dialog', { name: 'Remove' })).getByRole('button', { name: 'Remove' }));
+      await waitFor(() => expect(applied()).toHaveLength(1));
+      expect(applied()[0]).toEqual({ operation: 'edit_instance', change: { operation: 'delete_binding', interface_binding_id: own.id },
+        sources: [{ output_binding_id: TWIN, upstream_binding_id: shared.id }] });
+      // The window now says whom the job serves.
+      expect(await field()).toHaveValue('Compute');
+    });
+
     it('is drawn twice for two jobs, and once for steps of the same name held apart in the flow', async () => {
       const [a, b] = [step(31, 'Compute'), step(32, 'Send', NEXT)];
       const view = await open(world([a, b], [a], [b], [STEP, NEXT]), true, false);
