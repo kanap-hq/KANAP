@@ -35,7 +35,7 @@ Bevor die Schnittstelle erstellt ist, verlassen **Abbrechen**, der Zurück-Pfeil
 
 ## Arbeiten mit der Liste { #working-with-the-list }
 
-Suchen Sie nach einer Anwendung, der Bezeichnung eines Datenflusses, dem Titel einer Zuordnungsregel oder einem Feldpfad. Jede passende Schnittstelle erscheint einmal. Für die Anzeige und Änderung von Netzwerkverknüpfungen benötigen Sie Leserechte für die Infrastruktur. Kadratis prüft Ihre Rechte erneut, wenn Sie die Änderung bestätigen.
+Suchen Sie nach einer Anwendung, der Bezeichnung eines Datenflusses, dem Titel einer Zuordnungsregel oder einem zugeordneten Feld. Jede passende Schnittstelle erscheint einmal. Für die Anzeige und Änderung von Netzwerkverknüpfungen benötigen Sie Leserechte für die Infrastruktur. Kadratis prüft Ihre Rechte erneut, wenn Sie die Änderung bestätigen.
 
 **Standardspalten**:
 
@@ -275,16 +275,16 @@ Eine Änderung der gemeinsamen Adresse betrifft alle Nutzungen in der Vorschau, 
 
 Eine Nachricht steht für eine Art des Datenaustauschs, etwa eine Bestellung oder eine Stornierung. Jede Nachricht hat eigene Gruppen und Regeln. Wählen Sie eine Nachricht im Band über den Regeln oder klicken Sie auf **Nachricht erstellen**. Sie können das Ziel sofort wählen oder die Nachricht später unter **Fluss** verknüpfen. Eine Nachricht kann mehrere Ziele haben. Die Zeile unter dem Band nennt die geöffnete Nachricht und ihre Ziele. Mit dem Stift benennen Sie sie um, mit dem Papierkorb löschen Sie sie. Eine Nachricht, die noch Regeln enthält, bleibt bestehen: Löschen Sie zuerst ihre Regeln. Wenn Sie eine Nachricht löschen, wird sie aus allen Routen entfernt, mit denen sie verknüpft war.
 
-Lesen Sie jede Regel vom Quellpfad über den Vorgang bis zum Zielpfad. Sie können die Gruppen einzeln auf- und zuklappen. Mit den Pfeilen im Gruppenkopf blättern Sie durch die Regeln.
+Lesen Sie jede Regel vom Quellfeld über den Vorgang bis zum Zielfeld. Sie können die Gruppen einzeln auf- und zuklappen. Mit den Pfeilen im Gruppenkopf blättern Sie durch die Regeln.
 
-Suchen Sie nach Titel, Gruppe oder Feldpfad. Mit `Währung` finden Sie zum Beispiel die Währung der Bestellung im Kopf und dasselbe Quellfeld in den Positionen. Löschen Sie den Suchtext, um wieder alle Regeln zu sehen.
+Suchen Sie nach Titel, Gruppe oder Feld. Mit `Währung` finden Sie zum Beispiel die Währung der Bestellung im Kopf und dasselbe Quellfeld in den Positionen. Löschen Sie den Suchtext, um wieder alle Regeln zu sehen.
 
-1. Wählen Sie **+** neben der Gruppe oder **Regel hinzufügen**. Prüfen Sie die vorgeschlagenen Pfadanfänge und ergänzen Sie die Feldnamen.
-2. Geben Sie Titel, Vorgang sowie Quell- und Zielpfade an. Feldtypen sind optional. Eine Regel kann mehrere Felder lesen oder einen Standardwert ohne Quelle setzen.
+1. Wählen Sie **+** neben der Gruppe oder **Regel hinzufügen**. Prüfen Sie die vorgeschlagenen Präfixe und ergänzen Sie die Feldnamen. Sie können ein Feld mit seiner Struktur angeben, zum Beispiel `bestellung.währung`.
+2. Geben Sie Titel, Vorgang sowie Quell- und Zielfelder an. Feldtypen sind optional. Eine Regel kann mehrere Felder lesen oder einen Standardwert ohne Quelle setzen.
 3. Unter **Geschäftsregel, Bedingung und Geltungsbereich** beschreiben Sie die Bedingung, wählen die Umgebungen und legen den Status fest. Eine leere Auswahl gilt für alle angegebenen Umgebungen. **Umsetzung und Beispiele** enthält technische Hinweise und Beispielwerte.
-4. Speichern Sie die Regel. Klicken Sie zum Bearbeiten auf ihre Zeile. **Duplizieren** legt eine separate Regel mit denselben Feldern und Einstellungen an. Geben Sie ihr einen eigenen Titel und prüfen Sie die Pfade vor dem Speichern.
+4. Speichern Sie die Regel. Klicken Sie zum Bearbeiten auf ihre Zeile. **Duplizieren** legt eine separate Regel mit denselben Feldern und Einstellungen an. Geben Sie ihr einen eigenen Titel und prüfen Sie die Felder vor dem Speichern.
 
-Unter **Gruppen verwalten** können Sie Gruppen anlegen, umbenennen oder löschen. **Kopf** und **Position** bleiben bestehen. Beim Wechsel der Gruppe bleiben die Pfade der Regel erhalten. Nach dem Löschen einer eigenen Gruppe finden Sie deren Regeln unter **Ohne Gruppe**.
+Unter **Gruppen verwalten** können Sie Gruppen anlegen, umbenennen oder löschen. **Kopf** und **Position** bleiben bestehen. Beim Wechsel der Gruppe bleiben die Felder der Regel erhalten. Nach dem Löschen einer eigenen Gruppe finden Sie deren Regeln unter **Ohne Gruppe**.
 
 ---
 

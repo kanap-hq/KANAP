@@ -46,7 +46,7 @@ describe('Mapping rule window', () => {
     cleanup();
     open(rule, two, 'Check the fields');
     expect(screen.getByRole('combobox', { name: 'Input' })).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByRole('textbox', { name: 'Source path 1' })).not.toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByRole('textbox', { name: 'Target path 1' })).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('textbox', { name: 'Source field 1' })).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('textbox', { name: 'Target field 1' })).toHaveAttribute('aria-invalid', 'true');
   });
 });

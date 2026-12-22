@@ -33,7 +33,7 @@ Before the interface is created, **Cancel**, the back arrow, or Escape on the ti
 
 ## Working with the list
 
-Search for an application, a flow label, a mapping rule title or a field path. Each matching interface appears once. To see or change network links you need read access to Infrastructure. Kadratis checks your access again when you confirm a change.
+Search for an application, a flow label, a mapping rule title or a mapped field. Each matching interface appears once. To see or change network links you need read access to Infrastructure. Kadratis checks your access again when you confirm a change.
 
 **Default columns**:
 
@@ -271,16 +271,16 @@ Changing a shared address affects every usage in the preview, including those ou
 
 A message represents one type of exchange, such as an order or a cancellation. Each message has its own groups and rules. Choose a message in the band above the rules or click **Create a message**. You can select a destination now or link the message in **Flow** later. You can link the same message to several destinations. The line under the band names the open message and its destinations. Use the pencil to rename it and the bin to delete it. A message that still holds rules stays: delete its rules first. Deleting a message removes it from every route it was linked to.
 
-Read each rule from the source path through the operation to the target path. Expand or collapse each group separately. Use the arrows in its header to see more rules.
+Read each rule from the source field through the operation to the target field. Expand or collapse each group separately. Use the arrows in its header to see more rules.
 
-Search by title, group or field path. For example, searching for `currency` can find the order currency in the header and the same source field used on each line. Clear the search to see all the rules again.
+Search by title, group or field. For example, searching for `currency` can find the order currency in the header and the same source field used on each line. Clear the search to see all the rules again.
 
-1. Select **+** beside the group or choose **Add rule**. Check any suggested path prefixes and complete the field names.
-2. Enter a title, an operation and the source and target paths. Field types are optional. A rule can read several fields or set a default without a source.
+1. Select **+** beside the group or choose **Add rule**. Check any suggested prefixes and complete the field names. You can write a field with its structure, for example `order.currency`.
+2. Enter a title, an operation and the source and target fields. Field types are optional. A rule can read several fields or set a default without a source.
 3. Open **Business rule, condition and scope** to explain when the rule applies, select environments and record its status. An empty environment selection covers every declared environment. **Implementation and examples** holds technical notes and sample values.
-4. Save the rule. Select its row to change it later. **Duplicate** starts a separate rule with the same fields and settings. Give it its own title and check the paths before saving.
+4. Save the rule. Select its row to change it later. **Duplicate** starts a separate rule with the same fields and settings. Give it its own title and check its fields before saving.
 
-Use **Manage groups** to create, rename or remove a group. **Header** and **Line** are permanent. Change the group in a rule to move it without changing its paths. Removing a custom group leaves its rules under **Ungrouped**.
+Use **Manage groups** to create, rename or remove a group. **Header** and **Line** are permanent. Change the group in a rule to move it without changing its fields. Removing a custom group leaves its rules under **Ungrouped**.
 
 ---
 

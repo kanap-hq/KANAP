@@ -33,7 +33,7 @@ Antes de que se cree la interfaz, **Cancelar**, la flecha de retroceso o Escape 
 
 ## Trabajar con la lista { #working-with-the-list }
 
-Busque una aplicación, la etiqueta de un flujo, el título de una regla de asignación o la ruta de un campo. Cada interfaz aparece una sola vez. Para ver o modificar enlaces de red necesita permiso de lectura en Infraestructura. Kadratis vuelve a comprobar sus permisos al confirmar el cambio.
+Busque una aplicación, la etiqueta de un flujo, el título de una regla de mapeo o un campo mapeado. Cada interfaz aparece una sola vez. Para ver o modificar enlaces de red necesita permiso de lectura en Infraestructura. Kadratis vuelve a comprobar sus permisos al confirmar el cambio.
 
 **Columnas predeterminadas**:
 
@@ -271,16 +271,16 @@ El cambio de una dirección compartida afecta a todos los usos de la vista previ
 
 Un mensaje representa un tipo de intercambio, por ejemplo, un pedido o una cancelación. Cada mensaje tiene sus propios grupos y reglas. Seleccione un mensaje en la banda situada encima de las reglas o pulse **Crear un mensaje**. Puede elegir el destino ahora o vincular el mensaje más adelante en **Flujo**. Un mismo mensaje puede tener varios destinos. La línea bajo la banda indica el mensaje abierto y sus destinos. Use el lápiz para cambiarle el nombre y la papelera para eliminarlo. Un mensaje que todavía contiene reglas se conserva: elimine primero sus reglas. Al eliminar un mensaje, se quita de todas las rutas a las que estaba vinculado.
 
-Lea cada regla desde la ruta de origen hasta la de destino, pasando por la operación. Puede desplegar o contraer cada grupo por separado. Utilice las flechas de la cabecera para ver más reglas.
+Lea cada regla desde el campo de origen hasta el de destino, pasando por la operación. Puede desplegar o contraer cada grupo por separado. Utilice las flechas de la cabecera para ver más reglas.
 
-Busque por título, grupo o ruta de campo. Por ejemplo, al buscar `divisa` puede encontrar la divisa del pedido en la cabecera y el mismo campo de origen en cada línea. Borre el texto de búsqueda para volver a ver todas las reglas.
+Busque por título, grupo o campo. Por ejemplo, al buscar `divisa` puede encontrar la divisa del pedido en la cabecera y el mismo campo de origen en cada línea. Borre el texto de búsqueda para volver a ver todas las reglas.
 
-1. Seleccione **+** junto al grupo o **Añadir regla**. Revise los prefijos de ruta sugeridos y complete los nombres de los campos.
-2. Introduzca un título, una operación y las rutas de origen y destino. Los tipos de campo son opcionales. Una regla puede leer varios campos o asignar un valor predeterminado sin origen.
+1. Seleccione **+** junto al grupo o **Añadir regla**. Revise los prefijos sugeridos y complete los nombres de los campos. Puede escribir un campo con su estructura, por ejemplo, `pedido.divisa`.
+2. Introduzca un título, una operación y los campos de origen y destino. Los tipos de campo son opcionales. Una regla puede leer varios campos o asignar un valor predeterminado sin origen.
 3. Abra **Regla de negocio, condición y alcance** para explicar cuándo se aplica la regla, elegir los entornos y registrar su estado. Una selección vacía abarca todos los entornos declarados. **Implementación y ejemplos** contiene notas técnicas y valores de ejemplo.
-4. Guarde la regla. Seleccione su fila para editarla. **Duplicar** prepara una regla independiente con los mismos campos y parámetros. Asígnele un título y revise las rutas antes de guardarla.
+4. Guarde la regla. Seleccione su fila para editarla. **Duplicar** prepara una regla independiente con los mismos campos y parámetros. Asígnele un título y revise sus campos antes de guardarla.
 
-Utilice **Gestionar grupos** para crear, cambiar el nombre o eliminar un grupo. **Cabecera** y **Línea** son permanentes. Cambie el grupo de una regla para moverla sin cambiar sus rutas. Al eliminar un grupo personalizado, sus reglas aparecen en **Sin grupo**.
+Utilice **Gestionar grupos** para crear, cambiar el nombre o eliminar un grupo. **Cabecera** y **Línea** son permanentes. Cambie el grupo de una regla para moverla sin cambiar sus campos. Al eliminar un grupo personalizado, sus reglas aparecen en **Sin grupo**.
 
 ---
 
