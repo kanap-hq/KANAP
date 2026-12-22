@@ -1319,8 +1319,8 @@
       "flow_label": "Flussbezeichnung",
       "flow_inputs": "Beteiligte Eingänge",
       "flow_steps": "Transformationsschritte",
-      "from_relay_id": "Sendendes Zwischensystem",
-      "to_relay_id": "Empfangendes Zwischensystem"
+      "from_relay_id": "Sendende Middleware",
+      "to_relay_id": "Empfangende Middleware"
     },
     "history": {
       "empty": "Noch kein Verlauf",

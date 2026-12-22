@@ -614,7 +614,7 @@ async function testMove(harness: Harness) {
     assert.match(textOf(reviewed), /Prod → QA/);
     assert.match(textOf(reviewed), /Extract: .*new gap.*outside.*Production used outside production/);
     assert.match(textOf(reviewed), /Load: .*gap resolved/);
-    assert.match(textOf(reviewed), /missing a relay/);
+    assert.match(textOf(reviewed), /missing a middleware/);
     assert.match(textOf(reviewed), /same name/);
     assert.doesNotMatch(textOf(reviewed), /Absent|South/);
     for (const [language, phrase] of [['en', 'Mapping rules that now apply'], ['fr', 'Règles de mappage'], ['de', 'Zuordnungsregeln'], ['es', 'Reglas de mapeo']]) {

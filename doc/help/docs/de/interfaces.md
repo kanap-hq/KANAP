@@ -195,13 +195,13 @@ Beschreiben Sie in der **Spezifikation** den Zweck und Umfang der Schnittstelle 
 
 Wählen Sie beim Anlegen die Quell- und die Zielanwendung sowie die Route. Wählen Sie bei einer Route über Middleware die Anwendungen aus, die die Daten weiterleiten. Die Liste enthält Anwendungen, die als ETL oder Middleware gekennzeichnet sind.
 
-Folgen Sie nach dem Speichern der Linie von links nach rechts. Zeigen Sie mit der Maus auf einen Ausgang oder setzen Sie den Tastaturfokus darauf. Die zugehörigen Eingänge werden hervorgehoben. Ein Zwischensystem kann Daten unverändert weiterleiten.
+Folgen Sie nach dem Speichern der Linie von links nach rechts. Zeigen Sie mit der Maus auf einen Ausgang oder setzen Sie den Tastaturfokus darauf. Die zugehörigen Eingänge werden hervorgehoben. Eine Middleware kann Daten unverändert weiterleiten.
 
 Direkte Übertragungen werden gruppiert. Jede Anwendung erscheint auf jeder Seite einmal, mit einem Feld **Direkt** zwischen den Quellen und den Zielen, die sie versorgen. Sendet SAP Daten an Schulung, Ausweise und Abwesenheiten, steht im Kopf **Eingänge (1) → Ausgänge (3)**. Ziele teilen sich ein Feld nur, wenn dieselben Quellen sie versorgen. Teilen sich Übertragungen mit unterschiedlichen Bezeichnungen eine Karte, zeigt diese ihre Bezeichnungen an, ebenso das Feld **Übertragung**.
 
 Die Quelle, das Feld und das Ziel öffnen dasselbe Fenster. Enthält das Feld mehrere Übertragungen, wählen Sie oben im Fenster unter **Übertragung** die gewünschte aus.
 
-Im Fenster eines bestehenden Eingangs, Ausgangs, Zwischensystems oder einer direkten Übertragung speichert sich jedes Feld selbst: eine Auswahl sofort, ein Text beim Verlassen des Feldes. Das Fenster bleibt offen, bis Sie auf **Schließen** klicken. Entfernt eine Änderung auch Einstellungen von Instanzen oder betrifft sie Zuordnungsregeln, fragt Kadratis zuerst nach einer Bestätigung. **Zurück** stellt die Felder wieder her.
+Im Fenster eines bestehenden Eingangs, Ausgangs, einer Middleware oder einer direkten Übertragung speichert sich jedes Feld selbst: eine Auswahl sofort, ein Text beim Verlassen des Feldes. Das Fenster bleibt offen, bis Sie auf **Schließen** klicken. Entfernt eine Änderung auch Einstellungen von Instanzen oder betrifft sie Zuordnungsregeln, fragt Kadratis zuerst nach einer Bestätigung. **Zurück** stellt die Felder wieder her.
 
 Wenn Sie einen Eingang oder Ausgang hinzufügen oder zwischen **Direkt** und **Über Middleware** wechseln, klicken Sie auf **Speichern**, um Ihre Auswahl zu übernehmen.
 
@@ -221,7 +221,7 @@ Um einen Eingang, einen Ausgang oder eine direkte Übertragung zu entfernen, öf
 
 #### Die Route ändern { #changing-the-route }
 
-Um eine einzelne Lieferung zu ändern, öffnen Sie deren Ziel. Wählen Sie eine direkte Übertragung oder eine Vermittlung und prüfen Sie die Eingänge für dieses Ziel. Eine Änderung der Route zur Schulung erhält zum Beispiel die Lieferungen für Ausweise und Abwesenheiten. Prüfen Sie vor der Bestätigung die betroffenen Regeln und Bereitstellungen.
+Um eine einzelne Lieferung zu ändern, öffnen Sie deren Ziel. Wählen Sie eine direkte Übertragung oder eine Middleware und prüfen Sie die Eingänge für dieses Ziel. Eine Änderung der Route zur Schulung erhält zum Beispiel die Lieferungen für Ausweise und Abwesenheiten. Prüfen Sie vor der Bestätigung die betroffenen Regeln und Bereitstellungen.
 
 Wenn Sie den Routentyp, die Quelle, das Ziel oder die Middleware ändern, kann sich eine Vorschau öffnen. Kadratis verlangt eine Bestätigung, wenn eine Instanz oder Bindung entfällt oder eine Zuordnungsregel für einen entfallenden Abschnitt betroffen ist. Die Vorschau zeigt folgende Angaben.
 

@@ -3426,7 +3426,7 @@
           "all": "Toutes les instances",
           "source": "Source",
           "target": "Destination",
-          "relay": "Relais",
+          "relay": "Middleware",
           "addTarget": "Ajouter une destination",
           "addSource": "Ajouter une extraction",
           "fedBy": "Alimenté par",
@@ -3695,7 +3695,7 @@
         "place": "Où s’applique la règle ?",
         "details": "Règle métier, condition et portée",
         "implementation": "Mise en œuvre et exemples",
-        "technicalRule": "Règle du relais",
+        "technicalRule": "Règle du middleware",
         "sampleIn": "Exemple en entrée",
         "sampleOut": "Exemple en sortie",
         "implementationStatus": "État de la mise en œuvre",
@@ -3710,7 +3710,7 @@
         "newInput": "Nouvelle contribution",
         "discard": "Abandonner les modifications ?",
         "discardText": "Les modifications de ce formulaire seront perdues.",
-        "addInput": "Une nouvelle entrée acheminera les données au relais.",
+        "addInput": "Une nouvelle entrée acheminera les données au middleware.",
         "multiSource": "Conservez une seule entrée pour passer en direct."
       }
     },

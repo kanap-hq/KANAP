@@ -174,7 +174,7 @@ async function testDeployments(harness: Harness) {
     await runner.query(`DELETE FROM interface_bindings b USING interface_legs l WHERE b.tenant_id = $1 AND b.interface_id = $2 AND l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id AND l.leg_type = 'load'
       AND b.environment = 'qa'`, [seed.tenantId, seed.model.id]);
     const partial = await card(harness, member, { ...three(seed), interfaces: [{ application: seed.apps.crm, name: 'CRM link' }] });
-    assert.match(textOf(partial), /: 1 instance, 2 bindings, .+\n\n[^]+Instances of the model not repeated \(their kept binding lacks a deployment or its relay\): QA "North"\.\n\n/);
+    assert.match(textOf(partial), /: 1 instance, 2 bindings, .+\n\n[^]+Instances of the model not repeated \(their kept binding lacks a deployment or its middleware\): QA "North"\.\n\n/);
   });
 }
 

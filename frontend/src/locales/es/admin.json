@@ -1319,8 +1319,8 @@
       "flow_label": "Etiqueta del flujo",
       "flow_inputs": "Entradas que contribuyen",
       "flow_steps": "Pasos de transformación",
-      "from_relay_id": "Intermediario emisor",
-      "to_relay_id": "Intermediario receptor"
+      "from_relay_id": "Middleware emisor",
+      "to_relay_id": "Middleware receptor"
     },
     "history": {
       "empty": "Todavía no hay historial",

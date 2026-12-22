@@ -3426,7 +3426,7 @@
           "all": "Alle Instanzen",
           "source": "Quelle",
           "target": "Ziel",
-          "relay": "Vermittler",
+          "relay": "Middleware",
           "addTarget": "Ziel hinzufügen",
           "addSource": "Extraktion hinzufügen",
           "fedBy": "Eingang von",
@@ -3710,7 +3710,7 @@
         "newInput": "Neuer Beitrag",
         "discard": "Änderungen verwerfen?",
         "discardText": "Die Änderungen in diesem Formular gehen verloren.",
-        "addInput": "Ein neuer Eingang leitet die Daten an das Zwischensystem weiter.",
+        "addInput": "Ein neuer Eingang leitet die Daten an die Middleware weiter.",
         "multiSource": "Für eine direkte Übertragung benötigen Sie einen einzigen Eingang."
       }
     },

@@ -193,13 +193,13 @@ La pestaña Vista general contiene la **Especificación**, un documento de texto
 
 Al crear una interfaz, elija las aplicaciones de origen y destino y la ruta. Para una ruta a través de middleware, seleccione las aplicaciones que transportan los datos. La lista muestra las aplicaciones marcadas como ETL o middleware.
 
-Después de guardar, siga la línea de izquierda a derecha. Sitúe el puntero sobre una salida o selecciónela con el teclado para resaltar las entradas que la alimentan. Un intermediario puede enviar datos sin transformarlos.
+Después de guardar, siga la línea de izquierda a derecha. Sitúe el puntero sobre una salida o selecciónela con el teclado para resaltar las entradas que la alimentan. Un middleware puede enviar datos sin transformarlos.
 
 Las transferencias directas se agrupan. Cada aplicación aparece una vez en cada lado, con un cuadro **Directo** entre los orígenes y los destinos que alimentan. Si SAP envía datos a Formación, Credenciales y Ausencias, la cabecera muestra **Entradas (1) → Salidas (3)**. Los destinos comparten un cuadro solo cuando los alimentan los mismos orígenes. Cuando varias transferencias con etiquetas diferentes comparten una tarjeta, esta muestra sus etiquetas, al igual que el campo **Transferencia**.
 
 El origen, el cuadro y el destino abren la misma ventana. Cuando el cuadro contiene varias transferencias, elija la que desea ver en **Transferencia**, en la parte superior de la ventana.
 
-En la ventana de una entrada, una salida, un intermediario o una transferencia directa existente, cada campo se guarda solo: una selección al instante, un texto al salir del campo. La ventana permanece abierta hasta que pulse **Cerrar**. Si un cambio elimina también ajustes de instancias o afecta a reglas de mapeo, Kadratis pide antes una confirmación. **Volver** restablece los campos.
+En la ventana de una entrada, una salida, un middleware o una transferencia directa existente, cada campo se guarda solo: una selección al instante, un texto al salir del campo. La ventana permanece abierta hasta que pulse **Cerrar**. Si un cambio elimina también parámetros de instancias o afecta a reglas de mapeo, Kadratis pide antes una confirmación. **Volver** restablece los campos.
 
 Al añadir una entrada o una salida, o al cambiar entre **Directo** y **Vía middleware**, pulse **Guardar** para aplicar sus elecciones.
 
@@ -219,7 +219,7 @@ Abra el middleware o la transferencia directa para ver los mensajes enviados a e
 
 #### Cambiar la ruta { #changing-the-route }
 
-Para cambiar una sola entrega, abra su destino. Elija una transferencia directa o un intermediario y compruebe las entradas que alimentan ese destino. Por ejemplo, al cambiar la ruta a Formación se conservan las entregas de Credenciales y Ausencias. Revise las reglas y los despliegues afectados antes de confirmar.
+Para cambiar una sola entrega, abra su destino. Elija una transferencia directa o un middleware y compruebe las entradas que alimentan ese destino. Por ejemplo, al cambiar la ruta a Formación se conservan las entregas de Credenciales y Ausencias. Revise las reglas y los despliegues afectados antes de confirmar.
 
 Al cambiar el tipo de ruta, el origen, el destino o el middleware, puede aparecer una vista previa. Kadratis exige confirmación siempre que el cambio elimine una instancia o un enlace, o afecte a una regla de mapeo asociada a un tramo que desaparece. La vista previa muestra los siguientes datos.
 

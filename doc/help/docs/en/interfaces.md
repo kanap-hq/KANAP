@@ -193,13 +193,13 @@ The Overview tab holds the **Specification**, a managed rich-text document where
 
 When creating an interface, choose the source, target and route. For a route through middleware, select the applications that carry the data. The list offers applications marked as ETL or middleware.
 
-After saving, follow a line from left to right. Hover over an output or focus it with the keyboard to highlight its inputs. A relay can forward the data without transforming it.
+After saving, follow a line from left to right. Hover over an output or focus it with the keyboard to highlight its inputs. A middleware can forward the data without transforming it.
 
 Direct transfers are grouped. Each application appears once on each side, with a **Direct** box between the sources and the destinations they feed. If SAP sends data to Training, Badge and Absences, the header reads **Inputs (1) → Outputs (3)**. Destinations share a box only when the same sources feed them. When transfers with different labels share a card, the card shows their labels, and so does the **Transfer** field.
 
 The source, the box and the destination open the same window. When the box holds several transfers, choose the one to display in **Transfer**, at the top of the window.
 
-In the window of an existing input, output, relay or direct transfer, each field saves by itself: a choice at once, a text when you leave the field. The window stays open until you click **Close**. If a change also removes instance settings or affects mapping rules, Kadratis asks for confirmation first. **Back** restores the fields.
+In the window of an existing input, output, middleware or direct transfer, each field saves by itself: a choice at once, a text when you leave the field. The window stays open until you click **Close**. If a change also removes instance settings or affects mapping rules, Kadratis asks for confirmation first. **Back** restores the fields.
 
 When you add an input or an output, or switch between **Direct** and **Via middleware**, click **Save** to apply your choices.
 
@@ -219,7 +219,7 @@ Open the middleware or the direct transfer to see the messages sent to this dest
 
 #### Changing the route { #changing-the-route }
 
-To change one delivery, open its destination. Choose a direct transfer or a relay and check the inputs that feed this destination. For example, changing the route to Training leaves the Badge and Absences deliveries in place. Review any affected rules and deployments before confirming.
+To change one delivery, open its destination. Choose a direct transfer or a middleware and check the inputs that feed this destination. For example, changing the route to Training leaves the Badge and Absences deliveries in place. Review any affected rules and deployments before confirming.
 
 When you change the route type, source, target or middleware, you may see a preview. Kadratis requires confirmation whenever the change removes an instance or binding, or affects a mapping rule tied to a leg that disappears. The preview shows the following details.
 

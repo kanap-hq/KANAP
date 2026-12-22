@@ -3426,7 +3426,7 @@
           "all": "Todas las instancias",
           "source": "Origen",
           "target": "Destino",
-          "relay": "Intermediario",
+          "relay": "Middleware",
           "addTarget": "Añadir un destino",
           "addSource": "Añadir una extracción",
           "fedBy": "Recibe datos de",
@@ -3695,7 +3695,7 @@
         "place": "¿Dónde se aplica la regla?",
         "details": "Regla de negocio, condición y alcance",
         "implementation": "Implementación y ejemplos",
-        "technicalRule": "Regla del intermediario",
+        "technicalRule": "Regla del middleware",
         "sampleIn": "Ejemplo de entrada",
         "sampleOut": "Ejemplo de salida",
         "implementationStatus": "Estado de la implementación",
@@ -3710,7 +3710,7 @@
         "newInput": "Nueva contribución",
         "discard": "¿Descartar los cambios?",
         "discardText": "Se perderán los cambios de este formulario.",
-        "addInput": "Una nueva entrada llevará los datos al intermediario.",
+        "addInput": "Una nueva entrada llevará los datos al middleware.",
         "multiSource": "Conserve una sola entrada para pasar a una transferencia directa."
       }
     },

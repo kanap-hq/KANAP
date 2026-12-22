@@ -3426,7 +3426,7 @@
           "all": "All instances",
           "source": "Source",
           "target": "Destination",
-          "relay": "Relay",
+          "relay": "Middleware",
           "addTarget": "Add a destination",
           "addSource": "Add an extraction",
           "fedBy": "Supplied by",
@@ -3710,7 +3710,7 @@
         "newInput": "New contribution",
         "discard": "Discard unsaved changes?",
         "discardText": "Changes in this form will be lost.",
-        "addInput": "A new input will carry the data to the relay.",
+        "addInput": "A new input will carry the data to the middleware.",
         "multiSource": "Keep one input before switching to a direct transfer."
       }
     },

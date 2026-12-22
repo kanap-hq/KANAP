@@ -1319,8 +1319,8 @@
       "flow_label": "Flow label",
       "flow_inputs": "Contributing inputs",
       "flow_steps": "Transformation steps",
-      "from_relay_id": "Sending relay",
-      "to_relay_id": "Receiving relay"
+      "from_relay_id": "Sending middleware",
+      "to_relay_id": "Receiving middleware"
     },
     "history": {
       "empty": "No history yet",

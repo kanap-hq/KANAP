@@ -96,7 +96,7 @@ describe('Instance diagram', () => {
   it('creates one ordinary direct transfer, with no relay, sharing choice or separate lifecycle', async () => {
     const direct = { ...load, leg_type: 'direct', from_role: 'source', source: [source.id] };
     await open({ ...data, legs: [direct], deliveries: [{ route: 'direct', output_leg_id: load.id }] });
-    expect(screen.queryByRole('combobox', { name: 'Relay' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Middleware' })).toBeNull();
     expect(screen.queryByRole('combobox', { name: 'Lifecycle' })).toBeNull();
     await pick('Status', /Proposed/);
     fireEvent.click(await button('Add'));
@@ -203,7 +203,7 @@ describe('Instance diagram', () => {
       if (i) fireEvent.click(await button('Add a destination'));
       await pick('Destination', new RegExp(d.name), i);
     }
-    expect(screen.getAllByRole('combobox', { name: 'Relay' })).toHaveLength(1);
+    expect(screen.getAllByRole('combobox', { name: 'Middleware' })).toHaveLength(1);
     fireEvent.click(await button('Continue'));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
     expect(post.mock.calls[1][1].command.change.bindings.map((b: any) => b.target_instance_id)).toEqual([

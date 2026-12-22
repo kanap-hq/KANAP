@@ -193,13 +193,13 @@ Décrivez dans cet onglet l'objectif et le périmètre de l'interface et résume
 
 À la création, choisissez les applications source et cible et le trajet. Pour un trajet via middleware, sélectionnez les applications qui acheminent les données. La liste propose les applications signalées comme ETL ou middleware.
 
-Après enregistrement, suivez une liaison de gauche à droite. Survolez une sortie ou sélectionnez-la au clavier pour repérer les entrées qui l’alimentent. Un relais peut transmettre les données sans les transformer.
+Après enregistrement, suivez une liaison de gauche à droite. Survolez une sortie ou sélectionnez-la au clavier pour repérer les entrées qui l’alimentent. Un middleware peut transmettre les données sans les transformer.
 
 Les transferts directs sont regroupés. Chaque application apparaît une fois de chaque côté, avec une boîte **Direct** entre les sources et les destinations qu’elles alimentent. Si SAP envoie des données à Formation, Badge et Absences, l’en-tête indique **Entrées (1) → Sorties (3)**. Des destinations partagent une boîte seulement si les mêmes sources les alimentent. Quand des transferts aux libellés différents partagent une carte, celle-ci affiche leurs libellés, tout comme le champ **Transfert**.
 
 La source, la boîte et la destination ouvrent la même fenêtre. Quand la boîte contient plusieurs transferts, choisissez celui à afficher dans **Transfert**, en haut de la fenêtre.
 
-Dans la fenêtre d’une entrée, d’une sortie, d’un relais ou d’un transfert direct existant, chaque champ s’enregistre tout seul : un choix aussitôt, un texte quand vous quittez le champ. La fenêtre reste ouverte jusqu’à ce que vous cliquiez sur **Fermer**. Si une modification supprime aussi des paramètres d’instance ou touche des règles de mappage, Kadratis demande d’abord une confirmation. **Retour** rétablit les champs.
+Dans la fenêtre d’une entrée, d’une sortie, d’un middleware ou d’un transfert direct existant, chaque champ s’enregistre tout seul : un choix aussitôt, un texte quand vous quittez le champ. La fenêtre reste ouverte jusqu’à ce que vous cliquiez sur **Fermer**. Si une modification supprime aussi des paramètres d’instance ou touche des règles de mappage, Kadratis demande d’abord une confirmation. **Retour** rétablit les champs.
 
 Quand vous ajoutez une entrée ou une sortie, ou passez de **Direct** à **Via middleware** ou l’inverse, cliquez sur **Enregistrer** pour appliquer vos choix.
 
@@ -219,7 +219,7 @@ Ouvrez le middleware ou le transfert direct pour voir les messages transmis à c
 
 #### Changer de route { #changing-the-route }
 
-Pour modifier une seule livraison, ouvrez sa destination. Choisissez un trajet direct ou un relais et vérifiez les entrées qui alimentent cette destination. Par exemple, changer le trajet vers Formation conserve les livraisons Badge et Absences. Vérifiez les règles et les déploiements concernés avant de confirmer.
+Pour modifier une seule livraison, ouvrez sa destination. Choisissez un trajet direct ou un middleware et vérifiez les entrées qui alimentent cette destination. Par exemple, changer le trajet vers Formation conserve les livraisons Badge et Absences. Vérifiez les règles et les déploiements concernés avant de confirmer.
 
 Quand vous modifiez le type de route, la source, la cible ou le middleware, un aperçu peut s’ouvrir. Kadratis demande une confirmation si le changement supprime une instance ou une liaison, ou s'il touche une règle de mappage liée à un tronçon qui disparaît. L'aperçu indique les éléments suivants.
 
