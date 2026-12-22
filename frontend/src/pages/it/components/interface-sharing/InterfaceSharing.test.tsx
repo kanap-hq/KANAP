@@ -109,7 +109,7 @@ function renderFlowWindow(legId: string, { canManage = true, load = SHARED_LOAD,
   const graph = flowOf(load, branched) as unknown as Flow;
   const opened = graph.legs.find(l => l.id === legId)!;
   return show(<FlowDialog data={DATA as never} graph={graph} choices={[]} leg={opened} type={opened.leg_type} canManage={canManage}
-    onClose={vi.fn()} onApplied={reload} onMapping={vi.fn()} />);
+    onClose={vi.fn()} onApplied={reload} onSaved={async () => undefined} onSelect={vi.fn()} onMapping={vi.fn()} />);
 }
 const GESTURES = ['Edit for all', 'Make independent'];
 const offered = () => within(dialog()).getAllByRole('button').map(b => b.textContent!).filter(name => GESTURES.includes(name));

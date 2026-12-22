@@ -3,6 +3,7 @@ import { Alert, Box, Button, ButtonBase, IconButton, ListItemButton, Stack } fro
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import Link from '@mui/icons-material/Link';
 import LinkOff from '@mui/icons-material/LinkOff';
+import Terminal from '@mui/icons-material/Terminal';
 import Warning from '@mui/icons-material/WarningAmberRounded';
 import { useTranslation } from 'react-i18next';
 import { useInterfaceQuery } from '../../../../auth/useInterfaceQuery';
@@ -48,9 +49,9 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
   const data = read.data;
   const gestures = useInstanceGestures(
     data,
-    (id) => {
+    async (id) => {
       if (id) select(id);
-      void read.refetch();
+      return (await read.refetch()).data;
     },
     canManage, onMapping,
   );
@@ -84,6 +85,25 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
   };
   const unknown = t('workspace.interface.exchange.unknown');
   const status = (code: string | null) => (code ? <StatusText code={code} /> : <span>{unknown}</span>);
+  const jobOf = (usages: InstanceUsage[]) => usages.map((u) => u.effective_job_name?.trim()).find(Boolean);
+  /** Marks the place where a job runs: its name on hover, its window on click. */
+  const runs = (usages: InstanceUsage[], place: string, onClick: () => void) => {
+    const job = jobOf(usages) ?? t(form + 'jobUnnamed');
+    return (
+      <TextTooltip asChild title={job}>
+        <IconButton size="small" aria-label={[job, t(form + 'runner') + ' ' + place].join(' · ')} onClick={onClick}>
+          <Terminal sx={{ fontSize: 16 }} />
+        </IconButton>
+      </TextTooltip>
+    );
+  };
+  const runner = (usages: InstanceUsage[]) => usages.find((u) => u.job_runner_instance_id || u.job_runner_label);
+  /** The place of a job in words, for one that runs on no card of the drawing. */
+  const placeText = (u: InstanceUsage | undefined) => {
+    const place = data.deployments.find((d) => d.id === u?.job_runner_instance_id);
+    return place ? deploymentText(t, place.application_name, place)
+      : u?.job_runner_label || (u && ownerOf(data, u)?.runner?.application_name) || undefined;
+  };
   const node = (id: string, group: InstanceUsage[], side: 'source' | 'target', job?: InstanceUsage[]): DiagramNode => {
     const u = group[0];
     const leg = legs.get(u.interface_leg_id ?? '');
@@ -103,6 +123,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
       : [!linked && t(binding + 'missingConnection'), ...new Set(networks)].filter(Boolean).join(', ');
     const warning = group.some((r) => r.out_of_rule || r.outside_interface_instance_environment || r.cross_environment);
     const common = group.every((g) => g.status === u.status);
+    const here = !!dep && runner(job ?? group)?.job_runner_instance_id === dep.id;
     const tip = [
       u.shared_leg_name && t(ui + 'halfInterface', { name: u.shared_leg_name }),
       count > 1 && t(form + 'uses', { count }),
@@ -120,7 +141,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
           <TextTooltip title={tip} sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {line}
           </TextTooltip>
-          <Stack direction="row" alignItems="center" gap={0.5} sx={{ mr: 4, overflow: 'hidden' }}>
+          <Stack direction="row" alignItems="center" gap={0.5} sx={{ mr: here ? 7.5 : 4, overflow: 'hidden' }}>
             {common ? status(u.status) : t(form + 'varies')}
             {warning && <Warning sx={{ fontSize: 15, color: 'kanap.orange' }} aria-label={tip} />}
             {count > 1 && (
@@ -133,6 +154,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
       ),
       action: (
         <Stack direction="row">
+          {here && runs(job ?? group, deploymentText(t, name, dep), () => open(group, false, job))}
           <TextTooltip asChild title={caption}>
             <IconButton size="small" aria-label={caption + ' · ' + name} onClick={() => open(group, true, job)}>
               {linked ? (
@@ -151,6 +173,10 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
     const inputs = [...groups.inputs].map(([key, usages]) => node(key, usages, 'source'));
     const outputs: DiagramOutput[] = groups.deliveries.filter(d => d.usage.leg_type === 'load').map(({ usage: u, inputs, steps, gap }) => {
       const relay = [u.source_application_name, environmentLabel(t, u.source_environment)].filter(Boolean).join(' · ');
+      // The jobs of this path that the middleware runs, then those run by none of the applications drawn.
+      const path = [...inputs.flatMap((key) => groups.inputs.get(key) ?? []), ...steps, u];
+      const onRelay = path.filter((p) => p.job_runner_instance_id && p.job_runner_instance_id === u.source_deployment?.id);
+      const elsewhere = path.filter((p) => runner([p]) && ![p.source_deployment?.id, p.target_deployment?.id].includes(p.job_runner_instance_id));
       return {
         ...node(u.id, [u], 'target'),
         inputs,
@@ -169,6 +195,8 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
         ]
           .filter(Boolean)
           .join(', '),
+        place: [...new Set(elsewhere.map(placeText))].filter(Boolean).join(', ') || undefined,
+        boxAction: onRelay.length > 0 && runs(onRelay, relay, () => (onRelay.length === 1 ? open(onRelay) : setRelay(u))),
         onRoute: () => setRelay(u),
       };
     });
@@ -176,8 +204,8 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
     const pick = (ids: string[]) => ids.map((key) => direct.get(key)!);
     for (const drawn of directJobs([...direct.values()].map(usageTransfer))) {
       const job = pick(drawn.ids);
-      const runner = job.find((u) => u.job_runner_instance_id || u.job_runner_label);
-      const place = data.deployments.find((d) => d.id === runner?.job_runner_instance_id);
+      const run = runner(job);
+      const drawnHere = job.some((u) => run?.job_runner_instance_id && [u.source_deployment?.id, u.target_deployment?.id].includes(run.job_runner_instance_id));
       inputs.push(...drawn.inputs.map((card) => node(card.key, pick(card.ids), 'source', job)));
       for (const box of drawn.boxes) {
         const usages = pick(box.ids);
@@ -185,9 +213,8 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
         const shared = {
           box: box.key,
           inputs: box.inputs,
-          route: job.map((u) => u.effective_job_name?.trim()).find(Boolean) ?? t('enums.routeType.direct'),
-          place: (place ? deploymentText(t, place.application_name, place)
-            : runner?.job_runner_label || (runner && ownerOf(data, runner)?.runner?.application_name)) || undefined,
+          route: jobOf(job) ?? t('enums.routeType.direct'),
+          place: drawnHere ? undefined : placeText(run),
           steps: [messageSummary(t, data.messages, usages.map((u) => u.interface_leg_id ?? ''), active.id), gap && t(form + gap)]
             .filter(Boolean).join(', '),
           onRoute: () => open(usages, false, job),

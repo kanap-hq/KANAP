@@ -1,3 +1,4 @@
+import { APPLICATION_ENVIRONMENTS } from '../../../../utils/applicationEnvironments';
 import type { BindingEnd, DiagramData, InstanceUsage, InterfaceInstanceRow, Stage, Treatment } from './types';
 
 export const ui = 'it:workspace.interface.instances.';
@@ -40,9 +41,25 @@ export const suggest = (options: BindingEnd[], environment: string) => {
   return exact.length === 1 ? exact[0].id : '';
 };
 
+/**
+ * The environments a new instance can take: those where the applications of the interface are deployed,
+ * every one while none is. The first without an instance comes first to mind.
+ */
+export function instanceEnvironments(data: DiagramData) {
+  const deployed = new Set(data.deployments.map((d) => d.environment));
+  const taken = new Set(data.instances.map((i) => i.environment));
+  const options = APPLICATION_ENVIRONMENTS.filter((e) => !deployed.size || deployed.has(e.value));
+  const offered = options.length ? options : [...APPLICATION_ENVIRONMENTS];
+  return { offered, first: (offered.find((e) => !taken.has(e.value)) ?? offered[0]).value as string };
+}
+
 export const outside = 'out-of-scope';
+/** The choice of a place that is no deployment of the interface: its name is typed. */
+export const elsewhere = 'other';
 /** `twin`: a direct transfer deployed once more, on a destination card of its own. */
-export type Draft = { excluded?: boolean; twin?: number; leg: Stage; source: string; target: string; job: string; status: string; key: number };
+export type Draft = { excluded?: boolean; twin?: number; leg: Stage; source: string; target: string; job: string; key: number;
+  /** Where its job runs: a deployment, or a place outside them typed by name. */
+  runner: string; place: string };
 export function initialDraft(data: DiagramData, environment: string, companies: string[]): Draft[] {
   return data.legs
     .filter(
@@ -56,7 +73,8 @@ export function initialDraft(data: DiagramData, environment: string, companies: 
       leg,
       key,
       job: '',
-      status: '',
+      runner: '',
+      place: '',
       source: suggest(ends(data, leg, 'source', environment, companies), environment),
       target: suggest(ends(data, leg, 'target', environment, companies), environment),
     }));

@@ -14,6 +14,8 @@ export type DiagramOutput = DiagramNode & {
   inputs: string[]; route: string; place?: string; steps?: string; onRoute: () => void;
   /** Direct transfers of one job: consecutive outputs with the same key share one box. Without a key, an output has its own relay. */
   box?: string;
+  /** A button of the box, over it: a button cannot hold another. */
+  boxAction?: React.ReactNode;
 };
 const cutSx = { overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } as const;
 
@@ -124,20 +126,21 @@ export default function InterfaceDiagram({ inputs, outputs, bare }: {
           {bands.flatMap(b => b.inputs).map(node => nodeButton(node, 'in', !!focus && (focus.side === 'in'
             ? focus.key === node.id : outputs.some(o => related(o) && o.inputs.includes(node.id)))))}
           {[...boxes].map(([key, outs]) => {
-            const { route, place, steps, box, onRoute } = outs[0];
+            const { route, place, steps, box, boxAction, onRoute } = outs[0];
             return (
               <React.Fragment key={key}>
                 <ButtonBase {...events('box', key)} onClick={onRoute}
                   aria-label={[route, place, outs.map(o => o.name).join(', '), steps].filter(Boolean).join(' · ')}
                   sx={{ ...style(outs.some(active)), left: '41%', width: '25%', top: boxY(outs),
                     fontSize: 12, flexDirection: 'column', minHeight: 40 }}>
-                  <Stack direction="row" alignItems="center" spacing={0.5} sx={{ maxWidth: '100%' }}>
+                  <Stack direction="row" alignItems="center" spacing={0.5} sx={{ maxWidth: '100%', px: boxAction ? 2 : 0 }}>
                     {!box && <LayersOutlined sx={{ fontSize: 15, color: 'kanap.teal' }} />}
                     <TextTooltip cutOnly title={route} sx={cutSx}>{route}</TextTooltip>
                   </Stack>
                   {[place, steps].map((line, i) => line &&
                     <TextTooltip key={i} cutOnly title={line} sx={{ color: 'kanap.text.secondary', maxWidth: '100%', ...cutSx }}>{line}</TextTooltip>)}
                 </ButtonBase>
+                {boxAction && <Box sx={{ position: 'absolute', right: '34%', top: boxY(outs), transform: 'translateY(-50%)', mr: 0.25 }}>{boxAction}</Box>}
                 {outs.map(out => nodeButton(out, 'out', active(out),
                   [route, ...inputs.filter(n => out.inputs.includes(n.id)).map(n => n.name)].join(' · ')))}
               </React.Fragment>

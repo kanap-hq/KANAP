@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Button, IconButton, List, ListItemButton, ListItemText, Stack, TextField, Typography } from '@mui/material';
+import { Box, Button, Checkbox, FormControlLabel, IconButton, List, ListItemButton, ListItemText, Stack, TextField, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import { useQueryClient } from '@tanstack/react-query';
 import { useInterfaceQuery } from '../../../../auth/useInterfaceQuery';
@@ -8,6 +8,7 @@ import api from '../../../../api';
 import { KanapDialog, PropertyRow } from '../../../../components/design';
 import { getApiErrorCode } from '../../../../utils/apiErrorMessage';
 import { SHARED_LEGS_KEY } from '../interface-sharing/sharedLegs';
+import type { After } from '../interface-flow/MessagePanel';
 import { INTERFACE_LINKS_KEY } from './UsageLinks';
 
 /** One network link a binding reaches, its own or its shared configuration's (`view=usages`). */
@@ -38,8 +39,14 @@ export const useBindingLinks = (bindingId: string | null) => useInterfaceQuery({
 const SEARCH_LIMIT = 50;
 const optionText = (option: ConnectionOption) => [option.name, option.connection_reference].filter(Boolean).join(' · ');
 
-/** The choice of an existing connection, by name or reference; nothing is chosen for the person. */
-function AddLinkDialog({ linked, onClose, onChoose }: { linked: Set<string>; onClose: () => void; onChoose: (option: ConnectionOption) => void }) {
+/**
+ * The choice of an existing connection, by name or reference; nothing is chosen for the person. The
+ * connections of the servers of the two deployments come alone while there are some, every connection a
+ * box away; with none, or no server known, every connection is offered at once.
+ */
+function AddLinkDialog({ linked, deployments = [], onClose, onChoose }: {
+  linked: Set<string>; deployments?: string[]; onClose: () => void; onChoose: (option: ConnectionOption) => void;
+}) {
   const { t } = useTranslation(['it', 'common']);
   const [search, setSearch] = React.useState('');
   // The search is sent once the typing pauses.
@@ -49,12 +56,18 @@ function AddLinkDialog({ linked, onClose, onChoose }: { linked: Set<string>; onC
     return () => clearTimeout(timer);
   }, [search]);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
-  const options = useInterfaceQuery({
-    queryKey: ['interface-shared-config-connections', query],
+  const [everywhere, setEverywhere] = React.useState(false);
+  const ends = [...new Set(deployments.filter(Boolean))].sort().join(',');
+  const read = (q: string, near: string) => ({
+    queryKey: ['interface-shared-config-connections', q, near],
     staleTime: 0,
-    queryFn: async ({ signal }) => (await api.get<{ items: ConnectionOption[]; total: number }>('/connections', {
-      params: { q: query || undefined, limit: SEARCH_LIMIT }, signal })).data,
+    queryFn: async ({ signal }: { signal: AbortSignal }) => (await api.get<{ items: ConnectionOption[]; total: number }>('/connections', {
+      params: { q: q || undefined, deployments: near || undefined, limit: SEARCH_LIMIT }, signal })).data,
   });
+  const near = useInterfaceQuery({ ...read('', ends), enabled: !!ends });
+  const known = !!near.data?.items.some((option) => !linked.has(option.id));
+  const settled = !ends || !!near.data || near.isError;
+  const options = useInterfaceQuery({ ...read(query, known && !everywhere ? ends : ''), enabled: settled });
   const shown = (options.data?.items ?? []).filter((option) => !linked.has(option.id));
   const selected = shown.find((option) => option.id === selectedId);
   // More connections than read: the person narrows the search, never told there is none.
@@ -65,6 +78,8 @@ function AddLinkDialog({ linked, onClose, onChoose }: { linked: Set<string>; onC
       <Stack spacing={1}>
         <TextField variant="standard" fullWidth value={search} onChange={(event) => setSearch(event.target.value)}
           placeholder={t('workspace.interface.bindings.searchConnections')} inputProps={{ 'aria-label': t('workspace.interface.bindings.searchConnections') }} />
+        {known && <FormControlLabel label={t(`${base}.nearOnly`)} sx={{ ml: '-7px', '& .MuiCheckbox-root': { p: '5px' }, '& .MuiFormControlLabel-label': { fontSize: 13 } }}
+          control={<Checkbox size="small" checked={!everywhere} onChange={(_, only) => setEverywhere(!only)} />} />}
         {options.isError ? <Typography role="alert" sx={failedSx}>{t(`${base}.searchFailed`)}</Typography>
           : !options.data ? <Typography role="status" sx={quietSx}>{t('common:status.loading')}</Typography>
             : shown.length === 0 ? <Typography sx={quietSx}>{t(more ? `${base}.refine` : 'workspace.interface.bindings.noConnectionsFound')}</Typography>
@@ -96,8 +111,10 @@ const isRefused = (error: unknown) => {
  * never "none"). Without `onAdd` and `onRemove` they are only shown; `busy` holds the gestures while a
  * write runs, `error` says how the last one ended.
  */
-export default function SharedConfigLinks({ bindingId, owner = 'shared_config', onAdd, onRemove, onAccessLost, busy = false, error = null }: {
+export default function SharedConfigLinks({ bindingId, owner = 'shared_config', deployments, onAdd, onRemove, onAccessLost, busy = false, error = null }: {
   bindingId: string;
+  /** The two ends of the binding: the connections of their servers are offered first. */
+  deployments?: string[];
   owner?: ConfigLink['owner'];
   onAdd?: (option: ConnectionOption) => void;
   onRemove?: (link: ConfigLink) => void;
@@ -149,7 +166,7 @@ export default function SharedConfigLinks({ bindingId, owner = 'shared_config', 
     <Box sx={{ mt: 1.5 }}>
       <PropertyRow label={t(`${base}.title`)}>{body}</PropertyRow>
       {adding && onAdd && links.data && !links.data.withheld && !links.isError && (
-        <AddLinkDialog linked={new Set(own.map((link) => link.connection_id))} onClose={() => setAdding(false)}
+        <AddLinkDialog deployments={deployments} linked={new Set(own.map((link) => link.connection_id))} onClose={() => setAdding(false)}
           onChoose={(option) => { setAdding(false); onAdd(option); }} />
       )}
     </Box>
@@ -161,17 +178,18 @@ export default function SharedConfigLinks({ bindingId, owner = 'shared_config', 
  * A refusal is said in the screen's words; a binding or link gone meanwhile reads the interface again (`onGone`):
  * the cell's window closes once the read no longer holds its binding as it was.
  */
-export function BindingLinks({ bindingId, onGone, busy, setBusy }: {
-  bindingId: string; onGone: () => void; busy: boolean; setBusy: (busy: boolean) => void;
+export function BindingLinks({ bindingId, deployments, onGone, after }: {
+  bindingId: string; deployments: string[]; onGone: () => void; after: After;
 }) {
   const { t } = useTranslation(['it', 'common']);
   const queryClient = useQueryClient();
+  const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const write = async (run: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
     try {
-      await run();
+      await after(run);
     } catch (failure) {
       const status = (failure as { response?: { status?: number } } | null)?.response?.status;
       const code = getApiErrorCode(failure as Parameters<typeof getApiErrorCode>[0]);
@@ -188,7 +206,7 @@ export function BindingLinks({ bindingId, onGone, busy, setBusy }: {
     }
   };
   return (
-    <SharedConfigLinks bindingId={bindingId} owner="binding" busy={busy} error={error}
+    <SharedConfigLinks bindingId={bindingId} owner="binding" deployments={deployments} busy={busy} error={error}
       onAdd={(option) => { void write(() => api.post(`/interface-bindings/${bindingId}/connection-links`, { connection_id: option.id })); }}
       onRemove={(link) => { void write(() => api.delete(`/interface-bindings/${bindingId}/connection-links/${link.id}`)); }} />
   );

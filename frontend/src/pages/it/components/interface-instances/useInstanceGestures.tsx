@@ -36,13 +36,20 @@ const PATH_BLOCKERS: Record<string, string> = {
 };
 type Cell = { instance: InterfaceInstanceRow; leg: InterfaceLegRow; usage: InstanceUsage | null; job?: InstanceUsage[] };
 
+/** The same cell in a newer read. Its transfers stay together in the window, even once they no longer share a job. */
+function current(data: DiagramData, cell: Cell): Cell {
+  const instance = data.instances.find((row) => row.id === cell.instance.id) ?? cell.instance;
+  const same = (usage: InstanceUsage) => instance.usages.find((row) => row.id === usage.id) ?? usage;
+  return { instance, leg: data.legs.find((leg) => leg.id === cell.leg.id) ?? cell.leg, usage: cell.usage && same(cell.usage), job: cell.job?.map(same) };
+}
+
 /**
  * The gestures on an interface instance: add one with its first binding, edit its name and companies,
  * move it to another environment, delete it; and on its cells: open the treatment of a binding.
  * Each goes through one change of the interface model, one write at a time. A window closes on its
- * write; `onApplied` reads again.
+ * write, except that of a binding, whose fields save themselves; `onApplied` reads again.
  */
-export function useInstanceGestures(data: DiagramData | undefined, onApplied: (id?: string) => void, canManage = true, onMapping?: (messageId: string) => void) {
+export function useInstanceGestures(data: DiagramData | undefined, onApplied: (id?: string) => Promise<DiagramData | undefined>, canManage = true, onMapping?: (messageId: string) => void) {
   const { t } = useTranslation(['it', 'common']);
   const base = 'workspace.interface.instances';
   // The menu's instance outlives its anchor: the menu still reads it while it fades out.
@@ -59,15 +66,27 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
   const readAgain = React.useCallback((id?: string) => {
     // A binding or an instance removed takes its links: the cells' summaries are read again.
     void queryClient.invalidateQueries({ queryKey: INTERFACE_LINKS_KEY });
-    reread.current(id);
+    return reread.current(id);
   }, [queryClient]);
-  const done = (id?: string) => { setEditing(null); setCell(null); setAdding(false); readAgain(id); };
-  const editor = useTreatmentChange(data, done, PATH_BLOCKERS);
+  const done = (id?: string) => { setEditing(null); setCell(null); setAdding(false); void readAgain(id); };
+  // The window of a binding saves its fields one after the other: it stays, on what the server now holds.
+  const written = async () => {
+    const next = await readAgain();
+    if (next) setCell((was) => was && current(next, was));
+  };
+  const editor = useTreatmentChange(data, done, PATH_BLOCKERS, written);
+  // Its own write may change what `stale` compares, before the cell follows.
+  const writing = React.useRef(false);
+  const write: typeof editor.write = async (change, sources) => {
+    writing.current = true;
+    try { return await editor.write(change, sources); }
+    finally { writing.current = false; }
+  };
   // The cell's binding gone, or no longer private or shared as shown, once read again: its window closes and says so.
   const notify = useNotify();
   const held = cell?.job ?? (cell?.usage ? [cell.usage] : []);
   const stored = new Map(data?.instances.flatMap((row) => row.usages).map((row) => [row.id, row]));
-  const stale = !!data && held.some((row) => stored.get(row.id)?.shared_config_id !== row.shared_config_id);
+  const stale = !!data && !writing.current && held.some((row) => stored.get(row.id)?.shared_config_id !== row.shared_config_id);
   React.useEffect(() => {
     if (!stale) return;
     setCell(null);
@@ -104,7 +123,7 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
 
   const cellDialog = cell && data && (
     <TreatmentDialog data={data} onMapping={onMapping} cell={{ ...cell, leg: cell.leg as Stage }} readOnly={!canManage}
-      refresh={readAgain} saving={editor.saving} onSave={editor.submit} onClose={() => setCell(null)} network={network} />
+      refresh={() => void readAgain()} saving={editor.saving} onSave={editor.submit} onWrite={write} onClose={() => setCell(null)} network={network} />
   );
 
   const dialogs = !canManage ? <>{cellDialog}</> : (

@@ -179,6 +179,7 @@ export default function InterfacePropertyPanel({
         )}
         <PropertyRow label={t('it:workspace.interface.fields.interfaceCode')}>
           <TextField
+            fullWidth
             value={interfaceIdDraft}
             onChange={(event) => {
               const nextValue = event.target.value;
@@ -346,6 +347,7 @@ export default function InterfacePropertyPanel({
         {data?.contains_pii && (
           <PropertyRow label={t('it:workspace.interface.fields.piiDescription')}>
             <TextField
+              fullWidth
               value={piiDescriptionDraft}
               onChange={(event) => {
                 const next = event.target.value;

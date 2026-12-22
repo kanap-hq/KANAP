@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button, IconButton } from '@mui/material';
+import { Button, IconButton, TextField } from '@mui/material';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -24,6 +24,11 @@ describe('TextTooltip', () => {
     expect(button).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(clicked).toHaveBeenCalledOnce();
+  });
+
+  it('leaves a full-width field its width', () => {
+    render(<TextTooltip asChild title="Sales > Orders"><TextField fullWidth disabled={false} inputProps={{ 'aria-label': 'Process' }} /></TextTooltip>);
+    expect(screen.getByRole('textbox').closest('span')).toHaveStyle({ display: 'flex' });
   });
 
   it('explains a disabled action without enabling it or adding a tab stop', async () => {

@@ -18,10 +18,12 @@ type Action = 'create' | 'rename' | 'link' | 'unlink' | 'inherit' | 'delete';
 type Edit = { action: Action; message?: Message };
 type DialogProps = Edit & {
   interfaceId: string; catalog: Messages; route?: Route; graph?: Flow;
-  onClose: () => void; onApplied: (id: string) => void;
+  onClose: () => void; onApplied: (id: string) => void; after?: After;
 };
+/** Runs a write once the one on its way in the same window has ended. */
+export type After = <T>(task: () => Promise<T>) => Promise<T>;
 
-export function MessageDialog({ interfaceId, catalog, action, message, route, graph, onClose, onApplied }: DialogProps) {
+export function MessageDialog({ interfaceId, catalog, action, message, route, graph, onClose, onApplied, after = task => task() }: DialogProps) {
   const { t } = useTranslation(['it','common']);
   const client = useQueryClient();
   const [name, setName] = React.useState(message?.name ?? '');
@@ -51,8 +53,7 @@ export function MessageDialog({ interfaceId, catalog, action, message, route, gr
     const command = { operation: 'edit_message', interface_id: interfaceId, change };
     setError(''); setBusy(true);
     try {
-      const { fingerprint } = await previewChange(command);
-      const { data } = await applyChange(command, fingerprint);
+      const { data } = await after(async () => applyChange(command, (await previewChange(command)).fingerprint));
       await Promise.all(['interface-flow', 'interface-instances'].map(key =>
         client.invalidateQueries({ queryKey: [key, interfaceId] })));
       onApplied(data.message_id ?? '');
@@ -98,11 +99,11 @@ export function MessageDialog({ interfaceId, catalog, action, message, route, gr
 
 type Props = {
   interfaceId: string; outputId: string; instanceId?: string; catalog: Messages;
-  canManage: boolean; disabled?: boolean; onOpen?: (id: string) => void;
+  canManage: boolean; after?: After; onOpen?: (id: string) => void;
 };
 
 /** The same selection on a direct transfer, a relay or its instance. */
-export default function MessagePanel({ interfaceId, outputId, instanceId, catalog, canManage, disabled, onOpen }: Props) {
+export default function MessagePanel({ interfaceId, outputId, instanceId, catalog, canManage, after, onOpen }: Props) {
   const { t } = useTranslation('it');
   const [draft, edit] = React.useState<Edit>();
   const { selected, available, inherited } = messageSelection(catalog, outputId, instanceId);
@@ -123,19 +124,18 @@ export default function MessagePanel({ interfaceId, outputId, instanceId, catalo
         </Box>
       </Box>
       {onOpen && <Button variant="action" endIcon={<ArrowForward />} aria-label={t(editor + 'viewMapping') + ' · ' + m.name}
-        disabled={disabled} onClick={() => onOpen(m.id)}>{t(editor + 'viewMapping')}</Button>}
+        onClick={() => onOpen(m.id)}>{t(editor + 'viewMapping')}</Button>}
       {canManage && <TextTooltip asChild title={t(editor + 'unlink')}>
         <IconButton size="small" aria-label={t(editor + 'unlink') + ' · ' + m.name}
-          disabled={disabled} onClick={() => edit({ action: 'unlink', message: m })}><LinkOff fontSize="small" /></IconButton>
+          onClick={() => edit({ action: 'unlink', message: m })}><LinkOff fontSize="small" /></IconButton>
       </TextTooltip>}
     </Stack>)}
     {canManage && <Stack direction="row" flexWrap="wrap" gap={0.75}>
-      <Button variant="action" disabled={disabled} startIcon={<Add />} onClick={() => edit({ action: 'create' })}>{t(editor + 'newMessage')}</Button>
-      {!!available.length && <Button variant="action" disabled={disabled} onClick={() => edit({ action: 'link' })}>{t(editor + 'linkMessage')}</Button>}
-      {instanceId && !inherited && <Button variant="action" disabled={disabled} onClick={() => edit({ action: 'inherit' })}>{t(editor + 'inherit')}</Button>}
+      <Button variant="action" startIcon={<Add />} onClick={() => edit({ action: 'create' })}>{t(editor + 'newMessage')}</Button>
+      {!!available.length && <Button variant="action" onClick={() => edit({ action: 'link' })}>{t(editor + 'linkMessage')}</Button>}
+      {instanceId && !inherited && <Button variant="action" onClick={() => edit({ action: 'inherit' })}>{t(editor + 'inherit')}</Button>}
     </Stack>}
-    {disabled && <Box sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>{t(editor + 'messageDraft')}</Box>}
     {draft && <MessageDialog {...draft} interfaceId={interfaceId} catalog={catalog}
-      route={{ output_leg_id: outputId, interface_instance_id: instanceId ?? null }} onClose={close} onApplied={close} />}
+      route={{ output_leg_id: outputId, interface_instance_id: instanceId ?? null }} after={after} onClose={close} onApplied={close} />}
   </Stack>;
 }

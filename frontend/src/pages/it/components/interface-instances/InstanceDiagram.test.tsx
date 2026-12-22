@@ -97,7 +97,7 @@ describe('Instance diagram', () => {
     await open({ ...data, legs: [direct], deliveries: [{ route: 'direct', output_leg_id: load.id }] });
     expect(screen.queryByRole('combobox', { name: 'Relay' })).toBeNull();
     expect(screen.queryByRole('combobox', { name: 'Lifecycle' })).toBeNull();
-    await pick('Initial leg status', /Proposed/);
+    await pick('Status', /Proposed/);
     fireEvent.click(await button('Add'));
     await waitFor(() => expect(post).toHaveBeenCalled());
     expect(post.mock.calls[0][1].command.change).toMatchObject({
@@ -156,8 +156,7 @@ describe('Instance diagram', () => {
   it('keeps the draft on Back, shows compatible results once and submits one mixed creation with its preview fingerprint', async () => {
     await open({ ...data, treatments: [owner, { ...owner, produced_format: 'json', env_job_name: 'Incompatible' }] });
     post.mockResolvedValueOnce({ data: { ...effect, requires_confirmation: true, reuses: [{ after: owner }] } });
-    await pick('Initial leg status', /Proposed/);
-    fireEvent.click(screen.getByText('Name and exceptions'));
+    await pick('Status', /Proposed/);
     fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'North' } });
     fireEvent.click(await button('Continue'));
     const dialog = await screen.findByRole('dialog', { name: 'Reuse existing processing?' });
@@ -280,6 +279,26 @@ describe('Instance diagram', () => {
     expect(!!dialog.queryByText(/apply to this use/)).toBe(offered);
   });
 
+  it('marks the middleware when it runs a job, and opens the job or the relay', async () => {
+    const path = (extra: object, more: object = {}) => ({ ...instance(1, null, 'prod',
+      [usage(21, 1, 0, ['prod', 'prod'], extra), usage(22, 1, 2, ['prod', 'prod'], more)]),
+      deliveries: [{ output_leg_id: load.id, input_leg_ids: [extract.id], step_leg_ids: [] }],
+      branches: [{ output_leg_id: load.id, output_binding_id: id(22), input_leg_id: extract.id, input_binding_id: id(21),
+        step_binding_ids: [], continuity: 'continuous' }] });
+    const onRelay = { job_runner_instance_id: relay.id, effective_job_name: 'Pull accounts' };
+    const view = await open({ ...data, instances: [path(onRelay)] }, true, false);
+    fireEvent.click(await button('Pull accounts · Runs on EAI · Prod'));
+    expect(await screen.findByRole('dialog', { name: /^Extract/ })).toBeInTheDocument();
+    view.unmount();
+    const both = await open({ ...data, instances: [path(onRelay, { job_runner_instance_id: relay.id })] }, true, false);
+    fireEvent.click(await button('Pull accounts · Runs on EAI · Prod'));
+    expect(await screen.findByRole('dialog', { name: /EAI Prod/ })).toBeInTheDocument();
+    both.unmount();
+    await open({ ...data, instances: [path({ job_runner_instance_id: source.id }, { job_runner_label: 'Batch host' })] }, true, false);
+    expect(await button('Unnamed job · Runs on DPI Prod')).toBeVisible();
+    expect(await button(/^Via EAI · Prod · Batch host/)).toBeVisible();
+  });
+
   it('distinguishes an unconfigured input from a broken middleware and opens a relay overview', async () => {
     const branch = { output_leg_id: load.id, output_binding_id: id(22), step_binding_ids: [] };
     const missing = { ...extract, id: id(77), flow_label: 'Hours' };
@@ -312,20 +331,22 @@ describe('Instance diagram', () => {
       expect(details().open).toBe(false);
       fireEvent.click(details().querySelector('summary')!);
       await waitFor(() => expect([...storage.values()]).toContain('open'));
-      fireEvent.click(await button('Cancel'));
+      fireEvent.click(await button('Close'));
       fireEvent.click(await button(/^DPI/));
       expect(details().open).toBe(true);
       expect(screen.getByText('Active accounts')).toBeVisible();
       expect(screen.queryByLabelText('Result')).toBeNull();
-      await pick('Trigger type', /^Event$/);
-      await pick('Pattern', /API/);
-      await pick('Output format', /XML/);
-      fireEvent.click(await button('Save'));
-      await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
-      expect(post.mock.calls[1][1].command.change).toMatchObject({
-        operation: 'update_binding', interface_binding_id: id(21), trigger_type: 'event_based',
-        integration_pattern: 'api', produced_format: 'xml',
-      });
+      const change = { operation: 'update_binding', interface_binding_id: id(21) };
+      for (const [i, [label, option, value]] of ([
+        ['Trigger type', /^Event$/, { trigger_type: 'event_based' }],
+        ['Pattern', /API/, { integration_pattern: 'api' }],
+        ['Output format', /XML/, { produced_format: 'xml' }],
+      ] as const).entries()) {
+        await pick(label, option);
+        await waitFor(() => expect(post).toHaveBeenCalledTimes(2 * i + 2));
+        expect(post.mock.calls[2 * i + 1][1].command.change).toMatchObject({ ...change, ...value });
+        await screen.findByText('Saved');
+      }
     } finally { vi.unstubAllGlobals(); }
   });
 
@@ -335,13 +356,14 @@ describe('Instance diagram', () => {
     await open({ ...data, instances: [row], treatments: [shared] }, true, false);
     fireEvent.click(await button(/^DPI/));
     fireEvent.click(screen.getByText('Addresses, format and network'));
-    fireEvent.change(screen.getByDisplayValue('/accounts'), { target: { value: '/new' } });
+    const address = screen.getByDisplayValue('/accounts');
+    fireEvent.change(address, { target: { value: '/new' } });
     post.mockResolvedValueOnce({ data: {
       ...effect, requires_confirmation: true, treatments: [shared], gaps: [],
       scope: { interface_ids: [id(99), id(4)], interface_instances: [], environments: ['prod'] },
       differences: [{ field: 'source_endpoint', before: '/accounts', after: '/new' }],
     } });
-    fireEvent.click(await button('Save'));
+    fireEvent.blur(address);
     const review = await screen.findByRole('dialog', { name: 'Review changes' });
     expect(within(review).getByText(/INT-4/)).toBeInTheDocument();
     expect(within(review).getByText(/\/accounts → \/new/)).toBeInTheDocument();
@@ -353,10 +375,9 @@ describe('Instance diagram', () => {
     const shared = { ...owner, shared_config_id: id(81) };
     await open({ ...data, instances: [row], treatments: [shared] }, true, false);
     fireEvent.click(await button(/^DPI/));
-    await pick('Status', /Proposed/);
     const fresh = { ...effect, fingerprint: 'fresh', treatments: [shared] };
     post.mockResolvedValueOnce({ data: effect }).mockRejectedValueOnce({ response: { status: 409, data: { preview: fresh } } });
-    fireEvent.click(await button('Save'));
+    await pick('Status', /Proposed/);
     const review = await screen.findByRole('dialog', { name: 'Review changes' });
     expect(within(review).getByText(/INT-4/)).toBeInTheDocument();
     expect(post).toHaveBeenCalledTimes(2);

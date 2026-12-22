@@ -6,7 +6,7 @@ import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../../utils/catalogOffered';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { instanceLabel, deploymentText } from './labels';
-import { binding, form, outside, ui } from './model';
+import { binding, elsewhere, form, outside, ui } from './model';
 import type { BindingEnd, DiagramData, Treatment } from './types';
 import { drawerMenuItemSx } from '../../../../theme/formSx';
 
@@ -126,6 +126,30 @@ export function TextValue({
         onChange={(e) => onChange(e.target.value)}
       />
     </PropertyRow>
+  );
+}
+
+/** A job: its name and the deployment that runs it, or another place typed by name. */
+export function JobFields({ label, name, placeholder, runner, runners, place, disabled, onChange }: {
+  label?: string; name: string; placeholder?: string; disabled?: boolean;
+  /** The deployment, `elsewhere` for a typed place, '' while unknown. */
+  runner: string; runners: { id: string; name: string }[]; place: string;
+  onChange: (change: { name?: string; runner?: string; place?: string }) => void;
+}) {
+  const { t } = useTranslation('it');
+  return (
+    <>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ '& > *': { flex: 1, minWidth: 0 } }}>
+        <TextValue label={label ?? t(form + 'job')} value={name} placeholder={placeholder} disabled={disabled}
+          onChange={(v) => onChange({ name: v })} />
+        <Choice label={t(form + 'runner')} options={[...runners, { id: elsewhere, name: t(form + 'other') }]} value={runner}
+          empty={t('workspace.interface.exchange.unknown')} disabled={disabled}
+          onChange={(v) => onChange({ runner: v, place: '' })} />
+      </Stack>
+      {runner === elsewhere && (
+        <TextValue label={t(form + 'executor')} value={place} disabled={disabled} onChange={(v) => onChange({ runner, place: v })} />
+      )}
+    </>
   );
 }
 

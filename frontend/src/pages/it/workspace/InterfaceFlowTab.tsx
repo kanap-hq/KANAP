@@ -28,7 +28,7 @@ type Props = {
 export default function InterfaceFlowTab(props: Props) {
   const { data, canManage } = props;
   const { t } = useTranslation(['it', 'common']);
-  const [dialog, open] = React.useState<{ type: FlowLeg['leg_type']; leg?: FlowLeg; relayBlock?: boolean; group?: FlowLeg[] }>();
+  const [dialog, open] = React.useState<{ type: FlowLeg['leg_type']; id?: string; relayBlock?: boolean }>();
   // A restored exchange can have several origins or destinations. Its
   // header then has no single application on that side.
   const existing = !!data?.id;
@@ -52,31 +52,32 @@ export default function InterfaceFlowTab(props: Props) {
   const legs = graph.legs;
   const byId = new Map(legs.map(l => [l.id, l]));
   const legsOf = (ids: string[]) => ids.map(id => byId.get(id)!);
-  const node = (items: FlowLeg[], source: boolean, group?: FlowLeg[]): DiagramNode => {
+  const node = (items: FlowLeg[], source: boolean): DiagramNode => {
     const leg = items[0];
     const label = cardLabels(items.map(l => l.flow_label));
     return {
       id: leg.id, name: (source ? leg.source_name : leg.target_name) || t(editor + 'unknown'),
       detail: label ? <TextTooltip cutOnly title={label}>{label}</TextTooltip> : leg.leg_type !== 'direct' && legTypeLabel(t, leg.leg_type),
-      onOpen: () => open({ type: leg.leg_type, leg, group }),
+      onOpen: () => open({ type: leg.leg_type, id: leg.id }),
     };
   };
   const inputs = legs.filter(l => l.leg_type === 'extract').map(l => node([l], true));
   const outputs: DiagramOutput[] = legs.filter(l => l.leg_type === 'load').map(l => ({
     ...node([l], false), inputs: graph.deliveries.find(item => item.output_leg_id === l.id)!.input_leg_ids,
     route: relayName(t, graph, l), steps: messageSummary(t, graph.messages, l.id),
-    onRoute: () => open({ type: 'load', leg: l, relayBlock: true }),
+    onRoute: () => open({ type: 'load', id: l.id, relayBlock: true }),
   }));
-  for (const job of directJobs(legs.filter(l => l.leg_type === 'direct').map(legTransfer))) {
-    const group = legsOf(job.ids);
-    inputs.push(...job.inputs.map(card => ({ ...node(legsOf(card.ids), true, group), id: card.key })));
+  const jobs = directJobs(legs.filter(l => l.leg_type === 'direct').map(legTransfer));
+  for (const job of jobs) {
+    inputs.push(...job.inputs.map(card => ({ ...node(legsOf(card.ids), true), id: card.key })));
     outputs.push(...job.boxes.flatMap(box => box.outputs.map(card => ({
-      ...node(legsOf(card.ids), false, group), id: card.key, box: box.key, inputs: box.inputs,
+      ...node(legsOf(card.ids), false), id: card.key, box: box.key, inputs: box.inputs,
       route: t('it:enums.routeType.direct'), steps: messageSummary(t, graph.messages, box.ids),
-      onRoute: () => open({ type: 'direct', leg: byId.get(box.ids[0]), group }),
+      onRoute: () => open({ type: 'direct', id: box.ids[0] }),
     }))));
   }
-  const reload = () => { open(undefined); void flow.refetch(); props.onReload?.(); };
+  const reread = async () => { props.onReload?.(); await flow.refetch(); };
+  const leg = dialog?.id ? byId.get(dialog.id) : undefined;
   return (
     <Stack spacing={1.5}>
       <Stack direction="row" spacing={1} alignItems="center">
@@ -88,8 +89,11 @@ export default function InterfaceFlowTab(props: Props) {
       </Stack>
       {legs.length ? <InterfaceDiagram inputs={inputs} outputs={outputs} />
         : <Typography>{t('it:workspace.interface.flow.noLegs')}</Typography>}
-      {dialog && <FlowDialog key={dialog.leg?.id || dialog.type} {...dialog} data={data} graph={graph} choices={choices} canManage={canManage}
-        onClose={() => open(undefined)} onApplied={reload}
+      {dialog && (leg || !dialog.id) && <FlowDialog type={dialog.type} leg={leg} relayBlock={dialog.relayBlock}
+        group={legsOf(jobs.find(job => job.ids.includes(dialog.id ?? ''))?.ids ?? [])}
+        data={data} graph={graph} choices={choices} canManage={canManage}
+        onClose={() => open(undefined)} onApplied={() => { open(undefined); void reread(); }} onSaved={reread}
+        onSelect={id => open({ type: dialog.type, id })}
         onMapping={link => { open(undefined); props.onMapping?.(link); }} />}
     </Stack>
   );

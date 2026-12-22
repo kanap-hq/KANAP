@@ -153,7 +153,7 @@ describe('InterfaceFlowTab steps', () => {
     }
   });
 
-  it('edits the transfer chosen in the window, which stays put while a change is pending', async () => {
+  it('saves each field of the transfer chosen, and the window stays open and usable', async () => {
     await renderDirect(true);
     fireEvent.click(screen.getByText('SAP'));
     const form = within(await screen.findByRole('dialog'));
@@ -163,10 +163,64 @@ describe('InterfaceFlowTab steps', () => {
     expect(form.getByLabelText('Target application')).toHaveValue('planon');
     expect(form.getByText('Rooms')).toBeVisible();
     fireEvent.change(form.getByLabelText('Label'), { target: { value: 'Rooms' } });
-    expect(form.getByRole('combobox', { name: 'Transfer', hidden: true })).toHaveAttribute('aria-disabled', 'true');
-    fireEvent.click(form.getByRole('button', { name: 'Save', hidden: true }));
+    // Nothing goes while the text is typed, and nothing waits for it.
+    expect(api.post).not.toHaveBeenCalled();
+    expect(form.getByRole('combobox', { name: 'Transfer', hidden: true })).not.toHaveAttribute('aria-disabled');
+    expect(form.queryByRole('button', { name: 'Save', hidden: true })).toBeNull();
+    fireEvent.blur(form.getByLabelText('Label'));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/interfaces/changes/apply', { fingerprint: 'fp',
       command: expect.objectContaining({ leg_id: 'Planon', target_application_id: 'planon', flow_label: 'Rooms' }) }));
+    expect(await form.findByText('Saved')).toBeVisible();
+    expect(form.getByLabelText('Label')).toBeEnabled();
+  });
+
+  it('writes one change at a time, and sends what was changed meanwhile next', async () => {
+    await renderDirect(true);
+    fireEvent.click(screen.getByText('SAP'));
+    const form = within(await screen.findByRole('dialog'));
+    let answer!: (value: unknown) => void;
+    vi.mocked(api.post).mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }));
+    const label = form.getByLabelText('Label');
+    fireEvent.change(label, { target: { value: 'One' } });
+    fireEvent.blur(label);
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    fireEvent.change(label, { target: { value: 'Two' } });
+    fireEvent.blur(label);
+    // Closing waits for both.
+    fireEvent.click(form.getByRole('button', { name: 'Close' }));
+    expect(api.post).toHaveBeenCalledTimes(1);
+    answer({ data: { removed: [], rules: [], fingerprint: 'fp' } });
+    const applied = () => vi.mocked(api.post).mock.calls.filter(([url]) => url.endsWith('/apply'))
+      .map(([, body]) => (body as { command: { flow_label: string } }).command.flow_label);
+    await waitFor(() => expect(applied()).toEqual(['One', 'Two']));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('asks before a change that loses something, and puts the fields back when it is given up', async () => {
+    const form = await openEditor(/^Shop/);
+    vi.mocked(api.post).mockResolvedValue({ data: { removed: ['prod'], rules: [], links: 0, fingerprint: 'fp' } });
+    fireEvent.click(form.getByRole('checkbox', { name: 'ERP' }));
+    const review = within(await screen.findByRole('dialog', { name: 'Review changes' }));
+    fireEvent.click(review.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('checkbox', { name: 'ERP' })).toHaveProperty('checked', true));
+    expect(api.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a refused value with its reason, and sends it again only once changed or on request', async () => {
+    await renderDirect(true);
+    fireEvent.click(screen.getByText('SAP'));
+    const form = within(await screen.findByRole('dialog'));
+    vi.mocked(api.post).mockRejectedValue({ response: { status: 400, data: { code: 'INTERFACE_FLOW_INVALID', message: 'refused' } } });
+    fireEvent.change(form.getByLabelText('Label'), { target: { value: 'One' } });
+    fireEvent.blur(form.getByLabelText('Label'));
+    expect(await form.findByRole('alert')).toBeVisible();
+    expect(form.getByLabelText('Label')).toHaveValue('One');
+    expect(form.getByText('Not saved')).toBeVisible();
+    expect(api.post).toHaveBeenCalledTimes(1);
+    vi.mocked(api.post).mockResolvedValue({ data: { removed: [], rules: [], fingerprint: 'fp' } });
+    fireEvent.click(form.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(form.queryByRole('alert')).toBeNull());
+    expect(api.post).toHaveBeenCalledTimes(3);
   });
 
   it('lets a reader go from one transfer to another', async () => {
@@ -188,8 +242,8 @@ describe('InterfaceFlowTab steps', () => {
     const output = form.getByRole('checkbox', { name: 'ERP' });
     // A new input feeds the only output from the start, as a new output takes the only input.
     expect(output).toHaveProperty('checked', true);
-    if (!add) fireEvent.click(output);
-    fireEvent.click(form.getByRole('button', { name: 'Save' }));
+    // The box of an existing input saves itself; a new input is saved by its button.
+    fireEvent.click(add ? form.getByRole('button', { name: 'Save' }) : output);
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/interfaces/changes/apply', {
       command: expect.objectContaining({ leg_id: add ? null : 'in', leg_type: 'extract', output_ids: add ? ['out'] : [] }),
       fingerprint: 'fp',
@@ -231,7 +285,7 @@ describe('InterfaceFlowTab steps', () => {
     expect(form.getByRole('combobox', { name: 'Middleware' })).toHaveTextContent(label);
     expect(form.queryByText('Format and trigger')).toBeNull();
     fireEvent.change(form.getByLabelText('Label'), { target: { value: 'Accounts' } });
-    fireEvent.click(form.getByRole('button', { name: 'Save' }));
+    fireEvent.blur(form.getByLabelText('Label'));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/interfaces/changes/preview', {
       command: expect.objectContaining({ leg_id: 'in', to_relay_id: null }),
     }));
@@ -291,7 +345,7 @@ describe('InterfaceFlowTab steps', () => {
     const source = within(await screen.findByRole('dialog'));
     expect(source.getByRole('button', { name: 'Direct' })).toBeDisabled();
     expect(source.getByRole('checkbox', { name: 'Access' })).toBeDisabled();
-    fireEvent.click(source.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(source.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     fireEvent.click(screen.getByText('Access'));
     const form = within(await screen.findByRole('dialog'));

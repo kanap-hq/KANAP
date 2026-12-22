@@ -94,11 +94,16 @@ describe('removing an input or an output in Flow', () => {
     expect(removeButton(within(await screen.findByRole('dialog')))).toBeNull();
   });
 
-  it('waits for the changes of the window to be saved or dropped', async () => {
+  it('stays available while a field changes, and waits for its save', async () => {
     open(relayed);
     const form = await dialogFrom('Shop');
     fireEvent.change(form.getByLabelText('Label'), { target: { value: 'Accounts' } });
-    expect(removeButton(form)).toBeDisabled();
+    expect(removeButton(form)).toBeEnabled();
+    fireEvent.blur(form.getByLabelText('Label'));
+    fireEvent.click(removeButton(form)!);
+    await screen.findByRole('dialog', { name: 'Remove Shop?' });
+    const commands = vi.mocked(api.post).mock.calls.map(([url, body]) => [url.split('/').pop(), (body as { command: object }).command]);
+    expect(commands.slice(1)).toEqual([['apply', expect.objectContaining({ flow_label: 'Accounts' })], ['preview', removalOf('shop')]]);
   });
 
   it('lists what goes, goes back, then removes with the fingerprint and reads again', async () => {

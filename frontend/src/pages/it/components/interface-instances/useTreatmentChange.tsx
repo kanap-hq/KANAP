@@ -6,6 +6,7 @@ import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
 import type { EnvironmentGap, InterfaceSharingChangePreview } from '../../../../api/endpoints/interfaceChanges';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { applyChange, previewChange } from '../interface-flow/flow';
+import type { Outcome } from '../interface-flow/useLiveSave';
 import { deploymentText, gapKeys, instanceLabel, legText } from './labels';
 import { binding, form, ownerKey, ui } from './model';
 import { TreatmentDetails } from './TreatmentFields';
@@ -31,6 +32,7 @@ type Pending = {
   command: { operation: string; change: Edit; sources: SourceChoice[]; scope?: ScopeChange[] };
   effect: Effect;
   connection?: string;
+  settle?: (outcome: Outcome) => void;
 };
 const names: Record<string, string> = {
   source_endpoint: binding + 'sourceEndpoint',
@@ -53,6 +55,8 @@ export function useTreatmentChange(
   data: DiagramData | undefined,
   onDone: (id?: string) => void,
   blockers: Record<string, string>,
+  /** Reads again after a change of a window that stays open. */
+  onWritten?: () => Promise<unknown>,
 ) {
   const { t } = useTranslation(['it', 'common', 'errors']);
   const [pending, setPending] = React.useState<Pending>();
@@ -65,17 +69,24 @@ export function useTreatmentChange(
     connection?: string,
     scope?: ScopeChange[],
     confirmed?: Effect,
+    settle?: (outcome: Outcome) => void,
   ) => {
-    if (locked.current) return;
+    const refuse = (message: string) => (settle ? settle({ error: message }) : setError(message));
+    if (locked.current) {
+      settle?.({ error: t('components.interfaceChanges.failed') });
+      return;
+    }
     locked.current = true;
-    setSaving(true);
+    // A window that stays open shows its own state and locks nothing.
+    setSaving(!settle || !!confirmed);
     setError('');
     const command = { operation: 'edit_instance', change, sources, ...(scope && { scope }) };
     try {
       const effect = confirmed ?? (await previewChange<Effect>(command));
       const blocker = effect.blockers[0];
       if (blocker) {
-        setError(
+        setPending(undefined);
+        refuse(
           t(blockers[blocker.code] ? ui + 'blockers.' + blockers[blocker.code] : 'errors:' + blocker.code, {
             defaultValue: t('components.interfaceChanges.failed'),
           }),
@@ -97,28 +108,34 @@ export function useTreatmentChange(
             data?.treatments.some((o) => ownerKey(o) === ownerKey(r.after) && JSON.stringify(o) === JSON.stringify(r.after)),
         );
       if (!confirmed && !reviewed && (effect.requires_confirmation || change.operation.startsWith('delete_'))) {
-        setPending({ command, effect, connection });
+        setPending({ command, effect, connection, settle });
         return;
       }
       const result = await applyChange(command, effect.fingerprint);
       setPending(undefined);
-      onDone(change.operation === 'create_instance' ? result.data?.id : undefined);
+      if (settle) {
+        await onWritten?.();
+        settle('saved');
+      } else onDone(change.operation === 'create_instance' ? result.data?.id : undefined);
     } catch (failure) {
       const current = (failure as { response?: { status?: number; data?: { preview?: Effect } } }).response;
       const next = current?.data?.preview;
       if (current?.status === 409 && next?.fingerprint && !next.blockers?.length) {
-        setPending({ command, effect: next, connection });
+        setPending({ command, effect: next, connection, settle });
         setError(t(ui + 'changedMeanwhile'));
         return;
       }
       setPending(undefined);
-      setError(getApiErrorMessage(failure, t, t('components.interfaceChanges.failed')));
+      refuse(getApiErrorMessage(failure, t, t('components.interfaceChanges.failed')));
     } finally {
       locked.current = false;
       setSaving(false);
     }
   };
-  if (!data) return { submit, saving, dialog: null };
+  /** A change of a window that stays open: its outcome goes back to it, after the confirmation when there is one. */
+  const write = (change: Edit, sources: SourceChoice[] = []) =>
+    new Promise<Outcome>((settle) => void submit(change, sources, undefined, undefined, undefined, settle));
+  if (!data) return { submit, write, saving, dialog: null };
   const display = (field: string, value: string | null) => {
     if (!value) return '∅';
     if (!field.endsWith('_id')) return value;
@@ -146,6 +163,7 @@ export function useTreatmentChange(
   const title = op === 'detach_binding' ? t(form + 'detach') : remove ? t('common:buttons.remove') : t(form + (restores ? 'restore' : 'review'));
   const reset = () => {
     if (!saving) {
+      pending?.settle?.('dropped');
       setPending(undefined);
       setError('');
     }
@@ -157,7 +175,7 @@ export function useTreatmentChange(
       onClose={reset}
       onSave={() =>
         pending &&
-        submit(pending.command.change, pending.command.sources, pending.connection, pending.command.scope, pending.effect)
+        submit(pending.command.change, pending.command.sources, pending.connection, pending.command.scope, pending.effect, pending.settle)
       }
       showSave={!!effect}
       saveLabel={t(remove ? 'common:buttons.remove' : 'common:buttons.save')}
@@ -265,5 +283,5 @@ export function useTreatmentChange(
       </Stack>
     </KanapDialog>
   );
-  return { submit, saving, dialog };
+  return { submit, write, saving, dialog };
 }
