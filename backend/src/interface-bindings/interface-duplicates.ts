@@ -14,11 +14,17 @@ export const duplicatePath = {
 /** The same refusal with the two instances by id, for a screen that knows their names. */
 export const duplicateOf = ({ id, twin_id }: { id: string; twin_id: string }) => ({ ...duplicatePath, params: { instance: id, twin: twin_id } });
 
+/** Two transfers of one instance on the same deployments, with no job to tell them apart. */
+export const duplicateTransfer = {
+  code: 'INTERFACE_INSTANCE_DUPLICATE_BINDING',
+  message: 'This instance already has a transfer between these deployments. Choose another deployment, or give each one its own job name.',
+};
+
 type Parent = { id: string; interface_id: string; environment: string; company_ids: string[]; excluded_leg_ids: string[] };
 type Usage = Record<string, unknown> & {
   id: string; interface_instance_id: string; interface_leg_id: string; source_instance_id: string; target_instance_id: string;
 };
-type Leg = { id: string; trigger_type?: string | null; integration_pattern?: string | null; job_name: string | null; data_format: string | null };
+type Leg = { id: string; leg_type?: string; trigger_type?: string | null; integration_pattern?: string | null; job_name: string | null; data_format: string | null };
 type Link = { id: string; interface_binding_id: string | null; shared_config_id: string | null; connection_id: string };
 type State = { parents: Parent[]; usages: Usage[]; legs: Leg[]; links: Link[]; choices: BindingSource[] };
 const otherFields = ['source_endpoint', 'target_endpoint', 'trigger_details',
@@ -34,7 +40,7 @@ export async function readDuplicateState(mg: EntityManager, tenant: string, ids:
              WHERE x.tenant_id = p.tenant_id AND x.interface_id = p.interface_id AND x.interface_instance_id = p.id
              ORDER BY x.interface_leg_id) AS excluded_leg_ids
     FROM interface_instances p WHERE p.tenant_id = $1 AND p.interface_id = ANY($2::uuid[]) ORDER BY p.id`);
-  const legs = await read<Leg>(`SELECT l.id, ${effectiveLegValue('trigger_type')} AS trigger_type,
+  const legs = await read<Leg>(`SELECT l.id, l.leg_type, ${effectiveLegValue('trigger_type')} AS trigger_type,
       ${effectiveLegValue('integration_pattern')} AS integration_pattern, ${effectiveLegValue('job_name')} AS job_name, ${effectiveLegValue('data_format')} AS data_format
     FROM interface_legs l ${sharedLegJoin} WHERE l.tenant_id = $1 AND l.interface_id = ANY($2::uuid[]) ORDER BY l.id`);
   const usages = await read<Usage>(`SELECT b.id, b.interface_instance_id, b.interface_leg_id, b.source_instance_id, b.target_instance_id,
@@ -65,11 +71,14 @@ function identities(state: State, previous?: State | null) {
       const prior = old.get(b.id);
       const omitted = ['env_job_name', 'produced_format'].map((field) =>
         !b.shared_config_id && !value(b[field]) && (!prior || !!value(prior[field])));
+      const job = value(output.effective_job_name);
+      const runner = b.job_runner_instance_id ? 'deployment:' + b.job_runner_instance_id : value(b.job_runner_asset_id) && 'server:' + b.job_runner_asset_id;
       return {
         id: b.id, key: [b.interface_leg_id, b.source_instance_id, b.target_instance_id].join('/'),
-        omitted, values: [value(output.effective_job_name), value(output.data_format), value(b.result_name),
-          value(b.trigger_type ?? leg?.trigger_type), value(b.integration_pattern ?? leg?.integration_pattern),
-          b.job_runner_instance_id ? 'deployment:' + b.job_runner_instance_id : value(b.job_runner_asset_id) && 'server:' + b.job_runner_asset_id,
+        // A direct transfer is drawn with the others of its job: only the job and its place part them.
+        apart: leg?.leg_type === 'direct' ? [job, runner] : null,
+        omitted, values: [job, value(output.data_format), value(b.result_name),
+          value(b.trigger_type ?? leg?.trigger_type), value(b.integration_pattern ?? leg?.integration_pattern), runner,
           ...otherFields.map((f) => value(b[f])), connections.map((c) => c.connection_id).sort().join(',')],
         // An explicitly selected sole candidate has the same effect as the automatic choice.
         sources: (choices.get(b.id) ?? []).filter((c) => (byLeg.get(c.upstream_leg_id)?.length ?? 0) > 1)
@@ -139,6 +148,28 @@ export function duplicateAfter(before: State | null, after: State) {
     }
   }
   return null;
+}
+
+/**
+ * A change that leaves two transfers of one instance alike: same leg, same deployments, and nothing to tell
+ * them apart. Two direct ones need two jobs, or two places. The others each have their own card: any
+ * difference is enough, but a value left blank or cleared by the change is none. Pairs already alike stay.
+ */
+export function repeatsTransfer(before: State, after: State, instanceId: string) {
+  const cellsOf = (state: State) => identities(state, before).find((p) => p.parent.id === instanceId)?.cells ?? [];
+  const old = new Map(cellsOf(before).map((cell) => [cell.id, cell]));
+  type Cell = Identity['cells'][number];
+  const upstream = (cell: Cell) => JSON.stringify(cell.sources);
+  const alike = (a: Cell, b: Cell, blank: (cell: Cell, i: number) => boolean) => a.key === b.key && (a.apart
+    ? a.apart.every((v, i) => !v || !b.apart?.[i] || v === b.apart[i])
+    : upstream(a) === upstream(b) && a.values.every((v, i) => v === b.values[i] || blank(a, i) || blank(b, i)));
+  const blankNow = (cell: Cell, i: number) => !cell.values[i] && (!old.has(cell.id) || !!old.get(cell.id)!.values[i]);
+  const cells = cellsOf(after);
+  return cells.some((a, n) => cells.slice(0, n).some((b) => {
+    if (!alike(a, b, blankNow)) return false;
+    const [was, peer] = [old.get(a.id), old.get(b.id)];
+    return !was || !peer || !alike(was, peer, () => false);
+  }));
 }
 
 export async function assertDistinctInstances(mg: EntityManager, tenant: string, ids: string[], before: State | null = null) {

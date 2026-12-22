@@ -828,7 +828,71 @@ async function duplicatePath() {
   });
 }
 
+/** Two transfers of one instance on the same deployments need two jobs; what is stored stays editable. */
+async function repeatedTransfer() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, manager, commands, actor } = await setup(runner, 'repeated');
+    const opts = { manager, treatments: true, occurrences: { sources: [] } };
+    const code = 'INTERFACE_INSTANCE_DUPLICATE_BINDING';
+    const f = await seedFlow(runner, tenantId, 'direct');
+    const source = await f.deploy(f.source), target = await f.deploy(f.target), second = await f.deploy(f.target, 'prod', 'Second');
+    const transfer = (to: string, values: object = {}) => ({ ...bind(f.legs[0], source, to), status: 'active', ...values });
+    const create = (...bindings: object[]) => ({ operation: 'create_instance', interface_id: f.intf, environment: 'prod', bindings });
+    await refused(runner, tenantId, () => commands.apply(create(transfer(target), transfer(target)), actor, opts), code);
+    const path = (await commands.apply(create(transfer(target)), actor, opts))!;
+    const [first] = path.usages;
+    const add = (values: object) => ({ operation: 'create_binding', interface_instance_id: path.id, ...values });
+    // No peer instance is needed. One name alone, or a value the drawing does not part, is no distinction.
+    for (const values of [{}, { env_job_name: 'Night' }, { target_endpoint: '/in' }]) {
+      const seen = await commands.preview(add(transfer(target, values)), actor, opts);
+      assert.deepEqual(seen.blockers.map((row) => [row.code, row.params]), [[code, {}]]);
+      await refused(runner, tenantId, () => commands.apply(add(transfer(target, values)), actor, opts), code);
+    }
+    await commands.apply({ operation: 'update_binding', interface_binding_id: first.id, env_job_name: 'Day' }, actor, opts);
+    const both = (await commands.apply(add(transfer(target, { env_job_name: 'Night' })), actor, opts))!;
+    assert.equal(both.usages.length, 2);
+    const night = both.usages.find((usage) => usage.env_job_name === 'Night')!;
+    for (const change of [{ env_job_name: null }, { env_job_name: 'Day' }]) {
+      await refused(runner, tenantId, () => commands.apply({ operation: 'update_binding', interface_binding_id: night.id, ...change }, actor, opts), code);
+    }
+    const moved = { operation: 'update_binding', interface_binding_id: night.id, target_instance_id: second, env_job_name: null };
+    assert.equal((await commands.apply(moved, actor, opts))?.usages.length, 2);
+    await refused(runner, tenantId, () => commands.apply({ operation: 'update_binding', interface_binding_id: night.id, target_instance_id: target }, actor, opts), code);
+    // Two alike from before the rule: their other values, and their removal, stay possible.
+    await runner.query('UPDATE interface_bindings SET env_job_name = NULL, target_instance_id = $3 WHERE tenant_id = $1 AND interface_instance_id = $2', [tenantId, path.id, target]);
+    assert.ok(await commands.apply({ operation: 'update_binding', interface_binding_id: night.id, status: 'proposed' }, actor, opts));
+    assert.equal((await commands.apply({ operation: 'delete_binding', interface_binding_id: night.id }, actor, opts))?.usages.length, 1);
+
+    // Through a middleware, each binding has its own card: one name is enough, a cleared one is not.
+    const route = await seedRoute(runner, tenantId);
+    const relayed = (await commands.apply({ operation: 'create_instance', interface_id: route.id, environment: 'prod', bindings: [route.extract] }, actor, opts))!;
+    const again = (values: object) => ({ operation: 'create_binding', interface_instance_id: relayed.id, ...route.extract, status: 'active', ...values });
+    await refused(runner, tenantId, () => commands.apply(again({}), actor, opts), code);
+    const pair = (await commands.apply(again({ env_job_name: 'Night' }), actor, opts))!;
+    const named = pair.usages.find((usage) => usage.env_job_name === 'Night')!;
+    await refused(runner, tenantId, () => commands.apply({ operation: 'update_binding', interface_binding_id: named.id, env_job_name: null }, actor, opts), code);
+  });
+}
+
+/** The window of an instance changes its environment with its name and its companies, in one command. */
+async function reclassifiedWithName() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, commands, actor, opts } = await setup(runner, 'renamed');
+    const route = await seedRoute(runner, tenantId);
+    const path = await commands.apply({ operation: 'create_instance', interface_id: route.id, environment: 'qa', name: 'Old', bindings: [route.qaExtract] }, actor, opts);
+    const command = { ...reclassify(path!.id, 'test'), name: ' North ' };
+    const preview = await commands.preview(command, actor, opts);
+    assert.equal(preview.requires_confirmation, true);
+    const moved = await commands.apply(command, actor, { ...opts, fingerprint: preview.fingerprint });
+    assert.deepEqual([moved?.environment, moved?.name], ['test', 'North']);
+    const back = { ...reclassify(path!.id, 'qa'), company_ids: [randomUUID()] };
+    assert.deepEqual((await commands.preview(back, actor, opts)).blockers.map((row) => row.code), ['INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE']);
+  });
+}
+
 void runSpecs('interface-instance-commands', [
+  ['two transfers of one instance on the same deployments', repeatedTransfer],
+  ['a new environment with a new name', reclassifiedWithName],
   ['a technical path is unique on the complete final state', duplicatePath],
   ['T16: a flow needs a binding, history', creationNeedsABinding],
   ['T02: two productions and the older ambiguous command', twoProductions],

@@ -1778,7 +1778,7 @@
       "sharedConfig": "Configuration partagée {{deployments}}",
       "sharedConfigCreated": "Configuration partagée ajoutée : {{deployments}}",
       "sharedConfigDeleted": "Configuration partagée supprimée : {{deployments}}",
-      "attachment": "Rattachement",
+      "attachment": "Environnement",
       "scopeOthers_one": "Opération sur {{count}} autre interface",
       "scopeOthers_other": "Opération sur {{count}} autres interfaces",
       "scopeInterfaces_one": "Opération sur {{count}} interface",

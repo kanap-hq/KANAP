@@ -82,9 +82,9 @@ describe('InstanceSelectionButton', () => {
     await i18n.changeLanguage('fr');
     render(<Harness changes={[]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Instances' }));
-    expect(screen.getByRole('combobox', { name: 'Rattachement' })).toHaveTextContent('Tous');
+    expect(screen.getByRole('combobox', { name: 'Environnement' })).toHaveTextContent('Tous');
     expect(screen.getByRole('combobox', { name: 'Utilise un déploiement de' })).toHaveTextContent('Indifférent');
-    expect(screen.getByRole('checkbox', { name: 'Utilise un autre environnement que son rattachement' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Utilise un autre environnement que le sien' })).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Passage entre environnements' })).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/flux/i);
   });

@@ -179,7 +179,7 @@ describe('RouteChangeDialog', () => {
     expect(shown).toHaveTextContent('Route type: Via middleware → Direct');
     expect(shown).toHaveTextContent('Middleware applications: Hub → Not set');
     expect(shown).toHaveTextContent('2 instances removed');
-    expect(shown).toHaveTextContent('4 bindings removed');
+    expect(shown).toHaveTextContent('4 transfers removed');
     expect(shown).toHaveTextContent('Prod · North: Extract · ERP Prod → Hub Prod');
     expect(shown).toHaveTextContent('Prod · South: Load · Hub Prod → Warehouse Prod');
     expect(shown).toHaveTextContent('1 link to a network connection removed');
@@ -383,9 +383,9 @@ describe('RouteChangeDialog', () => {
     await within(shown).findByText('Load: the deployment Warehouse Prod does not belong to the new application.');
     expect(within(shown).getByRole('heading', { name: 'Change the applications' })).toBeInTheDocument();
     expect(shown).toHaveTextContent('Target application: Warehouse → Lab');
-    expect(shown).toHaveTextContent('Nothing is removed. The instances and their bindings stay.');
+    expect(shown).toHaveTextContent('Nothing is removed. The instances and their transfers stay.');
     expect(shown).toHaveTextContent('Extract: the deployment ERP Prod serves none of the companies of its instance.');
-    expect(shown).toHaveTextContent('A binding of this interface does not fit this change.');
+    expect(shown).toHaveTextContent('A transfer of this interface does not fit this change.');
     expect(shown).toHaveTextContent('This change cannot be made on this interface.');
     expect(shown).not.toHaveTextContent(/Server words|of its flow|new route/);
     expect(confirmButton('Change the applications')).toBeDisabled();

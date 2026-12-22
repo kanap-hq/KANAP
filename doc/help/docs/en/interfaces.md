@@ -273,22 +273,22 @@ When a leg uses a half-interface, the window of the input or output offers two a
 With `applications:member`, choose **Add an instance** and fill in the window.
 
 1. **Environment**: the list offers the environments where the applications of the interface are deployed.
-2. **Status**: it applies to the instance and all its bindings. You can then change each binding in its own window.
+2. **Status**: it applies to the instance and all its transfers. You can then change each transfer in its own window.
 3. **Name** and the restriction to some companies are optional.
 4. Choose the source and destination deployments, and that of the middleware if there is one. A unique compatible deployment in that environment is preselected. Choose deployments in other environments explicitly. For direct transfers, choose one deployment per source application and one per destination. You can complete a missing leg later.
 5. **Job name** and **Runs on**: search for the place where the job runs. The list starts with the deployments the job reads or feeds. The other deployed applications follow (a scheduler, for example), then the servers (for a scheduled task, for example). Choosing or seeing a server requires access to Infrastructure. Without it, the field says that the server is hidden and you cannot change it. A server cannot be deleted while a job runs on it. When the instance has several jobs, open **Jobs** to fill in each one.
 
 For a joint start, use **Add a destination** beside the first destination and choose each additional deployment. For separate launches, create one instance per site.
 
-The instance is active as soon as one binding is active. Its status is calculated again when you change or remove a binding. Companies served depend on the deployments. A restriction narrows the scope. A second instance in the same environment needs a distinct transfer or company scope. Changing the name or status alone leaves the transfer identical.
+The instance is active as soon as one transfer is active. Its status is calculated again when you change or remove a transfer. Companies served depend on the deployments. A restriction narrows the scope. A second instance in the same environment needs a distinct transfer or company scope. Changing the name or status alone leaves the transfer identical.
 
-Open the menu at the right of an instance header to edit its name or restriction, add a binding, change its environment or delete it. **Add a binding** asks which transfer and **Change the environment** asks which environment. The change keeps the deployments. Review the environment differences and the mapping rules that start or stop applying. Removing the last binding removes the instance too.
+At the right of an instance header, three icons add a transfer to it, edit it or delete it. A transfer goes from a source deployment to a destination deployment, on one of the legs of the interface. **Add a transfer** adds one to the same instance, with another deployment or another job. Two transfers between the same deployments each have their own job name. **Edit** changes the environment of the instance, its name and its restriction. A new environment keeps the deployments: review the environment differences and the mapping rules that start or stop applying. Removing the last transfer removes the instance too.
 
 #### Deployments and network connections
 
-Open a binding to check its deployments, job, authentication, endpoints, trigger, monitoring and notes. An orange warning identifies a deployment outside the expected environment or company scope. An orange broken link marks an active binding without a network connection. Open the link icon to inspect the connections. This requires access to Infrastructure. Removing a link keeps the [connection](connections.md) in the registry.
+Open a transfer to check its deployments, job, authentication, endpoints, trigger, monitoring and notes. An orange warning identifies a deployment outside the expected environment or company scope. An orange broken link marks an active transfer without a network connection. Open the link icon to inspect the connections. This requires access to Infrastructure. Removing a link keeps the [connection](connections.md) in the registry.
 
-To link a connection, click **Add** in the network connections of the binding. The list first offers the connections that involve a server of the source or destination deployment. Clear **Servers of these deployments only** to see them all. When these servers have no connection to offer, the list shows all connections from the start.
+To link a connection, click **Add** in the network connections of the transfer. The list first offers the connections that involve a server of the source or destination deployment. Clear **Servers of these deployments only** to see them all. When these servers have no connection to offer, the list shows all connections from the start.
 
 #### Shared configurations { #shared-configurations }
 

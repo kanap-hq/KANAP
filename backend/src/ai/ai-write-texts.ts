@@ -2013,7 +2013,7 @@ const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLang
     de: 'Die gemeinsame Konfiguration existiert nicht mehr: Bereiten Sie die Karte erneut vor.', es: 'La configuración compartida ya no existe: prepare de nuevo la tarjeta.',
   },
   moved: {
-    en: 'The instance is no longer in this environment.', fr: "L'instance n'est plus dans ce rattachement.",
+    en: 'The instance is no longer in this environment.', fr: "L'instance n'est plus dans cet environnement.",
     de: 'Die Instanz ist nicht mehr in dieser Umgebung.', es: 'La instancia ya no está en este entorno.',
   },
   shared: {
@@ -2091,9 +2091,9 @@ const INSTANCE_CARD_WORDS: Record<AiWriteLanguage, {
   },
   fr: {
     instance: (environment) => `Nouvelle instance ${environment}`, lifecycle: 'Cycle de vie', restricted: 'Limitée à', bindings: 'Liaisons',
-    cross: 'entre environnements', outside: "hors du rattachement de l'instance",
-    peers: (count, environment) => `Le rattachement ${environment} a déjà ${count} instance${count === 1 ? '' : 's'} : celle-ci se distingue par son nom.`,
-    sameName: "Une autre instance de ce rattachement porte le même nom. Renommez l'une d'elles pour les distinguer.",
+    cross: 'entre environnements', outside: "hors de l'environnement de l'instance",
+    peers: (count, environment) => `L'environnement ${environment} a déjà ${count} instance${count === 1 ? '' : 's'} : celle-ci se distingue par son nom.`,
+    sameName: "Une autre instance de cet environnement porte le même nom. Renommez l'une d'elles pour les distinguer.",
     confirm: "L'approbation confirme les écarts d'environnement signalés ci-dessus.", now: 'Environnements désormais :', was: 'avant',
   },
   de: {
@@ -2228,7 +2228,7 @@ const MOVE_WORDS = {
     production: 'Production used outside production',
     applicable: 'Mapping rules that now apply', inapplicable: 'Mapping rules that no longer apply',
     created: 'new gap', changed: 'changed gap', removed: 'gap resolved', incomplete: 'Some legs have no binding.', relay: 'The path is missing a middleware.' },
-  fr: { attachment: 'Rattachement', scope: 'Seule cette instance change de rattachement. Ses liaisons conservent leurs déploiements et leurs liens réseau.',
+  fr: { attachment: "Environnement de l'instance", scope: "Seule cette instance change d'environnement. Ses liaisons conservent leurs déploiements et leurs liens réseau.",
     production: 'Production utilisée hors production',
     applicable: "Règles de mappage qui s'appliquent désormais", inapplicable: "Règles de mappage qui ne s'appliquent plus",
     created: 'nouvel écart', changed: 'écart modifié', removed: 'écart levé', incomplete: 'Certains tronçons sont sans liaison.', relay: 'Il manque un middleware sur le chemin.' },

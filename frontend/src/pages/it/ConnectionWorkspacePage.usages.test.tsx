@@ -282,8 +282,8 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
     renderPage();
     expect(await screen.findByText('Configuration partagée · demi-interface Orders extract (Extraction) · 3 usages')).toBeInTheDocument();
     const headers = Array.from(document.querySelectorAll('thead th')).map((cell) => cell.textContent);
-    expect(headers).toEqual(expect.arrayContaining(['Tronçon', 'Instance', 'Rattachement', 'Déploiements']));
-    expect(screen.getAllByLabelText('Rattachement QA, utilise ce déploiement Prod')).toHaveLength(2);
+    expect(headers).toEqual(expect.arrayContaining(['Tronçon', 'Instance', 'Environnement', 'Déploiements']));
+    expect(screen.getAllByLabelText('Environnement QA, utilise ce déploiement Prod')).toHaveLength(2);
     const dialog = await deleteDialog('Supprimer');
     expect(await within(dialog).findByText(
       "Cette connexion sera définitivement supprimée et détachée de 4 usages d'interface (2 interfaces). Les interfaces elles-mêmes ne sont pas supprimées.",

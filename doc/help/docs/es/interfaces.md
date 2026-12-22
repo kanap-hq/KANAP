@@ -273,22 +273,22 @@ Cuando un tramo usa una media interfaz, la ventana de la entrada o la salida ofr
 Con el permiso `applications:member`, elija **Añadir una instancia** y rellene la ventana.
 
 1. **Entorno**: la lista ofrece los entornos donde están desplegadas las aplicaciones de la interfaz.
-2. **Estado**: se aplica a la instancia y a todos sus enlaces. Después puede modificar cada enlace en su propia ventana.
+2. **Estado**: se aplica a la instancia y a todas sus transferencias. Después puede modificar cada transferencia en su propia ventana.
 3. **Nombre** y la restricción a determinadas empresas son opcionales.
 4. Elija los despliegues de origen y de destino, y el del middleware si lo hay. Si solo hay un despliegue compatible en ese entorno, aparece preseleccionado. Elija expresamente los despliegues de otros entornos. En las transferencias directas, elija un despliegue por aplicación de origen y uno por destino. Puede completar más tarde los tramos pendientes.
 5. **Nombre del trabajo** y **Se ejecuta en**: busque el lugar donde se ejecuta el trabajo. La lista empieza por los despliegues que el trabajo lee o alimenta. Siguen las demás aplicaciones desplegadas (un planificador, por ejemplo) y después los servidores (para una tarea programada, por ejemplo). Para elegir o ver un servidor necesita acceso a Infraestructura. Sin ese acceso, el campo indica que el servidor está oculto y no puede modificarlo. Un servidor no se puede eliminar mientras se ejecute un trabajo en él. Si la instancia tiene varios trabajos, abra **Trabajos** para rellenar cada uno.
 
 Para una puesta en marcha conjunta, pulse **Añadir un destino** junto al primer destino y elija cada despliegue adicional. Para iniciar cada centro por separado, cree una instancia por centro.
 
-La instancia está activa en cuanto hay un enlace activo. Su estado se vuelve a calcular al modificar o retirar un enlace. Las empresas atendidas dependen de los despliegues. Una restricción reduce el alcance. Una segunda instancia en el mismo entorno requiere otra transferencia u otras empresas. Cambiar solo el nombre o el estado deja la transferencia idéntica.
+La instancia está activa en cuanto hay una transferencia activa. Su estado se vuelve a calcular al modificar o retirar una transferencia. Las empresas atendidas dependen de los despliegues. Una restricción reduce el alcance. Una segunda instancia en el mismo entorno requiere otra transferencia u otras empresas. Cambiar solo el nombre o el estado deja la transferencia idéntica.
 
-Abra el menú a la derecha de la cabecera de una instancia para modificar su nombre o restricción, añadir un enlace, cambiar su entorno o eliminarla. **Añadir un enlace** pregunta qué transferencia usar y **Cambiar el entorno** pregunta qué entorno elegir. El cambio mantiene los despliegues. Revise las diferencias entre entornos y las reglas de mapeo que empiezan o dejan de aplicarse. Al retirar el último enlace también se elimina la instancia.
+A la derecha de la cabecera de una instancia, tres iconos permiten añadirle una transferencia, modificarla o eliminarla. Una transferencia va de un despliegue de origen a uno de destino, en uno de los tramos de la interfaz. **Añadir una transferencia** agrega otra a la misma instancia, con otro despliegue u otro trabajo. Dos transferencias entre los mismos despliegues tienen cada una su nombre de trabajo. **Editar** cambia el entorno de la instancia, su nombre y su restricción. Un entorno nuevo conserva los despliegues: revise las diferencias entre entornos y las reglas de mapeo que empiezan o dejan de aplicarse. Al retirar la última transferencia también se elimina la instancia.
 
 #### Despliegues y conexiones de red
 
-Abra un enlace para consultar los despliegues, el trabajo, la autenticación, las direcciones, el desencadenante, la supervisión y las notas. Un aviso naranja señala un despliegue fuera del entorno o del ámbito de empresas previsto. Un eslabón roto naranja indica un enlace activo sin conexión de red. Abra el icono para ver las conexiones. Se requiere acceso a Infraestructura. Al quitar el vínculo, la [conexión](connections.md) permanece en el registro.
+Abra una transferencia para consultar los despliegues, el trabajo, la autenticación, las direcciones, el desencadenante, la supervisión y las notas. Un aviso naranja señala un despliegue fuera del entorno o del ámbito de empresas previsto. Un eslabón roto naranja indica una transferencia activa sin conexión de red. Abra el icono para ver las conexiones. Se requiere acceso a Infraestructura. Al quitar el vínculo, la [conexión](connections.md) permanece en el registro.
 
-Para vincular una conexión, pulse **Añadir** en las conexiones de red del enlace. La lista ofrece primero las conexiones en las que interviene un servidor del despliegue de origen o de destino. Desmarque **Solo los servidores de estos despliegues** para verlas todas. Si estos servidores no tienen ninguna conexión que ofrecer, la lista muestra todas las conexiones desde el principio.
+Para vincular una conexión, pulse **Añadir** en las conexiones de red de la transferencia. La lista ofrece primero las conexiones en las que interviene un servidor del despliegue de origen o de destino. Desmarque **Solo los servidores de estos despliegues** para verlas todas. Si estos servidores no tienen ninguna conexión que ofrecer, la lista muestra todas las conexiones desde el principio.
 
 #### Configuraciones compartidas { #shared-configurations }
 

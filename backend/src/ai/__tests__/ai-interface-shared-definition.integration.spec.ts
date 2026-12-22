@@ -512,7 +512,7 @@ async function testConfigActions(harness: Harness) {
       + `Environment gaps of the instances that use it: 1\\n- ${seed.a.label} · Prod: between environments, outside the environment of the instance\\n\\n`
       + 'Network links that stay on the configuration, to check: 1\\n\\nApproving confirms'));
     assert.match(harness.operation.presentPreview(await storedPreview(runner, replaced.preview_id), 'fr').changes.interface_shared_definition.to,
-      /\n\nÉcarts d'environnement des instances qui l'emploient : 1\n- .+ · Prod : entre environnements, hors du rattachement de l'instance\n\n/);
+      /\n\nÉcarts d'environnement des instances qui l'emploient : 1\n- .+ · Prod : entre environnements, hors de l'environnement de l'instance\n\n/);
     await approve(replaced, [['interface_bindings', 'update'], ['interface_shared_configs', 'update']]);
 
     const linked = await card(harness, ctx, { ...linkAdd(seed), source: { application: 'APP-1', environment: 'qa' } });

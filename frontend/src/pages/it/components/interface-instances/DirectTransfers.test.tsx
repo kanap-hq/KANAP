@@ -423,6 +423,38 @@ describe('Direct transfers of a new instance', () => {
     expect(writes()).toEqual([]);
   });
 
+  it('never proposes the transfer the instance already has, and says why it is refused', async () => {
+    await open(reading([usage(1, 0, 1)], [leg(1, 0, 1)]));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a transfer · Prod' }));
+    const form = await dialog();
+    // One transfer in the flow: nothing to choose first.
+    expect(form.queryByRole('combobox', { name: 'Transfer' })).toBeNull();
+    expect(field(form, 'Source')).toHaveTextContent('SAP Prod');
+    expect(field(form, 'Destination')).not.toHaveTextContent('Salesforce');
+    expect(form.getByRole('button', { name: 'Add' })).toBeDisabled();
+    await pick(form, 'Destination', 'Salesforce Prod');
+    post.mockResolvedValue({ data: { ...effect, blockers: [{ code: 'INTERFACE_INSTANCE_DUPLICATE_BINDING', params: {} }] } });
+    fireEvent.click(form.getByRole('button', { name: 'Add', hidden: true }));
+    expect(await screen.findByText(/^This instance already has a transfer between these deployments/)).toBeVisible();
+    expect(writes()).toEqual([]);
+  });
+
+  it('proposes the deployment that has no transfer yet, on the flow chosen', async () => {
+    const other = { ...deployment(1), id: id(350), name: 'North' };
+    const data = reading([usage(1, 0, 1), usage(2, 0, 2)], [{ ...leg(1, 0, 1), target: [id(301), id(350)] }, leg(2, 0, 2)]);
+    await open({ ...data, deployments: [...data.deployments, other] });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a transfer · Prod' }));
+    const form = await dialog();
+    expect(field(form, 'Transfer')).toHaveTextContent('SAP → Salesforce');
+    expect(field(form, 'Destination')).toHaveTextContent('North');
+    await pick(form, 'Transfer', 'SAP → Entra');
+    expect(form.getByRole('button', { name: 'Add', hidden: true })).toBeDisabled();
+    await pick(form, 'Transfer', 'SAP → Salesforce');
+    fireEvent.click(form.getByRole('button', { name: 'Add', hidden: true }));
+    expect(await written()).toEqual({ operation: 'create_binding', interface_instance_id: id(1), interface_leg_id: id(11),
+      source_instance_id: id(300), target_instance_id: id(350), status: 'active' });
+  });
+
   it('excludes the transfers of one card, and leaves one to complete without blocking the others', async () => {
     const form = await add();
     await pick(form, 'Destination · Entra', 'Out of scope');

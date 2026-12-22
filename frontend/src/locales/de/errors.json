@@ -305,6 +305,7 @@
   "TECHNOLOGY_VERSION_TAKEN": "Diese Technologie hat bereits die Version {{label}}.",
   "INTERFACE_BINDING_TAKEN": "Dieser Abschnitt hat bereits eine Bindung für die Umgebung {{environment}}.",
   "INTERFACE_INSTANCE_DUPLICATE_PATH": "Zwei Instanzen wären Duplikate: gleiche Bereitstellungen, gleiche Unternehmen. Geben Sie einer davon einen anderen Job oder löschen Sie eine.",
+  "INTERFACE_INSTANCE_DUPLICATE_BINDING": "Diese Instanz hat bereits eine Übertragung zwischen diesen Bereitstellungen. Wählen Sie eine andere Bereitstellung oder geben Sie jeder Übertragung einen eigenen Jobnamen.",
   "INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE": "Eine Instanz ist auf das Unternehmen „{{name}}“ beschränkt, das von keiner ihrer Übertragungen mehr abgedeckt würde. Ändern Sie zuerst die Unternehmen der Instanz.",
   "INTERFACE_MAPPING_GROUP_TITLE_TAKEN": "Eine Gruppe mit dem Titel {{title}} existiert bereits.",
   "INTERFACE_MAPPING_RULE_KEY_TAKEN": "Eine Regel mit dem Schlüssel {{key}} existiert bereits.",

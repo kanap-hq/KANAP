@@ -33,7 +33,7 @@ Basculez entre les deux modes de vue avec le commutateur **Afficher les middlewa
 - Affiche un nœud par déploiement, avec le nom de l'application et le [libellé](applications.md#deployments) du déploiement. Un déploiement qui sert uniquement de relais apparaît sous la forme d'un losange, symbole du middleware
 - Trace un lien entre les deux déploiements de chaque configuration partagée et un lien par liaison privée
 - Sur un lien utilisé par une seule liaison, indique le libellé de l'interface et son tronçon. Pour une configuration partagée par plusieurs liaisons, indique le nom de la demi-interface et le nombre d'usages
-- Signale sur le lien si les déploiements se trouvent dans deux environnements différents (`QA → Production`) ou si le lien passe hors de l'environnement de rattachement de son instance
+- Signale sur le lien si les déploiements se trouvent dans deux environnements différents (`QA → Production`) ou si le lien passe hors de l'environnement de son instance
 - Idéale pour comprendre l'architecture technique
 
 Votre choix de libellé s'applique aux deux vues et aux exports SVG et PNG.
@@ -48,9 +48,9 @@ Tous les filtres se trouvent dans la barre d'outils au-dessus de la carte.
 
 Le bouton **Instances** permet de choisir les instances d'interface à afficher sur la carte. Il fonctionne comme dans la [liste des interfaces](interfaces.md#travailler-avec-la-liste).
 
-- **Rattachement** désigne l'environnement des instances. La valeur par défaut est **Production**. Choisissez **Tous** pour afficher tous les environnements.
+- **Environnement** désigne celui des instances. La valeur par défaut est **Production**. Choisissez **Tous** pour afficher tous les environnements.
 - **Utilise un déploiement de** sélectionne les instances dont au moins une liaison utilise un déploiement de l'environnement choisi.
-- **Utilise un autre environnement que son rattachement** sélectionne les instances qui utilisent un déploiement hors de leur environnement.
+- **Utilise un autre environnement que le sien** sélectionne les instances qui utilisent un déploiement hors de leur environnement.
 - **Passage entre environnements** sélectionne les instances dont une liaison relie deux déploiements d'environnements différents.
 
 Le bouton indique le nombre de filtres actifs. La sélection s'applique aussi au panneau latéral et aux connexions d'infrastructure associées.
@@ -128,9 +128,9 @@ La carte prend en charge les paramètres URL pour partager des vues spécifiques
 
 | Paramètre | Description | Exemple |
 |-----------|-------------|---------|
-| `environment` | Présélectionner l'environnement de rattachement des instances (`all` pour tous les environnements) | `prod`, `dev`, `all` |
+| `environment` | Présélectionner l'environnement des instances (`all` pour tous les environnements) | `prod`, `dev`, `all` |
 | `used_environment` | Présélectionner **Utilise un déploiement de** | `prod` |
-| `outside_interface_instance_environment` | Cocher **Utilise un autre environnement que son rattachement** | `true` |
+| `outside_interface_instance_environment` | Cocher **Utilise un autre environnement que le sien** | `true` |
 | `cross_environment` | Cocher **Passage entre environnements** | `true` |
 | `lifecycles` | Pré-sélectionner les filtres de cycle de vie (séparés par virgules) | `active,planned` |
 | `focusInterfaceId` | Mettre en évidence une interface. La carte renseigne ce paramètre à la sélection d'une interface pour la rouvrir au rechargement de la page ou à l'ouverture d'un lien partagé | `INT-1` |
@@ -163,7 +163,7 @@ En vue technique, chaque nœud représente un déploiement. Son panneau affiche 
 En vue métier, chaque lien représente une interface. Son panneau présente les informations suivantes.
 
 - **Criticité**, **Route**, **Liaisons**, **Via middleware** (oui/non)
-- Les instances retenues par le menu **Instances**. Chacune apparaît sous son nom ou celui de son environnement. Le panneau précise son rattachement, son cycle de vie, les environnements qu'elle utilise (**Utilise**) et les écarts éventuels, par exemple **Production utilisée hors production**. Cliquez sur une instance pour l'ouvrir dans l'onglet Environnements de son interface.
+- Les instances retenues par le menu **Instances**. Chacune apparaît sous son nom ou celui de son environnement. Le panneau précise son environnement, son cycle de vie, les environnements qu'elle utilise (**Utilise**) et les écarts éventuels, par exemple **Production utilisée hors production**. Cliquez sur une instance pour l'ouvrir dans l'onglet Environnements de son interface.
 - **Connexions d'infrastructure** regroupe les connexions réseau associées aux liaisons de ces instances. Chaque carte indique la source, la destination, les protocoles ainsi que l'instance et le tronçon de chaque liaison desservie. La carte propose deux actions.
   - Cliquer sur **Ouvrir la connexion** pour ouvrir l'espace de travail de la connexion
   - Cliquer sur **Voir dans la carte des connexions** pour sauter à la topologie d'infrastructure, pré-focalisée sur la connexion

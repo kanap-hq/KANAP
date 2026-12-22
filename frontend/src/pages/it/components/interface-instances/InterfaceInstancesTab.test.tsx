@@ -68,8 +68,8 @@ function renderTab(read: object = READ, canManage = true, client = newClient()) 
 const noUuid = () => expect(document.body.textContent).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
 /** The reads of the interface itself; the tab also reads its network links once. */
 const interfaceReads = () => get.mock.calls.filter(([url]) => url === `/interfaces/${id(99)}/instance-editor`).length;
-const openMenu = async (name: string) => {
-  fireEvent.click(await screen.findByRole('button', { name: 'Actions on ' + name }));
+const act = async (gesture: 'Add a transfer' | 'Edit' | 'Delete', name: string) => {
+  fireEvent.click(await screen.findByRole('button', { name: gesture + ' · ' + name }));
 };
 /** The server's answer to a preview: nothing to confirm unless the test says so. */
 const effect = (extra: object = {}) => ({ requires_confirmation: false, fingerprint: 'fp', removes: [], blockers: [], ...extra });
@@ -80,8 +80,7 @@ const sent = (url: string) => post.mock.calls.filter(([called]) => called === ur
 
 async function editQa() {
   renderTab();
-  await openMenu('QA');
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+  await act('Edit', 'QA');
   return screen.findByRole('dialog', { name: 'Edit the instance QA' });
 }
 
@@ -119,6 +118,8 @@ describe('InterfaceInstancesTab', () => {
   it.each([
     ['a duplicate path', 'INTERFACE_INSTANCE_DUPLICATE_PATH',
       'Two instances would be duplicates: same deployments, same companies. Give one of them a different job, or delete one.'],
+    ['a transfer the instance already has', 'INTERFACE_INSTANCE_DUPLICATE_BINDING',
+      'This instance already has a transfer between these deployments. Choose another deployment, or give each one its own job name.'],
     ['a refusal of the screen', 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE', 'The companies of an instance must be among the companies of the interface.'],
     ['a refusal it has no words for', 'INTERFACE_SOMETHING_NEW', 'The change could not be made.'],
   ])('shows %s', async (_, code, text) => {
@@ -129,16 +130,18 @@ describe('InterfaceInstancesTab', () => {
     expect(sent('/interfaces/changes/apply')).toEqual([]);
   });
 
-  it('moves an instance to another environment on its named preview', async () => {
+  it('moves an instance to another environment from its window, on its named preview', async () => {
     renderTab();
-    await openMenu('Prod · Sud');
+    await act('Edit', 'Prod · Sud');
+    const edit = within(await screen.findByRole('dialog', { name: 'Edit the instance Prod · Sud' }));
     answer(effect({
       requires_confirmation: true, fingerprint: 'moved',
       mapping_rules: { applicable: [{ title: 'Orders to QA' }], inapplicable: [{ title: 'Orders to Prod' }] },
     }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Change the environment' }));
-    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Change the environment of the instance Prod · Sud' })).getByRole('button', { name: 'QA' }));
-    const command = { operation: 'edit_instance', change: { operation: 'reclassify_instance', interface_instance_id: id(2), environment: 'qa' }, sources: [] };
+    fireEvent.mouseDown(edit.getByRole('combobox', { name: 'Environment' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'QA' }));
+    fireEvent.click(edit.getByRole('button', { name: 'Save', hidden: true }));
+    const command = { operation: 'edit_instance', change: { operation: 'reclassify_instance', interface_instance_id: id(2), environment: 'qa', name: 'Sud' }, sources: [] };
     const dialog = await screen.findByRole('dialog', { name: 'Review changes' });
     expect(sent('/interfaces/changes/preview')).toEqual([['/interfaces/changes/preview', { command }]]);
     expect(dialog).toHaveTextContent('Prod · Sud');
@@ -155,7 +158,6 @@ describe('InterfaceInstancesTab', () => {
 
   it('deletes an instance on its preview, counting what goes with it', async () => {
     renderTab();
-    await openMenu('Prod · Nord');
     answer(effect({
       removes: [
         ...[21, 22, 23, 77].map((n) => ({ table: 'interface_bindings', id: id(n) })),
@@ -163,12 +165,12 @@ describe('InterfaceInstancesTab', () => {
         { table: 'interface_instances', id: id(1) },
       ],
     }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+    await act('Delete', 'Prod · Nord');
     const command = { operation: 'edit_instance', change: { operation: 'delete_instance', interface_instance_id: id(1) }, sources: [] };
     const dialog = await screen.findByRole('dialog', { name: 'Remove' });
     expect(sent('/interfaces/changes/preview')).toEqual([['/interfaces/changes/preview', { command }]]);
     expect(dialog).toHaveTextContent('Prod · Nord');
-    expect(dialog).toHaveTextContent('4 bindings removed');
+    expect(dialog).toHaveTextContent('4 transfers removed');
     expect(dialog).toHaveTextContent('2 links to network connections removed');
     expect(dialog).toHaveTextContent('This also deletes the instance.');
     expect(sent('/interfaces/changes/apply')).toEqual([]);
@@ -177,13 +179,16 @@ describe('InterfaceInstancesTab', () => {
     noUuid();
   });
 
-  it('offers to add a binding on each leg from the instance menu, and no instance without legs', async () => {
-    renderTab();
+  it('adds a transfer on any leg in one window, the missing leg first, and no instance without legs', async () => {
+    const sides = LEGS.map((leg) => ({ ...leg, source: [], target: [] }));
+    renderTab({ ...READ, legs: sides });
     expect(await screen.findByRole('button', { name: 'Add an instance' })).toBeInTheDocument();
-    await openMenu('Prod · Sud');
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Add a binding' }));
-    const picker = within(await screen.findByRole('dialog', { name: 'Add a binding' }));
-    expect(picker.getAllByRole('button').map((item) => item.textContent).filter((text) => text && text !== 'Cancel')).toEqual(['Extract', 'Transform', 'Load']);
+    await act('Add a transfer', 'Prod · Sud');
+    const form = within(await screen.findByRole('dialog', { name: 'Add a transfer · Prod · Sud' }));
+    const transfer = form.getByRole('combobox', { name: 'Transfer' });
+    expect(transfer).toHaveTextContent('Transform');
+    fireEvent.mouseDown(transfer);
+    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual(['Extract', 'Transform', 'Load']);
     cleanup();
     renderTab({ ...READ, legs: [] });
     await waitFor(() => expect(interfaceReads()).toBeGreaterThan(0));
@@ -194,7 +199,7 @@ describe('InterfaceInstancesTab', () => {
     renderTab(READ, false);
     await screen.findByRole('button', { name: 'Prod · Sud' });
     expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Actions on/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(Edit|Delete)/ })).toBeNull();
   });
 });
 
@@ -219,7 +224,7 @@ describe('InterfaceInstancesTab opened on an instance', () => {
     renderOpened(id(2));
     const south = await screen.findByRole('button', { name: 'Prod · Sud' });
     expect(screen.queryByRole('combobox', { name: 'Instance' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Actions on Prod/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(Edit|Delete)/ })).toBeNull();
     const diagrams = () => screen.getAllByRole('region', { name: 'Dependencies between inputs and outputs' });
     expect(diagrams()).toHaveLength(3);
     fireEvent.click(south);

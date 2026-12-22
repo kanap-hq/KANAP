@@ -305,6 +305,7 @@
   "TECHNOLOGY_VERSION_TAKEN": "This technology already has version {{label}}.",
   "INTERFACE_BINDING_TAKEN": "This leg already has a binding for the {{environment}} environment.",
   "INTERFACE_INSTANCE_DUPLICATE_PATH": "Two instances would be duplicates: same deployments, same companies. Give one of them a different job, or delete one.",
+  "INTERFACE_INSTANCE_DUPLICATE_BINDING": "This instance already has a transfer between these deployments. Choose another deployment, or give each one its own job name.",
   "INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE": "An instance is restricted to the company \"{{name}}\", which none of its transfers would serve any more. Change the companies of the instance first.",
   "INTERFACE_MAPPING_GROUP_TITLE_TAKEN": "A group titled {{title}} already exists.",
   "INTERFACE_MAPPING_RULE_KEY_TAKEN": "A rule with the key {{key}} already exists.",

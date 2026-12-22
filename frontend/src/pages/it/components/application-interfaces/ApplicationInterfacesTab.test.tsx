@@ -198,7 +198,7 @@ describe('ApplicationInterfacesTab', () => {
     renderTab();
     expect(screen.getByRole('heading', { name: 'Sans liaison sur cette application' })).toBeInTheDocument();
     expect(screen.getAllByRole('columnheader', { name: 'Rôle' })).toHaveLength(3);
-    expect(screen.getByRole('img', { name: 'Rattachement QA, utilise ce déploiement Prod' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Environnement QA, utilise ce déploiement Prod' })).toBeInTheDocument();
     expect(screen.getByText('Cible')).toBeInTheDocument();
   });
 });

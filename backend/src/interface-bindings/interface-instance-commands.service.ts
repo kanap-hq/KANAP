@@ -5,7 +5,7 @@ import {
   incompatibleTreatment, ownerValues, planReuse, readTreatments, requireNetworkAccess,
   treatmentAccess, treatmentChanged, treatmentScope, withheldTreatment, type ReuseChoice, type ReuseEffect,
 } from './interface-treatment-reuse';
-import { duplicateAfter, duplicateOf, readDuplicateState } from './interface-duplicates';
+import { duplicateAfter, duplicateOf, duplicateTransfer, readDuplicateState, repeatsTransfer } from './interface-duplicates';
 import { planOccurrences, writeBindingSources, type OccurrenceOptions, type OccurrencePlan } from './interface-occurrence-plan';
 import type { DeliveryBranch } from './interface-delivery-paths';
 import { groupBy, type LocalLeg } from '../interfaces/interface-deliveries';
@@ -70,8 +70,8 @@ export type InterfaceInstanceCommand =
   /** A grouped correction of the instance's bindings, checked on the final path only. */
   | { operation: 'update_bindings'; interface_instance_id: string; environment?: string; bindings: InterfaceBindingEdit[] }
   | { operation: 'delete_binding'; interface_binding_id: string }
-  /** A change of the instance's attachment (QA to Test): its bindings follow, no deployment changes. */
-  | { operation: 'reclassify_instance'; interface_instance_id: string; environment: string };
+  /** A change of the instance's environment (QA to Test), alone or with its name and companies: its bindings follow, no deployment changes. */
+  | { operation: 'reclassify_instance'; interface_instance_id: string; environment: string; name?: string | null; company_ids?: string[] };
 
 export type Shape = [required: readonly string[], optional: readonly string[]];
 const EDIT_SHAPE: Shape = [['interface_binding_id'], [...ENDS, ...LEGACY_VALUES]];
@@ -83,7 +83,7 @@ const SHAPES: Record<InterfaceInstanceCommand['operation'], Shape> = {
   update_binding: [['interface_binding_id'], ['environment', ...EDIT_SHAPE[1]]],
   update_bindings: [['interface_instance_id', 'bindings'], ['environment']],
   delete_binding: [['interface_binding_id'], []],
-  reclassify_instance: [['interface_instance_id', 'environment'], []],
+  reclassify_instance: [['interface_instance_id', 'environment'], ['name', 'company_ids']],
 };
 const BINDING_SHAPE: Shape = [['interface_leg_id'], [...ENDS, ...LEGACY_VALUES, 'shared_config_id']];
 const IDS = new Set(['source_binding_id', 'job_runner_instance_id', 'job_runner_asset_id', 'interface_id', 'interface_instance_id', 'interface_binding_id', 'interface_leg_id', ...ENDS, 'integration_tool_application_id',
@@ -351,6 +351,9 @@ function planCommand(command: InterfaceInstanceCommand, interfaceId: string, sta
     restriction: instance.company_ids, before: steps, after: steps, written: new Set(), created: [], updated: [], removed: [], removesInstance: false,
     reattached: [],
   });
+  const described = (instance: InstanceRow, input: { name?: string | null; company_ids?: string[] }) => ({
+    name: input.name === undefined ? instance.name : normalizeBindingText(input.name), restriction: input.company_ids ?? instance.company_ids,
+  });
   /** Edits of stored bindings, all applied before the path is checked; a moved one is checked for rule I3, an unchanged one writes nothing. */
   const edited = (instance: InstanceRow, steps: Step[], edits: Array<[BindingRow, InterfaceBindingEdit]>): Plan => {
     const updated = edits.map(([row, input]) => {
@@ -395,11 +398,7 @@ function planCommand(command: InterfaceInstanceCommand, interfaceId: string, sta
     }
     case 'update_instance': {
       const { instance, steps } = instanceOf(command.interface_instance_id, command.environment);
-      return {
-        ...plain(instance, steps),
-        name: command.name === undefined ? instance.name : normalizeBindingText(command.name),
-        restriction: command.company_ids ?? instance.company_ids,
-      };
+      return { ...plain(instance, steps), ...described(instance, command) };
     }
     case 'delete_instance': {
       const { instance, rows, steps } = instanceOf(command.interface_instance_id);
@@ -431,7 +430,7 @@ function planCommand(command: InterfaceInstanceCommand, interfaceId: string, sta
     }
     case 'reclassify_instance': {
       const { instance, rows, steps } = instanceOf(command.interface_instance_id);
-      return { ...plain(instance, steps), environment: command.environment, reattached: command.environment === instance.environment ? [] : rows };
+      return { ...plain(instance, steps), ...described(instance, command), environment: command.environment, reattached: command.environment === instance.environment ? [] : rows };
     }
   }
 }
@@ -695,7 +694,8 @@ export class InterfaceInstanceCommandsService {
     // A new attachment: the mapping rules it makes applicable or not, and the instances already there (kept apart, no merge).
     // Check the whole final instance, including unchanged usages and inherited values.
     const peersExist = [...state.instances.values()].some((p) => p.id !== plan.instance?.id && p.environment === plan.environment);
-    const snapshot = peersExist && !plan.removesInstance && !opts.duplicateBatch
+    const cells = plan.after.map((step) => [step.interface_leg_id, step.source_instance_id, step.target_instance_id].join('/'));
+    const snapshot = (peersExist || new Set(cells).size < cells.length) && !plan.removesInstance && !opts.duplicateBatch
       ? await readDuplicateState(mg, tenantId, [interfaceId], configIds) : null;
     if (snapshot && !blockers.length) {
       const id = plan.instance?.id ?? NEW;
@@ -708,7 +708,7 @@ export class InterfaceInstanceCommandsService {
       }
       const removed = new Set(plan.removed.map((row) => row.id));
       const byId = new Map(state.bindings.map((row) => [row.id, row]));
-      const collision = duplicateAfter(snapshot, {
+      const final = {
         ...snapshot,
         parents: [...snapshot.parents.filter((p) => p.id !== id),
           { id, interface_id: interfaceId, environment: plan.environment, company_ids: plan.restriction,
@@ -722,8 +722,10 @@ export class InterfaceInstanceCommandsService {
         links: [...finalLinks.values()],
         choices: plan.occurrences ? [...snapshot.choices.filter((c) => byId.get(c.output_binding_id)?.interface_instance_id !== id),
           ...plan.occurrences.after.choices] : snapshot.choices,
-      });
-      if (collision) blockers.push(duplicateOf(collision));
+      };
+      const collision = duplicateAfter(snapshot, final);
+      if (repeatsTransfer(snapshot, final, id)) blockers.push({ ...duplicateTransfer, params: {} });
+      else if (collision) blockers.push(duplicateOf(collision));
     }
     const moved = plan.instance !== null && plan.environment !== plan.instance.environment;
     const messages = moved ? await readMessageLinks(mg, tenantId, [interfaceId]) : [];

@@ -12,8 +12,8 @@ import { useLiveSave, type Outcome } from '../interface-flow/useLiveSave';
 import TechnicalDetails from './TechnicalDetails';
 import BindingValuesFields from './BindingValuesFields';
 import ConfigurationChoice from './ConfigurationChoice';
-import { deploymentText, endsText, instanceLabel, placeOf, stepLabel, usageText } from './labels';
-import { binding, candidates, ends, form, ownerOf, suggest } from './model';
+import { deploymentText, endsText, instanceLabel, legText, placeOf, stepLabel, usageText } from './labels';
+import { binding, candidates, ends, form, ownerOf, suggest, ui } from './model';
 import SharedConfigLinks, { BindingLinks } from './SharedConfigLinks';
 import { Choice, Deployment, JobFields, StatusField, TextValue } from './TreatmentFields';
 import type { Cell, DiagramData, Edit, InstanceUsage, Place, SourceChoice, Submit } from './types';
@@ -55,7 +55,8 @@ export default function TreatmentDialog({
   const { instance } = cell;
   const [selected, select] = React.useState(cell.usage?.id);
   const usage = cell.job?.find((u) => u.id === selected) ?? cell.usage;
-  const legOf = (u: InstanceUsage | null) => (u && data.legs.find((l) => l.id === u.interface_leg_id)) || cell.leg;
+  const [chosen, choose] = React.useState(cell.leg.id);
+  const legOf = (u: InstanceUsage | null) => data.legs.find((l) => l.id === (u?.interface_leg_id ?? chosen)) ?? cell.leg;
   const leg = legOf(usage);
   const transfers = cell.job && cell.job.length > 1 ? cell.job : null;
   const shared = usage?.shared_config_id;
@@ -73,21 +74,29 @@ export default function TreatmentDialog({
       });
     return list;
   };
+  /** The only deployment a new transfer can take on this side, but the one the instance's own transfers already have. */
+  const proposed = (side: 'source' | 'target') => {
+    const varies = leg.leg_type === 'extract' ? 'source' : 'target';
+    const held = side === varies ? instance.usages.filter((u) => u.interface_leg_id === leg.id).map((u) => u[`${side}_deployment`]?.id) : [];
+    return suggest(options(side).filter((d) => !held.includes(d.id)), instance.environment);
+  };
   // Among several transfers, a missing deployment is never filled in behind the person's back.
   const start = (u: InstanceUsage | null): Values => ({
-    source: u?.source_deployment?.id ?? (transfers ? '' : suggest(options('source'), instance.environment)),
-    target: u?.target_deployment?.id ?? (transfers ? '' : suggest(options('target'), instance.environment)),
+    source: u?.source_deployment?.id ?? (transfers ? '' : proposed('source')),
+    target: u?.target_deployment?.id ?? (transfers ? '' : proposed('target')),
     status: u ? (u.status ?? '') : 'active',
     patch: {},
     choices: {},
   });
-  const [drafts, setDrafts] = React.useState<ReadonlyMap<string | undefined, Partial<Values>>>(new Map());
-  const valuesOf = (u: InstanceUsage | null): Values => ({ ...start(u), ...drafts.get(u?.id) });
+  const [drafts, setDrafts] = React.useState<ReadonlyMap<string, Partial<Values>>>(new Map());
+  // A new transfer keeps what was typed for each leg.
+  const draftKey = (u: InstanceUsage | null) => u?.id ?? leg.id;
+  const valuesOf = (u: InstanceUsage | null): Values => ({ ...start(u), ...drafts.get(draftKey(u)) });
   const { source, target, status, patch, choices } = valuesOf(usage);
   const edit = (rows: Array<InstanceUsage | null>, change: (values: Values) => Partial<Values>) =>
-    setDrafts((was) => new Map([...was, ...rows.map((u): [string | undefined, Partial<Values>] => {
-      const held = was.get(u?.id);
-      return [u?.id, { ...held, ...change({ ...start(u), ...held }) }];
+    setDrafts((was) => new Map([...was, ...rows.map((u): [string, Partial<Values>] => {
+      const held = was.get(draftKey(u));
+      return [draftKey(u), { ...held, ...change({ ...start(u), ...held }) }];
     })]));
   const [reuse, setReuse] = React.useState(false);
   const read = (u: InstanceUsage | null, key: string) => {
@@ -208,7 +217,7 @@ export default function TreatmentDialog({
   const coverage = instance.coverage?.find((c) => c.output_binding_id === usage?.id);
   const branch = instance.deliveries?.find((d) => d.output_leg_id === leg.id && d.route !== 'direct');
   const from = instance.branches?.filter((b) => b.output_binding_id === usage?.id) ?? [];
-  const title = [legTypeLabel(t, leg.leg_type), !transfers && stepLabel(leg), instanceLabel(t, instance, data.instances)]
+  const title = [cell.among ? t(ui + 'addTransfer') : legTypeLabel(t, leg.leg_type), !cell.among && !transfers && stepLabel(leg), instanceLabel(t, instance, data.instances)]
     .filter(Boolean)
     .join(' · ');
   const destinations = instance.usages.filter((row) =>
@@ -228,7 +237,7 @@ export default function TreatmentDialog({
         onSave={save}
         cancelLabel={usage ? t('common:buttons.close') : undefined}
         showSave={!readOnly && !usage}
-        saveLabel={t('common:buttons.save')}
+        saveLabel={t(cell.among ? 'common:buttons.add' : 'common:buttons.save')}
         saveDisabled={!dirty || incomplete}
         saveLoading={saving}
         footerLeft={
@@ -270,6 +279,9 @@ export default function TreatmentDialog({
             <Alert severity="error" action={<Button size="small" variant="text" onClick={live.retry}>{t('common:buttons.retry')}</Button>}>
               {live.error}
             </Alert>
+          )}
+          {cell.among && cell.among.length > 1 && (
+            <Choice label={t(editor + 'transfer')} value={leg.id} options={cell.among.map((l) => ({ id: l.id, name: legText(t, l) }))} onChange={choose} />
           )}
           {transfers && usage && (
             <Choice

@@ -239,7 +239,7 @@ async function testQaOnProd(harness: Harness) {
     assert.match(text, /Approving confirms the environment gaps marked above\.$/);
     const fr = harness.operation.presentPreview(await storedPreview(harness, runner, preview.preview_id), 'fr');
     assert.match(fr.changes.interface_instance.to, /^Nouvelle instance QA « Recette »/);
-    assert.match(fr.changes.interface_instance.to, /hors du rattachement de l'instance/);
+    assert.match(fr.changes.interface_instance.to, /hors de l'environnement de l'instance/);
     assert.equal(fr.summary, `Création de l'instance QA « Recette » de ${seed.ref}.`);
     const executed = await harness.previews.executePreview(ctx, preview.preview_id) as any;
     assert.equal(executed.status, 'executed', executed.error_message);

@@ -305,6 +305,7 @@
   "TECHNOLOGY_VERSION_TAKEN": "Esta tecnología ya tiene la versión {{label}}.",
   "INTERFACE_BINDING_TAKEN": "Este tramo ya tiene un enlace para el entorno {{environment}}.",
   "INTERFACE_INSTANCE_DUPLICATE_PATH": "Dos instancias quedarían duplicadas: mismos despliegues, mismas empresas. Asigne otro trabajo a una de ellas o elimine una.",
+  "INTERFACE_INSTANCE_DUPLICATE_BINDING": "Esta instancia ya tiene una transferencia entre estos despliegues. Elija otro despliegue o dé a cada transferencia su propio nombre de trabajo.",
   "INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE": "Una instancia está restringida a la empresa «{{name}}», a la que ya no atendería ninguna de sus transferencias. Cambie primero las empresas de la instancia.",
   "INTERFACE_MAPPING_GROUP_TITLE_TAKEN": "Ya existe un grupo con el título {{title}}.",
   "INTERFACE_MAPPING_RULE_KEY_TAKEN": "Ya existe una regla con la clave {{key}}.",

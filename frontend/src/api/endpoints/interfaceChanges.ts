@@ -41,7 +41,7 @@ export type InterfaceInstanceCommand =
   | ({ operation: 'update_binding'; environment?: string } & InterfaceBindingEdit)
   | { operation: 'update_bindings'; interface_instance_id: string; environment?: string; bindings: InterfaceBindingEdit[] }
   | { operation: 'delete_binding'; interface_binding_id: string }
-  | { operation: 'reclassify_instance'; interface_instance_id: string; environment: string };
+  | { operation: 'reclassify_instance'; interface_instance_id: string; environment: string; name?: string | null; company_ids?: string[] };
 
 /** The environments of a binding and its two flags; null when an environment is unknown. */
 export type PathBindingEnvironments = {

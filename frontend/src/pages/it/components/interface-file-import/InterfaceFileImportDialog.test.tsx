@@ -134,7 +134,7 @@ describe('InterfaceFileImportDialog', () => {
     open();
     pick();
     const list = (await screen.findByText('À confirmer')).parentElement as HTMLElement;
-    expect(within(list).getByText(/Une liaison de cette ligne sort du rattachement de son instance : Prod → Prod\./)).toHaveTextContent(/^Ligne 2 :/);
+    expect(within(list).getByText(/Une liaison de cette ligne sort de l'environnement de son instance : Prod → Prod\./)).toHaveTextContent(/^Ligne 2 :/);
     expect(within(list).getByText(/Cette ligne change une demi-interface pour toutes les interfaces qui l'utilisent : 2 interfaces, 5 instances, 2 environnements\./))
       .toHaveTextContent(/^Ligne 4 :/);
     expect(screen.queryByRole('checkbox')).toBeNull();
@@ -205,7 +205,7 @@ describe('InterfaceFileImportDialog', () => {
     post.mockRejectedValueOnce(refusal(400, report({ ok: false, dryRun: false, fingerprint: FINGERPRINT,
       errors: [{ row: 3, column: 'environment', code: 'INTERFACE_FILE_ATTACHMENT_CHANGED', message: 'environment cannot change through the file: use the interface screen.', params: { column: 'environment', value: 'qa' } }] })));
     fireEvent.click(loadButton());
-    expect(await screen.findByText(/Le rattachement d'une instance enregistrée ne change pas par le fichier/)).toBeInTheDocument();
+    expect(await screen.findByText(/L'environnement d'une instance enregistrée ne change pas par le fichier/)).toBeInTheDocument();
     expect(loadButton()).toBeDisabled();
     expect(onImported).not.toHaveBeenCalled();
   });
@@ -365,8 +365,8 @@ describe('InterfaceFileImportDialog', () => {
     open();
     pick();
     const list = (await screen.findByText('À confirmer')).parentElement as HTMLElement;
-    expect(within(list).getByText(/sort du rattachement de son instance : Prod → Prod\. Instance : QA · North\.$/)).toHaveTextContent(/^Ligne 2 :/);
-    expect(within(list).getByText(/sort du rattachement de son instance : Prod → Prod\. Instance : QA\.$/)).toHaveTextContent(/^Ligne 3 :/);
+    expect(within(list).getByText(/sort de l'environnement de son instance : Prod → Prod\. Instance : QA · North\.$/)).toHaveTextContent(/^Ligne 2 :/);
+    expect(within(list).getByText(/sort de l'environnement de son instance : Prod → Prod\. Instance : QA\.$/)).toHaveTextContent(/^Ligne 3 :/);
   });
 
   it('words an instance that disagrees with its row, and each environment pair once', async () => {
@@ -381,8 +381,8 @@ describe('InterfaceFileImportDialog', () => {
     open();
     pick();
     expect(await screen.findByText(/L'instance que nomme cette ligne appartient à une autre interface : corrigez la colonne interface/)).toBeInTheDocument();
-    expect(screen.getByText(/L'instance que nomme cette ligne a un autre rattachement : corrigez la colonne environment/)).toBeInTheDocument();
-    expect(screen.getByText(/sort du rattachement de son instance : Prod → QA, Prod\.$/)).toBeInTheDocument();
+    expect(screen.getByText(/L'instance que nomme cette ligne est dans un autre environnement : corrigez la colonne environment/)).toBeInTheDocument();
+    expect(screen.getByText(/sort de l'environnement de son instance : Prod → QA, Prod\.$/)).toBeInTheDocument();
     expect(screen.queryByText(/→ Prod/)).toBeNull();
   });
 

@@ -944,7 +944,7 @@ function testInterfaceSharedConfigCards() {
     differences: [{ field: 'source_instance_id', before: { end: end('APP-1 - ERP', 'prod') }, after: { end: end('APP-1 - ERP', 'qa') } }],
     gaps: { total: 1, rows: [{ interface: 'INT-4 - Orders', title: { environment: 'prod', name: null }, cross: true, outside: true }] } });
   assert.equal(text(update, 'fr'), `${used}${head}\n\nModifications pour toutes les interfaces qui l'emploient :\n- Déploiement source : APP-1 - ERP · Prod → APP-1 - ERP · QA`
-    + "\n\nÉcarts d'environnement des instances qui l'emploient : 1\n- INT-4 - Orders · Prod : entre environnements, hors du rattachement de l'instance"
+    + "\n\nÉcarts d'environnement des instances qui l'emploient : 1\n- INT-4 - Orders · Prod : entre environnements, hors de l'environnement de l'instance"
     + `\n\nLiens réseau qui restent sur la configuration, à vérifier : 1${tail}`);
   assert.equal(summary(operation, update, 'de'), 'Gemeinsame Konfiguration der Halbschnittstelle „Feed“ über APP-2 für alle Schnittstellen ändern, die sie nutzen.');
   assert.match(text(update, 'de'), new RegExp('^Genutzt von 2 Schnittstellen, 3 Instanzen in 1 Umgebung: INT-4 - Orders \\(1 Bindung\\), INT-5 - Stock \\(2 Bindungen\\)\\.\\nGemeinsame Konfiguration: .+\\n.+\\n\\n'

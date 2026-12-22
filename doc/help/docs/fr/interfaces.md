@@ -76,12 +76,12 @@ Les points de couleur de la colonne **Environnements** et les quatre décomptes 
 
 Au-dessus de la grille, cliquez sur **Instances** pour filtrer les interfaces en fonction de leurs [instances](#instances). Le bouton indique le nombre de filtres actifs. Cliquez sur la croix pour les effacer.
 
-- **Rattachement** désigne l'environnement de l'instance (**Tous** par défaut).
+- **Environnement** désigne celui de l'instance (**Tous** par défaut).
 - **Utilise un déploiement de** sélectionne les instances dont au moins une liaison utilise un déploiement de l'environnement choisi (**Indifférent** par défaut).
-- **Utilise un autre environnement que son rattachement** sélectionne les instances qui utilisent un déploiement hors de leur environnement, par exemple une instance de QA qui lit une source de production.
+- **Utilise un autre environnement que le sien** sélectionne les instances qui utilisent un déploiement hors de leur environnement, par exemple une instance de QA qui lit une source de production.
 - **Passage entre environnements** sélectionne les instances dont une liaison relie deux déploiements d'environnements différents.
 
-Une même instance doit remplir toutes les conditions. Par exemple, pour trouver les tests qui utilisent des systèmes de production, choisissez **QA** dans **Rattachement** et **Production** dans **Utilise un déploiement de**. Une interface qui a sa propre instance de production apparaît uniquement si son instance de QA utilise aussi la production. Le même menu permet de filtrer la [Carte des interfaces](interface-map.md) et l'onglet **Tronçons** d'une application middleware.
+Une même instance doit remplir toutes les conditions. Par exemple, pour trouver les tests qui utilisent des systèmes de production, choisissez **QA** dans **Environnement** et **Production** dans **Utilise un déploiement de**. Une interface qui a sa propre instance de production apparaît uniquement si son instance de QA utilise aussi la production. Le même menu permet de filtrer la [Carte des interfaces](interface-map.md) et l'onglet **Tronçons** d'une application middleware.
 
 **Tri** :
 
@@ -114,7 +114,7 @@ Pour transférer tout l’espace avec les règles de mappage des champs, demande
 
 Avec le niveau Membre sur les applications, cliquez sur **Importer** et choisissez un fichier ou déposez-le dans la fenêtre **Importer le fichier des interfaces**. Si le fichier contient des liens réseau ou des serveurs qui exécutent des jobs, il faut aussi un accès en lecture à l’infrastructure.
 
-1. Consultez le rapport. Il liste les enregistrements à créer ou à mettre à jour et explique les rejets éventuels. La section **À confirmer** signale les liaisons qui utilisent un déploiement hors de l'environnement de rattachement de leur instance. Elle indique aussi combien d'autres interfaces sont concernées par la modification d'une demi-interface ou d'une configuration partagée.
+1. Consultez le rapport. Il liste les enregistrements à créer ou à mettre à jour et explique les rejets éventuels. La section **À confirmer** signale les liaisons qui utilisent un déploiement hors de l'environnement de leur instance. Elle indique aussi combien d'autres interfaces sont concernées par la modification d'une demi-interface ou d'une configuration partagée.
 2. Cliquez sur **Charger** ou, si le rapport indique des changements à confirmer, sur **Confirmer et charger**.
 
 Vous pouvez importer jusqu'à 100 interfaces par fichier. Une seule ligne rejetée bloque tout l'import. Charger deux fois les mêmes données ne crée aucun doublon. Les enregistrements absents du fichier sont conservés. Si les données changent après la vérification, consultez le rapport actualisé avant de relancer le chargement.
@@ -274,23 +274,23 @@ Quand un tronçon utilise une demi-interface, la fenêtre de l’entrée ou de l
 
 Avec le droit `applications:member`, choisissez **Ajouter une instance** et remplissez la fenêtre.
 
-1. **Rattachement** : la liste propose les environnements où les applications de l’interface sont déployées.
-2. **Statut** : il s’applique à l’instance et à toutes ses liaisons. Vous pouvez ensuite modifier chaque liaison dans sa propre fenêtre.
+1. **Environnement** : la liste propose les environnements où les applications de l’interface sont déployées.
+2. **Statut** : il s’applique à l’instance et à tous ses transferts. Vous pouvez ensuite modifier chaque transfert dans sa propre fenêtre.
 3. **Nom** et la restriction à certaines sociétés sont facultatifs.
 4. Choisissez les déploiements source et destination, et celui du middleware s’il y en a un. Lorsqu’un seul déploiement est compatible dans cet environnement, il est présélectionné. Choisissez explicitement les déploiements des autres environnements. En direct, choisissez un déploiement par application source et un par destination. Vous pouvez compléter un tronçon manquant plus tard.
 5. **Nom du job** et **Exécuté sur** : recherchez l’endroit où le job s’exécute. La liste commence par les déploiements que le job lit ou alimente. Viennent ensuite les autres applications déployées (un ordonnanceur, par exemple), puis les serveurs (pour une tâche planifiée, par exemple). Pour choisir ou voir un serveur, il faut avoir accès à Infrastructure. Sans cet accès, le champ indique que le serveur est masqué et vous ne pouvez pas le modifier. Un serveur ne peut pas être supprimé tant qu’un job s’y exécute. Quand l’instance a plusieurs jobs, ouvrez **Jobs** pour renseigner chacun d’eux.
 
 Pour un démarrage commun, cliquez sur **Ajouter une destination** à côté de la première destination et choisissez chaque déploiement supplémentaire. Pour des démarrages séparés, créez une instance par site.
 
-L’instance est active dès qu’une liaison est active. Son statut est recalculé quand vous modifiez ou retirez une liaison. Les sociétés desservies dépendent des déploiements. Une restriction réduit ce périmètre. Une deuxième instance dans le même environnement doit se distinguer par son transfert ou les sociétés concernées. Changer seulement le nom ou le statut laisse le transfert identique.
+L’instance est active dès qu’un transfert est actif. Son statut est recalculé quand vous modifiez ou retirez un transfert. Les sociétés desservies dépendent des déploiements. Une restriction réduit ce périmètre. Une deuxième instance dans le même environnement doit se distinguer par son transfert ou les sociétés concernées. Changer seulement le nom ou le statut laisse le transfert identique.
 
-Ouvrez le menu à droite de l’en-tête d’une instance pour modifier son nom ou sa restriction, ajouter une liaison, changer son rattachement ou la supprimer. **Ajouter une liaison** demande quel transfert utiliser et **Changer le rattachement** demande quel environnement choisir. Ce changement conserve les déploiements. Vérifiez les écarts d’environnement et les règles de mappage qui deviennent applicables ou cessent de l’être. Retirer la dernière liaison supprime aussi l’instance.
+À droite de l’en-tête d’une instance, trois icônes permettent de lui ajouter un transfert, de la modifier ou de la supprimer. Un transfert relie un déploiement source à un déploiement destination, sur l’un des tronçons de l’interface. **Ajouter un transfert** en ajoute un à la même instance, avec un autre déploiement ou un autre job. Deux transferts entre les mêmes déploiements ont chacun leur nom de job. **Modifier** change l’environnement de l’instance, son nom et sa restriction. Un nouvel environnement conserve les déploiements : vérifiez les écarts d’environnement et les règles de mappage qui deviennent applicables ou cessent de l’être. Retirer le dernier transfert supprime aussi l’instance.
 
 #### Déploiements et connexions réseau
 
-Ouvrez une liaison pour vérifier ses déploiements, son job, l’authentification, les adresses, le déclenchement, la supervision et les notes. Un avertissement orange signale un déploiement hors de l’environnement ou du périmètre attendu. Un lien brisé orange indique une liaison active sans connexion réseau. Ouvrez l’icône du lien pour consulter les connexions. Il faut avoir accès à l’infrastructure. Retirer un lien conserve la [connexion](connections.md) dans le registre.
+Ouvrez un transfert pour vérifier ses déploiements, son job, l’authentification, les adresses, le déclenchement, la supervision et les notes. Un avertissement orange signale un déploiement hors de l’environnement ou du périmètre attendu. Un lien brisé orange indique un transfert actif sans connexion réseau. Ouvrez l’icône du lien pour consulter les connexions. Il faut avoir accès à l’infrastructure. Retirer un lien conserve la [connexion](connections.md) dans le registre.
 
-Pour lier une connexion, cliquez sur **Ajouter** dans les connexions réseau de la liaison. La liste propose d’abord les connexions qui concernent un serveur du déploiement source ou destination. Décochez **Serveurs de ces déploiements uniquement** pour les voir toutes. Quand ces serveurs n’ont aucune connexion à proposer, la liste affiche d’emblée toutes les connexions.
+Pour lier une connexion, cliquez sur **Ajouter** dans les connexions réseau du transfert. La liste propose d’abord les connexions qui concernent un serveur du déploiement source ou destination. Décochez **Serveurs de ces déploiements uniquement** pour les voir toutes. Quand ces serveurs n’ont aucune connexion à proposer, la liste affiche d’emblée toutes les connexions.
 
 #### Configurations partagées { #shared-configurations }
 
@@ -395,7 +395,7 @@ Si la fenêtre demande quelles applications envoient ou reçoivent les données,
 
 1. Sous **Cette interface**, choisissez **Alimente plusieurs cibles** (la source reste la même, les cibles changent) ou **Reçoit de plusieurs sources**.
 2. Sous **Applications de l'autre côté**, sélectionnez les applications. Chacune donne lieu à une ligne.
-3. Pour chaque ligne, sous **Créer ou compléter une interface**, choisissez **Nouvelle interface** et renseignez son nom et éventuellement un code métier. Vous pouvez aussi choisir une interface existante qui suit la même route entre les deux applications. Pour chaque instance du modèle, sélectionnez ensuite un déploiement de l'application de la ligne. Les déploiements de l'environnement de rattachement de l'instance apparaissent en premier.
+3. Pour chaque ligne, sous **Créer ou compléter une interface**, choisissez **Nouvelle interface** et renseignez son nom et éventuellement un code métier. Vous pouvez aussi choisir une interface existante qui suit la même route entre les deux applications. Pour chaque instance du modèle, sélectionnez ensuite un déploiement de l'application de la ligne. Les déploiements de l'environnement de l'instance apparaissent en premier.
 4. Si la route passe par un middleware, **Partager le tronçon commun** permet à toute la série d’utiliser la même demi-interface. Si le tronçon était privé, seules les liaisons réutilisées par la série deviennent des configurations partagées. Leurs liens réseau les suivent. Si le tronçon était déjà partagé, ses liaisons privées restent privées.
 5. Cliquez sur **Vérifier** pour consulter l'aperçu ligne par ligne. Il indique l'interface créée ou complétée, chaque nouvelle instance et ses liaisons, les environnements réellement utilisés et les écarts éventuels, les éléments à compléter et les effets du partage du tronçon. Confirmez avec **Créer N interfaces** ou **Compléter les interfaces**.
 
