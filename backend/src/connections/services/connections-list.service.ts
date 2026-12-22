@@ -3,6 +3,7 @@ import { groupBy } from '../../interfaces/interface-deliveries';
 import { businessBranches, businessEnds, businessEndSql, only } from '../../interfaces/interface-business';
 import { lockLinkPaths } from '../../interface-bindings/interface-duplicates';
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { isUUID } from 'class-validator';
 import { textSortKey } from '../../common/list-sort';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Repository, SelectQueryBuilder } from 'typeorm';
@@ -479,6 +480,16 @@ export class ConnectionsListService extends ConnectionsBaseService {
       const condition = compileAgFilterCondition(model, target, nextParam);
       // Parenthesized, so no condition can widen the tenant predicate above.
       if (condition) qb.andWhere(`(${condition.sql})`, condition.params);
+    }
+
+    // The connections that name a server of one of these deployments, clusters read as everywhere else.
+    if (query.deployments) {
+      qb.andWhere(`c.id IN (
+        SELECT near_c.connection_id
+          FROM (${effectiveConnectionAssetsSql({ tenant: ':listTenant' })}) near_c
+          JOIN (${effectiveAssignmentsSql({ tenant: ':listTenant', instances: ':nearDeployments' })}) near_a
+            ON near_a.tenant_id = near_c.tenant_id AND near_a.asset_id = near_c.asset_id)`,
+      { nearDeployments: String(query.deployments).split(',').filter((id) => isUUID(id)) });
     }
 
     if (q) {
