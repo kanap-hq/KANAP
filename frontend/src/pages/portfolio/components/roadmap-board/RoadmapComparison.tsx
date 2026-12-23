@@ -89,6 +89,8 @@ export default function RoadmapComparison({ roadmap, input, tz, onOutdated, onLo
             <Table aria-label={title} size="small" sx={(theme) => ({
               '&& .MuiTableCell-root': { px: '3px', overflowWrap: 'normal' },
               '&& .rp-num': { whiteSpace: 'normal', minWidth: '50px', overflowWrap: 'normal' },
+              // The end date stays on one line: the label beside it wraps instead.
+              '&& .rp-date': { whiteSpace: 'nowrap' },
               '& [aria-current=true], & .current': { bgcolor: theme.palette.kanap.pill.bg, fontWeight: 500 },
             })}>
               <TableHead>
@@ -106,7 +108,7 @@ export default function RoadmapComparison({ roadmap, input, tz, onOutdated, onLo
                   <TableRow key={label}>
                     <TableCell component="th" scope="row">{label}</TableCell>
                     {columns.map((col, j) => (
-                      <TableCell key={j} className={settings[field] === values[j] ? 'rp-num current' : 'rp-num'}>{col[r]}</TableCell>
+                      <TableCell key={j} className={`rp-num${r === 0 ? ' rp-date' : ''}${settings[field] === values[j] ? ' current' : ''}`}>{col[r]}</TableCell>
                     ))}
                   </TableRow>
                 ))}
