@@ -6,6 +6,47 @@ import { FieldLabel, mergeSx } from './FieldLabel';
 import { MissingDescription, useInvalidControls } from './invalidControls';
 import InfoHint from '../workspace/InfoHint';
 
+/** What a person types in or picks from: a check box, a switch or a button keeps the name it has. */
+const FIELDS = 'input:not([aria-hidden="true"]), textarea:not([aria-hidden="true"]), [role="combobox"]:not(input)';
+const NOT_A_FIELD = /^(hidden|checkbox|radio|button|submit|reset|file|image)$/;
+/** On a control a row named: the row's label id, and the `aria-labelledby` the control had before. */
+const NAMED = 'data-row-named';
+const BEFORE = 'data-row-named-before';
+
+/** Its own `aria-label`, `<label>`, or an `aria-labelledby` naming something else (MUI's Select may name only itself). */
+function hasName(control: HTMLElement) {
+  return !!control.getAttribute('aria-label')
+    || !!(control as HTMLInputElement).labels?.length
+    || (control.getAttribute('aria-labelledby') ?? '').split(/\s+/).some((id) => id && id !== control.id);
+}
+
+/**
+ * Names the field of a row after the row's label when it has no name of its own. With several unnamed
+ * fields none is named: one label would not tell them apart. Only what the row added is taken back.
+ * Runs after every render, as `useInvalidControls`.
+ */
+function useFieldName(ref: React.RefObject<HTMLElement | null>, labelId: string) {
+  React.useLayoutEffect(() => {
+    const fields = Array.from(ref.current?.querySelectorAll<HTMLElement>(FIELDS) ?? [])
+      .filter((control) => !NOT_A_FIELD.test((control as HTMLInputElement).type ?? ''));
+    fields.forEach((control) => {
+      if (control.getAttribute(NAMED) !== labelId) return;
+      if (control.getAttribute('aria-labelledby') === labelId) {
+        const before = control.getAttribute(BEFORE);
+        if (before) control.setAttribute('aria-labelledby', before);
+        else control.removeAttribute('aria-labelledby');
+      }
+      control.removeAttribute(NAMED);
+      control.removeAttribute(BEFORE);
+    });
+    const unnamed = fields.filter((control) => !hasName(control));
+    if (unnamed.length !== 1) return;
+    unnamed[0].setAttribute(BEFORE, unnamed[0].getAttribute('aria-labelledby') ?? '');
+    unnamed[0].setAttribute(NAMED, labelId);
+    unnamed[0].setAttribute('aria-labelledby', labelId);
+  });
+}
+
 type PropertyRowProps = {
   children: React.ReactNode;
   helperText?: React.ReactNode;
@@ -42,6 +83,15 @@ export function PropertyRow({
   const valueRef = React.useRef<HTMLDivElement | null>(null);
   const descriptionId = React.useId();
   useInvalidControls(valueRef, missing, descriptionId);
+  const labelId = React.useId();
+  useFieldName(valueRef, labelId);
+  // The id goes on the text alone when a mark follows it, so the name has no asterisk and no "Missing".
+  const marked = required || missing;
+  const fieldLabel = (
+    <FieldLabel id={marked ? undefined : labelId} required={required} missing={missing} sx={labelSx}>
+      {marked ? <span id={labelId}>{label}</span> : label}
+    </FieldLabel>
+  );
   return (
     <Box
       // A new record's Tab goes from its title through the required rows (`PortfolioDetailWorkspaceShell`).
@@ -58,15 +108,11 @@ export function PropertyRow({
     >
       {hint ? (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-          <FieldLabel required={required} missing={missing} sx={labelSx}>
-            {label}
-          </FieldLabel>
+          {fieldLabel}
           <InfoHint text={hint} />
         </Box>
       ) : (
-        <FieldLabel required={required} missing={missing} sx={labelSx}>
-          {label}
-        </FieldLabel>
+        fieldLabel
       )}
       <Box
         ref={valueRef}

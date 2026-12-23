@@ -2120,12 +2120,12 @@ function AssetWorkspaceRoute() {
         )}
         {previewOnCreate(
         <PropertyRow label={t('workspace.asset.overview.goLiveDate')}>
-          <DateEUField label="" valueYmd={goLiveDate} onChangeYmd={(val) => { setGoLiveDate(val); updateScalar('go_live_date', (val || null) as AssetRecord['go_live_date']); }} disabled={!canManage} size="small" hideLabel textFieldSx={drawerFieldValueSx} />
+          <DateEUField label={t('workspace.asset.overview.goLiveDate')} valueYmd={goLiveDate} onChangeYmd={(val) => { setGoLiveDate(val); updateScalar('go_live_date', (val || null) as AssetRecord['go_live_date']); }} disabled={!canManage} size="small" hideLabel textFieldSx={drawerFieldValueSx} />
         </PropertyRow>
         )}
         {previewOnCreate(
         <PropertyRow label={t('workspace.asset.overview.endOfLifeDate')}>
-          <DateEUField label="" valueYmd={endOfLifeDate} onChangeYmd={(val) => { setEndOfLifeDate(val); updateScalar('end_of_life_date', (val || null) as AssetRecord['end_of_life_date']); }} disabled={!canManage} size="small" hideLabel textFieldSx={drawerFieldValueSx} />
+          <DateEUField label={t('workspace.asset.overview.endOfLifeDate')} valueYmd={endOfLifeDate} onChangeYmd={(val) => { setEndOfLifeDate(val); updateScalar('end_of_life_date', (val || null) as AssetRecord['end_of_life_date']); }} disabled={!canManage} size="small" hideLabel textFieldSx={drawerFieldValueSx} />
         </PropertyRow>
         )}
       </PropertyGroup>
@@ -3064,7 +3064,7 @@ function AssetWorkspaceRoute() {
             </PropertyRow>
             <PropertyRow label={t('workspace.asset.assignments.since')}>
               <DateEUField
-                label=""
+                label={t('workspace.asset.assignments.since')}
                 hideLabel
                 valueYmd={assignSince}
                 onChangeYmd={setAssignSince}

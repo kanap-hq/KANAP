@@ -158,8 +158,8 @@ export default function RelatedObjectSelect({
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: '2px', width: '100%' }}>
         {!hideLabel && <FieldLabel>{t('labels.relatedTo')}</FieldLabel>}
         <EnumAutocomplete
-          label=""
-          hideLabel={hideLabel}
+          label={t('labels.relatedTo')}
+          hideLabel
           textFieldSx={undefined}
           value={selectedType}
           onChange={handleTypeChange}

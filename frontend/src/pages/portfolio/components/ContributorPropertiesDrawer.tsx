@@ -248,7 +248,7 @@ export default function ContributorPropertiesDrawer({
               </Box>
             ) : (
               <UserSelect
-                label=""
+                label={t('portfolio:workspace.contributor.fields.manager')}
                 hideLabel
                 size="small"
                 value={values.manager_user_id}
@@ -333,7 +333,7 @@ export default function ContributorPropertiesDrawer({
           hint={t('portfolio:workspace.contributor.sections.classificationDefaultsHelp')}
         >
           <EnumAutocomplete
-            label=""
+            label={t('portfolio:workspace.contributor.fields.source')}
             hideLabel
             value={values.default_source_id ?? ''}
             onChange={(value) => onChange({ default_source_id: value || null })}
@@ -344,7 +344,7 @@ export default function ContributorPropertiesDrawer({
         </PropertyRow>
         <PropertyRow label={t('portfolio:workspace.contributor.fields.category')}>
           <EnumAutocomplete
-            label=""
+            label={t('portfolio:workspace.contributor.fields.category')}
             hideLabel
             value={values.default_category_id ?? ''}
             onChange={handleCategoryChange}
@@ -355,7 +355,7 @@ export default function ContributorPropertiesDrawer({
         </PropertyRow>
         <PropertyRow label={t('portfolio:workspace.contributor.fields.stream')}>
           <EnumAutocomplete
-            label=""
+            label={t('portfolio:workspace.contributor.fields.stream')}
             hideLabel
             value={values.default_stream_id ?? ''}
             onChange={(value) => onChange({ default_stream_id: value || null })}

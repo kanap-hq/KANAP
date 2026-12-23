@@ -51,6 +51,7 @@ export default function BusinessProcessMultiSelect({
       getOptionKey={(option) => option.id}
       renderOption={(option) => businessProcessOptionLabel(option)}
       sx={textFieldSx}
+      ariaLabel={label || undefined}
       placeholder={t('selects.selectBusinessProcesses')}
       helperText={helperText}
       error={error}

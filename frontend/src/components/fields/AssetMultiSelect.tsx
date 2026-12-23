@@ -92,6 +92,7 @@ export default function AssetMultiSelect({
       disabled={disabled || loading}
       loading={loading}
       sx={textFieldSx}
+      ariaLabel={label || undefined}
       placeholder={placeholder ?? (naked ? t('selects.notSet') : undefined)}
       noOptionsText={loading ? t('selects.loadingEllipsis') : t('selects.noServersFound')}
     />

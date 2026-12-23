@@ -72,7 +72,7 @@ const BusinessProcessSelect = React.forwardRef<HTMLInputElement, BusinessProcess
               assignRef((params.inputProps as any)?.ref, node);
               assignRef(ref, node ?? null);
             }}
-            inputProps={{ ...params.inputProps, 'aria-description': businessProcessPathTitle(selectedOption) }}
+            inputProps={{ ...params.inputProps, 'aria-label': label || undefined, 'aria-description': businessProcessPathTitle(selectedOption) }}
             InputProps={{
               ...params.InputProps,
               endAdornment: (

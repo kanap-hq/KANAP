@@ -173,7 +173,7 @@ function DiscoveryCallDialog({ row, onClose }: { row: TrialFunnelRow | null; onC
       <Stack spacing={1.5}>
         {error && <Alert severity="error">{error}</Alert>}
         <PropertyRow label={t('trials.call.date')}>
-          <IncidentDateTimeField value={draft.scheduled_at} onChange={(next) => setDraft((d) => ({ ...d, scheduled_at: next }))} />
+          <IncidentDateTimeField label={t('trials.call.date')} value={draft.scheduled_at} onChange={(next) => setDraft((d) => ({ ...d, scheduled_at: next }))} />
         </PropertyRow>
         <PropertyRow label={t('trials.call.status')}>
           <Select

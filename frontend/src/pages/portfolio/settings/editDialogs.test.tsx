@@ -39,7 +39,8 @@ const enter = (element: HTMLElement) => fireEvent.keyDown(element, { key: 'Enter
 
 /** The label is drawn above the field, outside it: no floating label. */
 function expectLabelAbove(dialog: HTMLElement, label: string) {
-  const text = within(dialog).getByText(label, { selector: '.kanap-field-label' });
+  // A required label holds its text in a span, apart from the asterisk.
+  const text = within(dialog).getByText(label, { selector: '.kanap-field-label, .kanap-field-label > span' });
   expect(text).toBeInTheDocument();
   expect(dialog.querySelector('.MuiInputLabel-root')).toBeNull();
 }

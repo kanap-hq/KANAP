@@ -315,7 +315,7 @@ export default function TaskPropertiesDrawer({
               </Select>
             </PropertyRow>
             <PropertyRow label={t('workspace.task.sidebar.fields.company')}>
-              <CompanySelect label="" value={task.company_id || null} onChange={(v) => onPatch({ company_id: v })} size="small" />
+              <CompanySelect label={t('workspace.task.sidebar.fields.company')} hideLabel value={task.company_id || null} onChange={(v) => onPatch({ company_id: v })} size="small" />
             </PropertyRow>
           </>
         ) : (
@@ -355,18 +355,18 @@ export default function TaskPropertiesDrawer({
           />
         </PropertyRow>
         <PropertyRow label={t('workspace.task.sidebar.fields.viewers')}>
-          <UserMultiSelect label="" value={task.viewer_ids || []} onChange={(v) => onPatch({ viewer_ids: v })} disabled={readOnly} size="small" />
+          <UserMultiSelect label={t('workspace.task.sidebar.fields.viewers')} hideLabel value={task.viewer_ids || []} onChange={(v) => onPatch({ viewer_ids: v })} disabled={readOnly} size="small" />
         </PropertyRow>
       </PropertyGroup>
 
       {/* ══ Group 4: Tracking ══ */}
       <PropertyGroup>
         <PropertyRow label={t('workspace.task.sidebar.fields.startDate')}>
-          <DateEUField label="" valueYmd={task.start_date || ''} onChangeYmd={(v) => onPatch({ start_date: v || null })} disabled={readOnly} size="small" />
+          <DateEUField label={t('workspace.task.sidebar.fields.startDate')} hideLabel valueYmd={task.start_date || ''} onChangeYmd={(v) => onPatch({ start_date: v || null })} disabled={readOnly} size="small" />
         </PropertyRow>
 
         <PropertyRow label={t('workspace.task.sidebar.fields.dueDate')}>
-          <DateEUField label="" valueYmd={task.due_date || ''} onChangeYmd={(v) => onPatch({ due_date: v || null })} disabled={readOnly} size="small" />
+          <DateEUField label={t('workspace.task.sidebar.fields.dueDate')} hideLabel valueYmd={task.due_date || ''} onChangeYmd={(v) => onPatch({ due_date: v || null })} disabled={readOnly} size="small" />
         </PropertyRow>
 
         {!isCreate && supportsTimeLogging && (
@@ -407,7 +407,8 @@ export default function TaskPropertiesDrawer({
             <Typography sx={{ fontSize: 13 }}>{formatLinkedNames(task.assets)}</Typography>
           ) : (
             <AssetMultiSelect
-              label=""
+              label={t('nav:sidebar.it.assets')}
+              hideLabel
               value={task.asset_ids || []}
               onChange={(ids) => onPatch({ asset_ids: ids })}
               disabled={readOnly}
