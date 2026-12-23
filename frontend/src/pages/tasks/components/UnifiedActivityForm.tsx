@@ -263,7 +263,8 @@ export default function UnifiedActivityForm({
               {t('portfolio:workspace.task.sidebar.fields.status')}
             </Typography>
             <Select
-              value={status}
+              // Just submitted, the chosen status is the current one: the option standing for it is ''.
+              value={status === currentStatus ? '' : status}
               onChange={(e) => setStatus(e.target.value)}
               variant="standard"
               disabled={submitting || readOnly}

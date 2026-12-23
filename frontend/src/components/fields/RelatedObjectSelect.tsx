@@ -20,6 +20,7 @@ interface RelatedObjectSelectProps {
   onChangeId: (id: string | null, name: string | null, type: RelatedObjectType) => void;
   disabled?: boolean;
   size?: 'small' | 'medium';
+  /** The caller titles the pair: the type field shows no title of its own. */
   hideLabel?: boolean;
 }
 
@@ -171,7 +172,8 @@ export default function RelatedObjectSelect({
 
       {relationType && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: '2px', width: '100%' }}>
-          {!hideLabel && <FieldLabel>{itemLabel}</FieldLabel>}
+          {/* Its own title, also where the caller already titles the pair ("Related to"). */}
+          <FieldLabel>{itemLabel}</FieldLabel>
           <Autocomplete
           options={options}
           value={selectedItem}
@@ -195,6 +197,7 @@ export default function RelatedObjectSelect({
               size={size}
               variant="standard"
               sx={undefined}
+              inputProps={{ ...params.inputProps, 'aria-label': itemLabel }}
               InputProps={{
                 ...params.InputProps,
                 endAdornment: (
