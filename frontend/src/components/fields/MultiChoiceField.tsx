@@ -827,7 +827,8 @@ export default function MultiChoiceField<T>({
           PaperComponent={PaperComponent}
           slotProps={{ paper: { ...paperSlot, sx: paperSx } as PaperProps }}
           ListboxComponent={windowed ? WindowedListbox : undefined}
-          ListboxProps={{ sx: windowed ? windowedListboxSx : listboxSx, 'aria-multiselectable': true } as React.HTMLAttributes<HTMLUListElement>}
+          // A browser stops on a list that scrolls: Tab goes straight to "All" and "None".
+          ListboxProps={{ sx: windowed ? windowedListboxSx : listboxSx, 'aria-multiselectable': true, ...(showsActions ? { tabIndex: -1 } : null) } as React.HTMLAttributes<HTMLUListElement>}
           sx={{ px: '8px', pb: '4px' }}
           renderOption={(props, row, state) => {
             const { key, ...optionProps } = props as React.HTMLAttributes<HTMLLIElement> & { key: React.Key };

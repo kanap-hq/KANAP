@@ -308,6 +308,23 @@ describe('ApplicationAudienceFields', () => {
       expect(companiesField().textContent).toBe(WHOLE_GROUP);
     });
 
+    it('ticks every row listed with "All", those beyond the page read too, and keeps them listed after "None"', async () => {
+      serveMany();
+      const chosen = [...many.slice(1).map((row) => row.id), DISABLED.id];
+      const saves = renderFields({ all_companies: false, company_ids: chosen, department_ids: [] });
+      await waitFor(() => expect(companiesField()).not.toHaveAttribute('aria-disabled', 'true'));
+      fireEvent.mouseDown(companiesField());
+      await screen.findByRole('option', { name: 'Company 01' });
+      const names = listedNames().slice(1);
+      expect(names).toHaveLength(41);
+      fireEvent.click(screen.getByRole('button', { name: ALL }));
+      await waitFor(() => expect(ticked()).toEqual([WHOLE_GROUP, ...names].map((name) => expect.stringContaining(name!))));
+      fireEvent.click(screen.getByRole('button', { name: NONE }));
+      await waitFor(() => expect(ticked()).toEqual([]));
+      expect(listedNames().slice(1)).toEqual(names);
+      expect(saves).toHaveLength(1);
+    });
+
     it('unticks everything with "None", then saves the companies ticked together, with their departments', async () => {
       const saves = renderFields({ all_companies: true, company_ids: ['c-1', 'c-2', 'c-3'], department_ids: ['d-1', 'd-2', 'd-4'] });
       await waitFor(() => expect(departmentsField().textContent).toContain('Kaas BV'));

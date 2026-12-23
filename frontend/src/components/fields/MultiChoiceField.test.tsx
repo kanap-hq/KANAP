@@ -373,7 +373,8 @@ describe('MultiChoiceField open', () => {
     const { onChange } = renderField({ onChooseAll, onChooseNone });
     open();
     fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search' }), { key: 'Tab' });
-    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    // The list that scrolls is no stop on the way.
+    expect(screen.getByRole('listbox')).toHaveAttribute('tabindex', '-1');
     fireEvent.click(screen.getByRole('button', { name: 'All' }));
     fireEvent.click(screen.getByRole('button', { name: 'None' }));
     expect(onChooseAll).toHaveBeenCalledTimes(1);

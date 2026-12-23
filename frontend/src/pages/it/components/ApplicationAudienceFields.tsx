@@ -61,8 +61,8 @@ export default function ApplicationAudienceFields({
   const latestSave = React.useRef(0);
   // Everything was unticked: the companies ticked since, saved when the list closes.
   const [draft, setDraft] = React.useState<string[] | null>(null);
-  // The companies unticked since the list opened: they stay listed, to be ticked again.
-  const [unticked, setUnticked] = React.useState<CompanyOption[]>([]);
+  // The companies chosen when the list opened or since: they stay listed, whatever becomes of them.
+  const [listed, setListed] = React.useState<CompanyOption[]>([]);
   // The list closed without a company: the field says that nothing changed, until it opens again.
   const [unchanged, setUnchanged] = React.useState(false);
   const shown = pending ?? saved;
@@ -158,11 +158,11 @@ export default function ApplicationAudienceFields({
   // never moves a row.
   const companyRows = React.useMemo(() => {
     const rows = new Map(companyPicker.results.map((option) => [option.id, option]));
-    [...companyPicker.options, ...unticked]
+    [...companyPicker.options, ...listed]
       .sort((a, b) => byName(a.name ?? '', b.name ?? ''))
       .forEach((option) => { if (!rows.has(option.id)) rows.set(option.id, option); });
     return [...rows.values()];
-  }, [companyPicker.options, companyPicker.results, unticked]);
+  }, [companyPicker.options, companyPicker.results, listed]);
 
   const companyListProps = lookupFieldProps(companyPicker.autocomplete);
   const saveCompanies = (companyIds: string[]) => {
@@ -179,7 +179,7 @@ export default function ApplicationAudienceFields({
   };
   const openCompanies = () => {
     setUnchanged(false);
-    setUnticked([]);
+    setListed(companyPicker.selected);
     companyListProps.onOpen();
   };
   const closeCompanies = () => {
@@ -190,7 +190,13 @@ export default function ApplicationAudienceFields({
     const asSaved = !shown.all_companies && draft.length === shown.company_ids.length && draft.every((id) => shown.company_ids.includes(id));
     if (draft.length > 0 && !asSaved) saveCompanies(draft);
   };
+  const keepListed = (options: CompanyOption[]) => setListed((prev) => [...prev, ...options]);
+  const chooseNone = () => {
+    keepListed(companyPicker.selected);
+    setDraft([]);
+  };
   const chooseWholeGroup = () => {
+    keepListed(companyPicker.selected);
     setDraft(null);
     if (!shown.all_companies) void save({ all_companies: true, company_ids: [], department_ids: shown.department_ids });
   };
@@ -202,11 +208,12 @@ export default function ApplicationAudienceFields({
     const ticked = new Set(next.map((option) => option.id));
     if (wholeGroup) {
       if (!ticked.has(ALL_ID)) {
-        setDraft([]);
+        chooseNone();
         return;
       }
       const removed = companyRows.filter((option) => !ticked.has(option.id));
-      setUnticked((prev) => [...prev, ...removed]);
+      if (removed.length === 0) return;
+      keepListed(removed);
       // Every company the application holds, not the page read: the disabled ones are among them. A
       // company created since the page opened is listed ticked: it stays too.
       const companyIds = new Set([...saved.company_ids, ...companyRows.map((option) => option.id)]);
@@ -219,7 +226,7 @@ export default function ApplicationAudienceFields({
       return;
     }
     companyPicker.remember(next);
-    setUnticked((prev) => [...prev, ...companyPicker.selected.filter((option) => !ticked.has(option.id))]);
+    keepListed(companyPicker.selected.filter((option) => !ticked.has(option.id)));
     chooseCompanies(next.map((option) => option.id));
   };
 
@@ -240,7 +247,7 @@ export default function ApplicationAudienceFields({
           onOpen={openCompanies}
           onClose={closeCompanies}
           onChooseAll={chooseWholeGroup}
-          onChooseNone={() => setDraft([])}
+          onChooseNone={chooseNone}
           options={[allOption, ...companyRows]}
           value={!wholeGroup ? chosenCompanies : companyPicker.open ? [allOption, ...companyRows] : [allOption]}
           onChange={changeCompanies}
