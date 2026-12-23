@@ -65,7 +65,7 @@ The **Environments** dots and the three counts follow the **Environment** and **
 
 **Filtering**:
 
-- Quick search by name, reference, interface code or business purpose
+- Quick search by name, reference, interface code, business purpose, application, middleware, job or message
 - Column filters on the text columns
 - In **Middleware**, select one or more applications. Each interface that uses any of them appears once. The application reference (`APP-7`) distinguishes identical names. Select **No middleware** to find interfaces with no middleware assigned. Combine this filter with **Route type** to narrow the results.
 - Select one or more values in **Pattern** or **Format**. Any selected value matches. Combining REST and XML finds interfaces that use both, even on different legs. Each interface appears once.

@@ -65,7 +65,7 @@ Los puntos de **Entornos** y los tres recuentos siguen los filtros **Entorno** y
 
 **Filtrado**:
 
-- Búsqueda rápida por nombre, referencia, código de interfaz o finalidad empresarial
+- Búsqueda rápida por nombre, referencia, código de interfaz, finalidad empresarial, aplicación, middleware, trabajo o mensaje
 - Filtros de columna en las columnas de texto
 - En **Middleware**, seleccione una o varias aplicaciones. Cada interfaz que utiliza al menos una de ellas aparece una sola vez. La referencia (`APP-7`) distingue las aplicaciones con el mismo nombre. Seleccione **Sin middleware** para buscar interfaces sin middleware asignado. Combine este filtro con **Tipo de ruta** para acotar los resultados.
 - En **Patrón** o **Formato** basta con que coincida uno de los valores seleccionados. Al combinar REST y XML, encontrará las interfaces que utilizan ambos, aunque sea en tramos distintos. Cada interfaz aparece una sola vez.

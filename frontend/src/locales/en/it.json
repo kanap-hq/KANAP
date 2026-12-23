@@ -3456,7 +3456,7 @@
           "removeLink": "Unlink this connection for all uses",
           "reviewLinks": "Check the network links after changing deployments.",
           "outside": "Deployment in another environment",
-          "pendingCoverage": "Companies to confirm",
+          "pendingCoverage": "Flow without a common company",
           "relayMismatch": "Different middleware deployments",
           "selectUpstream": "Choose the input",
           "hidden": "Company information restricted",

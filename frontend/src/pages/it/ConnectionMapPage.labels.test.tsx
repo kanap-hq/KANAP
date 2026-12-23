@@ -1,3 +1,4 @@
+import { formatDocumentDate } from '../../lib/dateFormat';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
@@ -142,7 +143,7 @@ describe('ConnectionMapPage labels', () => {
         expect(image.querySelector(`marker${end.slice(4, -1)}`)).toBeTruthy();
         expect(image.firstElementChild?.getAttribute('fill')).toBe(dark.palette.background.default);
         expect(image.getAttribute('font-family')).toBe('sans-serif');
-        expect(image.lastElementChild?.textContent).toBe(new Date().toLocaleDateString('fr'));
+        expect(image.lastElementChild?.textContent).toBe(formatDocumentDate(new Date(), 'fr'));
       }
     } finally {
       vi.stubGlobal('URL', original);

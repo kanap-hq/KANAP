@@ -156,6 +156,17 @@ async function seedInterfaceAudits(runner: QueryRunner, data: HistorySeed): Prom
     table: 'interface_legs', recordId: data.interfaceRecord, action: 'update', userId: data.owner,
     before: [legOne, legTwo], after: [legOne],
   });
+  // A second source in the Flow tab: the leg names its two applications, and the interface itself keeps no single source.
+  await audit(runner, {
+    table: 'interfaces', recordId: data.interfaceRecord, action: 'update', userId: data.owner,
+    before: { source_application_id: application, target_application_id: application, integration_route_type: 'direct' },
+    after: { source_application_id: null, target_application_id: application, integration_route_type: 'direct' },
+  });
+  await audit(runner, {
+    table: 'interface_legs', recordId: data.interfaceRecord, action: 'update', userId: data.owner,
+    before: [legOne], after: [legOne, { id: randomUUID(), leg_type: 'direct', order_index: 3,
+      source_application_id: middlewareApplication, target_application_id: application }],
+  });
 
   // Owners, companies, dependencies, key identifiers and data residency: the whole set.
   await audit(runner, {
@@ -382,7 +393,10 @@ async function testSets(seeded: Seeded) {
   });
 
   const legAdds = changesOf(page, 'interface_leg');
-  assert.equal(legAdds.filter((change) => change.event === 'added').length, 2, 'two flow legs added');
+  assert.equal(legAdds.filter((change) => change.event === 'added').length, 3, 'three flow legs added');
+  const named = legAdds.map((change) => change.after as any).find((leg) => leg?.label === '3');
+  assert.deepEqual(named.ends.map((end: any) => [end.kind, end.label]), [['application', 'Middleware Hub'], ['application', 'Ledger App']]);
+  assert.deepEqual(changesOf(page, 'source_application_id').filter((change) => change.after === null), [], 'the legs say what changed');
   const legRemoved = legAdds.find((change) => change.event === 'removed');
   assert.ok(legRemoved, 'the removed flow leg');
   assert.equal((legRemoved.before as any).kind, 'leg');

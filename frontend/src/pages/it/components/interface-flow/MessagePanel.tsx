@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { KanapDialog, PropertyRow } from '../../../../components/design';
 import TextTooltip from '../../../../components/workspace/TextTooltip';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
-import { applyChange, editor, legName, messageSelection, previewChange, type Flow, type Messages } from './flow';
+import { applyChange, editor, exchangeName, legName, messageSelection, previewChange, type Flow, type FlowLeg, type Messages } from './flow';
 import { useEditorChanges } from './useEditorChanges';
 import { drawerMenuItemSx } from '../../../../theme/formSx';
 
@@ -30,6 +30,8 @@ export function MessageDialog({ interfaceId, catalog, action, message, route, gr
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
   const outputs = graph?.legs.filter(l => l.leg_type === 'load' || l.leg_type === 'direct') ?? [];
+  // Two flows to one application are told apart by their source.
+  const outputName = (output: FlowLeg) => (outputs.some(o => o.id !== output.id && legName(t, o) === legName(t, output)) ? exchangeName : legName)(t, output);
   const [target, setTarget] = React.useState(outputs.length === 1 ? outputs[0].id : '');
   const available = route ? messageSelection(catalog, route.output_leg_id, route.interface_instance_id).available : [];
   const [other, choose] = React.useState(available.length === 1 ? available[0].id : '');
@@ -78,7 +80,7 @@ export function MessageDialog({ interfaceId, catalog, action, message, route, gr
           SelectProps={{ displayEmpty: true, inputProps: { 'aria-label': t(editor + 'routeOutput') } }}
           onChange={e => setTarget(e.target.value)}>
           <MenuItem sx={drawerMenuItemSx} value="">{t(editor + 'unlinked')}</MenuItem>
-          {outputs.map(l => <MenuItem sx={drawerMenuItemSx} key={l.id} value={l.id}>{legName(t, l)}</MenuItem>)}
+          {outputs.map(l => <MenuItem sx={drawerMenuItemSx} key={l.id} value={l.id}>{outputName(l)}</MenuItem>)}
         </TextField>
       </PropertyRow>}
       {action === 'link' && <PropertyRow label={t(editor + 'message')} required>

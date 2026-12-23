@@ -3456,7 +3456,7 @@
           "removeLink": "Verknüpfung für alle Verwendungen aufheben",
           "reviewLinks": "Prüfen Sie die Netzwerkverknüpfungen nach dem Wechsel der Bereitstellung.",
           "outside": "Bereitstellung in einer anderen Umgebung",
-          "pendingCoverage": "Unternehmen zu bestätigen",
+          "pendingCoverage": "Fluss ohne gemeinsames Unternehmen",
           "relayMismatch": "Verschiedene Middleware-Deployments",
           "selectUpstream": "Eingang auswählen",
           "hidden": "Zugriff auf Unternehmen eingeschränkt",

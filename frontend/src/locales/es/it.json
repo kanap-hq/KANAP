@@ -3456,7 +3456,7 @@
           "removeLink": "Retirar este enlace de todos los usos",
           "reviewLinks": "Revise los enlaces de red tras cambiar el despliegue.",
           "outside": "Despliegue en otro entorno",
-          "pendingCoverage": "Empresas por confirmar",
+          "pendingCoverage": "Flujo sin empresa en común",
           "relayMismatch": "Despliegues de middleware distintos",
           "selectUpstream": "Seleccione la entrada",
           "hidden": "Acceso a empresas restringido",

@@ -65,7 +65,7 @@ Les points de couleur de la colonne **Environnements** et les trois décomptes s
 
 **Filtrage** :
 
-- Recherche rapide par nom, référence, code d'interface ou finalité métier
+- Recherche rapide par nom, référence, code d'interface, finalité métier, application, middleware, job ou message
 - Filtres de colonne sur les colonnes texte
 - Dans **Middleware**, cochez une ou plusieurs applications. Chaque interface qui passe par au moins une des applications cochées apparaît une seule fois. La référence (`APP-7`) distingue les applications de même nom. **Sans middleware** retrouve les interfaces sans application intermédiaire renseignée. Combinez ce filtre avec **Type de route** pour affiner les résultats.
 - Dans **Modèle** ou **Format**, il suffit qu’une des valeurs cochées soit présente. En combinant REST et XML, vous retrouvez les interfaces qui utilisent les deux, même sur des tronçons différents. Chaque interface apparaît une seule fois.

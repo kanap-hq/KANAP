@@ -330,7 +330,7 @@ describe('ConnectionMapPage filters', () => {
   beforeEach(() => { get.mockReset(); post.mockReset(); translation.t = (key: string) => key; });
 
   const node = (id: string, environment: string | null = 'prod', kind = 'server') => ({ id, name: id.toUpperCase(), kind, environment, network_segment: null, hosting_category: null });
-  const connection = (id: string, source: string, destination: string, hops: string[] = []) => ({
+  const connection = (id: string, source: string, destination: string, hops: Array<string | null> = []) => ({
     ...MAP.connections[0], id, connection_reference: id.toUpperCase(), name: `Flow ${id}`, source_asset_id: source, destination_asset_id: destination, server_ids: [source, destination],
     legs: hops.map((hop, index) => ({ id: `${id}-hop-${index}`, order_index: index + 1, equipment_asset_id: hop, equipment_entity_code: null, protocol_codes: [], port_override: null, function_code: null, notes: null })),
   });
@@ -360,6 +360,11 @@ describe('ConnectionMapPage filters', () => {
 
   it('keeps a connection whole within the depth, and leads nowhere through the equipment it crosses', async () => {
     renderPage('/it/connection-map?rootIds=a&depth=1', CROSSED);
+    await waitFor(() => expect(shown()).toEqual(['A', 'B', 'FW']));
+  });
+
+  it('draws the path past a hop whose equipment is still to give', async () => {
+    renderPage('/it/connection-map', { ...CROSSED, connections: [connection('conn-1', 'a', 'b', ['fw', null])] } as unknown as typeof MAP);
     await waitFor(() => expect(shown()).toEqual(['A', 'B', 'FW']));
   });
 

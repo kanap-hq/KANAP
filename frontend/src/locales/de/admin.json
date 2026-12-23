@@ -1530,8 +1530,8 @@
           "removed": "Abschnitt entfernt: {{label}}"
         },
         "mapping_set": {
-          "added": "Zuordnungssatz hinzugefügt: {{label}}",
-          "removed": "Zuordnungssatz entfernt: {{label}}"
+          "added": "Nachricht hinzugefügt: {{label}}",
+          "removed": "Nachricht entfernt: {{label}}"
         },
         "mapping_group": {
           "added": "Zuordnungsgruppe hinzugefügt: {{label}}",

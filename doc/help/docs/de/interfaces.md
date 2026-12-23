@@ -67,7 +67,7 @@ Die Punkte unter **Umgebungen** und die drei Zählwerte folgen den Filtern **Umg
 
 **Filterung**:
 
-- Schnellsuche nach Name, Referenz, Schnittstellencode oder Geschäftszweck
+- Schnellsuche nach Name, Referenz, Schnittstellencode, Geschäftszweck, Anwendung, Middleware, Job oder Nachricht
 - Spaltenfilter auf den Textspalten
 - Wählen Sie unter **Middleware** eine oder mehrere Anwendungen aus. Jede Schnittstelle, die mindestens eine davon nutzt, erscheint einmal. Die Referenz (`APP-7`) unterscheidet gleichnamige Anwendungen. Mit **Ohne Middleware** finden Sie Schnittstellen ohne zugewiesene Middleware. Kombinieren Sie diesen Filter mit **Routentyp**, um die Ergebnisse einzugrenzen.
 - Wählen Sie unter **Muster** oder **Format** einen oder mehrere Werte aus. Ein Treffer pro Spalte genügt. Die Kombination aus REST und XML findet auch Schnittstellen, die beides auf unterschiedlichen Abschnitten verwenden. Jede Schnittstelle erscheint nur einmal.

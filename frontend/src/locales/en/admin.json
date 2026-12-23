@@ -1530,8 +1530,8 @@
           "removed": "Leg removed: {{label}}"
         },
         "mapping_set": {
-          "added": "Mapping set added: {{label}}",
-          "removed": "Mapping set removed: {{label}}"
+          "added": "Message added: {{label}}",
+          "removed": "Message removed: {{label}}"
         },
         "mapping_group": {
           "added": "Mapping group added: {{label}}",

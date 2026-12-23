@@ -1530,8 +1530,8 @@
           "removed": "Tramo eliminado: {{label}}"
         },
         "mapping_set": {
-          "added": "Conjunto de mapeo añadido: {{label}}",
-          "removed": "Conjunto de mapeo eliminado: {{label}}"
+          "added": "Mensaje añadido: {{label}}",
+          "removed": "Mensaje eliminado: {{label}}"
         },
         "mapping_group": {
           "added": "Grupo de mapeo añadido: {{label}}",

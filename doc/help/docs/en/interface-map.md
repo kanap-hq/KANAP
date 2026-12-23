@@ -25,6 +25,7 @@ Toggle between the two view modes with the **Show middleware** switch in the too
 **Business view** (default, switch off):
 
 - Hides middleware applications
+- Draws the flows deployed in at least one of the instances shown
 - Shows which sources supply each destination. If a saved link covers several routes, choose one to see its instances and network connections. Sharing a middleware application alone does not connect two applications.
 - Best for understanding business data flows
 

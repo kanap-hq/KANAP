@@ -216,22 +216,22 @@ function buildLinks(
       const pathEnd =
         conn.destination_asset_id || (conn.destination_entity_code ? `entity:${conn.destination_entity_code}` : null);
 
-      // Sequence: [start, hop[0].equipment, hop[1].equipment, ..., end]
-      const points: Array<{ id: string | null; hopRef?: ApiConnectionMapLeg }> = [];
-      points.push({ id: pathStart });
+      // Sequence: [start, hop[0].equipment, hop[1].equipment, ..., end]. A hop still without its
+      // equipment is left out: the path goes on to the next point.
+      const points: Array<{ id: string; hopRef?: ApiConnectionMapLeg }> = [];
+      if (pathStart) points.push({ id: pathStart });
       for (const hop of sortedHops) {
         const hopPointId =
           hop.equipment_asset_id ||
           (hop.equipment_entity_code ? `entity:${hop.equipment_entity_code}` : null);
-        points.push({ id: hopPointId, hopRef: hop });
+        if (hopPointId) points.push({ id: hopPointId, hopRef: hop });
       }
-      points.push({ id: pathEnd });
+      if (pathEnd) points.push({ id: pathEnd });
       addPath(conn.id, points.map((point) => point.id), [pathStart, pathEnd]);
 
       for (let i = 0; i < points.length - 1; i += 1) {
         const from = points[i].id;
         const to = points[i + 1].id;
-        if (!from || !to) continue;
         // The link's protocol/port label reflects what's flowing into the next point,
         // i.e., the protocol of the upstream hop (or the connection's default for the
         // very first segment).

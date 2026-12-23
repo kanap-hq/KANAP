@@ -30,7 +30,7 @@ async function mixed() {
     assert.equal(item.integration_route_type, null);
     assert.equal(item.target_application_name, 'Access, Time, Training');
     assert.deepEqual(item.integration_routes, ['direct', 'via_middleware']);
-    for (const q of ['Absences', 'account.active', 'Directory', 'Access']) {
+    for (const q of ['Absences', 'account.active', 'Directory', 'Access', 'relay']) {
       assert.deepEqual((await list.listIds({ q }, opts)).ids, [id]);
     }
     for (const [field, value] of [['source_application_name', 'Directory'], ['target_application_name', 'Time'],
@@ -71,6 +71,9 @@ async function mixed() {
     const instance = graph.interfaces[0].instances[0].interface_instance_id;
     await manager.query('DELETE FROM interface_bindings WHERE tenant_id=$1 AND interface_instance_id=$2 AND interface_leg_id=$3',
       [tenantId, instance, w.course]);
+    const undeployed = await map();
+    assert.equal(undeployed.interfaces[0].business_pairs.length, 3, 'a flow deployed nowhere is not drawn');
+    assert.equal(undeployed.nodes.some(n => n.id === w.training), false);
     await manager.query(`INSERT INTO interface_instance_exclusions(tenant_id,interface_id,interface_instance_id,interface_leg_id)
       VALUES ($1,$2,$3,$4)`, [tenantId, id, instance, w.course]);
     await manager.query("UPDATE interface_bindings SET status='retired' WHERE tenant_id=$1 AND interface_instance_id=$2", [tenantId, instance]);

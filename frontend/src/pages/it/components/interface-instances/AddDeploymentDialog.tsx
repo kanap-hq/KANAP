@@ -1,7 +1,7 @@
 import React from 'react';
 import { Stack } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { KanapDialog } from '../../../../components/design';
+import { KanapDialog, PropertyRow } from '../../../../components/design';
 import { deploymentText, instanceLabel, stepLabel } from './labels';
 import { additions, binding, fedByAdded, form, ui, type Side } from './model';
 import { Choice, JobFields, StatusField } from './TreatmentFields';
@@ -21,6 +21,7 @@ export default function AddDeploymentDialog({ data, instance, side, saving, onSa
   const [job, setJob] = React.useState('');
   const [runner, setRunner] = React.useState<Place | null>(null);
   const row = offers.find((o) => o.id === chosen);
+  const peer = side === 'source' ? 'target' : 'source';
   const nameOf = (id: string) => {
     const d = data.deployments.find((d) => d.id === id);
     return d ? deploymentText(t, d.application_name, d) : '';
@@ -49,6 +50,10 @@ export default function AddDeploymentDialog({ data, instance, side, saving, onSa
             // A deployment the job no longer reads nor feeds does not run it.
             if (runner && data.deployments.some((d) => d.id === runner.id)) setRunner(null);
           }} />
+        {/* One choice may serve several ends: they are named before it is added. */}
+        {(row?.bindings.length ?? 0) > 1 && <PropertyRow label={t(`it:workspace.interface.exchange.${peer}Applications`)}>
+          {[...new Set(row!.bindings.map((b) => nameOf(b[`${peer}_instance_id`])))].join(', ')}
+        </PropertyRow>}
         <StatusField label={t(binding + 'status')} value={status} onChange={setStatus} />
         <JobFields name={job} placeholder={row?.leg.job_name ?? ''} value={runner} own={own} environment={instance.environment}
           onChange={(next) => {
