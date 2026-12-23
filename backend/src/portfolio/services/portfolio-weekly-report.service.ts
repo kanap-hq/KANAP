@@ -68,7 +68,8 @@ export type WeeklyChangeKind = 'text' | 'date' | 'number' | 'boolean' | 'list' |
  * Values are strings, ready to format: a day as `YYYY-MM-DD`, a number as written, a boolean as
  * `true` / `false`, a list as its item count, a text in plain words cut at 60 characters, and a
  * reference as the name of what it points to (`''` when that record no longer exists). `null`
- * is an empty value.
+ * is an empty value. A coded column (`CODED_VALUES`) travels as a text holding its code: the
+ * screen and the export each put it in words.
  */
 export type WeeklyFieldChange = {
   key: string;
@@ -290,14 +291,22 @@ const REF_TABLES: Record<string, RefTable> = {
   // The report lists only tasks with no parent or hanging off a project.
   related_object_id: namedTable('portfolio_projects'),
   origin_task_id: namedTable('tasks', 'title'),
+  // Beside the saved row in the audit entry of a conversion.
+  converted_to_project_id: namedTable('portfolio_projects'),
+  converted_to_request_id: namedTable('portfolio_requests'),
 };
 
 /** The words and the language of one export: the screen's (`WEEKLY_EXPORT_LABELS`). */
-type ExportWords = { labels: WeeklyExportLabels; language: CsvLanguage };
+type ExportWords = {
+  labels: WeeklyExportLabels;
+  language: CsvLanguage;
+  /** The shipped type each task type of the tenant started as, by stored name (unique per tenant). */
+  taskTypeCodes: Map<string, string>;
+};
 
-const wordsOf = (language: CsvLanguage | undefined): ExportWords => {
+const wordsOf = (language: CsvLanguage | undefined, taskTypeCodes: Map<string, string>): ExportWords => {
   const lang = language ?? 'en';
-  return { labels: WEEKLY_EXPORT_LABELS[lang], language: lang };
+  return { labels: WEEKLY_EXPORT_LABELS[lang], language: lang, taskTypeCodes };
 };
 
 /**
@@ -391,13 +400,50 @@ const humanizeStatus = (status: string): string =>
 const statusLabel = (entity: ExportChangeEntity, status: string, { labels }: ExportWords): string =>
   labels.statuses[entity][status] ?? humanizeStatus(status);
 
+/** Changed columns that hold a code, and the words of its values. The screen keeps the same list (`CODED_VALUE_KEYS`). */
+const CODED_VALUES: Record<string, (labels: WeeklyExportLabels) => Record<string, string>> = {
+  scheduling_mode: (labels) => labels.schedulingModes,
+  it_effort_allocation_mode: (labels) => labels.effortAllocationModes,
+  business_effort_allocation_mode: (labels) => labels.effortAllocationModes,
+  origin: (labels) => labels.origins,
+  priority_level: (labels) => labels.taskPriorities,
+};
+
+/**
+ * Changed columns that hold a quantity. The kind is read from the value, so a name such as `2026`
+ * is a `number` too: only these columns are written as numbers. The screen keeps the same list
+ * (`QUANTITY_FIELDS`).
+ */
+const QUANTITY_KEYS = new Set([
+  'estimated_effort_it',
+  'estimated_effort_business',
+  'actual_effort_it',
+  'actual_effort_business',
+  'baseline_effort_it',
+  'baseline_effort_business',
+  'execution_progress',
+  'priority_score',
+  'override_value',
+]);
+
+/** A quantity with the separators of the language and no useless decimals, as the screen writes it (`formatFigure`). */
+const exportFigure = (value: string, language: CsvLanguage): string =>
+  // `useGrouping: 'always'` is ES2023: the compiler's library does not know it yet.
+  new Intl.NumberFormat(language, { maximumFractionDigits: 2, useGrouping: 'always' } as unknown as Intl.NumberFormatOptions)
+    .format(Number(value));
+
 /**
  * One changed value in the export, the way the screen writes it, in the screen language:
- * yes or no, a count of items, a day the language's way.
+ * yes or no, a count of items, a day or a quantity the language's way, a code in words (as stored when unknown),
+ * a task type as its own column shows it.
  */
-export const formatExportChangeValue = (kind: WeeklyChangeKind, value: string | null, { labels, language }: ExportWords): string => {
+const formatExportChangeValue = ({ key, kind }: WeeklyFieldChange, value: string | null, words: ExportWords): string => {
+  const { labels, language } = words;
   if (value === null) return labels.values.empty;
   if (kind === 'ref' && value === '') return labels.values.unknown;
+  if (key === 'task_type_id') {
+    return taskTypeCell({ taskTypeName: value, taskTypeCode: words.taskTypeCodes.get(value) ?? null }, words) ?? value;
+  }
   if (kind === 'boolean') return value === 'true' ? labels.values.yes : labels.values.no;
   if (kind === 'list') {
     const count = Number(value) || 0;
@@ -405,7 +451,8 @@ export const formatExportChangeValue = (kind: WeeklyChangeKind, value: string | 
     return form.replace('{{count}}', () => String(count));
   }
   if (kind === 'date') return exportDay(value, language) ?? value;
-  return value;
+  if (kind === 'number' && QUANTITY_KEYS.has(key)) return exportFigure(value, language);
+  return CODED_VALUES[key]?.(labels)[value] ?? value;
 };
 
 /**
@@ -419,8 +466,8 @@ export const formatChanges = (changes: WeeklyChangeSummary | null, entity: Expor
     parts.push(changes.statusChain.map((status) => statusLabel(entity, status, words)).join(' → '));
   }
   changes.fields.forEach((field) => {
-    const before = formatExportChangeValue(field.kind, field.before, words);
-    const after = formatExportChangeValue(field.kind, field.after, words);
+    const before = formatExportChangeValue(field, field.before, words);
+    const after = formatExportChangeValue(field, field.after, words);
     parts.push(`${changeLabel(entity, field.key, words)}${words.labels.labelSeparator}${before} → ${after}`);
   });
   return parts.join('; ');
@@ -671,13 +718,31 @@ export class PortfolioWeeklyReportService {
   }
 
   /**
+   * The codes of the tenant's task types by name, retired types included: a past change may name
+   * one. Read only when a task changed type.
+   */
+  private async fetchTaskTypeCodes(tenantId: string, modified: WeeklyTaskRow[], opts?: ServiceOpts): Promise<Map<string, string>> {
+    if (!modified.some((row) => row.changes?.fields.some((field) => field.key === 'task_type_id'))) return new Map();
+    const rows: Array<{ name: string; code: string | null }> = (await opts?.manager?.query(
+      `
+      SELECT name, code
+      FROM portfolio_task_types
+      WHERE tenant_id = $1
+        AND code IS NOT NULL
+      `,
+      [tenantId],
+    )) ?? [];
+    return new Map(rows.flatMap((row) => (row.code ? [[row.name, row.code] as const] : [])));
+  }
+
+  /**
    * The CSV of the report through the shared layer (`csv-sheet`): the separator, the days and
    * the decimal mark follow `language`, the screen's; the formula guard and quoting are the
    * shared writer's.
    */
   async exportCsv(query: WeeklyReportQuery, opts?: ServiceOpts & { language?: CsvLanguage }): Promise<ExportResult<string>> {
     const { requests, projects, tasks, byPerson } = await this.list(query, opts);
-    const words = wordsOf(opts?.language);
+    const words = wordsOf(opts?.language, await this.fetchTaskTypeCodes(query.tenantId, tasks.modified, opts));
     const { labels, language } = words;
     const listIndex = { created: 0, modified: 1, closed: 2 } as const;
 
@@ -749,7 +814,7 @@ export class PortfolioWeeklyReportService {
   ): Promise<ExportResult<Buffer>> {
     const { requests, projects, tasks, byPerson } = await this.list(query, opts);
     // The words and the days of the screen language, as in the CSV.
-    const words = wordsOf(opts?.language);
+    const words = wordsOf(opts?.language, await this.fetchTaskTypeCodes(query.tenantId, tasks.modified, opts));
     const { labels } = words;
     const eventLabel = labels.lists;
     const listKeys = ['created', 'modified', 'closed'] as const;

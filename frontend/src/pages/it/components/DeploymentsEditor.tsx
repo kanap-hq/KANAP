@@ -810,7 +810,7 @@ export default function DeploymentsEditor({
             </PropertyRow>
             <PropertyRow label={t('workspace.application.deployments.since')}>
               <DateEUField
-                label=""
+                label={t('workspace.application.deployments.since')}
                 valueYmd={assignmentDraft.since_date}
                 onChangeYmd={(value) => setAssignmentDraft((prev) => (prev ? { ...prev, since_date: value } : prev))}
                 size="small"

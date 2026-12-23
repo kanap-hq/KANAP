@@ -200,7 +200,9 @@ for (let i = 0; i < P.costCenters - divisions - 1; i += 1) {
 }
 out('26-cost-centers.csv', ['code', 'kind', 'name', 'parent_code', 'company_name', 'owner_email', 'description', 'status'], ccRows);
 
-// ── Analytics: default category dimension + 4 axes ─────────────────────────
+// ── Analytics: the categories of one recommended dimension + 4 axes ────────
+// No dimension is the default: the item files name the one their category column fills.
+const CATEGORY_DIMENSION = 'cost_pool';
 const CATEGORIES = Array.from({ length: 20 }, (_, i) => `Catégorie ${pad(i + 1, 2)}`);
 const AXES = [
   { code: 'nature', name: 'Nature de coût', size: 12 },
@@ -211,7 +213,7 @@ const AXES = [
 const axisValues = Object.fromEntries(AXES.map((a) => [a.code, Array.from({ length: a.size }, (_, i) => `${a.name} ${pad(i + 1, 2)}`)]));
 out('27-analytics-values.csv', ['axis_code', 'name', 'description', 'status'],
   AXES.flatMap((a) => axisValues[a.code].map((v) => [a.code, v, '', 'enabled'])));
-writeFileSync(path.join(P.out, 'analytics.json'), JSON.stringify({ categories: CATEGORIES, axes: AXES.map(({ code, name }, i) => ({ code, name, sort_order: (i + 1) * 10 })) }, null, 2));
+writeFileSync(path.join(P.out, 'analytics.json'), JSON.stringify({ categoryDimension: CATEGORY_DIMENSION, categories: CATEGORIES, axes: AXES.map(({ code, name }, i) => ({ code, name, sort_order: (i + 1) * 10 })) }, null, 2));
 
 // ── Working-day calendars: country calendars + one custom per year ─────────
 const calRows = [
@@ -366,7 +368,7 @@ for (let i = 0; i < P.opex; i += 1) {
   const isCosted = isStaff ? chance(Math.min(1, P.costedShare * 3)) : chance(P.costedShare * 0.35);
   itemBudget('opex', name, annual, life, isCosted);
 }
-out('14-spend-items.csv', ['product_name', 'description', 'supplier_name', 'company_name', 'account_number', 'currency', 'effective_start', 'status', 'disabled_at', 'owner_it_email', 'owner_business_email', 'analytics_category',
+out('14-spend-items.csv', ['product_name', 'description', 'supplier_name', 'company_name', 'account_number', 'currency', 'effective_start', 'status', 'disabled_at', 'owner_it_email', 'owner_business_email', `analytics:${CATEGORY_DIMENSION}`,
   ...AXES.map((a) => `analytics:${a.code}`), 'cost_center_code', 'run_build', 'notes',
   'y_minus1_budget', 'y_minus1_landing', 'y_budget', 'y_follow_up', 'y_landing', 'y_revision', 'y_plus1_budget', 'y_plus1_revision'], opexItems);
 
@@ -388,7 +390,7 @@ for (let i = 0; i < P.capex; i += 1) {
   ]);
   itemBudget('capex', description, Math.round(Math.exp(between(Math.log(10000), Math.log(2000000)))), life, chance(P.costedShare * 0.5));
 }
-out('15-capex-items.csv', ['item_number', 'description', 'currency', 'effective_start', 'status', 'disabled_at', 'notes', 'company_name', 'account_number', 'owner_it_email', 'owner_business_email', 'analytics_category',
+out('15-capex-items.csv', ['item_number', 'description', 'currency', 'effective_start', 'status', 'disabled_at', 'notes', 'company_name', 'account_number', 'owner_it_email', 'owner_business_email', `analytics:${CATEGORY_DIMENSION}`,
   ...AXES.map((a) => `analytics:${a.code}`), 'analytics:ppe_type', 'analytics:investment_type', 'analytics:priority', 'cost_center_code', 'run_build',
   'y_minus1_budget', 'y_minus1_landing', 'y_budget', 'y_follow_up', 'y_landing', 'y_revision', 'y_plus1_budget', 'y_plus1_revision', 'y_plus2_budget'], capexItems);
 

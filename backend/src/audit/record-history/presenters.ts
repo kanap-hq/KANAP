@@ -595,30 +595,52 @@ function decimalValue(value: unknown): unknown {
 /**
  * The lines before and after paired: by description, in their order when several share one (a
  * unique description pairs whatever its place; lines without one pair by rank among themselves).
- * The lines left on one side were added or removed.
+ * Among the lines left, a removed and an added one at the same place are one renamed line when
+ * `isRenamedLine` says so; the others were added or removed.
  */
 function pairCalcLines(before: CalcLine[], after: CalcLine[]) {
   const waiting = new Map<string, number[]>();
   before.forEach((line, index) => waiting.set(line.label, [...(waiting.get(line.label) ?? []), index]));
   const pairs: Array<{ before: CalcLine; after: CalcLine; place: number }> = [];
-  const added: CalcLine[] = [];
+  const unmatched: number[] = [];
   after.forEach((line, index) => {
     const match = waiting.get(line.label)?.shift();
-    if (match === undefined) added.push(line);
+    if (match === undefined) unmatched.push(index);
     else pairs.push({ before: before[match], after: line, place: index + 1 });
   });
-  const removed = Array.from(waiting.values()).flat().sort((a, b) => a - b).map((index) => before[index]);
+  const left = new Set(Array.from(waiting.values()).flat());
+  const added: CalcLine[] = [];
+  for (const index of unmatched) {
+    if (left.has(index) && isRenamedLine(before[index], after[index])) {
+      left.delete(index);
+      pairs.push({ before: before[index], after: after[index], place: index + 1 });
+    } else added.push(after[index]);
+  }
+  pairs.sort((a, b) => a.place - b.place);
+  const removed = Array.from(left).sort((a, b) => a - b).map((index) => before[index]);
   return { pairs, added, removed };
 }
 
 /**
- * Each property of a paired line that moved, named with the line: its calendar, quantity, unit,
- * unit price, price basis, frequency, days per month (null: full time) and period.
+ * Whether two lines at the same place are one line under another description: the rest is the same,
+ * the quantity or the unit price excepted (one of them). The audit row holds no key that survives a
+ * save (each write gives the lines new ids and leaves `row_key` out), so any other difference reads
+ * as a removal and an addition.
+ */
+function isRenamedLine(before: CalcLine, after: CalcLine): boolean {
+  const moved = calcLineChanges(before, after, 0).map((change) => change.field).filter((field) => field !== 'description');
+  return moved.length === 0 || (moved.length === 1 && (moved[0] === 'line_quantity' || moved[0] === 'line_unit_price'));
+}
+
+/**
+ * Each property of a paired line that moved, named with the line: its description (a renamed line),
+ * calendar, quantity, unit, unit price, price basis, frequency, days per month (null: full time) and period.
  */
 function calcLineChanges(before: CalcLine, after: CalcLine, place: number): RecordHistoryChange[] {
   const name = after.label.trim();
   const named = { ...(name ? { line: name } : {}), lineNumber: place };
   const changes: RecordHistoryChange[] = [];
+  if (before.label !== after.label) changes.push({ field: 'description', ...named, before: before.label, after: after.label });
   const sameCalendar = before.calendarId !== null || after.calendarId !== null
     ? before.calendarId === after.calendarId
     : deepEqual(before.calendar, after.calendar);
@@ -715,7 +737,8 @@ function roundInputChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange
     if (line.label.trim() !== '') changes.push({ field: 'line', event: 'removed', before: line.label });
   }
   if (beforeLines.length === afterLines.length && deepEqual(beforeLines, afterLines) === false
-    && changes.every((change) => change.field !== 'line')) {
+    && changes.every((change) => change.field !== 'line')
+    && paired.pairs.every((pair) => pair.before.label === pair.after.label)) {
     changes.push({ field: 'lines', before: beforeLines.length, after: afterLines.length, changed: true });
   }
   for (const pair of paired.pairs) changes.push(...calcLineChanges(pair.before, pair.after, pair.place));

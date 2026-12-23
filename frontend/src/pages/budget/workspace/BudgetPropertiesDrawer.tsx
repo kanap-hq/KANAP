@@ -363,14 +363,15 @@ export default function BudgetPropertiesDrawer({
       <PropertyGroup>
         <PropertyRow label={t('opex.fields.effectiveStart')} required missing={missing('effective_start')}>
           <Box sx={hideInnerLabelSx} {...{ [LINE_FIELD_ATTR]: 'effective_start' }}>
-            <DateEUField label="" valueYmd={effectiveStart || ''} onChangeYmd={onEffectiveStartChange} disabled={disabled} required />
+            <DateEUField label={t('opex.fields.effectiveStart')} hideLabel valueYmd={effectiveStart || ''} onChangeYmd={onEffectiveStartChange} disabled={disabled} required />
           </Box>
         </PropertyRow>
         {mode === 'create' && onDisabledAtChange && (
           <PropertyRow label={t('opex.fields.endOfValidity')}>
             <Box sx={hideInnerLabelSx}>
               <DateEUField
-                label=""
+                label={t('opex.fields.endOfValidity')}
+                hideLabel
                 valueYmd={isoToLocalDateInput(disabledAt)}
                 onChangeYmd={(ymd) => onDisabledAtChange(localDateInputToEndOfDayIso(ymd))}
                 disabled={disabled}

@@ -174,7 +174,7 @@ export default function ApplicationClassificationPanel({ app, canManage, onPatch
           {rtoExceedsDowntime && <Alert severity="warning" sx={{ maxWidth: 700 }}>{t('classification.rto_exceeds_level_downtime', { level: level?.label, duration: formatDuration(level!.maxMtdMinutes as number) })}</Alert>}
           <PropertyRow label={<HelpLabel text="Recovery point objective (RPO)" help="RPO help" />} sx={rowSx} valueSx={valueSx}><DurationEditor value={app.rpo_minutes} onCommit={(value) => onPatch({ rpo_minutes: value })} onDraftStateChange={(blocking) => setDurationDraftBlocking('rpo', blocking)} allowZero disabled={!canManage} placeholder={classificationText('Choose a duration')} ariaLabel={classificationText('Recovery point objective')} /></PropertyRow>
           <PropertyRow label={classificationText('Last recovery test')} sx={rowSx} valueSx={valueSx}>
-            <DateEUField label="" valueYmd={app.last_dr_test || ''} onChangeYmd={(value) => patch({ last_dr_test: value || null })} disabled={!canManage} hideLabel textFieldSx={drawerFieldValueSx} />
+            <DateEUField label={classificationText('Last recovery test')} valueYmd={app.last_dr_test || ''} onChangeYmd={(value) => patch({ last_dr_test: value || null })} disabled={!canManage} hideLabel textFieldSx={drawerFieldValueSx} />
             {criticalWithoutRecentTest && <Typography sx={hintSx}>{classificationText('No recovery test in the last twelve months for an application at the most critical level.')}</Typography>}
           </PropertyRow>
           {recoveryLinks}

@@ -727,3 +727,13 @@ describe('TechnologyOverviewTab', () => {
     });
   });
 });
+
+describe('TechnologyOverviewTab version dates', () => {
+  it('names the date fields of a table row after their columns', () => {
+    renderTab();
+    fireEvent.click(screen.getByRole('button', { name: 'Add version' }));
+    for (const name of ['End of standard support', 'End of extended support']) {
+      expect(screen.getByRole('textbox', { name })).toBeInTheDocument();
+    }
+  });
+});

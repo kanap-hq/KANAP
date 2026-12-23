@@ -55,6 +55,7 @@ export default function EnumAutocomplete({
       renderInput={(params) => (
         <TextField
           {...params}
+          inputProps={{ ...params.inputProps, 'aria-label': label || undefined }}
           required={required}
           error={error}
           helperText={helperText}

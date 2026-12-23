@@ -16,6 +16,7 @@ import { AuditService } from '../../audit/audit.service';
 import { AiSecretCipherService } from '../../ai/ai-secret-cipher.service';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { assertThrowawayConnection, assertThrowawayDatabase } from '../../common/__tests__/throwaway-database';
+import { waitUntil } from '../../common/__tests__/wait-until';
 import { ConfigController } from '../../config/config.controller';
 import { Features } from '../../config/features';
 import { EmailService } from '../../email/email.service';
@@ -319,14 +320,14 @@ async function testRunNowWithTheFeedOff() {
     feed.onModuleInit();
     await tasks.onApplicationBootstrap();
     await tasks.triggerTask(NVD_FEED_TASK_NAME);
-    let run: any;
-    for (let round = 0; round < 200 && !run; round += 1) {
-      [run] = await dataSource.query(
+    const run = await waitUntil(
+      'the run of the vulnerability task to be recorded as ended',
+      async () => (await dataSource.query(
         `SELECT status, summary FROM scheduled_task_runs WHERE task_name = $1 AND started_at >= $2 AND status <> 'running' ORDER BY started_at DESC LIMIT 1`,
         [NVD_FEED_TASK_NAME, startedAt],
-      );
-      if (!run) await new Promise((resolve) => setTimeout(resolve, 25));
-    }
+      ))[0],
+      (row) => Boolean(row),
+    );
     assert.deepEqual(run, { status: 'success', summary: { ...FEED_DISABLED_SUMMARY } }, 'skipped, recorded as a success with its summary');
   } finally {
     (Features as any).VULNERABILITY_FEED_ENABLED = saved;

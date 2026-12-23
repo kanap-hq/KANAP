@@ -54,6 +54,14 @@ describe('StatusLifecycleField', () => {
     }
   });
 
+  it('names the date after its visible label', () => {
+    renderField({ status: STATUS_ENABLED });
+    expect(screen.getByRole('textbox', { name: 'End of validity' })).toBeInTheDocument();
+    cleanup();
+    renderField({ status: STATUS_ENABLED, disabledAtLabel: 'Ends on' });
+    expect(screen.getByRole('textbox', { name: 'Ends on' })).toBeInTheDocument();
+  });
+
   it('shows the on label while enabled', () => {
     renderField({ status: STATUS_ENABLED });
     expect(screen.getByText('Enabled')).toBeInTheDocument();

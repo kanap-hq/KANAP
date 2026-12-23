@@ -805,10 +805,10 @@ function VersionsTable({ technology, canManage, onChanged, onError }: {
         />
       </TableCell>
       <TableCell>
-        <DateEUField label="" hideLabel size="small" valueYmd={draft.standard_support_end} onChangeYmd={(value) => setDraft((prev) => ({ ...prev, standard_support_end: value }))} />
+        <DateEUField label={t('workspace.technology.versions.standardEnd')} hideLabel size="small" valueYmd={draft.standard_support_end} onChangeYmd={(value) => setDraft((prev) => ({ ...prev, standard_support_end: value }))} />
       </TableCell>
       <TableCell>
-        <DateEUField label="" hideLabel size="small" valueYmd={draft.extended_support_end} onChangeYmd={(value) => setDraft((prev) => ({ ...prev, extended_support_end: value }))} />
+        <DateEUField label={t('workspace.technology.versions.extendedEnd')} hideLabel size="small" valueYmd={draft.extended_support_end} onChangeYmd={(value) => setDraft((prev) => ({ ...prev, extended_support_end: value }))} />
       </TableCell>
       <TableCell colSpan={showAlerts ? 3 : 2} align="right">
         <Stack direction="row" spacing={0.5} justifyContent="flex-end">

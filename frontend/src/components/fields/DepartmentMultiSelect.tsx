@@ -76,6 +76,7 @@ export default function DepartmentMultiSelect({
       }
       size={size}
       sx={textFieldSx}
+      ariaLabel={label || undefined}
       disabled={isDisabled}
     />
   );

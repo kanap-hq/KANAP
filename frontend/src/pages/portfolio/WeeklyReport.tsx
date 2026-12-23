@@ -951,8 +951,8 @@ export default function WeeklyReport() {
       const fields = changes.fields.map((field) => {
         const typeName = (value: string | null) =>
           (field.key === 'task_type_id' && value ? taskTypeLabelByName.get(value) : undefined) ?? value;
-        const before = formatChangeValue(field.kind, typeName(field.before), t, locale);
-        const after = formatChangeValue(field.kind, typeName(field.after), t, locale);
+        const before = formatChangeValue(field, typeName(field.before), t, locale);
+        const after = formatChangeValue(field, typeName(field.after), t, locale);
         return `${getWeeklyFieldLabel(t, entity, field.key)}${t('reports.weekly.changes.labelSeparator')}${before} → ${after}`;
       });
       return { chain, fields };

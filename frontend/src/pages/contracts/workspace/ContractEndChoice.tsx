@@ -83,7 +83,7 @@ export default function ContractEndChoice({
       <Box sx={{ maxWidth: 220 }}>
         <PropertyRow label={t('contracts.endChoice.label')}>
           <DateEUField
-            label=""
+            label={t('contracts.endChoice.label')}
             hideLabel
             valueYmd={value}
             onChangeYmd={onChange}

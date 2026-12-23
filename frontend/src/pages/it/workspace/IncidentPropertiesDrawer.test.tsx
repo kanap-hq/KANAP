@@ -69,3 +69,12 @@ describe('Incident properties selects', () => {
     expect(screen.getByRole('combobox', { name: 'Category' })).toHaveTextContent('Availability');
   });
 });
+
+describe('Incident properties timestamps', () => {
+  it('names each date after its row', () => {
+    renderDrawer({ ...EMPTY, authority_notification_required: true });
+    for (const name of ['Started', 'Detected', 'Resolved', 'Notified on']) {
+      expect(screen.getByRole('textbox', { name })).toBeInTheDocument();
+    }
+  });
+});

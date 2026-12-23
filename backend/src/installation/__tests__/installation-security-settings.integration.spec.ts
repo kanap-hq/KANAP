@@ -20,6 +20,7 @@ import { PasswordResetToken } from '../../auth/password-reset-token.entity';
 import { RefreshToken } from '../../auth/refresh-token.entity';
 import { waitForBackgroundWork } from '../../common/background-work';
 import { assertThrowawayConnection, assertThrowawayDatabase } from '../../common/__tests__/throwaway-database';
+import { waitUntil } from '../../common/__tests__/wait-until';
 import { Features } from '../../config/features';
 import { EmailService } from '../../email/email.service';
 import { InstallationSecuritySettings1856400000000 as Migration } from '../../migrations/1856400000000-installation-security-settings';
@@ -143,7 +144,7 @@ async function writeThroughTheRoute(service: InstallationSettingsService, seeded
     const state = await controller(service).updateSecurity(body, { manager: runner.manager, userId: seeded.userId, tenantId: seeded.tenantId } as any, { res });
     await finish(runner, 'commit');
     res.emit('finish');
-    for (let round = 0; round < 20 && started.length === 0; round += 1) await new Promise((resolve) => setImmediate(resolve));
+    await waitUntil('the refresh the controller starts after the response', () => started.length, (count) => count > 0);
     await Promise.all(started);
     return state;
   } finally {
@@ -304,17 +305,18 @@ async function testSecondProcessFollowsAtItsRefresh(seeded: Seeded) {
     assert.equal(other.snapshot.value(SECURITY_INSTALLATION_DOMAIN, 'session_idle_seconds'), 4 * HOUR);
     await writeThroughTheRoute(writer.service, seeded, { session_idle_seconds: HOUR });
     assert.equal(writer.snapshot.value(SECURITY_INSTALLATION_DOMAIN, 'session_idle_seconds'), HOUR, 'the writing process once the response is sent');
+    // The timer calls the refresh inside the tick: whether one has started is known without waiting.
+    const timed = mock.method(other.service, 'refresh');
     mock.timers.tick(29_999);
-    for (let round = 0; round < 20; round += 1) await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(timed.mock.callCount(), 0, 'no refresh before 30 seconds');
     assert.equal(other.snapshot.value(SECURITY_INSTALLATION_DOMAIN, 'session_idle_seconds'), 4 * HOUR, 'not before 30 seconds');
     mock.timers.tick(1);
-    // The refresh asks the database: wait on the real clock, which the mocked timers leave alone
-    // (they cover setInterval only), bounded so a refresh that never comes fails on the assertion.
-    const deadline = Date.now() + 10_000;
-    while (other.snapshot.value(SECURITY_INSTALLATION_DOMAIN, 'session_idle_seconds') !== HOUR && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    }
-    assert.equal(other.snapshot.value(SECURITY_INSTALLATION_DOMAIN, 'session_idle_seconds'), HOUR, 'at its refresh');
+    assert.equal(timed.mock.callCount(), 1, 'one refresh at 30 seconds');
+    await waitUntil(
+      'the other process to read the new value at its refresh',
+      () => other.snapshot.value(SECURITY_INSTALLATION_DOMAIN, 'session_idle_seconds'),
+      (value) => value === HOUR,
+    );
   } finally {
     other.service.stop();
     mock.timers.reset();
