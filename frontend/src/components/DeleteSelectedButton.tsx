@@ -329,7 +329,8 @@ export default function DeleteSelectedButton<T>({
           itemsLabel={itemLabels?.toDelete(toDelete.length)}
           kept={shownKept.length > 0 ? { label: keptLabel(shownKept.length), items: shownKept } : undefined}
           loading={loading}
-          cascadeOption={cascadeOption ? { label: cascadeOption.label, description: cascadeOption.description } : undefined}
+          // Once the check has answered, the choice is offered only when it frees an item.
+          cascadeOption={cascadeOption && (!check || liftable.length > 0) ? { label: cascadeOption.label, description: cascadeOption.description } : undefined}
           deleteRelated={deleteRelated}
           onDeleteRelatedChange={setDeleteRelated}
           confirmDisabled={toDelete.length === 0}

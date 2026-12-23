@@ -443,6 +443,13 @@ describe('DeleteSelectedButton', () => {
         await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/interfaces/bulk', { data: { ids: ['a', 'b'], deleteRelatedBindings: true } }));
       });
 
+      it('offers no option when nothing it would lift is refused', async () => {
+        renderLiftable(rows, []);
+        const dialog = await screen.findByRole('dialog');
+        expect(dialog).toHaveTextContent('to delete:2');
+        expect(within(dialog).queryByRole('checkbox')).toBeNull();
+      });
+
       it('sends only the free items with the option unchecked', async () => {
         vi.mocked(api.delete).mockResolvedValue({ data: { deleted: ['a'], failed: [] } } as any);
         renderLiftable(rows, [BOUND]);

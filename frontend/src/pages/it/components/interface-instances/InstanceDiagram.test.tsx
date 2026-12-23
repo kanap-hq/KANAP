@@ -662,6 +662,20 @@ describe('Instance diagram', () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
+  it('says a value nobody chose is not set, and takes a choice back to it', async () => {
+    const legs = data.legs.map((leg) => ({ ...leg, trigger_type: null, integration_pattern: null, data_format: null }));
+    const row = instance(1, null, 'prod', [usage(21, 1, 0, ['prod', 'prod'], { trigger_type: null, integration_pattern: 'api', data_format: null })]);
+    await open({ ...data, legs, instances: [row] } as unknown as typeof data, true, false);
+    fireEvent.click(await button(/^DPI/));
+    fireEvent.click(screen.getByText('Addresses, format and network'));
+    expect(screen.getByRole('combobox', { name: 'Trigger type' })).toHaveTextContent('Not set');
+    expect(screen.getByRole('combobox', { name: 'Output format' })).toHaveTextContent('Not set');
+    expect(screen.getByRole('combobox', { name: 'Pattern' })).not.toHaveTextContent('Not set');
+    await pick('Pattern', /^Not set$/);
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    expect(post.mock.calls[1][1].command.change).toMatchObject({ operation: 'update_binding', interface_binding_id: id(21), integration_pattern: null });
+  });
+
   it('reviews a shared address across instances without treating its scope as exclusions', async () => {
     const row = instance(1, 'Site', 'prod', [usage(21, 1, 0, ['prod', 'prod'], { shared_config_id: id(81), source_endpoint: '/accounts' })]);
     const shared = { ...owner, shared_config_id: id(81) };

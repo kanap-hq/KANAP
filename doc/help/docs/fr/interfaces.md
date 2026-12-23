@@ -42,7 +42,7 @@ Recherchez une application, un libellé de flux, un nom de job, un titre de règ
 - **App source** et **App cible** présentent toutes les applications sources et destinataires.
 - **Type de route** affiche les deux types si certains flux sont directs et d’autres passent par un middleware. Chacun des deux filtres retrouve l’interface.
 - **Middleware** présente les applications intermédiaires par ordre alphabétique.
-- **Modèle** et **Format** regroupent les valeurs de tous les tronçons. Survolez la cellule pour voir la liste complète.
+- **Modèle** et **Format** regroupent les valeurs utilisées par ses instances, tous tronçons confondus. Ils restent vides tant que personne n'a choisi de valeur. Survolez la cellule pour voir la liste complète.
 - **Sociétés** : les sociétés pour lesquelles ses instances fonctionnent, tous environnements réunis. **Tout le groupe** remplace une liste qui nommerait toutes les sociétés en service. Une interface sans instance en service affiche les sociétés qu’elle pourrait servir (voir [Sociétés d’une interface](#companies-of-an-interface))
 - **Cycle de vie** : Statut actuel
 - **Criticité** : Importance métier
@@ -77,8 +77,8 @@ Au-dessus de la grille, deux filtres portent sur les [instances](#instances) des
 
 - **Environnement** désigne celui de l’instance (**Tous** par défaut)
 - **Déploiements** porte sur l’emplacement des déploiements de l’instance (**Tous** par défaut)
-    - **Hors de l’environnement de l’instance** trouve par exemple une instance de QA qui lit une source de production
-    - **Sur deux environnements** trouve une instance dont un tronçon va d’un environnement à un autre
+    - **Au moins un dans un autre environnement** trouve par exemple une instance de QA qui lit une source de production
+    - **Tronçon entre deux environnements** trouve une instance dont un tronçon va d’un environnement à un autre
     - **Au moins un en Prod**, et de même pour chaque environnement, trouve les instances qui y utilisent un déploiement
 
 Une même instance doit remplir les deux conditions. Par exemple, pour trouver les tests qui utilisent des systèmes de production, choisissez **QA** dans **Environnement** et **Au moins un en Prod** dans **Déploiements**. Une interface qui a sa propre instance de production apparaît uniquement si son instance de QA utilise aussi la production. La [Carte des interfaces](interface-map.md) et l’onglet **Tronçons** d’une application middleware ont les mêmes filtres.
@@ -167,7 +167,7 @@ Kadratis réunit les sociétés desservies par chaque livraison. Avec une seule 
 - les sociétés que la source et la cible ont en commun ;
 - sans société commune, les sociétés des deux.
 
-Par exemple, SAP utilisé par A, B et C qui envoie vers Salesforce utilisé par A et B sert A et B. Une application de A qui envoie vers une application de B sert A et B. Les sociétés suivent les changements des deux applications. Le champ **Sociétés** a alors **Automatique** coché, suivi de ces sociétés. Il est coché par défaut. Quand toutes les sociétés en service de l’espace sont desservies, les écrans indiquent **Tout le groupe** au lieu de les énumérer.
+Par exemple, SAP utilisé par A, B et C qui envoie vers Salesforce utilisé par A et B sert A et B. Une application de A qui envoie vers une application de B sert A et B. Les sociétés suivent les changements des deux applications. Le champ **Sociétés** a alors **Automatique** coché, suivi de ces sociétés. Il est coché par défaut. Quand toutes les sociétés en service de l’espace sont desservies, les écrans indiquent **Tout le groupe** au lieu de les énumérer. Quand ses instances fonctionnent pour d’autres sociétés que celles-ci, une icône d’information à côté du champ les nomme : ce sont celles que montrent la liste et la carte.
 
 **Restreindre une interface** : quand les deux mêmes applications échangent des données différentes pour chaque société, créez une interface par société et cochez ses sociétés dans le champ **Sociétés**. Cocher une société décoche **Automatique** et restreint l'interface aux sociétés cochées. Le champ ne propose que les sociétés des applications sources et cibles. Recochez **Automatique**, ou décochez la dernière société, pour revenir aux sociétés calculées. Changer une source ou une cible est refusé quand la restriction nomme une société qui n'appartiendrait plus à aucune application source ou cible.
 
@@ -238,7 +238,7 @@ Si l’aperçu s’ouvre, rien n’est enregistré avant votre confirmation. Les
 
 Une instance est une façon dont l’interface fonctionne : dans un environnement, avec ses déploiements, ses jobs et ses adresses. Chaque instance a son propre dessin. Cliquez sur son nom pour le replier ou le déplier. Un lien depuis la [carte des interfaces](interface-map.md) vous amène à l’instance concernée. L’en-tête indique son environnement. Une instance de QA peut lire un déploiement de production.
 
-Ouvrez la source ou la destination à configurer. En direct, la source, la boîte et la destination ouvrent la même fenêtre. Dans **Adresses, format et réseau**, choisissez le déclencheur, le modèle et le format de ce tronçon pour cette instance. Vous pouvez par exemple recevoir du CSV et envoyer du XML. Votre navigateur conserve le dernier état de la section, ouvert ou replié.
+Ouvrez la source ou la destination à configurer. En direct, la source, la boîte et la destination ouvrent la même fenêtre. Dans **Adresses, format et réseau**, choisissez le déclencheur, le modèle et le format de ce tronçon pour cette instance. Vous pouvez par exemple recevoir du CSV et envoyer du XML. Une valeur que personne n'a choisie affiche **Non défini**. Votre navigateur conserve le dernier état de la section, ouvert ou replié.
 
 La fenêtre d’un tronçon existant enregistre chaque champ tout seul, comme dans [Flux](#flow), et se ferme avec **Fermer**. Une modification aux effets plus larges, par exemple sur une configuration partagée, demande d’abord une confirmation.
 

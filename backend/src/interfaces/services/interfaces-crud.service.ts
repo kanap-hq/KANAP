@@ -59,6 +59,7 @@ import type { BulkDeleteResult } from '../../common/delete.types';
 import { touchUpdatedAt } from '../../common/updated-at-trigger';
 import { assertRestrictionFollowsApplications, interfaceBadRequest, lockInterfaceWriteScope, readGroupCompanyIds, readInterfaceCompanies, restrictionKeptFor } from '../interface-companies';
 import { checkCopyCompany, planCopyForCompany, type CopyForCompanyPlan } from '../interface-copy-for-company';
+import { readServedCompanyIds } from '../interface-served-companies';
 
 /**
  * Texts the specification document of an interface is built from
@@ -293,6 +294,10 @@ export class InterfacesCrudService extends InterfacesBaseService {
         name: byCompany.get(link.company_id)?.name ?? null,
         out_of_rule: byCompany.get(link.company_id)?.out_of_rule ?? false,
       }));
+      // What the list, its filter and the map name: the companies its instances run for.
+      const served = (await readServedCompanyIds(mg, entity.tenant_id, [entity.id])).get(entity.id) ?? [];
+      data.served_companies = served.length ? await mg.query(
+        'SELECT id, name FROM companies WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY lower(name), name, id', [entity.tenant_id, served]) : [];
     }
     if (includeRelations || include.has('dependencies')) {
       const repoDep = mg.getRepository(InterfaceDependency);

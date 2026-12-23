@@ -10,7 +10,7 @@ import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import TargetLinkConnections from './TargetLinkConnections';
 import { FlowLines } from './MapFlows';
-import { deploymentNames, instanceHref, type TargetMapDeployment, type TargetMapEdge, type TargetMapInterface, type TargetMapUsage } from './targetMap';
+import { deploymentNames, edgeInstances, instanceHref, type TargetMapDeployment, type TargetMapEdge, type TargetMapInterface, type TargetMapUsage } from './targetMap';
 
 const SHOWN_USAGES = 10;
 const lineSx = { fontSize: 12, lineHeight: 1.35 } as const;
@@ -84,7 +84,7 @@ export function TargetEdgePanel({ edge, interfaces, group, params, heading }: {
     <Stack spacing={0.75}>
       {edge.shared_leg_name && <Typography sx={lineSx}>{t('workspace.interface.instances.halfInterface', { name: edge.shared_leg_name })}</Typography>}
       {shared && first && <ValueLines usage={first} />}
-      <Typography variant="subtitle2">{t(`${tech}.usages`, { count: edge.usage_count })}</Typography>
+      {edge.usages.length > 1 && <Typography variant="subtitle2">{t(`${tech}.instances`, { count: edgeInstances(edge) })}</Typography>}
       {edge.usages.slice(0, SHOWN_USAGES).map((usage) => (
         <UsageCard key={usage.id} usage={usage} intf={interfaces.get(usage.interface_id)} group={group} values={!shared} />
       ))}

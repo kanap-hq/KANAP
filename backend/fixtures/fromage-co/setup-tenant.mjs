@@ -1580,6 +1580,7 @@ async function ensureInterfaces() {
       business_purpose: row.business_purpose,
       source_application_id: sourceId,
       target_application_id: targetId,
+      interface_type: lower(row.interface_type),
       data_category: lower(row.data_category),
       integration_route_type: lower(row.integration_route_type),
       data_class: lower(row.data_class),
@@ -1588,10 +1589,51 @@ async function ensureInterfaces() {
       middleware_application_ids: await appIdsFromNames(splitList(row.middleware_application_names)),
     };
     const existingId = await interfaceIdByCode(row.interface_id);
+    const id = existingId || (await apiPost('/interfaces', body)).id;
     if (existingId) await apiPatch(`/interfaces/${existingId}`, body);
-    else await apiPost('/interfaces', body);
+    const legs = items(await apiGet(`/interfaces/${id}/legs`));
+    await apiPatch(`/interfaces/${id}/legs`, { items: legs.map((leg) => ({
+      id: leg.id, trigger_type: row.trigger_type, integration_pattern: row.integration_pattern, data_format: row.data_format,
+    })) });
   }
   ok('Interfaces ensured');
+}
+
+/** The message of the first interface and its rules: what the Data mapping tab is for, on an interface people know. */
+async function ensureCustomerMapping() {
+  info('Ensuring the customer mapping');
+  const interfaceId = await interfaceIdByCode('IF-FROMAGE-001');
+  const name = t('Customer');
+  if (!interfaceId || items(await apiGet(`/interfaces/${interfaceId}/mapping-sets`)).some((set) => set.name === name)) return;
+  const change = async (command) => {
+    const { fingerprint } = await apiPost('/interfaces/changes/preview', { command });
+    return apiPost('/interfaces/changes/apply', { command, fingerprint });
+  };
+  const legs = items(await apiGet(`/interfaces/${interfaceId}/legs`));
+  const [source, target] = ['extract', 'load'].map((type) => legs.find((leg) => leg.leg_type === type).id);
+  await change({ operation: 'edit_message', interface_id: interfaceId,
+    change: { action: 'create', name, route: { output_leg_id: target, interface_instance_id: null } } });
+  const set = items(await apiGet(`/interfaces/${interfaceId}/mapping-sets`)).find((item) => item.name === name);
+  const groups = items(await apiGet(`/interfaces/mapping-sets/${set.id}/groups`));
+  const rules = [
+    ['Head', t('Customer number'), 'direct', ['KNA1.KUNNR'], ['Account.AccountNumber'], null],
+    ['Head', t('Customer name'), 'merge', ['KNA1.NAME1', 'KNA1.NAME2'], ['Account.Name'], t('Both names, separated by a space')],
+    ['Head', t('Country'), 'lookup', ['KNA1.LAND1'], ['Account.BillingCountryCode'], t('ISO country code')],
+    ['Head', t('Account owner'), 'default', [], ['Account.OwnerId'], t('The regional sales manager until a sales person is named')],
+    ['Item', t('Price list'), 'lookup', ['KNVV.PLTYP'], ['PricebookEntry.Pricebook2Id'], t('One price book per SAP price list')],
+    ['Item', t('Net price'), 'direct', ['KONP.KBETR'], ['PricebookEntry.UnitPrice'], null],
+  ];
+  for (const [index, [group, title, operation, from, to, remarks]] of rules.entries()) {
+    const { revision_number: revision } = await apiGet(`/interfaces/mapping-sets/${set.id}`);
+    await change({ operation: 'edit_mapping', interface_id: interfaceId, mapping_set_id: set.id, rule_id: null, revision,
+      field_legs: { source: from.map(() => source), target: to.map(() => target), place: null },
+      value: { title, rule_key: null, group_id: groups.find((item) => item.title === group)?.id ?? null, order_index: index + 1,
+        lifecycle: 'active', applies_to_leg_id: null, environment_scope: null, operation_kind: operation,
+        source_bindings: from.map((path) => ({ path })), target_bindings: to.map((path) => ({ path })),
+        condition_text: null, business_rule_text: null, middleware_rule_text: null, remarks,
+        example_input: null, example_output: null, implementation_status: null, test_status: null } });
+  }
+  ok('Customer mapping ensured');
 }
 
 // ── Connections (current model: entity endpoints + intermediary hops) ────────
@@ -1705,7 +1747,7 @@ async function ensureShopPrices() {
   const technical = { trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json' };
   const rows = [
     { row_type: 'interface', ref: '#prices', business_code: 'IF-FROMAGE-014', name: t('Shop prices'),
-      business_purpose: t('Publish the SAP price list to both storefronts'), data_category: 'master_data', lifecycle: 'active',
+      business_purpose: t('Publish the SAP price list to both storefronts'), interface_type: 'internal', data_category: 'master_data', lifecycle: 'active',
       source_application: source, target_application: target, route_type: 'via_middleware', middleware_applications: middleware },
     { row_type: 'definition', ref: '#extract', name: t('SAP price extract'), leg_type: 'extract',
       business_application: source, middleware_application: middleware, ...technical },
@@ -3143,6 +3185,7 @@ async function runRelations() {
   const refToId = await ensureConnections();
   await ensureConnectionLegs(refToId);
   await ensureInterfaceBindings();
+  await ensureCustomerMapping();
   await ensureInterfaceConnectionLinks(refToId);
   await ensureShopPrices();
   await ensureAssetGraph();

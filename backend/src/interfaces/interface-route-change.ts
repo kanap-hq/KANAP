@@ -18,7 +18,6 @@ import { interfaceInstanceRestrictionSql } from '../interface-bindings/interface
 import { PATH_MESSAGES, checkInterfacePath, refusalKeys, interfaceChangeFingerprint, type PathBinding, type PathDeployment, type PathInterface } from '../interface-bindings/interface-path-rule';
 import { checkLegDefinition, sharingBlocker, sharingDefinitionOf, type SharingRefusal } from '../interface-bindings/interface-sharing-rule';
 import { readCrossReadAccess } from '../interface-connection-links/connection-link-usages';
-import { ItOpsSettingsService, type ItOpsSettings } from '../it-ops-settings/it-ops-settings.service';
 import { assertRestrictionFollowsApplications, interfaceBadRequest, lockInterfaceWriteScope } from './interface-companies';
 import { lockInterfaceInstances } from './interface-instance-write';
 import { InterfaceLeg } from './interface-leg.entity';
@@ -31,7 +30,7 @@ import { ROUTE_TYPES, replaceDefaultLegs, type InterfaceUsageReader, type RouteT
 /**
  * The change of an interface's route type, source application, target application and declared
  * middleware, as one final state, in the protocol of the interface commands: the author's rights, the
- * locks (tenant settings, applications, deployments, the INT and the INTs that share its legs or
+ * locks (applications, deployments, the INT and the INTs that share its legs or
  * configurations, its instances, the shared definitions and configurations, bindings, connections,
  * links, then its targeted mapping rules), the state read again, the effect and its fingerprint.
  * A new route type replaces the legs: the flows, their bindings (private ones and usages of shared
@@ -133,7 +132,7 @@ type InstanceRow = Record<string, unknown> & { id: string; environment: string; 
 type RuleRow = Record<string, unknown> & { id: string; mapping_set_id: string; updated_at: Date };
 type Run = {
   messageLinks: Awaited<ReturnType<typeof readMessageLinks>>;
-  tenantId: string; settings: ItOpsSettings; intf: InterfaceRow; next: PathInterface; routeChanged: boolean; middlewareChanged: boolean;
+  tenantId: string; intf: InterfaceRow; next: PathInterface; routeChanged: boolean; middlewareChanged: boolean;
   bindings: BindingRow[]; links: ConnectionLinkRecord[]; dropped: RuleRow[]; moved: Array<[RuleRow, string]>; preview: InterfaceRouteChangePreview;
   /** The INT's mapping rules that apply to every leg, as read under the locks (`id|updated_at`). */
   general: Set<string>; fields: FieldReference[]; assigned: RuleRow[];
@@ -142,8 +141,6 @@ const ruleVersion = (row: { id: string; updated_at: Date }) => `${row.id}|${new 
 
 @Injectable()
 export class InterfaceRouteChangeService {
-  constructor(private readonly itOpsSettings: ItOpsSettingsService) {}
-
   /** The ordinary field write holds the interface lock. Only the preview may discard flows or targeted rules. */
   static async needsPreview(
     mg: EntityManager, tenantId: string, intf: InterfaceEntity, body: Record<string, unknown>,
@@ -223,7 +220,6 @@ export class InterfaceRouteChangeService {
     const command = normalizeInterfaceRouteChange(raw);
     const { tenantId } = actor;
     const id = command.interface_id;
-    const settings = await this.itOpsSettings.getSettingsForWrite(tenantId, mg);
     // The shared resources the INT uses and the INTs that use them, read before the locks and locked with it.
     const [used] = await mg.query(
       `WITH d AS (SELECT shared_leg_id AS id FROM interface_legs WHERE tenant_id = $1 AND interface_id = $2 AND shared_leg_id IS NOT NULL),
@@ -366,7 +362,7 @@ export class InterfaceRouteChangeService {
         shared: [...locks?.definitions ?? [], ...locks?.configurations ?? []].map(version),
       }),
     };
-    return { tenantId, settings, intf, next, routeChanged, middlewareChanged, bindings, links, dropped, moved, preview, fields, assigned, messageLinks, general: new Set(general.map(ruleVersion)) };
+    return { tenantId, intf, next, routeChanged, middlewareChanged, bindings, links, dropped, moved, preview, fields, assigned, messageLinks, general: new Set(general.map(ruleVersion)) };
   }
 
   private static async deployments(mg: EntityManager, tenantId: string, bindings: BindingRow[]): Promise<Map<string, PathDeployment>> {
@@ -448,8 +444,7 @@ export class InterfaceRouteChangeService {
       const beforeFields = groupBy(run.fields, f => f.rule_id);
       if (run.fields.length) await mg.query('DELETE FROM interface_mapping_fields WHERE tenant_id = $1 AND interface_id = $2', [tenantId, intf.id]);
       if (run.moved.length) await mg.query('SET CONSTRAINTS fk_interface_mapping_rules_leg DEFERRED');
-      legs = await replaceDefaultLegs(mg.getRepository(InterfaceLeg), { id: intf.id, tenant_id: tenantId, integration_route_type: next.route as RouteType },
-        async () => run.settings);
+      legs = await replaceDefaultLegs(mg.getRepository(InterfaceLeg), { id: intf.id, tenant_id: tenantId, integration_route_type: next.route as RouteType });
       const instances: Array<{ id: string }> = await mg.query(
         `WITH removed AS (DELETE FROM interface_instances WHERE tenant_id = $1 AND interface_id = $2 RETURNING *) SELECT * FROM removed ORDER BY id`,
         [tenantId, intf.id],

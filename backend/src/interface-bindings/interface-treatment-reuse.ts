@@ -11,7 +11,7 @@ import { readCrossReadAccess } from '../interface-connection-links/connection-li
 import { groupBy, readDeliveryRoutes } from '../interfaces/interface-deliveries';
 import { readExclusions } from './interface-instance-scope';
 import { readMappingRuleScopes } from '../interfaces/interface-mapping-scope';
-import { treatmentFields, treatmentOutput, withholdServer } from '../interfaces/interface-treatment';
+import { formatsAgree, treatmentFields, treatmentOutput, withholdServer } from '../interfaces/interface-treatment';
 import { type EffectiveLeg, effectiveBindingValue, effectiveLegValue, sharedConfigJoin, sharedLegJoin } from '../interfaces/interface-usage-read';
 import { assertInterfaceUsageReader, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 import { readBindingSources } from './interface-delivery-paths';
@@ -224,7 +224,7 @@ export async function planReuse(
     const owner = source_binding_id ? byBinding.get(source_binding_id) : byConfig.get(shared_config_id!);
     if (!owner || owner.usages.some(u => !locked.includes(u.interface_id))) throw treatmentChanged();
     if (seen.has(owner) || owner.usages.some(u => u.interface_instance_id === instanceId)
-        || leg.leg_type !== owner.leg_type || !owner.produced_format || leg.data_format !== owner.produced_format
+        || leg.leg_type !== owner.leg_type || owner.produced_format == null || !formatsAgree(leg.data_format, owner.produced_format)
         || (previous && (previous.source_instance_id !== owner.source_instance_id || previous.target_instance_id !== owner.target_instance_id))) {
       throw incompatibleTreatment();
     }

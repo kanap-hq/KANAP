@@ -29,7 +29,7 @@ function wiring(mg: Mg) {
   const settings = new ItOpsSettingsService(mg.getRepository(Tenant), mg.getRepository(Location), new AuditService(mg.getRepository(AuditLog)));
   const mappings = new InterfaceMappingsService(mg.getRepository(InterfaceEntity), mg.getRepository(InterfaceLeg), mg.getRepository(InterfaceMappingSet),
     mg.getRepository(InterfaceMappingGroup), mg.getRepository(InterfaceMappingRule), new AuditService(mg.getRepository(AuditLog)));
-  return { route: new InterfaceRouteChangeService(settings), commands: new InterfaceInstanceCommandsService(settings), mappings };
+  return { route: new InterfaceRouteChangeService(), commands: new InterfaceInstanceCommandsService(settings), mappings };
 }
 
 const HOLD = "SELECT 'race: hold before commit'";

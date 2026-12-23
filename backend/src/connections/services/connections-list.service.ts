@@ -188,7 +188,7 @@ export async function readLinkRows(mg: EntityManager, tenantId: string, connecti
   const byId = async (sql: string, values: unknown[]) => new Map<string, Record<string, any>>(
     (await mg.query(sql, [tenantId, ids(values)])).map((row: Record<string, any>) => [row.id, row]));
   const bindingsBy = (where: string, values: unknown[]) => byId(`SELECT b.id, b.interface_id, b.interface_instance_id, b.environment,
-      b.interface_leg_id, b.shared_config_id, b.status, b.source_endpoint, b.target_endpoint,
+      b.interface_leg_id, b.shared_config_id, b.status, b.source_endpoint, b.target_endpoint, b.integration_pattern,
       b.source_instance_id::text AS source_instance_id, b.target_instance_id::text AS target_instance_id
     FROM interface_bindings b WHERE b.tenant_id = $1 AND ${where} = ANY($2::uuid[])`, values);
   const bindings = [...(await bindingsBy('b.id', links.map((x) => x.interface_binding_id))).values(),
@@ -213,7 +213,8 @@ export async function readLinkRows(mg: EntityManager, tenantId: string, connecti
       interface_instance_name: (b?.interface_instance_id && instances.get(b.interface_instance_id)?.name) ?? null, environment: b?.environment ?? null,
       binding_status: b?.status ?? null, source_endpoint: effective('source_endpoint'), target_endpoint: effective('target_endpoint'),
       leg_type: l?.leg_type ?? null,
-      integration_pattern: !l ? null : l.shared_leg_id == null ? l.integration_pattern : definitions.get(l.shared_leg_id)?.integration_pattern ?? null,
+      integration_pattern: !l ? null : b?.integration_pattern
+        || (l.shared_leg_id == null ? l.integration_pattern : definitions.get(l.shared_leg_id)?.integration_pattern) || null,
       order_index: l?.order_index ?? null, interface_id: i?.id ?? null, interface_reference: i?.interface_reference ?? null,
       interface_code: i?.interface_code ?? null, interface_name: i?.name ?? null, interface_lifecycle: i?.lifecycle ?? null,
       interface_criticality: i?.criticality ?? null, interface_data_class: i?.data_class ?? null, interface_contains_pii: i?.contains_pii ?? null,
@@ -271,7 +272,7 @@ type OptionRow = {
   leg_type: string;
   source_endpoint: string | null;
   target_endpoint: string | null;
-  pattern: string;
+  pattern: string | null;
   binding_status: string;
   source_instance_id: string;
   target_instance_id: string;
@@ -767,7 +768,7 @@ export class ConnectionsListService extends ConnectionsBaseService {
         leg_type: r.leg_type!,
         source_endpoint: r.source_endpoint,
         target_endpoint: r.target_endpoint,
-        pattern: r.integration_pattern!,
+        pattern: r.integration_pattern,
         binding_status: normalizeBindingLifecycle(r.binding_status),
         interface_lifecycle: r.interface_lifecycle!,
         interface_criticality: r.interface_criticality,
@@ -832,7 +833,7 @@ export class ConnectionsListService extends ConnectionsBaseService {
          l.leg_type,
          ${effectiveBindingValue('source_endpoint')} AS source_endpoint,
          ${effectiveBindingValue('target_endpoint')} AS target_endpoint,
-         ${effectiveLegValue('integration_pattern')} AS pattern,
+         NULLIF(COALESCE(b.integration_pattern, ${effectiveLegValue('integration_pattern')}), '') AS pattern,
          ${effectiveBindingValue('status')} AS binding_status,
          b.source_instance_id::text AS source_instance_id,
          b.target_instance_id::text AS target_instance_id,

@@ -1905,6 +1905,8 @@
       "relations_other": "{{count}} relaciones",
       "deployments_one": "{{count}} despliegue",
       "deployments_other": "{{count}} despliegues",
+      "instances_one": "{{count}} instancia",
+      "instances_other": "{{count}} instancias",
       "links_one": "{{count}} enlace",
       "links_other": "{{count}} enlaces",
       "attachments_one": "{{count}} adjunto",

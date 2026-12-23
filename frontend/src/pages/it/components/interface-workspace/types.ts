@@ -116,6 +116,8 @@ export type InterfaceDetail = {
   companies?: InterfaceCompany[];
   /** The companies of the interface: its restriction, else those its applications have. */
   effective_companies?: Array<{ id: string; name: string }>;
+  /** The companies its instances run for, as the list and the map name them. */
+  served_companies?: Array<{ id: string; name: string }>;
   /** The companies in use of the workspace, when there are several. */
   group_company_ids?: string[];
   dependencies?: InterfaceDependency[];

@@ -30,7 +30,7 @@ export type LinkOption = {
   leg_type: string;
   source_endpoint: string | null;
   target_endpoint: string | null;
-  pattern: string;
+  pattern: string | null;
   binding_status: string;
 };
 

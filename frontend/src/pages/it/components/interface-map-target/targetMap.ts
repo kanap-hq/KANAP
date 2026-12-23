@@ -312,7 +312,7 @@ export function buildTargetTechnicalGraph(t: TFunction, data: TargetMapResponse)
       integrationRouteType: intf?.integration_route_type ?? '',
       bindingsCount: edge.usage_count,
       paths: usagePaths(edge.usages),
-      fixedLabel: several ? [edge.shared_leg_name?.trim(), t(`${tech}.usages`, { count: edge.usage_count })].filter(Boolean).join(' · ') : null,
+      fixedLabel: several ? [edge.shared_leg_name?.trim(), t(`${tech}.instances`, { count: edgeInstances(edge) })].filter(Boolean).join(' · ') : null,
       labelDetail: [
         twin && first ? first.interface_instance_name?.trim() || env(first.environment) : null,
         !several && first ? legTypeLabel(t, first.leg_type) : null,
@@ -333,6 +333,9 @@ const LEG_ROLES: Record<string, [string, string]> = {
 const pathsOf = (usage: TargetMapUsage) => usage.branch_indices === undefined
   ? [usage.interface_instance_id]
   : usage.branch_indices.length ? usage.branch_indices.map((index) => `${usage.interface_instance_id}:${index}`) : [usage.id];
+
+/** How many instances run through a link. */
+export const edgeInstances = (edge: Pick<TargetMapEdge, 'usages'>) => new Set(edge.usages.map((usage) => usage.interface_instance_id)).size;
 
 /** The paths of a link that carries these usages. */
 export const usagePaths = (usages: readonly TargetMapUsage[]) => [...new Set(usages.flatMap(pathsOf))];

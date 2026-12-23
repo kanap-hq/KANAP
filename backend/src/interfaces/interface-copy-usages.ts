@@ -109,7 +109,7 @@ export async function copyUsages(
           ? requiredId(attachments, copy.interface_leg_id) : null;
         const key = [b.shared_config_id,ends.source_instance_id,ends.target_instance_id,values.job_runner_instance_id].join(':');
         if (!configs.has(key)) {
-          if (!values.produced_format || !b.leg_type) throw copyChanged();
+          if (values.produced_format == null || !b.leg_type) throw copyChanged();
           const config = treatments.create({ ...values, ...ends, produced_format: values.produced_format, tenant_id: tenant,
             leg_type: b.leg_type, id: randomUUID(), shared_leg_id: definition, status: status ?? old.status });
           configs.set(key, config);

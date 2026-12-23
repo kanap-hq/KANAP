@@ -33,7 +33,7 @@ Alterne entre los dos modos de vista con el conmutador **Mostrar middleware** en
 
 - Muestra un nodo por despliegue, con el nombre de la aplicación y la [etiqueta](applications.md#deployments) del despliegue. Si el despliegue solo retransmite datos, aparece como un nodo de middleware (un rombo)
 - Dibuja una arista entre los dos despliegues de cada configuración compartida, y otra por cada tramo de una instancia que no comparte nada
-- Si una sola instancia utiliza la arista, la etiqueta indica la interfaz y el tramo. Si varias instancias utilizan una configuración compartida, indica el nombre de la media interfaz y el número de usos
+- Si una sola instancia utiliza la arista, la etiqueta indica la interfaz y el tramo. Si varias instancias utilizan una configuración compartida, indica el nombre de la media interfaz y el número de esas instancias
 - La arista también indica si sus dos despliegues están en entornos distintos (`QA → Production`) o si usa un entorno distinto del de su instancia
 - Mejor para comprender la arquitectura técnica
 
@@ -53,8 +53,8 @@ Elija el entorno de las instancias de interfaz que se muestran en el mapa. El va
 
 Acote las instancias según dónde están sus despliegues, como en la [lista de interfaces](interfaces.md#working-with-the-list):
 
-- **Fuera del entorno de la instancia**: las instancias con un despliegue fuera de su entorno
-- **Entre dos entornos**: las instancias con un tramo que va de un entorno a otro
+- **Al menos uno en otro entorno**: las instancias con un despliegue fuera de su entorno
+- **Tramo entre dos entornos**: las instancias con un tramo que va de un entorno a otro
 - **Al menos uno en Prod**, y lo mismo para cada entorno: las instancias que usan allí un despliegue
 
 El panel lateral y las conexiones de infraestructura asociadas reflejan la misma selección.
@@ -138,8 +138,8 @@ El mapa admite parámetros de URL para compartir vistas específicas:
 |-----------|-------------|---------|
 | `environment` | Preseleccionar **Entorno** (`all` para todos) | `prod`, `dev`, `all` |
 | `used_environment` | Preseleccionar **Al menos uno en** para un entorno, en **Despliegues** | `prod` |
-| `outside_interface_instance_environment` | Preseleccionar **Fuera del entorno de la instancia** | `true` |
-| `cross_environment` | Preseleccionar **Entre dos entornos** | `true` |
+| `outside_interface_instance_environment` | Preseleccionar **Al menos uno en otro entorno** | `true` |
+| `cross_environment` | Preseleccionar **Tramo entre dos entornos** | `true` |
 | `lifecycles` | Preseleccionar filtros de ciclo de vida (separados por comas) | `active,planned` |
 | `focusInterfaceId` | Resaltar una interfaz concreta. Al seleccionar una interfaz, el mapa añade este parámetro para volver a abrirla al recargar la página o al seguir un enlace compartido | `INT-1` |
 | `companies` | Preseleccionar empresas (separadas por comas) | UUIDs |

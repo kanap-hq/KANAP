@@ -629,7 +629,9 @@ export default function MapGraph<N extends MapNode, L extends MapLink<N>>({
       .attr('text-anchor', 'middle')
       .attr('dominant-baseline', 'middle')
       .attr('paint-order', 'stroke')
-      .attr('stroke-width', 3)
+      // Wide enough to cover the line between two words.
+      .attr('stroke-width', 5)
+      .attr('stroke-linejoin', 'round')
       .style('pointer-events', 'none');
 
     linkLabel.each(measureLabel);

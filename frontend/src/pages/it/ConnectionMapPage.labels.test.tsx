@@ -27,7 +27,7 @@ const settings = vi.hoisted(() => ({
     lifecycleStates: [{ code: 'active', label: 'Active' }],
     interfacePatterns: [{ code: 'rest_api_sync', label: 'REST API (sync)' }],
     entities: [],
-    connectionTypes: [],
+    connectionTypes: [{ code: 'tcp', label: 'TCP (personnalisé)' }],
   },
 }));
 vi.mock('../../hooks/useItOpsSettings', () => ({
@@ -52,8 +52,8 @@ const MAP = {
     criticality: 'low',
     data_class: 'internal',
     contains_pii: false,
-    protocol_codes: [],
-    protocol_labels: [],
+    protocol_codes: ['tcp'],
+    protocol_labels: ['tcp'],
     source_asset_id: 'srv-1',
     destination_asset_id: 'srv-2',
     server_ids: ['srv-1', 'srv-2'],
@@ -96,6 +96,12 @@ describe('ConnectionMapPage labels', () => {
   afterEach(async () => {
     cleanup();
     await i18n.changeLanguage('en');
+  });
+
+  it('names a protocol as the list of connections does', async () => {
+    const { container } = renderPage();
+    await screen.findByText('TCP (personnalisé)');
+    expect(container).not.toHaveTextContent(/\btcp\b/);
   });
 
   it('repaints the map and its selected connection in place when the theme changes', async () => {

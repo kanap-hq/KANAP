@@ -42,7 +42,7 @@ Busque una aplicación, la etiqueta de un flujo, el nombre de un trabajo, el tí
 - **App de origen** y **App de destino** muestran todas las aplicaciones de origen y de destino.
 - **Tipo de ruta** muestra ambos tipos cuando unos flujos son directos y otros pasan por middleware. La interfaz aparece con cualquiera de los dos filtros.
 - **Middleware** muestra las aplicaciones intermedias en orden alfabético.
-- **Patrón** y **Formato** reúnen los valores de todos los tramos. Pase el cursor sobre la celda para ver la lista completa.
+- **Patrón** y **Formato** reúnen los valores que usan sus instancias en todos los tramos. Quedan vacíos mientras nadie elija un valor. Pase el cursor sobre la celda para ver la lista completa.
 - **Empresas**: Las empresas para las que funcionan sus instancias, en todos los entornos. **Todo el grupo** sustituye a una lista que nombraría todas las empresas en uso. Una interfaz sin instancia en uso muestra las empresas a las que podría servir (consulte [Empresas de una interfaz](#companies-of-an-interface))
 - **Ciclo de vida**: Estado actual
 - **Criticidad**: Importancia para el negocio
@@ -77,8 +77,8 @@ Encima de la cuadrícula, dos filtros se aplican a las [instancias](#instances) 
 
 - **Entorno** es el entorno de la instancia (**Todos** por defecto)
 - **Despliegues** se refiere al lugar donde están los despliegues de la instancia (**Todos** por defecto)
-    - **Fuera del entorno de la instancia** encuentra, por ejemplo, una instancia de QA que lee datos de un origen de producción
-    - **Entre dos entornos** encuentra una instancia con un tramo que va de un entorno a otro
+    - **Al menos uno en otro entorno** encuentra, por ejemplo, una instancia de QA que lee datos de un origen de producción
+    - **Tramo entre dos entornos** encuentra una instancia con un tramo que va de un entorno a otro
     - **Al menos uno en Prod**, y lo mismo para cada entorno, encuentra las instancias que usan allí un despliegue
 
 Una misma instancia debe cumplir los dos filtros. Por ejemplo, elija **QA** en **Entorno** y **Al menos uno en Prod** en **Despliegues** para buscar pruebas que utilizan sistemas de producción. Una interfaz con una instancia de producción independiente solo aparece si su instancia de QA también utiliza producción. El [Mapa de interfaces](interface-map.md) y la pestaña **Tramos** de una aplicación middleware tienen los mismos filtros.
@@ -167,7 +167,7 @@ Kadratis reúne las empresas atendidas por cada entrega. Cuando hay un solo orig
 - las empresas que el origen y el destino tienen en común;
 - sin empresa en común, las empresas de ambas.
 
-Por ejemplo, SAP usado por A, B y C que envía a Salesforce usado por A y B sirve a A y B. Una aplicación de A que envía a una aplicación de B sirve a A y B. Las empresas siguen los cambios de las dos aplicaciones. El campo **Empresas** tiene entonces **Automático** marcado, seguido de estas empresas. Está marcado de forma predeterminada. Cuando se sirve a todas las empresas en uso del espacio de trabajo, las pantallas indican **Todo el grupo** en lugar de enumerarlas.
+Por ejemplo, SAP usado por A, B y C que envía a Salesforce usado por A y B sirve a A y B. Una aplicación de A que envía a una aplicación de B sirve a A y B. Las empresas siguen los cambios de las dos aplicaciones. El campo **Empresas** tiene entonces **Automático** marcado, seguido de estas empresas. Está marcado de forma predeterminada. Cuando se sirve a todas las empresas en uso del espacio de trabajo, las pantallas indican **Todo el grupo** en lugar de enumerarlas. Cuando sus instancias funcionan para otras empresas, un icono de información junto al campo las nombra: son las que muestran la lista y el mapa.
 
 **Restringir una interfaz**: cuando las mismas dos aplicaciones intercambian datos distintos para cada empresa, cree una interfaz por empresa y marque sus empresas en el campo **Empresas**. Marcar una empresa desmarca **Automático** y restringe la interfaz a las empresas marcadas. El campo solo ofrece las empresas de las aplicaciones de origen y de destino. Vuelva a marcar **Automático**, o desmarque la última empresa, para volver a las empresas calculadas. Cambiar un origen o un destino se rechaza cuando la restricción nombra una empresa que ya no pertenecería a ninguna aplicación de origen o de destino.
 
@@ -236,7 +236,7 @@ Si se abre la vista previa, nada se guarda hasta que confirme. Los cambios sin v
 
 Una instancia es una forma en que funciona la interfaz: en un entorno, con sus despliegues, sus trabajos y sus direcciones. Cada instancia tiene su propio diagrama. Pulse su nombre para contraerlo o expandirlo. Un enlace desde el [mapa de interfaces](interface-map.md) le lleva a la instancia correspondiente. El encabezado indica su entorno. Una instancia de QA puede leer un despliegue de producción.
 
-Abra el origen o el destino que desea configurar. En un flujo directo, el origen, el cuadro y el destino abren la misma ventana. En **Direcciones, formato y red**, elija el desencadenador, el patrón y el formato de este tramo en esta instancia. Por ejemplo, puede recibir CSV y enviar XML. El navegador recuerda si dejó la sección abierta o cerrada.
+Abra el origen o el destino que desea configurar. En un flujo directo, el origen, el cuadro y el destino abren la misma ventana. En **Direcciones, formato y red**, elija el desencadenador, el patrón y el formato de este tramo en esta instancia. Por ejemplo, puede recibir CSV y enviar XML. Un valor que nadie ha elegido muestra **Sin definir**. El navegador recuerda si dejó la sección abierta o cerrada.
 
 La ventana de un tramo existente guarda cada campo por sí sola, como en [Flujo](#flow), y se cierra con **Cerrar**. Un cambio de mayor alcance, por ejemplo en una configuración compartida, pide antes una confirmación.
 

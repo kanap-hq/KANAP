@@ -81,7 +81,7 @@ const deployments = new AppInstancesService(dataSource.getRepository(AppInstance
     { provide: AppInstancesService, useValue: deployments },
     {
       provide: InterfaceChangesService,
-      useValue: new InterfaceChangesService(instanceCommands, sharingCommands, new InterfaceRouteChangeService(settings), deployments,
+      useValue: new InterfaceChangesService(instanceCommands, sharingCommands, new InterfaceRouteChangeService(), deployments,
         new IsolatedInterfaceEditor(settings)),
     },
     { provide: StorageService, useValue: {} },

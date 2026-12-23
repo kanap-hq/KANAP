@@ -44,7 +44,6 @@ type ApiConnectionMapLeg = {
   equipment_asset_id: string | null;
   equipment_entity_code: string | null;
   protocol_codes: string[];
-  protocol_labels?: string[];
   port_override: string | null;
   notes: string | null;
 };
@@ -60,7 +59,6 @@ type ApiConnectionMapConnection = {
   data_class: string;
   contains_pii: boolean;
   protocol_codes: string[];
-  protocol_labels: string[];
   // Connection-level per-protocol port overrides (code -> port). Absent codes
   // fall back to the protocol's typical port.
   protocol_port_overrides?: Record<string, string>;
@@ -154,6 +152,8 @@ function buildLinks(
   showMultiServer: boolean,
   showLayers: boolean,
   typicalPortsByCode: Map<string, string>,
+  /** The protocols in the reader's language, as the list names them. */
+  protocolNames: Map<string, string>,
 ): { links: ConnectionMapLink[]; paths: Map<string, MapPath> } {
   const computeTypicalPorts = (
     codes: string[] | undefined | null,
@@ -179,6 +179,8 @@ function buildLinks(
     return uniq.join(', ');
   };
 
+  const namesOf = (codes: string[] | null | undefined) => (codes ?? []).map((code) => protocolNames.get(code) || code);
+
   const links: ConnectionMapLink[] = [];
   const paths = new Map<string, MapPath>();
   const addPath = (id: string, points: Array<string | null>, ends: Array<string | null> = points) => {
@@ -201,9 +203,7 @@ function buildLinks(
       dataClass: conn.data_class,
       containsPii: !!conn.contains_pii,
       topology: conn.topology,
-      protocolLabels: (conn.protocol_labels && conn.protocol_labels.length > 0
-        ? conn.protocol_labels
-        : conn.protocol_codes || []),
+      protocolLabels: namesOf(conn.protocol_codes),
     };
 
     const legs = Array.isArray(conn.legs) ? conn.legs : [];
@@ -239,9 +239,6 @@ function buildLinks(
         const segmentCodes = upstream?.protocol_codes && upstream.protocol_codes.length > 0
           ? upstream.protocol_codes
           : conn.protocol_codes;
-        const segmentLabels = upstream?.protocol_labels && upstream.protocol_labels.length > 0
-          ? upstream.protocol_labels
-          : segmentCodes;
         const segmentPorts = computeTypicalPorts(
           segmentCodes,
           upstream?.port_override || null,
@@ -253,7 +250,7 @@ function buildLinks(
           id: `${conn.id}-${linkSuffix}-${i}`,
           source: from,
           target: to,
-          protocolLabels: segmentLabels && segmentLabels.length > 0 ? segmentLabels : base.protocolLabels,
+          protocolLabels: namesOf(segmentCodes),
           typicalPorts: segmentPorts || base.typicalPorts,
         });
       }
@@ -375,10 +372,12 @@ export default function ConnectionMapPage() {
       node.kind === 'entity' ? { ...node, name: entityName(node.id.replace(/^entity:/, ''), node.name) } : node
     ));
     const typicalPortsByCode = new Map<string, string>();
+    const protocolNames = new Map<string, string>();
     (settings?.connectionTypes || []).forEach((ct) => {
+      if (ct.code) protocolNames.set(ct.code, ct.label);
       if (ct.code) typicalPortsByCode.set(ct.code, (ct as any).typicalPorts || (ct as any).typical_ports || '');
     });
-    const { links, paths } = buildLinks(data.connections || [], showMultiServer, showLayers, typicalPortsByCode);
+    const { links, paths } = buildLinks(data.connections || [], showMultiServer, showLayers, typicalPortsByCode, protocolNames);
     if (links.length === 0) return { graph: EMPTY_GRAPH, paths };
     const nodeIds = new Set<string>();
     links.forEach((l) => {

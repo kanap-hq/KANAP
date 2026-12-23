@@ -33,7 +33,7 @@ Wechseln Sie zwischen den beiden Ansichtsmodi mit dem Schalter **Middleware anze
 
 - Zeigt für jede Bereitstellung einen Knoten mit dem Namen der Anwendung und der [Bezeichnung](applications.md#deployments) der Bereitstellung. Eine Bereitstellung, die nur Daten weiterleitet, erscheint als Middleware-Knoten (Raute)
 - Zeichnet eine Kante zwischen den beiden Bereitstellungen jeder gemeinsamen Konfiguration und eine Kante pro Abschnitt einer Instanz, die nichts teilt
-- Eine Kante, die nur eine Instanz nutzt, trägt die Beschriftung der Schnittstelle und ihres Abschnitts. Nutzen mehrere Instanzen eine gemeinsame Konfiguration, trägt die Kante den Namen der Halbschnittstelle und die Zahl der Nutzungen
+- Eine Kante, die nur eine Instanz nutzt, trägt die Beschriftung der Schnittstelle und ihres Abschnitts. Nutzen mehrere Instanzen eine gemeinsame Konfiguration, trägt die Kante den Namen der Halbschnittstelle und die Zahl dieser Instanzen
 - Die Kante zeigt auch an, wenn die beiden Bereitstellungen in verschiedenen Umgebungen liegen (`QA → Production`) oder wenn sie außerhalb der Umgebung ihrer Instanz verläuft
 - Am besten geeignet, um die technische Architektur zu verstehen
 
@@ -53,8 +53,8 @@ Wählen Sie die Umgebung der Schnittstelleninstanzen, die die Karte zeigt. Vorei
 
 Grenzen Sie die Instanzen danach ein, wo ihre Bereitstellungen liegen, wie in der [Schnittstellenliste](interfaces.md#working-with-the-list):
 
-- **Außerhalb der Umgebung der Instanz**: Instanzen mit einer Bereitstellung außerhalb ihrer Umgebung
-- **Über zwei Umgebungen**: Instanzen mit einem Abschnitt, der von einer Umgebung in eine andere führt
+- **Mindestens eine in einer anderen Umgebung**: Instanzen mit einer Bereitstellung außerhalb ihrer Umgebung
+- **Abschnitt zwischen zwei Umgebungen**: Instanzen mit einem Abschnitt, der von einer Umgebung in eine andere führt
 - **Mindestens eine in Prod**, ebenso für jede andere Umgebung: Instanzen, die dort eine Bereitstellung nutzen
 
 Dieselbe Auswahl gilt für das Seitenpanel und die verknüpften Infrastrukturverbindungen.
@@ -138,8 +138,8 @@ Die Karte unterstützt URL-Parameter für die gemeinsame Nutzung bestimmter Ansi
 |-----------|-------------|---------|
 | `environment` | **Umgebung** vorab auswählen (`all` für alle) | `prod`, `dev`, `all` |
 | `used_environment` | Unter **Bereitstellungen** den Wert **Mindestens eine in** für eine Umgebung vorab auswählen | `prod` |
-| `outside_interface_instance_environment` | **Außerhalb der Umgebung der Instanz** vorab auswählen | `true` |
-| `cross_environment` | **Über zwei Umgebungen** vorab auswählen | `true` |
+| `outside_interface_instance_environment` | **Mindestens eine in einer anderen Umgebung** vorab auswählen | `true` |
+| `cross_environment` | **Abschnitt zwischen zwei Umgebungen** vorab auswählen | `true` |
 | `lifecycles` | Lebenszyklus-Filter vorab auswählen (komma-getrennt) | `active,planned` |
 | `focusInterfaceId` | Eine Schnittstelle hervorheben. Die Karte setzt den Parameter bei der Auswahl einer Schnittstelle. So öffnet sich die Schnittstelle auch beim Neuladen und über einen geteilten Link | `INT-1` |
 | `companies` | Unternehmen vorab auswählen (komma-getrennt) | UUIDs |

@@ -155,7 +155,7 @@ function creations() {
     'error INTERFACE_FILE_VALUE_REQUIRED middleware_applications');
   assert.equal(one({ row_type: 'interface', name: 'Bare', business_purpose: 'x', source_application: 'APP-1', target_application: 'APP-3', route_type: 'direct' }),
     'create', 'neither a type nor a category is needed');
-  assert.equal(one({ row_type: 'leg', interface: 'INT-1', leg_type: 'transform' }), 'error INTERFACE_FILE_VALUE_REQUIRED trigger_type');
+  assert.equal(one({ row_type: 'leg', interface: 'INT-1', leg_type: 'transform' }), 'create', 'a leg may leave its trigger, pattern and format not set');
   assert.equal(one({ row_type: 'usage', instance: p2, leg_type: 'load' }), 'error INTERFACE_FILE_VALUE_REQUIRED source_deployment');
   assert.equal(one({ row_type: 'instance', interface: 'INT-1', environment: 'mars' }), 'error INTERFACE_FILE_VALUE_INVALID environment');
   assert.equal(one({ row_type: 'definition', name: 'Odd', leg_type: 'direct', business_application: 'APP-1', middleware_application: 'APP-2',

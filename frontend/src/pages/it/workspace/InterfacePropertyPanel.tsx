@@ -17,6 +17,7 @@ import TeamMemberMultiSelect from '../../../components/fields/TeamMemberMultiSel
 import { PropertyGroup, PropertyRow } from '../../../components/design';
 import MultiChoiceField from '../../../components/fields/MultiChoiceField';
 import InterfaceCompaniesField from './InterfaceCompaniesField';
+import { companyLabels, servedApart } from '../components/servedCompanies';
 import type { CountryOption } from '../../../constants/isoOptions';
 import { filterCountryOptions, useCountryOptions } from '../../../i18n/countries';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
@@ -77,6 +78,7 @@ export default function InterfacePropertyPanel({
   const owners = (data?.owners || []) as InterfaceOwner[];
   const residency = (data?.data_residency || []) as InterfaceDataResidency[];
   const disabled = !canManage;
+  const served = servedApart(data?.served_companies, data?.effective_companies);
 
   // The owners' names, read by id (no people list): the names already read are kept, so adding or
   // removing an owner reads only the new one and the others never flash.
@@ -200,7 +202,8 @@ export default function InterfacePropertyPanel({
           />
         </PropertyRow>
         {!isCreate && (
-          <PropertyRow label={t('it:workspace.interface.fields.companies')}>
+          <PropertyRow label={t('it:workspace.interface.fields.companies')}
+            hint={served.length ? t('it:workspace.interface.fields.companiesServed', { names: companyLabels(t, served, data?.group_company_ids).join(', ') }) : undefined}>
             <InterfaceCompaniesField
               data={data}
               canManage={canManage}
