@@ -15,7 +15,8 @@ import { assertRestrictionAdds, effectiveCompanyIdsSql, interfaceBadRequest } fr
  * binding of a QA flow that reads a production source looks for the source in production and the
  * target in QA, never elsewhere. A side whose application does not hold the company keeps its
  * deployment (rule I3 leaves it free), as do the middleware's ends. A side with several such
- * deployments of the same size (`tie`) or none (`no_deployment`) leaves the binding out of the copy.
+ * deployments of the same size (`tie`) or none (`no_deployment`) leaves the binding out of the copy,
+ * unless it stands on one of those and that one is shared: the binding stays there.
  * The plan lists every flow of the interface with its outcome: a flow none of whose bindings is
  * copied is not created. `interface_instance_ids` limits the copy to the flows it names. The preview
  * (`…/duplicate/preview`) and the copy read the same plan.
@@ -185,15 +186,17 @@ function planBinding(world: RuleWorld, binding: RuleBinding, companyId: string, 
       // The environment this side really uses, which a binding across environments does not share with its flow.
       const environment = kept?.environment ?? binding.environment;
       const found = deploymentOfCompany(deployments, { environment, companyId, applicationCompanyIds: appCompanies });
+      // The company does not tell shared deployments apart: a tie leaves the binding on its own.
+      const stays = found.kind === 'tie' && !kept.companies.length && found.candidates.includes(kept);
       if (found.kind === 'one') {
         chosen = deploymentOption(world, found.deployment);
-      } else if (out.copied) {
-        out.copied = false;
-        out.reason = found.kind === 'tie' ? 'tie' : 'no_deployment';
-        out.side = end;
-        out.candidates = found.kind === 'tie' ? found.candidates.map((d) => deploymentOption(world, d)) : [];
-        chosen = null;
-      } else {
+      } else if (!stays) {
+        if (out.copied) {
+          out.copied = false;
+          out.reason = found.kind === 'tie' ? 'tie' : 'no_deployment';
+          out.side = end;
+          out.candidates = found.kind === 'tie' ? found.candidates.map((d) => deploymentOption(world, d)) : [];
+        }
         chosen = null;
       }
     }

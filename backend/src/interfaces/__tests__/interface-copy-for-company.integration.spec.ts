@@ -113,6 +113,30 @@ async function testNoDeploymentAndTie() {
   });
 }
 
+/** Two productions the whole group shares: a company does not tell them apart, the copy stays on the one of the original. */
+async function testSharedTwins() {
+  await inWorld(async (ctx) => {
+    const q = (text: string, ...params: unknown[]) => ctx.manager.query(text, [ctx.tenantId, ...params]);
+    const [archive] = await q(`INSERT INTO applications (tenant_id, name, sequential_id, status, all_companies) VALUES ($1, 'Archive', 'APP-3', 'enabled', true) RETURNING id::text AS id`);
+    const deploy = async (name: string) => (await q(`INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, 'prod', $3) RETURNING id::text AS id`, archive.id, name))[0].id as string;
+    const europe = await deploy('Europe'), asia = await deploy('Asia');
+    await q(`UPDATE interfaces SET target_application_id = $3 WHERE tenant_id = $1 AND id = $2`, ctx.intf, archive.id);
+    await q(`DELETE FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 AND environment = 'qa'`, ctx.intf);
+    for (const target of [europe, asia]) {
+      await q(`UPDATE interface_bindings SET target_instance_id = $3 WHERE tenant_id = $1 AND interface_id = $2`, ctx.intf, target);
+      const plan = await ctx.crud.previewDuplicate(ctx.intf, { company_id: ctx.A }, m(ctx));
+      assert.deepEqual(plan.bindings.map((b) => [b.copied, b.reason, b.source?.id, b.target?.id]), [[true, null, ctx.prodA, target]]);
+    }
+    // A production of Armor alone comes first.
+    const armor = await deploy('Armor');
+    await q(`INSERT INTO app_instance_companies (tenant_id, application_id, app_instance_id, company_id) VALUES ($1, $2, $3, $4)`, archive.id, armor, ctx.A);
+    const plan = await ctx.crud.previewDuplicate(ctx.intf, { company_id: ctx.A }, m(ctx));
+    assert.deepEqual(plan.bindings.map((b) => [b.copied, b.target?.id]), [[true, armor]]);
+    const copy = await ctx.crud.duplicate(ctx.intf, ctx.tenantId, null, { ...m(ctx), copyBindings: true, companyId: ctx.A, fingerprint: plan.fingerprint });
+    assert.deepEqual(await bindingsOf(ctx, copy.id), [['prod', ctx.prodA, armor]]);
+  });
+}
+
 async function testCompanyChecked() {
   await inWorld(async (ctx) => {
     const [other] = await ctx.manager.query(`INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Cornouaille', 'FR', 'Quimper') RETURNING id::text AS id`, [ctx.tenantId]);
@@ -126,5 +150,6 @@ async function testCompanyChecked() {
 void runSpecs('interface-copy-for-company', [
   ['copied onto the company deployment', testCopied],
   ['no deployment and a tie', testNoDeploymentAndTie],
+  ['shared deployments are kept', testSharedTwins],
   ['the company is checked', testCompanyChecked],
 ]);

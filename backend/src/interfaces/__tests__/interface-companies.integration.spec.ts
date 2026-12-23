@@ -231,6 +231,30 @@ async function testListAndMap() {
   });
 }
 
+/** Applications of the whole group: their interface serves every company, those created later included; choosing one narrows it. */
+async function testWholeGroup() {
+  await inWorld(async (w) => {
+    const app = async (name: string) => {
+      const [{ id }] = await w.runner.query(`INSERT INTO applications (tenant_id, name, all_companies) VALUES ($1, $2, true) RETURNING id::text AS id`, [w.tenantId, name]);
+      const [deployment] = await w.runner.query(`INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id::text AS id`, [w.tenantId, id]);
+      return { id: id as string, deployment: deployment.id as string };
+    };
+    const source = await app('Source'), target = await app('Target');
+    await seedInterface(w.runner, w.tenantId, { source: source.id, target: target.id, sourceInstance: source.deployment, targetInstance: target.deployment }, { name: 'Group' });
+    const list = new InterfacesListService(...repos(w.runner.manager));
+    const row = async () => {
+      const [item] = (await list.list({ limit: 50 }, { manager: w.runner.manager })).items as any[];
+      return [item.companies, item.whole_group];
+    };
+    assert.deepEqual(await row(), [['Company A', 'Company B', 'Company C'], true]);
+    await w.runner.query(`INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Company D', 'FR', 'Brest')`, [w.tenantId]);
+    assert.deepEqual(await row(), [['Company A', 'Company B', 'Company C', 'Company D'], true], 'a company created later is served too');
+    await w.runner.query('UPDATE applications SET all_companies = false WHERE tenant_id = $1 AND id = $2', [w.tenantId, target.id]);
+    await w.runner.query('DELETE FROM application_companies WHERE tenant_id = $1 AND application_id = $2 AND company_id <> $3', [w.tenantId, target.id, w.company.B]);
+    assert.deepEqual(await row(), [['Company B'], false], 'the target used by one company');
+  });
+}
+
 /** The list follows the companies the deployments serve, every environment together, as the map does; without a usage, the applications. */
 async function testListServed() {
   await inWorld(async (w) => {
@@ -281,7 +305,7 @@ async function testListServed() {
 async function main() {
   await dataSource.initialize();
   const failures: string[] = [];
-  for (const [label, test] of [['computed', testComputed], ['rule I2', testRuleI2], ['several ends', testSeveralEnds], ['list and map', testListAndMap], ['list by companies served', testListServed]] as const) {
+  for (const [label, test] of [['computed', testComputed], ['rule I2', testRuleI2], ['several ends', testSeveralEnds], ['list and map', testListAndMap], ['list by companies served', testListServed], ['whole group', testWholeGroup]] as const) {
     try {
       await test();
     } catch (error) {
