@@ -665,7 +665,7 @@ function handWritten(code = 'IF-NEW') {
   const hubProd = `${refs.hub} prod:COMP-${w.armor}|Brest\\: North`;
   const values = { trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json' };
   return csv([
-    line('interface', { ref: '#new', business_code: code, name: `New ${code}`, business_purpose: 'New orders', interface_type: 'partner',
+    line('interface', { ref: '#new', business_code: code, name: `New ${code}`, business_purpose: 'New orders', interface_type: 'supplier',
       source_application: refs.source, target_application: refs.target, route_type: 'via_middleware', middleware_applications: refs.hub }),
     line('definition', { ref: `#def-${code}`, name: `Extract ${code}`, leg_type: 'extract', business_application: refs.source, middleware_application: refs.hub, ...values }),
     line('leg', { interface: '#new', leg_type: 'extract', definition: `#def-${code}` }),
@@ -711,7 +711,7 @@ async function loadHandWritten() {
       (SELECT count(*)::int FROM audit_log a WHERE a.tenant_id = i.tenant_id AND a.table_name = 'interfaces' AND a.record_id::text = i.id::text) AS history
     FROM interfaces i WHERE i.tenant_id = $1 AND i.interface_id = 'IF-NEW'`, [w.tenantId]));
   // The transform leg of the route keeps the catalog's values; the other two take the file's.
-  assert.deepEqual(made, { interface_type: 'partner', data_category: null, code: 'IF-NEW', history: 1, legs: [
+  assert.deepEqual(made, { interface_type: 'supplier', data_category: null, code: 'IF-NEW', history: 1, legs: [
     { type: 'extract', shared: true, job: null, pattern: null }, { type: 'transform', shared: false, job: null, pattern: made.legs[1].pattern },
     { type: 'load', shared: false, job: 'new-job', pattern: 'etl_batch' }] });
   // Loaded again: every row finds its record.

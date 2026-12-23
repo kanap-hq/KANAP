@@ -92,19 +92,19 @@ async function testOptionalValues(harness: P7Harness) {
     const blank = await interfaces.create({ ...base, name: 'Blank', interface_type: '', data_category: ' ' }, tenantId, null, opts) as any;
     assert.deepEqual(await values(blank.id), [null, null]);
 
-    await update(bare.id, { interface_type: 'partner', data_category: 'reporting' });
-    assert.deepEqual(await values(bare.id), ['partner', 'reporting']);
+    await update(bare.id, { interface_type: 'supplier', data_category: 'reporting' });
+    assert.deepEqual(await values(bare.id), ['supplier', 'reporting']);
     await assert.rejects(() => update(bare.id, { interface_type: 'nonsense' }), /interface type/);
 
     // A type in use cannot leave the list, one that is not can.
     const { interfaceTypes } = await settings.getSettings(tenantId, { manager: runner.manager });
     const without = (code: string) => settings.updateSettings(tenantId, { interfaceTypes: interfaceTypes.filter((row) => row.code !== code) }, { manager: runner.manager });
-    await assert.rejects(() => without('partner'), (error: any) => error.getResponse().code === 'CATALOG_VALUE_IN_USE');
-    assert.deepEqual((await without('regulatory')).interfaceTypes.map((row) => row.code), ['internal', 'partner', retiredCode('interfaceTypes')]);
+    await assert.rejects(() => without('supplier'), (error: any) => error.getResponse().code === 'CATALOG_VALUE_IN_USE');
+    assert.deepEqual((await without('regulatory')).interfaceTypes.map((row) => row.code), ['internal', 'intragroup', 'customer', 'supplier', 'bank', 'provider', 'technical', retiredCode('interfaceTypes')]);
 
     await update(bare.id, { interface_type: '', data_category: null });
     assert.deepEqual(await values(bare.id), [null, null]);
-    assert.equal((await without('partner')).interfaceTypes.some((row) => row.code === 'partner'), false, 'none of the shipped types is protected');
+    assert.equal((await without('supplier')).interfaceTypes.some((row) => row.code === 'supplier'), false, 'none of the shipped types is protected');
   });
 }
 

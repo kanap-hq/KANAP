@@ -4391,8 +4391,13 @@
     },
     "interfaceTypes": {
       "internal": "Interna",
-      "partner": "Socio",
-      "regulatory": "Normativa"
+      "intragroup": "Intragrupo",
+      "customer": "Cliente",
+      "supplier": "Proveedor",
+      "bank": "Banco",
+      "regulatory": "Normativa",
+      "provider": "Prestador",
+      "technical": "Técnica"
     },
     "interfaceDataCategories": {
       "master_data": "Datos maestros",

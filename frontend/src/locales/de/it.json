@@ -4391,8 +4391,13 @@
     },
     "interfaceTypes": {
       "internal": "Intern",
-      "partner": "Partner",
-      "regulatory": "Regulatorisch"
+      "intragroup": "Konzernintern",
+      "customer": "Kunde",
+      "supplier": "Lieferant",
+      "bank": "Bank",
+      "regulatory": "Regulatorisch",
+      "provider": "Dienstleister",
+      "technical": "Technisch"
     },
     "interfaceDataCategories": {
       "master_data": "Stammdaten",

@@ -85,8 +85,13 @@ const SHIPPED_LABELS: Record<string, Record<string, string>> = {
   },
   interfaceTypes: {
     internal: 'Internal',
-    partner: 'Partner',
+    intragroup: 'Intragroup',
+    customer: 'Customer',
+    supplier: 'Supplier',
+    bank: 'Bank',
     regulatory: 'Regulatory',
+    provider: 'Provider',
+    technical: 'Technical',
   },
   interfaceDataCategories: {
     master_data: 'Master Data',

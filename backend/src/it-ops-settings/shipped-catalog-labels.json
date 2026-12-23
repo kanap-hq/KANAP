@@ -105,8 +105,13 @@
     },
     "interfaceTypes": {
       "internal": {"source": "Internal", "en": "Internal", "fr": "Interne", "de": "Intern", "es": "Interna"},
-      "partner": {"source": "Partner", "en": "Partner", "fr": "Partenaire", "de": "Partner", "es": "Socio"},
-      "regulatory": {"source": "Regulatory", "en": "Regulatory", "fr": "Réglementaire", "de": "Regulatorisch", "es": "Normativa"}
+      "intragroup": {"source": "Intragroup", "en": "Intragroup", "fr": "Intragroupe", "de": "Konzernintern", "es": "Intragrupo"},
+      "customer": {"source": "Customer", "en": "Customer", "fr": "Client", "de": "Kunde", "es": "Cliente"},
+      "supplier": {"source": "Supplier", "en": "Supplier", "fr": "Fournisseur", "de": "Lieferant", "es": "Proveedor"},
+      "bank": {"source": "Bank", "en": "Bank", "fr": "Banque", "de": "Bank", "es": "Banco"},
+      "regulatory": {"source": "Regulatory", "en": "Regulatory", "fr": "Réglementaire", "de": "Regulatorisch", "es": "Normativa"},
+      "provider": {"source": "Provider", "en": "Provider", "fr": "Prestataire", "de": "Dienstleister", "es": "Prestador"},
+      "technical": {"source": "Technical", "en": "Technical", "fr": "Technique", "de": "Technisch", "es": "Técnica"}
     },
     "interfaceDataCategories": {
       "master_data": {"source": "Master Data", "en": "Master data", "fr": "Données de référence", "de": "Stammdaten", "es": "Datos maestros"},

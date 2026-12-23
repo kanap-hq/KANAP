@@ -408,7 +408,7 @@ Su propia clasificación de las interfaces. El campo es opcional. Puede renombra
 
 **Columnas**: Nombre, Dejar de proponer
 
-**Valores predeterminados**: Interna, Socio, Normativa
+**Valores predeterminados**: Interna, Intragrupo, Cliente, Proveedor, Banco, Normativa, Prestador, Técnica
 
 **Dónde se usa**:
 - Espacio de trabajo de Interfaces → campo **Tipo de interfaz**

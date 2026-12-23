@@ -65,7 +65,7 @@ async function setup(runner: QueryRunner, tag: string) {
   /** An INT through EAI (extract, transform, load) or direct, with catalog values that are not the first ones. */
   const intf = async (name: string, source: string, target: string, middleware?: string, code: string | null = null) => {
     const id = await one(`INSERT INTO interfaces (tenant_id, name, interface_id, business_purpose, source_application_id, target_application_id,
-      interface_type, data_category, integration_route_type, lifecycle) VALUES ($1, $2, $3, 'Results', $4, $5, 'partner', 'transactional', $6, 'active') RETURNING id`,
+      interface_type, data_category, integration_route_type, lifecycle) VALUES ($1, $2, $3, 'Results', $4, $5, 'supplier', 'transactional', $6, 'active') RETURNING id`,
     [tenantId, name, code, source, target, middleware ? 'via_middleware' : 'direct']);
     if (middleware) await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)', [tenantId, id, middleware]);
     const steps = middleware ? [['extract', 'source', 'middleware'], ['transform', 'middleware', 'middleware'], ['load', 'middleware', 'target']] : [['direct', 'source', 'target']];
@@ -160,7 +160,7 @@ async function testYInBothDirections() {
           `SELECT i.lifecycle, i.integration_route_type, i.interface_type, i.data_category, i.business_purpose,
                   ARRAY(SELECT application_id FROM interface_middleware_applications m WHERE m.tenant_id = i.tenant_id AND m.interface_id = i.id)::text[] AS middleware
              FROM interfaces i WHERE i.tenant_id = $1 AND i.id = $2`, [w.tenantId, created.id]);
-        assert.deepEqual(intf, { lifecycle: 'proposed', integration_route_type: 'via_middleware', interface_type: 'partner', data_category: 'transactional', business_purpose: 'Results', middleware: [w.eai] });
+        assert.deepEqual(intf, { lifecycle: 'proposed', integration_route_type: 'via_middleware', interface_type: 'supplier', data_category: 'transactional', business_purpose: 'Results', middleware: [w.eai] });
         const [leg] = await runner.query('SELECT shared_leg_id, trigger_type, integration_pattern FROM interface_legs WHERE tenant_id = $1 AND interface_id = $2 AND leg_type = $3',
           [w.tenantId, created.id, kept]);
         // Shared: the definition's values; refused: an independent copy of the model's step.

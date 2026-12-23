@@ -344,7 +344,7 @@ describe('formatAuditValue', () => {
     const fr = (table?: string) => context({ locale: 'fr', t: tFrAll, table });
     expect(formatAuditValue('on_prem', 'provider', fr('assets')).text).toBe('Sur site');
     expect(formatAuditValue('internal', 'data_class', fr('interfaces')).text).toBe('Interne');
-    expect(formatAuditValue('partner', 'interface_type', fr('interfaces')).text).toBe('Partenaire');
+    expect(formatAuditValue('supplier', 'interface_type', fr('interfaces')).text).toBe('Fournisseur');
     expect(formatAuditValue('transactional', 'data_category', fr('interfaces')).text).toBe('Transactionnelles');
     expect(formatAuditValue('internal_users', 'source_entity_code', fr('connections')).text).toBe('Utilisateurs internes');
     expect(formatAuditValue('par_dc1', 'destination_entity_code', fr('connections')).text).toBe('par_dc1');

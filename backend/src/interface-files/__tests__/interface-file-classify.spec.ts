@@ -119,8 +119,8 @@ function updates() {
   assert.equal(one(edit('x1', { notes: '-' })), 'error INTERFACE_FILE_LINK_NOTES_FIXED notes');
   assert.equal(one(edit('x1', { notes: 'Primary' })), 'unchanged');
   // The type and the category are optional: `-` clears them.
-  const cleared = classify(edit('i1', { interface_type: 'partner', data_category: '-' }))[0];
-  assert.deepEqual([cleared.fields, cleared.values], [['interface_type', 'data_category'], { interface_type: 'partner', data_category: null }]);
+  const cleared = classify(edit('i1', { interface_type: 'supplier', data_category: '-' }))[0];
+  assert.deepEqual([cleared.fields, cleared.values], [['interface_type', 'data_category'], { interface_type: 'supplier', data_category: null }]);
   assert.equal(one(edit('i1', { interface_type: '-' })), 'unchanged');
   assert.equal(one(edit('i1', { business_purpose: '-' })), 'error CSV_VALUE_CANNOT_BE_CLEARED business_purpose');
   // Blank keeps, a guarded dash is the value "-", `-` on a value already empty changes nothing.

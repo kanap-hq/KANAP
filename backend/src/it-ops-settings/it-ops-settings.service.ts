@@ -357,8 +357,13 @@ export class ItOpsSettingsService {
 
   private readonly defaultInterfaceTypes: ItOpsEnumOption[] = [
     { code: 'internal', label: 'Internal' },
-    { code: 'partner', label: 'Partner' },
+    { code: 'intragroup', label: 'Intragroup' },
+    { code: 'customer', label: 'Customer' },
+    { code: 'supplier', label: 'Supplier' },
+    { code: 'bank', label: 'Bank' },
     { code: 'regulatory', label: 'Regulatory' },
+    { code: 'provider', label: 'Provider' },
+    { code: 'technical', label: 'Technical' },
   ];
 
   private readonly defaultInterfaceDataCategories: ItOpsEnumOption[] = [
