@@ -87,6 +87,7 @@ export default function RelayDialog({ data, instance, outputs, readOnly, onWrite
   const placeIn = (usages: InstanceUsage[]) => usages.map((u) => placeOf(t, data, u)).find(Boolean) ?? null;
   const show = (i: number) => ({ name: drafts.get(i)?.name ?? nameOf(rows[i]), runner: drafts.has(i) && drafts.get(i)!.runner !== undefined
     ? drafts.get(i)!.runner! : placeIn(rows[i]) });
+  const filled = (i: number) => !!(show(i).name.trim() || show(i).runner);
   /** What the first changed row asks for. A job that also serves other outputs stays theirs: this one takes a new job in the same place. */
   const commandOf = (i: number): Command | null => {
     const { name, runner } = show(i);
@@ -196,11 +197,11 @@ export default function RelayDialog({ data, instance, outputs, readOnly, onWrite
   return (
     <KanapDialog open title={deploymentText(t, output.source_application_name, relay)}
       subtitle={instanceTitle(t, instance, data.instances) || undefined} onClose={live.close} onSave={() => undefined}
-      showSave={false} cancelLabel={t('common:buttons.close')} footerLeft={!readOnly && <SaveStatus status={live.status} />}>
+      showSave={false} cancelLabel={t('common:buttons.close')} footerLeft={!readOnly && <SaveStatus status={live.status} />}
+      notice={error && <Alert severity="error" action={live.error && <Button size="small" variant="text" onClick={live.retry}>{t('common:buttons.retry')}</Button>}>
+        {error}
+      </Alert>}>
       <Stack spacing={1.5} sx={{ fontSize: 13 }} {...live.fields}>
-        {error && <Alert severity="error" action={live.error && <Button size="small" variant="text" onClick={live.retry}>{t('common:buttons.retry')}</Button>}>
-          {error}
-        </Alert>}
         {outputs.length > 1 && <Choice label={t(form + 'target')} value={output.id}
           options={outputs.map((o, i) => {
             const text = (row: InstanceUsage) => [deploymentText(t, row.target_application_name, row.target_deployment),
@@ -224,7 +225,7 @@ export default function RelayDialog({ data, instance, outputs, readOnly, onWrite
           return (
             <JobRow key={i} label={numbered(first.length + i, label)} name={name} value={runner} own={own}
               placeholder={usages.map((u) => u.effective_job_name).find(Boolean) ?? leg?.flow_label ?? leg?.job_name ?? ''}
-              environment={instance.environment} disabled={locked}
+              environment={instance.environment} disabled={locked} added={i >= stored.length && wanted !== undefined}
               withheld={!runner && usages.some((u) => u.job_runner_withheld)}
               onChange={(change) => edit(i, change)}
               onRemove={usages.length && removable ? () => remove(usages, () => reset(rows.length > 1 ? rows.length - 1 : undefined)) : undefined}
@@ -232,11 +233,13 @@ export default function RelayDialog({ data, instance, outputs, readOnly, onWrite
           );
         })}
         {last.map((u, i) => guestRow(u, first.length + rows.length + i))}
-        {!readOnly && rows.length === stored.length && <Box>
-          <Button variant="action" startIcon={<Add />} onClick={() => want(rows.length + 1)}>{t(form + 'addJob')}</Button>
+        {/* What waits for a job stays in its place, off: nothing moves when the job is written. */}
+        {!readOnly && <Box>
+          <Button variant="action" startIcon={<Add />} disabled={rows.length > stored.length && !filled(rows.length - 1)}
+            onClick={() => want(rows.length + 1)}>{t(form + 'addJob')}</Button>
         </Box>}
-        {!readOnly && outputs.length > 1 && (alone || (scope.length > 1 && stored.length > 0)) && <Choice label={t(form + 'appliesTo')}
-          value={alone ? 'one' : 'all'}
+        {!readOnly && outputs.length > 1 && (alone || scope.length > 1) && <Choice label={t(form + 'appliesTo')}
+          value={alone ? 'one' : 'all'} disabled={!alone && !stored.length}
           options={[{ id: 'all', name: t(form + 'appliesAll', { count: team.length + Number(alone) }) }, { id: 'one', name: t(form + 'appliesOne') }]}
           onChange={(v) => live.leave(() => setAlone(v === 'one'))} />}
         {output.interface_leg_id && data.messages &&

@@ -214,7 +214,9 @@ export default function FlowDialog({ data, graph, choices, leg, type: opened, ca
       footerLeft={!review && !removal && <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1}>
         {removable ? <Button variant="action-danger" disabled={rerouting || busy} onClick={askRemoval}>{t('common:buttons.remove')}</Button> : <span />}
         {!byButton && canEdit && <SaveStatus status={live.status} />}
-      </Stack>}>
+      </Stack>}
+      notice={!removal && !review && shownError && <Alert severity="error" action={!byButton && live.error &&
+        <Button size="small" variant="text" onClick={live.retry}>{t('common:buttons.retry')}</Button>}>{shownError}</Alert>}>
       {removal ? <RemovalEffects removal={removal} legs={graph.legs} /> : review ? <Stack spacing={1}>
         <Box>{heading} → {direct ? t('it:enums.routeType.direct') : relay
           ? t(editor + 'via', { name: relayOptions.find(o => o.id === relay)?.name })
@@ -225,8 +227,6 @@ export default function FlowDialog({ data, graph, choices, leg, type: opened, ca
         {!!review.check.links && <Box>{t(editor + 'links', { count: review.check.links })}</Box>}
         {!!review.check.rules.length && <Box>{t(editor + 'remap')} <RuleTitles titles={review.check.rules} /></Box>}
       </Stack> : <Stack spacing={1.5} {...live.fields}>
-        {shownError && <Alert severity="error" action={!byButton && live.error &&
-          <Button size="small" variant="text" onClick={live.retry}>{t('common:buttons.retry')}</Button>}>{shownError}</Alert>}
         {group.length > 1 && <Choice label={t(editor + (relayBlock ? 'output' : 'transfer'))} value={leg?.id ?? ''} disabled={rerouting}
           options={group.map(l => ({ id: l.id, name: exchangeName(t, l) }))}
           onChange={id => live.leave(() => { setDraft({}); setError(''); onSelect(id); })} />}

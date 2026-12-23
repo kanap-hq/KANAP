@@ -244,22 +244,26 @@ describe('Direct transfers in the instances', () => {
     await open(reading(three()));
     fireEvent.click(card('Entra'));
     const form = await dialog();
-    expect(form.queryByRole('combobox', { name: 'Applies to' })).toBeNull();
+    const scope = () => form.getByRole('combobox', { name: 'Applies to' });
+    expect(scope()).toHaveAttribute('aria-disabled', 'true');
     // A refusal stays in the window, beside the value.
     post.mockResolvedValueOnce({ data: { ...effect, blockers: [{ code: 'INTERFACE_INSTANCE_DUPLICATE_PATH' }] } });
     type(form, 'Job name · 3 flows', 'Dusk');
     expect(await form.findByText(/^Two instances would be duplicates/)).toBeVisible();
     expect(form.getByRole('textbox', { name: 'Job name · 3 flows' })).toHaveValue('Dusk');
-    expect(form.queryByRole('combobox', { name: 'Applies to' })).toBeNull();
+    expect(scope()).toHaveAttribute('aria-disabled', 'true');
     post.mockClear();
     post.mockResolvedValueOnce({ data: { ...effect, requires_confirmation: true } });
     type(form, 'Job name · 3 flows', 'Night');
     const review = within(await screen.findByRole('dialog', { name: 'Review changes' }));
     expect(post).toHaveBeenCalledTimes(1);
+    // The refusal leaves with the answer, not as the field is left.
+    expect(screen.getByText(/^Two instances would be duplicates/)).toBeInTheDocument();
     fireEvent.click(review.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
     expect(post.mock.calls[1][1].command.change).toEqual({ operation: 'update_bindings', interface_instance_id: id(1),
       bindings: [21, 22, 23].map((n) => ({ interface_binding_id: id(n), env_job_name: 'Night' })) });
+    await waitFor(() => expect(screen.queryByText(/^Two instances would be duplicates/)).toBeNull());
   });
 
   it('isolates one destination with a job of its own, the others keeping theirs', async () => {

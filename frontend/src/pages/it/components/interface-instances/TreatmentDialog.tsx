@@ -313,27 +313,30 @@ export default function TreatmentDialog({
   };
   // With jobs of the middleware beside it, the one of this exchange shows once it exists or is asked for.
   const heldJob = job.some((u) => u && (u.effective_job_name?.trim() || RUNNER.some((key) => u[key]) || u.job_runner_withheld));
-  const ownJob = adding || heldJob || !!(ownFields.name || runner);
-  const [mine, more]: ['own'[], 'more'[]] = [ownJob ? ['own'] : [], extra === undefined ? [] : ['more']];
+  const filled = heldJob || !!(ownFields.name || runner);
+  const more: 'more'[] = extra === undefined ? [] : ['more'];
+  const mine: 'own'[] = adding || filled || (!here.length && !more.length) ? ['own'] : [];
   const listed = leg.leg_type === 'extract' ? [...mine, ...here, ...more] : [...here, ...more, ...mine];
-  const jobRows = !here.length && !more.length ? <JobFields {...ownFields} label={job.length > 1 ? t(form + 'jobShared', { count: job.length }) : undefined} />
-    : listed.map((u, i) => {
-      const number = listed.length > 1 ? `${i + 1}. ` : '';
-      if (u === 'own') return <JobRow key="own" {...ownFields} label={number + t(form + 'job')}
-        onRemove={disable ? undefined : () => { setAdding(false); ownFields.onChange({ name: '', runner: null }); }} />;
-      // By place among the jobs of the middleware: the one just written keeps the cursor.
-      const key = leg.leg_type === 'extract' ? i - mine.length : i;
-      if (u === 'more') return <JobRow key={key} label={number + (fed.length > 1 ? t(form + 'jobShared', { count: fed.length }) : t(form + 'job'))}
-        name={extra!} value={{ kind: 'deployment', id: card!.id, name: deploymentText(t, leg.leg_type === 'extract' ? usage!.source_application_name : usage!.target_application_name, card!) }}
-        own={[]} environment={instance.environment} fixed onChange={({ name }) => setExtra(name ?? '')} onRemove={() => setExtra(undefined)} />;
-      const count = servedBy(instance, u.id).length;
-      const value = runnerHere(u);
-      return <JobRow key={key} label={number + (count > 1 ? t(form + 'jobShared', { count }) : t(form + 'job'))}
-        name={read(u, 'env_job_name')} placeholder={u.effective_job_name || legOf(u).flow_label || ''} value={value}
-        own={placesOf(t, data, connected(instance, servedBy(instance, u.id)))} environment={instance.environment}
-        withheld={!value && !!u.job_runner_withheld} disabled={disable || !!u.shared_config_id} onChange={jobChange([u])}
-        onRemove={disable ? undefined : () => removeJob(u)} onOpen={() => live.leave(() => onOpen(u))} />;
-    });
+  const canAddHere = canAdd || here.length > 0;
+  // Where more jobs may come, the first one leaves the room of their buttons at once.
+  const Row = canAddHere ? JobRow : JobFields;
+  const jobRows = listed.map((u, i) => {
+    const number = listed.length > 1 ? `${i + 1}. ` : '';
+    if (u === 'own') return <Row key="own" {...ownFields} added={adding} label={number + (job.length > 1 ? t(form + 'jobShared', { count: job.length }) : t(form + 'job'))}
+      {...(!disable && (here.length > 0 || more.length > 0) && { onRemove: () => { setAdding(false); ownFields.onChange({ name: '', runner: null }); } })} />;
+    // By place among the jobs of the middleware: the one just written keeps the cursor.
+    const key = leg.leg_type === 'extract' ? i - mine.length : i;
+    if (u === 'more') return <JobRow key={key} label={number + (fed.length > 1 ? t(form + 'jobShared', { count: fed.length }) : t(form + 'job'))}
+      name={extra!} value={{ kind: 'deployment', id: card!.id, name: deploymentText(t, leg.leg_type === 'extract' ? usage!.source_application_name : usage!.target_application_name, card!) }}
+      own={[]} environment={instance.environment} fixed added onChange={({ name }) => setExtra(name ?? '')} onRemove={() => setExtra(undefined)} />;
+    const count = servedBy(instance, u.id).length;
+    const value = runnerHere(u);
+    return <JobRow key={key} label={number + (count > 1 ? t(form + 'jobShared', { count }) : t(form + 'job'))}
+      name={read(u, 'env_job_name')} placeholder={u.effective_job_name || legOf(u).flow_label || ''} value={value}
+      own={placesOf(t, data, connected(instance, servedBy(instance, u.id)))} environment={instance.environment}
+      withheld={!value && !!u.job_runner_withheld} disabled={disable || !!u.shared_config_id} onChange={jobChange([u])}
+      onRemove={disable ? undefined : () => removeJob(u)} onOpen={() => live.leave(() => onOpen(u))} />;
+  });
   return (
     <>
       <KanapDialog
@@ -347,6 +350,11 @@ export default function TreatmentDialog({
         saveLabel={t('common:buttons.save')}
         saveDisabled={!dirty || incomplete}
         saveLoading={saving}
+        notice={(live.error || refused) && (
+          <Alert severity="error" action={live.error && <Button size="small" variant="text" onClick={live.retry}>{t('common:buttons.retry')}</Button>}>
+            {live.error || refused}
+          </Alert>
+        )}
         footerLeft={
           !readOnly &&
           !usage &&
@@ -382,11 +390,6 @@ export default function TreatmentDialog({
         }
       >
         <Stack spacing={1.5} sx={{ fontSize: 13 }} {...live.fields}>
-          {(live.error || refused) && (
-            <Alert severity="error" action={live.error && <Button size="small" variant="text" onClick={live.retry}>{t('common:buttons.retry')}</Button>}>
-              {live.error || refused}
-            </Alert>
-          )}
           {transfers && usage && (
             <Choice
               label={t(editor + 'transfer')}
@@ -465,15 +468,17 @@ export default function TreatmentDialog({
             </Box>
           )}
           {jobRows}
-          {!readOnly && !more.length && (heldJob ? canAdd : here.length > 0 && !ownJob) && <Box>
-            <Button variant="action" startIcon={<Add />} onClick={() => (heldJob ? setExtra('') : setAdding(true))}>{t(form + 'addJob')}</Button>
+          {/* What waits for a job stays in its place, off: nothing moves when the job is written. */}
+          {!readOnly && canAddHere && <Box>
+            <Button variant="action" startIcon={<Add />} disabled={more.length > 0 || (filled ? !canAdd : mine.length > 0)}
+              onClick={() => (filled ? setExtra('') : setAdding(true))}>{t(form + 'addJob')}</Button>
           </Box>}
           {/* Without a common name yet, the name typed goes to all. */}
-          {transfers && !readOnly && (alone || job.length > 1) && transfers.some((u) => u.effective_job_name?.trim()) && (
+          {transfers && !readOnly && (alone || job.length > 1) && (
             <Choice
               label={t(form + 'appliesTo')}
               value={alone ? 'one' : 'all'}
-              disabled={disable}
+              disabled={disable || !transfers.some((u) => u.effective_job_name?.trim())}
               options={[
                 { id: 'all', name: t(form + 'appliesAll', { count: team.length + Number(alone) }) },
                 { id: 'one', name: t(form + 'appliesOne') },

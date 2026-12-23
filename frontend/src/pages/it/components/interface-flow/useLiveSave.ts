@@ -36,7 +36,7 @@ export function useLiveSave<C extends object>({ command, send, onClose }: {
     if (!waiting) return;
     setSent(key);
     setRunning(true);
-    setError('');
+    // The last refusal stays until the answer: gone as the pointer goes down, it would move what is being clicked.
     setStatus('saving');
     void queue.run(async () => {
       const outcome = await send(command!);

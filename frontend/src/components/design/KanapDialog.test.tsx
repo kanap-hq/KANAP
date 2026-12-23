@@ -117,6 +117,26 @@ describe('KanapDialog native validation', () => {
   });
 });
 
+describe('KanapDialog place on screen', () => {
+  it('keeps its top edge whatever its height, and shows a refusal beside the footer, outside the fields', () => {
+    const at = (notice?: string) => (
+      <ThemeProvider theme={createAppTheme('light')}>
+        <KanapDialog open title="Dialog" onClose={vi.fn()} onSave={vi.fn()} saveLabel="Save" notice={notice && <p>{notice}</p>}>
+          <Fields />
+        </KanapDialog>
+      </ThemeProvider>
+    );
+    const { rerender } = render(at());
+    const container = document.querySelector('.MuiDialog-container')!;
+    expect(container).toHaveStyle({ alignItems: 'flex-start' });
+    const body = screen.getByLabelText('Code').closest('form')!.children[1];
+    rerender(at('Refused'));
+    const notice = screen.getByText('Refused').parentElement!;
+    expect(notice.previousElementSibling).toBe(body);
+    expect(notice.nextElementSibling).toContainElement(screen.getByRole('button', { name: 'Save' }));
+  });
+});
+
 describe('KanapDialog optional slots', () => {
   it('renders the subtitle and the secondary actions between cancel and the main action', () => {
     const onSecondary = vi.fn();

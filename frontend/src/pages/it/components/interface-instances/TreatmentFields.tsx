@@ -111,18 +111,21 @@ export function TextValue({
   onChange,
   placeholder,
   disabled,
+  autoFocus,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   disabled?: boolean;
+  autoFocus?: boolean;
 }) {
   return (
     <PropertyRow label={label}>
       <TextField
         variant="standard"
         fullWidth
+        autoFocus={autoFocus}
         inputProps={{ 'aria-label': label }}
         value={value}
         placeholder={placeholder}
@@ -134,16 +137,18 @@ export function TextValue({
 }
 
 /** A job: its name and the place that runs it. */
-export function JobFields({ label, name, placeholder, disabled, fixed, onChange, ...runner }: {
+export function JobFields({ label, name, placeholder, disabled, fixed, added, onChange, ...runner }: {
   label?: string; name: string; placeholder?: string; disabled?: boolean;
   /** The place is that of the window until the job is written. */
   fixed?: boolean;
+  /** Just added: its name takes the cursor. */
+  added?: boolean;
   onChange: (change: { name?: string; runner?: Place | null }) => void;
 } & Omit<React.ComponentProps<typeof RunnerSelect>, 'onChange'>) {
   const { t } = useTranslation('it');
   return (
     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ '& > *': { flex: 1, minWidth: 0 } }}>
-      <TextValue label={label ?? t(form + 'job')} value={name} placeholder={placeholder} disabled={disabled}
+      <TextValue label={label ?? t(form + 'job')} value={name} placeholder={placeholder} disabled={disabled} autoFocus={added}
         onChange={(v) => onChange({ name: v })} />
       <RunnerSelect {...runner} disabled={disabled || fixed} onChange={(place) => onChange({ runner: place })} />
     </Stack>

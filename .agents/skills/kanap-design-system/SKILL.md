@@ -156,6 +156,7 @@ For plain HTML tables in workspace sections, use the same dense typography and h
 
 ## Dialog Interactions
 
+- A window keeps its top edge in place and grows downwards (`KanapDialog`). Nothing moves as a field is left or a button is pressed: a control that waits for a value stays in its place, disabled, and a refusal goes in `notice`, above the footer.
 - When editing percentage allocations, manual edits may pin rows for redistribution, but the user must still be able to edit pinned values.
 - If automatic redistribution happens immediately, do not add a redundant "redistribute remainder" action.
 - Provide simple reset actions such as "Split equally" or "Clear manual pins" only when they remove real manual work.

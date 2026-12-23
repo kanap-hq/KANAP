@@ -65,9 +65,9 @@ export function MessageDialog({ interfaceId, catalog, action, message, route, gr
     subtitle={route?.interface_instance_id && action !== 'inherit' ? t(editor + 'localOnly') : undefined}
     onClose={onClose} closeDisabled={busy} saveLabel={label} saveLoading={busy} showSave={!kept}
     saveVariant={action === 'delete' ? 'action-danger' : undefined} cancelLabel={kept ? t('common:buttons.close') : undefined}
-    saveDisabled={editing ? !name.trim() || duplicate || !dirty : action === 'link' && !other}>
+    saveDisabled={editing ? !name.trim() || duplicate || !dirty : action === 'link' && !other}
+    notice={error && <Alert severity="error">{error}</Alert>}>
     <Stack spacing={1.5}>
-      {error && <Alert severity="error">{error}</Alert>}
       {editing && <PropertyRow label={t(editor + 'messageName')} required>
         <TextField autoFocus fullWidth variant="standard" value={name} disabled={busy} error={duplicate}
           helperText={duplicate ? t(editor + 'nameTaken') : undefined}

@@ -23,6 +23,8 @@ export type KanapDialogProps = {
   /** Called once the dialog has finished closing. */
   onExited?: () => void;
   children: React.ReactNode;
+  /** A refusal, always in view above the footer: it comes and goes without moving the fields. */
+  notice?: React.ReactNode;
   footerLeft?: React.ReactNode;
   /** Extra footer buttons, rendered between Cancel and the main action. */
   secondaryActions?: React.ReactNode;
@@ -60,6 +62,12 @@ export type KanapDialogProps = {
   sx?: SxProps<Theme>;
 };
 
+/**
+ * The top edge has a place of its own, whatever the height: a window that gains or loses a row grows
+ * or shrinks downwards, and nothing slides under the pointer. Centred, it moved by half of the change.
+ */
+const TOP = 'max(16px, 10vh)';
+
 /** Inputs whose Enter means "submit the form" (implicit submission): one-line text entries. */
 const NON_TEXT_INPUT_TYPES = new Set(['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit']);
 
@@ -82,6 +90,7 @@ export default function KanapDialog({
   onClose,
   onExited,
   children,
+  notice,
   footerLeft,
   secondaryActions,
   onSave,
@@ -130,6 +139,7 @@ export default function KanapDialog({
       disableRestoreFocus={disableRestoreFocus}
       fullWidth
       maxWidth={false}
+      sx={{ '& > .MuiDialog-container': { alignItems: 'flex-start' } }}
       TransitionProps={onExited || saveAutoFocus || initialFocusRef ? {
         ...(onExited ? { onExited } : {}),
         // The modal's focus trap takes the focus back to the dialog itself
@@ -149,6 +159,8 @@ export default function KanapDialog({
             width: '100%',
             maxWidth: 480,
             m: 2,
+            mt: TOP,
+            maxHeight: `calc(100% - ${TOP} - 32px)`,
             bgcolor: theme.palette.kanap.bg.primary,
             borderRadius: '8px',
             border: `0.5px solid ${theme.palette.kanap.border.default}`,
@@ -160,7 +172,7 @@ export default function KanapDialog({
       }}
     >
       {/* The Paper of a MUI dialog in `scroll="paper"` (its default) is a flex column capped at
-          `calc(100% - 64px)`. The form fills it and never exceeds it, the body takes what is left
+          `maxHeight`. The form fills it and never exceeds it, the body takes what is left
           and scrolls, so the title and the footer stay in view when the content is taller than the
           window. A dialog whose content fits keeps its own height and draws no scrollbar. */}
       <Box
@@ -220,10 +232,24 @@ export default function KanapDialog({
         </Box>
 
         {/* scrollPaddingBlock = the body's vertical padding: a field brought into view by Tab keeps its
-            whole box (border, focus ring) inside the body, not only its input. */}
-        <Box sx={{ px: '20px', py: '18px', flex: '1 1 auto', minHeight: 0, overflowY: 'auto', scrollPaddingBlock: '18px' }}>
+            whole box (border, focus ring) inside the body, not only its input.
+            The bar the theme draws (10px, `::-webkit-scrollbar`) has its room in the right padding:
+            the fields keep their width when the content starts to scroll. */}
+        <Box
+          sx={{
+            px: '20px',
+            py: '18px',
+            flex: '1 1 auto',
+            minHeight: 0,
+            overflowY: 'auto',
+            scrollPaddingBlock: '18px',
+            '@supports selector(::-webkit-scrollbar)': { scrollbarGutter: 'stable', pr: '10px' },
+          }}
+        >
           {children}
         </Box>
+
+        {notice ? <Box sx={{ flexShrink: 0, px: '20px', pb: '14px' }}>{notice}</Box> : null}
 
         {showFooter ? (
           <Box

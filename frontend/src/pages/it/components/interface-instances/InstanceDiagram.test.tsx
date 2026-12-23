@@ -329,7 +329,23 @@ describe('Instance diagram', () => {
       fireEvent.click(await box());
       expect(await field()).toHaveValue('');
       expect(screen.getByRole('combobox', { name: 'Runs on' })).toBeVisible();
-      expect(screen.queryByRole('button', { name: 'Add a job' })).toBeNull();
+      // What a job unlocks is in its place from the start: nothing moves as the pointer leaves the name.
+      const add = screen.getByRole('button', { name: 'Add a job' });
+      expect(add).toBeDisabled();
+      expect(screen.getByRole('combobox', { name: 'Applies to' })).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.change(await field(), { target: { value: 'Compute' } });
+      expect(add).toBeEnabled();
+    });
+
+    it.each([['a destination', /^Lab Prod/, /^Load/], ['a source', /^DPI Prod/, /^Extract/]])('keeps the place of one more job in the window of %s without any', async (_, card, title) => {
+      await open(world([]), true, false);
+      fireEvent.click(await button(card));
+      const window = within(await screen.findByRole('dialog', { name: title }));
+      const add = window.getByRole('button', { name: 'Add a job' });
+      expect(add).toBeDisabled();
+      fireEvent.change(window.getByRole('textbox', { name: 'Job name' }), { target: { value: 'Local' } });
+      expect(add).toBeEnabled();
+      expect(window.queryByRole('button', { name: /^Remove · / })).toBeNull();
     });
 
     it('gives every destination the job named there, in the place the flow has for it', async () => {
@@ -473,7 +489,9 @@ describe('Instance diagram', () => {
       fireEvent.click(window.getByRole('button', { name: 'Add a job' }));
       // It runs before the one that loads, on this destination.
       expect(window.getByRole('textbox', { name: '2. Job name' })).toHaveValue('Local');
-      expect(window.queryByRole('button', { name: 'Add a job' })).toBeNull();
+      // The button waits in its place, and the new row has the cursor.
+      expect(window.getByRole('button', { name: 'Add a job' })).toBeDisabled();
+      expect(window.getByRole('textbox', { name: '1. Job name' })).toHaveFocus();
       expect(window.getAllByRole('combobox', { name: 'Runs on' }).map((box) => (box as HTMLInputElement).value)).toEqual(['Lab Prod', '']);
       const input = window.getByRole('textbox', { name: '1. Job name' });
       const job = { ...step(31, 'Check'), job_runner_instance_id: target.id };
@@ -487,7 +505,7 @@ describe('Instance diagram', () => {
           target_instance_id: relay.id, job_runner_instance_id: target.id, job_runner_asset_id: null } });
       expect(await window.findByRole('button', { name: 'Remove · Check' })).toBeVisible();
       expect(window.getByRole('textbox', { name: '1. Job name' })).toBe(input);
-      expect(window.getByRole('button', { name: 'Add a job' })).toBeVisible();
+      expect(window.getByRole('button', { name: 'Add a job' })).toBeEnabled();
       expect(applied()).toHaveLength(1);
       // The name of its own job cleared: the row waits for the next one while it is typed.
       const own = window.getByRole('textbox', { name: '2. Job name' });
