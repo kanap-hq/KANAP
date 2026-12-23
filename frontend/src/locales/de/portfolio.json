@@ -264,6 +264,7 @@
       },
       "messages": {
         "loadFailed": "Projekt konnte nicht geladen werden",
+        "notFound": "Projekt nicht gefunden",
         "loading": "Projekt wird geladen…",
         "loadingTabData": "Tab-Daten werden geladen…",
         "permissionSavePanel": "Sie haben keine Berechtigung, diese Panel-Änderungen zu speichern.",
@@ -630,6 +631,7 @@
       "messages": {
         "deleteFailed": "Anfrage konnte nicht gelöscht werden",
         "loadFailed": "Anfrage konnte nicht geladen werden",
+        "notFound": "Anfrage nicht gefunden",
         "loading": "Anfrage wird geladen…",
         "loadingTabData": "Tab-Daten werden geladen…",
         "permissionSavePanel": "Sie haben keine Berechtigung, diese Panel-Änderungen zu speichern.",

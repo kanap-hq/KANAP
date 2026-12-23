@@ -264,6 +264,7 @@
       },
       "messages": {
         "loadFailed": "Échec du chargement du projet",
+        "notFound": "Projet introuvable",
         "loading": "Chargement du projet…",
         "loadingTabData": "Chargement des données de l'onglet…",
         "permissionSavePanel": "Vous n'avez pas la permission d'enregistrer ces modifications de panneau.",
@@ -630,6 +631,7 @@
       "messages": {
         "deleteFailed": "Échec de la suppression de la demande",
         "loadFailed": "Échec du chargement de la demande",
+        "notFound": "Demande introuvable",
         "loading": "Chargement de la demande…",
         "loadingTabData": "Chargement des données de l'onglet…",
         "permissionSavePanel": "Vous n'avez pas la permission d'enregistrer ces modifications de panneau.",

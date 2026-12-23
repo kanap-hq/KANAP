@@ -264,6 +264,7 @@
       },
       "messages": {
         "loadFailed": "Failed to load project",
+        "notFound": "Project not found",
         "loading": "Loading project…",
         "loadingTabData": "Loading tab data…",
         "permissionSavePanel": "You do not have permission to save these panel changes.",
@@ -630,6 +631,7 @@
       "messages": {
         "deleteFailed": "Failed to delete request",
         "loadFailed": "Failed to load request",
+        "notFound": "Request not found",
         "loading": "Loading request…",
         "loadingTabData": "Loading tab data…",
         "permissionSavePanel": "You do not have permission to save these panel changes.",

@@ -167,6 +167,20 @@ describe('RequestWorkspacePage history', () => {
 
 // A request's address names it by its reference (`REQ-4`): an address by uuid moves to it through
 // the router, and stays there through a tab change and a step back.
+describe('RequestWorkspacePage, request that does not exist', () => {
+  it('says so and leads back to the list, without an empty record', async () => {
+    get.mockReset();
+    get.mockImplementation(async (url: string) => {
+      if (url === '/portfolio/requests/REQ-99') throw { response: { status: 404 } };
+      return { data: {} };
+    });
+    renderPage('/portfolio/requests/REQ-99/summary');
+    expect(await screen.findByText('portfolio:workspace.request.messages.notFound')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'portfolio:requests.backToList' })).toHaveAttribute('href', '/portfolio/requests');
+    expect(screen.queryByRole('tablist')).toBeNull();
+  });
+});
+
 describe('RequestWorkspacePage address', () => {
   beforeEach(() => {
     get.mockReset();

@@ -264,6 +264,7 @@
       },
       "messages": {
         "loadFailed": "Error al cargar el proyecto",
+        "notFound": "Proyecto no encontrado",
         "loading": "Cargando proyecto…",
         "loadingTabData": "Cargando datos de la pestaña…",
         "permissionSavePanel": "No tiene permiso para guardar estos cambios del panel.",
@@ -630,6 +631,7 @@
       "messages": {
         "deleteFailed": "Error al eliminar la solicitud",
         "loadFailed": "Error al cargar la solicitud",
+        "notFound": "Solicitud no encontrada",
         "loading": "Cargando solicitud…",
         "loadingTabData": "Cargando datos de la pestaña…",
         "permissionSavePanel": "No tiene permiso para guardar estos cambios del panel.",

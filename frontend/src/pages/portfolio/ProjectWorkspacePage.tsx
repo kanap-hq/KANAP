@@ -12,6 +12,7 @@ import { formatShortDate } from '../../lib/dateFormat';
 import { useProjectNav } from '../../hooks/useProjectNav';
 import { useClassificationDefaults } from '../../hooks/useClassificationDefaults';
 import { useAuth } from '../../auth/AuthContext';
+import RecordNotFound, { isNotFound } from './workspace/RecordNotFound';
 import DependencySelector from './components/DependencySelector';
 import RelationsSectionTitle from './components/RelationsSectionTitle';
 import StatusChangeDialog from './components/StatusChangeDialog';
@@ -869,6 +870,18 @@ export default function ProjectWorkspacePage() {
           {t('portfolio:workspace.project.messages.loading')}
         </Typography>
       </Box>
+    );
+  }
+
+  // A project that does not exist, one whose creation was cancelled included: the not found page, as
+  // the other records have. Any other failure keeps the record frame and says why.
+  if (!isCreate && !data && isNotFound(error)) {
+    return (
+      <RecordNotFound
+        message={t('portfolio:workspace.project.messages.notFound')}
+        listPath={listPath}
+        listLabel={t('portfolio:projects.backToList')}
+      />
     );
   }
 
