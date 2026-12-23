@@ -226,7 +226,7 @@ const SCREEN_FIELD_KEYS: Record<string, Record<string, string>> = {
     lifecycle: 'it:workspace.asset.overview.lifecycle',
     go_live_date: 'it:workspace.asset.overview.goLiveDate',
     end_of_life_date: 'it:workspace.asset.overview.endOfLifeDate',
-    notes: 'it:workspace.asset.overview.notes',
+    notes: 'it:workspace.asset.overview.description',
   },
   interfaces: {
     interface_reference: 'it:workspace.interface.fields.reference',

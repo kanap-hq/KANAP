@@ -54,7 +54,7 @@ function recordLabelOf(config: CsvEntityConfig, entity: any): { ref: string | nu
 export function csvColumnOfHeader(config: CsvEntityConfig, header: string): string {
   const key = looseKey(header).normalize('NFC');
   for (const field of config.fields) {
-    const names = [field.csvColumn, ...Object.values(config.headerLabels?.[field.csvColumn] ?? {})];
+    const names = [field.csvColumn, ...Object.values(config.headerLabels?.[field.csvColumn] ?? {}), ...(config.formerHeaders?.[field.csvColumn] ?? [])];
     if (names.some((name) => name && looseKey(name).normalize('NFC') === key)) return field.csvColumn;
   }
   return header;
@@ -427,7 +427,7 @@ export class CsvImportService {
     for (const field of config.fields) {
       if (field.importable === false) continue;
       headerAliases.set(headerKey(field.csvColumn), field.csvColumn);
-      for (const label of Object.values(config.headerLabels?.[field.csvColumn] ?? {})) {
+      for (const label of [...Object.values(config.headerLabels?.[field.csvColumn] ?? {}), ...(config.formerHeaders?.[field.csvColumn] ?? [])]) {
         if (label) headerAliases.set(headerKey(label), field.csvColumn);
       }
     }

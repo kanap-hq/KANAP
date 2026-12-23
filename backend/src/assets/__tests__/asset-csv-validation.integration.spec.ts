@@ -122,6 +122,12 @@ async function run() {
         [2, 'location_reference', 'CSV_VALUE_REQUIRED'],
       ]);
 
+      // The description column under its title, and under the one older German and Spanish exports wrote.
+      for (const title of ['Description', 'Beschreibung', 'Notes', 'Notizen', 'Notas']) {
+        const titled = await importer.import(assetCsvConfig, file(`name;location_reference;kind;environment;${title}\n${title} host;LOC-1;vm;prod;Rack 4`), params, context);
+        assert.deepEqual([titled.ok, titled.errors, titled.warnings], [true, [], []], title);
+      }
+
       const secondOnly = await importer.import(
         assetCsvConfig,
         file('name;location_reference;kind;environment;ip_2_type;ip_2_address\nSecond only;LOC-1;vm;prod;host;10.4.4.4'),

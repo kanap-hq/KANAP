@@ -829,7 +829,7 @@
         "status": "Lebenszyklus",
         "go_live_date": "Inbetriebnahmedatum",
         "end_of_life_date": "Datum Lebensende",
-        "notes": "Notizen",
+        "notes": "Beschreibung",
         "environment": "Umgebung",
         "hostname": "Hostname",
         "domain": "Domäne",

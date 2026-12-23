@@ -2386,7 +2386,6 @@
         "lifecycle": "Lebenszyklus",
         "goLiveDate": "Inbetriebnahmedatum",
         "endOfLifeDate": "Datum Lebensende",
-        "notes": "Notizen",
         "searchAssetTypes": "Asset-Typen suchen",
         "searchSubLocations": "Unterstandorte suchen",
         "locationContext": "Standortkontext",
