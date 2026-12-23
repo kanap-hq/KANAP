@@ -3453,7 +3453,7 @@
           "appliesAll_other": "The {{count}} flows",
           "appliesOne": "This flow only",
           "runner": "Runs on",
-          "runnerPlaceholder": "Application or server",
+          "runnerPlaceholder": "Application, server",
           "runnerOwn": "This interface",
           "runnerApplications": "Applications",
           "runnerServers": "Servers",

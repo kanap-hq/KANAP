@@ -3453,7 +3453,7 @@
           "appliesAll_other": "Los {{count}} flujos",
           "appliesOne": "Solo este flujo",
           "runner": "Se ejecuta en",
-          "runnerPlaceholder": "Aplicación o servidor",
+          "runnerPlaceholder": "Aplicación, servidor",
           "runnerOwn": "Esta interfaz",
           "runnerApplications": "Aplicaciones",
           "runnerServers": "Servidores",

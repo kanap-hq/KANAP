@@ -3453,7 +3453,7 @@
           "appliesAll_other": "Les {{count}} flux",
           "appliesOne": "Ce flux uniquement",
           "runner": "Exécuté sur",
-          "runnerPlaceholder": "Application ou serveur",
+          "runnerPlaceholder": "Application, serveur",
           "runnerOwn": "Cette interface",
           "runnerApplications": "Applications",
           "runnerServers": "Serveurs",
