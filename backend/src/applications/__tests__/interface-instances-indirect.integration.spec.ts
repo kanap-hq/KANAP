@@ -55,7 +55,12 @@ async function seed(runner: QueryRunner) {
     await query('INSERT INTO app_instance_companies (tenant_id, application_id, app_instance_id, company_id) VALUES ($1, $2, $3, $4)', app, deployment, id);
     return id;
   };
-  return { route, opts, query, audit, settings, applications, deployments, owners, deletion, bindings, add, source, hub, target, apps, groups, company };
+  /** The body that replaces an application's companies by a new one: an application keeps one at least. */
+  const replaced = async () => {
+    const [{ id }] = await query("INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Breizh', 'FR', 'Brest') RETURNING id");
+    return { company_ids: [id as string] };
+  };
+  return { replaced, route, opts, query, audit, settings, applications, deployments, owners, deletion, bindings, add, source, hub, target, apps, groups, company };
 }
 
 const coded = (code: string) => (error: any) => error?.getResponse?.()?.code === code;
@@ -128,7 +133,7 @@ async function staleLastBinding() {
 
 async function undeclaredMiddleware() {
   await inRolledBackTransaction(async (runner) => {
-    const { route, opts, query, deployments, owners, deletion, add, apps, hub, company, groups } = await seed(runner);
+    const { route, opts, query, deployments, owners, deletion, add, apps, hub, company, groups, replaced } = await seed(runner);
     // A declared middleware is protected even before any binding uses it.
     await assert.rejects(deletion.delete(apps.hub, opts), coded('APPLICATION_HAS_INTERFACES'));
     await company(apps.hub, hub, 'Armor');
@@ -148,8 +153,9 @@ async function undeclaredMiddleware() {
     await assert.rejects(assertCreatorAloneSinceCreation(opts.manager, opts.tenantId, 'applications', apps.hub, apps.source, { lock: true }),
       coded('CREATION_CANCEL_EXPIRED'));
     assert.deepEqual(await groups(), [prod, qa]);
-    const { removal } = await owners.previewCompaniesAndDepartments(apps.hub, { company_ids: [] }, null, opts);
-    await owners.replaceCompaniesAndDepartments(apps.hub, { company_ids: [], removal_fingerprint: removal.fingerprint }, null, opts);
+    const body = await replaced();
+    const { removal } = await owners.previewCompaniesAndDepartments(apps.hub, body, null, opts);
+    await owners.replaceCompaniesAndDepartments(apps.hub, { ...body, removal_fingerprint: removal.fingerprint }, null, opts);
     assert.deepEqual(await groups(), [qa]);
     assert.deepEqual(await query(
       `SELECT record_id, parent_id, source FROM audit_log WHERE tenant_id = $1 AND table_name = 'interface_instances' AND action = 'delete'`),
@@ -188,7 +194,7 @@ async function applicationVersion() {
 
 async function unusedConfiguration() {
   await inRolledBackTransaction(async (runner) => {
-    const { opts, query, deployments, owners, deletion, route, apps, source, hub, company } = await seed(runner);
+    const { opts, query, deployments, owners, deletion, route, apps, source, hub, company, replaced } = await seed(runner);
     await company(apps.hub, hub, 'Armor');
     await query('DELETE FROM interface_middleware_applications WHERE tenant_id = $1 AND interface_id = $2', route.id);
     const [{ id }] = await query(
@@ -199,7 +205,7 @@ async function unusedConfiguration() {
        VALUES ($1, $2, $3, $4, 'old_state', 'old_auth')`, id, source, hub);
     await assert.rejects(deployments.delete(hub, null, opts), coded('DEPLOYMENT_IN_USE'));
     await assert.rejects(deletion.delete(apps.hub, opts), coded('APPLICATION_HAS_INTERFACES'));
-    await assert.rejects(owners.previewCompaniesAndDepartments(apps.hub, { company_ids: [] }, null, opts), coded('DEPLOYMENT_IN_USE'));
+    await assert.rejects(owners.previewCompaniesAndDepartments(apps.hub, await replaced(), null, opts), coded('DEPLOYMENT_IN_USE'));
     for (const [list, code] of [['lifecycleStates', 'old_state'], ['interfaceAuthModes', 'old_auth'], ['interfaceTriggerTypes', 'old_trigger']]) {
       assert.ok((await usedCatalogCodes(opts.manager, opts.tenantId, list)).has(code));
       assert.equal((await countCatalogUsage(opts.manager, opts.tenantId, list, { code }))[0].count, 1);

@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { z } from 'zod';
 import { resolveBusinessContributorScopeForUser, applicationParticipantCondition, type ParticipationAccessScope } from '../../../auth/business-contributor-scope';
 import type { ApplicationBulkRow } from '../../../applications/application-bulk-edit';
+import { applicationCompanyRequired } from '../../../applications/application-rules';
 import { ApplicationsService } from '../../../applications/services/applications.service';
 import { BULK_MAX_ROWS, type BulkChanges, type BulkEditResult } from '../../../common/bulk-edit/bulk-edit';
 import { CATALOG_LOCALES, matchCatalogAliases, normalizeAlias, type CatalogTranslations } from '../../../it-ops-settings/catalog-codes';
@@ -57,8 +58,8 @@ import { AiTaskMutationSupportService } from '../ai-task-mutation-support.servic
  * Kad's change in bulk of applications (lot K1 of 26.11.9): the "Change the selection" of the
  * applications list, under a card the person approves. One field per card, among the dialog's:
  * business owners and IT owners (a list of people that replaces the role's, empty allowed), the
- * companies (a list of companies by name or reference that replaces the application's, empty
- * allowed, for a person who reads the companies; the departments of a company removed go with it), the
+ * companies (a list of companies by name or reference that replaces the application's, never
+ * empty, for a person who reads the companies; the departments of a company removed go with it), the
  * category (one of the categories still offered, never empty; decision D15), the lifecycle (one of
  * the workspace's states, never empty), the business and the cyber criticality (one of the levels
  * still offered, or empty). A category, a state or a level is given by its name or its code. The
@@ -86,7 +87,7 @@ const FIELDS = ['owners_business', 'owners_it', 'companies', 'category', 'lifecy
 /** The most companies one card gives. */
 const MAX_COMPANIES = 200;
 /** The whole group, as the application's page names it, for the value before of an application of the whole group. */
-const WHOLE_GROUP: Record<AiWriteLanguage, string> = { en: 'Whole group', fr: 'Tout le groupe', de: 'Gesamte Gruppe', es: 'Todo el grupo' };
+const WHOLE_GROUP: Record<AiWriteLanguage, string> = { en: 'Whole group', fr: 'Tout le groupe', de: 'Gesamter Konzern', es: 'Todo el grupo' };
 type BulkField = (typeof FIELDS)[number];
 /** The catalog of the value a field holds, by field (the owners are people). */
 const FIELD_CATALOG = {
@@ -146,7 +147,7 @@ const OTHER_FIELD = 'Any other field is not changed in bulk: say so in the answe
  * departments are chosen among those of its companies; "Whole group" holds every company, those
  * created later too, and is set on the application's page.
  */
-const COMPANIES_RULE = 'companies replaces the companies of each application (names or COMP-n references; [] for none). '
+const COMPANIES_RULE = 'companies replaces the companies of each application (names or COMP-n references), one at least: an application is used by the whole group or by at least one company. '
   + 'The companies come first: a department is chosen among the departments of the application\'s companies, so the departments of a company removed go with it, and those of the companies kept stay. '
   + 'An application of the whole group ("Whole group": every company, those created later too) leaves it when a company is removed; the whole group itself is set on the application\'s page, not by this card.';
 
@@ -158,7 +159,7 @@ export const BulkUpdateApplicationsInputSchema = z.object({
     .describe('The one field this card changes: owners_business, owners_it, companies, category, lifecycle, criticality (business criticality) or cyber_criticality.'),
   value: z.union([z.string().trim().min(1).max(500), z.array(z.string().trim().min(1).max(320)).max(MAX_COMPANIES), z.null()])
     .describe('The new value. owners_business and owners_it: the people (names or emails) who replace the role\'s, [] or null for nobody. '
-      + 'companies: the companies (names or COMP-n) that replace the application\'s, [] or null for none. '
+      + 'companies: the companies (names or COMP-n) that replace the application\'s, never empty. '
       + 'category: a category of the workspace by its name or code, never null. lifecycle: a state of the workspace by its name or code, never null. '
       + 'criticality and cyber_criticality: a level by its name or code, null empties it.'),
   rows: z.array(z.string().trim().min(1).max(40)).min(1).max(BULK_MAX_ROWS).optional()
@@ -214,7 +215,7 @@ export class BulkUpdateApplicationsAiMutationOperation implements AiMutationOper
   readonly inputSchema = BulkUpdateApplicationsInputSchema;
   readonly inputSummary = {
     field: 'One of owners_business, owners_it, companies, category, lifecycle, criticality, cyber_criticality.',
-    value: 'owners_*: the people who replace the role\'s ([] for nobody); companies: the companies that replace the application\'s ([] for none); category: a category by name or code; lifecycle: a state by name or code; '
+    value: 'owners_*: the people who replace the role\'s ([] for nobody); companies: the companies that replace the application\'s (one at least); category: a category by name or code; lifecycle: a state by name or code; '
       + 'criticality, cyber_criticality: a level by name or code, or null.',
     rows: `Or: up to ${BULK_MAX_ROWS} application references (APP-12).`,
     filters: `Or: the query_entities filters of applications (${ACCEPTED_FILTERS}).`,
@@ -225,7 +226,7 @@ export class BulkUpdateApplicationsAiMutationOperation implements AiMutationOper
     fields: [CARD_FIELD],
     reversible: false,
     prompt_hint: 'Use `bulk_update_applications` to change one field on several applications at once, as the "Change the selection" of the applications list: '
-      + 'business owners or IT owners (the people given replace the role\'s people; [] leaves the role empty), the companies (the companies given replace the application\'s; [] leaves none), the category (a category still offered, never empty), '
+      + 'business owners or IT owners (the people given replace the role\'s people; [] leaves the role empty), the companies (the companies given replace the application\'s; one at least), the category (a category still offered, never empty), '
       + 'the lifecycle (a state of the workspace, never empty), the business criticality or the cyber criticality (a level still offered, or null). '
       + 'One field per card. Give a category, a state or a level by its name or its code. '
       + `Describe the applications with the query_entities filters of applications (\`filters\`: ${ACCEPTED_FILTERS}; take the exact values from get_filter_values) or name them (\`rows\`: APP-12), not both; at most ${BULK_MAX_ROWS} applications. `
@@ -655,7 +656,8 @@ export class BulkUpdateApplicationsAiMutationOperation implements AiMutationOper
       throw new BadRequestException('This person does not read the companies (Master data): Kad cannot change the companies of applications for them.');
     }
     const refs = value === null ? [] : Array.isArray(value) ? value : [value];
-    const companies: Array<{ id: string; name: string; item_number: number | null }> = refs.length === 0 ? [] : await context.manager.query(
+    if (refs.length === 0) throw applicationCompanyRequired();
+    const companies: Array<{ id: string; name: string; item_number: number | null }> = await context.manager.query(
       `SELECT id::text AS id, name, item_number FROM companies WHERE tenant_id = $1`,
       [context.tenantId],
     );
@@ -669,7 +671,7 @@ export class BulkUpdateApplicationsAiMutationOperation implements AiMutationOper
     }
     return {
       changes: { companies: chosen.map((company) => company.id) },
-      valueWords: chosen.length === 0 ? null : sameWords(chosen.map((company) => company.name).join(', ')),
+      valueWords: sameWords(chosen.map((company) => company.name).join(', ')),
     };
   }
 

@@ -7,7 +7,7 @@ import { hiddenContractLineCount } from '../../contracts/contract-relations';
 import { auditedLinkSet, hiddenLineCount, type HiddenLineOwner } from '../../data-access/hidden-links';
 import { auditTableOf, BUDGET_NATURES, linkedLineOf, naturesAnd, type BudgetNature } from '../../spend/budget-nature';
 import type { AiMutationAuditOptions } from './ai-mutation-audit.util';
-import { lockApplicationRow } from '../../applications/application-rules';
+import { lockApplicationRow, lockTenantCompanies } from '../../applications/application-rules';
 import { lockClusterForMembers } from '../../assets/asset-rules';
 import { withLockedAt } from '../../common/relations/locked-at';
 import { linkedEndOf, markLinkedEnds } from '../../common/relations/linked-ends';
@@ -307,7 +307,8 @@ const SCREEN_TRACES: Readonly<Record<string, ScreenTrace>> = {
  * gesture on the screen at the same time either committed first (the links changed: 409) or waits
  * for the approval. The approval takes no other row lock first, so no lock order is reversed.
  * - an application's owners, companies and departments: the application `FOR UPDATE`
- *   (`lockApplicationRow`, `ApplicationsOwnersService`), taken again by the service for the last two;
+ *   (`lockApplicationRow`, `ApplicationsOwnersService`), taken again by the service for the last two,
+ *   which take the tenant's row before it;
  * - the Relations tab of an application or an asset (`setOwnedLink`, and
  *   `ApplicationsInstancesService.bulkReplaceLinkedContracts`): the record `FOR NO KEY UPDATE`;
  * - a cluster's members: the cluster `FOR UPDATE` (`lockClusterForMembers`,
@@ -342,12 +343,18 @@ const rowLock = (table: 'applications' | 'assets' | 'contracts' | 'portfolio_pro
     return rows[0]?.locked_at ?? false;
   };
 
+/** The writer of an application's companies takes the tenant's row first (`lockTenantCompanies`). */
+const afterTenant = (lock: ScreenLock): ScreenLock => async (manager, tenantId, id) => {
+  await lockTenantCompanies(manager, tenantId);
+  return lock(manager, tenantId, id);
+};
+
 const SCREEN_LOCKS: Readonly<Record<string, ScreenLock>> = {
   'applications.owners': lockApplicationRow,
   // The application with the other applications of its restricted interfaces, in one id order: the
   // lock of the writer of its companies when it removes some (`lockApplicationForRemoval`).
-  'applications.companies': lockApplicationCompanies,
-  'applications.departments': lockApplicationRow,
+  'applications.companies': afterTenant(lockApplicationCompanies),
+  'applications.departments': afterTenant(lockApplicationRow),
   'applications.budget_lines': rowLock('applications'),
   'applications.contracts': rowLock('applications'),
   'applications.projects': rowLock('applications'),

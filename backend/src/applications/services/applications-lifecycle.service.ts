@@ -10,7 +10,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager, In } from 'typeorm';
 import { Application } from '../application.entity';
 import { ApplicationOwner } from '../application-owner.entity';
-import { ApplicationsOwnersService, readApplicationAudience } from './applications-owners.service';
+import { ApplicationsOwnersService } from './applications-owners.service';
 import { ApplicationDataResidency } from '../application-data-residency.entity';
 import { ApplicationLink } from '../application-link.entity';
 import { ApplicationSupportContact } from '../application-support-contact.entity';
@@ -132,9 +132,11 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     assertApplicationDates({ go_live_date: body.go_live_date, end_of_support_date: body.end_of_support_date });
 
     const nowYear = new Date().getFullYear();
+    const audience = await this.owners.audienceToCopy(source, { companies: body.copyCompanies !== false, departments: body.copyDepartments !== false }, mg);
     const newApp = repo.create({
       tenant_id: source.tenant_id,
       name,
+      all_companies: audience.body.all_companies,
       supplier_id: source.supplier_id,
       category: source.category,
       // The source's description as its page shows it (its document is copied below).
@@ -174,7 +176,6 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     const copyOpts = {
       copyOwners: body.copyOwners !== false,
       copyCompanies: body.copyCompanies !== false,
-      copyDepartments: body.copyDepartments !== false,
       copyDataResidency: body.copyDataResidency !== false,
       copyLinks: body.copyLinks !== false,
       copySupportContacts: body.copySupportContacts !== false,
@@ -190,7 +191,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     if (copyOpts.copyOwners) await this.copyOwnersInternal(sourceId, saved.id, mg);
     await this.copyBusinessProcessesInternal(sourceId, saved.id, source.tenant_id, mg);
     await this.copyOverviewInternal(sourceId, saved, userId, mg);
-    await this.copyAudienceInternal(source, saved.id, { companies: copyOpts.copyCompanies, departments: copyOpts.copyDepartments }, userId, mg);
+    await this.owners.writeCopiedAudience(saved.id, audience, userId, mg);
     if (copyOpts.copyDataResidency) await this.copyDataResidencyInternal(sourceId, saved.id, mg);
     if (copyOpts.copyLinks) await this.copyLinksInternal(sourceId, saved.id, mg);
     if (copyOpts.copySupportContacts) await this.copySupportContactsInternal(sourceId, saved.id, mg);
@@ -342,34 +343,6 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
       { id: target.id, tenant_id: target.tenant_id, item_number: null, name: target.name, reference_label: String(target.sequential_id || '').trim() || target.id },
       userId,
       { manager: mg },
-    );
-  }
-
-  /**
-   * The source's companies (with the whole group) and departments, as asked, through the single
-   * writer of the audience: departments copied without their companies bring their companies, and
-   * the source's disabled companies and departments are carried as already chosen.
-   */
-  private async copyAudienceInternal(
-    source: Application,
-    targetId: string,
-    copy: { companies: boolean; departments: boolean },
-    userId: string | null,
-    mg: EntityManager,
-  ) {
-    if (!copy.companies && !copy.departments) return;
-    const stored = await readApplicationAudience(mg, source.tenant_id, source.id);
-    const companyIds = stored.companies.map((row) => String(row.company_id));
-    const departmentIds = stored.departments.map((row) => String(row.department_id));
-    await this.owners.replaceCompaniesAndDepartments(
-      targetId,
-      {
-        all_companies: copy.companies && stored.all_companies,
-        company_ids: copy.companies ? companyIds : [],
-        department_ids: copy.departments ? departmentIds : [],
-      },
-      userId,
-      { manager: mg, addMissingCompanies: true, held: { companyIds, departmentIds } },
     );
   }
 

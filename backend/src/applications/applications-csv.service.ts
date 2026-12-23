@@ -334,6 +334,10 @@ export class ApplicationsCsvService {
         }
         this.supplierFromEditor(rows, context);
         await this.checkAudiences(rows, context, audiences);
+        for (const row of rows) {
+          // A new application is used by the whole group unless its row names companies.
+          if (!row.existingEntity) row.parsed.all_companies = audiences.get(row.raw)?.all_companies !== false;
+        }
         await this.checkDeployments(rows, context, audiences, deployments);
       },
       sameAsStored: async (rows: CsvImportRow[], context: CsvImportContext) => {
@@ -723,7 +727,8 @@ export class ApplicationsCsvService {
       const body = audiences.get(row.raw);
       const companyIds = body
         ? (body.all_companies === true ? directory.companies.map((company) => company.id) : (body.company_ids as string[] | undefined) ?? [])
-        : (appId ? storedAudiences.get(appId)?.companyIds ?? [] : []);
+        // A new application whose row names no company is used by the whole group.
+        : (appId ? storedAudiences.get(appId)?.companyIds ?? [] : directory.companies.map((company) => company.id));
       const plan = deploymentRowPlan(row.raw, directory, appId ? storedDeployments.get(appId) ?? [] : [], companyIds);
       if (!plan) continue;
       if ('errors' in plan) {

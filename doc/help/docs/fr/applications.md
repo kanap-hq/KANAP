@@ -128,7 +128,7 @@ Une cellule sans valeur affiche un tiret.
 - Recherche rapide : correspond au nom et à l'éditeur
 - Les filtres de criticité, de criticité cyber, de classe de données et de vague de reprise listent leurs valeurs dans l'ordre du catalogue (la plus critique en premier, les vagues dans l'ordre de restauration).
 - La plupart des colonnes utilisent des filtres par jeu de cases à cocher affichant uniquement les valeurs présentes dans le jeu de résultats actuel. **Tous** coche toutes les valeurs et **Aucun** les décoche toutes. Le filtre flottant affiche `Tous`, `Aucun` ou `N sélectionnés` avec un **x** pour effacer.
-- **Sociétés** et **Départements** filtrent par leurs valeurs. **Aucune**, dans le filtre **Sociétés**, retrouve les applications qui ne nomment encore aucune société.
+- **Sociétés** et **Départements** filtrent par leurs valeurs. **Tout le groupe**, dans le filtre **Sociétés**, retrouve les applications utilisées par tout le groupe. Un filtre sur une société les retrouve aussi.
 - **Fournisseur**, **Responsables métier**, **Responsables IT** et **Résidence des données** filtrent aussi par leurs valeurs. Une application reste affichée quand l'un de ses responsables ou de ses pays est coché. **Résidence des données** propose une case par pays, et **(Vide)** pour les applications qui n'en indiquent aucun.
 - Un lien ou une liste mémorisée qui porte un filtre de texte sur l'une de ces quatre colonnes s'ouvre sans ce filtre. Un filtre **Égal à** sur **Fournisseur** qui correspond exactement à une valeur de la liste s'ouvre sur cette valeur, cochée.
 - Les applications retirées sont masquées par défaut ; utilisez le filtre **Cycle de vie** pour inclure les applications retirées.
@@ -155,9 +155,9 @@ Une cellule sans valeur affiche un tiret.
 
 **Responsables** : Les personnes choisies remplacent les responsables de ce rôle sur chaque application. L'autre rôle garde ses personnes : modifier les **Responsables métier** laisse les **Responsables IT** tels quels.
 
-**Sociétés** : Les sociétés choisies remplacent celles de chaque application. Les départements d'une société retirée partent avec elle ; ceux des sociétés gardées restent. Un retrait qui modifierait des interfaces ou des déploiements d'une application est refusé pour cette application : retirez la société depuis sa fiche, qui montre ce qui part avec elle (voir [Retirer une société](#removing-a-company)).
+**Sociétés** : Les sociétés choisies, au moins une, remplacent celles de chaque application. Les départements d'une société retirée partent avec elle ; ceux des sociétés gardées restent. Un retrait qui modifierait des interfaces ou des déploiements d'une application est refusé pour cette application : retirez la société depuis sa fiche, qui montre ce qui part avec elle (voir [Retirer une société](#removing-a-company)).
 
-**Vider un champ** : Pour **Responsables métier**, **Responsables IT**, **Sociétés**, **Criticité business** et **Criticité cyber**, cliquez sur **Vider le champ** (icône de gomme) à côté de la valeur. La valeur affiche **Vide**. Pour les responsables, le rôle reste sans personne. La **Catégorie** et le **Cycle de vie** ne peuvent pas être vidés.
+**Vider un champ** : Pour **Responsables métier**, **Responsables IT**, **Criticité business** et **Criticité cyber**, cliquez sur **Vider le champ** (icône de gomme) à côté de la valeur. La valeur affiche **Vide**. Pour les responsables, le rôle reste sans personne. Les **Sociétés**, la **Catégorie** et le **Cycle de vie** ne peuvent pas être vidés.
 
 **Bon à savoir** :
 
@@ -220,9 +220,9 @@ Le retrait d'un responsable, d'un processus métier, d'une suite ou d'un contact
 **Sociétés et départements** : qui utilise l'application.
 
 - **Sociétés** : choisissez une ou plusieurs sociétés. Chaque société et chaque département montre sa référence, par exemple `COMP-3` ou `DEPT-4`, à côté de son nom, et saisir la référence le trouve.
-- **Tout le groupe**, en tête de liste : l'application est utilisée par toutes les sociétés, y compris celles créées plus tard. Décocher **Tout le groupe** retire toutes les sociétés et tous les départements : choisissez ensuite les sociétés voulues.
+- **Tout le groupe**, en tête de liste : l'application est utilisée par toutes les sociétés, y compris celles créées plus tard. Une nouvelle application commence ainsi. Pour nommer plutôt les sociétés, décochez **Tout le groupe**, puis cochez une société dans la même liste : la modification est enregistrée à ce moment-là.
 - **Départements** : la liste propose les départements des sociétés choisies, regroupés par société quand il y en a plusieurs. Une société sans département choisi compte entière (le champ affiche alors **Tous les départements**). Une société avec des départements choisis compte par ces seuls départements.
-- Une application sans société signifie que personne n'a encore dit qui l'utilise. Pour couvrir toutes les sociétés, choisissez **Tout le groupe**. La valeur **Aucune** du filtre **Sociétés** de la liste retrouve les applications sans société.
+- Une application est utilisée par tout le groupe ou par au moins une société. Si vous décochez la dernière société et fermez la liste, rien ne change et le champ le dit. Pour remplacer l'unique société, décochez-la et cochez-en une autre dans la même liste.
 - Le nombre d'utilisateurs s'affiche sur une ligne sous les départements, par exemple « 250 utilisateurs ». Cliquez dessus pour ouvrir la **Méthode de calcul** : **Dérivé** compte les utilisateurs IT de chaque société comptée entière et l'effectif de chaque département choisi, sur l'année en cours ou l'année la plus proche qui a des données. **Manuel** prend le nombre saisi dans **Utilisateurs manuels**.
 
 Chaque modification s'enregistre aussitôt. Un département choisi par une application ne peut ni changer de société ni être supprimé : le refus nomme les applications.
@@ -777,7 +777,7 @@ Les responsables de chaque type suivent leurs propres cellules. Quand toutes les
 | `companies` | Sociétés qui utilisent l'application | Noms ou références (`COMP-4`), séparés par `;`. `__ALL__` désigne tout le groupe, dans toutes les langues |
 | `departments` | Départements choisis | Noms ou références (`DEPT-2`), séparés par `;`. Un nom que plusieurs sociétés utilisent s'écrit `Département · Société` |
 
-Une cellule vide garde la valeur enregistrée, et `-` vide la colonne. Vider **Sociétés** vide aussi **Départements**. Quand la cellule **Sociétés** change et que la cellule **Départements** est vide, les départements des sociétés gardées restent, et ceux des sociétés retirées partent. L'export écrit chaque département avec sa société quand l'application a plusieurs sociétés. Dans un nom, `\` garde le caractère suivant comme texte : écrivez `\;` pour un `;` et `\\` pour un `\`, comme le fait l'export.
+Une cellule vide garde la valeur enregistrée. Une nouvelle application dont la cellule **Sociétés** est vide est utilisée par tout le groupe. `-` vide **Départements**. Dans **Sociétés**, `-` est refusé pour une application existante : nommez une société, ou écrivez `__ALL__`. Quand la cellule **Sociétés** change et que la cellule **Départements** est vide, les départements des sociétés gardées restent, et ceux des sociétés retirées partent. L'export écrit chaque département avec sa société quand l'application a plusieurs sociétés. Dans un nom, `\` garde le caractère suivant comme texte : écrivez `\;` pour un `;` et `\\` pour un `\`, comme le fait l'export.
 
 #### Déploiements { #csv-deployments }
 
@@ -902,7 +902,7 @@ Custom ERP;lob;;Moderate;Active;2018-03-20;false
 
 Kad déclare aussi une technologie sur une application, ou la retire, avec sa version et, si vous le demandez, sur les serveurs de déploiement de l'application. Il faut pour cela le droit de lire les applications et le niveau Membre sur l'infrastructure. Un Business Contributor ne le fait que sur les applications auxquelles il participe. Kad ne lie pas un système d'exploitation : renseignez-le sur la page du serveur. Chaque modification arrive sous forme d'aperçu que vous approuvez. Quand vous demandez à Kad de l'annuler, il remet exactement ce qu'il a changé. Une version créée au passage reste sur la technologie.
 
-Kad lit les sociétés et départements d'une application et les modifie, chaque modification sous forme d'aperçu que vous approuvez. Il peut aussi choisir **Tout le groupe**, ou le retirer : l'application n'a alors plus aucune société ni aucun département, comme sur sa page. Quand retirer une société modifie des interfaces ou des déploiements, son aperçu liste les interfaces et les déploiements qui perdent la société, ceux qui sont supprimés et les liaisons supprimées. L'approuver les retire comme la fenêtre de [Retirer une société](#removing-a-company). Une telle modification ne peut pas être annulée : rajoutez la société par un nouvel aperçu.
+Kad lit les sociétés et départements d'une application et les modifie, chaque modification sous forme d'aperçu que vous approuvez. Il peut aussi choisir **Tout le groupe**. Retirer une société d'une application utilisée par tout le groupe garde les autres. Kad ne retire jamais la dernière société : dites-lui quelle société la remplace. Quand retirer une société modifie des interfaces ou des déploiements, son aperçu liste les interfaces et les déploiements qui perdent la société, ceux qui sont supprimés et les liaisons supprimées. L'approuver les retire comme la fenêtre de [Retirer une société](#removing-a-company). Une telle modification ne peut pas être annulée : rajoutez la société par un nouvel aperçu.
 
 Kad définit la catégorie, le cycle de vie et les méthodes d'accès d'une application par leur nom ou leur code. Il refuse une valeur qui n'est plus proposée, sauf si l'application l'a déjà, et liste les valeurs autorisées.
 

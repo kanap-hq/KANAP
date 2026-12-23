@@ -240,7 +240,10 @@ async function flowCompanies() {
         ['North', [a], [extract]], ['South', [a, b].sort(), [extract]]]);
 
       assert.deepEqual(await shared(), { definitions: 2, configurations: 2 });
-      const narrowed = await version(apps.source, 'Source 3', { copyCompanies: false, copyDepartments: false });
+      // The departments alone bring their company, Breizh.
+      await query(`WITH d AS (INSERT INTO departments (tenant_id, company_id, name) VALUES ($1, $3, 'Sales') RETURNING id)
+        INSERT INTO application_departments (tenant_id, application_id, department_id) SELECT $1, $2, id FROM d`, apps.source, b);
+      const narrowed = await version(apps.source, 'Source 3', { copyCompanies: false, copyDepartments: true });
       assert.deepEqual((await flows(narrowed.id)).map((row: any) => [row.name, row.companies, row.cells]), [
         ['South', [b], [cell('extract', { ...route.extract, source_instance_id: narrowed.deployment('prod') })]]],
       'Armor is no company of the copy: North would serve Breizh, it is not copied');

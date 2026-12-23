@@ -1895,6 +1895,8 @@
         "companies": "Empresas",
         "wholeGroup": "Todo el grupo",
         "wholeGroupHint": "Cubre también las empresas creadas más adelante.",
+        "chooseCompany": "Elija una empresa",
+        "companyRequired": "Sin cambios: elija una empresa o todo el grupo.",
         "usersCount_one": "{{formattedCount}} usuario",
         "usersCount_other": "{{formattedCount}} usuarios",
         "departments": "Departamentos",

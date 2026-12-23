@@ -32,6 +32,9 @@ const DEPARTMENTS = [
 const WHOLE_GROUP = 'workspace.application.ownership.wholeGroup';
 const COMPANIES_FIELD = 'workspace.application.ownership.companies';
 const DEPARTMENTS_FIELD = 'workspace.application.ownership.departments';
+const CHOOSE = 'workspace.application.ownership.chooseCompany';
+const REQUIRED = 'workspace.application.ownership.companyRequired';
+/** A new record's draft: the server gives the whole group on creation. */
 const NOTHING: ApplicationAudience = { all_companies: false, company_ids: [], department_ids: [] };
 
 function serve(rows: Array<{ id: string; company_id?: string }>, params: { ids?: string; company_id?: string; q?: string }) {
@@ -152,14 +155,46 @@ describe('ApplicationAudienceFields', () => {
     expect(companiesField().textContent).toBe(WHOLE_GROUP);
   });
 
-  it('empties the companies and the departments when the whole group is unticked', async () => {
+  it('waits for a company when the whole group is unticked, then keeps the departments of that company', async () => {
+    const saves = renderFields({ all_companies: true, company_ids: ['c-1', 'c-2', 'c-3'], department_ids: ['d-1', 'd-2'] });
+    await waitFor(() => expect(departmentsField().textContent).toContain('Achats'));
+    fireEvent.mouseDown(companiesField());
+    fireEvent.click(await screen.findByRole('option', { name: WHOLE_GROUP }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Fromage SA' }));
+    await waitFor(() => expect(saves).toEqual([{ all_companies: false, company_ids: ['c-1'], department_ids: ['d-1'] }]));
+    await closeList();
+    await waitFor(() => expect(companiesField().textContent).toBe('Fromage SA'));
+    expect(screen.queryByText(REQUIRED)).toBeNull();
+  });
+
+  it('writes nothing when the list closes without a company: the whole group shows again, with the reason', async () => {
     const saves = renderFields({ all_companies: true, company_ids: ['c-1', 'c-2', 'c-3'], department_ids: ['d-1'] });
     fireEvent.mouseDown(companiesField());
     fireEvent.click(await screen.findByRole('option', { name: WHOLE_GROUP }));
-    await waitFor(() => expect(saves).toEqual([{ all_companies: false, company_ids: [], department_ids: [] }]));
+    await waitFor(() => expect(screen.getByText(CHOOSE)).toBeInTheDocument());
     await closeList();
-    await waitFor(() => expect(companiesField().textContent).toBe('common:selects.notSet'));
-    expect(departmentsField()).toHaveAttribute('aria-disabled', 'true');
+    expect(saves).toEqual([]);
+    expect(companiesField().textContent).toBe(WHOLE_GROUP);
+    expect(screen.getByRole('status').textContent).toBe(REQUIRED);
+    // The reason leaves when the list opens again.
+    fireEvent.mouseDown(companiesField());
+    await waitFor(() => expect(screen.queryByText(REQUIRED)).toBeNull());
+  });
+
+  it('never saves the last company taken off, and replaces it by the next one ticked', async () => {
+    const saves = renderFields({ all_companies: false, company_ids: ['c-1'], department_ids: ['d-1'] });
+    await waitFor(() => expect(companiesField().textContent).toBe('Fromage SA'));
+    fireEvent.mouseDown(companiesField());
+    fireEvent.click(await screen.findByRole('option', { name: 'Fromage SA' }));
+    await waitFor(() => expect(screen.getByText(CHOOSE)).toBeInTheDocument());
+    // Ticked again: back to what is saved, nothing to write.
+    fireEvent.click(screen.getByRole('option', { name: 'Fromage SA' }));
+    expect(saves).toEqual([]);
+    fireEvent.click(screen.getByRole('option', { name: 'Fromage SA' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Kaas BV' }));
+    await waitFor(() => expect(saves).toEqual([{ all_companies: false, company_ids: ['c-2'], department_ids: [] }]));
+    await closeList();
+    expect(companiesField().textContent).toBe('Kaas BV');
   });
 
   it('removes the departments of a company taken off, in the same save', async () => {
@@ -278,10 +313,11 @@ describe('ApplicationAudienceFields', () => {
       expect(fingerprints).toEqual([undefined, undefined]);
     });
 
-    it('shows the whole group again when the person cancels its untick', async () => {
+    it('shows the whole group again when the person cancels the company chosen in its place', async () => {
       renderFields({ all_companies: true, company_ids: ['c-1', 'c-2'], department_ids: [] }, { answer: () => ({ removal: REMOVAL }) });
       fireEvent.mouseDown(companiesField());
       fireEvent.click(await screen.findByRole('option', { name: WHOLE_GROUP }));
+      fireEvent.click(await screen.findByRole('option', { name: 'Fromage SA' }));
       await closeList();
       fireEvent.click(await screen.findByRole('button', { name: 'buttons.cancel' }));
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

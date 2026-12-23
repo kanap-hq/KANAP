@@ -7,7 +7,7 @@ import { DataSource, QueryRunner } from 'typeorm';
 // Kad and the MCP server read the companies of applications (lot A of the companies in the IT
 // landscape), through the registry both read: the companies by name and the departments as
 // "Department · Company" in the list and the detail, the whole group, the derived users; a filter
-// and a grouping by company, none included, an application of the whole group in each company.
+// and a grouping by company, `[null]` being the whole group, an application of the whole group in each company.
 // A person who does not read the companies (Master data) gets them null and told so
 // (`fields_withheld`), never "none"; nor can they filter or group by them. The same for the
 // companies of interfaces: the effective ones, the restriction and its I2 flag.
@@ -81,8 +81,8 @@ async function seed(runner: QueryRunner): Promise<Seed> {
     `INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)`, [tenantId, appId, companyId]);
   await link(billing, north);
   await link(billing, south);
-  await link(group, north);
-  await link(group, south);
+  await link(broker, north);
+  await link(broker, south);
   await runner.query(`INSERT INTO application_departments (tenant_id, application_id, department_id) VALUES ($1, $2, $3)`, [tenantId, billing, sales]);
   // Billing counts 120 users: the headcount of Sales, its department chosen in North, and South whole.
   const year = new Date().getFullYear();
@@ -119,24 +119,24 @@ async function testReaderOfCompanies(h: Harness, runner: QueryRunner, s: Seed) {
   const byRef = new Map<string, any>(list.items.map((item: any) => [item.ref, item.metadata]));
   assert.deepEqual(
     ['APP-1', 'APP-2', 'APP-3'].map((ref) => [byRef.get(ref)?.companies, byRef.get(ref)?.departments, byRef.get(ref)?.all_companies]),
-    [['North, South', 'Sales · North', false], ['North, South', null, true], [null, null, false]],
+    [['North, South', 'Sales · North', false], ['North, South', null, true], ['North, South', null, false]],
     'the companies by name, the departments with their company, the whole group apart',
   );
   assert.equal(byRef.get('APP-1')?.derived_total_users, 120, 'the derived users');
 
-  assert.deepEqual(refs(await h.executor.execute(c, { entity_type: 'applications', filters: { companies: ['South'] } })), ['APP-1', 'APP-2'], 'one company, the whole group included');
-  assert.deepEqual(refs(await h.executor.execute(c, { entity_type: 'applications', filters: { companies: [null] } })), ['APP-3'], 'none');
+  assert.deepEqual(refs(await h.executor.execute(c, { entity_type: 'applications', filters: { companies: ['South'] } })), ['APP-1', 'APP-2', 'APP-3'], 'one company, the whole group included');
+  assert.deepEqual(refs(await h.executor.execute(c, { entity_type: 'applications', filters: { companies: [null] } })), ['APP-2'], 'the whole group');
   assert.deepEqual(refs(await h.executor.execute(c, { entity_type: 'applications', filters: { all_companies: ['true'] } })), ['APP-2'], 'the whole group');
   assert.deepEqual(refs(await h.executor.execute(c, { entity_type: 'applications', filters: { departments: ['Sales · North'] } })), ['APP-1'], 'a department with its company');
   assert.deepEqual(refs(await h.executor.execute(c, { entity_type: 'applications', filters: { derived_total_users: { op: 'gte', value: 100 } } })), ['APP-1'], 'the derived users filter');
 
   const grouped: any = await h.aggregates.execute(c, { entity_type: 'applications', group_by: 'companies' });
   const counts = Object.fromEntries(grouped.groups.map((group: any) => [String(group.key ?? group.label ?? null), Number(group.count)]));
-  assert.equal(counts.North, 2, `North: Billing and the whole group (${JSON.stringify(grouped.groups)})`);
-  assert.equal(counts.South, 2, 'South: the same two');
-  assert.equal(Object.entries(counts).filter(([key]) => !['North', 'South'].includes(key)).map(([, n]) => n).join(), '1', 'none: Lonely');
+  assert.equal(counts.North, 3, `North: Billing, Lonely and the whole group (${JSON.stringify(grouped.groups)})`);
+  assert.equal(counts.South, 3, 'South: the same three');
+  assert.equal(Object.keys(counts).length, 2, 'no application without a company');
   const users: any = await h.aggregates.execute(c, { entity_type: 'applications', group_by: 'all_companies', metric: 'derived_total_users', function: 'sum' });
-  assert.ok(JSON.stringify(users).includes('120'), 'the derived users sum');
+  assert.ok(JSON.stringify(users).includes('170'), 'the derived users sum: Billing 120, Lonely 50');
 
   const values: any = await h.tools.execute(c, 'get_filter_values', { entity_type: 'applications', fields: ['companies'] });
   assert.ok(JSON.stringify(values).includes('North') && JSON.stringify(values).includes('South'), 'the values of the companies filter');

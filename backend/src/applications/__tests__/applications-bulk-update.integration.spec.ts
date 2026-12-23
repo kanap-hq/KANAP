@@ -397,7 +397,7 @@ const tests: Array<[string, () => Promise<void>]> = [
     const [{ id: ops }] = await runner.query(`INSERT INTO departments (tenant_id, company_id, name) VALUES ($1, $2, 'Ops') RETURNING id::text AS id`, [tenantId, south]);
     const owners = new ApplicationsOwnersService(runner.manager.getRepository(Application), new AuditService(runner.manager.getRepository(AuditLog)));
     const [a0, a1, a2, a3] = ctx.apps;
-    // a0 holds Old (disabled since) with North and its Sales; a1 North and South with Ops; a2 the whole group; a3 none.
+    // a0 holds Old (disabled since) with North and its Sales; a1 North and South with Ops; a2 the whole group; a3 too, as created.
     await owners.replaceCompaniesAndDepartments(a0, { company_ids: [north, old], department_ids: [sales] }, null, { manager: runner.manager });
     await owners.replaceCompaniesAndDepartments(a1, { company_ids: [north, south], department_ids: [ops] }, null, { manager: runner.manager });
     await owners.replaceCompaniesAndDepartments(a2, { all_companies: true }, null, { manager: runner.manager });
@@ -407,8 +407,16 @@ const tests: Array<[string, () => Promise<void>]> = [
 
     const body = { ids: [a0, a1, a2, a3], changes: { companies: [north, old] } };
     const dry = await ctx.svc.bulkUpdate({ ...body, dry_run: true }, null, opts(ctx));
-    assert.deepEqual({ rows: dry.rows, changes: dry.changes, unchanged: dry.unchanged, refused: dry.refused }, { rows: 4, changes: 1, unchanged: 1, refused: { company_inactive: 2 } },
-      'a0 holds them already; a2, of the whole group, holds Old and leaves South; Old is disabled and new for a1 and a3');
+    assert.deepEqual({ rows: dry.rows, changes: dry.changes, unchanged: dry.unchanged, refused: dry.refused }, { rows: 4, changes: 2, unchanged: 1, refused: { company_inactive: 1 } },
+      'a0 holds them already; a2 and a3, of the whole group, hold Old and leave South; Old is disabled and new for a1');
+
+    for (const companies of [[], null]) {
+      await assert.rejects(
+        () => ctx.svc.bulkUpdate({ ids: [a0], changes: { companies }, dry_run: true }, null, opts(ctx)),
+        (error: any) => error.getStatus?.() === 400,
+        'the companies are never emptied',
+      );
+    }
 
     const north_only = { ids: [a0, a1, a2, a3], changes: { companies: [north] } };
     const count = await ctx.svc.bulkUpdate({ ...north_only, dry_run: true }, null, opts(ctx));

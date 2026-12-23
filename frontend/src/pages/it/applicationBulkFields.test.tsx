@@ -85,13 +85,12 @@ describe('useApplicationBulkFields', () => {
     expect(offered(result.current.find((field) => field.key === 'lifecycle')!)).toEqual(['Active']);
   });
 
-  it('takes the companies picked in place of the applications\' own, none when emptied', () => {
+  it('takes the companies picked in place of the applications\' own, one at least', () => {
     const { result } = renderHook(() => useApplicationBulkFields());
     const companies = result.current.find((field) => field.key === 'companies')!;
     expect(companies.label).toBe('pages.applications.columns.companies');
-    expect(companies.optional).toBe(true);
+    expect(companies.optional).toBe(false);
     expect(companies.changes('c-1,c-2', null)).toEqual({ companies: ['c-1', 'c-2'] });
-    expect(companies.changes(null, null)).toEqual({ companies: [] });
     // The picker offers the companies the lookup offers (the active ones) and hands the ids joined by commas.
     let picked: string | null = 'unset';
     render(<>{companies.render({ value: null, onChange: (value: string | null) => { picked = value; }, label: 'field', disabled: false, first: null })}</>);

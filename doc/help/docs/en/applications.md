@@ -128,7 +128,7 @@ A cell with no value shows a dash.
 - Quick search: matches name and editor/publisher
 - Criticality, cyber criticality, data class and recovery wave filters list their values in catalog order (most critical first, waves in restoration order).
 - Most columns use checkbox set filters showing only values present in the current result set. **All** ticks every value and **None** unticks them all. The floating filter shows `All`, `None`, or `N selected` with an **x** to clear.
-- **Companies** and **Departments** filter by their values. **None** in the **Companies** filter finds the applications that name no company yet.
+- **Companies** and **Departments** filter by their values. **Whole group** in the **Companies** filter finds the applications used by the whole group. A filter on a company finds them too.
 - **Supplier**, **Business owners**, **IT owners** and **Data residency** filter by their values too. An application stays when one of its owners or countries is ticked. **Data residency** offers one box per country, and **(Blank)** for the applications that name none.
 - A link or a remembered list that holds a text filter on one of these four columns opens without it. An **Equals** filter on **Supplier** that matches a value of the list exactly opens as that value, ticked.
 - Retired applications are hidden by default; use the **Lifecycle** filter to include Retired.
@@ -155,9 +155,9 @@ A cell with no value shows a dash.
 
 **Owners**: The people you choose replace the owners of that role on each application. The other role keeps its people: changing the **Business owners** leaves the **IT owners** as they are.
 
-**Companies**: The companies you choose replace the companies of each application. The departments of a company removed go with it; those of the companies kept stay. A removal that would change interfaces or deployments of an application is refused for that application: remove the company from its page, which shows what goes with it (see [Removing a company](#removing-a-company)).
+**Companies**: The companies you choose replace the companies of each application, one at least. The departments of a company removed go with it; those of the companies kept stay. A removal that would change interfaces or deployments of an application is refused for that application: remove the company from its page, which shows what goes with it (see [Removing a company](#removing-a-company)).
 
-**Emptying a field**: For **Business owners**, **IT owners**, **Companies**, **Business criticality** and **Cyber criticality**, click **Empty the field** (eraser icon) beside the value. The value reads **Empty**. For owners, the role is left with nobody. **Category** and **Lifecycle** cannot be emptied.
+**Emptying a field**: For **Business owners**, **IT owners**, **Business criticality** and **Cyber criticality**, click **Empty the field** (eraser icon) beside the value. The value reads **Empty**. For owners, the role is left with nobody. **Companies**, **Category** and **Lifecycle** cannot be emptied.
 
 **Good to know**:
 
@@ -220,9 +220,9 @@ Removing an owner, a business process, a suite or a support contact shows a mess
 **Companies and departments**: who uses the application.
 
 - **Companies**: pick one or more companies. Each company and department shows its reference, such as `COMP-3` or `DEPT-4`, next to its name, and typing the reference finds it.
-- **Whole group**, at the top of the list: the application is used by every company, including the companies created later. Unticking **Whole group** removes every company and department: then choose the companies you want.
+- **Whole group**, at the top of the list: the application is used by every company, including the companies created later. A new application starts with it. To name the companies instead, untick **Whole group**, then tick a company in the same list: the change is saved at that moment.
 - **Departments**: the list offers the departments of the companies chosen, grouped by company when there are several. A company with no department chosen counts whole (the field then shows **All departments**). A company with departments chosen counts by those departments only.
-- An application with no company means that nobody has said yet who uses it. To cover every company, choose **Whole group**. The **None** value of the **Companies** filter in the list finds the applications without a company.
+- An application is used by the whole group or by at least one company. If you untick the last company and close the list, nothing changes and the field says so. To replace the only company, untick it and tick another one in the same list.
 - The number of users shows in a line under the departments, for example "250 users". Click it to open the **Calculation method**: **Derived** counts the IT users of each company counted whole and the headcount of each department chosen, for the current year or the nearest year with data. **Manual** takes the number you type in **Manual users**.
 
 Each change is saved at once. A department chosen by an application cannot move to another company or be deleted: the refusal names the applications.
@@ -777,7 +777,7 @@ The owners of each type follow their own cells. When all the cells of a type are
 | `companies` | Companies that use the application | Names or references (`COMP-4`), separated by `;`. `__ALL__` stands for the whole group, in every language |
 | `departments` | Departments chosen | Names or references (`DEPT-2`), separated by `;`. A name that several companies use is written `Department · Company` |
 
-An empty cell keeps the stored value, and `-` empties the column. Emptying **Companies** empties **Departments** too. When the **Companies** cell changes and the **Departments** cell is empty, the departments of the companies kept stay, and those of the companies removed go. The export writes each department with its company when the application has several companies. In a name, `\` keeps the next character as text: write `\;` for a `;` and `\\` for a `\`, as the export does.
+An empty cell keeps the stored value. A new application with an empty **Companies** cell is used by the whole group. `-` empties **Departments**. In **Companies**, `-` is refused for an existing application: name a company, or write `__ALL__`. When the **Companies** cell changes and the **Departments** cell is empty, the departments of the companies kept stay, and those of the companies removed go. The export writes each department with its company when the application has several companies. In a name, `\` keeps the next character as text: write `\;` for a `;` and `\\` for a `\`, as the export does.
 
 #### Deployments { #csv-deployments }
 
@@ -902,7 +902,7 @@ Custom ERP;lob;;Moderate;Active;2018-03-20;false
 
 Kad also declares a technology on an application, or removes it, with its version and, if you ask, on the application's deployment servers. This needs the right to read applications and the Member level on infrastructure. A Business Contributor does it only on the applications they take part in. Kad does not link an operating system: set it on the server's page. Every change comes as a preview that you approve. When you ask Kad to undo it, it puts back exactly what it changed. A version created along the way stays on the technology.
 
-Kad reads the companies and departments of an application and changes them, each change as a preview that you approve. It can also choose **Whole group**, or remove it: the application then has no company and no department, as on its page. When removing a company changes interfaces or deployments, its preview lists the interfaces and deployments that lose the company, those deleted and the bindings deleted. Approving it removes them as the window of [Removing a company](#removing-a-company) does. Such a change cannot be undone: add the company back with a new preview.
+Kad reads the companies and departments of an application and changes them, each change as a preview that you approve. It can also choose **Whole group**. Removing a company from an application of the whole group keeps the others. Kad never removes the last company: tell it which company replaces it. When removing a company changes interfaces or deployments, its preview lists the interfaces and deployments that lose the company, those deleted and the bindings deleted. Approving it removes them as the window of [Removing a company](#removing-a-company) does. Such a change cannot be undone: add the company back with a new preview.
 
 Kad sets the category, the lifecycle and the access methods of an application by their name or their code. It refuses a value no longer offered, unless the application already has it, and lists the values allowed.
 

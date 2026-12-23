@@ -620,6 +620,8 @@
   "ASSET_HIDDEN_CONTRACTS_other": "Dieses Asset ist mit {{count}} Verträgen außerhalb Ihres Zugriffs verknüpft.",
   "TECHNOLOGY_HIDDEN_CONTRACTS_one": "Diese Technologie ist mit {{count}} Vertrag außerhalb Ihres Zugriffs verknüpft.",
   "TECHNOLOGY_HIDDEN_CONTRACTS_other": "Diese Technologie ist mit {{count}} Verträgen außerhalb Ihres Zugriffs verknüpft.",
+  "APPLICATION_COMPANY_REQUIRED": "Eine Anwendung wird von mindestens einem Unternehmen genutzt. Wählen Sie ein Unternehmen oder den gesamten Konzern.",
+  "APPLICATION_COMPANY_REQUIRED_csv": "Die Unternehmen einer Anwendung können nicht geleert werden. Geben Sie ein Unternehmen an oder schreiben Sie __ALL__ für den gesamten Konzern.",
   "APPLICATION_COMPANY_INACTIVE": "Das Unternehmen „{{name}}“ ist deaktiviert. Wählen Sie ein aktives Unternehmen.",
   "APPLICATION_DEPARTMENT_INACTIVE": "Die Abteilung „{{name}}“ ist deaktiviert. Wählen Sie eine aktive Abteilung.",
   "APPLICATION_DEPARTMENT_OUTSIDE_COMPANIES": "Die Abteilung „{{name}}“ gehört zu einem Unternehmen, das nicht ausgewählt ist. Wählen Sie auch ihr Unternehmen.",

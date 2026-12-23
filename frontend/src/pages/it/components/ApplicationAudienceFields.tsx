@@ -37,6 +37,10 @@ const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensiti
  * refusal and leaves the saved value as it was: the fields show the choice meanwhile, and the
  * saved value again when the save ends without changing it. A removal that changes other records
  * is not written until the person has read what it takes with it (`ApplicationCompanyRemovalDialog`).
+ *
+ * An application is used by the whole group or by one company at least. Unticking "Whole group" or
+ * the last company writes nothing: the open list waits for a company, and closed without one, the
+ * field shows the saved value again and says why.
  */
 export default function ApplicationAudienceFields({
   saved,
@@ -52,7 +56,13 @@ export default function ApplicationAudienceFields({
   const [review, setReview] = React.useState<{ next: ApplicationAudience; removal: CompanyRemoval; changed: boolean } | null>(null);
   const [working, setWorking] = React.useState(false);
   const latestSave = React.useRef(0);
+  // The open list holds no company yet: the choice is not saved.
+  const [waiting, setWaiting] = React.useState(false);
+  // The list closed without a company: the field says that nothing changed, until it opens again.
+  const [unchanged, setUnchanged] = React.useState(false);
   const shown = pending ?? saved;
+  const wholeGroup = shown.all_companies && !waiting;
+  React.useEffect(() => { setUnchanged(false); }, [saved]);
 
   const save = React.useCallback(async (next: ApplicationAudience, fingerprint?: string) => {
     const mine = ++latestSave.current;
@@ -85,7 +95,7 @@ export default function ApplicationAudienceFields({
   const allOption = React.useMemo<CompanyOption>(() => ({ id: ALL_ID, name: t('workspace.application.ownership.wholeGroup') }), [t]);
   const companyPicker = useLookupPicker<CompanyOption>({
     endpoint: '/companies/lookup',
-    value: shown.all_companies ? [] : shown.company_ids,
+    value: shown.all_companies || waiting ? [] : shown.company_ids,
   });
   // One company: its own departments (`company_id`). Several: those of the companies chosen
   // (`company_ids`, joined by commas). The whole group: all. The list is also kept below to the
@@ -139,18 +149,31 @@ export default function ApplicationAudienceFields({
       .sort((a, b) => companyNameOf(a).localeCompare(companyNameOf(b))),
   ];
 
+  const companyListProps = lookupFieldProps(companyPicker.autocomplete);
+  const openCompanies = () => {
+    setUnchanged(false);
+    companyListProps.onOpen();
+  };
+  const closeCompanies = () => {
+    setUnchanged(waiting);
+    setWaiting(false);
+    companyListProps.onClose();
+  };
   const changeCompanies = (next: CompanyOption[]) => {
-    const wantsAll = next.some((option) => option.id === ALL_ID);
-    if (wantsAll !== shown.all_companies) {
-      // "Whole group" is all or nothing: ticked, every company; unticked, none, so no department either.
-      void save(wantsAll
-        ? { all_companies: true, company_ids: [], department_ids: shown.department_ids }
-        : { all_companies: false, company_ids: [], department_ids: [] });
+    if (next.some((option) => option.id === ALL_ID)) {
+      setWaiting(false);
+      if (!shown.all_companies) void save({ all_companies: true, company_ids: [], department_ids: shown.department_ids });
       return;
     }
-    const companies = next.filter((option) => option.id !== ALL_ID);
-    companyPicker.remember(companies);
-    const companyIds = companies.map((option) => option.id);
+    if (next.length === 0) {
+      setWaiting(true);
+      return;
+    }
+    setWaiting(false);
+    companyPicker.remember(next);
+    const companyIds = next.map((option) => option.id);
+    // The last company unticked, then ticked again: back to what is saved.
+    if (waiting && !shown.all_companies && shown.company_ids.length === 1 && shown.company_ids[0] === companyIds[0]) return;
     const companyOfDepartment = new Map(departmentPicker.selected.map((option) => [option.id, option.company_id]));
     // A company removed takes its departments with it, in the same save.
     void save({
@@ -176,15 +199,18 @@ export default function ApplicationAudienceFields({
       )}
       <PropertyRow label={t('workspace.application.ownership.companies')}>
         <MultiChoiceField<CompanyOption>
-          {...lookupFieldProps(companyPicker.autocomplete)}
-          options={shown.all_companies ? [allOption] : [allOption, ...companyPicker.options]}
-          value={shown.all_companies ? [allOption] : chosenCompanies}
+          {...companyListProps}
+          onOpen={openCompanies}
+          onClose={closeCompanies}
+          options={wholeGroup ? [allOption] : [allOption, ...companyPicker.options]}
+          value={wholeGroup ? [allOption] : chosenCompanies}
           onChange={changeCompanies}
           getOptionLabel={(option) => (option.id === ALL_ID ? option.name : companyLabel(option))}
           getOptionKey={(option) => option.id}
           getOptionFirst={(option) => option.id === ALL_ID}
           getOptionHint={(option) => (option.id === ALL_ID ? t('workspace.application.ownership.wholeGroupHint') : null)}
-          placeholder={t('common:selects.notSet')}
+          placeholder={waiting ? t('workspace.application.ownership.chooseCompany') : t('common:selects.notSet')}
+          helperText={unchanged ? <span role="status">{t('workspace.application.ownership.companyRequired')}</span> : undefined}
           ariaLabel={t('workspace.application.ownership.companies')}
           size="small"
           sx={drawerFieldValueSx}
@@ -209,7 +235,7 @@ export default function ApplicationAudienceFields({
           ariaLabel={t('workspace.application.ownership.departments')}
           size="small"
           sx={drawerFieldValueSx}
-          disabled={!canManage || !hasCompanies || departmentPicker.hydrating}
+          disabled={!canManage || !hasCompanies || waiting || departmentPicker.hydrating}
         />
       </PropertyRow>
     </>
