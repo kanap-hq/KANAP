@@ -58,6 +58,10 @@ Grenzen Sie die Instanzen danach ein, wo ihre Bereitstellungen liegen, wie in de
 
 Dieselbe Auswahl gilt für das Seitenpanel und die verknüpften Infrastrukturverbindungen.
 
+### Schnittstellentyp
+
+Kreuzen Sie einen oder mehrere [Schnittstellentypen](it-ops-settings.md#interface-types) an, um nur deren Schnittstellen mit ihren Anwendungen anzuzeigen. **Nicht festgelegt** zeigt die Schnittstellen ohne Typ. Standard: **Alle Typen**.
+
 ### Lebenszyklus
 
 Kreuzen Sie die Lebenszyklus-Status der anzuzeigenden Schnittstellen an (Aktiv, Geplant, Veraltet usw.). Standardmäßig auf **Aktiv** eingestellt.

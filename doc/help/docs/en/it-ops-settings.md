@@ -413,6 +413,7 @@ Your own classification of interfaces. The field is optional. You can rename, ad
 **Where used**:
 - Interfaces workspace → **Interface type** field
 - Interfaces list → **Interface type** column and filter
+- Interface map → **Interface type** filter
 
 ### Lifecycle statuses
 

@@ -58,6 +58,10 @@ Acote las instancias según dónde están sus despliegues, como en la [lista de 
 
 El panel lateral y las conexiones de infraestructura asociadas reflejan la misma selección.
 
+### Tipo de interfaz
+
+Marque uno o varios [tipos de interfaz](it-ops-settings.md#interface-types) para mostrar solo sus interfaces, con sus aplicaciones. **Sin definir** muestra las interfaces sin tipo. Por defecto: **Todos los tipos**.
+
 ### Ciclo de vida
 
 Marque los estados del ciclo de vida de las interfaces que quiere mostrar (Activa, Planificada, Obsoleta, etc.). Por defecto **Activa**.

@@ -413,6 +413,7 @@ Votre propre classement des interfaces. Le champ est facultatif. Vous pouvez ren
 **Où c'est utilisé** :
 - Espace de travail Interfaces > Champ **Type d'interface**
 - Liste Interfaces > Colonne et filtre **Type d'interface**
+- Carte des interfaces > Filtre **Type d'interface**
 
 ### Statuts du cycle de vie
 

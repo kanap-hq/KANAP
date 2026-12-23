@@ -9,11 +9,16 @@ import {
   assertInterfaceUsageReader, usageResponse, type EnvironmentValue, type InterfaceUsageReader, type RouteType,
 } from './services/interfaces-base.service';
 
+/** The interfaces without a type, in the `interface_types` of the map: no code of the settings is written this way. */
+export const NO_INTERFACE_TYPE = '-';
+
 export type InterfaceMapOptions = {
   /** Built by the caller, which sets `prod` when no attachment is asked for (`all` gives a null environment). */
   selection: InterfaceInstanceSelection;
   /** Lifecycles of the interface kept, already checked against the tenant's settings. */
   lifecycles: string[];
+  /** Types of the interface kept, `NO_INTERFACE_TYPE` for those without one; empty or absent keeps them all. */
+  interfaceTypes?: string[];
   /** Without it, the technical view is left out. */
   includeBindings: boolean;
 };
@@ -111,6 +116,8 @@ export type InterfaceMap = {
   /** Attachment shown, `all` for every attachment. */
   environment: EnvironmentValue | 'all';
   lifecycles: string[];
+  /** The types asked for; empty when every type is shown. */
+  interface_types: string[];
   companies: string[];
   /** Every company in use of the workspace, when a flow names some: flows that hold them all serve the whole group. */
   group_company_ids: string[];
@@ -211,7 +218,7 @@ export async function readInterfaceMap(
 ): Promise<InterfaceMap> {
   if (reader.tenantId !== tenantId) throw moduleRightRequired('applications', 'reader');
   await assertInterfaceUsageReader(mg, reader);
-  const { selection, lifecycles, includeBindings } = options;
+  const { selection, lifecycles, interfaceTypes = [], includeBindings } = options;
   // The kept instances read once by id (`readKeptInterfaceInstances`), then their interfaces by id.
   const selected = await readKeptInterfaceInstances(mg, tenantId, selection);
   const interfaceRows: Array<Omit<InterfaceRow, 'interface_instance_id'>> = !selected.length ? [] : await mg.query(
@@ -220,8 +227,9 @@ export async function readInterfaceMap(
             COALESCE(i.classification_incomplete, false) AS classification_incomplete, i.interface_type, i.data_category,
             COALESCE(i.contains_pii, false) AS contains_pii, i.integration_route_type
        FROM interfaces i
-      WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[]) AND i.lifecycle = ANY($3::text[])`,
-    [tenantId, [...new Set(selected.map((row) => row.interface_id))], lifecycles],
+      WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[]) AND i.lifecycle = ANY($3::text[])
+        AND (cardinality($4::text[]) = 0 OR COALESCE(NULLIF(i.interface_type, ''), $5) = ANY($4::text[]))`,
+    [tenantId, [...new Set(selected.map((row) => row.interface_id))], lifecycles, interfaceTypes, NO_INTERFACE_TYPE],
   );
   const declared = await readDeclaredMiddleware(mg, tenantId, interfaceRows.map((row) => row.id), 'lower(a.name), a.id');
   for (const row of interfaceRows) row.middleware_application_ids = (declared.get(row.id) ?? []).map((application) => application.id);
@@ -323,6 +331,7 @@ export async function readInterfaceMap(
   return {
     environment: selection.environment ?? 'all',
     lifecycles,
+    interface_types: interfaceTypes,
     companies: selection.companyIds, group_company_ids: group,
     nodes,
     interfaces,

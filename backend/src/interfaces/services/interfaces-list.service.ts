@@ -241,12 +241,17 @@ function compileCompanySetFilter(model: any, idsSql: string, nextParam: () => st
   return { sql: clauses.length === 1 ? clauses[0] : `(${clauses.join(' OR ')})`, params };
 }
 
+/** The values of a filter of the map: a list or comma-separated, each once. */
+function mapCodes(value: unknown): string[] {
+  const raw = Array.isArray(value) ? value : String(value ?? '').split(',');
+  return Array.from(new Set(raw.map((code) => String(code ?? '').trim().toLowerCase()).filter(Boolean)));
+}
+
 /** The ids of the companies the map keeps (`companies`: a list or a comma-separated text of ids); a malformed id is a 400. */
 function mapCompanyIds(value: unknown): string[] {
-  const raw = Array.isArray(value) ? value : String(value ?? '').split(',');
-  const ids = raw.map((id) => String(id ?? '').trim().toLowerCase()).filter(Boolean);
+  const ids = mapCodes(value);
   if (ids.some((id) => !isUuid(id))) throw new BadRequestException('companies must be a list of company ids.');
-  return Array.from(new Set(ids));
+  return ids;
 }
 
 /**
@@ -920,7 +925,8 @@ export class InterfacesListService extends InterfacesBaseService {
       const lifecycles = this.normalizeLifecycleFilters(query?.lifecycles, (settings.lifecycleStates || []).map((item) => item.code));
       const includeBindings = String(query?.includeBindings ?? 'true').toLowerCase() !== 'false';
       const selection = opts.interfaceInstanceSelection ?? parseInterfaceInstanceSelection({ environment: 'prod' });
-      return readInterfaceMap(manager, tenantId, opts.usageReader, { selection, lifecycles, includeBindings });
+      const interfaceTypes = mapCodes(query?.interface_types);
+      return readInterfaceMap(manager, tenantId, opts.usageReader, { selection, lifecycles, interfaceTypes, includeBindings });
     }
     if (opts?.interfaceInstanceSelection) throw new Error('An interface instance selection needs its usage reader.');
     return this.historicalMap(query, tenantId, opts);

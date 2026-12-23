@@ -7,7 +7,7 @@ import type { EntityManager, QueryRunner } from 'typeorm';
 import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 import { parseInterfaceInstanceSelection, type InterfaceInstanceSelectionInput } from '../interface-instance-selection';
-import { readInterfaceMap, type InterfaceMap, type InterfaceMapOptions } from '../interface-map-read';
+import { NO_INTERFACE_TYPE, readInterfaceMap, type InterfaceMap, type InterfaceMapOptions } from '../interface-map-read';
 import { readInterfaceUsage } from '../interface-usage-read';
 import { assertInterfaceUsageReader, type InterfaceUsageReader } from '../services/interfaces-base.service';
 import { Application } from '../../applications/application.entity';
@@ -196,7 +196,32 @@ async function twoSites(runner: QueryRunner) {
     await runner.query(`UPDATE interfaces SET lifecycle = 'retired' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.pharmacyRoute.id]);
     assert.deepEqual(instances(await map(runner, w.tenantId, north)), [[w.labRoute.id, [w.labNorth.id, w.labQa.id].sort()]]);
     assert.deepEqual(instances(await map(runner, w.tenantId, north, ['retired'])), [[w.pharmacyRoute.id, [w.pharmacyNorth.id]]]);
+    await runner.query(`UPDATE interfaces SET lifecycle = 'active' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.pharmacyRoute.id]);
+    await types(runner, w);
   }
+}
+
+/** The type of the interface: every type by default, one or several, the interfaces without one, and the applications that follow. */
+async function types(runner: QueryRunner, w: Awaited<ReturnType<typeof seedTwoSites>>) {
+  await runner.query('UPDATE interfaces SET interface_type = NULL WHERE tenant_id = $1', [w.tenantId]);
+  await runner.query(`UPDATE interfaces SET interface_type = 'partner' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.labRoute.id]);
+  const typed = async (interfaceTypes?: string[]) => {
+    const m = await readInterfaceMap(runner.manager, w.tenantId, reader(w.tenantId), { ...options({ environment: 'prod' }), interfaceTypes });
+    assert.deepEqual(m.interface_types, interfaceTypes ?? []);
+    return m;
+  };
+  const shown = (m: InterfaceMap) => m.interfaces.map((i) => i.id).sort();
+  const both = [w.labRoute.id, w.pharmacyRoute.id].sort();
+  assert.deepEqual(shown(await typed()), both);
+  assert.deepEqual(shown(await typed([])), both);
+  const partner = await typed(['partner']);
+  assert.deepEqual(shown(partner), [w.labRoute.id]);
+  assert.deepEqual(partner.nodes.filter((n) => n.is_business).map((n) => n.id).sort(), [w.records, w.lab].sort(), 'the applications of the other type leave');
+  assert.equal(partner.nodes.find((n) => n.id === w.records)!.out_degree, 1);
+  assert.ok(usages(partner).length > 0 && usages(partner).every((u) => u.interface_id === w.labRoute.id), 'a shared configuration keeps the usages shown');
+  assert.deepEqual(shown(await typed([NO_INTERFACE_TYPE])), [w.pharmacyRoute.id]);
+  assert.deepEqual(shown(await typed(['partner', NO_INTERFACE_TYPE])), both);
+  assert.deepEqual(shown(await typed(['regulatory'])), []);
 }
 
 /** Messages of each output, one instance with its own list; companies only when a filter bears on them, and only for who reads them. */
@@ -336,6 +361,9 @@ async function service(runner: QueryRunner) {
   assert.deepEqual(await interfaces.getMap({}, w.tenantId, qa), await map(runner, w.tenantId, { environment: 'qa' }));
   const prod = await map(runner, w.tenantId, { environment: 'prod' });
   assert.deepEqual(await interfaces.getMap({}, w.tenantId, { manager, usageReader }), prod);
+  // The types of the address: comma-separated or a list, each once.
+  assert.deepEqual((await interfaces.getMap({ interface_types: ' Partner,-,partner' }, w.tenantId, { manager, usageReader })).interface_types, ['partner', '-']);
+  assert.deepEqual((await interfaces.getMap({ interface_types: ['absent'] }, w.tenantId, { manager, usageReader })).interfaces, []);
   assert.deepEqual(await interfaces.getMap({ ...slipped, environment: 'all' }, w.tenantId, { manager, usageReader }), prod);
   await assert.rejects(interfaces.getMap({}, w.tenantId, { manager, interfaceInstanceSelection: qa.interfaceInstanceSelection }),
     /needs its usage reader/);

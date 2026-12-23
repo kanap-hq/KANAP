@@ -58,6 +58,10 @@ Affinez les instances selon l’emplacement de leurs déploiements, comme dans l
 
 La sélection s'applique aussi au panneau latéral et aux connexions d'infrastructure associées.
 
+### Type d'interface
+
+Cochez un ou plusieurs [types d'interface](it-ops-settings.md#interface-types) pour n'afficher que leurs interfaces, avec leurs applications. **Non défini** affiche les interfaces sans type. Par défaut : **Tous les types**.
+
 ### Cycle de vie
 
 Cochez les statuts de cycle de vie des interfaces à afficher (Actif, Planifié, Obsolète, etc.). Par défaut sur **Actif**.

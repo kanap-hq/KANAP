@@ -86,6 +86,8 @@ type ApplicationMapSummary = {
 const EMPTY_GRAPH: GraphData = { nodes: [], links: [] };
 type DepthLimit = 'all' | 1 | 2 | 3 | 4 | 5;
 const DEPTH_OPTIONS: DepthLimit[] = ['all', 1, 2, 3, 4, 5];
+/** The interfaces without a type, as the server names them in `interface_types`. */
+const NO_INTERFACE_TYPE = '-';
 
 export default function InterfaceMapPage() {
   const { data: classificationCatalog } = useApplicationClassificationCatalog();
@@ -105,6 +107,8 @@ export default function InterfaceMapPage() {
   // The companies the map keeps, by id (`companies` in the address): the interfaces one of whose companies is chosen.
   const [companyIds, setCompanyIds] = React.useState<string[]>(() => (searchParams.get('companies') || '').split(',').map((v) => v.trim()).filter(Boolean));
   const companyPicker = useLookupPicker<{ id: string; name: string }>({ endpoint: '/companies/lookup', value: companyIds });
+  // The types the map keeps, by code (`interface_types` in the address); none chosen shows them all.
+  const [interfaceTypes, setInterfaceTypes] = React.useState<string[]>(() => (searchParams.get('interface_types') || '').split(',').map((v) => v.trim()).filter(Boolean));
   const [focusInterfaceId, setFocusInterfaceId] = React.useState<string | null>(() => searchParams.get('focusInterfaceId'));
   const [focusPair, setFocusPair] = React.useState(() => searchParams.get('focusPairId'));
   const focusBinding = searchParams.get('focusBindingId');
@@ -141,6 +145,11 @@ export default function InterfaceMapPage() {
     }));
   }, [byField.lifecycleStatus, t]);
 
+  const interfaceTypeOptions = React.useMemo(() => [
+    ...(byField.interfaceType || []).map((item) => ({ value: item.code, label: catalogOptionLabel(item, t) })),
+    { value: NO_INTERFACE_TYPE, label: classificationText('Not set') },
+  ], [byField.interfaceType, t]);
+
   // The attachment defaults to Prod. Only the technical view asks for deployments and edges.
   const attachment = searchParams.get('environment')?.trim().toLowerCase() || 'prod';
   const { environment: _attachment, ...selectionSettings } = React.useMemo<InstanceSelection>(
@@ -160,7 +169,7 @@ export default function InterfaceMapPage() {
   const environmentText = attachment === 'all' ? t('components.interfaceSelection.allEnvironments') : environmentLabel(t, attachment);
 
   const { data, isLoading, isError, error, refetch, isFetching } = useInterfaceQuery<TargetMapResponse>({
-    queryKey: ['interface-map', 'usages', viewMode, attachment, lifecycles.slice().sort().join(','), companyIds.slice().sort().join(','), JSON.stringify(selectionSettings)],
+    queryKey: ['interface-map', 'usages', viewMode, attachment, lifecycles.slice().sort().join(','), companyIds.slice().sort().join(','), interfaceTypes.slice().sort().join(','), JSON.stringify(selectionSettings)],
     queryFn: async ({ signal }) => {
       const response = await api.get<TargetMapResponse>('/interfaces/map', {
         signal,
@@ -170,6 +179,7 @@ export default function InterfaceMapPage() {
           lifecycles: lifecycles.join(','),
           includeBindings: viewMode === 'technical',
           ...(companyIds.length > 0 ? { companies: companyIds.join(',') } : {}),
+          ...(interfaceTypes.length > 0 ? { interface_types: interfaceTypes.join(',') } : {}),
         },
       });
       return response.data;
@@ -441,6 +451,28 @@ export default function InterfaceMapPage() {
             ariaLabel={t('pages.interfaceMap.company')}
             allLabel={t('pages.interfaceMap.allCompanies')}
             disabled={companyPicker.hydrating}
+          />
+        </ReportFilter>
+        <ReportFilter label={t('pages.interfaces.columns.interfaceType')} width={170} fixedWidth>
+          <MultiChoiceField
+            size="small"
+            options={interfaceTypeOptions}
+            getOptionLabel={(option) => option.label}
+            getOptionKey={(option) => option.value}
+            isOptionEqualToValue={(a, b) => a.value === b.value}
+            value={interfaceTypes.map((value) => interfaceTypeOptions.find((option) => option.value === value)
+              ?? { value, label: labelFor('interfaceType', value) || value })}
+            onChange={(chosen) => {
+              const codes = chosen.map((option) => option.value);
+              setInterfaceTypes(codes);
+              setSelectedNodeId(null);
+              const next = new URLSearchParams(searchParams);
+              if (codes.length > 0) next.set('interface_types', codes.join(','));
+              else next.delete('interface_types');
+              setSearchParams(next, { replace: true });
+            }}
+            ariaLabel={t('pages.interfaces.columns.interfaceType')}
+            allLabel={t('pages.interfaceMap.allTypes')}
           />
         </ReportFilter>
         <ReportFilter label={t('common.lifecycle')} width={150} fixedWidth>

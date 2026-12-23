@@ -413,6 +413,7 @@ Su propia clasificación de las interfaces. El campo es opcional. Puede renombra
 **Dónde se usa**:
 - Espacio de trabajo de Interfaces → campo **Tipo de interfaz**
 - Lista de Interfaces → columna y filtro **Tipo de interfaz**
+- Mapa de interfaces → filtro **Tipo de interfaz**
 
 ### Estados del ciclo de vida
 

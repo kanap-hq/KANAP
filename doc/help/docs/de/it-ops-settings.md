@@ -413,6 +413,7 @@ Ihre eigene Einteilung der Schnittstellen. Das Feld ist optional. Sie können al
 **Verwendung**:
 - Schnittstellen-Arbeitsbereich → Feld **Schnittstellentyp**
 - Schnittstellenliste → Spalte und Filter **Schnittstellentyp**
+- Schnittstellenkarte → Filter **Schnittstellentyp**
 
 ### Lebenszyklus-Status
 

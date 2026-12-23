@@ -17,7 +17,7 @@ vi.mock('react-i18next', () => ({ initReactI18next: { type: '3rdParty', init: ()
 vi.mock('../../api', () => ({ default: { get } }));
 const catalog = vi.hoisted(() => ({ data: undefined }));
 vi.mock('../../hooks/useApplicationClassificationCatalog', () => ({ default: () => catalog }));
-const enums = vi.hoisted(() => ({ settings: null, byField: {}, labelFor: () => '', entityName: (_code: string, fallback?: string) => fallback ?? '' }));
+const enums = vi.hoisted(() => ({ settings: null, byField: { interfaceType: [{ code: 'partner', label: 'Partner' }, { code: 'internal', label: 'Internal' }] }, labelFor: () => '', entityName: (_code: string, fallback?: string) => fallback ?? '' }));
 vi.mock('../../hooks/useItOpsEnumOptions', () => ({ default: () => enums }));
 // The graph is a canvas: a button per node, and a button per link naming its two ends.
 vi.mock('./components/InterfaceMapGraph', async () => {
@@ -125,11 +125,30 @@ describe('InterfaceMapPage, business view of the interface model', () => {
     expect(document.body).not.toHaveTextContent('Restricted server');
   });
 
+  it('keeps the interfaces of the chosen types, those without a type included, and says it in the address', async () => {
+    renderPage('/it/interface-map?interface_types=partner', (params) => (params.interface_types ? target([MOVEMENTS]) : THREE));
+    await waitFor(() => expect(pairs()).toHaveLength(1));
+    expect(lastCall()).toEqual({ view: 'usages', environment: 'prod', lifecycles: 'active', includeBindings: false, interface_types: 'partner' });
+    const field = screen.getByRole('combobox', { name: 'pages.interfaces.columns.interfaceType' });
+    expect(field).toHaveTextContent('Partner');
+
+    fireEvent.mouseDown(field);
+    fireEvent.click(await screen.findByRole('option', { name: 'Not set' }));
+    await waitFor(() => expect(lastCall().interface_types).toBe('partner,-'));
+    expect(new URLSearchParams(where().split('?')[1]).get('interface_types')).toBe('partner,-');
+
+    fireEvent.click(screen.getByRole('option', { name: 'pages.interfaceMap.allTypes' }));
+    await waitFor(() => expect(pairs()).toHaveLength(3));
+    expect(lastCall()).not.toHaveProperty('interface_types');
+    expect(where()).not.toContain('interface_types');
+  });
+
   it('asks for the instances of Prod by default, with the usage view and without the technical part', async () => {
     renderPage('/it/interface-map', () => THREE);
     await waitFor(() => expect(pairs()).toHaveLength(3));
     expect(mapCalls()).toEqual([{ view: 'usages', environment: 'prod', lifecycles: 'active', includeBindings: false }]);
     expect(screen.getByRole('combobox', { name: 'components.interfaceSelection.environment' })).toHaveTextContent('enums.environment.prod');
+    expect(screen.getByRole('combobox', { name: 'pages.interfaces.columns.interfaceType' })).toHaveTextContent('pages.interfaceMap.allTypes');
     // The depth counts from chosen applications: none is chosen yet.
     expect(screen.getByRole('combobox', { name: 'pages.maps.depth' })).toHaveAttribute('aria-disabled', 'true');
   });

@@ -58,6 +58,10 @@ Narrow the instances by where their deployments are, as on the [Interfaces list]
 
 The side panel and the linked infrastructure connections follow the same choice.
 
+### Interface type
+
+Tick one or more [interface types](it-ops-settings.md#interface-types) to show only their interfaces, with their applications. **Not set** shows the interfaces without a type. Defaults to **All types**.
+
 ### Lifecycle
 
 Tick the lifecycle statuses of the interfaces to show (Active, Planned, Deprecated, etc.). Defaults to **Active**.
