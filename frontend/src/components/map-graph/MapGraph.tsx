@@ -106,19 +106,70 @@ function linkLength(labels: string[]) {
   return Math.min(540, Math.max(360, Math.max(0, ...labels.map((label) => label.length)) * 6 + 230));
 }
 
-/** Room between the name of a node and the sides of its box. */
+/** The most link and node pairs compared at each step of the layout. */
+const CLEAR_LIMIT = 100_000;
+
+/** How far a node must move to leave a link that is not its own, and where along the link it stands. */
+function overlap({ source, target, width }: any, node: any, gap: number) {
+  const dx = target.x - source.x, dy = target.y - source.y, length = Math.hypot(dx, dy);
+  const along = ((node.x - source.x) * dx + (node.y - source.y) * dy) / (length * length);
+  if (!(along > 0 && along < 1)) return null;
+  const nx = -dy / length, ny = dx / length;
+  const away = (node.x - source.x) * nx + (node.y - source.y) * ny;
+  const depth = (Math.abs(nx) * node.box.width + Math.abs(ny) * node.box.height + width) / 2 + gap - Math.abs(away);
+  const side = Math.sign(away || 1);
+  return depth > 0 ? { x: nx * side * depth, y: ny * side * depth, along } : null;
+}
+
+/** Moves the nodes off the links that are not theirs: a link that goes behind a box seems to end there. */
+function clearLinks(springs: any[]) {
+  let nodes: any[] = [];
+  const move = (node: any, x: number, y: number) => { node.vx += x; node.vy += y; };
+  const force = (alpha: number) => {
+    if (springs.length * nodes.length > CLEAR_LIMIT) return;
+    for (const spring of springs) {
+      const { source, target } = spring;
+      for (const node of nodes) {
+        const over = node !== source && node !== target && overlap(spring, node, 14);
+        if (!over) continue;
+        const x = over.x * 1.5 * alpha, y = over.y * 1.5 * alpha;
+        move(node, x, y);
+        move(source, -x * (1 - over.along), -y * (1 - over.along));
+        move(target, -x * over.along, -y * over.along);
+      }
+    }
+  };
+  force.initialize = (all: any[]) => { nodes = all; };
+  return force;
+}
+
+/** What makes a drawing hard to read: links behind the box of another node, then links that cross. */
+function countTangles(springs: any[], nodes: any[]) {
+  const side = (a: any, b: any, c: any) => Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+  let tangles = 0;
+  springs.forEach((spring, index) => {
+    const { source: a, target: b } = spring;
+    for (const node of nodes) if (node !== a && node !== b && overlap(spring, node, 0)) tangles += 4;
+    for (const { source: c, target: d } of springs.slice(index + 1)) {
+      if (a !== c && a !== d && b !== c && b !== d && side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b)) tangles += 1;
+    }
+  });
+  return tangles;
+}
+
+/** Room between the texts of a node and the sides of its box. */
 const NAME_PADDING = 8;
 
-/** Cuts a name its box cannot hold, and says whether it did. */
-function fitName(text: SVGTextElement | null, width: number) {
+/** Cuts a text its box cannot hold, and gives it whole when it did. */
+function fitText(text: SVGTextElement | null, width: number) {
   const name = text?.textContent ?? '';
   const full = text?.getComputedTextLength?.() ?? 0;
-  if (!text || full <= width) return false;
+  if (!text || full <= width) return null;
   const letters = Array.from(name);
   let kept = Math.ceil(letters.length * width / full);
   do text.textContent = letters.slice(0, --kept).join('').trimEnd() + '…';
   while (kept > 1 && text.getComputedTextLength() > width);
-  return true;
+  return name;
 }
 
 // Measure each full label once. When the path is too short, keep the beginning
@@ -295,7 +346,7 @@ export default function MapGraph<N extends MapNode, L extends MapLink<N>>({
         link.target = nodeById.get(direction === 1 ? link.pairTargetId : link.pairSourceId);
       });
       const { source, target } = group[0];
-      springs.push({ source, target, distance });
+      springs.push({ source, target, distance, width: (group.length - 1) * 16 });
       const margin = Math.min(120, (group.length - 1) * 8);
       for (const node of [source, target]) node.margin = Math.max(node.margin ?? 0, margin);
     });
@@ -311,7 +362,8 @@ export default function MapGraph<N extends MapNode, L extends MapLink<N>>({
       // to read at the fitted scale, favouring the wider axis of the map.
       .force('x', d3.forceX(width / 2).strength(0.055))
       .force('y', d3.forceY(height / 2).strength(0.14))
-      .force('collide', d3.forceCollide().radius((d: any) => model.room(d) + (d.margin ?? 0)).iterations(3));
+      .force('collide', d3.forceCollide().radius((d: any) => model.room(d) + (d.margin ?? 0)).iterations(3))
+      .force('clear', clearLinks(springs));
     model.forces?.(simulation, { width, height });
     simulationRef.current = simulation;
 
@@ -319,7 +371,19 @@ export default function MapGraph<N extends MapNode, L extends MapLink<N>>({
     // both the number of nodes and the number of links visited in each tick.
     simulation.stop();
     const tickBudget = Math.max(1, Math.min(300, Math.floor(60000 / Math.max(nodesData.length, linksData.length, 1))));
-    simulation.tick(tickBudget);
+    // The start decides which boxes end up between two links: try a few on a map small enough to be
+    // redone at once, and keep the clearest drawing. The same map always gives the same one.
+    const start = nodesData.map(({ x, y }) => ({ x, y }));
+    const tries = Math.min(12, Math.max(1, Math.floor(60000 / (nodesData.length + springs.length || 1) ** 2)));
+    let best = { tangle: Infinity, places: start };
+    for (let turn = 0; turn < tries && best.tangle > 0; turn += 1) {
+      const places = turn ? d3.shuffler(d3.randomLcg(turn))([...start]) : start;
+      nodesData.forEach((n, i) => Object.assign(n, places[i], { vx: 0, vy: 0 }));
+      simulation.alpha(1).tick(tickBudget);
+      const tangle = tries > 1 ? countTangles(springs, nodesData) : 0;
+      if (tangle < best.tangle) best = { tangle, places: nodesData.map(({ x, y }) => ({ x, y })) };
+    }
+    nodesData.forEach((n, i) => Object.assign(n, best.places[i], { vx: 0, vy: 0 }));
 
     // --- SVG Structure ---
     const defs = svg.append('defs');
@@ -572,8 +636,9 @@ export default function MapGraph<N extends MapNode, L extends MapLink<N>>({
 
     model.drawNodes(node as unknown as NodeSelection<N>);
     node.each(function (d: any) {
-      const cut = !d.box.diamond && fitName(this.querySelector<SVGTextElement>('text.node-name'), d.box.width - 2 * NAME_PADDING);
-      const title = [cut && d.name, model.nodeTitle?.(d)].filter(Boolean).join('\n');
+      const cut = d.box.diamond ? [] : ['text.node-name', 'text.node-count']
+        .map((line) => fitText(this.querySelector<SVGTextElement>(line), d.box.width - 2 * NAME_PADDING));
+      const title = [...cut, model.nodeTitle?.(d)].filter(Boolean).join('\n');
       if (title) d3.select(this).append('title').text(title);
     });
 

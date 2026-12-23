@@ -607,16 +607,32 @@ describe('InterfaceMapGraph selection', () => {
     expect(highlighted(svgOf(container))).toEqual(['in', 'out-2']);
   });
 
+  it('keeps the boxes off the links that are not theirs', () => {
+    // A hub and its spokes, two of them joined: drawn from the first start alone, a link goes behind a box.
+    const spokes = Array.from({ length: 9 }, (_, i) => makeNode(`s${i}`, `Spoke ${i}`));
+    const joined = [...spokes.map((spoke, i) => makeLink(`h${i}`, 'hub', spoke.id)), makeLink('j1', 's0', 's5'), makeLink('j2', 's2', 's7'), makeLink('j3', 's1', 's8')];
+    const { container } = render(<InterfaceMapGraph nodes={[makeNode('hub', 'Hub'), ...spokes]} links={joined} autoCenter={false} />);
+    const boxes = Array.from(container.querySelectorAll('.nodes > g')).map((el) => (el as any).__data__);
+    const behind = Array.from(container.querySelectorAll('.links path.visual')).flatMap((el) => {
+      const { source, target } = (el as any).__data__;
+      const points = Array.from({ length: 101 }, (_, i) => [source.x + (target.x - source.x) * i / 100, source.y + (target.y - source.y) * i / 100]);
+      return boxes.filter((box) => box !== source && box !== target
+        && points.some(([x, y]) => Math.abs(x - box.x) < box.box.width / 2 && Math.abs(y - box.y) < box.box.height / 2)).map((box) => `${source.id}>${target.id} behind ${box.id}`);
+    });
+    expect(behind).toEqual([]);
+  });
+
   it('cuts a name its box cannot hold, and says it whole on hover', () => {
     const length = vi.fn(function (this: SVGTextElement) { return (this.textContent ?? '').length * 8; });
     Object.defineProperty(SVGElement.prototype, 'getComputedTextLength', { configurable: true, value: length });
     try {
       const name = 'Order management on the mainframe';
-      const { container } = render(<InterfaceMapGraph nodes={[makeNode('long', name), makeNode('short', 'Billing')]} links={[]} autoCenter={false} />);
+      const { container } = render(<InterfaceMapGraph nodes={[makeNode('long', name, { detail: 'Prod · Second site · all companies' }), makeNode('short', 'Billing', { detail: 'Prod' })]} links={[]} autoCenter={false} />);
       const text = (nodeId: string) => container.querySelector(`[data-node-id="${nodeId}"] text.node-name`)!.textContent!;
       expect(text('long')).toMatch(/^Order management.*…$/);
       expect(text('long').length * 8).toBeLessThanOrEqual(144);
-      expect(container.querySelector('[data-node-id="long"] title')?.textContent).toBe(name);
+      expect(container.querySelector('[data-node-id="long"] text.node-count')?.textContent).toMatch(/^Prod · Second.*…$/);
+      expect(container.querySelector('[data-node-id="long"] title')?.textContent).toBe(`${name}\nProd · Second site · all companies`);
       expect(text('short')).toBe('Billing');
       expect(container.querySelector('[data-node-id="short"] title')).toBeNull();
     } finally {
