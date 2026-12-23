@@ -143,7 +143,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
       + 'To move an instance, use `update_instance` with its current `environment` and a different `new_environment`, without other changes. '
       + 'Only the attachment changes. Never use this to change a deployment environment. '
       + '`update_instance` renames an instance, changes its companies; `delete_instance` deletes it with its bindings; '
-      + '`create_binding`, `update_binding` and `delete_binding` add, change or remove the binding of one leg of an existing instance: to the person, say leg (tronçon), never binding. '
+      + '`create_binding`, `update_binding` and `delete_binding` add, change or remove the binding of one leg of an existing instance: to the person, say leg (tronçon), never binding or liaison. '
       + 'An instance is named by its environment, and by its name or title ("No name 2") only when the environment has several. '
       + 'For a status change, use update_binding with status and the usage_number from the instance detail. '
       + 'This also works on shared bindings. All other changes to shared bindings stay on the Instances tab. The preview cannot be undone.',

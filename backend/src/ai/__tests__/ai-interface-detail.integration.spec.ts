@@ -224,6 +224,20 @@ async function testJobsAndRules(h: Harness, runner: QueryRunner, w: Awaited<Retu
   assert.deepEqual([rule.condition, rule.business_rule, rule.middleware_rule, rule.remarks, rule.example_input, rule.example_output, rule.implementation_status,
     rule.test_status, rule.sources[0].path, rule.sources[0].type], ['If open', 'Keep the last value', 'TRIM(x)', 'Checked', ' 12', '12', 'done', 'passed', 'ID', 'string']);
   assert.ok(!JSON.stringify(rule).includes('kept out'));
+  // The starting group and the operation by the Mapping tab's words, in the person's language; a group of the user keeps its title.
+  await runner.query(`WITH g AS (INSERT INTO interface_mapping_groups (tenant_id, interface_id, mapping_set_id, title, order_index)
+      SELECT tenant_id, interface_id, mapping_set_id, 'Head', 0 FROM interface_mapping_rules WHERE tenant_id = $1 AND interface_id = $2 LIMIT 1 RETURNING id)
+    UPDATE interface_mapping_rules SET group_id = g.id, operation_kind = 'direct' FROM g WHERE tenant_id = $1 AND interface_id = $2`, [t, w.labRoute.id]);
+  const grouped = async () => {
+    const [{ group, operation, operation_name: name }] = (await detail(h, full, 'INT-31')).data.mapping_rules;
+    return [group, operation, name];
+  };
+  assert.deepEqual(await grouped(), ['Header', 'direct', 'Direct copy']);
+  await runner.query(`UPDATE users SET locale = 'fr' WHERE tenant_id = $1 AND id = $2`, [t, full.userId]);
+  assert.deepEqual(await grouped(), ['En-tête', 'direct', 'Copie directe']);
+  await runner.query(`UPDATE interface_mapping_groups SET title = 'Stock' WHERE tenant_id = $1`, [t]);
+  assert.equal((await grouped())[0], 'Stock');
+  await runner.query(`UPDATE users SET locale = NULL WHERE tenant_id = $1 AND id = $2`, [t, full.userId]);
   await runner.query(`INSERT INTO interface_mapping_rules (tenant_id, interface_id, mapping_set_id, title, order_index, business_rule_text, target_bindings)
     SELECT tenant_id, interface_id, mapping_set_id, 'Rule ' || g, g, repeat('r', 1500), '[{"path":"T"}]'
       FROM interface_mapping_rules, generate_series(1, 90) g WHERE tenant_id = $1 AND interface_id = $2`, [t, w.labRoute.id]);

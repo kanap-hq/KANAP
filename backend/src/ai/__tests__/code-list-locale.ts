@@ -15,6 +15,8 @@ const SHARED_SCREENS = new Set([
   'it:classification', 'master-data:coa.createDialog', 'admin:dataAccess', 'ops:reports', 'ops:operations.currency',
   // The Allocations tab's drivers, a contacts section's origins.
   'ops:opex.allocations', 'common:contacts',
+  // The two starting groups of a mapping, among the Mapping tab's words.
+  'it:workspace.interface.exchange',
   // A data access node's type and a cost center node's kind share the dialog's Type words.
   'admin:dataAccess.types',
 ]);

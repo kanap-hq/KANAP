@@ -8,7 +8,7 @@ import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bi
 import type { InterfacesService } from '../../interfaces/services';
 import { publicLeg, type InterfaceUsageReader } from '../../interfaces/services/interfaces-base.service';
 import type { AiExecutionContextWithManager } from '../ai.types';
-import { ENVIRONMENT_LABELS } from '../ai-code-names';
+import { aiNamesLanguage, ENVIRONMENT_LABELS, MAPPING_GROUP_LABELS } from '../ai-code-names';
 import { AI_DEPLOYMENT_COMPANIES_WITHHELD, aiDeploymentCardLabel } from '../ai-deployment-read';
 import type { AiPolicyService } from '../ai-policy.service';
 import { readAiScreenLanguage } from '../ai-unread-families';
@@ -45,7 +45,7 @@ const AI_INTERFACE_MAPPING_NOTE = 'A mapping set is a message. '
   + 'When mapping_rules_not_shown is present, the list is partial: get_entity_detail with mapping_rules_from set to mapping_rules_next reads the following rules. '
   + 'Read them before any answer about every rule. ';
 
-export const AI_INTERFACE_DETAIL_NOTE = 'A binding is one leg set up in one instance: to the person, say leg (tronçon, Abschnitt, tramo), never binding. '
+export const AI_INTERFACE_DETAIL_NOTE = 'A binding is one leg set up in one instance: to the person, say leg (tronçon, Abschnitt, tramo), never binding or liaison. '
   + 'instances_without_usage counts additional instances with no binding. unassigned_usage_count counts bindings without an instance. interface_instances lists the bound instances with the attachment and the name or sequence number. computed_lifecycle is calculated from local usage statuses as on the Instances tab. lifecycle has the same calculated value, '
   + 'interface_instance_bindings their bindings, including repeated uses of a leg, each with the title of its instance; the deployments are named as on the tab. '
   + 'Binding trigger_type and integration_pattern override leg settings when present. '
@@ -136,7 +136,8 @@ function deliveryDetail(graph: FunctionalFlow) {
 }
 
 /**
- * The rules as the Mapping tab shows them, with its application permission. Of a field, its path, its type and its leg:
+ * The rules as the Mapping tab shows them, with its application permission, the two starting groups (Head, Item) by
+ * the tab's words. Of a field, its path, its type and its leg:
  * the extensions an import may have left on it are not on the screen and stay out.
  */
 async function mappingDetail(context: AiExecutionContextWithManager, id: string, legs: FunctionalFlow['legs']) {
@@ -151,6 +152,11 @@ async function mappingDetail(context: AiExecutionContextWithManager, id: string,
      WHERE r.tenant_id = $1 AND r.interface_id = $2 ORDER BY s.name, g.order_index, r.order_index, r.id`, [tenantId, id]);
   if (!rules.length) return [];
   const refs = groupBy(await readFieldReferences(manager, tenantId, [id]), f => f.rule_id);
+  const groupNames = MAPPING_GROUP_LABELS[await aiNamesLanguage(manager, tenantId, context.userId, context.screenLanguage)];
+  const groupName = (title: string | null) => {
+    const key = title?.trim().toLowerCase() ?? '';
+    return Object.hasOwn(groupNames, key) ? groupNames[key] : title;
+  };
   const labels = new Map(legs.map(l => [l.id, l.flow_label || l.leg_type]));
   const label = (key?: string | null) => key ? labels.get(key) ?? null : null;
   return rules.map(rule => {
@@ -163,7 +169,7 @@ async function mappingDetail(context: AiExecutionContextWithManager, id: string,
       }) : null;
     };
     const left = (side: 'source' | 'target') => Math.max(0, (rule[`${side}_bindings`]?.length ?? 0) - RULE_FIELDS);
-    return { title: cutText(rule.title).text, set: cutText(rule.set_name).text, group: cutText(rule.group_name).text, operation: rule.operation_kind,
+    return { title: cutText(rule.title).text, set: cutText(rule.set_name).text, group: cutText(groupName(rule.group_name)).text, operation: rule.operation_kind,
       lifecycle: rule.lifecycle, attachment_environments: rule.environment_scope, requires_leg: label(rule.applies_to_leg_id),
       field_origin: origin, sources: fields('source'), targets: fields('target'), applied_at: label(field_legs?.place),
       ...(left('source') && { sources_not_shown: left('source') }), ...(left('target') && { targets_not_shown: left('target') }),

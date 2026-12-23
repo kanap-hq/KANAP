@@ -214,6 +214,24 @@ export const LEG_TYPE_LABELS = codeLabels({
   direct: ['Direct', 'Direct', 'Direkt', 'Directo'],
 });
 
+/** What a mapping rule does, as the Mapping tab names it (`it:workspace.interface.mapping.operations`). */
+export const MAPPING_OPERATION_LABELS = codeLabels({
+  direct: ['Direct copy', 'Copie directe', 'Direkte Übernahme', 'Copia directa'],
+  transform: ['Transform', 'Transformation', 'Transformation', 'Transformación'],
+  lookup: ['Lookup', 'Recherche de correspondance', 'Nachschlagen', 'Búsqueda'],
+  split: ['Split', 'Découpage', 'Aufteilung', 'División'],
+  merge: ['Merge', 'Fusion', 'Zusammenführung', 'Fusión'],
+  filter: ['Filter', 'Filtre', 'Filter', 'Filtro'],
+  default: ['Default value', 'Valeur par défaut', 'Standardwert', 'Valor predeterminado'],
+  other: ['Other', 'Autre', 'Andere', 'Otra'],
+});
+
+/** The two groups every mapping starts with, stored in English, as the Mapping tab names them (`it:workspace.interface.exchange`). */
+export const MAPPING_GROUP_LABELS = codeLabels({
+  head: ['Header', 'En-tête', 'Kopf', 'Cabecera'],
+  item: ['Line', 'Ligne', 'Position', 'Línea'],
+});
+
 /** A row of a middleware's inventory, as the Kind column of the Legs tab names it (`it:workspace.application.legs.kind`). */
 export const LEG_LINE_KIND_LABELS = codeLabels({
   definition: ['Half-interface', 'Demi-interface', 'Halbschnittstelle', 'Media interfaz'],
@@ -463,6 +481,8 @@ export const AI_CODE_LISTS = {
   riskMode: fixed('it:enums.riskMode', RISK_MODE_LABELS),
   routeType: fixed('it:enums.routeType', ROUTE_TYPE_LABELS, { keys: camelKeys(ROUTE_TYPE_LABELS) }),
   legType: fixed('it:enums.legType', LEG_TYPE_LABELS),
+  mappingOperation: fixed('it:workspace.interface.mapping.operations', MAPPING_OPERATION_LABELS),
+  mappingGroup: fixed('it:workspace.interface.exchange', MAPPING_GROUP_LABELS),
   legLineKind: fixed('it:workspace.application.legs.kind', LEG_LINE_KIND_LABELS, { keys: { definition: 'definition', private_leg: 'private' } }),
   dataAccessNodeType: fixed('admin:dataAccess.types', DATA_ACCESS_NODE_TYPE_LABELS, {
     keys: { all: 'everything', company: 'company', cost_center: 'costCenter' },
@@ -775,6 +795,7 @@ export const AI_NAMED_CHILD_FIELDS: Readonly<Record<string, Readonly<Record<stri
     legs: { trigger_type: one(L.interfaceTrigger), integration_pattern: one(L.interfacePattern), data_format: one(L.interfaceFormat) },
     data_residency: { country_iso: one(L.country) },
     // The interface detail (`ai-interface-detail.ts`).
+    mapping_rules: { operation: one(L.mappingOperation) },
     interface_instances: { environment: one(L.environment), lifecycle: one(L.lifecycle), used_environments: many(L.environment) },
     interface_instance_bindings: {
       leg_type: one(L.legType), source_environment: one(L.environment), target_environment: one(L.environment), status: one(L.lifecycle),
