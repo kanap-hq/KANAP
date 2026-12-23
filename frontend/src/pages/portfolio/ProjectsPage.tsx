@@ -448,7 +448,7 @@ export default function ProjectsPage() {
     {
       field: 'planned_start',
       headerName: t('projects.columns.start'),
-      width: 110,
+      width: 120,
       filter: 'agDateColumnFilter',
       valueFormatter: (params: any) => formatShortDate(params.value, locale),
       cellRenderer: clickableCellRenderer,
@@ -456,7 +456,7 @@ export default function ProjectsPage() {
     {
       field: 'planned_end',
       headerName: t('projects.columns.end'),
-      width: 110,
+      width: 120,
       filter: 'agDateColumnFilter',
       valueFormatter: (params: any) => formatShortDate(params.value, locale),
       cellRenderer: clickableCellRenderer,
@@ -464,7 +464,7 @@ export default function ProjectsPage() {
     {
       field: 'created_at',
       headerName: t('projects.columns.created'),
-      width: 110,
+      width: 120,
       filter: 'agDateColumnFilter',
       valueFormatter: (params: any) => formatShortInstantDate(params.value, locale),
       cellRenderer: clickableCellRenderer,

@@ -393,21 +393,6 @@ export function monthsText(t: TFunction, locale: string, months: number[]): stri
   return joinRuns(t, monthRuns(t, locale, months));
 }
 
-const longDateFormats = new Map<string, Intl.DateTimeFormat>();
-
-/** A date in words: "10 February 2026", « 10 février 2026 », « 1er avril 2026 ». `ymd` is `YYYY-MM-DD`. */
-export function longDate(locale: string, ymd: string): string {
-  if (!isYmd(ymd)) return ymd;
-  let format = longDateFormats.get(locale);
-  if (!format) {
-    format = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-    longDateFormats.set(locale, format);
-  }
-  const text = format.format(new Date(`${ymd}T00:00:00Z`));
-  // French writes the first day of a month as an ordinal.
-  return locale.toLowerCase().startsWith('fr') && ymd.endsWith('-01') ? text.replace(/^1(?=\s)/, '1er') : text;
-}
-
 /** "9 months, April to December", "1 month, April". Empty when no month counts. */
 export function periodText(t: TFunction, locale: string, months: number[]): string {
   if (months.length === 0) return '';

@@ -519,7 +519,7 @@ function FeedSourcesBlock({ detail }: { detail: VulnerabilityDetail }) {
   const { t } = useTranslation('it');
   const locale = useLocale();
   const record = detail.record ?? null;
-  const day = (value: string | null) => (value ? formatShortDate(value, locale, { year: 'always' }) : '');
+  const day = (value: string | null) => (value ? formatShortDate(value, locale) : '');
   const recordParts: string[] = [];
   if (record) {
     const published = day(record.published_at);
@@ -831,7 +831,7 @@ function VulnerabilityDetailPanel({ cveId, canEdit, onClose, onChanged }: {
               <Typography sx={{ fontSize: 13, color: 'kanap.text.primary' }}>
                 <Box component="span" sx={{ color: 'kanap.text.secondary' }}>{t('pages.vulnerabilities.detail.kevAdded')}</Box>
                 {' '}
-                {formatShortDate(d.kev_added_at, locale, { year: 'always' })}
+                {formatShortDate(d.kev_added_at, locale)}
               </Typography>
             )}
             {d.kev_ransomware === true && (
@@ -842,7 +842,7 @@ function VulnerabilityDetailPanel({ cveId, canEdit, onClose, onChanged }: {
                 <Box component="span" sx={{ color: 'kanap.text.secondary' }}>{t('pages.vulnerabilities.detail.epss')}</Box>
                 {' '}
                 {formatEpssCell(d.epss, d.epss_percentile, locale, t)}
-                {d.epss_date ? ` ${t('pages.vulnerabilities.detail.epssOn', { date: formatShortDate(d.epss_date, locale, { year: 'always' }) })}` : ''}
+                {d.epss_date ? ` ${t('pages.vulnerabilities.detail.epssOn', { date: formatShortDate(d.epss_date, locale) })}` : ''}
                 {' · '}
                 <ExternalLink href={EPSS_HOME}>{t('pages.vulnerabilities.detail.epssFirst')}</ExternalLink>
               </Typography>
@@ -1448,7 +1448,7 @@ export default function VulnerabilitiesPage() {
       minWidth: 140,
       width: 140,
       filter: 'agDateColumnFilter',
-      valueFormatter: (p: any) => (p.value ? formatShortDate(p.value as string, locale, { year: 'always' }) : ''),
+      valueFormatter: (p: any) => (p.value ? formatShortDate(p.value as string, locale) : ''),
     },
   ], [applicationValues, assetValues, canEdit, editorValues, exploitedValues, locale, readsApplications, severityValues, sourceValues, stateValues, t, technologyValues, toggleAll, toggleRow, versionValues]);
 

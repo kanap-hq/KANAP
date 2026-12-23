@@ -93,7 +93,7 @@ describe('InstallationConfigurationFilePage', () => {
     await ready();
     expect(api.get).toHaveBeenCalledWith('/admin/installation/configuration-file');
     expect(screen.getByText(/remove its line from the file and restart/)).toBeTruthy();
-    expect(screen.getByText(/2026/)).toBeTruthy();
+    expect(screen.getByText(/30 Nov 26, /)).toBeTruthy();
     // Nothing to change on the page.
     expect(screen.queryByRole('button')).toBeNull();
   });

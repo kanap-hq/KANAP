@@ -57,7 +57,7 @@ export default function ContractEndChoice({
 }) {
   const { t } = useTranslation(['ops', 'common']);
   const locale = useLocale();
-  const date = (ymd: string | null | undefined) => formatShortDate(ymd, locale, { year: 'always' });
+  const date = (ymd: string | null | undefined) => formatShortDate(ymd, locale);
   const valid = isValidEnd(value, startDate);
   const known = value === proposed && proposedImpact ? proposedImpact : null;
   const impactQuery = useQuery({

@@ -169,7 +169,7 @@ La revisión es en sí misma un documento de la base de conocimiento, con su pro
 
 El diario es lo que convierte esto en un registro y no en un formulario. Enumera todo lo que le ha ocurrido al incidente, de lo más reciente a lo más antiguo, y **nada de lo que contiene puede editarse ni eliminarse**, por nadie, en ningún momento.
 
-**Añadir una nota**: escríbala en el redactor de la parte superior y haga clic en **Añadir** (o pulse Ctrl+Intro). La fecha y la hora junto al botón fijan el momento al que se refiere la nota. La hora se escribe en formato de 24 horas (23:40). Por defecto es ahora, y puede situarla en el pasado: una nota añadida el martes puede registrarse como ocurrida a las 23:40 del sábado, y se ordenará en ese punto de la cronología. Kadratis guarda por separado el momento en que la nota se grabó realmente, y nadie puede cambiarlo: así el registro retroactivo sigue siendo honesto. Cuando una nota se refiere a un momento anterior a su grabación, su fila muestra también la hora de registro, por ejemplo «registrada el 27 oct., 10:12». El informe PDF da las dos horas en dos columnas.
+**Añadir una nota**: escríbala en el redactor de la parte superior y haga clic en **Añadir** (o pulse Ctrl+Intro). La fecha y la hora junto al botón fijan el momento al que se refiere la nota. La hora se escribe en formato de 24 horas (23:40). Por defecto es ahora, y puede situarla en el pasado: una nota añadida el martes puede registrarse como ocurrida a las 23:40 del sábado, y se ordenará en ese punto de la cronología. Kadratis guarda por separado el momento en que la nota se grabó realmente, y nadie puede cambiarlo: así el registro retroactivo sigue siendo honesto. Cuando una nota se refiere a un momento anterior a su grabación, su fila muestra también la hora de registro, por ejemplo «registrada el 27 oct 26, 10:12». El informe PDF da las dos horas en dos columnas.
 
 **Las entradas automáticas** aparecen junto a sus notas:
 
@@ -229,7 +229,7 @@ La revisión del incidente no aparece aquí. Pertenece al incidente en sí y se 
 
 **Resuelto** significa que el servicio está restablecido. **Cerrado** significa que el registro es definitivo.
 
-Cerrar bloquea el incidente. Campos, revisión del incidente, notas del diario, enlaces, archivos adjuntos y creación de tareas se rechazan, en la interfaz, en Conocimiento, en el asistente y a través de la API. La Vista general muestra un aviso de una línea: «Cerrado el 12 de marzo de 2026. Reábralo para hacer cambios.» La revisión se congela en la versión que nombra la entrada del diario, tanto si el cierre se hizo desde el incidente como por una importación.
+Cerrar bloquea el incidente. Campos, revisión del incidente, notas del diario, enlaces, archivos adjuntos y creación de tareas se rechazan, en la interfaz, en Conocimiento, en el asistente y a través de la API. La Vista general muestra un aviso de una línea: «Cerrado el 12 mar 26. Reábralo para hacer cambios.» La revisión se congela en la versión que nombra la entrada del diario, tanto si el cierre se hizo desde el incidente como por una importación.
 
 **Reabrir** (`incidents:admin`) devuelve un incidente resuelto, cerrado o cancelado a En curso y borra las fechas de resolución y de cierre. El motivo es obligatorio y se escribe en el diario, de modo que el registro muestra por qué se volvió a tocar.
 

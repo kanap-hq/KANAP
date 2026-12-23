@@ -71,7 +71,7 @@ describe('RoadmapFacts', () => {
     expect(within(fact('Late projects')).getByText('Project you cannot read: the latest, 9 weeks late')).toBeInTheDocument();
     // The team, never its number of persons.
     expect(within(fact('Critical resources')).getByText('Applications · 2 late projects')).toBeInTheDocument();
-    expect(within(fact('Roadmap end')).getByText('5 Mar 2027')).toBeInTheDocument();
+    expect(within(fact('Roadmap end')).getByText('5 Mar 27')).toBeInTheDocument();
     expect(within(fact('To complete')).getByText('1 project with only its lead named')).toBeInTheDocument();
     expect(within(fact('To complete')).getByText('1 availability left at the default')).toBeInTheDocument();
   });
@@ -156,7 +156,7 @@ describe('RoadmapSettings', () => {
     expect(within(group('Allow a project to be paused')).getByRole('button', { name: 'Yes' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(group('Count business effort')).getByRole('button', { name: 'No' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('103.6 d not counted')).toBeInTheDocument();
-    expect(screen.getByText('Version in force: 3, validated on 10 Dec 2026 by Ada Lovelace')).toBeInTheDocument();
+    expect(screen.getByText('Version in force: 3, validated on 10 Dec 26 by Ada Lovelace')).toBeInTheDocument();
   });
 
   it('names no author without the reports, and says when no version was validated', () => {
@@ -165,7 +165,7 @@ describe('RoadmapSettings', () => {
       notCounted: { businessDays: 0 },
       version: { number: 1, validatedAt: '2026-12-01T12:00:00.000Z', validatedBy: null },
     })} />);
-    expect(screen.getByText('Version in force: 1, validated on 1 Dec 2026')).toBeInTheDocument();
+    expect(screen.getByText('Version in force: 1, validated on 1 Dec 26')).toBeInTheDocument();
     expect(screen.queryByText(/not counted/)).toBeNull();
     unmount();
     renderIn(<RoadmapSettings roadmap={roadmap()} />);

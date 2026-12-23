@@ -575,7 +575,7 @@ export function IncidentWorkspacePage() {
 
   const lockedBanner = data && locked
     ? t(data.status === 'cancelled' ? 'workspace.incident.overview.cancelledBanner' : 'workspace.incident.overview.closedBanner', {
-      date: formatShortInstantDate(data.closed_at || data.updated_at, locale, { year: 'always' }),
+      date: formatShortInstantDate(data.closed_at || data.updated_at, locale),
     })
     : null;
 

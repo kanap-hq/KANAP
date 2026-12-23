@@ -5,6 +5,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminAiPage from './AdminAiPage';
+import { formatShortInstantDate } from '../../lib/dateFormat';
 import { createAppTheme } from '../../config/ThemeContext';
 import api from '../../api';
 import { KanapDialogProvider } from '../../components/design';
@@ -687,7 +688,7 @@ describe('AdminAiPage included model', () => {
 
     const status = await screen.findByTestId('included-model-status');
     expect(within(status).getByText('Confirmed')).toBeInTheDocument();
-    const date = new Date(acceptedAt).toLocaleDateString('en');
+    const date = formatShortInstantDate(acceptedAt, 'en');
     expect(within(status).getByText(`Confirmed by Ada Martin on ${date}`)).toBeInTheDocument();
 
     fireEvent.click(within(status).getByRole('button', { name: 'Withdraw' }));
@@ -706,7 +707,7 @@ describe('AdminAiPage included model', () => {
     renderPage();
 
     const status = await screen.findByTestId('included-model-status');
-    const date = new Date(acceptedAt).toLocaleDateString('en');
+    const date = formatShortInstantDate(acceptedAt, 'en');
     expect(within(status).getByText(`Confirmed on ${date}`)).toBeInTheDocument();
   });
 

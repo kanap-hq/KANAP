@@ -46,7 +46,7 @@ Die Liste zeigt alle Unternehmen Ihres Arbeitsbereichs. Verwenden Sie sie, um wi
 | **Adresse 2** | Sekundäre Adresszeile |
 | **Bundesland** | Bundesland oder Kanton |
 | **Notizen** | Freitext-Notizen |
-| **Erstellt** | Datum und Uhrzeit der Datensatzerstellung |
+| **Erstellt** | Datum der Datensatzerstellung |
 
 **Filtern**:
 

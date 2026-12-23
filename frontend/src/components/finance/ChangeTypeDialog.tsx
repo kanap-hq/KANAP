@@ -155,7 +155,7 @@ export default function ChangeTypeDialog({ open, nature, lineId, lineReference, 
     }
   };
 
-  const endOfOld = selectedYear ? formatShortDate(`${selectedYear - 1}-12-31`, locale, { year: 'always' }) : '';
+  const endOfOld = selectedYear ? formatShortDate(`${selectedYear - 1}-12-31`, locale) : '';
   const refusal = data?.dated_refusal;
   const refusalText = refusal && data?.first_year
     ? t(`ops:shared.changeType.datedRefusal.${refusal}`, {

@@ -181,15 +181,15 @@ describe('formatAuditValue', () => {
   });
 
   it('formats short dates and date-times with the page locale', () => {
-    expect(formatAuditValue('2020-03-31', 'go_live_date', context()).text).toBe('31 Mar 2020');
-    expect(formatAuditValue('2020-03-31T14:30:00', 'created_at', context()).text).toBe('31 Mar 2020, 02:30 PM');
+    expect(formatAuditValue('2020-03-31', 'go_live_date', context()).text).toBe('31 Mar 20');
+    expect(formatAuditValue('2020-03-31T14:30:00', 'created_at', context()).text).toBe('31 Mar 20, 02:30 PM');
   });
 
   it('always shows the year of a date and reads UTC midnight as a date', () => {
     const thisYear = new Date().getFullYear();
-    expect(formatAuditValue(`${thisYear}-09-30`, 'created_at', context()).text).toBe(`30 Sep ${thisYear}`);
-    expect(formatAuditValue('2028-06-30T00:00:00.000Z', 'created_at', context()).text).toBe('30 Jun 2028');
-    expect(formatAuditValue('2028-06-30T00:00:00Z', 'created_at', context()).text).toBe('30 Jun 2028');
+    expect(formatAuditValue(`${thisYear}-09-30`, 'created_at', context()).text).toBe(`30 Sep ${String(thisYear).slice(-2)}`);
+    expect(formatAuditValue('2028-06-30T00:00:00.000Z', 'created_at', context()).text).toBe('30 Jun 28');
+    expect(formatAuditValue('2028-06-30T00:00:00Z', 'created_at', context()).text).toBe('30 Jun 28');
   });
 
   it('formats numbers with the page locale, except a year', () => {
@@ -202,7 +202,7 @@ describe('formatAuditValue', () => {
     expect(formatAuditValue(['a', 'b'], 'label', context()).text).toBe('a, b');
     expect(formatAuditValue([1, 2], 'year', context()).text).toBe('1, 2');
     expect(formatAuditValue([true, false], 'mfa_supported', context()).text).toBe('Yes, No');
-    expect(formatAuditValue(['2020-03-31'], 'start_date', context()).text).toBe('31 Mar 2020');
+    expect(formatAuditValue(['2020-03-31'], 'start_date', context()).text).toBe('31 Mar 20');
     expect(formatAuditValue([], 'label', context()).text).toBe('—');
   });
 
@@ -559,9 +559,9 @@ describe('formatAuditValue', () => {
       [number('lessThan', -5), 'Name: < -5', 'Nom : < -5'],
       [number('notEqual', 12.75), 'Name: ≠ 12.75', 'Nom : ≠ 12,75'],
       [number('inRange', 0.25, 1000000), 'Name: 0.25 – 1,000,000', 'Nom : 0,25 – 1 000 000'],
-      [date('equals', '2024-02-29 00:00:00'), 'Name: = 29 Feb 2024', 'Nom : = 29 févr. 2024'],
-      [date('greaterThan', '2026-01-31 00:00:00'), 'Name: > 31 Jan 2026', 'Nom : > 31 janv. 2026'],
-      [{ filterType: 'date', type: 'inRange', dateFrom: '2025-12-01 00:00:00', dateTo: '2026-03-01 00:00:00' }, 'Name: 1 Dec 2025 – 1 Mar 2026', 'Nom : 1 déc. 2025 – 1 mars 2026'],
+      [date('equals', '2024-02-29 00:00:00'), 'Name: = 29 Feb 24', 'Nom : = 29 févr. 24'],
+      [date('greaterThan', '2026-01-31 00:00:00'), 'Name: > 31 Jan 26', 'Nom : > 31 janv. 26'],
+      [{ filterType: 'date', type: 'inRange', dateFrom: '2025-12-01 00:00:00', dateTo: '2026-03-01 00:00:00' }, 'Name: 1 Dec 25 – 1 Mar 26', 'Nom : 1er déc. 25 – 1er mars 26'],
     ];
     for (const [model, english, french] of cases) {
       expect(said('en', model), JSON.stringify(model)).toBe(english);

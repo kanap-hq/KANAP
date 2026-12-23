@@ -92,14 +92,14 @@ const StatusLifecycleField: React.FC<StatusLifecycleFieldProps> = ({
   // At rest the date shows the charter display format, as DateEUField; numeric dd/mm/yyyy only while editing.
   const restYmd = isoToLocalDateInput(disabledAt);
   const shownText = !focused && restYmd && inputText === isoToEuDate(disabledAt, sep)
-    ? formatShortDate(restYmd, locale, { year: 'always' })
+    ? formatShortDate(restYmd, locale)
     : inputText;
   // A future end of validity keeps the record active until then: the switch says so.
   const activeUntilYmd = status === STATUS_ENABLED && disabledAt && deriveStatusFromDisabledAt(disabledAt) === STATUS_ENABLED
     ? isoToLocalDateInput(disabledAt)
     : '';
   const shownOnLabel = activeUntilYmd
-    ? t('lifecycleField.activeUntil', { date: formatShortDate(activeUntilYmd, locale, { year: 'always' }) })
+    ? t('lifecycleField.activeUntil', { date: formatShortDate(activeUntilYmd, locale) })
     : onLabel;
   // Sync from prop
   React.useEffect(() => {

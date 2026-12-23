@@ -21,7 +21,7 @@ import CheckboxSetFloatingFilter from '../../components/CheckboxSetFloatingFilte
 import { useTranslation } from 'react-i18next';
 import { screenLanguage } from '../../components/csv/readings';
 import { useLocale } from '../../i18n/useLocale';
-import { formatShortDate, formatShortDateTime } from '../../lib/dateFormat';
+import { formatShortDate, formatShortInstantDate } from '../../lib/dateFormat';
 import { setListFiltersParam, getWithListContext } from '../../lib/listContext';
 import { countValueFormatter } from '../../components/grid/countValueFormatter';
 import { useFeatures } from '../../config/FeaturesContext';
@@ -500,7 +500,7 @@ export default function AssetsPage() {
       width: 170,
       defaultHidden: true,
       initialHide: true,
-      valueFormatter: (p: any) => formatShortDate(p.value as string | null, locale, { year: 'always' }),
+      valueFormatter: (p: any) => formatShortDate(p.value as string | null, locale),
       cellRenderer: ClickToWorkspace,
     },
     {
@@ -510,7 +510,7 @@ export default function AssetsPage() {
       width: 170,
       defaultHidden: true,
       initialHide: true,
-      valueFormatter: (p: any) => formatShortDate(p.value as string | null, locale, { year: 'always' }),
+      valueFormatter: (p: any) => formatShortDate(p.value as string | null, locale),
       cellRenderer: ClickToWorkspace,
     },
     {
@@ -522,7 +522,7 @@ export default function AssetsPage() {
       valueFormatter: (p) => countValueFormatter({ value: p.value ?? 0 }),
       cellRenderer: ClickToWorkspace,
     },
-    { headerName: t('pages.assets.columns.created'), field: 'created_at', width: 160, ...DATE_COLUMN_FILTER, valueFormatter: (p: any) => formatShortDateTime(p.value as string | null, locale), cellRenderer: ClickToWorkspace },
+    { headerName: t('pages.assets.columns.created'), field: 'created_at', width: 160, ...DATE_COLUMN_FILTER, valueFormatter: (p: any) => formatShortInstantDate(p.value as string | null, locale), cellRenderer: ClickToWorkspace },
   ], [ClickToWorkspace, ClusterCell, EnvironmentCell, envLabel, envLabelMap, getAssetFilterValues, labelFor, lifecycleLabel, t, vulnerabilityFeed]);
 
   // A new cluster opens the creation with the Cluster switch already on.

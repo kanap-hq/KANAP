@@ -12,7 +12,7 @@ import DeleteSelectedButton from '../components/DeleteSelectedButton';
 import { recordsInUseCheck } from '../utils/deleteCheck';
 import { LinkCellRenderer } from '../components/grid/renderers';
 import { useLocale } from '../i18n/useLocale';
-import { formatShortDateTime } from '../lib/dateFormat';
+import { formatShortInstantDate } from '../lib/dateFormat';
 import { useCalendarSuggestions, useWorkingDayProfiles } from '../hooks/useWorkingDayProfiles';
 import {
   WORKING_DAY_PROFILES_ENDPOINT,
@@ -153,7 +153,7 @@ function WorkingDayCalendarsList() {
         headerName: t('workingDayCalendars.columns.updated'),
         width: 180,
         filter: false,
-        valueFormatter: (p: any) => formatShortDateTime(p.value as string | null, locale),
+        valueFormatter: (p: any) => formatShortInstantDate(p.value as string | null, locale),
         cellRenderer: link,
       },
     ];

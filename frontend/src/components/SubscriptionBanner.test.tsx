@@ -63,7 +63,7 @@ describe('SubscriptionBanner', () => {
   it('warns a billing administrator with the amount due and the freeze date during the grace', () => {
     renderBanner(IN_GRACE);
     const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent('Payment of €249.00 overdue. Access will be limited on 24 Nov 2099.');
+    expect(alert).toHaveTextContent('Payment of €249.00 overdue. Access will be limited on 24 Nov 99.');
     expect(alert.className).toMatch(/Warning/);
     expect(screen.getByRole('button', { name: 'Go to billing' })).toBeInTheDocument();
     expect(screen.queryByText(/access is limited/i)).not.toBeInTheDocument();
@@ -73,7 +73,7 @@ describe('SubscriptionBanner', () => {
     // Without a billing permission the summary carries no amount.
     renderBanner({ status: 'past_due', is_subscription_healthy: false, access_allowed: true, freeze_effective_at: '2099-11-24T00:00:00.000Z' }, false);
     const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent('A payment is overdue. Access will be limited on 24 Nov 2099. Contact your billing admin.');
+    expect(alert).toHaveTextContent('A payment is overdue. Access will be limited on 24 Nov 99. Contact your billing admin.');
     expect(alert.className).toMatch(/Warning/);
   });
 
@@ -97,7 +97,7 @@ describe('SubscriptionBanner', () => {
   it('asks a billing administrator to choose a plan before the deletion date once the trial has ended', () => {
     renderBanner(TRIAL_ENDED);
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Your trial has expired. Choose a plan before 10 Dec 2099. After that date, the workspace and all its data will be deleted.',
+      'Your trial has expired. Choose a plan before 10 Dec 99. After that date, the workspace and all its data will be deleted.',
     );
     expect(screen.getByRole('button', { name: 'Choose a plan' })).toBeInTheDocument();
   });
@@ -105,7 +105,7 @@ describe('SubscriptionBanner', () => {
   it('gives the other users the deletion date once the trial has ended', () => {
     renderBanner(TRIAL_ENDED, false);
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Your trial has expired. After 10 Dec 2099, the workspace and all its data will be deleted. Contact your billing admin.',
+      'Your trial has expired. After 10 Dec 99, the workspace and all its data will be deleted. Contact your billing admin.',
     );
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });

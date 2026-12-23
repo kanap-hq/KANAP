@@ -147,11 +147,11 @@ The page has five tabs: **Overview**, **Budget**, **Compliance**, **Relations** 
 
 **Deadlines** sums up where the contract stands:
 
-- A sentence on what comes next: "Cancellation possible until 30 Dec 2026 · in 78 days", "Notice passed, renewed until 30 Jun 2027", "Ends on 31 Mar 2027 without renewal", or "Ended on 31 Dec 2025". When a decision is due on the end of a contract without renewal, the sentence adds "decision due" with an orange dot
+- A sentence on what comes next: "Cancellation possible until 30 Dec 26 · in 78 days", "Notice passed, renewed until 30 Jun 27", "Ends on 31 Mar 27 without renewal", or "Ended on 31 Dec 25". When a decision is due on the end of a contract without renewal, the sentence adds "decision due" with an orange dot
 - A timeline of the terms: past terms, the current term, today, the next cancellation deadline and the decision window before it. The next term is dashed while it can still be cancelled, and solid once the notice has passed
 - A line of facts: the current term with its dates, how many times the contract has been renewed and since when, and the notice
 
-Once a renewal is confirmed, the sentence reads "Renewal confirmed · next term from 1 Jul 2027 to 30 Jun 2028" and the timeline no longer shows that deadline.
+Once a renewal is confirmed, the sentence reads "Renewal confirmed · next term from 1 Jul 27 to 30 Jun 28" and the timeline no longer shows that deadline.
 
 The page recomputes these dates while you edit the start, duration, notice or renewal.
 
@@ -289,18 +289,18 @@ The decision box and the task stay in step: a decision taken in the box closes t
 
 ### Deciding
 
-The box shows the deadline, the days left, the task and its assignee, and what happens without a decision ("Without a decision, the contract renews for 12 months on 1 Jul 2027"). Type an optional **Justification**, then choose:
+The box shows the deadline, the days left, the task and its assignee, and what happens without a decision ("Without a decision, the contract renews for 12 months on 1 Jul 27"). Type an optional **Justification**, then choose:
 
 - **Renew**: the renewal is confirmed for this term. The task is closed, the contract leaves **To decide**, and it comes back into the window at the next term's deadline
 - **Renegotiate**: the box reads **Renegotiation in progress** and the task stays open until the final decision. The contract stays in **To decide**
-- **Terminate**: the box shows the end date to confirm. Kadratis proposes the earliest end the notice allows ("6 months notice: the earliest possible end is 30 Jun 2027"). You can pick another day, from today and from the contract's start. A day before the proposed one shows an orange warning: the supplier has to agree to it. The box lists the consequences for that day: the commitment of the year and the next, the applications that lose this contract, and the assets that lose their support contract, each if you can read its module. **Confirm termination** turns the tacit renewal off, sets the end of validity to that day and closes the task. The contract then reads **Ends without renewal** and its commitment stops on that day
+- **Terminate**: the box shows the end date to confirm. Kadratis proposes the earliest end the notice allows ("6 months notice: the earliest possible end is 30 Jun 27"). You can pick another day, from today and from the contract's start. A day before the proposed one shows an orange warning: the supplier has to agree to it. The box lists the consequences for that day: the commitment of the year and the next, the applications that lose this contract, and the assets that lose their support contract, each if you can read its module. **Confirm termination** turns the tacit renewal off, sets the end of validity to that day and closes the task. The contract then reads **Ends without renewal** and its commitment stops on that day
 
-For a contract without renewal, the box reads "Ends on 31 Mar 2027 · decision due" and offers two actions:
+For a contract without renewal, the box reads "Ends on 31 Mar 27 · decision due" and offers two actions:
 
 - **Renew**: turns the tacit renewal back on and removes the end of validity
 - **Let it end**: confirms the end. Nothing else changes
 
-Once decided, the box shrinks to one line, for example "Renewal confirmed on 2 Oct 2026 by Sophie Laurent. The contract renews on 1 Jul 2027.", with the task and the justification. After a termination, it reminds you to send the termination letter before the deadline and to attach it in **Relations**.
+Once decided, the box shrinks to one line, for example "Renewal confirmed on 2 Oct 26 by Sophie Laurent. The contract renews on 1 Jul 27.", with the task and the justification. After a termination, it reminds you to send the termination letter before the deadline and to attach it in **Relations**.
 
 **Undo the decision** puts the contract and the task back as they were: before the cancellation deadline, or before the end for a contract without renewal.
 
@@ -310,13 +310,13 @@ You need `contracts:member` to decide. Readers see the box without its actions.
 
 **Tacit renewal** in the **Properties** panel follows the same rules.
 
-**No** on a contract already renewed, or one that awaits a renewal decision, opens **Turn off the tacit renewal**. It proposes an end date as a termination does (earliest end the notice allows, any day from today, orange warning before the proposed day, consequences for the day chosen) and says "The contract will end on 30 Jun 2027, unless renewed." For a contract already renewed, it adds that its past terms are kept. **Turn off the renewal** sets that end of validity and the field reads **No**. **Cancel** changes nothing.
+**No** on a contract already renewed, or one that awaits a renewal decision, opens **Turn off the tacit renewal**. It proposes an end date as a termination does (earliest end the notice allows, any day from today, orange warning before the proposed day, consequences for the day chosen) and says "The contract will end on 30 Jun 27, unless renewed." For a contract already renewed, it adds that its past terms are kept. **Turn off the renewal** sets that end of validity and the field reads **No**. **Cancel** changes nothing.
 
 This records no decision. The contract now awaits a decision on its end: an open decision task becomes "Decide whether to renew or let the contract end", due on the new end, with a comment that says why. Without an open task, one is created when the end falls within the window.
 
 On a contract in its first term with no decision due, **No** applies at once: the contract stops at the end of its first term.
 
-**Yes** on a contract without renewal that has an end of validity opens **Turn the tacit renewal back on**: "The contract will renew tacitly and the end on 31 Mar 2027 will be removed." **Turn the renewal back on** applies it, whatever set that end. When a decision was due on the end, this counts as **Renew** and can be undone. Otherwise the open task on the end becomes the renewal decision task when that decision is due, or is closed. Without an end of validity, **Yes** applies at once.
+**Yes** on a contract without renewal that has an end of validity opens **Turn the tacit renewal back on**: "The contract will renew tacitly and the end on 31 Mar 27 will be removed." **Turn the renewal back on** applies it, whatever set that end. When a decision was due on the end, this counts as **Renew** and can be undone. Otherwise the open task on the end becomes the renewal decision task when that decision is due, or is closed. Without an end of validity, **Yes** applies at once.
 
 ---
 

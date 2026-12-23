@@ -5,6 +5,7 @@
 import type { EmailAttachment } from '../email/email.service';
 import type { EmailBranding } from '../email/email-branding';
 import { DEFAULT_EMAIL_PRIMARY_COLOR, getDefaultEmailBranding } from '../email/email-branding';
+import { dateParts, formatDateInWords } from '../i18n/date-words';
 import { getEmailStrings, interpolate, resolveEmailLocale } from '../i18n/email-i18n';
 import { PRODUCT_NAME } from '../config/product';
 import type { EmailStrings } from '../i18n/email-locales/en';
@@ -116,7 +117,8 @@ export function formatEmailDate(value: string | Date, locale?: string | null): s
     if (match) day = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
   }
   if (day === null || Number.isNaN(day)) return String(value);
-  return new Intl.DateTimeFormat(dateLanguage(locale), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(day);
+  const language = dateLanguage(locale);
+  return formatDateInWords(new Intl.DateTimeFormat(language, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }), day, language);
 }
 
 /** How long a link stays valid, in the reader's language: "7 days", "1 hour", "60 minutes". */
@@ -1166,21 +1168,24 @@ function weekRange(strings: EmailStrings, locale: string | undefined, start: str
     const [year, month, date] = value.split('-').map(Number);
     return new Date(Date.UTC(year, month - 1, date));
   };
-  const format = (date: Date, options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(dateLanguage(locale), { ...options, timeZone: 'UTC' }).format(date);
+  const language = dateLanguage(locale);
+  const formatter = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(language, { ...options, timeZone: 'UTC' });
+  const dayMonth = formatter({ day: 'numeric', month: 'long' });
+  // The day on its own, written as before its month.
+  const dayOf = (date: Date) => dateParts(dayMonth, date, language).find((part) => part.type === 'day')!.value;
   const first = day(start);
   const last = day(end);
   const range = strings.notifications.weeklyReview.range;
   if (first.getUTCMonth() === last.getUTCMonth()) {
     return interpolate(range.sameMonth, {
-      startDay: format(first, { day: 'numeric' }),
-      endDay: format(last, { day: 'numeric' }),
-      month: format(last, { month: 'long' }),
+      startDay: dayOf(first),
+      endDay: dayOf(last),
+      month: formatter({ month: 'long' }).format(last),
     });
   }
   return interpolate(range.twoMonths, {
-    start: format(first, { day: 'numeric', month: 'long' }),
-    end: format(last, { day: 'numeric', month: 'long' }),
+    start: formatDateInWords(dayMonth, first, language),
+    end: formatDateInWords(dayMonth, last, language),
   });
 }
 
@@ -1498,7 +1503,8 @@ export function buildSsoUserProvisionedEmail(params: {
 /** The date and time of a workspace event in an e-mail, in the reader's language, in UTC. */
 export function formatEmailDateTime(date: Date, locale?: string): string {
   const language = (locale || 'en') === 'en' ? 'en-GB' : locale || 'en-GB';
-  const text = new Intl.DateTimeFormat(language, { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' }).format(date);
+  const formatter = new Intl.DateTimeFormat(language, { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' });
+  const text = formatDateInWords(formatter, date, language);
   return `${text} UTC`;
 }
 

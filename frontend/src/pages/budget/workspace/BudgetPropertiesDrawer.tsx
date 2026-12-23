@@ -439,10 +439,10 @@ export default function BudgetPropertiesDrawer({
           {dimUnlessLive(false, (
             <>
               <PropertyRow label={t('opex.fields.created')}>
-                <Typography sx={{ fontSize: 13, color: 'kanap.text.primary' }}>{formatShortInstantDate(createdAt, locale, { year: 'always', empty: '-' })}</Typography>
+                <Typography sx={{ fontSize: 13, color: 'kanap.text.primary' }}>{formatShortInstantDate(createdAt, locale, { empty: '-' })}</Typography>
               </PropertyRow>
               <PropertyRow label={t('opex.fields.updated')}>
-                <Typography sx={{ fontSize: 13, color: 'kanap.text.primary' }}>{formatShortInstantDate(updatedAt, locale, { year: 'always', empty: '-' })}</Typography>
+                <Typography sx={{ fontSize: 13, color: 'kanap.text.primary' }}>{formatShortInstantDate(updatedAt, locale, { empty: '-' })}</Typography>
               </PropertyRow>
             </>
           ))}

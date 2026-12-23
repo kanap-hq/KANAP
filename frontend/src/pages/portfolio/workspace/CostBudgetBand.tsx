@@ -152,7 +152,7 @@ export default function CostBudgetBand({ id, status, data, budget, typeName, onE
         <InfoHint
           text={t(budget.baseline.taken_by ? 'portfolio:workspace.costs.budget.photo' : 'portfolio:workspace.costs.budget.photoNoName', {
             kind: t(`portfolio:workspace.costs.budget.kinds.${budget.baseline.kind}`),
-            date: formatShortInstantDate(budget.baseline.taken_at, locale, { year: 'always' }),
+            date: formatShortInstantDate(budget.baseline.taken_at, locale),
             name: budget.baseline.taken_by,
           })}
         />

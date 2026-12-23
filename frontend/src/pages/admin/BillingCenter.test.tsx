@@ -224,7 +224,7 @@ describe('BillingCenter subscription summary', () => {
       trial_days_remaining: 10,
     });
     expect(await screen.findByText('Trialing')).toBeInTheDocument();
-    expect(screen.getByText('· ends 15 Mar 2099')).toBeInTheDocument();
+    expect(screen.getByText('· ends 15 Mar 99')).toBeInTheDocument();
     expect(screen.getByText('· 10 days remaining')).toBeInTheDocument();
     expect(screen.queryByText(/Trial ·/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Choose plan' })).toBeInTheDocument();
@@ -251,7 +251,7 @@ describe('BillingCenter subscription summary', () => {
     });
     expect(await screen.findByText(/^Hosted KANAP · Annual · €2,490\.00 \/ year$/)).toBeInTheDocument();
     expect(screen.getByText('Active')).toBeInTheDocument();
-    expect(screen.getByText('· renews 7 Oct 2099')).toBeInTheDocument();
+    expect(screen.getByText('· renews 7 Oct 99')).toBeInTheDocument();
     expect(screen.getByText('· Visa •••• 4242')).toBeInTheDocument();
     expect(screen.queryByText(/sync/i)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Change plan' })).toBeInTheDocument();
@@ -279,7 +279,7 @@ describe('BillingCenter subscription summary', () => {
   it('shows the end date of a cancelled subscription and opens the portal to take it back', async () => {
     (api.post as any).mockResolvedValue({ data: {} });
     renderPage(CANCELLED);
-    expect(await screen.findByText('· ends 4 Oct 2099')).toBeInTheDocument();
+    expect(await screen.findByText('· ends 4 Oct 99')).toBeInTheDocument();
     expect(screen.queryByText(/renews/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: "Don't cancel" }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/billing/portal', expect.anything()));
@@ -287,16 +287,16 @@ describe('BillingCenter subscription summary', () => {
 
   it('greys the plan change while the cancellation is set, saying to undo it first', async () => {
     renderPage(CANCELLED);
-    expect(await screen.findByText('· ends 4 Oct 2099')).toBeInTheDocument();
+    expect(await screen.findByText('· ends 4 Oct 99')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Change plan' })).toBeDisabled();
-    expect(screen.getByLabelText('Your subscription ends on 4 Oct 2099: undo the cancellation before changing plan.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Your subscription ends on 4 Oct 99: undo the cancellation before changing plan.')).toBeInTheDocument();
   });
 
   it('shows the end date without the action to a user who cannot manage billing', async () => {
     authState.claims = { isBillingAdmin: false };
     try {
       renderPage(CANCELLED);
-      expect(await screen.findByText('· ends 4 Oct 2099')).toBeInTheDocument();
+      expect(await screen.findByText('· ends 4 Oct 99')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: "Don't cancel" })).not.toBeInTheDocument();
     } finally {
       authState.claims = { isBillingAdmin: true };
@@ -355,8 +355,8 @@ describe('BillingCenter unpaid invoice', () => {
 
   it('shows a refused card payment with its reason and the date access becomes limited', async () => {
     renderPage(CARD_REFUSED);
-    expect(await screen.findByText('Payment refused on 10 Nov 2099: insufficient funds.')).toBeInTheDocument();
-    expect(screen.getByText('Access will be limited on 24 Nov 2099.')).toBeInTheDocument();
+    expect(await screen.findByText('Payment refused on 10 Nov 99: insufficient funds.')).toBeInTheDocument();
+    expect(screen.getByText('Access will be limited on 24 Nov 99.')).toBeInTheDocument();
     // Stripe's English message is not shown: the reason is translated from its code.
     expect(screen.queryByText(/Your card has insufficient funds/)).not.toBeInTheDocument();
     // The plan cannot change while the invoice is unpaid, and the plan dialog does not open by itself.
@@ -367,20 +367,20 @@ describe('BillingCenter unpaid invoice', () => {
 
   it('names an unknown refusal reason in plain words', async () => {
     renderPage({ ...CARD_REFUSED, last_payment_error_code: 'do_not_honor' });
-    expect(await screen.findByText('Payment refused on 10 Nov 2099: card declined.')).toBeInTheDocument();
+    expect(await screen.findByText('Payment refused on 10 Nov 99: card declined.')).toBeInTheDocument();
   });
 
   it('shows an overdue bank transfer invoice with its number, amount and due date', async () => {
     renderPage(TRANSFER_OVERDUE);
-    expect(await screen.findByText('Invoice KAN-0041 of €2,490.00 was due on 3 Nov 2099.')).toBeInTheDocument();
-    expect(screen.getByText('Access will be limited on 17 Nov 2099.')).toBeInTheDocument();
+    expect(await screen.findByText('Invoice KAN-0041 of €2,490.00 was due on 3 Nov 99.')).toBeInTheDocument();
+    expect(screen.getByText('Access will be limited on 17 Nov 99.')).toBeInTheDocument();
     expect(screen.queryByText(/Payment refused/)).not.toBeInTheDocument();
   });
 
   it('shows since when access is limited once the workspace is frozen', async () => {
     renderPage({ ...CARD_REFUSED, access_allowed: false, freeze_effective_at: '2026-11-01T00:00:00.000Z' });
-    expect(await screen.findByText('Access limited since 1 Nov 2026.')).toBeInTheDocument();
-    expect(screen.getByText('Payment refused on 10 Nov 2099: insufficient funds.')).toBeInTheDocument();
+    expect(await screen.findByText('Access limited since 1 Nov 26.')).toBeInTheDocument();
+    expect(screen.getByText('Payment refused on 10 Nov 99: insufficient funds.')).toBeInTheDocument();
     expect(screen.queryByText(/will be limited/)).not.toBeInTheDocument();
   });
 
@@ -493,7 +493,7 @@ describe('BillingCenter unpaid invoice', () => {
 
   it('pays nothing when the return address is opened without the portal (history, link)', async () => {
     renderPage(CARD_REFUSED, {}, '/admin/billing?pay_invoice=1');
-    expect(await screen.findByText('Payment refused on 10 Nov 2099: insufficient funds.')).toBeInTheDocument();
+    expect(await screen.findByText('Payment refused on 10 Nov 99: insufficient funds.')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Update card and pay' })).toBeEnabled();
     expect(api.post).not.toHaveBeenCalled();
   });
@@ -570,18 +570,18 @@ describe('BillingCenter planned switch', () => {
     (api.post as any).mockResolvedValue({ data: { ...ANNUAL_WITH_SWITCH, scheduled_change: null } });
     renderPage(ANNUAL_WITH_SWITCH);
 
-    expect(await screen.findByText('Switches to monthly on 14 Oct 2027.')).toBeInTheDocument();
+    expect(await screen.findByText('Switches to monthly on 14 Oct 27.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Keep annual' }));
 
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/billing/scheduled-change/cancel'));
-    await waitFor(() => expect(screen.queryByText('Switches to monthly on 14 Oct 2027.')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('Switches to monthly on 14 Oct 27.')).not.toBeInTheDocument());
     expect(screen.queryByRole('button', { name: 'Keep annual' })).not.toBeInTheDocument();
   });
 
   it('shows the switch without the action to a user who cannot manage billing', async () => {
     authState.claims = { isBillingAdmin: false };
     renderPage(ANNUAL_WITH_SWITCH);
-    expect(await screen.findByText('Switches to monthly on 14 Oct 2027.')).toBeInTheDocument();
+    expect(await screen.findByText('Switches to monthly on 14 Oct 27.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Keep annual' })).not.toBeInTheDocument();
   });
 

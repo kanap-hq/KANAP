@@ -1389,10 +1389,10 @@ function neighbourName(snapshot: unknown, field: string): string | null {
 }
 
 function dateText(value: string, locale: string): string | null {
-  if (DATE_ONLY_PATTERN.test(value)) return formatShortDate(value, locale, { year: 'always' }) || null;
+  if (DATE_ONLY_PATTERN.test(value)) return formatShortDate(value, locale) || null;
   // A UTC midnight is a date, not a time that shifts with the reader's timezone.
   if (MIDNIGHT_UTC_PATTERN.test(value)) {
-    return formatShortDate(value.slice(0, 10), locale, { year: 'always' }) || null;
+    return formatShortDate(value.slice(0, 10), locale) || null;
   }
   if (DATE_TIME_PATTERN.test(value)) return formatShortDateTime(value, locale) || null;
   return null;

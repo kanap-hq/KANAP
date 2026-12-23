@@ -1,4 +1,5 @@
 import { buildActionButtons, buildEmailIntro, dateLanguage, emailWrapper, type ActionButton, type EmailContent } from '../../notifications/notification-templates';
+import { formatDateInWords } from '../../i18n/date-words';
 import { getEmailStrings, interpolate, resolveEmailLocale, type SupportedEmailLocale } from '../../i18n/email-i18n';
 import type { EmailStrings } from '../../i18n/email-locales/en';
 import { DEFAULT_EMAIL_PRIMARY_COLOR } from '../email-branding';
@@ -61,9 +62,10 @@ export function offerUrl(locale: string, marketingUrl: string): string {
 
 export function formatTrialDate(locale: string, date: Date): string {
   // Written like the dates of the notifications: "23 November 2026" in English.
-  return new Intl.DateTimeFormat(dateLanguage(locale), {
+  const language = dateLanguage(locale);
+  return formatDateInWords(new Intl.DateTimeFormat(language, {
     day: 'numeric', month: 'long', year: 'numeric', timeZone: DATE_TIME_ZONE,
-  }).format(date);
+  }), date, language);
 }
 
 function formatEuros(locale: string, cents: number): string {

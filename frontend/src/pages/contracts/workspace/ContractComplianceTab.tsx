@@ -144,8 +144,8 @@ function RequirementRow({ item, reasons, readOnly, onSave }: {
   const dot = stateKey ? getDotColor(CONTRACT_COMPLIANCE_STATE_COLORS[stateKey], theme.palette.mode) : null;
   const updated = item.updated_at
     ? (item.updated_by?.name
-      ? t('contracts.compliance.updatedBy', { date: formatShortInstantDate(item.updated_at, locale, { year: 'always' }), name: item.updated_by.name })
-      : t('contracts.compliance.updatedOn', { date: formatShortInstantDate(item.updated_at, locale, { year: 'always' }) }))
+      ? t('contracts.compliance.updatedBy', { date: formatShortInstantDate(item.updated_at, locale), name: item.updated_by.name })
+      : t('contracts.compliance.updatedOn', { date: formatShortInstantDate(item.updated_at, locale) }))
     : undefined;
 
   const commitReference = () => {

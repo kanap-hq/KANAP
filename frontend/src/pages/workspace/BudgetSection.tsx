@@ -14,6 +14,7 @@ import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { formatCompactAmount, formatThousandsAmount } from '../../i18n/formatters';
 import { useLocale } from '../../i18n/useLocale';
+import { formatShortDate, formatShortInstantDate } from '../../lib/dateFormat';
 import { localTodayYmd } from '../../lib/datetime';
 import DashboardTile from './tiles/DashboardTile';
 import { AmountColumnKey, amountFieldKey, slotYear, YearSlot, yearSlotLabel } from '../../components/finance/amountColumns';
@@ -715,7 +716,7 @@ export default function BudgetSection({ tiles: tilesConfig, loading = false, lea
                     alignItems="center"
                     sx={ROW_LINK_SX}
                   >
-                    <Typography variant="body2" sx={{ color: overdue ? getDotColor('error', mode) : 'text.secondary', fontWeight: 500, fontSize: '0.8125rem', whiteSpace: 'nowrap' }}>{due ? due.toLocaleDateString(locale) : '\u2014'}</Typography>
+                    <Typography variant="body2" sx={{ color: overdue ? getDotColor('error', mode) : 'text.secondary', fontWeight: 500, fontSize: '0.8125rem', whiteSpace: 'nowrap' }}>{formatShortDate(tk.due_date, locale, { empty: '\u2014' })}</Typography>
                     <Typography variant="body1" noWrap sx={{ flex: 1 }}>{tk.title || t('labels.task')}</Typography>
                   </Stack>
                 );
@@ -731,7 +732,7 @@ export default function BudgetSection({ tiles: tilesConfig, loading = false, lea
             <Stack spacing={0.5}>
               {upcomingRenewals.map((r) => (
                 <Stack key={r.id} component={RouterLink} to={`/ops/contracts/${itemAddress('contract', r)}/overview`} direction="row" spacing={1} alignItems="center" sx={ROW_LINK_SX}>
-                  <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500, fontSize: '0.8125rem', whiteSpace: 'nowrap' }}>{r.next_due_date ? new Date(r.next_due_date).toLocaleDateString(locale) : '\u2014'}</Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500, fontSize: '0.8125rem', whiteSpace: 'nowrap' }}>{formatShortDate(r.next_due_date, locale, { empty: '\u2014' })}</Typography>
                   <Typography variant="body1" noWrap sx={{ flex: 1 }}>{r.name}</Typography>
                 </Stack>
               ))}
@@ -859,7 +860,7 @@ export default function BudgetSection({ tiles: tilesConfig, loading = false, lea
                   alignItems="center"
                   sx={ROW_LINK_SX}
                 >
-                  <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500, fontSize: '0.8125rem', whiteSpace: 'nowrap' }}>{r.at ? new Date(r.at).toLocaleDateString(locale) : '\u2014'}</Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500, fontSize: '0.8125rem', whiteSpace: 'nowrap' }}>{formatShortInstantDate(r.at, locale, { empty: '\u2014' })}</Typography>
                   <Typography sx={{ fontFamily: 'monospace', fontSize: 11, color: 'kanap.text.tertiary' }}>{r.ref.startsWith('BL-') ? r.ref : ''}</Typography>
                   <Typography variant="body1" noWrap sx={{ flex: 1 }}>{r.name}</Typography>
                   <Typography sx={{ fontSize: 11, color: 'kanap.text.tertiary', whiteSpace: 'nowrap' }}>{scopeLabel(r.scope)}</Typography>

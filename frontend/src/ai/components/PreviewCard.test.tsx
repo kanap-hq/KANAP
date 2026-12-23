@@ -244,7 +244,7 @@ describe('PreviewCard in French', () => {
     expect(screen.getByText('Gravité')).toBeInTheDocument();
     expect(screen.getByText('Catégorie')).toBeInTheDocument();
     expect(screen.getByText('Détecté')).toBeInTheDocument();
-    expect(screen.getAllByText(/2026, \d{2}:\d{2}/)).toHaveLength(2);
+    expect(screen.getAllByText(/^2[78] oct\. 26, \d{2}:\d{2}$/)).toHaveLength(2);
     expect(screen.getByText("Cette clôture fige l'incident : seul un administrateur pourra le rouvrir.")).toBeInTheDocument();
     expect(screen.getByText("Après cette modification, seuls les administrateurs du registre, le déclarant et le responsable pourront l'ouvrir. Vous serez renvoyé vers le registre.")).toBeInTheDocument();
     expect(screen.getByText('Clôture')).toBeInTheDocument();
@@ -325,7 +325,7 @@ describe('PreviewCard in French', () => {
     expect(screen.getByText(/Mail is back\./)).toBeInTheDocument();
     expect(screen.getByText(/Failover to the secondary site done\./)).toBeInTheDocument();
     expect(screen.getByText("Date de l'événement")).toBeInTheDocument();
-    expect(screen.getByText(/2026, \d{2}:\d{2}/)).toBeInTheDocument();
+    expect(screen.getByText(/^2[78] oct\. 26, \d{2}:\d{2}$/)).toBeInTheDocument();
     expect(screen.getByText("Ajout d'une note à l'incident « INC-7 - Mail outage ».")).toBeInTheDocument();
   });
 
@@ -949,9 +949,23 @@ describe('PreviewCard in French', () => {
       },
     }));
 
-    expect(screen.getByText('1 janv. 2031')).toBeInTheDocument();
-    expect(screen.getByText('3 nov. 2031')).toBeInTheDocument();
+    expect(screen.getByText('1er janv. 31')).toBeInTheDocument();
+    expect(screen.getByText('3 nov. 31')).toBeInTheDocument();
     expect(screen.queryByText('2031-11-03')).not.toBeInTheDocument();
+  });
+
+  it('writes the year of a proposed date, the current year included', () => {
+    const year = new Date().getFullYear();
+    renderCard(preview({
+      tool_name: 'update_task_fields',
+      target: { entity_type: 'tasks', entity_id: 'task-1', ref: 'T-4', title: 'Migration' },
+      changes: {
+        due_date: { label: 'Due Date', from: `${year}-11-03`, to: `${year}-11-05`, format: 'text' },
+      },
+    }));
+
+    expect(screen.getByText(`3 nov. ${String(year).slice(-2)}`)).toBeInTheDocument();
+    expect(screen.getByText(`5 nov. ${String(year).slice(-2)}`)).toBeInTheDocument();
   });
 
   // Intl separates thousands and the currency with no-break spaces: compare the visible words.
@@ -1239,7 +1253,7 @@ describe('PreviewCard in French', () => {
     expect(screen.getByText('Une ligne par application.')).toBeInTheDocument();
     // The first rows: a date as on the screens, a value not read as the file writes it.
     expect(screen.getByText('Premières lignes')).toBeInTheDocument();
-    expect(screen.getByText('3 avr. 2024')).toBeInTheDocument();
+    expect(screen.getByText('3 avr. 24')).toBeInTheDocument();
     expect(screen.getAllByText('En prod').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Approuver' })).toBeInTheDocument();
   });
@@ -1292,7 +1306,7 @@ describe('PreviewCard in French', () => {
       },
     }));
 
-    expect(screen.getByText('2 oct. 2026, 07:48')).toBeInTheDocument();
+    expect(screen.getByText('2 oct. 26, 07:48')).toBeInTheDocument();
   });
 
   const importMapping = (over: Partial<NonNullable<AiMutationPreview['import_mapping']>>): NonNullable<AiMutationPreview['import_mapping']> => ({

@@ -46,7 +46,7 @@ La lista muestra todas las empresas de su espacio de trabajo. Utilícela para re
 | **Dirección 2** | Línea de dirección secundaria |
 | **Estado/Provincia** | Estado o provincia |
 | **Notas** | Notas de texto libre |
-| **Creado** | Fecha y hora de creación del registro |
+| **Creado** | Fecha de creación del registro |
 
 **Filtrado**:
 

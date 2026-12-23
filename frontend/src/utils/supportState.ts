@@ -92,9 +92,8 @@ export function supportStateNeedsAttention(state: SupportState): boolean {
 }
 
 /**
- * An end-of-support date as every screen shows it: always with its year (`12 Nov 2026`), even in
- * the current year, so that the dates of a column read alike; `empty` when there is none.
+ * An end-of-support date as every screen shows it (`12 Nov 26`); `empty` when there is none.
  */
 export function formatSupportDate(value: string | null | undefined, locale: string, empty = ''): string {
-  return formatShortDate(value, locale, { year: 'always', empty });
+  return formatShortDate(value, locale, { empty });
 }

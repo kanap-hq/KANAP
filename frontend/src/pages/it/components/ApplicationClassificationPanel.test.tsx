@@ -153,9 +153,9 @@ describe('Application classification workspace surfaces', () => {
     expect(screen.queryByText('Restore vital activities')).not.toBeInTheDocument();
   });
 
-  it('keeps the review timestamp and reviewer while flagging later changes', () => {
+  it('keeps the review date and reviewer while flagging later changes', () => {
     renderPanel({ app: { ...completeApp, classification_review_reason: 'data_changed', classification_reviewed_at: '2026-09-05T10:00:00Z', classification_reviewer_name: 'Jane Doe' } });
-    expect(screen.getByText(/Reviewed on .*2026.*· Jane Doe/)).toBeInTheDocument();
+    expect(screen.getByText('Reviewed on 5 Sep 26 · Jane Doe')).toBeInTheDocument();
     expect(screen.getByText('Changed since review')).toBeInTheDocument();
     expect(screen.queryByText('Never reviewed')).not.toBeInTheDocument();
   });

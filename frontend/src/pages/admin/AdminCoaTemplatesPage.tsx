@@ -11,7 +11,7 @@ import CsvExportDialog from '../../components/csv/CsvExportDialog';
 import CsvImportDialog from '../../components/csv/CsvImportDialog';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { useLocale } from '../../i18n/useLocale';
-import { formatShortDateTime } from '../../lib/dateFormat';
+import { formatShortInstantDate } from '../../lib/dateFormat';
 import { ImportLabel } from '../../components/csv/importFiles';
 import DeleteIconButton from '../../components/workspace/DeleteIconButton';
 
@@ -114,7 +114,7 @@ export default function AdminCoaTemplatesPage() {
     { field: 'version', headerName: t('coaTemplates.columns.version'), width: 120 },
     { field: 'country_iso', headerName: t('coaTemplates.columns.scope'), width: 150, valueFormatter: (p: any) => (!p.value ? t('coaTemplates.shared.allCountries') : p.value) },
     { field: 'loaded_by_default', headerName: t('coaTemplates.columns.loadedByDefault'), width: 170, valueFormatter: (p: any) => (p.value ? t('coaTemplates.shared.yes') : t('coaTemplates.shared.no')) },
-    { field: 'updated_at', headerName: t('coaTemplates.columns.updated'), width: 200, valueFormatter: (p: any) => formatShortDateTime(p.value as string | null, locale) },
+    { field: 'updated_at', headerName: t('coaTemplates.columns.updated'), width: 200, valueFormatter: (p: any) => formatShortInstantDate(p.value as string | null, locale) },
   ], [locale, t]);
 
   /** Deleting a template removes its accounts with it: asked first; a refusal is shown, not dropped. */

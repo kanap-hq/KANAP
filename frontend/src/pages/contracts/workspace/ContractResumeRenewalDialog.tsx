@@ -71,7 +71,7 @@ export default function ContractResumeRenewalDialog({
     >
       <Stack spacing={1.5}>
         <Typography sx={{ fontSize: 13, color: 'kanap.text.primary' }}>
-          {t('contracts.resumeRenewal.body', { date: formatShortDate(day, locale, { year: 'always' }) })}
+          {t('contracts.resumeRenewal.body', { date: formatShortDate(day, locale) })}
         </Typography>
         {error && <Alert severity="error">{error}</Alert>}
       </Stack>

@@ -23,7 +23,7 @@ function SampleDataStrip({ overview }: { overview: SampleDataOverview }) {
   const { t } = useTranslation('admin');
   const theme = useTheme();
   const locale = useLocale();
-  /** "7 Oct 2026, 14:03 by Ada Admin": who started the load, when known. */
+  /** "7 Oct 26, 14:03 by Ada Admin": who started the load, when known. */
   const dateBy = (at: string) => {
     const date = formatShortDateTime(at, locale);
     return overview.loaded_by_name ? t('sampleData.strip.dateBy', { date, name: overview.loaded_by_name }) : date;

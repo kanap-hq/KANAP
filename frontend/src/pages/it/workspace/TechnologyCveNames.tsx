@@ -92,7 +92,7 @@ function readSuggestions(items: unknown): NameSuggestion[] {
 }
 
 function optionMeta(item: DirectoryItem, t: TFunction, locale: string): string {
-  const date = formatShortDate(item.last_published, locale, { year: 'always' });
+  const date = formatShortDate(item.last_published, locale);
   if (date) return t('workspace.technology.cveNames.optionMeta', { count: item.cve_count, date });
   return t('workspace.technology.cveNames.optionCount', { count: item.cve_count });
 }

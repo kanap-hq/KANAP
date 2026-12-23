@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { formatDecimal } from '../../../../i18n/formatters';
 import { useLocale } from '../../../../i18n/useLocale';
+import { formatShortDate } from '../../../../lib/dateFormat';
 import { proposalFacts } from './facts';
 import type { Exploration, RoadmapResponse } from './types';
 import { lostAccess, propose } from './useExploration';
@@ -61,7 +62,6 @@ export default function RoadmapComparison({ roadmap, input, tz, onOutdated, onLo
     if (lostAccess(comparison.error)) onLostAccess();
     else if (comparison.data?.outdated) onOutdated(comparison.data.outdated);
   }, [comparison.data, comparison.error, onOutdated, onLostAccess]);
-  const date = new Intl.DateTimeFormat(locale, { year: '2-digit', month: 'numeric', day: 'numeric', timeZone: 'UTC' });
   return (
     <>
       <Box className="rp-head"><Box component="h2" className="rp-title">{t(E + '.compareTitle')}</Box></Box>
@@ -76,7 +76,7 @@ export default function RoadmapComparison({ roadmap, input, tz, onOutdated, onLo
         const { field, values } = groups[i];
         const title = t(K + '.settings.' + field);
         const columns = group.map((facts) => [
-          facts.end ? date.format(new Date(facts.end)) : t(K + '.facts.end.noDate'),
+          formatShortDate(facts.end, locale, { empty: t(K + '.facts.end.noDate') }),
           facts.weeks == null ? '–' : formatDecimal(facts.weeks, locale, 1),
           t(E + '.held', { held: facts.held, total: facts.deadlines }),
           facts.paused,
@@ -89,6 +89,8 @@ export default function RoadmapComparison({ roadmap, input, tz, onOutdated, onLo
             <Table aria-label={title} size="small" sx={(theme) => ({
               '&& .MuiTableCell-root': { px: '3px', overflowWrap: 'normal' },
               '&& .rp-num': { whiteSpace: 'normal', minWidth: '50px', overflowWrap: 'normal' },
+              // The end date stays on one line: the label beside it wraps instead.
+              '&& .rp-date': { whiteSpace: 'nowrap' },
               '& [aria-current=true], & .current': { bgcolor: theme.palette.kanap.pill.bg, fontWeight: 500 },
             })}>
               <TableHead>
@@ -106,7 +108,7 @@ export default function RoadmapComparison({ roadmap, input, tz, onOutdated, onLo
                   <TableRow key={label}>
                     <TableCell component="th" scope="row">{label}</TableCell>
                     {columns.map((col, j) => (
-                      <TableCell key={j} className={settings[field] === values[j] ? 'rp-num current' : 'rp-num'}>{col[r]}</TableCell>
+                      <TableCell key={j} className={`rp-num${r === 0 ? ' rp-date' : ''}${settings[field] === values[j] ? ' current' : ''}`}>{col[r]}</TableCell>
                     ))}
                   </TableRow>
                 ))}

@@ -17,6 +17,7 @@ import { useAuth } from '../../../auth/AuthContext';
 import DashboardTile, { TileEmptyState } from './DashboardTile';
 import { taskPriorityLabel } from './tileLabels';
 import { ACTIVE_TASK_STATUSES } from '../../tasks/task.constants';
+import { formatShortDate } from '../../../lib/dateFormat';
 
 interface Task {
   id: string;
@@ -90,11 +91,7 @@ export default function MyTasksTile({ config }: MyTasksTileProps) {
   remaining -= dueThisWeek.length;
   const laterTasks = laterSource.slice(0, remaining);
 
-  const formatDueDate = (date: string | null) => {
-    if (!date) return t('dashboard.tiles.noDueDate');
-    const d = new Date(date);
-    return d.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
-  };
+  const formatDueDate = (date: string | null) => formatShortDate(date, locale, { empty: t('dashboard.tiles.noDueDate') });
 
   const renderTaskList = (items: Task[], emptyMessage: string) => {
     if (items.length === 0) {

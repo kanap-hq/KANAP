@@ -342,7 +342,7 @@ describe('FlowReport', { timeout: 20_000 }, () => {
     mockApi(report());
     renderReport();
 
-    await waitFor(() => expect(screen.getByText('+2 since 29 Jun')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('+2 since 29 Jun 26')).toBeTruthy());
 
     // Tasks: 12 open now, 10 at the end of the first week of the window.
     expect(screen.getByText('Flow')).toBeTruthy();
@@ -355,7 +355,7 @@ describe('FlowReport', { timeout: 20_000 }, () => {
     const charts = screen.getAllByTestId('chart');
     expect(charts).toHaveLength(3);
     expect(charts[0].getAttribute('data-series')).toBe('created,closed');
-    expect(charts[0].getAttribute('data-labels')).toBe('29 Jun|6 Jul|13 Jul');
+    expect(charts[0].getAttribute('data-labels')).toBe('29 Jun 26|6 Jul 26|13 Jul 26');
     // The year comes back on the column that changes year, and only there.
     expect(charts[1].getAttribute('data-labels')).toBe('Nov 2025|Dec|Jan 2026');
     expect(charts[2].getAttribute('data-labels')).toBe('Nov 2025|Dec|Jan 2026');
@@ -589,8 +589,8 @@ describe('FlowReport', { timeout: 20_000 }, () => {
     expect(screen.getByText('Item PRJ-3')).toBeTruthy();
     expect(screen.queryByText('Item PRJ-4')).toBeNull();
     expect(linkHref('PRJ-2')).toBe('/portfolio/projects/PRJ-2/summary');
-    expect(screen.getAllByText('In this status since 4 May').length).toBe(2);
-    expect(screen.getByText('Planned end 31 Mar · past due')).toBeTruthy();
+    expect(screen.getAllByText('In this status since 4 May 26').length).toBe(2);
+    expect(screen.getByText('Planned end 31 Mar 26 · past due')).toBeTruthy();
 
     // Only one panel at a time: the total of the column replaces the open one.
     fireEvent.click(figureButtons('3', projects)[0]);

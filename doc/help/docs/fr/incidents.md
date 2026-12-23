@@ -169,7 +169,7 @@ La revue est elle-même un document de la base de connaissances, avec sa propre 
 
 Le journal est ce qui fait de cet outil un registre plutôt qu'un formulaire. Il liste tout ce qui est arrivé à l'incident, du plus récent au plus ancien, et **rien de ce qu'il contient ne peut être modifié ni supprimé**, par personne, à aucun moment.
 
-**Ajouter une note** : saisissez-la dans le composeur en haut et cliquez sur **Ajouter** (ou appuyez sur Ctrl+Entrée). La date et l'heure à côté du bouton définissent le moment auquel la note se rapporte. L'heure se saisit sur 24 heures (23:40). Par défaut maintenant, vous pouvez la placer dans le passé : une note ajoutée le mardi peut être enregistrée comme étant survenue à 23h40 le samedi, et elle se classera à cet endroit de la chronologie. Kadratis conserve séparément le moment où la note a réellement été enregistrée, et personne ne peut le modifier : l'antidatage reste honnête. Quand une note se rapporte à un moment antérieur à sa saisie, sa ligne affiche aussi l'heure d'enregistrement, par exemple « enregistrée le 27 oct., 10:12 ». Le rapport PDF donne les deux heures dans deux colonnes.
+**Ajouter une note** : saisissez-la dans le composeur en haut et cliquez sur **Ajouter** (ou appuyez sur Ctrl+Entrée). La date et l'heure à côté du bouton définissent le moment auquel la note se rapporte. L'heure se saisit sur 24 heures (23:40). Par défaut maintenant, vous pouvez la placer dans le passé : une note ajoutée le mardi peut être enregistrée comme étant survenue à 23h40 le samedi, et elle se classera à cet endroit de la chronologie. Kadratis conserve séparément le moment où la note a réellement été enregistrée, et personne ne peut le modifier : l'antidatage reste honnête. Quand une note se rapporte à un moment antérieur à sa saisie, sa ligne affiche aussi l'heure d'enregistrement, par exemple « enregistrée le 27 oct. 26, 10:12 ». Le rapport PDF donne les deux heures dans deux colonnes.
 
 **Les entrées automatiques** apparaissent aux côtés de vos notes :
 
@@ -229,7 +229,7 @@ La revue d'incident n'apparaît pas ici. Elle appartient à l'incident lui-même
 
 **Résolu** signifie que le service est rétabli. **Clôturé** signifie que l'enregistrement est définitif.
 
-La clôture verrouille l'incident. Champs, revue d'incident, notes de journal, liens, pièces jointes et création de tâches sont tous refusés, dans l'interface, dans Connaissances, dans l'assistant comme via l'API. La Vue d'ensemble affiche un bandeau d'une ligne : « Clôturé le 12 mars 2026. Rouvrez-le pour le modifier. » La revue est gelée sur la version nommée par l'entrée de journal, que la clôture vienne de l'incident ou d'un import.
+La clôture verrouille l'incident. Champs, revue d'incident, notes de journal, liens, pièces jointes et création de tâches sont tous refusés, dans l'interface, dans Connaissances, dans l'assistant comme via l'API. La Vue d'ensemble affiche un bandeau d'une ligne : « Clôturé le 12 mars 26. Rouvrez-le pour le modifier. » La revue est gelée sur la version nommée par l'entrée de journal, que la clôture vienne de l'incident ou d'un import.
 
 **Rouvrir** (`incidents:admin`) ramène un incident résolu, clôturé ou annulé à En cours et efface les dates de résolution et de clôture. Un motif est obligatoire et il est écrit dans le journal : l'enregistrement montre donc pourquoi on y est revenu.
 

@@ -214,9 +214,9 @@ export default function ProjectScheduleStrip({ form }: { form: any }) {
 
   if (!layout) return null;
 
-  const date = (value: string | null | undefined) => formatShortDate(value, locale, { year: 'always' });
+  const date = (value: string | null | undefined) => formatShortDate(value, locale);
   const pct = (value: number) => `${value}%`;
-  // Each date is named by what it is: "Actual start: 8 Dec 2026 · Today: 12 Dec 2026".
+  // Each date is named by what it is: "Actual start: 8 Dec 26 · Today: 12 Dec 26".
   const todayTip = t(`${K}.today`, { date: date(todayYmd) });
   const actualStartTip = t(`${K}.actualStart`, { date: date(form?.actual_start) });
   const actualEndTip = t(`${K}.actualEnd`, { date: date(form?.actual_end) });

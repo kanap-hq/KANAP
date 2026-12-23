@@ -141,7 +141,7 @@ describe('TechnologyCveNames', () => {
     typeSearch('sap');
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)); });
     expect(callsTo('/vulnerabilities/cve-names')).toHaveLength(0);
-    const latest = formatShortDate('2024-03-12', 'en', { year: 'always' });
+    const latest = formatShortDate('2024-03-12', 'en');
     const option = await screen.findByRole('option', { name: /SAP S\/4HANA/ });
     expect(callsTo('/vulnerabilities/cve-names')).toHaveLength(1);
     expect(callsTo('/vulnerabilities/cve-names')[0][1]).toEqual(expect.objectContaining({ params: { q: 'sap' } }));
