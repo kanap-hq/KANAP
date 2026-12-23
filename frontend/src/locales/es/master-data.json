@@ -847,8 +847,8 @@
       "dimensionUsedValues_one": "Se elimina su valor",
       "dimensionUsedValues_other": "Se eliminan sus {{count}} valores",
       "dimensionUsed": "{{values}}, y se quita de {{lines}}. Estos datos no se pueden recuperar.",
-      "linkedValues_one": "También se elimina {{count}} valor vinculado.",
-      "linkedValues_other": "También se eliminan {{count}} valores vinculados.",
+      "linkedValues_one": "Se quita {{count}} vínculo con otro valor.",
+      "linkedValues_other": "Se quitan {{count}} vínculos con otros valores.",
       "filledBy": "{{dimension}} rellena esta dimensión: ese campo vinculado también se quita.",
       "valueUsed_one": "Se quita de {{count}} línea presupuestaria. Estos datos no se pueden recuperar.",
       "valueUsed_other": "Se quita de {{count}} líneas presupuestarias. Estos datos no se pueden recuperar.",
@@ -872,8 +872,8 @@
     },
     "linkedFields": {
       "removeTitle": "¿Quitar {{field}}?",
-      "removeBody_one": "Se elimina {{count}} valor vinculado de {{field}}. Ninguna línea presupuestaria cambia.",
-      "removeBody_other": "Se eliminan {{count}} valores vinculados de {{field}}. Ninguna línea presupuestaria cambia."
+      "removeBody_one": "{{count}} valor pierde su vínculo con {{field}}. Ninguna línea presupuestaria cambia.",
+      "removeBody_other": "{{count}} valores pierden su vínculo con {{field}}. Ninguna línea presupuestaria cambia."
     },
     "appliesToConflict": {
       "capex_one": "{{count}} línea CAPEX tiene un valor para esta dimensión. Lo conserva, oculto mientras la dimensión sea solo para líneas OPEX.",

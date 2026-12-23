@@ -847,8 +847,8 @@
       "dimensionUsedValues_one": "Ihr Wert wird gelöscht",
       "dimensionUsedValues_other": "Ihre {{count}} Werte werden gelöscht",
       "dimensionUsed": "{{values}}, und sie wird aus {{lines}} entfernt. Diese Daten können nicht wiederhergestellt werden.",
-      "linkedValues_one": "{{count}} verknüpfter Wert wird ebenfalls gelöscht.",
-      "linkedValues_other": "{{count}} verknüpfte Werte werden ebenfalls gelöscht.",
+      "linkedValues_one": "{{count}} Verknüpfung mit einem anderen Wert wird entfernt.",
+      "linkedValues_other": "{{count}} Verknüpfungen mit anderen Werten werden entfernt.",
       "filledBy": "{{dimension}} füllt diese Dimension: Dieses verknüpfte Feld wird ebenfalls entfernt.",
       "valueUsed_one": "Er wird aus {{count}} Budgetzeile entfernt. Diese Daten können nicht wiederhergestellt werden.",
       "valueUsed_other": "Er wird aus {{count}} Budgetzeilen entfernt. Diese Daten können nicht wiederhergestellt werden.",
@@ -872,8 +872,8 @@
     },
     "linkedFields": {
       "removeTitle": "{{field}} entfernen?",
-      "removeBody_one": "{{count}} verknüpfter Wert von {{field}} wird gelöscht. Keine Budgetzeile ändert sich.",
-      "removeBody_other": "{{count}} verknüpfte Werte von {{field}} werden gelöscht. Keine Budgetzeile ändert sich."
+      "removeBody_one": "{{count}} Wert verliert seine Verknüpfung mit {{field}}. Keine Budgetzeile ändert sich.",
+      "removeBody_other": "{{count}} Werte verlieren ihre Verknüpfung mit {{field}}. Keine Budgetzeile ändert sich."
     },
     "appliesToConflict": {
       "capex_one": "{{count}} CAPEX-Zeile hat einen Wert für diese Dimension. Sie behält ihn, ausgeblendet, solange die Dimension nur für OPEX-Zeilen gilt.",

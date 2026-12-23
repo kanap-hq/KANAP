@@ -847,8 +847,8 @@
       "dimensionUsedValues_one": "Sa valeur est supprimée",
       "dimensionUsedValues_other": "Ses {{count}} valeurs sont supprimées",
       "dimensionUsed": "{{values}}, et elle est retirée de {{lines}}. Ces données ne peuvent pas être récupérées.",
-      "linkedValues_one": "{{count}} valeur liée est aussi supprimée.",
-      "linkedValues_other": "{{count}} valeurs liées sont aussi supprimées.",
+      "linkedValues_one": "{{count}} lien avec une autre valeur est retiré.",
+      "linkedValues_other": "{{count}} liens avec d'autres valeurs sont retirés.",
       "filledBy": "{{dimension}} renseigne cette dimension : ce champ lié est aussi retiré.",
       "valueUsed_one": "Elle est retirée de {{count}} ligne budgétaire. Ces données ne peuvent pas être récupérées.",
       "valueUsed_other": "Elle est retirée de {{count}} lignes budgétaires. Ces données ne peuvent pas être récupérées.",
@@ -872,8 +872,8 @@
     },
     "linkedFields": {
       "removeTitle": "Retirer {{field}} ?",
-      "removeBody_one": "{{count}} valeur liée du champ « {{field}} » est supprimée. Aucune ligne budgétaire ne change.",
-      "removeBody_other": "{{count}} valeurs liées du champ « {{field}} » sont supprimées. Aucune ligne budgétaire ne change."
+      "removeBody_one": "{{count}} valeur perd son lien avec le champ « {{field}} ». Aucune ligne budgétaire ne change.",
+      "removeBody_other": "{{count}} valeurs perdent leur lien avec le champ « {{field}} ». Aucune ligne budgétaire ne change."
     },
     "appliesToConflict": {
       "capex_one": "{{count}} ligne CAPEX a une valeur pour cette dimension. Elle la garde, masquée tant que la dimension est réservée aux lignes OPEX.",
