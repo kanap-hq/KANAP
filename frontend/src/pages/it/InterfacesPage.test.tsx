@@ -23,9 +23,10 @@ vi.mock('../../hooks/useItOpsEnumOptions', () => ({
   default: () => ({
     byField: {
       lifecycleStatus: [{ code: 'active', label: 'Active' }, { code: 'retired', label: 'Retired' }],
+      interfaceType: [{ code: 'partner', label: 'Partner' }],
       interfaceDataCategory: [{ code: 'master_data', label: 'Master data' }],
     },
-    labelFor: (_field: string, code: string) => ({ active: 'Active', retired: 'Retired', master_data: 'Master data',
+    labelFor: (_field: string, code: string) => ({ active: 'Active', retired: 'Retired', partner: 'Partner', master_data: 'Master data',
       rest_api_sync: 'REST API', soap_webservice: 'SOAP web service', xml: 'XML', csv: 'CSV' } as Record<string, string>)[code] ?? code,
   }),
 }));
@@ -58,10 +59,10 @@ type Col = {
 const lastProps = () => grid.mock.calls[grid.mock.calls.length - 1][0] as { columns: Col[]; onQueryStateChange: (state: any) => void };
 
 describe('InterfacesPage', () => {
-  it('filters lifecycle, criticality, data category, PII and business process on codes, with the cell labels', () => {
+  it('filters lifecycle, criticality, type, data category, PII and business process on codes, with the cell labels', () => {
     render(<MemoryRouter><InterfacesPage /></MemoryRouter>);
     const column = (field: string) => lastProps().columns.find((c) => c.field === field)!;
-    for (const field of ['lifecycle', 'criticality', 'data_category', 'contains_pii', 'business_process_id']) {
+    for (const field of ['lifecycle', 'criticality', 'interface_type', 'data_category', 'contains_pii', 'business_process_id']) {
       expect(column(field).filter).toBe(CheckboxSetFilter);
     }
     expect(column('lifecycle').filterParams?.values).toEqual([{ value: 'active', label: 'Active' }, { value: 'retired', label: 'Retired' }]);
@@ -70,6 +71,8 @@ describe('InterfacesPage', () => {
       { value: 'low', label: 'Low' },
       { value: null },
     ]);
+    expect(column('interface_type').filterParams?.values).toEqual([{ value: 'partner', label: 'Partner' }, { value: null }]);
+    expect(column('data_category').filterParams?.values).toEqual([{ value: 'master_data', label: 'Master data' }, { value: null }]);
     expect(column('contains_pii').filterParams?.values).toEqual([
       { value: 'true', label: 'enums.yesNo.yes' },
       { value: 'false', label: 'enums.yesNo.no' },
@@ -147,6 +150,7 @@ describe('InterfacesPage', () => {
     expect(text([])).toBe('—');
     expect(text(['Fromage SA'])).toBe('Fromage SA');
     expect(text(['Fromage SA', 'Kaas BV', 'Lait SRL'])).toBe('Fromage SA +2');
+    expect(column.valueFormatter({ value: ['Fromage SA', 'Kaas BV'], data: { whole_group: true } })).toBe('workspace.application.ownership.wholeGroup');
   });
 
   it('filters the companies by name, "None" standing for the interfaces without any', async () => {
@@ -329,8 +333,8 @@ describe('InterfacesPage, interface model', () => {
   it('writes each setting of its menu into the address and the request, and clears it', async () => {
     renderList('?sort=name:ASC');
     const toolbar = render(<ThemeProvider theme={createAppTheme('light')}>{(lastProps() as any).toolbarExtras}</ThemeProvider>);
-    fireEvent.click(toolbar.getByRole('button', { name: 'components.interfaceSelection.button' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'components.interfaceSelection.crossing' }));
+    fireEvent.mouseDown(toolbar.getByRole('combobox', { name: 'components.interfaceSelection.deployments' }));
+    fireEvent.click(screen.getByRole('option', { name: 'components.interfaceSelection.crossing' }));
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('?sort=name%3AASC&cross_environment=true'));
     expect((lastProps() as any).extraParams).toEqual({ view: 'usages', cross_environment: 'true' });
     act(() => { (lastProps() as any).onResetFilters(); });

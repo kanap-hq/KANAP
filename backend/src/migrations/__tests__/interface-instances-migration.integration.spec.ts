@@ -5,8 +5,10 @@ import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { QueryRunner } from 'typeorm';
+import { initializeInterfaceRoutes } from '../../common/interface-route-backfill';
 import { assertThrowawayConnection, assertThrowawayDatabase } from '../../common/__tests__/throwaway-database';
 import dataSource from '../../data-source';
+import { InterfaceExchange1856690000000 } from '../1856690000000-interface-exchange';
 import { InterfaceInstances1856600000000 } from '../1856600000000-interface-instances';
 import { InterfaceInstancesRequired1856610000000 } from '../1856610000000-interface-instances-required';
 import { insert, PRIVATE_LINK, reject, seed, setTenant, type World } from './interface-instances.fixtures';
@@ -73,7 +75,7 @@ const logged = (lines: string[], tenantId: string) => lines
 async function testUpgrade(runner: QueryRunner) {
   // Exercise the first installation of the four tables and the nullable columns. In particular
   // a pre-upgrade single-column key could point to a real deployment in the other tenant.
-  assert.deepEqual(await schema(runner), FINAL);
+  assert.deepEqual(await schema(runner), { ...FINAL, cell_key: false });
   await runner.query(`
     DROP TABLE interface_instance_exclusions, interface_binding_sources;
     ALTER TABLE interface_bindings ADD CONSTRAINT uq_interface_binding_env_leg UNIQUE (tenant_id, interface_leg_id, environment);
@@ -404,6 +406,42 @@ async function repeatedLegs(runner: QueryRunner) {
   }
 }
 
+async function testExchange(runner: QueryRunner) {
+  const opening = new InterfaceExchange1856690000000();
+  const worlds = [await seed(runner), await seed(runner)];
+  const before = [];
+  for (const w of worlds) before.push(await snapshot(runner, w));
+  await runner.query('SAVEPOINT before_opening');
+  // Simulate an interrupted transaction after the schema change.
+  await replay(runner, opening);
+  await assert.rejects(runner.query('SELECT 1 / 0'), { code: '22012' });
+  await runner.query('ROLLBACK TO SAVEPOINT before_opening');
+  assert.deepEqual(await schema(runner), FINAL);
+  for (let i = 0; i < 2; i++) {
+    await replay(runner, opening);
+    assert.deepEqual(await schema(runner), { ...FINAL, cell_key: false });
+    for (const [index, w] of worlds.entries()) {
+      assert.deepEqual(await snapshot(runner, w), before[index]);
+      const rows = await runner.query(`SELECT id FROM interface_bindings
+        WHERE tenant_id=$1 AND id=$2`, [worlds[1-index].tenantId, worlds[1-index].first]);
+      assert.deepEqual(rows, []);
+    }
+  }
+  for (const w of worlds) {
+    await setTenant(runner, w.tenantId);
+    await initializeInterfaceRoutes(runner.manager, w.tenantId, [w.via]);
+    const ends = async () => runner.query(`SELECT source_application_id, target_application_id FROM interface_legs
+      WHERE tenant_id=$1 AND interface_id=$2 AND leg_type IN ('extract','load') ORDER BY order_index`, [w.tenantId, w.via]);
+    const expected = await ends();
+    assert.equal(expected[0].source_application_id, w.source);
+    assert.equal(expected[1].target_application_id, w.target);
+    await runner.query('UPDATE interfaces SET source_application_id=NULL, target_application_id=NULL WHERE tenant_id=$1 AND id=$2',
+      [w.tenantId, w.via]);
+    assert.deepEqual(await ends(), expected, 'a mixed summary must not erase the old local endpoints');
+  }
+  await assert.rejects(opening.down(), /Reconcile/);
+}
+
 async function main() {
   const spec = 'interface-instances-migration';
   assertThrowawayDatabase(spec);
@@ -413,11 +451,13 @@ async function main() {
   await runner.startTransaction();
   try {
     // A previous spec may already have populated parallel paths or shared cells.
+    await runner.query('DROP TABLE interface_message_links');
     await runner.query('TRUNCATE interface_instance_exclusions, interface_mapping_fields, interface_binding_sources, interface_connection_links, interface_bindings, interface_mapping_rules, interface_leg_contributions, interface_delivery_steps, interface_legs');
     await testUpgrade(runner);
     await orphanedRestrictionsAndMappings(runner);
     await testCutover(runner);
     await repeatedLegs(runner);
+    await testExchange(runner);
   } finally {
     await runner.rollbackTransaction();
     await runner.release();

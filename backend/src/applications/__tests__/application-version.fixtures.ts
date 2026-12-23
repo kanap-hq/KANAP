@@ -15,12 +15,12 @@ import { Tenant } from '../../tenants/tenant.entity';
 import { Application } from '../application.entity';
 import { ApplicationsLifecycleService } from '../services/applications-lifecycle.service';
 
-export function versionServices(manager: EntityManager, editor?: import("../../interfaces/isolated-interface-editor").IsolatedInterfaceEditor) {
+export function versionServices(manager: EntityManager) {
   const audit = new AuditService(manager.getRepository(AuditLog));
   const settings = new ItOpsSettingsService(manager.getRepository(Tenant), manager.getRepository(Location), audit);
   const mappings = new InterfaceMappingsService(manager.getRepository(InterfaceEntity), manager.getRepository(InterfaceLeg),
     manager.getRepository(InterfaceMappingSet), manager.getRepository(InterfaceMappingGroup), manager.getRepository(InterfaceMappingRule), audit);
-  const lifecycle = new ApplicationsLifecycleService(manager.getRepository(Application), audit, mappings, settings, undefined, editor);
+  const lifecycle = new ApplicationsLifecycleService(manager.getRepository(Application), audit, mappings, settings);
   const instances = new InterfaceInstanceCommandsService(settings);
   const sharing = new InterfaceSharingCommandsService(settings);
   return { lifecycle, instances, sharing };

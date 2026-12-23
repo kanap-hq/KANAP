@@ -28,15 +28,15 @@ const state: InterfaceFileState = {
     // Two deployments whose names differ by their case only.
     deployment(d10, a3, 'qa', 'West'), deployment(d11, a3, 'qa', 'west')],
   interfaces: [
-    { id: i1, reference: 'INT-1', business_code: 'IF-1', name: 'Orders', business_purpose: 'Orders', data_category: 'operational', source_application_id: a1,
+    { id: i1, reference: 'INT-1', business_code: 'IF-1', name: 'Orders', business_purpose: 'Orders', interface_type: null, data_category: 'operational', source_application_id: a1,
       target_application_id: a3, route: 'via_middleware', lifecycle: 'active', middleware: [a2] },
     // A business code that reads as the reference of another interface.
-    { id: i2, reference: 'INT-2', business_code: 'INT-007', name: 'Twin', business_purpose: 'Twin', data_category: 'operational', source_application_id: a1,
+    { id: i2, reference: 'INT-2', business_code: 'INT-007', name: 'Twin', business_purpose: 'Twin', interface_type: null, data_category: 'operational', source_application_id: a1,
       target_application_id: a3, route: 'via_middleware', lifecycle: 'active', middleware: [a2] },
-    { id: i7, reference: 'INT-7', business_code: null, name: 'Spare', business_purpose: 'Spare', data_category: 'operational', source_application_id: a1,
+    { id: i7, reference: 'INT-7', business_code: null, name: 'Spare', business_purpose: 'Spare', interface_type: null, data_category: 'operational', source_application_id: a1,
       target_application_id: a3, route: 'direct', lifecycle: 'active', middleware: [] },
     // A business code that is the exact reference of another interface: `INT-1` still names INT-1.
-    { id: i8, reference: 'INT-8', business_code: 'INT-1', name: 'Eight', business_purpose: 'Eight', data_category: 'operational', source_application_id: a1,
+    { id: i8, reference: 'INT-8', business_code: 'INT-1', name: 'Eight', business_purpose: 'Eight', interface_type: null, data_category: 'operational', source_application_id: a1,
       target_application_id: a3, route: 'direct', lifecycle: 'active', middleware: [] },
   ],
   legs: [
@@ -115,10 +115,14 @@ function updates() {
     ['name', 'companies'], ['env_notes', 'integration_tool']]);
   // What the load writes: the changed values, ids resolved, `-` as null.
   assert.deepEqual([results[0].values, results[4].values], [{ business_code: null, name: 'Orders v2', data_category: 'reference' }, { name: 'Main', companies: [c3, c1] }]);
-  // No write changes the note of a stored link; a category is never cleared.
+  // No write changes the note of a stored link.
   assert.equal(one(edit('x1', { notes: '-' })), 'error INTERFACE_FILE_LINK_NOTES_FIXED notes');
   assert.equal(one(edit('x1', { notes: 'Primary' })), 'unchanged');
-  assert.equal(one(edit('i1', { data_category: '-' })), 'error CSV_VALUE_CANNOT_BE_CLEARED data_category');
+  // The type and the category are optional: `-` clears them.
+  const cleared = classify(edit('i1', { interface_type: 'partner', data_category: '-' }))[0];
+  assert.deepEqual([cleared.fields, cleared.values], [['interface_type', 'data_category'], { interface_type: 'partner', data_category: null }]);
+  assert.equal(one(edit('i1', { interface_type: '-' })), 'unchanged');
+  assert.equal(one(edit('i1', { business_purpose: '-' })), 'error CSV_VALUE_CANNOT_BE_CLEARED business_purpose');
   // Blank keeps, a guarded dash is the value "-", `-` on a value already empty changes nothing.
   assert.equal(one(edit('u2', { trigger_details: '', env_notes: '', source_endpoint: '-' })), 'unchanged');
   assert.deepEqual(classify(edit('u2', { trigger_details: '-' }))[0].fields, ['trigger_details']);
@@ -150,7 +154,7 @@ function creations() {
   assert.equal(one({ row_type: 'interface', name: 'Hub', business_purpose: 'x', source_application: 'APP-1', target_application: 'APP-3', route_type: 'via_middleware' }),
     'error INTERFACE_FILE_VALUE_REQUIRED middleware_applications');
   assert.equal(one({ row_type: 'interface', name: 'Bare', business_purpose: 'x', source_application: 'APP-1', target_application: 'APP-3', route_type: 'direct' }),
-    'error INTERFACE_FILE_VALUE_REQUIRED data_category');
+    'create', 'neither a type nor a category is needed');
   assert.equal(one({ row_type: 'leg', interface: 'INT-1', leg_type: 'transform' }), 'error INTERFACE_FILE_VALUE_REQUIRED trigger_type');
   assert.equal(one({ row_type: 'usage', instance: p2, leg_type: 'load' }), 'error INTERFACE_FILE_VALUE_REQUIRED source_deployment');
   assert.equal(one({ row_type: 'instance', interface: 'INT-1', environment: 'mars' }), 'error INTERFACE_FILE_VALUE_INVALID environment');

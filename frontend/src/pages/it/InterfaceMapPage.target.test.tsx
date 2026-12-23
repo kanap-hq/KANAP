@@ -17,7 +17,7 @@ vi.mock('react-i18next', () => ({ initReactI18next: { type: '3rdParty', init: ()
 vi.mock('../../api', () => ({ default: { get } }));
 const catalog = vi.hoisted(() => ({ data: undefined }));
 vi.mock('../../hooks/useApplicationClassificationCatalog', () => ({ default: () => catalog }));
-const enums = vi.hoisted(() => ({ settings: null, byField: {}, labelFor: () => '', entityName: (_code: string, fallback?: string) => fallback ?? '' }));
+const enums = vi.hoisted(() => ({ settings: null, byField: { interfaceType: [{ code: 'partner', label: 'Partner' }, { code: 'internal', label: 'Internal' }] }, labelFor: () => '', entityName: (_code: string, fallback?: string) => fallback ?? '' }));
 vi.mock('../../hooks/useItOpsEnumOptions', () => ({ default: () => enums }));
 // The graph is a canvas: a button per node, and a button per link naming its two ends.
 vi.mock('./components/InterfaceMapGraph', async () => {
@@ -53,7 +53,7 @@ const instance = (n: number, environment: string, extra: Record<string, unknown>
 });
 const route = (n: number, name: string, source: string, target: string, middlewares: string[], instances: unknown[]) => ({
   id: id(100 + n), interface_id: `MOV-${n}`, interface_reference: `INT-${n}`, name, source_application_id: source, target_application_id: target,
-  lifecycle: 'active', criticality: 'high', classification_incomplete: false, data_category: 'operational', contains_pii: false,
+  lifecycle: 'active', criticality: 'high', classification_incomplete: false, interface_type: null, data_category: 'operational', contains_pii: false,
   integration_route_type: middlewares.length ? 'via_middleware' : 'direct', bindings_count: 2, has_middleware: middlewares.length > 0,
   middleware_application_ids: middlewares, instances,
 });
@@ -125,12 +125,32 @@ describe('InterfaceMapPage, business view of the interface model', () => {
     expect(document.body).not.toHaveTextContent('Restricted server');
   });
 
+  it('keeps the interfaces of the chosen types, those without a type included, and says it in the address', async () => {
+    renderPage('/it/interface-map?interface_types=partner', (params) => (params.interface_types ? target([MOVEMENTS]) : THREE));
+    await waitFor(() => expect(pairs()).toHaveLength(1));
+    expect(lastCall()).toEqual({ view: 'usages', environment: 'prod', lifecycles: 'active', includeBindings: false, interface_types: 'partner' });
+    const field = screen.getByRole('combobox', { name: 'pages.interfaces.columns.interfaceType' });
+    expect(field).toHaveTextContent('Partner');
+
+    fireEvent.mouseDown(field);
+    fireEvent.click(await screen.findByRole('option', { name: 'Not set' }));
+    await waitFor(() => expect(lastCall().interface_types).toBe('partner,-'));
+    expect(new URLSearchParams(where().split('?')[1]).get('interface_types')).toBe('partner,-');
+
+    fireEvent.click(screen.getByRole('option', { name: 'pages.interfaceMap.allTypes' }));
+    await waitFor(() => expect(pairs()).toHaveLength(3));
+    expect(lastCall()).not.toHaveProperty('interface_types');
+    expect(where()).not.toContain('interface_types');
+  });
+
   it('asks for the instances of Prod by default, with the usage view and without the technical part', async () => {
     renderPage('/it/interface-map', () => THREE);
     await waitFor(() => expect(pairs()).toHaveLength(3));
     expect(mapCalls()).toEqual([{ view: 'usages', environment: 'prod', lifecycles: 'active', includeBindings: false }]);
-    expect(screen.queryByRole('combobox', { name: 'common.environment' })).toBeNull();
-    expect(screen.getByRole('button', { name: /components\.interfaceSelection\.buttonCount/ })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: 'components.interfaceSelection.environment' })).toHaveTextContent('enums.environment.prod');
+    expect(screen.getByRole('combobox', { name: 'pages.interfaces.columns.interfaceType' })).toHaveTextContent('pages.interfaceMap.allTypes');
+    // The depth counts from chosen applications: none is chosen yet.
+    expect(screen.getByRole('combobox', { name: 'pages.maps.depth' })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('draws three then four business relations, never a pair between middlewares', async () => {
@@ -190,14 +210,18 @@ describe('InterfaceMapPage, business view of the interface model', () => {
     renderPage('/it/interface-map?environment=all', () => target([MOVEMENTS], NODES, 'all'));
     await waitFor(() => expect(pairs()).toHaveLength(1));
     expect(mapCalls()[0]).toMatchObject({ view: 'usages', environment: 'all' });
-    expect(screen.getByRole('button', { name: 'components.interfaceSelection.button' })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: 'components.interfaceSelection.environment' })).toHaveTextContent('components.interfaceSelection.allEnvironments');
   });
 
-  it('asks for all once the selection is cleared', async () => {
+  it('asks for all once both filters are back to all', async () => {
     renderPage('/it/interface-map?environment=qa&cross_environment=true', (params) => target([MOVEMENTS], NODES, String(params.environment)));
     await waitFor(() => expect(pairs()).toHaveLength(1));
     expect(mapCalls()[0]).toEqual({ view: 'usages', environment: 'qa', cross_environment: 'true', lifecycles: 'active', includeBindings: false });
-    fireEvent.click(await screen.findByRole('button', { name: 'components.interfaceSelection.clear' }));
+    for (const [name, all] of [['environment', 'allEnvironments'], ['deployments', 'allDeployments']]) {
+      fireEvent.mouseDown(screen.getByRole('combobox', { name: `components.interfaceSelection.${name}` }));
+      fireEvent.click(screen.getByRole('option', { name: `components.interfaceSelection.${all}` }));
+      await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    }
     await waitFor(() => expect(lastCall()).toEqual({ view: 'usages', environment: 'all', lifecycles: 'active', includeBindings: false }));
     expect(where()).toContain('environment=all');
     expect(where()).not.toContain('cross_environment');
@@ -447,6 +471,7 @@ describe('InterfaceMapPage, technical view of the interface model', () => {
     await waitFor(() => expect(screen.queryAllByTestId('node').map((node) => node.textContent).sort()).toEqual(['Hub A', 'Lab', 'Records']));
     await waitFor(() => expect(where()).toContain(`rootIds=${D_NORTH}`));
     expect(where()).toContain('depth=1');
+    expect(screen.getByRole('combobox', { name: 'pages.maps.depth', hidden: true })).not.toHaveAttribute('aria-disabled');
     // Exactly the path of the North instance: the shared extraction and its load; Prescriptions stops at the hub.
     expect(screen.queryAllByTestId('link').map((link) => link.getAttribute('data-label')).sort()).toEqual([
       'MOV-1 · it:enums.legType.load {"defaultValue":"load"}',

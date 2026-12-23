@@ -69,11 +69,11 @@ async function twoSites(runner: QueryRunner) {
 async function rollbackAfterCollision(runner: QueryRunner) {
   const w = await seedTwoSites(runner);
   await assert.rejects(underSavepoint(runner, async () => {
-    await runner.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id,
+    await runner.query(`INSERT INTO interface_bindings (id, tenant_id, interface_id, interface_instance_id, interface_leg_id,
         environment, source_instance_id, target_instance_id)
-      SELECT tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id
+      SELECT id, tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id
         FROM interface_bindings WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.labNorth.load]);
-  }), { code: '23505', constraint: 'uq_interface_binding_cell' });
+  }), { code: '23505' });
   // A second production of the same legs is one more instance.
   await w.addSouth();
 }
@@ -128,7 +128,7 @@ async function mixedEnvironments(runner: QueryRunner) {
   assert.deepEqual(qa.usages.map(b => [b.environment, b.source_environment, b.target_environment]),
     [['qa', 'prod', 'prod'], ['qa', 'prod', 'qa']]);
   for (const p of paths.filter(p => p.interface_id === w.labRoute.id)) {
-    assert.deepEqual([p.covered_legs, p.total_legs, p.usage_count, p.configuration_count], [2, 3, 2, 2]);
+    assert.deepEqual([p.covered_legs, p.total_legs, p.usage_count, p.configuration_count], [2, 2, 2, 2]);
   }
   const impact = checkImpact(runner, w.tenantId);
   const shared = [w.labProd.extract, w.labQa.extract], labPaths = [w.labProd.id, w.labQa.id];

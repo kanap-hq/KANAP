@@ -6,7 +6,7 @@ import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
 
 // Kad shares a leg between interfaces (`change_interface_sharing`), through the sharing
-// commands and the preview of the Environments tab, under the person's approval: a private leg
+// commands and the preview of the Instances tab, under the person's approval: a private leg
 // becomes a half-interface (`promote_leg`), a leg uses an existing one (`attach_leg`), a binding or
 // an empty cell uses a shared configuration (`attach_binding`).
 //
@@ -254,10 +254,10 @@ async function testEachGesture(harness: Harness) {
     const promote = await card(harness, ctx, { action: 'promote_leg', interface: seed.a.ref, leg: 'extract' });
     const name = `${seed.apps.erp} → ${seed.apps.hub} · ${seed.a.name}`;
     assert.equal(promote.summary, `Share the Extract leg of ${seed.a.ref} as a half-interface.`);
-    assert.equal(textOf(promote), `Leg: Extract.\nNew half-interface: "${name}" (through ${seed.apps.hub}).\n\nIts bindings stay private, with their own values. No value shown changes.\n\nKad cannot undo this change.`);
+    assert.equal(textOf(promote), `Leg: Extract.\nNew half-interface: "${name}" (through ${seed.apps.hub}).\n\nIts configurations in the instances stay private, with their own values. No value shown changes.\n\nKad cannot undo this change.`);
     assert.equal((await storedPreview(runner, promote.preview_id)).mutation_input.command.name, name);
     assert.match(harness.operation.presentPreview(await storedPreview(runner, promote.preview_id), 'fr').changes.interface_sharing.to,
-      /^Tronçon : Extraction\.\nNouvelle demi-interface : « .+ » \(via .+\)\.\n\nSes liaisons restent privées/);
+      /^Tronçon : Extraction\.\nNouvelle demi-interface : « .+ » \(via .+\)\.\n\nSes configurations dans les instances restent privées/);
     assert.equal((await approve(promote, [['interface_legs', 'update'], ['interface_shared_legs', 'create']])).summary, `Extract leg of ${seed.a.ref} shared as a half-interface.`);
     const [definition] = await runner.query('SELECT id, name FROM interface_shared_legs WHERE tenant_id = $1', [seed.tenantId]);
     assert.equal(definition.name, name);
@@ -269,7 +269,7 @@ async function testEachGesture(harness: Harness) {
     const attach = await card(harness, ctx, { action: 'attach_leg', interface: seed.b.ref, leg: 'extract', half_interface: name.toUpperCase() });
     assert.equal(textOf(attach), `Leg: Extract.\nHalf-interface: "${name}" (through ${seed.apps.hub}).\n\nValues of the leg replaced by those of the half-interface (the leg's are not kept):\n`
       + `- Data format: XML → JSON\n\nInstances of this interface touched: Prod "Main"\n\nAlso used by: ${seed.a.ref} - ${seed.a.name}\n\n`
-      + 'Its bindings stay private, with their own values.\n\nApproving confirms the changes above.\n\nKad cannot undo this change.');
+      + 'Its configurations in the instances stay private, with their own values.\n\nApproving confirms the changes above.\n\nKad cannot undo this change.');
     await approve(attach, [['interface_legs', 'update']]);
     assert.equal((await runner.query(`SELECT shared_leg_id FROM interface_legs WHERE tenant_id = $1 AND interface_id = $2 AND leg_type = 'extract'`, [seed.tenantId, seed.b.id]))[0].shared_leg_id, definition.id);
 
@@ -285,11 +285,17 @@ async function testEachGesture(harness: Harness) {
     // A private link to a connection the configuration serves too, with notes: removed as well, its notes not kept.
     await runner.query(`INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id, notes) VALUES ($1, $2, $3, 'Port 5672')`, [seed.tenantId, cell.id, shared]);
     const ends = { source: { application: seed.apps.erp }, target: { application: seed.apps.hub } };
+    // The server that runs its job is a value it loses too, named.
+    const server = await one(runner, `INSERT INTO assets (tenant_id, name, kind, environment) VALUES ($1, 'batch-01', 'vm', 'prod') RETURNING id`, [seed.tenantId]);
+    await runner.query('UPDATE interface_bindings SET job_runner_asset_id = $3 WHERE tenant_id = $1 AND id = $2', [seed.tenantId, cell.id, server]);
+    const placed = textOf(await card(harness, ctx, { action: 'attach_binding', interface: seed.b.ref, leg: 'extract', environment: 'prod', ...ends }));
+    assert.ok(placed.includes('- Runs on: batch-01 → none') && placed.includes('Values lost with this replacement: Source endpoint, Runs on.'), placed);
+    await runner.query('UPDATE interface_bindings SET job_runner_asset_id = NULL WHERE tenant_id = $1 AND id = $2', [seed.tenantId, cell.id]);
     const replace = await card(harness, ctx, { action: 'attach_binding', interface: seed.b.ref, leg: 'extract', environment: 'prod', ...ends });
     assert.equal(textOf(replace), `Instance: Prod "Main" · Leg Extract.\nShared configuration of "${name}": APP-1 - ${seed.apps.erp} · Prod → APP-2 - ${seed.apps.hub} · Prod.\n\n`
-      + 'Values of the binding → values of the configuration:\n- Source endpoint: sftp://b → none\n\nValues lost with this replacement: Source endpoint.\n\n'
-      + 'Network links of the binding removed (all its own): 2 (CON-1 - Shared bus, CON-9 - Secret MQ)\n\n'
-      + 'Of these, connections the configuration still serves: 1 (CON-1 - Shared bus)\n\nOf these, connections the binding loses: 1 (CON-9 - Secret MQ)\n\n'
+      + 'Values in the instance → values of the configuration:\n- Source endpoint: sftp://b → none\n\nValues lost with this replacement: Source endpoint.\n\n'
+      + 'Network links of the leg in this instance removed (all its own): 2 (CON-1 - Shared bus, CON-9 - Secret MQ)\n\n'
+      + 'Of these, connections the configuration still serves: 1 (CON-1 - Shared bus)\n\nOf these, connections the leg loses: 1 (CON-9 - Secret MQ)\n\n'
       + 'The notes of the removed links are not kept.\n\nNetwork links of the configuration that now serve it: 1 (CON-1 - Shared bus)\n\n'
       + 'Connections left without a link to an interface, back to manual risk: 1\n\nApproving confirms the changes above.\n\nKad cannot undo this change.');
     await approve(replace, [['connections', 'update'], ['interface_bindings', 'update'], ['interface_connection_links', 'delete'], ['interface_connection_links', 'delete']]);
@@ -299,7 +305,7 @@ async function testEachGesture(harness: Harness) {
     await seedInstance(runner, seed, seed.a, 'qa', null, []);
     const created = await card(harness, ctx, { action: 'attach_binding', interface: seed.a.ref, leg: 'extract', environment: 'qa',
       source: { ...ends.source, environment: 'prod' }, target: { ...ends.target, environment: 'prod' } });
-    assert.match(textOf(created), /^Instance: QA · Leg Extract\.\n.+\n\nA binding is created on this leg, with the values of this configuration\. Status: Active\.\n\n/);
+    assert.match(textOf(created), /^Instance: QA · Leg Extract\.\n.+\n\nThis leg is added to the instance, with the values of this configuration\. Status: Active\.\n\n/);
     assert.match(textOf(created), /\n\nEnvironment gaps: outside the environment of the instance\n\nAlso used by: .+ - Orders .+\n\nApproving confirms/);
     await approve(created, [['interface_bindings', 'create']]);
     assert.equal((await runner.query(`SELECT count(*)::int AS n FROM interface_bindings WHERE tenant_id = $1 AND shared_config_id = $2`, [seed.tenantId, config]))[0].n, 2);
@@ -330,15 +336,15 @@ async function testAmbiguityAndBlockers(harness: Harness) {
       'This change cannot be made. This leg already uses a half-interface.');
     await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)', [seed.tenantId, seed.b.id, warehouse]);
     await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'promote_leg', interface: seed.b.ref, leg: 'load' }),
-      `${seed.b.ref} - ${seed.b.name} declares 2 middlewares and no binding of this leg tells which one: give the half-interface a name.`);
-    // Two half-interfaces of one name through one middleware for this leg: only the Environments tab tells them apart (no list said twice).
+      `${seed.b.ref} - ${seed.b.name} declares 2 middlewares and no instance of this leg tells which one: give the half-interface a name.`);
+    // Two half-interfaces of one name through one middleware for this leg: only the Instances tab tells them apart (no list said twice).
     for (let i = 0; i < 2; i++) {
       await runner.query(`INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id, trigger_type, integration_pattern, data_format)
         VALUES ($1, 'Twin', 'extract', $2, $3, 'schedule', 'batch', 'json')`, [seed.tenantId, erp, hub]);
     }
     for (const middleware of [undefined, seed.apps.hub]) {
       await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'attach_leg', interface: seed.c.ref, leg: 'extract', half_interface: 'Twin', ...(middleware ? { middleware } : {}) }),
-        `"Twin" names 2 half-interfaces through ${seed.apps.hub} (APP-2) for this leg, which only the Environments tab of the interface tells apart: the leg is attached there; nothing was prepared.`);
+        `"Twin" names 2 half-interfaces through ${seed.apps.hub} (APP-2) for this leg, which only the Instances tab of the interface tells apart: the leg is attached there; nothing was prepared.`);
     }
     // Two middlewares of one name: the name no longer tells the two "Feed" apart, their references do.
     await runner.query('UPDATE applications SET name = $3 WHERE tenant_id = $1 AND id = $2', [seed.tenantId, warehouse, seed.apps.hub]);
@@ -431,7 +437,7 @@ async function testDriftBetweenCardAndApproval(harness: Harness) {
       assert.equal(failed.status, 'failed', what);
       assert.ok(failed.error_message === STALE || failed.error_message.startsWith(REFUSED), `${what}: ${failed.error_message}`);
       assert.ok(!/INTERFACE_|[0-9a-f]{8}-[0-9a-f]{4}/.test(failed.error_message), 'no code, no id');
-      if (what === 'binding removed') assert.equal(failed.error_message, `${REFUSED} The binding no longer exists: prepare the card again.`);
+      if (what === 'binding removed') assert.equal(failed.error_message, `${REFUSED} This leg is no longer in the instance: prepare the card again.`);
       assert.deepEqual(await state(runner, seed), before, `${what}: nothing written nor audited`);
     });
   }
@@ -600,7 +606,7 @@ async function testCodedRefusals(harness: Harness) {
         ['INTERFACE_SHARED_LEG_NOT_FOUND', `${REFUSED} The half-interface no longer exists: prepare the card again.`],
         ['INTERFACE_SHARED_CONFIG_NOT_FOUND', `${REFUSED} The shared configuration no longer exists: prepare the card again.`],
         ['INTERFACE_LEG_NOT_FOUND', `${REFUSED} The leg no longer exists: prepare the card again.`],
-        ['INTERFACE_SHARING_CELL_MIDDLEWARE', `${REFUSED} A binding of this leg uses another middleware than the half-interface.`],
+        ['INTERFACE_SHARING_CELL_MIDDLEWARE', `${REFUSED} A configuration of this leg uses another middleware than the half-interface.`],
         ['INTERFACE_SOMETHING_NEW', REFUSED],
       ]) {
         const next = await card(harness, ctx, { action: 'promote_leg', interface: seed.a.ref, leg: 'extract' });
@@ -639,10 +645,10 @@ async function testDetach(harness: Harness) {
     };
 
     const binding = await card(harness, ctx, { action: 'detach_binding', interface: seed.b.ref, leg: 'extract', environment: 'prod' });
-    assert.equal(binding.summary, `Make the Extract binding of the instance Prod "Main" of ${seed.b.ref} independent.`);
+    assert.equal(binding.summary, `Make the Extract leg of the instance Prod "Main" of ${seed.b.ref} independent.`);
     assert.equal(textOf(binding), `Instance: Prod "Main" · Leg Extract.\nShared configuration of "ERP extract": APP-1 - ${seed.apps.erp} · Prod → APP-2 - ${seed.apps.hub} · Prod.\n\n`
-      + 'The binding leaves the shared configuration and keeps its values as its own:\n- Source endpoint: sftp://k\n- Status: Active\n\n'
-      + 'Network links of the configuration copied to the binding as its own, notes included: 1 (CON-1 - Shared bus)\n\n'
+      + 'The leg leaves the shared configuration in this instance and keeps its values as its own:\n- Source endpoint: sftp://k\n- Status: Active\n\n'
+      + 'Network links of the configuration copied to the leg as its own, notes included: 1 (CON-1 - Shared bus)\n\n'
       + '- Shared configurations that lose a usage (kept): ERP extract (Prod, 1 usage left)\n\n'
       + `Still used by: ${seed.a.ref} - ${seed.a.name}\n\nKad cannot undo this change.`);
     await approve(binding, [['interface_bindings', 'update'], ['interface_connection_links', 'create']]);
@@ -651,15 +657,15 @@ async function testDetach(harness: Harness) {
     assert.deepEqual((await runner.query('SELECT notes FROM interface_connection_links WHERE tenant_id = $1 AND interface_binding_id = $2', [seed.tenantId, b.bindings.extract]))
       .map((row: any) => row.notes), ['Port 5672']);
     await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'detach_binding', interface: seed.b.ref, leg: 'extract', environment: 'prod' }),
-      'This change cannot be made. This binding does not use a shared configuration.');
+      'This change cannot be made. This leg does not use a shared configuration.');
 
     // A's leg: its values kept, its Prod binding leaves the configuration (left without usage, kept); B still uses the half-interface.
     const leg = await card(harness, ctx, { action: 'detach_leg', interface: seed.a.ref, leg: 'extract' });
     assert.match(textOf(leg), new RegExp(`^Leg: Extract\\.\\nHalf-interface: "ERP extract" \\(through ${seed.apps.hub}\\)\\.\\n\\n`
       + 'The leg leaves the half-interface and keeps its current values as its own:\\n- Trigger type: .+\\n- Integration pattern: .+\\n- Data format: JSON\\n\\n'
-      + 'Bindings of this leg that leave their shared configuration and keep its values:\\n'
+      + 'Instances where this leg leaves its shared configuration and keeps its values:\\n'
       + `- Prod: APP-1 - ${seed.apps.erp} · Prod → APP-2 - ${seed.apps.hub} · Prod \\(Status: Active; 1 network link copied: CON-1 - Shared bus\\)\\n\\n`
-      + 'Network links copied to these bindings as their own, notes included: 1\\n\\n'
+      + 'Network links copied to these instances as their own, notes included: 1\\n\\n'
       + '- Shared configurations left without usage \\(kept\\): ERP extract \\(Prod\\)\\n\\n'
       + `Still used by: ${seed.b.ref} - ${seed.b.name}\\n\\nKad cannot undo this change\\.$`));
     await approve(leg, [['interface_bindings', 'update'], ['interface_connection_links', 'create'], ['interface_legs', 'update']]);
@@ -667,7 +673,7 @@ async function testDetach(harness: Harness) {
 
     // B's leg: no binding left on a configuration; the half-interface is left without interface, kept.
     const last = await card(harness, ctx, { action: 'detach_leg', interface: seed.b.ref, leg: 'extract' });
-    assert.match(textOf(last), /\n\nNo binding of this leg uses a shared configuration\.\n\n- Half-interfaces left without interface \(kept\): ERP extract\n\nKad cannot undo this change\.$/);
+    assert.match(textOf(last), /\n\nThis leg uses no shared configuration in any instance\.\n\n- Half-interfaces left without interface \(kept\): ERP extract\n\nKad cannot undo this change\.$/);
     await approve(last, [['interface_legs', 'update']]);
     assert.equal((await runner.query('SELECT count(*)::int AS n FROM interface_shared_legs WHERE tenant_id = $1', [seed.tenantId]))[0].n, 1, 'the half-interface is kept');
     await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'detach_leg', interface: seed.b.ref, leg: 'extract' }),
@@ -677,12 +683,12 @@ async function testDetach(harness: Harness) {
     await screenWrite(harness, ctx, { operation: 'attach_leg', interface_leg_id: await legOf(runner, seed, seed.c), shared_leg_id: world.definition });
     await screenWrite(harness, ctx, { operation: 'attach_binding', interface_binding_id: c.bindings.extract, shared_config_id: world.config });
     await rejects(() => harness.tools.execute(ctx, 'change_interface_instances', { action: 'delete_binding', interface: seed.c.ref, environment: 'prod', leg: 'extract' }),
-      /uses a shared configuration or a shared leg: it is changed on the Environments tab/);
+      /uses a shared configuration or a shared leg: it is changed on the Instances tab/);
   });
 }
 
 /** Every change between a detach card and its approval refuses without writing or auditing; a binding of two unnamed instances is designated by its title. */
-/** Two instances whose names differ by case only are told apart by the exact name; two of the same name refer to the Environments tab. */
+/** Two instances whose names differ by case only are told apart by the exact name; two of the same name refer to the Instances tab. */
 async function testInstanceNames(harness: Harness) {
   await withSeed(harness, async (runner, seed) => {
     const world = await sharedWorld(harness, runner, seed);
@@ -694,12 +700,12 @@ async function testInstanceNames(harness: Harness) {
     await seedInstance(runner, seed, seed.b, 'prod', 'main', [['load', 'hub:prod', 'warehouse:prod']]);
     const input = { action: 'detach_binding', interface: seed.b.ref, leg: 'extract', environment: 'prod' };
     assert.match(textOf(await card(harness, ctx, { ...input, instance: 'Main' })), /^Instance: Prod "Main" · Leg Extract\./);
-    await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, instance: 'main' }), 'This instance has no extract binding.');
+    await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, instance: 'main' }), 'This instance has no extract leg.');
     await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, instance: 'MAIN' }),
       / in prod has 2 instances \(("Main", "main"|"main", "Main")\): say which one by its exact name\.$/);
     await runner.query(`UPDATE interface_instances SET name = 'Main ' WHERE tenant_id = $1 AND interface_id = $2 AND name = 'main'`, [seed.tenantId, seed.b.id]);
     await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, instance: 'Main' }),
-      `${seed.b.ref} - ${seed.b.name} in prod has 2 instances named "Main": rename one on the Environments tab of the interface; nothing was prepared.`);
+      `${seed.b.ref} - ${seed.b.name} in prod has 2 instances named "Main": rename one on the Instances tab of the interface; nothing was prepared.`);
   });
 }
 
@@ -739,7 +745,7 @@ async function testDetachDrift(harness: Harness) {
       assert.equal(failed.status, 'failed', what);
       assert.ok(failed.error_message === STALE || failed.error_message.startsWith(REFUSED), `${what}: ${failed.error_message}`);
       assert.ok(!/INTERFACE_|[0-9a-f]{8}-[0-9a-f]{4}/.test(failed.error_message), 'no code, no id');
-      if (what === 'instance deleted') assert.equal(failed.error_message, `${REFUSED} The binding no longer exists: prepare the card again.`);
+      if (what === 'instance deleted') assert.equal(failed.error_message, `${REFUSED} This leg is no longer in the instance: prepare the card again.`);
       if (toolOnly.has(what)) assert.equal(failed.error_message, STALE, what);
       assert.deepEqual(await state(runner, seed), before, `${what}: nothing written nor audited`);
     });
@@ -756,7 +762,7 @@ async function testDetachDrift(harness: Harness) {
     const ids = (await runner.query('SELECT id::text AS id FROM interface_instances WHERE tenant_id = $1 AND interface_id = $2 ORDER BY id', [seed.tenantId, seed.a.id])).map((row: any) => row.id);
     const rank = ids.findIndex((id: string) => id !== second.instanceId) + 1;
     assert.match(textOf(await card(harness, ctx, { ...binding(seed), instance: `No name ${rank}` })), new RegExp(`^Instance: Prod \\(No name ${rank}\\) · Leg Extract\\.`));
-    await rejects(() => harness.tools.execute(ctx, TOOL, { ...binding(seed), instance: `No name ${3 - rank}` }), 'This instance has no extract binding.');
+    await rejects(() => harness.tools.execute(ctx, TOOL, { ...binding(seed), instance: `No name ${3 - rank}` }), 'This instance has no extract leg.');
   });
 }
 
@@ -773,7 +779,7 @@ async function testPromoteBinding(harness: Harness) {
     const south = await seedInstance(runner, seed, seed.b, 'prod', 'South', [extract]);
     await seedInstance(runner, seed, seed.b, 'qa', 'Empty', [['load', 'hub:prod', 'warehouse:prod']]);
     await rejects(() => harness.tools.execute(ctx, TOOL, input), /North.*South/);
-    await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, environment: 'qa' }), /has no extract binding/);
+    await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, environment: 'qa' }), /has no extract leg/);
     await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, source: { application: seed.apps.erp } }), /does not take source/);
     await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, interface: seed.a.ref }), /This change cannot be made/);
     await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, interface: seed.c.ref }), /does not use a half-interface/);

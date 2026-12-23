@@ -1,11 +1,13 @@
 import { assertMiddlewareEligible } from '../interfaces/middleware-eligibility';
 import type { InterfaceImpactAccess } from '../interfaces/interface-usage-impact';
-import { canUseTreatments, readTreatments, requireNetworkAccess, treatmentAccess, treatmentChanged, treatmentScope, type Treatment } from './interface-treatment-reuse';
+import {
+  readRunners, readTreatments, requireNetworkAccess, treatmentAccess, treatmentChanged, treatmentScope, withheldTreatment, type JobRunner, type Treatment,
+} from './interface-treatment-reuse';
 import { instanceRoutes } from './interface-instance-scope';
 import { describeDeliveries, scopedProofs } from '../interfaces/interface-deliveries';
 import type { OccurrencePaths } from './interface-delivery-paths';
 import { runnerBlocker, runnerWouldLoseEndpoint, treatmentFields, treatmentOutput } from '../interfaces/interface-treatment';
-import { duplicateAfter, duplicatePath, readDuplicateState } from './interface-duplicates';
+import { duplicateAfter, duplicateOf, readDuplicateState } from './interface-duplicates';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
@@ -18,13 +20,14 @@ import { readCrossReadAccess } from '../interface-connection-links/connection-li
 import { resolveOfferedCatalogCode } from '../it-ops-settings/catalog-resolve';
 import { ItOpsSettingsService, type ItOpsSettings } from '../it-ops-settings/it-ops-settings.service';
 import { interfaceBadRequest, lockInterfaceApplications, lockInterfaceWriteScope } from '../interfaces/interface-companies';
+import { assertLegacyStructure, hasLocalStructure } from '../interfaces/interface-legacy-route';
 import { lockInterfaceInstances, lockInterfaceSharing, type InterfaceSharingIds } from '../interfaces/interface-instance-write';
 import { readEffectiveLegs, type EffectiveLeg } from '../interfaces/interface-usage-read';
 import { readRuleWorld } from './binding-rule';
 import { legacySharedStatus, normalizeBindingStatus, normalizeBindingText } from './interface-bindings.service';
 import { interfaceInstanceRestrictionSql } from './interface-instance-companies';
 import {
-  assertInterfaceWriter, bindingNotFound, bindingValues, instanceNotFound, interfaceNotFound, invalid,
+  assertInterfaceWriter, assertJobRunner, bindingNotFound, bindingValues, instanceNotFound, interfaceNotFound, invalid,
   normalizeObject, notFound, ruleBlockers, stable, type BindingRow, type InterfaceChangeBlocker, type Shape,
 } from './interface-instance-commands.service';
 import {
@@ -138,10 +141,10 @@ export type InterfaceSharingScope = {
   interface_instance_count: number;
   environment_count: number;
 };
-/** A value a usage sees change: a property of a leg, or a technical value of a cell. */
+/** A value a usage sees change: a property of a leg, or a technical value of a cell. `job_runner` is the place of a job, deployment or server. */
 export type InterfaceSharingDifference = { table: 'interface_legs' | 'interface_bindings'; id: string; field: string; before: string | null; after: string | null };
 /** What a replacement drops: filled private values and linked connections (their ids only for an Infrastructure reader). */
-export type InterfaceSharingLoss = { interface_binding_id: string; fields: ConfigurationValue[]; connection_ids: string[] | null; connection_count: number };
+export type InterfaceSharingLoss = { interface_binding_id: string; fields: Array<ConfigurationValue | 'job_runner'>; connection_ids: string[] | null; connection_count: number };
 export type InterfaceSharingChangePreview = {
   command: InterfaceSharingCommand;
   /** New objects, by key: `new` for the definition, configuration or binding; `new:<binding id>` for a promoted configuration, `new:<link id>:<binding id>` for a copied link. */
@@ -151,6 +154,8 @@ export type InterfaceSharingChangePreview = {
   scope: InterfaceSharingScope;
   treatments?: Treatment[];
   differences: InterfaceSharingDifference[];
+  /** The places named by the `job_runner` differences, by id. */
+  runners?: Record<string, JobRunner>;
   losses: InterfaceSharingLoss[];
   gaps: Array<{ interface_instance_id: string; gaps: EnvironmentGap[] }>;
   /** The network links a replacement of deployments keeps on the configuration: to check, nothing is removed. */
@@ -188,6 +193,8 @@ type State = {
   definitions: Map<string, DefinitionRow>;
   configurations: Map<string, ConfigRow>;
   links: LinkRow[];
+  /** The routes, usages and choices of the INTs, when one of them has its own (`hasLocalStructure`). */
+  local?: Awaited<ReturnType<typeof treatmentScope>>;
   /** The connections locked: those of the links read, and the ones the command names. */
   connectionIds: string[];
 };
@@ -209,18 +216,28 @@ export type SharingPlan = {
   keys: Map<string, string>;
   blockers: InterfaceChangeBlocker[];
   differences: InterfaceSharingDifference[];
-  losses: Array<{ interface_binding_id: string; fields: ConfigurationValue[]; connection_ids: string[] }>;
+  losses: Array<{ interface_binding_id: string; fields: Array<ConfigurationValue | 'job_runner'>; connection_ids: string[] }>;
   gaps: Array<{ interface_instance_id: string; gaps: EnvironmentGap[] }>;
   confirm: boolean;
   /** What the scope reads: the shared resources, and the INTs or instances the command takes to them or from them. */
   scope: { definitions: string[]; configurations: string[]; interfaces: string[]; instances: string[] };
 };
 type Plan = SharingPlan;
+/**
+ * The commands that read the source, the target or the route of the INT itself. On an INT with several of
+ * them they keep their refusal. The others name one leg or binding, or a shared resource, by id.
+ */
+const HEADER_COMMANDS: readonly Operation[] = ['promote_leg', 'attach_leg', 'attach_binding'];
 /** The INT a command starts from, the shared resources it names, and whether their users are locked with it. */
 type Target = { interfaceId: string | null; sharing: InterfaceSharingIds; users: boolean; deploymentIds: string[]; applicationIds: string[]; connectionIds: string[] };
 
 const valuesOf = (row: Values): Record<ConfigurationValue, string | null> =>
   Object.fromEntries(CONFIGURATION_VALUES.map((field) => [field, row[field] ?? null])) as Record<ConfigurationValue, string | null>;
+/** The place of a job, said as one change whichever kinds of place it leaves and joins. */
+function runnerChange(before: Record<string, unknown>, after: Record<string, unknown>) {
+  const [was, next] = [before, after].map((row) => (row.job_runner_instance_id ?? row.job_runner_asset_id ?? null) as string | null);
+  return was === next ? [] : [{ field: 'job_runner' as const, before: was, after: next }];
+}
 function snapshotValues(row: Record<string, unknown>, definition: DefinitionRow) {
   const output = treatmentOutput(row, definition);
   return { ...storedValues(row), leg_type: definition.leg_type,
@@ -273,14 +290,14 @@ export class InterfaceSharingCommandsService {
     const target = await this.target(mg, tenantId, command, treatments);
     const settings = await this.itOpsSettings.getSettingsForWrite(tenantId, mg);
     const state = await this.lockAndRead(mg, tenantId, target, treatments);
+    if (target.interfaceId && HEADER_COMMANDS.includes(command.operation)) await assertLegacyStructure(mg, tenantId, [target.interfaceId], true);
     const ids = [...state.interfaces.keys()];
     let owners: Treatment[] | undefined;
     const network = await treatmentAccess(mg, actor, true,
       command.operation === 'delete_shared_config' || command.operation === 'delete_shared_leg');
-    requireNetworkAccess(network, linkCommand);
+    requireNetworkAccess(network, linkCommand || (command.operation === 'update_shared_config' && !!command.job_runner_asset_id));
     if (treatments) {
       owners = await readTreatments(mg, tenantId, { bindings: [], configs: target.sharing.sharedConfigIds }, true);
-      if (!canUseTreatments(actor, owners)) throw moduleRightRequired('applications', 'member');
       requireNetworkAccess(network, command.operation === 'create_shared_link' || command.operation === 'delete_shared_link'
         || owners.some(owner => owner.connections!.length > 0));
     }
@@ -298,9 +315,8 @@ export class InterfaceSharingCommandsService {
       for (const row of plan.links.removed) links.delete(row.id);
       for (const { after } of plan.links.moved) links.set(after.id, after);
       for (const row of plan.links.created) links.set(row.id, row);
-      if (duplicateAfter(snapshot, { ...snapshot, legs: [...legs.values()], usages: [...usages.values()], links: [...links.values()] })) {
-        plan.blockers.push(duplicatePath);
-      }
+      const collision = duplicateAfter(snapshot, { ...snapshot, legs: [...legs.values()], usages: [...usages.values()], links: [...links.values()] });
+      if (collision) plan.blockers.push(duplicateOf(collision));
     }
     const touchedIds = new Set([...plan.bindings.flatMap(({ before }) => (before ? [before.id] : [])), ...plan.links.removed.map((link) => link.id)]);
     const access = plan.losses.length ? await readCrossReadAccess(mg, actor) : null;
@@ -315,6 +331,11 @@ export class InterfaceSharingCommandsService {
       || plan.losses.some(loss => loss.connection_ids.length > 0)
       || state.links.some(link => (link.shared_config_id && attached.has(link.shared_config_id)) || (replaced && link.shared_config_id === was!.id)
         || plan.deletedConfigs.some(row => row.id === link.shared_config_id)));
+    // So does a server set, cleared, or carried from one owner to another. The other values stay editable beside it.
+    requireNetworkAccess(network, [...plan.configs, ...plan.deletedConfigs].some(row => !!row.job_runner_asset_id)
+      || (was?.job_runner_asset_id ?? null) !== (next?.job_runner_asset_id ?? null)
+      || (!was && plan.bindings.some(({ before, after }) => !!before?.job_runner_asset_id || !!after.job_runner_asset_id)));
+    const places = plan.differences.flatMap(row => (row.field === 'job_runner' ? [row.before, row.after].filter((id): id is string => !!id) : []));
     const preview: InterfaceSharingChangePreview = {
       command,
       creates: [
@@ -339,8 +360,9 @@ export class InterfaceSharingCommandsService {
         ...(plan.deletedDefinition ? [{ table: 'interface_shared_legs' as const, id: plan.deletedDefinition.id }] : []),
       ],
       scope,
-      ...(owners ? { treatments: owners } : {}),
+      ...(owners ? { treatments: network ? owners : owners.map(withheldTreatment) } : {}),
       differences: plan.differences,
+      ...(places.length ? { runners: await readRunners(mg, tenantId, [...new Set(places)]) } : {}),
       // Nothing is said of a connection the author may not read but how many there are.
       losses: plan.losses.map((loss) => ({ ...loss, connection_ids: access?.infrastructure ? loss.connection_ids : null, connection_count: loss.connection_ids.length })),
       gaps: plan.gaps,
@@ -349,7 +371,7 @@ export class InterfaceSharingCommandsService {
       requires_confirmation: treatments || plan.confirm,
       fingerprint: interfaceChangeFingerprint({
         tenant_id: tenantId, user_id: actor.userId, operation: stable({
-          command, localStatuses, snapshot, details, owners, statuses: plan.bindings.map(({ before, after }) => [before?.id, before?.status, after.status]),
+          command, localStatuses, snapshot, details, owners, ...(state.local ? { local: state.local } : {}), statuses: plan.bindings.map(({ before, after }) => [before?.id, before?.status, after.status]),
           ...(command.operation === 'promote_binding'
             ? { binding: plan.bindings[0]?.before, links: plan.links.moved.map(({ before }) => before) } : {}),
         }),
@@ -460,7 +482,7 @@ export class InterfaceSharingCommandsService {
       await lockInterfaceApplications(mg, tenantId, applicationIds);
       if (deploymentIds.length) await mg.query('SELECT id FROM app_instances WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR SHARE', [tenantId, deploymentIds]);
     }
-    const locks = target.users ? (await lockInterfaceInstances(mg, tenantId, interfaceIds, { lockLinks: false, occurrences: treatments, sharing: target.sharing })).sharing!
+    const locks = target.users ? (await lockInterfaceInstances(mg, tenantId, interfaceIds, { lockLinks: false, occurrences: true, sharing: target.sharing })).sharing!
       : await lockInterfaceSharing(mg, tenantId, target.sharing);
     const lockedDeployments = new Set(deploymentIds);
     const lockedApplications = new Set(applicationIds);
@@ -503,9 +525,11 @@ export class InterfaceSharingCommandsService {
     const deployments: PathDeployment[] = ends.length ? await mg.query(
       'SELECT id, application_id, environment FROM app_instances WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [tenantId, [...new Set(ends)]],
     ) : [];
+    const local = !treatments && await hasLocalStructure(mg, tenantId, interfaceIds) ? await treatmentScope(mg, tenantId, interfaceIds) : undefined;
     return {
       interfaces: new Map(interfaces.map((row) => [row.id, row])),
-      legs: await readEffectiveLegs(mg, tenantId, interfaceIds, treatments),
+      local,
+      legs: await readEffectiveLegs(mg, tenantId, interfaceIds, treatments || !!local),
       instances: new Map(instances.map((row) => [row.id, row])),
       bindings,
       deployments: new Map(deployments.map((row) => [row.id, row])),
@@ -719,11 +743,14 @@ export class InterfaceSharingCommandsService {
         if (comparison) {
           plan.differences.push(...comparison.values.filter((value) => value.change === 'lost' || value.change === 'added')
             .map((value) => ({ table: 'interface_bindings' as const, id: row!.id, field: value.field, before: value.cell, after: value.configuration })));
-          const fields = comparison.values.filter((value) => value.change === 'lost' && value.field !== 'status').map((value) => value.field);
+          const place = runnerChange(row!, after);
+          plan.differences.push(...place.map((change) => ({ table: 'interface_bindings' as const, id: row!.id, ...change })));
+          const fields: InterfaceSharingLoss['fields'] = comparison.values.filter((value) => value.change === 'lost' && value.field !== 'status').map((value) => value.field);
+          fields.push(...place.flatMap((change) => (change.before ? [change.field] : [])));
           if (fields.length || comparison.connections.lost.length) plan.losses.push({ interface_binding_id: row!.id, fields, connection_ids: comparison.connections.lost });
         }
         // Deployments changed, a filled value or a link lost, a status changed (`lost` too), a gap between environments.
-        plan.confirm = moves.length > 0 || !!comparison?.loses || gaps.requires_confirmation;
+        plan.confirm = moves.length > 0 || !!comparison?.loses || plan.losses.length > 0 || gaps.requires_confirmation;
         return plan;
       }
       case 'detach_binding': {
@@ -808,7 +835,7 @@ export class InterfaceSharingCommandsService {
         const after: ConfigRow = { ...before, ...bindingValues(command, settings, before as unknown as BindingRow) as Values,
           source_instance_id: command.source_instance_id ?? before.source_instance_id, target_instance_id: command.target_instance_id ?? before.target_instance_id };
         const ends = (['source_instance_id', 'target_instance_id'] as const).filter((end) => before[end] !== after[end]);
-        if (after.job_runner_instance_id && after.job_runner_label) throw invalid('job_runner_label');
+        await assertJobRunner(mg, tenantId, [command.job_runner_asset_id], [after]);
         if (command.produced_format !== undefined) after.produced_format = catalog('data_format', command.produced_format, before.produced_format);
         const fields = [...storedFields.filter((field) => (before[field] ?? null) !== (after[field] ?? null)), ...ends];
         if (!fields.length) return plan;
@@ -828,7 +855,10 @@ export class InterfaceSharingCommandsService {
         for (const row of users) {
           plan.bindings.push({ before: { ...row, ...storedValues(before), status: row.status },
             after: { ...shared({ ...row, status: bulk ? after.status : row.status }, after), shared_leg_id: row.shared_leg_id } });
-          plan.differences.push(...fields.map((field) => ({ table: 'interface_bindings' as const, id: row.id, field, before: before[field] ?? null, after: after[field] ?? null })));
+          plan.differences.push(...[
+            ...fields.filter((field) => !field.startsWith('job_runner_')).map((field) => ({ field, before: before[field] ?? null, after: after[field] ?? null })),
+            ...runnerChange(before, after),
+          ].map((change) => ({ table: 'interface_bindings' as const, id: row.id, ...change })));
         }
         plan.confirm = users.length > 0;
         if (!ends.length || !users.length) return plan;
@@ -842,14 +872,15 @@ export class InterfaceSharingCommandsService {
           const next = { environment: instance.environment, bindings: steps.map((cell) => pathOf(moved.get(cell.id) ?? cell)) };
           const owner = state.interfaces.get(instance.interface_id)!;
           let occurrences: OccurrencePaths | undefined;
-          if (details) {
+          const routes = details ?? state.local;
+          if (routes) {
             const legs = state.legs.filter(l => l.interface_id === owner.id);
-            const choices = details.choices.filter(r => r.interface_instance_id === instance.id);
-            const { deliveries } = describeDeliveries(owner, legs, details.declarations.filter(r => r.interface_id === owner.id),
-              details.steps.filter(r => r.interface_id === owner.id), steps, choices, scopedProofs(details.proofs, owner.id, instance.environment, steps));
-            const excluded = details.exclusions.find(x => x.instance_id === instance.id)?.leg_ids ?? [];
+            const choices = routes.choices.filter(r => r.interface_instance_id === instance.id);
+            const { deliveries } = describeDeliveries(owner, legs, routes.declarations.filter(r => r.interface_id === owner.id),
+              routes.steps.filter(r => r.interface_id === owner.id), steps, choices, scopedProofs(routes.proofs, owner.id, instance.environment, steps, instance.id));
+            const excluded = routes.exclusions.find(x => x.instance_id === instance.id)?.leg_ids ?? [];
             occurrences = { deliveries: instanceRoutes(deliveries, excluded), choices, excluded_leg_ids: excluded };
-            plan.blockers.push(...definitionCellBlockers(owner, legs, [...moved.values()].map(pathOf)));
+            if (details) plan.blockers.push(...definitionCellBlockers(owner, legs, [...moved.values()].map(pathOf)));
           }
           plan.blockers.push(...pathBlockers(owner, was, next, occurrences));
           plan.blockers.push(...(await ruleBlockers(mg, tenantId, {

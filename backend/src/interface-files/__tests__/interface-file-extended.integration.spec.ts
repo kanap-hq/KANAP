@@ -11,7 +11,6 @@ import { InterfaceInstanceCommandsService } from '../../interface-bindings/inter
 import { InterfaceSharingCommandsService } from '../../interface-bindings/interface-sharing-commands.service';
 import { copyModel } from '../../interfaces/__tests__/interface-copy.fixtures';
 import { seedRoute, services } from '../../interfaces/__tests__/interface-instance.fixtures';
-import { IsolatedInterfaceEditor } from '../../interfaces/isolated-interface-editor';
 import { InterfacesService } from '../../interfaces/services/interfaces.service';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 import { InterfaceFileExportService } from '../interface-file-export';
@@ -19,7 +18,7 @@ import { InterfaceFileLoadService } from '../interface-file-load';
 import { EXTENDED_HEADERS } from '../interface-file-version';
 
 async function roundTrip(runner: QueryRunner) {
-  const { tenantId, owner, shared, extra, qa, direct, id } = await copyModel(runner);
+  const { tenantId, server, owner, shared, extra, qa, direct, id } = await copyModel(runner);
   const mg = runner.manager;
   const permissions = { applications: 'member', infrastructure: 'reader' } as const;
   const user = await seedPerson(runner, tenantId, { first: 'Ada', last: 'Example' }, permissions);
@@ -27,9 +26,8 @@ async function roundTrip(runner: QueryRunner) {
   const { settings, bindings, list, crud, management } = services(mg);
   const interfaces = new InterfacesService(list, crud, management, {} as any);
   const exporter = new InterfaceFileExportService(interfaces);
-  const service = (editor?: IsolatedInterfaceEditor) => new InterfaceFileLoadService(interfaces,
-    new InterfaceInstanceCommandsService(settings), new InterfaceSharingCommandsService(settings), bindings, settings, editor);
-  const isolated = service(new IsolatedInterfaceEditor(settings));
+  const isolated = new InterfaceFileLoadService(interfaces,
+    new InterfaceInstanceCommandsService(settings), new InterfaceSharingCommandsService(settings), bindings, settings);
   const read = (content: Buffer | string, fingerprint?: string, loader = isolated, version = 'auto') =>
     loader.importFile(mg, actor, { buffer: Buffer.from(content) } as Express.Multer.File, 'en',
       { dryRun: !fingerprint, fingerprint, version });
@@ -39,7 +37,7 @@ async function roundTrip(runner: QueryRunner) {
       (SELECT count(*) FROM audit_log WHERE tenant_id=$1) events`, [tenantId]))[0];
   const initial = await state();
   await assert.rejects(exporter.exportInterfaceFile(mg, actor, {}, 'en', 'csv'), { status: 409 });
-  await assert.rejects(read('row_type,ref,name\ninterface,INT-49,Replaced\n', undefined, service()), { status: 409 });
+  await assert.rejects(read('row_type,ref,name\ninterface,INT-49,Replaced\n', undefined, isolated), { status: 409 });
   const headers = EXTENDED_HEADERS;
   const data = async (format: 'csv' | 'xlsx', filters = {}) => {
     const { content, rows } = await exporter.exportInterfaceFile(mg, actor, { file_version: 'auto', ...filters }, 'en', format);
@@ -65,7 +63,7 @@ async function roundTrip(runner: QueryRunner) {
     [owner, '', 'People', 'proposed', '/people', '/in']);
   assert.equal(common.job_runner_instance_id, common.target_deployment_id);
   assert.equal(type('usage').find(c => c.ref === shared)?.status, 'active');
-  assert.ok(type('usage').some(c => c.job_runner_label === 'Batch server'));
+  assert.ok(type('usage').some(c => c.job_runner_asset_id === server));
   assert.ok(type('link').some(c => c.configuration === owner));
   assert.ok(type('link').some(c => c.usage === type('usage').find(u => u.leg === direct)?.ref));
   assert.ok(!(await data('csv', { environment: 'prod' })).some(c => c.row_type === 'exclusion'));
@@ -80,13 +78,23 @@ async function roundTrip(runner: QueryRunner) {
     { name: 'Interfaces', headers, rows: csv.map(c => headers.map(k => c[k])) }, { name: 'Missing rows', headers, rows: [] },
   ] });
   await assert.rejects(read(workbook, 'invalid'), { status: 400 });
-  await assert.rejects(read(encode(csv), undefined, service(), '1'), { status: 409 });
-  assert.equal((await read(encode([...csv].reverse()), undefined, service())).unchanged, csv.length);
+  await assert.rejects(read(encode(csv), undefined, isolated, '1'), { status: 409 });
+  assert.equal((await read(encode([...csv].reverse()), undefined, isolated)).unchanged, csv.length);
+  // The server a job runs on: read by its cell, changed on the screen, hidden from who cannot read the infrastructure.
+  await assert.rejects(read(encode(csv.map(c => c.job_runner_asset_id ? { ...c, job_runner_asset_id: randomUUID() } : c))), { status: 400 });
+  const blind = { ...actor, permissions: { applications: 'member' as const } };
+  const masked = await exporter.exportInterfaceFile(mg, blind, { file_version: 'auto' }, 'en', 'csv');
+  assert.ok(!masked.content.toString().includes(server));
+  const kept = csv.filter(c => c.row_type !== 'link');
+  const noLinks = encode(kept.map(c => c.row_count ? { ...c, row_count: String(kept.length) } : c));
+  await assert.rejects(isolated.importFile(mg, blind, { buffer: Buffer.from(noLinks) } as Express.Multer.File, 'en', { dryRun: true, version: 'auto' }),
+    (error: any) => error.getResponse().code === 'INTERFACE_FILE_LINK_RIGHT_REQUIRED');
+  // A stale calculated cell is not an instruction to rewrite any usage.
+  assert.equal((await read(change('instance', { lifecycle: 'retired' }))).unchanged, csv.length);
   const sourceOnly = await read(change('source', { upstream_usage: shared }));
   assert.deepEqual([sourceOnly.updated, sourceOnly.errors], [1, []]);
   const changed = encode(csv.map(c => c.ref === shared ? { ...c, status: 'retired' }
     : c.row_type === 'source' ? { ...c, upstream_usage: shared } : c));
-  await assert.rejects(read(changed, undefined, service()), { status: 409 });
   const preview = await read(changed);
   assert.deepEqual([preview.updated, preview.errors], [2, []]);
   await assert.rejects(read(changed, 'stale'), { status: 409 });
@@ -127,6 +135,24 @@ async function roundTrip(runner: QueryRunner) {
   await assert.rejects(read(same, refused.fingerprint!), { status: 400 });
   assert.deepEqual(await state(), distinct);
 
+  // An output that names two usages out of three has one row for each. Changing one keeps the other.
+  const [{ id: third }] = await mg.query(`INSERT INTO interface_bindings(tenant_id,interface_id,interface_instance_id,environment,interface_leg_id,
+      shared_leg_id,source_instance_id,target_instance_id,env_job_name,status)
+    SELECT tenant_id,interface_id,interface_instance_id,environment,interface_leg_id,shared_leg_id,source_instance_id,target_instance_id,'Third','active'
+      FROM interface_bindings WHERE tenant_id=$1 AND id=$2 RETURNING id`, [tenantId, extra]);
+  await mg.query(`INSERT INTO interface_binding_sources(tenant_id,interface_id,interface_instance_id,output_leg_id,output_binding_id,upstream_leg_id,upstream_binding_id)
+    SELECT tenant_id,interface_id,interface_instance_id,output_leg_id,output_binding_id,upstream_leg_id,$2
+      FROM interface_binding_sources WHERE tenant_id=$1`, [tenantId, third]);
+  const named = async () => (await state()).choices.map((c: any) => c.upstream_binding_id).sort();
+  const two = await data('csv');
+  assert.deepEqual(two.filter(c => c.row_type === 'source').map(c => c.upstream_usage).sort(), [shared, third].sort());
+  const swapped = encode(two.map(c => c.row_type === 'source' && c.upstream_usage === shared ? { ...c, upstream_usage: extra } : c));
+  const swap = await read(swapped);
+  assert.deepEqual([swap.updated, swap.errors], [1, []]);
+  assert.deepEqual(await named(), [shared, third].sort());
+  assert.equal((await read(swapped, swap.fingerprint!)).updated, 1);
+  assert.deepEqual(await named(), [extra, third].sort());
+
   // A filtered original-format file can name a different interface with the
   // same title as a complex route. Only the exact reference is its parent.
   const simple = await seedRoute(runner, tenantId);
@@ -135,6 +161,6 @@ async function roundTrip(runner: QueryRunner) {
   const plain = await exporter.exportInterfaceFile(mg, actor, { q: record.interface_reference, file_version: 'auto' }, 'en', 'csv');
   assert.ok(!plain.content.toString().includes('file_version'));
   assert.equal(plain.rows, 3);
-  assert.equal((await read(plain.content, undefined, service(), '1')).unchanged, 3);
+  assert.equal((await read(plain.content, undefined, isolated, '1')).unchanged, 3);
 }
 void runSpecs('Extended interface file', [['CSV and Excel preserve the selected graph', () => inRolledBackTransaction(roundTrip)]]);

@@ -243,11 +243,11 @@ function rows() {
     // A formula trigger is written behind the apostrophe of the formula guard.
     alone: line('configuration', { ref: w.alone, definition: w.definition, ...qa, target_endpoint: 'https://hub.example/in', env_job_name: "'=SUM(1)",
       monitoring_url: 'https://monitor.example', env_notes: 'a;b', status: 'proposed', integration_tool: refs.source }),
-    prodA: line('instance', { ref: w.prodA, interface: refs.a, environment: 'prod', lifecycle: 'active', companies: `COMP-${w.armor}|COMP-${w.brest}` }),
-    qaA: line('instance', { ref: w.qaA, interface: refs.a, name: 'QA on prod', environment: 'qa', lifecycle: 'active' }),
-    north: line('instance', { ref: w.north, interface: refs.c, name: 'North', environment: 'prod', lifecycle: 'active' }),
-    south: line('instance', { ref: w.south, interface: refs.c, name: 'South', environment: 'prod', lifecycle: 'active' }),
-    tested: line('instance', { ref: w.tested, interface: refs.c, name: 'Tested', environment: 'qa', lifecycle: 'active' }),
+    prodA: line('instance', { ref: w.prodA, interface: refs.a, environment: 'prod', lifecycle: 'proposed', companies: `COMP-${w.armor}|COMP-${w.brest}` }),
+    qaA: line('instance', { ref: w.qaA, interface: refs.a, name: 'QA on prod', environment: 'qa', lifecycle: 'proposed' }),
+    north: line('instance', { ref: w.north, interface: refs.c, name: 'North', environment: 'prod', lifecycle: 'proposed' }),
+    south: line('instance', { ref: w.south, interface: refs.c, name: 'South', environment: 'prod', lifecycle: 'proposed' }),
+    tested: line('instance', { ref: w.tested, interface: refs.c, name: 'Tested', environment: 'qa', lifecycle: 'proposed' }),
     prodExtract: line('usage', { interface: refs.a, instance: w.prodA, environment: 'prod', leg_type: 'extract', ...shared }),
     prodLoad: line('usage', { interface: refs.a, instance: w.prodA, environment: 'prod', leg_type: 'load', source_deployment: hubProd,
       target_deployment: `${refs.target} prod`, ...prod, status: 'proposed' }),
@@ -529,6 +529,7 @@ async function compatibleClient() {
     assert.equal((await upload(checkFile, stranger, current.body, filename)).status, 409);
     assert.equal((await upload(checkFile, w.writer, current.body, filename)).body.code, 'INTERFACE_FILE_LINK_RIGHT_REQUIRED');
     if (format === 'csv') {
+      assert.ok(!current.text.includes('sources_confirmed'));
       const withheld = await file(url + '?file_version=2', w.writer);
       assert.deepEqual(JSON.parse(withheld.warnings!), ['INTERFACE_FILE_LINKS_WITHHELD']);
       assert.ok(!withheld.text.includes(w.refs.shared_link));
@@ -664,7 +665,7 @@ function handWritten(code = 'IF-NEW') {
   const hubProd = `${refs.hub} prod:COMP-${w.armor}|Brest\\: North`;
   const values = { trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json' };
   return csv([
-    line('interface', { ref: '#new', business_code: code, name: `New ${code}`, business_purpose: 'New orders', data_category: 'transactional',
+    line('interface', { ref: '#new', business_code: code, name: `New ${code}`, business_purpose: 'New orders', interface_type: 'partner',
       source_application: refs.source, target_application: refs.target, route_type: 'via_middleware', middleware_applications: refs.hub }),
     line('definition', { ref: `#def-${code}`, name: `Extract ${code}`, leg_type: 'extract', business_application: refs.source, middleware_application: refs.hub, ...values }),
     line('leg', { interface: '#new', leg_type: 'extract', definition: `#def-${code}` }),
@@ -704,13 +705,13 @@ async function loadHandWritten() {
   const after = await stored(w.tenantId);
   assert.deepEqual(['interfaces', 'interface_legs', 'interface_instances', 'interface_bindings', 'interface_shared_legs', 'interface_shared_configs',
     'interface_connection_links', 'imports'].map((table) => Number(after[table]) - Number(before[table])), [1, 3, 1, 2, 1, 1, 2, 1]);
-  const made = await seed(w.tenantId, (runner) => one(runner, `SELECT i.data_category, i.interface_id AS code,
+  const made = await seed(w.tenantId, (runner) => one(runner, `SELECT i.interface_type, i.data_category, i.interface_id AS code,
       (SELECT json_agg(json_build_object('type', l.leg_type, 'shared', l.shared_leg_id IS NOT NULL, 'job', l.job_name, 'pattern', l.integration_pattern) ORDER BY l.order_index)
          FROM interface_legs l WHERE l.tenant_id = i.tenant_id AND l.interface_id = i.id) AS legs,
       (SELECT count(*)::int FROM audit_log a WHERE a.tenant_id = i.tenant_id AND a.table_name = 'interfaces' AND a.record_id::text = i.id::text) AS history
     FROM interfaces i WHERE i.tenant_id = $1 AND i.interface_id = 'IF-NEW'`, [w.tenantId]));
   // The transform leg of the route keeps the catalog's values; the other two take the file's.
-  assert.deepEqual(made, { data_category: 'transactional', code: 'IF-NEW', history: 1, legs: [
+  assert.deepEqual(made, { interface_type: 'partner', data_category: null, code: 'IF-NEW', history: 1, legs: [
     { type: 'extract', shared: true, job: null, pattern: null }, { type: 'transform', shared: false, job: null, pattern: made.legs[1].pattern },
     { type: 'load', shared: false, job: 'new-job', pattern: 'etl_batch' }] });
   // Loaded again: every row finds its record.

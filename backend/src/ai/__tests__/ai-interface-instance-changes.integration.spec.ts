@@ -6,8 +6,8 @@ import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
 
 // Kad changes an existing interface instance (`change_interface_instances`): renames it or
-// changes its lifecycle and companies, deletes it, adds, changes or removes one of its bindings, through
-// the commands and the preview of the Environments tab, under the person's approval.
+// changes its companies, deletes it, adds, changes or removes one of its bindings, through
+// the commands and the preview of the Instances tab, under the person's approval.
 //
 // - Each action end to end, audited `ai_chat` with the card as operation reference.
 // - Two unnamed instances of an environment: said by their titles ("No name 1", "No name 2"), designated by them.
@@ -36,7 +36,7 @@ const STALE = 'The interface changed since this card was prepared, so nothing wa
 const REFUSED = 'The interface no longer allows this change, so nothing was changed.';
 const BUSY = 'The data this change writes was busy with another operation, so nothing was changed. Approve it again in a moment.';
 const READ_RIGHT = 'You no longer have the right to read the companies or the connections this card names, so nothing was changed.';
-const SHARED = 'The extract binding of this instance uses a shared configuration or a shared leg: it is changed on the Environments tab of the interface; nothing was prepared.';
+const SHARED = 'The extract leg of this instance uses a shared configuration or a shared leg: it is changed on the Instances tab of the interface; nothing was prepared.';
 
 type Role = 'member' | 'reader' | 'full' | 'contributor';
 type Harness = { app: any; dataSource: DataSource; tools: any; previews: any; operation: any; changes: any; policy: any };
@@ -221,38 +221,47 @@ async function testEachAction(harness: Harness) {
       return done;
     };
 
-    const update = await card(harness, ctx, { action: 'update_instance', ...base, name: 'North', lifecycle: 'retired', companies: ['Acme'] });
+    const update = await card(harness, ctx, { action: 'update_instance', ...base, name: 'North', companies: ['Acme'] });
     assert.equal(update.summary, `Change the instance Prod "Main" of ${seed.ref}.`);
-    assert.equal(textOf(update), 'Instance Prod "Main"\nName: Main → North.\nLifecycle: Active → Retired.\nRestricted to: all companies of the interface → Acme.');
+    assert.equal(textOf(update), 'Instance Prod "Main"\nName: Main → North.\nRestricted to: all companies of the interface → Acme.');
     const fr = harness.operation.presentPreview(await storedPreview(runner, update.preview_id), 'fr');
     assert.equal(fr.summary, `Modification de l'instance Prod « Main » de ${seed.ref}.`);
-    assert.match(fr.changes.interface_instance.to, /^Instance Prod « Main »\nNom : Main → North\.\nCycle de vie : .+ → .+\.\nLimitée à : toutes les sociétés de l'interface → Acme\.$/);
+    assert.match(fr.changes.interface_instance.to, /^Instance Prod « Main »\nNom : Main → North\.\nLimitée à : toutes les sociétés de l'interface → Acme\.$/);
     assert.equal((await approve(update, [['interface_instances', 'update']])).summary, `Instance Prod "Main" of ${seed.ref} changed.`);
-    assert.deepEqual((await state(runner, seed)).instances, [['prod', 'North', 'retired']]);
+    assert.deepEqual((await state(runner, seed)).instances, [['prod', 'North', 'active']]);
+
+    const local = await card(harness, ctx, { action: 'update_binding', ...base, leg: 'extract', usage_number: 1, status: 'proposed' });
+    assert.match(textOf(local), /Extract #1/);
+    assert.match(textOf(local), /Active → Proposed/);
+    const held = async () => (await runner.query('SELECT status FROM interface_bindings WHERE tenant_id=$1 AND interface_id=$2',
+      [seed.tenantId, seed.interfaceId]))[0].status;
+    assert.equal(await held(), 'active');
+    await approve(local, [['interface_bindings', 'update']]);
+    assert.equal(await held(), 'proposed');
 
     const added = await card(harness, ctx, { action: 'create_binding', ...base, instance: 'North', leg: 'load', source: { application: seed.apps.hub }, target: { application: seed.apps.warehouse } });
-    assert.match(textOf(added), /^Instance Prod "North"\n\nNew binding:\n- Load: .*Hub.* · Prod → .*Warehouse.* · Prod\n\nStatus: .+\.$/);
+    assert.match(textOf(added), /^Instance Prod "North"\n\nNew leg:\n- Load: .*Hub.* · Prod → .*Warehouse.* · Prod\n\nStatus: .+\.$/);
     await approve(added, [['interface_bindings', 'create']]);
 
     const moved = await card(harness, ctx, { action: 'update_binding', ...base, leg: 'load', target: { application: seed.apps.warehouse, environment: 'qa' } });
-    assert.match(textOf(moved), /\n\nBinding changed:\n- Load: .*Hub.* · Prod → .*Warehouse.* · Prod\n {2}becomes: .*Hub.* · Prod → .*Warehouse.* · QA \(between environments, outside the environment of the instance\)/);
+    assert.match(textOf(moved), /\n\nLeg changed:\n- Load: .*Hub.* · Prod → .*Warehouse.* · Prod\n {2}becomes: .*Hub.* · Prod → .*Warehouse.* · QA \(between environments, outside the environment of the instance\)/);
     assert.match(textOf(moved), /Approving confirms the environment gaps marked above\.$/);
     await approve(moved, [['interface_bindings', 'update']]);
     const [bound] = await runner.query(`SELECT target_instance_id FROM interface_bindings b JOIN interface_legs l ON l.id = b.interface_leg_id WHERE b.tenant_id = $1 AND l.leg_type = 'load'`, [seed.tenantId]);
     assert.equal(bound.target_instance_id, seed.deployments['warehouse:qa']);
 
     const removed = await card(harness, ctx, { action: 'delete_binding', ...base, leg: 'load' });
-    assert.match(textOf(removed), /\n\nBinding removed:\n- Load: .* → .*Warehouse.* · QA(\n|$)/);
+    assert.match(textOf(removed), /\n\nLeg removed:\n- Load: .* → .*Warehouse.* · QA(\n|$)/);
     await approve(removed, [['interface_bindings', 'delete']]);
 
     const last = await card(harness, ctx, { action: 'delete_binding', ...base, leg: 'extract' });
-    assert.match(textOf(last), /This is the last binding of the instance: the instance is deleted with it\./);
+    assert.match(textOf(last), /This is the last leg of the instance: the instance is deleted with it\./);
     await approve(last, [['interface_bindings', 'delete'], ['interface_instances', 'delete']]);
     assert.equal((await state(runner, seed)).instances, null);
 
     await seedInstance(runner, seed, 'prod', null, fullPath);
     const deleted = await card(harness, ctx, { action: 'delete_instance', ...base });
-    assert.match(textOf(deleted), /^Instance Prod\n\nBindings removed:\n- Extract: .*\n- Load: .*\n\nThe instance is deleted with its bindings\.$/);
+    assert.match(textOf(deleted), /^Instance Prod\n\nLegs removed:\n- Extract: .*\n- Load: .*\n\nThe instance is deleted with its legs\.$/);
     await approve(deleted, [['interface_bindings', 'delete'], ['interface_bindings', 'delete'], ['interface_instances', 'delete']]);
   });
 }
@@ -351,7 +360,9 @@ async function testDriftBetweenCardAndApproval(harness: Harness) {
       (runner, seed) => runner.query("UPDATE interfaces SET name = 'Renamed' WHERE tenant_id = $1 AND id = $2", [seed.tenantId, seed.interfaceId])],
     ['deployment renamed before move', { action: 'update_instance', new_environment: 'qa' },
       (runner, seed) => runner.query("UPDATE applications SET name = 'Changed relay' WHERE tenant_id = $1 AND id = $2", [seed.tenantId, seed.appIds[1]])],
-    ['instance renamed', { action: 'update_instance', lifecycle: 'retired' },
+    ['usage state changed', { action: 'update_binding', leg: 'load', status: 'proposed', usage_number: 2 },
+      (runner, seed, ids) => runner.query("UPDATE interface_bindings SET status='retired' WHERE tenant_id=$1 AND id=$2", [seed.tenantId, ids.bindings.load])],
+    ['instance renamed', { action: 'update_instance', name: 'Changed' },
       (runner, seed, ids) => runner.query(`UPDATE interface_instances SET name = 'Other', updated_at = now() WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, ids.instanceId])],
     ['instance deleted', { action: 'create_binding', leg: 'transform', source: { application: 'hub' }, target: { application: 'hub' } },
       (runner, seed, ids) => runner.query('DELETE FROM interface_instances WHERE tenant_id = $1 AND id = $2', [seed.tenantId, ids.instanceId])],
@@ -429,7 +440,7 @@ async function testBoundedRetry(harness: Harness) {
       assert.deepEqual([failed.status, failed.error_message], ['failed', STALE]);
       // A coded refusal of these commands is a sentence of its own; an unknown code, the generic one. Never the server's words.
       for (const [code, said] of [['INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS', `${REFUSED} The instance is no longer in this environment.`],
-        ['INTERFACE_BINDING_SHARED', `${REFUSED} This binding now uses a shared configuration or a shared leg: change it on the Environments tab of the interface.`],
+        ['INTERFACE_BINDING_SHARED', `${REFUSED} This leg now uses a shared configuration or is a shared leg: change it on the Instances tab of the interface.`],
         ['INTERFACE_SOMETHING_NEW', REFUSED]]) {
         const next = await card(harness, ctx, { action: 'delete_binding', interface: seed.ref, environment: 'prod', leg: 'load' });
         harness.changes.apply = async () => { throw new BadRequestException({ code, message: 'Server words Acme Secret' }); };
@@ -465,7 +476,7 @@ async function testLegSharedAfterCard(harness: Harness) {
       const before = await state(runner, seed);
       const failed = await harness.previews.executePreview(ctx, preview.preview_id) as any;
       assert.deepEqual([failed.status, failed.error_message], ['failed',
-        `${REFUSED} This binding now uses a shared configuration or a shared leg: change it on the Environments tab of the interface.`], action);
+        `${REFUSED} This leg now uses a shared configuration or is a shared leg: change it on the Instances tab of the interface.`], action);
       assert.deepEqual(await state(runner, seed), before, `${action}: nothing written nor audited`);
     });
   }
@@ -478,7 +489,7 @@ async function testOrphanInstances(harness: Harness) {
     await seedInstance(runner, seed, 'qa', null, []);
     const ctx = context(seed, runner);
     const rename = await card(harness, ctx, { action: 'update_instance', interface: seed.ref, environment: 'prod', name: 'North' });
-    assert.match(textOf(rename), /\n\nInstances kept without a binding: QA$/);
+    assert.match(textOf(rename), /\n\nInstances kept without a leg: QA$/);
     const done = await harness.previews.executePreview(ctx, rename.preview_id) as any;
     assert.equal(done.status, 'executed', done.error_message);
     assert.deepEqual((await audited(runner, seed, rename.preview_id)).map((row: any) => [row.table_name, row.action]),
@@ -486,9 +497,9 @@ async function testOrphanInstances(harness: Harness) {
 
     const created = await card(harness, ctx, { action: 'create_instance', interface: seed.ref, environment: 'qa', name: 'Parallel', bindings: [{ leg: 'extract',
       source: { application: seed.apps.erp }, target: { application: seed.apps.hub } }] });
-    assert.match(textOf(created), /Instances kept without a binding: QA/);
+    assert.match(textOf(created), /Instances kept without a leg: QA/);
     // A neighbour without a binding appears after both cards: each refuses.
-    const other = await card(harness, ctx, { action: 'update_instance', interface: seed.ref, environment: 'prod', lifecycle: 'retired' });
+    const other = await card(harness, ctx, { action: 'update_instance', interface: seed.ref, environment: 'prod', name: 'Changed' });
     await seedInstance(runner, seed, 'test', 'Empty', []);
     const before = await state(runner, seed);
     for (const preview of [created, other]) {
@@ -498,7 +509,7 @@ async function testOrphanInstances(harness: Harness) {
     assert.deepEqual(await state(runner, seed), before);
     const said = await card(harness, ctx, { action: 'create_instance', interface: seed.ref, environment: 'qa', name: 'Parallel', bindings: [{ leg: 'extract',
       source: { application: seed.apps.erp }, target: { application: seed.apps.hub } }] });
-    assert.match(textOf(said), /\n\nInstances kept without a binding: QA, Test "Empty"$/);
+    assert.match(textOf(said), /\n\nInstances kept without a leg: QA, Test "Empty"$/);
   });
 }
 
@@ -508,11 +519,10 @@ async function testUpdateWithoutChange(harness: Harness) {
     await seedInstance(runner, seed, 'prod', 'Main', [fullPath[0]]);
     const ctx = context(seed, runner);
     await ensureConversation(ctx);
-    await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'update_instance', interface: seed.ref, environment: 'prod', name: 'Main', lifecycle: 'active' }),
-      'The instance already has this name, lifecycle and companies: nothing to change.');
-    const partial = await card(harness, ctx, { action: 'update_instance', interface: seed.ref, environment: 'prod', name: 'Main', lifecycle: 'retired' });
-    assert.equal(textOf(partial), 'Instance Prod "Main"\nLifecycle: Active → Retired.');
-    assert.ok(!('name' in (await storedPreview(runner, partial.preview_id)).mutation_input.command));
+    await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'update_instance', interface: seed.ref, environment: 'prod', name: 'Main' }),
+      'The instance already has this name and companies: nothing to change.');
+    await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'update_instance', interface: seed.ref, environment: 'prod', lifecycle: 'retired' }),
+      /does not take lifecycle/);
   });
 }
 
@@ -559,7 +569,7 @@ async function testBindinglessInstance(harness: Harness) {
     const ctx = context(seed, runner);
     await ensureConversation(ctx);
     await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'update_instance', interface: seed.ref, environment: 'qa', name: 'Full' }),
-      'This instance has no binding: it is removed at the next write of the interface. Give it a binding first, or delete it; nothing was prepared.');
+      'This instance has no leg: it is removed at the next write of the interface. Give it one first, or delete it; nothing was prepared.');
     const rename = await card(harness, ctx, { action: 'update_instance', interface: seed.ref, environment: 'prod', name: 'North' });
     await runner.query('DELETE FROM interface_bindings WHERE tenant_id = $1 AND id = $2', [seed.tenantId, bindings.extract]);
     const before = await state(runner, seed);
@@ -582,12 +592,15 @@ async function testMove(harness: Harness) {
     await ensureConversation(ctx);
     const name = await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, instance: undefined }), /has 2 instances/);
     assert.match(name, /North.*South/);
-    for (const other of [{ name: 'Elsewhere' }, { companies: [] }, { lifecycle: 'active' }]) {
+    for (const other of [{ name: 'Elsewhere' }, { companies: [] }]) {
       await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, ...other }), /Move the instance separately/);
     }
     await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, new_environment: 'prod' }), /already belongs/);
     await rejects(() => harness.tools.execute(ctx, TOOL, { ...input, action: 'delete_instance' }), /does not take new_environment/);
     const set = await one(runner, "INSERT INTO interface_mapping_sets (tenant_id,interface_id,name,is_default) VALUES ($1,$2,'A',true) RETURNING id", [tenantId, interfaceId]);
+    await runner.query(`INSERT INTO interface_message_links(tenant_id,interface_id,output_leg_id,output_type,mapping_set_id)
+      SELECT tenant_id,interface_id,id,leg_type,$3 FROM interface_legs WHERE tenant_id=$1 AND interface_id=$2 AND leg_type='load'`,
+      [tenantId, interfaceId, set]);
     for (const [step, attachment, title] of [['extract', 'prod', 'Original'], ['load', 'qa', 'Revised'], ['transform', 'qa', 'Absent']]) {
       await runner.query(`INSERT INTO interface_mapping_rules (tenant_id, interface_id, mapping_set_id, title, environment_scope, applies_to_leg_id)
         SELECT $1,$2,$3,$4,$5,l.id FROM interface_legs l WHERE l.tenant_id = $1 AND l.interface_id = $2 AND l.leg_type = $6`,
@@ -601,7 +614,7 @@ async function testMove(harness: Harness) {
     assert.match(textOf(reviewed), /Prod → QA/);
     assert.match(textOf(reviewed), /Extract: .*new gap.*outside.*Production used outside production/);
     assert.match(textOf(reviewed), /Load: .*gap resolved/);
-    assert.match(textOf(reviewed), /missing a relay/);
+    assert.match(textOf(reviewed), /missing a middleware/);
     assert.match(textOf(reviewed), /same name/);
     assert.doesNotMatch(textOf(reviewed), /Absent|South/);
     for (const [language, phrase] of [['en', 'Mapping rules that now apply'], ['fr', 'Règles de mappage'], ['de', 'Zuordnungsregeln'], ['es', 'Reglas de mapeo']]) {

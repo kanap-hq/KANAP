@@ -1,13 +1,18 @@
 import React from 'react';
-import { Box, MenuItem, Select, Stack, TextField } from '@mui/material';
+import { Box, IconButton, MenuItem, Select, Stack, TextField } from '@mui/material';
+import ChevronRight from '@mui/icons-material/ChevronRight';
+import Close from '@mui/icons-material/Close';
 import { useTranslation } from 'react-i18next';
 import { PropertyRow } from '../../../../components/design';
+import TextTooltip from '../../../../components/workspace/TextTooltip';
 import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../../utils/catalogOffered';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
-import { instanceLabel, deploymentText } from './labels';
-import { binding, form, outside, ui } from './model';
-import type { BindingEnd, DiagramData, Treatment } from './types';
+import { instanceLabel, deploymentText, runnerText } from './labels';
+import { form, outside, ui, binding } from './model';
+import RunnerSelect from './RunnerSelect';
+import type { BindingEnd, DiagramData, Place, Treatment } from './types';
+import { drawerMenuItemSx } from '../../../../theme/formSx';
 
 export function Choice({
   label,
@@ -35,9 +40,9 @@ export function Choice({
         SelectDisplayProps={{ 'aria-label': label }}
         onChange={(event) => onChange(String(event.target.value))}
       >
-        {empty && <MenuItem value="">{empty}</MenuItem>}
+        {empty && <MenuItem sx={drawerMenuItemSx} value="">{empty}</MenuItem>}
         {options.map((o) => (
-          <MenuItem key={o.id} value={o.id}>
+          <MenuItem sx={drawerMenuItemSx} key={o.id} value={o.id}>
             {o.name}
           </MenuItem>
         ))}
@@ -106,18 +111,21 @@ export function TextValue({
   onChange,
   placeholder,
   disabled,
+  autoFocus,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   disabled?: boolean;
+  autoFocus?: boolean;
 }) {
   return (
     <PropertyRow label={label}>
       <TextField
         variant="standard"
         fullWidth
+        autoFocus={autoFocus}
         inputProps={{ 'aria-label': label }}
         value={value}
         placeholder={placeholder}
@@ -125,6 +133,45 @@ export function TextValue({
         onChange={(e) => onChange(e.target.value)}
       />
     </PropertyRow>
+  );
+}
+
+/** A job: its name and the place that runs it. */
+export function JobFields({ label, name, placeholder, disabled, fixed, added, onChange, ...runner }: {
+  label?: string; name: string; placeholder?: string; disabled?: boolean;
+  /** The place is that of the window until the job is written. */
+  fixed?: boolean;
+  /** Just added: its name takes the cursor. */
+  added?: boolean;
+  onChange: (change: { name?: string; runner?: Place | null }) => void;
+} & Omit<React.ComponentProps<typeof RunnerSelect>, 'onChange'>) {
+  const { t } = useTranslation('it');
+  return (
+    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ '& > *': { flex: 1, minWidth: 0 } }}>
+      <TextValue label={label ?? t(form + 'job')} value={name} placeholder={placeholder} disabled={disabled} autoFocus={added}
+        onChange={(v) => onChange({ name: v })} />
+      <RunnerSelect {...runner} disabled={disabled || fixed} onChange={(place) => onChange({ runner: place })} />
+    </Stack>
+  );
+}
+
+/** One job among those of a box: its fields, then what removes it and what opens its own window. */
+export function JobRow({ onRemove, onOpen, ...job }: React.ComponentProps<typeof JobFields> & { onRemove?: () => void; onOpen?: () => void }) {
+  const { t } = useTranslation(['it', 'common']);
+  const action = (label: string, icon: React.ReactNode, onClick: () => void) => (
+    <TextTooltip asChild title={label}>
+      <IconButton size="small" aria-label={[label, job.name].filter(Boolean).join(' · ')} onClick={onClick}>{icon}</IconButton>
+    </TextTooltip>
+  );
+  return (
+    <Stack direction="row" alignItems="end" gap={0.5}>
+      <Box sx={{ flex: 1, minWidth: 0 }}><JobFields {...job} /></Box>
+      {/* Each button has its place, there or not: a job just written gains the second one. */}
+      <Box sx={{ display: 'grid', gridTemplateColumns: '30px 30px', pb: '5px' }}>
+        <Box>{onRemove && action(t('common:buttons.remove'), <Close fontSize="small" />, onRemove)}</Box>
+        <Box>{onOpen && action(t(form + 'details'), <ChevronRight fontSize="small" />, onOpen)}</Box>
+      </Box>
+    </Stack>
   );
 }
 
@@ -137,9 +184,7 @@ export function TreatmentDetails({ owner, data }: { owner: Treatment; data: Diag
     return d && deploymentText(t, d.application_name, d);
   });
   const job = owner.env_job_name || owner.usages[0]?.leg_label || t(form + 'processing');
-  const place = runner
-    ? [runner.application_name, environmentLabel(t, runner.environment), runner.name].filter(Boolean).join(' · ')
-    : owner.job_runner_label;
+  const place = runner && runnerText(t, runner);
   return (
     <Box sx={{ fontSize: 13, overflowWrap: 'anywhere' }}>
       <Box sx={{ fontWeight: 500 }}>

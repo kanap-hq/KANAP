@@ -83,7 +83,7 @@ const FREEZE_NAMES = ['budget_year', 'scope', 'column'] as const;
 
 const IT_LANDSCAPE_LISTS = [
   'applicationCategories', 'dataClasses', 'networkSegments', 'entities', 'serverKinds', 'serverProviders',
-  'serverRoles', 'hostingTypes', 'lifecycleStates', 'interfaceProtocols', 'interfaceDataCategories',
+  'serverRoles', 'hostingTypes', 'lifecycleStates', 'interfaceProtocols', 'interfaceTypes', 'interfaceDataCategories',
   'interfaceTriggerTypes', 'interfacePatterns', 'interfaceFormats', 'interfaceAuthModes', 'connectionTypes',
   'subnets', 'domains', 'ipAddressTypes', 'accessMethods', 'pathHopFunctions', 'incidentCategories',
   'technologyFamilies', 'adminZones', 'businessCriticalityLevels', 'cyberCriticalityLevels', 'recoveryWaves',

@@ -30,6 +30,10 @@ function readers(runner: QueryRunner, tenantId: string) {
   };
 }
 
+/** Where a job runs is said by the instances of an interface, not by the public list of its bindings. */
+// The detail alone gives the job of a usage: its place, and its name and format as the Instances tab reads them.
+const withoutJob = ({ job_runner_instance_id, job_runner_asset_id, effective_job_name, data_format, result_name, ...usage }: Record<string, unknown>) => usage;
+
 async function historicalContract() {
   await inRolledBackTransaction(async (runner) => {
     const w = await seedMixedEnvironments(runner);
@@ -74,7 +78,13 @@ async function historicalContract() {
     assert.deepEqual(full, await detail('INT-31'));
     assert.deepEqual(full.environment_coverage.environments, legacy.environment_coverage.environments);
     assert.deepEqual([full.interface_instance_count, full.usage_count, full.configuration_count, full.shared_leg_count], [2, 4, 3, 1]);
-    assert.deepEqual((await interfaces.listLegs(id, opts)).items, full.legs);
+    // The detail with a reader carries the local route of each leg; the list of legs leaves it out.
+    const route = ['flow_label', 'source_application_id', 'target_application_id', 'from_relay_id', 'to_relay_id', 'sources_confirmed'];
+    assert.ok(full.legs.every((leg: object) => route.every((field) => field in leg)));
+    // The record page asks for the legs without the instances, and reads the applications of each input and output there.
+    assert.deepEqual((await controller.get(id, { include: 'relations,legs' }, ctx)).legs, full.legs);
+    const withoutRoute = (leg: object) => Object.fromEntries(Object.entries(leg).filter(([field]) => !route.includes(field)));
+    assert.deepEqual((await interfaces.listLegs(id, opts)).items, full.legs.map(withoutRoute));
     const qa = full.instances[1];
     assert.deepEqual([qa.id, qa.used_environments, qa.cross_environment, qa.outside_interface_instance_environment],
       [w.labQa.id, ['prod', 'qa'], true, true]);
@@ -83,7 +93,7 @@ async function historicalContract() {
       extraction.target_application_name, extraction.target_deployment.id, extraction.cross_environment,
       extraction.outside_interface_instance_environment], ['shared', 'technical', 'Patient records', 'Hub', w.hubProd, false, true]);
     assert.deepEqual([load.provenance, load.source_environment, load.target_environment], ['private', 'prod', 'qa']);
-    assert.deepEqual((await bindings.list(id, opts)).items, [...full.instances[0].usages, ...qa.usages]);
+    assert.deepEqual((await bindings.list(id, opts)).items, [...full.instances[0].usages, ...qa.usages].map(withoutJob));
   });
 }
 
@@ -106,7 +116,7 @@ async function twoSites() {
       assert.deepEqual([pharmacy.environment_count, pharmacy.interface_instance_count, pharmacy.usage_count,
         pharmacy.configuration_count, pharmacy.shared_leg_count], [1, 2, 4, 3, 2]);
       for (const path of lab.instances) {
-        assert.deepEqual([path.covered_legs, path.total_legs, path.continuity], [2, 3, 'continuous']);
+        assert.deepEqual([path.covered_legs, path.total_legs, path.continuity], [2, 2, 'continuous']);
       }
       const qa = lab.instances[2].usages[0];
       assert.deepEqual([qa.leg_shared_leg_id, qa.provenance, qa.shared_config_id], [w.extract, 'private', null]);
@@ -282,7 +292,9 @@ async function historicalOrphans() {
       assert.deepEqual(ids((await bindings.list(w.via, { manager: runner.manager })).items), [w.last]);
       const full = await interfaces.get(w.via, query, admin);
       const listed = await bindings.list(w.via, admin);
-      assert.deepEqual(listed.items, full.instances[0].usages);
+      assert.deepEqual(listed.items, full.instances[0].usages.map(withoutJob));
+      assert.ok(full.instances[0].usages.some((u: any) => u.env_job_name === null && u.effective_job_name === 'Night' && u.data_format === 'old_format'),
+        'the job of the leg by default');
       assert.ok(!JSON.stringify(full).includes(other.sourceDeployment));
       const first = full.instances[0].usages[0];
       assert.equal(first.source_instance_id, null);

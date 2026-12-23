@@ -181,6 +181,23 @@ async function testDetail(h: Harness, runner: QueryRunner, w: World) {
   assert.match(landscape.fields_withheld[0].reason, /right on companies/);
   assert.deepEqual(landscape.data.configurations.map((row: any) => [row.configuration, row.source]).sort(),
     [['C1', `${records} · prod`], ['C2', `${records} · prod`]]);
+  // The job of a configuration, and where it runs: a server only for a person who reads the infrastructure. Never its addresses.
+  await undone(runner, async () => {
+    await runner.query(`WITH s AS (INSERT INTO assets (tenant_id, name, asset_reference, kind, environment) VALUES ($1, 'batch-02', 'AST-9', 'vm', 'prod') RETURNING id)
+      UPDATE interface_shared_configs c SET env_job_name = 'Nightly extraction', trigger_details = 'Every day at 02:00', authentication_mode = 'oauth2',
+        env_notes = 'Restart by hand', source_endpoint = 'sftp://hidden-in', monitoring_url = 'https://hidden-watch', job_runner_asset_id = s.id
+        FROM s WHERE c.tenant_id = $1 AND c.shared_leg_id = $2`, [w.tenantId, w.extract]);
+    const read = async (id: string): Promise<any> => h.tools.execute(ctx(runner, w.tenantId, id), 'get_entity_detail', { entity_type: FAMILY, entity_id: w.extract });
+    const job = (row: any) => [row.job_name, row.trigger_details, row.authentication_mode, row.notes, row.runs_on];
+    const [whole, limited] = [await read(w.reader.id), await read(w.landscape.id)];
+    for (const row of whole.data.configurations) {
+      assert.deepEqual(job(row), ['Nightly extraction', 'Every day at 02:00', 'oauth2', 'Restart by hand', 'batch-02 (AST-9)']);
+    }
+    for (const row of limited.data.configurations) assert.equal(row.runs_on, null);
+    assert.ok(limited.fields_withheld.some((entry: any) => entry.field === 'configurations.runs_on'));
+    assert.ok(!/hidden-/.test(JSON.stringify([whole, limited])) && !/batch-02|AST-9/.test(JSON.stringify(limited)));
+    assert.match(whole.data.shared_leg_note, /never given here and may be filled/);
+  });
   // A half-interface without interface, unknown names and ids.
   const lone: any = await h.executor.executeDetail(c, { entity_type: FAMILY, entity_id: w.unused });
   assert.deepEqual([lone.data.configurations, lone.data.usages, lone.data.unbound_interfaces], [[], [], []]);
@@ -357,7 +374,7 @@ async function testHomonyms(h: Harness, runner: QueryRunner, w: World) {
 
 /**
  * The worst detail: 60 configurations, 60 usages, 60 interfaces attached without usage, names of 115 characters and three
- * companies of 55 per deployment. Serialized as the MCP server writes it, it stays under 48,000 characters, with its totals.
+ * companies of 55 per deployment. Serialized as the MCP server writes it, it stays under 58,000 characters, with its totals.
  */
 async function testWorstCase(h: Harness, runner: QueryRunner, w: World) {
   const c = ctx(runner, w.tenantId, w.reader.id);
@@ -388,8 +405,8 @@ async function testWorstCase(h: Harness, runner: QueryRunner, w: World) {
         await runner.query('INSERT INTO app_instance_companies (tenant_id, application_id, app_instance_id, company_id) VALUES ($1, $2, $3, $4)',
           [w.tenantId, business, site, company]);
       }
-      const config = await one(`INSERT INTO interface_shared_configs (tenant_id, shared_leg_id, source_instance_id, target_instance_id, status)
-        VALUES ($1, $2, $3, $4, 'active') RETURNING id`, [w.tenantId, definition, site, hub]);
+      const config = await one(`INSERT INTO interface_shared_configs (tenant_id, shared_leg_id, source_instance_id, target_instance_id, status, env_job_name, env_notes)
+        VALUES ($1, $2, $3, $4, 'active', $5, repeat('n', 800)) RETURNING id`, [w.tenantId, definition, site, hub, long(`Job ${n}`)]);
       for (const bound of [true, false]) {
         const intf = await flow(bound ? n : 100 + n);
         const leg = await one(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, order_index, shared_leg_id)
@@ -405,7 +422,7 @@ async function testWorstCase(h: Harness, runner: QueryRunner, w: World) {
     const detail: any = await h.tools.execute(c, 'get_entity_detail', { entity_type: FAMILY, entity_id: definition });
     const text = JSON.stringify(detail);
     console.log(`  characters of the worst detail, as the MCP server writes it: ${text.length}`);
-    assert.ok(text.length < 48_000, String(text.length));
+    assert.ok(text.length < 58_000, String(text.length));
     assert.deepEqual([detail.data.configurations_total, detail.data.usages_total, detail.data.unbound_interfaces_total, detail.truncated, detail.complete],
       [60, 60, 60, true, false]);
     assert.ok(detail.data.configurations[0].source.includes('Company'), 'the companies are in the label');

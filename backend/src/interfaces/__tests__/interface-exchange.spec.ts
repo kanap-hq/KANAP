@@ -41,7 +41,7 @@ function usage(id: string, step: EffectiveLeg, target: string, status = 'propose
     source_application_name: null, target_application_name: null, source_deployment: null, target_deployment: null,
     source_environment: 'prod', target_environment: 'prod', cross_environment: false, outside_interface_instance_environment: false,
     integration_tool_application_id: null, integration_tool_application_name: null, monitoring_url: null, authentication_mode: null,
-    produced_format: null, result_name: null, job_runner_instance_id: null, job_runner_label: null,
+    produced_format: null, result_name: null, job_runner_instance_id: null, job_runner_asset_id: null,
     trigger_details: null, env_notes: null, env_job_name: null, source_endpoint: null, target_endpoint: null,
     out_of_rule: false, out_of_rule_sides: [], anomalies: [] };
 }
@@ -83,11 +83,11 @@ for (const bindings of [[extraction, ...loads], [extraction, usage('b', input, '
     assert.deepEqual(instance.usages_by_leg.get(step.id)?.map((u) => u.id), ids);
   }
   assert.deepEqual(flow.anomalies, []);
-  const ambiguous = bindings.length === 4;
-  assert.equal(instance.continuity, ambiguous ? 'incomplete' : 'continuous');
-  assert.equal(instance.branches.length, ambiguous ? 2 : 4);
-  assert.ok(instance.branches.every((b) => b.input_binding_id === (ambiguous ? null : 'a')));
-  assert.equal(instance.signals.filter((s) => s.code === 'INTERFACE_PATH_SOURCE_UNRESOLVED').length, ambiguous ? 2 : 0);
+  assert.equal(instance.continuity, 'continuous');
+  assert.equal(instance.branches.length, 4);
+  const inputs = bindings.length === 4 ? ['a', 'b'] : ['a'];
+  assert.deepEqual([...new Set(instance.branches.map((b) => b.input_binding_id))], inputs, 'every deployment of an input feeds every output');
+  assert.deepEqual(instance.signals, []);
 }
 
 const [ambiguous] = assembleInterfaceExchanges({ ...rows, legs: [...rows.legs, leg('other', 'extract')] });
@@ -129,7 +129,7 @@ for (const independent of [false, true]) {
   assert.deepEqual(assembleInterfaceExchanges({ ...cases, legs: [...cases.legs].reverse(), declarations: [...cases.declarations!].reverse() }), [delivery]);
 }
 const [unknown] = assembleInterfaceExchanges({ ...rows, legs: [inputs[0], outputs[0]], bindings: [] });
-assert.equal(unknown.deliveries[0].sources_confirmed, false);
+assert.ok(!('sources_confirmed' in unknown.deliveries[0]));
 assert.deepEqual(unknown.deliveries[0].input_leg_ids, []);
 assert.equal(unknown.contributions[0].evidence, 'unknown');
 console.log('Interface exchanges: lifecycle, repeated steps, declared sources and incomplete reads OK');

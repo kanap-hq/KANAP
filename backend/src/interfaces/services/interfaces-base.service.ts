@@ -27,9 +27,11 @@ export function usageResponse(row: EffectiveBinding) {
   const source = row.source_application_name == null ? null : row.source_deployment;
   const target = row.target_application_name == null ? null : row.target_deployment;
   // The runner and output are internal until clients can display independent treatments.
-  const { produced_format, result_name, job_runner_instance_id, job_runner_label, ...legacy } = row;
+  const { produced_format, result_name, job_runner_instance_id, job_runner_asset_id, trigger_type, integration_pattern, ...legacy } = row;
   return {
     ...legacy,
+    ...(trigger_type && { trigger_type }),
+    ...(integration_pattern && { integration_pattern }),
     interface_leg_id: row.leg_type ? row.interface_leg_id : null,
     source_instance_id: source?.id ?? null, target_instance_id: target?.id ?? null,
     source_application_id: source?.application_id ?? null, target_application_id: target?.application_id ?? null,
@@ -273,20 +275,21 @@ export abstract class InterfacesBaseService {
   }
 
   /**
-   * The catalog values of an interface follow rule P7 (`resolveOfferedCatalogCode`): a retired value,
-   * or one the catalog does not know, only on the interface that already holds it (`held`).
+   * The type and the data category of an interface, both optional: an empty value is stored as null.
+   * They follow rule P7 (`resolveOfferedCatalogCode`): a retired value, or one the catalog does not
+   * know, only on the interface that already holds it (`held`).
    */
-  protected async normalizeDataCategory(
+  protected async normalizeOptionalCatalogCode(
     value: unknown,
+    list: 'interfaceTypes' | 'interfaceDataCategories',
     tenantId: string,
     manager?: EntityManager,
     held?: string | null,
-  ): Promise<string> {
-    if (!String(value ?? '').trim()) {
-      throw new BadRequestException('data_category is required');
-    }
+  ): Promise<string | null> {
+    if (!String(value ?? '').trim()) return null;
     const settings = await this.itOpsSettings.getSettingsForWrite(tenantId, manager);
-    return resolveOfferedCatalogCode(value, settings.interfaceDataCategories || [], { held, what: 'data category', list: 'interfaceDataCategories' });
+    const what = list === 'interfaceTypes' ? 'interface type' : 'data category';
+    return resolveOfferedCatalogCode(value, settings[list] || [], { held, what, list });
   }
 
   protected normalizeRouteType(value: unknown): RouteType {

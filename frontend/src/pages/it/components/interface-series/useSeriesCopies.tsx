@@ -9,6 +9,7 @@ import MultiChoiceField from '../../../../components/fields/MultiChoiceField';
 import { deploymentLabelFull } from '../../../../utils/deploymentLabel';
 import type { InterfaceInstancesRead, UsageDeployment } from '../interface-instances/types';
 import { MAX_INSTANCES, MAX_ROWS, MAX_ROW_INSTANCES, type SeriesSide } from './seriesDraft';
+import { drawerMenuItemSx } from '../../../../theme/formSx';
 
 type App = { id: string; name: string };
 type Draft = { app: App; name: string; deployments: Record<string, string> };
@@ -70,8 +71,8 @@ export function useSeriesCopies(model: InterfaceInstancesRead | undefined, apps:
       <PropertyRow label={t(`${base}.replace`)}>
         <Select variant="standard" fullWidth displayEmpty value={selected} inputProps={{ 'aria-label': t(`${base}.replace`) }}
           onChange={event => { select(event.target.value); setRows([]); }}>
-          <MenuItem value="" disabled>{t(`${base}.chooseEnd`)}</MenuItem>
-          {ends.map((e, index) => <MenuItem key={e.key} disabled={!e.name} value={e.key}>
+          <MenuItem sx={drawerMenuItemSx} value="" disabled>{t(`${base}.chooseEnd`)}</MenuItem>
+          {ends.map((e, index) => <MenuItem sx={drawerMenuItemSx} key={e.key} disabled={!e.name} value={e.key}>
             {ends.some(other => other !== e && other.label === e.label) ? `${e.label} (${index + 1})` : e.label}
           </MenuItem>)}
         </Select>
@@ -99,8 +100,8 @@ export function useSeriesCopies(model: InterfaceInstancesRead | undefined, apps:
                 <Select variant="standard" fullWidth displayEmpty value={to}
                   inputProps={{ 'aria-label': t(`${base}.deploymentOf`, { instance, application: row.app.name }) }}
                   onChange={e => change(i, { deployments: { ...row.deployments, [from.id]: e.target.value } })}>
-                  <MenuItem value="" disabled>{t(`${base}.${!options.length && !deployments[i].isLoading ? 'noDeploymentHere' : 'chooseDeployment'}`)}</MenuItem>
-                  {options.map(d => <MenuItem key={d.id} value={d.id}>{deploymentLabelFull(t, d)}</MenuItem>)}
+                  <MenuItem sx={drawerMenuItemSx} value="" disabled>{t(`${base}.${!options.length && !deployments[i].isLoading ? 'noDeploymentHere' : 'chooseDeployment'}`)}</MenuItem>
+                  {options.map(d => <MenuItem sx={drawerMenuItemSx} key={d.id} value={d.id}>{deploymentLabelFull(t, d)}</MenuItem>)}
                 </Select>
               </PropertyRow>
             );
@@ -109,5 +110,5 @@ export function useSeriesCopies(model: InterfaceInstancesRead | undefined, apps:
       ))}
     </Stack>
   );
-  return { enabled: !!model?.complete_copy && ends.length > 0, form, command, names };
+  return { enabled: ends.length > 0, form, command, names };
 }

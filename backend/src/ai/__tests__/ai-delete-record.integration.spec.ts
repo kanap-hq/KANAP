@@ -1098,7 +1098,7 @@ async function testInterfaceDelete(h: Harness, runner: QueryRunner, s: Seed) {
   const refused = await refusal(() => h.previews.createPreview(context, 'delete_record', {
     entity_type: 'interfaces', ref: 'INT-2',
   }));
-  assert.match(refused, /1 binding/);
+  assert.match(refused, /1 configured leg/);
   assert.match(refused, /delete_related_bindings/);
   assert.equal(await count(runner, 'ai_mutation_previews', 'tenant_id = $1', [s.tenantId]), before);
   assert.equal(await count(runner, 'interfaces', 'tenant_id = $1 AND id = $2', [s.tenantId, s.interfaceWithBindings]), 1);
@@ -1112,7 +1112,7 @@ async function testInterfaceDelete(h: Harness, runner: QueryRunner, s: Seed) {
   assert.equal(preview.target.title, 'INT-2 - Orders');
   const impact = String(preview.changes.deletion.to);
   for (const line of [
-    'Bindings: 1',
+    'Legs of the instances: 1',
     'Links to connections: 1',
     'Links to dependent interfaces: 1',
     'Attachments: 1',
@@ -1134,7 +1134,7 @@ async function testInterfaceDelete(h: Harness, runner: QueryRunner, s: Seed) {
   assert.deepEqual(hidden.actions, []);
   assert.deepEqual(hidden.changes, {});
   assert.equal(hidden.target.title, null);
-  assert.doesNotMatch(JSON.stringify(hidden), /Orders|INT-2|Bindings/);
+  assert.doesNotMatch(JSON.stringify(hidden), /Orders|INT-2|Legs/);
   await runner.query("INSERT INTO role_permissions (tenant_id, role_id, resource, level) VALUES ($1,$2,'applications','admin')", [s.tenantId, role_id]);
   assert.deepEqual((await history())[0], preview);
 
@@ -1206,11 +1206,20 @@ async function testInterfaceCards(h: Harness, runner: QueryRunner, s: Seed) {
   await h.previews.rejectPreview(ctx(runner, s, 'infraMember'), card.preview_id);
   const context = ctx(runner, s, 'appsAdmin');
   const ask = { entity_type: 'interfaces', ref: 'INT-7', delete_related_bindings: true };
+  // Without the infrastructure right the delete is refused, for a link or a server of a shared configuration too: no card.
+  const denied = async () => assert.match(await refusal(() => h.previews.createPreview(ctx(runner, s, 'appsOnly'), 'delete_record', ask)), /do not have the rights for this action/);
+  await denied();
+  await runner.query('SAVEPOINT server_only');
+  await runner.query('DELETE FROM interface_connection_links WHERE tenant_id = $1 AND shared_config_id = $2', [t, sapConfig]);
+  const batch = await id("INSERT INTO assets (tenant_id, name, kind, environment) VALUES ($1, 'batch-01', 'vm', 'prod')", []);
+  await runner.query('UPDATE interface_shared_configs SET job_runner_asset_id = $3 WHERE tenant_id = $1 AND id = $2', [t, sapConfig, batch]);
+  await denied();
+  await runner.query('ROLLBACK TO SAVEPOINT server_only');
   const stored = async (previewId: string) => (await runner.query('SELECT current_values FROM ai_mutation_previews WHERE tenant_id = $1 AND id = $2', [t, previewId]))[0].current_values;
   const first = await h.previews.createPreview(context, 'delete_record', ask);
   const impact = String(first.changes.deletion.to);
   assert.equal(impact, [
-    '- Bindings: 3',
+    '- Legs of the instances: 3',
     '- Links to applications: 2',
     '- Instances deleted: Prod, QA · Nightly',
     '- Shared configurations that lose a usage (kept): SAP extract (Prod, 1 usage left)',

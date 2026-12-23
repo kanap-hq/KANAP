@@ -45,7 +45,7 @@ import { applicationCompanyRequired } from '../../applications/application-rules
 import { ApplicationsOwnersService } from '../../applications/services/applications-owners.service';
 import { bindingUsageFingerprint, type CompanyRemoval, type CompanyRemovalItem } from '../../applications/application-company-removal';
 import { InterfacesService } from '../../interfaces/services/interfaces.service';
-import { assertRestrictionAdds } from '../../interfaces/interface-companies';
+import { assertRestrictionAdds, interfaceEndApplications } from '../../interfaces/interface-companies';
 import { AiMutationPreview } from '../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager, AiMutationPreviewChangeDto, AiPreviewRelationItem } from '../ai.types';
 import { AiMutationAuditOptions, buildAiMutationAudit } from './ai-mutation-audit.util';
@@ -678,10 +678,10 @@ export function deploymentInUseRefusal(usages: Array<{ type: string; total: numb
     const total = usages.find((usage) => usage.type === type)?.total ?? 0;
     return total > 0 ? `${total} ${one}${total > 1 ? 's' : ''}` : null;
   };
-  const uses = [counted('interface_bindings', 'interface binding'), counted('server_assignments', 'server assignment')].filter(Boolean).join(' and ');
+  const uses = [counted('interface_bindings', 'interface leg'), counted('server_assignments', 'server assignment')].filter(Boolean).join(' and ');
   return new ConflictException(
     `This shared deployment is still used by ${uses}. `
-    + 'Remove its servers (relation asset_assignments) and its bindings (the Environments tab of each interface) first, then delete it. Nothing was deleted.',
+    + 'Remove its servers (relation asset_assignments) and its interface legs (the Instances tab of each interface) first, then delete it. Nothing was deleted.',
   );
 }
 
@@ -798,8 +798,8 @@ export class AiRelationMutationSupportService {
     const ran = this.coerceThreadRemoval(preview.mutation_input?.thread_removal);
     if (ran) {
       throw new BadRequestException(ran.items.some((item) => item.type === 'deployment' && item.action === 'delete')
-        ? 'This change cannot be undone: the deployment was deleted with its server assignments and interface bindings, which would not come back with it. Create the deployment again with a new change if needed.'
-        : 'This change cannot be undone: removing the company deleted interface bindings, which would not come back with it. Add the company again with a new change if needed.');
+        ? 'This change cannot be undone: the deployment was deleted with its server assignments and interface legs, which would not come back with it. Create the deployment again with a new change if needed.'
+        : 'This change cannot be undone: removing the company removed interface legs, which would not come back with it. Add the company again with a new change if needed.');
     }
     const target = await this.resolveSource(context, config.sourceEntity, preview.target_entity_id);
     await this.assertLinkedModuleRead(context, config);
@@ -1302,8 +1302,8 @@ export class AiRelationMutationSupportService {
   }
 
   /**
-   * Rule I2 at the card of an interface's restriction: a company added must be a company of its
-   * source or target application (400 `INTERFACE_COMPANY_OUTSIDE_APPLICATIONS`), as its service
+   * Rule I2 at the card of an interface's restriction: a company added must be a company of one of its
+   * source or target applications (400 `INTERFACE_COMPANY_OUTSIDE_APPLICATIONS`), as its service
    * refuses it at the approval. A link already out of rule may stay or go.
    */
   private async assertInterfaceRestriction(
@@ -1318,12 +1318,7 @@ export class AiRelationMutationSupportService {
     const stored = new Set(ids(currentItems));
     const added = ids(nextItems).filter((id) => !stored.has(id));
     if (added.length === 0) return;
-    const [apps] = await context.manager.query(
-      `SELECT source_application_id::text AS source_application_id, target_application_id::text AS target_application_id
-         FROM interfaces WHERE tenant_id = $1 AND id = $2`,
-      [context.tenantId, interfaceId],
-    );
-    if (!apps) throw new NotFoundException('Interface not found.');
+    const apps = await interfaceEndApplications(context.manager, context.tenantId, interfaceId);
     await assertRestrictionAdds(context.manager, context.tenantId, apps, added);
   }
 

@@ -1,3 +1,4 @@
+import { instanceLifecycles } from './usage-lifecycle';
 import { treatmentFields } from './interface-treatment';
 import { scopedProofs, describeDeliveries, groupBy, isSinglePath, readDeliveryRoutes, type LocalLeg, type Delivery } from './interface-deliveries';
 import { instanceRoutes } from '../interface-bindings/interface-instance-scope';
@@ -26,7 +27,10 @@ type EnvironmentFlags = {
   outside_interface_instance_environment: boolean | null;
 };
 
-type BindingRow = Omit<InterfaceBinding, 'tenant_id' | 'is_private'> & {
+type BindingRow = Omit<InterfaceBinding, 'tenant_id' | 'is_private' | 'job_runner_asset_id'> & {
+  /** Left out, with `job_runner_withheld`, for a person who does not read the infrastructure (`withholdServer`). */
+  job_runner_asset_id?: string | null;
+  job_runner_withheld?: true;
   interface_instance_name: string | null;
   interface_instance_lifecycle: string | null;
   interface_lifecycle: string | null;
@@ -60,8 +64,9 @@ export type EffectiveBinding = BindingRow & EnvironmentFlags & {
  * `out_of_rule` (from `InterfaceInstanceCompanies`) concerns the whole path: rule I2 (including a local restriction
  * outside the interface's companies) and rule I3 on its business ends. A usage's own I3 flag is `usages[].out_of_rule`.
  */
-export type InterfacePath = Pick<InterfaceInstance, 'id' | 'interface_id' | 'name' | 'environment' | 'lifecycle'>
+export type InterfacePath = Pick<InterfaceInstance, 'id' | 'interface_id' | 'name' | 'environment'>
   & InterfaceInstanceCompanies & EnvironmentFlags & {
+    lifecycle: string | null;
     interface_lifecycle: string | null;
     deliveries: Delivery[];
     branches: ReturnType<typeof deliveryPaths>['branches'];
@@ -153,7 +158,8 @@ function checkRoute(row: CheckedRow): string[] {
   const type = row.leg_type;
   if (!type || !Object.hasOwn(interfaceLegRoles, type)) return [...issues, 'missing_leg'];
   const [from, to] = interfaceLegRoles[type];
-  if (row.from_role !== from || row.to_role !== to || row.route !== (type === 'direct' ? 'direct' : 'via_middleware')) {
+  // Several routes in one interface: the header names none, and each leg follows its own.
+  if (row.from_role !== from || row.to_role !== to || (row.route && row.route !== (type === 'direct' ? 'direct' : 'via_middleware'))) {
     issues.push('invalid_roles');
   }
   if (row.source_application_id && (from === 'source' ? row.source_application_id !== row.expected_source : !row.source_middleware)) {
@@ -191,7 +197,7 @@ export async function readBindingRows(mg: EntityManager, tenantId: string, inter
   // scans a whole table for each usage. Ordered by interface, attachment, leg order, then creation.
   const bindings: Array<Record<string, any>> = await mg.query(
     `SELECT b.id, b.interface_id, b.interface_instance_id, b.interface_leg_id, b.environment, b.shared_config_id, b.shared_leg_id,
-            b.created_at, b.updated_at, b.status, b.source_instance_id, b.target_instance_id, ${technicalFields.map((field) => `b.${field}`).join(', ')},
+            b.created_at, b.updated_at, b.status, b.trigger_type, b.integration_pattern, b.source_instance_id, b.target_instance_id, ${technicalFields.map((field) => `b.${field}`).join(', ')},
             dense_rank() OVER (ORDER BY b.interface_id, b.environment) AS attachment_rank, row_number() OVER (ORDER BY b.created_at, b.id) AS position
        FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[])`,
     [tenantId, interfaceIds],
@@ -202,8 +208,9 @@ export async function readBindingRows(mg: EntityManager, tenantId: string, inter
   };
   const intfs = await byId(`SELECT i.id, i.lifecycle, i.integration_route_type, i.source_application_id, i.target_application_id
     FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`, bindings.map((b) => b.interface_id));
-  const paths = await byId(`SELECT p.id, p.interface_id, p.environment, p.name, p.lifecycle FROM interface_instances p
+  const paths = await byId(`SELECT p.id, p.interface_id, p.environment, p.name FROM interface_instances p
     WHERE p.tenant_id = $1 AND p.id = ANY($2::uuid[])`, bindings.map((b) => b.interface_instance_id));
+  const lifecycles = await instanceLifecycles(mg, tenantId, bindings.map(b => ({ interface_instance_id: b.interface_instance_id, status: b.status })));
   const legs = await byId(`SELECT l.id, l.interface_id, l.leg_type, l.from_role, l.to_role, l.order_index, l.shared_leg_id FROM interface_legs l
     WHERE l.tenant_id = $1 AND l.id = ANY($2::uuid[])`, bindings.map((b) => b.interface_leg_id));
   const definitions = await byId(`SELECT sl.id, sl.name, sl.business_application_id, sl.middleware_application_id FROM interface_shared_legs sl
@@ -230,7 +237,7 @@ export async function readBindingRows(mg: EntityManager, tenantId: string, inter
     return { row: {
       ...binding, ...(b.shared_config_id != null && !configs.has(b.shared_config_id) ? { missing_config: true } : {}),
       ...Object.fromEntries(technicalFields.map((field) => [field, effective(b, field)])),
-      interface_instance_name: p?.name ?? null, interface_instance_lifecycle: p?.lifecycle ?? null,
+      interface_instance_name: p?.name ?? null, interface_instance_lifecycle: lifecycles.get(p?.id) ?? null,
       interface_lifecycle: i?.lifecycle ?? null, route: i?.integration_route_type ?? null,
       expected_source: i?.source_application_id ?? null, expected_target: i?.target_application_id ?? null,
       leg_type: l?.leg_type ?? null, from_role: l?.from_role ?? null, to_role: l?.to_role ?? null, order_index: l?.order_index ?? null,
@@ -316,7 +323,7 @@ export function continuity(usages: readonly EffectiveBinding[]): InterfacePath['
 }
 
 /** Read the three related projections together for details which need the local legs too. */
-export async function readInterfaceUsage(mg: EntityManager, tenantId: string, interfaceIds: string[]) {
+export async function readInterfaceUsage(mg: EntityManager, tenantId: string, interfaceIds: string[], options?: { coverage?: boolean }) {
   const local = await readEffectiveLegs(mg, tenantId, interfaceIds, true);
   const legs = local.map(({ flow_label, source_application_id, target_application_id, from_relay_id, to_relay_id, sources_confirmed, ...leg }) => leg);
   const bindings = await readEffectiveBindings(mg, tenantId, interfaceIds, new Map(local.map((leg) => [leg.id, leg])));
@@ -324,14 +331,14 @@ export async function readInterfaceUsage(mg: EntityManager, tenantId: string, in
   for (const binding of bindings) {
     const parent = binding.interface_instance_id;
     // Keep an unassigned row in bindings without giving it a path by guessing from its environment.
-    if (!parent || binding.interface_instance_lifecycle == null) continue;
+    if (!parent) continue;
     const usages = byInterfaceInstance.get(parent) ?? [];
     usages.push(binding);
     byInterfaceInstance.set(parent, usages);
   }
   const paths: InterfacePath[] = [];
   if (!byInterfaceInstance.size) return { legs, bindings, paths, ...(local.length ? { local } : {}) };
-  const companies = await readInterfaceInstanceCompanies(mg, tenantId, interfaceIds);
+  const companies = await readInterfaceInstanceCompanies(mg, tenantId, interfaceIds, options);
   const sources = await readBindingSources(mg, tenantId, interfaceIds);
   const byInstance = groupBy(sources, (row) => row.interface_instance_id);
   const { declarations, steps, proofs } = await readDeliveryRoutes(mg, tenantId, interfaceIds);
@@ -348,25 +355,22 @@ export async function readInterfaceUsage(mg: EntityManager, tenantId: string, in
     const header = routes.get(first.interface_id);
     const route = header && describeDeliveries(header, definitions.get(header.id) ?? [],
       pairs.get(header.id) ?? [], via.get(header.id) ?? [], all.get(header.id) ?? [], selected.get(header.id),
-      scopedProofs(evidence.get(header.id) ?? [], header.id, first.environment, usages));
+      scopedProofs(evidence.get(header.id) ?? [], header.id, first.environment, usages, id));
     const choices = byInstance.get(id) ?? [];
     const excluded = scope?.excluded_leg_ids ?? [];
     const deliveries = instanceRoutes(route?.deliveries ?? [], excluded);
-    // A missing step used only by excluded destinations is not expected here.
-    const unusedSteps = new Set(excluded.length ? route?.deliveries.flatMap(d => d.step_leg_ids) : []);
-    if (unusedSteps.size) {
-      for (const delivery of deliveries) for (const id of delivery.step_leg_ids) unusedSteps.delete(id);
-      for (const usage of usages) unusedSteps.delete(usage.interface_leg_id);
-    }
+    const covered = new Set(usages.filter((u) => u.leg_type).map((u) => u.interface_leg_id));
     const occurrences = deliveryPaths({
       deliveries, choices,
     }, groupBy(usages.map(pathBinding), (b) => b.interface_leg_id), [], []);
     paths.push({
       id, interface_id: first.interface_id, name: first.interface_instance_name, environment: first.environment,
-      lifecycle: first.interface_instance_lifecycle!, interface_lifecycle: first.interface_lifecycle,
+      lifecycle: first.interface_instance_lifecycle, interface_lifecycle: first.interface_lifecycle,
       usages, usage_count: usages.length,
-      covered_legs: new Set(usages.filter((u) => u.leg_type).map((u) => u.interface_leg_id)).size,
-      total_legs: (definitions.get(first.interface_id)?.length ?? 0) - excluded.length - unusedSteps.size,
+      covered_legs: covered.size,
+      // A job of the middleware is optional: a step without one is not expected.
+      total_legs: (definitions.get(first.interface_id) ?? []).filter((leg) =>
+        covered.has(leg.id) || (leg.leg_type !== 'transform' && !excluded.includes(leg.id))).length,
       configuration_count: new Set(usages.map((u) => u.configuration_key)).size,
       used_environments: ENVIRONMENTS.filter((environment) => used.has(environment)),
       cross_environment: anyTrue(usages.map((u) => u.cross_environment)),

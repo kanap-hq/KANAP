@@ -73,7 +73,6 @@ async function transfer() {
     await runner.commitTransaction();
     await runner.release();
     // The feature is still closed. Only these two disposable copies admit repeated usages.
-    await target.query('ALTER TABLE interface_bindings DROP CONSTRAINT uq_interface_binding_cell');
     const before = await snapshot(source, tenantId);
     const run = (script: string, args: string[], input = '') => spawnSync('bash', [backendPath('..','scripts',script), ...args], {
       env: { ...process.env, PGHOST: url.hostname, PGPORT: url.port || '5432', PGUSER: decodeURIComponent(url.username),
@@ -104,7 +103,7 @@ async function transfer() {
     assert.deepEqual(await snapshot(target, tenantId), before);
     const metadata = join(dir, 'export-metadata.json');
     const manifest = readFileSync(metadata, 'utf8');
-    for (const name of ['interface_instance_exclusions', 'audit_log']) {
+    for (const name of ['interface_instance_exclusions', 'interface_message_links', 'audit_log']) {
       const truncated = manifest.replace(new RegExp('"' + name + '": *[0-9]+, *'), '');
       assert.notEqual(truncated, manifest);
       writeFileSync(metadata, truncated);

@@ -19,7 +19,7 @@ export async function copyVersions(mg: EntityManager, tenant: string, ids: strin
   const versions = new Map(ids.map(id => [id, createHash('sha256').update(tenant).update(id)]));
   if (!ids.length) return new Map<string, string>();
   const children = ['owners', 'links', 'key_identifiers', 'dependencies', 'data_residency', 'legs', 'middleware_applications', 'companies', 'instances', 'bindings', 'instance_exclusions',
-    'binding_sources', 'leg_contributions', 'delivery_steps', 'mapping_sets', 'mapping_groups', 'mapping_rules', 'mapping_fields'];
+    'binding_sources', 'leg_contributions', 'delivery_steps', 'message_links', 'mapping_sets', 'mapping_groups', 'mapping_rules', 'mapping_fields'];
   const rows = await mg.query<{ owner: string; state: string }[]>(`
     WITH b AS (SELECT * FROM interface_bindings WHERE tenant_id=$1 AND interface_id=ANY($2::uuid[])),
       c AS (SELECT * FROM interface_shared_configs WHERE tenant_id=$1 AND id IN (SELECT shared_config_id FROM b)),
@@ -60,7 +60,7 @@ export async function copyVersions(mg: EntityManager, tenant: string, ids: strin
 }
 
 export function endpointIds(header: InterfaceEntity, legs: LocalLeg[]) {
-  if (!legs.length) return [header.source_application_id, header.target_application_id].filter(Boolean);
+  if (!legs.length) return [header.source_application_id, header.target_application_id].filter((id): id is string => !!id);
   const ends = businessEnds(header, legs);
   return [...new Set([...ends.sources.values(), ...ends.targets.values()].filter((id): id is string => !!id))];
 }

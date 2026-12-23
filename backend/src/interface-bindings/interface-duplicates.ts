@@ -3,20 +3,28 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { groupBy } from '../interfaces/interface-deliveries';
 import { effectiveBindingValue, effectiveLegValue, sharedConfigJoin, sharedLegJoin } from '../interfaces/interface-usage-read';
-import { readBindingSources, type BindingSource } from './interface-delivery-paths';
+import { keyOf, reaching, readBindingSources, sourceKey, type BindingSource } from './interface-delivery-paths';
 import { interfaceInstanceRestrictionSql } from './interface-instance-companies';
 
 export const duplicatePath = {
   code: 'INTERFACE_INSTANCE_DUPLICATE_PATH',
-  message: 'An instance already uses this path for the same companies in this environment. Specify a different job or endpoint for a parallel transfer.',
+  message: 'Two instances would be duplicates: same deployments, same companies. Give one of them a different job, or delete one.',
   params: {},
+};
+/** The same refusal with the two instances by id, for a screen that knows their names. */
+export const duplicateOf = ({ id, twin_id }: { id: string; twin_id: string }) => ({ ...duplicatePath, params: { instance: id, twin: twin_id } });
+
+/** Two transfers of one instance on the same deployments, with no job to tell them apart. */
+export const duplicateTransfer = {
+  code: 'INTERFACE_INSTANCE_DUPLICATE_BINDING',
+  message: 'This instance already has a transfer between these deployments. Choose another deployment, or give each one its own job name.',
 };
 
 type Parent = { id: string; interface_id: string; environment: string; company_ids: string[]; excluded_leg_ids: string[] };
 type Usage = Record<string, unknown> & {
   id: string; interface_instance_id: string; interface_leg_id: string; source_instance_id: string; target_instance_id: string;
 };
-type Leg = { id: string; job_name: string | null; data_format: string | null };
+type Leg = { id: string; leg_type?: string; trigger_type?: string | null; integration_pattern?: string | null; job_name: string | null; data_format: string | null };
 type Link = { id: string; interface_binding_id: string | null; shared_config_id: string | null; connection_id: string };
 type State = { parents: Parent[]; usages: Usage[]; legs: Leg[]; links: Link[]; choices: BindingSource[] };
 const otherFields = ['source_endpoint', 'target_endpoint', 'trigger_details',
@@ -32,10 +40,11 @@ export async function readDuplicateState(mg: EntityManager, tenant: string, ids:
              WHERE x.tenant_id = p.tenant_id AND x.interface_id = p.interface_id AND x.interface_instance_id = p.id
              ORDER BY x.interface_leg_id) AS excluded_leg_ids
     FROM interface_instances p WHERE p.tenant_id = $1 AND p.interface_id = ANY($2::uuid[]) ORDER BY p.id`);
-  const legs = await read<Leg>(`SELECT l.id, ${effectiveLegValue('job_name')} AS job_name, ${effectiveLegValue('data_format')} AS data_format
+  const legs = await read<Leg>(`SELECT l.id, l.leg_type, ${effectiveLegValue('trigger_type')} AS trigger_type,
+      ${effectiveLegValue('integration_pattern')} AS integration_pattern, ${effectiveLegValue('job_name')} AS job_name, ${effectiveLegValue('data_format')} AS data_format
     FROM interface_legs l ${sharedLegJoin} WHERE l.tenant_id = $1 AND l.interface_id = ANY($2::uuid[]) ORDER BY l.id`);
   const usages = await read<Usage>(`SELECT b.id, b.interface_instance_id, b.interface_leg_id, b.source_instance_id, b.target_instance_id,
-      b.shared_config_id, ${fields.map((f) => effectiveBindingValue(f) + ' AS ' + f).join(', ')}
+      b.shared_config_id, b.trigger_type, b.integration_pattern, ${fields.map((f) => effectiveBindingValue(f) + ' AS ' + f).join(', ')}
     FROM interface_bindings b ${sharedConfigJoin} WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[]) ORDER BY b.id`);
   const links = await mg.query<Link[]>(`SELECT id, interface_binding_id, shared_config_id, connection_id FROM interface_connection_links
     WHERE tenant_id = $1 AND (interface_binding_id = ANY($2::uuid[]) OR shared_config_id = ANY($3::uuid[])) ORDER BY id`,
@@ -49,10 +58,11 @@ function identities(state: State, previous?: State | null) {
   const legs = new Map(state.legs.map((l) => [l.id, l]));
   const usages = groupBy(state.usages, (b) => b.interface_instance_id);
   const links = groupBy(state.links, (l) => l.shared_config_id ?? l.interface_binding_id!);
-  const choices = groupBy(state.choices, (c) => c.output_binding_id);
+  const choices = groupBy(state.choices, keyOf);
   return state.parents.map((p) => {
     const rows = usages.get(p.id) ?? [];
-    const byLeg = groupBy(rows, (b) => b.interface_leg_id);
+    const upstreams = [...groupBy(rows, (b) => b.interface_leg_id)]
+      .filter(([leg]) => ['extract', 'transform'].includes(legs.get(leg)?.leg_type ?? '')).sort(([a], [b]) => a.localeCompare(b));
     const cells = rows.map((b) => {
       const leg = legs.get(b.interface_leg_id);
       const connections = links.get(value(b.shared_config_id) || b.id) ?? [];
@@ -62,15 +72,23 @@ function identities(state: State, previous?: State | null) {
       const prior = old.get(b.id);
       const omitted = ['env_job_name', 'produced_format'].map((field) =>
         !b.shared_config_id && !value(b[field]) && (!prior || !!value(prior[field])));
+      const job = value(output.effective_job_name);
+      const runner = b.job_runner_instance_id ? 'deployment:' + b.job_runner_instance_id : value(b.job_runner_asset_id) && 'server:' + b.job_runner_asset_id;
       return {
         id: b.id, key: [b.interface_leg_id, b.source_instance_id, b.target_instance_id].join('/'),
-        omitted, values: [value(output.effective_job_name), value(output.data_format), value(b.result_name),
-          b.job_runner_instance_id ? 'deployment:' + b.job_runner_instance_id : value(b.job_runner_label) && 'other:' + value(b.job_runner_label),
+        // A direct transfer is drawn with the others of its job: only the job and its place part them.
+        apart: leg?.leg_type === 'direct' ? [job, runner] : null,
+        omitted, values: [job, value(output.data_format), value(b.result_name),
+          value(b.trigger_type ?? leg?.trigger_type), value(b.integration_pattern ?? leg?.integration_pattern), runner,
           ...otherFields.map((f) => value(b[f])), connections.map((c) => c.connection_id).sort().join(',')],
-        // An explicitly selected sole candidate has the same effect as the automatic choice.
-        sources: (choices.get(b.id) ?? []).filter((c) => (byLeg.get(c.upstream_leg_id)?.length ?? 0) > 1)
-          .map(({ upstream_leg_id, upstream_binding_id }) => ({ upstream_leg_id, upstream_binding_id }))
-          .sort((a, b) => a.upstream_leg_id.localeCompare(b.upstream_leg_id)),
+        // What feeds an output, named or by default. Null: nobody knows, the chosen input is gone or two jobs could serve it.
+        sources: leg?.leg_type !== 'load' ? [] : upstreams.map(([leg, own]) => {
+          const said = choices.get(sourceKey(b.id, leg));
+          const ids = (said ? said.flatMap((c) => c.upstream_binding_id ?? [])
+            : reaching(b.source_instance_id, own, (row) => row.target_instance_id).map((row) => row.id)).sort();
+          const known = legs.get(leg)!.leg_type === 'transform' ? !!said || ids.length === 1 : ids.length > 0;
+          return { leg, ids: known ? ids : null };
+        }),
       };
     });
     const key = JSON.stringify([p.interface_id, p.environment, [...p.company_ids].sort(), p.excluded_leg_ids, cells.map((b) => b.key).sort()]);
@@ -90,15 +108,18 @@ function matches(next: Identity, peer: Identity, bothChanged: boolean, historica
   })).sort((a, b) => a.options.length - b.options.length);
   const assigned = new Map<string, string>();
   const taken = new Set<string>();
-  const compatible = (a: Identity['cells'][number], b: Identity['cells'][number]) => a.sources.every((source) => {
-    const target = b.sources.find((c) => c.upstream_leg_id === source.upstream_leg_id);
-    if (!source.upstream_binding_id || !target?.upstream_binding_id) return true;
-    const mapped = assigned.get(source.upstream_binding_id);
-    return mapped ? mapped === target.upstream_binding_id : !taken.has(target.upstream_binding_id);
+  type Cell = Identity['cells'][number];
+  // Same deployments on each side, so the same legs in the same order.
+  const compatible = (a: Cell, b: Cell) => a.sources.every(({ ids: mine }, i) => {
+    const theirs = b.sources[i].ids;
+    if (!mine || !theirs) return true;
+    if (mine.length !== theirs.length) return false;
+    const mapped = mine.flatMap((id) => assigned.get(id) ?? []);
+    return mapped.every((id) => theirs.includes(id)) && theirs.filter((id) => taken.has(id)).length === mapped.length;
   });
   const consistent = () => pairs.every(({ row, options }) => {
     const id = assigned.get(row.id);
-    return !id || !row.sources.length || compatible(row, options.find((opt) => opt.id === id)!);
+    return !id || compatible(row, options.find((opt) => opt.id === id)!);
   });
   function match(i: number): boolean {
     if (i === pairs.length) return true;
@@ -116,6 +137,10 @@ function matches(next: Identity, peer: Identity, bothChanged: boolean, historica
   return match(0);
 }
 
+/** Every value the first holds is that of the second, whatever the change. */
+const within = (a: Identity, b: Identity) => matches(a, b, false, true);
+const twins = (a: Identity, b: Identity) => within(a, b) && within(b, a);
+
 /** Only an actual change to a technical identity can introduce a collision. Unrelated
  * edits and incomplete historical parents stay possible, with no automatic merging. */
 export function duplicateAfter(before: State | null, after: State) {
@@ -128,13 +153,35 @@ export function duplicateAfter(before: State | null, after: State) {
       for (const peer of peers) {
         if (path === peer || !matches(path, peer, changed.has(peer))) continue;
         const old = previous.get(path.parent.id), other = previous.get(peer.parent.id);
-        // Keep pre-existing identical pairs when a common change affects both.
-        if (old && other && old.key === other.key && matches(old, other, false, true) && matches(other, old, false, true)) continue;
-        return path.parent;
+        // Keep a pair that was already so: identical, or told apart by the values of one alone, as it still is.
+        if (old && other && old.key === other.key && (twins(old, other) || ((within(old, other) || within(other, old)) && !twins(path, peer)))) continue;
+        return { ...path.parent, twin_id: peer.parent.id };
       }
     }
   }
   return null;
+}
+
+/**
+ * A change that leaves two transfers of one instance alike: same leg, same deployments, and nothing to tell
+ * them apart. Two direct ones need two jobs, or two places. The others each have their own card: any
+ * difference is enough, but a value left blank or cleared by the change is none. Pairs already alike stay.
+ */
+export function repeatsTransfer(before: State, after: State, instanceId: string) {
+  const cellsOf = (state: State) => identities(state, before).find((p) => p.parent.id === instanceId)?.cells ?? [];
+  const old = new Map(cellsOf(before).map((cell) => [cell.id, cell]));
+  type Cell = Identity['cells'][number];
+  const upstream = (cell: Cell) => JSON.stringify(cell.sources);
+  const alike = (a: Cell, b: Cell, blank: (cell: Cell, i: number) => boolean) => a.key === b.key && (a.apart
+    ? a.apart.every((v, i) => !v || !b.apart?.[i] || v === b.apart[i])
+    : upstream(a) === upstream(b) && a.values.every((v, i) => v === b.values[i] || blank(a, i) || blank(b, i)));
+  const blankNow = (cell: Cell, i: number) => !cell.values[i] && (!old.has(cell.id) || !!old.get(cell.id)!.values[i]);
+  const cells = cellsOf(after);
+  return cells.some((a, n) => cells.slice(0, n).some((b) => {
+    if (!alike(a, b, blankNow)) return false;
+    const [was, peer] = [old.get(a.id), old.get(b.id)];
+    return !was || !peer || !alike(was, peer, () => false);
+  }));
 }
 
 export async function assertDistinctInstances(mg: EntityManager, tenant: string, ids: string[], before: State | null = null) {

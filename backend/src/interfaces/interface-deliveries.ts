@@ -1,3 +1,4 @@
+import { readMessageLinks, messagesFor, type MessageLink } from './interface-messages';
 import { mappingRulesApplying, type MappingRuleScope } from './interface-mapping-scope';
 import { interfaceLegRoles, type EffectiveBinding, type EffectiveLeg } from './interface-usage-read';
 import type { BindingSource } from '../interface-bindings/interface-delivery-paths';
@@ -18,9 +19,26 @@ export type Contribution = { input_leg_id: string | null; output_leg_id: string;
   evidence: 'declared' | 'mapping' | 'historical_pair' | 'unknown'; rule_ids?: string[] };
 export type Proof = Pick<MappingRuleScope, 'interface_id' | 'environment_scope' | 'applies_to_leg_id'> & {
   rule_id: string; input_leg_id: string; output_leg_id: string;
+  selection?: { shared: boolean; exceptions: string[] };
 };
-export function scopedProofs(proofs: Proof[], interface_id: string, environment: string, bindings: readonly { interface_leg_id: string }[]) {
-  return mappingRulesApplying(proofs, { interface_id, leg_ids: bindings.map(b => b.interface_leg_id) }, environment);
+
+// A rule describes the provenance of a field. It contributes to the route only
+// where its parent message is selected. Unlinked messages retain all fields.
+export function selectProof(proof: Proof, set: string, links: MessageLink[]): Proof {
+  const local = links.filter(l => l.output_leg_id === proof.output_leg_id);
+  const shared = messagesFor(local, proof.output_leg_id, null).includes(set);
+  const instances = [...new Set(local.flatMap(l => l.interface_instance_id ?? []))];
+  const exceptions = instances.filter(id => messagesFor(local, proof.output_leg_id, id).includes(set) !== shared);
+  return { ...proof, selection: { shared, exceptions } };
+}
+
+export const inFlow = (p: Proof) => p.selection?.shared !== false;
+
+export function scopedProofs(proofs: Proof[], interface_id: string, environment: string,
+  bindings: readonly { interface_leg_id: string }[], instance?: string) {
+  return mappingRulesApplying(proofs, { interface_id, leg_ids: bindings.map(b => b.interface_leg_id) }, environment)
+    .filter(p => inFlow(p) !== !!(instance && p.selection?.exceptions.includes(instance)))
+    .map(({ selection, ...proof }) => proof);
 }
 export type DeliveryStep = { interface_id: string; output_leg_id: string; step_leg_id: string; position: number };
 
@@ -45,7 +63,7 @@ export function describeDeliveries(
     && leg.to_relay_id == null && leg.flow_label == null && leg.sources_confirmed == null);
   const legacy = simpleVia && untouched;
   const documented = new Set(usages.map((u) => u.interface_leg_id));
-  // Clearing an explicit choice leaves a missing step, even for an optional historical template.
+  // An output that says which job it takes, or that it takes none, documents the step, even of a historical template.
   for (const choice of choices) documented.add(choice.upstream_leg_id);
   for (const step of transforms) if (step.job_name || step.flow_label) documented.add(step.id);
   const byOutput = new Map<string, Declaration[]>();
@@ -60,6 +78,7 @@ export function describeDeliveries(
     input_leg_id: inputs[0].id, output_leg_id: outputs[0].id, historical: true }]);
   const declared = new Set(declarations.map(key));
   for (const proof of proofs) {
+    if (!inFlow(proof)) continue;
     const id = key(proof);
     if (!evidence.has(id) && !declared.has(id) && !legacy) {
       const pairs = byOutput.get(proof.output_leg_id) ?? [];
@@ -83,7 +102,6 @@ export function describeDeliveries(
       output_leg_id: leg.id,
       route: direct ? 'direct' as const : 'via_middleware' as const,
       input_leg_ids: direct ? [leg.id] : legacy ? [inputs[0].id] : pairs.map((p) => p.input_leg_id).sort(),
-      sources_confirmed: direct || legacy || (pairs.length > 0 && !!leg.sources_confirmed),
       // An unused historical transformation is only a template.
       step_leg_ids: historical ? path.filter((id) => documented.has(id)) : path,
       historical,
@@ -113,9 +131,15 @@ export function isSinglePath(singleRoute: boolean, usages: EffectiveBinding[], c
 export type Delivery = ReturnType<typeof describeDeliveries>['deliveries'][number];
 
 export async function readDeliveryRoutes(mg: EntityManager, tenantId: string, ids: string[]) {
+  const messageLinks = await readMessageLinks(mg, tenantId, ids);
+  const pairs = await mg.query<(Proof & { mapping_set_id: string })[]>(`SELECT p.*, r.mapping_set_id
+      FROM interface_mapping_pairs($1, $2::uuid[]) p JOIN interface_mapping_rules r
+        ON r.tenant_id=$1 AND r.interface_id=p.interface_id AND r.id=p.rule_id
+      ORDER BY p.interface_id, p.output_leg_id, p.input_leg_id, p.rule_id`, [tenantId, ids]);
+  const byOutput = groupBy(messageLinks, l => l.output_leg_id);
   return {
-    proofs: await mg.query<Proof[]>(`SELECT * FROM interface_mapping_pairs($1, $2::uuid[])
-      ORDER BY interface_id, output_leg_id, input_leg_id, rule_id`, [tenantId, ids]),
+    messageLinks,
+    proofs: pairs.map(({ mapping_set_id, ...p }) => selectProof(p, mapping_set_id, byOutput.get(p.output_leg_id) ?? [])),
     declarations: await mg.query<Declaration[]>(`SELECT interface_id, input_leg_id, output_leg_id, historical
       FROM interface_leg_contributions WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])`, [tenantId, ids]),
     steps: await mg.query<DeliveryStep[]>(`SELECT interface_id, output_leg_id, step_leg_id, position

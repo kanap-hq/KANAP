@@ -329,13 +329,15 @@ async function testCatalogFieldsByName(harness: Harness) {
     await refused(() => card(harness, ctx, 'update_business_record', { entity_type: 'connections', ref: connection, fields: { protocol_codes: ['tcp'] } }), /retired/);
     const lifecycle = await card(harness, ctx, 'update_business_record', { entity_type: 'connections', ref: connection, fields: { lifecycle: 'Obsolète' } });
     assert.equal(lifecycle.changes.lifecycle.to, 'deprecated');
-    // An interface's data category by its German name.
+    // An interface's data category by its German name, its type by the French one; both can be cleared.
     const intf = await approve(harness, ctx, await card(harness, ctx, 'create_business_record', {
       entity_type: 'interfaces',
-      fields: { name: 'Names interface', business_purpose: 'Names', data_category: 'Transaktionsdaten', source_application_id: s.sourceAppId, target_application_id: s.targetAppId },
+      fields: { name: 'Names interface', business_purpose: 'Names', interface_type: 'Partenaire', data_category: 'Transaktionsdaten', source_application_id: s.sourceAppId, target_application_id: s.targetAppId },
     }));
-    const [intfRow] = await runner.query(`SELECT data_category FROM interfaces WHERE tenant_id = $1 AND id = $2`, [s.tenantId, intf]);
-    assert.equal(intfRow.data_category, 'transactional');
+    const intfRow = async () => (await runner.query(`SELECT interface_type, data_category FROM interfaces WHERE tenant_id = $1 AND id = $2`, [s.tenantId, intf]))[0];
+    assert.deepEqual({ ...await intfRow() }, { interface_type: 'partner', data_category: 'transactional' });
+    await approve(harness, ctx, await card(harness, ctx, 'update_business_record', { entity_type: 'interfaces', ref: intf, fields: { interface_type: null, data_category: null } }));
+    assert.deepEqual({ ...await intfRow() }, { interface_type: null, data_category: null });
 
     // Server roles: by the French name; a retired role refused on a new assignment, kept on the one that holds it.
     await runner.query(`INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod')`, [s.tenantId, s.appId]);
@@ -373,7 +375,7 @@ async function testEveryWritableFieldIsRead(harness: Harness) {
       contracts: { name: 'Keys contract', company_id: s.companyId, supplier_id: s.supplierId, start_date: '2026-01-01' },
       projects: { name: 'Keys project', origin: 'fast_track' },
       requests: { name: 'Keys request' },
-      interfaces: { name: 'Keys interface', business_purpose: 'Keys', data_category: 'master_data', source_application_id: s.sourceAppId, target_application_id: s.targetAppId },
+      interfaces: { name: 'Keys interface', business_purpose: 'Keys', source_application_id: s.sourceAppId, target_application_id: s.targetAppId },
       connections: { name: 'Keys connection', topology: 'server_to_server', source_asset_id: s.sourceAssetId, destination_asset_id: s.targetAssetId, protocol_codes: ['https'] },
       budget_lines: { nature: 'opex', product_name: 'Keys line', paying_company_id: s.companyId, account_id: s.accountId, currency: 'EUR', effective_start: '2026-01-01' },
       incidents: { title: 'Keys incident', severity: 'minor' },

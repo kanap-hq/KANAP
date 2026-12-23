@@ -19,10 +19,10 @@ async function testSeparateSites() {
       for (const [site, expected] of [[w.labNorth.id, w.labNorth.extract], [w.labSouth.id, w.labSouth.load]]) {
         const path = paths.find((p) => p.id === site)!;
         assert.deepEqual(path.usages.map((u) => u.id), [expected]);
-        assert.deepEqual([path.covered_legs, path.total_legs, path.continuity, path.provisional], [1, 3, 'incomplete', true]);
+        assert.deepEqual([path.covered_legs, path.total_legs, path.continuity, path.provisional], [1, 2, 'incomplete', true]);
       }
       const qa = paths.find((p) => p.id === w.labQa.id)!;
-      assert.deepEqual([qa.covered_legs, qa.total_legs, qa.continuity], [2, 3, 'continuous']);
+      assert.deepEqual([qa.covered_legs, qa.total_legs, qa.continuity], [2, 2, 'continuous']);
       await runner.query("UPDATE interface_instances SET environment = 'dev' WHERE tenant_id = $1 AND id = $2", [w.tenantId, w.labQa.id]);
       const ordered = await readInterfacePaths(runner.manager, w.tenantId, [w.labRoute.id]);
       assert.deepEqual(ordered.map((p) => p.id), [w.labNorth.id, w.labSouth.id, w.labQa.id], 'catalogue order, then name');
@@ -42,7 +42,7 @@ async function testRelay() {
     assert.equal((await read()).continuity, 'discontinuous');
     await runner.query('DELETE FROM interface_bindings WHERE tenant_id = $1 AND id = $2', [w.tenantId, w.movement.transform]);
     const split = await read();
-    assert.deepEqual([split.covered_legs, split.total_legs, split.continuity], [2, 3, 'discontinuous']);
+    assert.deepEqual([split.covered_legs, split.total_legs, split.continuity], [2, 2, 'discontinuous']);
     assert.deepEqual(split.usages.map((u) => u.leg_type), ['extract', 'load']);
     await runner.query('UPDATE interface_bindings SET source_instance_id = $3 WHERE tenant_id = $1 AND id = $2',
       [w.tenantId, w.movement.load, w.relayA]);
@@ -74,7 +74,7 @@ async function testOwnership() {
     const { paths, bindings } = await read();
     assert.equal(bindings.length, 2, 'two links never repeat an extraction');
     const usage = paths[0].usages[0];
-    assert.deepEqual([usage.status, paths[0].lifecycle, paths[0].interface_lifecycle], ['technical', 'active', 'old_lifecycle']);
+    assert.deepEqual([usage.status, paths[0].lifecycle, paths[0].interface_lifecycle], ['technical', null, 'old_lifecycle']);
     assert.deepEqual([usage.source_endpoint, usage.target_endpoint, usage.trigger_details, usage.env_job_name,
       usage.authentication_mode, usage.monitoring_url, usage.env_notes], ['Queue', 'Inbox', 'Night', 'Job', 'key', 'monitor', 'Shared']);
     assert.deepEqual([usage.integration_tool_application_id, usage.target_application_id], [w.target, w.hub]);

@@ -4,8 +4,9 @@ import { useTranslation } from 'react-i18next';
 import type { InterfaceInstanceCommand } from '../../../../api/endpoints/interfaceChanges';
 import { KanapDialog, PropertyRow } from '../../../../components/design';
 import MultiChoiceField from '../../../../components/fields/MultiChoiceField';
+import { companyLabels } from '../servedCompanies';
 import { form, ui } from './model';
-import { TextValue } from './TreatmentFields';
+import { Choice, TextValue } from './TreatmentFields';
 import type { InterfaceInstanceRow } from './types';
 
 type Company = { id: string; name: string };
@@ -41,6 +42,8 @@ export default function InstanceEditDialog({
   instance,
   title,
   companies,
+  group,
+  environments,
   saving,
   onSave,
   onClose,
@@ -48,16 +51,20 @@ export default function InstanceEditDialog({
   instance: InterfaceInstanceRow;
   title: string;
   companies: Company[];
+  /** The companies that make the whole group. */
+  group?: string[];
+  environments: { id: string; name: string }[];
   saving: boolean;
-  onSave: (command: Extract<InterfaceInstanceCommand, { operation: 'update_instance' }>) => void;
+  onSave: (command: Extract<InterfaceInstanceCommand, { operation: 'update_instance' | 'reclassify_instance' }>) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation(['it', 'common']);
+  const [environment, setEnvironment] = React.useState(instance.environment);
   const [name, setName] = React.useState(instance.name ?? '');
   const [chosen, setChosen] = React.useState<string[]>();
   const save = () =>
     onSave({
-      operation: 'update_instance',
+      ...(environment === instance.environment ? { operation: 'update_instance' } : { operation: 'reclassify_instance', environment }),
       interface_instance_id: instance.id,
       name: name.trim() || null,
       ...(chosen ? { company_ids: chosen } : {}),
@@ -72,10 +79,11 @@ export default function InstanceEditDialog({
       saveLoading={saving}
     >
       <Stack spacing={1.5}>
+        <Choice label={t(ui + 'attachment')} value={environment} options={environments} onChange={setEnvironment} />
         <TextValue label={t('common.name')} value={name} onChange={setName} placeholder={t(ui + 'namePlaceholder')} />
         {!!instance.effective_companies.length && (
           <Box sx={{ fontSize: 13 }}>
-            {t(form + 'coverage')} · {instance.effective_companies.map((c) => c.name).join(', ')}
+            {t(form + 'coverage')} · {companyLabels(t, instance.effective_companies, group).join(', ')}
           </Box>
         )}
         {!!companies.length && (

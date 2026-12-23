@@ -96,7 +96,6 @@ async function newModel() {
       const north = (await s.instance({ operation: 'create_instance', interface_id: a.id, environment: 'prod', name: 'Nord', bindings: bindings(a, recordsProd, hubProd, labProd) }))!;
       const south = (await s.instance({ operation: 'create_instance', interface_id: b.id, environment: 'prod', bindings: bindings(b, recordsProd, hubProd, pharmacyProd) }))!;
       await s.instance({ operation: 'update_instance', interface_instance_id: north.id, name: 'North' });
-      await s.instance({ operation: 'update_instance', interface_instance_id: north.id, lifecycle: 'proposed' });
       await s.instance({ operation: 'update_instance', interface_instance_id: north.id, company_ids: [company] });
       const qa = (await s.instance({ operation: 'create_instance', interface_id: a.id, environment: 'qa',
         bindings: bindings(a, await s.deploy(records, 'qa'), await s.deploy(hub, 'qa'), await s.deploy(lab, 'qa')) }))!;
@@ -142,11 +141,11 @@ async function newModel() {
       const instancesA = entries(pageA, 'interface_instance');
       assert.deepEqual(instancesA.map((item) => [item.action, item.subject.label ?? null, item.subject.environment]), [
         ['create', 'South', 'prod'], ['delete', null, 'test'], ['update', null, 'test'], ['create', null, 'qa'],
-        ['update', 'North', 'prod'], ['update', 'North', 'prod'], ['update', 'North', 'prod'], ['create', 'Nord', 'prod'],
+        ['update', 'North', 'prod'], ['update', 'North', 'prod'], ['create', 'Nord', 'prod'],
       ]);
       assert.deepEqual(instancesA.map((item) => item.changes.map((change) => [change.field, change.event ?? null, label(change.after) ?? change.after ?? null, change.before ?? null])), [
         [], [], [['attachment_environment', null, 'test', 'qa']], [],
-        [['company', 'added', 'Nord SA', null]], [['lifecycle', null, 'proposed', 'active']], [['name', null, 'North', 'Nord']], [],
+        [['company', 'added', 'Nord SA', null]], [['name', null, 'North', 'Nord']], [],
       ]);
       // Sharing: the leg and the binding become shared, the binding's network link goes with it.
       const promotion = entries(pageA, 'binding', field('sharing', 'promoted'));

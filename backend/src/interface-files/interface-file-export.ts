@@ -61,7 +61,7 @@ export class InterfaceFileExportService {
    * owner: interfaces, legs, definitions, configurations, instances, usages, then network links. Definitions and
    * configurations nobody uses are written without any interface filter, or those of `middleware_application_id`,
    * which also keeps only the interfaces of that middleware (`interfacesOfMiddleware`): the file of its "Legs" inventory.
-   * Without Infrastructure, no link row and the warning `INTERFACE_FILE_LINKS_WITHHELD`. A constant number of queries.
+   * Without Infrastructure, no link row, no server a job runs on and the warning `INTERFACE_FILE_LINKS_WITHHELD`. A constant number of queries.
    * `maxRows` is the ceiling of the file; only a spec lowers it.
    */
   async exportInterfaceFile(
@@ -108,9 +108,9 @@ export type FileSelection = {
 export async function readInterfaceTable(mg: EntityManager, reader: InterfaceUsageReader, selection: FileSelection) {
   const { ids, kept, middleware, unused, version, maxRows } = selection;
   const { tenantId } = reader;
-  const intfs: Array<{ id: string; reference: string; business_code: string | null; name: string; business_purpose: string | null; data_category: string | null;
+  const intfs: Array<{ id: string; reference: string; business_code: string | null; name: string; business_purpose: string | null; interface_type: string | null; data_category: string | null;
     source_application_id: string; target_application_id: string; route: string; lifecycle: string | null; middleware: string[] }> = await mg.query(
-    `SELECT i.id, i.interface_reference AS reference, i.interface_id AS business_code, i.name, i.business_purpose, i.data_category,
+    `SELECT i.id, i.interface_reference AS reference, i.interface_id AS business_code, i.name, i.business_purpose, i.interface_type, i.data_category,
             i.source_application_id, i.target_application_id, i.integration_route_type AS route, i.lifecycle
        FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`, [tenantId, ids]);
   // The declared middlewares of a route through one, read once for the file (the file sorts them by reference).
@@ -121,8 +121,8 @@ export async function readInterfaceTable(mg: EntityManager, reader: InterfaceUsa
   const references = new Map(intfs.map((row) => [row.id, row.reference]));
   const referenceOf = (id: string) => references.get(id) ?? null;
   const legs = byKey(await readEffectiveLegs(mg, tenantId, ids, true), (leg) => [position.get(leg.interface_id)!, leg.order_index, leg.id]);
-  const instances: Array<{ id: string; interface_id: string; environment: string; name: string | null; lifecycle: string; companies: number[] }> = byKey(await mg.query(
-    `SELECT p.id, p.interface_id, p.environment, p.name, p.lifecycle
+  const instances: Array<{ id: string; interface_id: string; environment: string; name: string | null; companies: number[] }> = byKey(await mg.query(
+    `SELECT p.id, p.interface_id, p.environment, p.name
        FROM interface_instances p WHERE p.tenant_id = $1 AND p.id = ANY($2::uuid[]) AND p.interface_id = ANY($3::uuid[])`, [tenantId, [...kept], ids]),
   (row: any) => [position.get(row.interface_id)!, rank(row.environment), row.name ?? '', row.id]);
   // The companies of the instances, read once for the file, in the order of their COMP-n.
@@ -141,6 +141,7 @@ export async function readInterfaceTable(mg: EntityManager, reader: InterfaceUsa
   const instanceAt = new Map(instances.map((row, i) => [row.id, i]));
   const allUsages = await readEffectiveBindings(mg, tenantId, ids, new Map(legs.map(l => [l.id, l])));
   if (allUsages.some(u => !u.interface_instance_id || !u.leg_type)) throw incompatibleFile();
+  const lifecycles = new Map(allUsages.map(u => [u.interface_instance_id, u.interface_instance_lifecycle]));
   const usages = byKey(allUsages
     .filter((usage) => usage.interface_instance_id && instanceAt.has(usage.interface_instance_id)),
   (usage) => [instanceAt.get(usage.interface_instance_id!)!, usage.order_index ?? Number.MAX_SAFE_INTEGER, usage.id]);
@@ -231,10 +232,13 @@ export async function readInterfaceTable(mg: EntityManager, reader: InterfaceUsa
   const deploymentsOf = (row: { source_instance_id: string; target_instance_id: string }) => ({
     source_deployment_id: row.source_instance_id, target_deployment_id: row.target_instance_id,
   });
-  const output = (row: Treatment) => Object.fromEntries(treatmentFields.map(field => [field, row[field]]));
+  const network = selection.network ?? (await readCrossReadAccess(mg, reader)).infrastructure;
+  const output = (row: Partial<Treatment>) => Object.fromEntries(treatmentFields.map(field =>
+    [field, field === 'job_runner_asset_id' && !network ? null : row[field] ?? null]));
   const rows: Row[] = [
     ...interfaceRows.map((row) => rowOf('interface', {
-      ref: row.reference, business_code: row.business_code, name: row.name, business_purpose: row.business_purpose, data_category: row.data_category,
+      ref: row.reference, business_code: row.business_code, name: row.name, business_purpose: row.business_purpose,
+      interface_type: row.interface_type, data_category: row.data_category,
       source_application: app(row.source_application_id), target_application: app(row.target_application_id), route_type: row.route,
       middleware_applications: (extended || row.route === 'via_middleware') && row.middleware.every((id) => app(id))
         ? writeDesignationList(byKey(row.middleware.map((id) => app(id)!), (ref) => [numberOf(ref), ref])) || null : null,
@@ -245,7 +249,7 @@ export async function readInterfaceTable(mg: EntityManager, reader: InterfaceUsa
       ...(leg.shared_leg_id ? {} : { trigger_type: leg.trigger_type, integration_pattern: leg.integration_pattern, data_format: leg.data_format, job_name: leg.job_name }),
       ...(extended && { source_application: app(leg.source_application_id ?? null), target_application: app(leg.target_application_id ?? null) }),
     }, { flow_label: leg.flow_label, from_role: leg.from_role, to_role: leg.to_role, position: String(leg.order_index),
-      from_relay: leg.from_relay_id, to_relay: leg.to_relay_id, sources_confirmed: leg.sources_confirmed?.toString() })),
+      from_relay: leg.from_relay_id, to_relay: leg.to_relay_id })),
     ...definitions.map((row) => rowOf('definition', {
       ref: row.id, name: row.name, leg_type: row.leg_type, business_application: app(row.business_application_id),
       middleware_application: app(row.middleware_application_id), trigger_type: row.trigger_type,
@@ -256,14 +260,15 @@ export async function readInterfaceTable(mg: EntityManager, reader: InterfaceUsa
       ...(extended && { leg_type: row.leg_type }), ...ends(row), ...technical(row),
     }, { ...deploymentsOf(row), ...output(row) })),
     ...instances.map((row) => rowOf('instance', {
-      ref: row.id, interface: referenceOf(row.interface_id), name: row.name, environment: row.environment, lifecycle: row.lifecycle,
+      ref: row.id, interface: referenceOf(row.interface_id), name: row.name, environment: row.environment, lifecycle: lifecycles.get(row.id) ?? null,
       companies: writeDesignationList(row.companies.map((number) => `COMP-${number}`)) || null,
     })),
     ...usages.map((usage) => rowOf('usage', {
       interface: referenceOf(usage.interface_id), instance: usage.interface_instance_id, environment: usage.environment,
       leg_type: usage.leg_type, configuration: usage.shared_config_id,
       source_environment: usage.source_environment, target_environment: usage.target_environment, ...ends(usage),
-      ...(usage.shared_config_id ? {} : technical(usage)), ...(extended && { ref: usage.id, status: usage.status }),
+      ...(usage.shared_config_id ? {} : technical(usage)), ...(extended && { ref: usage.id, status: usage.status,
+        trigger_type: usage.trigger_type, integration_pattern: usage.integration_pattern }),
     }, { leg: usage.interface_leg_id, ...deploymentsOf(usage), ...(!usage.shared_config_id && output(usage)) })),
   ];
 
@@ -292,7 +297,7 @@ export async function readInterfaceTable(mg: EntityManager, reader: InterfaceUsa
   }
 
   const warnings: string[] = [];
-  if (selection.network ?? (await readCrossReadAccess(mg, reader)).infrastructure) {
+  if (network) {
     const links: Array<{ id: string; connection: string; notes: string | null; interface_binding_id: string | null; shared_config_id: string | null }> = await mg.query(
       `SELECT x.id, cn.connection_reference AS connection, x.notes, x.interface_binding_id, x.shared_config_id
          FROM interface_connection_links x

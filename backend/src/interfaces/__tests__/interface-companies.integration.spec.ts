@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import * as assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import type { EntityManager, QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
 import { Application } from '../../applications/application.entity';
@@ -7,22 +8,17 @@ import { InterfaceBinding } from '../../interface-bindings/interface-binding.ent
 import { InterfaceEntity } from '../interface.entity';
 import { InterfaceLeg } from '../interface-leg.entity';
 import { InterfaceMiddlewareApplication } from '../interface-middleware-application.entity';
+import { parseInterfaceInstanceSelection } from '../interface-instance-selection';
 import { InterfacesListService } from '../services/interfaces-list.service';
 import { InterfaceBindingsManagementService } from '../services/interface-bindings.service';
 import { InterfacesCrudService } from '../services/interfaces-crud.service';
 import { readInterfaceCompanies } from '../interface-companies';
-import { AuditLog } from '../../audit/audit.entity';
-import { AuditService } from '../../audit/audit.service';
-import { ApplicationsLifecycleService } from '../../applications/services/applications-lifecycle.service';
-import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
-import { Location } from '../../locations/location.entity';
-import { Tenant } from '../../tenants/tenant.entity';
 import { seedInterface, seedTenant } from './interface-seed-helpers';
 
 // The companies of an interface (`interface-companies.ts`): computed from its applications (the
 // companies common to both, else those of both), or given by its restriction; rule I2 at the
-// restriction's write and at a change of source or target; the list's column and filters, and the
-// map's filter, all read the one SQL function.
+// restriction's write and at a change of source or target. The list's column and filter read the
+// companies its instances serve (`interface-served-companies.ts`), as the map does.
 
 const SETTINGS = {
   lockSettingsForWrite: async () => {},
@@ -152,6 +148,35 @@ async function testRuleI2() {
   });
 }
 
+/** With several inputs the header names no source: the companies of each source and target are in rule. */
+async function testSeveralEnds() {
+  await inWorld(async (w) => {
+    const first = await w.app('First source', ['A']), second = await w.app('Second source', ['B']), target = await w.app('Target', []);
+    const hub = await w.app('Hub', ['C']);
+    const query = (sql: string, ...values: unknown[]) => w.runner.query(sql, [w.tenantId, ...values]);
+    const [{ id }] = await query(`INSERT INTO interfaces (tenant_id, name, business_purpose, data_category, integration_route_type, lifecycle)
+      VALUES ($1, 'Two sources', 'Test', 'master_data', 'via_middleware', 'active') RETURNING id::text`);
+    await query('UPDATE applications SET etl_enabled = true WHERE tenant_id = $1 AND id = $2', hub);
+    await query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)', id, hub);
+    const leg = async (type: string, ends: Record<string, string>, order: number) => {
+      const load = type === 'load', columns = Object.keys(ends);
+      const [row] = await query(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern,
+          data_format, order_index, sources_confirmed, ${columns.join(', ')})
+        VALUES ($1, $2, $3, $4, $5, 'schedule', 'batch', 'csv', $6, $7, ${columns.map((_, i) => '$' + (i + 8)).join(', ')}) RETURNING id`,
+      id, type, load ? 'middleware' : 'source', load ? 'target' : 'middleware', order, load ? false : null, ...Object.values(ends));
+      return row.id as string;
+    };
+    const inputs = [await leg('extract', { source_application_id: first, to_relay_id: hub }, 0), await leg('extract', { source_application_id: second, to_relay_id: hub }, 1)];
+    const output = await leg('load', { target_application_id: target, from_relay_id: hub }, 2);
+    for (const input of inputs) await query('INSERT INTO interface_leg_contributions (tenant_id, interface_id, input_leg_id, output_leg_id) VALUES ($1, $2, $3, $4)', id, input, output);
+    const bindings = new InterfaceBindingsManagementService(...repos(w.runner.manager), { log: async () => {} } as any);
+    const written = await bindings.bulkReplaceCompanies(id, [w.company.B], null, { manager: w.runner.manager });
+    assert.deepEqual(written.map((link: any) => [link.name, link.out_of_rule]), [['Company B', false]], 'a company of the second source is in rule');
+    await assert.rejects(() => bindings.bulkReplaceCompanies(id, [w.company.C], null, { manager: w.runner.manager }),
+      (error: any) => codeOf(error) === 'INTERFACE_COMPANY_OUTSIDE_APPLICATIONS', 'the middleware\'s own company is not');
+  });
+}
+
 async function testListAndMap() {
   await inWorld(async (w) => {
     const sap = await w.app('SAP', ['A', 'B', 'C']);
@@ -171,22 +196,31 @@ async function testListAndMap() {
     const set = (...values: Array<string | boolean | null>) => ({ filterType: 'set', values });
 
     const rows = new Map((await list.list({ limit: 50 }, opts)).items.map((row: any) => [row.name, row]));
-    assert.deepEqual(rows.get('Common').companies, ['Company A', 'Company B'], 'the column: the effective companies');
+    assert.deepEqual(rows.get('Common').companies, ['Company A', 'Company B'], 'the column: the companies served');
+    // Out of rule: neither deployment serves the company Legacy is restricted to, so its instance runs for none.
+    assert.deepEqual(rows.get('Legacy').companies, []);
+    assert.ok([...rows.values()].every((row: any) => row.whole_group === false), 'no interface serves all three');
+    // One company closed: those that serve the two others serve the whole group.
+    await w.runner.query('SAVEPOINT closed');
+    await w.runner.query(`UPDATE companies SET status = 'disabled', disabled_at = now() - interval '1 day' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.company.C]);
+    const now = new Map((await list.list({ limit: 50 }, opts)).items.map((row: any) => [row.name, row.whole_group]));
+    assert.deepEqual([now.get('Common'), now.get('Only C')], [true, false]);
+    await w.runner.query('ROLLBACK TO SAVEPOINT closed');
     assert.deepEqual(rows.get('Only C').restricted_companies, ['Company C'], 'the restriction');
     assert.equal(rows.get('Legacy').companies_out_of_rule, true, 'the I2 flag');
     assert.equal(rows.get('Only C').companies_out_of_rule, false);
 
-    assert.deepEqual(await names({ companies: set('Company A') }), ['Common'], 'by an effective company');
-    assert.deepEqual(await names({ companies: set('Company C', 'Company B') }), ['Common', 'Legacy', 'Only C'], 'several: any of them');
-    assert.deepEqual(await names({ companies: set(null) }), ['Empty'], 'none');
-    assert.deepEqual(await names({ companies: { filterType: 'text', type: 'contains', filter: 'company c' } }), ['Legacy', 'Only C'], 'the text model reads the names');
+    assert.deepEqual(await names({ companies: set('Company A') }), ['Common'], 'by a company served');
+    assert.deepEqual(await names({ companies: set('Company C', 'Company B') }), ['Common', 'Only C'], 'several: any of them');
+    assert.deepEqual(await names({ companies: set(null) }), ['Empty', 'Legacy'], 'none');
+    assert.deepEqual(await names({ companies: { filterType: 'text', type: 'contains', filter: 'company c' } }), ['Only C'], 'the text model reads the names');
     assert.deepEqual(await names({ restricted_companies: set(null) }), ['Common', 'Empty'], 'without a restriction');
     assert.deepEqual(await names({ companies_out_of_rule: set(true) }), ['Legacy'], 'out of rule');
     await assert.rejects(() => names({ companies: { filterType: 'set', mode: 'exclude', values: ['Company A'] } }), (error: any) => error.getStatus?.() === 400);
     const values = await list.companyFilterValues(opts);
     assert.deepEqual(values.map((value) => value.value), ['Company A', 'Company B', 'Company C', null], 'one value per company named, then none');
 
-    // The map: the interfaces one of whose effective companies is chosen, and their applications.
+    // The historical map (without view) reads the companies each interface could serve, and their applications.
     const map = await list.getMap({ environment: 'prod', companies: w.company.C }, w.tenantId, opts);
     assert.deepEqual(map.interfaces.map((row: any) => row.name).sort(), ['Legacy', 'Only C']);
     assert.deepEqual(map.nodes.map((node: any) => node.name).sort(), ['None', 'SAP', 'Salesforce']);
@@ -197,57 +231,81 @@ async function testListAndMap() {
   });
 }
 
-/**
- * The copies keep the companies of the restriction that belong to their applications: a new version
- * without the source's companies does not copy an interface whose restriction would be left empty
- * (it would widen to its computed companies); the duplicate of an interface keeps the links in rule.
- */
-async function testCopies() {
+/** Applications of the whole group: their interface serves every company, those created later included; choosing one narrows it. */
+async function testWholeGroup() {
   await inWorld(async (w) => {
-    const manager = w.runner.manager;
-    const source = await w.app('Source', ['A', 'B']);
-    const target = await w.app('Target', ['A']);
-    const ofB = await w.intf('Restricted to B', source, target);
-    await w.restrict(ofB, ['B']);
-    const ofA = await w.intf('Restricted to A', source, target);
-    await w.restrict(ofA, ['A']);
-    const mixed = await w.intf('B and C', source, target);
-    await w.restrict(mixed, ['B', 'C']);
+    const app = async (name: string) => {
+      const [{ id }] = await w.runner.query(`INSERT INTO applications (tenant_id, name, all_companies) VALUES ($1, $2, true) RETURNING id::text AS id`, [w.tenantId, name]);
+      const [deployment] = await w.runner.query(`INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id::text AS id`, [w.tenantId, id]);
+      return { id: id as string, deployment: deployment.id as string };
+    };
+    const source = await app('Source'), target = await app('Target');
+    await seedInterface(w.runner, w.tenantId, { source: source.id, target: target.id, sourceInstance: source.deployment, targetInstance: target.deployment }, { name: 'Group' });
+    const list = new InterfacesListService(...repos(w.runner.manager));
+    const row = async () => {
+      const [item] = (await list.list({ limit: 50 }, { manager: w.runner.manager })).items as any[];
+      return [item.companies, item.whole_group];
+    };
+    assert.deepEqual(await row(), [['Company A', 'Company B', 'Company C'], true]);
+    await w.runner.query(`INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Company D', 'FR', 'Brest')`, [w.tenantId]);
+    assert.deepEqual(await row(), [['Company A', 'Company B', 'Company C', 'Company D'], true], 'a company created later is served too');
+    await w.runner.query('UPDATE applications SET all_companies = false WHERE tenant_id = $1 AND id = $2', [w.tenantId, target.id]);
+    await w.runner.query('DELETE FROM application_companies WHERE tenant_id = $1 AND application_id = $2 AND company_id <> $3', [w.tenantId, target.id, w.company.B]);
+    assert.deepEqual(await row(), [['Company B'], false], 'the target used by one company');
+  });
+}
 
-    // Without the companies, the version is used by those of the departments copied: A alone.
-    await w.runner.query(`WITH d AS (INSERT INTO departments (tenant_id, company_id, name) VALUES ($1, $3, 'Sales') RETURNING id)
-      INSERT INTO application_departments (tenant_id, application_id, department_id) SELECT $1, $2, id FROM d`, [w.tenantId, source, w.company.A]);
-    const audit = new AuditService(manager.getRepository(AuditLog));
-    const settings = new ItOpsSettingsService(manager.getRepository(Tenant), manager.getRepository(Location), audit);
-    const lifecycle = new ApplicationsLifecycleService(manager.getRepository(Application), audit, { cloneInterfaceMappings: async () => undefined } as any, settings);
-    const version = await lifecycle.createVersion(source, {
-      name: 'Source 2', copyCompanies: false, copyDepartments: true, interfaceIds: [ofB, ofA, mixed],
-    } as any, null, { manager });
-    const copies: Array<{ name: string; companies: string[] }> = await w.runner.query(
-      `SELECT i.name, coalesce(array_agg(c.name ORDER BY c.name) FILTER (WHERE c.id IS NOT NULL), '{}') AS companies
-         FROM interfaces i
-         LEFT JOIN interface_companies r ON r.tenant_id = i.tenant_id AND r.interface_id = i.id
-         LEFT JOIN companies c ON c.tenant_id = r.tenant_id AND c.id = r.company_id
-        WHERE i.tenant_id = $1 AND i.source_application_id = $2
-        GROUP BY i.name ORDER BY i.name`,
-      [w.tenantId, version.id],
-    );
-    assert.deepEqual(copies.map((row) => [row.name.replace(/ \(new version\)$/, ''), row.companies]), [['Restricted to A', ['Company A']]],
-      'B is a company of neither application of the copy: the interfaces restricted to it are not copied');
+/** The list follows the companies the deployments serve, every environment together, as the map does; without a usage, the applications. */
+async function testListServed() {
+  await inWorld(async (w) => {
+    const query = (sql: string, ...values: unknown[]) => w.runner.query(sql, [w.tenantId, ...values]);
+    const sap = await w.app('SAP', ['A', 'B', 'C']);
+    const salesforce = await w.app('Salesforce', ['A', 'B', 'C']);
+    const served = await w.intf('Served', sap, salesforce);
+    const unused = await w.intf('Unused', sap, salesforce);
+    await query('DELETE FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2', unused);
+    // The production deployment of SAP serves A alone.
+    await query(`INSERT INTO app_instance_companies (tenant_id, app_instance_id, application_id, company_id)
+      SELECT $1, d.id, d.application_id, $3 FROM app_instances d WHERE d.tenant_id = $1 AND d.application_id = $2`, sap, w.company.A);
+    const list = new InterfacesListService(...repos(w.runner.manager));
+    const opts = { manager: w.runner.manager };
+    const names = async (filter: unknown) => {
+      const params = { filters: JSON.stringify({ companies: filter }), sort: 'name:ASC', limit: 50 };
+      const rows = await list.list(params, opts);
+      assert.deepEqual((await list.listIds(params, opts)).ids, rows.items.map((row: any) => row.id), 'the ids follow the rows');
+      return rows.items.map((row: any) => row.name);
+    };
+    const set = (...values: Array<string | null>) => ({ filterType: 'set', values });
+    const column = async () => Object.fromEntries((await list.list({ limit: 50 }, opts)).items.map((row: any) => [row.name, row.companies.join(', ')]));
+    const mapped = async (company: string) => (await list.getMap({ environment: 'all', companies: company }, w.tenantId, { ...opts,
+      usageReader: { tenantId: w.tenantId, userId: randomUUID(), isAdmin: true, permissions: {} } as any,
+      interfaceInstanceSelection: parseInterfaceInstanceSelection({ environment: 'all', companies: company }) }) as any).interfaces.map((row: any) => row.name).sort();
 
-    const crud = new InterfacesCrudService(...repos(manager), audit, { copyInterfaceSpecification: async () => undefined } as any,
-      { cloneInterfaceMappings: async () => undefined } as any, {} as any);
-    await w.restrict(ofA, ['C']);
-    const duplicate = await crud.duplicate(ofA, w.tenantId, null, { manager });
-    const links = (await readInterfaceCompanies(manager, w.tenantId, [duplicate.id])).get(duplicate.id)?.restriction ?? [];
-    assert.deepEqual(links.map((link) => link.name), ['Company A'], 'the duplicate keeps the links in rule only');
+    assert.deepEqual(await column(), { Served: 'Company A', Unused: 'Company A, Company B, Company C' });
+    assert.deepEqual(await names(set('Company A')), ['Served', 'Unused']);
+    assert.deepEqual(await names(set('Company B')), ['Unused'], 'no deployment serves B');
+    assert.deepEqual([await mapped(w.company.A), await mapped(w.company.B)], [['Served'], []], 'as the map, which draws the instances alone');
+    assert.deepEqual(await names({ filterType: 'text', type: 'contains', filter: 'company b' }), ['Unused'], 'the text model reads the column');
+    assert.deepEqual(await names({ filterType: 'text', type: 'notContains', filter: 'company b' }), ['Served']);
+
+    // A QA instance on a deployment for B: the interface serves both, one environment or the other.
+    const [qa] = await query(`INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'qa') RETURNING id`, sap);
+    const [target] = await query(`INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'qa') RETURNING id`, salesforce);
+    await query('INSERT INTO app_instance_companies (tenant_id, app_instance_id, application_id, company_id) VALUES ($1, $2, $3, $4)', qa.id, sap, w.company.B);
+    const [instance] = await query(`INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle) VALUES ($1, $2, 'qa', 'active') RETURNING id`, served);
+    assert.deepEqual((await column()).Served, 'Company A', 'an instance without a usage changes nothing');
+    await query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id)
+      SELECT $1, $2, $3, l.id, 'qa', $4, $5 FROM interface_legs l WHERE l.tenant_id = $1 AND l.interface_id = $2`, served, instance.id, qa.id, target.id);
+    assert.deepEqual((await column()).Served, 'Company A, Company B');
+    assert.deepEqual(await names(set('Company B')), ['Served', 'Unused']);
+    assert.deepEqual((await list.companyFilterValues(opts)).map((value) => value.value), ['Company A', 'Company B', 'Company C']);
   });
 }
 
 async function main() {
   await dataSource.initialize();
   const failures: string[] = [];
-  for (const [label, test] of [['computed', testComputed], ['rule I2', testRuleI2], ['list and map', testListAndMap], ['copies', testCopies]] as const) {
+  for (const [label, test] of [['computed', testComputed], ['rule I2', testRuleI2], ['several ends', testSeveralEnds], ['list and map', testListAndMap], ['list by companies served', testListServed], ['whole group', testWholeGroup]] as const) {
     try {
       await test();
     } catch (error) {

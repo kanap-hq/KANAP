@@ -42,7 +42,7 @@ export const SHARING_CATALOGS: Record<string, AiCatalogListName> = {
 };
 /** Other interfaces named on a card; the rest are counted. */
 const NAMED_OTHERS = 10;
-const SCREEN = 'on the Environments tab of the interface; nothing was prepared.';
+const SCREEN = 'on the Instances tab of the interface; nothing was prepared.';
 
 export const ChangeInterfaceSharingInputSchema = z.object({
   action: z.enum(ACTIONS).describe('promote_leg: share a private leg as a new half-interface. attach_leg: make a private leg use an existing half-interface. '
@@ -91,7 +91,7 @@ type StoredRefusal = { kind: 'stale' | 'right' | 'read_right' | InterfaceRefusal
 @Injectable()
 export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOperation<Input> {
   readonly toolName = TOOL;
-  readonly description = 'Create a preview to share a leg of an interface between interfaces, as the Environments tab of the interface does: share a private '
+  readonly description = 'Create a preview to share a leg of an interface between interfaces, as the Instances tab of the interface does: share a private '
     + 'extract or load as a new half-interface, attach it to an existing half-interface, share an existing binding’s configuration, make a binding use a shared configuration, or make a binding or a leg '
     + 'independent again. '
     + 'Requires explicit user approval before execution.';
@@ -114,13 +114,13 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
     fields: ['interface_sharing'],
     reversible: false,
     prompt_hint: 'Use `change_interface_sharing` to share a leg between interfaces ("partage l\'extraction de INT-4", "rattache le chargement de INT-5 à la '
-      + 'demi-interface X", "fais employer à la liaison QA la configuration partagée"): `promote_leg` makes a private extract or load a new half-interface '
+      + 'demi-interface X", "fais employer à l\'instance QA la configuration partagée"): `promote_leg` makes a private extract or load a new half-interface '
       + '(its bindings stay private); `attach_leg` makes it use an existing half-interface, named by its exact name (its middleware only when two have that name); '
       + '`promote_binding` shares the existing private configuration of a binding on a half-interface, moving its network links with it. '
       + 'Name the instance by its environment and, if several, its name or title ("No name 2"). '
       + '`attach_binding` makes the binding of an instance on a shared leg (or its empty cell) use a shared configuration of that half-interface, named by its '
       + 'two deployments as in `change_interface_instances`. `detach_binding` (the instance by its environment) and `detach_leg` make a binding or a leg '
-      + 'independent again: they keep their values and get copies of the network links; the shared ones stay for the others. Never ask the person for an id. '
+      + 'independent again: they keep their values and get copies of the network links; the shared ones stay for the others. Never ask the person for an id; say leg (tronçon) to them, never binding. '
       + 'Changing a half-interface or a shared configuration for all is `change_interface_shared_definition`. The preview cannot be undone.',
   };
 
@@ -159,7 +159,7 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
            FROM interfaces i WHERE i.tenant_id = $1 AND i.id = $2`, [tenantId, intf.id, input.leg === 'extract']);
       const { middleware, declared } = await promoteMiddleware(context, intf.id, leg.id, input.leg === 'extract');
       if (!input.name && !middleware && declared > 1) {
-        throw new BadRequestException(`${intf.label} declares ${declared} middlewares and no binding of this leg tells which one: give the half-interface a name.`);
+        throw new BadRequestException(`${intf.label} declares ${declared} middlewares and no instance of this leg tells which one: give the half-interface a name.`);
       }
       // The screen's name ("<application> → <middleware> · <interface>", in the direction of the leg), with the middleware the command takes, sent so the card says what is written.
       const [from, to] = input.leg === 'extract' ? [names?.business ?? '', middleware?.name] : [middleware?.name, names?.business ?? ''];
@@ -176,16 +176,16 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
       }
       if (!leg.shared_leg_id) {
         throw new BadRequestException(`The ${input.leg} leg of ${intf.label} does not use a half-interface: ${input.action !== 'detach_binding'
-          ? 'share it or attach it to one first' : 'its bindings are already independent'}.`);
+          ? 'share it or attach it to one first' : 'it is already independent'}.`);
       }
       titles = await readAttachmentTitles(context, intf.id, input.environment);
       base.instance_id = pickAttachmentInstance(titles, input.instance, `${intf.label} in ${input.environment}`).id;
       const cells: Array<{ id: string }> = await manager.query('SELECT id FROM interface_bindings WHERE tenant_id = $1 AND interface_instance_id = $2 AND interface_leg_id = $3',
         [tenantId, base.instance_id, leg.id]);
-      if (cells.length > 1) throw new BadRequestException(`This instance has ${cells.length} ${input.leg} bindings: change them ${SCREEN}`);
+      if (cells.length > 1) throw new BadRequestException(`This instance has ${cells.length} ${input.leg} legs: change them ${SCREEN}`);
       base.binding_id = cells[0]?.id ?? null;
       if (input.action !== 'attach_binding') {
-        if (!base.binding_id) throw new BadRequestException(`This instance has no ${input.leg} binding.`);
+        if (!base.binding_id) throw new BadRequestException(`This instance has no ${input.leg} leg.`);
       } else {
         ends = await resolveInterfaceDeployments(context, this.records, rights.companies, [input.source!, input.target!], input.environment);
         const configs: Array<{ id: string }> = await manager.query(
@@ -219,7 +219,7 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
   /**
    * The half-interface of a name (exact, without case) that fits the leg: its type and the application at that end of the
    * interface, read directly. Several through different middlewares: refused with them unless `middleware` tells them apart;
-   * several left through one middleware: told apart on the Environments tab only.
+   * several left through one middleware: told apart on the Instances tab only.
    */
   private async definitionId(context: AiExecutionContextWithManager, name: string, middleware: string | undefined, interfaceId: string, leg: 'extract' | 'load'): Promise<string> {
     const rows: Array<{ id: string; middleware: string; reference: string | null }> = await context.manager.query(
@@ -239,7 +239,7 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
       throw new BadRequestException(`"${name}" names ${found.length} half-interfaces: ${through.join('; ')}. Ask the person which one, then name its middleware `
         + `(middleware)${said ? ', by its reference since the name is shared' : ''}; nothing was prepared.`);
     }
-    throw new BadRequestException(`"${name}" names ${found.length} half-interfaces ${through.length === 1 ? through[0] : 'here'} for this leg, which only the Environments tab `
+    throw new BadRequestException(`"${name}" names ${found.length} half-interfaces ${through.length === 1 ? through[0] : 'here'} for this leg, which only the Instances tab `
       + 'of the interface tells apart: the leg is attached there; nothing was prepared.');
   }
 
@@ -298,7 +298,7 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
          FROM interface_shared_configs WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, leaving.map((row) => row.config)]) : [])
       .map((row: Record<string, string | null>) => [row.id!, row]));
     const stored = [...configs.values()];
-    const ends = await readCardDeployments(context, [...ids((field) => field.endsWith('_instance_id')), ...(config ? [config.source, config.target] : []),
+    const ends = await readCardDeployments(context, [...ids((field) => field.endsWith('_instance_id') || field === 'job_runner'), ...(config ? [config.source, config.target] : []),
       ...stored.flatMap((row) => [row.source!, row.target!])], rights.companies);
     const tools = new Map<string, string>((await manager.query(
       `SELECT id::text AS id, concat_ws(' - ', sequential_id, name) AS label FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
@@ -311,7 +311,8 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
         const option = catalogs[list]?.find((row) => row.code === code);
         return { list, code, label: option?.label ?? code, ...(option?.translations ? { translations: option.translations } : {}) };
       }
-      if (field.endsWith('_instance_id')) return ends.has(code.toLowerCase()) ? { end: ends.get(code.toLowerCase())! } : { label: '?' };
+      if (field === 'job_runner' && !ends.has(code.toLowerCase())) return { label: preview.runners?.[code]?.kind === 'server' ? (preview.runners[code] as { name?: string }).name ?? '?' : '?' };
+      if (field.endsWith('_instance_id') || field === 'job_runner') return ends.has(code.toLowerCase()) ? { end: ends.get(code.toLowerCase())! } : { label: '?' };
       return { label: field === 'integration_tool_application_id' ? tools.get(code) ?? '?' : code };
     };
     const shared = { differences: rows.map((row) => ({ field: row.field, before: value(row.field, row.before), after: value(row.field, row.after) })),
@@ -402,7 +403,9 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
       .map((value) => (value && 'end' in value ? value.end : null)), ...(facts.leaving ?? []).flatMap((row) => [row.source, row.target])];
     const companies = ends.some((end) => !!end && !end.alone && (end.shared || !!end.companies?.length));
     const connections = !!facts.moved || [facts.links?.removed, facts.links?.serve, facts.copied].some(row => !!row?.count)
-      || facts.leaving?.some(row => !!row.links.count);
+      || facts.leaving?.some(row => !!row.links.count)
+      // A place that is no deployment is a server.
+      || facts.differences?.some(row => row.field === 'job_runner' && [row.before, row.after].some(value => !!value && !('end' in value)));
     return { applications: true, companies, infrastructure: connections };
   }
 
@@ -476,7 +479,7 @@ export class ChangeInterfaceSharingAiMutationOperation implements AiMutationOper
   }
 }
 
-/** The command of the Environments tab for a card's ids; `promote_leg` never takes the binding ids (its bindings stay private, as on the screen). */
+/** The command of the Instances tab for a card's ids; `promote_leg` never takes the binding ids (its bindings stay private, as on the screen). */
 function commandOf(base: Base): Record<string, unknown> {
   switch (base.action) {
     case 'promote_leg': return { operation: 'promote_leg', interface_leg_id: base.leg_id, ...(base.name ? { name: base.name } : {}) };

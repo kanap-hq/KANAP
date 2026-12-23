@@ -233,8 +233,8 @@ describe('record history locales', () => {
     expect(hopEn).toBe('Hop 3 removed');
 
     const bindingFr = historyChildTitle(item({ subject: { kind: 'binding', label: 'PROD' }, action: 'create' }), frCtx.t);
-    expect(bindingFr).toBe('Liaison Prod ajoutée');
-    expect(historySubjectText({ kind: 'binding', label: 'PROD' }, enCtx.t)).toBe('Binding Prod');
+    expect(bindingFr).toBe('Tronçon Prod ajouté');
+    expect(historySubjectText({ kind: 'binding', label: 'PROD' }, enCtx.t)).toBe('Leg Prod');
 
     const ownerFr = historyLines(item({
       subject: { kind: 'set' },

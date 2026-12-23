@@ -59,7 +59,7 @@ function ctx(runner: QueryRunner, tenantId: string, userId: string) {
 const refs = (result: any): string[] => result.items.map((item: any) => item.metadata.interface_reference).sort();
 const groups = (result: any) => Object.fromEntries(result.groups.map((group: any) => [String(group.key), [group.count, group.interface_instance_count]]));
 
-const TARGET_KEYS = ['interface_reference', 'interface_id', 'source_application', 'target_application', 'business_process', 'data_category',
+const TARGET_KEYS = ['interface_reference', 'interface_id', 'source_application', 'target_application', 'business_process', 'interface_type', 'data_category',
   'data_class', 'criticality', 'integration_route_type', 'integration_pattern', 'data_format', 'middleware', 'contains_pii',
   'interface_instance_count', 'environment_count', 'interface_instance_environments', 'usage_count', 'shared_leg_count',
   'companies', 'restricted_companies', 'companies_out_of_rule'];
@@ -210,8 +210,14 @@ async function testTwoSites(h: Harness, runner: QueryRunner, mixed: { tenantId: 
   const c = ctx(runner, w.tenantId, await person(runner, w.tenantId, 'Sites reader', ['applications', 'companies']));
   const list = (cx: any, filters: Record<string, unknown>) => h.executor.execute(cx, { entity_type: 'interfaces', filters });
 
-  // The companies of the interface are not those of its instances.
-  assert.deepEqual(refs(await list(c, { environment: ['prod'], companies: ['South'] })), ['INT-12', 'INT-13'], 'the interface');
+  // The companies of the interface are those of its instances, every environment together: INT-12 serves South in QA.
+  assert.deepEqual(refs(await list(c, { companies: ['South'] })), ['INT-12'], 'the interface, whatever the environment');
+  assert.deepEqual(refs(await list(c, { companies: ['North'] })), ['INT-12', 'INT-13']);
+  assert.deepEqual(refs(await list(c, { environment: ['prod'], companies: ['South'] })), ['INT-12'], 'each condition on its own');
+  assert.deepEqual(groups(await h.aggregates.execute(c, { entity_type: 'interfaces', group_by: 'companies' })), { North: [2, undefined], South: [1, undefined] },
+    'the groups count what the filter finds');
+  const offered: any = await h.tools.execute(c, 'get_filter_values', { entity_type: 'interfaces', fields: ['companies', 'interface_instance_companies'] });
+  assert.deepEqual(offered.values, { companies: ['North', 'South'], interface_instance_companies: ['North', 'South'] });
   assert.deepEqual(refs(await list(c, { environment: ['prod'], interface_instance_companies: ['South'] })), [], 'its Prod instances run for North');
   assert.deepEqual(refs(await list(c, { environment: ['prod'], interface_instance_companies: ['North'] })), ['INT-12', 'INT-13']);
   assert.deepEqual(refs(await list(c, { environment: ['qa'], interface_instance_companies: ['South'] })), ['INT-12'], 'without restriction');

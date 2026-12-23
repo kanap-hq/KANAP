@@ -20,7 +20,7 @@ import { InterfacesCrudService } from '../services/interfaces-crud.service';
 import { InterfaceBindingsManagementService } from '../services/interface-bindings.service';
 import { seedApps } from './interface-seed-helpers';
 
-export function services(mg: EntityManager, editor?: import("../isolated-interface-editor").IsolatedInterfaceEditor) {
+export function services(mg: EntityManager) {
   const audit = new AuditService(mg.getRepository(AuditLog));
   const settings = new ItOpsSettingsService(mg.getRepository(Tenant), mg.getRepository(Location), audit);
   const intfs = mg.getRepository(InterfaceEntity);
@@ -36,7 +36,7 @@ export function services(mg: EntityManager, editor?: import("../isolated-interfa
     management: new InterfaceBindingsManagementService(intfs, legs, middleware, applications, bindings, settings, audit),
     bindings: new InterfaceBindingsService(bindings, intfs, legs, middleware, mg.getRepository(AppInstance), applications, audit, settings),
     crud: new InterfacesCrudService(intfs, legs, middleware, applications, bindings, settings, audit,
-      { provisionForInterface: async () => {}, copyInterfaceSpecification: async () => {}, deleteForEntity: async () => {} } as any, mappings, {} as any, editor),
+      { provisionForInterface: async () => {}, copyInterfaceSpecification: async () => {}, deleteForEntity: async () => {} } as any, mappings, {} as any),
   };
 }
 

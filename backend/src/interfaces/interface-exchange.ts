@@ -1,6 +1,7 @@
 import { instanceRoutes } from '../interface-bindings/interface-instance-scope';
 import { mappingFields, type FieldReference } from './interface-mapping-fields';
-import { normalizeBindingLifecycle } from '../interface-bindings/interface-bindings.service';
+import { effectiveStatus, computedLifecycle } from './usage-lifecycle';
+export { computedLifecycle };
 import type { InterfaceInstanceCompanies } from '../interface-bindings/interface-instance-companies';
 import { pathBinding, type BindingSource, type OccurrencePaths } from '../interface-bindings/interface-delivery-paths';
 import { checkInterfacePath, type PathInterface } from '../interface-bindings/interface-path-rule';
@@ -10,7 +11,6 @@ import type { InterfaceInstance } from './interface-instance.entity';
 import type { InterfaceMappingGroup } from './interface-mapping-group.entity';
 import type { InterfaceMappingRule } from './interface-mapping-rule.entity';
 import type { InterfaceMappingSet } from './interface-mapping-set.entity';
-import { mappingRulesApplying } from './interface-mapping-scope';
 import { treatmentOutput } from './interface-treatment';
 import { anyTrue, continuity, type EffectiveBinding } from './interface-usage-read';
 import { ENVIRONMENTS } from './services/interfaces-base.service';
@@ -60,7 +60,9 @@ function instanceTitles(parents: Parent[], byParent: Map<string, EffectiveBindin
       const restriction = rows.companies.get(p.id)?.restriction ?? [];
       const company = restriction.length === 1 ? rows.company_names.get(restriction[0]) : null;
       const own = byParent.get(p.id) ?? [];
-      const deployments = shortest(own.flatMap((u) => [u.source_deployment?.name ?? null, u.target_deployment?.name ?? null]));
+      const ends = [...new Map(own.flatMap((u) => [u.source_deployment, u.target_deployment]).flatMap((d) => (d ? [[d.id, d] as const] : []))).values()];
+      // A deployment next to another one of its application says nothing of the whole instance.
+      const deployments = shortest(ends.filter((d) => ends.every((other) => other === d || other.application_id !== d.application_id)).map((d) => d.name));
       const jobs = shortest(own.map((u) => u.env_job_name)).filter((job) => !job.includes('/'));
       const hints = [...(company ? [company] : []), ...deployments, ...jobs];
       const keys = new Set([...hints, p.name ?? ''].map((s) => s.trim().toLowerCase()));
@@ -79,25 +81,6 @@ function instanceTitles(parents: Parent[], byParent: Map<string, EffectiveBindin
     }
   }
   return titles;
-}
-
-// Missing or blank values have no lifecycle.
-function effectiveStatus(status: string | null) {
-  return status?.trim() ? normalizeBindingLifecycle(status) : null;
-}
-
-/** All usages of one instance, before any selection or grouping by configuration. */
-export function computedLifecycle(states: readonly (string | null)[], catalog: ReadonlySet<string>): string | null {
-  const codes = new Set(states.map(effectiveStatus));
-  if (codes.has('active')) return 'active';
-  if (!codes.size || codes.has(null)) return null;
-  const priority = ['deprecated', 'proposed', 'retired'];
-  if (codes.size === 1) {
-    const [code] = codes;
-    return code && (priority.includes(code) || catalog.has(code)) ? code : null;
-  }
-  if ([...codes].some((code) => !code || !priority.includes(code))) return null;
-  return priority.find((code) => codes.has(code)) ?? null;
 }
 
 function pathFacts(intf: ExchangeHeader, legs: LocalLeg[], environment: string, usages: EffectiveBinding[],
@@ -184,7 +167,7 @@ export function assembleInterfaceExchanges(rows: ExchangeRows) {
       const own = byParent.get(parent.id) ?? [];
       byParent.delete(parent.id);
       const byLeg = groupBy(own, (u) => u.interface_leg_id);
-      const scoped = routes(scopedProofs(evidence, intf.id, parent.environment, own));
+      const scoped = routes(scopedProofs(evidence, intf.id, parent.environment, own, parent.id));
       const scope = rows.companies.get(parent.id);
       const excluded = scope?.excluded_leg_ids ?? [];
       const deliveries = instanceRoutes(scoped.deliveries, excluded);
@@ -192,16 +175,13 @@ export function assembleInterfaceExchanges(rows: ExchangeRows) {
         { deliveries, choices: choices.get(parent.id) ?? [], excluded_leg_ids: excluded }, singlePath);
       if (!scope) anomalies.push({ code: 'missing_coverage', id: parent.id });
       const used = new Set(own.flatMap((u) => [u.source_environment, u.target_environment]));
-      const applicable = mappingRulesApplying(mapping.rules, {
-        interface_id: intf.id, leg_ids: [...byLeg.keys()].filter((id) => legById.has(id)),
-      }, parent.environment);
       const computed = computedLifecycle(own.map((u) => u.status), rows.lifecycle_codes);
       return {
         ...parent, ...titles.get(parent.id), ...facts, ...scope,
         legacy_lifecycle: lifecycle, computed_lifecycle: computed, lifecycle_differs: lifecycle !== computed,
         contributions: scoped.contributions.filter(c => !excluded.includes(c.output_leg_id)
           && !excluded.includes(c.input_leg_id ?? '')), deliveries,
-        usages: own, usages_by_leg: byLeg, mapping_rule_ids: applicable.map((rule) => rule.id),
+        usages: own, usages_by_leg: byLeg,
         used_environments: ENVIRONMENTS.filter((env) => used.has(env)),
         cross_environment: anyTrue(own.map((u) => u.cross_environment)),
         outside_interface_instance_environment: anyTrue(own.map((u) => u.outside_interface_instance_environment)),

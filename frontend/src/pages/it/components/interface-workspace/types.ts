@@ -58,6 +58,9 @@ export type InterfaceLeg = {
   data_format: string;
   job_name: string | null;
   order_index: number;
+  /** The application at a business end of the leg; empty on a simple interface, whose header names it. */
+  source_application_id?: string | null;
+  target_application_id?: string | null;
 };
 
 export type InterfaceOption = {
@@ -75,7 +78,6 @@ export type ApplicationOption = {
 };
 
 export type InterfaceDetail = {
-  complete_copy?: boolean;
   id: string;
   interface_reference: string;
   interface_id: string | null;
@@ -83,10 +85,11 @@ export type InterfaceDetail = {
   specification_markdown?: string | null;
   business_process_id: string | null;
   business_purpose: string;
-  source_application_id: string;
-  target_application_id: string;
-  data_category: string;
-  integration_route_type: 'direct' | 'via_middleware';
+  source_application_id: string | null;
+  target_application_id: string | null;
+  interface_type: string | null;
+  data_category: string | null;
+  integration_route_type: 'direct' | 'via_middleware' | null;
   lifecycle: string;
   overview_notes: string | null;
   criticality: string;
@@ -113,6 +116,8 @@ export type InterfaceDetail = {
   companies?: InterfaceCompany[];
   /** The companies of the interface: its restriction, else those its applications have. */
   effective_companies?: Array<{ id: string; name: string }>;
+  /** The companies in use of the workspace, when there are several. */
+  group_company_ids?: string[];
   dependencies?: InterfaceDependency[];
   key_identifiers?: InterfaceKeyIdentifier[];
   data_residency?: InterfaceDataResidency[];

@@ -23,7 +23,7 @@ const loaded = vi.hoisted(() => ({
   settings: {
     adminZones: [], applicationCategories: [], dataClasses: [], networkSegments: [], entities: [], serverKinds: [],
     serverProviders: [], serverRoles: [], hostingTypes: [], lifecycleStates: [], interfaceProtocols: [],
-    interfaceDataCategories: [], interfaceTriggerTypes: [], interfacePatterns: [], interfaceFormats: [],
+    interfaceTypes: [], interfaceDataCategories: [], interfaceTriggerTypes: [], interfacePatterns: [], interfaceFormats: [],
     interfaceAuthModes: [], connectionTypes: [], subnets: [], domains: [], ipAddressTypes: [],
     accessMethods: [], incidentCategories: [], technologyFamilies: [],
     businessCriticalityLevels: [], cyberCriticalityLevels: [], recoveryWaves: [],

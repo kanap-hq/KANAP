@@ -7,6 +7,7 @@ import api from '../../../api';
 import MultiChoiceField from '../../../components/fields/MultiChoiceField';
 import { fetchLookupByIds } from '../../../hooks/useLookupPicker';
 import { drawerFieldValueSx } from '../../../theme/formSx';
+import { companyLabels } from '../components/servedCompanies';
 import type { InterfaceDetail } from '../components/interface-workspace/types';
 
 type CompanyOption = { id: string; name: string; outOfRule: boolean };
@@ -22,8 +23,8 @@ const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensiti
  * applications, and the closed field names them after the word. Ticking a company restricts the
  * interface to it (and to the next ones ticked); ticking "Automatic" again, or unticking the last
  * company, goes back to the calculation. "Automatic" cannot be unticked alone: an empty restriction
- * does not exist. A restriction offers only the companies of the source and of the target; a
- * company it holds that is neither (stored before the rule) carries a warning and is removed by
+ * does not exist. A restriction offers only the companies of the sources and targets; a company it
+ * holds that is of none of them (stored before the rule) carries a warning and is removed by
  * unticking it.
  */
 export default function InterfaceCompaniesField({
@@ -36,7 +37,9 @@ export default function InterfaceCompaniesField({
   onReplace: (companyIds: string[]) => void;
 }) {
   const { t } = useTranslation(['it', 'common']);
-  const applicationIds = [data?.source_application_id, data?.target_application_id].filter((id): id is string => !!id);
+  // With several inputs or outputs the header names no application: each leg names its own.
+  const applicationIds = [...new Set([data, ...(data?.legs ?? [])].flatMap((end) => [end?.source_application_id, end?.target_application_id])
+    .filter((id): id is string => !!id))];
   const offered = useQuery({
     queryKey: ['interface-company-options', ...applicationIds],
     queryFn: async ({ signal }) => {
@@ -67,7 +70,7 @@ export default function InterfaceCompaniesField({
     ...(offered.data ?? []).filter((company) => !chosenIds.has(company.id)).map((company) => ({ id: company.id, name: company.name, outOfRule: false })),
   ];
   // "Automatic · Fromage & Co SA, Kaasmeester BV": the word, then the computed companies by name.
-  const computed = (data?.effective_companies ?? []).map((company) => company.name).sort(byName);
+  const computed = companyLabels(t, data?.effective_companies ?? [], data?.group_company_ids).sort(byName);
   const automaticLabels = computed.length > 0 ? [`${autoOption.name} · ${computed[0]}`, ...computed.slice(1)] : [autoOption.name];
   const outOfRule = chosen.filter((option) => option.outOfRule);
   const warning = (names: string) => t('it:workspace.interface.fields.companyOutOfRule', { names });

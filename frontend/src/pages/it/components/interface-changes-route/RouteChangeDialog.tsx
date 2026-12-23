@@ -233,7 +233,8 @@ export default function RouteChangeDialog({ command, onClose, onApplied }: Route
       ...(data.legs as SharingLeg[]).filter((leg) => leg.shared_leg_id && leg.shared_leg_name).map((leg) => t(`${instancesBase}.halfInterface`, { name: leg.shared_leg_name })),
       ...named.filter(([, usage]) => usage.shared_config_id && usage.shared_leg_name).map(([, usage]) => t(`${instancesBase}.sharedConfiguration`, { name: usage.shared_leg_name })),
     ])];
-    const legTypes = ROUTE_LEGS[preview.command.integration_route_type ?? data.integration_route_type] ?? [];
+    const route = preview.command.integration_route_type ?? data.integration_route_type;
+    const legTypes = route ? ROUTE_LEGS[route] : [];
     const ruleRead = (id: string) => ruleReads[order.indexOf(id)];
     const rules = ruleIds.map((id) => {
       const result = ruleRead(id);

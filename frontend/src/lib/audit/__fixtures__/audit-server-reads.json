@@ -1068,13 +1068,14 @@
       "env_notes": null,
       "environment": null,
       "id": null,
+      "integration_pattern": null,
       "integration_tool_application_id": "application",
       "interface_id": "interface",
       "interface_instance_id": null,
       "interface_leg_id": null,
       "is_private": null,
+      "job_runner_asset_id": "asset",
       "job_runner_instance_id": null,
-      "job_runner_label": null,
       "monitoring_url": null,
       "produced_format": null,
       "result_name": null,
@@ -1087,6 +1088,7 @@
       "target_instance_id": null,
       "tenant_id": null,
       "trigger_details": null,
+      "trigger_type": null,
       "updated_at": null,
       "upstream_sources": null
     },
@@ -1132,6 +1134,7 @@
       "id": null,
       "interface_id": "interface",
       "lifecycle": null,
+      "message_routes": null,
       "name": null,
       "tenant_id": null,
       "updated_at": null
@@ -1222,6 +1225,7 @@
       "id": null,
       "interface_id": "interface",
       "is_default": null,
+      "message_routes": null,
       "name": null,
       "revision_number": null,
       "tenant_id": null,
@@ -1242,8 +1246,8 @@
       "env_notes": null,
       "id": null,
       "integration_tool_application_id": "application",
+      "job_runner_asset_id": "asset",
       "job_runner_instance_id": null,
-      "job_runner_label": null,
       "leg_type": null,
       "monitoring_url": null,
       "produced_format": null,
@@ -1292,6 +1296,7 @@
       "integration_route_type": null,
       "interface_id": null,
       "interface_reference": null,
+      "interface_type": null,
       "lifecycle": null,
       "main_use_cases": null,
       "middleware_application_ids": "application",
@@ -5369,6 +5374,38 @@
       "id": {
         "kind": "id"
       },
+      "integration_pattern": {
+        "kind": "code",
+        "values": [
+          "db_link_view",
+          "etl_batch",
+          "file_transfer_batch",
+          "manual_import_export",
+          "message_queue",
+          "other",
+          "pub_sub_topic",
+          "rest_api_async",
+          "rest_api_sync",
+          "scheduled_job",
+          "soap_webservice",
+          "webhook"
+        ],
+        "catalog": "interfacePatterns",
+        "labels": {
+          "db_link_view": "DB link / direct DB read",
+          "etl_batch": "ETL batch job",
+          "file_transfer_batch": "File transfer (batch)",
+          "manual_import_export": "Manual import / export",
+          "message_queue": "Message queue (point-to-point)",
+          "other": "Other",
+          "pub_sub_topic": "Pub/Sub (topic)",
+          "rest_api_async": "REST API (async / callback)",
+          "rest_api_sync": "REST API (sync)",
+          "scheduled_job": "Scheduled script / job",
+          "soap_webservice": "SOAP web service",
+          "webhook": "Webhook"
+        }
+      },
       "integration_tool_application_id": {
         "kind": "reference",
         "family": "application"
@@ -5386,11 +5423,12 @@
       "is_private": {
         "kind": "boolean"
       },
+      "job_runner_asset_id": {
+        "kind": "reference",
+        "family": "asset"
+      },
       "job_runner_instance_id": {
         "kind": "id"
-      },
-      "job_runner_label": {
-        "kind": "text"
       },
       "monitoring_url": {
         "kind": "text"
@@ -5469,6 +5507,22 @@
       },
       "trigger_details": {
         "kind": "text"
+      },
+      "trigger_type": {
+        "kind": "code",
+        "values": [
+          "event_based",
+          "on_demand",
+          "real_time",
+          "scheduled"
+        ],
+        "catalog": "interfaceTriggerTypes",
+        "labels": {
+          "event_based": "Event-based",
+          "on_demand": "On-demand",
+          "real_time": "Real-time",
+          "scheduled": "Scheduled"
+        }
       },
       "updated_at": {
         "kind": "date"
@@ -5613,6 +5667,9 @@
           "proposed": "Proposed",
           "retired": "Retired"
         }
+      },
+      "message_routes": {
+        "kind": "payload"
       },
       "name": {
         "kind": "text"
@@ -5963,6 +6020,9 @@
       "is_default": {
         "kind": "boolean"
       },
+      "message_routes": {
+        "kind": "payload"
+      },
       "name": {
         "kind": "text"
       },
@@ -6033,11 +6093,12 @@
         "kind": "reference",
         "family": "application"
       },
+      "job_runner_asset_id": {
+        "kind": "reference",
+        "family": "asset"
+      },
       "job_runner_instance_id": {
         "kind": "id"
-      },
-      "job_runner_label": {
-        "kind": "text"
       },
       "leg_type": {
         "kind": "code",
@@ -6343,6 +6404,20 @@
       },
       "interface_reference": {
         "kind": "text"
+      },
+      "interface_type": {
+        "kind": "code",
+        "values": [
+          "internal",
+          "partner",
+          "regulatory"
+        ],
+        "catalog": "interfaceTypes",
+        "labels": {
+          "internal": "Internal",
+          "partner": "Partner",
+          "regulatory": "Regulatory"
+        }
       },
       "lifecycle": {
         "kind": "code",
@@ -9750,6 +9825,7 @@
     "interface_mapping_sets",
     "interface_owners",
     "interface_series",
+    "interface_shared_configs",
     "interfaces",
     "location_contacts",
     "location_links",
@@ -10025,6 +10101,7 @@
     "interface_mapping_groups",
     "interface_mapping_rules",
     "interface_mapping_sets",
+    "interface_message_links",
     "interface_middleware_applications",
     "interface_owners",
     "interface_shared_configs",

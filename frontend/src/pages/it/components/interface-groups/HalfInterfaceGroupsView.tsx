@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../../../api';
 import { getWithListContext, isListContextNotFound } from '../../../../lib/listContext';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
-import InstanceSelectionButton from '../interface-selection/InstanceSelectionButton';
+import InstanceFilters from '../interface-selection/InstanceFilters';
 import { INSTANCE_SELECTION_PARAMS, instanceSelectionCount, type InstanceSelection } from '../interface-selection/instanceSelection';
 import { InterfaceLink } from '../leg-inventory/LegInventoryDetails';
 import { WITHOUT_HALF_INTERFACE, refusedField, type HalfInterfaceGroups } from './halfInterfaceView';
@@ -251,7 +251,7 @@ export default function HalfInterfaceGroupsView({ listQuery, selection, onSelect
   return (
     <Stack spacing={2}>
       <Stack direction="row" spacing={2} alignItems="center">
-        <InstanceSelectionButton value={selection} onChange={onSelection} />
+        <InstanceFilters inline value={selection} onChange={onSelection} />
         {applied && (
           <Stack direction="row" spacing={1} alignItems="center">
             <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${base}.applied`)}</Typography>

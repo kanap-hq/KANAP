@@ -9,6 +9,7 @@ import { readRuleWorld, worldInterfaceCompanies } from '../../interface-bindings
 import { InterfaceDeliveryCompanies1856650000000 } from '../../migrations/1856650000000-interface-delivery-companies';
 import { initializeInterfaceRoutes } from '../../common/interface-route-backfill';
 import { reject } from '../../migrations/__tests__/interface-instances.fixtures';
+import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 import { readInterfaceExchanges } from '../interface-exchange-read';
 import { interfaceLegRoles } from '../interface-usage-read';
@@ -81,6 +82,8 @@ async function mixed(runner: QueryRunner) {
   };
   const expected = new Map([[badge, [[a], false]], [course, [[b], false]], [direct, [[c], false]]]);
   assert.deepEqual(await coverage(), expected);
+  await runner.query('UPDATE interface_legs SET sources_confirmed = false WHERE tenant_id = $1 AND id = $2', [tenantId, course]);
+  assert.deepEqual(await coverage(), expected, 'both SQL and the instance reader use known inputs');
   await new InterfaceDeliveryCompanies1856650000000().up(runner);
   assert.deepEqual(await coverage(), expected);
   const scope = async (tenant: string) => (await runner.query(
@@ -103,7 +106,7 @@ async function mixed(runner: QueryRunner) {
   assert.deepEqual(limited.get(badge), [[], true]);
   assert.deepEqual(limited.get(direct), [[], true]);
   await runner.query('UPDATE interface_legs SET sources_confirmed = false WHERE tenant_id = $1 AND id = $2', [tenantId, course]);
-  assert.equal((await coverage()).get(course)![1], true);
+  assert.deepEqual(await coverage(), limited, 'legacy confirmation has no effect on coverage');
   await runner.query('ROLLBACK TO SAVEPOINT coverage');
   const flow = await read(id);
   const delivery = (f: typeof flow, output: string) => f.deliveries.find((row) => row.output_leg_id === output)!;
@@ -128,19 +131,17 @@ async function mixed(runner: QueryRunner) {
   assert.deepEqual(delivery(flow, badge).step_leg_ids, [combine]);
   assert.deepEqual(delivery(flow, course).input_leg_ids, [employees]);
   assert.deepEqual(delivery(flow, course).step_leg_ids, []);
-  assert.equal(delivery(flow, course).sources_confirmed, true);
   assert.equal(flow.legs.find((l) => l.id === direct)!.source_application_id, hr);
   assert.equal(flow.legs.find((l) => l.id === course)!.target_application_id, training);
 
   const opts = { manager: runner.manager };
   const { crud } = services(runner.manager);
   await assert.rejects(crud.update(id, { integration_route_type: 'direct' }, tenantId, null, opts), ConflictException);
-  await assert.rejects(crud.duplicate(id, tenantId, null, opts), ConflictException);
   await reject(runner, 'UPDATE interface_legs SET to_relay_id = $3 WHERE tenant_id = $1 AND id = $2', [tenantId, directory, unused]);
   await reject(runner, 'UPDATE interface_legs SET to_relay_id = $3 WHERE tenant_id = $1 AND id = $2', [tenantId, directory, time], '23514');
   await reject(runner, 'UPDATE applications SET etl_enabled = false WHERE tenant_id = $1 AND id = $2', [tenantId, relay], '23514');
   assert.deepEqual(await read(id), flow);
-  // A second relay is independent. A new compatible extraction reopens only its own possible outputs.
+  // A second relay is independent. A new extraction alone introduces no dependencies.
   const second = leg('extract', 'Sites', ad, other);
   const destination = leg('load', 'Locations', other, training);
   await flush();
@@ -149,10 +150,10 @@ async function mixed(runner: QueryRunner) {
   const extra = leg('extract', 'Groups', ad, relay);
   await flush();
   const review = await read(id);
-  assert.equal(delivery(review, course).sources_confirmed, false);
-  assert.equal(delivery(review, badge).sources_confirmed, false);
-  assert.equal(delivery(review, direct).sources_confirmed, true);
-  assert.equal(delivery(review, destination).sources_confirmed, true);
+  for (const output of [course, badge, direct]) {
+    assert.deepEqual(delivery(review, output), delivery(flow, output));
+  }
+  assert.deepEqual(delivery(review, destination).input_leg_ids, [second]);
   assert.equal(review.contributions.length, 4);
   assert.ok(!review.contributions.some((p) => p.input_leg_id === extra));
   assert.equal(review.legs.find((l) => l.id === extra)!.flow_label, 'Groups');
@@ -163,10 +164,9 @@ async function mixed(runner: QueryRunner) {
   const kept = await read(id);
   assert.deepEqual(delivery(kept, badge).input_leg_ids, [directory]);
   assert.deepEqual(delivery(kept, course).input_leg_ids, [extra]);
-  assert.equal(delivery(kept, course).sources_confirmed, false);
 
   // The same local transformation can also start a path that crosses to a different
-  // relay. The first step, not the last relay, determines eligible inputs.
+  // relay. A new input on the same relay leaves both routes intact.
   const transfer = leg('transform', 'Transfer', relay, other);
   const remote = leg('load', 'Remote', other, training);
   await flush();
@@ -180,8 +180,6 @@ async function mixed(runner: QueryRunner) {
   assert.deepEqual(delivery(routes, remote).step_leg_ids, [combine, transfer]);
   assert.deepEqual(delivery(routes, badge).step_leg_ids, [combine]);
   assert.deepEqual(delivery(routes, remote).input_leg_ids, [directory]);
-  assert.equal(delivery(routes, remote).sources_confirmed, false);
-  assert.equal(delivery(routes, destination).sources_confirmed, true);
   assert.equal(routes.contributions.length, 4);
 }
 
@@ -210,7 +208,10 @@ async function legacy(runner: QueryRunner) {
   const load = changed.legs.find((l) => l.id === output)!;
   assert.deepEqual([load.job_name, load.target_application_id, load.flow_label], ['Send', next, null]);
   assert.deepEqual(changed.deliveries, flow.deliveries);
-  const duplicate = await crud.duplicate(id, tenantId, null, opts);
+  const person = await seedPerson(runner, tenantId, { first: 'Ada', last: 'Copy' }, { applications: 'member' });
+  const usageReader = { tenantId, userId: person.id, permissions: { applications: 'member' as const }, isAdmin: false };
+  const { fingerprint } = await crud.previewCopy(id, { ...opts, usageReader });
+  const duplicate = await crud.duplicate(id, tenantId, null, { ...opts, usageReader, fingerprint });
   const copy = await read(duplicate.id);
   assert.equal(copy.contributions.length, 1);
   assert.ok(copy.legs.every((leg) => !flow.legs.some((old) => old.id === leg.id)));

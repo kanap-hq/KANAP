@@ -1455,7 +1455,7 @@ const DELETE_IMPACT_ROWS: Record<string, ReadonlyArray<DeleteImpactRow>> = {
     { key: 'derived_documents', link: true, labels: { en: 'Documents created from it', fr: 'Documents créés depuis ce modèle', de: 'Aus dieser Vorlage erstellte Dokumente', es: 'Documentos creados a partir de esta plantilla' } },
   ],
   interfaces: [
-    { key: 'bindings', labels: { en: 'Bindings', fr: 'Liaisons', de: 'Bindungen', es: 'Enlaces' } },
+    { key: 'bindings', labels: { en: 'Legs of the instances', fr: 'Tronçons des instances', de: 'Abschnitte der Instanzen', es: 'Tramos de las instancias' } },
     { key: 'connection_links', link: true, labels: { en: 'Links to connections', fr: 'Liens aux connexions', de: 'Verknüpfungen mit Verbindungen', es: 'Vínculos con conexiones' } },
     { key: 'integrated_documents', labels: { en: 'Integrated documents', fr: 'Documents intégrés', de: 'Integrierte Dokumente', es: 'Documentos integrados' } },
     { key: 'documents', link: true, labels: { en: 'Links to documents', fr: 'Liens aux documents', de: 'Verknüpfungen mit Dokumenten', es: 'Vínculos con documentos' } },
@@ -1764,7 +1764,7 @@ export const INTERFACE_ROUTE_FIELDS_APPROVAL_MESSAGE = 'The route of an interfac
  * Explain the restriction to the model during preparation and to the user on the approval card.
  */
 export const DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE = 'Kad cannot change the environment of an existing deployment. '
-  + 'Create a deployment in the other environment and update any interface bindings that need it.';
+  + 'Create a deployment in the other environment and update any interface instances that need it.';
 /** The right to change interfaces lost between the card and its approval. */
 export const INTERFACE_CHANGE_RIGHT_MESSAGE = 'You no longer have the right to change interfaces, so nothing was changed.';
 /** A saved card that the person can no longer read in full. */
@@ -1799,9 +1799,9 @@ const INTERFACE_CHANGE_FIXED_ERRORS: Record<string, TranslatedTexts> = {
     es: 'La ruta de una interfaz tiene ahora su propia tarjeta, así que no se ha modificado nada. Pida a Kad que cambie la ruta de la interfaz: su tarjeta muestra lo que elimina el cambio.',
   },
   [DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE]: {
-    fr: "Kad ne peut pas changer l'environnement d'un déploiement existant. Créez un déploiement dans l'autre environnement et rattachez-y les liaisons concernées.",
-    de: 'Kad kann die Umgebung einer bestehenden Bereitstellung nicht ändern. Legen Sie eine Bereitstellung in der anderen Umgebung an und ordnen Sie ihr dann die Bindungen der Schnittstellen zu.',
-    es: 'Kad no puede cambiar el entorno de un despliegue existente. Cree un despliegue en el otro entorno y asígnele después los enlaces de las interfaces.',
+    fr: "Kad ne peut pas changer l'environnement d'un déploiement existant. Créez un déploiement dans l'autre environnement et rattachez-y les instances d'interface concernées.",
+    de: 'Kad kann die Umgebung einer bestehenden Bereitstellung nicht ändern. Legen Sie eine Bereitstellung in der anderen Umgebung an und ordnen Sie ihr dann die betroffenen Schnittstelleninstanzen zu.',
+    es: 'Kad no puede cambiar el entorno de un despliegue existente. Cree un despliegue en el otro entorno y asígnele después las instancias de interfaz afectadas.',
   },
   [INTERFACE_CHANGE_READ_RIGHT_MESSAGE]: {
     fr: "Vous n'avez plus le droit de lire les sociétés ou les connexions que nomme cette carte : rien n'a été modifié.",
@@ -1851,8 +1851,8 @@ const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLang
     fr: "Une valeur de l'interface modèle n'est plus au catalogue : corrigez d'abord l'interface modèle.",
     de: 'Ein Wert der Modellschnittstelle ist nicht mehr im Katalog: Korrigieren Sie zuerst die Modellschnittstelle.',
     es: 'Un valor de la interfaz modelo ya no está en el catálogo: corrija primero la interfaz modelo.' },
-  series_config_private: { en: 'A binding of the model has no shared configuration.', fr: "Une liaison du modèle n'a pas de configuration partagée.",
-    de: 'Eine Bindung des Modells hat keine gemeinsame Konfiguration.', es: 'Un enlace del modelo no tiene configuración compartida.' },
+  series_config_private: { en: 'A leg of the model has no shared configuration.', fr: "Un tronçon du modèle n'a pas de configuration partagée.",
+    de: 'Ein Abschnitt des Modells hat keine gemeinsame Konfiguration.', es: 'Un tramo del modelo no tiene configuración compartida.' },
   series_row_refused: { en: 'A rule of the interfaces refuses its creation: create it on the interface page to see why.',
     fr: "Une règle des interfaces refuse sa création : créez-la depuis la page de l'interface pour voir pourquoi.",
     de: 'Eine Regel der Schnittstellen lehnt ihre Anlage ab: Legen Sie sie auf der Schnittstellenseite an, um den Grund zu sehen.',
@@ -1877,10 +1877,10 @@ const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLang
     de: 'Eine Zuordnungsregel dieser Änderung existiert nicht mehr: Bereiten Sie die Karte erneut vor.', es: 'Una regla de mapeo de este cambio ya no existe: prepare de nuevo la tarjeta.',
   },
   shared_config_in_use: {
-    en: 'Interfaces now use this shared configuration: make their bindings independent first.',
-    fr: "Des interfaces emploient désormais cette configuration partagée : rendez d'abord leurs liaisons indépendantes.",
-    de: 'Schnittstellen nutzen jetzt diese gemeinsame Konfiguration: Machen Sie zuerst ihre Bindungen unabhängig.',
-    es: 'Ahora hay interfaces que usan esta configuración compartida: independice primero sus enlaces.',
+    en: 'Interfaces now use this shared configuration: make their legs independent first.',
+    fr: "Des interfaces emploient désormais cette configuration partagée : rendez d'abord leurs tronçons indépendants.",
+    de: 'Schnittstellen nutzen jetzt diese gemeinsame Konfiguration: Machen Sie zuerst ihre Abschnitte unabhängig.',
+    es: 'Ahora hay interfaces que usan esta configuración compartida: independice primero sus tramos.',
   },
   shared_config_taken: {
     en: 'Another shared configuration of this half-interface now uses these two deployments: change that one, or choose other deployments.',
@@ -1893,10 +1893,10 @@ const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLang
     de: 'Die gemeinsame Konfiguration ist jetzt mit dieser Verbindung verknüpft.', es: 'La configuración compartida ya está vinculada a esta conexión.',
   },
   link_private: {
-    en: 'This network link belongs to one binding: remove it from that binding on the Environments tab of the interface.',
-    fr: "Ce lien réseau appartient à une seule liaison : retirez-le de cette liaison dans l'onglet Environnements de l'interface.",
-    de: 'Diese Netzwerkverknüpfung gehört zu einer einzigen Bindung: Entfernen Sie sie dort im Tab Umgebungen der Schnittstelle.',
-    es: 'Este vínculo de red pertenece a un solo enlace: retírelo de ese enlace en la pestaña Entornos de la interfaz.',
+    en: 'This network link belongs to one leg of an instance: remove it there, on the Instances tab of the interface.',
+    fr: "Ce lien réseau appartient à un seul tronçon d'une instance : retirez-le à cet endroit, dans l'onglet Instances de l'interface.",
+    de: 'Diese Netzwerkverknüpfung gehört zu einem einzigen Abschnitt einer Instanz: Entfernen Sie sie dort im Tab Instanzen der Schnittstelle.',
+    es: 'Este vínculo de red pertenece a un solo tramo de una instancia: retírelo allí, en la pestaña Instancias de la interfaz.',
   },
   connection_gone: {
     en: 'The connection no longer exists.', fr: "La connexion n'existe plus.", de: 'Die Verbindung existiert nicht mehr.', es: 'La conexión ya no existe.',
@@ -1935,8 +1935,8 @@ const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLang
     de: 'Dieser Abschnitt nutzt keine Halbschnittstelle.', es: 'Este tramo no usa ninguna media interfaz.',
   },
   binding_private: {
-    en: 'This binding does not use a shared configuration.', fr: "Cette liaison n'emploie pas de configuration partagée.",
-    de: 'Diese Bindung nutzt keine gemeinsame Konfiguration.', es: 'Este enlace no usa ninguna configuración compartida.',
+    en: 'This leg does not use a shared configuration.', fr: "Ce tronçon n'emploie pas de configuration partagée.",
+    de: 'Dieser Abschnitt nutzt keine gemeinsame Konfiguration.', es: 'Este tramo no usa ninguna configuración compartida.',
   },
   leg_type: {
     en: 'Only an extract or a load of the same type can use this half-interface.',
@@ -1963,26 +1963,26 @@ const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLang
     es: 'Active «Integración de datos / ETL» en la aplicación antes de usarla como middleware.',
   },
   middleware_unknown: {
-    en: 'The middleware of this leg is not known: declare one on the interface, or, when several are declared, add a binding of this leg first.',
-    fr: "Le middleware de ce tronçon n'est pas connu : déclarez-en un sur l'interface ou, s'il y en a plusieurs, ajoutez d'abord une liaison de ce tronçon.",
-    de: 'Die Middleware dieses Abschnitts ist nicht bekannt: Geben Sie eine an der Schnittstelle an oder fügen Sie, wenn mehrere angegeben sind, zuerst eine Bindung dieses Abschnitts hinzu.',
-    es: 'No se conoce el middleware de este tramo: declare uno en la interfaz o, si hay varios, añada antes un enlace de este tramo.',
+    en: 'The middleware of this leg is not known: declare one on the interface, or, when several are declared, set up this leg in an instance first.',
+    fr: "Le middleware de ce tronçon n'est pas connu : déclarez-en un sur l'interface ou, s'il y en a plusieurs, configurez d'abord ce tronçon dans une instance.",
+    de: 'Die Middleware dieses Abschnitts ist nicht bekannt: Geben Sie eine an der Schnittstelle an oder richten Sie, wenn mehrere angegeben sind, diesen Abschnitt zuerst in einer Instanz ein.',
+    es: 'No se conoce el middleware de este tramo: declare uno en la interfaz o, si hay varios, configure antes este tramo en una instancia.',
   },
   cell_middleware: {
-    en: 'A binding of this leg uses another middleware than the half-interface.',
-    fr: "Une liaison de ce tronçon emploie un autre middleware que la demi-interface.",
-    de: 'Eine Bindung dieses Abschnitts nutzt eine andere Middleware als die Halbschnittstelle.',
-    es: 'Un enlace de este tramo usa otro middleware que la media interfaz.',
+    en: 'A configuration of this leg uses another middleware than the half-interface.',
+    fr: "Une configuration de ce tronçon emploie un autre middleware que la demi-interface.",
+    de: 'Eine Konfiguration dieses Abschnitts nutzt eine andere Middleware als die Halbschnittstelle.',
+    es: 'Una configuración de este tramo usa otro middleware que la media interfaz.',
   },
   cell_application: {
-    en: 'A binding of this leg uses another application than the half-interface.',
-    fr: "Une liaison de ce tronçon emploie une autre application que la demi-interface.",
-    de: 'Eine Bindung dieses Abschnitts nutzt eine andere Anwendung als die Halbschnittstelle.',
-    es: 'Un enlace de este tramo usa otra aplicación que la media interfaz.',
+    en: 'A configuration of this leg uses another application than the half-interface.',
+    fr: "Une configuration de ce tronçon emploie une autre application que la demi-interface.",
+    de: 'Eine Konfiguration dieses Abschnitts nutzt eine andere Anwendung als die Halbschnittstelle.',
+    es: 'Una configuración de este tramo usa otra aplicación que la media interfaz.',
   },
   binding_shared: {
-    en: 'This binding already uses a shared configuration.', fr: 'Cette liaison emploie déjà une configuration partagée.',
-    de: 'Diese Bindung nutzt bereits eine gemeinsame Konfiguration.', es: 'Este enlace ya usa una configuración compartida.',
+    en: 'This leg already uses a shared configuration.', fr: 'Ce tronçon emploie déjà une configuration partagée.',
+    de: 'Dieser Abschnitt nutzt bereits eine gemeinsame Konfiguration.', es: 'Este tramo ya usa una configuración compartida.',
   },
   other_definition: {
     en: 'This configuration belongs to another half-interface than the one of this leg.',
@@ -1997,8 +1997,8 @@ const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLang
     es: 'Un despliegue de esta configuración no es de la aplicación que exige su media interfaz.',
   },
   binding_gone: {
-    en: 'The binding no longer exists: prepare the card again.', fr: "La liaison n'existe plus : préparez de nouveau la carte.",
-    de: 'Die Bindung existiert nicht mehr: Bereiten Sie die Karte erneut vor.', es: 'El enlace ya no existe: prepare de nuevo la tarjeta.',
+    en: 'This leg is no longer in the instance: prepare the card again.', fr: "Ce tronçon n'est plus dans l'instance : préparez de nouveau la carte.",
+    de: 'Dieser Abschnitt ist nicht mehr in der Instanz: Bereiten Sie die Karte erneut vor.', es: 'Este tramo ya no está en la instancia: prepare de nuevo la tarjeta.',
   },
   leg_gone: {
     en: 'The leg no longer exists: prepare the card again.', fr: "Le tronçon n'existe plus : préparez de nouveau la carte.",
@@ -2013,22 +2013,22 @@ const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLang
     de: 'Die gemeinsame Konfiguration existiert nicht mehr: Bereiten Sie die Karte erneut vor.', es: 'La configuración compartida ya no existe: prepare de nuevo la tarjeta.',
   },
   moved: {
-    en: 'The instance is no longer in this environment.', fr: "L'instance n'est plus dans ce rattachement.",
+    en: 'The instance is no longer in this environment.', fr: "L'instance n'est plus dans cet environnement.",
     de: 'Die Instanz ist nicht mehr in dieser Umgebung.', es: 'La instancia ya no está en este entorno.',
   },
   shared: {
-    en: "This binding now uses a shared configuration or a shared leg: change it on the Environments tab of the interface.",
-    fr: "Cette liaison emploie désormais une configuration partagée ou un tronçon partagé : modifiez-la dans l'onglet Environnements de l'interface.",
-    de: 'Diese Bindung nutzt jetzt eine gemeinsame Konfiguration oder einen gemeinsamen Abschnitt: Ändern Sie sie im Tab Umgebungen der Schnittstelle.',
-    es: 'Este enlace usa ahora una configuración compartida o un tramo compartido: modifíquelo en la pestaña Entornos de la interfaz.',
+    en: "This leg now uses a shared configuration or is a shared leg: change it on the Instances tab of the interface.",
+    fr: "Ce tronçon emploie désormais une configuration partagée, ou est partagé : modifiez-le dans l'onglet Instances de l'interface.",
+    de: 'Dieser Abschnitt nutzt jetzt eine gemeinsame Konfiguration oder wird geteilt: Ändern Sie ihn im Tab Instanzen der Schnittstelle.',
+    es: 'Este tramo usa ahora una configuración compartida o está compartido: modifíquelo en la pestaña Instancias de la interfaz.',
   },
   gone: {
     en: 'The interface or its instance no longer exists.', fr: "L'interface ou son instance n'existe plus.",
     de: 'Die Schnittstelle oder ihre Instanz existiert nicht mehr.', es: 'La interfaz o su instancia ya no existe.',
   },
   deployment: {
-    en: 'A deployment of these bindings no longer exists.', fr: "Un déploiement de ces liaisons n'existe plus.",
-    de: 'Eine Bereitstellung dieser Bindungen existiert nicht mehr.', es: 'Un despliegue de estos enlaces ya no existe.',
+    en: 'A deployment of these legs no longer exists.', fr: "Un déploiement de ces tronçons n'existe plus.",
+    de: 'Eine Bereitstellung dieser Abschnitte existiert nicht mehr.', es: 'Un despliegue de estos tramos ya no existe.',
   },
   route: {
     en: 'A leg no longer fits the route of the interface.', fr: "Un tronçon ne correspond plus à la route de l'interface.",
@@ -2039,14 +2039,14 @@ const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLang
     de: 'Eine Bereitstellung gehört nicht mehr zur Anwendung ihres Endpunkts.', es: 'Un despliegue ya no pertenece a la aplicación de su extremo.',
   },
   duplicate_path: {
-    en: 'An instance already uses this path for the same companies in this environment.',
-    fr: 'Une instance utilise déjà ce trajet pour les mêmes sociétés dans cet environnement.',
-    de: 'Eine Instanz verwendet diesen Weg bereits für dieselben Unternehmen in dieser Umgebung.',
-    es: 'Una instancia ya utiliza esta ruta para las mismas empresas en este entorno.',
+    en: 'The instance would duplicate another one: same deployments, same companies. It needs a different job.',
+    fr: "L'instance ferait doublon avec une autre : mêmes déploiements, mêmes sociétés. Il lui faut un autre job.",
+    de: 'Die Instanz wäre ein Duplikat einer anderen: gleiche Bereitstellungen, gleiche Unternehmen. Sie braucht einen anderen Job.',
+    es: 'La instancia duplicaría otra: mismos despliegues, mismas empresas. Necesita otro trabajo.',
   },
   taken: {
-    en: 'A leg already has a binding in this environment.', fr: 'Un tronçon a déjà une liaison dans cet environnement.',
-    de: 'Ein Abschnitt hat in dieser Umgebung bereits eine Bindung.', es: 'Un tramo ya tiene un enlace en este entorno.',
+    en: 'A leg already has an instance in this environment.', fr: 'Un tronçon a déjà une instance dans cet environnement.',
+    de: 'Ein Abschnitt hat in dieser Umgebung bereits eine Instanz.', es: 'Un tramo ya tiene una instancia en este entorno.',
   },
   companies: {
     en: 'The companies no longer fit: a deployment or the instance serves none of the companies of the interface.',
@@ -2070,7 +2070,7 @@ export const INTERFACE_CARD_LABELS = {
   config: { en: 'Shared configuration', fr: 'Configuration partagée', de: 'Gemeinsame Konfiguration', es: 'Configuración compartida' },
 } satisfies Record<string, Record<AiWriteLanguage, string>>;
 
-/** A leg's type as the Environments tab names it (`it:enums.legType`). */
+/** A leg's type as the Instances tab names it (`it:enums.legType`). */
 export const INTERFACE_LEG_TYPE_LABELS: Record<AiWriteLanguage, Record<string, string>> = {
   en: { extract: 'Extract', transform: 'Transform', load: 'Load', direct: 'Direct' },
   fr: { extract: 'Extraction', transform: 'Transformation', load: 'Chargement', direct: 'Direct' },
@@ -2083,28 +2083,28 @@ const INSTANCE_CARD_WORDS: Record<AiWriteLanguage, {
   peers: (count: number, environment: string) => string; sameName: string; confirm: string; now: string; was: string;
 }> = {
   en: {
-    instance: (environment) => `New ${environment} instance`, lifecycle: 'Lifecycle', restricted: 'Restricted to', bindings: 'Bindings',
+    instance: (environment) => `New ${environment} instance`, lifecycle: 'Lifecycle', restricted: 'Restricted to', bindings: 'Legs',
     cross: 'between environments', outside: 'outside the environment of the instance',
     peers: (count, environment) => `${environment} already has ${count} instance${count === 1 ? '' : 's'}: this one is told apart by its name.`,
     sameName: 'Another instance of this environment has the same name. Rename one of them to tell them apart.',
     confirm: 'Approving confirms the environment gaps marked above.', now: 'Environments now:', was: 'was',
   },
   fr: {
-    instance: (environment) => `Nouvelle instance ${environment}`, lifecycle: 'Cycle de vie', restricted: 'Limitée à', bindings: 'Liaisons',
-    cross: 'entre environnements', outside: "hors du rattachement de l'instance",
-    peers: (count, environment) => `Le rattachement ${environment} a déjà ${count} instance${count === 1 ? '' : 's'} : celle-ci se distingue par son nom.`,
-    sameName: "Une autre instance de ce rattachement porte le même nom. Renommez l'une d'elles pour les distinguer.",
+    instance: (environment) => `Nouvelle instance ${environment}`, lifecycle: 'Cycle de vie', restricted: 'Limitée à', bindings: 'Tronçons',
+    cross: 'entre environnements', outside: "hors de l'environnement de l'instance",
+    peers: (count, environment) => `L'environnement ${environment} a déjà ${count} instance${count === 1 ? '' : 's'} : celle-ci se distingue par son nom.`,
+    sameName: "Une autre instance de cet environnement porte le même nom. Renommez l'une d'elles pour les distinguer.",
     confirm: "L'approbation confirme les écarts d'environnement signalés ci-dessus.", now: 'Environnements désormais :', was: 'avant',
   },
   de: {
-    instance: (environment) => `Neue Instanz ${environment}`, lifecycle: 'Lebenszyklus', restricted: 'Beschränkt auf', bindings: 'Bindungen',
+    instance: (environment) => `Neue Instanz ${environment}`, lifecycle: 'Lebenszyklus', restricted: 'Beschränkt auf', bindings: 'Abschnitte',
     cross: 'zwischen Umgebungen', outside: 'außerhalb der Umgebung der Instanz',
     peers: (count, environment) => `Die Umgebung ${environment} hat bereits ${count} ${count === 1 ? 'Instanz' : 'Instanzen'}: Diese unterscheidet sich durch ihren Namen.`,
     sameName: 'Eine andere Instanz dieser Umgebung trägt denselben Namen. Benennen Sie eine davon um, um sie zu unterscheiden.',
     confirm: 'Mit der Genehmigung bestätigen Sie die oben markierten Umgebungsabweichungen.', now: 'Umgebungen jetzt:', was: 'vorher',
   },
   es: {
-    instance: (environment) => `Nueva instancia ${environment}`, lifecycle: 'Ciclo de vida', restricted: 'Limitada a', bindings: 'Enlaces',
+    instance: (environment) => `Nueva instancia ${environment}`, lifecycle: 'Ciclo de vida', restricted: 'Limitada a', bindings: 'Tramos',
     cross: 'entre entornos', outside: 'fuera del entorno de la instancia',
     peers: (count, environment) => `El entorno ${environment} ya tiene ${count} instancia${count === 1 ? '' : 's'}: esta se distingue por su nombre.`,
     sameName: 'Otra instancia de este entorno tiene el mismo nombre. Cambie el nombre de una de ellas para distinguirlas.',
@@ -2187,12 +2187,12 @@ const CHANGE_ACTION_WORDS: Record<InterfaceChangeAction, { en: [pending: string,
     de: 'Instanz {i} von {r} ändern', es: 'modificación de la instancia {i} de {r}' },
   delete_instance: { en: ['delete the instance {i} of {r}', 'Instance {i} of {r} deleted'], fr: "suppression de l'instance {i} de {r}",
     de: 'Instanz {i} von {r} löschen', es: 'eliminación de la instancia {i} de {r}' },
-  create_binding: { en: ['add a binding to the instance {i} of {r}', 'Binding added to the instance {i} of {r}'], fr: "ajout d'une liaison à l'instance {i} de {r}",
-    de: 'Bindung zur Instanz {i} von {r} hinzufügen', es: 'adición de un enlace a la instancia {i} de {r}' },
-  update_binding: { en: ['change a binding of the instance {i} of {r}', 'Binding of the instance {i} of {r} changed'], fr: "modification d'une liaison de l'instance {i} de {r}",
-    de: 'Bindung der Instanz {i} von {r} ändern', es: 'modificación de un enlace de la instancia {i} de {r}' },
-  delete_binding: { en: ['remove a binding of the instance {i} of {r}', 'Binding of the instance {i} of {r} removed'], fr: "retrait d'une liaison de l'instance {i} de {r}",
-    de: 'Bindung der Instanz {i} von {r} entfernen', es: 'retirada de un enlace de la instancia {i} de {r}' },
+  create_binding: { en: ['add a leg to the instance {i} of {r}', 'Leg added to the instance {i} of {r}'], fr: "ajout d'un tronçon à l'instance {i} de {r}",
+    de: 'Abschnitt zur Instanz {i} von {r} hinzufügen', es: 'adición de un tramo a la instancia {i} de {r}' },
+  update_binding: { en: ['change a leg of the instance {i} of {r}', 'Leg of the instance {i} of {r} changed'], fr: "modification d'un tronçon de l'instance {i} de {r}",
+    de: 'Abschnitt der Instanz {i} von {r} ändern', es: 'modificación de un tramo de la instancia {i} de {r}' },
+  delete_binding: { en: ['remove a leg of the instance {i} of {r}', 'Leg of the instance {i} of {r} removed'], fr: "retrait d'un tronçon de l'instance {i} de {r}",
+    de: 'Abschnitt der Instanz {i} von {r} entfernen', es: 'retirada de un tramo de la instancia {i} de {r}' },
 };
 
 /** The summary's action; in English, `done` gives the sentence of an executed card. */
@@ -2205,41 +2205,41 @@ const CHANGE_CARD_WORDS: Record<AiWriteLanguage, {
   instance: string; name: string; none: string; allCompanies: string; deleted: string; removedBindings: string; added: string; changed: string;
   removed: string; becomes: string; status: string; links: string; last: string; manual: string;
 }> = {
-  en: { instance: 'Instance', name: 'Name', none: 'none', allCompanies: 'all companies of the interface', deleted: 'The instance is deleted with its bindings.',
-    removedBindings: 'Bindings removed', added: 'New binding', changed: 'Binding changed', removed: 'Binding removed', becomes: 'becomes', status: 'Status',
-    links: 'Network links removed', last: 'This is the last binding of the instance: the instance is deleted with it.',
+  en: { instance: 'Instance', name: 'Name', none: 'none', allCompanies: 'all companies of the interface', deleted: 'The instance is deleted with its legs.',
+    removedBindings: 'Legs removed', added: 'New leg', changed: 'Leg changed', removed: 'Leg removed', becomes: 'becomes', status: 'Status',
+    links: 'Network links removed', last: 'This is the last leg of the instance: the instance is deleted with it.',
     manual: 'Connections left without a link to an interface, back to manual risk' },
-  fr: { instance: 'Instance', name: 'Nom', none: 'aucun', allCompanies: "toutes les sociétés de l'interface", deleted: "L'instance est supprimée avec ses liaisons.",
-    removedBindings: 'Liaisons retirées', added: 'Nouvelle liaison', changed: 'Liaison modifiée', removed: 'Liaison retirée', becomes: 'devient', status: 'Statut',
-    links: 'Liens réseau retirés', last: "C'est la dernière liaison de l'instance : l'instance est supprimée avec elle.",
+  fr: { instance: 'Instance', name: 'Nom', none: 'aucun', allCompanies: "toutes les sociétés de l'interface", deleted: "L'instance est supprimée avec ses tronçons.",
+    removedBindings: 'Tronçons retirés', added: 'Nouveau tronçon', changed: 'Tronçon modifié', removed: 'Tronçon retiré', becomes: 'devient', status: 'Statut',
+    links: 'Liens réseau retirés', last: "C'est le dernier tronçon de l'instance : l'instance est supprimée avec lui.",
     manual: 'Connexions qui ne sont plus liées à une interface, de nouveau en risque manuel' },
-  de: { instance: 'Instanz', name: 'Name', none: 'keiner', allCompanies: 'alle Unternehmen der Schnittstelle', deleted: 'Die Instanz wird mit ihren Bindungen gelöscht.',
-    removedBindings: 'Entfernte Bindungen', added: 'Neue Bindung', changed: 'Geänderte Bindung', removed: 'Entfernte Bindung', becomes: 'wird zu', status: 'Status',
-    links: 'Entfernte Netzwerkverknüpfungen', last: 'Dies ist die letzte Bindung der Instanz: Die Instanz wird mit ihr gelöscht.',
+  de: { instance: 'Instanz', name: 'Name', none: 'keiner', allCompanies: 'alle Unternehmen der Schnittstelle', deleted: 'Die Instanz wird mit ihren Abschnitten gelöscht.',
+    removedBindings: 'Entfernte Abschnitte', added: 'Neuer Abschnitt', changed: 'Geänderter Abschnitt', removed: 'Entfernter Abschnitt', becomes: 'wird zu', status: 'Status',
+    links: 'Entfernte Netzwerkverknüpfungen', last: 'Dies ist der letzte Abschnitt der Instanz: Die Instanz wird mit ihm gelöscht.',
     manual: 'Verbindungen ohne Verknüpfung zu einer Schnittstelle, wieder mit manuellem Risiko' },
-  es: { instance: 'Instancia', name: 'Nombre', none: 'ninguno', allCompanies: 'todas las empresas de la interfaz', deleted: 'La instancia se elimina con sus enlaces.',
-    removedBindings: 'Enlaces retirados', added: 'Nuevo enlace', changed: 'Enlace modificado', removed: 'Enlace retirado', becomes: 'pasa a ser', status: 'Estado',
-    links: 'Vínculos de red retirados', last: 'Es el último enlace de la instancia: la instancia se elimina con él.',
+  es: { instance: 'Instancia', name: 'Nombre', none: 'ninguno', allCompanies: 'todas las empresas de la interfaz', deleted: 'La instancia se elimina con sus tramos.',
+    removedBindings: 'Tramos retirados', added: 'Nuevo tramo', changed: 'Tramo modificado', removed: 'Tramo retirado', becomes: 'pasa a ser', status: 'Estado',
+    links: 'Vínculos de red retirados', last: 'Es el último tramo de la instancia: la instancia se elimina con él.',
     manual: 'Conexiones que ya no están vinculadas a una interfaz, de nuevo con riesgo manual' },
 };
 
 const MOVE_WORDS = {
-  en: { attachment: 'Instance environment', scope: 'Only this instance moves. Its bindings keep their deployments and network links.',
+  en: { attachment: 'Instance environment', scope: 'Only this instance moves. Its legs keep their deployments and network links.',
     production: 'Production used outside production',
     applicable: 'Mapping rules that now apply', inapplicable: 'Mapping rules that no longer apply',
-    created: 'new gap', changed: 'changed gap', removed: 'gap resolved', incomplete: 'Some legs have no binding.', relay: 'The path is missing a relay.' },
-  fr: { attachment: 'Rattachement', scope: 'Seule cette instance change de rattachement. Ses liaisons conservent leurs déploiements et leurs liens réseau.',
+    created: 'new gap', changed: 'changed gap', removed: 'gap resolved', incomplete: 'Some legs are not configured.', relay: 'The path is missing a middleware.' },
+  fr: { attachment: "Environnement de l'instance", scope: "Seule cette instance change d'environnement. Ses tronçons conservent leurs déploiements et leurs liens réseau.",
     production: 'Production utilisée hors production',
     applicable: "Règles de mappage qui s'appliquent désormais", inapplicable: "Règles de mappage qui ne s'appliquent plus",
-    created: 'nouvel écart', changed: 'écart modifié', removed: 'écart levé', incomplete: 'Certains tronçons sont sans liaison.', relay: 'Il manque un relais sur le chemin.' },
-  de: { attachment: 'Umgebung der Instanz', scope: 'Nur diese Instanz wechselt die Umgebung. Ihre Bindungen behalten ihre Bereitstellungen und Netzwerkverknüpfungen.',
+    created: 'nouvel écart', changed: 'écart modifié', removed: 'écart levé', incomplete: 'Certains tronçons ne sont pas configurés.', relay: 'Il manque un middleware sur le chemin.' },
+  de: { attachment: 'Umgebung der Instanz', scope: 'Nur diese Instanz wechselt die Umgebung. Ihre Abschnitte behalten ihre Bereitstellungen und Netzwerkverknüpfungen.',
     production: 'Produktion außerhalb der Produktion genutzt',
     applicable: 'Neu geltende Zuordnungsregeln', inapplicable: 'Nicht mehr geltende Zuordnungsregeln',
-    created: 'neue Abweichung', changed: 'geänderte Abweichung', removed: 'Abweichung behoben', incomplete: 'Einige Abschnitte haben keine Bindung.', relay: 'Im Pfad fehlt eine Zwischenstation.' },
-  es: { attachment: 'Entorno de la instancia', scope: 'Solo esta instancia cambia de entorno. Sus enlaces conservan sus despliegues y vínculos de red.',
+    created: 'neue Abweichung', changed: 'geänderte Abweichung', removed: 'Abweichung behoben', incomplete: 'Einige Abschnitte sind nicht konfiguriert.', relay: 'Im Pfad fehlt eine Middleware.' },
+  es: { attachment: 'Entorno de la instancia', scope: 'Solo esta instancia cambia de entorno. Sus tramos conservan sus despliegues y vínculos de red.',
     production: 'Producción usada fuera de producción',
     applicable: 'Reglas de mapeo que ahora se aplican', inapplicable: 'Reglas de mapeo que dejan de aplicarse',
-    created: 'nueva diferencia', changed: 'diferencia modificada', removed: 'diferencia resuelta', incomplete: 'Algunos tramos no tienen enlace.', relay: 'Falta un paso intermedio en la ruta.' },
+    created: 'nueva diferencia', changed: 'diferencia modificada', removed: 'diferencia resuelta', incomplete: 'Algunos tramos no están configurados.', relay: 'Falta un middleware en la ruta.' },
 };
 
 type ChangeEnds = { source: string; target: string };
@@ -2290,12 +2290,12 @@ export function interfaceChangeCardText(language: AiWriteLanguage, card: Interfa
 /** Empty instances preserved by the write, by title. */
 export function orphanInstancesText(language: AiWriteLanguage, titles: string[]): string | null {
   if (!titles.length) return null;
-  const label = { en: 'Instances kept without a binding', fr: 'Instances conservées sans liaison',
-    de: 'Beibehaltene Instanzen ohne Bindung', es: 'Instancias conservadas sin enlace' }[language];
+  const label = { en: 'Instances kept without a leg', fr: 'Instances conservées sans tronçon',
+    de: 'Beibehaltene Instanzen ohne Abschnitt', es: 'Instancias conservadas sin tramo' }[language];
   return `${label}${listColon(language)} ${titles.map(escapeMarkdownLabel).join(', ')}`;
 }
 
-/** The sharing gestures of the Environments tab that Kad makes. */
+/** The sharing gestures of the Instances tab that Kad makes. */
 export type InterfaceSharingAction = 'promote_leg' | 'promote_binding' | 'attach_leg' | 'attach_binding' | 'detach_binding' | 'detach_leg';
 
 const SHARING_ACTION_WORDS: Record<InterfaceSharingAction, { en: [pending: string, done: string] } & Record<AiTranslatedWriteLanguage, string>> = {
@@ -2308,14 +2308,14 @@ const SHARING_ACTION_WORDS: Record<InterfaceSharingAction, { en: [pending: strin
   attach_leg: { en: ['attach the {l} leg of {r} to a half-interface', '{l} leg of {r} attached to a half-interface'],
     fr: 'rattachement du tronçon {l} de {r} à une demi-interface', de: 'Abschnitt {l} von {r} einer Halbschnittstelle zuordnen',
     es: 'vinculación del tramo {l} de {r} a una media interfaz' },
-  attach_binding: { en: ['attach the {l} binding of the instance {i} of {r} to a shared configuration',
-    '{l} binding of the instance {i} of {r} attached to a shared configuration'],
-  fr: "rattachement de la liaison {l} de l'instance {i} de {r} à une configuration partagée",
-  de: 'Bindung {l} der Instanz {i} von {r} einer gemeinsamen Konfiguration zuordnen',
-  es: 'vinculación del enlace {l} de la instancia {i} de {r} a una configuración compartida' },
-  detach_binding: { en: ['make the {l} binding of the instance {i} of {r} independent', '{l} binding of the instance {i} of {r} made independent'],
-    fr: "indépendance de la liaison {l} de l'instance {i} de {r}", de: 'Bindung {l} der Instanz {i} von {r} unabhängig machen',
-    es: 'independización del enlace {l} de la instancia {i} de {r}' },
+  attach_binding: { en: ['attach the {l} leg of the instance {i} of {r} to a shared configuration',
+    '{l} leg of the instance {i} of {r} attached to a shared configuration'],
+  fr: "rattachement du tronçon {l} de l'instance {i} de {r} à une configuration partagée",
+  de: 'Abschnitt {l} der Instanz {i} von {r} einer gemeinsamen Konfiguration zuordnen',
+  es: 'vinculación del tramo {l} de la instancia {i} de {r} a una configuración compartida' },
+  detach_binding: { en: ['make the {l} leg of the instance {i} of {r} independent', '{l} leg of the instance {i} of {r} made independent'],
+    fr: "indépendance du tronçon {l} de l'instance {i} de {r}", de: 'Abschnitt {l} der Instanz {i} von {r} unabhängig machen',
+    es: 'independización del tramo {l} de la instancia {i} de {r}' },
   detach_leg: { en: ['make the {l} leg of {r} independent', '{l} leg of {r} made independent'],
     fr: 'indépendance du tronçon {l} de {r}', de: 'Abschnitt {l} von {r} unabhängig machen', es: 'independización del tramo {l} de {r}' },
 };
@@ -2326,7 +2326,7 @@ export function interfaceSharingActionText(language: AiWriteLanguage, action: In
   return (language === 'en' ? words.en[done ? 1 : 0] : words[language]).replace('{l}', () => p.leg).replace('{i}', () => p.instance).replace('{r}', () => p.ref);
 }
 
-/** The values a sharing card compares, as the Environments tab labels them. */
+/** The values a sharing card compares, as the Instances tab labels them. */
 const SHARING_FIELDS: Record<string, Record<AiWriteLanguage, string>> = {
   name: { en: 'Name', fr: 'Nom', de: 'Name', es: 'Nombre' },
   trigger_type: { en: 'Trigger type', fr: 'Type de déclenchement', de: 'Auslösertyp', es: 'Tipo de disparador' },
@@ -2338,6 +2338,7 @@ const SHARING_FIELDS: Record<string, Record<AiWriteLanguage, string>> = {
   authentication_mode: { en: 'Authentication mode', fr: "Mode d'authentification", de: 'Authentifizierungsmodus', es: 'Modo de autenticación' },
   trigger_details: { en: 'Trigger details', fr: 'Détails du déclenchement', de: 'Auslöserdetails', es: 'Detalles del disparador' },
   env_job_name: { en: 'Job name override', fr: 'Nom du job propre', de: 'Eigener Jobname', es: 'Nombre del job propio' },
+  job_runner: { en: 'Runs on', fr: 'Exécuté sur', de: 'Ausgeführt auf', es: 'Se ejecuta en' },
   monitoring_url: { en: 'Monitoring URL', fr: 'URL de supervision', de: 'Überwachungs-URL', es: 'URL de supervisión' },
   env_notes: { en: 'Notes', fr: 'Notes', de: 'Notizen', es: 'Notas' },
   status: { en: 'Status', fr: 'Statut', de: 'Status', es: 'Estado' },
@@ -2356,40 +2357,40 @@ const SHARING_CARD_WORDS: Record<AiWriteLanguage, {
   compared: string; bindingSame: string; lost: string; linksLost: string; linksKept: string; linksDropped: string; linksNotes: string; linksServe: string; gaps: string; confirm: string; undo: string; none: string;
 }> = {
   en: { leg: 'Leg', instance: 'Instance', newDefinition: 'New half-interface', definition: 'Half-interface', through: 'through', config: 'Shared configuration of',
-    stayPrivate: 'Its bindings stay private, with their own values.', nothingShown: 'No value shown changes.',
+    stayPrivate: 'Its configurations in the instances stay private, with their own values.', nothingShown: 'No value shown changes.',
     replaced: 'Values of the leg replaced by those of the half-interface (the leg\'s are not kept)', legSame: 'The leg already has the values of the half-interface.',
     instances: 'Instances of this interface touched', noInstance: 'This interface has no instance yet.', others: 'Also used by', more: (count) => `and ${count} more`,
-    created: 'A binding is created on this leg, with the values of this configuration.', compared: 'Values of the binding → values of the configuration',
-    bindingSame: 'The binding already holds the values of this configuration.', lost: 'Values lost with this replacement',
-    linksLost: 'Network links of the binding removed (all its own)', linksKept: 'Of these, connections the configuration still serves',
-    linksDropped: 'Of these, connections the binding loses', linksNotes: 'The notes of the removed links are not kept.', linksServe: 'Network links of the configuration that now serve it',
+    created: 'This leg is added to the instance, with the values of this configuration.', compared: 'Values in the instance → values of the configuration',
+    bindingSame: 'The leg already holds the values of this configuration.', lost: 'Values lost with this replacement',
+    linksLost: 'Network links of the leg in this instance removed (all its own)', linksKept: 'Of these, connections the configuration still serves',
+    linksDropped: 'Of these, connections the leg loses', linksNotes: 'The notes of the removed links are not kept.', linksServe: 'Network links of the configuration that now serve it',
     gaps: 'Environment gaps', confirm: 'Approving confirms the changes above.', undo: 'Kad cannot undo this change.', none: 'none' },
   fr: { leg: 'Tronçon', instance: 'Instance', newDefinition: 'Nouvelle demi-interface', definition: 'Demi-interface', through: 'via', config: 'Configuration partagée de',
-    stayPrivate: 'Ses liaisons restent privées, avec leurs propres valeurs.', nothingShown: "Aucune valeur affichée ne change.",
+    stayPrivate: 'Ses configurations dans les instances restent privées, avec leurs propres valeurs.', nothingShown: "Aucune valeur affichée ne change.",
     replaced: 'Valeurs du tronçon remplacées par celles de la demi-interface (celles du tronçon ne sont pas gardées)', legSame: 'Le tronçon a déjà les valeurs de la demi-interface.',
     instances: 'Instances de cette interface touchées', noInstance: "Cette interface n'a pas encore d'instance.", others: 'Employée aussi par', more: (count) => `et ${count} autre${count === 1 ? '' : 's'}`,
-    created: 'Une liaison est créée sur ce tronçon, avec les valeurs de cette configuration.', compared: 'Valeurs de la liaison → valeurs de la configuration',
-    bindingSame: 'La liaison a déjà les valeurs de cette configuration.', lost: 'Valeurs perdues avec ce remplacement',
-    linksLost: 'Liens réseau de la liaison retirés (tous les siens)', linksKept: 'Parmi eux, connexions que la configuration continue de servir',
-    linksDropped: 'Parmi eux, connexions que la liaison perd', linksNotes: 'Les notes des liens retirés ne sont pas reprises.', linksServe: 'Liens réseau de la configuration qui la servent désormais',
+    created: "Ce tronçon est ajouté à l'instance, avec les valeurs de cette configuration.", compared: "Valeurs dans l'instance → valeurs de la configuration",
+    bindingSame: 'Le tronçon a déjà les valeurs de cette configuration.', lost: 'Valeurs perdues avec ce remplacement',
+    linksLost: 'Liens réseau du tronçon dans cette instance retirés (tous les siens)', linksKept: 'Parmi eux, connexions que la configuration continue de servir',
+    linksDropped: 'Parmi eux, connexions que le tronçon perd', linksNotes: 'Les notes des liens retirés ne sont pas reprises.', linksServe: 'Liens réseau de la configuration qui le servent désormais',
     gaps: "Écarts d'environnement", confirm: "L'approbation confirme les changements ci-dessus.", undo: 'Kad ne peut pas annuler cette modification.', none: 'aucun' },
   de: { leg: 'Abschnitt', instance: 'Instanz', newDefinition: 'Neue Halbschnittstelle', definition: 'Halbschnittstelle', through: 'über', config: 'Gemeinsame Konfiguration von',
-    stayPrivate: 'Seine Bindungen bleiben privat, mit ihren eigenen Werten.', nothingShown: 'Kein angezeigter Wert ändert sich.',
+    stayPrivate: 'Seine Konfigurationen in den Instanzen bleiben privat, mit ihren eigenen Werten.', nothingShown: 'Kein angezeigter Wert ändert sich.',
     replaced: 'Werte des Abschnitts, ersetzt durch die der Halbschnittstelle (die des Abschnitts werden nicht behalten)', legSame: 'Der Abschnitt hat bereits die Werte der Halbschnittstelle.',
     instances: 'Betroffene Instanzen dieser Schnittstelle', noInstance: 'Diese Schnittstelle hat noch keine Instanz.', others: 'Auch genutzt von', more: (count) => `und ${count} weitere`,
-    created: 'Eine Bindung wird auf diesem Abschnitt angelegt, mit den Werten dieser Konfiguration.', compared: 'Werte der Bindung → Werte der Konfiguration',
-    bindingSame: 'Die Bindung hat bereits die Werte dieser Konfiguration.', lost: 'Mit dieser Ersetzung verlorene Werte',
-    linksLost: 'Entfernte Netzwerkverknüpfungen der Bindung (alle eigenen)', linksKept: 'Davon Verbindungen, die die Konfiguration weiter bedient',
-    linksDropped: 'Davon Verbindungen, die die Bindung verliert', linksNotes: 'Die Notizen der entfernten Verknüpfungen werden nicht übernommen.', linksServe: 'Netzwerkverknüpfungen der Konfiguration, die sie jetzt bedienen',
+    created: 'Dieser Abschnitt wird der Instanz hinzugefügt, mit den Werten dieser Konfiguration.', compared: 'Werte in der Instanz → Werte der Konfiguration',
+    bindingSame: 'Der Abschnitt hat bereits die Werte dieser Konfiguration.', lost: 'Mit dieser Ersetzung verlorene Werte',
+    linksLost: 'Entfernte Netzwerkverknüpfungen des Abschnitts in dieser Instanz (alle eigenen)', linksKept: 'Davon Verbindungen, die die Konfiguration weiter bedient',
+    linksDropped: 'Davon Verbindungen, die der Abschnitt verliert', linksNotes: 'Die Notizen der entfernten Verknüpfungen werden nicht übernommen.', linksServe: 'Netzwerkverknüpfungen der Konfiguration, die ihn jetzt bedienen',
     gaps: 'Umgebungsabweichungen', confirm: 'Mit der Genehmigung bestätigen Sie die obigen Änderungen.', undo: 'Kad kann diese Änderung nicht rückgängig machen.', none: 'keiner' },
   es: { leg: 'Tramo', instance: 'Instancia', newDefinition: 'Nueva media interfaz', definition: 'Media interfaz', through: 'mediante', config: 'Configuración compartida de',
-    stayPrivate: 'Sus enlaces siguen siendo privados, con sus propios valores.', nothingShown: 'Ningún valor mostrado cambia.',
+    stayPrivate: 'Sus configuraciones en las instancias siguen siendo privadas, con sus propios valores.', nothingShown: 'Ningún valor mostrado cambia.',
     replaced: 'Valores del tramo sustituidos por los de la media interfaz (los del tramo no se conservan)', legSame: 'El tramo ya tiene los valores de la media interfaz.',
     instances: 'Instancias de esta interfaz afectadas', noInstance: 'Esta interfaz aún no tiene instancias.', others: 'Usada también por', more: (count) => `y ${count} más`,
-    created: 'Se crea un enlace en este tramo, con los valores de esta configuración.', compared: 'Valores del enlace → valores de la configuración',
-    bindingSame: 'El enlace ya tiene los valores de esta configuración.', lost: 'Valores perdidos con esta sustitución',
-    linksLost: 'Vínculos de red del enlace retirados (todos los suyos)', linksKept: 'De ellos, conexiones que la configuración sigue sirviendo',
-    linksDropped: 'De ellos, conexiones que el enlace pierde', linksNotes: 'Las notas de los vínculos retirados no se conservan.', linksServe: 'Vínculos de red de la configuración que ahora le sirven',
+    created: 'Este tramo se añade a la instancia, con los valores de esta configuración.', compared: 'Valores en la instancia → valores de la configuración',
+    bindingSame: 'El tramo ya tiene los valores de esta configuración.', lost: 'Valores perdidos con esta sustitución',
+    linksLost: 'Vínculos de red del tramo en esta instancia retirados (todos los suyos)', linksKept: 'De ellos, conexiones que la configuración sigue sirviendo',
+    linksDropped: 'De ellos, conexiones que el tramo pierde', linksNotes: 'Las notas de los vínculos retirados no se conservan.', linksServe: 'Vínculos de red de la configuración que ahora le sirven',
     gaps: 'Diferencias de entorno', confirm: 'La aprobación confirma los cambios de arriba.', undo: 'Kad no puede deshacer este cambio.', none: 'ninguno' },
 };
 
@@ -2398,44 +2399,44 @@ const DETACH_WORDS: Record<AiWriteLanguage, {
   binding: string; leg: string; leaving: string; noLeaving: string; copiedBinding: string; copiedLeg: string;
   noLinks: string; still: string; each: (count: number) => string;
 }> = {
-  en: { binding: 'The binding leaves the shared configuration and keeps its values as its own',
+  en: { binding: 'The leg leaves the shared configuration in this instance and keeps its values as its own',
     leg: 'The leg leaves the half-interface and keeps its current values as its own',
-    leaving: 'Bindings of this leg that leave their shared configuration and keep its values', noLeaving: 'No binding of this leg uses a shared configuration.',
-    copiedBinding: 'Network links of the configuration copied to the binding as its own, notes included',
-    copiedLeg: 'Network links copied to these bindings as their own, notes included',
-    noLinks: 'The configuration has no network link: the binding has none either.', still: 'Still used by',
+    leaving: 'Instances where this leg leaves its shared configuration and keeps its values', noLeaving: 'This leg uses no shared configuration in any instance.',
+    copiedBinding: 'Network links of the configuration copied to the leg as its own, notes included',
+    copiedLeg: 'Network links copied to these instances as their own, notes included',
+    noLinks: 'The configuration has no network link: the leg has none either.', still: 'Still used by',
     each: (count) => `${count} network link${count === 1 ? '' : 's'} copied` },
-  fr: { binding: 'La liaison quitte la configuration partagée et garde ses valeurs comme les siennes',
+  fr: { binding: 'Le tronçon quitte la configuration partagée dans cette instance et garde ses valeurs comme les siennes',
     leg: 'Le tronçon quitte la demi-interface et garde ses valeurs actuelles comme les siennes',
-    leaving: 'Liaisons de ce tronçon qui quittent leur configuration partagée et en gardent les valeurs', noLeaving: "Aucune liaison de ce tronçon n'emploie de configuration partagée.",
-    copiedBinding: 'Liens réseau de la configuration recopiés sur la liaison comme les siens, notes comprises',
-    copiedLeg: 'Liens réseau recopiés sur ces liaisons comme les leurs, notes comprises',
-    noLinks: "La configuration n'a aucun lien réseau : la liaison n'en a pas non plus.", still: 'Toujours employée par',
+    leaving: 'Instances où ce tronçon quitte sa configuration partagée et en garde les valeurs', noLeaving: "Ce tronçon n'emploie de configuration partagée dans aucune instance.",
+    copiedBinding: 'Liens réseau de la configuration recopiés sur le tronçon comme les siens, notes comprises',
+    copiedLeg: 'Liens réseau recopiés dans ces instances comme les leurs, notes comprises',
+    noLinks: "La configuration n'a aucun lien réseau : le tronçon n'en a pas non plus.", still: 'Toujours employée par',
     each: (count) => `${count} lien${count === 1 ? '' : 's'} réseau recopié${count === 1 ? '' : 's'}` },
-  de: { binding: 'Die Bindung verlässt die gemeinsame Konfiguration und behält deren Werte als eigene',
+  de: { binding: 'Der Abschnitt verlässt in dieser Instanz die gemeinsame Konfiguration und behält deren Werte als eigene',
     leg: 'Der Abschnitt verlässt die Halbschnittstelle und behält seine aktuellen Werte als eigene',
-    leaving: 'Bindungen dieses Abschnitts, die ihre gemeinsame Konfiguration verlassen und deren Werte behalten', noLeaving: 'Keine Bindung dieses Abschnitts nutzt eine gemeinsame Konfiguration.',
-    copiedBinding: 'Netzwerkverknüpfungen der Konfiguration, als eigene in die Bindung kopiert, mit Notizen',
-    copiedLeg: 'Netzwerkverknüpfungen, als eigene in diese Bindungen kopiert, mit Notizen',
-    noLinks: 'Die Konfiguration hat keine Netzwerkverknüpfung: die Bindung auch nicht.', still: 'Weiter genutzt von',
+    leaving: 'Instanzen, in denen dieser Abschnitt seine gemeinsame Konfiguration verlässt und deren Werte behält', noLeaving: 'Dieser Abschnitt nutzt in keiner Instanz eine gemeinsame Konfiguration.',
+    copiedBinding: 'Netzwerkverknüpfungen der Konfiguration, als eigene in den Abschnitt kopiert, mit Notizen',
+    copiedLeg: 'Netzwerkverknüpfungen, als eigene in diese Instanzen kopiert, mit Notizen',
+    noLinks: 'Die Konfiguration hat keine Netzwerkverknüpfung: der Abschnitt auch nicht.', still: 'Weiter genutzt von',
     each: (count) => `${count} Netzwerkverknüpfung${count === 1 ? '' : 'en'} kopiert` },
-  es: { binding: 'El enlace deja la configuración compartida y conserva sus valores como propios',
+  es: { binding: 'El tramo deja la configuración compartida en esta instancia y conserva sus valores como propios',
     leg: 'El tramo deja la media interfaz y conserva sus valores actuales como propios',
-    leaving: 'Enlaces de este tramo que dejan su configuración compartida y conservan sus valores', noLeaving: 'Ningún enlace de este tramo usa una configuración compartida.',
-    copiedBinding: 'Vínculos de red de la configuración copiados al enlace como propios, con sus notas',
-    copiedLeg: 'Vínculos de red copiados a estos enlaces como propios, con sus notas',
-    noLinks: 'La configuración no tiene vínculos de red: el enlace tampoco.', still: 'Usada todavía por',
+    leaving: 'Instancias en las que este tramo deja su configuración compartida y conserva sus valores', noLeaving: 'Este tramo no usa ninguna configuración compartida en ninguna instancia.',
+    copiedBinding: 'Vínculos de red de la configuración copiados al tramo como propios, con sus notas',
+    copiedLeg: 'Vínculos de red copiados a estas instancias como propios, con sus notas',
+    noLinks: 'La configuración no tiene vínculos de red: el tramo tampoco.', still: 'Usada todavía por',
     each: (count) => `${count} vínculo${count === 1 ? '' : 's'} de red copiado${count === 1 ? '' : 's'}` },
 };
 
 const PROMOTE_BINDING_WORDS = {
-  en: { keeps: 'The new shared configuration keeps the deployments, values and status of this binding. Other bindings stay as they are.',
+  en: { keeps: 'The new shared configuration keeps the deployments, values and status of this leg in this instance. The other instances stay as they are.',
     links: 'Network links moved with their notes' },
-  fr: { keeps: 'La nouvelle configuration partagée conserve les déploiements, les valeurs et le statut de cette liaison. Les autres liaisons restent inchangées.',
+  fr: { keeps: 'La nouvelle configuration partagée conserve les déploiements, les valeurs et le statut de ce tronçon dans cette instance. Les autres instances restent inchangées.',
     links: 'Liens réseau transférés avec leurs notes' },
-  de: { keeps: 'Die neue gemeinsame Konfiguration behält die Bereitstellungen, Werte und den Status dieser Bindung. Die übrigen Bindungen bleiben unverändert.',
+  de: { keeps: 'Die neue gemeinsame Konfiguration behält die Bereitstellungen, Werte und den Status dieses Abschnitts in dieser Instanz. Die übrigen Instanzen bleiben unverändert.',
     links: 'Mit ihren Notizen übertragene Netzwerkverknüpfungen' },
-  es: { keeps: 'La nueva configuración compartida conserva los despliegues, los valores y el estado de este enlace. Los demás enlaces no cambian.',
+  es: { keeps: 'La nueva configuración compartida conserva los despliegues, los valores y el estado de este tramo en esta instancia. Las demás instancias no cambian.',
     links: 'Vínculos de red transferidos con sus notas' },
 };
 
@@ -2556,25 +2557,25 @@ const DEFINITION_CARD_WORDS: Record<AiWriteLanguage, {
     scope: (i, n, e) => `Used by ${i} interface${i === 1 ? '' : 's'}${n ? `, ${n} instance${n === 1 ? '' : 's'} in ${e} environment${e === 1 ? '' : 's'}` : ', no instance yet'}`,
     unused: 'Used by no interface.', deleted: 'Half-interface deleted', values: 'Its values', forAll: 'Changes for every interface that uses it',
     configs: 'Unused shared configurations deleted with it', noConfig: 'It has no shared configuration.', links: 'Network links of these configurations deleted',
-    attaches: 'Creating it attaches nothing: a leg of an interface uses it once attached to it ("Reuse a half-interface" on the Environments tab of the interface).',
+    attaches: 'Creating it attaches nothing: a leg of an interface uses it once attached to it ("Reuse processing" on the Instances tab of the interface).',
   },
   fr: {
     scope: (i, n, e) => `Employée par ${i} interface${i > 1 ? 's' : ''}${n ? `, ${n} instance${n > 1 ? 's' : ''} dans ${e} environnement${e > 1 ? 's' : ''}` : ", sans instance pour l'instant"}`,
     unused: 'Employée par aucune interface.', deleted: 'Demi-interface supprimée', values: 'Ses valeurs', forAll: "Modifications pour toutes les interfaces qui l'emploient",
     configs: 'Configurations partagées sans usage supprimées avec elle', noConfig: "Elle n'a aucune configuration partagée.", links: 'Liens réseau de ces configurations supprimés',
-    attaches: "La créer ne rattache rien : un tronçon d'interface l'emploie une fois rattaché à elle (« Réutiliser une demi-interface » dans l'onglet Environnements de l'interface).",
+    attaches: "La créer ne rattache rien : un tronçon d'interface l'emploie une fois rattaché à elle (« Réutiliser un traitement » dans l'onglet Instances de l'interface).",
   },
   de: {
     scope: (i, n, e) => `Genutzt von ${i} ${i === 1 ? 'Schnittstelle' : 'Schnittstellen'}${n ? `, ${n} ${n === 1 ? 'Instanz' : 'Instanzen'} in ${e} ${e === 1 ? 'Umgebung' : 'Umgebungen'}` : ', noch ohne Instanz'}`,
     unused: 'Von keiner Schnittstelle genutzt.', deleted: 'Gelöschte Halbschnittstelle', values: 'Ihre Werte', forAll: 'Änderungen für alle Schnittstellen, die sie nutzen',
     configs: 'Ungenutzte gemeinsame Konfigurationen, die mit ihr gelöscht werden', noConfig: 'Sie hat keine gemeinsame Konfiguration.', links: 'Gelöschte Netzwerkverknüpfungen dieser Konfigurationen',
-    attaches: 'Das Anlegen ordnet nichts zu: Ein Abschnitt einer Schnittstelle nutzt sie erst, wenn er ihr zugeordnet ist („Eine Halbschnittstelle wiederverwenden“ im Tab Umgebungen der Schnittstelle).',
+    attaches: 'Das Anlegen ordnet nichts zu: Ein Abschnitt einer Schnittstelle nutzt sie erst, wenn er ihr zugeordnet ist („Verarbeitung wiederverwenden“ im Tab Instanzen der Schnittstelle).',
   },
   es: {
     scope: (i, n, e) => `Usada por ${i} ${i === 1 ? 'interfaz' : 'interfaces'}${n ? `, ${n} ${n === 1 ? 'instancia' : 'instancias'} en ${e} ${e === 1 ? 'entorno' : 'entornos'}` : ', aún sin instancias'}`,
     unused: 'No la usa ninguna interfaz.', deleted: 'Media interfaz eliminada', values: 'Sus valores', forAll: 'Cambios para todas las interfaces que la usan',
     configs: 'Configuraciones compartidas sin uso eliminadas con ella', noConfig: 'No tiene ninguna configuración compartida.', links: 'Vínculos de red de estas configuraciones eliminados',
-    attaches: 'Crearla no vincula nada: un tramo de una interfaz la usa una vez vinculado a ella («Reutilizar una media interfaz» en la pestaña Entornos de la interfaz).',
+    attaches: 'Crearla no vincula nada: un tramo de una interfaz la usa una vez vinculado a ella («Reutilizar procesamiento» en la pestaña Instancias de la interfaz).',
   },
 };
 
@@ -2585,28 +2586,28 @@ const CONFIG_CARD_WORDS: Record<AiWriteLanguage, {
   gaps: string; check: string; risk: string; modes: Record<string, string>; bindings: (count: number) => string;
 }> = {
   en: { created: 'New shared configuration', config: 'Shared configuration', deleted: 'Shared configuration deleted',
-    attaches: 'Creating it attaches nothing: a binding uses it once attached to it ("Use a shared configuration" on the Environments tab of the interface).',
-    links: 'Network links deleted with it', added: 'Network link added for every binding that uses it', removed: 'Network link removed for every binding that uses it', addedAlone: 'Network link added', removedAlone: 'Network link removed',
+    attaches: 'Creating it attaches nothing: an instance uses it once attached to it ("Reuse processing" on the Instances tab of the interface).',
+    links: 'Network links deleted with it', added: 'Network link added for every instance that uses it', removed: 'Network link removed for every instance that uses it', addedAlone: 'Network link added', removedAlone: 'Network link removed',
     notes: 'Notes', notesLost: 'Its notes are not kept.', gaps: 'Environment gaps of the instances that use it', check: 'Network links that stay on the configuration, to check',
-    risk: 'Risk mode of the connection', modes: { manual: 'Manual', derived: 'Derived' }, bindings: (n) => `${n} binding${n === 1 ? '' : 's'}` },
+    risk: 'Risk mode of the connection', modes: { manual: 'Manual', derived: 'Derived' }, bindings: (n) => `${n} instance${n === 1 ? '' : 's'}` },
   fr: { created: 'Nouvelle configuration partagée', config: 'Configuration partagée', deleted: 'Configuration partagée supprimée',
-    attaches: "La créer ne rattache rien : une liaison l'emploie une fois rattachée à elle (« Utiliser une configuration partagée » dans l'onglet Environnements de l'interface).",
-    links: 'Liens réseau supprimés avec elle', added: "Lien réseau ajouté pour toutes les liaisons qui l'emploient", removed: "Lien réseau retiré pour toutes les liaisons qui l'emploient",
+    attaches: "La créer ne rattache rien : une instance l'emploie une fois rattachée à elle (« Réutiliser un traitement » dans l'onglet Instances de l'interface).",
+    links: 'Liens réseau supprimés avec elle', added: "Lien réseau ajouté pour toutes les instances qui l'emploient", removed: "Lien réseau retiré pour toutes les instances qui l'emploient",
     addedAlone: 'Lien réseau ajouté', removedAlone: 'Lien réseau retiré',
     notes: 'Notes', notesLost: 'Ses notes ne sont pas reprises.', gaps: "Écarts d'environnement des instances qui l'emploient", check: 'Liens réseau qui restent sur la configuration, à vérifier',
-    risk: 'Mode de risque de la connexion', modes: { manual: 'Manuel', derived: 'Dérivé' }, bindings: (n) => `${n} liaison${n > 1 ? 's' : ''}` },
+    risk: 'Mode de risque de la connexion', modes: { manual: 'Manuel', derived: 'Dérivé' }, bindings: (n) => `${n} instance${n > 1 ? 's' : ''}` },
   de: { created: 'Neue gemeinsame Konfiguration', config: 'Gemeinsame Konfiguration', deleted: 'Gelöschte gemeinsame Konfiguration',
-    attaches: 'Das Anlegen ordnet nichts zu: Eine Bindung nutzt sie erst, wenn sie ihr zugeordnet ist („Gemeinsame Konfiguration verwenden“ im Tab Umgebungen der Schnittstelle).',
-    links: 'Mit ihr gelöschte Netzwerkverknüpfungen', added: 'Netzwerkverknüpfung, hinzugefügt für alle Bindungen, die sie nutzen',
-    removed: 'Netzwerkverknüpfung, entfernt für alle Bindungen, die sie nutzen', addedAlone: 'Netzwerkverknüpfung hinzugefügt', removedAlone: 'Netzwerkverknüpfung entfernt', notes: 'Notizen', notesLost: 'Ihre Notizen werden nicht übernommen.',
+    attaches: 'Das Anlegen ordnet nichts zu: Eine Instanz nutzt sie erst, wenn sie ihr zugeordnet ist („Verarbeitung wiederverwenden“ im Tab Instanzen der Schnittstelle).',
+    links: 'Mit ihr gelöschte Netzwerkverknüpfungen', added: 'Netzwerkverknüpfung, hinzugefügt für alle Instanzen, die sie nutzen',
+    removed: 'Netzwerkverknüpfung, entfernt für alle Instanzen, die sie nutzen', addedAlone: 'Netzwerkverknüpfung hinzugefügt', removedAlone: 'Netzwerkverknüpfung entfernt', notes: 'Notizen', notesLost: 'Ihre Notizen werden nicht übernommen.',
     gaps: 'Umgebungsabweichungen der Instanzen, die sie nutzen', check: 'Netzwerkverknüpfungen, die an der Konfiguration bleiben, zu prüfen',
-    risk: 'Risikomodus der Verbindung', modes: { manual: 'Manuell', derived: 'Abgeleitet' }, bindings: (n) => `${n} ${n === 1 ? 'Bindung' : 'Bindungen'}` },
+    risk: 'Risikomodus der Verbindung', modes: { manual: 'Manuell', derived: 'Abgeleitet' }, bindings: (n) => `${n} ${n === 1 ? 'Instanz' : 'Instanzen'}` },
   es: { created: 'Nueva configuración compartida', config: 'Configuración compartida', deleted: 'Configuración compartida eliminada',
-    attaches: 'Crearla no vincula nada: un enlace la usa una vez vinculado a ella («Usar una configuración compartida» en la pestaña Entornos de la interfaz).',
-    links: 'Vínculos de red eliminados con ella', added: 'Vínculo de red añadido para todos los enlaces que la usan', removed: 'Vínculo de red retirado para todos los enlaces que la usan',
+    attaches: 'Crearla no vincula nada: una instancia la usa una vez vinculada a ella («Reutilizar procesamiento» en la pestaña Instancias de la interfaz).',
+    links: 'Vínculos de red eliminados con ella', added: 'Vínculo de red añadido para todas las instancias que la usan', removed: 'Vínculo de red retirado para todas las instancias que la usan',
     addedAlone: 'Vínculo de red añadido', removedAlone: 'Vínculo de red retirado',
     notes: 'Notas', notesLost: 'Sus notas no se conservan.', gaps: 'Diferencias de entorno de las instancias que la usan', check: 'Vínculos de red que se quedan en la configuración, por revisar',
-    risk: 'Modo de riesgo de la conexión', modes: { manual: 'Manual', derived: 'Derivado' }, bindings: (n) => `${n} enlace${n === 1 ? '' : 's'}` },
+    risk: 'Modo de riesgo de la conexión', modes: { manual: 'Manual', derived: 'Derivado' }, bindings: (n) => `${n} instancia${n === 1 ? '' : 's'}` },
 };
 
 /**
@@ -2668,26 +2669,26 @@ const ROUTE_CARD_WORDS: Record<AiWriteLanguage, {
   links: string; unlinked: string; kept: string; definition: string; config: string; legs: string; moved: string; removed: string; untitled: string;
 }> = {
   en: { fields: { route: 'Route type', source: 'Source application', target: 'Target application', middleware: 'Middleware applications' },
-    action: 'change the route of {r}', nothing: 'Nothing is removed: the instances and their bindings stay.',
-    instances: 'Instances removed', bindings: 'Bindings removed', links: 'Private network links of these bindings removed',
+    action: 'change the route of {r}', nothing: 'Nothing is removed: the instances and their configurations stay.',
+    instances: 'Instances removed', bindings: 'Configurations removed', links: 'Private network links of these configurations removed',
     unlinked: 'Network connections left without any interface link', kept: 'Shared items kept', definition: 'half-interface',
     config: 'shared configuration of', legs: 'The current legs, with their trigger type, pattern, format and job name, are replaced by the legs of the new route',
     moved: 'Mapping rules moved to a leg of the new route', removed: 'Mapping rules removed', untitled: 'mapping rule without a title' },
   fr: { fields: { route: 'Type de route', source: 'Application source', target: 'Application cible', middleware: 'Applications middleware' },
-    action: 'changement de la route de {r}', nothing: "Rien n'est supprimé : les instances et leurs liaisons restent.",
-    instances: 'Instances supprimées', bindings: 'Liaisons supprimées', links: 'Liens réseau privés de ces liaisons supprimés',
+    action: 'changement de la route de {r}', nothing: "Rien n'est supprimé : les instances et leurs configurations restent.",
+    instances: 'Instances supprimées', bindings: 'Configurations supprimées', links: 'Liens réseau privés de ces configurations supprimés',
     unlinked: "Connexions réseau qui n'ont plus aucun lien d'interface", kept: 'Éléments partagés conservés', definition: 'demi-interface',
     config: 'configuration partagée de', legs: 'Les tronçons actuels, avec leur type de déclencheur, leur modèle, leur format et leur nom de job, sont remplacés par les tronçons de la nouvelle route',
     moved: 'Règles de mappage déplacées vers un tronçon de la nouvelle route', removed: 'Règles de mappage supprimées', untitled: 'règle de mappage sans titre' },
   de: { fields: { route: 'Routentyp', source: 'Quellanwendung', target: 'Zielanwendung', middleware: 'Middleware-Anwendungen' },
-    action: 'Route von {r} ändern', nothing: 'Nichts wird entfernt: Die Instanzen und ihre Bindungen bleiben erhalten.',
-    instances: 'Entfernte Instanzen', bindings: 'Entfernte Bindungen', links: 'Entfernte private Netzwerkverknüpfungen dieser Bindungen',
+    action: 'Route von {r} ändern', nothing: 'Nichts wird entfernt: Die Instanzen und ihre Konfigurationen bleiben erhalten.',
+    instances: 'Entfernte Instanzen', bindings: 'Entfernte Konfigurationen', links: 'Entfernte private Netzwerkverknüpfungen dieser Konfigurationen',
     unlinked: 'Netzwerkverbindungen ohne Verknüpfung mit einer Schnittstelle', kept: 'Gemeinsame Elemente bleiben erhalten', definition: 'Halbschnittstelle',
     config: 'gemeinsame Konfiguration von', legs: 'Die aktuellen Abschnitte werden mit Auslösertyp, Muster, Format und Jobname durch die Abschnitte der neuen Route ersetzt',
     moved: 'Zuordnungsregeln, verschoben auf einen Abschnitt der neuen Route', removed: 'Entfernte Zuordnungsregeln', untitled: 'Zuordnungsregel ohne Titel' },
   es: { fields: { route: 'Tipo de ruta', source: 'Aplicación de origen', target: 'Aplicación de destino', middleware: 'Aplicaciones middleware' },
-    action: 'cambio de la ruta de {r}', nothing: 'No se elimina nada: las instancias y sus enlaces se conservan.',
-    instances: 'Instancias eliminadas', bindings: 'Enlaces eliminados', links: 'Vínculos de red privados de estos enlaces eliminados',
+    action: 'cambio de la ruta de {r}', nothing: 'No se elimina nada: las instancias y sus configuraciones se conservan.',
+    instances: 'Instancias eliminadas', bindings: 'Configuraciones eliminadas', links: 'Vínculos de red privados de estas configuraciones eliminados',
     unlinked: 'Conexiones de red que quedan sin ningún vínculo de interfaz', kept: 'Elementos compartidos conservados', definition: 'media interfaz',
     config: 'configuración compartida de', legs: 'Los tramos actuales, con su tipo de disparador, patrón, formato y nombre del trabajo, se sustituyen por los tramos de la nueva ruta',
     moved: 'Reglas de mapeo movidas a un tramo de la nueva ruta', removed: 'Reglas de mapeo eliminadas', untitled: 'regla de mapeo sin título' },
@@ -2742,27 +2743,27 @@ const SERIES_CARD_WORDS: Record<AiWriteLanguage, {
   lifecycle: string; proposed: string; unproposed: string; notCopied: string; items: string; shared: (leg: string) => string; action: [string, string];
 }> = {
   en: { model: 'Model', side: { targets: 'New targets of', sources: 'New sources of' }, created: 'Interfaces created', code: 'code',
-    counts: (row) => [countOf(row.instances, 'instance', 'instances'), countOf(row.bindings, 'binding', 'bindings'), row.gaps ? countOf(row.gaps, 'environment gap', 'environment gaps') : '',
+    counts: (row) => [countOf(row.instances, 'instance', 'instances'), countOf(row.bindings, 'leg', 'legs'), row.gaps ? countOf(row.gaps, 'environment gap', 'environment gaps') : '',
       row.checks ? `${row.checks} to check` : '', row.left ? `${row.left} left to complete` : ''],
-    lifecycle: 'Lifecycle of the new interfaces', proposed: 'Proposed', unproposed: 'Instances of the model not repeated (their kept binding lacks a deployment or its relay)',
+    lifecycle: 'Lifecycle of the new interfaces', proposed: 'Proposed', unproposed: 'Instances of the model not repeated (their kept leg lacks a deployment or its middleware)',
     notCopied: 'Not copied', items: 'addresses, transformation, mapping, network links, dependencies',
     shared: (leg) => `Nothing is shared: each new interface gets its own copy of the ${leg} leg of the model.`, action: ['create {n} interfaces from {r}', '{n} interfaces created from {r}'] },
   fr: { model: 'Modèle', side: { targets: 'Nouvelles cibles de', sources: 'Nouvelles sources de' }, created: 'Interfaces créées', code: 'code',
-    counts: (row) => [countOf(row.instances, 'instance', 'instances'), countOf(row.bindings, 'liaison', 'liaisons'), row.gaps ? countOf(row.gaps, "écart d'environnement", "écarts d'environnement") : '',
+    counts: (row) => [countOf(row.instances, 'instance', 'instances'), countOf(row.bindings, 'tronçon', 'tronçons'), row.gaps ? countOf(row.gaps, "écart d'environnement", "écarts d'environnement") : '',
       row.checks ? `${row.checks} à vérifier` : '', row.left ? `${row.left} à compléter` : ''],
-    lifecycle: 'Cycle de vie des nouvelles interfaces', proposed: 'Proposé', unproposed: "Instances du modèle non reprises (il manque à leur liaison gardée un déploiement ou son relais)",
+    lifecycle: 'Cycle de vie des nouvelles interfaces', proposed: 'Proposé', unproposed: "Instances du modèle non reprises (il manque à leur tronçon gardé un déploiement ou son middleware)",
     notCopied: 'Non copié', items: 'adresses, transformation, mappage, liens réseau, dépendances',
     shared: (leg) => `Rien n'est partagé : chaque nouvelle interface reçoit sa propre copie du tronçon ${leg} du modèle.`, action: ['création de {n} interfaces depuis {r}', ''] },
   de: { model: 'Modell', side: { targets: 'Neue Ziele von', sources: 'Neue Quellen von' }, created: 'Angelegte Schnittstellen', code: 'Code',
-    counts: (row) => [countOf(row.instances, 'Instanz', 'Instanzen'), countOf(row.bindings, 'Bindung', 'Bindungen'), row.gaps ? countOf(row.gaps, 'Umgebungsabweichung', 'Umgebungsabweichungen') : '',
+    counts: (row) => [countOf(row.instances, 'Instanz', 'Instanzen'), countOf(row.bindings, 'Abschnitt', 'Abschnitte'), row.gaps ? countOf(row.gaps, 'Umgebungsabweichung', 'Umgebungsabweichungen') : '',
       row.checks ? `${row.checks} zu prüfen` : '', row.left ? `${row.left} zu ergänzen` : ''],
-    lifecycle: 'Lebenszyklus der neuen Schnittstellen', proposed: 'Vorgeschlagen', unproposed: 'Nicht übernommene Instanzen des Modells (ihrer beibehaltenen Bindung fehlt eine Bereitstellung oder ihr Relais)',
+    lifecycle: 'Lebenszyklus der neuen Schnittstellen', proposed: 'Vorgeschlagen', unproposed: 'Nicht übernommene Instanzen des Modells (ihrem beibehaltenen Abschnitt fehlt eine Bereitstellung oder ihre Middleware)',
     notCopied: 'Nicht kopiert', items: 'Adressen, Transformation, Zuordnung, Netzwerkverknüpfungen, Abhängigkeiten',
     shared: (leg) => `Nichts wird gemeinsam genutzt: Jede neue Schnittstelle erhält ihre eigene Kopie des Abschnitts ${leg} des Modells.`, action: ['{n} Schnittstellen aus {r} anlegen', ''] },
   es: { model: 'Modelo', side: { targets: 'Nuevos destinos de', sources: 'Nuevos orígenes de' }, created: 'Interfaces creadas', code: 'código',
-    counts: (row) => [countOf(row.instances, 'instancia', 'instancias'), countOf(row.bindings, 'enlace', 'enlaces'), row.gaps ? countOf(row.gaps, 'diferencia de entorno', 'diferencias de entorno') : '',
+    counts: (row) => [countOf(row.instances, 'instancia', 'instancias'), countOf(row.bindings, 'tramo', 'tramos'), row.gaps ? countOf(row.gaps, 'diferencia de entorno', 'diferencias de entorno') : '',
       row.checks ? `${row.checks} por revisar` : '', row.left ? `${row.left} por completar` : ''],
-    lifecycle: 'Ciclo de vida de las nuevas interfaces', proposed: 'Propuesto', unproposed: 'Instancias del modelo no repetidas (a su enlace conservado le falta un despliegue o su relevo)',
+    lifecycle: 'Ciclo de vida de las nuevas interfaces', proposed: 'Propuesto', unproposed: 'Instancias del modelo no repetidas (a su tramo conservado le falta un despliegue o su middleware)',
     notCopied: 'No copiado', items: 'direcciones, transformación, mapeo, vínculos de red, dependencias',
     shared: (leg) => `No se comparte nada: cada nueva interfaz recibe su propia copia del tramo ${leg} del modelo.`, action: ['creación de {n} interfaces a partir de {r}', ''] },
 };
@@ -2770,39 +2771,39 @@ const SERIES_CARD_WORDS: Record<AiWriteLanguage, {
 const SERIES_EFFECTS = {
   en: {
     complete: 'Interfaces completed', existing: 'Complete', create: 'Create', held: 'Existing instances', local: 'Local values replaced',
-    shared: 'New bindings using a shared configuration', own: 'New private bindings on this leg',
-    promote: 'Shared configurations created with the model bindings’ values', reuse: 'Shared configurations reused',
+    shared: 'New instances using a shared configuration', own: 'New instances with a private configuration of this leg',
+    promote: 'Shared configurations created with the values of the model’s instances', reuse: 'Shared configurations reused',
     moved: 'Network links moved with their notes', kept: 'Network links kept on these configurations',
-    preserved: 'Existing bindings keep their values and network links. The leg takes the shared values for every instance.',
-    private: 'No new sharing. Existing interfaces keep their local values, bindings and links. New interfaces get a private copy of the leg.',
-    model: 'Model instances affected', bindings: 'Other model bindings stay as they are.',
+    preserved: 'Existing instances keep their values and network links. The leg takes the shared values for every instance.',
+    private: 'No new sharing. Existing interfaces keep their local values, instances and links. New interfaces get a private copy of the leg.',
+    model: 'Model instances affected', bindings: 'The other instances of the model stay as they are.',
   },
   fr: {
     complete: 'Interfaces complétées', existing: 'Compléter', create: 'Créer', held: 'Instances existantes', local: 'Valeurs locales remplacées',
-    shared: 'Nouvelles liaisons utilisant une configuration partagée', own: 'Nouvelles liaisons privées sur ce tronçon',
-    promote: 'Configurations partagées créées avec les valeurs des liaisons du modèle', reuse: 'Configurations partagées réutilisées',
+    shared: 'Nouvelles instances utilisant une configuration partagée', own: 'Nouvelles instances avec une configuration privée de ce tronçon',
+    promote: 'Configurations partagées créées avec les valeurs des instances du modèle', reuse: 'Configurations partagées réutilisées',
     moved: 'Liens réseau transférés avec leurs notes', kept: 'Liens réseau conservés sur ces configurations',
-    preserved: 'Les liaisons existantes gardent leurs valeurs et leurs liens réseau. Le tronçon prend les valeurs partagées pour toutes les instances.',
-    private: 'Aucun nouveau partage. Les interfaces existantes gardent leurs valeurs locales, liaisons et liens. Les nouvelles reçoivent une copie privée du tronçon.',
-    model: 'Instances du modèle concernées', bindings: 'Les autres liaisons du modèle restent inchangées.',
+    preserved: 'Les instances existantes gardent leurs valeurs et leurs liens réseau. Le tronçon prend les valeurs partagées pour toutes les instances.',
+    private: 'Aucun nouveau partage. Les interfaces existantes gardent leurs valeurs locales, instances et liens. Les nouvelles reçoivent une copie privée du tronçon.',
+    model: 'Instances du modèle concernées', bindings: 'Les autres instances du modèle restent inchangées.',
   },
   de: {
     complete: 'Ergänzte Schnittstellen', existing: 'Ergänzen', create: 'Anlegen', held: 'Vorhandene Instanzen', local: 'Ersetzte lokale Werte',
-    shared: 'Neue Bindungen mit gemeinsamer Konfiguration', own: 'Neue private Bindungen in diesem Abschnitt',
-    promote: 'Gemeinsame Konfigurationen mit den Werten der Modellbindungen angelegt', reuse: 'Weiterverwendete gemeinsame Konfigurationen',
+    shared: 'Neue Instanzen mit gemeinsamer Konfiguration', own: 'Neue Instanzen mit privater Konfiguration dieses Abschnitts',
+    promote: 'Gemeinsame Konfigurationen mit den Werten der Instanzen des Modells angelegt', reuse: 'Weiterverwendete gemeinsame Konfigurationen',
     moved: 'Mit ihren Notizen verschobene Netzwerkverknüpfungen', kept: 'Bei diesen Konfigurationen verbleibende Netzwerkverknüpfungen',
-    preserved: 'Vorhandene Bindungen behalten ihre Werte und Netzwerkverknüpfungen. Der Abschnitt übernimmt für alle Instanzen die gemeinsamen Werte.',
-    private: 'Keine neue Freigabe. Vorhandene Schnittstellen behalten lokale Werte, Bindungen und Verknüpfungen. Neue erhalten eine private Kopie des Abschnitts.',
-    model: 'Betroffene Modellinstanzen', bindings: 'Die übrigen Modellbindungen bleiben unverändert.',
+    preserved: 'Vorhandene Instanzen behalten ihre Werte und Netzwerkverknüpfungen. Der Abschnitt übernimmt für alle Instanzen die gemeinsamen Werte.',
+    private: 'Keine neue Freigabe. Vorhandene Schnittstellen behalten lokale Werte, Instanzen und Verknüpfungen. Neue erhalten eine private Kopie des Abschnitts.',
+    model: 'Betroffene Modellinstanzen', bindings: 'Die übrigen Instanzen des Modells bleiben unverändert.',
   },
   es: {
     complete: 'Interfaces completadas', existing: 'Completar', create: 'Crear', held: 'Instancias existentes', local: 'Valores locales sustituidos',
-    shared: 'Nuevos enlaces con configuración compartida', own: 'Nuevos enlaces privados de este tramo',
-    promote: 'Configuraciones compartidas creadas con los valores de los enlaces del modelo', reuse: 'Configuraciones compartidas reutilizadas',
+    shared: 'Nuevas instancias con configuración compartida', own: 'Nuevas instancias con una configuración privada de este tramo',
+    promote: 'Configuraciones compartidas creadas con los valores de las instancias del modelo', reuse: 'Configuraciones compartidas reutilizadas',
     moved: 'Vínculos de red trasladados con sus notas', kept: 'Vínculos de red que conservan estas configuraciones',
-    preserved: 'Los enlaces existentes conservan sus valores y vínculos de red. El tramo toma los valores compartidos para todas las instancias.',
-    private: 'No se comparte nada nuevo. Las interfaces existentes conservan sus valores locales, enlaces y vínculos. Las nuevas reciben una copia privada del tramo.',
-    model: 'Instancias del modelo afectadas', bindings: 'Los demás enlaces del modelo no cambian.',
+    preserved: 'Las instancias existentes conservan sus valores y vínculos de red. El tramo toma los valores compartidos para todas las instancias.',
+    private: 'No se comparte nada nuevo. Las interfaces existentes conservan sus valores locales, instancias y vínculos. Las nuevas reciben una copia privada del tramo.',
+    model: 'Instancias del modelo afectadas', bindings: 'Las demás instancias del modelo no cambian.',
   },
 };
 
@@ -3202,16 +3203,16 @@ const CHANGED_AFTER = String.raw` changed after the preview was created\.`;
  */
 function deploymentInUseText(language: AiTranslatedWriteLanguage, bindings: number, servers: number): string {
   const words = {
-    fr: { binding: ['liaison', 'liaisons'], server: ['serveur', 'serveurs'], and: 'et' },
-    de: { binding: ['Bindung', 'Bindungen'], server: ['Server', 'Server'], and: 'und' },
-    es: { binding: ['enlace', 'enlaces'], server: ['servidor', 'servidores'], and: 'y' },
+    fr: { binding: ["tronçon d'interface", "tronçons d'interface"], server: ['serveur', 'serveurs'], and: 'et' },
+    de: { binding: ['Schnittstellenabschnitt', 'Schnittstellenabschnitte'], server: ['Server', 'Server'], and: 'und' },
+    es: { binding: ['tramo de interfaz', 'tramos de interfaz'], server: ['servidor', 'servidores'], and: 'y' },
   }[language];
   const counted = (total: number, [one, many]: string[]) => (total > 0 ? `${countText(language, String(total))} ${total > 1 ? many : one}` : null);
   const uses = [counted(bindings, words.binding), counted(servers, words.server)].filter(Boolean).join(` ${words.and} `);
   switch (language) {
-    case 'fr': return `Ce déploiement partagé est encore utilisé par ${uses}. Retirez d'abord ses serveurs (onglet Déploiements de l'application) et ses liaisons (onglet Environnements de chaque interface), puis supprimez-le. Rien n'a été supprimé.`;
-    case 'de': return `Diese gemeinsame Bereitstellung wird noch verwendet: ${uses}. Entfernen Sie zuerst ihre Server (Registerkarte Bereitstellungen der Anwendung) und ihre Bindungen (Registerkarte Umgebungen jeder Schnittstelle) und löschen Sie sie dann. Es wurde nichts gelöscht.`;
-    case 'es': return `Este despliegue compartido todavía se usa: ${uses}. Retire primero sus servidores (pestaña Despliegues de la aplicación) y sus enlaces (pestaña Entornos de cada interfaz) y luego elimínelo. No se ha eliminado nada.`;
+    case 'fr': return `Ce déploiement partagé est encore utilisé par ${uses}. Retirez d'abord ses serveurs (onglet Déploiements de l'application) et ses tronçons (onglet Instances de chaque interface), puis supprimez-le. Rien n'a été supprimé.`;
+    case 'de': return `Diese gemeinsame Bereitstellung wird noch verwendet: ${uses}. Entfernen Sie zuerst ihre Server (Registerkarte Bereitstellungen der Anwendung) und ihre Abschnitte (Registerkarte Instanzen jeder Schnittstelle) und löschen Sie sie dann. Es wurde nichts gelöscht.`;
+    case 'es': return `Este despliegue compartido todavía se usa: ${uses}. Retire primero sus servidores (pestaña Despliegues de la aplicación) y sus tramos (pestaña Instancias de cada interfaz) y luego elimínelo. No se ha eliminado nada.`;
   }
 }
 
@@ -3220,7 +3221,7 @@ const PREVIEW_ERROR_PATTERNS: Array<{
   render: (language: AiTranslatedWriteLanguage, match: RegExpMatchArray) => string;
 }> = [
   {
-    pattern: /^This shared deployment is still used by (?:(\d+) interface bindings?)?(?: and )?(?:(\d+) server assignments?)?\. Remove its servers /,
+    pattern: /^This shared deployment is still used by (?:(\d+) interface legs?)?(?: and )?(?:(\d+) server assignments?)?\. Remove its servers /,
     render: (language, match) => deploymentInUseText(language, Number(match[1] ?? 0), Number(match[2] ?? 0)),
   },
   {

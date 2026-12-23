@@ -1,13 +1,6 @@
 # Interface Entity Specification
 
-One record = one end-to-end business interface (e.g. “PLM → ERP Item Master Sync”).
-Sections (mirrored by the Interface workspace tabs):
-1. Overview
-2. Business Ownership & Criticality
-3. Functional Definition
-4. Technical Definition
-5. Environments
-6. Data & Compliance
+An interface describes a business exchange. The [workspace guide](../../help/docs/en/interfaces.md) covers the current tabs, including Flow, Data mapping and Instances. The numbered sections below describe the original simple exchange.
 
 ## 0. Entity & Relationships
 
@@ -15,20 +8,20 @@ See [Interface Map Visualization](../components/interface-map-visualization.md) 
 
 **Entity name:** `Interface`
 **Relations:**
-- `source_application` → `Application` (single)
-- `target_application` → `Application` (single)
+- `source_application` → `Application` (summary when unique)
+- `target_application` → `Application` (summary when unique)
 - `middleware_applications` → `Application` (multiple declared relays)
 - `business_process` → `BusinessProcess`
 - `impacted_companies` → `Company` (multi)
 - `business_owners` / `it_owners` → `User` (multi)
 - `dependencies_upstream` / `dependencies_downstream` → `Interface` (multi)
-- Flows → bindings → application deployments (section 5)
+- Instances → bindings (one leg set up in one instance) → application deployments (section 5)
 
 **Cardinality note**
-- An interface has one source application and one main target. A series creates or completes separate interfaces for additional sources or targets. Extracts on the source side or loads on the target side can share a definition and configurations.
+- One interface can have several sources, targets and routes. A leg records its own ends. A series creates separate interfaces. Several usages can share a treatment while keeping their own status.
 
 **Configurable lists**
-- All enum fields used by Interfaces (e.g. `data_category`, `trigger_type`, `integration_pattern`, `data_format`, `authentication_mode`, `data_classification`) are tenant-configurable via IT Landscape settings. The default sets are provided out-of-the-box; tenants can extend or deprecate values without breaking existing records.
+- All enum fields used by Interfaces (e.g. `interface_type`, `data_category`, `trigger_type`, `integration_pattern`, `data_format`, `authentication_mode`, `data_classification`) are tenant-configurable via IT Landscape settings. The default sets are provided out-of-the-box; tenants can extend or deprecate values without breaking existing records.
 
 ### Duplicate Interface
 
@@ -52,7 +45,7 @@ The **Duplicate Interface** action creates a copy of an existing interface, usef
 | Key identifiers | Yes | Source/destination mappings preserved |
 | Documentation links | Yes | Same URLs copied |
 | Data residency | Yes | Same country codes |
-| Flow bindings | Optional | Each eligible cell becomes private. A copy for a company uses its preview to resolve deployments. |
+| Instances and their bindings | Optional | Each eligible binding becomes private. A copy for a company uses its preview to resolve deployments. |
 
 **What does NOT get copied:**
 
@@ -62,7 +55,7 @@ The **Duplicate Interface** action creates a copy of an existing interface, usef
 | Audit timestamps | `created_at` and `updated_at` are auto-generated for the new record |
 
 **Binding copy behavior (when `copyBindings=true`):**
-- A plain duplicate keeps the deployments. A company copy can limit the selection to specific flows. The preview identifies missing deployments and ties. It skips those cells and omits flows left empty.
+- A plain duplicate keeps the deployments. A company copy can limit the selection to specific instances. The preview identifies missing deployments and ties. It skips those bindings and omits instances left empty.
 - Shared legs and configurations become private on the duplicate. Network links stay with the original.
 - Status is reset to `proposed`
 - Environment-specific fields are cleared: `source_endpoint`, `target_endpoint`, `trigger_details`, `env_job_name`, `authentication_mode`, `monitoring_url`, `env_notes`
@@ -70,11 +63,11 @@ The **Duplicate Interface** action creates a copy of an existing interface, usef
 **Behavior:**
 1. User selects exactly one interface in the grid
 2. Clicks "Duplicate Interface" button
-3. Dialog appears with option to copy environment bindings
+3. Dialog appears with the option to copy the instances
 4. User confirms; system creates new interface with `-copy` suffix
 5. If `{interface_id}-copy` already exists, system tries `-copy-2`, `-copy-3`, etc.
 6. Grid refreshes showing the new interface
-7. User can navigate to the duplicate to modify fields and configure bindings
+7. User can navigate to the duplicate to modify fields and configure its instances
 
 ### Interface Migration (Application Versioning)
 
@@ -113,7 +106,7 @@ When interfaces are selected during version creation:
 - Key identifiers
 - Documentation links
 - Data residency
-- Bindings (optional, if user selects "Copy bindings" and "Copy instances" in the wizard)
+- Instances and their bindings (optional, if the user selects "Deployments" and "Interface instances" in the wizard)
 
 **What does NOT get migrated:**
 - Dependencies (interface references may not apply to new version context)
@@ -122,7 +115,7 @@ When interfaces are selected during version creation:
 **Binding migration (when enabled):**
 - Instance IDs are mapped from old app instances to new app instances (same environments)
 - Usages copied together retain their sharing through independent copies of each shared definition and configuration. The originals and their network links remain in place.
-- Mapping rules follow the corresponding local legs. Flow restrictions retain only companies kept by the copy.
+- Mapping rules follow the corresponding local legs. Instance restrictions retain only companies kept by the copy.
 - Status is reset to `proposed`
 - Environment-specific fields are cleared for fresh configuration
 
@@ -130,11 +123,11 @@ When interfaces are selected during version creation:
 When upgrading SAP S/4HANA from 1909 to 2023:
 1. Open SAP S/4HANA 1909 application
 2. Click "Create New Version"
-3. In Step 2, optionally select "Copy instances" and "Copy bindings"
+3. In Step 2, optionally select "Deployments" and "Interface instances"
 4. In Step 3, select the interfaces to migrate
 5. Interfaces like "PLM → ERP Item Master Sync" are duplicated with updated references
 6. Original interface continues to serve the old version until retired
-7. If bindings were copied, configure the environment-specific details for the new version
+7. If the instances were copied, configure the environment-specific details for the new version
 
 ### Comparison: Duplicate vs Version Migration
 
@@ -162,7 +155,8 @@ When upgrading SAP S/4HANA from 1909 to 2023:
 |`business_purpose`|Business Purpose|Multi-line text|Yes|2–3 lines describing what it does in business terms.|
 |`source_application`|Source Application|Ref → `Application`|Yes|Single application.|
 |`target_application`|Target Application|Ref → `Application`|Yes|One main target application. Additional targets are modeled as separate Interfaces.|
-|`data_category`|Data Category|Enum|Yes|Values configurable in settings (IT Ops). Default list: Master Data / Transactional / Reporting / Control.|
+|`interface_type`|Interface Type|Enum|No|Values configurable in settings (IT Ops). Default list: Internal / Partner / Regulatory.|
+|`data_category`|Data Category|Enum|No|Values configurable in settings (IT Ops). Default list: Master Data / Transactional / Reporting / Control.|
 |`integration_route_type`|Integration route type|Enum|Yes|Values: `Direct` / `Via middleware`.|
 |`middleware_applications`|Middleware application(s)|Multi-ref → `Application`|If needed|Only editable/visible when `integration_route_type = Via middleware`. Filter apps flagged ETL/middleware.|
 |`lifecycle`|Lifecycle|Enum|Yes|Options come from the tenant’s IT Ops lifecycle settings (defaults: Proposed, Active, Deprecated, Retired). Default = Active when both source/target apps are Active, otherwise Proposed.|
@@ -223,9 +217,8 @@ Common leg columns:
 - `data_format` (enum, values configurable in settings)
 - `job_name` (string, only meaningful for some legs)
 
-In the UI, the **Technical Definition** tab surfaces these legs as a small table.  
-For each leg, users can edit `trigger_type`, `integration_pattern`, `data_format`, and `job_name`.  
-These template values are reused read-only in the Environments tab for every environment/leg combination.
+In the UI, the **Flow** tab draws these legs: inputs, middleware or direct box, outputs.
+`trigger_type`, `integration_pattern`, `data_format` and `job_name` are set per instance, on the **Instances** tab. The values stored on the leg are the defaults an instance starts from.
 
 #### Case A – Integration route type = Via middleware
 Three legs are auto-created:
@@ -301,13 +294,16 @@ _(High-level monitoring concepts are described implicitly here and concretely pe
 
 ---
 
-## 5. Environments (Environments tab)
+## 5. Instances (Instances tab)
 
-Each flow belongs to one interface and has a name, lifecycle, attachment environment and optional company restriction. Multiple flows can use the same environment. Each flow has at most one binding per leg. The row and column views edit the same cells.
+An instance is one way the interface runs. It has an environment, an optional name, a status calculated from its bindings and an optional company restriction. Several instances can share an environment. Two instances with the same deployments, companies and jobs are refused.
 
-A flow can use deployments outside its environment. A QA flow with two Prod deployments is outside its attachment even though both ends agree. A Prod source and Dev target also cross environments. Reclassifying a flow keeps the deployments. Changing a deployment's environment keeps the flow's attachment.
+A binding is one leg set up in one instance, between two deployments. The screens say leg. An instance can hold several bindings on one leg: one per deployment of the same application. On a middleware route, an output reads every deployment of its sources unless its own list says otherwise. A middleware job is a binding on a `transform` leg. The jobs of a middleware run one after the other.
 
-The change preview identifies affected usages, links and mapping rules. Confirmation verifies the fingerprint again. Changing route type requires review whenever it would remove flows, bindings or targeted rules. A leg-specific rule can be removed or reassigned explicitly.
+An instance can use deployments outside its environment. A QA instance with two Prod deployments is outside its environment even though both ends agree. A Prod source and a Dev target also cross environments. Changing the environment of an instance keeps its deployments.
+
+The change preview identifies affected usages, links and mapping rules. Confirmation verifies the fingerprint again. Changing the route type requires review whenever it would remove instances, bindings or targeted rules. A leg-specific rule can be removed or reassigned explicitly.
+
 ### 5.1 Common env leg fields
 
 Each binding uses private values or the effective values of a shared configuration.
@@ -327,7 +323,7 @@ Each binding uses private values or the effective values of a shared configurati
 
 A direct leg connects the two business applications. On a middleware route, the extract goes to a relay and the load leaves a relay. A transform can connect relays explicitly. A missing handoff leaves a discontinuity.
 
-A half-interface shares the definition of an extract or load. Individual bindings can stay private. Sharing a saved configuration transfers its network links to the shared configuration. Editing it affects every usage. Detaching a cell lets it evolve independently. A configuration can remain in the middleware inventory after its last usage disappears.
+A half-interface shares the definition of an extract or load. Individual bindings can stay private. Sharing a saved configuration transfers its network links to the shared configuration. Editing it affects every usage. Detaching a binding lets it evolve independently. A configuration can remain in the middleware inventory after its last usage disappears.
 ---
 
 ## 6. Data & Compliance (Data & Compliance tab)

@@ -1,38 +1,33 @@
 import React from 'react';
-import { Box, Button, Divider, IconButton, ListSubheader, Menu, MenuItem, Typography } from '@mui/material';
+import { Button, Stack } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
-import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
+import EditIcon from '@mui/icons-material/Edit';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import type { EnvironmentGap, InterfaceChangeBlocker, InterfaceInstanceChangePreview, InterfaceInstanceCommand } from '../../../../api/endpoints/interfaceChanges';
-import InterfaceChangeDialog from '../../../../components/interface-changes/InterfaceChangeDialog';
-import { useInterfaceChange } from '../../../../components/interface-changes/useInterfaceChange';
+import type { InterfaceInstanceCommand } from '../../../../api/endpoints/interfaceChanges';
 import { useNotify } from '../../../../components/notify/NotifyProvider';
-import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
-import { APPLICATION_ENVIRONMENTS, environmentLabel } from '../../../../utils/applicationEnvironments';
-import { legTypeLabel } from '../../../../utils/interfaceLegType';
-import { getRoleLabel } from '../../../../utils/interfaceBindingLabels';
+import DeleteIconButton from '../../../../components/workspace/DeleteIconButton';
+import TextTooltip from '../../../../components/workspace/TextTooltip';
+import { APPLICATION_ENVIRONMENTS } from '../../../../utils/applicationEnvironments';
+import { ColumnAdd } from '../interface-flow/InterfaceDiagram';
+import AddDeploymentDialog from './AddDeploymentDialog';
 import AddInstanceDialog from './AddInstanceDialog';
+import RelayDialog from './RelayDialog';
 import TreatmentDialog from './TreatmentDialog';
 import { useTreatmentChange } from './useTreatmentChange';
 import type { DiagramData, Stage } from './types';
-import BindingDialog from './BindingDialog';
-import CompanyInstanceDialog from './CompanyInstanceDialog';
-import { LEG_CHOICES_KEY } from './DeploymentPairFields';
 import InstanceEditDialog from './InstanceEditDialog';
-import { useSharedConfigGestures } from './SharedConfigGestures';
 import { INTERFACE_LINKS_KEY } from './UsageLinks';
 import type { InterfaceLegRow } from './types';
-import { deploymentText, gapKeys, instanceLabel, restrictionText, usageText } from './labels';
-import type { BindingEnds, InstanceUsage, InterfaceInstanceRow } from './types';
+import { instanceLabel } from './labels';
+import { additions, form, instanceEnvironments, jobsOf, type Side } from './model';
+import type { InstanceUsage, InterfaceInstanceRow } from './types';
 
-const listSx = { m: 0, pl: 2.5, fontSize: 13 } as const;
-const textSx = { fontSize: 13 } as const;
-const iconSx = { p: 0.25 } as const;
 /** The path refusals a binding written here may meet, in the screen's words. */
 const PATH_BLOCKERS: Record<string, string> = {
   INTERFACE_INSTANCE_DUPLICATE_PATH: 'duplicatePath',
   INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE: 'companiesOutOfScope',
+  INTERFACE_INSTANCE_DUPLICATE_BINDING: 'duplicateTransfer',
   INTERFACE_PATH_DUPLICATE_CELL: 'duplicateCell',
   INTERFACE_PATH_CONTRADICTS_STEP: 'contradictsStep',
   INTERFACE_PATH_WRONG_APPLICATION: 'wrongApplication',
@@ -44,299 +39,161 @@ const PATH_BLOCKERS: Record<string, string> = {
   INTERFACE_SHARING_FORMAT: 'outputFormat',
   INTERFACE_JOB_RUNNER_MOVED: 'runnerMoved',
 };
-/** Refusals of what was removed or moved meanwhile: the window says so and the interface is read again. */
-const GONE = ['INTERFACE_BINDING_NOT_FOUND', 'INTERFACE_INSTANCE_NOT_FOUND', 'INTERFACE_BINDING_DEPLOYMENT_NOT_FOUND'];
-type Cell = { instance: InterfaceInstanceRow; leg: InterfaceLegRow; usage: InstanceUsage | null };
+type Cell = { instance: InterfaceInstanceRow; leg: InterfaceLegRow; usage: InstanceUsage | null; job?: InstanceUsage[] };
+/** The box of a middleware: the outputs it draws together. */
+type Relay = { instance: InterfaceInstanceRow; outputs: InstanceUsage[] };
+
+/** An instance and its usages in a newer read. */
+function newer(data: DiagramData, was: InterfaceInstanceRow) {
+  const instance = data.instances.find((row) => row.id === was.id) ?? was;
+  return { instance, same: (usage: InstanceUsage) => instance.usages.find((row) => row.id === usage.id) ?? usage };
+}
+/** The same cell in a newer read. Its transfers stay together in the window, even once they no longer share a job. */
+function current(data: DiagramData, cell: Cell): Cell {
+  const { instance, same } = newer(data, cell.instance);
+  return { instance, leg: data.legs.find((leg) => leg.id === cell.leg.id) ?? cell.leg, usage: cell.usage && same(cell.usage), job: cell.job?.map(same) };
+}
+
+/** The same box in a newer read, with the outputs that now run one of its jobs. */
+function currentRelay(data: DiagramData, relay: Relay): Relay {
+  const { instance, same } = newer(data, relay.instance);
+  const outputs = relay.outputs.map(same);
+  const run = new Set(outputs.flatMap((output) => jobsOf(instance, output.id)));
+  const joined = instance.usages.filter((usage) => !outputs.includes(usage) && jobsOf(instance, usage.id).some((job) => run.has(job)));
+  return { instance, outputs: [...outputs, ...joined] };
+}
 
 /**
- * The gestures on an interface instance: add one with its first binding, add one for a company from an
- * existing one, edit its name and companies, move it to another environment, delete it; and
- * on its cells: add, edit or remove a binding.
- * Each goes through one change of the interface model, one write at a time; the window names what its
- * preview gives by ids, from the interface's read. A window closes on its write; `onApplied` reads again.
+ * The gestures on an interface instance: add one with its first binding, edit its environment, name and
+ * companies, add a source or a destination to it, delete it; and on its cells: open the treatment of a binding.
+ * Each goes through one change of the interface model, one write at a time. A window closes on its
+ * write, except that of a binding, whose fields save themselves; `onApplied` reads again.
  */
-export function useInstanceGestures(data: DiagramData | undefined, onApplied: (id?: string) => void, canManage = true) {
+export function useInstanceGestures(data: DiagramData | undefined, onApplied: (id?: string) => Promise<DiagramData | undefined>, canManage = true, onMapping?: (messageId: string) => void,
+  /** The flow itself changed: a job of a middleware takes a place in it. */
+  onFlow?: () => void) {
   const { t } = useTranslation(['it', 'common']);
   const base = 'workspace.interface.instances';
-  const { labelFor } = useItOpsEnumOptions();
-  // The menu's instance outlives its anchor: the menu still reads it while it fades out.
-  const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
-  const [menuInstance, setMenuInstance] = React.useState<InterfaceInstanceRow | null>(null);
   const [editing, setEditing] = React.useState<InterfaceInstanceRow | null>(null);
-  const [cellAnchor, setCellAnchor] = React.useState<HTMLElement | null>(null);
-  const [menuCell, setMenuCell] = React.useState<Cell | null>(null);
   const [cell, setCell] = React.useState<Cell | null>(null);
+  const [relay, setRelay] = React.useState<Relay | null>(null);
   const [adding, setAdding] = React.useState(false);
+  const [taking, setTaking] = React.useState<{ instance: InterfaceInstanceRow; side: Side } | null>(null);
   const [network, setNetwork] = React.useState(false);
-  const [forCompany, setForCompany] = React.useState<InterfaceInstanceRow | null>(null);
-  const [command, setCommand] = React.useState<InterfaceInstanceCommand | null>(null);
-  // The ends the last write named, as the person chose them: a refusal names them.
-  const [sentEnds, setSentEnds] = React.useState<BindingEnds | null>(null);
   const queryClient = useQueryClient();
   const reread = React.useRef(onApplied);
   React.useEffect(() => { reread.current = onApplied; });
-  const interfaceId = data?.id;
   const readAgain = React.useCallback((id?: string) => {
-    // The deployments a cell may name follow from its instance's other bindings: read them again too.
-    void queryClient.invalidateQueries({ queryKey: [LEG_CHOICES_KEY, interfaceId] });
     // A binding or an instance removed takes its links: the cells' summaries are read again.
     void queryClient.invalidateQueries({ queryKey: INTERFACE_LINKS_KEY });
-    reread.current(id);
-  }, [queryClient, interfaceId]);
-  const done = (id?: string) => { setEditing(null); setCell(null); setAdding(false); setForCompany(null); readAgain(id); };
-  const editor = useTreatmentChange(data, done, PATH_BLOCKERS);
-  const complex = !!data?.complex_edits;
-  const change = useInterfaceChange<InterfaceInstanceCommand>(result => done(adding ? result?.id : undefined));
-  const gone = !!change.errorCode && GONE.includes(change.errorCode);
-  React.useEffect(() => { if (gone) readAgain(); }, [gone, readAgain]);
+    return reread.current(id);
+  }, [queryClient]);
+  const done = (id?: string) => { setEditing(null); setCell(null); setAdding(false); setTaking(null); void readAgain(id); };
+  // The window of a binding saves its fields one after the other: it stays, on what the server now holds.
+  const written = async () => {
+    const next = await readAgain();
+    if (!next) return;
+    setCell((was) => was && current(next, was));
+    setRelay((was) => was && currentRelay(next, was));
+  };
+  const editor = useTreatmentChange(data, done, PATH_BLOCKERS, written);
+  // Its own write may change what `stale` compares, before the cell follows.
+  const writing = React.useRef(false);
+  const write: typeof editor.write = async (change, sources) => {
+    writing.current = true;
+    try { return await editor.write(change, sources); }
+    finally { writing.current = false; }
+  };
   // The cell's binding gone, or no longer private or shared as shown, once read again: its window closes and says so.
   const notify = useNotify();
-  const cellUsage = cell?.usage;
-  const current = cellUsage && data ? data.instances.flatMap((row) => row.usages).find((row) => row.id === cellUsage.id) : undefined;
-  const stale = !!cellUsage && !!data && (!current || current.shared_config_id !== cellUsage.shared_config_id);
+  const held = relay?.outputs ?? cell?.job ?? (cell?.usage ? [cell.usage] : []);
+  const stored = new Map(data?.instances.flatMap((row) => row.usages).map((row) => [row.id, row]));
+  const stale = !!data && !writing.current && held.some((row) => stored.get(row.id)?.shared_config_id !== row.shared_config_id);
   React.useEffect(() => {
     if (!stale) return;
     setCell(null);
+    setRelay(null);
     notify({ message: t(`${base}.changedMeanwhile`), tone: 'info' });
   }, [stale, notify, t]);
-  // The shared configuration of a cell: its own change, the cell's view closed once the cell changed.
-  const sharing = useSharedConfigGestures(data, PATH_BLOCKERS, (closeCell) => { if (closeCell) setCell(null); readAgain(); });
-  // A new instance on legs another instance of its environment holds: one refusal names them all.
-  const takenNew = change.blockers.filter((row) => row.code === 'INTERFACE_BINDING_TAKEN' && String(row.params.binding ?? '').startsWith('new:'));
-  const shownBlockers = takenNew.length > 1 ? change.blockers.filter((row) => !takenNew.includes(row) || row === takenNew[0]) : change.blockers;
-  const shownChange = { ...change, blockers: shownBlockers, error: gone ? t(`${base}.changedMeanwhile`)
-    : change.errorCode === 'INTERFACE_COMMAND_INVALID' ? t('components.interfaceChanges.failed') : change.error };
 
   const instances = data?.instances ?? [];
   const companies = data?.effective_companies ?? [];
-  const usages = instances.flatMap((row) => row.usages);
-  const legs = new Map((data?.legs ?? []).map((leg) => [leg.id, leg]));
-  const ordered = [...(data?.legs ?? [])].sort((a, b) => a.order_index - b.order_index);
-  // A binding command names its instance through its binding.
-  const instanceId = !command ? undefined : 'interface_instance_id' in command ? command.interface_instance_id
-    : 'interface_binding_id' in command ? usages.find((row) => row.id === command.interface_binding_id)?.interface_instance_id : undefined;
-  const instance = instances.find((row) => row.id === instanceId);
-  const name = instance ? instanceLabel(t, instance, instances) : '';
-  const roleLabel = (role: string) => getRoleLabel(t, role, data?.source_application_name, data?.target_application_name);
-  const cellName = (row: InterfaceInstanceRow, leg: { leg_type: InterfaceLegRow['leg_type'] }) => `${legTypeLabel(t, leg.leg_type)} · ${instanceLabel(t, row, instances)}`;
 
-  const preview = (next: InterfaceInstanceCommand) => { setAnchor(null); if (complex) return editor.submit(next); setCommand(next); change.requestPreview(next); };
-  const save = (next: InterfaceInstanceCommand, ends: BindingEnds | null = null) => { if (complex) return editor.submit(next); setCommand(next); setSentEnds(ends); void change.apply(next); };
+  const save = (next: InterfaceInstanceCommand) => editor.submit(next);
 
-  const removesInstance = (shown: InterfaceInstanceChangePreview) => shown.removes.some((item) => item.table === 'interface_instances');
-  const effects = (shown: InterfaceInstanceChangePreview) => {
-    if (shown.command.operation === 'reclassify_instance' && instance) {
-      const rules = shown.mapping_rules;
-      const list = (key: string, items: Array<{ title: string }> = []) => items.length > 0
-        && <Typography sx={textSx}>{t(`${base}.${key}`, { names: items.map((rule) => rule.title).join(', ') })}</Typography>;
-      return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-          <Typography sx={textSx}>{t(`${base}.environmentChange`, { from: environmentLabel(t, instance.environment), to: environmentLabel(t, shown.command.environment) })}</Typography>
-          {list('rulesApplicable', rules?.applicable)}
-          {list('rulesInapplicable', rules?.inapplicable)}
-          {shown.signals.some((signal) => signal.code === 'INTERFACE_INSTANCE_LABEL_AMBIGUOUS') && <Typography sx={textSx}>{t(`${base}.sameName`)}</Typography>}
-        </Box>
-      );
-    }
-    if (shown.command.operation !== 'delete_instance' && shown.command.operation !== 'delete_binding') return null;
-    // The preview counts; the read names those it knows.
-    const removedIds = shown.removes.filter((item) => item.table === 'interface_bindings').map((item) => item.id);
-    const named = removedIds.flatMap((id) => usages.filter((row) => row.id === id));
-    const others = removedIds.length - named.length;
-    const links = shown.removes.filter((item) => item.table === 'interface_connection_links').length;
-    const kept = [...new Set(named.filter((row) => row.shared_leg_name).map((row) => t(
-      row.shared_config_id ? `${base}.sharedConfiguration` : `${base}.halfInterface`, { name: row.shared_leg_name },
-    )))];
+  const action = (label: string, name: string, icon: React.ReactNode, onClick: () => void) => (
+    <TextTooltip asChild title={label}>
+      <Button variant="action" sx={{ minWidth: 0, px: 0.75 }} aria-label={label + ' · ' + name} onClick={onClick}>{icon}</Button>
+    </TextTooltip>
+  );
+  const renderActions = (row: InterfaceInstanceRow) => {
+    const name = instanceLabel(t, row, instances);
     return (
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-        <Typography sx={textSx}>{t(`${base}.bindingsRemoved`, { count: removedIds.length })}</Typography>
-        <Box component="ul" sx={listSx}>
-          {named.map((row) => <li key={row.id}>{usageText(t, row)}</li>)}
-          {others > 0 && <li>{t(`${base}.otherBindings`, { count: others })}</li>}
-        </Box>
-        {links > 0 && <Typography sx={textSx}>{t(`${base}.linksRemoved`, { count: links })}</Typography>}
-        {kept.length > 0 && <Typography sx={textSx}>{t(`${base}.sharedKept`, { names: kept.join(', ') })}</Typography>}
-        {shown.command.operation === 'delete_binding' && removesInstance(shown) && instance
-          && <Typography sx={textSx}>{t(`${base}.instanceRemoved`, { name })}</Typography>}
-      </Box>
+      <Stack direction="row" gap={0.5} flexShrink={0}>
+        {action(t('common:buttons.edit'), name, <EditIcon sx={{ fontSize: 16 }} />, () => setEditing(row))}
+        <DeleteIconButton of={name} onClick={() => void editor.submit({ operation: 'delete_instance', interface_instance_id: row.id })} />
+      </Stack>
     );
   };
-
-  const gaps = (shown: InterfaceInstanceChangePreview) => {
-    const attachment = shown.command.operation === 'reclassify_instance' || shown.command.operation === 'create_instance'
-      ? shown.command.environment : instance?.environment ?? '';
-    const items = (gap: EnvironmentGap) => {
-      const path = gap.after ?? gap.before!;
-      const leg = legTypeLabel(t, legs.get(path.interface_leg_id)?.leg_type);
-      return gapKeys(path, gap.after ? attachment : instance?.environment ?? '').map((key) => (
-        <li key={`${gap.change}-${gap.binding_id}-${key}`}>
-          {leg ? t(`${base}.gapOfLeg`, { leg, gap: t(`components.interfacePath.gaps.${key}`) }) : t(`components.interfacePath.gaps.${key}`)}
-        </li>
-      ));
-    };
-    const groups = (['created', 'changed', 'removed'] as const).filter((key) => shown.gaps[key].length > 0);
-    if (groups.length === 0) return null;
-    return groups.map((key) => (
-      <Box key={key}>
-        <Typography sx={textSx}>{t(`${base}.gaps.${key}`)}</Typography>
-        <Box component="ul" sx={listSx}>{shown.gaps[key].flatMap(items)}</Box>
-      </Box>
-    ));
+  /** Next to the title of a column of the drawing, while a deployment of the instance's environment is still free there. */
+  const renderAdd = (row: InterfaceInstanceRow, side: Side) => {
+    if (!canManage || !data || !additions(data, row, side).some((o) => o.deployment.environment === row.environment)) return null;
+    return <ColumnAdd label={t(form + (side === 'source' ? 'addSource' : 'addTarget'))} of={instanceLabel(t, row, instances)}
+      onClick={() => setTaking({ instance: row, side })} />;
   };
-
-  const blocker = ({ code, params }: InterfaceChangeBlocker) => {
-    const usage = usages.find((row) => row.id === params.binding);
-    // The window's title names the cell a binding command writes.
-    if (PATH_BLOCKERS[code]) return t(`${base}.blockers.${PATH_BLOCKERS[code]}`);
-    if (code === 'INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE') return t(`${base}.blockers.companiesOutOfScope`);
-    if (code === 'INTERFACE_INSTANCE_DUPLICATE_PATH') return t(`${base}.blockers.duplicatePath`);
-    if (code === 'INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE') {
-      // The deployment as the diagram names it; the server's label is not shown.
-      const side = params.side === 'source' || params.side === 'target' ? params.side : null;
-      const companiesText = typeof params.companies === 'string' ? params.companies : '';
-      // The deployment the command names, else the stored one.
-      const sent = side && sentEnds?.[side];
-      const named = sent && command && (command.operation === 'create_binding' || command.operation === 'create_instance'
-        || (command.operation === 'update_binding' && command[`${side}_instance_id`] === sent.id));
-      const leg = usage?.leg_type ?? legs.get(command?.operation === 'create_binding' ? command.interface_leg_id
-        : command?.operation === 'create_instance' ? command.bindings[0]?.interface_leg_id ?? '' : '')?.leg_type;
-      const deployment = named ? deploymentText(t, sent.application_name, sent)
-        : usage && side ? deploymentText(t, usage[`${side}_application_name`], usage[`${side}_deployment`]) : null;
-      if (!deployment || !leg) return t(`${base}.blockers.deploymentOutOfRuleUnnamed`, { companies: companiesText });
-      return t(`${base}.blockers.deploymentOutOfRule`, { leg: legTypeLabel(t, leg), companies: companiesText, deployment });
-    }
-    if (code === 'INTERFACE_BINDING_TAKEN' && command?.operation === 'create_instance' && takenNew.length > 0) {
-      // `new:i` is the binding of the same rank in the command.
-      const names = takenNew.map((row) => legTypeLabel(t, legs.get(command.bindings[Number(String(row.params.binding).slice(4))]?.interface_leg_id ?? '')?.leg_type));
-      if (names.every(Boolean)) return t(`${base}.blockers.bindingTakenLegs`, { count: names.length, legs: names.join(', ') });
-    }
-    if (code === 'INTERFACE_BINDING_TAKEN') return usage ? t(`${base}.blockers.bindingTaken`, { binding: usageText(t, usage) }) : t(`${base}.blockers.bindingTakenHere`);
-    return null;
-  };
-
-  const operation = command?.operation;
-  const subtitle = (operation === 'delete_instance' || (operation === 'delete_binding' && change.preview && removesInstance(change.preview))) && instance
-    ? [labelFor('lifecycleStatus', instance.lifecycle) || instance.lifecycle, restrictionText(t, instance, companies)].filter(Boolean).join(' · ')
-    : undefined;
-
-  const renderActions = (row: InterfaceInstanceRow) => (
-    <IconButton size="small" sx={iconSx} aria-label={t(`${base}.actions`, { name: instanceLabel(t, row, instances) })}
-      onClick={(event) => { setAnchor(event.currentTarget); setMenuInstance(row); }}>
-      <MoreHorizIcon sx={{ fontSize: 16 }} />
-    </IconButton>
-  );
-  const renderCellAction = (row: InterfaceInstanceRow, leg: InterfaceLegRow, usage: InstanceUsage | null) => (usage ? (
-    <IconButton size="small" sx={iconSx} aria-label={t(`${base}.actions`, { name: cellName(row, leg) })}
-      onClick={(event) => { setCellAnchor(event.currentTarget); setMenuCell({ instance: row, leg, usage }); }}>
-      <MoreHorizIcon sx={{ fontSize: 16 }} />
-    </IconButton>
-  ) : canManage && (
-    <IconButton size="small" sx={iconSx} aria-label={t(`${base}.path.addBinding`, { name: cellName(row, leg) })}
-      onClick={() => setCell({ instance: row, leg, usage: null })}>
-      <AddIcon sx={{ fontSize: 16 }} />
-    </IconButton>
-  ));
-  const openCell = (instance: InterfaceInstanceRow, leg: InterfaceLegRow, usage: InstanceUsage | null, links = false) => {
+  const openCell = (instance: InterfaceInstanceRow, leg: InterfaceLegRow, usage: InstanceUsage | null, links = false, job?: InstanceUsage[]) => {
     if (!usage && instance.excluded_leg_ids?.includes(leg.id)) {
-      if (complex && canManage) void editor.submit(
+      if (canManage) void editor.submit(
         { operation: 'update_instance', interface_instance_id: instance.id }, [], undefined, [{ leg_id: leg.id, excluded: false }],
       );
       return;
     }
     setNetwork(links);
-    setCell({ instance, leg, usage });
+    setCell({ instance, leg, usage, job });
   };
-  const tabAction = ordered.length > 0 && <Button variant="action-primary" startIcon={<AddIcon />} onClick={() => setAdding(true)}>{t(`${base}.add`)}</Button>;
-  const shownCell = menuCell?.usage;
-
-  const title = () => {
-    if (operation === 'create_instance') return t(forCompany ? `${base}.forCompany.action` : `${base}.add`);
-    const usage = command && 'interface_binding_id' in command ? usages.find((row) => row.id === command.interface_binding_id) : undefined;
-    const leg = command?.operation === 'create_binding' ? legs.get(command.interface_leg_id) : legs.get(usage?.interface_leg_id ?? '');
-    if (operation === 'delete_binding') return t(`${base}.path.removeTitle`, { name: instance && leg ? cellName(instance, leg) : name });
-    if ((operation === 'create_binding' || operation === 'update_binding') && instance && leg) return cellName(instance, leg);
-    return t(`${base}.${operation === 'delete_instance' ? 'deleteTitle' : operation === 'reclassify_instance' ? 'moveTitle' : 'editTitle'}`, { name });
+  /** Where the applications of the interface are deployed, and where the instance is. */
+  const environments = (held: string) => {
+    const offered = data ? instanceEnvironments(data).offered : [];
+    return APPLICATION_ENVIRONMENTS.filter((e) => e.value === held || offered.some((o) => o.value === e.value))
+      .map((e) => ({ id: e.value as string, name: t(e.labelKey) }));
   };
+  const tabAction = !!data?.legs.length && <Button variant="action-primary" startIcon={<AddIcon />} onClick={() => setAdding(true)}>{t(`${base}.add`)}</Button>;
 
-  // The view of a cell: all a reader is offered.
-  const cellMenu = (
-    <Menu anchorEl={cellAnchor} open={!!cellAnchor} onClose={() => setCellAnchor(null)}
-      anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
-      <MenuItem onClick={() => { setNetwork(false); setCell(menuCell); setCellAnchor(null); }}>
-        {t(shownCell?.shared_config_id || !canManage ? 'common:buttons.view' : 'common:buttons.edit')}
-      </MenuItem>
-      {canManage && shownCell && !shownCell.shared_config_id && (
-        <MenuItem onClick={() => { setCellAnchor(null); preview({ operation: 'delete_binding', interface_binding_id: shownCell.id }); }}>
-          {t('common:buttons.remove')}
-        </MenuItem>
-      )}
-      {canManage && menuCell && sharing.menuItems(menuCell, () => setCellAnchor(null))}
-    </Menu>
-  );
-  const cellDialog = cell && data && (complex
-    ? <TreatmentDialog data={data} cell={{ ...cell, leg: cell.leg as Stage }} readOnly={!canManage}
-        refresh={readAgain} saving={editor.saving} onSave={editor.submit} onClose={() => setCell(null)} network={network} />
-    : <BindingDialog network={network} interfaceId={data.id} instance={cell.instance} leg={cell.leg} legs={ordered} usage={cell.usage}
-      title={cellName(cell.instance, cell.leg)} roleLabel={roleLabel} saving={change.applying}
-      onSave={save} onRemove={preview} onClose={() => setCell(null)} onGone={readAgain} readOnly={!canManage}
-      {...(canManage ? sharing.bindingExtras(cell, change.applying) : {})} />
+  const cellDialog = cell && data && (
+    <TreatmentDialog key={cell.usage?.id ?? cell.leg.id} data={data} onMapping={onMapping} onFlow={onFlow}
+      onOpen={(job) => { const leg = data.legs.find((row) => row.id === job.interface_leg_id); if (leg) openCell(cell.instance, leg, job); }} cell={{ ...cell, leg: cell.leg as Stage }} readOnly={!canManage}
+      refresh={() => void readAgain()} saving={editor.saving} onSave={editor.submit} onWrite={write} onClose={() => setCell(null)} network={network} />
   );
 
-  const dialogs = !canManage ? <>{cellMenu}{cellDialog}</> : (
+  const relayDialog = relay && data && (
+    <RelayDialog key={relay.outputs[0].id} data={data} {...relay} readOnly={!canManage} onMapping={onMapping} onWrite={write} onFlow={onFlow}
+      onClose={() => setRelay(null)}
+      onOpen={(jobs) => {
+        const leg = data.legs.find((row) => row.id === jobs[0].interface_leg_id);
+        setRelay(null);
+        if (leg) openCell(relay.instance, leg, jobs[0], false, jobs.length > 1 ? jobs : undefined);
+      }} />
+  );
+
+  const dialogs = !canManage ? <>{cellDialog}{relayDialog}</> : (
     <>
-      <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
-        <MenuItem onClick={() => { setEditing(menuInstance); setAnchor(null); }}>{t('common:buttons.edit')}</MenuItem>
-        {menuInstance && ordered.filter((leg) => !menuInstance.excluded_leg_ids?.includes(leg.id)
-          && (complex || !menuInstance.usages.some((row) => row.interface_leg_id === leg.id))).map((leg) => (
-          <MenuItem key={leg.id} onClick={() => { openCell(menuInstance, leg, null); setAnchor(null); }}>
-            {t(`${base}.path.addBinding`, { name: [legTypeLabel(t, leg.leg_type), leg.flow_label].filter(Boolean).join(' · ') })}
-          </MenuItem>
-        ))}
-        {!complex && menuInstance && menuInstance.usages.length > 0 && companies.some((company) => !menuInstance.restriction.includes(company.id)) && (
-          <MenuItem onClick={() => { setForCompany(menuInstance); setAnchor(null); }}>{t(`${base}.forCompany.action`)}</MenuItem>
-        )}
-        <Divider />
-        <ListSubheader sx={{ lineHeight: '28px' }}>{t(`${base}.moveTo`)}</ListSubheader>
-        {menuInstance && APPLICATION_ENVIRONMENTS.filter((env) => env.value !== menuInstance.environment).map((env) => (
-          <MenuItem key={env.value} onClick={() => preview({ operation: 'reclassify_instance', interface_instance_id: menuInstance.id, environment: env.value })}>
-            {t(env.labelKey)}
-          </MenuItem>
-        ))}
-        <Divider />
-        <MenuItem onClick={() => menuInstance && preview({ operation: 'delete_instance', interface_instance_id: menuInstance.id })}>{t('common:buttons.delete')}</MenuItem>
-      </Menu>
-      {cellMenu}
       {adding && data && (
-        <AddInstanceDialog data={data} saving={change.applying || editor.saving}
-          onSave={complex ? editor.submit : next => save(next as InterfaceInstanceCommand)} onClose={() => setAdding(false)} />
+        <AddInstanceDialog data={data} saving={editor.saving} onSave={editor.submit} onClose={() => setAdding(false)} />
       )}
-      {forCompany && data && (
-        // Hidden under its preview, kept: a preview closed without writing comes back to its choices.
-        <CompanyInstanceDialog data={data} instance={forCompany} open={!change.open}
-          title={t(`${base}.forCompany.title`, { name: instanceLabel(t, forCompany, instances) })}
-          onContinue={(next) => { setSentEnds(null); preview(next); }} onClose={() => setForCompany(null)} />
+      {taking && data && (
+        <AddDeploymentDialog key={taking.instance.id + taking.side} data={data} {...taking} saving={editor.saving} onSave={editor.submit} onClose={() => setTaking(null)} />
       )}
       {cellDialog}
+      {relayDialog}
       {editing && (
         <InstanceEditDialog instance={editing} title={t(`${base}.editTitle`, { name: instanceLabel(t, editing, instances) })}
-          companies={companies} saving={change.applying || editor.saving} onSave={save} onClose={() => setEditing(null)} />
+          environments={environments(editing.environment)} companies={companies} group={data?.group_company_ids} saving={editor.saving} onSave={save} onClose={() => setEditing(null)} />
       )}
-      <InterfaceChangeDialog<InterfaceInstanceCommand>
-        change={shownChange}
-        title={title()}
-        subtitle={subtitle}
-        confirmLabel={operation === 'delete_instance' ? t('common:buttons.delete') : operation === 'reclassify_instance' ? t(`${base}.move`)
-          : operation === 'delete_binding' ? t('common:buttons.remove') : operation === 'create_instance' ? t('common:buttons.add') : t('common:buttons.save')}
-        confirmVariant={operation === 'delete_instance' || operation === 'delete_binding' ? 'action-danger' : undefined}
-        renderEffects={effects}
-        renderGaps={gaps}
-        renderBlocker={blocker}
-      />
-      {sharing.dialogs}
       {editor.dialog}
     </>
   );
 
-  return { renderActions, renderCellAction, openCell, tabAction, dialogs };
+  const openRelay = (instance: InterfaceInstanceRow, outputs: InstanceUsage[]) => setRelay({ instance, outputs });
+
+  return { renderActions, renderAdd, openCell, openRelay, tabAction, dialogs };
 }

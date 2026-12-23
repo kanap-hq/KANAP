@@ -48,8 +48,6 @@ type Props = {
   onReplaceCompanies: (companyIds: string[]) => Promise<void>;
   onReplaceDataResidency: (codes: string[]) => Promise<void>;
   onReplaceOwners: (ownerType: 'business' | 'it', userIds: string[]) => Promise<void>;
-  /** Fields Create found missing (`data_category` here): their labels turn red. */
-  missingFields?: ReadonlySet<string>;
 };
 
 function ReadOnlyValue({ children }: { children: React.ReactNode }) {
@@ -68,7 +66,6 @@ export default function InterfacePropertyPanel({
   onReplaceCompanies,
   onReplaceDataResidency,
   onReplaceOwners,
-  missingFields,
 }: Props) {
   const { data: classificationCatalog } = useApplicationClassificationCatalog();
   const { t } = useTranslation(['it', 'common']);
@@ -139,10 +136,9 @@ export default function InterfacePropertyPanel({
     [classificationCatalog?.dataClasses, data?.data_class, t],
   );
 
-  const dataCategoryOptions = React.useMemo(
-    () => offeredCatalogOptions(byField.interfaceDataCategory, data?.data_category).map((item) => ({ label: catalogOptionLabel(item, t), value: item.code })),
-    [byField.interfaceDataCategory, data?.data_category, t],
-  );
+  const interfaceTypeOptions = [{ value: '', label: classificationText('Not set') }, ...offeredCatalogOptions(byField.interfaceType, data?.interface_type).map((item) => ({ value: item.code, label: catalogOptionLabel(item, t) }))];
+
+  const dataCategoryOptions = [{ value: '', label: classificationText('Not set') }, ...offeredCatalogOptions(byField.interfaceDataCategory, data?.data_category).map((item) => ({ value: item.code, label: catalogOptionLabel(item, t) }))];
 
   const lifecycleOptions = React.useMemo(
     () => offeredCatalogOptions(byField.lifecycleStatus, data?.lifecycle).map((item) => ({
@@ -183,6 +179,7 @@ export default function InterfacePropertyPanel({
         )}
         <PropertyRow label={t('it:workspace.interface.fields.interfaceCode')}>
           <TextField
+            fullWidth
             value={interfaceIdDraft}
             onChange={(event) => {
               const nextValue = event.target.value;
@@ -276,6 +273,34 @@ export default function InterfacePropertyPanel({
       )}
 
       <PropertyGroup>
+        <PropertyRow label={t('it:workspace.interface.fields.interfaceType')}>
+          <EnumAutocomplete
+            label={t('it:workspace.interface.fields.interfaceType')}
+            value={data?.interface_type || ''}
+            onChange={(value) => {
+              void runPersist(() => onPatch({ interface_type: value || null }));
+            }}
+            options={interfaceTypeOptions}
+            size="small"
+            hideLabel
+            textFieldSx={drawerFieldValueSx}
+            disabled={disabled}
+          />
+        </PropertyRow>
+        <PropertyRow label={t('it:workspace.interface.fields.dataCategory')}>
+          <EnumAutocomplete
+            label={t('it:workspace.interface.fields.dataCategory')}
+            value={data?.data_category || ''}
+            onChange={(value) => {
+              void runPersist(() => onPatch({ data_category: value || null }));
+            }}
+            options={dataCategoryOptions}
+            size="small"
+            hideLabel
+            textFieldSx={drawerFieldValueSx}
+            disabled={disabled}
+          />
+        </PropertyRow>
         <PropertyRow label={t('it:workspace.connection.compliance.criticality')}>
           <EnumAutocomplete
             label={t('it:workspace.connection.compliance.criticality')}
@@ -289,22 +314,6 @@ export default function InterfacePropertyPanel({
             textFieldSx={drawerFieldValueSx}
             disabled={disabled}
           />
-        </PropertyRow>
-        <PropertyRow label={t('it:workspace.interface.fields.dataCategory')} required missing={!!missingFields?.has('data_category')}>
-          <Box data-creation-field="data_category">
-            <EnumAutocomplete
-              label={t('it:workspace.interface.fields.dataCategory')}
-              value={data?.data_category || ''}
-              onChange={(value) => {
-                void runPersist(() => onPatch({ data_category: value }));
-              }}
-              options={dataCategoryOptions}
-              size="small"
-              hideLabel
-              textFieldSx={drawerFieldValueSx}
-              disabled={disabled}
-            />
-          </Box>
         </PropertyRow>
         <PropertyRow label={t('it:workspace.connection.compliance.dataClass')}>
           <EnumAutocomplete
@@ -338,6 +347,7 @@ export default function InterfacePropertyPanel({
         {data?.contains_pii && (
           <PropertyRow label={t('it:workspace.interface.fields.piiDescription')}>
             <TextField
+              fullWidth
               value={piiDescriptionDraft}
               onChange={(event) => {
                 const next = event.target.value;

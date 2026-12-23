@@ -123,7 +123,7 @@ describe('InterfaceFileImportDialog', () => {
     expect(screen.getByText(/Écrivez l'application par sa référence \(APP-4\) : « x0 » n'en est pas une\./)).toBeInTheDocument();
     expect(screen.queryByText(/« x10 »/)).toBeNull();
     expect(screen.getByText('…et 2 erreurs supplémentaires')).toBeInTheDocument();
-    expect(screen.getByText(/Une instance de INT-4 en QA sera créée pour cette liaison\./)).toBeInTheDocument();
+    expect(screen.getByText(/Une instance de INT-4 en QA sera créée pour cette ligne\./)).toBeInTheDocument();
     expect(screen.getByText('Seule la première feuille, Interfaces, a été lue.')).toBeInTheDocument();
     expect(loadButton()).toBeDisabled();
     expect(screen.queryByText(/Write an application|will be created/)).toBeNull();
@@ -134,7 +134,7 @@ describe('InterfaceFileImportDialog', () => {
     open();
     pick();
     const list = (await screen.findByText('À confirmer')).parentElement as HTMLElement;
-    expect(within(list).getByText(/Une liaison de cette ligne sort du rattachement de son instance : Prod → Prod\./)).toHaveTextContent(/^Ligne 2 :/);
+    expect(within(list).getByText(/Cette ligne sort de l'environnement de son instance : Prod → Prod\./)).toHaveTextContent(/^Ligne 2 :/);
     expect(within(list).getByText(/Cette ligne change une demi-interface pour toutes les interfaces qui l'utilisent : 2 interfaces, 5 instances, 2 environnements\./))
       .toHaveTextContent(/^Ligne 4 :/);
     expect(screen.queryByRole('checkbox')).toBeNull();
@@ -205,7 +205,7 @@ describe('InterfaceFileImportDialog', () => {
     post.mockRejectedValueOnce(refusal(400, report({ ok: false, dryRun: false, fingerprint: FINGERPRINT,
       errors: [{ row: 3, column: 'environment', code: 'INTERFACE_FILE_ATTACHMENT_CHANGED', message: 'environment cannot change through the file: use the interface screen.', params: { column: 'environment', value: 'qa' } }] })));
     fireEvent.click(loadButton());
-    expect(await screen.findByText(/Le rattachement d'une instance enregistrée ne change pas par le fichier/)).toBeInTheDocument();
+    expect(await screen.findByText(/L'environnement d'une instance enregistrée ne change pas par le fichier/)).toBeInTheDocument();
     expect(loadButton()).toBeDisabled();
     expect(onImported).not.toHaveBeenCalled();
   });
@@ -243,7 +243,7 @@ describe('InterfaceFileImportDialog', () => {
     post.mockResolvedValueOnce(report({ warnings: [created] }));
     open();
     pick();
-    expect(await screen.findByText(/sera créée pour cette liaison/)).toBeInTheDocument();
+    expect(await screen.findByText(/sera créée pour cette ligne/)).toBeInTheDocument();
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     post.mockResolvedValueOnce(report({ dryRun: false, inserted: 2, updated: 1, unchanged: 0, warnings: [created] }));
     fireEvent.click(loadButton());
@@ -252,7 +252,7 @@ describe('InterfaceFileImportDialog', () => {
     expect(screen.queryByText(/sera créée/)).toBeNull();
     expect(onImported).toHaveBeenCalledTimes(1);
     expect(invalidate.mock.calls.map(([filters]) => (filters as { queryKey: unknown[] }).queryKey)).toEqual([
-      ['interface-shared-legs'], ['interface-instances'], ['interface-binding-deployments'], ['interface-map'], ['interface-map-focus'],
+      ['interface-shared-legs'], ['interface-instances'], ['interface-map'], ['interface-map-focus'],
     ]);
     expect(screen.queryByRole('button', { name: /^(Charger|Confirmer et charger)$/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Fermer' }));
@@ -365,8 +365,8 @@ describe('InterfaceFileImportDialog', () => {
     open();
     pick();
     const list = (await screen.findByText('À confirmer')).parentElement as HTMLElement;
-    expect(within(list).getByText(/sort du rattachement de son instance : Prod → Prod\. Instance : QA · North\.$/)).toHaveTextContent(/^Ligne 2 :/);
-    expect(within(list).getByText(/sort du rattachement de son instance : Prod → Prod\. Instance : QA\.$/)).toHaveTextContent(/^Ligne 3 :/);
+    expect(within(list).getByText(/sort de l'environnement de son instance : Prod → Prod\. Instance : QA · North\.$/)).toHaveTextContent(/^Ligne 2 :/);
+    expect(within(list).getByText(/sort de l'environnement de son instance : Prod → Prod\. Instance : QA\.$/)).toHaveTextContent(/^Ligne 3 :/);
   });
 
   it('words an instance that disagrees with its row, and each environment pair once', async () => {
@@ -381,8 +381,8 @@ describe('InterfaceFileImportDialog', () => {
     open();
     pick();
     expect(await screen.findByText(/L'instance que nomme cette ligne appartient à une autre interface : corrigez la colonne interface/)).toBeInTheDocument();
-    expect(screen.getByText(/L'instance que nomme cette ligne a un autre rattachement : corrigez la colonne environment/)).toBeInTheDocument();
-    expect(screen.getByText(/sort du rattachement de son instance : Prod → QA, Prod\.$/)).toBeInTheDocument();
+    expect(screen.getByText(/L'instance que nomme cette ligne est dans un autre environnement : corrigez la colonne environment/)).toBeInTheDocument();
+    expect(screen.getByText(/sort de l'environnement de son instance : Prod → QA, Prod\.$/)).toBeInTheDocument();
     expect(screen.queryByText(/→ Prod/)).toBeNull();
   });
 
@@ -400,7 +400,7 @@ describe('InterfaceFileImportDialog', () => {
     expect(await screen.findAllByText(/Cette ligne est refusée par une règle des interfaces\./)).toHaveLength(2);
     expect(screen.getByText(/Seul un tronçon du type de la demi-interface peut l'utiliser : vérifiez la colonne leg_type\./)).toBeInTheDocument();
     expect(screen.getByText(/L'enregistrement de la colonne definition est introuvable : vérifiez sa valeur\./)).toBeInTheDocument();
-    expect(screen.getByText(/L'interface a deux tronçons de ce type : réglez cette liaison sur la fiche de l'interface\./)).toBeInTheDocument();
+    expect(screen.getByText(/L'interface a deux tronçons de ce type : réglez cette ligne sur la fiche de l'interface\./)).toBeInTheDocument();
     expect(screen.queryByText(/English|without a code|shared leg|was not found/)).toBeNull();
     noIdNorCode();
   });

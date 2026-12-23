@@ -21,17 +21,46 @@ export const mappingEdit = z.strictObject({
 });
 export type MappingEdit = z.infer<typeof mappingEdit>;
 
+const specification = z.strictObject({
+  trigger_type: title.optional(), integration_pattern: title.optional(), data_format: title.optional(), job_name: optional.optional(),
+});
+export const settingsEdit = z.strictObject({
+  operation: z.literal('edit_flow'), interface_id: id, leg_id: id, settings: specification,
+});
+export type SettingsEdit = z.infer<typeof settingsEdit>;
+
 export const flowEdit = z.strictObject({
   operation: z.literal('edit_flow'), interface_id: id, leg_id: id.nullable(),
   leg_type: z.enum(['extract', 'load', 'direct', 'transform']),
   flow_label: optional, source_application_id: id.nullable(), target_application_id: id.nullable(),
   from_relay_id: id.nullable(), to_relay_id: id.nullable(),
-  input_ids: z.array(id), sources_confirmed: z.boolean(),
-  trigger_type: optional, integration_pattern: optional, data_format: optional, job_name: optional,
-  // A new local transformation belongs to the output selected in Flow.
-  output_id: id.optional(),
+  // The loads an extraction feeds, or those a new processing step serves.
+  input_ids: z.array(id), output_ids: z.array(id).optional(),
+  ...specification.shape,
+  // A new direct leg can come with others, one per pair, that share its label and settings.
+  also: z.array(z.strictObject({ source_application_id: id.toLowerCase(), target_application_id: id.toLowerCase() })).min(1).max(50).optional(),
 });
 export type FlowEdit = z.infer<typeof flowEdit>;
+
+/** An input or an output leaves the interface. */
+export const legRemoval = z.strictObject({
+  operation: z.literal('edit_flow'), interface_id: id, leg_id: id.toLowerCase(), remove: z.literal(true),
+});
+export type LegRemoval = z.infer<typeof legRemoval>;
+
+const messageRoute = z.strictObject({ output_leg_id: id, interface_instance_id: id.nullable() });
+export const messageEdit = z.strictObject({
+  operation: z.literal('edit_message'), interface_id: id,
+  change: z.discriminatedUnion('action', [
+    z.strictObject({ action: z.literal('create'), name: title.max(160), route: messageRoute.optional() }),
+    z.strictObject({ action: z.literal('rename'), name: title.max(160), message_id: id }),
+    z.strictObject({ action: z.literal('link'), message_id: id, route: messageRoute }),
+    z.strictObject({ action: z.literal('unlink'), message_id: id, route: messageRoute }),
+    z.strictObject({ action: z.literal('inherit'), route: messageRoute }),
+    z.strictObject({ action: z.literal('delete'), message_id: id }),
+  ]),
+});
+export type MessageEdit = z.infer<typeof messageEdit>;
 
 const usageKey = z.union([id, z.string().regex(/^new:\d+$/)]);
 export const instanceEdit = z.strictObject({

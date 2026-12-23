@@ -3,7 +3,7 @@ import { Box, Tooltip } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material';
 
 type TextTooltipProps = { title?: string | null } & (
-  | { asChild: true; children: React.ReactElement<{ disabled?: boolean }> }
+  | { asChild: true; children: React.ReactElement<{ disabled?: boolean; fullWidth?: boolean }> }
   | { asChild?: false; children: React.ReactNode; cutOnly?: boolean; sx?: SxProps<Theme> }
 );
 
@@ -35,7 +35,7 @@ export default function TextTooltip(props: TextTooltipProps) {
       data-own-tooltip={props.title ? '' : undefined}
     >
       {props.asChild && 'disabled' in props.children.props
-        ? <span style={{ display: 'inline-flex' }}>{trigger}</span>
+        ? <span style={{ display: props.children.props.fullWidth ? 'flex' : 'inline-flex' }}>{trigger}</span>
         : trigger}
     </Tooltip>
   );

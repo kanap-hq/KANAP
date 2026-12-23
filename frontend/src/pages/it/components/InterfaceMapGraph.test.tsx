@@ -478,10 +478,10 @@ describe('InterfaceMapGraph link labels', () => {
   });
 
   it('keeps the usage count and cross-environment warnings when shortening a shared configuration name', () => {
-    const suffix = ' · 2 usages · Production → QA · hors rattachement';
+    const suffix = ' · 2 usages · Prod → QA · hors environnement';
     const links = [makeLink('if-1', 'p-1', 'p-2', {
       fixedLabel: 'Shared orders '.repeat(9).trim() + ' · 2 usages',
-      labelDetail: 'Production → QA · hors rattachement',
+      labelDetail: 'Prod → QA · hors environnement',
     })];
     const { container } = render(<InterfaceMapGraph nodes={PAIR_NODES} links={links} />);
     expect(labelOf(svgOf(container), 'if-1')).toContain('…' + suffix);

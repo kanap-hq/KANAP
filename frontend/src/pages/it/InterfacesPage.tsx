@@ -40,7 +40,7 @@ import { countValueFormatter } from '../../components/grid/countValueFormatter';
 import ExportFormatButton from '../../components/csv/ExportFormatButton';
 import type { ExportFormat } from '../../components/csv/exportFormat';
 import { downloadServerExport } from '../../components/csv/serverExport';
-import InstanceSelectionButton from './components/interface-selection/InstanceSelectionButton';
+import InstanceFilters from './components/interface-selection/InstanceFilters';
 import {
   instanceSelectionCount, interfaceExportWarningKeys, interfaceTargetSort, isInterfaceQueryRefusal, readInstanceSelection,
   writeInstanceSelection,
@@ -70,10 +70,13 @@ type InterfaceRow = {
   lifecycle: string;
   criticality: string;
   classification_incomplete?: boolean;
-  data_category: string;
+  interface_type: string | null;
+  data_category: string | null;
   contains_pii: boolean;
-  /** The companies of the interface by name: its restriction, else those of its applications. */
+  /** The companies the interface serves, by name: those of its instances, else those its applications could serve. */
   companies?: string[];
+  /** They are all the companies of the workspace. */
+  whole_group?: boolean;
   restricted_companies?: string[];
   /** The restriction holds a company of neither application (rule I2, stored before it). */
   companies_out_of_rule?: boolean;
@@ -424,7 +427,7 @@ export default function InterfacesPage() {
       field: 'companies',
       width: 200,
       sortable: false,
-      valueFormatter: (p) => firstLabel(p.value as string[] | undefined),
+      valueFormatter: (p) => (p.data?.whole_group ? t('workspace.application.ownership.wholeGroup') : firstLabel(p.value as string[] | undefined)),
       ...companyFilter,
       cellRenderer: ClickToWorkspace,
     },
@@ -460,10 +463,19 @@ export default function InterfacesPage() {
       defaultHidden: true,
     },
     {
+      headerName: t('pages.interfaces.columns.interfaceType'),
+      field: 'interface_type',
+      width: 140,
+      ...setFilter([...byField.interfaceType.map((opt) => ({ value: opt.code, label: labelFor('interfaceType', opt.code) })), { value: null }]),
+      valueFormatter: (p) => labelFor('interfaceType', p.value) || p.value || '',
+      cellRenderer: ClickToWorkspace,
+      defaultHidden: true,
+    },
+    {
       headerName: t('pages.interfaces.columns.dataCategory'),
       field: 'data_category',
       width: 120,
-      ...setFilter(byField.interfaceDataCategory.map((opt) => ({ value: opt.code, label: labelFor('interfaceDataCategory', opt.code) }))),
+      ...setFilter([...byField.interfaceDataCategory.map((opt) => ({ value: opt.code, label: labelFor('interfaceDataCategory', opt.code) })), { value: null }]),
       valueFormatter: (p) => labelFor('interfaceDataCategory', p.value) || p.value || '',
       cellRenderer: ClickToWorkspace,
       defaultHidden: true,
@@ -588,11 +600,13 @@ export default function InterfacesPage() {
           onDeleteSuccess={() => {
             setRefreshKey((k) => k + 1);
           }}
-          // Asked on click: interfaces with bindings are kept, unless the option deletes their bindings too.
+          // Asked on click: interfaces with instances are kept, unless the option deletes them too.
           checkDelete={async (ids) => ({ ...(await recordsInUseCheck('/interfaces', ids)), cascadeLifts: ['INTERFACE_HAS_BINDINGS'] })}
           itemLabels={{
             toDelete: (count) => t('pages.interfaces.delete.toDelete', { count }),
             kept: (count) => t('pages.interfaces.delete.kept', { count }),
+            // The line above already says why: the names alone.
+            keptReason: () => '',
             deleted: (count) => t('pages.interfaces.delete.deleted', { count }),
           }}
           cascadeOption={{
@@ -656,8 +670,8 @@ export default function InterfacesPage() {
         endpoint="/interfaces"
         extraParams={extraParams}
         toolbarExtras={
-          <Stack direction="row" spacing={1} alignItems="center">
-            <InstanceSelectionButton value={selection} onChange={setSelection} />
+          <Stack direction="row" alignItems="center" useFlexGap flexWrap="wrap" sx={{ columnGap: 2, rowGap: 1 }}>
+            <InstanceFilters inline value={selection} onChange={setSelection} />
             {sharedLegId && (
               <HalfInterfaceFilterChip
                 id={sharedLegId}

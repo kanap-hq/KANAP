@@ -3,12 +3,13 @@ import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 @Entity('interface_bindings')
 @Index(['tenant_id', 'interface_id'])
 @Index(['tenant_id', 'interface_leg_id', 'environment'])
-@Index(['tenant_id', 'interface_instance_id', 'interface_leg_id'], { unique: true })
+@Index(['tenant_id', 'interface_instance_id', 'interface_leg_id'])
 @Index(['tenant_id', 'id', 'is_private'], { unique: true })
 @Index(['tenant_id', 'interface_leg_id', 'interface_id'])
 @Index(['tenant_id', 'shared_leg_id', 'interface_leg_id'])
 @Index(['tenant_id', 'interface_instance_id', 'interface_id', 'environment'])
 @Index(['tenant_id', 'job_runner_instance_id'])
+@Index(['tenant_id', 'job_runner_asset_id'])
 @Index(['tenant_id', 'source_instance_id'])
 @Index(['tenant_id', 'target_instance_id'])
 @Index(['tenant_id', 'integration_tool_application_id'])
@@ -54,6 +55,12 @@ export class InterfaceBinding {
   target_endpoint!: string | null;
 
   @Column('text', { nullable: true })
+  trigger_type?: string | null;
+
+  @Column('text', { nullable: true })
+  integration_pattern?: string | null;
+
+  @Column('text', { nullable: true })
   trigger_details!: string | null;
 
   @Column('text', { nullable: true })
@@ -62,8 +69,8 @@ export class InterfaceBinding {
   @Column('uuid', { nullable: true })
   job_runner_instance_id!: string | null;
 
-  @Column('text', { nullable: true })
-  job_runner_label!: string | null;
+  @Column('uuid', { nullable: true })
+  job_runner_asset_id!: string | null;
 
   @Column('text', { nullable: true })
   produced_format!: string | null;

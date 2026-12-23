@@ -1,6 +1,7 @@
 import { BadRequestException, type HttpException } from '@nestjs/common';
 import {
   INTERFACE_INSTANCE_CONTRIBUTOR_SCOPE_MESSAGE,
+  INTERFACE_INSTANCE_DUPLICATE_LEFT_MESSAGE,
   INTERFACE_INSTANCE_RESTRICTION_EMPTIED_MESSAGE,
   type CompanyRemoval,
   type CompanyRemovalEffects,
@@ -16,9 +17,9 @@ import { aiDeploymentCardLabel } from '../ai-deployment-read';
 import { unnamedInstanceText, type AiWriteLanguage } from '../ai-write-texts';
 
 /** The line of the deployments deleted with their last company removed. */
-export const DEPLOYMENTS_DELETED_LABEL = 'Deployments deleted, their only company removed, with their bindings and server assignments';
+export const DEPLOYMENTS_DELETED_LABEL = 'Deployments deleted, their only company removed, with their interface legs and server assignments';
 /** The line of the deployments whose deletion was asked directly (`deployments_deleted_direct`). */
-export const DEPLOYMENTS_DELETED_DIRECT_LABEL = 'Deployments deleted, with their bindings and server assignments';
+export const DEPLOYMENTS_DELETED_DIRECT_LABEL = 'Deployments deleted, with their interface legs and server assignments';
 
 /** A step a thread leaves without a binding, in an interface it keeps. */
 export type UnboundStep = CompanyRemovalEffects['unbound_steps'][number] & { interface_instance_unnamed?: number };
@@ -86,7 +87,7 @@ export function companyRemovalCardChanges(
   // A deployment deleted with what it carries: its server assignments, its bindings and their links to flows, counted.
   line(directDeletion ? 'deployments_deleted_direct' : 'deployments_deleted', directDeletion ? DEPLOYMENTS_DELETED_DIRECT_LABEL : DEPLOYMENTS_DELETED_LABEL,
     items.filter((item) => item.type === 'deployment' && item.action === 'delete').map((item) => ({ name: deploymentName(item, item.name), contents: contentsOf(item) })));
-  line('bindings_deleted', 'Interface bindings deleted: their deployment would serve none of the interface\'s companies',
+  line('bindings_deleted', 'Interface legs removed from their instances: their deployment would serve none of the interface\'s companies',
     items.filter((item) => item.type === 'binding').map((item) => ({ name: `${named(item)} (${deploymentName(item, environmentName(item.binding?.environment ?? ''))})` })));
   const restricted = thread.filter((item) => item.action === 'remove_companies');
   if (restricted.length > 0) {
@@ -135,7 +136,7 @@ export function companyRemovalCardChanges(
     group.legs.add(step.order_index);
     groups.set(key, group);
   }
-  line('unbound_steps', 'Interfaces kept with legs left without a binding',
+  line('unbound_steps', 'Interfaces kept with legs left without an instance',
     [...groups.values()].map((group) => ({ name: group.name, contents: { legs: group.legs.size } })), true);
   return changes;
 }
@@ -190,7 +191,7 @@ export function storedUnboundSteps(value: unknown): UnboundStep[] {
  * an interface: the administrator level on applications; deleting a deployment with its servers: the
  * member level on infrastructure; changing the companies of an interface instance: no limited Business
  * Contributor), a deployment that would be left as another of its environment, or an interface instance
- * that would be left with none of its interface's companies.
+ * that would be left with none of its interface's companies or on the path of another one.
  * `gesture` opens the sentence ("Removing "Armor SA"", "Clearing the whole group").
  */
 export function companyRemovalRefusal(removal: CompanyRemoval, gesture: string): HttpException {
@@ -213,6 +214,9 @@ export function companyRemovalRefusal(removal: CompanyRemoval, gesture: string):
   }
   if (blocker?.code === 'INTERFACE_INSTANCE_RESTRICTION_EMPTIED') {
     return new BadRequestException(`${INTERFACE_INSTANCE_RESTRICTION_EMPTIED_MESSAGE} Interfaces: ${named(blocker.item_ids)}. Nothing was proposed.`);
+  }
+  if (blocker?.code === 'INTERFACE_INSTANCE_DUPLICATE_PATH') {
+    return new BadRequestException(`${INTERFACE_INSTANCE_DUPLICATE_LEFT_MESSAGE} Interfaces or deployments: ${named(blocker.item_ids)}. Nothing was proposed.`);
   }
   return new BadRequestException(
     `${gesture} would leave the deployments ${named(blocker?.item_ids ?? [])} with the same companies and name as another deployment of their environment. `

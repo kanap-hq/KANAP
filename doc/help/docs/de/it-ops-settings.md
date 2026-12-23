@@ -345,7 +345,7 @@ Die Liste **Datenvertraulichkeit** enthält die Datenklassen, die Anwendungen un
 
 **Verwendung**:
 - Anwendungen-Arbeitsbereich → Reiter Compliance → Feld **Datenklasse**
-- Schnittstellen-Arbeitsbereich → Reiter Übersicht → Feld **Datenklasse**
+- Schnittstellen-Arbeitsbereich → Eigenschaftenbereich → Feld **Datenklasse**
 - Anwendungsliste → Spalte **Datenklasse**
 
 ### Integrationsmuster
@@ -359,12 +359,12 @@ Integrationsmuster, die von Schnittstellenabschnitten verwendet werden (z. B. RE
 
 ### Authentifizierungsmodi für Schnittstellen
 
-Authentifizierungsmodi für Schnittstellenabschnitte und -bindungen (z. B. Dienstkonto, OAuth2, API-Schlüssel, Zertifikat).
+Authentifizierungsmodi für die Abschnitte der Schnittstelleninstanzen (z. B. Dienstkonto, OAuth2, API-Schlüssel, Zertifikat).
 
 **Spalten**: Name, Nicht mehr anbieten
 
 **Verwendung**:
-- Schnittstellenbindungen und gemeinsame Konfigurationen → Feld **Authentifizierungsmodus**
+- Schnittstelleninstanzen und gemeinsame Konfigurationen → Feld **Authentifizierungsmodus**
 
 ### Datenkategorien für Schnittstellen
 
@@ -391,7 +391,7 @@ Dieser Katalog enthält Protokollnamen wie HTTP/REST, gRPC und SFTP.
 **Spalten**: Name, Nicht mehr anbieten
 
 **Verwendung**:
-- Nur die Einstellungsseite verwendet diese Liste. Änderungen daran lassen die Schnittstellenbindungen unverändert.
+- Nur die Einstellungsseite verwendet diese Liste. Änderungen daran lassen die Schnittstelleninstanzen unverändert.
 
 ### Auslösertypen für Schnittstellen
 
@@ -402,16 +402,29 @@ Auslösertypen für Schnittstellenabschnitte (z. B. Ereignisbasiert, Geplant, Ec
 **Verwendung**:
 - Schnittstellenabschnitte und Halbschnittstellen → Feld **Auslösertyp**
 
+### Schnittstellentypen { #interface-types }
+
+Ihre eigene Einteilung der Schnittstellen. Das Feld ist optional. Sie können alle Werte umbenennen, ergänzen und entfernen; ein verwendeter Wert kann nicht gelöscht werden.
+
+**Spalten**: Name, Nicht mehr anbieten
+
+**Standardwerte**: Intern, Partner, Regulatorisch
+
+**Verwendung**:
+- Schnittstellen-Arbeitsbereich → Feld **Schnittstellentyp**
+- Schnittstellenliste → Spalte und Filter **Schnittstellentyp**
+- Schnittstellenkarte → Filter **Schnittstellentyp**
+
 ### Lebenszyklus-Status
 
-Gemeinsame Lebenszyklusoptionen für Anwendungen, Anwendungsinstanzen, Schnittstellen, Schnittstelleninstanzen, Schnittstellenbindungen, gemeinsame Konfigurationen und Server.
+Gemeinsame Lebenszyklusoptionen für Anwendungen, Anwendungsinstanzen, Schnittstellen, Schnittstelleninstanzen, gemeinsame Konfigurationen und Server.
 
 **Spalten**: Name, Nicht mehr anbieten
 
 **Integrierte Status**: Vorgeschlagen, Aktiv, Veraltet und Außer Betrieb sind Texte in Ihrer Sprache, als **Integriert** gekennzeichnet. Sie können weder umbenannt noch zurückgezogen noch gelöscht werden. Die Status, die Sie hinzufügen, werden wie jeder andere Wert bearbeitet.
 
 **Verwendung**:
-- Anwendungen, Anwendungsinstanzen, Schnittstellen, Schnittstelleninstanzen, Schnittstellenbindungen, gemeinsame Konfigurationen, Assets → Felder **Status** und **Lebenszyklus**
+- Anwendungen, Anwendungsinstanzen, Schnittstellen, Schnittstelleninstanzen, gemeinsame Konfigurationen, Assets → Felder **Status** und **Lebenszyklus**
 
 ---
 
@@ -454,14 +467,15 @@ So können Sie Ihre Taxonomie im Laufe der Zeit weiterentwickeln, ohne bestehend
 | **Entitäten** | Verbindungen (Quell-/Zielentität), Verbindungskarte (Platzierung nach Graph-Ebene) |
 | **Hosting-Typen** | Standorte (Übersicht), Technologien (Hosting-Typ) |
 | **Integrationsmuster** | Schnittstellenabschnitte und Halbschnittstellen (Muster) |
-| **Authentifizierungsmodi für Schnittstellen** | Schnittstellenbindungen und gemeinsame Konfigurationen (Authentifizierungsmodus) |
+| **Authentifizierungsmodi für Schnittstellen** | Schnittstelleninstanzen und gemeinsame Konfigurationen (Authentifizierungsmodus) |
 | **Datenkategorien für Schnittstellen** | Schnittstellen (Datenkategorie) |
 | **Datenformate für Schnittstellen** | Schnittstellenabschnitte und Halbschnittstellen (Format) |
 | **Schnittstellenprotokolle** | Nur Einstellungen |
 | **Auslösertypen für Schnittstellen** | Schnittstellenabschnitte und Halbschnittstellen (Auslösertyp) |
+| **Schnittstellentypen** | Schnittstellen (Schnittstellentyp) |
 | **Vorfallkategorien** | Vorfälle (Kategorie) |
 | **IP-Adresstypen** | Assets (Reiter Netzwerk → IP-Adressen → Typ) |
-| **Lebenszyklus-Status** | Anwendungen, Anwendungsinstanzen, Schnittstellen, Schnittstelleninstanzen, Bindungen, gemeinsame Konfigurationen, Assets |
+| **Lebenszyklus-Status** | Anwendungen, Anwendungsinstanzen, Schnittstellen, Schnittstelleninstanzen, gemeinsame Konfigurationen, Assets |
 | **Netzwerkzonen** | Subnetze (Netzwerkzone), Assets (automatisch aus dem Subnetz) |
 | **Subnetze** | Assets (Reiter Netzwerk → IP-Adressen → Subnetzauswahl) |
 | **Serverrollen** | Anwendungen → Reiter Server (Rolle beim Verknüpfen eines Assets mit der Anwendung), Verbindungskarte (Platzierung nach Graph-Ebene) |

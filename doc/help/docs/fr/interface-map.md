@@ -1,8 +1,8 @@
 # Carte des interfaces
 
-La Carte des interfaces montre comment les données circulent entre vos systèmes. Sur cette carte interactive, les nœuds représentent les applications et les liens représentent les interfaces. Vous choisissez les [instances](interfaces.md#instances) d'interface à afficher. Par défaut, la carte montre celles de production.
+La Carte des interfaces montre comment les données circulent entre vos systèmes. Sur cette carte interactive, les nœuds représentent les applications et les liens représentent les interfaces. Vous choisissez les [instances](interfaces.md#instances) d'interface à afficher. Par défaut, la carte montre celles de l’environnement Prod.
 
-Quand vous ouvrez la carte depuis une interface, elle indique si celle-ci n'a aucune liaison ou si les filtres actuels la masquent. Le bouton **Environnements** ouvre alors l'onglet Environnements de l'interface.
+Quand vous ouvrez la carte depuis une interface, elle indique si celle-ci n'a pas encore d'instance ou si les filtres actuels la masquent. Le bouton **Instances** ouvre alors l'onglet Instances de l'interface.
 
 ## Où la trouver
 
@@ -31,9 +31,9 @@ Basculez entre les deux modes de vue avec le commutateur **Afficher les middlewa
 **Vue technique** (commutateur activé) :
 
 - Affiche un nœud par déploiement, avec le nom de l'application et le [libellé](applications.md#deployments) du déploiement. Un déploiement qui sert uniquement de relais apparaît sous la forme d'un losange, symbole du middleware
-- Trace un lien entre les deux déploiements de chaque configuration partagée et un lien par liaison privée
-- Sur un lien utilisé par une seule liaison, indique le libellé de l'interface et son tronçon. Pour une configuration partagée par plusieurs liaisons, indique le nom de la demi-interface et le nombre d'usages
-- Signale sur le lien si les déploiements se trouvent dans deux environnements différents (`QA → Production`) ou si le lien passe hors de l'environnement de rattachement de son instance
+- Trace un lien entre les deux déploiements de chaque configuration partagée, et un lien par tronçon d’une instance qui ne partage rien
+- Sur un lien utilisé par une seule instance, indique le libellé de l'interface et son tronçon. Pour une configuration partagée par plusieurs instances, indique le nom de la demi-interface et le nombre d'usages
+- Signale sur le lien si les déploiements se trouvent dans deux environnements différents (`QA → Production`) ou si le lien passe hors de l'environnement de son instance
 - Idéale pour comprendre l'architecture technique
 
 Votre choix de libellé s'applique aux deux vues et aux exports SVG et PNG.
@@ -42,18 +42,25 @@ Votre choix de libellé s'applique aux deux vues et aux exports SVG et PNG.
 
 ## Filtres
 
-Tous les filtres se trouvent dans la barre d'outils au-dessus de la carte.
+Toutes les options se trouvent dans une seule barre au-dessus de la carte.
 
-### Instances
+### Environnement
 
-Le bouton **Instances** permet de choisir les instances d'interface à afficher sur la carte. Il fonctionne comme dans la [liste des interfaces](interfaces.md#travailler-avec-la-liste).
+Choisissez l’environnement des instances d’interface à afficher sur la carte. La valeur par défaut est **Prod**. Choisissez **Tous** pour afficher tous les environnements.
 
-- **Rattachement** désigne l'environnement des instances. La valeur par défaut est **Production**. Choisissez **Tous** pour afficher tous les environnements.
-- **Utilise un déploiement de** sélectionne les instances dont au moins une liaison utilise un déploiement de l'environnement choisi.
-- **Utilise un autre environnement que son rattachement** sélectionne les instances qui utilisent un déploiement hors de leur environnement.
-- **Passage entre environnements** sélectionne les instances dont une liaison relie deux déploiements d'environnements différents.
+### Déploiements
 
-Le bouton indique le nombre de filtres actifs. La sélection s'applique aussi au panneau latéral et aux connexions d'infrastructure associées.
+Affinez les instances selon l’emplacement de leurs déploiements, comme dans la [liste des interfaces](interfaces.md#travailler-avec-la-liste) :
+
+- **Hors de l'environnement de l'instance** : les instances dont un déploiement est hors de leur environnement
+- **Sur deux environnements** : les instances dont un tronçon va d’un environnement à un autre
+- **Au moins un en Prod**, et de même pour chaque environnement : les instances qui y utilisent un déploiement
+
+La sélection s'applique aussi au panneau latéral et aux connexions d'infrastructure associées.
+
+### Type d'interface
+
+Cochez un ou plusieurs [types d'interface](it-ops-settings.md#interface-types) pour n'afficher que leurs interfaces, avec leurs applications. **Non défini** affiche les interfaces sans type. Par défaut : **Tous les types**.
 
 ### Cycle de vie
 
@@ -61,7 +68,7 @@ Cochez les statuts de cycle de vie des interfaces à afficher (Actif, Planifié,
 
 ### Société
 
-Choisissez une ou plusieurs sociétés pour n'afficher que les interfaces qui servent l'une d'elles, avec leurs applications. Les sociétés d'une interface sont celles auxquelles elle est restreinte, sinon celles calculées à partir de ses deux applications (voir [Sociétés d'une interface](interfaces.md#companies-of-an-interface)). Par défaut : **Toutes les sociétés**.
+Choisissez une ou plusieurs sociétés pour n'afficher que les interfaces qui servent l'une d'elles, avec leurs applications. La carte examine les instances : une interface qui a une instance pour la société A et une autre pour la société B apparaît pour les deux, chaque fois avec son propre trajet. Quand une société est choisie, les panneaux de la carte nomment les sociétés desservies. Par défaut : **Toutes les sociétés**.
 
 ### Applications
 
@@ -82,7 +89,7 @@ Limite le nombre de sauts à partir des applications sélectionnées à afficher
 
 Les nœuds middleware ne comptent pas comme un saut : le compteur de profondeur ne s'incrémente que lors de la traversée d'un nœud d'application principale.
 
-Ce filtre ne prend effet que lorsque vous avez au moins une application sélectionnée ; sans sélection, la valeur est verrouillée sur **Tout**.
+Ce filtre demande au moins une application. Tant que vous n’en choisissez pas, la valeur reste sur **Tout**.
 
 ---
 
@@ -128,10 +135,10 @@ La carte prend en charge les paramètres URL pour partager des vues spécifiques
 
 | Paramètre | Description | Exemple |
 |-----------|-------------|---------|
-| `environment` | Présélectionner l'environnement de rattachement des instances (`all` pour tous les environnements) | `prod`, `dev`, `all` |
-| `used_environment` | Présélectionner **Utilise un déploiement de** | `prod` |
-| `outside_interface_instance_environment` | Cocher **Utilise un autre environnement que son rattachement** | `true` |
-| `cross_environment` | Cocher **Passage entre environnements** | `true` |
+| `environment` | Présélectionner **Environnement** (`all` pour tous les environnements) | `prod`, `dev`, `all` |
+| `used_environment` | Présélectionner **Au moins un en** pour un environnement, dans **Déploiements** | `prod` |
+| `outside_interface_instance_environment` | Présélectionner **Hors de l'environnement de l'instance** | `true` |
+| `cross_environment` | Présélectionner **Sur deux environnements** | `true` |
 | `lifecycles` | Pré-sélectionner les filtres de cycle de vie (séparés par virgules) | `active,planned` |
 | `focusInterfaceId` | Mettre en évidence une interface. La carte renseigne ce paramètre à la sélection d'une interface pour la rouvrir au rechargement de la page ou à l'ouverture d'un lien partagé | `INT-1` |
 | `companies` | Pré-sélectionner des sociétés (séparées par virgules) | UUIDs |
@@ -154,6 +161,7 @@ Lorsque vous sélectionnez un nœud ou une arête, un panneau latéral s'ouvre s
 - **Serveurs** : Serveurs hébergeant cette app, regroupés par déploiement, chaque groupe titré par le [libellé](applications.md#deployments) du déploiement. Un cluster vient en premier, avec une icône de cluster et ses membres sous lui. Cliquez sur un nom de serveur pour ouvrir son espace de travail.
 - **Responsables métier** et **Responsables IT** : Contacts responsables
 - **Informations de support** : Contacts de support avec leurs rôles. Cliquez sur un nom de contact pour naviguer vers l'onglet Technique de l'application.
+- **Messages** : ce que l’application reçoit, envoie et, pour un middleware, relaie. Cliquez sur un message pour ouvrir son mappage. Quand une société est choisie dans le filtre, le panneau nomme aussi les sociétés desservies
 - **Ouvrir l'application** : Ouvre l'espace de travail de l'application
 
 En vue technique, chaque nœud représente un déploiement. Son panneau affiche uniquement les serveurs de ce déploiement, ses **Rôles** dans les interfaces affichées (source, middleware, cible) et ses **Transformations internes**. Il s'agit des tronçons qui partent et aboutissent au même déploiement et que la carte ne trace pas.
@@ -162,14 +170,16 @@ En vue technique, chaque nœud représente un déploiement. Son panneau affiche 
 
 En vue métier, chaque lien représente une interface. Son panneau présente les informations suivantes.
 
-- **Criticité**, **Route**, **Liaisons**, **Via middleware** (oui/non)
-- Les instances retenues par le menu **Instances**. Chacune apparaît sous son nom ou celui de son environnement. Le panneau précise son rattachement, son cycle de vie, les environnements qu'elle utilise (**Utilise**) et les écarts éventuels, par exemple **Production utilisée hors production**. Cliquez sur une instance pour l'ouvrir dans l'onglet Environnements de son interface.
-- **Connexions d'infrastructure** regroupe les connexions réseau associées aux liaisons de ces instances. Chaque carte indique la source, la destination, les protocoles ainsi que l'instance et le tronçon de chaque liaison desservie. La carte propose deux actions.
+- **Criticité**, **Route**, nombre de **Tronçons**, **Via middleware** (oui/non)
+- **Messages** : les messages qui transitent sur ce lien. Cliquez sur l’un d’eux pour ouvrir son mappage
+- **Sociétés** : les sociétés desservies, quand une société est choisie dans le filtre
+- Les instances retenues par les filtres. Chacune apparaît sous son nom ou celui de son environnement. Le panneau précise son environnement, son cycle de vie, les environnements qu'elle utilise (**Utilise**) et les écarts éventuels, par exemple **Production utilisée hors production**. Cliquez sur une instance pour l'ouvrir dans l'onglet Instances de son interface.
+- **Connexions d'infrastructure** regroupe les connexions réseau associées à ces instances. Chaque carte indique la source, la destination, les protocoles ainsi que les instances et les tronçons desservis. La carte propose deux actions.
   - Cliquer sur **Ouvrir la connexion** pour ouvrir l'espace de travail de la connexion
   - Cliquer sur **Voir dans la carte des connexions** pour sauter à la topologie d'infrastructure, pré-focalisée sur la connexion
 - **Ouvrir l'interface** : Ouvre l'espace de travail de l'interface
 
-En vue technique, sélectionnez un lien pour voir ses déploiements, ses points de terminaison et le nom du job, s'il est renseigné. Le panneau affiche les valeurs partagées une seule fois. Il présente jusqu'à dix usages, chacun avec son interface, son instance, son environnement, son tronçon et ses éventuels écarts entre environnements. Il indique le nombre d'usages restants. Sélectionnez un usage pour ouvrir son instance. Les connexions réseau figurent sous la liste.
+En vue technique, sélectionnez un lien pour voir ses déploiements, ses points de terminaison et le nom du job, s'il est renseigné. Le panneau affiche les valeurs partagées une seule fois. Il présente jusqu'à dix usages, chacun avec son interface, son instance, son environnement, son tronçon et ses éventuels écarts entre environnements. Il indique le nombre d'usages restants. Sélectionnez un usage pour ouvrir son instance. Les messages et les connexions réseau figurent dans le même panneau.
 
 Sans accès en lecture à l'infrastructure, les panneaux indiquent que les connexions réseau et les serveurs ne sont pas lisibles.
 
@@ -177,7 +187,7 @@ Sans accès en lecture à l'infrastructure, les panneaux indiquent que les conne
 
 ## Conseils
 
-- **Commencez par la production** pour voir vos intégrations les plus critiques. La carte s'ouvre sur les instances de production.
+- **Commencez par la production** pour voir vos intégrations les plus critiques. La carte s'ouvre sur les instances de l’environnement Prod.
 - **Concentrez-vous sur des apps spécifiques** : Choisissez quelques apps dans le filtre Applications et utilisez la profondeur 1 ou 2 pour explorer le voisinage d'une application sans le paysage complet.
 - **Basculez en vue Technique** : Lors du dépannage, activez **Afficher les middlewares** pour voir le chemin de données réel à travers les plateformes d'intégration.
 - **Exportez pour la documentation** : Utilisez SVG pour créer des diagrammes d'architecture vectoriels, ou PNG lorsque vous avez besoin d'une image matricielle.

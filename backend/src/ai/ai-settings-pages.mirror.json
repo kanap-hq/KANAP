@@ -2250,6 +2250,18 @@
           }
         },
         {
+          "key": "it:pages.settings.lists.interfaceTypes.title",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Interface types",
+            "fr": "Types d'interface",
+            "de": "Schnittstellentypen",
+            "es": "Tipos de interfaz"
+          }
+        },
+        {
           "key": "it:pages.settings.lists.interfaceDataCategories.title",
           "installation": false,
           "open": null,

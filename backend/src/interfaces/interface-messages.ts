@@ -1,0 +1,63 @@
+import type { EntityManager } from 'typeorm';
+
+export type MessageLink = {
+  interface_id: string;
+  output_leg_id: string;
+  interface_instance_id: string | null;
+  mapping_set_id: string | null;
+};
+export type Message = { id: string; name: string; revision_number: number; rule_count: number };
+
+export function readMessageLinks(mg: EntityManager, tenant: string, ids: string[]) {
+  return mg.query<MessageLink[]>(`SELECT interface_id, output_leg_id, interface_instance_id, mapping_set_id
+      FROM interface_message_links WHERE tenant_id=$1 AND interface_id=ANY($2::uuid[])
+     ORDER BY interface_id, output_leg_id, interface_instance_id, mapping_set_id`, [tenant, ids]);
+}
+
+/** A local list replaces the whole list for this output. A single null row means
+ * no messages, even if a colleague later adds another one in Flow. */
+export function messagesFor(links: MessageLink[], output: string, instance: string | null) {
+  const local = links.filter(l => l.output_leg_id === output);
+  const own = instance && local.some(l => l.interface_instance_id === instance) ? instance : null;
+  return local.flatMap(l => l.interface_instance_id === own && l.mapping_set_id ? [l.mapping_set_id] : []);
+}
+
+/** Collect each message once when several deliveries carry it. */
+export function instanceMessages(links: MessageLink[], instance: string, outputs: Iterable<string>) {
+  const active = new Set(outputs);
+  const own = new Set(links.filter(l => l.interface_instance_id === instance).map(l => l.output_leg_id));
+  return new Set(links.flatMap(l => active.has(l.output_leg_id) && l.mapping_set_id
+    && l.interface_instance_id === (own.has(l.output_leg_id) ? instance : null) ? [l.mapping_set_id] : []));
+}
+
+export async function messageCatalog(mg: EntityManager, tenant: string, id: string, links?: MessageLink[]) {
+  // The legacy reader provisions an empty Default set on first visit. A technical
+  // placeholder must not appear as a business message.
+  const items = await mg.query<Message[]>(`SELECT s.id, s.name, s.revision_number, count(r.id)::int AS rule_count
+    FROM interface_mapping_sets s LEFT JOIN interface_mapping_rules r
+      ON r.tenant_id=s.tenant_id AND r.interface_id=s.interface_id AND r.mapping_set_id=s.id
+   WHERE s.tenant_id=$1 AND s.interface_id=$2
+   GROUP BY s.id HAVING NOT (s.is_default AND s.name='Default' AND count(r.id)=0)
+      OR EXISTS (SELECT 1 FROM interface_message_links a WHERE a.tenant_id=$1 AND a.mapping_set_id=s.id)
+      OR EXISTS (SELECT 1 FROM interface_mapping_groups g WHERE g.tenant_id=$1 AND g.mapping_set_id=s.id AND g.title NOT IN ('Head','Item'))
+   ORDER BY s.is_default DESC, lower(s.name), s.id`, [tenant,id]);
+  return { items, links: links ?? await readMessageLinks(mg, tenant, [id]) };
+}
+
+/** A list of its own belongs to an instance that runs the output: it goes with the last binding there. */
+export function dropUnboundMessageLists(mg: EntityManager, tenant: string, ids: string[]) {
+  return mg.query(`DELETE FROM interface_message_links a WHERE a.tenant_id=$1 AND a.interface_id=ANY($2::uuid[])
+    AND a.interface_instance_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM interface_bindings b
+      WHERE b.tenant_id=a.tenant_id AND b.interface_instance_id=a.interface_instance_id AND b.interface_leg_id=a.output_leg_id)`,
+  [tenant, ids]);
+}
+
+export async function insertMessageLinks(mg: EntityManager, tenant: string, rows: MessageLink[]) {
+  if (!rows.length) return;
+  await mg.query(`INSERT INTO interface_message_links
+    (tenant_id, interface_id, output_leg_id, output_type, interface_instance_id, mapping_set_id)
+    SELECT $1, x.interface_id, x.output_leg_id, l.leg_type, x.interface_instance_id, x.mapping_set_id
+      FROM jsonb_to_recordset($2::jsonb) AS x(interface_id uuid, output_leg_id uuid, interface_instance_id uuid, mapping_set_id uuid)
+      JOIN interface_legs l ON l.tenant_id=$1 AND l.interface_id=x.interface_id AND l.id=x.output_leg_id`,
+  [tenant,JSON.stringify(rows)]);
+}

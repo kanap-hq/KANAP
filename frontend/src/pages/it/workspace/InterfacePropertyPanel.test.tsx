@@ -17,6 +17,8 @@ vi.mock('../../../hooks/useApplicationClassificationCatalog', () => ({
 const enumOptions = vi.hoisted(() => ({
   byField: {} as {
     lifecycleStatus?: Array<{ code: string; label: string; deprecated?: boolean }>;
+    interfaceType?: Array<{ code: string; label: string }>;
+    interfaceDataCategory?: Array<{ code: string; label: string }>;
   },
 }));
 vi.mock('../../../hooks/useItOpsEnumOptions', () => ({
@@ -108,6 +110,43 @@ describe('InterfacePropertyPanel', () => {
     expect(at('companies')).toBeGreaterThan(at('interfaceCode'));
     expect(at('businessProcess')).toBeGreaterThan(at('companies'));
     expect(at('businessOwners')).toBeGreaterThan(at('companies'));
+  });
+
+  it('shows the type, the data category, the criticality then the data class, and clears the two first', async () => {
+    enumOptions.byField = {
+      interfaceType: [{ code: 'partner', label: 'Partner' }],
+      interfaceDataCategory: [{ code: 'master_data', label: 'Master data' }],
+    };
+    const onPatch = vi.fn(async () => undefined);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container } = render(
+      <QueryClientProvider client={client}>
+        <ThemeProvider theme={createAppTheme('light')}>
+          <InterfacePropertyPanel
+            canManage
+            isCreate={false}
+            data={{ id: 'int-1', interface_type: 'partner', data_category: 'master_data', owners: [], companies: [], data_residency: [] } as never}
+            onPatch={onPatch}
+            onReplaceCompanies={async () => undefined}
+            onReplaceDataResidency={async () => undefined}
+            onReplaceOwners={async () => undefined}
+          />
+        </ThemeProvider>
+      </QueryClientProvider>,
+    );
+    const text = container.textContent ?? '';
+    const places = ['interface.fields.interfaceType', 'interface.fields.dataCategory', 'connection.compliance.criticality',
+      'connection.compliance.dataClass', 'connection.compliance.containsPii'].map((key) => text.indexOf(`it:workspace.${key}`));
+    expect(places.every((place) => place >= 0)).toBe(true);
+    expect(places).toEqual([...places].sort((a, b) => a - b));
+    // Neither is required.
+    expect(text).not.toContain('*');
+
+    for (const [label, field] of [['Partner', 'interface_type'], ['Master data', 'data_category']]) {
+      fireEvent.mouseDown(screen.getByDisplayValue(label));
+      fireEvent.click(await screen.findByRole('option', { name: 'Not set' }));
+      await waitFor(() => expect(onPatch).toHaveBeenLastCalledWith({ [field]: null }));
+    }
   });
 
   it('shows the translated suffix on the current deprecated lifecycle', async () => {

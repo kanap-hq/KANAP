@@ -134,6 +134,8 @@ export type AuditCatalogList =
   | 'entities'
   | 'pathHopFunctions'
   | 'connectionTypes'
+  | 'interfaceTypes'
+  | 'interfaceDataCategories'
   | 'interfaceTriggerTypes'
   | 'interfaceFormats'
   | 'interfacePatterns'
@@ -162,13 +164,15 @@ export function auditCatalogList(field: string, table: string | undefined): Audi
   if (field === 'role_map' && table === 'ai_adapter_configs') return 'serverKinds';
   if (field === 'provider' && (table === 'assets' || table === 'locations')) return 'serverProviders';
   if (field === 'hosting_type') return 'hostingTypes';
+  if (field === 'interface_type' && table === 'interfaces') return 'interfaceTypes';
+  if (field === 'data_category' && table === 'interfaces') return 'interfaceDataCategories';
   // An interface leg's trigger, format and pattern, a binding's authentication, and the same of a
   // shared leg and a shared configuration: as the interface screens name them.
   const leg = table === 'interface_legs' || table === 'interface_shared_legs';
-  if (field === 'trigger_type' && leg) return 'interfaceTriggerTypes';
+  if (field === 'trigger_type' && (leg || table === 'interface_bindings')) return 'interfaceTriggerTypes';
   if (field === 'data_format' && leg) return 'interfaceFormats';
   if (field === 'produced_format' && (table === 'interface_bindings' || table === 'interface_shared_configs')) return 'interfaceFormats';
-  if (field === 'integration_pattern' && leg) return 'interfacePatterns';
+  if (field === 'integration_pattern' && (leg || table === 'interface_bindings')) return 'interfacePatterns';
   if (field === 'authentication_mode' && (table === 'interface_bindings' || table === 'interface_shared_configs')) return 'interfaceAuthModes';
   // A server's and a technology's administration zone, a server's domain.
   if (field === 'admin_zone' && (table === 'assets' || table === 'technologies')) return 'adminZones';
@@ -303,9 +307,10 @@ const ENUM_GROUPS: Record<string, string> = {
   // A task's priority, named as the task screen names it.
   priority_level: 'portfolio:priority',
   // The IT landscape's enum values the record history reaches: the data class uses the
-  // classification catalog's own labels, the interface data categories and the endpoint entity
+  // classification catalog's own labels, the interface types, the data categories and the endpoint entity
   // codes the IT settings' shipped labels.
   data_class: 'classification-catalog:dataClasses',
+  interface_type: 'it:catalogDefaults.interfaceTypes',
   data_category: 'it:catalogDefaults.interfaceDataCategories',
   source_entity_code: 'it:catalogDefaults.entities',
   destination_entity_code: 'it:catalogDefaults.entities',
@@ -497,6 +502,7 @@ function omitted(key: string, action: string, table: string): boolean {
   // The History tab summarizes upstream choices without exposing their internal usage ids.
   if (table === 'interface_bindings' && key === 'upstream_sources') return true;
   if (table === 'interface_instances' && key === 'excluded_leg_ids') return true;
+  if ((table === 'interface_mapping_sets' || table === 'interface_instances') && key === 'message_routes') return true;
   if (table === 'interface_mapping_rules' && key === 'field_legs') return true;
   if (key === 'is_system' && ORDINARY_VALUE_TABLES.has(table)) return true;
   if (key === 'created_at' && action !== 'create') return true;
@@ -1074,6 +1080,7 @@ const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: s
   // The interface and connection pages both label it `workspace.connection.compliance.dataClass`.
   'interfaces.data_class': { key: 'it:workspace.connection.compliance.dataClass', fallback: 'Data class' },
   'connections.data_class': { key: 'it:workspace.connection.compliance.dataClass', fallback: 'Data class' },
+  'interfaces.interface_type': { key: 'it:workspace.interface.fields.interfaceType', fallback: 'Interface type' },
   'interfaces.data_category': { key: 'it:workspace.interface.fields.dataCategory', fallback: 'Data category' },
   'cost_centers.owner_user_id': { key: 'auditLogs.fields.costCenterOwner', fallback: 'Budget holder' },
   'business_processes.parent_id': { key: 'master-data:businessProcesses.fields.parent', fallback: 'Parent process' },
@@ -1410,12 +1417,12 @@ function screenLabel(context: AuditValueContext, key: string): string | null {
 
 /**
  * Snake case as stored, camelCase as the IT enum keys name it. Status keys stay snake case, and so
- * do the catalog lists whose locale keys are the stored codes (`data_category`, entity codes) and
+ * do the catalog lists whose locale keys are the stored codes (`interface_type`, `data_category`, entity codes) and
  * the classification catalog's `{ label, description }` rows (`data_class`).
  */
 function enumerationCode(field: string, code: string): string {
   if (field === 'status' || field === 'lifecycle' || field === 'vulnerability_state'
-    || field === 'data_class' || field === 'data_category' || field === 'compliance_state'
+    || field === 'data_class' || field === 'interface_type' || field === 'data_category' || field === 'compliance_state'
     || field === 'source_entity_code' || field === 'destination_entity_code' || field === 'equipment_entity_code'
     || field === 'access_methods' || field === 'phase_status' || field === 'milestone_status'
     || field === 'provider_validation_codes') return code;
@@ -1440,10 +1447,12 @@ const TABLE_FIELD_ENUM_KEYS: Readonly<Record<string, string | Readonly<Record<st
   'interface_legs.from_role': { source: 'it:workspace.interface.flow.source', target: 'it:workspace.interface.flow.target', middleware: 'it:workspace.interface.flow.middleware' },
   'interface_legs.to_role': { source: 'it:workspace.interface.flow.source', target: 'it:workspace.interface.flow.target', middleware: 'it:workspace.interface.flow.middleware' },
   'interface_legs.trigger_type': 'it:catalogDefaults.interfaceTriggerTypes',
+  'interface_bindings.trigger_type': 'it:catalogDefaults.interfaceTriggerTypes',
   'interface_legs.data_format': 'it:catalogDefaults.interfaceFormats',
   'interface_bindings.produced_format': 'it:catalogDefaults.interfaceFormats',
   'interface_shared_configs.produced_format': 'it:catalogDefaults.interfaceFormats',
   'interface_legs.integration_pattern': 'it:catalogDefaults.interfacePatterns',
+  'interface_bindings.integration_pattern': 'it:catalogDefaults.interfacePatterns',
   'interface_bindings.authentication_mode': 'it:catalogDefaults.interfaceAuthModes',
   'interface_shared_legs.trigger_type': 'it:catalogDefaults.interfaceTriggerTypes',
   'interface_shared_legs.data_format': 'it:catalogDefaults.interfaceFormats',

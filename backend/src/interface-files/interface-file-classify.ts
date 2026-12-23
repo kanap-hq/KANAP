@@ -34,7 +34,7 @@ export type InterfaceFileState = {
   companies: Array<{ id: string; item_number: number; name: string }>;
   connections: Array<{ id: string; reference: string }>;
   deployments: Array<{ id: string; application_id: string; environment: string; name: string | null; company_ids: string[] }>;
-  interfaces: Array<{ id: string; reference: string; business_code: string | null; name: string; business_purpose: string | null; data_category: string | null;
+  interfaces: Array<{ id: string; reference: string; business_code: string | null; name: string; business_purpose: string | null; interface_type: string | null; data_category: string | null;
     source_application_id: string; target_application_id: string; route: string; lifecycle: string | null; middleware: string[] }>;
   legs: Array<LegValues & { id: string; interface_id: string; leg_type: string; shared_leg_id: string | null }>;
   definitions: Array<LegValues & { id: string; name: string; leg_type: string; business_application_id: string; middleware_application_id: string }>;
@@ -61,6 +61,8 @@ export type InterfaceFileRowResult = {
   values?: Record<string, unknown>;
   /** The handles of the records the row hangs on (`interface`, `leg`, `instance`, `definition`, `configuration`, `owner`...). */
   of?: Record<string, string | null>;
+  /** Every usage that feeds the output of `of.source` on this leg, on the first of its changed rows: they are written together. */
+  sources?: string[];
 };
 
 /** The kinds in the order they are classified: each names only kinds before it. */
@@ -395,7 +397,8 @@ class FileClassifier {
     const taken = code && code !== stored?.business_code ? code : undefined;
     const register = (handle: string) => { if (code) this.codes.set(code, handle); };
     const fields: Field[] = [['business_code', stored?.business_code, code, true], ['name', stored?.name, name],
-      ['business_purpose', stored?.business_purpose, this.next('business_purpose')], ['data_category', stored?.data_category, this.next('data_category')],
+      ['business_purpose', stored?.business_purpose, this.next('business_purpose')],
+      ['interface_type', stored?.interface_type, this.next('interface_type'), true], ['data_category', stored?.data_category, this.next('data_category'), true],
       ['lifecycle', stored?.lifecycle, this.next('lifecycle')]];
     if (stored) {
       for (const [column, was, next] of [['source_application', stored.source_application_id, source], ['target_application', stored.target_application_id, target],
@@ -406,7 +409,6 @@ class FileClassifier {
     if (route !== 'direct' && route !== 'via_middleware') refuse('INTERFACE_FILE_VALUE_INVALID', 'route_type', `"${this.required('route_type')}" is not a route type.`, { value: route! });
     if (route === 'via_middleware' && !middleware?.length) this.required('middleware_applications');
     if (route === 'direct' && middleware?.length) refuse('INTERFACE_FILE_VALUE_INVALID', 'middleware_applications', 'A direct interface has no middleware.');
-    this.required('data_category');
     return { id: null, name, key: label ?? `${key(name)}:${source}:${target}`, code: taken, register,
       given: { ...givenOf(fields), source_application: source, target_application: target, route_type: route, middleware_applications: middleware ?? [] } };
   }
@@ -479,7 +481,7 @@ class FileClassifier {
     }
     const stored = byId ?? this.pick(iface && env ? this.state.instances.filter((p) => p.interface_id === iface && p.environment === env
       && key(p.name) === key(name)) : [], 'ref', name ?? env ?? '', (p) => p.id);
-    const all: Field[] = [['name', stored?.name, name, true], ['lifecycle', stored?.lifecycle, this.value('lifecycle')],
+    const all: Field[] = [['name', stored?.name, name, true], ['lifecycle', undefined, stored ? undefined : this.value('lifecycle')],
       ['companies', stored?.company_ids, this.resolved('companies', (text) => readDesignationList('company', text).map((d) => this.company('companies', d, text))), true]];
     const fields = this.changes(all);
     if (stored) return { id: stored.id, name: stored.name, matched: !byId, key: stored.id, fields, given: givenOf(all), of: { interface: stored.interface_id } };

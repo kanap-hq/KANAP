@@ -6,6 +6,7 @@ import {
   Button,
   IconButton,
   Typography,
+  useMediaQuery,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
@@ -30,7 +31,6 @@ import type {
   InterfaceDependency,
   InterfaceDetail,
   InterfaceKeyIdentifier,
-  InterfaceLeg,
   InterfaceLink,
   InterfaceOwner,
 } from './components/interface-workspace/types';
@@ -103,7 +103,8 @@ function createInitialForm(): Partial<InterfaceDetail> {
     business_purpose: '',
     source_application_id: '',
     target_application_id: '',
-    data_category: '',
+    interface_type: null,
+    data_category: null,
     integration_route_type: 'direct',
     lifecycle: 'active',
     overview_notes: null,
@@ -141,7 +142,8 @@ function buildCreatePayload(current: Partial<InterfaceDetail>) {
     business_purpose: String(current.business_purpose || current.name || '').trim(),
     source_application_id: current.source_application_id,
     target_application_id: current.target_application_id,
-    data_category: current.data_category,
+    interface_type: current.interface_type || null,
+    data_category: current.data_category || null,
     integration_route_type: current.integration_route_type || 'direct',
     lifecycle: current.lifecycle || 'active',
     overview_notes: current.overview_notes ?? null,
@@ -177,6 +179,7 @@ export default function InterfaceWorkspacePage() {
   const isCreate = idParam === 'new';
   const id = idParam;
   const isInterfaceReferenceRoute = INTERFACE_REFERENCE_ROUTE_RE.test(idParam);
+  const narrowWorkspace = useMediaQuery('(max-width: 1240px)', { noSsr: true });
   const rawRouteTab = (params.tab as RouteTabKey | undefined) || 'overview';
   const routeTab: WorkspaceTabKey = WORKSPACE_TABS.has(rawRouteTab as WorkspaceTabKey)
     ? rawRouteTab as WorkspaceTabKey
@@ -498,38 +501,6 @@ export default function InterfaceWorkspacePage() {
     }
   }, [applyLocalPatch, canManage, getCurrentState, interfaceApiId, isCreate, replaceCurrent, t]);
 
-  const persistLegs = React.useCallback(async (nextLegs: InterfaceLeg[]) => {
-    if (isCreate) {
-      applyLocalPatch({ legs: nextLegs }, { markCreateDirty: true });
-      return;
-    }
-    if (!canManage) {
-      throw new Error(t('messages.saveInterfaceFailed'));
-    }
-    if (!interfaceApiId) {
-      throw new Error(t('messages.saveInterfaceFailed'));
-    }
-
-    const previous = cloneState(getCurrentState());
-    applyLocalPatch({ legs: nextLegs });
-    try {
-      await api.patch(`/interfaces/${interfaceApiId}/legs`, {
-        items: nextLegs.map((leg) => ({
-          id: leg.id,
-          trigger_type: leg.trigger_type,
-          integration_pattern: leg.integration_pattern,
-          data_format: leg.data_format,
-          job_name: leg.job_name,
-        })),
-      });
-      // The answer gives the effective values but never names the definition a leg uses: only the read says which legs are shared.
-      await load();
-    } catch (saveError) {
-      replaceCurrent(previous);
-      throw saveError;
-    }
-  }, [applyLocalPatch, canManage, getCurrentState, interfaceApiId, isCreate, load, replaceCurrent, t]);
-
   const persistAdditionalState = React.useCallback(async (interfaceId: string, current: Partial<InterfaceDetail>) => {
     const companies = Array.from(new Set(
       ((current.companies || []) as InterfaceCompany[])
@@ -601,7 +572,7 @@ export default function InterfaceWorkspacePage() {
   const listPath = `/it/interfaces${listContextParams.toString() ? `?${listContextParams.toString()}` : ''}`;
   // Where the creation started: a new interface created, cancelled or left goes back there.
   const creationReturn = useCreationReturn(listPath);
-  // The draft creates the interface once it has its title, both applications and its data category:
+  // The draft creates the interface once it has its title and both applications:
   // the page moves to it, every tab open, with Done and Cancel. Create on a complete draft creates it
   // the same way.
   const creation = useDraftCreation({
@@ -667,6 +638,8 @@ export default function InterfaceWorkspacePage() {
     const next = new URLSearchParams(searchParams);
     next.delete('instance');
     next.delete('rule');
+    next.delete('mappingOutput');
+    next.delete('message');
     return next.toString();
   }, [searchParams]);
 
@@ -678,6 +651,13 @@ export default function InterfaceWorkspacePage() {
     navigate(`/it/interfaces/${workspaceRouteId}/${nextTab}${qs ? `?${qs}` : ''}`, { replace: isCreate });
   }, [isCreate, navigate, queryWithoutInstance, routeTab, workspaceRouteId]);
 
+  /** The mapping tab on one message; with a change still to save there, on the message it is about. */
+  const openMapping = (messageId: string) => {
+    const qs = new URLSearchParams(queryWithoutInstance());
+    if (!mappingDirty) qs.set('message', messageId);
+    navigate(`/it/interfaces/${workspaceRouteId}/data-mapping?${qs}`);
+  };
+
   const navigateToInterface = React.useCallback(async (targetId: string | null) => {
     if (!targetId || (mappingDirty && !(await canLeaveMapping()))) return;
     const qs = queryWithoutInstance();
@@ -685,20 +665,17 @@ export default function InterfaceWorkspacePage() {
   }, [mappingDirty, canLeaveMapping, navigate, queryWithoutInstance, routeTab]);
 
   const [titleFocusRequest, setTitleFocusRequest] = React.useState(0);
-  const [fieldDrawerRequest, setFieldDrawerRequest] = React.useState(0);
-  // The first field Create names gets the focus: source and target on Flow, the data category in the panel.
+  // The first field Create names gets the focus: source or target, on Flow.
   const focusField = (key: string) => {
-    if (key === 'data_category') setFieldDrawerRequest((n) => n + 1);
-    else if (routeTab !== 'flow') handleTabChange('flow');
+    if (routeTab !== 'flow') handleTabChange('flow');
     focusWhenMounted(() => document.querySelector<HTMLElement>(`[data-creation-field="${key}"] input`));
   };
 
-  // What the interface still needs, in screen order: both applications and its data category (the
-  // title is checked on its own).
+  // What the interface still needs, in screen order: both applications (the title is checked on
+  // its own).
   const missingOf = (state: Partial<InterfaceDetail>) => [
     !state.source_application_id && 'source',
     !state.target_application_id && 'target',
-    !state.data_category && 'data_category',
   ].filter((key): key is string => !!key);
   const isComplete = (state: Partial<InterfaceDetail>) => !!String(state.name || '').trim() && missingOf(state).length === 0;
   // The fields Create found missing, marked on their label until each one gets a value.
@@ -706,7 +683,7 @@ export default function InterfaceWorkspacePage() {
   const missingMarks = useMissingMarks({
     recordKey: isCreate ? 'new' : current?.id,
     missingNow: () => missingOf(shownState),
-    valueOf: (key) => (key === 'source' ? shownState.source_application_id : key === 'target' ? shownState.target_application_id : shownState.data_category) ?? null,
+    valueOf: (key) => (key === 'source' ? shownState.source_application_id : shownState.target_application_id) ?? null,
   });
 
   // A refused creation is not tried again until the draft changes.
@@ -789,7 +766,7 @@ export default function InterfaceWorkspacePage() {
         </Button>
       )}
       {/* A business contributor reads no interface list: the series could not find the interfaces to complete. */}
-      {canManage && !isBusinessContributorProfile(profile) && !isCreate && !creation.beingCreated && (current?.complete_copy || (current?.source_application_id && current.target_application_id)) && (
+      {canManage && !isBusinessContributorProfile(profile) && !isCreate && !creation.beingCreated && current && (
         <Button variant="action" size="small" onClick={() => setSeriesOpen(true)}>{t('workspace.interface.series.open')}</Button>
       )}
       {!isCreate && !creation.beingCreated && current && canDelete && (
@@ -890,6 +867,7 @@ export default function InterfaceWorkspacePage() {
         onTabChange={handleTabChange}
         saveStatus={isCreate ? undefined : saveStatus}
         drawerStorageKey="kanap.interfaces.drawerOpen"
+        defaultDrawerOpen={!narrowWorkspace}
         backLabel={t('pages.interfaces.title')}
         onBack={() => { void closeWorkspace(); }}
         itemReference={!isCreate ? current?.interface_reference || null : null}
@@ -914,7 +892,6 @@ export default function InterfaceWorkspacePage() {
         titleFocusRequest={titleFocusRequest}
         isCreate={isCreate}
         forceDrawerOpen={isCreate}
-        drawerOpenRequest={fieldDrawerRequest}
         metadata={metadata}
         actions={actions}
         nav={!isCreate && current && nav.total > 0 ? {
@@ -940,7 +917,6 @@ export default function InterfaceWorkspacePage() {
             onReplaceCompanies={persistCompanies}
             onReplaceDataResidency={persistDataResidency}
             onReplaceOwners={persistOwners}
-            missingFields={missingMarks.marked}
           />
         )}
       >
@@ -957,15 +933,10 @@ export default function InterfaceWorkspacePage() {
         {routeTab === 'flow' && (
           <InterfaceFlowTab
             key={idParam}
-            onMapping={rule => {
-              const qs = new URLSearchParams(queryWithoutInstance());
-              if (!mappingDirty) qs.set('rule', rule);
-              navigate(`/it/interfaces/${workspaceRouteId}/data-mapping?${qs}`);
-            }}
+            onMapping={link => openMapping(link.messageId)}
             canManage={canManage && !mappingDirty}
             data={current}
             onPatch={persistPatch}
-            onReplaceLegs={persistLegs}
             missingFields={missingMarks.marked}
             onReload={() => { void load(); }}
           />
@@ -974,8 +945,10 @@ export default function InterfaceWorkspacePage() {
         {routeTab === 'environments' && (isCreate ? (
           <Alert severity="info">{t('workspace.interface.environmentsAfterCreate')}</Alert>
         ) : routeMatchesLoadedInterface && interfaceApiId && (
-          <InterfaceInstancesTab key={interfaceApiId} interfaceId={interfaceApiId} canManage={canManage}
-            openInstanceId={searchParams.get('instance')} />
+          <InterfaceInstancesTab key={interfaceApiId} interfaceId={interfaceApiId} canManage={canManage && !mappingDirty}
+            openInstanceId={searchParams.get('instance')}
+            onMapping={openMapping}
+            onReload={() => { void load(); }} />
         ))}
 
         {!isCreate && interfaceApiId && routeMatchesLoadedInterface && (routeTab === 'data-mapping' || mappingDirty) && (
@@ -983,7 +956,14 @@ export default function InterfaceWorkspacePage() {
             <InterfaceMappingTab
               key={interfaceApiId}
               active={routeTab === 'data-mapping'}
-              openRuleId={searchParams.get('rule')}
+              messageId={searchParams.get('message')}
+              onMessage={messageId => {
+                const qs = new URLSearchParams(queryWithoutInstance());
+                if (messageId) qs.set('message', messageId);
+                else qs.delete('message');
+                navigate(`/it/interfaces/${workspaceRouteId}/data-mapping?${qs}`, { replace: true });
+              }}
+              openRuleId={searchParams.get('rule')} outputId={searchParams.get('mappingOutput')}
               onRuleClose={() => {
                 const qs = queryWithoutInstance();
                 navigate(`/it/interfaces/${workspaceRouteId}/data-mapping${qs ? '?' + qs : ''}`, { replace: true });

@@ -143,8 +143,14 @@ async function copiesAndCascades() {
        VALUES ($1, $2, $3, 'Amount', 'amount', 1, 'direct', 'active', ARRAY['prod'], $4)`,
       [tenantId, route.id, mapping.id, route.extract.interface_leg_id],
     );
-    const copy = await crud.duplicate(route.id, tenantId, null, { manager, copyBindings: true });
-    const blank = await crud.duplicate(route.id, tenantId, null, opts);
+    // Copies as the dialog sends them: a reader and the fingerprint of the copy options.
+    const permissions = { applications: 'member', infrastructure: 'reader' } as const;
+    const person = await seedPerson(runner, tenantId, { first: 'Ada', last: 'Copy' }, permissions);
+    const usage = { manager, usageReader: { tenantId, userId: person.id, permissions, isAdmin: false } };
+    const duplicate = async (copyBindings: boolean) =>
+      crud.duplicate(route.id, tenantId, null, { ...usage, copyBindings, fingerprint: (await crud.previewCopy(route.id, usage)).fingerprint });
+    const copy = await duplicate(true);
+    const blank = await duplicate(false);
     assert.deepEqual(await groups(manager, tenantId, blank.id), []);
     const cloned = await groups(manager, tenantId, copy.id);
     assert.deepEqual(cloned.map((row: any) => [row.environment, row.n]), [['prod', 2], ['qa', 1]]);
@@ -155,7 +161,8 @@ async function copiesAndCascades() {
         WHERE m.tenant_id = $1 AND m.interface_id = $2`, [tenantId, copy.id],
     );
     assert.deepEqual(selected, [{ leg_type: 'extract' }]);
-    assert.ok((await bindings.list(copy.id, opts)).items.every((row) => row.env_notes === null && row.status === 'proposed'));
+    const details = async (id: string) => (await bindings.list(id, opts)).items.map((row: any) => [row.environment, row.status, row.env_notes]).sort();
+    assert.deepEqual(await details(copy.id), await details(route.id), 'statuses and environment details are kept');
     const deleted = await crud.bulkDelete([copy.id, blank.id], null, { manager, deleteRelatedBindings: true });
     assert.deepEqual(deleted, { deleted: [copy.id, blank.id], failed: [] });
     assert.deepEqual(await groups(manager, tenantId, copy.id), []);

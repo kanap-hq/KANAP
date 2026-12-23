@@ -745,7 +745,7 @@ export class ApplicationsCsvService {
           row: row.rowNumber,
           column: 'deployments',
           code: 'DEPLOYMENT_COMPANY_REMOVAL_HAS_EFFECTS',
-          message: `Removing the company "${name}" from a deployment deletes interface bindings. Change it from the application's page, which shows what goes with it.`,
+          message: `Removing the company "${name}" from a deployment changes interface instances. Change it from the application's page, which shows what goes with it.`,
           params: { name },
         });
       }

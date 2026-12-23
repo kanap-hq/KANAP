@@ -158,6 +158,7 @@ export type ItOpsSettings = ClassificationCatalog & {
   hostingTypes: ItOpsEnumOption[];
   lifecycleStates: ItOpsEnumOption[];
   interfaceProtocols: ItOpsEnumOption[];
+  interfaceTypes: ItOpsEnumOption[];
   interfaceDataCategories: ItOpsEnumOption[];
   interfaceTriggerTypes: ItOpsEnumOption[];
   interfacePatterns: ItOpsEnumOption[];
@@ -181,7 +182,7 @@ export type ItOpsSettings = ClassificationCatalog & {
 /** The catalog lists a screen names a stored code from (`useLocalizedItOpsSettings` on the web app). */
 export const CATALOG_LABEL_LISTS = [
   'applicationCategories', 'networkSegments', 'entities', 'serverKinds', 'serverProviders', 'serverRoles', 'hostingTypes', 'lifecycleStates',
-  'interfaceProtocols', 'interfaceDataCategories', 'interfaceTriggerTypes', 'interfacePatterns', 'interfaceFormats', 'interfaceAuthModes',
+  'interfaceProtocols', 'interfaceTypes', 'interfaceDataCategories', 'interfaceTriggerTypes', 'interfacePatterns', 'interfaceFormats', 'interfaceAuthModes',
   'connectionTypes', 'domains', 'ipAddressTypes', 'accessMethods', 'pathHopFunctions', 'incidentCategories', 'technologyFamilies', 'adminZones',
   ...CLASSIFICATION_CATALOG_KEYS,
 ] as const;
@@ -219,6 +220,7 @@ type ItOpsMetadataShape = {
   hosting_types?: ItOpsEnumOption[];
   lifecycle_states?: ItOpsEnumOption[];
   interface_protocols?: ItOpsEnumOption[];
+  interface_types?: ItOpsEnumOption[];
   interface_data_categories?: ItOpsEnumOption[];
   interface_trigger_types?: ItOpsEnumOption[];
   interface_patterns?: ItOpsEnumOption[];
@@ -351,6 +353,12 @@ export class ItOpsSettingsService {
     { code: 'amqp', label: 'AMQP / MQ' },
     { code: 'ssh', label: 'SSH' },
     { code: 'other', label: 'Other' },
+  ];
+
+  private readonly defaultInterfaceTypes: ItOpsEnumOption[] = [
+    { code: 'internal', label: 'Internal' },
+    { code: 'partner', label: 'Partner' },
+    { code: 'regulatory', label: 'Regulatory' },
   ];
 
   private readonly defaultInterfaceDataCategories: ItOpsEnumOption[] = [
@@ -1027,6 +1035,7 @@ export class ItOpsSettingsService {
     const hostingTypes = this.normalizeHostingTypes(raw.hosting_types, this.defaultHostingTypes);
     const lifecycleStates = this.normalizeLifecycleStates(raw.lifecycle_states, this.defaultLifecycleStates);
     const interfaceProtocols = this.normalizeList(raw.interface_protocols, this.defaultInterfaceProtocols);
+    const interfaceTypes = this.normalizeList(raw.interface_types, this.defaultInterfaceTypes);
     const interfaceDataCategories = this.normalizeList(
       (raw as any).interface_data_categories,
       this.defaultInterfaceDataCategories,
@@ -1088,6 +1097,7 @@ export class ItOpsSettingsService {
       hostingTypes,
       lifecycleStates,
       interfaceProtocols,
+      interfaceTypes,
       interfaceDataCategories,
       interfaceTriggerTypes,
       interfacePatterns,
@@ -1277,6 +1287,9 @@ export class ItOpsSettingsService {
     if (patch.interfaceProtocols) {
       next.interfaceProtocols = this.normalizeList(patch.interfaceProtocols, this.defaultInterfaceProtocols);
     }
+    if (patch.interfaceTypes) {
+      next.interfaceTypes = this.normalizeList(patch.interfaceTypes, this.defaultInterfaceTypes);
+    }
     if (patch.interfaceDataCategories) {
       next.interfaceDataCategories = this.normalizeList(
         patch.interfaceDataCategories,
@@ -1391,6 +1404,7 @@ export class ItOpsSettingsService {
       hosting_types: next.hostingTypes,
       lifecycle_states: next.lifecycleStates,
       interface_protocols: next.interfaceProtocols,
+      interface_types: next.interfaceTypes,
       interface_data_categories: next.interfaceDataCategories,
       interface_trigger_types: next.interfaceTriggerTypes,
       interface_patterns: next.interfacePatterns,
@@ -1446,7 +1460,7 @@ export class ItOpsSettingsService {
     applicationCategories: { name: 'Application categories' }, networkSegments: { name: 'Network zones' }, entities: { name: 'Entities' },
     serverKinds: { name: 'Asset types' }, serverProviders: { name: 'Cloud providers' }, serverRoles: { name: 'Server roles' },
     hostingTypes: { name: 'Hosting types' }, lifecycleStates: { name: 'Lifecycle statuses' }, interfaceProtocols: { name: 'Interface protocols' },
-    interfaceDataCategories: { name: 'Interface data categories' }, interfaceTriggerTypes: { name: 'Interface trigger types' },
+    interfaceTypes: { name: 'Interface types' }, interfaceDataCategories: { name: 'Interface data categories' }, interfaceTriggerTypes: { name: 'Interface trigger types' },
     interfacePatterns: { name: 'Integration patterns' }, interfaceFormats: { name: 'Interface data formats' }, interfaceAuthModes: { name: 'Interface authentication modes' },
     connectionTypes: { name: 'Connection types' }, subnets: { name: 'Subnets', subnets: true }, domains: { name: 'Domains' },
     ipAddressTypes: { name: 'IP address types' }, accessMethods: { name: 'Access methods', commaSeparatedInCsv: true }, pathHopFunctions: { name: 'Path hop functions' },

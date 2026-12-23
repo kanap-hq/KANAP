@@ -55,15 +55,13 @@ const routeFlow = vi.hoisted(() => ({ refusals: [] as unknown[], patch: {} as Re
 vi.mock('./components/interface-series/InterfaceSeriesDialog', () => ({ default: () => <div data-testid="series-dialog" /> }));
 // The draft's fields: each button fills one, as the real pickers would.
 vi.mock('./workspace/InterfaceFlowTab', () => ({
-  default: ({ onPatch, missingFields, data, onReplaceLegs }: {
+  default: ({ onPatch, missingFields, data }: {
     onPatch: (patch: Record<string, unknown>) => Promise<void>; missingFields?: ReadonlySet<string>;
-    data?: { legs?: Array<Record<string, unknown>>; integration_route_type?: string } | null; onReplaceLegs: (legs: Array<Record<string, unknown>>) => Promise<void>;
+    data?: { legs?: Array<Record<string, unknown>>; integration_route_type?: string } | null;
   }) => (
     <div data-testid="flow-tab">
       <div data-testid="route">{data?.integration_route_type}</div>
       <button type="button" onClick={() => { onPatch(routeFlow.patch).catch((error) => { routeFlow.refusals.push(error); }); }}>change route</button>
-      <div data-testid="legs">{(data?.legs ?? []).map((leg) => `${leg.id}:${leg.shared_leg_id ?? 'private'}:${leg.trigger_type}`).join(' ')}</div>
-      <button type="button" onClick={() => void onReplaceLegs((data?.legs ?? []).map((leg) => (leg.shared_leg_id ? leg : { ...leg, trigger_type: `${leg.trigger_type}+` })))}>change private leg</button>
       <div data-creation-field="source"><input aria-label="source" data-missing={String(!!missingFields?.has('source'))} /></div>
       <div data-creation-field="target"><input aria-label="target" data-missing={String(!!missingFields?.has('target'))} /></div>
       <button type="button" onClick={() => void onPatch({ source_application_id: 'app-1' })}>pick source</button>
@@ -85,11 +83,8 @@ vi.mock('./workspace/InterfaceMappingTab', async () => {
 vi.mock('./workspace/InterfaceMetadataBar', () => ({ default: () => null }));
 vi.mock('./workspace/InterfaceOverviewTab', () => ({ default: () => null }));
 vi.mock('./workspace/InterfacePropertyPanel', () => ({
-  default: ({ onPatch, missingFields }: { onPatch: (patch: Record<string, unknown>) => Promise<void>; missingFields?: ReadonlySet<string> }) => (
-    <>
-      <div data-creation-field="data_category"><input aria-label="data category" data-missing={String(!!missingFields?.has('data_category'))} /></div>
-      <button type="button" onClick={() => void onPatch({ data_category: 'orders' })}>pick category</button>
-    </>
+  default: ({ onPatch }: { onPatch: (patch: Record<string, unknown>) => Promise<void> }) => (
+    <button type="button" onClick={() => void onPatch({ interface_type: 'partner', data_category: 'orders' })}>pick type and category</button>
   ),
 }));
 vi.mock('./workspace/InterfaceRelationsTab', () => ({ default: () => null }));
@@ -208,14 +203,13 @@ function renderNew(path = '/it/interfaces/new/flow') {
 
 const CREATED = { id: 'int-9', interface_reference: 'INT-9', creation_token: 'tok-9' };
 
-/** Fills the draft: the title, then the applications and the data category. */
-async function fillDraft(options: { category?: boolean } = {}) {
+/** Fills the draft: the title, then the two applications, all it requires. */
+async function fillDraft(options: { target?: boolean } = {}) {
   const title = await screen.findByLabelText('title');
   fireEvent.change(title, { target: { value: 'Orders sync' } });
   fireEvent.blur(title);
   fireEvent.click(screen.getByRole('button', { name: 'pick source' }));
-  fireEvent.click(screen.getByRole('button', { name: 'pick target' }));
-  if (options.category !== false) fireEvent.click(screen.getByRole('button', { name: 'pick category' }));
+  if (options.target !== false) fireEvent.click(screen.getByRole('button', { name: 'pick target' }));
 }
 
 describe('InterfaceWorkspacePage (draft)', () => {
@@ -265,14 +259,9 @@ describe('InterfaceWorkspacePage (draft)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     await waitFor(() => expect(screen.getByLabelText('target')).toHaveFocus());
     expect(screen.getByLabelText('target')).toHaveAttribute('data-missing', 'true');
-    expect(screen.getByLabelText('data category')).toHaveAttribute('data-missing', 'true');
     expect(screen.getByLabelText('source')).toHaveAttribute('data-missing', 'false');
     // No banner.
     expect(screen.getByTestId('workspace-notices').textContent).toBe('');
-    // A field given a value loses its mark.
-    fireEvent.click(screen.getByRole('button', { name: 'pick category' }));
-    await waitFor(() => expect(screen.getByLabelText('data category')).toHaveAttribute('data-missing', 'false'));
-    expect(screen.getByLabelText('target')).toHaveAttribute('data-missing', 'true');
     expect(post).not.toHaveBeenCalled();
   });
 
@@ -285,7 +274,8 @@ describe('InterfaceWorkspacePage (draft)', () => {
       name: 'Orders sync',
       source_application_id: 'app-1',
       target_application_id: 'app-2',
-      data_category: 'orders',
+      interface_type: null,
+      data_category: null,
     }));
     expect(await screen.findByRole('button', { name: 'Cancel' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
@@ -300,7 +290,6 @@ describe('InterfaceWorkspacePage (draft)', () => {
     renderNew();
     fireEvent.click(await screen.findByRole('button', { name: 'pick source' }));
     fireEvent.click(screen.getByRole('button', { name: 'pick target' }));
-    fireEvent.click(screen.getByRole('button', { name: 'pick category' }));
     const title = screen.getByLabelText('title');
     fireEvent.change(title, { target: { value: 'Orders sync' } });
     // In a browser the click's mousedown blurs the title first, which puts the name in the draft.
@@ -350,7 +339,6 @@ describe('InterfaceWorkspacePage (draft)', () => {
     const title = await screen.findByLabelText('title');
     fireEvent.change(title, { target: { value: 'Orders sync' } });
     fireEvent.blur(title);
-    fireEvent.click(screen.getByRole('button', { name: 'pick category' }));
     fireEvent.click(screen.getByRole('button', { name: 'go to flow tab' }));
     fireEvent.click(await screen.findByRole('button', { name: 'pick source' }));
     fireEvent.click(screen.getByRole('button', { name: 'pick target' }));
@@ -384,9 +372,16 @@ describe('InterfaceWorkspacePage (draft)', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
+  it('creates the interface with the type and the category given on the draft', async () => {
+    renderNew();
+    fireEvent.click(await screen.findByRole('button', { name: 'pick type and category' }));
+    await fillDraft();
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/interfaces', expect.objectContaining({ interface_type: 'partner', data_category: 'orders' })));
+  });
+
   it('creates nothing while a required field is missing', async () => {
     renderNew();
-    await fillDraft({ category: false });
+    await fillDraft({ target: false });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(post).not.toHaveBeenCalled();
     expect(screen.getByTestId('where')).toHaveTextContent('/it/interfaces/new/flow');
@@ -508,7 +503,7 @@ describe('InterfaceWorkspacePage delete', () => {
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
   });
 
-  it('explains the bindings, and deletes the interface once that option is checked', async () => {
+  it('explains the instances, and deletes the interface once that option is checked', async () => {
     post.mockResolvedValue({ data: { refused: [BINDINGS] } });
     renderRecord();
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
@@ -516,14 +511,14 @@ describe('InterfaceWorkspacePage delete', () => {
     const dialog = await screen.findByRole('dialog');
     expect(post).toHaveBeenCalledWith('/interfaces/delete-check', { ids: ['int-1'] });
     expect(within(dialog).getByRole('heading', { name: 'Delete Orders sync?' })).toBeInTheDocument();
-    expect(dialog).toHaveTextContent('This interface has 2 interface bindings. Delete its bindings with it, or remove them first.');
+    expect(dialog).toHaveTextContent('This interface still has instances. Delete them with it, or remove them first.');
     expect(dialog).toHaveTextContent('This cannot be undone.');
-    expect(within(dialog).getByRole('checkbox', { name: 'Also delete related bindings' })).not.toBeChecked();
-    expect(dialog).toHaveTextContent('Interfaces with bindings are then deleted with their bindings. Connections stay.');
+    expect(within(dialog).getByRole('checkbox', { name: 'Also delete the instances' })).not.toBeChecked();
+    expect(dialog).toHaveTextContent('Connections stay.');
     const remove = within(dialog).getByRole('button', { name: 'Delete' });
     expect(remove).toBeDisabled();
 
-    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Also delete related bindings' }));
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Also delete the instances' }));
     expect(remove).toBeEnabled();
     fireEvent.click(remove);
 
@@ -653,40 +648,6 @@ describe('InterfaceWorkspacePage save state', () => {
     await renameTo('Orders sync III');
     expect(await screen.findByText('saving')).toBeInTheDocument();
     expect(screen.queryByText('saved')).toBeNull();
-  });
-});
-
-describe('InterfaceWorkspacePage legs', () => {
-  const shared = { id: 'leg-s', leg_type: 'load', shared_leg_id: 'def-1', shared_leg_name: 'Hub → Billing', trigger_type: 'realtime', integration_pattern: 'api', data_format: 'json', job_name: null };
-  const own = { id: 'leg-p', leg_type: 'extract', trigger_type: 'batch', integration_pattern: 'file', data_format: 'csv', job_name: null };
-  let reads = 0;
-  beforeEach(async () => {
-    await i18n.changeLanguage('en');
-    reads = 0;
-    get.mockReset();
-    get.mockImplementation(async (url: string) => {
-      if (url !== '/interfaces/int-1') return { data: { items: [] } };
-      reads += 1;
-      return { data: { ...INTERFACE, legs: [{ ...own, trigger_type: reads > 1 ? `batch${'+'.repeat(reads - 1)}` : 'batch' }, shared] } };
-    });
-    // The legs route answers the effective values, without naming the definition a leg uses.
-    patch.mockImplementation(async (_url: string, data?: unknown) => ({
-      data: { items: (data as { items: Array<Record<string, unknown>> }).items.map((item) => (item.id === 'leg-s'
-        ? { id: 'leg-s', leg_type: 'load', trigger_type: 'realtime', integration_pattern: 'api', data_format: 'json', job_name: null } : item)) },
-    }));
-  });
-  afterEach(() => { cleanup(); patch.mockReset(); });
-
-  it('reads the interface again after a private leg changes, so the shared leg stays shared and is never sent empty', async () => {
-    renderRecord('/it/interfaces/int-1/flow');
-    await waitFor(() => expect(screen.getByTestId('legs')).toHaveTextContent('leg-p:private:batch leg-s:def-1:realtime'));
-    fireEvent.click(screen.getByRole('button', { name: 'change private leg' }));
-    await waitFor(() => expect(screen.getByTestId('legs')).toHaveTextContent('leg-p:private:batch+ leg-s:def-1:realtime'));
-    expect(reads).toBe(2);
-    fireEvent.click(screen.getByRole('button', { name: 'change private leg' }));
-    await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
-    const sent = patch.mock.calls[1][1] as { items: Array<Record<string, unknown>> };
-    expect(sent.items.find((item) => item.id === 'leg-s')).toEqual({ id: 'leg-s', trigger_type: 'realtime', integration_pattern: 'api', data_format: 'json', job_name: null });
   });
 });
 

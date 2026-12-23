@@ -54,7 +54,7 @@ async function upgrade(runner: QueryRunner) {
     DROP TRIGGER retain_interface_relay ON applications;
     DROP TRIGGER review_interface_sources ON interface_legs;
     DROP TRIGGER check_interface_relay ON interface_legs;
-    DROP TABLE interface_mapping_fields, interface_leg_contributions, interface_delivery_steps;
+    DROP TABLE interface_message_links, interface_mapping_fields, interface_leg_contributions, interface_delivery_steps;
     ALTER TABLE interface_legs DROP COLUMN source_application_id, DROP COLUMN target_application_id,
       DROP COLUMN from_relay_id, DROP COLUMN to_relay_id, DROP COLUMN sources_confirmed, DROP COLUMN flow_label;
     ALTER TABLE interface_bindings DROP CONSTRAINT fk_interface_binding_role;

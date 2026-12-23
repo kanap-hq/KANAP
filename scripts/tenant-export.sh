@@ -230,6 +230,7 @@ TENANT_TABLES=(
   interface_mapping_groups
   interface_mapping_rules
   interface_mapping_sets
+  interface_message_links
   interface_middleware_applications
   interface_owners
   interface_shared_configs

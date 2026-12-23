@@ -22,6 +22,13 @@ export function bindingPath(item: Record<string, unknown> | null) {
   return null;
 }
 
+const typeKeys = ['type', 'data_type', 'datatype'];
+/** The type of a mapped field, read from the same names as the mapping editor. */
+export function bindingType(item: Record<string, unknown> | null) {
+  const type = typeKeys.map((key) => item?.[key]).find((value) => typeof value === 'string' && value.trim());
+  return (type as string | undefined) ?? null;
+}
+
 export function readFieldReferences(mg: EntityManager, tenant: string, ids: string[]) {
   return mg.query<FieldReference[]>(`SELECT interface_id, rule_id, side, position, leg_id, leg_type
     FROM interface_mapping_fields WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])
@@ -35,6 +42,11 @@ export function fieldLegs(rows: FieldReference[]): FieldLegs {
     else result[row.side][row.position] = row.leg_id;
   }
   return result;
+}
+
+/** An input was removed from the interface, and the output of the rule has others: a source waits for one of them. */
+export function missesSource(rule: Pick<Fields, 'source_bindings'>, refs: FieldLegs) {
+  return rule.source_bindings.some((_, i) => !refs.source[i]);
 }
 
 export const invalidReference = () => new BadRequestException({
@@ -77,7 +89,12 @@ export function assignFields(rule: Fields, refs: FieldLegs, legs: Map<string, Ma
 
 /** Suggestions for old rows are never persisted or interpreted as declarations. */
 export function mappingFields(rule: Fields, rows: FieldReference[] | undefined, legs: MappingLeg[]) {
-  if (rows?.length) return { field_legs: fieldLegs(rows), origin: 'assigned' as const };
+  if (rows?.length) {
+    const refs = fieldLegs(rows);
+    return missesSource(rule, refs)
+      ? { field_legs: { ...refs, source: rule.source_bindings.map((_, i) => refs.source[i] ?? null) }, origin: 'unresolved' as const }
+      : { field_legs: refs, origin: 'assigned' as const };
+  }
   const outputs = legs.filter(l => l.leg_type === 'direct' || l.leg_type === 'load');
   const target = outputs.length === 1 ? outputs[0] : null;
   const inputs = target?.leg_type === 'direct' ? [target] : legs.filter(l => l.leg_type === 'extract');

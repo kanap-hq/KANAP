@@ -15,6 +15,7 @@ type FieldKey =
   | 'hostingType'
   | 'lifecycleStatus'
   | 'interfaceProtocol'
+  | 'interfaceType'
   | 'interfaceDataCategory'
   | 'interfaceTriggerType'
   | 'interfacePattern'
@@ -43,6 +44,7 @@ export function useItOpsEnumOptions(options: { enabled?: boolean } = {}) {
     hostingType: settings?.hostingTypes ?? [],
     lifecycleStatus: settings?.lifecycleStates ?? [],
     interfaceProtocol: settings?.interfaceProtocols ?? [],
+    interfaceType: settings?.interfaceTypes ?? [],
     interfaceDataCategory: settings?.interfaceDataCategories ?? [],
     interfaceTriggerType: settings?.interfaceTriggerTypes ?? [],
     interfacePattern: settings?.interfacePatterns ?? [],

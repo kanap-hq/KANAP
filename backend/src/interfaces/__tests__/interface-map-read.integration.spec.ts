@@ -7,7 +7,7 @@ import type { EntityManager, QueryRunner } from 'typeorm';
 import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 import { parseInterfaceInstanceSelection, type InterfaceInstanceSelectionInput } from '../interface-instance-selection';
-import { readInterfaceMap, type InterfaceMap, type InterfaceMapOptions } from '../interface-map-read';
+import { NO_INTERFACE_TYPE, readInterfaceMap, type InterfaceMap, type InterfaceMapOptions } from '../interface-map-read';
 import { readInterfaceUsage } from '../interface-usage-read';
 import { assertInterfaceUsageReader, type InterfaceUsageReader } from '../services/interfaces-base.service';
 import { Application } from '../../applications/application.entity';
@@ -96,8 +96,8 @@ async function mixedEnvironments(runner: QueryRunner) {
   assert.deepEqual(values(w.inventory), [null, 'https://warehouse/stock', null]);
   assert.deepEqual(values(w.labProd.load), [null, null, null]);
   // Nothing more than these three values of the usage's technical fields.
-  assert.deepEqual(Object.keys(usages(valued)[0]).sort(), ['anomalies', 'branch_indices', 'cross_environment', 'env_job_name', 'environment', 'id',
-    'interface_id', 'interface_instance_id', 'interface_instance_name', 'interface_leg_id', 'leg_type', 'outside_interface_instance_environment',
+  assert.deepEqual(Object.keys(usages(valued)[0]).sort(), ['anomalies', 'branch_indices', 'companies', 'cross_environment', 'env_job_name', 'environment', 'id',
+    'interface_id', 'interface_instance_id', 'interface_instance_name', 'interface_leg_id', 'leg_type', 'messages', 'outside_interface_instance_environment',
     'source_endpoint', 'source_environment', 'status', 'target_endpoint', 'target_environment']);
 }
 
@@ -187,6 +187,8 @@ async function twoSites(runner: QueryRunner) {
     assert.deepEqual(m.nodes.filter((n) => n.is_middleware).map((n) => n.id), [w.hub]);
     assert.deepEqual(m.nodes.find((n) => n.id === w.records)!.out_degree, 2);
 
+    await flows(runner, w);
+
     // The company holds on the instance, the lifecycle on its interface.
     const north = { environment: 'all', companies: [w.north] };
     assert.deepEqual(instances(await map(runner, w.tenantId, north)),
@@ -194,7 +196,73 @@ async function twoSites(runner: QueryRunner) {
     await runner.query(`UPDATE interfaces SET lifecycle = 'retired' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.pharmacyRoute.id]);
     assert.deepEqual(instances(await map(runner, w.tenantId, north)), [[w.labRoute.id, [w.labNorth.id, w.labQa.id].sort()]]);
     assert.deepEqual(instances(await map(runner, w.tenantId, north, ['retired'])), [[w.pharmacyRoute.id, [w.pharmacyNorth.id]]]);
+    await runner.query(`UPDATE interfaces SET lifecycle = 'active' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.pharmacyRoute.id]);
+    await types(runner, w);
   }
+}
+
+/** The type of the interface: every type by default, one or several, the interfaces without one, and the applications that follow. */
+async function types(runner: QueryRunner, w: Awaited<ReturnType<typeof seedTwoSites>>) {
+  await runner.query('UPDATE interfaces SET interface_type = NULL WHERE tenant_id = $1', [w.tenantId]);
+  await runner.query(`UPDATE interfaces SET interface_type = 'partner' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.labRoute.id]);
+  const typed = async (interfaceTypes?: string[]) => {
+    const m = await readInterfaceMap(runner.manager, w.tenantId, reader(w.tenantId), { ...options({ environment: 'prod' }), interfaceTypes });
+    assert.deepEqual(m.interface_types, interfaceTypes ?? []);
+    return m;
+  };
+  const shown = (m: InterfaceMap) => m.interfaces.map((i) => i.id).sort();
+  const both = [w.labRoute.id, w.pharmacyRoute.id].sort();
+  assert.deepEqual(shown(await typed()), both);
+  assert.deepEqual(shown(await typed([])), both);
+  const partner = await typed(['partner']);
+  assert.deepEqual(shown(partner), [w.labRoute.id]);
+  assert.deepEqual(partner.nodes.filter((n) => n.is_business).map((n) => n.id).sort(), [w.records, w.lab].sort(), 'the applications of the other type leave');
+  assert.equal(partner.nodes.find((n) => n.id === w.records)!.out_degree, 1);
+  assert.ok(usages(partner).length > 0 && usages(partner).every((u) => u.interface_id === w.labRoute.id), 'a shared configuration keeps the usages shown');
+  assert.deepEqual(shown(await typed([NO_INTERFACE_TYPE])), [w.pharmacyRoute.id]);
+  assert.deepEqual(shown(await typed(['partner', NO_INTERFACE_TYPE])), both);
+  assert.deepEqual(shown(await typed(['regulatory'])), []);
+}
+
+/** Messages of each output, one instance with its own list; companies only when a filter bears on them, and only for who reads them. */
+async function flows(runner: QueryRunner, w: Awaited<ReturnType<typeof seedTwoSites>>) {
+  const { tenantId } = w;
+  const set = (name: string) => insertOne(runner, 'INSERT INTO interface_mapping_sets (tenant_id, interface_id, name) VALUES ($1, $2, $3)',
+    [tenantId, w.pharmacyRoute.id, name]);
+  const [orders, bills] = [await set('Orders'), await set('Bills')];
+  const send = (message: string, instance: string | null) => runner.query(`INSERT INTO interface_message_links
+    (tenant_id, interface_id, output_leg_id, output_type, interface_instance_id, mapping_set_id) VALUES ($1, $2, $3, 'load', $4, $5)`,
+  [tenantId, w.pharmacyRoute.id, w.pharmacyRoute.load, instance, message]);
+  await send(orders, null);
+  await send(bills, w.pharmacySouth.id);
+  const read = (input: InterfaceInstanceSelectionInput, permissions: InterfaceUsageReader['permissions']) =>
+    readInterfaceMap(runner.manager, tenantId, { ...reader(tenantId), permissions }, options(input));
+  const both = { applications: 'reader', companies: 'reader' } as const;
+  const drawn = (m: InterfaceMap, route: string) => m.interfaces.find((i) => i.id === route)!.business_pairs.flatMap((pair) => pair.flows)
+    .map((f) => [f.interface_instance_id, f.messages.map((x) => x.name), f.companies && f.companies.map((x) => x.name)]);
+  const m = await read({ environment: 'all' }, both);
+  assert.deepEqual(new Map(drawn(m, w.pharmacyRoute.id).map(([key, ...rest]) => [key, rest])), new Map([
+    [w.pharmacyNorth.id, [['Orders'], ['North']]], [w.pharmacySouth.id, [['Bills'], ['South']]]]));
+  // The load and the extract of an instance carry what its output sends.
+  for (const usage of usages(m).filter((u) => u.interface_instance_id === w.pharmacySouth.id)) {
+    assert.deepEqual([usage.messages.map((x) => x.name), usage.companies?.map((x) => x.name)], [['Bills'], ['South']], usage.leg_type!);
+  }
+  // The QA instance serves both companies: named only on a map filtered by company, the chosen one first.
+  const qa = async (input: InterfaceInstanceSelectionInput, permissions: InterfaceUsageReader['permissions'] = both) =>
+    drawn(await read({ environment: 'qa', ...input }, permissions), w.labRoute.id);
+  assert.deepEqual(await qa({}), [[w.labQa.id, ['Fields'], []]]);
+  assert.deepEqual(await qa({ companies: [w.south] }), [[w.labQa.id, ['Fields'], ['South', 'North']]]);
+  assert.deepEqual(await qa({ companies: [w.south] }, { applications: 'reader' }), [[w.labQa.id, ['Fields'], null]]);
+  // The companies in use make the whole group; one closed is no longer expected of anybody, and nobody reads them without the right.
+  const group = async (permissions: InterfaceUsageReader['permissions'] = both) => (await read({ environment: 'qa' }, permissions)).group_company_ids;
+  const inUse: string[] = (await runner.query(`SELECT id::text AS id FROM companies WHERE tenant_id = $1 AND status = 'enabled' ORDER BY id`, [tenantId])).map((c: any) => c.id);
+  assert.ok(inUse.includes(w.north) && inUse.includes(w.south));
+  assert.deepEqual(await group(), inUse);
+  assert.deepEqual(await group({ applications: 'reader' }), []);
+  await runner.query('SAVEPOINT closed');
+  await runner.query(`UPDATE companies SET disabled_at = now() - interval '1 day', status = 'disabled' WHERE tenant_id = $1 AND id = $2`, [tenantId, w.north]);
+  assert.deepEqual(await group(), inUse.length > 2 ? inUse.filter((c) => c !== w.north) : [], 'a single company in use keeps its name');
+  await runner.query('ROLLBACK TO SAVEPOINT closed');
 }
 
 /** § 2.3: the Y both ways, three configurations, the shared side once. */
@@ -293,6 +361,9 @@ async function service(runner: QueryRunner) {
   assert.deepEqual(await interfaces.getMap({}, w.tenantId, qa), await map(runner, w.tenantId, { environment: 'qa' }));
   const prod = await map(runner, w.tenantId, { environment: 'prod' });
   assert.deepEqual(await interfaces.getMap({}, w.tenantId, { manager, usageReader }), prod);
+  // The types of the address: comma-separated or a list, each once.
+  assert.deepEqual((await interfaces.getMap({ interface_types: ' Partner,-,partner' }, w.tenantId, { manager, usageReader })).interface_types, ['partner', '-']);
+  assert.deepEqual((await interfaces.getMap({ interface_types: ['absent'] }, w.tenantId, { manager, usageReader })).interfaces, []);
   assert.deepEqual(await interfaces.getMap({ ...slipped, environment: 'all' }, w.tenantId, { manager, usageReader }), prod);
   await assert.rejects(interfaces.getMap({}, w.tenantId, { manager, interfaceInstanceSelection: qa.interfaceInstanceSelection }),
     /needs its usage reader/);

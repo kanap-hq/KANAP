@@ -297,7 +297,7 @@ export class ChangeInterfaceSharedDefinitionAiMutationOperation implements AiMut
     const names = [...users.slice(0, NAMED).map((row) => row.label), ...(users.length > NAMED ? [`${users.length - NAMED} more`] : [])].join(', ');
     const interfaces = `${users.length} interface${users.length === 1 ? '' : 's'}`;
     if (config) {
-      throw new BadRequestException(`The shared configuration ${name} is used by ${count} binding${count === 1 ? '' : 's'} of ${interfaces} (${names}): make them `
+      throw new BadRequestException(`The shared configuration ${name} is used by ${count} instance${count === 1 ? '' : 's'} of ${interfaces} (${names}): make them `
         + 'independent first (change_interface_sharing, detach_binding); nothing was prepared.');
     }
     const their = count ? ` and their ${count} instance${count === 1 ? '' : 's'}` : '';
@@ -559,7 +559,7 @@ function readConfigs(context: AiExecutionContextWithManager, definitionId: strin
 const endLabel = (end: ResolvedDeployment, language: AiWriteLanguage) =>
   `${end.application} · ${aiDeploymentCardLabel(end, ENVIRONMENT_LABELS[language][end.environment] ?? end.environment, language)}`;
 
-/** The command of the Legs tab, or of the Environments tab for a configuration, for a card's ids and values. */
+/** The command of the Legs tab, or of the Instances tab for a configuration, for a card's ids and values. */
 function commandOf(base: Base): Record<string, unknown> {
   switch (base.action) {
     case 'create_shared_leg': return { operation: 'create_shared_leg', leg_type: base.leg, business_application_id: base.application_id,

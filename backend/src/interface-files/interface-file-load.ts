@@ -1,6 +1,6 @@
 import { duplicateAfter, duplicatePath, readDuplicateState } from '../interface-bindings/interface-duplicates';
 import { createHash, randomUUID } from 'node:crypto';
-import { BadRequestException, ConflictException, HttpException, Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, HttpException, Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import type { AuditSourceOptions } from '../audit/audit.service';
 import { readMasterDataFile, type ImportReportError } from '../common/csv-sheet/master-data';
@@ -24,7 +24,6 @@ import type { InterfaceUsageReader } from '../interfaces/services/interfaces-bas
 import { classifyInterfaceFile, type InterfaceFileRowResult, type InterfaceFileState } from './interface-file-classify';
 import { EXTENDED_HEADERS, EXTRA_HEADERS, fileVersion, incompatibleFile, assertLegacyFile } from './interface-file-version';
 import { extendedFilePlan } from './interface-file-extended';
-import { IsolatedInterfaceEditor } from '../interfaces/isolated-interface-editor';
 import { interfaceFileReport, readInterfaceFileState, type InterfaceFileGap, type InterfaceFileReport } from './interface-file-import';
 
 /**
@@ -50,7 +49,7 @@ const KEYS: Record<string, string> = {
 };
 /** The file column a catalog refusal names, by the settings list it comes from. */
 const CATALOG_COLUMNS: Record<string, string> = {
-  interfaceDataCategories: 'data_category', interfaceTriggerTypes: 'trigger_type', interfacePatterns: 'integration_pattern', interfaceFormats: 'data_format',
+  interfaceTypes: 'interface_type', interfaceDataCategories: 'data_category', interfaceTriggerTypes: 'trigger_type', interfacePatterns: 'integration_pattern', interfaceFormats: 'data_format',
 };
 const uniq = (ids: Array<string | null | undefined>) => [...new Set(ids.filter((id): id is string => !!id))].sort();
 const isNew = (handle: string) => handle.startsWith('new:') || handle.startsWith('auto:');
@@ -78,7 +77,6 @@ export class InterfaceFileLoadService {
     private readonly sharing: InterfaceSharingCommandsService,
     private readonly bindings: InterfaceBindingsService,
     private readonly settings: ItOpsSettingsService,
-    @Optional() private readonly isolated?: IsolatedInterfaceEditor,
   ) {}
 
   /**
@@ -105,7 +103,7 @@ export class InterfaceFileLoadService {
     if ((version === '1' && extended) || (version === '2' && !extended)) throw incompatibleFile();
     if (extended) {
       await this.settings.lockSettingsForWrite(tenantId, mg);
-      const { scope, locked, results, table } = await extendedFilePlan(mg, actor, read, !!this.isolated);
+      const { scope, locked, results, table } = await extendedFilePlan(mg, actor, read);
       this.checkLimit(uniq(written(results).map(r => r.of?.interface)));
       return this.finish(mg, actor, opts, read, results, scope, locked, table, [], true);
     }
@@ -340,9 +338,7 @@ export class InterfaceFileLoadService {
       const blamed = (params: Record<string, unknown>) => rows.find(r => r.handle === params.binding);
       if (!extended) await flow(rows[0], command, blamed);
       else {
-        const sources = rows.flatMap(r => r.of?.source ? [{
-          output_binding_id: r.of.source, upstream_binding_id: String(r.values?.upstream_usage),
-        }] : []);
+        const sources = rows.flatMap(r => (r.sources ?? []).map(usage => ({ output_binding_id: r.of!.source!, upstream_binding_id: usage })));
         await run(rows[0], () => this.instances.apply(command, actor, { ...opts, treatments: true, occurrences: { sources } }), blamed);
       }
     }

@@ -17,8 +17,6 @@ import { InterfaceSyncService } from './interface-sync.service';
 import { InterfaceLink } from '../interface-link.entity';
 import type { InterfaceParents } from '../../applications/application-company-removal';
 
-export type { ServiceOpts } from './interfaces-base.service';
-
 /**
  * Main facade service for interfaces that delegates to specialized sub-services.
  * This maintains backward compatibility with the existing controller API.

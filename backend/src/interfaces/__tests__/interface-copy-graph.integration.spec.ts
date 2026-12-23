@@ -12,7 +12,6 @@ import { readExclusions } from '../../interface-bindings/interface-instance-scop
 import { readDeliveryRoutes } from '../interface-deliveries';
 import { readEffectiveBindings, readEffectiveLegs } from '../interface-usage-read';
 import { readFieldReferences } from '../interface-mapping-fields';
-import { IsolatedInterfaceEditor } from '../isolated-interface-editor';
 import { InterfacesService } from '../services/interfaces.service';
 import { services } from './interface-instance.fixtures';
 import { copyModel } from './interface-copy.fixtures';
@@ -25,17 +24,15 @@ async function copies(runner: QueryRunner) {
   const person = await seedPerson(runner,tenantId,{ first: 'Ada', last: 'Example' },permissions);
   const actor = { tenantId, userId: person.id, permissions, isAdmin: false };
   const opts = { manager, usageReader: actor, copyBindings: true };
-  const plain = services(manager);
-  const editor = new IsolatedInterfaceEditor(plain.settings);
-  const { crud, settings } = services(manager, editor);
-  const { lifecycle, sharing, instances } = versionServices(manager, editor);
-  const series = new InterfaceSeriesService(new InterfacesService(plain.list,crud,plain.management,{} as any), instances,sharing,settings,editor);
+  const { crud, settings, list, management } = services(manager);
+  const { lifecycle, sharing, instances } = versionServices(manager);
+  const series = new InterfaceSeriesService(new InterfacesService(list,crud,management,{} as any), instances,sharing,settings);
   const count = async () => (await runner.query(`SELECT
     (SELECT count(*) FROM applications WHERE tenant_id=$1) AS apps,
     (SELECT count(*) FROM interfaces WHERE tenant_id=$1) AS copies,
     (SELECT count(*) FROM interface_bindings WHERE tenant_id=$1) AS usages,
     (SELECT count(*) FROM audit_log WHERE tenant_id=$1) AS events`,[tenantId]))[0];
-  const verify = async (target: string, application: string) => {
+  const verify = async (target: string, application: string, status = 'active') => {
     const legs = await readEffectiveLegs(manager,tenantId,[target],true);
     assert.equal(legs.length,4);
     assert.equal(legs.find(l => l.flow_label === 'Courses')?.target_application_id,application);
@@ -45,10 +42,10 @@ async function copies(runner: QueryRunner) {
     assert.deepEqual(rows.flatMap(r => r.anomalies),[]);
     const placed = rows.find(r => r.leg_type === 'direct')!;
     assert.equal(placed.job_runner_instance_id,placed.target_instance_id);
-    assert.equal(rows.find(r => r.leg_type === 'transform')?.job_runner_label,'Batch server');
+    assert.equal(rows.find(r => r.leg_type === 'transform')?.job_runner_asset_id,fixture.server);
     const held = rows.find(r => r.shared_config_id)!;
     assert.notEqual(held.shared_config_id,owner);
-    assert.deepEqual([held.status,held.result_name,held.source_endpoint,held.target_endpoint],['active','People','/people','/in']);
+    assert.deepEqual([held.status,held.result_name,held.source_endpoint,held.target_endpoint],[status,'People','/people','/in']);
     const links = await manager.query('SELECT id FROM interface_connection_links WHERE tenant_id=$1 AND (shared_config_id=$2 OR interface_binding_id=$3)',
       [tenantId,held.shared_config_id,placed.id]);
     assert.equal(links.length,2);
@@ -67,13 +64,20 @@ async function copies(runner: QueryRunner) {
     assert.equal(graph.steps.length,1);
     assert.equal(graph.declarations.length,1);
     assert.equal(graph.proofs.length,1);
+    const [set] = await manager.query('SELECT id FROM interface_mapping_sets WHERE tenant_id=$1 AND interface_id=$2 AND name=$3',
+      [tenantId,target,'Fields']);
+    assert.equal(graph.messageLinks.length, 2);
+    assert.ok(graph.messageLinks.every(l => l.mapping_set_id === set.id && l.interface_id === target));
+    assert.equal(graph.messageLinks.find(l => !l.interface_instance_id)?.output_leg_id,graph.proofs[0].output_leg_id);
+    assert.equal(graph.messageLinks.find(l => l.interface_instance_id === placed.interface_instance_id)?.output_leg_id,
+      placed.interface_leg_id);
     assert.equal(graph.proofs[0].output_leg_id,rows.find(b => b.id === choice.output_binding_id)!.interface_leg_id);
     const refs = await readFieldReferences(manager,tenantId,[target]);
     assert.equal(refs.length,3);
     assert.ok(refs.every(r => local.has(r.leg_id) && r.rule_id !== rule));
   };
   const before = await count();
-  await assert.rejects(plain.crud.duplicate(id,tenantId,person.id,opts),{status:409});
+  await assert.rejects(crud.duplicate(id,tenantId,person.id,opts),{status:409});
   const restricted = { ...actor, permissions: { applications: 'member' } };
   await assert.rejects(crud.previewCopy(id,{...opts,usageReader:restricted}),{status:403});
   const preview = await crud.previewCopy(id,opts);
@@ -89,18 +93,15 @@ async function copies(runner: QueryRunner) {
   const versionInput = { name:'Training 2', copyInstances:true,copyBindings:true, interfaceIds:[id],interfaceVersions:{[id]:selected.fingerprint} };
   await assert.rejects(lifecycle.createVersion(other,{ ...versionInput, interfaceVersions:{} },person.id,opts),{status:409});
   await assert.rejects(lifecycle.createVersion(other, versionInput,person.id,{...opts,usageReader:restricted}),{status:403});
-  await assert.rejects(versionServices(manager).lifecycle.createVersion(other,versionInput,person.id,opts),{status:409});
   assert.deepEqual(await count(),beforeVersion);
   assert.equal(selected.app_role,'target');
   const app = await lifecycle.createVersion(other,versionInput,person.id,opts);
   const [version] = await lifecycle.getInterfacesForMigration(app.id,opts);
-  await verify(version.id,app.id);
+  await verify(version.id,app.id,'proposed');
 
   const command = { operation:'create_interface_series', interface_id:id, model_leg_id:direct, side:'targets',
     rows:[{name:'Learning',application_id:next,deployments:[{from:c,to:d}]}] };
   const held = await count();
-  const ordinary = new InterfaceSeriesService(new InterfacesService(plain.list,plain.crud,plain.management,{} as any),instances,sharing,settings);
-  await assert.rejects(ordinary.preview(command,actor,opts),{status:400});
   await assert.rejects(series.preview({ ...command, model_leg_id: randomUUID() },actor,opts),{status:400});
   await assert.rejects(series.preview({ ...command, rows: [{...command.rows[0],deployments:[{from:c,to:c}]}] },actor,opts),{status:400});
   const shown = await series.preview(command,actor,opts);

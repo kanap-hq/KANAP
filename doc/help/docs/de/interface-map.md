@@ -1,8 +1,8 @@
 # Schnittstellenkarte
 
-Die interaktive Schnittstellenkarte zeigt, wie Daten zwischen Ihren Systemen fließen. Anwendungen erscheinen als Knoten, Schnittstellen als Kanten zwischen den Knoten. Die Karte zeigt die ausgewählten [Instanzen](interfaces.md#instances) der Schnittstellen, standardmäßig die Produktionsinstanzen.
+Die interaktive Schnittstellenkarte zeigt, wie Daten zwischen Ihren Systemen fließen. Anwendungen erscheinen als Knoten, Schnittstellen als Kanten zwischen den Knoten. Die Karte zeigt die ausgewählten [Instanzen](interfaces.md#instances) der Schnittstellen, standardmäßig die der Umgebung Prod.
 
-Wenn Sie die Karte über eine Schnittstelle öffnen, zeigt sie an, ob Bindungen fehlen oder die aktuellen Filter die Schnittstelle ausblenden. Über **Umgebungen** öffnen Sie dann den gleichnamigen Reiter der Schnittstelle.
+Wenn Sie die Karte über eine Schnittstelle öffnen, zeigt sie an, ob diese noch keine Instanz hat oder ob die aktuellen Filter sie ausblenden. Über **Instanzen** öffnen Sie dann den gleichnamigen Reiter der Schnittstelle.
 
 ## Wo Sie es finden
 
@@ -31,9 +31,9 @@ Wechseln Sie zwischen den beiden Ansichtsmodi mit dem Schalter **Middleware anze
 **Technische Ansicht** (Schalter ein):
 
 - Zeigt für jede Bereitstellung einen Knoten mit dem Namen der Anwendung und der [Bezeichnung](applications.md#deployments) der Bereitstellung. Eine Bereitstellung, die nur Daten weiterleitet, erscheint als Middleware-Knoten (Raute)
-- Zeichnet für jede gemeinsame Konfiguration und jede private Bindung eine Kante zwischen den beiden Bereitstellungen
-- Eine Kante mit nur einer Bindung trägt die Beschriftung der Schnittstelle und ihres Abschnitts. Nutzen mehrere Bindungen eine gemeinsame Konfiguration, trägt die Kante den Namen der Halbschnittstelle und die Zahl der Nutzungen
-- Die Kante zeigt auch an, wenn die beiden Bereitstellungen in verschiedenen Umgebungen liegen (`QA → Production`) oder die Bindung eine Umgebung außerhalb der Instanzumgebung nutzt
+- Zeichnet eine Kante zwischen den beiden Bereitstellungen jeder gemeinsamen Konfiguration und eine Kante pro Abschnitt einer Instanz, die nichts teilt
+- Eine Kante, die nur eine Instanz nutzt, trägt die Beschriftung der Schnittstelle und ihres Abschnitts. Nutzen mehrere Instanzen eine gemeinsame Konfiguration, trägt die Kante den Namen der Halbschnittstelle und die Zahl der Nutzungen
+- Die Kante zeigt auch an, wenn die beiden Bereitstellungen in verschiedenen Umgebungen liegen (`QA → Production`) oder wenn sie außerhalb der Umgebung ihrer Instanz verläuft
 - Am besten geeignet, um die technische Architektur zu verstehen
 
 Die gewählte Beschriftung bleibt beim Wechsel der Ansicht sowie beim SVG- und PNG-Export erhalten.
@@ -42,18 +42,25 @@ Die gewählte Beschriftung bleibt beim Wechsel der Ansicht sowie beim SVG- und P
 
 ## Filter
 
-Alle Filter befinden sich in der Symbolleiste über der Karte.
+Alle Einstellungen befinden sich in einer einzigen Leiste über der Karte.
 
-### Instanzen { #umgebung }
+### Umgebung
 
-Über **Instanzen** wählen Sie aus, welche Schnittstelleninstanzen die Karte zeigt. Das Menü funktioniert wie in der [Schnittstellenliste](interfaces.md#working-with-the-list).
+Wählen Sie die Umgebung der Schnittstelleninstanzen, die die Karte zeigt. Voreingestellt ist **Prod**. Wählen Sie **Alle**, um alle Umgebungen einzubeziehen.
 
-- **Umgebung der Instanz** filtert nach der Umgebung der Instanzen. Voreingestellt ist **Produktion**. Wählen Sie **Alle**, um alle Umgebungen einzubeziehen
-- **Nutzt eine Bereitstellung in** zeigt Instanzen mit einer Bindung, die eine Bereitstellung in der gewählten Umgebung nutzt
-- **Nutzt eine andere Umgebung als die eigene** zeigt Instanzen mit einer Bereitstellung außerhalb ihrer Umgebung
-- **Wechsel zwischen Umgebungen** zeigt Instanzen mit einer Bindung, deren Bereitstellungen in verschiedenen Umgebungen liegen
+### Bereitstellungen
 
-Die Schaltfläche zeigt die Anzahl der aktiven Filter. Dieselbe Auswahl gilt für das Seitenpanel und die verknüpften Infrastrukturverbindungen.
+Grenzen Sie die Instanzen danach ein, wo ihre Bereitstellungen liegen, wie in der [Schnittstellenliste](interfaces.md#working-with-the-list):
+
+- **Außerhalb der Umgebung der Instanz**: Instanzen mit einer Bereitstellung außerhalb ihrer Umgebung
+- **Über zwei Umgebungen**: Instanzen mit einem Abschnitt, der von einer Umgebung in eine andere führt
+- **Mindestens eine in Prod**, ebenso für jede andere Umgebung: Instanzen, die dort eine Bereitstellung nutzen
+
+Dieselbe Auswahl gilt für das Seitenpanel und die verknüpften Infrastrukturverbindungen.
+
+### Schnittstellentyp
+
+Kreuzen Sie einen oder mehrere [Schnittstellentypen](it-ops-settings.md#interface-types) an, um nur deren Schnittstellen mit ihren Anwendungen anzuzeigen. **Nicht festgelegt** zeigt die Schnittstellen ohne Typ. Standard: **Alle Typen**.
 
 ### Lebenszyklus
 
@@ -61,7 +68,7 @@ Kreuzen Sie die Lebenszyklus-Status der anzuzeigenden Schnittstellen an (Aktiv, 
 
 ### Unternehmen
 
-Wählen Sie ein oder mehrere Unternehmen, um nur die Schnittstellen anzuzeigen, die einem davon dienen, mit ihren Anwendungen. Die Unternehmen einer Schnittstelle sind die, auf die sie beschränkt ist, sonst die aus ihren beiden Anwendungen berechneten (siehe [Unternehmen einer Schnittstelle](interfaces.md#companies-of-an-interface)). Standard: **Alle Unternehmen**.
+Wählen Sie ein oder mehrere Unternehmen, um nur die Schnittstellen anzuzeigen, die einem davon dienen, mit ihren Anwendungen. Die Karte prüft die Instanzen: Eine Schnittstelle mit einer Instanz für Unternehmen A und einer anderen für Unternehmen B erscheint für beide, jeweils mit ihrem eigenen Weg. Ist ein Unternehmen ausgewählt, nennen die Panels der Karte die Unternehmen, denen gedient wird. Standard: **Alle Unternehmen**.
 
 ### Anwendungen
 
@@ -82,7 +89,7 @@ Begrenzen Sie, wie viele Hops von den ausgewählten Anwendungen angezeigt werden
 
 Middleware-Knoten zählen nicht als Hop. Der Tiefenzähler wird nur erhöht, wenn ein primärer Anwendungsknoten durchlaufen wird.
 
-Dieser Filter wird nur wirksam, wenn Sie mindestens eine Anwendung ausgewählt haben; ohne Auswahl ist der Wert auf **Alle** gesperrt.
+Dieser Filter benötigt mindestens eine Anwendung. Solange keine ausgewählt ist, bleibt der Wert auf **Alle**.
 
 ---
 
@@ -128,10 +135,10 @@ Die Karte unterstützt URL-Parameter für die gemeinsame Nutzung bestimmter Ansi
 
 | Parameter | Beschreibung | Beispiel |
 |-----------|-------------|---------|
-| `environment` | Umgebung der Instanz vorab auswählen (`all` für alle) | `prod`, `dev`, `all` |
-| `used_environment` | **Nutzt eine Bereitstellung in** vorbelegen | `prod` |
-| `outside_interface_instance_environment` | **Nutzt eine andere Umgebung als die eigene** aktivieren | `true` |
-| `cross_environment` | **Wechsel zwischen Umgebungen** aktivieren | `true` |
+| `environment` | **Umgebung** vorab auswählen (`all` für alle) | `prod`, `dev`, `all` |
+| `used_environment` | Unter **Bereitstellungen** den Wert **Mindestens eine in** für eine Umgebung vorab auswählen | `prod` |
+| `outside_interface_instance_environment` | **Außerhalb der Umgebung der Instanz** vorab auswählen | `true` |
+| `cross_environment` | **Über zwei Umgebungen** vorab auswählen | `true` |
 | `lifecycles` | Lebenszyklus-Filter vorab auswählen (komma-getrennt) | `active,planned` |
 | `focusInterfaceId` | Eine Schnittstelle hervorheben. Die Karte setzt den Parameter bei der Auswahl einer Schnittstelle. So öffnet sich die Schnittstelle auch beim Neuladen und über einen geteilten Link | `INT-1` |
 | `companies` | Unternehmen vorab auswählen (komma-getrennt) | UUIDs |
@@ -154,6 +161,7 @@ Wenn Sie einen Knoten oder eine Kante auswählen, öffnet sich ein Seitenpanel a
 - **Server**: Server, die diese App hosten, gruppiert nach Bereitstellung, jede Gruppe mit der [Bezeichnung](applications.md#deployments) der Bereitstellung als Titel. Ein Cluster steht zuerst, mit einem Cluster-Symbol und seinen Mitgliedern darunter. Klicken Sie auf einen Servernamen, um seinen Arbeitsbereich zu öffnen.
 - **Business-Verantwortliche** und **IT-Verantwortliche**: Verantwortliche Kontakte
 - **Support-Informationen**: Support-Kontakte mit ihren Rollen. Klicken Sie auf einen Kontaktnamen, um zum Reiter Technisch der Anwendung zu navigieren.
+- **Nachrichten**: Was die Anwendung empfängt, sendet und, bei einer Middleware, weiterleitet. Klicken Sie auf eine Nachricht, um ihre Zuordnung zu öffnen. Ist im Filter ein Unternehmen ausgewählt, nennt das Panel auch die Unternehmen, denen gedient wird
 - **Anwendung öffnen**: Öffnet den Anwendungs-Arbeitsbereich
 
 In der technischen Ansicht steht jeder Knoten für eine Bereitstellung. Sein Panel zeigt nur die Server dieser Bereitstellung, ihre **Rollen** in den dargestellten Schnittstellen (Quelle, Middleware, Ziel) und den Bereich **Interne Transformationen**. Das sind Abschnitte, die bei derselben Bereitstellung beginnen und enden. Die Karte zeichnet sie nicht ein.
@@ -162,14 +170,16 @@ In der technischen Ansicht steht jeder Knoten für eine Bereitstellung. Sein Pan
 
 In der geschäftlichen Ansicht steht jede Kante für eine Schnittstelle. Ihr Panel zeigt folgende Angaben.
 
-- **Kritikalität**, **Route**, **Bindungen** (Anzahl), **Über Middleware** (ja/nein)
-- Die im Menü **Instanzen** ausgewählten Instanzen mit Namen oder Umgebung, ihrer Umgebung, ihrem Lebenszyklus, den genutzten Umgebungen (**Nutzt**) und Hinweisen auf Abweichungen wie **Produktion außerhalb der Produktion genutzt**. Klicken Sie auf eine Instanz, um sie auf dem Reiter Umgebungen ihrer Schnittstelle zu öffnen
-- **Infrastrukturverbindungen** zeigt die Netzwerkverbindungen, die mit den Bindungen dieser Instanzen verknüpft sind. Jede Karte nennt Quelle, Ziel und Protokolle sowie Instanz und Abschnitt jeder zugehörigen Bindung. Sie bietet zwei Aktionen.
+- **Kritikalität**, **Route**, Anzahl der **Abschnitte**, **Über Middleware** (ja/nein)
+- **Nachrichten**: Die Nachrichten, die über diese Kante laufen. Klicken Sie auf eine davon, um ihre Zuordnung zu öffnen
+- **Unternehmen**: Die Unternehmen, denen gedient wird, wenn im Filter ein Unternehmen ausgewählt ist
+- Die Instanzen, die den Filtern entsprechen, mit Namen oder Umgebung, ihrer Umgebung, ihrem Lebenszyklus, den genutzten Umgebungen (**Nutzt**) und Hinweisen auf Abweichungen wie **Produktion außerhalb der Produktion genutzt**. Klicken Sie auf eine Instanz, um sie auf dem Reiter Instanzen ihrer Schnittstelle zu öffnen
+- **Infrastrukturverbindungen** zeigt die Netzwerkverbindungen, die mit diesen Instanzen verknüpft sind. Jede Karte nennt Quelle, Ziel und Protokolle sowie die zugehörigen Instanzen und Abschnitte. Sie bietet zwei Aktionen.
   - **Verbindung öffnen** öffnet den Arbeitsbereich der Verbindung
   - **In der Verbindungskarte anzeigen** öffnet die Infrastrukturtopologie mit Fokus auf der Verbindung
 - **Schnittstelle öffnen**: Öffnet den Schnittstellen-Arbeitsbereich
 
-Wählen Sie in der technischen Ansicht eine Kante aus, um ihre Bereitstellungen, Endpunkte und den Jobnamen zu sehen, soweit diese vorliegen. Das Panel zeigt gemeinsame Werte einmal an. Es listet bis zu zehn Nutzungen mit Schnittstelle, Instanz, Umgebung, Abschnitt und eventuellen Abweichungen zwischen den Umgebungen auf. Für die übrigen Nutzungen zeigt es die Anzahl. Wählen Sie eine Nutzung aus, um die zugehörige Instanz zu öffnen. Unter der Liste stehen die Netzwerkverbindungen.
+Wählen Sie in der technischen Ansicht eine Kante aus, um ihre Bereitstellungen, Endpunkte und den Jobnamen zu sehen, soweit diese vorliegen. Das Panel zeigt gemeinsame Werte einmal an. Es listet bis zu zehn Nutzungen mit Schnittstelle, Instanz, Umgebung, Abschnitt und eventuellen Abweichungen zwischen den Umgebungen auf. Für die übrigen Nutzungen zeigt es die Anzahl. Wählen Sie eine Nutzung aus, um die zugehörige Instanz zu öffnen. Die Nachrichten und die Netzwerkverbindungen stehen im selben Panel.
 
 Ohne Leserechte für die Infrastruktur weisen die Panels darauf hin, dass die Netzwerkverbindungen und Server nicht lesbar sind.
 
@@ -177,7 +187,7 @@ Ohne Leserechte für die Infrastruktur weisen die Panels darauf hin, dass die Ne
 
 ## Tipps
 
-- **Beginnen Sie mit der Produktion** und prüfen Sie zuerst Ihre kritischsten Integrationen. Die Karte öffnet sich mit den Produktionsinstanzen.
+- **Beginnen Sie mit der Produktion** und prüfen Sie zuerst Ihre kritischsten Integrationen. Die Karte öffnet sich mit den Instanzen der Umgebung Prod.
 - **Auf bestimmte Apps konzentrieren**: Wählen Sie einige Apps im Filter Anwendungen aus und verwenden Sie Tiefe 1 oder 2, um die Nachbarschaft einer Anwendung zu erkunden, ohne die gesamte Landschaft.
 - **Wechseln Sie zur technischen Ansicht**: Aktivieren Sie bei der Fehlerbehebung **Middleware anzeigen**, um den tatsächlichen Datenpfad durch Integrationsplattformen zu sehen.
 - **Für die Dokumentation exportieren**: Verwenden Sie SVG, um Vektor-Architekturdiagramme zu erstellen, oder PNG, wenn Sie ein Rasterbild benötigen.

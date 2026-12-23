@@ -76,7 +76,7 @@ export type RecordHistorySubject = {
     | 'cost_baseline' | 'interface_instance' | 'shared_config';
   label?: string | null;
   /** A deployment (or a server of it) whose environment holds several, or which has a name: the rest of its label beside the environment in `label`. */
-  deployment?: { name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean };
+  deployment?: { name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean; application?: string | null };
   /** A binding whose source or target environment holds several deployments: each side's label pieces (null: the environment suffices). */
   bindingDeployments?: { source: BindingSide | RecordHistoryHiddenReference | null; target: BindingSide | RecordHistoryHiddenReference | null };
   /** A binding on a route with several legs: its leg type (`extract`, `transform`, `load`). */
@@ -248,7 +248,7 @@ function namedValue(value: unknown, kind: string, t: Translate): string {
   return unnamedRecord(kind, t);
 }
 
-type BindingSide = { environment: string; name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean };
+type BindingSide = { environment: string; name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean; application?: string | null };
 
 /** A deployment as the binding screens name it ("Prod · Takeover"), or a deployment gone or withheld. */
 function deploymentText(pieces: BindingSide | RecordHistoryHiddenReference | null, t: Translate, fallback?: string): string {
@@ -627,6 +627,13 @@ function deploymentLine(change: RecordHistoryChange, t: Translate): HistoryLine 
   };
 }
 
+/** The deployment a job runs on, its application first ("Scheduler · Prod"). */
+function runnerText(value: unknown, t: Translate): string {
+  if (!value) return DASH;
+  const pieces = value as BindingSide | RecordHistoryHiddenReference;
+  return [isHiddenReference(pieces) ? null : pieces.application, deploymentText(pieces, t)].filter(Boolean).join(' · ');
+}
+
 function eventLine(change: RecordHistoryChange, context: Pick<HistoryTextContext, 't' | 'locale'>): HistoryLine | null {
   const { t } = context;
   if (change.event !== 'added' && change.event !== 'removed') return null;
@@ -935,6 +942,9 @@ function peopleLine(change: RecordHistoryChange, context: HistoryTextContext): H
 function fieldLine(change: RecordHistoryChange, context: HistoryTextContext, subjectKind?: RecordHistorySubject['kind']): HistoryLine | null {
   if (change.field === 'sharing' && change.text) return sharingLine(change, subjectKind, context.t);
   if (change.field === 'source_deployment' || change.field === 'target_deployment') return deploymentLine(change, context.t);
+  if (change.field === 'job_runner_instance_id') {
+    return { label: auditFieldLabel(change.field, context.t), ...sides(change, (value) => runnerText(value, context.t)) };
+  }
   // An interface instance moved to another attachment.
   if (change.field === 'attachment_environment') {
     const text = (value: unknown) => (typeof value === 'string' && value ? environmentText(value, context.t) : DASH);

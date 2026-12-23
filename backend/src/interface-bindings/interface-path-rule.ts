@@ -126,7 +126,8 @@ export function bindingEnvironments(environment: string, binding: PathBinding): 
  * whose application does not fit its end (business end: the INT's source or target application; relay
  * end: a declared middleware application), repeated bindings for legacy clients, or a step whose
  * relay differs from the transformation's end once both are known. Signalled: an extraction and a
- * loading meeting two different relays without a transformation, and the legs left empty.
+ * loading meeting two different relays without a transformation, and the legs left empty (a job of the
+ * middleware is optional: a transformation without one is not missing).
  * The environments of the two ends are free, between them and against the attachment.
  */
 export function checkInterfacePath(input: InterfacePathInput): InterfacePathCheck {
@@ -167,9 +168,7 @@ export function checkInterfacePath(input: InterfacePathInput): InterfacePathChec
   if (input.occurrences) {
     const paths = deliveryPaths(input.occurrences, cells, refusals, signals);
     const excluded = input.occurrences.excluded_leg_ids ?? [];
-    const steps = new Set(input.occurrences.deliveries.flatMap(d => d.step_leg_ids));
-    const empty = [...legs.values()].filter(leg => !cells.has(leg.id) && !excluded.includes(leg.id)
-      && (leg.leg_type !== 'transform' || (paths.continuity !== 'continuous' && (!excluded.length || steps.has(leg.id)))))
+    const empty = [...legs.values()].filter(leg => !cells.has(leg.id) && !excluded.includes(leg.id) && leg.leg_type !== 'transform')
       .map(leg => leg.id);
     if (empty.length) signals.push({ code: 'INTERFACE_PATH_INCOMPLETE', interface_leg_ids: empty });
     return { bindings: input.bindings.map((b) => bindingEnvironments(input.environment, b)), refusals, signals, paths };
@@ -183,7 +182,7 @@ export function checkInterfacePath(input: InterfacePathInput): InterfacePathChec
     // Keep the partial entry: no passage between the two relays is assumed.
     signals.push({ code: 'INTERFACE_PATH_MISSING_RELAY', binding_ids: [extract.id, load.id] });
   }
-  const empty = [...legs.keys()].filter((id) => !cells.has(id));
+  const empty = [...legs.values()].filter((leg) => !cells.has(leg.id) && leg.leg_type !== 'transform').map((leg) => leg.id);
   if (empty.length) signals.push({ code: 'INTERFACE_PATH_INCOMPLETE', interface_leg_ids: empty });
   return { bindings: input.bindings.map((binding) => bindingEnvironments(input.environment, binding)), refusals, signals };
 }

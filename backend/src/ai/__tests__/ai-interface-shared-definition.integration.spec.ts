@@ -235,7 +235,7 @@ async function testEachAction(harness: Harness) {
     assert.equal(created.summary, 'Create the half-interface "Stock feed" through APP-2.');
     assert.equal(textOf(created), `Used by no interface.\n${head(seed, 'New half-interface', 'Stock feed')}\n\nIts values:\n- Trigger type: Scheduled\n`
       + '- Integration pattern: ETL batch job\n- Data format: JSON\n- Job name: nightly\n\nCreating it attaches nothing: a leg of an interface uses it once attached to it '
-      + `("Reuse a half-interface" on the Environments tab of the interface).\n\n${UNDO}`);
+      + `("Reuse processing" on the Instances tab of the interface).\n\n${UNDO}`);
     assert.equal((await approve(created, [['interface_shared_legs', 'create']])).summary, 'Half-interface "Stock feed" through APP-2 created.');
     assert.deepEqual((await runner.query(`SELECT trigger_type, integration_pattern, data_format, job_name FROM interface_shared_legs WHERE tenant_id = $1 AND name = 'Stock feed'`,
       [seed.tenantId]))[0], { trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json', job_name: 'nightly' });
@@ -489,12 +489,12 @@ async function testConfigActions(harness: Harness) {
       assert.deepEqual(await audited(runner, seed, preview.preview_id), expected);
       return done;
     };
-    const used = `Used by 1 interface, 1 instance in 1 environment: ${seed.a.label} (1 binding).`;
+    const used = `Used by 1 interface, 1 instance in 1 environment: ${seed.a.label} (1 instance).`;
 
     const created = await card(harness, ctx, configCreation(seed));
     assert.equal(created.summary, 'Create a shared configuration of the half-interface "ERP feed" through APP-2.');
     assert.equal(textOf(created), `Used by no interface.\nNew shared configuration: ${ends(seed, 'QA')}.\n${feed(seed)}\n\nIts values:\n- Source endpoint: sftp://erp\n`
-      + '- Status: Proposed\n\nCreating it attaches nothing: a binding uses it once attached to it ("Use a shared configuration" on the Environments tab of the interface).'
+      + '- Status: Proposed\n\nCreating it attaches nothing: an instance uses it once attached to it ("Reuse processing" on the Instances tab of the interface).'
       + `\n\n${UNDO}`);
     await approve(created, [['interface_shared_configs', 'create']]);
     assert.deepEqual((await runner.query(`SELECT source_endpoint, status FROM interface_shared_configs WHERE tenant_id = $1 AND shared_leg_id = $2 AND source_instance_id = $3`,
@@ -512,13 +512,13 @@ async function testConfigActions(harness: Harness) {
       + `Environment gaps of the instances that use it: 1\\n- ${seed.a.label} · Prod: between environments, outside the environment of the instance\\n\\n`
       + 'Network links that stay on the configuration, to check: 1\\n\\nApproving confirms'));
     assert.match(harness.operation.presentPreview(await storedPreview(runner, replaced.preview_id), 'fr').changes.interface_shared_definition.to,
-      /\n\nÉcarts d'environnement des instances qui l'emploient : 1\n- .+ · Prod : entre environnements, hors du rattachement de l'instance\n\n/);
+      /\n\nÉcarts d'environnement des instances qui l'emploient : 1\n- .+ · Prod : entre environnements, hors de l'environnement de l'instance\n\n/);
     await approve(replaced, [['interface_bindings', 'update'], ['interface_shared_configs', 'update']]);
 
     const linked = await card(harness, ctx, { ...linkAdd(seed), source: { application: 'APP-1', environment: 'qa' } });
     assert.equal(linked.summary, 'Add a network link to a shared configuration of the half-interface "ERP feed" through APP-2.');
     assert.equal(textOf(linked), `${used}\nShared configuration: APP-1 - ${seed.apps.erp} · QA → APP-2 - ${seed.apps.hub} · Prod.\n${feed(seed)}\n\n`
-      + 'Network link added for every binding that uses it: CON-2 - Edge.\n\nNotes: Daily check.\n\nRisk mode of the connection: Manual → Derived.\n\n'
+      + 'Network link added for every instance that uses it: CON-2 - Edge.\n\nNotes: Daily check.\n\nRisk mode of the connection: Manual → Derived.\n\n'
       + `Approving confirms the changes above.\n\n${UNDO}`);
     await approve(linked, [['connections', 'update'], ['interface_connection_links', 'create']]);
     assert.equal((await runner.query('SELECT risk_mode FROM connections WHERE tenant_id = $1 AND id = $2', [seed.tenantId, edge]))[0].risk_mode, 'derived');
@@ -559,7 +559,7 @@ async function testConfigRefusals(harness: Harness) {
     await rejects(() => execute({ ...configCreation(seed), half_interface: 'Spare', ...pair('prod') }), `The half-interface "Spare" already has a shared configuration `
       + `${ends(seed, 'Prod')}: change that one (update_shared_config), or choose other deployments; nothing was prepared.`);
     await rejects(() => execute({ ...configChange(seed), ...pair('qa') }), `The half-interface "ERP feed" has no shared configuration ${ends(seed, 'QA')}.`);
-    await rejects(() => execute({ ...configRemoval(seed), half_interface: 'ERP feed' }), `The shared configuration ${ends(seed, 'Prod')} is used by 1 binding of 1 interface `
+    await rejects(() => execute({ ...configRemoval(seed), half_interface: 'ERP feed' }), `The shared configuration ${ends(seed, 'Prod')} is used by 1 instance of 1 interface `
       + `(${seed.a.label}): make them independent first (change_interface_sharing, detach_binding); nothing was prepared.`);
     await rejects(() => execute({ ...configChange(seed), env_job_name: null, status: 'active' }),
       'The shared configuration of the half-interface "ERP feed" already holds these values: nothing to change; nothing was prepared.');
@@ -570,7 +570,7 @@ async function testConfigRefusals(harness: Harness) {
     await rejects(() => execute({ ...linkAdd(seed), connection: 'Shared bus', half_interface: 'Spare' }),
       'This shared configuration is already linked to CON-1 - Shared bus: nothing to add; nothing was prepared.');
     await rejects(() => execute({ ...linkRemoval(seed), half_interface: 'ERP feed' }), 'This shared configuration has no network link to CON-1 - Shared bus.');
-    // Two configurations of one pair of deployments: told apart on the Environments tab only.
+    // Two configurations of one pair of deployments: told apart on the Instances tab only.
     await runner.query(`INSERT INTO interface_shared_configs (tenant_id, shared_leg_id, source_instance_id, target_instance_id, status) VALUES ($1, $2, $3, $4, 'active')`,
       [seed.tenantId, seed.definition, seed.deployments['erp:prod'], seed.deployments['hub:prod']]);
     await rejects(() => execute(configChange(seed)), `2 shared configurations of the half-interface "ERP feed" use ${ends(seed, 'Prod')}, told apart only by their values, `
@@ -717,11 +717,11 @@ async function testConfigRights(harness: Harness) {
       // The mapping of each code to its sentence, the server's refusal stubbed: the tool's own reading answers first for most of
       // them (in use, link taken, link private), so these sentences are a net for a refusal of the server all the same.
       for (const [code, said] of [
-        ['INTERFACE_SHARED_CONFIG_IN_USE', 'Interfaces now use this shared configuration: make their bindings independent first.'],
+        ['INTERFACE_SHARED_CONFIG_IN_USE', 'Interfaces now use this shared configuration: make their legs independent first.'],
         ['INTERFACE_SHARED_LINK_TAKEN', 'The shared configuration is now linked to this connection.'],
         ['INTERFACE_CONNECTION_NOT_FOUND', 'The connection no longer exists.'],
         ['INTERFACE_CONNECTION_LINK_NOT_FOUND', 'The network link no longer exists: prepare the card again.'],
-        ['INTERFACE_SHARING_LINK_PRIVATE', 'This network link belongs to one binding: remove it from that binding on the Environments tab of the interface.'],
+        ['INTERFACE_SHARING_LINK_PRIVATE', 'This network link belongs to one leg of an instance: remove it there, on the Instances tab of the interface.'],
         ['INTERFACE_INTEGRATION_TOOL_NOT_FOUND', 'An application of this change no longer exists.'],
       ]) {
         const next = await card(harness, ctx, configChange(seed));

@@ -1,4 +1,4 @@
-import { scopedProofs, type Proof, describeDeliveries, groupBy, readDeliveryRoutes, type LocalLeg } from '../interfaces/interface-deliveries';
+import { scopedProofs, type Declaration, type DeliveryStep, type Proof, describeDeliveries, groupBy, readDeliveryRoutes, type LocalLeg } from '../interfaces/interface-deliveries';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { deploymentLabel, deploymentOfCompany, type DeploymentCompany, type DeploymentLabel } from '../app-instances/deployment-label';
@@ -80,8 +80,8 @@ export type RuleBinding = {
  * the deployments their bindings name (the middleware's), each with its companies, and the names of
  * the companies.
  */
-type BusinessEnd = {
-  simple: boolean; confirmed: boolean;
+export type BusinessEnd = {
+  simple: boolean;
   interface_id: string; output_id: string; leg_id: string | null; application_id: string | null; destination: boolean;
 };
 export type RuleWorld = {
@@ -95,6 +95,29 @@ export type RuleWorld = {
   bindings: RuleBinding[];
   companyNames: Map<string, string>;
 };
+
+type FlowHeader = Pick<RuleInterface, 'id' | 'source_application_id' | 'target_application_id'> & { route: string | null };
+
+/** The business ends of each delivery of an interface: its target and the source of each input that feeds it. */
+export function flowEnds(header: FlowHeader, rows: LocalLeg[], declared: Declaration[], steps: DeliveryStep[], pairs: Proof[]) {
+  const { deliveries } = describeDeliveries(header, rows, declared, steps, [], [], pairs);
+  const legs = new Map(rows.map((leg) => [leg.id, leg]));
+  const simple = deliveries.length <= 1 && rows.filter((l) => l.leg_type === 'extract').length <= 1;
+  const ends: BusinessEnd[] = [];
+  // Keep an incomplete historical header visible with provisional coverage.
+  for (const output of deliveries.length ? deliveries : [null]) {
+    const output_id = output?.output_leg_id ?? '';
+    const base = { interface_id: header.id, output_id, simple };
+    ends.push({ ...base, leg_id: output_id, destination: true,
+      application_id: legs.get(output_id)?.target_application_id ?? header.target_application_id });
+    for (const leg_id of output?.input_leg_ids.length ? output.input_leg_ids : [null]) {
+      const source = leg_id ? legs.get(leg_id)?.source_application_id : null;
+      ends.push({ ...base, leg_id, destination: false,
+        application_id: source ?? (!output || output.route === 'direct' || output.historical ? header.source_application_id : null) });
+    }
+  }
+  return { ends, simple };
+}
 
 /** Reads the `RuleWorld` of the interfaces `interfaceIds` (plus the deployments of the applications `extraApplicationIds`), in batches. */
 export async function readRuleWorld(mg: EntityManager, tenantId: string, interfaceIds: string[], extraApplicationIds: string[] = []): Promise<RuleWorld> {
@@ -162,27 +185,10 @@ export async function readRuleWorld(mg: EntityManager, tenantId: string, interfa
     const id = header.id;
     const rows = byFlow.get(id) ?? [];
     const proofs = evidence.get(id) ?? [];
-    const resolve = (pairs: Proof[]) => {
-      const { deliveries } = describeDeliveries(header, rows, declared.get(id) ?? [], steps.get(id) ?? [], [], [], pairs);
-      const simple = deliveries.length <= 1 && rows.filter((l) => l.leg_type === 'extract').length <= 1;
-      const ends: BusinessEnd[] = [];
-      // Keep an incomplete historical header visible with provisional coverage.
-      for (const output of deliveries.length ? deliveries : [null]) {
-        const output_id = output?.output_leg_id ?? '';
-        const base = { interface_id: id, output_id, simple, confirmed: !!output?.sources_confirmed };
-        ends.push({ ...base, leg_id: output_id, destination: true,
-          application_id: legs.get(output_id)?.target_application_id ?? header.target_application_id });
-        for (const leg_id of output?.input_leg_ids.length ? output.input_leg_ids : [null]) {
-          const source = leg_id ? legs.get(leg_id)?.source_application_id : null;
-          ends.push({ ...base, leg_id, destination: false,
-            application_id: source ?? (!output || output.route === 'direct' || output.historical ? header.source_application_id : null) });
-        }
-      }
-      return { ends, simple };
-    };
+    const resolve = (pairs: Proof[]) => flowEnds(header, rows, declared.get(id) ?? [], steps.get(id) ?? [], pairs);
     const { ends, simple } = resolve(proofs);
     if (proofs.length) for (const parent of pathsOf.get(id) ?? []) {
-      const pairs = scopedProofs(proofs, id, parent.environment, cells.get(parent.id) ?? []);
+      const pairs = scopedProofs(proofs, id, parent.environment, cells.get(parent.id) ?? [], parent.id);
       instanceEnds.set(parent.id, resolve(pairs).ends);
     }
     businessEnds.set(id, ends);
@@ -410,7 +416,10 @@ export function bindingDeploymentChoices(
   }));
 }
 
-/** Lock both the old and requested ends before reading the binding and applying rule I3. */
+/**
+ * Lock both the old and requested ends before reading the binding and applying rule I3. A new binding names
+ * its cell by environment and leg: it needs one usage per cell. A stored one is named by its id.
+ */
 export async function lockBindingWrite(
   mg: EntityManager, tenantId: string, interfaceId: string, bindingId: string | null,
   payload: { source_instance_id?: string; target_instance_id?: string; integration_tool_application_id?: string } = {},
@@ -421,7 +430,7 @@ export async function lockBindingWrite(
     applicationIds: [payload.integration_tool_application_id],
   });
   if (!found) throw new NotFoundException('Interface not found');
-  return lockInterfaceInstances(mg, tenantId, [interfaceId], { checkDuplicates: true });
+  return lockInterfaceInstances(mg, tenantId, [interfaceId], { checkDuplicates: true, occurrences: bindingId !== null });
 }
 
 /** The instance a binding is written into: an existing one (its stored restriction) or one to create (its proposed restriction). */

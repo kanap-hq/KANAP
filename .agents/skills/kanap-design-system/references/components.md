@@ -10,7 +10,7 @@ the rest.
 
 | Component | Path | Use it for | Used by |
 |---|---|---|---|
-| `KanapDialog` | `design/KanapDialog.tsx` | Every dialog: title, body, footer pills (Cancel, main action, extra buttons). Enter submits from a one-line text field only. | `pages/admin/PlanSelectionPage.tsx` |
+| `KanapDialog` | `design/KanapDialog.tsx` | Every dialog: title, body, `notice` (a refusal), footer pills (Cancel, main action, extra buttons). Enter submits from a one-line text field only. | `pages/admin/PlanSelectionPage.tsx` |
 | `useKanapDialogs` | `design/KanapDialogProvider.tsx` | A question asked from code: `confirm`, `alert`, `prompt` (three outcomes, `stay` keeps the caller in place). Never `window.confirm`. | `pages/UsersPage.tsx` |
 | `unsavedConfirm` | `design/unsavedConfirm.ts` | The labels of an "unsaved changes" question (save and leave, leave without saving, ...), for `confirm`. | `pages/admin/AdminStandardAccountWorkspacePage.tsx` |
 | `useNotify` | `notify/NotifyProvider.tsx` | The one confirmation notice, with optional Undo. No local `Snackbar`. | `pages/admin/AdminBrandingPage.tsx` |

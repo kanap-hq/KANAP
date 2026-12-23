@@ -126,6 +126,8 @@ async function seedInterfaceAudits(runner: QueryRunner, data: HistorySeed): Prom
     after: {
       ...interfaceRow,
       name: 'Orders sync 2',
+      interface_type: 'partner',
+      data_category: null,
       business_purpose: 'Orders and invoices',
       functional_rules: 'One order per line, one invoice per order',
       typical_data: 'Order id, amount, invoice id',
@@ -347,6 +349,8 @@ async function testInterfaceEntries(seeded: Seeded) {
   assert.equal(findChange(update, 'name').before, 'Orders sync');
   assert.equal(findChange(update, 'name').after, 'Orders sync 2');
   assert.equal(findChange(update, 'business_purpose').after, 'Orders and invoices');
+  assert.deepEqual([findChange(update, 'interface_type').before, findChange(update, 'interface_type').after], [null, 'partner']);
+  assert.deepEqual([findChange(update, 'data_category').before, findChange(update, 'data_category').after], ['operational', null]);
 
   const middleware = page.items.flatMap((item) => item.changes)
     .find((change) => change.field === 'middleware' && change.event === 'added');

@@ -345,7 +345,7 @@ La liste **Confidentialité des données** contient les classes de données util
 
 **Où c'est utilisé** :
 - Espace de travail Applications > Onglet Conformité > Champ **Classification données**
-- Espace de travail Interfaces > Onglet Vue d'ensemble > Champ **Classification données**
+- Espace de travail Interfaces > Panneau Propriétés > Champ **Classification données**
 - Liste Applications > Colonne **Classification données**
 
 ### Modèles d'intégration
@@ -359,12 +359,12 @@ Modèles d'intégration utilisés par les tronçons d'interface (ex. : API REST,
 
 ### Modes d'authentification d'interface
 
-Modes d'authentification des tronçons et liaisons d'interface (ex. : Compte de service, OAuth2, Clé API, Certificat).
+Modes d'authentification des tronçons des instances d'interface (ex. : Compte de service, OAuth2, Clé API, Certificat).
 
 **Colonnes** : Nom, Ne plus proposer
 
 **Où c'est utilisé** :
-- Liaisons d'interface et configurations partagées > Champ **Mode d'authentification**
+- Instances d'interface et configurations partagées > Champ **Mode d'authentification**
 
 ### Catégories de données d'interface
 
@@ -391,7 +391,7 @@ Ce catalogue contient les noms de protocoles tels que HTTP/REST, gRPC et SFTP.
 **Colonnes** : Nom, Ne plus proposer
 
 **Où c'est utilisé** :
-- Seule la page des paramètres utilise cette liste. La modifier ne change aucune liaison d'interface.
+- Seule la page des paramètres utilise cette liste. La modifier ne change aucune instance d'interface.
 
 ### Types de déclenchement d'interface
 
@@ -402,16 +402,29 @@ Types de déclenchement des tronçons d'interface (ex. : Événementiel, Planifi
 **Où c'est utilisé** :
 - Tronçons d'interface et demi-interfaces > Champ **Type de déclencheur**
 
+### Types d'interface { #interface-types }
+
+Votre propre classement des interfaces. Le champ est facultatif. Vous pouvez renommer, ajouter et retirer toutes les valeurs ; une valeur utilisée ne peut pas être supprimée.
+
+**Colonnes** : Nom, Ne plus proposer
+
+**Valeurs par défaut** : Interne, Partenaire, Réglementaire
+
+**Où c'est utilisé** :
+- Espace de travail Interfaces > Champ **Type d'interface**
+- Liste Interfaces > Colonne et filtre **Type d'interface**
+- Carte des interfaces > Filtre **Type d'interface**
+
 ### Statuts du cycle de vie
 
-Options de cycle de vie communes aux applications, aux instances d'application, aux interfaces, aux instances d'interface, aux liaisons d'interface, aux configurations partagées et aux serveurs.
+Options de cycle de vie communes aux applications, aux instances d'application, aux interfaces, aux instances d'interface, aux configurations partagées et aux serveurs.
 
 **Colonnes** : Nom, Ne plus proposer
 
 **Statuts intégrés** : Proposé, Actif, Obsolète et Retiré sont des libellés dans votre langue, marqués **Intégré**. Ils ne peuvent être ni renommés, ni retirés, ni supprimés. Les statuts que vous ajoutez se modifient comme toute autre valeur.
 
 **Où c'est utilisé** :
-- Applications, instances d'application, interfaces, instances d'interface, liaisons d'interface, configurations partagées, actifs > Champs **Statut** et **Cycle de vie**
+- Applications, instances d'application, interfaces, instances d'interface, configurations partagées, actifs > Champs **Statut** et **Cycle de vie**
 
 ---
 
@@ -454,14 +467,15 @@ Cette approche vous permet de faire évoluer votre taxonomie au fil du temps san
 | **Entités** | Connexions (Entité source/cible), Carte des connexions (placement par niveau du graphe) |
 | **Types d'hébergement** | Sites (Vue d'ensemble), Technologies (Type d'hébergement) |
 | **Modèles d'intégration** | Tronçons d'interface et demi-interfaces (Modèle) |
-| **Modes d'authentification d'interface** | Liaisons d'interface et configurations partagées (Mode d'authentification) |
+| **Modes d'authentification d'interface** | Instances d'interface et configurations partagées (Mode d'authentification) |
 | **Catégories de données d'interface** | Interfaces (Catégorie de données) |
 | **Formats de données d'interface** | Tronçons d'interface et demi-interfaces (Format) |
 | **Protocoles d'interface** | Paramètres uniquement |
 | **Types de déclenchement d'interface** | Tronçons d'interface et demi-interfaces (Type de déclencheur) |
+| **Types d'interface** | Interfaces (Type d'interface) |
 | **Catégories d'incident** | Incidents (Catégorie) |
 | **Types d'adresse IP** | Actifs (Onglet Réseau > Adresses IP > Type) |
-| **Statuts du cycle de vie** | Applications, instances d'application, interfaces, instances d'interface, liaisons, configurations partagées, actifs |
+| **Statuts du cycle de vie** | Applications, instances d'application, interfaces, instances d'interface, configurations partagées, actifs |
 | **Zones réseau** | Sous-réseaux (Zone réseau), Actifs (auto-rempli depuis le sous-réseau) |
 | **Sous-réseaux** | Actifs (Onglet Réseau > Adresses IP > Sélecteur de sous-réseau) |
 | **Rôles de serveur** | Applications > Onglet Serveurs (rôle lors de la liaison actif-app), Carte des connexions (placement par niveau du graphe) |

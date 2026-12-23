@@ -197,6 +197,31 @@ async function run() {
     // --- A retired member inherits nothing (it has no direct row here).
     assert.deepEqual(await svc.listByAsset(retired, tenantA, opts), { items: [], total: 0 });
 
+    // --- The list narrowed to the servers of deployments: the choice of a connection for a binding.
+    const deploy = async (tenantId: string, assetId: string) => {
+      const [app] = await runner.query(`INSERT INTO applications (tenant_id, name) VALUES ($1, $2) RETURNING id`, [tenantId, `App ${randomUUID()}`]);
+      const [{ id }] = await runner.query(
+        `INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id`, [tenantId, app.id]);
+      await runner.query(`INSERT INTO app_asset_assignments (tenant_id, app_instance_id, asset_id, role) VALUES ($1, $2, $3, 'app')`, [tenantId, id, assetId]);
+      return id as string;
+    };
+    const near = async (query: Record<string, unknown>, tenantId = tenantA) =>
+      (await svc.list(tenantId, { limit: 100, sort: 'name:ASC', ...query }, opts)).items.map((item: any) => item.id);
+    const lone = await seedAsset(runner, tenantA, 'srv-lone');
+    const cLone = await seedConnection(runner, tenantA, 'Lone server', { source: lone });
+    const [onA, onFw, onMember, onClusterItself] = [await deploy(tenantA, aServer), await deploy(tenantA, firewall),
+      await deploy(tenantA, m1), await deploy(tenantA, cluster1)];
+    assert.deepEqual(await near({ deployments: onA }), [cServers]);
+    assert.deepEqual(await near({ deployments: `${onA},${onFw}` }), [cHop, cServers], 'a server of either deployment');
+    assert.equal((await near({ deployments: onMember })).includes(cSource), true, 'a connection of the cluster of its server');
+    const throughCluster = await near({ deployments: onClusterItself });
+    assert.equal(throughCluster.includes(cOnMember), true, 'a connection of a member of its cluster');
+    assert.equal(throughCluster.includes(cLone), false);
+    assert.deepEqual(await near({ deployments: `${onA},${onFw}`, q: 'multi' }), [cServers], 'with the search');
+    assert.deepEqual(await near({ deployments: randomUUID() }), []);
+    assert.deepEqual(await near({ deployments: 'not-an-id' }), []);
+    assert.equal((await near({})).includes(cLone), true, 'without it, every connection');
+
     // --- Another tenant sees nothing, and its own rows only.
     const tenantB = await seedTenant(runner, 'network-tab-b');
     const clusterB = await seedAsset(runner, tenantB, 'cluster-b', { cluster: true });
@@ -206,6 +231,9 @@ async function run() {
     await setCurrentTenant(runner, tenantB);
     const onB = await svc.listByAsset(memberB, tenantB, opts);
     assert.deepEqual(onB.items.map((item: any) => [item.id, item.inherited]), [[cB, true]]);
+    const deployedB = await deploy(tenantB, memberB);
+    assert.deepEqual(await near({ deployments: deployedB }, tenantB), [cB]);
+    assert.deepEqual(await near({ deployments: onA }, tenantB), [], 'a deployment of another tenant');
     await setCurrentTenant(runner, tenantA);
     assert.deepEqual(await svc.listByAsset(memberB, tenantA, opts), { items: [], total: 0 }, 'another tenant member: nothing');
     assert.deepEqual(await svc.listByAsset(m1, tenantB, opts), { items: [], total: 0 }, 'another tenant: nothing either');

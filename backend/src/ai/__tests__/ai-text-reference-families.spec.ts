@@ -35,8 +35,10 @@ async function testPerFamilySearches() {
     const statements: string[] = [];
     const context = { tenantId: ID, manager: { query: async (sql: string) => { statements.push(sql); return [row]; } } };
     const result = await service[method](context, 'lyon', 10);
-    assert.ok(statements[0].includes(column), `${method} reads the reference`);
-    assert.ok(/tenant_id = \$2/.test(statements[0]), `${method} names its tenant`);
+    // The search itself comes last: the interfaces with a job of this name are read before it.
+    assert.ok(statements.at(-1)!.includes(column), `${method} reads the reference`);
+    assert.ok(/tenant_id = \$2/.test(statements.at(-1)!), `${method} names its tenant`);
+    assert.ok(statements.every((sql) => /tenant_id = (\$2|app_current_tenant\(\))/.test(sql)), `${method}: every read names its tenant`);
     assert.equal(result.items[0].ref, row.ref, `${method}: the reference as \`ref\``);
   }
   console.log('  per-family searches (index off): the same references: OK');

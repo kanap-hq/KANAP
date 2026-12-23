@@ -1,7 +1,6 @@
 import type { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 
-// No application module provides this capability. Isolated tests supply it
-// directly when composing their Nest application, never via HTTP or config.
+// The editor of the three interface tabs: `InterfaceEditorModule` composes it in every deployment.
 export class IsolatedInterfaceEditor {
   constructor(readonly settings: ItOpsSettingsService) {}
 }

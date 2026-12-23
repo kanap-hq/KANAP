@@ -49,6 +49,7 @@ import { User } from '../../users/user.entity';
 import { UsersService } from '../../users/users.service';
 import { InterfaceChangesController } from '../interface-changes.controller';
 import { InterfaceChangesService } from '../interface-changes.service';
+import { IsolatedInterfaceEditor } from '../../interfaces/isolated-interface-editor';
 import { InterfaceSeriesService } from '../../interface-series/interface-series.service';
 
 // The interface change routes over HTTP, beside the interfaces and bindings controllers (same
@@ -84,7 +85,8 @@ const deployments = new AppInstancesService(dataSource.getRepository(AppInstance
     {
       provide: InterfaceChangesService,
       useValue: new InterfaceChangesService(instanceCommands, sharingCommands, new InterfaceRouteChangeService(settings), deployments,
-        new InterfaceSeriesService(new InterfacesService({} as any, fixtures.crud, fixtures.management, {} as any), instanceCommands, sharingCommands, settings)),
+        new InterfaceSeriesService(new InterfacesService({} as any, fixtures.crud, fixtures.management, {} as any), instanceCommands, sharingCommands, settings),
+        new IsolatedInterfaceEditor(settings)),
     },
     { provide: StorageService, useValue: {} },
     { provide: IntegratedDocumentsService, useValue: {} },
@@ -210,24 +212,16 @@ function newRoutes(): Array<{ method: string; path: string; body?: unknown; serv
 async function publicReads() {
   const flow = await call('GET', `/interfaces/${w.intf}/flow`, w.reader);
   expectAnswer(flow, 200, null, 'read flow');
-  assert.equal(flow.body.complex_edits, false);
   assert.ok(flow.body.deliveries.length);
   for (const [person, status] of [[w.restricted, 403], [w.stranger, 404]] as const) {
     expectAnswer(await call('GET', `/interfaces/${w.intf}/flow`, person), status, null, 'restricted flow');
   }
   const editor = await call('GET', `/interfaces/${w.intf}/instance-editor`, w.reader);
   expectAnswer(editor, 200, null, 'instance diagram');
-  assert.equal(editor.body.complex_edits, false);
   assert.ok(editor.body.instances.some((p: any) => p.id === w.prodFlow && p.branches.length));
   assert.ok(editor.body.treatments.every((t: any) => t.connections === null));
   for (const [person, status] of [[w.restricted, 403], [w.stranger, 404]] as const) {
     expectAnswer(await call('GET', `/interfaces/${w.intf}/instance-editor`, person), status, null, 'restricted diagram');
-  }
-  for (const operation of ['edit_flow', 'edit_mapping', 'edit_instance']) {
-    for (const action of ['preview', 'apply']) {
-      expectAnswer(await call('POST', '/interfaces/changes/' + action, w.member,
-        { command: { operation, interface_id: w.intf, complex_edits: true } }), 403, 'INTERFACE_EDITOR_UNAVAILABLE', 'closed editor');
-    }
   }
   const detail = await call('GET', `/interfaces/${w.intf}`, w.member);
   expectAnswer(detail, 200, null, 'GET /interfaces/:id');
@@ -427,6 +421,7 @@ async function malformed() {
     [command({ operation: 'rename_everything' }), 'operation'],
     [command({ operation: 'update_binding', interface_binding_id: w.binding, source_binding_id: randomUUID() }), 'source_binding_id'],
     [command({ operation: 'update_binding', interface_binding_id: w.binding, treatments: true }), 'treatments'],
+    [command({ operation: 'update_shared_config', shared_config_id: randomUUID(), job_runner_asset_id: randomUUID() }), 'job_runner_asset_id'],
     [command({ operation: 'update_shared_config', shared_config_id: randomUUID(), job_runner_label: 'Worker' }), 'job_runner_label'],
     [{ ...command({ operation: 'detach_binding', interface_binding_id: w.binding }), treatments: true }, 'treatments'],
     [command({ operation: 'constructor' }), 'operation'],
@@ -544,7 +539,7 @@ async function instanceRoutes() {
   const created = await call('POST', flows, w.member, { ...body, fingerprint: due.body.preview.fingerprint });
   expectAnswer(created, 201, null, 'POST instances');
   const id = created.body.id;
-  for (const field of ['produced_format', 'result_name', 'job_runner_instance_id', 'job_runner_label']) {
+  for (const field of ['produced_format', 'result_name', 'job_runner_instance_id', 'job_runner_asset_id', 'job_runner_withheld']) {
     assert.equal(field in created.body.usages[0], false, field);
   }
   assert.deepEqual([created.body.environment, created.body.name, created.body.interface_id], ['dev', 'Dev', w.intf]);
@@ -578,6 +573,36 @@ async function instanceRoutes() {
 }
 
 /** A series over HTTP: preview, apply with its fingerprint and key, a replay, a key reused, the key elsewhere. */
+/** Where a job may run, and where it runs, over HTTP: `job-runners` is a route of its own, never an interface's id. */
+async function jobRunners() {
+  const [server] = await read(w.tenantId, `INSERT INTO assets (tenant_id, name, asset_reference, kind, environment)
+    VALUES ($1, 'Night_batch', 'AST-9', 'vm', 'prod') RETURNING id`, [w.tenantId]);
+  await read(w.otherTenantId, `INSERT INTO assets (tenant_id, name, kind, environment) VALUES ($1, 'Night_theirs', 'vm', 'prod')`, [w.otherTenantId]);
+  const path = '/interfaces/job-runners';
+  const served = await call('GET', `${path}?q=night_&environment=prod`, w.admin);
+  expectAnswer(served, 200, null, 'servers offered');
+  assert.deepEqual(served.body, { deployments: [], servers: [{ id: server.id, name: 'Night_batch', asset_reference: 'AST-9', environment: 'prod' }] });
+  const withheld = await call('GET', path, w.reader);
+  expectAnswer(withheld, 200, null, 'without infrastructure');
+  assert.deepEqual([withheld.body.servers, withheld.body.withheld], [[], 'infrastructure']);
+  assert.ok(withheld.body.deployments.length);
+  expectAnswer(await call('GET', path, w.restricted), 403, null, 'a restricted Business Contributor');
+  expectAnswer(await call('GET', `${path}?environment=moon`, w.admin), 400, 'INTERFACE_QUERY_INVALID', 'an unknown environment');
+
+  const update = (job_runner_asset_id: string | null) => ({ operation: 'edit_instance', sources: [],
+    change: { operation: 'update_binding', interface_binding_id: w.binding, job_runner_asset_id } });
+  expectAnswer(await call('POST', '/interfaces/changes/preview', w.member, command(update(server.id))), 403, 'MODULE_RIGHT_REQUIRED', 'a server without infrastructure');
+  expectAnswer(await confirmed(w.admin, update(server.id)), 200, null, 'a server');
+  const usage = async (person: Person) => {
+    const detail = await call('GET', `/interfaces/${w.intf}?include=instances`, person);
+    return detail.body.instances.flatMap((instance: any) => instance.usages).find((one: any) => one.id === w.binding);
+  };
+  assert.equal((await usage(w.admin)).job_runner_asset_id, server.id);
+  const hidden = await usage(w.reader);
+  assert.deepEqual(['job_runner_asset_id' in hidden, hidden.job_runner_withheld], [false, true]);
+  expectAnswer(await confirmed(w.admin, update(null)), 200, null, 'the server cleared');
+}
+
 async function series() {
   const [target] = await read(w.tenantId, "INSERT INTO applications (tenant_id, name) VALUES ($1, 'Series target') RETURNING id", [w.tenantId]);
   // A new interface takes the model's category and its step's values (a private copy): the catalog must offer them.
@@ -670,6 +695,7 @@ async function run() {
       ['shared deletions by an administrator only', sharedDeletes],
       ['another workspace finds nothing', otherWorkspace],
       ['the instance routes', instanceRoutes],
+      ['where a job may run', jobRunners],
       ['a series, replayed by its key', series],
       ['share a private binding, rights and confirmation', promoteBinding],
       ['shared leg response and free cells', sharedResponseAndChoice],

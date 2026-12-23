@@ -15,7 +15,8 @@ import { assertRestrictionAdds, effectiveCompanyIdsSql, interfaceBadRequest } fr
  * binding of a QA flow that reads a production source looks for the source in production and the
  * target in QA, never elsewhere. A side whose application does not hold the company keeps its
  * deployment (rule I3 leaves it free), as do the middleware's ends. A side with several such
- * deployments of the same size (`tie`) or none (`no_deployment`) leaves the binding out of the copy.
+ * deployments of the same size (`tie`) or none (`no_deployment`) leaves the binding out of the copy,
+ * unless it stands on one of those and that one is shared: the binding stays there.
  * The plan lists every flow of the interface with its outcome: a flow none of whose bindings is
  * copied is not created. `interface_instance_ids` limits the copy to the flows it names. The preview
  * (`…/duplicate/preview`) and the copy read the same plan.
@@ -56,15 +57,10 @@ export type CopyForCompanyPlan = {
  * (400 `INTERFACE_COMPANY_NOT_FOUND`) of the source or the target (400
  * `INTERFACE_COMPANY_OUTSIDE_APPLICATIONS`, rule I2).
  */
-export async function checkCopyCompany(
-  mg: EntityManager,
-  tenantId: string,
-  apps: { source_application_id: string | null; target_application_id: string | null },
-  value: unknown, localApps?: string[],
-): Promise<string> {
+export async function checkCopyCompany(mg: EntityManager, tenantId: string, appIds: string[], value: unknown): Promise<string> {
   const companyId = String(value ?? '').trim().toLowerCase();
   if (!isUuid(companyId)) throw interfaceBadRequest('INTERFACE_COMPANY_INVALID', 'company_id must be a company id.');
-  await assertRestrictionAdds(mg, tenantId, apps, [companyId], localApps);
+  await assertRestrictionAdds(mg, tenantId, appIds, [companyId]);
   return companyId;
 }
 
@@ -111,14 +107,14 @@ export async function readCopyFlows(mg: EntityManager, tenantId: string, interfa
 }
 
 /**
- * Writes the flows of copied interfaces (`interface_id`: the copy), with their interface's lifecycle. A
- * flow's own companies stay within the companies of its copied interface (rule I2): it keeps those, and
- * a flow that would keep none is not created, since it would serve more companies. Returns the ids of
- * the flows written: the caller leaves out the bindings of the others.
+ * Writes the flows of copied interfaces (`interface_id`: the copy), with their own lifecycle, else their
+ * interface's. A flow's own companies stay within the companies of its copied interface (rule I2): a
+ * company outside them refuses the copy (`outside`, a changed preview unless the caller knows why). Returns the ids of the flows written.
  */
-export async function insertCopiedFlows(mg: EntityManager, tenantId: string, flows: CopyFlow[], exact = false): Promise<Set<string>> {
+export async function insertCopiedFlows(
+  mg: EntityManager, tenantId: string, flows: CopyFlow[], outside: () => Error = copyChanged,
+): Promise<Set<string>> {
   const restricted = flows.filter((flow) => flow.company_ids.length > 0);
-  const companies = new Map(flows.map((flow) => [flow.id, flow.company_ids]));
   if (restricted.length) {
     const scopes: Array<{ id: string; company_ids: string[] }> = await mg.query(
       `SELECT i.id::text AS id, ${effectiveCompanyIdsSql('i')}::text[] AS company_ids
@@ -128,22 +124,19 @@ export async function insertCopiedFlows(mg: EntityManager, tenantId: string, flo
     const scope = new Map(scopes.map((row) => [row.id, new Set(row.company_ids)]));
     for (const flow of restricted) {
       const kept = flow.company_ids.filter((id) => scope.get(flow.interface_id.toLowerCase())?.has(id));
-      if (exact && kept.length !== flow.company_ids.length) throw copyChanged();
-      if (kept.length) companies.set(flow.id, kept);
-      else companies.delete(flow.id);
+      if (kept.length !== flow.company_ids.length) throw outside();
     }
   }
-  const written = flows.filter((flow) => companies.has(flow.id));
-  if (!written.length) return new Set();
+  if (!flows.length) return new Set();
   await mg.query(
     `INSERT INTO interface_instances (id, tenant_id, interface_id, environment, name, lifecycle)
      SELECT g.id, i.tenant_id, i.id, g.environment, g.name, coalesce(g.lifecycle,i.lifecycle)
        FROM unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[], $6::text[]) AS g(id, interface_id, environment, name, lifecycle)
        JOIN interfaces i ON i.tenant_id = $1 AND i.id = g.interface_id`,
-    [tenantId, written.map((flow) => flow.id), written.map((flow) => flow.interface_id),
-      written.map((flow) => flow.environment), written.map((flow) => flow.name), written.map(flow => exact ? flow.lifecycle : null)],
+    [tenantId, flows.map((flow) => flow.id), flows.map((flow) => flow.interface_id),
+      flows.map((flow) => flow.environment), flows.map((flow) => flow.name), flows.map(flow => flow.lifecycle)],
   );
-  const links = written.flatMap((flow) => companies.get(flow.id)!.map((companyId) => [flow.id, companyId]));
+  const links = flows.flatMap((flow) => flow.company_ids.map((companyId) => [flow.id, companyId]));
   if (links.length) {
     await mg.query(
       `INSERT INTO interface_instance_companies (tenant_id, interface_instance_id, company_id)
@@ -151,7 +144,7 @@ export async function insertCopiedFlows(mg: EntityManager, tenantId: string, flo
       [tenantId, links.map(([flowId]) => flowId), links.map(([, companyId]) => companyId)],
     );
   }
-  return new Set(written.map((flow) => flow.id));
+  return new Set(flows.map((flow) => flow.id));
 }
 
 function selectedFlows(value: unknown, ids: string[]): Set<string> | null {
@@ -193,15 +186,17 @@ function planBinding(world: RuleWorld, binding: RuleBinding, companyId: string, 
       // The environment this side really uses, which a binding across environments does not share with its flow.
       const environment = kept?.environment ?? binding.environment;
       const found = deploymentOfCompany(deployments, { environment, companyId, applicationCompanyIds: appCompanies });
+      // The company does not tell shared deployments apart: a tie leaves the binding on its own.
+      const stays = found.kind === 'tie' && !kept.companies.length && found.candidates.includes(kept);
       if (found.kind === 'one') {
         chosen = deploymentOption(world, found.deployment);
-      } else if (out.copied) {
-        out.copied = false;
-        out.reason = found.kind === 'tie' ? 'tie' : 'no_deployment';
-        out.side = end;
-        out.candidates = found.kind === 'tie' ? found.candidates.map((d) => deploymentOption(world, d)) : [];
-        chosen = null;
-      } else {
+      } else if (!stays) {
+        if (out.copied) {
+          out.copied = false;
+          out.reason = found.kind === 'tie' ? 'tie' : 'no_deployment';
+          out.side = end;
+          out.candidates = found.kind === 'tie' ? found.candidates.map((d) => deploymentOption(world, d)) : [];
+        }
         chosen = null;
       }
     }

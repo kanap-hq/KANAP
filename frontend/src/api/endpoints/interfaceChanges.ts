@@ -35,13 +35,14 @@ export type InterfaceBindingEdit = InterfaceBindingValues & { interface_binding_
 export type InterfaceInstanceCommand =
   | { operation: 'create_instance'; interface_id: string; environment: string; name?: string | null; lifecycle?: string;
       company_ids?: string[]; bindings: InterfaceBindingInput[] }
-  | { operation: 'update_instance'; interface_instance_id: string; environment?: string; name?: string | null; lifecycle?: string; company_ids?: string[] }
+  | { operation: 'update_instance'; interface_instance_id: string; environment?: string; name?: string | null; company_ids?: string[] }
   | { operation: 'delete_instance'; interface_instance_id: string }
   | ({ operation: 'create_binding'; interface_instance_id: string; environment?: string } & InterfaceBindingInput)
+  | { operation: 'create_bindings'; interface_instance_id: string; environment?: string; bindings: InterfaceBindingInput[] }
   | ({ operation: 'update_binding'; environment?: string } & InterfaceBindingEdit)
   | { operation: 'update_bindings'; interface_instance_id: string; environment?: string; bindings: InterfaceBindingEdit[] }
   | { operation: 'delete_binding'; interface_binding_id: string }
-  | { operation: 'reclassify_instance'; interface_instance_id: string; environment: string };
+  | { operation: 'reclassify_instance'; interface_instance_id: string; environment: string; name?: string | null; company_ids?: string[] };
 
 /** The environments of a binding and its two flags; null when an environment is unknown. */
 export type PathBindingEnvironments = {
@@ -89,7 +90,7 @@ export type InterfaceInstanceChangePreview = InterfaceChangePreviewBase & {
 
 /** The instance an instance command answers (null once removed); the reads of the model type the rest. */
 export type InterfaceInstanceResult = {
-  id: string; interface_id: string; name: string | null; environment: string; lifecycle: string;
+  id: string; interface_id: string; name: string | null; environment: string; lifecycle: string | null;
 } | null;
 
 // ---- Shared definitions and configurations
@@ -135,7 +136,7 @@ export type InterfaceSharingChangePreview = InterfaceChangePreviewBase & {
   };
   differences: Array<{ table: 'interface_legs' | 'interface_bindings'; id: string; field: string; before: string | null; after: string | null }>;
   /** What a replacement drops; `connection_ids` only for an Infrastructure reader. */
-  losses: Array<{ interface_binding_id: string; fields: BindingValueField[]; connection_ids: string[] | null; connection_count: number }>;
+  losses: Array<{ interface_binding_id: string; fields: Array<BindingValueField | 'job_runner'>; connection_ids: string[] | null; connection_count: number }>;
   gaps: Array<{ interface_instance_id: string; gaps: EnvironmentGap[] }>;
   links_to_check: Array<{ table: 'interface_connection_links'; id: string }>;
 };

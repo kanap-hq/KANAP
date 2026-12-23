@@ -1,5 +1,5 @@
 import { canNameInterfaceConnections, interfaceChangeReader } from './ai-interface-change';
-import { requireNetworkAccess } from '../../interface-bindings/interface-treatment-reuse';
+import { requireNetworkAccess, usesNetwork } from '../../interface-bindings/interface-treatment-reuse';
 import { createHash } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConnectionsService } from '../../connections/services/connections.service';
@@ -738,6 +738,8 @@ export class AiDeleteMutationSupportService {
             UNION
             SELECT target_application_id FROM interfaces WHERE tenant_id = $1 AND id = $2
             UNION
+            SELECT unnest(ARRAY[source_application_id, target_application_id]) FROM interface_legs WHERE tenant_id = $1 AND interface_id = $2
+            UNION
             SELECT application_id FROM interface_middleware_applications WHERE tenant_id = $1 AND interface_id = $2
           ) a) AS applications`,
       [context.tenantId, interfaceId],
@@ -753,7 +755,7 @@ export class AiDeleteMutationSupportService {
     };
     const readable = await this.policy.readableResources(context, ['knowledge'], context.manager);
     if (!await canNameInterfaceConnections(this.policy, context)) {
-      requireNetworkAccess(false, counts.connection_links > 0);
+      requireNetworkAccess(false, await usesNetwork(context.manager, context.tenantId, [interfaceId], 'interface_id'));
       delete counts.connection_links;
     }
     let hidden = 0;
@@ -801,12 +803,12 @@ export class AiDeleteMutationSupportService {
    * connections with the interface.
    */
   private interfaceBindingsRefusal(name: string, total: number): ConflictException {
-    const bindings = total === 1 ? '1 binding' : `${total} bindings`;
+    const bindings = total === 1 ? '1 configured leg' : `${total} configured legs`;
     return new ConflictException({
       statusCode: 409,
       error: 'Conflict',
       code: 'INTERFACE_HAS_BINDINGS',
-      message: `Cannot delete interface "${name}" because it has ${bindings}. Ask again with delete_related_bindings set to true to delete it with its bindings, or remove them first.`,
+      message: `Cannot delete interface "${name}" because it has ${bindings}. Ask again with delete_related_bindings set to true to delete it with its instances, or remove them first.`,
       usages: [{ type: 'interface_bindings', total }],
     });
   }
@@ -893,7 +895,7 @@ export class AiDeleteMutationSupportService {
       }
       case 'interfaces': {
         await lockInterfaceForRestriction(context.manager, context.tenantId, targetId);
-        await lockInterfaceInstances(context.manager, context.tenantId, [targetId]);
+        await lockInterfaceInstances(context.manager, context.tenantId, [targetId], { occurrences: true });
         const found = await this.businessRecords.resolveRecordReference(context, 'interfaces', targetId);
         this.assertNotChanged(entityType, expectedUpdatedAt, isoTimestamp(found.row.updated_at));
         if (preview.mutation_input?.binding_usage !== await bindingUsageFingerprint(context.manager, context.tenantId, { interfaceId: found.id })) {

@@ -140,7 +140,7 @@ Una celda sin valor muestra un guion.
 - **Exportar**: Exportar las aplicaciones que muestra la lista a un archivo CSV o un libro de Excel (`applications:admin`). Consulte [Opciones de exportación](#export-options).
 - **Copiar elemento**: Duplicar la aplicación marcada en la lista, con todas sus relaciones principales (`applications:member`). Consulte [Copiar aplicaciones](#copiar-aplicaciones) para saber qué se copia y qué no.
 - **Modificar la selección**: Modificar un campo en todas las aplicaciones seleccionadas a la vez (`applications:member`). Consulte [Modificar aplicaciones en bloque](#changing-applications-in-bulk)
-- **Eliminar seleccionadas**: Eliminar aplicaciones seleccionadas (`applications:admin`). Marque las aplicaciones una a una. Esta acción no está disponible si selecciona todas las filas filtradas desde el encabezado. No puede eliminar una aplicación que una interfaz utiliza como origen, destino, middleware o herramienta de integración. Esta regla también se aplica cuando un enlace utiliza uno de sus despliegues. Desactive la aplicación o modifique las interfaces para que dejen de utilizarla. La ventana de confirmación muestra las aplicaciones que se conservarán y cuántas interfaces utilizan cada aplicación. También indica cuántos despliegues se eliminarán junto con las demás aplicaciones y sus vínculos con otros elementos.
+- **Eliminar seleccionadas**: Eliminar aplicaciones seleccionadas (`applications:admin`). Marque las aplicaciones una a una. Esta acción no está disponible si selecciona todas las filas filtradas desde el encabezado. No puede eliminar una aplicación que una interfaz utiliza como origen, destino, middleware o herramienta de integración. Esta regla también se aplica cuando una instancia de interfaz utiliza uno de sus despliegues. Desactive la aplicación o modifique las interfaces para que dejen de utilizarla. La ventana de confirmación muestra las aplicaciones que se conservarán y cuántas interfaces utilizan cada aplicación. También indica cuántos despliegues se eliminarán junto con las demás aplicaciones y sus vínculos con otros elementos.
 
 ### Modificar aplicaciones en bloque { #changing-applications-in-bulk }
 
@@ -232,13 +232,13 @@ Cada cambio se guarda al momento. Un departamento elegido por una aplicación no
 
 Las interfaces y los despliegues de la aplicación pueden depender de la empresa que usted quita (consulte [Empresas de una interfaz](interfaces.md#companies-of-an-interface) y [Empresas de un despliegue](#deployments)). El cambio no se guarda entonces de inmediato: una ventana lista primero lo que se va con ella.
 
-- Una interfaz restringida también a otras empresas pierde la empresa. Una interfaz cuya única empresa era esta se elimina, con lo que contiene. La ventana lo cuenta, por ejemplo sus tramos, enlaces, correspondencias, vínculos y archivos adjuntos.
-- Un despliegue reservado también a otras empresas pierde la empresa. Un despliegue cuya única empresa era esta se elimina, con sus asignaciones de servidores y sus enlaces de interfaz. La ventana los cuenta. Un despliegue compartido no cambia.
+- Una interfaz restringida también a otras empresas pierde la empresa. Una interfaz cuya única empresa era esta se elimina, con lo que contiene. La ventana lo cuenta, por ejemplo sus tramos, instancias, correspondencias, vínculos y archivos adjuntos.
+- Un despliegue reservado también a otras empresas pierde la empresa. Un despliegue cuya única empresa era esta se elimina, con sus asignaciones de servidores y los tramos que lo usan en las instancias de interfaz. La ventana los cuenta. Un despliegue compartido no cambia.
 - Si una instancia de interfaz está restringida a esta empresa y a otras, pierde esta empresa. La ventana indica qué empresas conserva.
-- Un enlace de interfaz se elimina si su despliegue ya no presta servicio a ninguna de las empresas de su instancia.
-- La ventana también indica qué tramos se quedan sin enlace en una instancia y qué conexiones pierden su interfaz.
+- Un tramo se retira de una instancia de interfaz cuando su despliegue ya no prestaría servicio a ninguna de las empresas de esa instancia.
+- La ventana también indica qué tramos se quedan sin instancia y qué conexiones pierden su interfaz.
 
-La misma ventana se abre cuando usted desmarca una empresa en las **Empresas** de un despliegue, o en las **Empresas** de una interfaz, y ese cambio elimina enlaces.
+La misma ventana se abre cuando usted desmarca una empresa en las **Empresas** de un despliegue, o en las **Empresas** de una interfaz, y ese cambio retira tramos de instancias de interfaz.
 
 Haga clic en **Quitar** para confirmar, o en **Cancelar** para conservar la empresa. Si la lista cambió entretanto, la ventana lo indica y la muestra de nuevo.
 
@@ -285,15 +285,15 @@ La pestaña Despliegues documenta dónde se ejecuta realmente la aplicación: un
 - **SSO habilitado** / **MFA soportado**
 - **Notas**
 
-**Añadir despliegue** abre un diálogo con estos campos. Un despliegue nuevo empieza en el primer entorno que aún no tiene ninguno. Dos despliegues del mismo entorno, con las mismas empresas y el mismo nombre, se rechazan: dé un nombre a uno de ellos, u otras empresas. El chip de ciclo de vida en el encabezado de un despliegue también puede cambiarse en línea desde un menú emergente. Un despliegue que todavía tiene servidores o enlaces de interfaz no se puede eliminar: retírelos primero.
+**Añadir despliegue** abre un diálogo con estos campos. Un despliegue nuevo empieza en el primer entorno que aún no tiene ninguno. Dos despliegues del mismo entorno, con las mismas empresas y el mismo nombre, se rechazan: dé un nombre a uno de ellos, u otras empresas. El chip de ciclo de vida en el encabezado de un despliegue también puede cambiarse en línea desde un menú emergente. Un despliegue que todavía tiene servidores o que usa una instancia de interfaz no se puede eliminar: retírelos primero.
 
-Elija el entorno al crear el despliegue. Una vez creado, ni esta pestaña ni Kad permiten cambiarlo. Para trasladar la actividad a otro entorno, cree allí un despliegue y actualice los enlaces afectados en la [pestaña Entornos](interfaces.md#environments) de cada interfaz. Si cambia el entorno de una instancia de interfaz, sus despliegues se mantienen donde están.
+Elija el entorno al crear el despliegue. Una vez creado, ni esta pestaña ni Kad permiten cambiarlo. Para trasladar la actividad a otro entorno, cree allí un despliegue y elíjalo en las instancias afectadas, en la [pestaña Instancias](interfaces.md#instances) de cada interfaz. Si cambia el entorno de una instancia de interfaz, sus despliegues se mantienen donde están.
 
 **Empresas de un despliegue**: el campo aparece cuando la aplicación tiene empresas, y solo ofrece esas.
 
 - **Todas las empresas de la aplicación** está marcado por defecto. El despliegue es entonces compartido: sirve a todas las empresas de la aplicación, incluida una empresa añadida más tarde a la aplicación.
 - Marcar empresas reserva el despliegue para ellas. Marque de nuevo **Todas las empresas de la aplicación**, o desmarque la última empresa, para compartirlo de nuevo.
-- Desmarcar una empresa de la que dependen enlaces de interfaz abre la ventana de [Quitar una empresa](#removing-a-company) antes de guardar nada. Lo mismo ocurre con un despliegue compartido reservado a algunas empresas cuando hay enlaces que dependen de las demás.
+- Desmarcar una empresa de la que dependen instancias de interfaz abre la ventana de [Quitar una empresa](#removing-a-company) antes de guardar nada. Lo mismo ocurre con un despliegue compartido reservado a algunas empresas cuando hay instancias que dependen de las demás.
 
 **Encabezado de un despliegue**: cada bloque empieza por el entorno y el nombre del despliegue, su ciclo de vida y luego sus **Empresas**: sus nombres, o **Todas las empresas de la aplicación** para un despliegue compartido. A partir de tres empresas, el encabezado muestra las dos primeras y un número, y su información emergente las nombra todas. Cuando la aplicación no tiene empresas, el encabezado no muestra ninguna. La URL base, el SSO y la MFA están en la ventana de edición del despliegue.
 
@@ -328,7 +328,7 @@ Las filas se agrupan por despliegue de la aplicación. La [etiqueta](#deployment
 - **Otra aplicación** indica qué aplicaciones envían o reciben datos en esa ruta. Haga clic en un nombre para abrir la aplicación.
 - **Vía middleware**. Muestra las aplicaciones middleware de la interfaz, salvo la que está abierta
 
-Al final, en **Sin enlace en esta aplicación**, aparecen las interfaces que no tienen ningún enlace en esta aplicación.
+Al final, en **Sin instancia en esta aplicación**, aparecen las interfaces que no tienen ninguna instancia en esta aplicación.
 
 **Consejo**. Gestione las interfaces desde la página Interfaces. Esta pestaña de solo lectura le permite pasar rápidamente de una aplicación a otra conectada con ella.
 
@@ -341,15 +341,15 @@ Las aplicaciones middleware tienen una pestaña **Tramos**. Aparece si la aplica
 - **Aplicación de negocio**. Es la aplicación del otro extremo del tramo
 - **Interfaces** e **Instancias**. Indican cuántas lo utilizan
 
-Busque por nombre o filtre por **Sentido**. Elija **Hacia el middleware** para las extracciones o **Desde el middleware** para las cargas. Use el menú [Instancias](interfaces.md#working-with-the-list) para acotar los resultados.
+Busque por nombre o filtre por **Sentido**. Elija **Hacia el middleware** para las extracciones o **Desde el middleware** para las cargas. Use los [filtros **Entorno** y **Despliegues**](interfaces.md#working-with-the-list) para acotar los resultados.
 
-Amplíe una fila para ver los despliegues, el estado de cada uso y las interfaces pendientes de vinculación. Amplíe una configuración compartida para ver qué instancias la utilizan.
+Amplíe una fila para ver los despliegues, el estado de cada uso y las interfaces que aún no tienen instancia. Amplíe una configuración compartida para ver qué instancias la utilizan.
 
 Active **Integración de datos / ETL** antes de usar una aplicación como middleware. Para desactivar la opción, quite primero la aplicación de las rutas y medias interfaces que la utilizan como middleware.
 
 Un administrador de Aplicaciones puede eliminar una configuración marcada como **Sin usar**. Para eliminar una media interfaz que ningún tramo utiliza, haga clic en su nombre y elija **Eliminar**. La vista previa muestra las configuraciones que se eliminarán con ella y el número de vínculos a conexiones de red que se quitarán. Las conexiones se conservan.
 
-**Exportar el registro** incluye las interfaces del middleware seleccionadas mediante el menú **Instancias**. La búsqueda y el filtro de sentido solo afectan a lo que se muestra en pantalla. Consulte [El archivo de interfaces](interfaces.md#the-interface-file).
+**Exportar el registro** incluye las interfaces del middleware que cumplen los filtros **Entorno** y **Despliegues**. La búsqueda y el filtro de sentido solo afectan a lo que se muestra en pantalla. Consulte [El archivo de interfaces](interfaces.md#the-interface-file).
 
 ---
 
@@ -492,7 +492,7 @@ La ventana comprueba primero qué cambia la conversión. Elija una **Familia** y
 
 La tecnología conserva el nombre, el editor, la descripción, las notas, las notas de soporte, el ciclo de vida, la criticidad cibernética y los campos de recuperación. Cada contacto de soporte figura una sola vez, con el primer rol que tenía. La ventana indica el tipo de alojamiento que toma la tecnología. Con servidores, es el tipo de alojamiento de sus ubicaciones (el que tiene más servidores), si no **Local**. Sin servidores, es el **Alojamiento** de la aplicación, si no **SaaS**. Puede cambiarlo después en la tecnología. **Convertir** crea la tecnología, elimina la aplicación y abre la nueva ficha. El registro de auditoría conserva la referencia antigua.
 
-**Cuando se rechaza**: la ventana lista los motivos y **Convertir** queda desactivado. Una aplicación no puede convertirse mientras sea origen, destino o middleware de interfaces, herramienta de integración de enlaces de interfaz, una suite con componentes, o tenga enlaces de interfaz en sus despliegues. Una tecnología con el mismo nombre, valores que una tecnología no admite (incluida una lista **Tipos de alojamiento** sin ningún tipo en uso) o archivos que faltan en el almacenamiento también la bloquean. Quite primero esos vínculos, o mantenga la ficha como aplicación.
+**Cuando se rechaza**: la ventana lista los motivos y **Convertir** queda desactivado. Una aplicación no puede convertirse mientras sea origen, destino o middleware de interfaces, herramienta de integración de tramos de interfaz, una suite con componentes, o mientras instancias de interfaz usen sus despliegues. Una tecnología con el mismo nombre, valores que una tecnología no admite (incluida una lista **Tipos de alojamiento** sin ningún tipo en uso) o archivos que faltan en el almacenamiento también la bloquean. Quite primero esos vínculos, o mantenga la ficha como aplicación.
 
 ---
 
@@ -548,7 +548,7 @@ Los valores de clasificación y continuidad se copian, pero la nueva versión em
 | Líneas presupuestarias (OPEX + CAPEX, emparejadas) | Activado |
 | Contratos | Activado |
 | Despliegues | Desactivado |
-| Enlaces de despliegue | Desactivado (solo disponible cuando se selecciona Despliegues) |
+| Instancias de las interfaces | Desactivado (solo disponible cuando se selecciona Despliegues) |
 
 **Siempre se copia**: la descripción, los procesos de negocio, los métodos de acceso, las casillas **Acceso externo**, **Integración de datos / ETL** y **Puede contener aplicaciones secundarias**, y el número de usuarios indicado a mano.
 
@@ -560,11 +560,11 @@ El asistente muestra las interfaces que utilizan esta aplicación como origen, d
 
 **Copiar despliegues**: los despliegues copiados conservan su nombre. Con **Empresas** copiadas también, conservan sus empresas. Sin ellas, cada copia es compartida. Cuando dos despliegues de un entorno y un nombre solo difieren por sus empresas, la copia se rechaza: copie las empresas de la aplicación con ellos.
 
-**Copiar enlaces**. Seleccione **Despliegues** y **Enlaces de despliegue** para copiar los enlaces que cumplan los requisitos a los nuevos despliegues. Cada instancia conserva su nombre, su entorno y las empresas incluidas en la copia. Las instancias y los enlaces comienzan en estado **Propuesto**. Introduzca los puntos de conexión, los datos de autenticación y los nombres de job específicos de la nueva versión. Para una aplicación de origen o destino, solo se copian los enlaces de su lado de la ruta. Para un middleware se copia la ruta completa. Si la aplicación solo sirve como herramienta de integración, la interfaz se copia únicamente si copia un enlace que usa esa herramienta.
+**Copiar las instancias de las interfaces**. Seleccione **Despliegues** e **Instancias de las interfaces** para copiar enteras las instancias de cada interfaz seleccionada, con todos sus tramos a lo largo de la ruta completa. Esto vale para una aplicación de origen, de destino o middleware. Cada instancia conserva su nombre, su entorno, sus empresas, sus exclusiones, su configuración de tratamiento (puntos de conexión, autenticación, nombres de job y similares) y sus vínculos a conexiones de red. Estos valores aún describen la versión anterior: revíselos para la nueva. Las instancias copiadas y todos sus tramos comienzan con el estado **Propuesto**. Los tramos en la aplicación de la que crea una versión pasan a sus nuevos despliegues. Los demás despliegues no cambian. Una interfaz que usa la aplicación solo como herramienta de integración (solo ejecuta un job en ella) aparece en el asistente únicamente si copia las instancias. Cuando una interfaz seleccionada o una de sus instancias está restringida a una empresa, copie también **Empresas**. Sin ellas, la copia se rechaza.
 
-En los tramos compartidos que afectan a la aplicación de la que crea una versión, las copias de los enlaces comparten una nueva media interfaz. Los enlaces que comparten una configuración y utilizan el mismo par de despliegues nuevos comparten una única configuración nueva. Puede modificar las copias independientemente de las interfaces originales.
+Las copias tienen sus propias medias interfaces y configuraciones compartidas. Los tramos que compartían una media interfaz en las interfaces originales comparten una nueva media interfaz en las copias, en todos los tramos compartidos de las interfaces copiadas. Las instancias que compartían una configuración y siguen usando el mismo par de despliegues comparten una única configuración nueva. Nada queda compartido con las interfaces originales, y usted modifica las copias independientemente de ellas.
 
-**Consejo**: Use esto al actualizar su ERP o ETL: migre las interfaces críticas y opcionalmente copie los enlaces para obtener una ventaja en la configuración del entorno.
+**Consejo**: Use esto al actualizar su ERP o ETL: migre las interfaces críticas y opcionalmente copie las instancias para obtener una ventaja en la configuración del entorno.
 
 ---
 
@@ -611,7 +611,7 @@ Utilice esto cuando desee crear un duplicado independiente de una aplicación, t
 | Líneas CAPEX | Sí | Opcional (predeterminado: sí) |
 | Contratos | Sí | Opcional (predeterminado: sí) |
 | Despliegues | No | Opcional (predeterminado: no) |
-| Enlaces | No | Opcional (predeterminado: no) |
+| Instancias de las interfaces | No | Opcional (predeterminado: no) |
 | Interfaces | No | Seleccionadas por el usuario |
 | Asignaciones de servidores | No | No |
 | Adjuntos | No | No |
@@ -802,7 +802,7 @@ Al importar:
 - Una entrada sin empresas es un despliegue compartido, que se crea si no existe. Nunca vuelve compartido un despliegue que nombra empresas. Para añadir un despliegue compartido junto a ese despliegue, escriba también este en la celda, con sus empresas.
 - La importación nunca elimina un despliegue. Una celda vacía conserva los despliegues, y `-` se rechaza.
 
-Las empresas de una entrada deben ser empresas de la aplicación una vez escrita la fila: nómbrelas primero en `companies`. La fila se rechaza cuando una entrada no se puede leer o está escrita dos veces, cuando un entorno o una empresa es desconocido, cuando una entrada podría cambiar varios despliegues (escriba cada despliegue con sus empresas, o deles nombres), cuando una entrada sin empresas volvería compartido un despliegue que nombra empresas, cuando un nombre es demasiado largo, y cuando un despliegue dejaría de servir a una empresa de la que dependen enlaces de interfaz (incluido un despliegue compartido que recibe empresas). Una exportación importada de nuevo tal cual no cambia nada.
+Las empresas de una entrada deben ser empresas de la aplicación una vez escrita la fila: nómbrelas primero en `companies`. La fila se rechaza cuando una entrada no se puede leer o está escrita dos veces, cuando un entorno o una empresa es desconocido, cuando una entrada podría cambiar varios despliegues (escriba cada despliegue con sus empresas, o deles nombres), cuando una entrada sin empresas volvería compartido un despliegue que nombra empresas, cuando un nombre es demasiado largo, y cuando un despliegue dejaría de servir a una empresa de la que dependen instancias de interfaz (incluido un despliegue compartido que recibe empresas). Una exportación importada de nuevo tal cual no cambia nada.
 
 **Campos solo de exportación** (incluidos en Exportación completa pero no importables):
 
@@ -903,11 +903,11 @@ Custom ERP;lob;;Moderate;Active;2018-03-20;false
 
 Kad también declara una tecnología en una aplicación, o la quita, con su versión y, si usted lo pide, en los servidores de despliegue de la aplicación. Para ello necesita el derecho de leer las aplicaciones y el nivel Miembro en la infraestructura. Un Business Contributor solo lo hace en las aplicaciones en las que participa. Kad no vincula un sistema operativo: indíquelo en la página del servidor. Cada cambio llega como una vista previa que usted aprueba. Cuando pide a Kad que lo deshaga, restablece exactamente lo que cambió. Una versión creada de paso se queda en la tecnología.
 
-Kad lee las empresas y departamentos de una aplicación y los cambia, cada cambio como una vista previa que usted aprueba. También puede elegir **Todo el grupo**. Quitar una empresa de una aplicación que usa todo el grupo conserva las demás. Kad nunca quita la última empresa: indíquele qué empresa la sustituye. Cuando quitar una empresa cambia interfaces o despliegues, su vista previa lista las interfaces y los despliegues que pierden la empresa, los que se eliminan y los enlaces eliminados. Aprobarla los quita como la ventana de [Quitar una empresa](#removing-a-company). Ese cambio no se puede deshacer: vuelva a añadir la empresa con una nueva vista previa.
+Kad lee las empresas y departamentos de una aplicación y los cambia, cada cambio como una vista previa que usted aprueba. También puede elegir **Todo el grupo**. Quitar una empresa de una aplicación que usa todo el grupo conserva las demás. Kad nunca quita la última empresa: indíquele qué empresa la sustituye. Cuando quitar una empresa cambia interfaces o despliegues, su vista previa lista las interfaces y los despliegues que pierden la empresa, los que se eliminan y los tramos retirados de instancias de interfaz. Aprobarla los quita como la ventana de [Quitar una empresa](#removing-a-company). Ese cambio no se puede deshacer: vuelva a añadir la empresa con una nueva vista previa.
 
 Kad define la categoría, el ciclo de vida y los métodos de acceso de una aplicación por su nombre o su código. Rechaza un valor que ya no se propone, salvo si la aplicación ya lo tiene, y lista los valores permitidos.
 
-Con el nivel Miembro en las aplicaciones, Kad crea, modifica y elimina un despliegue, con los campos de la pestaña **Despliegues**, su nombre y sus empresas incluidos, un despliegue por vista previa. La vista previa nombra el despliegue por su etiqueta y muestra cada campo que cambia. Puede nombrar un despliegue como lo diría, por ejemplo «la producción de la empresa A»: Kad toma, entre los despliegues de ese entorno que sirven a la empresa, el que tiene menos empresas. Cuando varios empatan, Kad los lista y le pregunta cuál. Rechaza un despliegue con el mismo entorno, las mismas empresas y el mismo nombre que otro. Eliminar un despliegue que sirve a empresas, o quitarle su última empresa, lo elimina con sus asignaciones de servidores y sus enlaces: la vista previa los cuenta, y el cambio no se puede deshacer. Un despliegue compartido que todavía usan servidores o enlaces no se elimina: Kad dice qué quitar primero. Nombrar empresas requiere el derecho de leer las empresas. Cuando un despliegue deja de servir a una empresa de la que dependen enlaces (incluido un despliegue compartido que recibe empresas), la vista previa lista los enlaces eliminados, y el cambio no se puede deshacer. Para añadir un servidor, Kad nombra su despliegue de la misma manera.
+Con el nivel Miembro en las aplicaciones, Kad crea, modifica y elimina un despliegue, con los campos de la pestaña **Despliegues**, su nombre y sus empresas incluidos, un despliegue por vista previa. La vista previa nombra el despliegue por su etiqueta y muestra cada campo que cambia. Puede nombrar un despliegue como lo diría, por ejemplo «la producción de la empresa A»: Kad toma, entre los despliegues de ese entorno que sirven a la empresa, el que tiene menos empresas. Cuando varios empatan, Kad los lista y le pregunta cuál. Rechaza un despliegue con el mismo entorno, las mismas empresas y el mismo nombre que otro. Eliminar un despliegue que sirve a empresas, o quitarle su última empresa, lo elimina con sus asignaciones de servidores y sus tramos de interfaz: la vista previa los cuenta, y el cambio no se puede deshacer. Un despliegue compartido que todavía usan servidores o instancias de interfaz no se elimina: Kad dice qué quitar primero. Nombrar empresas requiere el derecho de leer las empresas. Cuando un despliegue deja de servir a una empresa de la que dependen instancias de interfaz (incluido un despliegue compartido que recibe empresas), la vista previa lista los tramos retirados, y el cambio no se puede deshacer. Para añadir un servidor, Kad nombra su despliegue de la misma manera.
 
 Pregunte, por ejemplo: «Añade PostgreSQL 16 a CheeseTrack y a sus servidores», «Quita PostgreSQL 14 de CheeseTrack», «¿Qué aplicaciones llegan al fin de soporte en los próximos seis meses?» o «¿Qué aplicaciones declaran PostgreSQL 14?»
 

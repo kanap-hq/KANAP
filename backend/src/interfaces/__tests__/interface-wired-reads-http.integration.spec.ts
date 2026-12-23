@@ -51,6 +51,7 @@ import { ConnectionsCrudService } from '../../connections/services/connections-c
 import { ConnectionsListService } from '../../connections/services/connections-list.service';
 import { InterfaceChangesController } from '../../interface-changes/interface-changes.controller';
 import { InterfaceChangesService } from '../../interface-changes/interface-changes.service';
+import { IsolatedInterfaceEditor } from '../../interfaces/isolated-interface-editor';
 import { InterfaceFileExportService } from '../../interface-files/interface-file-export';
 import { InterfaceFileLoadService } from '../../interface-files/interface-file-load';
 import { InterfaceFilesController } from '../../interface-files/interface-files.controller';
@@ -142,7 +143,7 @@ const none = {} as any;
     {
       provide: InterfaceChangesService,
       useValue: new InterfaceChangesService(new InterfaceInstanceCommandsService(settings), new InterfaceSharingCommandsService(settings),
-        new InterfaceRouteChangeService(settings), deployments, none),
+        new InterfaceRouteChangeService(settings), deployments, none, new IsolatedInterfaceEditor(settings)),
     },
     { provide: AssetsService, useValue: new AssetsService(new AssetsListService(m.getRepository(Asset), settings), none, none, none, none, none) },
     { provide: AppAssetAssignmentsService, useValue: new AppAssetAssignmentsService(m.getRepository(AppAssetAssignment),
@@ -345,13 +346,13 @@ const TODAY: Record<string, string[]> = {
   '/interfaces': [
     '. items:a total:n page:n limit:n',
     '.items[] id:s tenant_id:s interface_reference:s interface_id:z name:s business_process_id:z business_purpose:s '
-      + 'source_application_id:s target_application_id:s data_category:s integration_route_type:s lifecycle:s '
+      + 'source_application_id:s target_application_id:s interface_type:z data_category:s integration_route_type:s lifecycle:s '
       + 'overview_notes:z criticality:z classification_incomplete:b impact_of_failure:z business_objects:z '
       + 'main_use_cases:z functional_rules:z core_transformations_summary:z error_handling_summary:z data_class:z '
       + 'contains_pii:b pii_description:z typical_data:z audit_logging:z security_controls_summary:z created_at:s '
       + 'updated_at:s source_application_name:s target_application_name:s business_process_name:z integration_pattern:a '
       + 'data_format:a middleware:a bindings_count:n environment_coverage:n binding_environments:a '
-      + 'binding_deployments:a companies:a restricted_companies:a companies_out_of_rule:b',
+      + 'binding_deployments:a companies:a whole_group:b restricted_companies:a companies_out_of_rule:b',
     '.items[].binding_deployments[] id:s environment:s name:z companies:a shared:b alone:b',
     '.items[].middleware[] name:s reference:s',
   ],
@@ -850,6 +851,9 @@ async function volume() {
       ['connection links of an interface', `/interfaces/${volumeIds[0]}/connection-links`],
       ['list by a flow code', `/interfaces?filters=${encodeURIComponent(JSON.stringify({ integration_pattern: { filterType: 'set', values: ['batch'] } }))}`],
       ['list by a flow code with view', `/interfaces?view=usages&filters=${encodeURIComponent(JSON.stringify({ data_format: { filterType: 'text', type: 'contains', filter: 's' } }))}`],
+      // The volume's applications have no company: every interface is under None.
+      ['list by a company', `/interfaces?view=usages&filters=${encodeURIComponent(JSON.stringify({ companies: { filterType: 'set', values: [randomUUID(), null] } }))}`],
+      ['companies of the filter', '/interfaces/filter-values/companies'],
     ];
     // Measured and printed, not held to the proof: the assistant's reads still run the selection's SQL.
     const measured: Array<[string, string | ((mg: EntityManager) => Promise<unknown>)]> = [
@@ -933,13 +937,13 @@ async function volume() {
   }
 }
 
-const TECHNICAL = ['status', 'produced_format', 'result_name', 'job_runner_instance_id', 'job_runner_label', 'source_endpoint', 'target_endpoint', 'trigger_details', 'env_job_name', 'authentication_mode', 'monitoring_url',
+const TECHNICAL = ['status', 'produced_format', 'result_name', 'job_runner_instance_id', 'job_runner_asset_id', 'source_endpoint', 'target_endpoint', 'trigger_details', 'env_job_name', 'authentication_mode', 'monitoring_url',
   'env_notes', 'integration_tool_application_id'];
 
 /** The reads written one table at a time, as their SQL read them joined before (main 301a854fe). */
 const BEFORE = {
   bindingRows: `SELECT b.id, b.interface_id, b.interface_instance_id, b.interface_leg_id, b.environment,
-            b.shared_config_id, b.shared_leg_id, b.created_at, b.updated_at,
+            b.shared_config_id, b.shared_leg_id, b.created_at, b.updated_at, b.trigger_type, b.integration_pattern,
             b.source_instance_id, b.target_instance_id,
             ${TECHNICAL.map((field) => `${effectiveBindingValue(field as any)} AS ${field}`).join(', ')},
             p.name AS interface_instance_name, p.lifecycle AS interface_instance_lifecycle,
@@ -1243,7 +1247,17 @@ async function rewrittenAsBefore(tenantId: string, person: Person) {
     const mg = runner.manager;
     const rows = await readBindingRows(mg, tenantId, all);
     assert.ok(rows.length > 0);
-    assert.deepEqual(rows, await runner.query(BEFORE.bindingRows, [tenantId, all]), 'usages');
+    const historical = await runner.query(BEFORE.bindingRows, [tenantId, all]);
+    const statuses = new Map<string, Set<string>>();
+    for (const row of historical) {
+      if (!statuses.has(row.interface_instance_id)) statuses.set(row.interface_instance_id, new Set());
+      statuses.get(row.interface_instance_id)!.add(row.status);
+    }
+    for (const row of historical) {
+      const codes = statuses.get(row.interface_instance_id)!;
+      row.interface_instance_lifecycle = codes.has('active') ? 'active' : row.status;
+    }
+    assert.deepEqual(rows, historical, 'usages including their calculated instance status');
     const legs = await readEffectiveLegs(mg, tenantId, all);
     const legsBefore: object[] = await runner.query(BEFORE.effectiveLegs, [tenantId, all]);
     assert.ok(legs.some((leg) => leg.shared_leg_id) && legs.some((leg) => !leg.shared_leg_id), 'shared and private legs');

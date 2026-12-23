@@ -34,7 +34,7 @@ const FIELDS: Array<[InterfaceRouteField, string]> = [['route', 'integration_rou
   ['target', 'target_application_id'], ['middleware', 'middleware_application_ids']];
 /** Rows a card or a refusal names; the rest are counted. */
 const NAMED = 20;
-const WAY_OUT = 'Change or remove what blocks first (a binding with change_interface_instances, a half-interface with change_interface_sharing, '
+const WAY_OUT = 'Change or remove what blocks first (a leg of an instance with change_interface_instances, a half-interface with change_interface_sharing, '
   + 'the companies of the interface on its page), or keep the current applications; nothing was prepared.';
 
 const RULE = z.object({
@@ -175,7 +175,7 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
     const label = (end: ResolvedDeployment) => `${end.application} · ${aiDeploymentCardLabel(end, ENVIRONMENT_LABELS.en[end.environment] ?? end.environment, 'en')}`;
     const endOf = (key: string) => {
       const row = bound.rows.find((item) => item.id === key);
-      return row ? { step: `${row.leg} binding${title(row.instance) ? ` of the instance ${title(row.instance)}` : ''}`, source: label(row.source), target: label(row.target) } : null;
+      return row ? { step: `${row.leg} leg${title(row.instance) ? ` of the instance ${title(row.instance)}` : ''}`, source: label(row.source), target: label(row.target) } : null;
     };
     const say = (blocker: InterfaceChangeBlocker) => {
       const params: Record<string, unknown> = blocker.params ?? {};

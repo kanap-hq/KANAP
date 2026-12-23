@@ -1,6 +1,5 @@
 import React from 'react';
-import { Alert, Box, Button, Stack, TextField, MenuItem, Typography } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
+import { Alert, Box, Stack, TextField, MenuItem, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useInterfaceQuery } from '../../../auth/useInterfaceQuery';
 import api from '../../../api';
@@ -9,28 +8,27 @@ import MultiChoiceField from '../../../components/fields/MultiChoiceField';
 import { PropertyRow } from '../../../components/design';
 import { drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx } from '../../../theme/formSx';
 import { legTypeLabel } from '../../../utils/interfaceLegType';
-import type { ApplicationOption, InterfaceDetail, InterfaceLeg } from '../components/interface-workspace/types';
-import InterfaceDiagram from '../components/interface-flow/InterfaceDiagram';
+import type { ApplicationOption, InterfaceDetail } from '../components/interface-workspace/types';
+import InterfaceDiagram, { ColumnAdd, type DiagramNode, type DiagramOutput } from '../components/interface-flow/InterfaceDiagram';
 import FlowDialog from '../components/interface-flow/FlowDialog';
-import { getFlow, editor, relayName, type FlowLeg } from '../components/interface-flow/flow';
-import { routeChangeOf } from '../components/interface-changes-route/routeChange';
-import RouteChangeDialog from '../components/interface-changes-route/RouteChangeDialog';
+import TextTooltip from '../../../components/workspace/TextTooltip';
+import { cardLabels, directJobs, legTransfer, relayBoxes } from '../components/interface-flow/directGroups';
+import MessageMark from '../components/interface-flow/MessageMark';
+import { getFlow, editor, relayName, messagesOf, type MappingLink, type FlowLeg } from '../components/interface-flow/flow';
 
 type Props = {
   canManage: boolean;
   data: InterfaceDetail | null;
   onPatch: (patch: Partial<InterfaceDetail>) => Promise<void>;
-  onReplaceLegs: (legs: InterfaceLeg[]) => Promise<void>;
   missingFields?: ReadonlySet<string>;
   onReload?: () => void;
-  onMapping?: (ruleId: string) => void;
+  onMapping?: (link: MappingLink) => void;
 };
 
 export default function InterfaceFlowTab(props: Props) {
   const { data, canManage } = props;
   const { t } = useTranslation(['it', 'common']);
-  const [dialog, open] = React.useState<{ type: FlowLeg['leg_type']; leg?: FlowLeg; output?: string }>();
-  const [command, preview] = React.useState<ReturnType<typeof routeChangeOf>>(null);
+  const [dialog, open] = React.useState<{ type: FlowLeg['leg_type']; id?: string; relayBlock?: boolean }>();
   // A restored exchange can have several origins or destinations. Its
   // header then has no single application on that side.
   const existing = !!data?.id;
@@ -52,49 +50,53 @@ export default function InterfaceFlowTab(props: Props) {
   if (flow.isError && !graph) return <Alert severity="error">{t('it:workspace.interface.mapping.errors.loadFailed')}</Alert>;
   if (!graph) return null;
   const legs = graph.legs;
-  const extracts = legs.filter(l => l.leg_type === 'extract');
-  const outputs = [...legs.filter(l => l.leg_type === 'load'), ...legs.filter(l => l.leg_type === 'direct')];
-  const inputs = [...extracts, ...outputs.filter(l => l.leg_type === 'direct')];
-  const node = (leg: FlowLeg, source: boolean) => ({
-    id: leg.id, name: (source ? leg.source_name : leg.target_name) || t(editor + 'unknown'),
-    detail: [leg.flow_label || (leg.leg_type !== 'direct' && legTypeLabel(t, leg.leg_type)), leg.shared_leg_id && t(editor + 'shared'),
-      leg.reused && t(editor + 'reused')].filter(Boolean).join(' · '),
-    onOpen: () => open({ type: leg.leg_type, leg }),
-  });
-  const added = graph.complex_edits && canManage;
-  const reload = () => { open(undefined); preview(null); void flow.refetch(); props.onReload?.(); };
-  const detached = legs.filter(l => l.leg_type === 'transform' && !graph.deliveries.some(d => d.step_leg_ids.includes(l.id)));
+  const byId = new Map(legs.map(l => [l.id, l]));
+  const legsOf = (ids: string[]) => ids.map(id => byId.get(id)!);
+  const node = (items: FlowLeg[], source: boolean): DiagramNode => {
+    const leg = items[0];
+    const label = cardLabels(items.map(l => l.flow_label));
+    return {
+      id: leg.id, name: (source ? leg.source_name : leg.target_name) || t(editor + 'unknown'),
+      detail: label ? <TextTooltip cutOnly title={label}>{label}</TextTooltip> : leg.leg_type !== 'direct' && legTypeLabel(t, leg.leg_type),
+      onOpen: () => open({ type: leg.leg_type, id: leg.id }),
+    };
+  };
+  const marks = (ids: string[]) => {
+    const messages = messagesOf(graph.messages, ids);
+    return messages.length > 0 && <MessageMark messages={messages} onOpen={messageId => props.onMapping?.({ messageId })} />;
+  };
+  const inputs = legs.filter(l => l.leg_type === 'extract').map(l => node([l], true));
+  const fed = (id: string) => graph.deliveries.find(item => item.output_leg_id === id)!.input_leg_ids;
+  const relays = relayBoxes(legs.filter(l => l.leg_type === 'load')
+    .map(l => ({ id: l.id, relay: relayName(t, graph, l), inputs: fed(l.id), job: '', runner: '' })));
+  const outputs: DiagramOutput[] = relays.flatMap(ids => legsOf(ids).map(l => ({
+    ...node([l], false), box: ids[0], inputs: fed(l.id), route: relayName(t, graph, l), boxActions: marks(ids),
+    onRoute: () => open({ type: 'load', id: ids[0], relayBlock: true }),
+  })));
+  const jobs = directJobs(legs.filter(l => l.leg_type === 'direct').map(legTransfer));
+  for (const job of jobs) {
+    inputs.push(...job.inputs.map(card => ({ ...node(legsOf(card.ids), true), id: card.key })));
+    outputs.push(...job.boxes.flatMap(box => box.outputs.map(card => ({
+      ...node(legsOf(card.ids), false), id: card.key, box: box.key, direct: true, inputs: box.inputs,
+      route: t('it:enums.routeType.direct'), boxActions: marks(box.ids),
+      onRoute: () => open({ type: 'direct', id: box.ids[0] }),
+    }))));
+  }
+  const reread = async () => { props.onReload?.(); await flow.refetch(); };
+  const leg = dialog?.id ? byId.get(dialog.id) : undefined;
   return (
     <Stack spacing={1.5}>
-      <Stack direction="row" spacing={1} alignItems="center">
-        <Typography component="h2" sx={{ fontSize: 14, fontWeight: 500, flex: 1 }}>{t(editor + 'exchanges')}</Typography>
-        {added && <>
-          <Button variant="action" startIcon={<AddIcon />} onClick={() => open({ type: 'extract' })}>{t(editor + 'input')}</Button>
-          <Button variant="action" startIcon={<AddIcon />} onClick={() => open({ type: extracts.length ? 'load' : 'direct' })}>{t(editor + 'output')}</Button>
-        </>}
-      </Stack>
-      {legs.length ? <InterfaceDiagram inputs={inputs.map(l => node(l, true))} outputs={outputs.map(l => {
-        const d = graph.deliveries.find(item => item.output_leg_id === l.id)!;
-        const steps = d.step_leg_ids.map(id => legs.find(item => item.id === id)!);
-        const first = steps[0];
-        return {
-          ...node(l, false), inputs: d.input_leg_ids, route: relayName(t, graph, l), direct: l.leg_type === 'direct',
-          steps: [...steps.map(s => s.flow_label || s.job_name || legTypeLabel(t, s.leg_type)),
-            !d.sources_confirmed && t(editor + 'unknownInputs')].filter(Boolean).join(' · '),
-          onRoute: first ? () => open({ type: 'transform', leg: first }) : node(l, false).onOpen,
-        };
-      })} /> : <Typography>{t('it:workspace.interface.flow.noLegs')}</Typography>}
-      {detached.length > 0 && <Stack direction="row">{detached.map(leg => (
-        <Button key={leg.id} variant="action" onClick={() => open({ type: leg.leg_type, leg })}>
-          {leg.flow_label || legTypeLabel(t, leg.leg_type)}
-        </Button>
-      ))}</Stack>}
-      {dialog && <FlowDialog key={dialog.leg?.id || dialog.type} {...dialog} data={data} graph={graph} choices={choices} canManage={canManage}
-        onClose={() => open(undefined)} onApplied={reload} onSpec={props.onReplaceLegs}
-        onRoute={patch => preview(routeChangeOf(data.id, patch))}
-        onStep={(output, leg) => open({ type: 'transform', output, leg })}
-        onMapping={rule => { open(undefined); props.onMapping?.(rule); }} />}
-      {command && <RouteChangeDialog command={command} onClose={() => preview(null)} onApplied={reload} />}
+      <Typography component="h2" sx={{ fontSize: 14, fontWeight: 500 }}>{t(editor + 'exchanges')}</Typography>
+      {!legs.length && <Typography>{t('it:workspace.interface.flow.noLegs')}</Typography>}
+      {(!!legs.length || canManage) && <InterfaceDiagram inputs={inputs} outputs={outputs}
+        addInput={canManage && <ColumnAdd label={t(editor + 'newInput')} onClick={() => open({ type: 'extract' })} />}
+        addOutput={canManage && <ColumnAdd label={t(editor + 'newOutput')} onClick={() => open({ type: 'load' })} />} />}
+      {dialog && (leg || !dialog.id) && <FlowDialog type={dialog.type} leg={leg} relayBlock={dialog.relayBlock}
+        group={legsOf((dialog.relayBlock ? relays : jobs.map(job => job.ids)).find(ids => ids.includes(dialog.id ?? '')) ?? [])}
+        data={data} graph={graph} choices={choices} canManage={canManage}
+        onClose={() => open(undefined)} onApplied={() => { open(undefined); void reread(); }} onSaved={reread}
+        onSelect={id => open({ ...dialog, id })}
+        onMapping={link => { open(undefined); props.onMapping?.(link); }} />}
     </Stack>
   );
 }
@@ -178,7 +180,7 @@ function CreationFields({ data, onPatch, missingFields, canManage, etlApps, load
             </PropertyRow>
           )}
         </Stack>
-      {data?.legs?.length ? data.legs.map(l => <Typography key={l.id}>{legTypeLabel(t, l.leg_type)}</Typography>)
+      {data?.legs?.length ? data.legs.filter(l => l.leg_type !== 'transform').map(l => <Typography key={l.id}>{legTypeLabel(t, l.leg_type)}</Typography>)
         : <Typography sx={{ fontSize: 13, color: 'kanap.text.tertiary' }}>{t('it:workspace.interface.flow.noLegs')}</Typography>}
     </Box>
   );

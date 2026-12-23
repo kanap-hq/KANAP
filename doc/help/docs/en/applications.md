@@ -140,7 +140,7 @@ A cell with no value shows a dash.
 - **Export**: Export the applications the list shows to a CSV file or an Excel workbook (`applications:admin`). See [Export options](#export-options).
 - **Copy item**: Duplicate the application ticked in the list, with all its core relations (`applications:member`). See [Copying applications](#copying-applications) for what is and is not copied.
 - **Change the selection**: Change one field on the selected applications at once (`applications:member`). See [Changing applications in bulk](#changing-applications-in-bulk)
-- **Delete Selected**: Remove selected applications (`applications:admin`). Select applications individually. This action is unavailable when you select all filtered rows from the header. You cannot delete an application that an interface uses as a source, target, middleware or integration tool. This includes any application whose deployment a binding uses. Disable the application or update the interfaces to stop using it. The confirmation lists the applications that will be kept and shows how many interfaces use each one. It also counts the deployments that will be deleted with the other applications and their links to other records.
+- **Delete Selected**: Remove selected applications (`applications:admin`). Select applications individually. This action is unavailable when you select all filtered rows from the header. You cannot delete an application that an interface uses as a source, target, middleware or integration tool. This includes any application whose deployment an interface instance uses. Disable the application or update the interfaces to stop using it. The confirmation lists the applications that will be kept and shows how many interfaces use each one. It also counts the deployments that will be deleted with the other applications and their links to other records.
 
 ### Changing applications in bulk { #changing-applications-in-bulk }
 
@@ -232,13 +232,13 @@ Each change is saved at once. A department chosen by an application cannot move 
 
 The interfaces and the deployments of the application may depend on the company you remove (see [Companies of an interface](interfaces.md#companies-of-an-interface) and [Companies of a deployment](#deployments)). The change is then not saved straight away: a window lists first what goes with it.
 
-- An interface restricted to other companies too loses the company. An interface whose only company was this one is deleted, with what it holds. The window counts it, for example its legs, bindings, mappings, links and attachments.
-- A deployment reserved for other companies too loses the company. A deployment whose only company was this one is deleted, with its server assignments and its interface bindings. The window counts them. A shared deployment does not change.
+- An interface restricted to other companies too loses the company. An interface whose only company was this one is deleted, with what it holds. The window counts it, for example its legs, instances, mappings, links and attachments.
+- A deployment reserved for other companies too loses the company. A deployment whose only company was this one is deleted, with its server assignments and the legs that use it in interface instances. The window counts them. A shared deployment does not change.
 - An interface instance restricted to this company and others loses it. The window names the companies it keeps.
-- An interface binding is deleted when its deployment would then serve none of the companies of its instance.
-- The window also names the legs left without a binding in an instance, and the connections that lose their interface.
+- A leg is removed from an interface instance when its deployment would then serve none of the companies of that instance.
+- The window also names the legs left without an instance, and the connections that lose their interface.
 
-The same window opens when you untick a company in the **Companies** of a deployment, or in the **Companies** of an interface, and that change deletes bindings.
+The same window opens when you untick a company in the **Companies** of a deployment, or in the **Companies** of an interface, and that change removes legs from interface instances.
 
 Click **Remove** to confirm, or **Cancel** to keep the company. When the list changed in the meantime, the window says so and shows it again.
 
@@ -285,15 +285,15 @@ The Deployments tab documents where the application actually runs: one block per
 - **SSO enabled** / **MFA supported**
 - **Notes**
 
-**Add deployment** opens a dialog with these fields. A new deployment starts on the first environment that has none yet. Two deployments of the same environment, with the same companies and the same name, are refused: give one of them a name, or other companies. The lifecycle chip on a deployment header can also be changed inline from a popup menu. A deployment that still has servers or interface bindings cannot be deleted: remove them first.
+**Add deployment** opens a dialog with these fields. A new deployment starts on the first environment that has none yet. Two deployments of the same environment, with the same companies and the same name, are refused: give one of them a name, or other companies. The lifecycle chip on a deployment header can also be changed inline from a popup menu. A deployment that still has servers or is used by an interface instance cannot be deleted: remove them first.
 
-Choose the environment when you create a deployment. Both this tab and Kad keep that environment fixed. To move work to another environment, create a deployment there and update the affected bindings on the [Environments tab](interfaces.md#environments) of each interface. Changing the environment of an interface instance keeps its deployments in place.
+Choose the environment when you create a deployment. Both this tab and Kad keep that environment fixed. To move work to another environment, create a deployment there and choose it in the affected instances, on the [Instances tab](interfaces.md#instances) of each interface. Changing the environment of an interface instance keeps its deployments in place.
 
 **Companies of a deployment**: the field shows when the application has companies, and offers those companies only.
 
 - **All companies of the application** is ticked by default. The deployment is then shared: it serves every company of the application, including a company added to the application later.
 - Ticking companies reserves the deployment for them. Tick **All companies of the application** again, or untick the last company, to share it again.
-- Unticking a company that interface bindings depend on opens the window of [Removing a company](#removing-a-company) before anything is saved. So does a shared deployment reserved for some companies when bindings depend on the others.
+- Unticking a company that interface instances depend on opens the window of [Removing a company](#removing-a-company) before anything is saved. So does a shared deployment reserved for some companies when instances depend on the others.
 
 **Header of a deployment**: each block starts with the environment and the name of the deployment, its lifecycle, then its **Companies**: their names, or **All companies of the application** for a shared deployment. Beyond two companies, the header shows the first two and a count, and its tooltip names them all. When the application has no companies, the header shows none. The base URL, SSO and MFA are in the deployment's edit window.
 
@@ -328,7 +328,7 @@ The rows are grouped by deployment of the application, each group titled by the 
 - **Other application** lists the applications that send or receive data on this route. Select a name to open the application.
 - **Via middleware**: the middleware applications of the interface, other than this one
 
-The interfaces without any binding on this application come last, under **No binding on this application**.
+The interfaces without any instance on this application come last, under **No instance on this application**.
 
 **Tip**: Interfaces are managed from the Interfaces page. This tab is read-only, and the fastest way to navigate between connected applications.
 
@@ -341,15 +341,15 @@ A middleware application has a **Legs** tab: an application flagged **Data integ
 - **Business application**: the application at the other end of the leg
 - **Interfaces** and **Instances**: how many use it
 
-Search by name or filter by **Direction**. Choose **To the middleware** for extracts and **From the middleware** for loads. Use the [Instances](interfaces.md#working-with-the-list) menu to narrow the results.
+Search by name or filter by **Direction**. Choose **To the middleware** for extracts and **From the middleware** for loads. Use the [**Environment** and **Deployments** filters](interfaces.md#working-with-the-list) to narrow the results.
 
-Expand a row to see the deployments, the status of each usage and the interfaces still waiting for a binding. Expand a shared configuration to see which instances use it.
+Expand a row to see the deployments, the status of each usage and the interfaces still waiting for an instance. Expand a shared configuration to see which instances use it.
 
 Enable **Data integration / ETL** before using an application as middleware. To turn it off, first remove the application from the routes and half-interfaces that use it as middleware.
 
 An Applications administrator can delete a configuration marked **Unused**. To delete a half-interface that no leg uses, open its name and choose **Delete**. The preview includes any configurations that will be deleted with it and the number of network links removed. The connections themselves remain.
 
-**Export the register** includes the middleware's interfaces selected by the **Instances** menu. The search and direction filters only affect the screen. See [The interface file](interfaces.md#the-interface-file).
+**Export the register** includes the middleware's interfaces selected by the **Environment** and **Deployments** filters. The search and direction filters only affect the screen. See [The interface file](interfaces.md#the-interface-file).
 
 ---
 
@@ -492,7 +492,7 @@ The window first checks what the conversion changes. Choose a **Family**, then r
 
 The technology keeps the name, publisher, description, notes, support notes, lifecycle, cyber criticality and recovery fields. Each support contact is listed once, with the first role it had. The window names the hosting type the technology takes. With servers, it is the hosting type of their locations (the one with the most servers), otherwise **On-prem**. Without servers, it is the application's own **Hosting**, otherwise **SaaS**. You can change it afterwards on the technology. **Convert** creates the technology, deletes the application and opens the new record. The audit log keeps the old reference.
 
-**When it is refused**: the window lists the reasons and **Convert** stays unavailable. An application cannot convert while it is the source, target or middleware of interfaces, an integration tool of interface bindings, a suite with components, or has interface bindings on its deployments. A technology with the same name, values a technology cannot take (including a **Hosting types** list without any type in use), or files missing from storage also block it. Remove these links first, or keep the record as an application.
+**When it is refused**: the window lists the reasons and **Convert** stays unavailable. An application cannot convert while it is the source, target or middleware of interfaces, an integration tool of interface legs, a suite with components, or has interface instances on its deployments. A technology with the same name, values a technology cannot take (including a **Hosting types** list without any type in use), or files missing from storage also block it. Remove these links first, or keep the record as an application.
 
 ---
 
@@ -548,7 +548,7 @@ Classification and continuity values are copied, but the new version starts with
 | Budget lines (OPEX + CAPEX, paired) | On |
 | Contracts | On |
 | Deployments | Off |
-| Deployment bindings | Off (only available when Deployments is selected) |
+| Interface instances | Off (only available when Deployments is selected) |
 
 **Always copied**: the description, the business processes, the access methods, the **External facing**, **Data integration / ETL** and **Can have child apps** boxes, and the user count entered by hand.
 
@@ -560,11 +560,11 @@ The wizard lists interfaces that use this application as a source, target, middl
 
 **Copying deployments**: the copied deployments keep their names. With **Companies** copied too, they keep their companies. Without it, each copy is shared. When two deployments of an environment and a name differ only by their companies, the copy is refused: copy the companies of the application with them.
 
-**Copying bindings**. Select both **Deployments** and **Deployment bindings** to copy eligible bindings to the new deployments. Each instance keeps its name, environment and the companies included in the copy. Instances and bindings start as **Proposed**. Enter the endpoints, authentication details and job name overrides for the new version. For a source or target application, only bindings at its end of the route are copied. For middleware, the copy covers the whole path. An interface that uses the application only as an integration tool is copied only if you copy a binding that uses the tool.
+**Copying the interface instances**. Select both **Deployments** and **Interface instances** to copy the instances of each selected interface whole, with every leg along the path. This holds for a source, target or middleware application. Each instance keeps its name, environment, companies, exclusions, processing settings (endpoints, authentication, job names and the like) and network links. These values still describe the previous version: review them for the new one. The copied instances and all their legs start as **Proposed**. The legs on the versioned application move to its new deployments. The other deployments stay as they are. An interface that uses the application only as an integration tool (it only runs a job there) appears in the wizard only when you copy the instances. When a selected interface or one of its instances is restricted to a company, copy **Companies** too. Without it, the copy is refused.
 
-On shared legs involving the application being versioned, the copied bindings share a new half-interface. Bindings that share a configuration and use the same pair of new deployments share one new configuration. You can edit the copies independently of the original interfaces.
+The copies own their half-interfaces and shared configurations. Legs that shared a half-interface in the original interfaces share one new half-interface in the copies, on every shared leg of the copied interfaces. Instances that shared a configuration and still use the same pair of deployments share one new configuration. Nothing stays shared with the original interfaces, and you edit the copies independently of them.
 
-**Tip**: Use this when upgrading your ERP or ETL: migrate the critical interfaces and optionally copy bindings to get a head start on environment configuration.
+**Tip**: Use this when upgrading your ERP or ETL: migrate the critical interfaces and optionally copy the instances to get a head start on environment configuration.
 
 ---
 
@@ -611,7 +611,7 @@ Use this when you want to create an independent duplicate of an application, typ
 | CAPEX lines | Yes | Optional (default: yes) |
 | Contracts | Yes | Optional (default: yes) |
 | Deployments | No | Optional (default: no) |
-| Bindings | No | Optional (default: no) |
+| Interface instances | No | Optional (default: no) |
 | Interfaces | No | User-selected |
 | Server assignments | No | No |
 | Attachments | No | No |
@@ -802,7 +802,7 @@ On import:
 - An entry without companies is a shared deployment, created when it does not exist. It never makes shared a deployment that names companies. To add a shared deployment beside such a deployment, write that deployment in the cell too, with its companies.
 - The import never deletes a deployment. An empty cell keeps the deployments, and `-` is refused.
 
-The companies of an entry must be companies of the application once the row is written: name them in `companies` first. The row is refused when an entry cannot be read or is written twice, when an environment or a company is unknown, when an entry could change several deployments (write each deployment with its companies, or give them names), when an entry without companies would make shared a deployment that names companies, when a name is too long, and when a deployment would stop serving a company that interface bindings depend on (a shared deployment given companies included). An export imported back as it is changes nothing.
+The companies of an entry must be companies of the application once the row is written: name them in `companies` first. The row is refused when an entry cannot be read or is written twice, when an environment or a company is unknown, when an entry could change several deployments (write each deployment with its companies, or give them names), when an entry without companies would make shared a deployment that names companies, when a name is too long, and when a deployment would stop serving a company that interface instances depend on (a shared deployment given companies included). An export imported back as it is changes nothing.
 
 **Export-only fields** (included in Full Export but not importable):
 
@@ -903,11 +903,11 @@ Custom ERP;lob;;Moderate;Active;2018-03-20;false
 
 Kad also declares a technology on an application, or removes it, with its version and, if you ask, on the application's deployment servers. This needs the right to read applications and the Member level on infrastructure. A Business Contributor does it only on the applications they take part in. Kad does not link an operating system: set it on the server's page. Every change comes as a preview that you approve. When you ask Kad to undo it, it puts back exactly what it changed. A version created along the way stays on the technology.
 
-Kad reads the companies and departments of an application and changes them, each change as a preview that you approve. It can also choose **Whole group**. Removing a company from an application of the whole group keeps the others. Kad never removes the last company: tell it which company replaces it. When removing a company changes interfaces or deployments, its preview lists the interfaces and deployments that lose the company, those deleted and the bindings deleted. Approving it removes them as the window of [Removing a company](#removing-a-company) does. Such a change cannot be undone: add the company back with a new preview.
+Kad reads the companies and departments of an application and changes them, each change as a preview that you approve. It can also choose **Whole group**. Removing a company from an application of the whole group keeps the others. Kad never removes the last company: tell it which company replaces it. When removing a company changes interfaces or deployments, its preview lists the interfaces and deployments that lose the company, those deleted and the legs removed from interface instances. Approving it removes them as the window of [Removing a company](#removing-a-company) does. Such a change cannot be undone: add the company back with a new preview.
 
 Kad sets the category, the lifecycle and the access methods of an application by their name or their code. It refuses a value no longer offered, unless the application already has it, and lists the values allowed.
 
-With the Member level on applications, Kad creates, changes and deletes a deployment, with the fields of the **Deployments** tab, its name and its companies included, one deployment per preview. The preview names the deployment by its label and shows each field it changes. You can name a deployment as you would say it, for example "the production of Company A": Kad takes, among the deployments of that environment that serve the company, the one with the fewest companies. When several are tied, Kad lists them and asks which one. It refuses a deployment with the same environment, companies and name as another. Deleting a deployment that serves companies, or removing its last company, deletes it with its server assignments and its bindings: the preview counts them, and the change cannot be undone. A shared deployment that servers or bindings still use is not deleted: Kad says what to remove first. Naming companies needs the right to read companies. When a deployment stops serving a company that bindings depend on (a shared deployment given companies included), the preview lists the bindings deleted, and the change cannot be undone. To add a server, Kad names its deployment the same way.
+With the Member level on applications, Kad creates, changes and deletes a deployment, with the fields of the **Deployments** tab, its name and its companies included, one deployment per preview. The preview names the deployment by its label and shows each field it changes. You can name a deployment as you would say it, for example "the production of Company A": Kad takes, among the deployments of that environment that serve the company, the one with the fewest companies. When several are tied, Kad lists them and asks which one. It refuses a deployment with the same environment, companies and name as another. Deleting a deployment that serves companies, or removing its last company, deletes it with its server assignments and its interface legs: the preview counts them, and the change cannot be undone. A shared deployment that servers or interface instances still use is not deleted: Kad says what to remove first. Naming companies needs the right to read companies. When a deployment stops serving a company that interface instances depend on (a shared deployment given companies included), the preview lists the legs removed, and the change cannot be undone. To add a server, Kad names its deployment the same way.
 
 Ask, for example: "Add PostgreSQL 16 to CheeseTrack and its servers", "Remove PostgreSQL 14 from CheeseTrack", "Which applications reach their end of support in the next six months?" or "Which applications declare PostgreSQL 14?"
 

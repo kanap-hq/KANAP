@@ -1,4 +1,5 @@
 import { assertMiddlewareEligible } from './middleware-eligibility';
+import { insertMessageLinks, readMessageLinks } from './interface-messages';
 import { fieldLegs, insertFieldReferences, readFieldReferences, type FieldReference } from './interface-mapping-fields';
 import { requireNetworkAccess, treatmentAccess } from '../interface-bindings/interface-treatment-reuse';
 import { groupBy } from './interface-deliveries';
@@ -131,6 +132,7 @@ type InterfaceRow = InterfaceEntity & { middleware_application_ids: string[] };
 type InstanceRow = Record<string, unknown> & { id: string; environment: string; company_ids: string[]; updated_at: Date };
 type RuleRow = Record<string, unknown> & { id: string; mapping_set_id: string; updated_at: Date };
 type Run = {
+  messageLinks: Awaited<ReturnType<typeof readMessageLinks>>;
   tenantId: string; settings: ItOpsSettings; intf: InterfaceRow; next: PathInterface; routeChanged: boolean; middlewareChanged: boolean;
   bindings: BindingRow[]; links: ConnectionLinkRecord[]; dropped: RuleRow[]; moved: Array<[RuleRow, string]>; preview: InterfaceRouteChangePreview;
   /** The INT's mapping rules that apply to every leg, as read under the locks (`id|updated_at`). */
@@ -237,7 +239,8 @@ export class InterfaceRouteChangeService {
     if (!await lockInterfaceWriteScope(mg, tenantId, interfaceIds, { applicationIds: named })) throw interfaceNotFound();
     const sharing = { sharedLegIds: used.leg_ids as string[], sharedConfigIds: used.config_ids as string[] };
     const shared = sharing.sharedLegIds.length || sharing.sharedConfigIds.length;
-    const locks = (await lockInterfaceInstances(mg, tenantId, interfaceIds, shared ? { sharing } : undefined)).sharing;
+    // The routes of this interface alone are checked below: those that share a leg with it do not change.
+    const locks = (await lockInterfaceInstances(mg, tenantId, interfaceIds, { occurrences: true, ...(shared ? { sharing } : {}) })).sharing;
 
     const network = await treatmentAccess(mg, actor, true);
     const [intf]: InterfaceRow[] = await mg.query(
@@ -347,13 +350,14 @@ export class InterfaceRouteChangeService {
     // Nothing is said of a connection the author may not read but how many there are.
     const access = unlinked.length ? await readCrossReadAccess(mg, actor) : null;
     const version = (row: { id: string; updated_at: Date }) => ({ id: row.id, updated_at: row.updated_at });
+    const messageLinks = await readMessageLinks(mg, tenantId, [id]);
     const preview: InterfaceRouteChangePreview = {
       command, route_changed: routeChanged, removes, updates,
       connections_unlinked: { ids: access?.infrastructure ? unlinked : null, count: unlinked.length },
       blockers,
       requires_confirmation: removes.length > 0 || updates.length > 0,
       fingerprint: interfaceChangeFingerprint({
-        tenant_id: tenantId, user_id: actor.userId, operation: `change_route:${stable({ command, fields, assigned, updates })}`,
+        tenant_id: tenantId, user_id: actor.userId, operation: `change_route:${stable({ command, fields, assigned, updates, messageLinks })}`,
         usages: [intf, ...legs, ...instances, ...bindings, ...rules].map(version),
         deployments: bindings.flatMap((row) => [row.source_instance_id, row.target_instance_id]).map((ref) => ({ id: ref, environment: deployments.get(ref)?.environment ?? null })),
         company_ids: instances.flatMap((row) => row.company_ids.map((company) => `${row.id}:${company}`)),
@@ -362,7 +366,7 @@ export class InterfaceRouteChangeService {
         shared: [...locks?.definitions ?? [], ...locks?.configurations ?? []].map(version),
       }),
     };
-    return { tenantId, settings, intf, next, routeChanged, middlewareChanged, bindings, links, dropped, moved, preview, fields, assigned, general: new Set(general.map(ruleVersion)) };
+    return { tenantId, settings, intf, next, routeChanged, middlewareChanged, bindings, links, dropped, moved, preview, fields, assigned, messageLinks, general: new Set(general.map(ruleVersion)) };
   }
 
   private static async deployments(mg: EntityManager, tenantId: string, bindings: BindingRow[]): Promise<Map<string, PathDeployment>> {
@@ -463,6 +467,9 @@ export class InterfaceRouteChangeService {
         return { ...f, leg_type: type, leg_id: legs.find(l => l.leg_type === type)!.id };
       });
       await insertFieldReferences(mg, tenantId, refs);
+      const output = legs.find(l => l.to_role === 'target');
+      if (output) await insertMessageLinks(mg, tenantId, run.messageLinks.filter(l => !l.interface_instance_id)
+        .map(l => ({ ...l, output_leg_id: output.id })));
       const afterFields = groupBy(refs, f => f.rule_id);
       const withFields = (row: RuleRow, index: Map<string, FieldReference[]>) => index.has(row.id)
         ? { ...row, field_legs: fieldLegs(index.get(row.id)!) } : row;

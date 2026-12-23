@@ -10,7 +10,7 @@ export type TargetMapInstance = {
   /** Its attachment. */
   environment: string;
   name: string | null;
-  lifecycle: string;
+  lifecycle: string | null;
   computed_lifecycle?: string | null;
   used_environments: string[];
   cross_environment: boolean | null;
@@ -18,6 +18,13 @@ export type TargetMapInstance = {
   usage_count: number;
   continuity: 'continuous' | 'incomplete' | 'discontinuous';
   anomalies: string[];
+};
+
+/** What an instance carries through some of its outputs. */
+export type TargetMapFlow = {
+  messages: Array<{ id: string; name: string }>;
+  /** Filled when a filter bears on them only; null when they cannot be read. */
+  companies: Array<{ id: string; name: string }> | null;
 };
 
 export type TargetMapInterface = {
@@ -36,6 +43,7 @@ export type TargetMapInterface = {
     input_leg_id: string; output_leg_id: string;
     source_application_id: string; target_application_id: string;
     route: string; instance_ids: string[]; binding_ids: string[];
+    flows?: Array<TargetMapFlow & { interface_instance_id: string }>;
   }>;
   /** Visible usages of its visible instances. */
   bindings_count: number;
@@ -59,7 +67,7 @@ export type TargetMapApplication = {
 };
 
 /** A visible usage (binding), as an edge or a deployment lists it. */
-export type TargetMapUsage = {
+export type TargetMapUsage = Partial<TargetMapFlow> & {
   branch_indices?: number[];
   status?: string | null;
   id: string;
@@ -116,11 +124,61 @@ export type TargetMapResponse = {
   environment: string;
   lifecycles: string[];
   companies: string[];
+  /** The companies that make the whole group. */
+  group_company_ids?: string[];
   nodes: TargetMapApplication[];
   interfaces: TargetMapInterface[];
   /** With `includeBindings` only. */
   technical?: { nodes: TargetMapDeployment[]; edges: TargetMapEdge[] };
 };
+
+/** The link of the business view that draws a pair of applications of an interface. */
+const pairId = (intf: { id: string }, pair: { input_leg_id: string; output_leg_id: string }) => `${intf.id}:${pair.input_leg_id}:${pair.output_leg_id}`;
+
+/** What each instance carries on a link of the business view. */
+export const linkFlows = (intf: TargetMapInterface, linkId: string) => intf.business_pairs?.find((pair) => pairId(intf, pair) === linkId)?.flows ?? [];
+
+/** The mapping of a message. */
+export function mappingHref(intf: { id: string; interface_reference?: string | null }, messageId: string): string {
+  return `/it/interfaces/${intf.interface_reference || intf.id}/data-mapping?message=${encodeURIComponent(messageId)}`;
+}
+
+/** Several flows as one. Companies are named when all of them are limited: one that serves everybody lifts the limit. */
+export function mergeFlows(flows: ReadonlyArray<Partial<TargetMapFlow>>): TargetMapFlow {
+  const once = (rows: Array<{ id: string; name: string }>) => [...new Map(rows.map((row) => [row.id, row])).values()];
+  return {
+    messages: once(flows.flatMap((flow) => flow.messages ?? [])),
+    companies: flows.every((flow) => flow.companies?.length) ? once(flows.flatMap((flow) => flow.companies!)) : [],
+  };
+}
+
+export type FlowSide = 'received' | 'sent' | 'relayed';
+
+/** What a node receives, sends and relays, by interface: from its usages for a deployment, else from the pairs of its application. */
+export function applicationFlows(data: TargetMapResponse, nodeId: string): Array<{ side: FlowSide; rows: Array<{ intf: TargetMapInterface; flow: TargetMapFlow }> }> {
+  const found: Record<FlowSide, Map<string, Partial<TargetMapFlow>[]>> = { received: new Map(), sent: new Map(), relayed: new Map() };
+  const add = (side: FlowSide, id: string, flows: Partial<TargetMapFlow>[]) => found[side].set(id, [...(found[side].get(id) ?? []), ...flows]);
+  if (data.technical?.nodes.some((node) => node.id === nodeId)) {
+    for (const edge of data.technical.edges) {
+      for (const usage of edge.usages) {
+        // The middleware end of a leg relays it.
+        if (edge.target_deployment_id === nodeId) add(['extract', 'transform'].includes(usage.leg_type ?? '') ? 'relayed' : 'received', usage.interface_id, [usage]);
+        if (edge.source_deployment_id === nodeId) add(['load', 'transform'].includes(usage.leg_type ?? '') ? 'relayed' : 'sent', usage.interface_id, [usage]);
+      }
+    }
+  } else {
+    for (const intf of data.interfaces) {
+      for (const pair of intf.business_pairs ?? []) {
+        if (pair.target_application_id === nodeId) add('received', intf.id, pair.flows ?? []);
+        if (pair.source_application_id === nodeId) add('sent', intf.id, pair.flows ?? []);
+      }
+    }
+  }
+  return (['received', 'sent', 'relayed'] as const).flatMap((side) => {
+    const rows = data.interfaces.flatMap((intf) => (found[side].has(intf.id) ? [{ intf, flow: mergeFlows(found[side].get(intf.id)!) }] : []));
+    return rows.length ? [{ side, rows }] : [];
+  });
+}
 
 /**
  * The business view of the interface model: the business applications, and one link per interface between its
@@ -147,7 +205,7 @@ export function buildTargetBusinessGraph(data: TargetMapResponse): { nodes: MapG
       const target = pair ? pair.target_application_id : intf.target_application_id;
       if (!source || !target || !ids.has(source) || !ids.has(target)) continue;
       links.push({
-        id: pair ? `${intf.id}:${pair.input_leg_id}:${pair.output_leg_id}` : intf.id,
+        id: pair ? pairId(intf, pair) : intf.id,
         interfaceDbId: intf.id,
         interfaceCode: intf.interface_id || null,
         interfaceReference: intf.interface_reference || null,

@@ -26,8 +26,11 @@ export const UpdateInterfaceSchema = z.object({
   /** Target application ID */
   target_application_id: z.string().uuid().optional(),
 
+  /** Interface type */
+  interface_type: z.string().nullable().optional(),
+
   /** Data category */
-  data_category: z.string().min(1).optional(),
+  data_category: z.string().nullable().optional(),
 
   /** Integration route type */
   integration_route_type: z.enum(IntegrationRouteTypes).optional(),

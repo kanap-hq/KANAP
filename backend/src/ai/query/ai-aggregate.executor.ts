@@ -1438,9 +1438,16 @@ export class AiAggregateExecutor {
         }
       }
     }
-    const joins = joinList.join('\n');
     const alias = registry.aggregate.alias;
     const idColumn = registry.aggregate.idColumn ?? 'id';
+    if (groupField.links) {
+      const links = [...await groupField.links(context.manager, context.tenantId, ids)]
+        .flatMap(([record, values]) => values.map((value) => ({ record, value })));
+      const records = `$${queryParams.push(links.map((link) => link.record))}::uuid[]`;
+      const values = `$${queryParams.push(links.map((link) => link.value))}::uuid[]`;
+      joinList = [`LEFT JOIN unnest(${records}, ${values}) AS linked(record_id, value_id) ON linked.record_id = ${alias}.${idColumn}`, ...joinList];
+    }
+    const joins = joinList.join('\n');
     const baseWhere = registry.aggregate.baseWhere ? ` AND ${registry.aggregate.baseWhere}` : '';
     if (fn === 'count' || !metric) {
       // A many-to-many group whose links can repeat a name (`countDistinct`) counts its record

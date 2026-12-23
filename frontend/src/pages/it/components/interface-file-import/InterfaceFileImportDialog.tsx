@@ -8,7 +8,6 @@ import { csvRequestErrorMessage } from '../../../../components/csv/csvRequestErr
 import { useImportFiles } from '../../../../components/csv/importFiles';
 import { screenLanguage } from '../../../../components/csv/readings';
 import { INTERFACE_FILE_MAX_MB, importInterfaceFile, readInterfaceFileRefusal, type InterfaceFileReport } from '../../../../api/endpoints/interfaceFiles';
-import { LEG_CHOICES_KEY } from '../interface-instances/DeploymentPairFields';
 import { SHARED_LEGS_KEY } from '../interface-sharing/sharedLegs';
 import { gapSentence, readableReport } from './interfaceFileTexts';
 
@@ -16,7 +15,7 @@ type InterfaceFileImportDialogProps = { open: boolean; onClose: () => void; onIm
 
 const BASE = 'components.interfaceFileImport';
 /** What a load changes and the interface pages read: the list reloads by itself. */
-const LOADED_KEYS = [[SHARED_LEGS_KEY], ['interface-instances'], [LEG_CHOICES_KEY], ['interface-map'], ['interface-map-focus']];
+const LOADED_KEYS = [[SHARED_LEGS_KEY], ['interface-instances'], ['interface-map'], ['interface-map-focus']];
 
 /**
  * The import of the interface file: the file is checked as soon as it is chosen, the report says what the

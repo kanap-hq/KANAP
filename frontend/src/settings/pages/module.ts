@@ -319,6 +319,7 @@ export const MODULE_SETTINGS_PAGES: SettingsPageEntry[] = [
       'it:pages.settings.lists.applicationCategories.title',
       'it:pages.settings.lists.interfacePatterns.title',
       'it:pages.settings.lists.interfaceAuthModes.title',
+      'it:pages.settings.lists.interfaceTypes.title',
       'it:pages.settings.lists.interfaceDataCategories.title',
       'it:pages.settings.lists.interfaceFormats.title',
       'it:pages.settings.lists.interfaceProtocols.title',

@@ -43,9 +43,9 @@ async function upgrade(runner: QueryRunner) {
     DROP TRIGGER interface_shared_configs_identity ON interface_shared_configs;
     DROP TRIGGER interface_treatment_defaults ON interface_shared_configs;
     ALTER TABLE interface_bindings DROP COLUMN config_leg_type, DROP COLUMN produced_format, DROP COLUMN result_name,
-      DROP COLUMN job_runner_instance_id, DROP COLUMN job_runner_label;
+      DROP COLUMN job_runner_instance_id, DROP COLUMN job_runner_asset_id;
     ALTER TABLE interface_shared_configs DROP COLUMN leg_type, DROP COLUMN produced_format, DROP COLUMN result_name,
-      DROP COLUMN job_runner_instance_id, DROP COLUMN job_runner_label, ALTER COLUMN shared_leg_id SET NOT NULL`);
+      DROP COLUMN job_runner_instance_id, DROP COLUMN job_runner_asset_id, ALTER COLUMN shared_leg_id SET NOT NULL`);
   const before = new Map();
   for (const w of [a, b]) {
     await setTenant(runner, w.tenantId);
@@ -88,7 +88,7 @@ async function integrity(runner: QueryRunner) {
   await reject(runner, owner, [...ids, b.sourceDeployment]);
   await reject(runner, owner.replace('shared_configs', 'bindings'), [a.tenantId, a.last, b.sourceDeployment]);
   await runner.query(owner, [...ids, a.targetDeployment]);
-  await reject(runner, "UPDATE interface_shared_configs SET job_runner_label = 'other' WHERE tenant_id = $1 AND id = $2", ids, '23514');
+  await reject(runner, "UPDATE interface_shared_configs SET job_runner_asset_id = gen_random_uuid() WHERE tenant_id = $1 AND id = $2", ids, '23514');
   await reject(runner, "UPDATE interface_bindings SET result_name = 'local' WHERE tenant_id = $1 AND id = $2",
     [a.tenantId, a.first], '23514');
   await reject(runner, PRIVATE_LINK, [a.tenantId, a.first, a.network]);

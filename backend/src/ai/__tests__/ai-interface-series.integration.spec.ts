@@ -71,7 +71,7 @@ async function testSeries(harness: Harness) {
     const ctx = context(seed, runner, seed.users.member);
     const preview = await card(harness, ctx, three(seed));
     assert.equal(preview.summary, `Create 3 interfaces from ${seed.model.ref}.`);
-    const row = (key: string, name: string, code = '') => `- "${name}"${code} · ${label(seed, key)}: 2 instances, 4 bindings, 4 left to complete`;
+    const row = (key: string, name: string, code = '') => `- "${name}"${code} · ${label(seed, key)}: 2 instances, 4 legs, 4 left to complete`;
     assert.equal(textOf(preview), `Model: ${seed.model.label}.\nNew targets of: ${label(seed, 'erp')}.\n\nInterfaces created: 3\n${row('crm', 'CRM link')}\n`
       + `${row('shop', 'Shop link', ` (code SHOP-${seed.t})`)}\n${row('store', 'Store link')}\n\nLifecycle of the new interfaces: Proposed.\n\n`
       + 'Not copied: addresses, transformation, mapping, network links, dependencies.\n\n'
@@ -79,16 +79,16 @@ async function testSeries(harness: Harness) {
     const stored = await storedPreview(runner, seed, preview.preview_id);
     const fr = harness.operation.presentPreview(stored, 'fr');
     assert.equal(fr.changes.interface_series.to, `Modèle : ${seed.model.label}.\nNouvelles cibles de : ${label(seed, 'erp')}.\n\nInterfaces créées : 3\n`
-      + `- « CRM link » · ${label(seed, 'crm')} : 2 instances, 4 liaisons, 4 à compléter\n- « Shop link » (code SHOP-${seed.t}) · ${label(seed, 'shop')} : 2 instances, 4 liaisons, 4 à compléter\n`
-      + `- « Store link » · ${label(seed, 'store')} : 2 instances, 4 liaisons, 4 à compléter\n\nCycle de vie des nouvelles interfaces : Proposé.\n\n`
+      + `- « CRM link » · ${label(seed, 'crm')} : 2 instances, 4 tronçons, 4 à compléter\n- « Shop link » (code SHOP-${seed.t}) · ${label(seed, 'shop')} : 2 instances, 4 tronçons, 4 à compléter\n`
+      + `- « Store link » · ${label(seed, 'store')} : 2 instances, 4 tronçons, 4 à compléter\n\nCycle de vie des nouvelles interfaces : Proposé.\n\n`
       + 'Non copié : adresses, transformation, mappage, liens réseau, dépendances.\n\n'
       + "Rien n'est partagé : chaque nouvelle interface reçoit sa propre copie du tronçon Extraction du modèle.\n\n"
       + "L'approbation confirme les changements ci-dessus.\n\nKad ne peut pas annuler cette modification.");
     assert.match(fr.summary, new RegExp(`^Création de 3 interfaces depuis ${seed.model.ref}\\.`));
     assert.match(harness.operation.presentPreview(stored, 'de').changes.interface_series.to,
-      new RegExp(`^Modell: .+\\.\\nNeue Ziele von: .+\\.\\n\\nAngelegte Schnittstellen: 3\\n- „CRM link“ · .+: 2 Instanzen, 4 Bindungen, 4 zu ergänzen\\n[^]+Lebenszyklus der neuen Schnittstellen: Vorgeschlagen\\.`));
+      new RegExp(`^Modell: .+\\.\\nNeue Ziele von: .+\\.\\n\\nAngelegte Schnittstellen: 3\\n- „CRM link“ · .+: 2 Instanzen, 4 Abschnitte, 4 zu ergänzen\\n[^]+Lebenszyklus der neuen Schnittstellen: Vorgeschlagen\\.`));
     assert.match(harness.operation.presentPreview(stored, 'es').changes.interface_series.to,
-      /^Modelo: .+\.\nNuevos destinos de: .+\.\n\nInterfaces creadas: 3\n- «CRM link» · .+: 2 instancias, 4 enlaces, 4 por completar\n[^]+Ciclo de vida de las nuevas interfaces: Propuesto\.[^]+tramo Extracción del modelo\./);
+      /^Modelo: .+\.\nNuevos destinos de: .+\.\n\nInterfaces creadas: 3\n- «CRM link» · .+: 2 instancias, 4 tramos, 4 por completar\n[^]+Ciclo de vida de las nuevas interfaces: Propuesto\.[^]+tramo Extracción del modelo\./);
 
     const before = await counts(runner, seed);
     const done = await harness.previews.executePreview(ctx, preview.preview_id) as any;
@@ -159,9 +159,9 @@ async function testDeployments(harness: Harness) {
       new RegExp(`^Nothing was prepared\\. "Lab link" \\(${labRe}\\): the model in dev has no instance\\. `));
     // Named, in another environment, by a company, or left out.
     const gap = await card(harness, member, lab([{ environment: 'prod', deployment: 'A' }, { environment: 'qa', instance_name: 'north', deployment: 'B', deployment_environment: 'prod' }]));
-    assert.match(textOf(gap), new RegExp(`- "Lab link" · ${labRe}: 2 instances, 4 bindings, 1 environment gap, 4 left to complete\\n`));
+    assert.match(textOf(gap), new RegExp(`- "Lab link" · ${labRe}: 2 instances, 4 legs, 1 environment gap, 4 left to complete\\n`));
     const company = await card(harness, member, lab([{ environment: 'prod', company: `Beta ${seed.t}` }, { environment: 'qa', leave_out: true }]));
-    assert.match(textOf(company), /: 1 instance, 2 bindings, 3 left to complete\n/);
+    assert.match(textOf(company), /: 1 instance, 2 legs, 3 left to complete\n/);
     const stored = await storedPreview(runner, seed, company.preview_id);
     assert.deepEqual(stored.mutation_input.command.rows[0].instances[0].bindings[1], { leg_type: 'load', source_instance_id: seed.deployments['hub:prod'], target_instance_id: seed.deployments['lab:prod:B'] });
     // The only deployment of the environment taken (CRM, in Prod and in QA), shown by the bindings of the command.
@@ -174,7 +174,7 @@ async function testDeployments(harness: Harness) {
     await runner.query(`DELETE FROM interface_bindings b USING interface_legs l WHERE b.tenant_id = $1 AND b.interface_id = $2 AND l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id AND l.leg_type = 'load'
       AND b.environment = 'qa'`, [seed.tenantId, seed.model.id]);
     const partial = await card(harness, member, { ...three(seed), interfaces: [{ application: seed.apps.crm, name: 'CRM link' }] });
-    assert.match(textOf(partial), /: 1 instance, 2 bindings, .+\n\n[^]+Instances of the model not repeated \(their kept binding lacks a deployment or its relay\): QA "North"\.\n\n/);
+    assert.match(textOf(partial), /: 1 instance, 2 legs, .+\n\n[^]+Instances of the model not repeated \(their kept leg lacks a deployment or its middleware\): QA "North"\.\n\n/);
   });
 }
 
@@ -216,7 +216,7 @@ async function testUnnamed(harness: Harness) {
         assert.ok(line.includes(`Prod (${phrase} ${keep})`) && !line.includes(`${phrase} ${3 - keep}`), line);
         assert.ok(view.summary.includes(`Prod (${phrase} ${keep})`), view.summary);
       }
-      const promoted = shown.summary.split('Shared configurations created with the model bindings’ values: 2')[1].split('Network links')[0];
+      const promoted = shown.summary.split('Shared configurations created with the values of the model’s instances: 2')[1].split('Network links')[0];
       assert.ok(promoted.includes(`Prod (No name ${keep})`) && !promoted.includes(`No name ${3 - keep}`), shown.summary);
     }
     assert.notEqual(cards[0], cards[1]);
@@ -276,7 +276,7 @@ async function testDrift(harness: Harness) {
       ['the name taken', () => runner.query(`INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id, data_category, integration_route_type, lifecycle)
         VALUES ($1, 'crm LINK', 'Stock', $2, $3, 'transactional', 'direct', 'active')`, [seed.tenantId, seed.appIds.erp, seed.appIds.store])],
       ['a deployment deleted', () => runner.query('DELETE FROM app_instances WHERE tenant_id = $1 AND id = $2', [seed.tenantId, seed.deployments['crm:qa']]),
-        `The interface no longer allows this change, so nothing was changed. "CRM link" (${label(seed, 'crm')}): A deployment of these bindings no longer exists.`],
+        `The interface no longer allows this change, so nothing was changed. "CRM link" (${label(seed, 'crm')}): A deployment of these legs no longer exists.`],
     ];
     for (const [name, change, error = STALE] of cases) {
       await runner.query('SAVEPOINT drift');
@@ -355,7 +355,7 @@ async function testFiftyRows(harness: Harness) {
     };
     assert.equal(await tool(50), await tool(3), 'the tool\'s statements do not grow with the rows');
     const fifty = await card(harness, ctx, input(50));
-    assert.match(textOf(fifty), /\n\nInterfaces created: 50\n(?:- "Series \d+" · APP-\d+ - Row \d+ \w+: 2 instances, 4 bindings, 4 left to complete\n){20}- and 30 more: 60 instances, 120 bindings, 1 environment gap, 120 left to complete\n\n/);
+    assert.match(textOf(fifty), /\n\nInterfaces created: 50\n(?:- "Series \d+" · APP-\d+ - Row \d+ \w+: 2 instances, 4 legs, 4 left to complete\n){20}- and 30 more: 60 instances, 120 legs, 1 environment gap, 120 left to complete\n\n/);
     const snapshot = await storedPreview(runner, seed, fifty.preview_id);
     for (const [language, phrase] of [['fr', "1 écart d'environnement"], ['de', '1 Umgebungsabweichung'], ['es', '1 diferencia de entorno']]) {
       assert.ok(textOf(harness.operation.presentPreview(snapshot, language)).includes(phrase), language);
@@ -366,7 +366,7 @@ async function testFiftyRows(harness: Harness) {
       instances: [{ environment: 'qa', deployment_environment: 'prod' }] }] });
     assert.ok(!textOf(hidden).includes(mixed.existing.label));
     assert.match(textOf(hidden), /Interfaces created: 20 · Interfaces completed: 1/);
-    assert.match(textOf(hidden), /and 1 more: 1 instance, 2 bindings, 1 environment gap, .*Existing instances: 1, Local values replaced: 2, New bindings using a shared configuration: 1/);
+    assert.match(textOf(hidden), /and 1 more: 1 instance, 2 legs, 1 environment gap, .*Existing instances: 1, Local values replaced: 2, New instances using a shared configuration: 1/);
     // Even the last target, identified by its reference and beyond the first twenty, must still have its name at approval.
     await runner.query("UPDATE applications SET name = 'Last renamed' WHERE tenant_id = $1 AND id = $2", [seed.tenantId, rowApps[49].id]);
     const before = await counts(runner, seed);
@@ -436,10 +436,10 @@ async function testSharing(harness: Harness) {
       assert.doesNotMatch(text + view.summary, /Restricted|job_name|data_format|[0-9a-f]{8}-[0-9a-f]{4}-/);
     }
     assert.match(textOf(shown), /Network links moved with their notes: 1/);
-    assert.match(textOf(shown), /Shared configurations created with the model bindings’ values: 1/);
+    assert.match(textOf(shown), /Shared configurations created with the values of the model’s instances: 1/);
     assert.match(textOf(shown), /Existing instances: 1/);
     assert.match(textOf(shown), /Instances of this interface touched: Prod/);
-    assert.match(textOf(shown), /Shared configurations created with the model bindings’ values: 1 \(QA "North"\)/);
+    assert.match(textOf(shown), /Shared configurations created with the values of the model’s instances: 1 \(QA "North"\)/);
     assert.ok(!textOf(shown).includes('Nothing is shared'));
     const drift = async (cardId: string, sql: string, id: string) => {
       await runner.query('SAVEPOINT series_change');
@@ -480,8 +480,8 @@ async function testSharing(harness: Harness) {
     const reuse = await card(harness, ctx, { ...input, interfaces: [{ application: seed.apps.store, name: 'Store link' }] });
     assert.match(textOf(reuse), /Shared configurations reused: 1/);
     assert.match(textOf(reuse), /Network links kept on these configurations: 1/);
-    assert.match(textOf(reuse), /New private bindings on this leg: 1 · Prod/);
-    assert.match(textOf(reuse), /New bindings using a shared configuration: 1 · QA "North"/);
+    assert.match(textOf(reuse), /New instances with a private configuration of this leg: 1 · Prod/);
+    assert.match(textOf(reuse), /New instances using a shared configuration: 1 · QA "North"/);
     await drift(reuse.preview_id, "UPDATE interface_shared_legs SET name = 'Renamed' WHERE tenant_id = $1 AND id = $2", rows[0].shared_leg_id);
     assert.equal((await harness.previews.executePreview(ctx, reuse.preview_id)).status, 'executed');
     const added = await runner.query(`SELECT b.environment, b.shared_config_id FROM interface_bindings b

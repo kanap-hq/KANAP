@@ -100,6 +100,7 @@ export type ItOpsSettings = {
   hostingTypes: ItOpsEnumOption[];
   lifecycleStates: ItOpsEnumOption[];
   interfaceProtocols: ItOpsEnumOption[];
+  interfaceTypes: ItOpsEnumOption[];
   interfaceDataCategories: ItOpsEnumOption[];
   interfaceTriggerTypes: ItOpsEnumOption[];
   interfacePatterns: ItOpsEnumOption[];

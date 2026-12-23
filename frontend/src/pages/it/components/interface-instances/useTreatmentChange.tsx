@@ -3,13 +3,14 @@ import { Box, Stack } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { KanapDialog } from '../../../../components/design';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
-import type { EnvironmentGap } from '../../../../api/endpoints/interfaceChanges';
+import type { EnvironmentGap, InterfaceSharingChangePreview } from '../../../../api/endpoints/interfaceChanges';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { applyChange, previewChange } from '../interface-flow/flow';
-import { deploymentText, gapKeys, instanceLabel } from './labels';
+import type { Outcome } from '../interface-flow/useLiveSave';
+import { deploymentText, gapKeys, instanceLabel, legText, runnerText } from './labels';
 import { binding, form, ownerKey, ui } from './model';
 import { TreatmentDetails } from './TreatmentFields';
-import type { DiagramData, Edit, ScopeChange, SourceChoice, Treatment } from './types';
+import type { DiagramData, Edit, Runner, ScopeChange, SourceChoice, Treatment } from './types';
 
 type Effect = {
   gaps?:
@@ -17,12 +18,14 @@ type Effect = {
     | Array<{ interface_instance_id: string; gaps: EnvironmentGap[] }>;
   fingerprint: string;
   requires_confirmation: boolean;
-  scope?: ScopeChange[];
-  blockers: Array<{ code: string }>;
+  scope?: ScopeChange[] | InterfaceSharingChangePreview['scope'];
+  blockers: Array<{ code: string; params?: Record<string, unknown> }>;
   treatments?: Treatment[];
   removed_treatments?: Treatment[];
   reuses?: Array<{ before?: Treatment; after: Treatment }>;
   differences?: Array<{ field: string; before: string | null; after: string | null }>;
+  /** The places of a job the differences name, by id. */
+  runners?: Record<string, Runner>;
   removes: Array<{ table: string }>;
   links_to_check?: unknown[];
   mapping_rules?: { applicable: { title: string }[]; inapplicable: { title: string }[] };
@@ -31,13 +34,13 @@ type Pending = {
   command: { operation: string; change: Edit; sources: SourceChoice[]; scope?: ScopeChange[] };
   effect: Effect;
   connection?: string;
+  settle?: (outcome: Outcome) => void;
 };
 const names: Record<string, string> = {
   source_endpoint: binding + 'sourceEndpoint',
   target_endpoint: binding + 'targetEndpoint',
   env_job_name: form + 'job',
-  job_runner_instance_id: form + 'runner',
-  job_runner_label: form + 'runner',
+  job_runner: form + 'runner',
   produced_format: form + 'format',
   result_name: form + 'result',
   authentication_mode: binding + 'authMode',
@@ -53,30 +56,50 @@ export function useTreatmentChange(
   data: DiagramData | undefined,
   onDone: (id?: string) => void,
   blockers: Record<string, string>,
+  /** Reads again after a change of a window that stays open. */
+  onWritten?: () => Promise<unknown>,
 ) {
   const { t } = useTranslation(['it', 'common', 'errors']);
   const [pending, setPending] = React.useState<Pending>();
   const [error, setError] = React.useState('');
   const [saving, setSaving] = React.useState(false);
   const locked = React.useRef(false);
+  /** The two instances a change would leave alike: the one being edited or added, then the others by name. */
+  const duplicated = (change: Edit, params: Record<string, unknown> = {}) => {
+    const [first, second] = [params.instance, params.twin].map((id) => {
+      const row = data?.instances.find((one) => one.id === id);
+      const edited = row ? row.id === change.interface_instance_id || row.usages.some((u) => u.id === change.interface_binding_id)
+        : !!id && change.operation === 'create_instance';
+      return { edited, name: edited ? t(ui + 'thisInstance') : row && instanceLabel(t, row, data!.instances) };
+    }).sort((a, b) => Number(b.edited) - Number(a.edited));
+    return first.name && second.name ? { first: first.name, second: second.name } : null;
+  };
   const submit = async (
     change: Edit,
     sources: SourceChoice[] = [],
     connection?: string,
     scope?: ScopeChange[],
     confirmed?: Effect,
+    settle?: (outcome: Outcome) => void,
   ) => {
-    if (locked.current) return;
+    const refuse = (message: string) => (settle ? settle({ error: message }) : setError(message));
+    if (locked.current) {
+      settle?.({ error: t('components.interfaceChanges.failed') });
+      return;
+    }
     locked.current = true;
-    setSaving(true);
+    // A window that stays open shows its own state and locks nothing.
+    setSaving(!settle || !!confirmed);
     setError('');
     const command = { operation: 'edit_instance', change, sources, ...(scope && { scope }) };
     try {
       const effect = confirmed ?? (await previewChange<Effect>(command));
       const blocker = effect.blockers[0];
       if (blocker) {
-        setError(
-          t(blockers[blocker.code] ? ui + 'blockers.' + blockers[blocker.code] : 'errors:' + blocker.code, {
+        setPending(undefined);
+        const pair = blocker.code === 'INTERFACE_INSTANCE_DUPLICATE_PATH' && duplicated(change, blocker.params);
+        refuse(
+          pair ? t(ui + 'blockers.duplicatePair', pair) : t(blockers[blocker.code] ? ui + 'blockers.' + blockers[blocker.code] : 'errors:' + blocker.code, {
             defaultValue: t('components.interfaceChanges.failed'),
           }),
         );
@@ -85,7 +108,7 @@ export function useTreatmentChange(
       // Choosing a known result explicitly confirms a new use. Ask again only
       // if the server found other effects or the result has changed meanwhile.
       const reviewed =
-        !effect.scope?.length &&
+        !(Array.isArray(effect.scope) && effect.scope.length) &&
         change.operation === 'create_instance' &&
         effect.reuses?.length &&
         !Array.isArray(effect.gaps) &&
@@ -97,30 +120,37 @@ export function useTreatmentChange(
             data?.treatments.some((o) => ownerKey(o) === ownerKey(r.after) && JSON.stringify(o) === JSON.stringify(r.after)),
         );
       if (!confirmed && !reviewed && (effect.requires_confirmation || change.operation.startsWith('delete_'))) {
-        setPending({ command, effect, connection });
+        setPending({ command, effect, connection, settle });
         return;
       }
       const result = await applyChange(command, effect.fingerprint);
       setPending(undefined);
-      onDone(change.operation === 'create_instance' ? result.data?.id : undefined);
+      if (settle) {
+        await onWritten?.();
+        settle('saved');
+      } else onDone(change.operation === 'create_instance' ? result.data?.id : undefined);
     } catch (failure) {
       const current = (failure as { response?: { status?: number; data?: { preview?: Effect } } }).response;
       const next = current?.data?.preview;
       if (current?.status === 409 && next?.fingerprint && !next.blockers?.length) {
-        setPending({ command, effect: next, connection });
+        setPending({ command, effect: next, connection, settle });
         setError(t(ui + 'changedMeanwhile'));
         return;
       }
       setPending(undefined);
-      setError(getApiErrorMessage(failure, t, t('components.interfaceChanges.failed')));
+      refuse(getApiErrorMessage(failure, t, t('components.interfaceChanges.failed')));
     } finally {
       locked.current = false;
       setSaving(false);
     }
   };
-  if (!data) return { submit, saving, dialog: null };
+  /** A change of a window that stays open: its outcome goes back to it, after the confirmation when there is one. */
+  const write = (change: Edit, sources: SourceChoice[] = []) =>
+    new Promise<Outcome>((settle) => void submit(change, sources, undefined, undefined, undefined, settle));
+  if (!data) return { submit, write, saving, dialog: null };
   const display = (field: string, value: string | null) => {
     if (!value) return '∅';
+    if (field === 'job_runner') return effect?.runners?.[value] ? runnerText(t, effect.runners[value]) : t('workspace.interface.exchange.unknown');
     if (!field.endsWith('_id')) return value;
     const d = data.deployments.find((d) => d.id === value);
     return d
@@ -134,14 +164,19 @@ export function useTreatmentChange(
     (p) => p.id === command?.interface_instance_id || p.usages.some((u) => u.id === command?.interface_binding_id),
   );
   const local = effect?.removes.filter((item) => item.table === 'interface_connection_links').length;
+  // Sharing reports affected owners in an object. Only instance edits return branch decisions.
+  const decisions = Array.isArray(effect?.scope) ? effect.scope : [];
   const scope = effect?.gaps;
   const gapsFor = (key: EnvironmentGap['change']) =>
     Array.isArray(scope) ? scope.flatMap((group) => group.gaps.filter((g) => g.change === key)) : scope?.[key];
   const remove = op.startsWith('delete_');
   const rules = effect?.mapping_rules;
-  const title = op === 'detach_binding' ? t(form + 'detach') : remove ? t('common:buttons.remove') : t(form + 'review');
+  // Bringing a leg back into the instance changes nothing else: the window says that.
+  const restores = op === 'update_instance' && decisions.length > 0 && decisions.every((d) => !d.excluded);
+  const title = op === 'detach_binding' ? t(form + 'detach') : remove ? t('common:buttons.remove') : t(form + (restores ? 'restore' : 'review'));
   const reset = () => {
     if (!saving) {
+      pending?.settle?.('dropped');
       setPending(undefined);
       setError('');
     }
@@ -153,7 +188,7 @@ export function useTreatmentChange(
       onClose={reset}
       onSave={() =>
         pending &&
-        submit(pending.command.change, pending.command.sources, pending.connection, pending.command.scope, pending.effect)
+        submit(pending.command.change, pending.command.sources, pending.connection, pending.command.scope, pending.effect, pending.settle)
       }
       showSave={!!effect}
       saveLabel={t(remove ? 'common:buttons.remove' : 'common:buttons.save')}
@@ -171,15 +206,14 @@ export function useTreatmentChange(
             })}
           </Box>
         )}
-        {effect?.scope?.length && op === 'create_instance' && (
+        {decisions.length > 0 && op === 'create_instance' && (
           <Box>{[environmentLabel(t, String(command?.environment)), command?.name].filter(Boolean).join(' · ')}</Box>
         )}
-        {effect?.scope?.map(({ leg_id, excluded }) => {
+        {decisions.map(({ leg_id, excluded }) => {
           const leg = data.legs.find((l) => l.id === leg_id);
-          const app = leg?.leg_type === 'extract' ? leg.source_name : leg?.target_name;
           return (
             <Box key={leg_id}>
-              {[leg?.flow_label, app, t(form + (excluded ? 'outOfScope' : 'later'))].filter(Boolean).join(' · ')}
+              {[leg && legText(t, leg), t(form + (excluded ? 'outOfScope' : 'later'))].filter(Boolean).join(' · ')}
             </Box>
           );
         })}
@@ -262,5 +296,5 @@ export function useTreatmentChange(
       </Stack>
     </KanapDialog>
   );
-  return { submit, saving, dialog };
+  return { submit, write, saving, dialog };
 }

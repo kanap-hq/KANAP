@@ -37,6 +37,7 @@ import { PermissionsService } from '../../permissions/permissions.service';
 import { RolePermission } from '../../permissions/role-permission.entity';
 import { UserPageRole } from '../../permissions/user-page-role.entity';
 import { User } from '../../users/user.entity';
+import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 
 // Duplicating an interface, and migrating it onto a new application version, gives the copy its
 // own `INT-n` reference and its own specification document with the source's text. A missing
@@ -144,8 +145,8 @@ async function testDuplicateAndMigrateKeepTheSpecification() {
       const [row] = await runner.query(
         `INSERT INTO interfaces (
            tenant_id, name, business_purpose, source_application_id, target_application_id,
-           data_category, integration_route_type, lifecycle, interface_id
-         ) VALUES ($1, $2, 'Sync', $3, $4, 'master_data', 'direct', 'active', $5)
+           interface_type, integration_route_type, lifecycle, interface_id
+         ) VALUES ($1, $2, 'Sync', $3, $4, 'partner', 'direct', 'active', $5)
          RETURNING id::text AS id, tenant_id::text AS tenant_id, name, interface_reference`,
         [tenantId, name, sourceApp, targetApp, interfaceId],
       );
@@ -175,13 +176,18 @@ async function testDuplicateAndMigrateKeepTheSpecification() {
       integratedDocuments: integrated,
     });
 
-    const ordersCopy = await crud.duplicate(orders.id, tenantId, null, { manager });
-    const billingCopy = await crud.duplicate(billing.id, tenantId, null, { manager });
+    const person = await seedPerson(runner, tenantId, { first: 'Ada', last: 'Copy' }, { applications: 'member' });
+    const usageReader = { tenantId, userId: person.id, permissions: { applications: 'member' as const }, isAdmin: false };
+    const duplicate = async (id: string) => crud.duplicate(id, tenantId, person.id,
+      { manager, usageReader, fingerprint: (await crud.previewCopy(id, { manager, usageReader })).fingerprint });
+    const ordersCopy = await duplicate(orders.id);
+    const billingCopy = await duplicate(billing.id);
 
     assert.match(ordersCopy.interface_reference, /^INT-\d+$/);
     assert.notEqual(ordersCopy.interface_reference, orders.interface_reference, 'the duplicate gets its own reference');
     assert.equal(ordersCopy.interface_id, null, 'a missing interface id stays empty');
     assert.equal(billingCopy.interface_id, 'BILL-1-copy');
+    assert.deepEqual([ordersCopy.interface_type, ordersCopy.data_category], ['partner', null], 'the type is copied, a category not set stays so');
     const [ordersAudit] = await runner.query(
       `SELECT after_json->>'interface_reference' AS ref
        FROM audit_log
@@ -211,11 +217,13 @@ async function testDuplicateAndMigrateKeepTheSpecification() {
       settings,
       integrated,
     );
+    const shown = await lifecycle.getInterfacesForMigration(sourceApp, { manager, usageReader });
+    const interfaceVersions = Object.fromEntries(shown.map((row) => [row.id, row.fingerprint]));
     const version = await lifecycle.createVersion(
       sourceApp,
-      { name: 'CRM 2', interfaceIds: [orders.id, billing.id] } as any,
-      null,
-      { manager },
+      { name: 'CRM 2', interfaceIds: [orders.id, billing.id], interfaceVersions } as any,
+      person.id,
+      { manager, usageReader },
     );
     const migrated = await runner.query(
       `SELECT id::text AS id, name, interface_reference, interface_id

@@ -521,10 +521,49 @@ uses one leg for both ends.
 `interface_leg_contributions` records each known extract/load pair once.
 `interface_delivery_steps` orders the intermediate steps of a delivery. Both tables
 have forced RLS and foreign keys that check the tenant, interface and leg type.
-`sources_confirmed` on a load distinguishes a complete list from an open question.
-A new eligible input reopens that question for the affected outputs. Deleting a
-declaration also clears the confirmation. Sharing a relay or a deployment supplies
-no evidence of a data dependency.
+A delivery uses the union of declared inputs and inputs established by active
+mapping rules in scope. Sharing a relay or deployment adds no dependency.
+The legacy column `sources_confirmed` remains for the local endpoint constraint.
+The editor, company coverage, assistant and file exports ignore its value.
+
+A mapping set represents a named message and owns the groups and rules.
+A field assignment needs a rule and cannot carry an empty message or an
+instance-specific selection. Migration `1856710000000` therefore adds
+`interface_message_links` with forced tenant isolation and composite keys
+for the output (load or direct), instance and set on the same interface.
+The first installation links each set to the distinct destinations of its
+assigned target fields. It preserves rule identities, groups and legacy field
+origins. A set without a known destination remains available for linking.
+
+Flow and Instances open a relay or direct transfer in place. An explicit link
+opens the whole message in Data mapping. The default list belongs to the output.
+A local list replaces that list for one instance. A local null set records an
+explicitly empty list. Restoring inheritance removes the local rows. Removing
+a link leaves the set and its contents intact. Two outputs can use one message.
+An active field assignment contributes evidence only on its recorded output
+when that output carries the message in the relevant scope. A field path
+alone creates no dependency. Copying an interface remaps the default links
+and, for copied instances, their local selections.
+
+Migration `1856700000000` adds nullable `trigger_type` and `integration_pattern`
+to `interface_bindings`. The two catalog choices were previously available
+only on the leg or its shared definition. Existing rows keep those defaults
+until edited. Each binding overrides them independently, even when reusing a
+job. Job and format already use `env_job_name` and `produced_format` on the
+private binding or explicitly shared configuration. The extended interface
+file uses its existing trigger and pattern columns on usage rows.
+
+The Flow tab removes an input or an output with `removeLeg`. The bindings of the
+leg in every instance, their private network links, its contributions, choices,
+exclusions and message links follow it by key, with the steps that only this
+output used. An instance left without a binding goes too, unless it leaves legs
+out. The other legs, the messages, a shared definition and its configurations
+stay. The interface keeps at least one input and one output. When no input or
+relayed output remains, the declared middleware goes, as it does when the last
+relayed output becomes direct. A relayed output that becomes direct leaves the
+steps that only it used, with their bindings. The unused transformation of an old
+template goes with the historical pair, unless a rule names it. An instance
+restricted to a company that no transfer would cover any more refuses the change.
 
 The migration takes exclusive locks and initializes simple routes in one transaction.
 It reports counts per tenant. A single valid historical extract and load establish a
@@ -533,12 +572,34 @@ legs. The internal reader distinguishes a documented step from an unused histori
 transformation template. The migration preserves usage IDs, timestamps, status,
 network ownership and mapping scope. It refuses a destructive downgrade.
 
-The public writers still accept simple routes. A trigger follows a change of source
-or target on a migrated simple route even when an older server updates only the
-header during a rollback. Route replacement, duplication and
-application version creation check the shape before rebuilding the local references.
-The interface API, assistant and MCP keep their existing projections. Complex
-examples are confined to isolated tests.
+### Coordinated interface editing
+
+Migration `1856690000000` removes the single-cell uniqueness constraint.
+A delivery to four deployments in one instance needs four bindings of
+the same leg. The replacement index keeps the tenant, instance and leg
+lookup. Scoped foreign keys and row security remain in force. Instance
+commands lock siblings and check duplicate transfers on the final state.
+The three scalar header fields become independently nullable. A second
+source can clear the source summary while leaving the target and route
+intact. The compatibility trigger follows changes between two complete
+headers only. Losing a summary must preserve each historical endpoint.
+
+The API always composes the interface editor, in both deployment modes:
+`AppModule` imports the global `InterfaceEditorModule`, which provides
+`IsolatedInterfaceEditor`. The editors, copies, versions, series and file
+updates always run the complete path. An API started before the migration
+step has finished receives no traffic until `/health/ready` answers.
+Legacy routes retain their shape checks.
+
+Before changing writers, stop incompatible writers, back up the database
+and object storage, then restore into an empty isolated environment.
+Compare IDs, counts, effective values, rule scope, network ownership and
+status differences per tenant. Check named or restricted instances with
+no usage separately. Verify both deployment modes and client versions.
+After the first complex write, suspend affected writes and save the current
+state before repairing in place. Restoring an earlier snapshot requires
+reconciliation of later changes and explicit approval of any loss.
+There is no automatic downgrade.
 
 ### Interface usage status
 
@@ -551,22 +612,30 @@ the results per tenant. It preserves private values, dates and the recorded
 `interface_instances.lifecycle`. A missing owner leaves the status unresolved.
 Replaying the migration preserves any local exceptions.
 
-The internal exchange reader compares the recorded lifecycle with
-`computedLifecycle` on the complete list of usages. It returns both values and
-`lifecycle_differs`. The map and instance details expose the computed status
-alongside the recorded lifecycle. Filters and files still use the recorded
-value during comparison. The assistant, MCP, application, middleware and
-connection details preserve local usage statuses. The lifecycle catalog counts each usage once and protects a
-configuration's legacy code when no usage already counts it.
+The internal exchange reader compares each recorded lifecycle with
+`computedLifecycle` and returns `lifecycle_differs`. The stored value is
+historical only. There is no stored cache of the current status. Compute
+it from all usages of the instance before filtering. Any active usage
+wins, including an isolated transformation. An empty instance has unknown
+status. Details, maps, file exports, Kad and MCP use this calculation.
+The interface's own lifecycle is separate. The catalog protects codes on
+usages and any configuration code absent from its usages.
 
 Read local legs, contributions and binding choices in batches by tenant and
 interface. Derive business pairs from the inputs of each delivery after the
 instance exclusions. Scope network details to the occurrences on that branch.
 An application or deployment used as middleware can serve unrelated branches.
-Legacy writes refuse structures they cannot preserve. Commands recheck the
+`lockInterfaceInstances` refuses such an interface unless the caller passes
+`occurrences: true`. Pass it when the operation acts on the whole interface or
+names its rows by id, and nothing after the lock assumes one leg per type or one
+binding per cell. A command that locks the neighbours of its interface through a
+shared resource passes it too, then checks its own interface. Only writes that
+address a cell by environment and leg, or read the header's source, target or
+route, keep the refusal. The spec `interface-branched-operations` runs the
+everyday operations on such an interface. Commands recheck the
 actor's current grants after locking when they affect network links.
 
-Only isolated tests enable the internal command option `localStatuses`. It
+The editor enables the internal command option `localStatuses`. It
 initializes new usages from one choice (active by default), accepts exceptions
 and preserves each status across technical changes, sharing and detachment.
 The public command schema accepts no such option. Existing clients can still
@@ -575,10 +644,9 @@ usages when they share that value. The database handles null writes from the
 previous server, preserves local values on detachment and rejects a group change
 that would overwrite an exception.
 
-Before individual statuses are opened to users, the previous server can run
-on the extended schema for simple exchanges. After the first unrepresentable
-write, suspend affected writers and preserve the current data for a forward
-repair. The migration refuses a destructive downgrade.
+Kad can propose a local status change by leg and usage number. Approval
+rechecks the instance, its ordered usages, the catalog, permissions and
+the preview fingerprint before changing the binding.
 
 ### Interface usage choices and continuity
 
@@ -605,11 +673,16 @@ before inserting the batch, checks the preview against the selected sources
 and records each source change in the output usage's history. A transaction
 covers usages, choices and history.
 
-The public contract retains `uq_interface_binding_cell`. Only isolated tests
-lift it inside a rolled-back transaction. The previous application can run on
-the extended schema while the new combinations remain disabled. The migration
-refuses a downgrade that would discard choices. Restore a pre-upgrade backup
-for a full rollback.
+A plain instance command (Kad, the instance routes) plans the same way when
+the interface has local routes, usages or choices (`hasLocalStructure`). It
+still creates one binding per instance and leg, and its preview names the
+outputs whose choice it writes (`updates`). A binding deleted outside these
+commands, by a guided company removal or by its id, calls `releaseUpstreams`
+first, which keeps the choices of the remaining outputs and returns their
+history.
+
+Older writers still enforce one binding per instance and leg in their
+locked write paths. Requests that would flatten a graph fail before writing.
 
 ### Copying interface routes
 
@@ -620,13 +693,11 @@ Mapping fields, rule scope, processing location and upstream choices require
 a local replacement. The transaction rolls back on a missing reference.
 The stored compatibility columns do not determine the ends of a mixed route.
 
-The ordinary services accept simple routes. Only an isolated Nest composition
-can provide `IsolatedInterfaceEditor`. Its complete copies retain empty
-instances, exclusions, usage status, technical ownership and links to the
-same connections. A series in this composition can replace one business end
-by `model_leg_id` and side, with a deployment map per new application.
-The server tests the resulting paths before releasing the savepoint.
-No configuration switch or request option supplies this capability.
+Copies retain empty instances, exclusions, usage status, technical
+ownership and links to the same connections. A series can replace one
+business end by `model_leg_id` and side, with a deployment map per new
+application. The server tests the resulting paths before releasing the
+savepoint.
 
 ### Company coverage and duplicate interface instances
 
@@ -653,7 +724,6 @@ one, including the selected upstream usages and effective technical values.
 The file and series commands check their final state within the savepoint.
 A collision aborts the change. Existing incomplete instances and their
 restrictions remain separate. The migration changes only read functions.
-The previous binary can run while the public cell constraint stays in place.
 
 
 ### Interface treatment ownership
@@ -677,8 +747,10 @@ the reference. Composite keys check the tenant, local leg and interface,
 the role and both deployments. The role on the binding is derived by a
 trigger. A configuration with users cannot be deleted. The last usage
 can go without deleting the configuration. The result and execution
-location start unknown. A runner can be a deployment in the tenant or a
-free-text designation. Neither a relay nor a scheduler implies execution.
+location start unknown. A runner is a deployment or an asset of
+the tenant (`job_runner_instance_id`, `job_runner_asset_id`, at most one;
+migration `1856730000000`). An asset a job runs on cannot be deleted, and
+its identity needs infrastructure read access. Neither a relay nor a scheduler implies execution.
 The duplicate check uses the effective format and job, result, runner and
 both addresses alongside the existing path and connection checks.
 
@@ -691,12 +763,10 @@ recorded, pause affected writes, back up the current state and correct in
 place. Restoring an earlier backup requires reconciling later changes.
 The migration has no automatic downgrade.
 
-#### Reuse in isolated transactions
+#### Reuse across instances
 
-The instance and sharing services accept a server-side `treatments` option
-for isolated exercises. No HTTP body, assistant action, import or MCP tool
-sets it. The public cell key still applies. The repeated-usage test removes
-that constraint only inside a transaction that rolls back.
+The editor passes the internal `treatments` option to instance and sharing
+services under `edit_instance`. Direct HTTP requests cannot set this option.
 
 `readTreatmentChoices` starts with actual usages on the selected deployment
 pair. It returns one choice per technical owner with its result, effective
@@ -734,9 +804,8 @@ any stage rolls back both.
 The audited `/interface-files/export` route serves the filtered business
 selection. Its [versioned table](api-reference.md) records declared routes
 and instance choices. Import compares the extended table against the
-same projection under the interface and sharing locks. Only an isolated
-application with `IsolatedInterfaceEditor` can apply extended changes.
-There is no request option to grant that capability.
+same projection under the interface and sharing locks, then applies the
+extended changes through the instance commands.
 
 For a full move, run `scripts/tenant-export.sh` with `--include-audit` to
 carry history, copy the objects listed in `storage-keys.csv` separately
@@ -762,8 +831,14 @@ Migration `1856670000000` keeps those objects intact. The only owner of an
 explicit assignment is `interface_mapping_fields`. Its key selects the
 tenant, interface, rule, side and zero-based array position. Side `place`
 uses position zero. Composite keys enforce both parents and the leg type.
-Removing a rule removes its assignments. Removing a referenced leg requires
-reassignment or explicit removal of the rules, including those scoped to it.
+Removing a rule removes its assignments. A referenced leg cannot
+be deleted on its own: a route change reassigns or removes the rules, including
+those scoped to it. The removal of a leg from the Flow tab clears every
+reference of a rule that targets it, is limited to it, or loses the last input
+of its output. The rule then reads as any rule without assignment, and a
+suggestion may name the only output left. When the output has another input, only
+the missing source is cleared: the rule reads as `unresolved` until somebody
+chooses an input.
 The previous scope key cleared the scope on deletion. Its replacement checks
 the same columns and permits deferral inside a route replacement. A complete
 interface deletion cascades directly to the assignments too.
@@ -773,7 +848,7 @@ the complete exchange, local statuses and deployment choices in batches.
 The diagram groups inputs by shared processing identity. Two private jobs
 on identical deployments stay separate. Filtering affects only the drawing.
 The assistant and MCP return the derived status as `computed_lifecycle`
-alongside the historical value. In the isolated editor, `edit_instance`
+and `lifecycle`. In the editor, `edit_instance`
 delegates to the instance and sharing services for previews and writes.
 
 An absent binding can mean either an expected transfer or a destination
@@ -790,18 +865,16 @@ Kad and MCP list excluded legs by name in `out_of_scope`.
 
 The Flow and Data mapping tabs read the same functional graph through
 `GET /interfaces/:id/flow`. An output keeps its identity when switching
-routes. In the isolated editor, a direct transfer moved behind a relay can
+routes. In the editor, a direct transfer moved behind a relay can
 split off one input and reassign existing fields in the same transaction.
 The preview lists affected rules, removed bindings, links and outputs whose
 input lists need review. The editor checks the fingerprint and permissions
-again before writing. Only the isolated test composition supplies
-`IsolatedInterfaceEditor`. Regular Nest modules omit this provider in both
-deployment modes, so clients cannot enable the new writes.
+again before writing. The ordinary composition omits this capability
+in both deployment modes.
 
 During upgrade no rule acquires a reference from its JSON. An unambiguous
-origin can be suggested on read. Until all clients support assignments, only
-isolated server transactions can set them. `previewMappingChange` and
-`applyMappingChange` work on complete decisions for existing rules. A
+origin can be suggested on read. The editor uses `previewMappingChange` and
+`applyMappingChange` for complete decisions for existing rules. A
 decision names one delivery and can have zero sources. Several targets
 using several origins require an explicit common decision. Split different
 decisions into separate rules. The caller holds a tenant transaction. The
@@ -820,7 +893,7 @@ the withdrawal of the last proof. Otherwise the preview flags the loss and
 the output needs another review. The SQL and in-memory company calculations
 and the continuity checks use the same scoped inputs.
 
-A simple route replacement remaps assigned fields by side. The isolated
+A simple route replacement remaps assigned fields by side. The internal
 caller supplies `mappingPlaces` separately from the scope choices. Without
 a replacement for a recorded place the operation is blocked. Interface
 duplicates and application versions remap groups, fields, place and scope

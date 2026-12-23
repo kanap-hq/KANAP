@@ -52,7 +52,7 @@ import {
 } from '../ai.types';
 import { adaptFilters } from './ai-filter.adapter';
 import { AI_INTERFACE_LIST_NOTE, aiInterfaceSelectionRefusal, aiInterfaceTargetRead, readKeptInstanceEnvironments } from './ai-interface-instances';
-import { aiInterfaceDetailReader, aiInterfaceInstancesDetail } from './ai-interface-detail';
+import { aiInterfaceDetailReader, aiInterfaceInstancesDetail, aiInterfaceMappingRules } from './ai-interface-detail';
 import { aiCodeNamerFor, withCodeNames } from '../ai-code-names';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import {
@@ -2085,6 +2085,7 @@ export class AiQueryExecutor {
         source_application: scalar(row.source_application_name),
         target_application: scalar(row.target_application_name),
         business_process: scalar(row.business_process_name),
+        interface_type: scalar(row.interface_type),
         data_category: scalar(row.data_category),
         data_class: scalar(row.data_class),
         criticality: scalar(row.criticality),
@@ -3483,8 +3484,9 @@ export class AiQueryExecutor {
   }
 
   /**
-   * An interface's companies in its detail: the effective ones, its restriction and the I2 flag, by
-   * name, for a person who reads the companies; null otherwise, with the reason in `fields_withheld`.
+   * An interface's companies in its detail, by name, for a person who reads the companies: those it serves, as the list
+   * says them, those it could serve (the page's Companies field), its restriction and the I2 flag; null otherwise, with
+   * the reason in `fields_withheld`.
    */
   private async interfaceCompaniesRead(context: AiExecutionContextWithManager, row: any): Promise<{ fields_withheld?: AiWithheldField[] }> {
     const registry = await resolveAiEntityRegistry(context, 'interfaces', this.readProbe(context));
@@ -3493,13 +3495,19 @@ export class AiQueryExecutor {
     if (registry.fields.companies) {
       row.restricted_companies = restriction.map((link) => ({ name: link.name, out_of_rule: link.out_of_rule }));
       row.companies_out_of_rule = restriction.some((link) => link.out_of_rule);
-      row.companies = (row.effective_companies ?? []).map((company: { name: string }) => company.name);
+      const names = (companies: Array<{ name: string }> | undefined) => (companies ?? []).map((company) => company.name);
+      row.companies_in_scope = names(row.effective_companies);
+      row.companies = row.instances?.length
+        ? [...new Set<string>(row.instances.flatMap((instance: any) => names(instance.effective_companies)))].sort((a, b) => a.localeCompare(b))
+        : row.companies_in_scope;
     } else {
       row.companies = null;
+      row.companies_in_scope = null;
       row.restricted_companies = null;
       row.companies_out_of_rule = null;
     }
     delete row.effective_companies;
+    delete row.group_company_ids;
     return withheld.length ? { fields_withheld: withheld } : {};
   }
 
@@ -4062,6 +4070,7 @@ export class AiQueryExecutor {
       entity_type: AiQueryEntityType;
       entity_id: string;
       year?: number;
+      mapping_rules_from?: number;
     },
   ): Promise<AiEntityDetailDto> {
     const detail = await this.executeEntityDetail(context, input);
@@ -4075,9 +4084,13 @@ export class AiQueryExecutor {
       entity_type: AiQueryEntityType;
       entity_id: string;
       year?: number;
+      mapping_rules_from?: number;
     },
   ): Promise<AiEntityDetailDto> {
     const entityType = input.entity_type;
+    if (input.mapping_rules_from != null && entityType !== 'interfaces') {
+      throw new BadRequestException('mapping_rules_from reads the mapping rules of an interface: omit it on another family.');
+    }
     if (entityType === 'technology_versions') {
       // A version has no page of its own: its technology's detail lists every version.
       throw new BadRequestException('A technology version has no detail of its own: read its technology with get_entity_detail on technologies (by TEC-n reference), or query_entities on technology_versions filtered on technology.');
@@ -4414,6 +4427,10 @@ export class AiQueryExecutor {
       // The answer around the instances, as rendered, which their lists may not push past the MCP server's limit.
       const rendered = await this.detailMeasure(context, 'interfaces');
       const measure = (data: Record<string, unknown>) => rendered({ ...this.toDetailResult(this.mapInterface(row, undefined, environments), data), ...companies });
+      if (input.mapping_rules_from != null) {
+        const rules = await aiInterfaceMappingRules(context, usageReader, row, input.mapping_rules_from, measure);
+        return { ...this.toDetailResult(this.mapInterface(row, undefined, environments), rules.detail, false), truncated: rules.partial };
+      }
       const catalog = await this.itOpsSettings?.getSettings(context.tenantId, { manager: context.manager });
       const target = await aiInterfaceInstancesDetail(context, this.interfaces, usageReader, detail, interfaceCompanies, row.companies !== null, measure,
         new Set(catalog?.lifecycleStates.map(state => state.code)));
@@ -5077,10 +5094,18 @@ export class AiQueryExecutor {
         tenantId: context.tenantId,
         accessScope,
       }) as any;
-    } else if (input.entity_type === 'interfaces' && dynamicFieldMap.has('middleware')) {
-      const options = await this.interfaces.middlewareFilterValues({ manager: context.manager });
-      raw.middleware = options.map(option => option.value);
-      valueNames = { middleware: Object.fromEntries(options.flatMap(({ value, label }) => value && label ? [[value, label]] : [])) };
+    } else if (input.entity_type === 'interfaces') {
+      if (dynamicFieldMap.has('middleware')) {
+        const options = await this.interfaces.middlewareFilterValues({ manager: context.manager });
+        raw.middleware = options.map(option => option.value);
+        valueNames = { middleware: Object.fromEntries(options.flatMap(({ value, label }) => value && label ? [[value, label]] : [])) };
+      }
+      // Both company filters offer the companies the interfaces serve, as the interfaces list does.
+      const companyFields = ['companies', 'interface_instance_companies'].filter((field) => dynamicFieldMap.has(field));
+      if (companyFields.length) {
+        const served = (await this.interfaces.companyFilterValues({ manager: context.manager })).map(({ value }) => value);
+        for (const field of companyFields) raw[field] = served;
+      }
     } else if (input.entity_type === 'budget_lines') {
       const access = await aiBudgetListAccess(this.policy, context);
       raw = await this.budgetLines.summaryFilterValues(query, { manager: context.manager, access }) as any;

@@ -3,6 +3,7 @@ import 'dotenv/config';
 import 'reflect-metadata';
 import type { QueryRunner } from 'typeorm';
 import { randomUUID } from 'node:crypto';
+import { readFlow } from '../interface-flow-editor';
 import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { assert, inRolledBackTransaction, runSpecs, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
 import { interfaceInstanceCompaniesSql } from '../../interface-bindings/interface-instance-companies';
@@ -70,7 +71,9 @@ async function orders(runner: QueryRunner) {
   assert.equal(original.instances[0].usages.length, 1);
   assert.equal(original.deliveries.length, 1);
   assert.equal(original.contributions.length, 0);
-  const copy = await crud.duplicate(id, tenantId, actor.userId, { manager, copyBindings: true });
+  const copyOpts = { manager, usageReader: actor, copyBindings: true };
+  const { fingerprint } = await crud.previewCopy(id, copyOpts);
+  const copy = await crud.duplicate(id, tenantId, actor.userId, { ...copyOpts, fingerprint });
   const copied = await read(copy.id);
   assert.equal(copied.mapping.rules.length, 40);
   assert.equal(copied.instances[0].usages.length, 1);
@@ -133,6 +136,9 @@ async function employees(runner: QueryRunner) {
   const course = leg(id, 'load', 'middleware', 'target', 4);
   const direct = leg(id, 'direct', 'source', 'target', 5);
   const set = add('interface_mapping_sets', { interface_id: id, name: 'Employees' });
+  for (const output_leg_id of [badge, course, direct]) add('interface_message_links', {
+    interface_id: id, output_leg_id, output_type: output_leg_id === direct ? 'direct' : 'load', mapping_set_id: set,
+  });
   const rule = (title: string, paths: string[]) => add('interface_mapping_rules', {
     interface_id: id, mapping_set_id: set, title, source_bindings: JSON.stringify(paths.map(path => ({ path }))),
     target_bindings: JSON.stringify([{ path: 'value' }]),
@@ -164,11 +170,10 @@ async function employees(runner: QueryRunner) {
     selection(job, [people], course), selection(constant, [], direct)] };
   assert.equal((await mappings.getRule(key, { manager })).origin, 'unresolved');
   const preview = await previewMappingChange(manager, actor, change);
-  assert.equal(preview.effects[0].excluded.length, 1);
+  assert.deepEqual(preview.effects[0].added, [{ input_leg_id: input, output_leg_id: badge }]);
   assert.equal((await readFieldReferences(manager, tenantId, [id])).length, 0);
   const denied = { ...actor, permissions: { applications: 'reader' as const } };
   await assert.rejects(applyMappingChange(manager, denied, change, preview.fingerprint), { status: 403 });
-  await assert.rejects(previewMappingChange(manager, { ...actor, covers: () => false }, change), { status: 403 });
   await runner.query('SAVEPOINT lost_right');
   await manager.query("UPDATE users SET status = 'disabled' WHERE tenant_id = $1 AND id = $2", [tenantId, actor.userId]);
   await assert.rejects(applyMappingChange(manager, actor, change, preview.fingerprint), { status: 403 });
@@ -176,6 +181,9 @@ async function employees(runner: QueryRunner) {
   await manager.query("UPDATE interface_mapping_rules SET title = 'Changed' WHERE tenant_id = $1 AND id = $2", [tenantId, job]);
   await assert.rejects(applyMappingChange(manager, actor, change, preview.fingerprint), { status: 409 });
   await apply(id, ...change.decisions);
+  const assigned = (await readFlow(manager, actor, id)).messages.links;
+  assert.deepEqual(assigned.filter(r => r.output_leg_id === direct).map(r => r.mapping_set_id), [set]);
+  assert.deepEqual(assigned.filter(r => r.output_leg_id === badge).map(r => r.mapping_set_id), [set]);
   const flow = await read(id);
   assert.equal(flow.contributions.length, 3);
   assert.equal(flow.deliveries.length, 3);
@@ -209,7 +217,7 @@ async function employees(runner: QueryRunner) {
   assert.equal((await apply(id, { rule_id: second, remove: true })).effects.length, 0);
   const retired = await apply(id, { ...test, lifecycle: 'retired' });
   assert.deepEqual(retired.effects.find(e => e.instance_id === instances[1])!.review, [{ input_leg_id: input, output_leg_id: course }]);
-  assert.equal((await read(id)).deliveries.find(d => d.output_leg_id === course)!.sources_confirmed, false);
+  assert.deepEqual(sources((await read(id)).deliveries, course), [people]);
   assert.equal((await apply(id, { ...test, lifecycle: 'proposed' })).effects.length, 0);
   await apply(id, selection(job, [direct], direct));
   const rerouted = await read(id);

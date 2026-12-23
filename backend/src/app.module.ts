@@ -53,6 +53,7 @@ import { InterfaceChangesModule } from './interface-changes/interface-changes.mo
 import { InterfaceSharedLegsModule } from './interface-shared-legs/interface-shared-legs.module';
 import { InterfaceFilesModule } from './interface-files/interface-files.module';
 import { InterfaceConnectionLinksModule } from './interface-connection-links/interface-connection-links.module';
+import { InterfaceEditorModule } from './interfaces/interface-editor.module';
 import { ItOpsSettingsModule } from './it-ops-settings/it-ops-settings.module';
 import { BusinessProcessesModule } from './business-processes/business-processes.module';
 import { LocationsModule } from './locations/locations.module';
@@ -197,6 +198,7 @@ import { readPoolMax } from './common/db-pool-budget';
     InterfaceSharedLegsModule,
     InterfaceFilesModule,
     InterfaceConnectionLinksModule,
+    InterfaceEditorModule,
     ConnectionsModule,
     ItOpsSettingsModule,
     BusinessProcessesModule,

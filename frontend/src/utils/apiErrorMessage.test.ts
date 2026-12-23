@@ -118,7 +118,7 @@ describe('getApiErrorMessage', () => {
       [400, 'CALENDAR_CODE_TAKEN', 'A calendar with code FR already exists.', { code: 'FR' }, 'Un calendrier porte déjà le code FR.'],
       [400, 'CALENDAR_NAME_TAKEN', 'A calendar named France already exists.', { name: 'France' }, 'Un calendrier porte déjà le nom France.'],
       [409, 'TECHNOLOGY_VERSION_TAKEN', 'This version already exists.', { label: '10.1' }, 'Cette technologie a déjà la version 10.1.'],
-      [400, 'INTERFACE_BINDING_TAKEN', 'Binding already exists for this leg and environment', { environment: 'prod' }, "Ce tronçon a déjà une liaison pour l'environnement Prod."],
+      [400, 'INTERFACE_BINDING_TAKEN', 'Binding already exists for this leg and environment', { environment: 'prod' }, "Ce tronçon a déjà une instance pour l'environnement Prod."],
       [400, 'INTERFACE_MAPPING_GROUP_TITLE_TAKEN', 'A mapping group with this title already exists in this set', { title: 'Commandes' }, 'Un groupe porte déjà le titre Commandes.'],
       [400, 'INTERFACE_MAPPING_RULE_KEY_TAKEN', 'A mapping rule with this rule_key already exists in this set', { key: 'CMD-1' }, 'Une règle porte déjà la clé CMD-1.'],
       [400, 'DOCUMENT_TYPE_NAME_TAKEN', 'Document type already exists', { name: 'Procédure' }, 'Un type de document porte déjà le nom Procédure.'],
@@ -275,7 +275,7 @@ describe('getApiErrorMessage', () => {
     });
     const cases: Array<[string, Record<string, unknown> | undefined, Record<string, string>]> = [
       ['BRANDING_NOT_ON_PLATFORM_HOST', undefined, { en: 'Branding is set inside a workspace. Open a workspace to change it.', fr: "L'identité visuelle se règle dans un espace de travail. Ouvrez un espace pour la modifier." }],
-      ['BUSINESS_CONTRIBUTOR_NO_ACCESS', { family: 'interface_bindings' }, { en: 'Your role does not give access to interface bindings.', fr: "Votre rôle ne donne pas accès aux liaisons d'interface.", de: 'Ihre Rolle gibt keinen Zugriff auf Schnittstellen-Bindungen.', es: 'Su rol no da acceso a enlaces de interfaz.' }],
+      ['BUSINESS_CONTRIBUTOR_NO_ACCESS', { family: 'interface_bindings' }, { en: 'Your role does not give access to interface instances.', fr: "Votre rôle ne donne pas accès aux instances d'interface.", de: 'Ihre Rolle gibt keinen Zugriff auf Schnittstelleninstanzen.', es: 'Su rol no da acceso a instancias de interfaz.' }],
       ['BUSINESS_CONTRIBUTOR_SCOPE', { family: 'applications' }, { en: 'Your role gives access only to the applications you are assigned to.', fr: 'Pour les applications, votre rôle donne accès uniquement aux éléments qui vous sont affectés.' }],
       ['OUTSIDE_PARTICIPATION', { family: 'projects' }, { en: 'You can only link projects you take part in.', fr: 'Pour les projets, vous ne pouvez lier que les éléments auxquels vous participez.', de: 'Bei Projekte können Sie nur Einträge verknüpfen, an denen Sie beteiligt sind.', es: 'En proyectos, solo puede vincular los elementos en los que participa.' }],
       ['LINKED_MODULE_NOT_READABLE', { resources: ['applications', 'infrastructure'] }, { en: 'You cannot change the links to Applications and Infrastructure: your role does not give you access to them.', fr: 'Vous ne pouvez pas modifier les liens vers Applications et Infrastructure\u00a0: votre rôle ne vous y donne pas accès.' }],

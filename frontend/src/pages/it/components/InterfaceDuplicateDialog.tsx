@@ -15,7 +15,7 @@ import type { InterfaceInstanceRow } from './interface-instances/types';
 
 type Company = { id: string; name: string };
 
-type CopyOptions = { fingerprint: string; companies: Company[]; complete: boolean };
+type CopyOptions = { fingerprint: string; companies: Company[] };
 
 type InterfaceEnds = {
   source_application_id?: string | null;
@@ -236,7 +236,7 @@ export default function InterfaceDuplicateDialog({
             label={t('it:pages.interfaces.copyEnvBindings')}
           />
           <Typography variant="caption" color="text.secondary" display="block" sx={{ ml: 4 }}>
-            {options.complete ? t('it:pages.interfaces.completeCopy') : t('it:pages.interfaces.copyEnvBindingsDescription')}
+            {t('it:pages.interfaces.completeCopy')}
           </Typography>
         </>
       )}

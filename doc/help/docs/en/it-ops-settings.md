@@ -345,7 +345,7 @@ The **Data confidentiality** list holds the data classes used by applications an
 
 **Where used**:
 - Applications workspace → Compliance tab → **Data Class** field
-- Interfaces workspace → Overview tab → **Data Class** field
+- Interfaces workspace → properties panel → **Data Class** field
 - Applications list → **Data Class** column
 
 ### Integration patterns
@@ -359,12 +359,12 @@ Integration patterns used by interface legs (e.g., REST API, File batch, Queue, 
 
 ### Interface authentication modes
 
-Authentication modes for interface legs and bindings (e.g., Service account, OAuth2, API key, Certificate).
+Authentication modes for the legs of interface instances (e.g., Service account, OAuth2, API key, Certificate).
 
 **Columns**: Name, Stop offering
 
 **Where used**:
-- Interface bindings and shared configurations → **Authentication mode** field
+- Interface instances and shared configurations → **Authentication mode** field
 
 ### Interface data categories
 
@@ -391,7 +391,7 @@ This catalog stores protocol names such as HTTP/REST, gRPC and SFTP.
 **Columns**: Name, Stop offering
 
 **Where used**:
-- Only the settings page uses this list. Editing it leaves interface bindings unchanged.
+- Only the settings page uses this list. Editing it leaves interface instances unchanged.
 
 ### Interface trigger types
 
@@ -402,16 +402,29 @@ Trigger types for interface legs (e.g., Event-based, Scheduled, Real-time, Manua
 **Where used**:
 - Interface legs and half-interfaces → **Trigger type** field
 
+### Interface types { #interface-types }
+
+Your own classification of interfaces. The field is optional. You can rename, add and remove any value; a value in use cannot be deleted.
+
+**Columns**: Name, Stop offering
+
+**Default values**: Internal, Partner, Regulatory
+
+**Where used**:
+- Interfaces workspace → **Interface type** field
+- Interfaces list → **Interface type** column and filter
+- Interface map → **Interface type** filter
+
 ### Lifecycle statuses
 
-Shared lifecycle options for applications, app instances, interfaces, interface instances, interface bindings, shared configurations, and servers.
+Shared lifecycle options for applications, app instances, interfaces, interface instances, shared configurations, and servers.
 
 **Columns**: Name, Stop offering
 
 **Built-in statuses**: Proposed, Active, Deprecated and Retired are lines of text in your language, marked **Built-in**. They cannot be renamed, retired or deleted. The statuses you add are edited like any other value.
 
 **Where used**:
-- Applications, App Instances, Interfaces, Interface instances, Interface Bindings, Shared configurations, Assets → **Status** and **Lifecycle** fields
+- Applications, App Instances, Interfaces, Interface instances, Shared configurations, Assets → **Status** and **Lifecycle** fields
 
 ---
 
@@ -454,14 +467,15 @@ This approach lets you evolve your taxonomy over time without breaking existing 
 | **Entities** | Connections (Source/Target Entity), Connection Map (graph tier placement) |
 | **Hosting types** | Locations (Overview), Technologies (Hosting type) |
 | **Integration patterns** | Interface legs and half-interfaces (Pattern) |
-| **Interface authentication modes** | Interface bindings and shared configurations (Authentication mode) |
+| **Interface authentication modes** | Interface instances and shared configurations (Authentication mode) |
 | **Interface data categories** | Interfaces (Data Category) |
 | **Interface data formats** | Interface legs and half-interfaces (Format) |
 | **Interface protocols** | Settings only |
 | **Interface trigger types** | Interface legs and half-interfaces (Trigger type) |
+| **Interface types** | Interfaces (Interface type) |
 | **Incident categories** | Incidents (Category) |
 | **IP address types** | Assets (Network tab → IP Addresses → Type) |
-| **Lifecycle statuses** | Applications, App Instances, Interfaces, Interface instances, Bindings, Shared configurations, Assets |
+| **Lifecycle statuses** | Applications, App Instances, Interfaces, Interface instances, Shared configurations, Assets |
 | **Network zones** | Subnets (Network Zone), Assets (auto-populated from subnet) |
 | **Subnets** | Assets (Network tab → IP Addresses → Subnet selector) |
 | **Server roles** | Applications → Servers tab (role when linking asset to app), Connection Map (graph tier placement) |

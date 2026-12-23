@@ -1,11 +1,10 @@
 import { seriesCopies, repeatCopies, type SeriesCopies } from './series-copies';
-import { IsolatedInterfaceEditor } from '../interfaces/isolated-interface-editor';
 import { checkCopyRelays, copyVersions } from '../interfaces/interface-copy';
 import { requireLinkScope, treatmentAccess } from '../interface-bindings/interface-treatment-reuse';
 import { assertSimpleRoutes } from '../interfaces/interface-legacy-route';
 import { duplicateAfter, duplicatePath, readDuplicateState } from '../interface-bindings/interface-duplicates';
 import { createHash, randomUUID } from 'node:crypto';
-import { BadRequestException, ConflictException, Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { type AuditSourceOptions, writeAuditLog } from '../audit/audit.service';
 import { UUID_RE } from '../common/relations/relation-target';
@@ -50,13 +49,13 @@ const MAX_INSTANCES = 100;
 const MAX_BINDINGS = 3;
 /** The model's field a catalog refusal of a copy names, by the settings list the refusal comes from. */
 const MODEL_CATALOG_FIELDS: Record<string, string> = {
-  interfaceDataCategories: 'data_category', dataClasses: 'data_class',
+  interfaceTypes: 'interface_type', interfaceDataCategories: 'data_category', dataClasses: 'data_class',
   interfaceTriggerTypes: 'trigger_type', interfacePatterns: 'integration_pattern', interfaceFormats: 'data_format',
 };
 const SAVEPOINT = 'interface_series';
 const LEG_TYPES = ['direct', 'extract', 'transform', 'load'] as const;
 /** What a new INT takes from its model besides its route, middleware and category. */
-const GENERAL = ['business_purpose', 'business_process_id', 'data_category', 'data_class', 'contains_pii', 'pii_description',
+const GENERAL = ['business_purpose', 'business_process_id', 'interface_type', 'data_category', 'data_class', 'contains_pii', 'pii_description',
   'business_objects', 'main_use_cases', 'functional_rules'] as const;
 const LEG_PROPS = ['trigger_type', 'integration_pattern', 'data_format', 'job_name'] as const;
 /** What a new INT never takes from its model. */
@@ -258,11 +257,10 @@ export class InterfaceSeriesService {
     private readonly instances: InterfaceInstanceCommandsService,
     private readonly sharing: InterfaceSharingCommandsService,
     private readonly settings: ItOpsSettingsService,
-    @Optional() private readonly editor?: IsolatedInterfaceEditor,
   ) {}
 
   private normalize(raw: unknown) {
-    if (this.editor && isObject(raw) && 'model_leg_id' in raw) {
+    if (isObject(raw) && 'model_leg_id' in raw) {
       const parsed = seriesCopies.safeParse(raw);
       if (!parsed.success) throw invalid('command');
       return parsed.data;
@@ -347,7 +345,8 @@ export class InterfaceSeriesService {
     await this.settings.lockSettingsForWrite(tenantId, mg);
     const applicationIds = [...command.rows.flatMap((row) => [row.source_application_id, row.target_application_id]), ...seen.model.middleware_application_ids];
     if (!await lockInterfaceWriteScope(mg, tenantId, interfaceIds, { deploymentIds, applicationIds })) throw interfaceNotFound();
-    const locked = await lockInterfaceInstances(mg, tenantId, interfaceIds, { sharing: { sharedLegIds: legIds, sharedConfigIds: configIds } });
+    // The model and the interfaces completed are checked below (`selected`): those that share a leg with them do not change.
+    const locked = await lockInterfaceInstances(mg, tenantId, interfaceIds, { occurrences: true, sharing: { sharedLegIds: legIds, sharedConfigIds: configIds } });
     await treatmentAccess(mg, actor, true);
     const selected = uniq([seen.model.id, ...command.rows.map(r => r.interface_id)]);
     if (command.share_leg) await requireLinkScope(mg, actor, [seen.model.id], 'interface_id');

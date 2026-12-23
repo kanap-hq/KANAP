@@ -107,6 +107,7 @@ const ApplicationSelect = React.forwardRef<HTMLInputElement, ApplicationSelectPr
       renderInput={(params) => (
         <TextField
           {...params}
+          inputProps={{ ...params.inputProps, ...(naked && label && { 'aria-label': label }) }}
           placeholder={placeholder ?? (naked ? t('selects.notSet') : undefined)}
           required={required}
           helperText={helperText}

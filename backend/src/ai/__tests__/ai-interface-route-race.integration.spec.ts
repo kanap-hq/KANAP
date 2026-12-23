@@ -5,7 +5,7 @@ import type { EntityManager, QueryRunner } from 'typeorm';
 import { assert, assertSucceeded, describe, pgCode, progress, runRaceSpecs, settle, sql, withRace, type Outcome, type Race } from '../../spend/__tests__/race-harness';
 
 // The window between a card of `change_interface_route` and its approval, on two connections, in both orders: the
-// Environments tab renames an instance the card removes, or adds a binding to it, while a card giving the interface a
+// Instances tab renames an instance the card removes, or adds a binding to it, while a card giving the interface a
 // new route type is approved. The approval runs the command's preview first, which takes the command's locks in its own
 // order; the first party pauses holding the interface's lock, the second waits; once let go, neither ends in a deadlock
 // (40P01). The screen first: the approval is refused in the card's sentence and writes nothing. The approval first: it
@@ -89,7 +89,7 @@ async function screen(manager: EntityManager, tenantId: string, userId: string, 
 
 /** The screen and the approval on two connections, the first pausing once it holds the interface's lock. */
 async function window(race: Race, w: Awaited<ReturnType<typeof world>>, order: 'screen' | 'approval', command: Record<string, unknown>) {
-  const tab = await race.open('the Environments tab');
+  const tab = await race.open('the Instances tab');
   const approval = await race.open('the approval');
   const write = (manager: EntityManager) => screen(manager, race.tenantId, w.userId, command);
   const approve = (manager: EntityManager) => operation.executePreview(context(race.tenantId, w.userId, manager), w.card);
@@ -114,7 +114,7 @@ async function window(race: Race, w: Awaited<ReturnType<typeof world>>, order: '
   return done2;
 }
 
-/** The QA instance "North", which the card removes, renamed on the Environments tab. */
+/** The QA instance "North", which the card removes, renamed on the Instances tab. */
 async function renamed(order: 'screen' | 'approval') {
   await withRace(`route-instance-renamed-${order}`, async (race) => {
     const w = await world(race);
@@ -130,7 +130,7 @@ async function renamed(order: 'screen' | 'approval') {
   });
 }
 
-/** A load binding added to "North" on the Environments tab: the card did not count it. */
+/** A load binding added to "North" on the Instances tab: the card did not count it. */
 async function bindingAdded(order: 'screen' | 'approval') {
   await withRace(`route-binding-added-${order}`, async (race) => {
     const w = await world(race);

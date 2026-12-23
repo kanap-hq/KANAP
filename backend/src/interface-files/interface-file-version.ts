@@ -14,9 +14,9 @@ export function fileVersion(value: unknown) {
 
 export const EXTRA_HEADERS = [
   'file_version', 'row_count', 'interface_key', 'leg', 'usage', 'position', 'flow_label',
-  'from_role', 'to_role', 'from_relay', 'to_relay', 'sources_confirmed', 'historical',
+  'from_role', 'to_role', 'from_relay', 'to_relay', 'historical',
   'upstream_leg', 'upstream_usage', 'source_deployment_id', 'target_deployment_id',
-  'produced_format', 'result_name', 'job_runner_instance_id', 'job_runner_label',
+  'produced_format', 'result_name', 'job_runner_instance_id', 'job_runner_asset_id',
 ] as const;
 export const EXTENDED_HEADERS = [...INTERFACE_FILE_HEADERS, ...EXTRA_HEADERS];
 

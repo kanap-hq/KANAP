@@ -1,6 +1,7 @@
 import { groupBy } from '../../interfaces/interface-deliveries';
-import { bindingPath, mappingFields, readFieldReferences } from '../../interfaces/interface-mapping-fields';
+import { bindingPath, bindingType, mappingFields, readFieldReferences } from '../../interfaces/interface-mapping-fields';
 import type { InterfaceMappingRule } from '../../interfaces/interface-mapping-rule.entity';
+import { messagesFor } from '../../interfaces/interface-messages';
 import { readFlow } from '../../interfaces/interface-flow-editor';
 import type { DeploymentOption } from '../../interface-bindings/binding-rule';
 import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
@@ -15,6 +16,7 @@ import { unnamedInstanceText } from '../ai-write-texts';
 import { computedLifecycle } from '../../interfaces/interface-exchange';
 import { readInterfaceInstanceTitles } from '../mutation/ai-interface-instance-titles';
 import type { AiWithheldField } from './ai-filter.types';
+import { AI_JOB_FIELDS_NOTE, aiJobFields, cutText, filledTexts, runnerNames, runsOn } from './ai-interface-treatment';
 
 /** What an interface's detail gives at most: instances, bindings and network links of a binding by number, all by size. */
 export const AI_INTERFACE_DETAIL_INSTANCES = 25;
@@ -28,22 +30,41 @@ export const AI_INTERFACE_DETAIL_LINKS = 5;
  */
 export const AI_INTERFACE_DETAIL_CHARS = 58_000;
 const ROW_NAMES = 100;
+/** The codes a binding names on top of those of every row, when it has them. */
+const JOB_CODES = ['trigger_type', 'integration_pattern', 'data_format', 'authentication_mode'];
+const bindingNames = (row: Record<string, unknown>) => ROW_NAMES + 50 * JOB_CODES.filter((key) => row[key]).length;
 const REST_NAMES = 1_500;
+/** The characters a text of a mapping rule keeps, and the fields listed on each side: a rule always fits in an answer. */
+const RULE_TEXT = 1_000;
+const RULE_FIELDS = 40;
 
-export const AI_INTERFACE_DETAIL_NOTE = 'instances_without_usage counts additional instances with no binding. unassigned_usage_count counts bindings without an instance. interface_instances lists the bound instances with the attachment and the name or sequence number. computed_lifecycle is calculated from local usage statuses as on the Instances tab. lifecycle is the legacy value, '
+const AI_INTERFACE_MAPPING_NOTE = 'A mapping set is a message. '
+  + 'Mapping rules follow attachment environments and require a binding on requires_leg when set. Only active rules with assigned '
+  + 'origins establish contributions. Suggested origins are unconfirmed. '
+  + 'A text a rule does not carry (condition, business_rule, middleware_rule, remarks, examples, statuses) is empty on the Mapping tab; texts_cut names the texts shortened here. '
+  + 'When mapping_rules_not_shown is present, the list is partial: get_entity_detail with mapping_rules_from set to mapping_rules_next reads the following rules. '
+  + 'Read them before any answer about every rule. ';
+
+export const AI_INTERFACE_DETAIL_NOTE = 'A binding is one leg set up in one instance: to the person, say leg (tronçon, Abschnitt, tramo), never binding. '
+  + 'instances_without_usage counts additional instances with no binding. unassigned_usage_count counts bindings without an instance. interface_instances lists the bound instances with the attachment and the name or sequence number. computed_lifecycle is calculated from local usage statuses as on the Instances tab. lifecycle has the same calculated value, '
   + 'interface_instance_bindings their bindings, including repeated uses of a leg, each with the title of its instance; the deployments are named as on the tab. '
+  + 'Binding trigger_type and integration_pattern override leg settings when present. '
   + 'A binding\'s environments are those of its deployments: outside_interface_instance_environment is true when a deployment is not in the '
   + 'instance\'s attachment, cross_environment when the binding goes from one environment to another (null: unknown). half_interface names '
   + 'the half-interface its leg uses; shared_configuration identifies shared processing, independent of the specification. '
   + 'discontinuous_path is true when the instance\'s bindings do not chain from source to target; covered_legs of total_legs have a binding. '
+  + 'runs_on is the deployment or the server that runs the binding\'s job (absent: not said). '
+  + AI_JOB_FIELDS_NOTE
   + 'out_of_scope names explicitly excluded legs. They are outside total_legs and need no binding. '
-  + 'restricted_to lists the companies an instance is restricted to (empty: it runs for every company of the interface); '
+  + 'companies are those the interface serves: the ones its instances run for, every environment together. companies_in_scope are those it could '
+  + 'serve, as the Companies field of its page shows them: a company named there alone is served by no instance yet. '
+  + 'restricted_to lists the companies an instance is restricted to (empty: it runs for every company of the scope its deployments serve); '
   + 'companies_provisional means its companies are not settled, and companies_out_of_rule that its bindings break the company rules. '
   + 'unknown_environment is true when an environment is outside the known list (the label then shows it as stored). '
   + 'flow_deliveries shows functional routes across scopes. delivery_paths uses local usage numbers for each instance. A null endpoint is unknown. Each direct has one source. Incomplete inputs are unknown. '
   + 'Report partial flows when flow_deliveries_not_shown is present. '
-  + 'Mapping rules follow attachment environments and require a binding on requires_leg when set. Only active rules with assigned '
-  + 'origins establish contributions. Suggested origins are unconfirmed. Report partial mappings when mapping_rules_not_shown is present. '
+  + 'message_overrides replaces flow messages per output (empty means none). '
+  + AI_INTERFACE_MAPPING_NOTE
   + 'The lists are bounded by the size '
   + 'of the answer: interface_instances_not_shown, interface_instance_bindings_not_shown and each instance\'s bindings_not_shown count what '
   + 'they leave out and are the reference. Say the answer is partial, and point to the Instances tab of the interface page, which shows them all.';
@@ -61,6 +82,12 @@ export const AI_INTERFACE_NETWORK_LINKS_WITHHELD: AiWithheldField = {
     + 'Tell them the network links are not available to them, and never say the interface has no network link.',
 };
 
+export const AI_INTERFACE_JOB_SERVER_WITHHELD: AiWithheldField = {
+  field: 'interface_instance_bindings.runs_on',
+  reason: 'Where runs_on is null, the job runs on a server: servers are read with the right on infrastructure (reader level), and this person does not have it. '
+    + 'Tell them the job runs on a server that is not available to them, and never say that where it runs is not recorded.',
+};
+
 /**
  * The reader with which an interface's detail reads its instances: the person's rights as the service checks them
  * (a restricted Business Contributor is refused).
@@ -73,20 +100,23 @@ export async function aiInterfaceDetailReader(
 }
 
 /** Keep the first items whose sizes fit in `budget`; the sizes are those of the compact JSON. */
-export function fitting<T>(items: T[], budget: number, extra: number): T[] {
+export function fitting<T>(items: T[], budget: number, extra: number | ((item: T) => number)): T[] {
   let used = 0;
   const kept: T[] = [];
   for (const item of items) {
-    used += JSON.stringify(item).length + 1 + extra;
+    used += JSON.stringify(item).length + 1 + (typeof extra === 'number' ? extra : extra(item));
     if (used > budget) break;
     kept.push(item);
   }
   return kept;
 }
 
-// The same application permission as the mapping tab. Only field paths go to the
-// tools. Arbitrary vendor extensions, examples and internal keys stay out.
 type FunctionalFlow = Awaited<ReturnType<typeof readFlow>>;
+
+function messageNames(graph: FunctionalFlow, output: string, instance: string | null) {
+  const selected = new Set(messagesFor(graph.messages.links, output, instance));
+  return graph.messages.items.filter(m => selected.has(m.id)).map(m => m.name);
+}
 
 function deliveryDetail(graph: FunctionalFlow) {
   const legs = new Map(graph.legs.map(l => [l.id, l]));
@@ -100,16 +130,21 @@ function deliveryDetail(graph: FunctionalFlow) {
     };
   };
   return graph.deliveries.map(d => ({
-    route: d.route, inputs_complete: d.sources_confirmed, output: describe(d.output_leg_id),
+    route: d.route, output: describe(d.output_leg_id), messages: messageNames(graph, d.output_leg_id, null),
     inputs: d.input_leg_ids.map(describe), steps: d.step_leg_ids.map(describe),
   }));
 }
 
+/**
+ * The rules as the Mapping tab shows them, with its application permission. Of a field, its path, its type and its leg:
+ * the extensions an import may have left on it are not on the screen and stay out.
+ */
 async function mappingDetail(context: AiExecutionContextWithManager, id: string, legs: FunctionalFlow['legs']) {
   const { manager, tenantId } = context;
   const rules = await manager.query<Array<InterfaceMappingRule & { set_name: string; group_name: string | null }>>(`
     SELECT r.id, r.interface_id, r.title, r.operation_kind, r.lifecycle, r.applies_to_leg_id, r.environment_scope,
-           r.source_bindings, r.target_bindings, s.name AS set_name, g.title AS group_name
+           r.source_bindings, r.target_bindings, r.rule_key, r.condition_text, r.business_rule_text, r.middleware_rule_text, r.remarks,
+           r.example_input, r.example_output, r.implementation_status, r.test_status, s.name AS set_name, g.title AS group_name
       FROM interface_mapping_rules r
       JOIN interface_mapping_sets s ON s.tenant_id = r.tenant_id AND s.id = r.mapping_set_id
       LEFT JOIN interface_mapping_groups g ON g.tenant_id = r.tenant_id AND g.id = r.group_id
@@ -122,20 +157,49 @@ async function mappingDetail(context: AiExecutionContextWithManager, id: string,
     const { field_legs, origin } = mappingFields(rule, refs.get(rule.id), legs);
     const fields = (side: 'source' | 'target') => {
       const items = rule[`${side}_bindings`];
-      return Array.isArray(items) ? items.map((item, index) => ({
-        path: bindingPath(item), leg: label(field_legs?.[side][index]),
-      })) : null;
+      return Array.isArray(items) ? items.slice(0, RULE_FIELDS).map((item, index) => {
+        const type = cutText(bindingType(item), 60).text;
+        return { path: cutText(bindingPath(item)).text, ...(type && { type }), leg: cutText(label(field_legs?.[side][index]), 100).text };
+      }) : null;
     };
-    return { title: rule.title, set: rule.set_name, group: rule.group_name, operation: rule.operation_kind,
+    const left = (side: 'source' | 'target') => Math.max(0, (rule[`${side}_bindings`]?.length ?? 0) - RULE_FIELDS);
+    return { title: cutText(rule.title).text, set: cutText(rule.set_name).text, group: cutText(rule.group_name).text, operation: rule.operation_kind,
       lifecycle: rule.lifecycle, attachment_environments: rule.environment_scope, requires_leg: label(rule.applies_to_leg_id),
-      field_origin: origin, sources: fields('source'), targets: fields('target'), applied_at: label(field_legs?.place) };
+      field_origin: origin, sources: fields('source'), targets: fields('target'), applied_at: label(field_legs?.place),
+      ...(left('source') && { sources_not_shown: left('source') }), ...(left('target') && { targets_not_shown: left('target') }),
+      ...filledTexts({
+        rule_key: rule.rule_key, condition: rule.condition_text, business_rule: rule.business_rule_text,
+        middleware_rule: rule.middleware_rule_text, remarks: rule.remarks, example_input: rule.example_input,
+        example_output: rule.example_output, implementation_status: rule.implementation_status, test_status: rule.test_status,
+      }, RULE_TEXT) };
   });
+}
+
+/** What an answer says of the rules it gives, `from` (the first is 1) on. */
+function mappingPage(total: number, from: number, shown: unknown[]) {
+  const next = from + shown.length;
+  return {
+    mapping_rule_count: total, mapping_rules: shown,
+    ...(total >= next ? { mapping_rules_not_shown: total - next + 1, mapping_rules_next: next } : {}),
+  };
+}
+
+/** The mapping rules of an interface from a position on, alone: what the detail of a long mapping leaves out. */
+export async function aiInterfaceMappingRules(
+  context: AiExecutionContextWithManager, usageReader: InterfaceUsageReader, row: { id: string }, from: number,
+  measure: (detail: Record<string, unknown>) => number,
+): Promise<{ detail: Record<string, unknown>; partial: boolean }> {
+  const graph = await readFlow(context.manager, usageReader, row.id);
+  const rules = await mappingDetail(context, row.id, graph.legs);
+  const detail = (shown: unknown[]) => ({ ...mappingPage(rules.length, from, shown), mapping_rules_note: AI_INTERFACE_MAPPING_NOTE });
+  const shown = fitting(rules.slice(from - 1), AI_INTERFACE_DETAIL_CHARS - measure(detail([])), ROW_NAMES);
+  return { detail: detail(shown), partial: rules.length >= from + shown.length };
 }
 
 /**
  * An interface's detail read with `usageReader` (`include=instances`), as Kad and the MCP server read it: today's
  * legs, the counters of the list instead of the coverage by attachment, and its instances and bindings by name and
- * business words, never an id, an endpoint or a monitoring address, titled in the person's language. The companies are
+ * business words, never an id, an endpoint or a monitoring address (the note says so), titled in the person's language. The companies are
  * named to a reader of companies (`readsCompanies`, as the interface's own), the network links to a reader of
  * infrastructure; otherwise null, with the reason in `fields_withheld`. `interfaceCompanies`: the interface's effective
  * companies, which name a restriction as the tab does.
@@ -180,15 +244,22 @@ export async function aiInterfaceInstancesDetail(
   const all: any[] = row.instances ?? [];
   const legNames = new Map(graph.legs.map(l => [l.id, l.flow_label || l.leg_type]));
   const numberOf = new Map(all.flatMap(p => p.usages.map((u: any, i: number) => [u.id, i + 1] as const)));
+  const runners = await runnerNames(context.manager, context.tenantId, all.slice(0, AI_INTERFACE_DETAIL_INSTANCES).flatMap((instance) => instance.usages), environmentName);
   const instances = all.slice(0, AI_INTERFACE_DETAIL_INSTANCES).map((instance) => {
+    const lifecycle = instance.computed_lifecycle === undefined
+      ? computedLifecycle(instance.usages.map((usage: any) => usage.status), codes) : instance.computed_lifecycle;
     const restricted = (instance.restriction as string[]).filter((id) => companyNames.has(id));
     return {
       label: title(instance),
+      ...(graph.messages.links.some(l => l.interface_instance_id === instance.id) && {
+        message_overrides: graph.deliveries.flatMap(d => graph.messages.links.some(l =>
+          l.interface_instance_id === instance.id && l.output_leg_id === d.output_leg_id) ? [{
+            output: legNames.get(d.output_leg_id), messages: messageNames(graph, d.output_leg_id, instance.id),
+          }] : []),
+      }),
       environment: instance.environment,
       name: instance.name?.trim() || null,
-      lifecycle: instance.lifecycle,
-      computed_lifecycle: instance.computed_lifecycle === undefined
-        ? computedLifecycle(instance.usages.map((usage: any) => usage.status), codes) : instance.computed_lifecycle,
+      lifecycle, computed_lifecycle: lifecycle,
       ...(instance.branches && { delivery_paths: instance.branches.map((b: any) => ({
         input: legNames.get(b.input_leg_id) ?? null, output: legNames.get(b.output_leg_id) ?? null,
         input_usage: numberOf.get(b.input_binding_id) ?? null, output_usage: numberOf.get(b.output_binding_id) ?? null,
@@ -220,6 +291,8 @@ export async function aiInterfaceInstancesDetail(
       instance: title(instance),
       usage_number: numberOf.get(usage.id), leg: legNames.get(usage.interface_leg_id) ?? null,
       leg_type: usage.leg_type,
+      ...(usage.trigger_type && { trigger_type: usage.trigger_type }),
+      ...(usage.integration_pattern && { integration_pattern: usage.integration_pattern }),
       source_application: usage.source_application_name,
       source_environment: usage.source_environment,
       source_deployment: deployment(usage.source_deployment),
@@ -231,6 +304,8 @@ export async function aiInterfaceInstancesDetail(
       half_interface: usage.shared_leg_name ?? null,
       shared_configuration: !!usage.shared_config_id,
       status: usage.status == null ? null : normalizeBindingLifecycle(usage.status),
+      ...runsOn(usage, runners),
+      ...aiJobFields(usage),
       network_links: links.withheld ? null : named.slice(0, AI_INTERFACE_DETAIL_LINKS),
       ...(!links.withheld && named.length > AI_INTERFACE_DETAIL_LINKS ? { network_links_not_shown: named.length - AI_INTERFACE_DETAIL_LINKS } : {}),
     };
@@ -246,9 +321,7 @@ export async function aiInterfaceInstancesDetail(
     ...(Array.isArray(row.legs) ? { legs: row.legs.map(publicLeg) } : {}),
     flow_deliveries: shownRoutes,
     ...(routes.length > shownRoutes.length ? { flow_deliveries_not_shown: routes.length - shownRoutes.length } : {}),
-    mapping_rule_count: mappings.length,
-    mapping_rules: shownRules,
-    ...(mappings.length > shownRules.length ? { mapping_rules_not_shown: mappings.length - shownRules.length } : {}),
+    ...mappingPage(mappings.length, 1, shownRules),
     interface_instances: shownInstances,
     interface_instance_bindings: shownBindings,
     ...(all.length > shownInstances.length ? { interface_instances_not_shown: all.length - shownInstances.length } : {}),
@@ -263,12 +336,13 @@ export async function aiInterfaceInstancesDetail(
   const keptInstances = fitting(instances, budget / 4, ROW_NAMES);
   const reachable = all.slice(0, keptInstances.length).reduce((sum, instance) => sum + instance.usages.length, 0);
   const keptBindings = fitting(bindings.slice(0, reachable),
-    budget - keptInstances.reduce((sum, instance) => sum + JSON.stringify(instance).length + 1 + ROW_NAMES, 0), ROW_NAMES);
+    budget - keptInstances.reduce((sum, instance) => sum + JSON.stringify(instance).length + 1 + ROW_NAMES, 0), bindingNames);
   const shownOf = owners.slice(0, keptBindings.length).reduce((counts, owner) => counts.set(owner, (counts.get(owner) ?? 0) + 1), new Map<number, number>());
   const shown = keptInstances.map((instance, owner) => (instance.binding_count > (shownOf.get(owner) ?? 0)
     ? { ...instance, bindings_not_shown: instance.binding_count - (shownOf.get(owner) ?? 0) } : instance));
   const withheld: AiWithheldField[] = [];
   if (!readsCompanies && all.length) withheld.push(AI_INTERFACE_INSTANCE_COMPANIES_WITHHELD, AI_DEPLOYMENT_COMPANIES_WITHHELD);
   if (links.withheld) withheld.push(AI_INTERFACE_NETWORK_LINKS_WITHHELD);
+  if (keptBindings.some((binding) => binding.runs_on === null)) withheld.push(AI_INTERFACE_JOB_SERVER_WITHHELD);
   return { detail: detail(shown, keptBindings), fields_withheld: withheld };
 }

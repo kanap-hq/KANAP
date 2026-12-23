@@ -42,7 +42,7 @@ const READ_RIGHT = 'You no longer have the right to read the companies or the co
 const UNDO = 'Kad cannot undo this change.';
 const RECORD_ROUTE = 'The route of an interface now has its own card, so nothing was changed. '
   + 'Ask Kad to change the route of the interface: its card shows what the change removes.';
-const WAY = 'Change or remove what blocks first (a binding with change_interface_instances, a half-interface with change_interface_sharing, '
+const WAY = 'Change or remove what blocks first (a leg of an instance with change_interface_instances, a half-interface with change_interface_sharing, '
   + 'the companies of the interface on its page), or keep the current applications; nothing was prepared.';
 
 type Role = 'member' | 'reader' | 'contributor' | 'admin' | 'bare';
@@ -262,15 +262,15 @@ async function testRouteType(harness: Harness) {
     assert.equal(preview.summary, `Change the route of ${seed.a.ref}.`);
     // The new direct route clears the middleware, as the page does.
     assert.equal(textOf(preview), `Route type: Via middleware → Direct.\nMiddleware applications: APP-2 - ${seed.apps.hub} → none.\n\n`
-      + 'Instances removed: 2\n- Prod\n- QA "North"\n\nBindings removed: 3\n'
+      + 'Instances removed: 2\n- Prod\n- QA "North"\n\nConfigurations removed: 3\n'
       + `- Prod: Extract: ${deployment(seed, 'erp')} → ${deployment(seed, 'hub')}\n- Prod: Load: ${deployment(seed, 'hub')} → ${deployment(seed, 'wh')}\n`
-      + `- QA "North": Extract: ${deployment(seed, 'erp', 'QA')} → ${deployment(seed, 'hub', 'QA')}\n\nPrivate network links of these bindings removed: 1.\n\n`
+      + `- QA "North": Extract: ${deployment(seed, 'erp', 'QA')} → ${deployment(seed, 'hub', 'QA')}\n\nPrivate network links of these configurations removed: 1.\n\n`
       + 'Network connections left without any interface link: 1 (CON-1 - Bus).\n\nConnections left without a link to an interface, back to manual risk: 1.\n\n'
       + 'Shared items kept: half-interface "ERP feed".\n\nThe current legs, with their trigger type, pattern, format and job name, '
       + 'are replaced by the legs of the new route: Direct.\n\nMapping rules moved to a leg of the new route: 1\n- "Codes" (Extract) → Direct\n\n'
       + `Mapping rules removed: 1\n- "Dates" (Load)\n\nApproving confirms the changes above.\n\n${UNDO}`);
     assert.match(harness.operation.presentPreview(await storedPreview(runner, preview.preview_id), 'fr').changes.interface_route.to,
-      /^Type de route : Via middleware → Direct\.\nApplications middleware : APP-2 - Hub \w+ → aucune\.\n\nInstances supprimées : 2\n- Prod\n- QA « North »\n\nLiaisons supprimées : 3\n/);
+      /^Type de route : Via middleware → Direct\.\nApplications middleware : APP-2 - Hub \w+ → aucune\.\n\nInstances supprimées : 2\n- Prod\n- QA « North »\n\nConfigurations supprimées : 3\n/);
     const done = await harness.previews.executePreview(ctx, preview.preview_id) as any;
     assert.equal(done.status, 'executed', done.error_message);
     assert.equal(done.summary, `Route of ${seed.a.ref} changed.`);
@@ -309,17 +309,17 @@ async function testApplications(harness: Harness) {
     await rejects(() => execute({ interface: seed.c.ref, middleware: [seed.apps.hub, seed.apps.store] }), `APP-4 - ${seed.apps.store} is not offered as middleware: `
       + 'only an application marked "Data integration / ETL" on its page is; nothing was prepared.');
     // A binding the new target no longer fits, named with its instance and deployments, and the way out.
-    await rejects(() => execute({ interface: seed.a.ref, target: seed.apps.store }), `This change cannot be made. load binding of the instance Prod: `
+    await rejects(() => execute({ interface: seed.a.ref, target: seed.apps.store }), `This change cannot be made. load leg of the instance Prod: `
       + `The target deployment "${deployment(seed, 'wh')}" is not a deployment of the application of its end. ${WAY}`);
     // The middleware removed: the bindings and the half-interface of the extract, named.
     const message = await rejects(() => execute({ interface: seed.a.ref, middleware: [] }), /^This change cannot be made\. /);
     assert.match(message, /extract leg \(half-interface "ERP feed"\): The middleware of the half-interface is not declared on this interface\./);
-    assert.match(message, new RegExp(`extract binding of the instance QA "North": The target deployment "APP-2 - ${seed.apps.hub} · QA" is not a deployment of a middleware`));
+    assert.match(message, new RegExp(`extract leg of the instance QA "North": The target deployment "APP-2 - ${seed.apps.hub} · QA" is not a deployment of a middleware`));
     // An interface without instances: the source changes, nothing removed.
     const preview = await card(harness, ctx, { interface: seed.c.name, source: 'APP-4', middleware: [seed.apps.hub, 'APP-2'] });
-    assert.equal(textOf(preview), `Source application: APP-1 - ${seed.apps.erp} → APP-4 - ${seed.apps.store}.\n\nNothing is removed: the instances and their bindings stay.\n\n${UNDO}`);
+    assert.equal(textOf(preview), `Source application: APP-1 - ${seed.apps.erp} → APP-4 - ${seed.apps.store}.\n\nNothing is removed: the instances and their configurations stay.\n\n${UNDO}`);
     assert.equal(harness.operation.presentPreview(await storedPreview(runner, preview.preview_id), 'es').changes.interface_route.to,
-      `Aplicación de origen: APP-1 - ${seed.apps.erp} → APP-4 - ${seed.apps.store}.\n\nNo se elimina nada: las instancias y sus enlaces se conservan.\n\nKad no puede deshacer este cambio.`);
+      `Aplicación de origen: APP-1 - ${seed.apps.erp} → APP-4 - ${seed.apps.store}.\n\nNo se elimina nada: las instancias y sus configuraciones se conservan.\n\nKad no puede deshacer este cambio.`);
     const done = await harness.previews.executePreview(ctx, preview.preview_id) as any;
     assert.equal(done.status, 'executed', done.error_message);
     assert.deepEqual(await audited(runner, seed, preview.preview_id), [['interfaces', 'update']]);

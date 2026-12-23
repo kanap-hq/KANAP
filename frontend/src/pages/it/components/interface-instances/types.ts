@@ -7,8 +7,11 @@ export type UsageDeployment = DeploymentLabelPieces & { id: string; application_
 
 /** One usage (binding) of `GET /interfaces/:id?include=instances`, the fields the screen reads (its values are the effective ones). */
 export type InstanceUsage = InterfaceBindingValues & {
+  trigger_type?: string | null; integration_pattern?: string | null;
   effective_job_name?: string; data_format?: string; result_name?: string; produced_format?: string;
-  job_runner_instance_id?: string; job_runner_label?: string;
+  job_runner_instance_id?: string | null; job_runner_asset_id?: string | null;
+  /** The job runs on a server that the person may not read. */
+  job_runner_withheld?: boolean;
   id: string;
   interface_instance_id: string;
   interface_leg_id: string | null;
@@ -36,11 +39,11 @@ export type InterfaceInstanceRow = {
   auto_name?: string; flow_number?: number; provisional?: boolean; out_of_rule?: boolean;
   excluded_leg_ids?: string[];
   branches?: Branch[]; deliveries?: Delivery[];
-  coverage?: Array<{ output_binding_id: string; provisional: boolean; companies: Array<{ name: string }> }>;
+  coverage?: Array<{ output_binding_id: string; provisional: boolean; companies: Array<{ id: string; name: string }> }>;
   id: string;
   name: string | null;
   environment: string;
-  lifecycle: string;
+  lifecycle: string | null;
   usages: InstanceUsage[];
   covered_legs: number;
   total_legs: number;
@@ -88,16 +91,21 @@ export type Origin = {
   id: string; interface_id: string; interface_reference: string; interface_name: string; environment: string;
   instance_name: string | null; interface_instance_id: string; status: string | null; leg_label: string | null;
 };
+export type Runner =
+  | { kind: 'deployment'; application_name: string; environment: string; name?: string | null }
+  | { kind: 'server'; name?: string; withheld?: boolean };
+/** Where a job runs, named: a deployment of an application, or a server. */
+export type Place = { kind: 'deployment' | 'server'; id: string; name: string };
 export type Treatment = InterfaceBindingValues & {
   shared_config_id: string | null; source_binding_id: string | null; leg_type: string;
   source_instance_id: string; target_instance_id: string; result_name?: string; produced_format?: string;
-  job_runner_instance_id?: string; job_runner_label?: string;
-  runner?: { application_name: string; environment: string; name?: string };
+  runner?: Runner | null;
   usages: Origin[]; connections: Array<{ connection_reference: string; name: string; notes?: string }> | null;
 };
 export type Delivery = import('../interface-flow/flow').Delivery & { historical?: boolean };
 export type DiagramData = Omit<InterfaceInstancesRead, 'legs'> & {
-  legs: Stage[]; complex_edits: boolean; deployments: BindingEnd[]; treatments: Treatment[];
+  messages?: import('../interface-flow/flow').Messages;
+  legs: Stage[]; deployments: BindingEnd[]; treatments: Treatment[];
   companies_withheld: boolean; network_withheld: boolean; deliveries: Delivery[]; unassigned_count: number;
   middleware: { id: string; name: string }[];
 };
@@ -105,4 +113,5 @@ export type SourceChoice = { output_binding_id: string; upstream_binding_id: str
 export type Edit = { operation: string; [field: string]: unknown };
 export type ScopeChange = { leg_id: string; excluded: boolean };
 export type Submit = (change: Edit, sources?: SourceChoice[], connection?: string, scope?: ScopeChange[]) => void;
-export type Cell = { instance: InterfaceInstanceRow; leg: Stage; usage: InstanceUsage | null };
+/** `job`: the direct transfers drawn with `usage`; the same window edits each of them. */
+export type Cell = { instance: InterfaceInstanceRow; leg: Stage; usage: InstanceUsage | null; job?: InstanceUsage[] };

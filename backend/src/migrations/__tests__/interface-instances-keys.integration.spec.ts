@@ -115,14 +115,13 @@ async function testKeys(runner: QueryRunner) {
 
   const cell = [a.tenantId, a.via, a.qa, a.extract, 'qa', a.sourceDeployment, a.hubDeployment, a.leg, a.shared];
   const qaBinding = await insert(runner, CELL, cell);
-  await reject(runner, CELL, cell, '23505');
   const secondProd = await insert(runner, `INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle)
     VALUES ($1,$2,'prod','active')`, [a.tenantId, a.via]);
   const secondCell = [a.tenantId, a.via, secondProd, a.extract, 'prod', ...cell.slice(5)];
-  // Two instances of one attachment use the same leg; each cell once, and never without an instance.
+  // Distinct occurrences have distinct keys even in the same instance and leg.
   await runner.query('SAVEPOINT second_instance');
-  await runner.query(CELL, secondCell);
-  await reject(runner, CELL, secondCell, '23505');
+  const occurrence = await insert(runner, CELL, secondCell);
+  assert.notEqual(await insert(runner, CELL, secondCell), occurrence);
   await runner.query('ROLLBACK TO SAVEPOINT second_instance');
   await reject(runner, CELL, [a.tenantId, a.via, null, a.transform, 'prod', ...cell.slice(5)], '23502');
 

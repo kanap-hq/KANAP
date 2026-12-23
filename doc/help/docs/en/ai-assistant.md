@@ -180,7 +180,7 @@ Kad lists, counts and reads incidents. It filters them by asset, application or 
 
 Kad reads contracts as the [Contracts](contracts.md) list shows them: the state of the current term (to decide, in progress, renewed, ends without renewal, expired), the next due date and the cancellation deadline, with the decision window of your workspace and the renewal decisions already recorded. It also reads what a contract covers: its applications, assets, technologies and budget lines. Ask, for example: "Which contracts are to decide, and which applications do they cover?" or "Which contracts cover APP-8?" Assistants connected over MCP get the same answers.
 
-Kad reads interfaces by instance, as the **Environments** tab of an interface shows them. In a list, it filters and counts interfaces by the environment of their instances or by the environments these really use, such as QA instances running on Prod deployments. It also lists the half-interfaces of the middlewares, those no interface uses included. In the detail of an interface, it reads the bindings of each instance leg by leg: both deployments, a gap between environments, the half-interface and the shared configuration used, and the network links when you can read the infrastructure. Assistants connected over MCP get the same answers.
+Kad reads interfaces by instance, as the **Instances** tab of an interface shows them. In a list, it filters and counts interfaces by the environment of their instances or by the environments these really use, such as QA instances running on Prod deployments. It also lists the half-interfaces of the middlewares, those no interface uses included. In the detail of an interface, it reads each instance leg by leg: both deployments, a gap between environments, the half-interface and the shared configuration used, the job with its schedule and notes, and the network links when you can read the infrastructure. It also reads the content of the mapping rules, and finds an interface by the name of one of its jobs. The source and target addresses and the monitoring URL are not sent to it: read them on the **Instances** tab. Assistants connected over MCP get the same answers.
 
 Kad names a record by its reference, such as `APP-8`, `BL-14` or `COMP-3`, or by its name when it has none, such as a business process. The reference or the name links to the record's page when you can open it. You can ask for a record by its reference too, for example "Show me COMP-3."
 
@@ -245,9 +245,9 @@ With the Member level on infrastructure, Kad creates a technology, adopts it fro
 
 With the same level, when vulnerabilities are followed, Kad changes the state of vulnerabilities to **To review**, **Handled** or **Not affected**, with a note if you give one. Name a CVE to change all its rows, add a technology or a technology and a version to narrow it, or describe the rows with the filters of the page. One change covers 5,000 rows at most, as on the page. The preview says how many rows and CVE change. **Accepted** is not a state: Kad offers **Handled** with a note, or **Not affected**. Ask Kad to undo the change in the conversation. Ask, for example: "Mark CVE-2024-3094 as not affected on TEC-3, the package is not installed". See [Ask the assistant](vulnerabilities.md#ask-the-assistant).
 
-With **Member** access to Applications, ask Kad to add, change or remove [instances](interfaces.md#instances) and bindings. You can move an instance to another environment and keep its deployments. The preview shows changes to applicable mapping rules and any differences between environments.
+With **Member** access to Applications, ask Kad to add, change or remove [instances](interfaces.md#instances) and their legs. You can move an instance to another environment and keep its deployments. The preview shows changes to applicable mapping rules and any differences between environments.
 
-Kad can also create or reuse a half-interface, share a saved binding, edit a shared configuration for all its users, change its network links or make a leg or binding independent. To create or complete several interfaces, ask Kad to prepare a [series](interfaces.md#creating-a-series) from a model and specify whether to share the common leg. Check the preview and approve each change.
+Kad can also create or reuse a half-interface, share the configuration of an instance, edit a shared configuration for all its users, change its network links or make a leg independent, everywhere or in one instance. To create or complete several interfaces, ask Kad to prepare a [series](interfaces.md#creating-a-series) from a model and specify whether to share the common leg. Check the preview and approve each change.
 
 Deleting an unused half-interface or shared configuration requires **Administrator** access to Applications. For a route change, tell Kad what to do with the mapping rules tied to the old legs. Review any removals on the approval card. Assistants connected over MCP have read access only.
 
@@ -307,7 +307,7 @@ Kad refuses what the screens refuse:
 
 - A task that a request names as its origin
 - A budget line with amounts in a frozen column
-- An interface with bindings, unless you ask to delete its bindings with it
+- An interface with instances, unless you ask to delete them with it
 - A document embedded in a record. It goes when its record is deleted.
 
 Other records, such as applications, assets, contracts, projects, requests, incidents and technologies, are deleted on their screens. Kad says so and names the screen. Assistants connected over MCP read only.

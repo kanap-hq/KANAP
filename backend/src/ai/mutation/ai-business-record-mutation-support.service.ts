@@ -160,7 +160,7 @@ type FieldKind =
 /** The tenant's IT settings lists a `it_catalog` field takes its code and label from. */
 type ItCatalogList =
   | 'technologyFamilies' | 'lifecycleStates' | 'hostingTypes' | 'cyberCriticalityLevels' | 'recoveryWaves' | 'adminZones' | 'accessMethods'
-  | 'serverKinds' | 'serverProviders' | 'domains' | 'entities' | 'connectionTypes' | 'interfaceDataCategories';
+  | 'serverKinds' | 'serverProviders' | 'domains' | 'entities' | 'connectionTypes' | 'interfaceTypes' | 'interfaceDataCategories';
 
 type FieldConfig = {
   label: string;
@@ -424,7 +424,8 @@ const ENTITY_CONFIG: Record<AiBusinessRecordEntityType, EntityConfig> = {
       source_application_id: { label: 'Source Application', kind: 'relation', requiredOnCreate: true, relationTarget: 'applications', aliases: ['source_application'] },
       target_application_id: { label: 'Target Application', kind: 'relation', requiredOnCreate: true, relationTarget: 'applications', aliases: ['target_application'] },
       // The catalog fields take a code or a name the app shows, in any language (rule P7).
-      data_category: { label: 'Data Category', kind: 'it_catalog', itCatalog: 'interfaceDataCategories', requiredOnCreate: true },
+      interface_type: { label: 'Interface Type', kind: 'it_catalog', itCatalog: 'interfaceTypes', nullable: true },
+      data_category: { label: 'Data Category', kind: 'it_catalog', itCatalog: 'interfaceDataCategories', nullable: true },
       integration_route_type: { label: 'Integration Route Type', kind: 'enum', enumValues: INTERFACE_ROUTES },
       lifecycle: { label: 'Lifecycle', kind: 'it_catalog', itCatalog: 'lifecycleStates' },
       overview_notes: { label: 'Overview Notes', kind: 'text', nullable: true },

@@ -26,7 +26,6 @@ type ConfigurationEnd = (DeploymentLabelPieces & { id: string }) | null;
 export type SharedLegConfiguration = { id: string; source_deployment: ConfigurationEnd; target_deployment: ConfigurationEnd };
 /** A leg as the interface read gives it. */
 export type SharingLeg = InterfaceLeg & { shared_leg_id?: string | null; shared_leg_name?: string | null };
-export type CandidateFilters = { side: 'source' | 'target'; application_id: string; middleware_application_id: string };
 
 /** A refusal of the screen itself: the reads that name a preview's scope are missing, its confirmation stays closed. */
 export const SCOPE_UNREAD = 'SCOPE_UNREAD';
@@ -44,11 +43,6 @@ export const useSharedLegUsages = (id: string | null) => useInterfaceQuery({
 export const useSharedLegConfigurations = (id: string | null) => useInterfaceQuery({
   queryKey: [SHARED_LEGS_KEY, id, 'configurations'], enabled: !!id,
   queryFn: async ({ signal }) => (await read<{ items: SharedLegConfiguration[] }>(`/interface-shared-legs/${id}/configurations`, signal)).items,
-});
-/** The definitions a private leg could use: same side, business application and middleware. */
-export const useSharedLegCandidates = (filters: CandidateFilters) => useInterfaceQuery({
-  queryKey: [SHARED_LEGS_KEY, 'candidates', filters],
-  queryFn: async ({ signal }) => (await read<{ items: SharedLeg[] }>('/interface-shared-legs', signal, { ...filters, limit: 100 })).items,
 });
 /** The instances of an interface, to name them in a preview. */
 export const useInterfaceInstances = (interfaceId: string, enabled = true) => useInterfaceQuery({

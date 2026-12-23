@@ -81,7 +81,7 @@ describe('ConnectionLinkInterfacesDialog', () => {
     else apiGet.mockResolvedValueOnce({ data: { items: [], withheld: 'applications' } });
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'o' } });
     expect(document.body).not.toHaveTextContent('North');
-    await screen.findByText(mode === '403' ? 'Failed to load interface bindings' : 'Interfaces not readable with your access.');
+    await screen.findByText(mode === '403' ? 'Failed to load interface legs' : 'Interfaces not readable with your access.');
     expect(screen.getByText('Link').closest('button')).toBeDisabled();
     apiGet.mockResolvedValueOnce({ data: { items: [row] } });
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
@@ -91,7 +91,7 @@ describe('ConnectionLinkInterfacesDialog', () => {
   it('a failed reading says so in its own words and keeps the link closed', async () => {
     apiGet.mockRejectedValue({ response: { status: 500, data: { message: 'Internal server error' } } });
     renderDialog();
-    expect(await screen.findByText('Failed to load interface bindings')).toBeInTheDocument();
+    expect(await screen.findByText('Failed to load interface legs')).toBeInTheDocument();
     expect(screen.queryByText('Internal server error')).toBeNull();
     expect(screen.queryByText(/already linked/)).toBeNull();
     await waitFor(() => expect(screen.getByText('Link').closest('button')).toBeDisabled());

@@ -3,9 +3,23 @@ import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { deploymentLabelFull } from '../../../../utils/deploymentLabel';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import type { InterfacePathStop } from '../../../../components/interface-changes/InterfacePath';
-import type { BindingEnd, BindingEnds, InstanceUsage, InterfaceInstanceRow, UsageDeployment } from './types';
+import { form, ownerOf } from './model';
+import type { BindingEnd, BindingEnds, DiagramData, InstanceUsage, InterfaceInstanceRow, Place, Runner, UsageDeployment } from './types';
 
 const base = 'it:workspace.interface.instances';
+export function stepLabel(leg: { leg_type: string; flow_label?: string | null; job_name: string | null }) {
+  return leg.flow_label || (leg.leg_type === 'transform' ? leg.job_name : null);
+}
+
+/** Tells a leg from the others of its interface: a direct transfer by its two ends, any other leg by its application. */
+export function legText(t: TFunction, leg: Parameters<typeof stepLabel>[0] & { source_name?: string; target_name?: string }) {
+  const label = stepLabel(leg);
+  if (leg.leg_type === 'direct') return [[leg.source_name, leg.target_name].filter(Boolean).join(' → ') || legTypeLabel(t, 'direct'), label].filter(Boolean).join(' · ');
+  const app = leg.leg_type === 'extract' ? leg.source_name : leg.target_name;
+  const name = label || legTypeLabel(t, leg.leg_type);
+  return [app !== name && app, name].filter(Boolean).join(' · ');
+}
+
 type Company = { id: string; name: string };
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
 
@@ -50,17 +64,34 @@ export function deploymentText(t: TFunction, application: string | null, deploym
   return [application, deploymentLabelFull(t, deployment)].filter(Boolean).join(' ');
 }
 
-/** The leg of a usage, when known, and its two deployments. */
-export function usageText(t: TFunction, usage: InstanceUsage): string {
-  const ends = `${deploymentText(t, usage.source_application_name, usage.source_deployment)} → ${deploymentText(t, usage.target_application_name, usage.target_deployment)}`;
-  return [legTypeLabel(t, usage.leg_type), ends].filter(Boolean).join(' · ');
+/** The place that runs a job, as the server names it. */
+export const runnerText = (t: TFunction, runner: Runner) => runner.kind === 'server'
+  ? runner.name ?? t(form + 'runnerHidden')
+  : [runner.application_name, [environmentLabel(t, runner.environment), runner.name].filter(Boolean).join(' · ')].join(' ');
+
+/** Where the job of a usage runs. Null when it is not said, or on a server the person may not read. */
+export function placeOf(t: TFunction, data: DiagramData, usage: InstanceUsage): Place | null {
+  const id = usage.job_runner_instance_id || usage.job_runner_asset_id;
+  if (!id) return null;
+  const own = data.deployments.find((d) => d.id === id);
+  const runner = ownerOf(data, usage)?.runner;
+  return { id, kind: usage.job_runner_instance_id ? 'deployment' : 'server',
+    name: own ? deploymentText(t, own.application_name, own) : runner ? runnerText(t, runner) : '' };
 }
 
-/** The two ends of a stored binding, named by the read. */
-export const usageEnds = (usage: InstanceUsage): BindingEnds => ({
-  source: usage.source_deployment && { ...usage.source_deployment, application_name: usage.source_application_name },
-  target: usage.target_deployment && { ...usage.target_deployment, application_name: usage.target_application_name },
-});
+/** These deployments of the interface, as places to run a job. */
+export const placesOf = (t: TFunction, data: DiagramData, ids: string[]): Place[] =>
+  ids.flatMap((id) => data.deployments.find((d) => d.id === id) ?? [])
+    .map((d) => ({ kind: 'deployment', id: d.id, name: deploymentText(t, d.application_name, d) }));
+
+/** The two deployments of a usage. */
+export const endsText = (t: TFunction, usage: InstanceUsage) =>
+  `${deploymentText(t, usage.source_application_name, usage.source_deployment)} → ${deploymentText(t, usage.target_application_name, usage.target_deployment)}`;
+
+/** The leg of a usage, when known, and its two deployments. */
+export function usageText(t: TFunction, usage: InstanceUsage): string {
+  return [legTypeLabel(t, usage.leg_type), endsText(t, usage)].filter(Boolean).join(' · ');
+}
 
 /**
  * An instance's path in the route's order, for `InterfacePath`: the deployments one after the other,

@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 type DeleteIconButtonProps = {
   onClick: () => void;
   disabled?: boolean;
+  /** What it deletes, for its accessible name, where a page shows several. */
+  of?: string;
 };
 
 /**
@@ -12,7 +14,7 @@ type DeleteIconButtonProps = {
  * "Delete" tooltip and accessible name, the same size as the other actions of the row. The caller
  * keeps the rights check, the confirmation and what happens after the delete.
  */
-export default function DeleteIconButton({ onClick, disabled = false }: DeleteIconButtonProps) {
+export default function DeleteIconButton({ onClick, disabled = false, of }: DeleteIconButtonProps) {
   const { t } = useTranslation();
   const label = t('common:buttons.delete');
   return (
@@ -21,7 +23,7 @@ export default function DeleteIconButton({ onClick, disabled = false }: DeleteIc
       <Box component="span" sx={{ display: 'inline-flex', flexShrink: 0 }}>
         <Button
           variant="action-danger"
-          aria-label={label}
+          aria-label={of ? label + ' · ' + of : label}
           onClick={onClick}
           disabled={disabled}
           sx={{ px: '8px' }}

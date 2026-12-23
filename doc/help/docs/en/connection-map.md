@@ -132,7 +132,7 @@ Click a connection edge to see:
 - **Purpose**, **Protocols**, **Typical ports**, **Criticality**
 - **Topology**: Server to server or Multi-server
 - **Open connection** button to open the connection workspace
-- **Linked interfaces** section showing which application interfaces use this connection. Each card names the interface, its leg and its instance. A link held by a shared configuration lists the bindings that use it under it. From there you can:
+- **Linked interfaces** section showing which application interfaces use this connection. Each card names the interface, its leg and its instance. A link held by a shared configuration lists the instances that use it under it. From there you can:
   - Click **Open interface** to view the interface
   - Click **View in Interface Map** to jump to the interface in context, on the environment of its instance
 

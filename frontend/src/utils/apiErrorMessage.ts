@@ -21,6 +21,8 @@ type ApiErrorPayload = {
   applications?: unknown;
   /** The connections an asset delete refusal names (reference and name). */
   connections?: unknown;
+  /** The interfaces whose jobs run on an asset (reference and name). */
+  interfaces?: unknown;
 };
 
 type ApiErrorLike = {
@@ -312,6 +314,9 @@ export function getApiErrorMessage(error: unknown, t: TFunction, fallback: strin
     const connections = Array.isArray(payload?.connections)
       ? payload.connections.map((name) => String(name ?? '')).filter(Boolean)
       : undefined;
+    const interfaces = Array.isArray(payload?.interfaces)
+      ? payload.interfaces.map((name) => String(name ?? '')).filter(Boolean)
+      : undefined;
     // The language of `t` (a fixed one), else the interface's.
     const language = (t as { lng?: string }).lng || i18next.resolvedLanguage || i18next.language || 'en';
     const params = payload?.params && typeof payload.params === 'object' ? { ...(payload.params as Record<string, unknown>) } : {};
@@ -392,7 +397,7 @@ export function getApiErrorMessage(error: unknown, t: TFunction, fallback: strin
       ...params,
       defaultValue: message || fallback,
       ...(variant ? { context: variant } : {}),
-      ...refusalSentenceParams(code, usages, applications, t, language, connections),
+      ...refusalSentenceParams(code, usages, applications, t, language, connections, interfaces),
     });
     if (typeof translated === 'string' && translated.trim()) {
       return translated;

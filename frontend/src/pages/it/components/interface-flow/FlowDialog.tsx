@@ -1,231 +1,339 @@
 import React from 'react';
 import { Alert, Box, Button, Checkbox, FormControlLabel, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { KanapDialog, PropertyRow } from '../../../../components/design';
+import { KanapDialog, PropertyRow, SaveStatus } from '../../../../components/design';
 import ApplicationSelect from '../../../../components/fields/ApplicationSelect';
-import MultiChoiceField from '../../../../components/fields/MultiChoiceField';
-import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
-import { offeredCatalogOptions, catalogOptionLabel } from '../../../../utils/catalogOffered';
-import { legTypeLabel } from '../../../../utils/interfaceLegType';
-import { environmentLabel } from '../../../../utils/applicationEnvironments';
+import ApplicationMultiSelect from '../../../../components/fields/ApplicationMultiSelect';
+import { compareEnvironments, environmentLabel } from '../../../../utils/applicationEnvironments';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
-import LegSharingActions, { ReuseSuggestions, candidateFilters } from '../interface-sharing/LegSharingActions';
+import type { InterfaceDetail } from '../interface-workspace/types';
+import LegSharingActions from '../interface-sharing/LegSharingActions';
 import SharedLegDialog from '../interface-sharing/SharedLegDialog';
-import type { CandidateFilters } from '../interface-sharing/sharedLegs';
-import type { InterfaceDetail, InterfaceLeg } from '../interface-workspace/types';
 import { useEditorChanges } from './useEditorChanges';
-import { applyChange, editor, legName, previewChange, type Flow, type FlowLeg, type Named } from './flow';
+import { useLiveSave, type Outcome } from './useLiveSave';
+import MessagePanel from './MessagePanel';
+import { Choice } from '../interface-instances/TreatmentFields';
+import { applyChange, editor, exchangeName, legName, relayName, previewChange, type MappingLink, type Flow, type FlowLeg, type Named } from './flow';
+import { drawerMenuItemSx } from '../../../../theme/formSx';
 
 type Props = {
-  data: InterfaceDetail; graph: Flow; choices: Named[]; leg?: FlowLeg; type: FlowLeg['leg_type']; output?: string;
-  canManage: boolean; onClose: () => void; onApplied: () => void;
-  onRoute: (patch: Partial<InterfaceDetail>) => void; onSpec: (legs: InterfaceLeg[]) => Promise<void>;
-  onStep: (output: string, leg?: FlowLeg) => void; onMapping: (rule: string) => void;
+  data: InterfaceDetail; graph: Flow; choices: Named[]; leg?: FlowLeg; type: FlowLeg['leg_type'];
+  canManage: boolean; onClose: () => void;
+  /** Reads the flow again; the window stays, on what the server now holds. */
+  onSaved: () => Promise<unknown>;
+  /** The leg is gone, or new: the window closes on a new read. */
+  onApplied: () => void;
+  relayBlock?: boolean;
+  /** The direct transfers, or the outputs of one middleware, drawn together with this one: the same window edits each of them. */
+  group?: FlowLeg[];
+  onSelect: (legId: string) => void;
+  onMapping: (link: MappingLink) => void;
 };
-type Preview = { checks: string[]; adds_input: boolean; removed: string[]; links: number; rules: string[]; route_changed: boolean; fingerprint: string };
+/** What the person changed and the server does not hold yet. */
+type Draft = Partial<{
+  kind: FlowLeg['leg_type']; source: string | null; target: string | null; label: string; relay: string;
+  inputs: string[]; linked: string[]; many: string[]; chosen: string;
+}>;
+type Preview = { adds_input: boolean; removed: string[]; links: number; rules: string[]; route_changed: boolean; fingerprint: string };
+type Removal = {
+  fingerprint: string; removed: string[]; links: number; rules: string[]; messages: string[]; unfed: string[]; unused: string[];
+  emptied: Array<{ id: string; environment: string; name: string | null }>;
+};
 const columns = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(190px,100%),1fr))', gap: 1.5 };
 const labels = 'it:workspace.interface.flow.';
+const checkSx = { ml: '-7px', '& .MuiCheckbox-root': { p: '5px' }, '& .MuiFormControlLabel-label': { fontSize: 13 },
+  '& .MuiFormControlLabel-label.Mui-disabled': { color: 'kanap.text.secondary' } } as const;
 
-export default function FlowDialog({ data, graph, choices, leg, type, output, canManage, onClose, onApplied,
-  onRoute, onSpec, onStep, onMapping }: Props) {
+export default function FlowDialog({ data, graph, choices, leg, type: opened, canManage, onClose, onSaved, onApplied,
+  onSelect, onMapping, relayBlock, group = [] }: Props) {
   const { t } = useTranslation(['it', 'common']);
-  const { byField } = useItOpsEnumOptions();
-  const extended = graph.complex_edits;
+  const [draft, setDraft] = React.useState<Draft>({});
+  const edit = (change: Draft) => setDraft(was => ({ ...was, ...change }));
+  const adding = !leg;
+  // A route change is saved in the window, which then goes on with the leg it has become.
+  const type = leg?.leg_type ?? opened;
   const delivery = graph.deliveries.find(d => d.output_leg_id === leg?.id);
   const extracts = graph.legs.filter(l => l.leg_type === 'extract');
-  const required = graph.contributions.filter(p => p.output_leg_id === leg?.id && p.rule_ids?.length);
+  const loads = graph.legs.filter(l => l.leg_type === 'load');
+  const required = new Set(graph.contributions.filter(p => p.output_leg_id === leg?.id && p.rule_ids?.length).map(p => p.input_leg_id));
   const original = delivery?.input_leg_ids.filter(id => id !== leg?.id) ?? [];
-  const initialInputs = !leg && extracts.length === 1 ? [extracts[0].id] : original;
-  const [inputs, setInputs] = React.useState(initialInputs);
-  const [confirmed, confirm] = React.useState(delivery?.sources_confirmed ?? false);
-  const [kind, setKind] = React.useState(type);
+  const initialInputs = adding && extracts.length === 1 ? [extracts[0].id] : original;
+  const inputs = draft.inputs ?? initialInputs;
+  // A new input goes through the middleware when an output waits there; a new output, when an input does.
+  const initialKind = adding && !(type === 'extract' ? loads : extracts).length ? 'direct' : type;
+  const kind = draft.kind ?? initialKind;
   const direct = kind === 'direct';
+  // A direct route belongs to its destination. Changing one destination never rewrites
+  // the extraction or disconnects the other outputs that use it.
+  const fromInput = !!leg && type === 'extract';
+  const outputs = fromInput ? graph.deliveries.flatMap(d => {
+    const output = graph.legs.find(l => l.id === d.output_leg_id);
+    return output && d.input_leg_ids.includes(leg.id) ? [{ output, single: d.input_leg_ids.length === 1 }] : [];
+  }) : [];
+  const requiredOutputs = new Set(graph.contributions.filter(p => p.input_leg_id === leg?.id && p.rule_ids?.length).map(p => p.output_leg_id));
+  const initialOutputs = outputs.map(o => o.output.id);
+  // As a new output takes the only input, a new input feeds the only output.
+  const linked = draft.linked ?? (adding && type === 'extract' && loads.length === 1 && !loads[0].shared_leg_id
+    ? [loads[0].id] : initialOutputs);
+  const linksChanged = linked.length !== initialOutputs.length || linked.some(id => !initialOutputs.includes(id));
+  const eligible = outputs.filter(o => o.single && !o.output.shared_leg_id);
+  const chosen = draft.chosen ?? (eligible.length === 1 ? eligible[0].output.id : '');
+  const destination = eligible.find(o => o.output.id === chosen)?.output;
+  const convert = direct && fromInput;
   const singleInput = extracts.find(l => l.id === original[0]);
-  const [source, setSource] = React.useState(leg?.source_application_id ?? singleInput?.source_application_id ?? null);
-  const [target, setTarget] = React.useState(leg?.target_application_id ?? null);
-  const [label, setLabel] = React.useState(leg?.flow_label || '');
-  const [via, setVia] = React.useState(graph.middleware);
+  const source = draft.source !== undefined ? draft.source : leg?.source_application_id ?? singleInput?.source_application_id ?? null;
+  const target = draft.target !== undefined ? draft.target : leg?.target_application_id ?? null;
+  // A new direct output takes several sources, a new direct input several targets: one transfer per pair.
+  const manySide = adding && direct ? (type === 'extract' ? 'target' : 'source') : null;
+  const known = new Set(graph.legs.flatMap(l => l.leg_type === 'direct' && l[type === 'extract' ? 'target_application_id' : 'source_application_id'] || []));
+  const initialMany = known.size === 1 ? [...known] : [];
+  const many = draft.many ?? initialMany;
+  const label = draft.label ?? (leg?.flow_label || '');
   const relayOptions = [...choices, ...graph.middleware.filter(m => !choices.some(c => c.id === m.id))];
-  const initialRelay = leg?.from_relay_id ?? leg?.to_relay_id ?? (!leg && graph.middleware.length === 1 ? graph.middleware[0].id : '');
-  const [relay, setRelay] = React.useState(initialRelay);
-  const [showShared, setShared] = React.useState(false);
-  const [reuse, setReuse] = React.useState<CandidateFilters | null>(null);
-  const filters = leg && graph.singlePath && canManage ? candidateFilters(leg, data) : null;
+  const fixedRelay = leg?.from_relay_id ?? leg?.to_relay_id ?? leg?.middleware_application_id;
+  const openRelay = !!leg && (type === 'extract' || type === 'load') && !fixedRelay;
+  const byInstance = openRelay && graph.middleware.length > 1;
+  const initialRelay = fixedRelay ?? (graph.middleware.length === 1 ? graph.middleware[0].id : '');
+  const relay = draft.relay ?? initialRelay;
+  const relayRequired = (kind === 'extract' || kind === 'load') && !byInstance;
+  // Pinning an implicit relay counts as a route change and retires its instance settings.
+  const selectedRelay = openRelay && relay === initialRelay ? null : relay || null;
+  const [shared, showShared] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
-  const [preview, showPreview] = React.useState<Preview>();
-  const catalogs = {
-    trigger_type: [byField.interfaceTriggerType, 'triggerType'], integration_pattern: [byField.interfacePattern, 'pattern'],
-    data_format: [byField.interfaceFormat, 'format'],
-  } as const;
-  const keys = Object.keys(catalogs) as (keyof typeof catalogs)[];
-  const initial = {
-    trigger_type: leg?.trigger_type ?? byField.interfaceTriggerType?.find(o => !o.deprecated)?.code ?? '',
-    integration_pattern: leg?.integration_pattern ?? byField.interfacePattern?.find(o => !o.deprecated)?.code ?? '',
-    data_format: leg?.data_format ?? byField.interfaceFormat?.find(o => !o.deprecated)?.code ?? '',
-    job_name: leg?.job_name || null,
-  };
-  const [draft, update] = React.useState<Partial<typeof initial>>({});
-  const spec = { ...initial, ...draft };
+  const [review, ask] = React.useState<{ check: Preview; answer?: (yes: boolean) => void }>();
+  const [removal, showRemoval] = React.useState<Removal>();
   const sourceShown = kind === 'extract' || direct;
   const targetShown = kind === 'load' || direct;
-  const canEdit = canManage && !leg?.shared_leg_id && (extended || graph.singlePath);
-  const legacyChange = !extended && (kind !== type || (sourceShown && source !== leg?.source_application_id)
-    || (targetShown && target !== leg?.target_application_id) || via.map(m => m.id).join() !== graph.middleware.map(m => m.id).join());
-  const specDirty = Object.entries(draft).some(([k,v]) => v !== initial[k as keyof typeof initial]);
-  const pending = specDirty || legacyChange || kind !== type || label !== (leg?.flow_label || '') || relay !== initialRelay
-    || inputs.join() !== initialInputs.join() || confirmed !== (delivery?.sources_confirmed ?? false)
-    || (sourceShown && source !== (leg?.source_application_id ?? null))
-    || (targetShown && target !== (leg?.target_application_id ?? null));
-  const leave = useEditorChanges(pending, busy);
-  const command = {
+  const canEdit = canManage && !leg?.shared_leg_id;
+  const rerouting = !adding && kind !== initialKind;
+  const pending: boolean = kind !== initialKind || label !== (leg?.flow_label || '') || relay !== initialRelay
+    || inputs.join() !== initialInputs.join() || (kind === 'extract' && linksChanged)
+    || (!!manySide && many.join() !== initialMany.join())
+    || (sourceShown && manySide !== 'source' && source !== (leg?.source_application_id ?? null))
+    || (targetShown && manySide !== 'target' && target !== (leg?.target_application_id ?? null));
+  const [first, ...also] = manySide ? many.map(id => ({
+    source_application_id: manySide === 'source' ? id : source, target_application_id: manySide === 'target' ? id : target,
+  })) : [{ source_application_id: sourceShown ? source : null, target_application_id: targetShown ? target : null }];
+  const command = convert && destination ? {
+    operation: 'edit_flow', interface_id: data.id, leg_id: destination.id, leg_type: 'direct',
+    flow_label: destination.flow_label || null, source_application_id: leg.source_application_id,
+    target_application_id: destination.target_application_id, from_relay_id: null, to_relay_id: null, input_ids: [],
+  } : {
     operation: 'edit_flow', interface_id: data.id, leg_id: leg?.id ?? null, leg_type: kind,
-    ...spec, flow_label: label || null, source_application_id: sourceShown ? source : null,
-    target_application_id: targetShown ? target : null,
-    from_relay_id: kind === 'load' ? relay || null : kind === 'transform' ? leg?.from_relay_id ?? (relay || null) : null,
-    to_relay_id: kind === 'extract' ? relay || null : kind === 'transform' ? leg?.to_relay_id ?? (relay || null) : null,
-    input_ids: kind === 'load' ? inputs : [], sources_confirmed: confirmed || (inputs.length > 0 && inputs.length === extracts.length),
-    output_id: leg ? undefined : output,
+    flow_label: label || null, source_application_id: first?.source_application_id ?? null,
+    target_application_id: first?.target_application_id ?? null, ...(also.length && { also }),
+    from_relay_id: kind === 'load' ? selectedRelay : null,
+    to_relay_id: kind === 'extract' ? selectedRelay : null,
+    input_ids: kind === 'load' ? inputs : [],
+    ...(kind === 'extract' && linksChanged && { output_ids: linked }),
   };
-  const save = async () => {
-    if (busy || !canEdit) return;
+  const complete = canEdit && pending && !(convert && !destination) && !(sourceShown && !command.source_application_id)
+    && !(targetShown && !command.target_application_id) && !(relayRequired && !relay);
+  /** Checks, asks when the change has consequences, writes, then reads again. */
+  const send = async (change: object): Promise<Outcome> => {
+    const before = draft;
+    try {
+      const check = await previewChange<Preview>(change);
+      if (check.route_changed || check.removed.length || check.rules.length) {
+        const agreed = await new Promise<boolean>(answer => ask({ check, answer }));
+        if (!agreed) {
+          if (!adding && !rerouting) setDraft({});
+          return 'dropped';
+        }
+        ask({ check });
+      }
+      await applyChange(change, check.fingerprint);
+      if (adding) onApplied();
+      else {
+        await onSaved();
+        setDraft(now => now === before ? {} : now);
+      }
+      return 'saved';
+    } catch (e) {
+      return { error: getApiErrorMessage(e, t, t('it:messages.saveInterfaceFailed')) };
+    } finally { ask(undefined); }
+  };
+  // The fields of a leg save themselves. A new leg, or another route, is one choice of several fields: a button saves it.
+  const live = useLiveSave({ command: complete && !adding && !rerouting ? command : null, send, onClose });
+  useEditorChanges(adding || rerouting ? pending : live.status === 'pending', busy || live.running);
+  const attempt = async (step: () => Promise<Outcome | void>) => {
+    if (busy) return;
     setBusy(true);
     setError('');
-    try {
-      if (!extended) {
-        if (legacyChange) {
-          onRoute({
-            ...(sourceShown ? { source_application_id: source! } : {}), ...(targetShown ? { target_application_id: target! } : {}),
-            integration_route_type: direct ? 'direct' : 'via_middleware', middleware_application_ids: direct ? [] : via.map(m => m.id),
-          });
-          return;
-        }
-        await onSpec(graph.legs.map(l => l.id === leg?.id ? { ...l, ...spec } : l));
-      } else {
-        const check = preview || await previewChange<Preview>(command);
-        if (!preview && (check.route_changed || check.checks.length || check.removed.length || check.rules.length)) {
-          showPreview(check);
-          return;
-        }
-        await applyChange(command, check.fingerprint);
-      }
-      onApplied();
-    } catch (e) {
-      showPreview(undefined);
-      setError(getApiErrorMessage(e, t, t('it:messages.saveInterfaceFailed')));
-    } finally { setBusy(false); }
+    const outcome = await live.after(step);
+    if (typeof outcome === 'object') setError(outcome.error);
+    setBusy(false);
   };
+  const save = () => attempt(async () => {
+    if (!complete) return;
+    const outcome = await send(command);
+    // The direct transfer made from an input is its destination's: the window goes on with it.
+    if (outcome === 'saved' && convert) onSelect(destination!.id);
+    return outcome;
+  });
+  // What remains must still take data in and deliver it. A shared half-interface can be removed too.
+  const rest = graph.legs.filter(l => l.id !== leg?.id);
+  const removable = canManage && !!leg && !relayBlock && rest.some(l => l.leg_type === 'extract' || l.leg_type === 'direct')
+    && rest.some(l => l.leg_type === 'load' || l.leg_type === 'direct');
+  const removeCommand = { operation: 'edit_flow', interface_id: data.id, leg_id: leg?.id, remove: true };
+  const refused = (e: unknown): Outcome => {
+    showRemoval(undefined);
+    return { error: getApiErrorMessage(e, t, t('it:messages.saveInterfaceFailed')) };
+  };
+  const askRemoval = () => attempt(() => previewChange<Removal>(removeCommand).then(showRemoval, refused));
+  const remove = () => attempt(() => applyChange(removeCommand, removal!.fingerprint).then(onApplied, refused));
   const pick = (side: 'source' | 'target', value: string | null, onChange: (id: string | null) => void) => {
+    if (side === manySide) {
+      const name = t(editor + side + 'Applications');
+      return <PropertyRow label={name} required>
+        <ApplicationMultiSelect value={many} onChange={value => edit({ many: value })} hideLabel label={name} disabled={!canEdit} />
+      </PropertyRow>;
+    }
     const name = t('it:workspace.interface.fields.' + side + 'Application');
-    return <PropertyRow label={name} required>
+    // Emptied on an existing leg, it waits for another application: nothing is saved until then.
+    return <PropertyRow label={name} required missing={!!leg && canEdit && draft[side] === null}>
       <ApplicationSelect value={value} onChange={onChange} hideLabel label={name}
-        disabled={!canEdit || (!extended && specDirty) || (extended && type === 'load' && direct && !!singleInput)} />
+        disabled={!canEdit || (type === 'load' && direct && !!singleInput)} />
     </PropertyRow>;
   };
-  const heading = leg ? legName(t, leg) : type === 'transform' ? legTypeLabel(t, type) : t(editor + (type === 'extract' ? 'input' : 'output'));
-  return <>
-    <KanapDialog open title={preview ? t(editor + 'review') : heading}
-      showSave={canEdit} onSave={save} saveLoading={busy} closeDisabled={busy}
-      onClose={preview ? () => showPreview(undefined) : async () => { if (await leave()) onClose(); }}
-      saveDisabled={!pending || (sourceShown && !source) || (targetShown && !target) || (extended && !leg && keys.some(k => !spec[k]))}
-      saveLabel={preview ? t('it:workspace.interface.mapping.apply') : t('common:buttons.save')}>
-      {preview ? <Stack spacing={1}>
+  const heading = leg && relayBlock ? relayName(t, graph, leg) : leg ? legName(t, leg) : t(editor + (type === 'extract' ? 'newInput' : 'newOutput'));
+  const byButton = adding || rerouting;
+  const shownError = error || live.error;
+  return (
+    <KanapDialog open title={removal ? t(editor + 'removeTitle', { name: exchangeName(t, leg) })
+      : review ? t(editor + 'review') : group.length > 1 && !relayBlock ? t('it:enums.routeType.direct') : heading}
+      cancelLabel={removal || review ? t('common:buttons.back') : byButton ? undefined : t('common:buttons.close')}
+      showSave={!!removal || !!review || (byButton && canEdit)}
+      onSave={removal ? remove : review ? () => review.answer?.(true) : save}
+      saveLoading={review ? !review.answer : busy} closeDisabled={review ? !review.answer : busy}
+      onClose={removal ? () => showRemoval(undefined) : review ? () => review.answer?.(false) : live.close}
+      saveDisabled={!removal && !review && !complete}
+      saveLabel={removal ? t('common:buttons.remove') : review ? t('it:workspace.interface.mapping.apply') : t('common:buttons.save')}
+      saveVariant={removal ? 'action-danger' : undefined}
+      footerLeft={!review && !removal && <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1}>
+        {removable ? <Button variant="action-danger" disabled={rerouting || busy} onClick={askRemoval}>{t('common:buttons.remove')}</Button> : <span />}
+        {!byButton && canEdit && <SaveStatus status={live.status} />}
+      </Stack>}
+      notice={!removal && !review && shownError && <Alert severity="error" action={!byButton && live.error &&
+        <Button size="small" variant="text" onClick={live.retry}>{t('common:buttons.retry')}</Button>}>{shownError}</Alert>}>
+      {removal ? <RemovalEffects removal={removal} legs={graph.legs} /> : review ? <Stack spacing={1}>
         <Box>{heading} → {direct ? t('it:enums.routeType.direct') : relay
           ? t(editor + 'via', { name: relayOptions.find(o => o.id === relay)?.name })
           : t('it:enums.routeType.viaMiddleware')}</Box>
-        {preview.adds_input && <Box>{t(editor + 'addInput')}</Box>}
-        {!!preview.checks.length && <Box>{t(editor + 'checkInputs')} · {preview.checks.map(id => legName(t, graph.legs.find(l => l.id === id))).join(', ')}</Box>}
-        {!!preview.removed.length && <Box>{t(editor + 'reset', { count: preview.removed.length })} {preview.removed.map(e => environmentLabel(t, e)).join(', ')}</Box>}
-        {!!preview.links && <Box>{t(editor + 'links', { count: preview.links })}</Box>}
-        {!!preview.rules.length && <Box>{t(editor + 'remap')} {preview.rules.length <= 4 ? preview.rules.join(', ') :
-          <Box component="details">
-            <Box component="summary" sx={{ cursor: 'pointer', color: 'kanap.teal' }}>
-              {t('it:workspace.interface.mapping.ruleCount', { count: preview.rules.length })}
-            </Box>
-            {preview.rules.join(', ')}
-          </Box>}
-        </Box>}
-      </Stack> : <Stack spacing={1.5}>
-        {error && <Alert severity="error">{error}</Alert>}
-        {targetShown && <ToggleButtonGroup exclusive fullWidth size="small" value={kind}
-          disabled={!canEdit || (!extended && specDirty)} onChange={(_, value) => {
+        {convert && destination && <Box>{legName(t, destination)} · {t(editor + 'keepInput')}</Box>}
+        {review.check.adds_input && <Box>{t(editor + 'addInput')}</Box>}
+        {!!review.check.removed.length && <Box>{t(editor + 'reset', { count: review.check.removed.length })} {review.check.removed.map(e => environmentLabel(t, e)).join(', ')}</Box>}
+        {!!review.check.links && <Box>{t(editor + 'links', { count: review.check.links })}</Box>}
+        {!!review.check.rules.length && <Box>{t(editor + 'remap')} <RuleTitles titles={review.check.rules} /></Box>}
+      </Stack> : <Stack spacing={1.5} {...live.fields}>
+        {group.length > 1 && <Choice label={t(editor + (relayBlock ? 'output' : 'transfer'))} value={leg?.id ?? ''} disabled={rerouting}
+          options={group.map(l => ({ id: l.id, name: exchangeName(t, l) }))}
+          onChange={id => live.leave(() => { setDraft({}); setError(''); onSelect(id); })} />}
+        {!relayBlock && <ToggleButtonGroup exclusive fullWidth size="small" value={kind}
+          disabled={!canEdit} onChange={(_, value) => {
             if (!value) return;
-            setKind(value);
             if (value === 'load' && type === 'direct') {
               const matches = extracts.filter(l => l.source_application_id === source);
-              setInputs(matches.length === 1 ? [matches[0].id] : []);
-            }
+              edit({ kind: value, inputs: matches.length === 1 ? [matches[0].id] : [] });
+            } else if (value === type && !adding) setDraft({ label: draft.label });
+            else edit({ kind: value });
           }}>
-          <ToggleButton value="load">{t('it:enums.routeType.viaMiddleware')}</ToggleButton>
-          <ToggleButton value="direct" disabled={extended && original.length > 1}>{t('it:enums.routeType.direct')}</ToggleButton>
+          <ToggleButton value={type === 'extract' ? 'extract' : 'load'}>{t('it:enums.routeType.viaMiddleware')}</ToggleButton>
+          <ToggleButton value="direct" disabled={original.length > 1 || (fromInput && !eligible.length)}>{t('it:enums.routeType.direct')}</ToggleButton>
         </ToggleButtonGroup>}
-        <Box sx={columns}>
-          {sourceShown && pick('source', source, setSource)}
-          {targetShown && pick('target', target, setTarget)}
-          {extended && <PropertyRow label={t(editor + 'label')}>
+        {convert ? <>
+          <PropertyRow label={t('it:workspace.interface.fields.sourceApplication')}>{legName(t, leg)}</PropertyRow>
+          <PropertyRow label={t(editor + 'output')} required>
+            {eligible.length === 1 ? legName(t, destination) :
+              <TextField select variant="standard" fullWidth value={chosen} onChange={event => edit({ chosen: event.target.value })}
+                SelectProps={{ inputProps: { 'aria-label': t(editor + 'output') } }}>
+                {eligible.map(({ output }) => <MenuItem sx={drawerMenuItemSx} key={output.id} value={output.id}>{legName(t, output)}</MenuItem>)}
+              </TextField>}
+          </PropertyRow>
+        </> : relayBlock ? group.length < 2 && <PropertyRow label={t(editor + 'output')}>{legName(t, leg)}</PropertyRow> : <Box sx={columns}>
+          {sourceShown && pick('source', source, value => edit({ source: value }))}
+          {targetShown && pick('target', target, value => edit({ target: value }))}
+          <PropertyRow label={t(editor + 'label')}>
             <TextField fullWidth variant="standard" value={label} disabled={!canEdit} inputProps={{ 'aria-label': t(editor + 'label') }}
-              onChange={e => setLabel(e.target.value)} />
-          </PropertyRow>}
-        </Box>
-        {!direct && kind !== 'transform' && <PropertyRow label={t(labels + 'middleware')}>
-          {extended ? <TextField select fullWidth variant="standard" value={relay} disabled={!canEdit}
-            SelectProps={{ displayEmpty: true, inputProps: { 'aria-label': t(labels + 'middleware') } }} onChange={e => setRelay(e.target.value)}>
-            <MenuItem value="">{t(editor + 'perInstance')}</MenuItem>
-            {relayOptions.map(o => <MenuItem key={o.id} value={o.id}>{o.name}</MenuItem>)}
-          </TextField> : <MultiChoiceField options={relayOptions} value={via} onChange={setVia} getOptionLabel={a => a.name}
-            getOptionKey={a => a.id} isOptionEqualToValue={(a,b) => a.id === b.id} ariaLabel={t(labels + 'middleware')}
-            disabled={!canEdit || specDirty} placeholder={t('it:workspace.interface.fields.addMiddleware')} />}
+              onChange={e => edit({ label: e.target.value })} />
+          </PropertyRow>
+        </Box>}
+        {!direct && <PropertyRow label={t(labels + 'middleware')} required={relayRequired}>
+          <TextField select fullWidth variant="standard" value={relay} disabled={!canEdit}
+            SelectProps={{ displayEmpty: true, inputProps: { 'aria-label': t(labels + 'middleware') },
+              renderValue: !relay && !byInstance ? () => t(editor + 'unknown') : undefined }} onChange={e => edit({ relay: e.target.value })}>
+            {byInstance && <MenuItem sx={drawerMenuItemSx} value="">{t(editor + 'perInstance')}</MenuItem>}
+            {!relayOptions.length && <MenuItem sx={drawerMenuItemSx} disabled>{t('common:filters.noOptions')}</MenuItem>}
+            {relayOptions.map(o => <MenuItem sx={drawerMenuItemSx} key={o.id} value={o.id}>{o.name}</MenuItem>)}
+          </TextField>
         </PropertyRow>}
-        {kind === 'load' && extended && original.length > 1 && <Box sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>{t(editor + 'multiSource')}</Box>}
+        {kind === 'extract' && !!loads.length && <PropertyRow label={t(editor + 'destinations')}>
+          <Stack>
+            {loads.map(output => <FormControlLabel key={output.id} label={legName(t, output)}
+              sx={checkSx}
+              control={<Checkbox size="small" checked={linked.includes(output.id)}
+                disabled={!canEdit || !!output.shared_leg_id || requiredOutputs.has(output.id)}
+                onChange={(_, yes) => edit({ linked: yes ? [...linked, output.id] : linked.filter(id => id !== output.id) })} />} />)}
+          </Stack>
+        </PropertyRow>}
+        {fromInput && !direct && canEdit && !eligible.length &&
+          <Box sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>{t(editor + 'directNeedsOutput')}</Box>}
+        {kind === 'load' && !relayBlock && original.length > 1 && <Box sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>{t(editor + 'multiSource')}</Box>}
         {kind === 'load' && extracts.length > 0 && <PropertyRow label={t(editor + 'feeds')}>
-          {extracts.map(l => {
-            const proofs = required.find(p => p.input_leg_id === l.id)?.rule_ids ?? [];
-            return <Stack key={l.id} direction="row" alignItems="center" justifyContent="space-between">
-              <FormControlLabel label={legName(t, l)} control={<Checkbox size="small" checked={inputs.includes(l.id)}
-                disabled={!canEdit || !extended || !!proofs.length || (type === 'direct' && (l.source_application_id !== source || inputs.length === 1 && inputs[0] === l.id))} onChange={(_, yes) => {
-                  setInputs(type === 'direct' ? [l.id] : yes ? [...inputs, l.id] : inputs.filter(i => i !== l.id)); confirm(false);
-                }} />} />
-              {proofs.length > 0 && <Stack alignItems="end" sx={{ maxHeight: 96, overflowY: 'auto', maxWidth: '52%' }}>
-                {proofs.map(proof => <Button key={proof} onClick={async () => { if (await leave()) onMapping(proof); }}>
-                  {graph.rules?.find(r => r.id === proof)?.title || t('it:workspace.interface.tabs.dataMapping')} →
-                </Button>)}
-              </Stack>}
-            </Stack>;
-          })}
-          {!!inputs.length && inputs.length < extracts.length && <FormControlLabel label={t(editor + 'confirmed')}
-            control={<Checkbox size="small" checked={confirmed} disabled={!canEdit || !extended} onChange={(_, yes) => confirm(yes)} />} />}
+          <Stack>
+            {extracts.map(l => <FormControlLabel key={l.id} label={legName(t, l)}
+              sx={checkSx}
+              control={<Checkbox size="small" checked={inputs.includes(l.id)}
+                disabled={!canEdit || required.has(l.id) || (type === 'direct' &&
+                  (l.source_application_id !== source || inputs.length === 1 && inputs[0] === l.id))}
+                onChange={(_, yes) => edit({ inputs: type === 'direct' ? [l.id] : yes ? [...inputs, l.id] : inputs.filter(i => i !== l.id) })} />} />)}
+          </Stack>
         </PropertyRow>}
-        {leg?.shared_leg_id && <Button onClick={() => setShared(true)}>{t(editor + 'shared')} · {leg.shared_leg_name}</Button>}
-        <Box component="details" open={kind === 'transform' || undefined}>
-          <Box component="summary" sx={{ cursor: 'pointer', color: 'kanap.teal', fontSize: 13 }}>{t(editor + 'spec')}</Box>
-          <Box sx={columns}>
-            {keys.map(k => <PropertyRow key={k} label={t(labels + catalogs[k][1])}>
-              <TextField select fullWidth variant="standard" value={spec[k]} disabled={!canEdit || legacyChange}
-                SelectProps={{ inputProps: { 'aria-label': t(labels + catalogs[k][1]) } }}
-                onChange={e => update({ ...draft, [k]: e.target.value })}>
-                {offeredCatalogOptions(catalogs[k][0], graph.legs.map(l => l[k])).map(o =>
-                  <MenuItem key={o.code} value={o.code}>{catalogOptionLabel(o, t)}</MenuItem>)}
-              </TextField>
-            </PropertyRow>)}
-            <PropertyRow label={t(editor + 'suggestedJob')}>
-              <TextField variant="standard" fullWidth disabled={!canEdit || legacyChange} value={spec.job_name || ''}
-                inputProps={{ 'aria-label': t(editor + 'suggestedJob') }} onChange={e => update({ ...draft, job_name: e.target.value || null })} />
-            </PropertyRow>
-          </Box>
-          {leg && !pending && canManage && graph.singlePath && <Stack direction="row" alignItems="center">
-            {filters && <ReuseSuggestions filters={filters} onOpen={setReuse} />}
-            <LegSharingActions leg={leg} intf={data} middlewareName={id => relayOptions.find(o => o.id === id)?.name}
-              reuse={reuse} onReuseClose={() => setReuse(null)} onApplied={onApplied} />
-          </Stack>}
-        </Box>
-        {type === 'load' && kind === 'load' && delivery && <>
-          {delivery.step_leg_ids.map(id => <Button key={id} onClick={async () => { if (await leave()) onStep(delivery.output_leg_id, graph.legs.find(l => l.id === id)); }}>
-            {legName(t, graph.legs.find(l => l.id === id))}
-          </Button>)}
-          {extended && canManage && <Button onClick={async () => { if (await leave()) onStep(delivery.output_leg_id); }}>+ {legTypeLabel(t, 'transform')}</Button>}
-        </>}
+        {delivery && graph.messages && (relayBlock || type === 'direct') &&
+          <MessagePanel key={delivery.output_leg_id} catalog={graph.messages} interfaceId={data.id} outputId={delivery.output_leg_id}
+            canManage={canManage} after={live.after}
+            onOpen={messageId => live.leave(() => onMapping({ messageId }))} />}
+        {leg?.shared_leg_id && <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}>
+          <Button onClick={() => showShared(true)}>{t(editor + 'shared')} · {leg.shared_leg_name}</Button>
+          {canManage && !relayBlock &&
+            <LegSharingActions leg={{ ...leg, shared_leg_id: leg.shared_leg_id }} intf={data} onApplied={onApplied} />}
+        </Stack>}
+        {shared && leg?.shared_leg_id && <SharedLegDialog id={leg.shared_leg_id} onClose={() => showShared(false)} onDeleted={onApplied} />}
       </Stack>}
     </KanapDialog>
-    {showShared && leg?.shared_leg_id && <SharedLegDialog id={leg.shared_leg_id} onClose={() => setShared(false)} onDeleted={onApplied} />}
-  </>;
+  );
+}
+
+function RuleTitles({ titles }: { titles: string[] }) {
+  const { t } = useTranslation('it');
+  if (titles.length <= 4) return <>{titles.join(', ')}</>;
+  return <Box component="details">
+    <Box component="summary" sx={{ cursor: 'pointer', color: 'kanap.teal' }}>
+      {t('workspace.interface.mapping.ruleCount', { count: titles.length })}
+    </Box>
+    {titles.join(', ')}
+  </Box>;
+}
+
+function RemovalEffects({ removal, legs }: { removal: Removal; legs: FlowLeg[] }) {
+  const { t } = useTranslation(['it', 'common']);
+  const { removed, links, emptied, unfed, unused, messages, rules } = removal;
+  const names = (ids: string[]) => ids.map(id => exchangeName(t, legs.find(l => l.id === id))).join(', ');
+  const environments = [...new Set(removed)].sort(compareEnvironments).map(environment => {
+    const count = removed.filter(e => e === environment).length;
+    return environmentLabel(t, environment) + (count > 1 ? ` (${count})` : '');
+  });
+  return <Stack spacing={1}>
+    {!!removed.length && <Box>{t('workspace.interface.instances.bindingsRemoved', { count: removed.length })} {environments.join(', ')}</Box>}
+    {!!links && <Box>{t(editor + 'links', { count: links })}</Box>}
+    {!!emptied.length && <Box>{t(editor + 'emptied', { count: emptied.length,
+      names: emptied.map(i => [environmentLabel(t, i.environment), i.name].filter(Boolean).join(' · ')).join(', ') })}</Box>}
+    {!!unfed.length && <Box>{t(editor + 'unfed', { names: names(unfed) })}</Box>}
+    {!!unused.length && <Box>{t(editor + 'unused', { names: names(unused) })}</Box>}
+    {!!messages.length && <Box>{t(editor + 'messagesUnlinked', { names: messages.join(', ') })}</Box>}
+    {!!rules.length && <Box>{t(editor + 'rulesToReview', { names: '' })}<RuleTitles titles={rules} /></Box>}
+    {![removed.length, links, emptied.length, unfed.length, unused.length, messages.length, rules.length].some(Boolean)
+      && <Box>{t('common:delete.cannotUndo')}</Box>}
+  </Stack>;
 }

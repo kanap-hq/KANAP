@@ -205,7 +205,7 @@ export async function assertNoCreationLinks(
         [tenantId, recordId],
       );
     }
-    if (table === 'interfaces') await lockInterfaceInstances(manager, tenantId, [recordId]);
+    if (table === 'interfaces') await lockInterfaceInstances(manager, tenantId, [recordId], { occurrences: true });
     for (const { through } of links) {
       if (!through || (table === 'interfaces' && through.table === 'interface_bindings')) continue;
       identifiers(through.table, through.column);

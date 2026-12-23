@@ -44,6 +44,8 @@ type PortfolioDetailWorkspaceShellProps = {
   children: React.ReactNode;
   drawerStorageKey: string;
   forceDrawerOpen?: boolean;
+  /** Initial preference when this user has no saved choice. */
+  defaultDrawerOpen?: boolean;
   /** Overrides the stored drawer state on mount only (e.g. a deep link that targets a drawer field). */
   initialDrawerOpen?: boolean;
   /** Opens the drawer each time this number changes (the page must show one of its fields). */
@@ -137,11 +139,11 @@ function drawerWidthKey(drawerStorageKey: string) {
     : `${drawerStorageKey}.width`;
 }
 
-function getStoredDrawerState(storageKey: string) {
+function getStoredDrawerState(storageKey: string, fallback: boolean) {
   if (typeof window === 'undefined') return true;
   try {
     const stored = window.localStorage.getItem(storageKey);
-    if (stored == null) return true;
+    if (stored == null) return fallback;
     return JSON.parse(stored) !== false;
   } catch {
     return true;
@@ -235,6 +237,7 @@ export default function PortfolioDetailWorkspaceShell({
   children,
   drawerStorageKey,
   forceDrawerOpen = false,
+  defaultDrawerOpen = true,
   initialDrawerOpen,
   drawerOpenRequest = 0,
   isCreate = false,
@@ -272,7 +275,7 @@ export default function PortfolioDetailWorkspaceShell({
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const isCompact = useMediaQuery(theme.breakpoints.down('sm'));
   const [drawerOpen, setDrawerOpen] = React.useState(
-    () => initialDrawerOpen ?? getStoredDrawerState(drawerStorageKey),
+    () => initialDrawerOpen ?? getStoredDrawerState(drawerStorageKey, defaultDrawerOpen),
   );
   // The classeur toggle only renders on desktop: on mobile the properties
   // always stack under the content, otherwise a stored "closed" state would

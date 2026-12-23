@@ -21,7 +21,7 @@ const tiered = { ...base, graph_tier: (row: any) => row.graph_tier };
 /** Fields accepted per list on PATCH; anything else in the body is ignored. */
 const LIST_FIELDS: Record<string, Record<string, FieldReader>> = {
   applicationCategories: base, networkSegments: base, serverProviders: base, lifecycleStates: base,
-  interfaceProtocols: base, interfaceDataCategories: base, interfaceTriggerTypes: base, interfacePatterns: base,
+  interfaceProtocols: base, interfaceTypes: base, interfaceDataCategories: base, interfaceTriggerTypes: base, interfacePatterns: base,
   interfaceFormats: base, interfaceAuthModes: base, ipAddressTypes: base, accessMethods: base, pathHopFunctions: base, incidentCategories: base, technologyFamilies: base,
   entities: tiered, serverRoles: tiered,
   serverKinds: { ...base, is_physical: (row) => row.is_physical === undefined ? undefined : !!row.is_physical },

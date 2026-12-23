@@ -291,7 +291,12 @@ async function testTwoProductionScopes() {
       assert.equal(choices(a).suggested_source_deployment_id, w.prodA);
       assert.equal(choices(b).suggested_source_deployment_id, w.prodB);
     }
-    await reject(w.runner, privateCell, cell(b), '23505');
+    const another = cell(b);
+    another[4] = w.prodB;
+    await w.runner.query(privateCell, another);
+    const multiple = (await readInterfaceInstanceCompanies(w.runner.manager, w.tenantId, [intf.id])).get(b)!;
+    assert.deepEqual(multiple.restriction, [w.B]);
+    assert.equal(multiple.provisional, true, 'the target does not serve B on either delivery');
   });
 }
 

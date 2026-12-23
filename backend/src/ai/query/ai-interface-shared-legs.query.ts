@@ -5,6 +5,7 @@ import { listSharedLegs, readSharedLeg, type SharedLegDefinition } from '../../i
 import {
   readMiddlewareLegInventory, type InventoryDeployment, type InventoryUsage,
 } from '../../interfaces/interface-application-read';
+import { withholdServer } from '../../interfaces/interface-treatment';
 import { ENVIRONMENTS, type InterfaceUsageReader } from '../../interfaces/services/interfaces-base.service';
 import { readCrossReadAccess } from '../../interface-connection-links/connection-link-usages';
 import { AI_DEPLOYMENT_COMPANIES_WITHHELD, aiDeploymentLabel } from '../ai-deployment-read';
@@ -12,6 +13,7 @@ import { entityNotFound } from '../ai-entity-reference.util';
 import type { AiPolicyService } from '../ai-policy.service';
 import type { AiEntitySummaryDto, AiExecutionContextWithManager } from '../ai.types';
 import type { AiWithheldField } from './ai-filter.types';
+import { AI_JOB_FIELDS_NOTE, AI_TEXT_CUT, aiJobFields, cutText, runnerNames, runsOn, type JobFields, type JobRunner } from './ai-interface-treatment';
 import { compareText, dateMatch, numberMatch, paged, setMatch, subjectMatch, textMatch } from './ai-support.query';
 
 /**
@@ -29,6 +31,7 @@ export const AI_SHARED_LEG_NOTE = 'A half-interface is a leg (extract or load) t
   + 'of its detail, not in the counts. The detail lists its shared configurations (`configuration` C1, C2...: a source and a target '
   + 'deployment each, `unused` when nobody uses it) and its usages by interface and instance, each with the `configuration` it runs '
   + 'through, or null and its own `path` when the interface runs its own configuration. '
+  + 'In each configuration, runs_on is the deployment or the server that runs its job (absent: not said), and ' + AI_JOB_FIELDS_NOTE
   + 'Each configuration names its network links by their connection (`network_links`, the first five; `network_link_count`, all of them); '
   + 'without the right on infrastructure they are withheld (`fields_withheld`): never say a configuration has none. '
   + 'No modification date is shown (`updated_at` null): get_record_history reads its changes.';
@@ -37,28 +40,26 @@ export const AI_SHARED_LEG_NOTE = 'A half-interface is a leg (extract or load) t
 export const DETAIL_ROWS = 50;
 /**
  * The characters each list of a detail may take, with an allowance per row for the names the tools add to its codes:
- * the whole detail stays under 48,000 characters, within the MCP server's 64,000, whatever the length of the names.
+ * the whole detail stays under 58,000 characters, within the MCP server's 64,000, whatever the length of the names.
  */
-const DETAIL_BUDGET = { configurations: 15_000, usages: 15_000, unbound_interfaces: 6_000 } as const;
-const NAMES_PER_ROW = 120;
+const DETAIL_BUDGET = { configurations: 25_000, usages: 15_000, unbound_interfaces: 6_000 } as const;
+const NAMES_PER_ROW = { configurations: 200, usages: 120, unbound_interfaces: 120 } as const;
 /** The network links listed per configuration; `network_link_count` counts them all. */
 const LINKS_PER_CONFIGURATION = 5;
-/** The characters a name keeps where nothing else bounds it (a name, a job, an application, a connection). */
-export const AI_TEXT_CUT = 200;
 /** The characters a connection's name keeps in a link: five links leave room for the configurations. */
 const LINK_NAME_CUT = 80;
-
-/** A text cut to `max` characters, and whether it was. */
-export function cutText(value: string | null, max = AI_TEXT_CUT): { text: string | null; cut: boolean } {
-  if (value == null || value.length <= max) return { text: value, cut: false };
-  return { text: `${value.slice(0, max - 1)}…`, cut: true };
-}
 
 /** The network links of the configurations, withheld without the right on infrastructure, as on the screen. */
 export const AI_SHARED_LEG_LINKS_WITHHELD: AiWithheldField = {
   field: 'configurations.network_links',
   reason: 'The network links of the shared configurations are read with the right on infrastructure (Infrastructure, reader level), as on '
     + 'the screen, and this person does not have it. Tell them the network links are not available to them, and never say a configuration has none.',
+};
+
+const AI_SHARED_LEG_JOB_SERVER_WITHHELD: AiWithheldField = {
+  field: 'configurations.runs_on',
+  reason: 'Where runs_on is null, the job runs on a server: servers are read with the right on infrastructure (reader level), and this person does not have it. '
+    + 'Tell them the job runs on a server that is not available to them, and never say that where it runs is not recorded.',
 };
 
 export type AiSharedLegRow = {
@@ -268,7 +269,7 @@ function bounded<T>(key: keyof typeof DETAIL_BUDGET, rows: T[]): { cut: boolean;
   let size = 0;
   let kept = 0;
   while (kept < rows.length && kept < DETAIL_ROWS) {
-    size += JSON.stringify(rows[kept]).length + NAMES_PER_ROW;
+    size += JSON.stringify(rows[kept]).length + NAMES_PER_ROW[key];
     if (size > DETAIL_BUDGET[key]) break;
     kept += 1;
   }
@@ -316,6 +317,19 @@ export async function aiSharedLegDetail(opts: AiSharedLegOpts, id: string, reads
         ORDER BY c.name, c.connection_reference, x.id`,
       [opts.reader.tenantId, shown])
     : [];
+  // The job of each configuration: a shared one holds its own, named or not, and never its leg's.
+  const jobs = new Map((shown.length ? await opts.manager.query<Array<{ id: string } & JobFields & JobRunner>>(
+    `SELECT sc.id::text AS id, sc.env_job_name AS effective_job_name, sc.result_name, sc.produced_format AS data_format, sc.trigger_details,
+            sc.authentication_mode, sc.env_notes, a.name AS integration_tool_application_name, sc.job_runner_instance_id, sc.job_runner_asset_id
+       FROM interface_shared_configs sc
+       LEFT JOIN applications a ON a.tenant_id = sc.tenant_id AND a.id = sc.integration_tool_application_id
+      WHERE sc.tenant_id = $1 AND sc.id = ANY($2::uuid[])`, [opts.reader.tenantId, shown]) : [])
+    .map((row) => [row.id, withholdServer(row, !withheldLinks)]));
+  const runners = await runnerNames(opts.manager, opts.reader.tenantId, [...jobs.values()], (code) => code);
+  const jobOf = (id: string) => {
+    const job = jobs.get(id);
+    return job ? { ...runsOn(job, runners), ...aiJobFields(job) } : {};
+  };
   const linksOf = (id: string) => {
     if (withheldLinks || !shown.includes(id)) return {};
     const own = links.filter((link) => link.shared_config_id === id)
@@ -329,6 +343,7 @@ export async function aiSharedLegDetail(opts: AiSharedLegOpts, id: string, reads
     target: end(configuration.target_deployment),
     target_environment: configuration.target_deployment?.environment ?? null,
     status: configuration.status,
+    ...jobOf(configuration.id),
     unused: configuration.usages.length === 0,
     usage_count: configuration.usage_count,
     interface_count: configuration.interface_count,
@@ -359,6 +374,7 @@ export async function aiSharedLegDetail(opts: AiSharedLegOpts, id: string, reads
   const withheld: AiWithheldField[] = [
     ...(!readsCompanies && line.configurations.length + line.private_cells.length > 0 ? [AI_DEPLOYMENT_COMPANIES_WITHHELD] : []),
     ...(withheldLinks ? [AI_SHARED_LEG_LINKS_WITHHELD] : []),
+    ...([...jobs.values()].some((job) => job.job_runner_withheld) ? [AI_SHARED_LEG_JOB_SERVER_WITHHELD] : []),
   ];
   return {
     row,

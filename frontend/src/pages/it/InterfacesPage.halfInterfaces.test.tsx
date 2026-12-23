@@ -21,7 +21,7 @@ const get = vi.hoisted(() => vi.fn());
 vi.mock('../../api', () => ({ default: { get: (...args: unknown[]) => get(...args), post: vi.fn() } }));
 vi.mock('../../hooks/useApplicationClassificationCatalog', () => ({ default: () => ({ data: { businessCriticalityLevels: [] } }) }));
 vi.mock('../../hooks/useItOpsEnumOptions', () => ({
-  default: () => ({ byField: { lifecycleStatus: [], interfaceDataCategory: [] }, labelFor: (_field: string, code: string) => (code === 'active' ? 'Active' : code) }),
+  default: () => ({ byField: { lifecycleStatus: [], interfaceType: [], interfaceDataCategory: [] }, labelFor: (_field: string, code: string) => (code === 'active' ? 'Active' : code) }),
 }));
 const exportFile = vi.hoisted(() => vi.fn());
 vi.mock('../../components/csv/serverExport', () => ({ downloadServerExport: (...args: unknown[]) => exportFile(...args) }));

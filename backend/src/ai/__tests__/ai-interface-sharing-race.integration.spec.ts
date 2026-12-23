@@ -128,7 +128,7 @@ async function movedRelay() {
   await withRace('if08g-sharing-relay', async (race) => {
     const w = await world(race);
     assert.match(String(w.m.card.current_values.card.facts.definition.middleware), /^Hub [0-9a-f]{8}$/, 'the card names Hub');
-    const screen = await race.open('the Environments tab');
+    const screen = await race.open('the Instances tab');
     const approval = await race.open('the approval');
     await race.start(screen, async (manager) => {
       const { interfaceChangeReader } = require('../mutation/ai-interface-change');
@@ -154,7 +154,7 @@ async function screen(manager: EntityManager, tenantId: string, userId: string, 
 
 /**
  * A card that makes C's Prod binding independent of its configuration K, and the configuration changed for all on the
- * Environments tab at the same time, on two connections, in both orders. The screen first: the approval waits, then is
+ * Instances tab at the same time, on two connections, in both orders. The screen first: the approval waits, then is
  * refused (the values it would keep changed), nothing written. The approval first: the screen waits, then both write,
  * and the binding keeps the values the card showed. Never a deadlock.
  */
@@ -171,7 +171,7 @@ async function detachWindow(order: 'screen' | 'approval') {
       const prepared = await operation.prepareCreatePreview(context(race.tenantId, w.userId, runner.manager), { action: 'detach_binding', interface: w.c.ref, leg: 'extract', environment: 'prod' });
       return { config, binding, card: { id: randomUUID(), target_entity_id: prepared.targetEntityId, mutation_input: prepared.mutationInput, current_values: prepared.currentValues, error_message: null } };
     });
-    const tab = await race.open('the Environments tab');
+    const tab = await race.open('the Instances tab');
     const approval = await race.open('the approval');
     const change = (manager: EntityManager) => screen(manager, race.tenantId, w.userId, { operation: 'update_shared_config', shared_config_id: d.config, source_endpoint: 'sftp://new' });
     const approve = (manager: EntityManager) => operation.executePreview(context(race.tenantId, w.userId, manager), d.card);

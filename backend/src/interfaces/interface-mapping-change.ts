@@ -5,15 +5,14 @@ import { writeAuditLogs, type AuditEntry } from '../audit/audit.service';
 import { stable } from '../interface-bindings/interface-instance-commands.service';
 import { treatmentAccess, treatmentScope } from '../interface-bindings/interface-treatment-reuse';
 import { lockInterfaceWriteScope } from './interface-companies';
-import { describeDeliveries, groupBy, scopedProofs, type Proof } from './interface-deliveries';
+import { describeDeliveries, groupBy, scopedProofs, inFlow, selectProof, type Proof } from './interface-deliveries';
 import { lockInterfaceInstances } from './interface-instance-write';
-import { assignFields, fieldLegs, insertFieldReferences, invalidReference, readFieldReferences,
+import { assignFields, bindingPath, fieldLegs, insertFieldReferences, invalidReference, missesSource, readFieldReferences,
   type FieldLegs, type FieldReference } from './interface-mapping-fields';
 import type { MappingEdit } from './interface-editor-command';
 import { InterfaceMappingRule } from './interface-mapping-rule.entity';
 import { readEffectiveLegs } from './interface-usage-read';
 import type { InterfaceImpactAccess } from './interface-usage-impact';
-import { moduleRightRequired } from '../auth/module-right-required';
 import { ENVIRONMENTS } from './services/interfaces-base.service';
 
 /** Internal only. A complete replacement names the legs for both arrays in order.
@@ -84,6 +83,20 @@ async function plan(mg: EntityManager, actor: InterfaceImpactAccess, command: Ma
       || (after.environment_scope !== null && (!Array.isArray(after.environment_scope) || !after.environment_scope.length
         || after.environment_scope.some(env => !ENVIRONMENTS.some(e => e === env))))
       || (after.applies_to_leg_id !== null && !legs.has(after.applies_to_leg_id))) throw invalidReference();
+    if (edit?.value) {
+      // A route belongs to the message. Keep legacy provenance on edits, but never
+      // choose a middleware or restrict the rule to a new leg from this editor.
+      if ((after.applies_to_leg_id && after.applies_to_leg_id !== byId.get(rule.id)?.applies_to_leg_id)
+        || (d.field_legs.place && d.field_legs.place !== before.field_legs.place)) throw invalidReference();
+      if (!edit.field_legs) {
+        const held = byRule.get(rule.id);
+        // A rule that waits for an input can be renamed before somebody chooses it. Its references hold by position.
+        const paths = (r: typeof after) => [r.source_bindings, r.target_bindings].map(fields => fields.map(bindingPath));
+        if (held && (!missesSource(before, before.field_legs) || stable(paths(before)) !== stable(paths(after)))) throw invalidReference();
+        if (!after.target_bindings.length || ![...after.source_bindings, ...after.target_bindings].every(bindingPath)) throw invalidReference();
+        return { before, after: { ...after, field_legs: held ? before.field_legs : after.field_legs }, rows: held ?? [] };
+      }
+    }
     const rows = assignFields(after, d.field_legs, legs);
     if (d.field_legs.target.length > 1 && new Set(d.field_legs.source).size > 1 && !d.same_inputs) {
       throw new BadRequestException('Split targets that use different sources into separate rules.');
@@ -95,17 +108,17 @@ async function plan(mg: EntityManager, actor: InterfaceImpactAccess, command: Ma
     SELECT p.id, p.environment, array_agg(DISTINCT b.interface_leg_id ORDER BY b.interface_leg_id) AS legs
       FROM interface_instances p LEFT JOIN interface_bindings b ON b.tenant_id = p.tenant_id AND b.interface_instance_id = p.id
      WHERE p.tenant_id = $1 AND p.interface_id = $2 GROUP BY p.id ORDER BY p.id`, [tenant, id]);
-  if (actor.covers && !actor.covers({
-    interface_ids: [id], interface_instance_ids: instances.map(p => p.id), interface_leg_ids: local.map(l => l.id),
-    binding_ids: scope.versions.map((b: { id: string }) => b.id), connection_link_ids: [], shared_config_ids: [],
-    unused_interface_leg_ids: [], unused_shared_config_ids: [],
-  })) throw moduleRightRequired('applications', 'member');
   // A pre-upgrade, untouched route may still carry an implicit historical pair.
   const [intf] = await mg.query('SELECT integration_route_type AS route FROM interfaces WHERE tenant_id = $1 AND id = $2', [tenant, id]);
   const { contributions } = describeDeliveries(intf, local, scope.declarations, scope.steps, []);
   const declared = new Set(contributions.flatMap(p => p.input_leg_id ? [pairKey({ ...p, input_leg_id: p.input_leg_id })] : []));
+  if (edit?.value && edit.field_legs) {
+    const target = edit.field_legs.target[0];
+    if (target !== updates[0].before.field_legs.target[0]
+      && !scope.messageLinks.some(l => l.mapping_set_id === edit.mapping_set_id && l.output_leg_id === target)) throw invalidReference();
+  }
   const next = [...scope.proofs.filter(p => !changed.has(p.rule_id)),
-    ...updates.flatMap(u => u.after ? proofsFor(u.after, u.rows) : [])];
+    ...updates.flatMap(u => u.after ? proofsFor(u.after, u.rows).map(p => selectProof(p, u.before.mapping_set_id, scope.messageLinks)) : [])];
   function difference(previous: Proof[], current: Proof[]) {
     const held = new Set(previous.map(pairKey));
     return current.filter(pair => {
@@ -117,16 +130,15 @@ async function plan(mg: EntityManager, actor: InterfaceImpactAccess, command: Ma
   }
   const effects = [null, ...instances].map(instance => {
     const applicable = (pairs: Proof[]) => instance ? scopedProofs(pairs, id, instance.environment,
-      instance.legs.map(interface_leg_id => ({ interface_leg_id }))) : pairs;
+      instance.legs.map(interface_leg_id => ({ interface_leg_id })), instance.id) : pairs.filter(inFlow);
     const was = applicable(scope.proofs), now = applicable(next);
     const added = difference(was, now), review = difference(now, was);
-    return { instance_id: instance?.id ?? null, added, review,
-      excluded: added.filter(p => legs.get(p.output_leg_id)?.sources_confirmed) };
+    return { instance_id: instance?.id ?? null, added, review };
   }).filter(e => e.added.length || e.review.length);
   const fingerprint = createHash('sha256').update(stable({
     tenant, user: actor.userId, command, intf, scope, local, fields, rules, instances,
   })).digest('hex');
-  return { preview: { fingerprint, effects, rules: updates.map(u => ({ id: u.before.id, title: u.before.title })) }, updates, local };
+  return { preview: { fingerprint, effects, rules: updates.map(u => ({ id: u.before.id, title: u.before.title })) }, updates };
 }
 
 export async function previewMappingChange(mg: EntityManager, actor: InterfaceImpactAccess, change: MappingChange) {
@@ -134,7 +146,7 @@ export async function previewMappingChange(mg: EntityManager, actor: InterfaceIm
 }
 
 export async function applyMappingChange(mg: EntityManager, actor: InterfaceImpactAccess, change: MappingChange, fingerprint: string) {
-  const { preview, updates, local } = await plan(mg, actor, change);
+  const { preview, updates } = await plan(mg, actor, change);
   if (!fingerprint) throw new BadRequestException('Confirm the mapping preview first.');
   if (fingerprint !== preview.fingerprint) throw new ConflictException({ code: 'INTERFACE_CHANGE_PREVIEW_CHANGED' });
   const tenant = actor.tenantId, id = change.interface_id;
@@ -173,17 +185,6 @@ export async function applyMappingChange(mg: EntityManager, actor: InterfaceImpa
   const entries: AuditEntry[] = updates.map(({ before, after }) => ({
     ...audit, table: 'interface_mapping_rules', recordId: before.id, action: creating ? 'create' : after ? 'update' : 'delete', before: creating ? null : before, after,
   }));
-  const review = new Set(preview.effects.flatMap(e => e.review.map(p => p.output_leg_id)));
-  const outputs = local.filter(l => l.sources_confirmed && review.has(l.id));
-  if (outputs.length) {
-    await mg.query(`UPDATE interface_legs SET sources_confirmed = false
-      WHERE tenant_id = $1 AND interface_id = $2 AND id = ANY($3::uuid[])`, [tenant, id, outputs.map(l => l.id)]);
-    for (const leg of outputs) {
-      const row = { id: leg.id, order_index: leg.order_index, leg_type: leg.leg_type };
-      entries.push({ ...audit, table: 'interface_legs', recordId: id, action: 'update',
-        before: [{ ...row, sources_confirmed: true }], after: [{ ...row, sources_confirmed: false }] });
-    }
-  }
   await writeAuditLogs(mg, entries);
   return preview;
 }
@@ -192,9 +193,8 @@ export async function applyMappingChange(mg: EntityManager, actor: InterfaceImpa
  * planning only. PostgreSQL generates the real identity after confirmation. */
 export function editMapping(mg: EntityManager, actor: InterfaceImpactAccess, edit: MappingEdit, fingerprint?: string) {
   const rule_id = edit.rule_id ?? 'new';
-  if (edit.value && !edit.field_legs) throw invalidReference();
   const decision: MappingDecision = edit.value
-    ? { rule_id, field_legs: edit.field_legs!, same_inputs: edit.same_inputs }
+    ? { rule_id, field_legs: edit.field_legs ?? { source: [], target: [], place: null }, same_inputs: edit.same_inputs }
     : { rule_id, remove: true };
   const change = { interface_id: edit.interface_id, decisions: [decision], edit };
   return fingerprint === undefined ? previewMappingChange(mg, actor, change) : applyMappingChange(mg, actor, change, fingerprint);
