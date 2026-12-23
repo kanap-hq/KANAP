@@ -8,6 +8,12 @@ These packages have a known advisory and stay on their current major for now; ea
 - What keeps it out of production: it is not installed in the API runtime image, the one QA, production and on-premise servers build and run (`target: runtime` in their compose files). That image holds the compiled `dist/` and the production dependencies only. It stays in the `dev` stage of `backend/Dockerfile`, which the local development stack builds.
 - Planned upgrade: none for the server images, which no longer install it (delivery 2). The development stack keeps it while no fixed version exists.
 
+## svgo, with css-select and css-what (marketing/web, fixed by an override)
+
+- Where it runs: `astro` installs `svgo` for its optional SVG optimizer, which the site does not enable. The served image holds the generated pages only.
+- What fixes the advisories: `svgo` 4.1.0 still asks for `css-select` 6 and `css-what` 7. The `overrides` of `marketing/web/package.json` install `css-select` 7 and `css-what` 8.1, which bring the fixed `domutils`.
+- When to remove it: as soon as a published `svgo` asks for these versions itself (svg/svgo#2357).
+
 ## Planned major upgrades
 
 This table lists the major upgrades that are planned or queued for planning, including those with no known advisory. It covers every dependency the script reports and is reviewed at the start of each delivery with `node scripts/deps/outdated-majors.mjs`, which compares the majors resolved in the lockfiles of `backend`, `frontend` and `marketing/web` with the latest published ones and lists the Node and GitHub Actions versions in use.
