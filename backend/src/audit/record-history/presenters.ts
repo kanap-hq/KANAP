@@ -1588,7 +1588,7 @@ const FLOW_HEADER_FIELDS = new Set(['source_application_id', 'target_application
 
 /** Emptied or filled again by the Flow tab, the single end follows the legs, which name what was added or removed. */
 function followsLegs(row: AuditRow, change: RecordHistoryChange): boolean {
-  return (change.field === 'source_application_id' || change.field === 'target_application_id')
+  return row.table_name === 'interfaces' && (change.field === 'source_application_id' || change.field === 'target_application_id')
     && (!change.before || !change.after)
     && row.action === 'update' && isPlainObject(row.after_json)
     && Object.keys(row.after_json).every((field) => FLOW_HEADER_FIELDS.has(field));
@@ -2498,9 +2498,9 @@ function recordChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
   }
   const changes = genericChanges(row, ctx, { label: row.table_name })
     // The middleware list has its own events below; the id-list itself is never a field line.
-    .filter((change) => change.field !== 'middleware_application_ids');
+    .filter((change) => change.field !== 'middleware_application_ids' && !followsLegs(row, change));
   // An id list has no field line: each middleware application added or removed is one event.
-  if (row.table_name === 'interfaces') return [...middlewareChanges(row, ctx), ...changes.filter((change) => !followsLegs(row, change))];
+  if (row.table_name === 'interfaces') return [...middlewareChanges(row, ctx), ...changes];
   return changes;
 }
 
