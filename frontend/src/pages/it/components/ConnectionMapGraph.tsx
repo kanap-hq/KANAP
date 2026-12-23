@@ -1,8 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as d3 from 'd3';
 import { Box, useTheme } from '@mui/material';
-
+import { cyan } from '@mui/material/colors';
 import { useTranslation } from 'react-i18next';
+import { getDotColor } from '../../../utils/statusColors';
+import { resolveKanapPalette } from '../../tasks/theme/taskDetailTokens';
+
 export type ConnectionMapNode = {
   id: string;
   name: string;
@@ -74,6 +77,7 @@ type Props = {
   onRegisterGraphControls?: (api: GraphControlsApi) => void;
 };
 
+const EMPTY_MEMBERSHIPS: ClusterMembership[] = [];
 const SERVER_WIDTH = 150;
 const SERVER_HEIGHT = 48;
 const ENTITY_WIDTH = 130;
@@ -172,7 +176,7 @@ function forceClusterGroup(
 export default function ConnectionMapGraph({
   nodes,
   links,
-  clusterMemberships = [],
+  clusterMemberships = EMPTY_MEMBERSHIPS,
   selectedNodeId,
   selectedLinkId,
   frozen = false,
@@ -184,9 +188,10 @@ export default function ConnectionMapGraph({
   onRegisterZoomControls,
   onRegisterGraphControls,
 }: Props) {
-  const { t } = useTranslation(['it', 'common']);
+  const { i18n } = useTranslation(['it', 'common']);
   const svgRef = useRef<SVGSVGElement>(null);
   const theme = useTheme();
+  const paletteRef = useRef(theme.palette);
   const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
   const zoomRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
   const simulationRef = useRef<d3.Simulation<any, any> | null>(null);
@@ -298,7 +303,7 @@ export default function ConnectionMapGraph({
     simulationRef.current = simulation;
 
     const defs = svg.append('defs');
-    const createArrow = (id: string, color: string, opts?: { start?: boolean }) => {
+    const createArrow = (id: string, opts?: { start?: boolean }) => {
       const isStart = !!opts?.start;
       defs
         .append('marker')
@@ -310,13 +315,12 @@ export default function ConnectionMapGraph({
         .attr('markerHeight', 6)
         .attr('orient', isStart ? 'auto-start-reverse' : 'auto')
         .append('path')
-        .attr('d', 'M0,-5L10,0L0,5')
-        .attr('fill', color);
+        .attr('d', 'M0,-5L10,0L0,5');
     };
-    createArrow('conn-arrow', '#64748B');
-    createArrow('conn-arrow-selected', '#0F172A');
-    createArrow('conn-arrow-start', '#64748B', { start: true });
-    createArrow('conn-arrow-start-selected', '#0F172A', { start: true });
+    createArrow('conn-arrow');
+    createArrow('conn-arrow-selected');
+    createArrow('conn-arrow-start', { start: true });
+    createArrow('conn-arrow-start-selected', { start: true });
 
     const g = svg.append('g');
 
@@ -338,6 +342,22 @@ export default function ConnectionMapGraph({
         zoomOut: () => svg.transition().duration(200).call(zoom.scaleBy as any, 0.8),
       });
     }
+
+    // The controls outlive a theme switch. Use the current colors for both export formats.
+    const serialize = (copy: SVGSVGElement, x: number, y: number, w: number, h: number, scale = 1) => {
+      const { background, text } = paletteRef.current;
+      // An image has no page to take its font from.
+      const drawing = d3.select(copy).attr('font-family', 'sans-serif');
+      drawing.selectAll('path.hit').remove();
+      drawing.insert('rect', ':first-child')
+        .attr('x', x).attr('y', y).attr('width', w).attr('height', h).attr('fill', background.default);
+      drawing.append('text')
+        .attr('x', x + w - 10 / scale).attr('y', y + h - 10 / scale)
+        .attr('text-anchor', 'end').attr('font-size', 12 / scale)
+        .attr('paint-order', 'stroke').attr('stroke', background.default).attr('stroke-width', 3 / scale)
+        .attr('fill', text.primary).text(new Date().toLocaleDateString(i18n.resolvedLanguage));
+      return new XMLSerializer().serializeToString(copy);
+    };
 
     if (onRegisterGraphControls) {
       onRegisterGraphControls({
@@ -363,11 +383,7 @@ export default function ConnectionMapGraph({
           const clonedSvg = svgEl.cloneNode(true) as SVGSVGElement;
           clonedSvg.setAttribute('width', String(width));
           clonedSvg.setAttribute('height', String(height));
-          // Remove hit areas (invisible click targets not needed in export)
-          clonedSvg.querySelectorAll('path.hit').forEach((el) => el.remove());
-
-          const serializer = new XMLSerializer();
-          const svgString = serializer.serializeToString(clonedSvg);
+          const svgString = serialize(clonedSvg, 0, 0, width, height);
           const blob = new Blob([svgString], { type: 'image/svg+xml' });
           const url = URL.createObjectURL(blob);
           const link = document.createElement('a');
@@ -426,23 +442,11 @@ export default function ConnectionMapGraph({
           clonedSvg.style.width = `${exportWidth}px`;
           clonedSvg.style.height = `${exportHeight}px`;
           clonedSvg.setAttribute('viewBox', `${minX} ${minY} ${worldWidth} ${worldHeight}`);
-          clonedSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-
-          // Remove hit areas (invisible click targets) that render incorrectly in canvas
-          clonedSvg.querySelectorAll('path.hit').forEach((el) => el.remove());
 
           // Remove drop-shadow filters to avoid canvas halo artifacts
           clonedSvg.querySelectorAll('[style*="drop-shadow"]').forEach((el) => {
             (el as HTMLElement).style.filter = 'none';
           });
-
-
-          // Remove markers/defs to prevent canvas marker glitches
-          clonedSvg.querySelectorAll('path[marker-end]').forEach((el) => {
-            el.removeAttribute('marker-end');
-            el.removeAttribute('marker-start');
-          });
-          clonedSvg.querySelectorAll('defs').forEach((el) => el.remove());
 
           // Reposition content so viewBox starts at (0,0)
           const mainG = clonedSvg.querySelector('g');
@@ -450,17 +454,8 @@ export default function ConnectionMapGraph({
             mainG.setAttribute('transform', 'translate(0,0) scale(1)');
           }
 
-          // Add background rect so edges are anti-aliased against the intended color, not transparent black
-          const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-          bgRect.setAttribute('x', String(minX));
-          bgRect.setAttribute('y', String(minY));
-          bgRect.setAttribute('width', String(worldWidth));
-          bgRect.setAttribute('height', String(worldHeight));
-          bgRect.setAttribute('fill', '#F8FAFC');
-          clonedSvg.insertBefore(bgRect, clonedSvg.firstChild);
-
-          const serializer = new XMLSerializer();
-          const svgString = serializer.serializeToString(clonedSvg);
+          const background = paletteRef.current.background.default;
+          const svgString = serialize(clonedSvg, minX, minY, worldWidth, worldHeight, t.k);
 
           const canvasScale = Math.max(1, Math.ceil(window.devicePixelRatio || 1));
           const canvasWidth = exportWidth * canvasScale;
@@ -483,7 +478,7 @@ export default function ConnectionMapGraph({
           img.onload = () => {
             ctx!.save();
             ctx!.scale(canvasScale, canvasScale);
-            ctx!.fillStyle = '#F8FAFC';
+            ctx!.fillStyle = background;
             ctx!.fillRect(0, 0, exportWidth, exportHeight);
             ctx!.drawImage(img, 0, 0);
             ctx!.restore();
@@ -528,7 +523,6 @@ export default function ConnectionMapGraph({
       .data(clusterMemberships)
       .enter()
       .append('line')
-      .attr('stroke', '#0EA5E9')
       .attr('stroke-width', 1.5)
       .attr('stroke-dasharray', '4 4')
       .attr('opacity', 0.4)
@@ -541,11 +535,7 @@ export default function ConnectionMapGraph({
       .enter()
       .append('path')
       .attr('class', 'visual')
-      .attr('stroke', '#64748B')
-      .attr('stroke-width', 1.5)
       .attr('fill', 'none')
-      .attr('marker-end', 'url(#conn-arrow)')
-      .attr('marker-start', (d: any) => (d.topology === 'multi_server' ? 'url(#conn-arrow-start)' : null))
       .style('pointer-events', 'none');
 
     const linkHit = linkGroup
@@ -572,11 +562,9 @@ export default function ConnectionMapGraph({
       .append('text')
       .text((d: any) => d.typicalPorts || d.connectionReference || d.name || '')
       .attr('font-size', '10px')
-      .attr('fill', '#0F172A')
       .attr('text-anchor', 'middle')
       .attr('dominant-baseline', 'middle')
       .attr('paint-order', 'stroke')
-      .attr('stroke', '#F8FAFC')
       .attr('stroke-width', 3)
       .style('pointer-events', 'none');
 
@@ -605,22 +593,6 @@ export default function ConnectionMapGraph({
       .append('title')
       .text((d: any) => d.hiddenMembersLabel);
 
-    const hostingFill = (d: any) => {
-      if (d.kind === 'entity') return '#FFF7ED';
-      if (d.kind === 'cluster') return d.hostingCategory === 'cloud' ? '#E0F2FE' : '#ECFEFF';
-      if (d.hostingCategory === 'cloud') return '#EFF6FF';
-      if (d.hostingCategory === 'on_prem') return '#ECFDF3';
-      return '#FFFFFF';
-    };
-
-    const hostingStroke = (d: any) => {
-      if (d.kind === 'entity') return '#FB923C';
-      if (d.kind === 'cluster') return '#0EA5E9';
-      if (d.hostingCategory === 'cloud') return '#3B82F6';
-      if (d.hostingCategory === 'on_prem') return '#16A34A';
-      return '#94A3B8';
-    };
-
     const serverNodes = node.filter((d: any) => d.kind === 'server');
     const clusterNodes = node.filter((d: any) => d.kind === 'cluster');
 
@@ -633,9 +605,6 @@ export default function ConnectionMapGraph({
       .attr('y', -SERVER_HEIGHT / 2)
       .attr('rx', 10)
       .attr('ry', 10)
-      .attr('fill', hostingFill as any)
-      .attr('stroke', hostingStroke as any)
-      .attr('stroke-width', 1.5)
       .style('filter', 'drop-shadow(0px 2px 4px rgba(0,0,0,0.08))');
 
     clusterNodes
@@ -647,9 +616,6 @@ export default function ConnectionMapGraph({
       .attr('y', -SERVER_HEIGHT / 2)
       .attr('rx', 14)
       .attr('ry', 14)
-      .attr('fill', hostingFill as any)
-      .attr('stroke', hostingStroke as any)
-      .attr('stroke-width', 2.2)
       .attr('stroke-dasharray', '6 3')
       .style('filter', 'drop-shadow(0px 2px 4px rgba(0,0,0,0.12))');
 
@@ -662,10 +628,7 @@ export default function ConnectionMapGraph({
       .attr('x', -ENTITY_WIDTH / 2)
       .attr('y', -ENTITY_HEIGHT / 2)
       .attr('rx', ENTITY_HEIGHT / 2)
-      .attr('ry', ENTITY_HEIGHT / 2)
-      .attr('fill', hostingFill as any)
-      .attr('stroke', hostingStroke as any)
-      .attr('stroke-width', 1.5);
+      .attr('ry', ENTITY_HEIGHT / 2);
 
     node
       .append('text')
@@ -674,7 +637,7 @@ export default function ConnectionMapGraph({
       .attr('dy', '-0.2em')
       .attr('font-size', '13px')
       .attr('font-weight', 600)
-      .attr('fill', '#0F172A');
+      .attr('class', 'node-name');
 
     node
       .append('text')
@@ -686,7 +649,7 @@ export default function ConnectionMapGraph({
       .attr('text-anchor', 'middle')
       .attr('dy', '1.0em')
       .attr('font-size', '11px')
-      .attr('fill', '#475569');
+      .attr('class', 'node-detail');
 
     const computeLinkGeometry = (d: any) => {
       const sourceNode = d.source;
@@ -828,59 +791,70 @@ export default function ConnectionMapGraph({
       d.fx = null;
       d.fy = null;
     }
+    return () => {
+      simulation.stop();
+      svg.interrupt();
+    };
   }, [nodes, links, dimensions, clusterMemberships, roleTierEnabled]);
 
+  // Repaint after a rebuild or a theme/selection change without moving the viewport.
   useEffect(() => {
+    paletteRef.current = theme.palette;
     if (!svgRef.current) return;
-    const svgEl = svgRef.current;
-    const svg = d3.select(svgEl);
+    const svg = d3.select(svgRef.current);
+    const { mode, background, primary } = theme.palette;
+    const kanap = theme.palette.kanap ?? resolveKanapPalette(mode);
+    const { primary: ink, secondary, tertiary: line } = kanap.text;
+    const cluster = mode === 'dark' ? cyan[300] : cyan[700];
+    // Opaque tints keep crossing lines and membership dashes behind the nodes.
+    const tint = (color: string) => ({
+      stroke: color,
+      fill: d3.interpolateRgb(background.paper, color)(0.1),
+    });
+    const entity = tint(getDotColor('warning', mode));
+    const cloud = tint(getDotColor('info', mode));
+    const onPrem = tint(getDotColor('success', mode));
+    const group = tint(cluster);
+    const cloudGroup = { ...group, fill: cloud.fill };
+    const plain = { stroke: kanap.border.strong, fill: background.paper };
+    const colors = (d: ConnectionMapNode) => {
+      if (d.kind === 'entity') return entity;
+      if (d.kind === 'cluster') return d.hostingCategory === 'cloud' ? cloudGroup : group;
+      if (d.hostingCategory === 'cloud') return cloud;
+      if (d.hostingCategory === 'on_prem') return onPrem;
+      return plain;
+    };
 
-    svg
-      .selectAll('.nodes .node-shape')
-      .attr('stroke', (d: any) => {
-        const selected = d.id === selectedNodeId;
-        const defaultStroke =
-          d.kind === 'entity'
-            ? '#FB923C'
-            : d.kind === 'cluster'
-              ? '#0EA5E9'
-              : d.hostingCategory === 'cloud'
-                ? '#3B82F6'
-                : d.hostingCategory === 'on_prem'
-                  ? '#16A34A'
-                  : '#94A3B8';
-        return selected ? theme.palette.primary.main : defaultStroke;
-      })
-      .attr('stroke-width', (d: any) => (d.id === selectedNodeId ? 3 : d.kind === 'cluster' ? 2.2 : 1.5));
+    svg.selectAll<SVGRectElement, ConnectionMapNode>('.nodes .node-shape')
+      .attr('fill', d => colors(d).fill)
+      .attr('stroke', d => d.id === selectedNodeId ? primary.main : colors(d).stroke)
+      .attr('stroke-width', d => d.id === selectedNodeId ? 3 : d.kind === 'cluster' ? 2.2 : 1.5);
+    svg.selectAll('.nodes .node-name').attr('fill', ink);
+    svg.selectAll('.nodes .node-detail').attr('fill', secondary);
+    svg.selectAll('.cluster-memberships line').attr('stroke', cluster);
+    svg.selectAll('.link-labels text').attr('fill', ink).attr('stroke', background.default);
+    svg.selectAll('#conn-arrow path, #conn-arrow-start path').attr('fill', line);
+    svg.selectAll('#conn-arrow-selected path, #conn-arrow-start-selected path').attr('fill', ink);
 
-    svg
-      .selectAll('.links path.visual')
-      .attr('stroke', (d: any) => {
-        const isNodeSelected = selectedNodeId && (d.source.id === selectedNodeId || d.target.id === selectedNodeId);
-        const isLinkSelected = selectedLinkId && d.id === selectedLinkId;
-        return isNodeSelected || isLinkSelected ? '#0F172A' : '#64748B';
-      })
-      .attr('stroke-width', (d: any) => {
-        const isNodeSelected = selectedNodeId && (d.source.id === selectedNodeId || d.target.id === selectedNodeId);
-        const isLinkSelected = selectedLinkId && d.id === selectedLinkId;
-        return isNodeSelected || isLinkSelected ? 2.2 : 1.5;
-      })
-      .attr('marker-end', (d: any) => {
-        const isNodeSelected = selectedNodeId && (d.source.id === selectedNodeId || d.target.id === selectedNodeId);
-        const isLinkSelected = selectedLinkId && d.id === selectedLinkId;
-        const marker = isNodeSelected || isLinkSelected ? 'url(#conn-arrow-selected)' : 'url(#conn-arrow)';
-        return marker;
-      })
-      .attr('marker-start', (d: any) => {
+    const isSelectedNode = (node: string | ConnectionMapNode) =>
+      (typeof node === 'string' ? node : node.id) === selectedNodeId;
+    const selected = (d: ConnectionMapLink) =>
+      d.id === selectedLinkId || isSelectedNode(d.source) || isSelectedNode(d.target);
+    svg.selectAll<SVGPathElement, ConnectionMapLink>('.links path.visual')
+      .attr('stroke', d => selected(d) ? ink : line)
+      .attr('stroke-width', d => selected(d) ? 2.2 : 1.5)
+      .attr('marker-end', d => selected(d) ? 'url(#conn-arrow-selected)' : 'url(#conn-arrow)')
+      .attr('marker-start', d => {
         if (d.topology !== 'multi_server') return null;
-        const isNodeSelected = selectedNodeId && (d.source.id === selectedNodeId || d.target.id === selectedNodeId);
-        const isLinkSelected = selectedLinkId && d.id === selectedLinkId;
-        return isNodeSelected || isLinkSelected ? 'url(#conn-arrow-start-selected)' : 'url(#conn-arrow-start)';
+        return selected(d) ? 'url(#conn-arrow-start-selected)' : 'url(#conn-arrow-start)';
       });
+  }, [theme, selectedNodeId, selectedLinkId, nodes, links, dimensions, clusterMemberships, roleTierEnabled]);
 
-    if (!autoCenter) return;
+  useEffect(() => {
+    const svgEl = svgRef.current;
     const zoom = zoomRef.current;
-    if (!zoom) return;
+    if (!svgEl || !zoom || !autoCenter) return;
+    const svg = d3.select(svgEl);
 
     let focusX: number | null = null;
     let focusY: number | null = null;
@@ -908,7 +882,7 @@ export default function ConnectionMapGraph({
 
     if (focusX == null || focusY == null) return;
     svg.transition().duration(300).call((zoom as any).translateTo, focusX, focusY);
-  }, [selectedNodeId, selectedLinkId, autoCenter, theme]);
+  }, [selectedNodeId, selectedLinkId, autoCenter]);
 
   const handleBgClick = () => {
     if (onClearSelection) {
@@ -924,9 +898,10 @@ export default function ConnectionMapGraph({
       sx={{
         width: '100%',
         height: '100%',
-        bgcolor: '#F8FAFC',
+        bgcolor: 'background.default',
         overflow: 'hidden',
-        border: '1px solid #E2E8F0',
+        border: '1px solid',
+        borderColor: 'divider',
         borderRadius: 2,
       }}
       onClick={handleBgClick}

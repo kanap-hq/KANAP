@@ -105,7 +105,7 @@ Das Steuerpanel auf der linken Seite der Karte bietet diese Werkzeuge:
 | Zoom - | **Verkleinern** | Zoom-Stufe verringern |
 | Raster | **Am Raster ausrichten** | Alle Knoten an einem Raster ausrichten für sauberere Layouts |
 | SVG | **SVG exportieren** | Aktuelle Ansicht als Vektorbild herunterladen |
-| PNG | **PNG exportieren** | Aktuelle Ansicht als Rasterbild herunterladen |
+| PNG | **PNG exportieren** | Gesamte Karte als Rasterbild herunterladen |
 
 Sie können auch mit dem Mausrad zoomen und durch Klicken und Ziehen des Hintergrunds verschieben.
 

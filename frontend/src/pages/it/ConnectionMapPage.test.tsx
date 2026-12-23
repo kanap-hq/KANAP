@@ -28,7 +28,6 @@ const enums = vi.hoisted(() => ({
   entityName: (_code: string, fallback?: string) => fallback ?? '',
 }));
 vi.mock('../../hooks/useItOpsEnumOptions', () => ({ default: () => enums }));
-vi.mock('../../components/LightModeIsland', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 // The graph is a canvas: a button per node stands for a click on it.
 vi.mock('./components/ConnectionMapGraph', () => ({
   default: (props: { nodes: Array<{ id: string; name: string }>; onSelectNode: (id: string) => void }) => (

@@ -421,13 +421,14 @@ export default function InterfaceMapGraph({
     // The exported SVG stands alone, with the current background and a dated drawing.
     const serialize = (copy: SVGSVGElement, x: number, y: number, w: number, h: number, scale = 1) => {
       const p = paletteRef.current;
-      const drawing = d3.select(copy);
+      // An image has no page to take its font from.
+      const drawing = d3.select(copy).attr('font-family', 'sans-serif');
       drawing.selectAll('path.hit').remove();
       drawing.insert('rect', ':first-child')
         .attr('x', x).attr('y', y).attr('width', w).attr('height', h).attr('fill', p.background);
       drawing.append('text')
         .attr('x', x + w - 10 / scale).attr('y', y + h - 10 / scale)
-        .attr('text-anchor', 'end').attr('font-size', 12 / scale).attr('font-family', 'sans-serif')
+        .attr('text-anchor', 'end').attr('font-size', 12 / scale)
         .attr('paint-order', 'stroke').attr('stroke', p.background).attr('stroke-width', 3 / scale)
         .attr('fill', p.label).text(new Date().toLocaleDateString(i18n.resolvedLanguage));
       return new XMLSerializer().serializeToString(copy);

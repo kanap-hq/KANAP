@@ -116,6 +116,10 @@ Applied to targeted visualization surfaces where light rendering is preferred.
 
 The roadmap board and its controls follow the selected theme. The separate timeline uses the Gantt component.
 
+### Connection map and interface map
+
+Both maps and their SVG and PNG exports follow the selected theme.
+
 ## Print and Export Normalization
 
 ### Runtime Print Class Swapping (Global)
@@ -170,7 +174,8 @@ Examples:
 - Settings `Appearance` tab reflects and updates same mode state.
 - Standard MUI pages render correctly in both modes.
 - AG Grid switches class correctly in both shared and one-off implementations.
-- Map/Gantt forced-light islands render legibly in dark mode.
+- The Gantt forced-light island renders legibly in dark mode.
+- Check the connection map, the interface map and their SVG and PNG exports in both themes.
 - Check the roadmap and its controls in both themes.
 - Print output uses light AG Grid styling.
 - Capacity heatmap PNG export is light-mode in all app modes.

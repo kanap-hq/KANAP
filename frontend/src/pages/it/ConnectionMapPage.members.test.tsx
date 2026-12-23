@@ -20,7 +20,6 @@ const catalog = vi.hoisted(() => ({ data: undefined }));
 vi.mock('../../hooks/useApplicationClassificationCatalog', () => ({ default: () => catalog }));
 const enums = vi.hoisted(() => ({ settings: null, byField: {}, labelFor: () => '', entityName: (_code: string, fallback?: string) => fallback ?? '' }));
 vi.mock('../../hooks/useItOpsEnumOptions', () => ({ default: () => enums }));
-vi.mock('../../components/LightModeIsland', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 type RecordedLink = { id: string; source: string | { id: string }; target: string | { id: string } };
 type RecordedNode = { id: string; hiddenMembers?: number; hiddenMembersLabel?: string };
 type RecordedProps = {
