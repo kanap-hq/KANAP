@@ -318,7 +318,7 @@
           "teamAndRelations": "Équipe et relations"
         },
         "fields": {
-          "executionProgress": "Progression"
+          "executionProgress": "Avancement"
         },
         "placeholders": {
           "purpose": "Décrivez l'objectif de ce projet…"
@@ -430,7 +430,7 @@
           "noTimeLogged": "Aucun temps enregistré pour le moment."
         },
         "values": {
-          "executionProgress": "Progression : {{progress}} %",
+          "executionProgress": "Avancement : {{progress}} %",
           "hoursValue": "{{hours}}\u00a0h",
           "mdHigher": "{{count}}\u00a0JH de plus",
           "mdLower": "{{count}}\u00a0JH de moins",
@@ -447,7 +447,7 @@
           "actualSplit": "(Projet {{project}} · Tâche {{task}})"
         },
         "overview": {
-          "progress": "Progression",
+          "progress": "Avancement",
           "setManually": "saisie manuelle",
           "fromTimeLog": "calculé automatiquement depuis le journal de temps"
         },

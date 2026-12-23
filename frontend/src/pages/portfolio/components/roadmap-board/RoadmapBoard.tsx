@@ -122,12 +122,14 @@ function buildProjectRow(p: RoadmapProject, ctx: Ctx): ProjectRowView {
   let note: ProjectRowView['note'] = null;
   if (unscheduled) note = { left: 8, text: unscheduled };
   else if (p.servedFirst) {
-    // After the bar, or before it when the end of the track leaves no room: always whole.
+    // After the bar, or before it when the end of the track leaves no room: always whole. A bar that
+    // leaves room on neither side goes without it: the project's panel says it.
     const text = t(`${K}.tags.servedFirst`);
     const width = text.length * 6.2 + 8;
     const right = Math.max(0, ...marks.map((m) => m.left + m.width), deadline ? deadline.left + 5 : 0);
     const first = marks.length ? Math.min(...marks.map((m) => m.left)) : 0;
-    note = { left: right + 10 + width <= axis.width ? right + 10 : Math.max(0, first - 10 - width), text };
+    const left = right + 10 + width <= axis.width ? right + 10 : first - 10 - width;
+    if (left >= 0) note = { left, text };
   }
 
   const gapText = gap.kind === 'late' ? t(`${K}.gap.late`, { weeks: gap.weeks })

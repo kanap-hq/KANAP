@@ -115,7 +115,7 @@ El encabezado del espacio de trabajo es una franja de control, no decoración.
 
 - Un chip de referencia copiable **PRJ-...**
 - El título del proyecto (haga clic para editar cuando tenga derechos de gestión)
-- Una fila de metadatos compacta: **Estado**, **Puntuación**, **Progreso**, **Responsable IT**, **Fin planificado** y **Origen** (o la referencia de la solicitud de origen para proyectos de origen-solicitud)
+- Una fila de metadatos compacta: **Estado**, **Puntuación**, **Avance**, **Responsable IT**, **Fin planificado** y **Origen** (o la referencia de la solicitud de origen para proyectos de origen-solicitud)
 - **Anterior** y **Siguiente** se mueven por el conjunto de resultados de la lista actual, no por todos los proyectos del sistema
 - El icono de la hoja de ruta abre **Planificación** con este proyecto seleccionado en la hoja de ruta y su panel «Por qué esta fecha» abierto. Aparece cuando usted puede consultar la planificación y los proyectos, para un proyecto que no está terminado ni cancelado
 - **Compartir** envía por correo la URL actual del proyecto con un mensaje opcional
@@ -288,9 +288,9 @@ Solo las fases con fechas de inicio y fin utilizables aparecen significativament
 
 La pestaña **Esfuerzo** combina el progreso de ejecución, la planificación de carga de trabajo y el consumo de tiempo real. Esa combinación importa porque un proyecto que reporta 80% de progreso con 20% del esfuerzo consumido no es necesariamente eficiente; puede simplemente estar mal estimado.
 
-### Progreso y carga de trabajo
+### Avance y carga de trabajo
 
-- **Progreso** es la señal global de finalización del proyecto
+- **Avance** es la señal global de finalización del proyecto
 - **Consumo de carga de trabajo** compara el esfuerzo real con el esfuerzo planificado
 
 Mantenga estos dos números alineados con la realidad. Si el progreso avanza sin esfuerzo correspondiente, o el esfuerzo se acumula sin movimiento de entrega, la discrepancia generalmente le está diciendo algo importante sobre el alcance, la estimación o la disciplina de informes.
