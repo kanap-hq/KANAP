@@ -27,7 +27,7 @@ import { KanapDialog, PropertyRow, StatusDot } from '../../components/design';
 import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import { useAuth } from '../../auth/AuthContext';
 import { useLocale } from '../../i18n/useLocale';
-import { formatShortDate, formatShortInstantDate } from '../../lib/dateFormat';
+import { formatShortDate, formatShortDateTime, formatShortInstantDate } from '../../lib/dateFormat';
 import { getDotColor } from '../../utils/statusColors';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { attentionDotSx, compactSelectMenuProps, drawerMenuItemSx, drawerSelectSx, inlineControlSx } from '../../theme/formSx';
@@ -210,7 +210,7 @@ function DiscoveryCallDialog({ row, onClose }: { row: TrialFunnelRow | null; onC
 function CallCell({ row, locale, t, onEdit }: { row: TrialFunnelRow; locale: string; t: Translate; onEdit: () => void }) {
   const call = row.discovery_call;
   const text = call?.scheduled_at
-    ? `${formatShortInstantDate(call.scheduled_at, locale)}${call.status === 'cancelled' ? ` · ${t('trials.call.statuses.cancelled')}` : ''}`
+    ? `${formatShortDateTime(call.scheduled_at, locale)}${call.status === 'cancelled' ? ` · ${t('trials.call.statuses.cancelled')}` : ''}`
     : null;
   if (!row.tenant_id) return null;
   return (
