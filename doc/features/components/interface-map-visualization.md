@@ -13,6 +13,16 @@ The Interface Map provides a visual representation of the application landscape 
 -   **Layout Engine:** [D3.js](https://d3js.org/) (`d3-force`) for physics-based, organic graph layout.
 -   **Interactivity:** D3 Drag behavior for node manipulation, React state for selection and filtering.
 
+## Shared graph
+
+The Interface Map and the [Connection Map](connection-map.md) share `frontend/src/components/map-graph/`:
+
+- `MapGraph.tsx`: the D3 drawing. Layout, fit, parallel paths, labels, selection, theme, zoom, snap to grid and exports. A map gives it a `MapModel`: the box of a node, how to draw and paint it, the titles, and optional forces and background.
+- `MapFrame.tsx`: the settings bar and its fields, the toolbar, the side panel and the helpers that keep the choices in the address.
+- `mapPaths.ts`: which nodes and paths a depth keeps.
+
+Put a behavior both maps need here. Keep in `InterfaceMapGraph.tsx` and `ConnectionMapGraph.tsx` only what is specific to one of them.
+
 ## Key Features
 
 ### 1. Layout & Physics
@@ -21,12 +31,19 @@ The map uses a force-directed graph simulation (`d3.forceSimulation`) with the f
 -   **Charge Force:** Repels nodes from each other to prevent overlap (simulating electrostatic repulsion).
 -   **Center Force:** Keeps the graph centered in the viewport.
 -   **Collision Force:** Prevents nodes from physically overlapping, with dynamic radii based on node type (Applications vs. Middleware).
+-   **Clear Force:** Moves nodes off the links that are not theirs (`clearLinks`). A link that goes behind a box seems to end there.
+
+The start decides which boxes end up between two links. On a small map, the layout runs from up to twelve starts and keeps the drawing with the fewest hidden links, then the fewest crossings (`countTangles`). The number of runs falls with the square of the size, and a large map runs once. The starts are seeded: the same data always gives the same drawing.
 
 ### 2. Parallel paths
 
 The graph groups links by unordered node pair, including both directions. Each pair uses one spring. The middle segments use separate offsets along a common normal. Both ends converge on the corresponding node boundaries. Arrowheads show the actual direction.
 
-### 3. View modes
+### 3. Whole path of a selection
+
+A link carries the ids of the paths it belongs to (`paths`). Selecting a link highlights every link that shares one of its paths, through each middleware, from the source to the targets, and raises their labels above the nodes. In the technical view, a path is one branch of an instance (`usagePaths` in `targetMap.ts`). When the address names one usage of a shared configuration, only the paths of that usage are highlighted. On the Connection Map, a path is a connection.
+
+### 4. View modes
 
 Both views use `GET /interfaces/map?view=usages`. The default attachment is Prod. Selection distinguishes the flow's environment from the environments of the actual deployments. Conditions on flows must match the same flow. The settings bar holds the filters on its left (environment, deployments, company, lifecycle, applications, depth) and the display options on its right (link label, middleware). The depth counts from the applications chosen, so it is disabled without one.
 
@@ -34,7 +51,7 @@ Technical mode requests bindings. It draws the recorded legs and keeps parallel 
 
 The side panel of a link or a node says what travels. A link lists its messages, each opening its mapping, once when its instances carry the same, else on each instance. An application lists what it receives and sends by interface; a deployment adds what it relays. The companies show when the map is filtered by company or when the flow serves some of the companies of its applications: five names, then the count of the others.
 
-### 4. Labels and hit areas
+### 5. Labels and hit areas
 
 - Labels fit the available middle segment. Truncation keeps the usage count, environments and warnings together when space permits.
 - **Halo over the line**
@@ -46,25 +63,26 @@ The side panel of a link or a node says what travels. A link lists its messages,
         -   A wider invisible hit path (`.links path.hit`) used solely for pointer events.
     -   The hit path has a transparent stroke with a larger width (click band) and `pointer-events: stroke`, making links easy to click even when labels sit directly on the line.
 
-### 5. Node Shapes & Middleware Scaling
+### 6. Node Shapes & Middleware Scaling
 
 -   **Application Nodes:**
     -   Rendered as rounded rectangles of fixed size (`NODE_WIDTH × NODE_HEIGHT`).
-    -   Show application name and total interface count.
+    -   Show application name and total interface count. A text the box cannot hold is cut, and the tooltip gives it whole.
 -   **Middleware Nodes:**
     -   Rendered as rotated squares (diamonds), visually distinct from applications.
-    -   Size is dynamic: `mwSize = baseSize + k × totalInterfaces`, clamped to a maximum, so high-traffic middleware nodes appear larger and easier to target.
-    -   The same `mwSize` is used consistently for:
+    -   Size is dynamic: `baseSize + k × totalInterfaces` (`middlewareSize`), clamped to a maximum, so high-traffic middleware nodes appear larger and easier to target.
+    -   The same size is used consistently for:
         -   The rendered diamond.
         -   The collision radius in the force simulation.
         -   The ray–box intersection used to clip link endpoints to the node boundary.
 
-### 6. Responsive Layout
+### 7. Responsive Layout
 
 -   **Adaptive Height:** The graph adapts to viewport size using `calc(100vh - 220px)` with a minimum height of 400px, maximizing visible area for large graphs.
+-   **Resize:** The drawing fits the new size without moving the nodes, unless the person has zoomed or panned.
 -   **Width:** The graph fills 100% of the available horizontal space, accommodating the side panel when open.
 
-### 7. Interactions & Controls
+### 8. Interactions & Controls
 
 -   **Freeze / Unfreeze Layout:**
     -   A vertical control bar on the left of the map includes a Freeze toggle.
@@ -98,7 +116,7 @@ The side panel of a link or a node says what travels. A link lists its messages,
         - Scale depends on the drawing bounds, zoom and device pixel ratio.
         -   Note: Browser SVG-to-canvas conversion may produce minor rendering artifacts; use SVG export for production-quality output
 
-### 8. Side Panel & Navigation
+### 9. Side Panel & Navigation
 
 -   **Selection Details Panel:**
     -   Selecting an application node or interface link opens a details panel on the right of the map.
@@ -110,7 +128,7 @@ The side panel of a link or a node says what travels. A link lists its messages,
         -   Interfaces: `/it/interfaces/:id/overview`
     -   For interfaces, each linked infra connection in the side panel provides:
         -   “Edit” → `/it/connections/:id/overview`
-        -   “View in Connection Map” → `/it/connection-map?environment=<env>&lifecycles=<connection_lifecycle>&focusConnectionId=<connection_id>&rootIds=<serverIds>&depth=1` (preselects all servers participating in the linked connection and limits depth to 1)
+        -   “View in Connection Map” → `/it/connection-map?environment=all&lifecycles=<connection_lifecycle>&focusConnectionId=<connection_id>&rootIds=<serverIds>&depth=1` (preselects all servers participating in the linked connection and limits depth to 1)
     -   This makes the map both a visualization tool and a quick entry point into editing workflows and infra-level analysis.
 
 ## Implementation Details
@@ -125,13 +143,13 @@ The side panel of a link or a node says what travels. A link lists its messages,
 
 ### Snap to Grid
 - Button: Grid icon in left toolbar
-- Function: `snapToGrid(gridSize = 50)` in `InterfaceMapGraph.tsx`
+- Function: `snapToGrid(gridSize = 50)` in `MapGraph.tsx`
 - Behavior: Rounds all node `x`, `y` coordinates to nearest grid point (default 50px); updates pinned positions (`fx`, `fy`) if set
 - Use case: Clean up organic layouts, align nodes for documentation screenshots
 
 ### SVG Export
 - Button: "SVG" text button in left toolbar
-- Function: `exportSvg()` in `InterfaceMapGraph.tsx`
+- Function: `exportSvg()` in `MapGraph.tsx`
 - Implementation:
   - Clones live SVG, sets explicit dimensions and viewBox
   - Removes invisible hit areas (`path.hit`)
@@ -140,20 +158,20 @@ The side panel of a link or a node says what travels. A link lists its messages,
 
 ### PNG Export
 - Button: "PNG" text button in left toolbar
-- Function: `exportPng()` in `InterfaceMapGraph.tsx`
+- Function: `exportPng()` in `MapGraph.tsx`
 - The export keeps arrowheads and the date. Its scale caps the longest side at 8,192 pixels and the image at 16 million pixels. SVG remains available for vector output.
 
 ## Future Evolution Guidelines
 
 -   **Adding Node Types:** Update `MapGraphNode` type and the rendering logic in `InterfaceMapGraph.tsx`. Ensure the collision radius is updated if new shapes are introduced.
--   **Adjusting Layout:** Tweak the force parameters (strength, distance) in the `useEffect` hook in `InterfaceMapGraph.tsx`.
+-   **Adjusting Layout:** Tweak the force parameters (strength, distance) in the `useEffect` hook in `MapGraph.tsx`: both maps change.
 -   **Styling:** Colors and dimensions are defined as constants (`NODE_WIDTH`, `MW_SIZE`, colors). Use the MUI `theme` where possible for consistency.
 -   **Performance:** The current SVG implementation handles hundreds of nodes well. For extremely large graphs (1000+ nodes), consider reverting to Canvas or WebGL, but note that this trades off the crispness of text and lines.
 
 ## Maintenance Notes
 
 ### Adding/Modifying Export Features
-- Export logic is in `InterfaceMapGraph.tsx` within the `onRegisterGraphControls` callback
+- Export logic is in `MapGraph.tsx` within the `onRegisterGraphControls` callback
 - Both SVG and PNG exports use the same cleanup pipeline:
   1. Clone the live SVG
   2. Remove elements that shouldn't be exported (`.hit` paths, etc.)
@@ -163,8 +181,7 @@ The side panel of a link or a node says what travels. A link lists its messages,
 - PNG export removes filters and transforms to avoid canvas rendering issues; if new visual effects are added, consider their export behavior
 
 ### Graph Controls API
-- Type: `GraphControlsApi` in `InterfaceMapGraph.tsx`
+- Type: `GraphControlsApi` in `MapGraph.tsx`
 - Exposes: `zoomIn()`, `zoomOut()`, `snapToGrid()`, `exportSvg()`, `exportPng()`
-- Registration: via `onRegisterGraphControls` prop, stored in parent page's `graphControlsRef`
-- To add new controls: extend `GraphControlsApi` type, implement in graph component, add UI button in page component
-- **Note:** Both Interface Map and Connection Map use the same `GraphControlsApi` pattern for consistency
+- Registration: via `onRegisterGraphControls`, kept by `useMapTools` in `MapFrame.tsx`
+- To add new controls: extend the `GraphControlsApi` type, implement it in `MapGraph.tsx`, add its button in `MapFrame.tsx`

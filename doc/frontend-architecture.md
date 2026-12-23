@@ -110,7 +110,7 @@ The frontend implements automatic session management with sliding expiration:
     - `InterfaceInstancesTab` shows flows as rows or columns, one cell per leg. Each cell shows the actual deployments and the effective private or shared values. A preview identifies the impact of a change before confirmation.
 - **Interface Map**
   - Page: `frontend/src/pages/it/InterfaceMapPage.tsx` (`/it/interface-map`)
-  - Visualization: `InterfaceMapGraph.tsx` uses D3.js + SVG for a force-directed layout.
+  - Visualization: `InterfaceMapGraph.tsx` and `ConnectionMapGraph.tsx` draw through `components/map-graph/` (D3.js + SVG, force-directed layout).
   - Features:
     - **Business View**: Filters out middleware to show logical app-to-app connections.
     - Technical view draws the actual deployments. A shared path lists its usages. Deep links can focus on a single binding.
