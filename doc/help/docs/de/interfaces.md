@@ -131,7 +131,7 @@ Klicken Sie auf eine Zeile, um den Arbeitsbereich zu öffnen. Den Namen bearbeit
 
 Für **nicht mehr angebotene Werte** gilt folgende Regel. Schnittstellentyp, Datenkategorie, Lebenszyklus, Kritikalität, Datenklasse sowie Status und Authentifizierungsmodus einer Instanz bieten die Werte an, die in den [IT-Landschaft-Einstellungen](it-ops-settings.md) noch angeboten werden. Ein Wert, bei dem **Nicht mehr anbieten** angekreuzt ist, bleibt bei den Schnittstellen und Instanzen, die ihn bereits haben, und sie behalten ihn beim Speichern. Andere können ihn nicht übernehmen, weder auf dieser Seite noch über Kad. Im Reiter **Fluss** bleibt ein nicht mehr angebotener Auslöser, ein Muster oder ein Format verfügbar, solange ein Abschnitt der Schnittstelle ihn verwendet.
 
-In der Kopfzeile finden Sie **In Karte anzeigen**, **Serie erstellen** (siehe [Eine Serie erstellen](#creating-a-series)) und **Löschen** (Papierkorbsymbol mit Tooltip, `applications:admin`). Vor der Bestätigung führt Kadratis dieselbe Prüfung durch wie bei **Löschen** in der Liste. Ein Hinweis erklärt, dass sich das Löschen nicht rückgängig machen lässt. Hat die Schnittstelle Instanzen, weist das Fenster darauf hin. Aktivieren Sie **Auch die Instanzen löschen**, um die Schnittstelle mit ihren Instanzen zu löschen. Die Verbindungen bleiben erhalten. Danach öffnet sich wieder die Liste.
+In der Kopfzeile finden Sie **In Karte anzeigen** und **Löschen** (Papierkorbsymbol mit Tooltip, `applications:admin`). Vor der Bestätigung führt Kadratis dieselbe Prüfung durch wie bei **Löschen** in der Liste. Ein Hinweis erklärt, dass sich das Löschen nicht rückgängig machen lässt. Hat die Schnittstelle Instanzen, weist das Fenster darauf hin. Aktivieren Sie **Auch die Instanzen löschen**, um die Schnittstelle mit ihren Instanzen zu löschen. Die Verbindungen bleiben erhalten. Danach öffnet sich wieder die Liste.
 
 ### Schnittstelleneigenschaften (Seitenpanel)
 
@@ -276,7 +276,7 @@ Eine Halbschnittstelle ist ein gemeinsamer Abschnitt für die Extraktion oder da
 
 Öffnen Sie unter **Fluss** den Eingang oder Ausgang. Klicken Sie auf den Namen der Halbschnittstelle, um die Anwendung, die Middleware, die Verwendungen und den Verlauf zu sehen. Eine ungenutzte Halbschnittstelle oder Konfiguration löschen Sie auf dem [Reiter Abschnitte der Middleware](applications.md#legs). Dafür benötigen Sie Administratorrechte für Anwendungen.
 
-Eine Halbschnittstelle entsteht durch eine [Serie](#creating-a-series) mit **Gemeinsamen Abschnitt teilen**, durch die [Schnittstellendatei](#the-interface-file) oder durch Kad. Soll ein Job für mehrere Schnittstellen laufen, öffnen Sie unter **Instanzen** den Eingang oder Ausgang und wählen Sie **Verarbeitung wiederverwenden**. Die Schaltfläche erscheint, wenn eine andere Instanz bereits eine Verarbeitung zwischen denselben Bereitstellungen und im selben Format hat.
+Eine Halbschnittstelle entsteht durch die [Schnittstellendatei](#the-interface-file) oder durch Kad. Soll ein Job für mehrere Schnittstellen laufen, öffnen Sie unter **Instanzen** den Eingang oder Ausgang und wählen Sie **Verarbeitung wiederverwenden**. Die Schaltfläche erscheint, wenn eine andere Instanz bereits eine Verarbeitung zwischen denselben Bereitstellungen und im selben Format hat.
 
 Nutzt ein Abschnitt eine Halbschnittstelle, bietet das Fenster des Eingangs oder Ausgangs mit `applications:member` zwei Aktionen.
 
@@ -398,22 +398,6 @@ Wenn Sie **Instanzen kopieren** aktivieren und ein Unternehmen auswählen, liste
 
 Die Kopie erhält eine eigene Referenz. Auf Deutsch endet der Name mit „ - Kopie“. Der Schnittstellencode behält den technischen Zusatz `-copy`. Ein leerer Code bleibt leer.
 
-### Eine Serie erstellen { #creating-a-series }
-
-Wählen Sie in der Kopfzeile einer Schnittstelle **Serie erstellen**, wenn eine Anwendung dieselben Daten an mehrere andere sendet oder von mehreren anderen empfängt. Die geöffnete Schnittstelle dient als Vorlage. Sie benötigen `applications:member`.
-
-Wählen Sie ein Ende eines Datenflusses. Jede neue Anwendung erhält eine eigene Kopie der Schnittstelle. Die übrigen Datenflüsse bleiben unverändert. Geben Sie jeder Kopie einen Namen und wählen Sie die neuen Bereitstellungen aus. Prüfen Sie die Vorschau, bevor Sie die Serie erstellen.
-
-Fragt der Dialog nach den sendenden oder empfangenden Anwendungen, gehen Sie wie bei einer einfachen Serie vor.
-
-1. Wählen Sie unter **Diese Schnittstelle** entweder **Versorgt mehrere Ziele** (die Quelle bleibt gleich, die Ziele wechseln) oder **Empfängt von mehreren Quellen**.
-2. Wählen Sie unter **Anwendungen auf der anderen Seite** die Anwendungen aus. Für jede Anwendung erscheint eine Zeile.
-3. Treffen Sie für jede Zeile unter **Schnittstelle erstellen oder ergänzen** eine Auswahl. Wählen Sie **Neue Schnittstelle** und geben Sie einen Namen und optional einen Fachcode ein. Sie können auch eine bestehende Schnittstelle mit derselben Route zwischen den beiden Anwendungen wählen. Wählen Sie dann für jede Instanz der Vorlage die Bereitstellung der jeweiligen Anwendung. Die Bereitstellungen aus der Umgebung der Instanz stehen zuerst.
-4. Bei einer Route über Middleware nutzt die ganze Serie mit **Gemeinsamen Abschnitt teilen** dieselbe Halbschnittstelle. War der Abschnitt privat, erhalten nur die in der Serie wiederverwendeten Instanzen eine gemeinsame Konfiguration. Ihre Netzwerkverknüpfungen gehen mit über. War der Abschnitt bereits geteilt, bleiben seine privaten Konfigurationen privat.
-5. Mit **Prüfen** öffnen Sie die Vorschau. Sie sehen für jede Zeile die erstellte oder ergänzte Schnittstelle, die neuen Instanzen und ihre Abschnitte mit ihren tatsächlichen Umgebungen und möglichen Abweichungen. Die Vorschau zeigt auch, was noch zu ergänzen ist und welche Schnittstellen der gemeinsame Abschnitt betrifft. Bestätigen Sie mit **N Schnittstellen erstellen** oder **Schnittstellen ergänzen**.
-
-Eine neue Schnittstelle übernimmt aus der Vorlage die Route, Middleware, den Schnittstellentyp, die Datenkategorie, den Geschäftszweck, den Geschäftsprozess, die Datenklasse, Felder zu personenbezogenen Daten, Geschäftsobjekte, die wichtigsten Anwendungsfälle und die fachlichen Regeln. Nur der Abschnitt auf der unveränderten Seite behält seine Werte. Die Serie kopiert keine Endpunkte, Transformationen, Datenzuordnungen, Netzwerkverknüpfungen oder Abhängigkeiten. Instanzen mit einer gemeinsamen Konfiguration nutzen deren Endpunkte und Netzwerkverknüpfungen direkt. Eine Serie umfasst höchstens 50 Zeilen, 10 Instanzen pro Zeile und insgesamt 100 Instanzen.
-
 ### Versionsmigration (aus der Anwendungsversionierung)
 
 Verwenden Sie dies beim Upgrade einer Anwendung auf eine neue Version, wenn Sie Schnittstellen zur neuen Version migrieren müssen. Siehe [Anwendungen > Versionsverwaltung](applications.md#versionsverwaltung) für Details.
@@ -442,7 +426,7 @@ Wenn Kad eine Schnittstelle oder ihren Verlauf liest, erhält Kad weder die Quel
 
 [Kad](ai-assistant.md) liest den Typ jeder Schnittstelle und kann Schnittstellen nach Typ finden. Er liest auch ihre Unternehmen, berechnet oder beschränkt. Er kann eine Schnittstelle auf einige Unternehmen beschränken oder die Beschränkung aufheben, als Vorschau, die Sie genehmigen. Entfernt die Änderung Abschnitte aus Instanzen, listet die Vorschau sie auf, und die Genehmigung prüft sie erneut. Eine solche Änderung kann nicht rückgängig gemacht werden: Ändern Sie die Unternehmen erneut mit einer neuen Vorschau.
 
-Kad kann eine Instanz in eine andere Umgebung verschieben und dabei ihre Bereitstellungen beibehalten, die Konfiguration einer Instanz über eine Halbschnittstelle teilen oder eine Serie zum Erstellen oder Ergänzen von Schnittstellen vorbereiten. Prüfen Sie die Vorschau und genehmigen Sie die Änderung. Auch eine Route kann Kad ändern. Geben Sie an, welche Zuordnungsregeln auf einen neuen Abschnitt wechseln und welche entfallen sollen. Prüfen Sie vor der Genehmigung die betroffenen Instanzen, Konfigurationen und Netzwerkverbindungen.
+Kad kann eine Instanz in eine andere Umgebung verschieben und dabei ihre Bereitstellungen beibehalten oder die Konfiguration einer Instanz über eine Halbschnittstelle teilen. Prüfen Sie die Vorschau und genehmigen Sie die Änderung. Auch eine Route kann Kad ändern. Geben Sie an, welche Zuordnungsregeln auf einen neuen Abschnitt wechseln und welche entfallen sollen. Prüfen Sie vor der Genehmigung die betroffenen Instanzen, Konfigurationen und Netzwerkverbindungen.
 
 Bitten Sie Kad, den Status einer einzelnen Nutzung zu ändern. Bei mehreren Nutzungen eines Abschnitts bitten Sie Kad um eine Liste der Nutzungen dieser Instanz und geben die gewünschte Nummer an. Prüfen Sie vor der Freigabe die Bereitstellungen und den vorgeschlagenen Status.
 
@@ -453,8 +437,8 @@ Bitten Sie Kad, den Status einer einzelnen Nutzung zu ändern. Bei mehreren Nutz
 - **Dokumentieren Sie zuerst den Zweck** der Schnittstelle in der **Spezifikation** auf dem Reiter Übersicht, bevor Sie die Abschnitte und Instanzen einrichten.
 - **Verwenden Sie das Seitenpanel von jedem Reiter aus**: Verantwortliche, Kritikalität, PII-Flag und der Rest werden sofort gespeichert, sodass Sie sie aktualisieren können, während Sie Regeln oder Instanzen überprüfen.
 - Verwenden Sie **eine Schnittstelle für mehrere Umgebungen** und richten Sie je eine Instanz pro Umgebung ein. Legen Sie weitere Instanzen an, wenn Standorte oder Unternehmen eigene Bereitstellungen nutzen.
-- **Teilen Sie, was gemeinsam ist**: Dient ein Job mehreren Schnittstellen, wählen Sie unter **Instanzen** die Option **Verarbeitung wiederverwenden**. Beim Erstellen einer Serie erhalten mit **Gemeinsamen Abschnitt teilen** alle Schnittstellen dieselbe Halbschnittstelle.
+- **Teilen Sie, was gemeinsam ist**: Dient ein Job mehreren Schnittstellen, wählen Sie unter **Instanzen** die Option **Verarbeitung wiederverwenden**.
 - **Gruppieren Sie Ihre Zuordnungsregeln** bei umfangreichen Schnittstellen nach Themen wie Kopfzeile, Positionen und Fußzeile. Das erleichtert die Prüfung und die Analyse der Auswirkungen.
 - **Halten Sie Middleware explizit**: Wenn Daten durch Middleware fließen, setzen Sie den Routentyp im Reiter Fluss auf **Über Middleware** und wählen Sie die Middleware-Anwendungen aus. Die Schnittstellenkarte rendert dann den echten Datenpfad.
-- Für **ähnliche Schnittstellen** kopieren Sie mit **Schnittstelle duplizieren** die Einstellungen einer bestehenden Schnittstelle und passen anschließend die Unterschiede an. Bei einem Sender und mehreren Empfängern wählen Sie **Serie erstellen**.
+- Für **ähnliche Schnittstellen** kopieren Sie mit **Schnittstelle duplizieren** die Einstellungen einer bestehenden Schnittstelle und passen anschließend die Unterschiede an. Bei einem Sender und mehreren Empfängern behalten Sie eine einzige Schnittstelle und fügen jedes Ziel im Reiter **Fluss** mit **+** neben **Ausgänge** hinzu.
 - **Verknüpfen Sie jede Quelle und jedes Ziel** unter **Instanzen** mit ihrer Netzwerkverbindung. So können Sie den gesamten Pfad von der fachlichen Schnittstelle bis zur Netzwerkverbindung verfolgen.

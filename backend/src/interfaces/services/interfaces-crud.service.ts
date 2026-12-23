@@ -1,14 +1,14 @@
 import { hasLevel } from '../../common/relations/relations-access';
 import { moduleRightRequired } from '../../auth/module-right-required';
 import { createHash } from 'node:crypto';
-import { copiedRoutes, checkCopyRelays, copyChanged, copyLegs, copyVersions, endpointIds, lockCopyOwners, type Replacement } from '../interface-copy';
+import { copiedRoutes, checkCopyRelays, copyChanged, copyLegs, copyVersions, endpointIds, lockCopyOwners } from '../interface-copy';
 import { copyUsages } from '../interface-copy-usages';
 import { readDeliveryRoutes } from '../interface-deliveries';
 import { treatmentAccess } from '../../interface-bindings/interface-treatment-reuse';
 import { readCrossReadAccess } from '../../interface-connection-links/connection-link-usages';
 import { treatmentOutput, withholdServer } from '../interface-treatment';
 import { requireLinkScope } from '../../interface-bindings/interface-treatment-reuse';
-import { businessEnds, businessEndSql, endNamesSql, only, routeTypesSql } from '../interface-business';
+import { businessEndSql, endNamesSql, only, routeTypesSql } from '../interface-business';
 import { assertMiddlewareEligible } from '../middleware-eligibility';
 import { assertDistinctInstances } from '../../interface-bindings/interface-duplicates';
 import { randomUUID } from 'node:crypto';
@@ -110,7 +110,6 @@ async function assertSpecificationSourceTexts(next: Partial<InterfaceEntity>, be
 
 export type DuplicateOptions = InterfaceDetailOptions & {
   copyBindings?: boolean; companyId?: unknown; interfaceInstanceIds?: unknown; fingerprint?: unknown;
-  series?: { name: string; change: Replacement; sourceRef: string };
 };
 
 /**
@@ -867,14 +866,10 @@ export class InterfacesCrudService extends InterfacesBaseService {
         'interface_instance_ids applies to a copy of the bindings for a company.', { field: 'interface_instance_ids' });
     }
     const { source, legs, apps, company, plan: bindingPlan, fingerprint } = await this.lockCopy(mg, tenantId, sourceId, opts);
-    const series = opts.series;
-    if (!series && opts.fingerprint !== fingerprint) throw copyChanged();
+    if (opts.fingerprint !== fingerprint) throw copyChanged();
     const where = { tenant_id: tenantId, interface_id: sourceId };
     const owners = await mg.getRepository(InterfaceOwner).find({ where });
-    const destinations = series ? endpointIds(source, legs.map(l => l.id !== series.change.leg ? l : {
-      ...l, [series.change.side === 'sources' ? 'source_application_id' : 'target_application_id']: series.change.to,
-    })) : apps;
-    const restriction = await restrictionKeptFor(mg, tenantId, sourceId, destinations);
+    const restriction = await restrictionKeptFor(mg, tenantId, sourceId, apps);
     if (!company && restriction.total !== restriction.kept.length) throw copyChanged();
     const companies = company ? [company] : restriction.kept;
     const dependencies = await mg.getRepository(InterfaceDependency).find({ where });
@@ -884,7 +879,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
     const middlewareApps = await this.getMiddlewareRepo(mg).find({ where });
 
     let newInterfaceId: string | null = null;
-    if (!series && source.interface_id) {
+    if (source.interface_id) {
       newInterfaceId = `${source.interface_id}-copy`;
       let suffix = 1;
       while (await repo.findOne({ where: { tenant_id: tenantId, interface_id: newInterfaceId } as any })) {
@@ -902,7 +897,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
     const newInterface = repo.create({
       tenant_id: tenantId,
       interface_id: newInterfaceId,
-      name: series?.name ?? newName,
+      name: newName,
       business_process_id: source.business_process_id,
       business_purpose: source.business_purpose,
       source_application_id: source.source_application_id,
@@ -910,7 +905,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
       interface_type: source.interface_type,
       data_category: source.data_category,
       integration_route_type: source.integration_route_type,
-      lifecycle: series ? 'proposed' : source.lifecycle,
+      lifecycle: source.lifecycle,
       overview_notes: source.overview_notes,
       criticality: source.criticality,
       classification_incomplete: source.classification_incomplete,
@@ -945,16 +940,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
     }
 
     const legMapping = await copyLegs(mg, tenantId, savedInterface.id, legs,
-      await readDeliveryRoutes(mg, tenantId, [sourceId]), series?.change);
-    if (series) {
-      const current = await readEffectiveLegs(mg, tenantId, [savedInterface.id], true);
-      const ends = businessEnds(source, current);
-      await repo.update({ tenant_id: tenantId, id: savedInterface.id }, {
-        source_application_id: only(ends.sources.values()),
-        target_application_id: only(ends.targets.values()),
-      });
-      Object.assign(savedInterface, await repo.findOneByOrFail({ tenant_id: tenantId, id: savedInterface.id }));
-    }
+      await readDeliveryRoutes(mg, tenantId, [sourceId]));
     await initializeInterfaceRoutes(mg, tenantId, [savedInterface.id]);
 
     await this.interfaceMappings.cloneInterfaceMappings(sourceId, savedInterface.id, tenantId, userId, {
@@ -1041,10 +1027,10 @@ export class InterfacesCrudService extends InterfacesBaseService {
       await resRepo.save(newResidency);
     }
 
-    const sourceRef = series?.sourceRef ?? randomUUID();
+    const sourceRef = randomUUID();
     if (opts.copyBindings) {
       await copyUsages(mg, tenantId, [{ source: sourceId, target: savedInterface.id, legs: legMapping,
-        change: series?.change, plan: bindingPlan }], legs, userId!, sourceRef);
+        plan: bindingPlan }], legs, userId!, sourceRef);
       await assertDistinctInstances(mg, tenantId, [savedInterface.id]);
     }
 

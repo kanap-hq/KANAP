@@ -27,7 +27,6 @@ async function run() {
   const { InterfaceChangesController } = require('../interface-changes.controller');
   const { InterfaceChangesModule } = require('../interface-changes.module');
   const { InterfaceChangesService } = require('../interface-changes.service');
-  const { InterfaceSeriesService } = require('../../interface-series/interface-series.service');
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false, abortOnError: false });
   try {
     const service = app.select(InterfaceChangesModule).get(InterfaceChangesService);
@@ -37,7 +36,6 @@ async function run() {
       sharing: InterfaceSharingCommandsService,
       route: InterfaceRouteChangeService,
       deployments: AppInstancesService,
-      series: InterfaceSeriesService,
     })) {
       assert.ok((service as any)[field] instanceof type, `the service's ${field} is not injected`);
     }

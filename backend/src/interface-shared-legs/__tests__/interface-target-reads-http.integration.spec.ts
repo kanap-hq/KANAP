@@ -97,7 +97,7 @@ const deployments = new AppInstancesService(m.getRepository(AppInstance), m.getR
     {
       provide: InterfaceChangesService,
       useValue: new InterfaceChangesService(new InterfaceInstanceCommandsService(settings), new InterfaceSharingCommandsService(settings),
-        new InterfaceRouteChangeService(settings), deployments, {} as any, new IsolatedInterfaceEditor(settings)), // no series command in these reads
+        new InterfaceRouteChangeService(settings), deployments, new IsolatedInterfaceEditor(settings)),
     },
     { provide: StorageService, useValue: {} },
     { provide: IntegratedDocumentsService, useValue: {} },

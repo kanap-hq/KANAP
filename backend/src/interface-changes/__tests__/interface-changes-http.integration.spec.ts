@@ -50,7 +50,6 @@ import { UsersService } from '../../users/users.service';
 import { InterfaceChangesController } from '../interface-changes.controller';
 import { InterfaceChangesService } from '../interface-changes.service';
 import { IsolatedInterfaceEditor } from '../../interfaces/isolated-interface-editor';
-import { InterfaceSeriesService } from '../../interface-series/interface-series.service';
 
 // The interface change routes over HTTP, beside the interfaces and bindings controllers (same
 // prefix, same order as the application module), with the real guards (signed token, stored
@@ -66,8 +65,6 @@ process.env.RATE_LIMIT_ENABLED = 'false';
 const audit = new AuditService(dataSource.getRepository(AuditLog));
 const settings = new ItOpsSettingsService(dataSource.getRepository(Tenant), dataSource.getRepository(Location), audit);
 const fixtures = services(dataSource.manager);
-// A series creates interfaces: their specification document is left out here.
-(fixtures.crud as any).integratedDocuments.provisionForInterface = async () => undefined;
 const instanceCommands = new InterfaceInstanceCommandsService(settings);
 const sharingCommands = new InterfaceSharingCommandsService(settings);
 const deployments = new AppInstancesService(dataSource.getRepository(AppInstance), dataSource.getRepository(Application),
@@ -85,7 +82,6 @@ const deployments = new AppInstancesService(dataSource.getRepository(AppInstance
     {
       provide: InterfaceChangesService,
       useValue: new InterfaceChangesService(instanceCommands, sharingCommands, new InterfaceRouteChangeService(settings), deployments,
-        new InterfaceSeriesService(new InterfacesService({} as any, fixtures.crud, fixtures.management, {} as any), instanceCommands, sharingCommands, settings),
         new IsolatedInterfaceEditor(settings)),
     },
     { provide: StorageService, useValue: {} },
@@ -572,7 +568,6 @@ async function instanceRoutes() {
   assert.deepEqual(await read(w.tenantId, 'SELECT id FROM interface_instances WHERE tenant_id = $1 AND id = $2', [w.tenantId, id]), []);
 }
 
-/** A series over HTTP: preview, apply with its fingerprint and key, a replay, a key reused, the key elsewhere. */
 /** Where a job may run, and where it runs, over HTTP: `job-runners` is a route of its own, never an interface's id. */
 async function jobRunners() {
   const [server] = await read(w.tenantId, `INSERT INTO assets (tenant_id, name, asset_reference, kind, environment)
@@ -601,44 +596,6 @@ async function jobRunners() {
   const hidden = await usage(w.reader);
   assert.deepEqual(['job_runner_asset_id' in hidden, hidden.job_runner_withheld], [false, true]);
   expectAnswer(await confirmed(w.admin, update(null)), 200, null, 'the server cleared');
-}
-
-async function series() {
-  const [target] = await read(w.tenantId, "INSERT INTO applications (tenant_id, name) VALUES ($1, 'Series target') RETURNING id", [w.tenantId]);
-  // A new interface takes the model's category and its step's values (a private copy): the catalog must offer them.
-  await read(w.tenantId, "UPDATE interfaces SET data_category = 'master_data' WHERE tenant_id = $1 AND id = $2", [w.tenantId, w.intf]);
-  await read(w.tenantId, "UPDATE interface_legs SET trigger_type = 'scheduled', integration_pattern = 'etl_batch' WHERE tenant_id = $1 AND interface_id = $2", [w.tenantId, w.intf]);
-  const body = { operation: 'create_interface_series', interface_id: w.intf, side: 'targets',
-    rows: [{ source_application_id: w.source, target_application_id: target.id, name: 'Orders to the series target' }] };
-  const preview = await call('POST', '/interfaces/changes/preview', w.member, command(body));
-  expectAnswer(preview, 200, null, 'series preview');
-  assert.deepEqual([preview.body.blockers, preview.body.rows[0].interface.created], [[], true]);
-  const key = randomUUID();
-  const history = await auditIds(w.tenantId);
-  const sent = { ...command(body), fingerprint: preview.body.fingerprint, idempotency_key: key };
-  const created = await call('POST', '/interfaces/changes/apply', w.member, sent);
-  expectAnswer(created, 200, null, 'series apply');
-  assert.match(created.body.rows[0].interface.interface_reference, /^INT-\d+$/);
-  const refs = await read(w.tenantId, 'SELECT id, table_name, source_ref FROM audit_log WHERE tenant_id = $1', [w.tenantId]);
-  const written = refs.filter((row: { id: string }) => !history.has(row.id));
-  assert.ok(written.some((row: { table_name: string }) => row.table_name === 'interface_series'), 'the series entry');
-  assert.equal(new Set(written.map((row: { source_ref: string }) => row.source_ref)).size, 1, 'one history reference for the series');
-  const after = await counts(w.tenantId);
-  const replay = await call('POST', '/interfaces/changes/apply', w.member, sent);
-  expectAnswer(replay, 200, null, 'series replay');
-  assert.deepEqual(replay.body, created.body, 'the first answer');
-  assert.deepEqual(await counts(w.tenantId), after, 'a replay writes nothing');
-  const reused = { ...sent, command: { ...body, rows: [{ ...body.rows[0], name: 'Another name' }] } };
-  expectAnswer(await call('POST', '/interfaces/changes/apply', w.member, reused), 409, 'INTERFACE_SERIES_KEY_REUSED', 'a key reused');
-  const { idempotency_key: _key, ...keyless } = sent;
-  const missing = await call('POST', '/interfaces/changes/apply', w.member, keyless);
-  expectAnswer(missing, 400, 'INTERFACE_COMMAND_INVALID', 'a series without its key');
-  assert.equal(missing.body.params.field, 'idempotency_key');
-  const elsewhere = await call('POST', '/interfaces/changes/apply', w.member,
-    { ...command({ operation: 'delete_instance', interface_instance_id: w.prodFlow }), idempotency_key: key });
-  expectAnswer(elsewhere, 400, 'INTERFACE_COMMAND_INVALID', 'a key on another operation');
-  assert.equal(elsewhere.body.params.field, 'idempotency_key');
-  assert.deepEqual(await counts(w.tenantId), after, 'the refusals write nothing');
 }
 
 async function mappingRoutes() {
@@ -696,7 +653,6 @@ async function run() {
       ['another workspace finds nothing', otherWorkspace],
       ['the instance routes', instanceRoutes],
       ['where a job may run', jobRunners],
-      ['a series, replayed by its key', series],
       ['share a private binding, rights and confirmation', promoteBinding],
       ['shared leg response and free cells', sharedResponseAndChoice],
     ];

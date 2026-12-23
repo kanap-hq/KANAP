@@ -368,10 +368,6 @@ async function shared(w: World) {
 /** A simple interface is not held back by the branched one it shares a leg with. */
 async function neighbour(w: World) {
   const before = await w.read();
-  const series = await w.h.changes.preview({ command: { operation: 'create_interface_series', interface_id: w.other, side: 'sources', share_leg: true,
-    rows: [{ name: 'Accounts to training', source_application_id: w.directory, target_application_id: w.training, instances: [] }] } }, w.actor, { manager: w.manager });
-  assert.deepEqual(series.blockers, []);
-  assert.deepEqual(await w.changes(before), {});
   await w.apply({ operation: 'change_interface_route', interface_id: w.other, integration_route_type: 'direct' });
   const after = await w.read();
   for (const table of GRAPH) {

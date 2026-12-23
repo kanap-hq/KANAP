@@ -4,9 +4,9 @@ import { seedConnection, seedConnectionLink } from './interface-seed-helpers';
 
 export async function copyModel(runner: QueryRunner) {
   const { tenantId, add, flush, app, deploy, intf, leg } = await reference(runner, 'copy');
-  const source = app('Directory'), target = app('Access'), other = app('Training'), next = app('Learning');
+  const source = app('Directory'), target = app('Access'), other = app('Training');
   const hub = add('applications', { name: 'Relay', etl_enabled: true });
-  const a = deploy(source), b = deploy(target), c = deploy(other), d = deploy(next), relay = deploy(hub);
+  const a = deploy(source), b = deploy(target), c = deploy(other), relay = deploy(hub);
   const server = add('assets', { name: 'Batch server', kind: 'vm', environment: 'prod' });
   const id = intf(49, 'People', source, target, 'via_middleware');
   const base = { interface_id: id };
@@ -50,5 +50,5 @@ export async function copyModel(runner: QueryRunner) {
   const connection = await seedConnection(runner, tenantId, 'Directory service');
   await seedConnectionLink(runner,tenantId,connection,{ shared_config_id: owner });
   await seedConnectionLink(runner,tenantId,connection,{ interface_binding_id: delivery });
-  return { tenantId,server,id,other,next,c,d,direct,extra,owner,shared,rule,qa,prod };
+  return { tenantId,server,id,other,direct,extra,owner,shared,rule,qa,prod };
 }

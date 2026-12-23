@@ -1,32 +1,28 @@
 // @database-spec
 import 'dotenv/config';
 import 'reflect-metadata';
-import { randomUUID } from 'node:crypto';
 import type { QueryRunner } from 'typeorm';
 import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { versionServices } from '../../applications/__tests__/application-version.fixtures';
-import { InterfaceSeriesService } from '../../interface-series/interface-series.service';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 import { readBindingSources } from '../../interface-bindings/interface-delivery-paths';
 import { readExclusions } from '../../interface-bindings/interface-instance-scope';
 import { readDeliveryRoutes } from '../interface-deliveries';
 import { readEffectiveBindings, readEffectiveLegs } from '../interface-usage-read';
 import { readFieldReferences } from '../interface-mapping-fields';
-import { InterfacesService } from '../services/interfaces.service';
 import { services } from './interface-instance.fixtures';
 import { copyModel } from './interface-copy.fixtures';
 
 async function copies(runner: QueryRunner) {
   const manager = runner.manager;
   const fixture = await copyModel(runner);
-  const { tenantId, id, other, next, direct, c, d, owner, rule } = fixture;
+  const { tenantId, id, other, owner, rule } = fixture;
   const permissions = { applications: 'member' as const, infrastructure: 'reader' as const };
   const person = await seedPerson(runner,tenantId,{ first: 'Ada', last: 'Example' },permissions);
   const actor = { tenantId, userId: person.id, permissions, isAdmin: false };
   const opts = { manager, usageReader: actor, copyBindings: true };
-  const { crud, settings, list, management } = services(manager);
-  const { lifecycle, sharing, instances } = versionServices(manager);
-  const series = new InterfaceSeriesService(new InterfacesService(list,crud,management,{} as any), instances,sharing,settings);
+  const { crud } = services(manager);
+  const { lifecycle } = versionServices(manager);
   const count = async () => (await runner.query(`SELECT
     (SELECT count(*) FROM applications WHERE tenant_id=$1) AS apps,
     (SELECT count(*) FROM interfaces WHERE tenant_id=$1) AS copies,
@@ -98,27 +94,5 @@ async function copies(runner: QueryRunner) {
   const app = await lifecycle.createVersion(other,versionInput,person.id,opts);
   const [version] = await lifecycle.getInterfacesForMigration(app.id,opts);
   await verify(version.id,app.id,'proposed');
-
-  const command = { operation:'create_interface_series', interface_id:id, model_leg_id:direct, side:'targets',
-    rows:[{name:'Learning',application_id:next,deployments:[{from:c,to:d}]}] };
-  const held = await count();
-  await assert.rejects(series.preview({ ...command, model_leg_id: randomUUID() },actor,opts),{status:400});
-  await assert.rejects(series.preview({ ...command, rows: [{...command.rows[0],deployments:[{from:c,to:c}]}] },actor,opts),{status:400});
-  const shown = await series.preview(command,actor,opts);
-  assert.deepEqual(shown.rows[0].instances.find(x => x.environment === 'qa')?.excluded,['Courses']);
-  assert.equal(shown.rows[0].instances.flatMap(x => x.bindings).length,5);
-  await assert.rejects(series.apply(command,actor,{ manager, fingerprint:'stale', idempotencyKey:randomUUID() }),{status:409});
-  assert.deepEqual(await count(),held);
-  assert.equal(shown.rows[0].interface.id,null);
-  const confirmation = { manager, fingerprint:shown.fingerprint, idempotencyKey:randomUUID() };
-  await runner.query('SAVEPOINT without_network');
-  await runner.query("DELETE FROM role_permissions WHERE tenant_id=$1 AND resource='infrastructure'",[tenantId]);
-  await assert.rejects(series.apply(command,actor,confirmation),{status:403});
-  assert.deepEqual(await count(),held);
-  await runner.query('ROLLBACK TO SAVEPOINT without_network');
-  const result = await series.apply(command,actor,confirmation);
-  await verify(result.rows[0].interface.id!,next);
-  assert.deepEqual(await series.apply(command,actor,confirmation),result);
-  await assert.rejects(series.apply(command,restricted,confirmation),{status:403});
 }
-void runSpecs('Complete interface copies', [['copy, version and series', () => inRolledBackTransaction(copies)]]);
+void runSpecs('Complete interface copies', [['copy and version', () => inRolledBackTransaction(copies)]]);

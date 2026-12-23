@@ -129,7 +129,7 @@ Click any row to open the workspace. Edit the name in the header and the interfa
 
 **Values no longer offered**: The interface type, the data category, the lifecycle, the criticality, the data class, and the status and the authentication mode of an instance list the values still offered in [IT Landscape Settings](it-ops-settings.md). A value with **Stop offering** ticked stays on the interfaces and instances that already have it, which keep it when they are saved. The others cannot take it, on this page or through Kad. On the **Flow** tab, a trigger, a pattern or a format no longer offered stays available while a leg of the interface has it.
 
-The header carries **View in map**, **Create a series** (see [Creating a series](#creating-a-series)) and **Delete**, a trash icon with its name in a tooltip (`applications:admin`). The confirmation uses the same check as **Delete**. It says this cannot be undone. When the interface has instances, it says so and offers **Also delete the instances**: the delete is available once that option is checked, the instances go with the interface, and the connections stay. The list opens again afterwards.
+The header carries **View in map** and **Delete**, a trash icon with its name in a tooltip (`applications:admin`). The confirmation uses the same check as **Delete**. It says this cannot be undone. When the interface has instances, it says so and offers **Also delete the instances**: the delete is available once that option is checked, the instances go with the interface, and the connections stay. The list opens again afterwards.
 
 ### Interface properties (side panel)
 
@@ -272,7 +272,7 @@ A half-interface is an extract or load shared by several interfaces with the sam
 
 In **Flow**, open the input or output and click the shared name to see its application, middleware, usages and history. To delete an unused half-interface or configuration, open the [Legs tab of the middleware](applications.md#legs). This requires administrator access to Applications.
 
-A half-interface is created by a [series](#creating-a-series) with **Share the common leg**, by the [interface file](#the-interface-file) or by Kad. To run one job for several interfaces, open the input or output in **Instances** and choose **Reuse processing**. The button appears when another instance already has processing between the same deployments and in the same format.
+A half-interface is created by the [interface file](#the-interface-file) or by Kad. To run one job for several interfaces, open the input or output in **Instances** and choose **Reuse processing**. The button appears when another instance already has processing between the same deployments and in the same format.
 
 When a leg uses a half-interface, the window of the input or output offers two actions with `applications:member`.
 
@@ -394,22 +394,6 @@ With **Copy the instances** ticked and a company chosen, **Instances to copy** l
 
 The copy gets its own reference. Its name ends in “ - copy” in English, with a translated suffix in the other languages. The interface code keeps the technical suffix `-copy`. An empty code stays empty.
 
-### Creating a series { #creating-a-series }
-
-Use **Create a series**, in the header of an interface, when one application sends the same data to several others, or receives it from several. The interface you start from is the model. You need `applications:member`.
-
-Choose one end of a flow. Each new application gets a separate copy of the interface. All other flows stay the same. For each copy, name the interface and choose the replacement deployments. Review the preview before creating the series.
-
-If the dialog asks which applications the interface feeds or receives data from, follow these steps for a simple series.
-
-1. **This interface**: choose **Feeds several targets** (the source stays, the targets change) or **Receives from several sources**
-2. **Applications on the other side**: pick the applications. Each one makes a row
-3. For each row, **Create or complete an interface**: a **New interface**, with its name and an optional business code, or an existing interface with the same route between the two applications. Then pick, for each instance of the model, the deployment of the row's application. The deployments of the instance's environment come first
-4. On a route through middleware, **Share the common leg** uses one half-interface for the whole series. If the leg was private, only the instances the series reuses get a shared configuration. Their network links follow. If the leg was already shared, its private configurations stay private
-5. **Check** shows the preview, row by row: the interface created or completed, each new instance and its legs with their real environments and gaps, what is left to complete, and what the shared leg reaches. Then confirm with **Create N interfaces** or **Complete the interfaces**
-
-A new interface takes the model's route, middleware, interface type, data category, business purpose and process, data class, personal data fields, business objects, main use cases and functional rules. Only the leg on the unchanged side keeps its values. The series does not copy endpoints, transformations, mapping, network links or dependencies. Instances that reuse a shared configuration use its endpoints and network links directly. A series holds 50 rows, 10 instances per row and 100 instances in all.
-
 ### Version Migration (from Application versioning)
 
 Use this when upgrading an application to a new version and you need to migrate interfaces to the new version. See [Applications > Version management](applications.md#version-management) for details.
@@ -438,7 +422,7 @@ When Kad reads an interface or its history, it does not receive the source and t
 
 [Kad](ai-assistant.md) reads the type of each interface and can find interfaces by type. It also reads their companies, computed or restricted. It can restrict an interface to some companies, or clears the restriction, as a preview that you approve. When the change removes legs from instances, the preview lists them, and approving it checks them again. Such a change cannot be undone: change the companies again with a new preview.
 
-Kad can move an instance to another environment while keeping its deployments. It can share the configuration of an instance on a half-interface, or prepare a series that creates or completes interfaces. Check the preview and approve the change. You can also ask Kad to change a route. Tell it which mapping rules to move to a new leg and which to remove. Check the affected instances, configurations and network links before approving.
+Kad can move an instance to another environment while keeping its deployments. It can also share the configuration of an instance on a half-interface. Check the preview and approve the change. You can also ask Kad to change a route. Tell it which mapping rules to move to a new leg and which to remove. Check the affected instances, configurations and network links before approving.
 
 Ask Kad to change a single usage status. If the same leg runs several times, ask Kad to list the usages for that instance and specify the number you want. Check the deployments and the proposed status before approving.
 
@@ -449,8 +433,8 @@ Ask Kad to change a single usage status. If the same leg runs several times, ask
 - **Document the "why" first**: Use the **Specification** on the Overview tab to capture intent before diving into legs and instances.
 - **Use the side panel from any tab**: Owners, criticality, PII flag and the rest persist immediately, so you can update them while reviewing rules or instances.
 - **One interface, many environments**: Don't create separate interfaces for each environment. Use one interface with one instance per environment, and more instances where sites or companies run it on their own deployments.
-- **Share what is the same**: When one job serves several interfaces, choose **Reuse processing** in **Instances**. When you create a series, **Share the common leg** gives all its interfaces the same half-interface.
+- **Share what is the same**: When one job serves several interfaces, choose **Reuse processing** in **Instances**.
 - **Group your mapping rules**: For interfaces with more than a handful of fields, organise rules into mapping groups (Header, Item lines, Footer, etc.). It makes review and impact analysis far easier.
 - **Keep middleware explicit**: If data flows through middleware, set the route type to **Via middleware** on the Flow tab and pick the middleware applications. The Interface Map will then render the real data path.
-- **Duplicate for similar interfaces**: When creating a new interface that's similar to an existing one, use **Duplicate interface** to copy all settings, then modify what's different. For one sender and many receivers, use **Create a series**.
+- **Duplicate for similar interfaces**: When creating a new interface that's similar to an existing one, use **Duplicate interface** to copy all settings, then modify what's different. For one sender and many receivers, keep one interface and add each destination in **Flow**, with **+** beside **Outputs**.
 - **Link legs to network connections**: In **Instances**, link each source and destination to its network connection so you can trace the full path from business interface down to network connection.

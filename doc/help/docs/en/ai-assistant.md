@@ -247,7 +247,7 @@ With the same level, when vulnerabilities are followed, Kad changes the state of
 
 With **Member** access to Applications, ask Kad to add, change or remove [instances](interfaces.md#instances) and their legs. You can move an instance to another environment and keep its deployments. The preview shows changes to applicable mapping rules and any differences between environments.
 
-Kad can also create or reuse a half-interface, share the configuration of an instance, edit a shared configuration for all its users, change its network links or make a leg independent, everywhere or in one instance. To create or complete several interfaces, ask Kad to prepare a [series](interfaces.md#creating-a-series) from a model and specify whether to share the common leg. Check the preview and approve each change.
+Kad can also create or reuse a half-interface, share the configuration of an instance, edit a shared configuration for all its users, change its network links or make a leg independent, everywhere or in one instance. Check the preview and approve each change.
 
 Deleting an unused half-interface or shared configuration requires **Administrator** access to Applications. For a route change, tell Kad what to do with the mapping rules tied to the old legs. Review any removals on the approval card. Assistants connected over MCP have read access only.
 

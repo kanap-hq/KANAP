@@ -248,7 +248,7 @@ Avec le même niveau, quand les vulnérabilités sont suivies, Kad change l'éta
 
 Avec le niveau **Membre** sur les applications, demandez à Kad d'ajouter, de modifier ou de supprimer des [instances](interfaces.md#instances) et leurs tronçons. Vous pouvez rattacher une instance à un autre environnement en conservant ses déploiements. L'aperçu indique les changements de règles de mappage applicables et les éventuels écarts entre environnements.
 
-Kad peut aussi créer ou réutiliser une demi-interface, partager la configuration d’une instance, modifier une configuration partagée pour toutes les instances qui l'utilisent, changer ses liens réseau ou rendre un tronçon indépendant, partout ou dans une seule instance. Pour créer ou compléter plusieurs interfaces, demandez à Kad de préparer une [série](interfaces.md#creating-a-series) à partir d'un modèle et précisez si vous voulez partager le tronçon commun. Vérifiez l'aperçu et approuvez chaque modification.
+Kad peut aussi créer ou réutiliser une demi-interface, partager la configuration d’une instance, modifier une configuration partagée pour toutes les instances qui l'utilisent, changer ses liens réseau ou rendre un tronçon indépendant, partout ou dans une seule instance. Vérifiez l'aperçu et approuvez chaque modification.
 
 La suppression d'une demi-interface ou d'une configuration partagée inutilisée demande le niveau **Administrateur** sur les applications. Pour changer de route, indiquez à Kad quelles règles de mappage des anciens tronçons déplacer ou supprimer. Vérifiez les suppressions éventuelles sur la carte d'approbation. Les assistants connectés par MCP ont uniquement accès aux données en lecture.
 

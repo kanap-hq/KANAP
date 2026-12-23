@@ -27,7 +27,7 @@ import { extendedFilePlan } from './interface-file-extended';
 import { interfaceFileReport, readInterfaceFileState, type InterfaceFileGap, type InterfaceFileReport } from './interface-file-import';
 
 /**
- * The check (`dryRun`) and the load of an interface file, as the creation of a series: the file is read and
+ * The check (`dryRun`) and the load of an interface file: the file is read and
  * classified, the workspace locked in the order of the repository and read again, then the rows that create or
  * update a record become the commands of the repository under a savepoint. The check rolls them back and
  * returns their effect with a fingerprint; the load keeps them only when no row is refused and the fingerprint

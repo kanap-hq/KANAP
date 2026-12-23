@@ -290,7 +290,6 @@ const SLOW_SPECS = [
   ['src/applications/__tests__/applications-bulk-update.integration.spec.ts', 80],
   ['src/spend/__tests__/budget-list-differential.integration.spec.ts', 73],
   ['src/ai/__tests__/ai-interface-shared-definition.integration.spec.ts', 71],
-  ['src/ai/__tests__/ai-interface-series.integration.spec.ts', 70],
   ['src/data-access/__tests__/data-access-plaid-mcp.spec.ts', 65],
   ['src/demo-data/__tests__/demo-data.e2e-older-workspace.integration.spec.ts', 55],
   ['src/ai/__tests__/ai-incident-writes.integration.spec.ts', 48],

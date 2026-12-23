@@ -50,8 +50,8 @@ export async function copyUsages(
     for (const [old, id] of mapped) {
       const leg = byLeg.get(old)!;
       if (!leg.shared_leg_id) continue;
-      const business = replaceApp(leg.business_application_id, change?.leg && change.leg !== old ? undefined : change);
-      const relay = replaceApp(leg.middleware_application_id, change?.leg ? undefined : change);
+      const business = replaceApp(leg.business_application_id, change);
+      const relay = replaceApp(leg.middleware_application_id, change);
       if (!business || !relay || !leg.shared_leg_name || (leg.leg_type !== 'extract' && leg.leg_type !== 'load')) throw copyChanged();
       const key = [leg.shared_leg_id,business,relay].join(':');
       if (!definitions.has(key)) {
@@ -84,20 +84,19 @@ export async function copyUsages(
       const entry = planned?.get(b.id);
       if (planned && entry && !entry.copied) continue;
       if ((planned && (!entry?.source || !entry.target)) || b.anomalies.some(a => a !== 'unknown_environment')) throw copyChanged();
-      const move = change?.leg && change.leg !== b.interface_leg_id ? undefined : change;
-      const deployment = (id: string, app: string | null) => move && move.from === app ? requiredId(move.deployments, id) : id;
+      const deployment = (id: string, app: string | null) => change && change.from === app ? requiredId(change.deployments, id) : id;
       const ends = {
-        source_instance_id: entry?.source?.id ?? (move?.side === 'targets' ? b.source_instance_id : deployment(b.source_instance_id, b.source_application_id)),
-        target_instance_id: entry?.target?.id ?? (move?.side === 'sources' ? b.target_instance_id : deployment(b.target_instance_id, b.target_application_id)),
+        source_instance_id: entry?.source?.id ?? deployment(b.source_instance_id, b.source_application_id),
+        target_instance_id: entry?.target?.id ?? deployment(b.target_instance_id, b.target_application_id),
       };
       const values = ownerValues(b);
-      if (!move?.leg) values.integration_tool_application_id = replaceApp(values.integration_tool_application_id, move);
+      values.integration_tool_application_id = replaceApp(values.integration_tool_application_id, change);
       const runner = b.job_runner_instance_id;
       if (runner && runner === b.source_instance_id && runner === b.target_instance_id && ends.source_instance_id !== ends.target_instance_id) {
         throw copyChanged();
       }
       if (runner) values.job_runner_instance_id = runner === b.source_instance_id ? ends.source_instance_id
-        : runner === b.target_instance_id ? ends.target_instance_id : move?.deployments.get(runner) ?? runner;
+        : runner === b.target_instance_id ? ends.target_instance_id : change?.deployments.get(runner) ?? runner;
       const copy = repo.create({
         id: randomUUID(), tenant_id: tenant, interface_id: target, interface_leg_id: requiredId(mapped,b.interface_leg_id),
         interface_instance_id: requiredId(parents,b.interface_instance_id), environment: b.environment, status: status ?? b.status, ...ends,

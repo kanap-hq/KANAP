@@ -68,14 +68,6 @@ const ROUTE_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
   INTERFACE_COMPANY_OUTSIDE_APPLICATIONS: 'company_outside', INTERFACE_ROUTE_CHANGE_LEG_TYPE_ABSENT: 'route_leg_absent',
   INTERFACE_MAPPING_RULE_NOT_FOUND: 'mapping_rule_gone',
 };
-/** The codes of a series of interfaces (`InterfaceSeriesService`) besides those of the commands it composes, with their reasons. */
-const SERIES_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
-  INTERFACE_SERIES_ROUTE_CHANGED: 'series_route_changed',
-  INTERFACE_SERIES_CODE_TAKEN: 'series_code_taken', INTERFACE_SERIES_PAIR_CHANGED: 'series_pair_changed', INTERFACE_SERIES_SIDE_CHANGED: 'series_side_changed',
-  INTERFACE_SERIES_SHARE_NEEDS_MIDDLEWARE: 'series_share_middleware', INTERFACE_SERIES_STEP_NEEDS_REVIEW: 'series_step_review',
-  INTERFACE_SERIES_MODEL_VALUE_UNKNOWN: 'series_model_value', INTERFACE_SERIES_CONFIG_PRIVATE: 'series_config_private',
-  INTERFACE_SERIES_ROW_REFUSED: 'series_row_refused', INTERFACE_SERIES_TOO_LARGE: 'series_too_large',
-};
 /** Refusals said at the approval only: a value the card resolved is no longer offered (at a card, it is the person's value that is refused). */
 const APPROVAL_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
   catalog_value_unknown: 'catalog_value_retired', catalog_value_retired: 'catalog_value_retired', catalog_value_ambiguous: 'catalog_value_retired',
@@ -94,7 +86,7 @@ export function interfaceReferenceOrder(alias = ''): string {
  * server's message, which names deployments and companies without the reader's rights.
  */
 const BLOCKER_SENTENCES: Record<string, (deployment: string) => string> = {
-  ...Object.fromEntries(Object.entries({ ...SHARING_REFUSAL_KINDS, ...ROUTE_REFUSAL_KINDS, ...SERIES_REFUSAL_KINDS }).map(([code, kind]) => [code, () => interfaceRefusalReasonText('en', kind)])),
+  ...Object.fromEntries(Object.entries({ ...SHARING_REFUSAL_KINDS, ...ROUTE_REFUSAL_KINDS }).map(([code, kind]) => [code, () => interfaceRefusalReasonText('en', kind)])),
   INTERFACE_PATH_FOREIGN_LEG: () => 'this leg is not a leg of the interface.',
   INTERFACE_PATH_LEG_OUT_OF_ROUTE: () => 'this leg does not fit the route of the interface.',
   INTERFACE_PATH_WRONG_APPLICATION: (deployment) => `${deployment} is not a deployment of the application of its end.`,
@@ -167,10 +159,8 @@ const REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
   INTERFACE_INSTANCE_DUPLICATE_BINDING: 'taken', INTERFACE_PATH_DUPLICATE_CELL: 'taken', INTERFACE_BINDING_TAKEN: 'taken',
   INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE: 'companies', INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE: 'companies',
   INTERFACE_BINDING_SHARED: 'shared', INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS: 'moved',
-  ...SHARING_REFUSAL_KINDS, ...ROUTE_REFUSAL_KINDS, ...SERIES_REFUSAL_KINDS,
+  ...SHARING_REFUSAL_KINDS, ...ROUTE_REFUSAL_KINDS,
 };
-/** The reason a card gives for a coded refusal or blocker of the commands, or null. */
-export const interfaceRefusalKind = (code: string | null | undefined): InterfaceRefusalKind | null => (code && REFUSAL_KINDS[code]) || null;
 
 /** The card no longer holds (`assertCardHolds` of an operation): nothing is written, the card says the data changed. */
 export const staleInterfaceCard = () => new AiPreviewExecutionRefusal(INTERFACE_CHANGE_STALE_MESSAGE, { interface_change_refusal: { kind: 'stale' } });
@@ -188,11 +178,11 @@ export const readRightInterfaceCard = () => new AiPreviewExecutionRefusal(INTERF
  * leaves the card pending, with the fixed "busy" sentence (failed with it outside a transaction); met
  * again on the next approval (the card still says "busy"), it may be lasting (a binding without its
  * instance): the card fails, the data changed. Nothing was written (the approval rolls back to its savepoint).
- * A series sends its `idempotencyKey`; the command's result is returned.
+ * The command's result is returned.
  */
 export async function applyInterfaceChange(
   changes: InterfaceChangesService, policy: AiPolicyService, context: AiExecutionContextWithManager, preview: AiMutationPreview,
-  assertCardHolds: (reader: InterfaceUsageReader) => Promise<void>, { level = 'member', idempotencyKey }: { level?: 'member' | 'admin'; idempotencyKey?: string } = {},
+  assertCardHolds: (reader: InterfaceUsageReader) => Promise<void>, { level = 'member' }: { level?: 'member' | 'admin' } = {},
 ): Promise<unknown> {
   const authorize = async () => {
     await policy.assertWriteAccess(context, 'applications', context.manager, { level });
@@ -203,10 +193,10 @@ export async function applyInterfaceChange(
   if (!command || typeof fingerprint !== 'string') throw new BadRequestException('Preview is missing its change.');
   try {
     await assertCardHolds(initial);
-    // An approval may have waited for a writer, or for a replay of the same key. The command consumes
+    // An approval may have waited for a writer. The command consumes
     // the reader's permissions as supplied, so both the policy and the reader must see committed changes.
     const reader = await authorize();
-    return await changes.apply({ command, fingerprint, ...(idempotencyKey ? { idempotency_key: idempotencyKey } : {}) }, reader,
+    return await changes.apply({ command, fingerprint }, reader,
       { manager: context.manager, audit: buildAiMutationAudit(preview) });
   } catch (error) {
     if (!(error instanceof HttpException)) throw error;
@@ -306,7 +296,7 @@ export function pickAttachmentInstance(rows: AttachmentInstance[], name: string 
 }
 
 /** The refusal of a company named by a person who does not read the companies, as the deployments of the Relations tab (whether it exists or not). */
-export const companiesRightRequired = () => moduleRightRequired('companies', 'reader',
+const companiesRightRequired = () => moduleRightRequired('companies', 'reader',
   'The companies a deployment serves are read with the right on companies (Master data, reader level), which this person does not have: nothing was prepared.');
 
 /**

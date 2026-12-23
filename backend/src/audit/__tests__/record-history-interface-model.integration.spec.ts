@@ -8,10 +8,6 @@ import { AuditLog } from '../audit.entity';
 import { AuditService } from '../audit.service';
 import { loadAuditHistoryItem, loadAuditReferences } from '../audit-references';
 import { readableFamilies, type ReferenceReader } from '../record-history/families';
-import { managedDocumentServices } from '../../common/creation/__tests__/creation-cancel.fixtures';
-import { InterfacesService } from '../../interfaces/services/interfaces.service';
-import { InterfaceSeriesService } from '../../interface-series/interface-series.service';
-import { seedManagedDocsKnowledgeAssets } from '../../knowledge/integrated-document-seed';
 import { RecordHistoryService, type RecordHistoryItem, type RecordHistoryPage } from '../record-history.service';
 import { seedPerson } from './record-history.fixtures';
 import { InterfaceInstanceCommandsService } from '../../interface-bindings/interface-instance-commands.service';
@@ -61,9 +57,9 @@ async function setup(runner: QueryRunner, tag: string) {
     const fingerprint = confirm ? (await instances.preview(command, actor, { manager })).fingerprint : undefined;
     return instances.apply(command, actor, { manager, fingerprint, audit: { sourceRef: randomUUID() } });
   };
-  const share = async (command: object, confirm = false, who: typeof actor | typeof admin = actor): Promise<any> => {
+  const share = async (command: object, confirm = false, who: typeof actor | typeof admin = actor, audit = { sourceRef: randomUUID() }): Promise<any> => {
     const fingerprint = confirm ? (await sharing.preview(command, who, { manager })).fingerprint : undefined;
-    return sharing.apply(command, who, { manager, fingerprint, audit: { sourceRef: randomUUID() } });
+    return sharing.apply(command, who, { manager, fingerprint, audit });
   };
   const history = (table: string, id: string, permissions: Record<string, string> = READER): Promise<RecordHistoryPage> => new RecordHistoryService().list({
     tenantId, manager, userId: person.id, isAdmin: false, permissions,
@@ -288,39 +284,22 @@ async function oneOperationTwoInterfaces() {
 }
 
 /**
- * A series shares the model's leg and attaches each row's leg under one reference: the model's leg
- * reads as made shared, the rows' legs as attached, their bindings as born on the configuration.
+ * One operation that makes a leg shared, then attaches the legs of two other interfaces (one reference,
+ * as an interface file writes them): the first leg reads as made shared, the others as attached.
  */
-async function seriesSharing() {
+async function oneOperationShares() {
   await inRolledBackTransaction(async (runner) => {
-    const s = await setup(runner, 'series');
-    await seedManagedDocsKnowledgeAssets(runner.manager as any, s.tenantId);
-    const base = services(s.manager);
-    (base.crud as any).integratedDocuments = managedDocumentServices(s.manager);
-    const settings = new ItOpsSettingsService(s.manager.getRepository(Tenant), s.manager.getRepository(Location), new AuditService(s.manager.getRepository(AuditLog)));
-    const series = new InterfaceSeriesService(new InterfacesService({} as any, base.crud, base.management, {} as any),
-      new InterfaceInstanceCommandsService(settings), new InterfaceSharingCommandsService(settings), settings);
-    const actor = { tenantId: s.tenantId, userId: s.person.id, permissions: { applications: 'member' }, isAdmin: false };
-    const [dpi, labo, pharma, radio, eai] = [await s.app('DPI'), await s.app('Labo'), await s.app('Pharma'), await s.app('Radio'), await s.app('EAI')];
-    const dep = { dpi: await s.deploy(dpi), labo: await s.deploy(labo), pharma: await s.deploy(pharma), radio: await s.deploy(radio), eai: await s.deploy(eai) };
-    const model = await s.intf('DPI → Labo', dpi, labo, eai);
-    await runner.query(`UPDATE interfaces SET data_category = 'transactional' WHERE id = $1`, [model.id]);
-    const flow = (await s.instance({ operation: 'create_instance', interface_id: model.id, environment: 'prod', bindings: [
-      { interface_leg_id: model.extract, source_instance_id: dep.dpi, target_instance_id: dep.eai }, { interface_leg_id: model.load, source_instance_id: dep.eai, target_instance_id: dep.labo }] }))!;
-    const modelExtract = flow.usages.find((usage: any) => usage.interface_leg_id === model.extract)!.id;
-    const row = (name: string, target: string, deployment: string) => ({ source_application_id: dpi, target_application_id: target, name,
-      instances: [{ environment: 'prod', bindings: [{ leg_type: 'extract', model_binding_id: modelExtract }, { leg_type: 'load', source_instance_id: dep.eai, target_instance_id: deployment }] }] });
-    const command = { operation: 'create_interface_series', interface_id: model.id, side: 'targets', share_leg: true, rows: [row('Second', pharma, dep.pharma), row('Third', radio, dep.radio)] };
-    const opts = { manager: s.manager, audit: { sourceRef: randomUUID() } };
-    const shown = await series.preview(command, actor, opts);
-    const done = await series.apply(command, actor, { ...opts, fingerprint: shown.fingerprint, idempotencyKey: randomUUID() });
+    const s = await setup(runner, 'shares');
+    const [records, hub] = [await s.app('Records'), await s.app('Hub')];
+    const [first, second, third] = [await s.intf('Movements', records, await s.app('Laboratory'), hub),
+      await s.intf('Orders', records, await s.app('Pharmacy'), hub), await s.intf('Images', records, await s.app('Radiology'), hub)];
+    const audit = { sourceRef: randomUUID() };
+    const promoted = await s.share({ operation: 'promote_leg', interface_leg_id: first.extract }, true, s.admin, audit);
+    const shared_leg_id = promoted.creates.find((item: any) => item.table === 'interface_shared_legs').id;
+    for (const other of [second, third]) await s.share({ operation: 'attach_leg', interface_leg_id: other.extract, shared_leg_id }, true, s.admin, audit);
     const legsOf = (page: RecordHistoryPage) => entries(page, 'set', field('sharing')).map((item) => item.changes.filter((change) => change.field === 'sharing').map((change) => change.text));
-    assert.deepEqual(legsOf(await s.history('interfaces', model.id)), [['promoted']], 'the model\'s leg made the definition');
-    for (const created of (done as any).rows) {
-      const page = await s.history('interfaces', created.interface.id);
-      assert.deepEqual(legsOf(page), [['attached']], 'each row\'s leg joined it');
-      assert.deepEqual(entries(page, 'binding', field('sharing')).map((item) => [item.action, item.changes[0].text]), [['create', 'attached']]);
-    }
+    assert.deepEqual(legsOf(await s.history('interfaces', first.id)), [['promoted']], 'the first leg made the definition');
+    for (const other of [second, third]) assert.deepEqual(legsOf(await s.history('interfaces', other.id)), [['attached']], 'the others joined it');
   });
 }
 
@@ -328,5 +307,5 @@ void runSpecs('record-history-interface-model.integration.spec', [
   ['the new model', newModel],
   ['an interface of today', today],
   ['one operation on two interfaces', oneOperationTwoInterfaces],
-  ['a series shares and attaches', seriesSharing],
+  ['one operation shares and attaches', oneOperationShares],
 ]);

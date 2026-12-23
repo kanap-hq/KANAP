@@ -10,7 +10,6 @@ import { assertThrowawayDatabase, assertThrowawayConnection } from '../../common
 import { initializeInterfaceRoutes } from '../../common/interface-route-backfill';
 import { readInterfaceFileState } from '../../interface-files/interface-file-import';
 import { InterfaceFileExportService } from '../../interface-files/interface-file-export';
-import { readSeriesModel } from '../../interface-series/series-proposals';
 import { services } from '../../interfaces/__tests__/interface-instance.fixtures';
 import { seedConnection, seedConnectionLink } from '../../interfaces/__tests__/interface-seed-helpers';
 import { reference } from '../../interfaces/__tests__/interface-usage-reference';
@@ -182,7 +181,6 @@ async function fanOut(runner: QueryRunner) {
   await assert.rejects(readInterfaceFileState(manager, actor, [{
     line: 2, cells: { instance: path.id, row_type: 'usage' }, dates: {}, amounts: {}, errors: [],
   }]), ConflictException);
-  await assert.rejects(readSeriesModel(manager, tenantId, flow.id), ConflictException);
   assert.deepEqual(await read(), flowRead);
 }
 

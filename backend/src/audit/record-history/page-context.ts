@@ -362,8 +362,8 @@ const INTERFACE_RECORD_LABELS = new Set<string>([...interfacesRecord.auditLabels
  * locks, so the rows of one operation lie seconds apart. The interfaces and connections they name
  * join the references to resolve, under the reader's rights.
  *
- * An operation may create a shared definition or configuration and attach others to it (a series:
- * the model's leg shared, then each row's leg attached). The first row of the operation that joins
+ * An operation may create a shared definition or configuration and attach others to it (an interface
+ * file: the definition written, then each leg attached). The first row of the operation that joins
  * it, in the order of writing, is the one that made it shared; the later ones joined it.
  */
 async function readInterfaceOperations(reader: ReferenceReader, tenantId: string, rows: AuditRow[], ids: Map<FamilyKey, Set<string>>) {
