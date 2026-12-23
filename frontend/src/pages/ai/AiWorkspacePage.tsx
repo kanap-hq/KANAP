@@ -402,30 +402,43 @@ export default function AiWorkspacePage() {
 
         {isEmpty ? (
           /* ── Welcome screen: centered empty state + input ── */
-          // On a low window it scrolls inside the page instead of pushing the input out of it.
-          // The auto margins centre it while it fits and keep its top reachable once it does not.
+          // On a low window the suggestions scroll and the input stays whole under them: attaching a
+          // file never pushes its buttons out of the page. The auto margins centre both while they
+          // fit. The acceptance box, taller than the input, scrolls with the suggestions.
           <Box
             sx={{
               flex: 1,
               minHeight: 0,
               display: 'flex',
-              justifyContent: 'center',
-              overflow: 'auto',
+              flexDirection: 'column',
+              alignItems: 'center',
+              overflow: awaitsConsent ? 'auto' : 'visible',
               px: 3,
               pb: 6,
             }}
           >
-            <Box sx={{ width: '100%', maxWidth: CONTENT_MAX_WIDTH, my: 'auto' }}>
-              <Stack spacing={4}>
+            <Box
+              sx={{
+                width: '100%',
+                maxWidth: CONTENT_MAX_WIDTH,
+                my: 'auto',
+                minHeight: 0,
+                flexShrink: awaitsConsent ? 0 : 1,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4,
+              }}
+            >
+              <Box data-testid="chat-welcome-suggestions" sx={{ minHeight: 0, overflowY: awaitsConsent ? 'visible' : 'auto' }}>
                 <ChatEmptyState
                   onSuggestion={handleSuggestion}
                   disabled={chat.isStreaming || builtinLimitReached || awaitsConsent}
                 />
-                <Stack spacing={1}>
-                  <BuiltinUsageIndicator usage={chat.builtinUsage} />
-                  {errorAlert}
-                  {composer}
-                </Stack>
+              </Box>
+              <Stack spacing={1} sx={{ flexShrink: 0 }}>
+                <BuiltinUsageIndicator usage={chat.builtinUsage} />
+                {errorAlert}
+                {composer}
               </Stack>
             </Box>
           </Box>
