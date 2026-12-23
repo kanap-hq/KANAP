@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box } from '@mui/material';
 import { AgChartsReact } from 'ag-charts-react';
+import { useChartOverlays, withoutEmptyPie } from './chartOverlays';
 import { PRINT_CONTENT_WIDTH, registerPrintPreparer, useReportPrinting, useReportTheme } from './reportPrint';
 
 /**
@@ -15,6 +16,7 @@ import { PRINT_CONTENT_WIDTH, registerPrintPreparer, useReportPrinting, useRepor
  *
  * Charts follow the screen theme (light on paper) on a transparent background, so the
  * card behind them shows through; a page that sets its own `theme` or `background` keeps it.
+ * A chart without data, or a pie whose slices are all 0, says "No data" in the interface language.
  */
 const nextFrame = () => new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
@@ -34,11 +36,13 @@ export default function PrintableChart({
 }) {
   const printing = useReportPrinting();
   const dark = useReportTheme().palette.mode === 'dark';
+  const overlays = useChartOverlays();
   const themedOptions = useMemo(() => ({
-    ...options,
+    overlays,
+    ...withoutEmptyPie(options),
     theme: options?.theme ?? (dark ? 'ag-default-dark' : 'ag-default'),
     background: options?.background ?? { fill: 'transparent' },
-  }), [options, dark]);
+  }), [options, dark, overlays]);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const printCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [copy, setCopy] = useState<{ width: number } | null>(null);

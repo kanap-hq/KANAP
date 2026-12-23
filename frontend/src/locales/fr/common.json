@@ -115,6 +115,7 @@
     "email": "E-mail",
     "totalWithCount": "Total ({{count, count}})",
     "noData": "Aucune donnée",
+    "noVisibleSeries": "Aucune série affichée",
     "none": "Aucun",
     "year": "Année",
     "actions": "Actions",

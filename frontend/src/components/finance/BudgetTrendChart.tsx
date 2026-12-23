@@ -9,6 +9,7 @@ import { useBudgetColumns } from '../../hooks/useBudgetColumns';
 import type { FreezeColumn } from '../../services/freeze';
 import { FinanceModuleConfig } from './config';
 import { AMOUNT_COLUMNS } from './amountColumns';
+import { useChartOverlays } from '../reports/chartOverlays';
 import {
   overlayYear,
   YEARLY_TOTALS_FROM,
@@ -127,7 +128,9 @@ export default function BudgetTrendChart({
 
   // Theme / series stay on a data-independent object so AG Charts can delta-update
   // the series data without re-applying the theme (canvas flash).
+  const overlays = useChartOverlays();
   const chartMeta = React.useMemo(() => ({
+    overlays,
     theme: dark ? 'ag-default-dark' : 'ag-default',
     background: { fill: 'transparent' },
     series,
@@ -137,7 +140,7 @@ export default function BudgetTrendChart({
     ],
     legend: { enabled: true, position: 'bottom', listeners: legendListeners },
     padding: { top: 8, right: 12, bottom: 4, left: 4 },
-  }), [dark, series, legendListeners, locale]);
+  }), [dark, series, legendListeners, locale, overlays]);
 
   const options = React.useMemo(
     () => ({ ...chartMeta, data: merged }),
