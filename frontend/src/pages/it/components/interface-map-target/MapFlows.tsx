@@ -8,15 +8,15 @@ const SHOWN_COMPANIES = 5;
 const lineSx = { fontSize: 12, lineHeight: 1.35 } as const;
 const base = 'pages.interfaceMap.flows';
 
-/** What travels: the messages, each opening its mapping, then the companies when a filter bears on them. */
-export function FlowLines({ intf, flow }: { intf?: TargetMapInterface; flow: TargetMapFlow }) {
+/** What travels: the messages, each opening its mapping, then the companies when a filter bears on them. `dense` in a card. */
+export function FlowLines({ intf, flow, dense }: { intf?: TargetMapInterface; flow: TargetMapFlow; dense?: boolean }) {
   const { t } = useTranslation(['it']);
   const companies = (flow.companies ?? []).map((company) => company.name);
   const hidden = companies.slice(SHOWN_COMPANIES);
   return (
     <>
       {flow.messages.length > 0 && (
-        <Typography sx={lineSx}>
+        <Typography variant="body2" sx={dense ? lineSx : undefined}>
           {t(`${base}.messages`)}{' '}
           {flow.messages.map((message, i) => (
             <span key={message.id}>
@@ -27,7 +27,7 @@ export function FlowLines({ intf, flow }: { intf?: TargetMapInterface; flow: Tar
         </Typography>
       )}
       {companies.length > 0 && (
-        <Typography sx={lineSx}>
+        <Typography variant="body2" sx={dense ? lineSx : undefined}>
           {t(`${base}.companies`)} {companies.slice(0, SHOWN_COMPANIES).join(', ')}
           {hidden.length > 0 && <>{' '}<TextTooltip asChild title={hidden.join('\n')}><span tabIndex={0}>+{hidden.length}</span></TextTooltip></>}
         </Typography>

@@ -50,7 +50,7 @@ export default function TargetInterfaceInstances({ intf, flows = [] }: {
             </Typography>
           )}
           {!same && flows.filter((flow) => flow.interface_instance_id === instance.interface_instance_id)
-            .map((flow) => <FlowLines key={flow.interface_instance_id} intf={intf} flow={flow} />)}
+            .map((flow) => <FlowLines key={flow.interface_instance_id} dense intf={intf} flow={flow} />)}
           {[...instanceGapKeys(instance).map((key) => t(`components.interfacePath.gaps.${key}`)),
             ...(instance.continuity === 'discontinuous' ? [t('workspace.interface.instances.discontinuous')] : [])].map((text) => (
             <Typography key={text} sx={markSx}>

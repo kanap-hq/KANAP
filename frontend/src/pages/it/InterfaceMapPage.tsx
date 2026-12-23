@@ -755,8 +755,11 @@ export default function InterfaceMapPage() {
               {selectedNode && (
                 <Stack spacing={1.25}>
                   <Typography variant="h6">{selectedNode.name}</Typography>
-                  {selectedDeployment && <TargetDeploymentDetails deployment={selectedDeployment} interfaces={targetInterfaces} />}
-                  {data && <ApplicationFlows data={data} nodeId={selectedNode.id} />}
+                  {(() => {
+                    const flows = data && <ApplicationFlows data={data} nodeId={selectedNode.id} />;
+                    return selectedDeployment
+                      ? <TargetDeploymentDetails deployment={selectedDeployment} interfaces={targetInterfaces}>{flows}</TargetDeploymentDetails> : flows;
+                  })()}
                   {(() => {
                     const criticalityLabel = businessLabel(summary?.data?.criticality ?? selectedNode.criticality);
                     return (

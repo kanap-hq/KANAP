@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StatusText } from '../interface-instances/InstanceSummary';
 import { Box, Button, Stack, Typography } from '@mui/material';
 import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded';
@@ -51,7 +52,7 @@ function UsageCard({ usage, intf, values = true }: { usage: TargetMapUsage; intf
       {usage.leg_type && <Typography sx={lineSx}>{legTypeLabel(t, usage.leg_type)}</Typography>}
       {usage.status && <StatusText code={usage.status} />}
       {values && <ValueLines usage={usage} />}
-      <FlowLines intf={intf} flow={{ messages: usage.messages ?? [], companies: usage.companies ?? null }} />
+      <FlowLines dense intf={intf} flow={{ messages: usage.messages ?? [], companies: usage.companies ?? null }} />
       {gapKeys(usage, usage.environment).map((key) => (
         <Typography key={key} sx={markSx}>
           <WarningAmberRoundedIcon aria-hidden sx={{ fontSize: 14, color: 'kanap.orange' }} />
@@ -99,10 +100,11 @@ export function TargetEdgePanel({ edge, interfaces, params, heading }: {
   );
 }
 
-/** What the panel of a deployment adds to its application's: the deployment, its roles and its internal transformations. */
-export function TargetDeploymentDetails({ deployment, interfaces }: {
+/** What the panel of a deployment adds to its application's: the deployment, its roles, what travels (`children`) and its internal transformations. */
+export function TargetDeploymentDetails({ deployment, interfaces, children }: {
   deployment: TargetMapDeployment;
   interfaces: ReadonlyMap<string, TargetMapInterface>;
+  children?: ReactNode;
 }) {
   const { t } = useTranslation(['it', 'common']);
   const { detail } = deploymentNames(t, deployment);
@@ -112,6 +114,7 @@ export function TargetDeploymentDetails({ deployment, interfaces }: {
       {deployment.roles.length > 0 && (
         <Typography variant="body2">{t(`${tech}.roles`, { value: deployment.roles.map((role) => getRoleLabel(t, role)).join(', ') })}</Typography>
       )}
+      {children}
       {deployment.internal_usages.length > 0 && (
         <Stack spacing={0.75}>
           <Typography variant="subtitle2">{t(`${tech}.internal`)}</Typography>
