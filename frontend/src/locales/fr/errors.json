@@ -66,7 +66,7 @@
   "CSV_HEADER_MISSING_COLUMNS": "Colonnes manquantes : {{missing}}.",
   "CSV_HEADER_UNKNOWN_COLUMNS": "Colonnes inconnues : {{extra}}.",
   "CSV_HEADER_MISMATCH": "Colonnes manquantes : {{missing}}. Colonnes inconnues : {{extra}}.",
-  "CSV_HEADER_DUPLICATE_COLUMN": "Ces colonnes apparaissent deux fois : {{columns}}.",
+  "CSV_HEADER_DUPLICATE_COLUMN": "Chaque colonne ne peut figurer qu'une fois. En double : {{columns}}.",
   "CSV_HEADER_EMPTY": "Un en-tête de colonne est vide.",
   "CSV_HEADER_DIMENSION_NO_CODE": "Une colonne de dimension n’a pas de code.",
   "CSV_HEADER_UNKNOWN_DIMENSION": "Dimension inconnue : « {{code}} ».",
