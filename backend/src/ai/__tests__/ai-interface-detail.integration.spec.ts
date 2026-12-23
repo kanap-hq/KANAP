@@ -50,6 +50,8 @@ function ctx(runner: QueryRunner, tenantId: string, userId: string) {
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const detail = (h: Harness, c: any, ref: string) => h.tools.execute(c, 'get_entity_detail', { entity_type: 'interfaces', entity_id: ref });
+const rulesFrom = (h: Harness, c: any, ref: string, from: number, family = 'interfaces') =>
+  h.tools.execute(c, 'get_entity_detail', { entity_type: family, entity_id: ref, mapping_rules_from: from });
 const withheldFields = (result: any) => (result.fields_withheld ?? []).map((entry: any) => entry.field).sort();
 const binding = (b: any) => [b.instance, b.leg_type, b.source_deployment, b.target_deployment, b.outside_interface_instance_environment,
   b.cross_environment, b.half_interface, b.shared_configuration, b.status, b.network_links];
@@ -147,19 +149,108 @@ async function testMixed(h: Harness, runner: QueryRunner) {
   assert.ok(!/batch-01|AST-7/.test(JSON.stringify(hiddenServer)));
   await runner.query('ROLLBACK TO SAVEPOINT runners');
 
+  await testJobsAndRules(h, runner, w, full);
+
   // Refused: without the right on applications, a restricted Business Contributor.
   const forbidden = (error: any) => error?.getStatus?.() === 403;
   const budget = ctx(runner, w.tenantId, await person(runner, w.tenantId, 'Budget', ['budget']));
   const contributor = ctx(runner, w.tenantId, await person(runner, w.tenantId, 'Business Contributor', ['applications']));
   await assert.rejects(() => detail(h, budget, 'INT-31'), forbidden);
   await assert.rejects(() => detail(h, contributor, 'INT-31'), forbidden);
+  await assert.rejects(() => rulesFrom(h, contributor, 'INT-31', 1), forbidden);
   await testWorstCase(h, runner, w, full);
   return { tenantId: w.tenantId, full };
 }
 
 /**
+ * The job of each leg as the Instances tab names it (its own, the shared configuration's, or its leg's by default), the
+ * content of the rules, the rules a first answer leaves out, and the search by job name of the screen and of the
+ * assistant. The addresses are never given, and the answer says so.
+ */
+async function testJobsAndRules(h: Harness, runner: QueryRunner, w: Awaited<ReturnType<typeof seedMixedEnvironments>>, full: any) {
+  const t = w.tenantId;
+  await runner.query('SAVEPOINT jobs');
+  const usages = async () => (await detail(h, full, 'INT-31')).data.interface_instance_bindings;
+  const written = ['job_name', 'result_name', 'trigger_details', 'authentication_mode', 'integration_tool', 'notes', 'texts_cut'];
+  for (const usage of await usages()) for (const key of written) assert.ok(!(key in usage), `${key}: absent while empty`);
+
+  await runner.query(`UPDATE interface_shared_configs SET env_job_name = 'Nightly extraction', trigger_details = 'Every day at 02:00',
+    authentication_mode = 'oauth2', env_notes = 'Restart by hand', source_endpoint = 'sftp://hidden-in', target_endpoint = 'sftp://hidden-out',
+    monitoring_url = 'https://hidden-watch' WHERE tenant_id = $1 AND id = $2`, [t, w.common]);
+  await runner.query(`UPDATE interface_legs SET job_name = 'Default load' WHERE tenant_id = $1 AND id = $2`, [t, w.labRoute.load]);
+  await runner.query(`UPDATE interface_bindings SET env_job_name = 'Lab load', produced_format = 'csv', env_notes = repeat('n', 600), target_endpoint = 'https://hidden-lab'
+    WHERE tenant_id = $1 AND id = $2`, [t, w.labQa.load]);
+  const [prodExtract, prodLoad, qaExtract, qaLoad] = await usages();
+  for (const extract of [prodExtract, qaExtract]) {
+    assert.deepEqual([extract.job_name, extract.trigger_details, extract.authentication_mode, extract.notes, extract.texts_cut],
+      ['Nightly extraction', 'Every day at 02:00', 'oauth2', 'Restart by hand', undefined], 'the job of the shared configuration');
+    assert.equal(typeof extract.authentication_mode_name, 'string');
+  }
+  assert.deepEqual([prodLoad.job_name, qaLoad.job_name, qaLoad.data_format], ['Default load', 'Lab load', 'csv'], 'the job of the leg by default, then its own');
+  assert.deepEqual([qaLoad.notes.length, qaLoad.texts_cut], [500, 'notes'], 'a long text is cut and said to be');
+  const answer = await detail(h, full, 'INT-31');
+  assert.ok(!/hidden-|"(source|target)_endpoint"|"monitoring_url"/.test(JSON.stringify(answer)), 'no address anywhere in the answer');
+  assert.match(answer.data.interface_instances_note, /addresses \(source address, target address, monitoring URL\) are never given here and may be filled/);
+
+  // The search of the screen's list, of `query_entities` and of `search_all`.
+  const found = async (q: string) => {
+    const reads = [
+      (await h.interfaces.list({ q }, { manager: full.manager, tenantId: t })).items.map((i: any) => i.interface_reference),
+      (await h.tools.execute(full, 'query_entities', { entity_type: 'interfaces', q })).items.map((i: any) => i.ref),
+      (await h.tools.execute(full, 'search_all', { query: q, entity_types: ['interfaces'] })).items.map((i: any) => i.ref),
+    ].map((refs) => refs.sort());
+    assert.deepEqual([reads[1], reads[2]], [reads[0], reads[0]], q);
+    return reads[0];
+  };
+  assert.ok((await found('nightly extr')).includes('INT-31'));
+  assert.deepEqual([await found('lab load'), await found('default load'), await found('no such job')], [['INT-31'], ['INT-31'], []]);
+  // A leg set up in no instance is found by its own name.
+  await runner.query(`WITH i AS (INSERT INTO interfaces (tenant_id, interface_reference, name, business_purpose, source_application_id, target_application_id,
+      data_category, integration_route_type, lifecycle) SELECT tenant_id, 'INT-90', 'Planned', 'Planned', source_application_id, target_application_id,
+      'operational', 'direct', 'proposed' FROM interfaces WHERE tenant_id = $1 AND id = $2 RETURNING id)
+    INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, order_index, trigger_type, integration_pattern, data_format, job_name)
+      SELECT $1, i.id, 'direct', 'source', 'target', 0, 'schedule', 'batch', 'csv', 'Planned job' FROM i`, [t, w.labRoute.id]);
+  assert.deepEqual(await found('planned job'), ['INT-90']);
+  // A usage that owns its job, even an absent one, hides the name of its leg.
+  await runner.query(`UPDATE interface_bindings SET env_job_name = NULL, produced_format = 'csv' WHERE tenant_id = $1 AND interface_leg_id = $2`, [t, w.labRoute.load]);
+  assert.ok((await usages()).filter((u: any) => u.leg_type === 'load').every((u: any) => !('job_name' in u)));
+  assert.deepEqual(await found('default load'), []);
+
+  // The content of a rule, then a mapping longer than one answer: every rule is read once, in order, a page at a time.
+  await runner.query(`UPDATE interface_mapping_rules SET condition_text = 'If open', business_rule_text = 'Keep the last value', middleware_rule_text = 'TRIM(x)',
+    remarks = 'Checked', example_input = ' 12', example_output = '12', implementation_status = 'done', test_status = 'passed',
+    source_bindings = '[{"path":"ID","type":"string","vendor":"kept out"}]' WHERE tenant_id = $1 AND interface_id = $2`, [t, w.labRoute.id]);
+  const [rule] = (await detail(h, full, 'INT-31')).data.mapping_rules;
+  assert.deepEqual([rule.condition, rule.business_rule, rule.middleware_rule, rule.remarks, rule.example_input, rule.example_output, rule.implementation_status,
+    rule.test_status, rule.sources[0].path, rule.sources[0].type], ['If open', 'Keep the last value', 'TRIM(x)', 'Checked', ' 12', '12', 'done', 'passed', 'ID', 'string']);
+  assert.ok(!JSON.stringify(rule).includes('kept out'));
+  await runner.query(`INSERT INTO interface_mapping_rules (tenant_id, interface_id, mapping_set_id, title, order_index, business_rule_text, target_bindings)
+    SELECT tenant_id, interface_id, mapping_set_id, 'Rule ' || g, g, repeat('r', 1500), '[{"path":"T"}]'
+      FROM interface_mapping_rules, generate_series(1, 90) g WHERE tenant_id = $1 AND interface_id = $2`, [t, w.labRoute.id]);
+  const first = (await detail(h, full, 'INT-31')).data;
+  assert.equal(first.mapping_rule_count, 91);
+  assert.ok(first.mapping_rules.length > 0 && first.mapping_rules.length < 91);
+  assert.deepEqual([first.mapping_rules_next, first.mapping_rules_not_shown], [first.mapping_rules.length + 1, 91 - first.mapping_rules.length]);
+  const titles = first.mapping_rules.map((r: any) => r.title);
+  let next = first.mapping_rules_next;
+  for (let pages = 0; next && pages < 10; pages += 1) {
+    const page = await rulesFrom(h, full, 'INT-31', next);
+    assert.ok(JSON.stringify(page).length < 60_000, 'a page fits the MCP server');
+    assert.deepEqual([page.entity.ref, page.complete, page.truncated, 'interface_instances' in page.data], ['INT-31', false, !!page.data.mapping_rules_next, false]);
+    assert.match(page.data.mapping_rules_note, /mapping_rules_from set to mapping_rules_next/);
+    titles.push(...page.data.mapping_rules.map((r: any) => r.title));
+    next = page.data.mapping_rules_next;
+  }
+  assert.deepEqual(titles.slice(1), Array.from({ length: 90 }, (_, i) => `Rule ${i + 1}`));
+  assert.deepEqual((await rulesFrom(h, full, 'INT-31', 500)).data.mapping_rules, [], 'past the last rule');
+  const [{ sequential_id: application }] = await runner.query('SELECT sequential_id FROM applications WHERE tenant_id = $1 LIMIT 1', [t]);
+  await assert.rejects(() => rulesFrom(h, full, application, 2, 'applications'), /omit it on another family/);
+  await runner.query('ROLLBACK TO SAVEPOINT jobs');
+}
+
+/**
  * The worst case of the MCP server: 30 more instances of INT-32 with names of 80 characters, three bindings each with
- * three network links, applications and connections named in 80 characters; and three unnamed ones of INT-33, in French.
+ * a job, a schedule and notes of 80 characters and three network links, applications and connections named in 80 characters; and three unnamed ones of INT-33, in French.
  */
 async function testWorstCase(h: Harness, runner: QueryRunner, w: Awaited<ReturnType<typeof seedMixedEnvironments>>, full: any) {
   // Rolled back afterwards: the later checks read the mixed tenant as seeded.
@@ -174,9 +265,9 @@ async function testWorstCase(h: Harness, runner: QueryRunner, w: Awaited<ReturnT
       p AS (INSERT INTO interface_instances (tenant_id, interface_id, environment, name, lifecycle)
         SELECT $1, $2, 'prod', ${long("'Instance ' || g")}, 'active' FROM generate_series(1, 30) g RETURNING id),
       b AS (INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, environment, interface_leg_id,
-          source_instance_id, target_instance_id, status)
+          source_instance_id, target_instance_id, env_job_name, trigger_details, env_notes, status)
         SELECT $1, $2, p.id, 'prod', l.id, CASE l.leg_type WHEN 'extract' THEN $3::uuid ELSE $4::uuid END,
-          CASE l.leg_type WHEN 'load' THEN $5::uuid ELSE $4::uuid END, 'active'
+          CASE l.leg_type WHEN 'load' THEN $5::uuid ELSE $4::uuid END, ${long("'Job'")}, ${long("'Daily'")}, ${long("'Notes'")}, 'active'
           FROM p CROSS JOIN interface_legs l WHERE l.tenant_id = $1 AND l.interface_id = $2 RETURNING id)
       INSERT INTO interface_connection_links (tenant_id, connection_id, interface_binding_id) SELECT $1, c.id, b.id FROM b CROSS JOIN c`,
     [w.tenantId, w.pharmacyRoute.id, w.sourceQa, relay, target]);
@@ -197,7 +288,7 @@ async function testWorstCase(h: Harness, runner: QueryRunner, w: Awaited<ReturnT
     assert.ok(size < 60000, `${size} characters, under the MCP server's 64,000`);
     assert.equal(worst.data.interface_instances.length + worst.data.interface_instances_not_shown, 31);
     assert.equal(worst.data.interface_instance_bindings.length + worst.data.interface_instance_bindings_not_shown, 92);
-    assert.ok(worst.data.interface_instance_bindings.length >= 15, 'the budget still gives bindings');
+    assert.ok(worst.data.interface_instance_bindings.length >= 10, 'the budget still gives bindings');
     assert.ok(worst.data.interface_instance_bindings.every((b: any) => b.network_links.length === 3));
     // Each instance given says how many of its bindings are not: their sum and the bindings given make the whole.
     const perInstance = worst.data.interface_instances.reduce((sum: number, i: any) => sum + (i.bindings_not_shown ?? 0), 0);

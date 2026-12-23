@@ -32,7 +32,7 @@ Avant la création de l'interface, **Annuler**, la flèche de retour ou Échap d
 
 ## Travailler avec la liste
 
-Recherchez une application, un libellé de flux, un titre de règle de mappage ou un champ mappé. Chaque interface trouvée apparaît une seule fois. La consultation et la modification des liens réseau nécessitent le droit de lecture sur l’infrastructure. Kadratis vérifie à nouveau vos droits à la confirmation.
+Recherchez une application, un libellé de flux, un nom de job, un titre de règle de mappage ou un champ mappé. Chaque interface trouvée apparaît une seule fois. La consultation et la modification des liens réseau nécessitent le droit de lecture sur l’infrastructure. Kadratis vérifie à nouveau vos droits à la confirmation.
 
 **Colonnes par défaut** :
 
@@ -440,6 +440,10 @@ Utilisez cela lors de la mise à niveau d'une application vers une nouvelle vers
 ## Demander à l'assistant
 
 Demandez à Kad quelles sont les instances d'une interface, dans quels environnements, et quels déploiements elles utilisent, tronçon par tronçon.
+
+Kad lit aussi les jobs : leur nom, leur horaire, leur mode d'authentification et leurs notes, ainsi que l'application ou le serveur qui les exécute. Il lit également le contenu des règles de mappage. Demandez par exemple : « Quelle interface lance le job Commandes de nuit ? » ou « Quelles règles d'INT-12 ont une condition ? »
+
+Quand Kad lit une interface ou son historique, il ne reçoit ni les adresses source et cible, ni l'URL de supervision. Il vous invite à les consulter dans l'onglet **Instances**.
 
 [Kad](ai-assistant.md) lit le type de chaque interface et peut retrouver les interfaces par type. Il lit aussi leurs sociétés, calculées ou restreintes. Il peut restreindre une interface à certaines sociétés, ou effacer la restriction, sous forme d'aperçu que vous approuvez. Quand la modification retire des tronçons d’une instance, l'aperçu les liste, et l'approbation les vérifie de nouveau. Une telle modification ne peut pas être annulée : changez de nouveau les sociétés par un nouvel aperçu.
 

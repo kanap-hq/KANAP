@@ -415,6 +415,7 @@ export const AI_CODE_LISTS = {
   interfacePattern: catalog('interfacePatterns'),
   interfaceFormat: catalog('interfaceFormats'),
   interfaceTrigger: catalog('interfaceTriggerTypes'),
+  interfaceAuthMode: catalog('interfaceAuthModes'),
   interfaceType: catalog('interfaceTypes'),
   interfaceDataCategory: catalog('interfaceDataCategories'),
   environment: fixed('it:enums.environment', ENVIRONMENT_LABELS, { keys: camelKeys(ENVIRONMENT_LABELS) }),
@@ -771,17 +772,20 @@ export const AI_NAMED_CHILD_FIELDS: Readonly<Record<string, Readonly<Record<stri
     shared_configuration_usages: { environment: one(L.environment), leg_type: one(L.legType), status: one(L.lifecycle) },
   },
   interfaces: {
-    legs: { integration_pattern: one(L.interfacePattern), data_format: one(L.interfaceFormat) },
+    legs: { trigger_type: one(L.interfaceTrigger), integration_pattern: one(L.interfacePattern), data_format: one(L.interfaceFormat) },
     data_residency: { country_iso: one(L.country) },
     // The interface detail (`ai-interface-detail.ts`).
     interface_instances: { environment: one(L.environment), lifecycle: one(L.lifecycle), used_environments: many(L.environment) },
     interface_instance_bindings: {
       leg_type: one(L.legType), source_environment: one(L.environment), target_environment: one(L.environment), status: one(L.lifecycle),
+      trigger_type: one(L.interfaceTrigger), integration_pattern: one(L.interfacePattern),
+      data_format: one(L.interfaceFormat), authentication_mode: one(L.interfaceAuthMode),
     },
   },
   interface_shared_legs: {
     configurations: {
       source_environment: one(L.environment), target_environment: one(L.environment), status: one(L.lifecycle), environments: many(L.environment),
+      data_format: one(L.interfaceFormat), authentication_mode: one(L.interfaceAuthMode),
     },
     usages: { environment: one(L.environment), status: one(L.lifecycle) },
   },

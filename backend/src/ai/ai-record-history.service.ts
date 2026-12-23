@@ -18,6 +18,7 @@ import { entityNotFound, isUuid } from './ai-entity-reference.util';
 import { AiPolicyService, missingRightMessage } from './ai-policy.service';
 import { AiQueryExecutor } from './query/ai-query.executor';
 import { PrivateLegReference, SharedLegNameAmbiguity } from './query/ai-interface-shared-legs.query';
+import { AI_ADDRESS_FIELDS } from './query/ai-interface-treatment';
 import { AI_PERSON_WITHOUT_NAME } from './query/ai-support.query';
 import { AI_CODE_LISTS as L, AiCodeNamer, aiNamesLanguage, type AiCodeList, type AiNamesLanguage } from './ai-code-names';
 import { aiResourceLabel } from './ai-role-labels';
@@ -84,7 +85,8 @@ export const AI_RECORD_HISTORY_NOTE = 'These are the entries of the record\'s Hi
   + 'an update with no visible change is left out, and a reference the person may not read is given as hidden '
   + '(deleted when the record no longer exists). A value of a fixed list (a status, a priority...) comes with before_label '
   + 'and after_label, the words of the History tab in the person\'s language: quote them. On an interface or a shared leg, '
-  + 'scope.interfaces counts the other interfaces one operation changed (on a shared leg, all of them), on its first entry. '
+  + 'scope.interfaces counts the other interfaces one operation changed (on a shared leg, all of them), on its first entry; '
+  + 'an address (source_endpoint, target_endpoint, monitoring_url) says only that it was added, changed or removed: its values are read on the History tab. '
   + 'next_cursor reads the older entries.';
 
 export type GetRecordHistoryInput = {
@@ -304,7 +306,7 @@ const SHARING_WORDS: Readonly<Record<string, string>> = {
 /**
  * One entry as Plaid and the MCP server read it. An interface instance added or removed is said as
  * an event on the instance (its title alone on the History tab), the sharing of a leg or a binding
- * in plain words, and the reach of an operation over several interfaces.
+ * in plain words, and the reach of an operation over several interfaces. The addresses of a job are not given.
  */
 export function aiHistoryEntry(item: RecordHistoryItem, table: string, namer: AiCodeNamer): AiRecordHistoryEntryDto {
   const subject = item.subject as RecordHistorySubject & { environment?: string };
@@ -316,7 +318,10 @@ export function aiHistoryEntry(item: RecordHistoryItem, table: string, namer: Ai
     action: item.action,
     actor: withoutActorEmail(item.actor),
     subject: withSubjectName(withoutRawIds(item.subject) as RecordHistorySubject, namer),
-    changes: [...instanceEvent, ...item.changes].map((change: { field?: unknown; text?: unknown }) => {
+    changes: [...instanceEvent, ...item.changes].map((change: { field?: unknown; text?: unknown; before?: unknown; after?: unknown }) => {
+      if ((table === 'interfaces' || table === 'interface_shared_legs') && AI_ADDRESS_FIELDS.has(change.field)) {
+        return { field: change.field, event: change.before == null ? 'added' : change.after == null ? 'removed' : 'changed', value_withheld: true };
+      }
       const labelled = withStateLabels(withoutRawIds(change), table, item.subject, namer) as Record<string, unknown>;
       const words = change.field === 'sharing' && typeof change.text === 'string' ? SHARING_WORDS[change.text] : undefined;
       return words ? { ...labelled, text_label: words } : labelled;

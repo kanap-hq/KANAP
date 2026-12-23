@@ -111,6 +111,8 @@ const GetEntityDetailInputSchema = z.object({
     .describe('The UUID of the record, or its reference where the family has one, such as APP-4, AST-9, PRJ-12, REQ-7, T-42, DOC-3, INC-12, BL-5, TEC-3, SUP-3, COMP-1, CTCT-2, DEPT-4 or CTR-2 (a contract; MEM-n is a contributor), or a CVE id such as CVE-2024-3094 on vulnerabilities. A cost center, a working-day calendar or an analytics dimension is also named by its code, such as FR-TRV-500, FR or it_tower.'),
   year: z.number().int().min(1900).max(3000).optional()
     .describe('Optional fiscal or calendar year for year-backed metrics, on companies and departments, and the year whose working days a working-day calendar gives.'),
+  mapping_rules_from: z.number().int().min(1).optional()
+    .describe('Interfaces only. Returns the mapping rules alone, from this position on (1 is the first): `mapping_rules_next` of the previous answer gives the next one. Omit it to read the interface.'),
   funded_effort: fundingInput.optional().describe('Projects only. Compare the purchased and planned days of one covered person on a linked line across all years. A null target requires an explicit total.'),
 });
 

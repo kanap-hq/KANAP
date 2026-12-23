@@ -22,6 +22,13 @@ export function bindingPath(item: Record<string, unknown> | null) {
   return null;
 }
 
+const typeKeys = ['type', 'data_type', 'datatype'];
+/** The type of a mapped field, read from the same names as the mapping editor. */
+export function bindingType(item: Record<string, unknown> | null) {
+  const type = typeKeys.map((key) => item?.[key]).find((value) => typeof value === 'string' && value.trim());
+  return (type as string | undefined) ?? null;
+}
+
 export function readFieldReferences(mg: EntityManager, tenant: string, ids: string[]) {
   return mg.query<FieldReference[]>(`SELECT interface_id, rule_id, side, position, leg_id, leg_type
     FROM interface_mapping_fields WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])

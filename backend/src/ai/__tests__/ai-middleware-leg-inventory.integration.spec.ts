@@ -7,7 +7,7 @@ import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
 import { seedFork, seedTwoSites } from '../../interfaces/__tests__/interface-usage-reference';
 import { readMiddlewareLegInventory, type MiddlewareLegFilters } from '../../interfaces/interface-application-read';
-import { cutText } from '../query/ai-interface-shared-legs.query';
+import { cutText } from '../query/ai-interface-treatment';
 
 // Kad and the MCP server read the inventory of a middleware: `interface_shared_legs` given `inventory_of` lists
 // the Legs tab of the application, its half-interfaces and the private legs through it, through `readMiddlewareLegInventory`:

@@ -1,7 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import { readMiddlewareLegInventory, type MiddlewareLegLine } from '../../interfaces/interface-application-read';
 import type { AiEntitySummaryDto } from '../ai.types';
-import { AI_TEXT_CUT, cutText, type AiSharedLegOpts } from './ai-interface-shared-legs.query';
+import type { AiSharedLegOpts } from './ai-interface-shared-legs.query';
+import { AI_TEXT_CUT, cutText } from './ai-interface-treatment';
 
 /**
  * The inventory of a middleware for Kad and the MCP server: the list of `interface_shared_legs` given `inventory_of`

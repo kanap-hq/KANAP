@@ -32,7 +32,7 @@ Antes de que se cree la interfaz, **Cancelar**, la flecha de retroceso o Escape 
 
 ## Trabajar con la lista { #working-with-the-list }
 
-Busque una aplicación, la etiqueta de un flujo, el título de una regla de mapeo o un campo mapeado. Cada interfaz aparece una sola vez. Para ver o modificar enlaces de red necesita permiso de lectura en Infraestructura. Kadratis vuelve a comprobar sus permisos al confirmar el cambio.
+Busque una aplicación, la etiqueta de un flujo, el nombre de un trabajo, el título de una regla de mapeo o un campo mapeado. Cada interfaz aparece una sola vez. Para ver o modificar enlaces de red necesita permiso de lectura en Infraestructura. Kadratis vuelve a comprobar sus permisos al confirmar el cambio.
 
 **Columnas predeterminadas**:
 
@@ -438,6 +438,10 @@ Use esto al actualizar una aplicación a una nueva versión y necesite migrar in
 ## Preguntar al asistente
 
 Pregunte a Kad qué instancias tiene una interfaz, en qué entornos están y qué despliegues utilizan, tramo por tramo.
+
+Kad también lee los trabajos: su nombre, su horario, su modo de autenticación y sus notas, así como la aplicación o el servidor que los ejecuta. Lee además el contenido de las reglas de mapeo. Pregunte, por ejemplo: «¿Qué interfaz ejecuta el trabajo Pedidos nocturnos?» o «¿Qué reglas de INT-12 tienen una condición?»
+
+Cuando Kad lee una interfaz o su historial, no recibe las direcciones de origen y destino ni la URL de supervisión. Le indica que las consulte en la pestaña **Instancias**.
 
 [Kad](ai-assistant.md) lee el tipo de cada interfaz y puede encontrar interfaces por tipo. También lee sus empresas, calculadas o restringidas. Puede restringir una interfaz a algunas empresas, o quitar la restricción, como una vista previa que usted aprueba. Cuando el cambio retira tramos de instancias, la vista previa los lista, y la aprobación los comprueba de nuevo. Ese cambio no se puede deshacer: cambie de nuevo las empresas con una nueva vista previa.
 

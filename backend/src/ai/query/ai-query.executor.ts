@@ -52,7 +52,7 @@ import {
 } from '../ai.types';
 import { adaptFilters } from './ai-filter.adapter';
 import { AI_INTERFACE_LIST_NOTE, aiInterfaceSelectionRefusal, aiInterfaceTargetRead, readKeptInstanceEnvironments } from './ai-interface-instances';
-import { aiInterfaceDetailReader, aiInterfaceInstancesDetail } from './ai-interface-detail';
+import { aiInterfaceDetailReader, aiInterfaceInstancesDetail, aiInterfaceMappingRules } from './ai-interface-detail';
 import { aiCodeNamerFor, withCodeNames } from '../ai-code-names';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import {
@@ -4070,6 +4070,7 @@ export class AiQueryExecutor {
       entity_type: AiQueryEntityType;
       entity_id: string;
       year?: number;
+      mapping_rules_from?: number;
     },
   ): Promise<AiEntityDetailDto> {
     const detail = await this.executeEntityDetail(context, input);
@@ -4083,9 +4084,13 @@ export class AiQueryExecutor {
       entity_type: AiQueryEntityType;
       entity_id: string;
       year?: number;
+      mapping_rules_from?: number;
     },
   ): Promise<AiEntityDetailDto> {
     const entityType = input.entity_type;
+    if (input.mapping_rules_from != null && entityType !== 'interfaces') {
+      throw new BadRequestException('mapping_rules_from reads the mapping rules of an interface: omit it on another family.');
+    }
     if (entityType === 'technology_versions') {
       // A version has no page of its own: its technology's detail lists every version.
       throw new BadRequestException('A technology version has no detail of its own: read its technology with get_entity_detail on technologies (by TEC-n reference), or query_entities on technology_versions filtered on technology.');
@@ -4422,6 +4427,10 @@ export class AiQueryExecutor {
       // The answer around the instances, as rendered, which their lists may not push past the MCP server's limit.
       const rendered = await this.detailMeasure(context, 'interfaces');
       const measure = (data: Record<string, unknown>) => rendered({ ...this.toDetailResult(this.mapInterface(row, undefined, environments), data), ...companies });
+      if (input.mapping_rules_from != null) {
+        const rules = await aiInterfaceMappingRules(context, usageReader, row, input.mapping_rules_from, measure);
+        return { ...this.toDetailResult(this.mapInterface(row, undefined, environments), rules.detail, false), truncated: rules.partial };
+      }
       const catalog = await this.itOpsSettings?.getSettings(context.tenantId, { manager: context.manager });
       const target = await aiInterfaceInstancesDetail(context, this.interfaces, usageReader, detail, interfaceCompanies, row.companies !== null, measure,
         new Set(catalog?.lifecycleStates.map(state => state.code)));

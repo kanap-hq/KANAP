@@ -32,7 +32,7 @@ Before the interface is created, **Cancel**, the back arrow, or Escape on the ti
 
 ## Working with the list
 
-Search for an application, a flow label, a mapping rule title or a mapped field. Each matching interface appears once. To see or change network links you need read access to Infrastructure. Kadratis checks your access again when you confirm a change.
+Search for an application, a flow label, a job name, a mapping rule title or a mapped field. Each matching interface appears once. To see or change network links you need read access to Infrastructure. Kadratis checks your access again when you confirm a change.
 
 **Default columns**:
 
@@ -438,6 +438,10 @@ Use this when upgrading an application to a new version and you need to migrate 
 ## Ask the assistant
 
 Ask Kad which instances an interface has, in which environments, and which deployments they use, leg by leg.
+
+Kad also reads the jobs: their name, schedule, authentication mode and notes, and the application or server that runs them. It reads the content of the mapping rules too. Ask, for example: "Which interface runs the Nightly orders job?" or "Which rules of INT-12 have a condition?"
+
+When Kad reads an interface or its history, it does not receive the source and target addresses or the monitoring URL. It tells you to read them on the **Instances** tab.
 
 [Kad](ai-assistant.md) reads the type of each interface and can find interfaces by type. It also reads their companies, computed or restricted. It can restrict an interface to some companies, or clears the restriction, as a preview that you approve. When the change removes legs from instances, the preview lists them, and approving it checks them again. Such a change cannot be undone: change the companies again with a new preview.
 

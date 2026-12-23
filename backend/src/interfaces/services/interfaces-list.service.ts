@@ -38,6 +38,7 @@ import {
 } from '../interface-instance-selection';
 import { readApplicationInterfaces } from '../interface-application-read';
 import { interfaceQueryInvalid, type SharedLegFilter } from '../interface-read-query';
+import { jobNameMatches } from '../interface-treatment';
 import { readInterfaceMap, type InterfaceMap } from '../interface-map-read';
 import {
   assertInterfaceUsageReader,
@@ -317,6 +318,7 @@ export class InterfacesListService extends InterfacesBaseService {
           expr.where(`i.name ILIKE :q OR i.interface_reference ILIKE :q OR i.interface_id ILIKE :q OR i.business_purpose ILIKE :q
             OR ${endNamesSql('source')} ILIKE :q OR ${endNamesSql('target')} ILIKE :q
             OR EXISTS (SELECT 1 FROM interface_legs fl WHERE fl.tenant_id=i.tenant_id AND fl.interface_id=i.id AND fl.flow_label ILIKE :q)
+            OR ${jobNameMatches(':q')}
             OR EXISTS (SELECT 1 FROM interface_mapping_rules mr WHERE mr.tenant_id=i.tenant_id AND mr.interface_id=i.id
               AND (mr.title ILIKE :q OR EXISTS (SELECT 1 FROM jsonb_array_elements(
                 CASE WHEN jsonb_typeof(mr.source_bindings)='array' THEN mr.source_bindings ELSE '[]'::jsonb END ||

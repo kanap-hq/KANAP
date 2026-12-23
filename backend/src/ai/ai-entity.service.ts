@@ -1,4 +1,5 @@
 import { endNamesSql } from '../interfaces/interface-business';
+import { jobNameMatches } from '../interfaces/interface-treatment';
 import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { effectiveAssignmentsSql } from '../app-asset-assignments/effective-assignments';
 import { deploymentRefs, readDeploymentDesignations } from '../app-instances/deployment-designation';
@@ -1907,6 +1908,7 @@ export class AiEntityService {
            OR COALESCE(i.data_category, '') ILIKE $1
            OR COALESCE(i.data_class, '') ILIKE $1
            OR EXISTS (SELECT 1 FROM interface_legs l WHERE l.tenant_id = i.tenant_id AND l.interface_id = i.id AND l.flow_label ILIKE $1)
+           OR ${jobNameMatches('$1')}
            OR COALESCE(sa.name, '') ILIKE $1
            OR COALESCE(ta.name, '') ILIKE $1
            OR COALESCE(bp.name, '') ILIKE $1
@@ -2506,6 +2508,12 @@ export class AiEntityService {
       ? `(entity_type = 'technologies' AND entity_id IN (
            SELECT ct.id FROM technologies ct WHERE ct.tenant_id = ${tenantRef} AND ct.catalog_key = ANY(${push(catalogKeys)}::text[])))`
       : null;
+    // Neither does the index hold the jobs of an interface: their names are matched on the instances themselves.
+    const jobOwners: string[] = indexEntityTypes.includes('interfaces') && !prefixed && !bare && q.length >= 3
+      ? (await context.manager.query<Array<{ id: string }>>(
+        `SELECT i.id FROM interfaces i WHERE i.tenant_id = $1 AND ${jobNameMatches('$2')}`, [context.tenantId, searchPattern(q)])).map((row) => row.id)
+      : [];
+    const jobHit = jobOwners.length ? `(entity_type = 'interfaces' AND entity_id = ANY(${push(jobOwners)}::uuid[]))` : null;
     const catalogKey = searchesTechnologies
       ? `CASE WHEN entity_type = 'technologies' THEN (
            SELECT ct.catalog_key FROM technologies ct WHERE ct.tenant_id = search_index.tenant_id AND ct.id = search_index.entity_id) END`
@@ -2551,6 +2559,7 @@ export class AiEntityService {
             OR (${prefixRef}::text IS NOT NULL AND search_vector @@ ${prefixTsq})
             OR LOWER(COALESCE(extra_json->>'email', '')) = LOWER(${qRef})
             ${catalogHit ? `OR ${catalogHit}` : ''}
+            ${jobHit ? `OR ${jobHit}` : ''}
          )
          ${scopeClauses.join('\n         ')}
        ORDER BY score DESC,

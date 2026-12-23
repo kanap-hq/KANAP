@@ -31,7 +31,8 @@ function readers(runner: QueryRunner, tenantId: string) {
 }
 
 /** Where a job runs is said by the instances of an interface, not by the public list of its bindings. */
-const withoutRunner = ({ job_runner_instance_id, job_runner_asset_id, ...usage }: Record<string, unknown>) => usage;
+// The detail alone gives the job of a usage: its place, and its name and format as the Instances tab reads them.
+const withoutJob = ({ job_runner_instance_id, job_runner_asset_id, effective_job_name, data_format, result_name, ...usage }: Record<string, unknown>) => usage;
 
 async function historicalContract() {
   await inRolledBackTransaction(async (runner) => {
@@ -92,7 +93,7 @@ async function historicalContract() {
       extraction.target_application_name, extraction.target_deployment.id, extraction.cross_environment,
       extraction.outside_interface_instance_environment], ['shared', 'technical', 'Patient records', 'Hub', w.hubProd, false, true]);
     assert.deepEqual([load.provenance, load.source_environment, load.target_environment], ['private', 'prod', 'qa']);
-    assert.deepEqual((await bindings.list(id, opts)).items, [...full.instances[0].usages, ...qa.usages].map(withoutRunner));
+    assert.deepEqual((await bindings.list(id, opts)).items, [...full.instances[0].usages, ...qa.usages].map(withoutJob));
   });
 }
 
@@ -291,7 +292,9 @@ async function historicalOrphans() {
       assert.deepEqual(ids((await bindings.list(w.via, { manager: runner.manager })).items), [w.last]);
       const full = await interfaces.get(w.via, query, admin);
       const listed = await bindings.list(w.via, admin);
-      assert.deepEqual(listed.items, full.instances[0].usages.map(withoutRunner));
+      assert.deepEqual(listed.items, full.instances[0].usages.map(withoutJob));
+      assert.ok(full.instances[0].usages.some((u: any) => u.env_job_name === null && u.effective_job_name === 'Night' && u.data_format === 'old_format'),
+        'the job of the leg by default');
       assert.ok(!JSON.stringify(full).includes(other.sourceDeployment));
       const first = full.instances[0].usages[0];
       assert.equal(first.source_instance_id, null);

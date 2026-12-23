@@ -6,7 +6,7 @@ import { copyUsages } from '../interface-copy-usages';
 import { readDeliveryRoutes } from '../interface-deliveries';
 import { treatmentAccess } from '../../interface-bindings/interface-treatment-reuse';
 import { readCrossReadAccess } from '../../interface-connection-links/connection-link-usages';
-import { withholdServer } from '../interface-treatment';
+import { treatmentOutput, withholdServer } from '../interface-treatment';
 import { requireLinkScope } from '../../interface-bindings/interface-treatment-reuse';
 import { businessEnds, businessEndSql, endNamesSql, only, routeTypesSql } from '../interface-business';
 import { assertMiddlewareEligible } from '../middleware-eligibility';
@@ -238,9 +238,12 @@ export class InterfacesCrudService extends InterfacesBaseService {
           const { job_runner_instance_id, job_runner_asset_id, job_runner_withheld } = withholdServer(row, infrastructure);
           return { job_runner_instance_id, ...(job_runner_withheld ? { job_runner_withheld } : { job_runner_asset_id }) };
         };
+        const legOf = new Map(legs.map((leg) => [leg.id, leg]));
+        // The job as the Instances tab names it, inherited from its leg when the usage has none of its own.
+        const job = (row: EffectiveBinding) => ({ ...treatmentOutput(row, legOf.get(row.interface_leg_id)), result_name: row.result_name });
         data.instances = paths.map((path) => ({
           computed_lifecycle: path.lifecycle,
-          ...path, usages: path.usages.map((u) => ({ ...usageResponse(u), ...runner(u) })),
+          ...path, usages: path.usages.map((u) => ({ ...usageResponse(u), ...runner(u), ...job(u) })),
           effective_companies: path.effective_company_ids.filter((id) => names.has(id)).map((id) => ({ id, name: names.get(id)! })),
         }));
       }

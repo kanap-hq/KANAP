@@ -34,7 +34,7 @@ Bevor die Schnittstelle erstellt ist, verlassen **Abbrechen**, der Zurück-Pfeil
 
 ## Arbeiten mit der Liste { #working-with-the-list }
 
-Suchen Sie nach einer Anwendung, der Bezeichnung eines Datenflusses, dem Titel einer Zuordnungsregel oder einem zugeordneten Feld. Jede passende Schnittstelle erscheint einmal. Für die Anzeige und Änderung von Netzwerkverknüpfungen benötigen Sie Leserechte für die Infrastruktur. Kadratis prüft Ihre Rechte erneut, wenn Sie die Änderung bestätigen.
+Suchen Sie nach einer Anwendung, der Bezeichnung eines Datenflusses, dem Namen eines Jobs, dem Titel einer Zuordnungsregel oder einem zugeordneten Feld. Jede passende Schnittstelle erscheint einmal. Für die Anzeige und Änderung von Netzwerkverknüpfungen benötigen Sie Leserechte für die Infrastruktur. Kadratis prüft Ihre Rechte erneut, wenn Sie die Änderung bestätigen.
 
 **Standardspalten**:
 
@@ -442,6 +442,10 @@ Verwenden Sie dies beim Upgrade einer Anwendung auf eine neue Version, wenn Sie 
 ## Den Assistenten fragen
 
 Fragen Sie Kad, welche Instanzen eine Schnittstelle hat, in welchen Umgebungen sie laufen und welche Bereitstellungen sie Abschnitt für Abschnitt nutzen.
+
+Kad liest auch die Jobs: ihren Namen, ihren Zeitplan, ihren Authentifizierungsmodus und ihre Notizen sowie die Anwendung oder den Server, auf dem sie laufen. Auch den Inhalt der Zuordnungsregeln liest Kad. Fragen Sie zum Beispiel: „Welche Schnittstelle startet den Job Nachtaufträge?“ oder „Welche Regeln von INT-12 haben eine Bedingung?“
+
+Wenn Kad eine Schnittstelle oder ihren Verlauf liest, erhält Kad weder die Quell- und Zieladressen noch die Monitoring-URL. Diese Angaben finden Sie auf dem Reiter **Instanzen**.
 
 [Kad](ai-assistant.md) liest den Typ jeder Schnittstelle und kann Schnittstellen nach Typ finden. Er liest auch ihre Unternehmen, berechnet oder beschränkt. Er kann eine Schnittstelle auf einige Unternehmen beschränken oder die Beschränkung aufheben, als Vorschau, die Sie genehmigen. Entfernt die Änderung Abschnitte aus Instanzen, listet die Vorschau sie auf, und die Genehmigung prüft sie erneut. Eine solche Änderung kann nicht rückgängig gemacht werden: Ändern Sie die Unternehmen erneut mit einer neuen Vorschau.
 

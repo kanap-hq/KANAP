@@ -191,6 +191,11 @@ function testInterfaceModelEntries() {
   assert.deepEqual([shared.changes[0].text_label, shared.scope], ['became shared, creating the shared definition or configuration', { interfaces: 2 }]);
   const config = entry('update', { kind: 'shared_config', bindingDeployments: { source: { environment: 'prod', name: 'Takeover' }, target: null } }, [{ field: 'status', before: 'active', after: 'proposed' }]);
   assert.deepEqual([config.subject.kind, config.changes.length, config.scope], ['shared_config', 1, undefined]);
+  const moved = entry('update', { kind: 'binding', label: 'PROD' }, [
+    { field: 'source_endpoint', before: null, after: 'sftp://hidden' }, { field: 'target_endpoint', before: 'sftp://hidden', after: 'sftp://hidden-too' },
+    { field: 'monitoring_url', before: 'https://hidden', after: null }, { field: 'trigger_details', before: null, after: 'Daily' }]);
+  assert.deepEqual(moved.changes, [{ field: 'source_endpoint', event: 'added', value_withheld: true }, { field: 'target_endpoint', event: 'changed', value_withheld: true },
+    { field: 'monitoring_url', event: 'removed', value_withheld: true }, { field: 'trigger_details', before: null, after: 'Daily' }], 'an address changed, without its values');
   console.log('  an interface instance, a shared leg and a configuration, as Kad reads them: OK');
 }
 
