@@ -17,7 +17,9 @@ La carte utilise une disposition de graphe à forces dirigées où :
 - **Les nœuds** représentent les serveurs, clusters ou entités externes
 - **Les arêtes** représentent les connexions entre composants d'infrastructure
 - **Les couleurs** indiquent le type d'hébergement (sur site, cloud) ou le type de nœud
-- **Le placement basé sur les rôles** (activé par défaut) conserve la disposition à forces mais pousse les nœuds dans des bandes hiérarchiques de haut en bas
+- **Le placement par rôle** (activé par défaut) conserve la disposition à forces mais pousse les nœuds dans des bandes hiérarchiques de haut en bas
+
+La carte affiche tous les nœuds à l'écran à l'ouverture et quand un filtre change le résultat.
 
 ### Types de nœuds
 
@@ -33,43 +35,45 @@ Un cluster amène ses membres en service : chacun est un nœud serveur, relié a
 
 ## Filtres
 
+Toutes les options se trouvent dans une seule barre au-dessus de la carte.
+
+### Environnement
+
+Choisissez l'environnement que montre la carte. Par défaut sur **Prod**. Une connexion apparaît dès que l'une de ses extrémités est un serveur ou un cluster de cet environnement. Une connexion entre deux entités suit les équipements qu'elle traverse, et apparaît dans tous les environnements si elle n'en indique aucun. Choisissez **Tous** pour afficher toutes les connexions.
+
 ### Cycle de vie
 
 Cochez les statuts de cycle de vie des connexions à afficher (Actif, Planifié, Obsolète, etc.). Par défaut sur **Actif**.
 
-### Applications et environnement d'app
+### Applications
 
-Trouvez des serveurs via les applications qui s'y exécutent :
-
-1. Sélectionnez une ou plusieurs applications dans le menu déroulant **Applications**
-2. Cochez les environnements dans la liste **Env. de l'app** (seuls les environnements où les apps sélectionnées ont des serveurs affectés apparaissent)
-3. Les serveurs correspondants sont automatiquement ajoutés au filtre **Serveurs**. Une application affectée à un cluster apporte le cluster et ses membres
-
-C'est utile lorsque vous voulez voir les connexions d'infrastructure pour une application sans savoir sur quels serveurs elle s'exécute.
+Choisissez une ou plusieurs applications pour voir les connexions des serveurs sur lesquels elles s'exécutent, dans l'environnement choisi. La liste contient les applications qui y ont un serveur. Une application affectée à un cluster apporte le cluster et ses membres. Par défaut sur **Toutes les applications**.
 
 ### Serveurs
 
-Choisissez directement les serveurs, clusters ou entités à mettre en avant :
-
-1. Cliquez sur le menu déroulant **Serveurs**
-2. Choisissez des éléments (regroupés par **Entités**, **Clusters**, **Serveurs**)
-3. Utilisez le filtre **Profondeur** pour contrôler combien de sauts afficher
+Choisissez les serveurs, clusters ou entités à mettre en avant, regroupés par type. Si des applications sont choisies, la carte part de leurs serveurs et de ceux que vous choisissez ici. Par défaut sur **Tous les serveurs**.
 
 Le champ affiche les éléments sélectionnés en texte. Quand ils ne tiennent pas, il se termine par **+N**, et le survol du champ les montre tous. Ouvrez le champ et décochez un élément pour le retirer.
 
 ### Profondeur
 
-Limite le nombre de sauts à partir des éléments sélectionnés à afficher :
+Limite l'étendue de la carte autour des applications et des serveurs choisis :
 
-- **Tout** : Afficher toutes les connexions (pas de filtrage par profondeur)
-- **0** : Afficher uniquement les éléments sélectionnés, leurs clusters parents et les entités directement adjacentes
-- **1-5** : Afficher les éléments dans un rayon de N sauts des racines sélectionnées
+- **Tout** : Afficher toutes les connexions (sans limite)
+- **0** : Afficher les éléments sélectionnés, leurs clusters, les entités auxquelles ils sont reliés et les connexions entre eux
+- **1-5** : Afficher les connexions dans un rayon de N étapes autour des éléments sélectionnés
 
-La profondeur bascule automatiquement à **0** lorsque vous sélectionnez des racines via les filtres Applications ou Serveurs.
+Une connexion est toujours affichée en entier, avec les équipements qu'elle traverse, et compte pour une étape. Traverser un pare-feu n'amène pas ses autres connexions : choisissez le pare-feu dans **Serveurs** pour les voir.
+
+La profondeur passe de **Tout** à **1** quand vous choisissez une première application ou un premier serveur. D'ici là, elle reste sur **Tout**.
 
 ---
 
 ## Options d'affichage
+
+### Libellé des liens
+
+Choisissez ce qu'affichent les liens : **Ports** (par défaut), **Référence** ou **Nom**. Ce choix conserve le zoom, la sélection et la position des nœuds. Les exports portent les mêmes libellés.
 
 ### Afficher les connexions multi-serveurs
 
@@ -79,7 +83,7 @@ Bascule la visibilité des connexions multi-serveurs (connexions impliquant plus
 
 Lorsque activé (par défaut), chaque leg d'une connexion multi-leg est rendu comme sa propre arête, vous permettant de voir comment elle est routée à travers les points intermédiaires. Lorsque désactivé, les connexions sont rendues comme de simples arêtes source-vers-destination.
 
-### Placement basé sur les rôles
+### Placement par rôle
 
 Lorsque activé (par défaut), la carte conserve sa disposition à forces mais ajoute un guidage hiérarchique vertical :
 
@@ -127,9 +131,10 @@ Cliquez sur un nœud entité pour voir son type et son environnement.
 
 ### Sélectionner des arêtes
 
-Cliquez sur une arête de connexion pour voir :
+Cliquez sur une connexion pour mettre en évidence tout son trajet, d'une extrémité à l'autre, à travers chaque équipement traversé. Le panneau affiche :
 
-- **Objectif**, **Protocoles**, **Ports typiques**, **Criticité**
+- Les points de la connexion, dans l'ordre (par exemple `PAR-FW-01 → GOU-FW-01 → PAR-SQL-CL01`)
+- **Objet**, **Protocoles**, **Ports usuels**, **Criticité**
 - **Topologie** : Serveur à serveur ou Multi-serveur
 - Bouton **Ouvrir la connexion** pour ouvrir l'espace de travail de la connexion
 - La section **Interfaces associées** indique les interfaces applicatives qui utilisent cette connexion. Chaque carte indique l'interface, le tronçon et l'instance. Si le lien appartient à une configuration partagée, les instances qui l'utilisent sont listées sous celle-ci. La carte propose deux actions.
@@ -148,12 +153,16 @@ La carte prend en charge les paramètres URL pour partager des vues spécifiques
 
 | Paramètre | Description | Exemple |
 |-----------|-------------|---------|
+| `environment` | Présélectionner **Environnement** (`all` pour tous les environnements) | `prod`, `qa`, `all` |
 | `lifecycles` | Pré-sélectionner les filtres de cycle de vie (séparés par virgules) | `active,planned` |
-| `focusConnectionId` | Mettre en évidence une connexion spécifique | UUID |
+| `focusConnectionId` | Mettre en évidence une connexion. La carte renseigne ce paramètre à la sélection d'une connexion pour la rouvrir au rechargement de la page ou à l'ouverture d'un lien partagé | `CONN-1` |
+| `applicationIds` | Présélectionner des applications (séparées par virgules) | UUIDs |
 | `rootIds` | Pré-sélectionner serveurs/clusters/entités à mettre en avant (séparés par virgules) | UUIDs |
 | `depth` | Définir la limite de profondeur | `0`, `1`, `all` |
 
-**Exemple** : `/it/connection-map?lifecycles=active&rootIds=abc123&depth=1`
+**Exemple** : `/it/connection-map?environment=prod&rootIds=abc123&depth=1`
+
+Quand les filtres masquent la connexion d'un lien, la carte l'indique et propose de l'ouvrir.
 
 ---
 
@@ -181,10 +190,10 @@ Les changements de niveau prennent effet au prochain chargement des données de 
 
 ## Conseils
 
-- **Partez des applications** : Utilisez les filtres Applications + Env. d'app pour trouver les serveurs d'une application spécifique sans connaître les noms des serveurs.
-- **Utilisez depth=0 pour des vues focalisées** : Lorsque vous ne voulez voir que les connexions directement attachées à des serveurs spécifiques, sélectionnez-les et définissez la profondeur à 0.
+- **Partez des applications** : Choisissez une application dans **Applications** pour voir ses connexions sans connaître les noms de ses serveurs.
+- **Suivez une connexion** : Sélectionnez une connexion pour faire ressortir tout son trajet, puis copiez l'adresse pour la partager.
 - **Exportez pour la documentation d'architecture** : SVG produit des diagrammes réseau vectoriels adaptés à la documentation ; PNG produit une image matricielle haute résolution.
 - **Activez les couches pour le dépannage** : Activez **Afficher les couches de connexion** pour voir exactement comment les connexions multi-leg sont routées dans votre infrastructure.
-- **Utilisez les niveaux de rôles pour les vues d'architecture** : Gardez **Placement basé sur les rôles** activé lors de la présentation de diagrammes d'architecture en couches.
-- **Recoupez avec la Carte des interfaces** : Utilisez **Voir dans la Carte des interfaces** dans le panneau des interfaces liées pour voir quelles interfaces métier dépendent d'une connexion d'infrastructure donnée.
+- **Utilisez les niveaux de rôles pour les vues d'architecture** : Gardez **Placement par rôle** activé lors de la présentation de diagrammes d'architecture en couches.
+- **Recoupez avec la Carte des interfaces** : Utilisez **Voir dans la carte des interfaces** dans le panneau des interfaces associées pour voir quelles interfaces métier dépendent d'une connexion d'infrastructure donnée.
 - **Alignez et gelez avant d'exporter** : Après avoir positionné les nœuds, gelez la disposition et utilisez **Aligner sur la grille** pour produire la sortie la plus propre.

@@ -11,6 +11,10 @@ import ConnectionMapPage from './ConnectionMapPage';
 Object.defineProperty(SVGSVGElement.prototype, 'width', { configurable: true, get: () => ({ baseVal: { value: 800 } }) });
 Object.defineProperty(SVGSVGElement.prototype, 'height', { configurable: true, get: () => ({ baseVal: { value: 600 } }) });
 
+// Nor does it measure a drawing or watch the size of its box.
+Object.defineProperty(SVGElement.prototype, 'getBBox', { configurable: true, value: () => ({ x: 0, y: 0, width: 400, height: 200 }) });
+vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+
 const get = vi.hoisted(() => vi.fn());
 vi.mock('../../api', () => ({ default: { get } }));
 vi.mock('../../hooks/useApplicationClassificationCatalog', () => ({
@@ -108,7 +112,7 @@ describe('ConnectionMapPage labels', () => {
     expect(node.querySelector('text')).toHaveAttribute('fill', dark.palette.kanap.text.primary);
     expect(container.querySelector('.link-labels text')).toHaveAttribute('stroke', dark.palette.background.default);
     expect(container.querySelector('.links .visual')).toHaveAttribute('stroke', dark.palette.kanap.text.primary);
-    expect(container.querySelector('#conn-arrow-selected path')).toHaveAttribute('fill', dark.palette.kanap.text.primary);
+    expect(container.querySelector('#arrow-selected path')).toHaveAttribute('fill', dark.palette.kanap.text.primary);
 
     setTheme(createAppTheme('light'));
     expect(shape).toHaveAttribute('fill', lightFill);
@@ -153,7 +157,7 @@ describe('ConnectionMapPage labels', () => {
     const picker = await screen.findByRole('combobox', { name: 'Applications' });
     fireEvent.mouseDown(picker);
     const option = await screen.findByRole('option', { name: /CheeseTrack/ });
-    expect(option).toHaveTextContent('Actif · PROD, QA');
+    expect(option).toHaveTextContent('Actif · Prod, QA');
     expect(option.textContent).not.toMatch(/\bactive\b/);
   });
 

@@ -924,7 +924,9 @@ export class ConnectionsListService extends ConnectionsBaseService {
   private async historicalMap(tenantId: string, query: any, opts?: ServiceOpts) {
     const tenant = this.ensureTenantId(tenantId);
     const mg = opts?.manager ?? this.connRepo.manager;
-    const environment = this.normalizeEnvironment(query?.environment);
+    // Prod when nothing is asked for, `all` for every environment, as on the interface map.
+    const asked = String(query?.environment ?? '').trim().toLowerCase();
+    const environment = asked === 'all' ? null : this.normalizeEnvironment(asked);
     const settings = await this.itOpsSettings.getSettings(tenant, { manager: mg });
     const allowedLifecycles = (settings.lifecycleStates || []).map((item) => item.code);
     const lifecycles = this.normalizeLifecycleFilters(query?.lifecycles, allowedLifecycles);
@@ -958,36 +960,25 @@ export class ConnectionsListService extends ConnectionsBaseService {
        LEFT JOIN connection_servers cs ON cs.connection_id = c.id AND cs.tenant_id = c.tenant_id
        WHERE c.tenant_id = $1
          AND c.lifecycle = ANY($2::text[])
-         AND (
-           (c.topology = 'server_to_server' AND (
-             EXISTS (SELECT 1 FROM assets a WHERE a.tenant_id = c.tenant_id AND a.id = c.source_asset_id AND a.environment = $3)
-             OR EXISTS (SELECT 1 FROM assets a WHERE a.tenant_id = c.tenant_id AND a.id = c.destination_asset_id AND a.environment = $3)
-           ))
-           OR
-           (c.topology = 'multi_server' AND EXISTS (
-             SELECT 1
-             FROM connection_servers cs2
-             JOIN assets a2 ON a2.id = cs2.asset_id AND a2.tenant_id = cs2.tenant_id
-             WHERE cs2.tenant_id = c.tenant_id AND cs2.connection_id = c.id
-               AND a2.environment = $3
-           ))
-           OR EXISTS (
-             SELECT 1
-             FROM connection_legs cl
-             LEFT JOIN assets a3 ON a3.id = cl.equipment_asset_id AND a3.tenant_id = cl.tenant_id
-             WHERE cl.tenant_id = c.tenant_id AND cl.connection_id = c.id
-               AND (
-                 (a3.environment = $3)
-                 OR (cl.equipment_asset_id IS NULL AND cl.equipment_entity_code IS NULL)
-               )
-           )
-         )
+         -- One end in the environment is enough. Ends without one (entities) leave it to the equipment
+         -- crossed, and a connection that names no asset belongs to every environment.
+         AND ($3::text IS NULL OR COALESCE(
+           (SELECT bool_or(a.environment = $3) FROM assets a
+             WHERE a.tenant_id = c.tenant_id AND a.id IN (
+               SELECT unnest(ARRAY[c.source_asset_id, c.destination_asset_id]) WHERE c.topology = 'server_to_server'
+               UNION ALL
+               SELECT cs2.asset_id FROM connection_servers cs2
+                WHERE cs2.tenant_id = c.tenant_id AND cs2.connection_id = c.id AND c.topology = 'multi_server')),
+           (SELECT bool_or(a.environment = $3) FROM connection_legs cl
+             JOIN assets a ON a.id = cl.equipment_asset_id AND a.tenant_id = cl.tenant_id
+             WHERE cl.tenant_id = c.tenant_id AND cl.connection_id = c.id),
+           TRUE))
        GROUP BY c.id`,
       [tenant, lifecycles, environment],
     );
 
     if (!rows || rows.length === 0) {
-      return { map: { environment, lifecycles, nodes: [], connections: [] }, risks: new Map<string, ConnectionEffectiveRisk>() };
+      return { map: { environment: environment ?? 'all', lifecycles, nodes: [], connections: [] }, risks: new Map<string, ConnectionEffectiveRisk>() };
     }
 
     const connectionIds = rows.map((r) => r.id as string);
@@ -1140,7 +1131,7 @@ export class ConnectionsListService extends ConnectionsBaseService {
             `SELECT DISTINCT aaa.asset_id, aaa.role
              FROM (${effectiveAssignmentsSql({ tenant: '$1', assets: '$2' })}) aaa
              JOIN app_instances ai ON ai.id = aaa.app_instance_id AND ai.tenant_id = aaa.tenant_id
-             WHERE ai.environment = $3`,
+             WHERE $3::text IS NULL OR ai.environment = $3`,
             [tenant, Array.from(assetIds), environment],
           )
         : [];
@@ -1270,7 +1261,7 @@ export class ConnectionsListService extends ConnectionsBaseService {
     });
 
     return {
-      map: { environment, lifecycles, nodes: [...assetNodes, ...entityNodes], connections, clusterMemberships },
+      map: { environment: environment ?? 'all', lifecycles, nodes: [...assetNodes, ...entityNodes], connections, clusterMemberships },
       risks: effectiveRiskMap,
     };
   }

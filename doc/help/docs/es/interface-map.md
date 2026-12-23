@@ -119,7 +119,7 @@ Haga clic en un nodo de aplicación para resaltar sus conexiones y abrir un pane
 
 ### Seleccionar aristas
 
-Haga clic en una arista de interfaz para ver los detalles de la interfaz en el panel lateral. Las aristas tienen un área de impacto invisible más amplia, por lo que no necesita hacer clic en la línea con precisión.
+Haga clic en una arista de interfaz para ver los detalles de la interfaz en el panel lateral. Cuando el enlace pasa por un middleware, el mapa resalta todo el recorrido, desde el origen hasta los destinos que alimenta. Las aristas tienen un área de impacto invisible más amplia, por lo que no necesita hacer clic en la línea con precisión.
 
 ### Arrastrar nodos
 

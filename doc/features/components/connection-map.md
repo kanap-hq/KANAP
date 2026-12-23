@@ -8,32 +8,33 @@
 
 **Backend**: `GET /connections/map` (environment + lifecycle filters); serves servers/clusters/entities as nodes and connections as edges, with per-node `graph_tier` metadata.
 
+**Shared code**: both maps draw through `frontend/src/components/map-graph/` (see [Interface Map](interface-map-visualization.md#shared-graph)). `ConnectionMapGraph.tsx` only describes what is specific to connections: the shapes and colors, the clusters, the tiers and the link labels.
+
 ## Controls & UX
-- **Lifecycle multi-select**: Filter connections by lifecycle status (from IT Ops lifecycle settings).
-- **Apps & Services multi-select**: Select applications to auto-populate their assigned servers.
-  - Only shows applications that have at least one app instance with server assignments.
-  - Each option displays the application name, lifecycle, and available environments.
-  - Uses `GET /applications/with-server-assignments` endpoint.
-- **App Env multi-select**: Filter by environment for the selected applications.
-  - Enabled only when at least one application is selected.
-  - Shows only environments that have server assignments for the selected applications.
-  - When environments are selected, servers are fetched via `POST /app-server-assignments/servers-by-apps`.
-  - Servers are automatically added to the "Servers" selection with depth set to 1.
-  - When an application is deselected, its associated servers are automatically removed from the selection.
-- **Servers multi-select**: Directly select servers, clusters, or entities as root nodes for depth filtering.
-  - Works alongside app-based selection (selections are merged).
-- **Depth dropdown**: Limit the graph to nodes within N hops from selected root nodes (1-5, or "All").
+- **Environment**: one environment, or all. Default `prod`. The server applies it (see [Environment rule](#environment-rule)).
+- **Lifecycle multi-select**: filter connections by lifecycle status (from IT Ops lifecycle settings).
+- **Applications multi-select**: start from the servers of the chosen applications, in the environment shown.
+  - Options come from `GET /applications/with-server-assignments`, limited to the applications with a server in that environment.
+  - The servers are read with `POST /app-server-assignments/servers-by-apps`. They are kept apart from the Servers field, whose value then reads "Those of the applications".
+- **Servers multi-select**: start from servers, clusters or entities. Both selections are merged.
+- **Depth**: 0-5, or all. It goes from all to 1 when a first start is chosen, and stays on all without one.
+  - `pathsWithinDepth` (`map-graph/mapPaths.ts`) works on whole connections: a connection counts as one step whatever the equipment it crosses, and a crossed equipment leads to no other connection unless it is itself a start.
+  - A member taken as a start brings its clusters. At depth 0, the entities the starts connect to stay.
+- **Link label**: ports (default), reference or name.
 - **Toggle: Show multi-server connections** (on by default). When off, multi-server edges are hidden and orphaned nodes are removed.
-- **Toggle: Show connection layers** (on by default). When on, renders one edge per leg for connections that have legs.
+- **Toggle: Show connection layers** (on by default). When on, renders one edge per leg for connections that have legs. The selected connection stays selected.
 - **Toggle: Role-based placement** (on by default, session-only). When on, nodes are pulled toward tier bands (`top`, `upper`, `center`, `lower`, `bottom`) using IT Ops settings for Server Roles and Entities.
-- Map toolbar:
-  - Freeze/Unfreeze simulation
-  - Auto-center on selection
-  - Zoom in/out
-  - **Snap to grid**: Aligns all nodes to a 50px grid for cleaner layouts
-  - **Export as SVG**: Exports the current view as a vector graphic (clean, scalable)
-  - **Export as PNG**: Exports the current view as a raster image at 2x resolution (note: may have minor rendering artifacts due to SVG-to-canvas conversion)
-- Selection: clicking a node or edge opens side panel with details and deep links to Servers/Connections workspace and linked Interfaces.
+- **Selection**: selecting a connection highlights its whole path, on every leg. The side panel gives its points in order, its details, deep links to the Servers/Connections workspaces and the linked Interfaces.
+
+### Environment rule
+
+`historicalMap` (`backend/src/connections/services/connections-list.service.ts`) keeps a connection when:
+
+1. one of its ends (or one of the servers of a multi-server connection) is in the environment;
+2. or its ends have no environment (entities), and one piece of equipment of its legs is in the environment;
+3. or nothing it names has an environment.
+
+`environment=all` applies no filter. Tiers then use the role assignments of every environment.
 
 ## Graph behavior
 - **Nodes**:
@@ -62,7 +63,7 @@
   - Entity-to-server: arrow from entity to server (or reverse per connection endpoints).
   - Multi-server: rendered as a mesh of bidirectional edges between all server pairs in the connection; arrows at both ends.
   - When a connection has **connection_legs**, the map draws **one edge per leg** using that leg's endpoints and protocol labels. The mesh/single-edge fallback is only used when no legs are present. Multi-server connections with legs still respect the "Show multi-server connections" toggle.
-- **Parallel edges**: offset layout to keep multiple connections legible (same approach as Interface Map).
+- **Parallel edges, fit, labels, spacing and highlight**: shared with the Interface Map.
 - **Responsive layout**: Graph height adapts to viewport size (`calc(100vh - 220px)`) with a minimum of 400px, maximizing visible area.
 
 ## Data fields surfaced
@@ -81,34 +82,13 @@
 - Each linked Interface entry offers:
 -  “Open interface” → `/it/interfaces/:id/overview`.
 -  “View in Interface Map” → `/it/interface-map?...&rootIds=<source_app,target_app>&depth=1&focusInterfaceId=<interface_id>` so the interface endpoints are pre-selected and depth is limited to 1.
-- The page reads `environment`, `lifecycles`, optional `focusConnectionId`, and optional `rootIds`/`depth` from the URL on load:
-  - When `focusConnectionId` is present and the map includes that connection, its edge is auto-selected and the side panel is opened.
-  - When `rootIds` is present, those nodes are pre-selected; if `depth` is omitted the default applies.
-  - Updates to environment/lifecycle filters are written back to the URL so deep links remain stable and shareable.
+- The address holds what the map shows: `environment`, `lifecycles`, `applicationIds`, `rootIds`, `depth` and `focusConnectionId` (an id or a reference; the page writes the reference of the selected connection). A reload or a shared link opens the same view.
+- Links to a connection from another page pass `environment=all`, so the connection shows whatever its ends.
+- When the filters hide the connection of the address, a message says so and offers to open it. An unknown connection has its own message.
 
 ## Export & Layout Tools
 
-### Snap to Grid
-- Button: Grid icon in left toolbar
-- Function: `snapToGrid(gridSize = 50)` in `ConnectionMapGraph.tsx`
-- Behavior: Rounds all node `x`, `y` coordinates to nearest grid point (default 50px); updates pinned positions (`fx`, `fy`) if set
-- Use case: Clean up organic layouts, align nodes for documentation screenshots
-
-### SVG Export
-- Button: "SVG" text button in left toolbar
-- Function: `exportSvg()` in `ConnectionMapGraph.tsx`
-- Implementation:
-  - Clones live SVG, sets explicit dimensions and viewBox
-  - Removes invisible hit areas (`path.hit`)
-  - Serializes to SVG string and downloads as `connection-map.svg`
-- Output: Clean vector graphic, suitable for embedding in documents or further editing
-
-### PNG Export
-- Button: "PNG" text button in left toolbar
-- Function: `exportPng()` in `ConnectionMapGraph.tsx`
-- The export holds the whole map, with its arrowheads, at the zoom on screen and the pixel density of the display, and downloads as `connection-map.png`. SVG remains available for vector output.
-
-Both exports take the background and the colors of the active theme and carry the date.
+Snap to grid and both exports are those of the shared graph: see [Export & Layout Tools](interface-map-visualization.md#export--layout-tools). Files are named `connection-map.svg` and `connection-map.png`.
 
 ## Maintenance Notes
 
@@ -121,22 +101,6 @@ Use this flow when introducing future map-level placement/behavior settings:
 4. **Return explicit node metadata**: include the derived field in map nodes (`graph_tier`) instead of recalculating in the client.
 5. **Apply client force/toggle**: keep behavior opt-in via a session toggle and implement as a soft force that cooperates with existing forces.
 6. **Define deterministic fallbacks**: document and implement null/unknown cases (`center` for unassigned servers/clusters, `top` for entities).
-
-### Adding/Modifying Export Features
-- Export logic is in `ConnectionMapGraph.tsx` within the `onRegisterGraphControls` callback
-- Both SVG and PNG exports use the same cleanup pipeline:
-  1. Clone the live SVG
-  2. Remove elements that shouldn't be exported (`.hit` paths, etc.)
-  3. Set explicit dimensions and viewBox
-  4. For PNG: additional canvas rendering step
-- When adding new SVG elements (filters, masks, patterns), test both export modes to ensure they render correctly
-- PNG export removes filters and transforms to avoid canvas rendering issues; if new visual effects are added, consider their export behavior
-
-### Graph Controls API
-- Type: `GraphControlsApi` in `ConnectionMapGraph.tsx`
-- Exposes: `zoomIn()`, `zoomOut()`, `snapToGrid()`, `exportSvg()`, `exportPng()`
-- Registration: via `onRegisterGraphControls` prop, stored in parent page's `graphControlsRef`
-- To add new controls: extend `GraphControlsApi` type, implement in graph component, add UI button in page component
 
 ## Related docs
 - Connections workspace: `doc/features/workspaces/connections-workspace.md`

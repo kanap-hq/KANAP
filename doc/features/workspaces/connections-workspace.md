@@ -109,9 +109,9 @@ RLS: All tables use `tenant_id` with enforced RLS policies.
 
 ## Connection Map
 - Route: `/it/connection-map` (requires `applications:reader`).
-- Backend: `GET /connections/map` with `environment` (default `prod`) and `lifecycles` CSV (default `active`).
+- Backend: `GET /connections/map` with `environment` (default `prod`, or `all`) and `lifecycles` CSV (default `active`).
 - Response: servers/entities as nodes, connections as edges with protocol labels and risk metadata; multi-server connections expand into mesh edges when enabled on the UI.
-- UI controls mirror Interface Map: freeze/unfreeze, auto-center, zoom, lifecycle/environment filters, and a toggle to show/hide multi-server connections.
+- The UI shares its graph, settings bar and side panel with the Interface Map: see [Connection Map](../components/connection-map.md).
 - Selection shows a side panel with node or connection details, deep links to server/connection workspaces, and linked Interfaces (via `GET /connections/:id/interface-links`) with “View in Interface Map” navigation powered by `focusInterfaceId` URL parameter.
 
 ## Source/Destination picker (S2S topology)

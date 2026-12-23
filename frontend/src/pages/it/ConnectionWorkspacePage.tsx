@@ -781,7 +781,7 @@ export default function ConnectionWorkspacePage() {
             variant="action"
             startIcon={<HubOutlinedIcon sx={{ fontSize: '14px !important' }} />}
             size="small"
-            onClick={() => navigate(`/it/connection-map?focusConnectionId=${data.id}`)}
+            onClick={() => navigate(`/it/connection-map?environment=all&lifecycles=${data.lifecycle || 'active'}&focusConnectionId=${data.connection_reference || data.id}`)}
           >
             {t('workspace.connection.viewInMap')}
           </Button>

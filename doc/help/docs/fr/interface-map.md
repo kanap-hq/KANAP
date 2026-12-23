@@ -119,7 +119,7 @@ Cliquez sur un nœud d'application pour mettre en évidence ses connexions et ou
 
 ### Sélectionner des arêtes
 
-Cliquez sur une arête d'interface pour voir les détails de l'interface dans le panneau latéral. Les arêtes ont une zone de clic invisible plus large, vous n'avez donc pas besoin de cliquer précisément sur la ligne.
+Cliquez sur une arête d'interface pour voir les détails de l'interface dans le panneau latéral. Quand le lien passe par un middleware, la carte met en évidence tout le trajet, de la source aux cibles qu'elle alimente. Les arêtes ont une zone de clic invisible plus large, vous n'avez donc pas besoin de cliquer précisément sur la ligne.
 
 ### Faire glisser des nœuds
 

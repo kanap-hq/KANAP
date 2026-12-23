@@ -837,23 +837,17 @@
     },
     "connectionMap": {
       "title": "Carte des connexions",
-      "appEnv": "Env. de l'app",
-      "selectEnv": "Choisir l'env.",
-      "loadingServers": "Chargement des serveurs…",
       "servers": "Serveurs",
-      "selectServers": "Sélectionner des serveurs, clusters ou entités",
       "showMultiServer": "Afficher les connexions multi-serveurs",
       "showLayers": "Afficher les couches de connexion",
       "roleBased": "Placement par rôle",
       "building": "Construction de la carte des connexions…",
       "loadFailed": "Échec du chargement de la carte des connexions",
-      "empty": "Aucune connexion ne correspond aux filtres actuels (cycle de vie, profondeur, couches).",
+      "empty": "Aucune connexion ne correspond aux filtres actuels.",
       "nodeDetails": "Détails du nœud",
       "connectionDetails": "Détails de la connexion",
       "cluster": "Cluster",
       "clusterLine": "Cluster :",
-      "typeValue": "Type : {{value}}",
-      "environmentValue": "Environnement : {{value}}",
       "serverType": "Type de serveur :",
       "serverLocation": "Site du serveur :",
       "operatingSystem": "Système d'exploitation :",
@@ -879,7 +873,13 @@
       },
       "hiddenMembers_one": "{{count}} membre de plus",
       "hiddenMembers_other": "{{count}} membres de plus",
-      "interfaceUsage": "Tronçon : {{leg}} · Instance : {{instance}}"
+      "interfaceUsage": "Tronçon : {{leg}} · Instance : {{instance}}",
+      "allServers": "Tous les serveurs",
+      "applicationServers": "Ceux des applications",
+      "depthNeedsStart": "Choisissez d'abord une application ou un serveur",
+      "ports": "Ports",
+      "type": "Type :",
+      "unavailable": "Cette connexion est indisponible."
     },
     "administrationView": {
       "tabs": {
@@ -1007,7 +1007,6 @@
     },
     "interfaceMap": {
       "unavailable": "Cette interface est indisponible.",
-      "filtered": "Les filtres actuels masquent {{ref}}.",
       "bindingFiltered": "Les filtres actuels masquent cette instance de {{ref}}.",
       "bindingMissing": "Cette instance n’est plus disponible sur {{ref}}.",
       "noBindings": "{{ref}} n’a pas encore d’instance.",
@@ -1016,7 +1015,6 @@
       "allCompanies": "Toutes les sociétés",
       "allTypes": "Tous les types",
       "infraServices": "Services d'infrastructure",
-      "linkLabel": "Libellé des liens",
       "showMiddleware": "Afficher les middlewares",
       "building": "Construction de la carte des interfaces pour {{env}}…",
       "loadFailed": "Échec du chargement de la carte des interfaces",
@@ -1067,7 +1065,6 @@
         "serversWithheld": "Serveurs non lisibles sans accès à l'infrastructure."
       },
       "clusterEndpoint": "{{name}} (cluster)",
-      "allApplications": "Toutes les applications",
       "depthNeedsApplication": "Choisissez d'abord une application",
       "flows": {
         "messages": "Messages :",
@@ -1656,9 +1653,9 @@
       "exportSvg": "Exporter en SVG",
       "exportPng": "Exporter en PNG",
       "applications": "Applications",
-      "selectApplications": "Sélectionner des applications",
       "depth": "Profondeur",
       "all": "Tout",
+      "linkLabel": "Libellé des liens",
       "updating": "Mise à jour…",
       "loadingDetails": "Chargement des détails…",
       "active": "Actif",
@@ -1667,7 +1664,9 @@
       "sourceEndpoint": "Point de terminaison source : {{value}}",
       "targetEndpoint": "Point de terminaison cible : {{value}}",
       "interfaceCount_one": "{{count}} interface",
-      "interfaceCount_other": "{{count}} interfaces"
+      "interfaceCount_other": "{{count}} interfaces",
+      "allApplications": "Toutes les applications",
+      "filtered": "Les filtres actuels masquent {{ref}}."
     }
   },
   "workspace": {

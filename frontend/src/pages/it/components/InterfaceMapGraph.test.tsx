@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as d3 from 'd3';
 import { ThemeProvider } from '@mui/material';
 
-import InterfaceMapGraph, { GraphControlsApi, MapGraphLink, MapGraphNode } from './InterfaceMapGraph';
+import type { GraphControlsApi } from '../../../components/map-graph/MapGraph';
+import InterfaceMapGraph, { MapGraphLink, MapGraphNode } from './InterfaceMapGraph';
 import { createAppTheme } from '../../../config/ThemeContext';
 
 // jsdom has no layout and no SVG geometry: the component measures its box through
@@ -432,7 +433,7 @@ describe('InterfaceMapGraph link labels', () => {
       for (const [node, x, y] of [[source, x1, y1], [target, x2, y2]]) {
         const dx = Math.abs(x - node.x);
         const dy = Math.abs(y - node.y);
-        if (node.isMiddleware) expect(dx + dy).toBeCloseTo(node.mwSize / Math.SQRT2);
+        if (node.isMiddleware) expect(dx + dy).toBeCloseTo(node.box.width / Math.SQRT2);
         else {
           expect(Math.max(dx / 80, dy / 25)).toBeCloseTo(1);
           expect(dx <= 72 || dy <= 17).toBe(true);
@@ -565,6 +566,101 @@ describe('InterfaceMapGraph link labels', () => {
     // The selection keeps its highlight through the change.
     expect(svgEl.querySelector('[data-node-id="solo-1"] rect')?.getAttribute('stroke-width')).toBe('3');
     expect(svgEl.querySelector('[data-node-id="solo-2"] rect')?.getAttribute('stroke-width')).toBe('1');
+  });
+});
+
+describe('InterfaceMapGraph selection', () => {
+  // One source delivers two targets through a relay, which also serves another route.
+  const nodes = [makeNode('src', 'Source'), makeNode('relay', 'Relay', { isMiddleware: true }), makeNode('one', 'One'), makeNode('two', 'Two'), makeNode('other', 'Other')];
+  const links = [
+    makeLink('in', 'src', 'relay', { paths: ['i:0', 'i:1'] }),
+    makeLink('out-1', 'relay', 'one', { paths: ['i:0'] }),
+    makeLink('out-2', 'relay', 'two', { paths: ['i:1'] }),
+    makeLink('aside', 'other', 'relay', { paths: ['j:0'] }),
+  ];
+  const map = (selected: string | null, paths?: string[]) => (
+    <InterfaceMapGraph nodes={nodes} links={links} selectedLinkId={selected} selectedPaths={paths} autoCenter={false} />
+  );
+  const highlighted = (svgEl: SVGSVGElement) => {
+    const ids = (selector: string) => Array.from(svgEl.querySelectorAll(selector)).map((el) => (el as any).__data__.id).sort();
+    const on = ids('.links path.visual[marker-end="url(#arrow-selected)"]');
+    // Their labels stand above the nodes, the others below.
+    expect(ids('.nodes ~ .link-labels text')).toEqual(on);
+    return on;
+  };
+
+  it('highlights the whole route of a link through the steps it crosses, from its source to its target', () => {
+    const { container, rerender } = render(map('out-1'));
+    const svgEl = svgOf(container);
+    expect(highlighted(svgEl)).toEqual(['in', 'out-1']);
+    rerender(map('in'));
+    expect(highlighted(svgEl)).toEqual(['in', 'out-1', 'out-2']);
+    rerender(map('aside'));
+    expect(highlighted(svgEl)).toEqual(['aside']);
+    rerender(map(null));
+    expect(highlighted(svgEl)).toEqual([]);
+    expect(svgEl.querySelectorAll('.link-labels text')).toHaveLength(4);
+  });
+
+  it('brings the whole route in view on a map too large to read at once', () => {
+    const others = Array.from({ length: 60 }, (_, i) => makeNode(`far-${i}`, `Far ${i}`));
+    const all = [...nodes, ...others];
+    const more = [...links, ...others.map((node, i) => makeLink(`far-${i}`, i % 2 ? 'other' : 'src', node.id))];
+    const big = (selected: string | null) => <InterfaceMapGraph nodes={all} links={more} selectedLinkId={selected} />;
+    const { container, rerender } = render(big(null));
+    const svgEl = svgOf(container);
+    const whole = d3.zoomTransform(svgEl);
+    expect(whole.k).toBeLessThan(0.5);
+    rerender(big('out-1'));
+    const t = d3.zoomTransform(svgEl);
+    expect(t.k).toBeGreaterThan(whole.k);
+    for (const nodeId of ['src', 'relay', 'one']) {
+      const { x, y, box } = (svgEl.querySelector(`[data-node-id="${nodeId}"]`) as any).__data__;
+      expect(t.applyX(x - box.width / 2)).toBeGreaterThanOrEqual(0);
+      expect(t.applyX(x + box.width / 2)).toBeLessThanOrEqual(WIDTH);
+      expect(t.applyY(y - box.height / 2)).toBeGreaterThanOrEqual(0);
+      expect(t.applyY(y + box.height / 2)).toBeLessThanOrEqual(HEIGHT);
+    }
+    rerender(big(null));
+    expect(d3.zoomTransform(svgEl).k).toBe(whole.k);
+  });
+
+  it('highlights only the route asked for when the link carries several', () => {
+    const { container } = render(map('in', ['i:1']));
+    expect(highlighted(svgOf(container))).toEqual(['in', 'out-2']);
+  });
+
+  it('keeps the boxes off the links that are not theirs', () => {
+    // A hub and its spokes, two of them joined: drawn from the first start alone, a link goes behind a box.
+    const spokes = Array.from({ length: 9 }, (_, i) => makeNode(`s${i}`, `Spoke ${i}`));
+    const joined = [...spokes.map((spoke, i) => makeLink(`h${i}`, 'hub', spoke.id)), makeLink('j1', 's0', 's5'), makeLink('j2', 's2', 's7'), makeLink('j3', 's1', 's8')];
+    const { container } = render(<InterfaceMapGraph nodes={[makeNode('hub', 'Hub'), ...spokes]} links={joined} autoCenter={false} />);
+    const boxes = Array.from(container.querySelectorAll('.nodes > g')).map((el) => (el as any).__data__);
+    const behind = Array.from(container.querySelectorAll('.links path.visual')).flatMap((el) => {
+      const { source, target } = (el as any).__data__;
+      const points = Array.from({ length: 101 }, (_, i) => [source.x + (target.x - source.x) * i / 100, source.y + (target.y - source.y) * i / 100]);
+      return boxes.filter((box) => box !== source && box !== target
+        && points.some(([x, y]) => Math.abs(x - box.x) < box.box.width / 2 && Math.abs(y - box.y) < box.box.height / 2)).map((box) => `${source.id}>${target.id} behind ${box.id}`);
+    });
+    expect(behind).toEqual([]);
+  });
+
+  it('cuts a name its box cannot hold, and says it whole on hover', () => {
+    const length = vi.fn(function (this: SVGTextElement) { return (this.textContent ?? '').length * 8; });
+    Object.defineProperty(SVGElement.prototype, 'getComputedTextLength', { configurable: true, value: length });
+    try {
+      const name = 'Order management on the mainframe';
+      const { container } = render(<InterfaceMapGraph nodes={[makeNode('long', name, { detail: 'Prod · Second site · all companies' }), makeNode('short', 'Billing', { detail: 'Prod' })]} links={[]} autoCenter={false} />);
+      const text = (nodeId: string) => container.querySelector(`[data-node-id="${nodeId}"] text.node-name`)!.textContent!;
+      expect(text('long')).toMatch(/^Order management.*…$/);
+      expect(text('long').length * 8).toBeLessThanOrEqual(144);
+      expect(container.querySelector('[data-node-id="long"] text.node-count')?.textContent).toMatch(/^Prod · Second.*…$/);
+      expect(container.querySelector('[data-node-id="long"] title')?.textContent).toBe(`${name}\nProd · Second site · all companies`);
+      expect(text('short')).toBe('Billing');
+      expect(container.querySelector('[data-node-id="short"] title')).toBeNull();
+    } finally {
+      delete (SVGElement.prototype as any).getComputedTextLength;
+    }
   });
 });
 

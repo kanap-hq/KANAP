@@ -25,7 +25,7 @@ vi.mock('./components/InterfaceMapGraph', async () => {
   return {
     resolveLinkLabel: actual.resolveLinkLabel,
     default: (props: React.ComponentProps<typeof actual.default>) => (
-      <div>
+      <div data-testid="map" data-paths={props.selectedPaths?.join(' ') ?? ''}>
         {props.nodes.map((node) => (
           <button key={node.id} data-testid="node" data-detail={node.detail ?? ''} onClick={() => props.onSelectNode?.(node.id)}>{node.name}</button>
         ))}
@@ -371,6 +371,8 @@ describe('InterfaceMapPage, technical view of the interface model', () => {
     renderPage(`/it/interface-map?environment=all&focusInterfaceId=INT-1&focusInstanceId=${id(12)}&focusBindingId=${id(402)}`, () => crowded);
     expect(await screen.findByText('Lab QA')).toBeVisible();
     expect(where()).toContain(`focusBindingId=${id(402)}`);
+    // The shared link carries eleven routes: only the one asked for is highlighted.
+    expect(screen.getByTestId('map').dataset.paths).toBe(id(12));
     fireEvent.click(screen.getAllByRole('button', { name: 'INT-1 · Movements' })[0]);
     expect(where()).toBe(`/it/interfaces/INT-1/environments?instance=${id(12)}`);
   });

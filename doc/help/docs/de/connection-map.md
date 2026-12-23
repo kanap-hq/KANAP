@@ -17,7 +17,9 @@ Die Karte verwendet ein kraftgerichtetes Graph-Layout, in dem:
 - **Knoten** Server, Cluster oder externe Entitäten darstellen
 - **Kanten** Verbindungen zwischen Infrastrukturkomponenten darstellen
 - **Farben** den Hosting-Typ (On-Premises, Cloud) oder die Knotenart anzeigen
-- **Rollenbasierte Platzierung** (standardmäßig aktiviert) das Force-Layout beibehält, aber Knoten in Top-down-Tier-Bänder schiebt
+- **Platzierung nach Rolle** (standardmäßig aktiviert) das Force-Layout beibehält, aber Knoten in Top-down-Tier-Bänder schiebt
+
+Die Karte zeigt beim Öffnen und nach jeder Filteränderung alle Knoten auf dem Bildschirm.
 
 ### Knotentypen
 
@@ -33,43 +35,45 @@ Ein Cluster bringt seine Mitglieder in Betrieb mit: Jedes ist ein Server-Knoten,
 
 ## Filter
 
+Alle Einstellungen befinden sich in einer einzigen Leiste über der Karte.
+
+### Umgebung
+
+Wählen Sie die Umgebung, die die Karte zeigt. Standardmäßig auf **Prod** eingestellt. Eine Verbindung erscheint, sobald eines ihrer Enden ein Server oder ein Cluster dieser Umgebung ist. Eine Verbindung zwischen zwei Entitäten richtet sich nach den Geräten, die sie durchläuft, und erscheint in jeder Umgebung, wenn sie keines nennt. Wählen Sie **Alle**, um alle Verbindungen anzuzeigen.
+
 ### Lebenszyklus
 
 Kreuzen Sie die Lebenszyklus-Status der anzuzeigenden Verbindungen an (Aktiv, Geplant, Veraltet usw.). Standardmäßig auf **Aktiv** eingestellt.
 
-### Anwendungen und App-Umgebung
+### Anwendungen
 
-Finden Sie Server über die Anwendungen, die auf ihnen laufen:
-
-1. Wählen Sie eine oder mehrere Anwendungen aus dem Dropdown **Anwendungen**
-2. Kreuzen Sie Umgebungen in der Liste **App-Umgebung** an (es erscheinen nur Umgebungen, in denen die ausgewählten Apps zugewiesene Server haben)
-3. Die übereinstimmenden Server werden automatisch zum Filter **Server** hinzugefügt. Eine einem Cluster zugeordnete Anwendung bringt den Cluster und seine Mitglieder mit
-
-Dies ist nützlich, wenn Sie die Infrastrukturverbindungen für eine Anwendung sehen möchten, ohne zu wissen, auf welchen Servern sie läuft.
+Wählen Sie eine oder mehrere Anwendungen, um die Verbindungen der Server zu sehen, auf denen sie in der gewählten Umgebung laufen. Die Liste enthält die Anwendungen, die dort einen Server haben. Eine einem Cluster zugeordnete Anwendung bringt den Cluster und seine Mitglieder mit. Standardmäßig auf **Alle Anwendungen** eingestellt.
 
 ### Server
 
-Wählen Sie direkt Server, Cluster oder Entitäten aus, auf die Sie sich konzentrieren möchten:
-
-1. Klicken Sie auf das Dropdown **Server**
-2. Wählen Sie Elemente aus (gruppiert nach **Entitäten**, **Cluster**, **Server**)
-3. Verwenden Sie den Filter **Tiefe**, um zu steuern, wie viele Hops angezeigt werden sollen
+Wählen Sie Server, Cluster oder Entitäten, auf die Sie sich konzentrieren möchten, gruppiert nach Art. Sind Anwendungen gewählt, geht die Karte von deren Servern und von den hier gewählten aus. Standardmäßig auf **Alle Server** eingestellt.
 
 Das Feld zeigt die ausgewählten Elemente als Text. Passen sie nicht hinein, endet es mit **+N**, und beim Überfahren des Felds werden alle angezeigt. Öffnen Sie das Feld und entfernen Sie das Häkchen eines Elements, um es zu entfernen.
 
 ### Tiefe
 
-Begrenzen Sie, wie viele Hops von den ausgewählten Elementen angezeigt werden sollen:
+Begrenzen Sie, wie weit die Karte um die gewählten Anwendungen und Server reicht:
 
-- **Alle**: Jede Verbindung anzeigen (keine Tiefenfilterung)
-- **0**: Nur die ausgewählten Elemente, ihre übergeordneten Cluster und direkt benachbarten Entitäten anzeigen
-- **1-5**: Elemente innerhalb von N Hops der ausgewählten Wurzeln anzeigen
+- **Alle**: Alle Verbindungen anzeigen (keine Begrenzung)
+- **0**: Die ausgewählten Elemente, ihre Cluster, die mit ihnen verbundenen Entitäten und die Verbindungen dazwischen anzeigen
+- **1-5**: Die Verbindungen im Umkreis von N Schritten um die ausgewählten Elemente anzeigen
 
-Die Tiefe wechselt automatisch zu **0**, wenn Sie Wurzeln über die Filter Anwendungen oder Server auswählen.
+Eine Verbindung wird immer vollständig angezeigt, mit den Geräten, die sie durchläuft, und zählt als ein Schritt. Der Weg durch eine Firewall bringt deren andere Verbindungen nicht mit: Wählen Sie die Firewall unter **Server**, um sie zu sehen.
+
+Die Tiefe wechselt von **Alle** auf **1**, wenn Sie eine erste Anwendung oder einen ersten Server wählen. Bis dahin bleibt sie auf **Alle**.
 
 ---
 
 ## Anzeigeoptionen
+
+### Kantenbeschriftung
+
+Wählen Sie, was an den Verbindungen steht: **Ports** (Standard), **Referenz** oder **Name**. Zoom, Auswahl und Position der Knoten bleiben dabei erhalten. Die Exporte tragen dieselben Beschriftungen.
 
 ### Multi-Server-Verbindungen anzeigen
 
@@ -79,7 +83,7 @@ Schalten Sie die Sichtbarkeit von Multi-Server-Verbindungen um (Verbindungen, di
 
 Wenn aktiviert (Standard), wird jeder Leg einer mehrteiligen Verbindung als eigene Kante gerendert, sodass Sie sehen können, wie er durch Zwischenpunkte geleitet wird. Wenn deaktiviert, werden Verbindungen als einfache Quell-zu-Ziel-Kanten gerendert.
 
-### Rollenbasierte Platzierung
+### Platzierung nach Rolle
 
 Wenn aktiviert (Standard), behält die Karte ihr Force-Layout, fügt aber vertikale Tier-Führung hinzu:
 
@@ -127,8 +131,9 @@ Klicken Sie auf einen Entitätsknoten, um seinen Typ und seine Umgebung zu sehen
 
 ### Kanten auswählen
 
-Klicken Sie auf eine Verbindungskante, um Folgendes zu sehen:
+Klicken Sie auf eine Verbindung, um ihren gesamten Weg hervorzuheben, von einem Ende zum anderen, durch jedes Gerät, das sie durchläuft. Das Panel zeigt:
 
+- Die Punkte der Verbindung in ihrer Reihenfolge (zum Beispiel `PAR-FW-01 → GOU-FW-01 → PAR-SQL-CL01`)
 - **Zweck**, **Protokolle**, **Typische Ports**, **Kritikalität**
 - **Topologie**: Server zu Server oder Multi-Server
 - Schaltfläche **Verbindung öffnen**, um den Verbindungs-Arbeitsbereich zu öffnen
@@ -148,12 +153,16 @@ Die Karte unterstützt URL-Parameter für die gemeinsame Nutzung bestimmter Ansi
 
 | Parameter | Beschreibung | Beispiel |
 |-----------|-------------|---------|
+| `environment` | **Umgebung** vorab auswählen (`all` für alle) | `prod`, `qa`, `all` |
 | `lifecycles` | Lebenszyklus-Filter vorab auswählen (komma-getrennt) | `active,planned` |
-| `focusConnectionId` | Eine bestimmte Verbindung hervorheben | UUID |
+| `focusConnectionId` | Eine Verbindung hervorheben. Die Karte setzt den Parameter bei der Auswahl einer Verbindung. So öffnet sich die Verbindung auch beim Neuladen und über einen geteilten Link | `CONN-1` |
+| `applicationIds` | Anwendungen vorab auswählen (komma-getrennt) | UUIDs |
 | `rootIds` | Server/Cluster/Entitäten zur Fokussierung vorab auswählen (komma-getrennt) | UUIDs |
 | `depth` | Das Tiefenlimit festlegen | `0`, `1`, `all` |
 
-**Beispiel**: `/it/connection-map?lifecycles=active&rootIds=abc123&depth=1`
+**Beispiel**: `/it/connection-map?environment=prod&rootIds=abc123&depth=1`
+
+Wenn die Filter die Verbindung eines Links ausblenden, weist die Karte darauf hin und bietet an, sie zu öffnen.
 
 ---
 
@@ -181,10 +190,10 @@ Tier-Änderungen werden beim nächsten Laden der Kartendaten wirksam.
 
 ## Tipps
 
-- **Beginnen Sie mit Anwendungen**: Verwenden Sie die Filter Anwendungen + App-Umgebung, um Server für eine bestimmte Anwendung zu finden, ohne die Servernamen zu kennen.
-- **Verwenden Sie Tiefe=0 für fokussierte Ansichten**: Wenn Sie nur die Verbindungen sehen möchten, die direkt mit bestimmten Servern verbunden sind, wählen Sie diese aus und setzen Sie die Tiefe auf 0.
+- **Beginnen Sie mit Anwendungen**: Wählen Sie eine Anwendung unter **Anwendungen**, um ihre Verbindungen zu sehen, ohne die Namen ihrer Server zu kennen.
+- **Einer Verbindung folgen**: Wählen Sie eine Verbindung aus, um ihren gesamten Weg hervorzuheben, und kopieren Sie dann die Adresse, um sie zu teilen.
 - **Für Architekturdokumente exportieren**: SVG erzeugt vektorisierte Netzwerkdiagramme, die für die Dokumentation geeignet sind; PNG erzeugt ein hochauflösendes Rasterbild.
 - **Schichten zur Fehlerbehebung aktivieren**: Schalten Sie **Verbindungsschichten anzeigen** ein, um genau zu sehen, wie mehrteilige Verbindungen durch Ihre Infrastruktur geleitet werden.
-- **Verwenden Sie Rollen-Tiers für Architekturansichten**: Lassen Sie **Rollenbasierte Platzierung** eingeschaltet, wenn Sie geschichtete Architekturdiagramme präsentieren.
-- **Querverweis mit der Schnittstellenkarte**: Verwenden Sie **In Schnittstellenkarte anzeigen** im Bereich verknüpfte Schnittstellen, um zu sehen, welche Geschäftsschnittstellen von einer bestimmten Infrastrukturverbindung abhängen.
+- **Verwenden Sie Rollen-Tiers für Architekturansichten**: Lassen Sie **Platzierung nach Rolle** eingeschaltet, wenn Sie geschichtete Architekturdiagramme präsentieren.
+- **Querverweis mit der Schnittstellenkarte**: Verwenden Sie **In der Schnittstellenkarte anzeigen** im Bereich verknüpfte Schnittstellen, um zu sehen, welche Geschäftsschnittstellen von einer bestimmten Infrastrukturverbindung abhängen.
 - **Vor dem Export ausrichten und einfrieren**: Frieren Sie nach dem Positionieren der Knoten das Layout ein und verwenden Sie **Am Raster ausrichten**, um die sauberste Ausgabe zu erzielen.

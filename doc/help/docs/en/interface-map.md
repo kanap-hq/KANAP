@@ -119,7 +119,7 @@ Click an application node to highlight its connections and open a detail panel o
 
 ### Selecting edges
 
-Click an interface edge to see interface details in the side panel. Edges have a wider invisible hit area, so you don't need to click the line precisely.
+Click an interface edge to see interface details in the side panel. When the link goes through middleware, the map highlights the whole path, from the source to the targets it serves. Edges have a wider invisible hit area, so you don't need to click the line precisely.
 
 ### Dragging nodes
 

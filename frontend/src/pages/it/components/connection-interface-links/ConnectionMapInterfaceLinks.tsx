@@ -45,7 +45,7 @@ export default function ConnectionMapInterfaceLinks({ connectionId }: { connecti
           {`${namedDeploymentLabel(t, usage.source_deployment)} → ${namedDeploymentLabel(t, usage.target_deployment)}`}
         </Typography>
       </Stack>
-      <Stack direction="row" spacing={0.5} sx={{ mt: 0.75 }}>
+      <Stack spacing={0.5} sx={{ mt: 0.75, '& .MuiButton-root': { height: 'auto' } }}>
         <Button size="small" variant="text" onClick={() => navigate(usageHref(usage))}>
           {t('pages.connectionMap.openInterface')}
         </Button>
