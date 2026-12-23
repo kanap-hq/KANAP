@@ -6408,15 +6408,25 @@
       "interface_type": {
         "kind": "code",
         "values": [
+          "bank",
+          "customer",
           "internal",
-          "partner",
-          "regulatory"
+          "intragroup",
+          "provider",
+          "regulatory",
+          "supplier",
+          "technical"
         ],
         "catalog": "interfaceTypes",
         "labels": {
+          "bank": "Bank",
+          "customer": "Customer",
           "internal": "Internal",
-          "partner": "Partner",
-          "regulatory": "Regulatory"
+          "intragroup": "Intragroup",
+          "provider": "Provider",
+          "regulatory": "Regulatory",
+          "supplier": "Supplier",
+          "technical": "Technical"
         }
       },
       "lifecycle": {

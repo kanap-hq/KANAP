@@ -408,7 +408,7 @@ Ihre eigene Einteilung der Schnittstellen. Das Feld ist optional. Sie können al
 
 **Spalten**: Name, Nicht mehr anbieten
 
-**Standardwerte**: Intern, Partner, Regulatorisch
+**Standardwerte**: Intern, Konzernintern, Kunde, Lieferant, Bank, Regulatorisch, Dienstleister, Technisch
 
 **Verwendung**:
 - Schnittstellen-Arbeitsbereich → Feld **Schnittstellentyp**

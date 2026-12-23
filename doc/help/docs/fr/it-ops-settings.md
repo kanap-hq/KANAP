@@ -408,7 +408,7 @@ Votre propre classement des interfaces. Le champ est facultatif. Vous pouvez ren
 
 **Colonnes** : Nom, Ne plus proposer
 
-**Valeurs par défaut** : Interne, Partenaire, Réglementaire
+**Valeurs par défaut** : Interne, Intragroupe, Client, Fournisseur, Banque, Réglementaire, Prestataire, Technique
 
 **Où c'est utilisé** :
 - Espace de travail Interfaces > Champ **Type d'interface**

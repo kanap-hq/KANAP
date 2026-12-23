@@ -4391,8 +4391,13 @@
     },
     "interfaceTypes": {
       "internal": "Internal",
-      "partner": "Partner",
-      "regulatory": "Regulatory"
+      "intragroup": "Intragroup",
+      "customer": "Customer",
+      "supplier": "Supplier",
+      "bank": "Bank",
+      "regulatory": "Regulatory",
+      "provider": "Provider",
+      "technical": "Technical"
     },
     "interfaceDataCategories": {
       "master_data": "Master data",

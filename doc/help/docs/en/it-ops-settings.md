@@ -408,7 +408,7 @@ Your own classification of interfaces. The field is optional. You can rename, ad
 
 **Columns**: Name, Stop offering
 
-**Default values**: Internal, Partner, Regulatory
+**Default values**: Internal, Intragroup, Customer, Supplier, Bank, Regulatory, Provider, Technical
 
 **Where used**:
 - Interfaces workspace → **Interface type** field

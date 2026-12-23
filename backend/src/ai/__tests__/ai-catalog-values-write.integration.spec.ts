@@ -332,10 +332,10 @@ async function testCatalogFieldsByName(harness: Harness) {
     // An interface's data category by its German name, its type by the French one; both can be cleared.
     const intf = await approve(harness, ctx, await card(harness, ctx, 'create_business_record', {
       entity_type: 'interfaces',
-      fields: { name: 'Names interface', business_purpose: 'Names', interface_type: 'Partenaire', data_category: 'Transaktionsdaten', source_application_id: s.sourceAppId, target_application_id: s.targetAppId },
+      fields: { name: 'Names interface', business_purpose: 'Names', interface_type: 'Fournisseur', data_category: 'Transaktionsdaten', source_application_id: s.sourceAppId, target_application_id: s.targetAppId },
     }));
     const intfRow = async () => (await runner.query(`SELECT interface_type, data_category FROM interfaces WHERE tenant_id = $1 AND id = $2`, [s.tenantId, intf]))[0];
-    assert.deepEqual({ ...await intfRow() }, { interface_type: 'partner', data_category: 'transactional' });
+    assert.deepEqual({ ...await intfRow() }, { interface_type: 'supplier', data_category: 'transactional' });
     await approve(harness, ctx, await card(harness, ctx, 'update_business_record', { entity_type: 'interfaces', ref: intf, fields: { interface_type: null, data_category: null } }));
     assert.deepEqual({ ...await intfRow() }, { interface_type: null, data_category: null });
 

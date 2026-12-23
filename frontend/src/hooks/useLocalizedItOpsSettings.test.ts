@@ -80,7 +80,7 @@ describe('useLocalizedItOpsSettings', () => {
     ['serverProviders', 'other', 'Other', 'Autre'],
     ['hostingTypes', 'on_prem', 'On-prem', 'Sur site'],
     ['interfaceProtocols', 'smb', 'SMB / Windows share', 'SMB / partage Windows'],
-    ['interfaceTypes', 'partner', 'Partner', 'Partenaire'],
+    ['interfaceTypes', 'supplier', 'Supplier', 'Fournisseur'],
     ['interfaceDataCategories', 'master_data', 'Master Data', 'Données de référence'],
     ['interfaceTriggerTypes', 'scheduled', 'Scheduled', 'Planifié'],
     ['interfacePatterns', 'etl_batch', 'ETL batch job', 'Traitement ETL par lots'],
