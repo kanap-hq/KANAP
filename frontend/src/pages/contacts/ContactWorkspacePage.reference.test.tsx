@@ -118,10 +118,10 @@ describe('ContactWorkspacePage by reference', () => {
     const job = await screen.findByLabelText('contacts.fields.jobTitle');
     fireEvent.change(job, { target: { value: 'Buyer' } });
     fireEvent.blur(job);
-    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/contacts/c-4', { email: 'jean@acme.test', job_title: 'Buyer' }));
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/contacts/c-4', { job_title: 'Buyer' }));
     fireEvent.click(await screen.findByRole('button', { name: 'contacts.status.active' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'contacts.status.inactive' }));
-    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/contacts/c-4', { email: 'jean@acme.test', active: false }));
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/contacts/c-4', { active: false }));
     expect(await screen.findByRole('button', { name: 'contacts.status.inactive' })).toBeInTheDocument();
     expect(screen.getByLabelText('contacts.fields.jobTitle')).toHaveValue('Buyer');
   });

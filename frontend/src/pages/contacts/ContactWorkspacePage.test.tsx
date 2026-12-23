@@ -195,7 +195,7 @@ describe('ContactWorkspacePage', () => {
     fireEvent.change(last, { target: { value: 'Martin Dupont' } });
     fireEvent.blur(last);
     await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(1));
-    expect(lastPatch()).toEqual(['/contacts/c-1', { email: 'alex@example.com', first_name: 'Alexandra', last_name: 'Martin Dupont' }]);
+    expect(lastPatch()).toEqual(['/contacts/c-1', { first_name: 'Alexandra', last_name: 'Martin Dupont' }]);
   });
 
   it('saves the email and the job title on blur, with nothing sent when unchanged', async () => {
@@ -208,13 +208,28 @@ describe('ContactWorkspacePage', () => {
     fireEvent.focus(job);
     fireEvent.change(job, { target: { value: 'Sales director' } });
     fireEvent.blur(job);
-    await waitFor(() => expect(lastPatch()).toEqual(['/contacts/c-1', { email: 'alex@example.com', job_title: 'Sales director' }]));
+    await waitFor(() => expect(lastPatch()).toEqual(['/contacts/c-1', { job_title: 'Sales director' }]));
 
     const email = screen.getByLabelText('contacts.fields.email');
     fireEvent.focus(email);
     fireEvent.change(email, { target: { value: 'alex.martin@example.com' } });
     fireEvent.blur(email);
     await waitFor(() => expect(lastPatch()).toEqual(['/contacts/c-1', { email: 'alex.martin@example.com' }]));
+  });
+
+  // First hour of 26.12.4: an old tab sent the email it had read with a phone, and restored it.
+  it('leaves an email changed in another tab since the page was read', async () => {
+    renderAt('/master-data/contacts/c-1/overview');
+    const phone = await screen.findByLabelText('contacts.fields.phone');
+    stored = { ...stored, email: 'alex.new@example.com', last_name: 'Durand' };
+    fireEvent.focus(phone);
+    fireEvent.change(phone, { target: { value: '198765432' } });
+    fireEvent.blur(phone);
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(1));
+    expect(Object.keys(lastPatch()[1])).not.toContain('email');
+    expect(lastPatch()[1].phone).toBe('+33 198765432');
+    expect(stored.email).toBe('alex.new@example.com');
+    await waitFor(() => expect(screen.getByLabelText('contacts.fields.email')).toHaveValue('alex.new@example.com'));
   });
 
   it('shows an invalid email on the field and saves nothing', async () => {
@@ -257,7 +272,7 @@ describe('ContactWorkspacePage', () => {
     fireEvent.blur(phone);
     await waitFor(() => expect(lastPatch()).toEqual([
       '/contacts/c-1',
-      { email: 'alex@example.com', phone: '+44 20 7946 0958', country: 'GB' },
+      { phone: '+44 20 7946 0958', country: 'GB' },
     ]));
     await waitFor(() => expect(screen.queryByText('master-data:contacts.messages.phoneInvalid')).toBeNull());
   });
@@ -275,24 +290,24 @@ describe('ContactWorkspacePage', () => {
     fireEvent.focus(notes);
     fireEvent.change(notes, { target: { value: 'Prefers phone' } });
     expect(mocked.patch).not.toHaveBeenCalled();
-    await waitFor(() => expect(lastPatch()).toEqual(['/contacts/c-1', { email: 'alex@example.com', notes: 'Prefers phone' }]), { timeout: 2000 });
+    await waitFor(() => expect(lastPatch()).toEqual(['/contacts/c-1', { notes: 'Prefers phone' }]), { timeout: 2000 });
 
     fireEvent.change(notes, { target: { value: 'Prefers phone calls' } });
     fireEvent.blur(notes);
-    await waitFor(() => expect(lastPatch()).toEqual(['/contacts/c-1', { email: 'alex@example.com', notes: 'Prefers phone calls' }]));
+    await waitFor(() => expect(lastPatch()).toEqual(['/contacts/c-1', { notes: 'Prefers phone calls' }]));
   });
 
   it('saves the status and the contact type from the metadata menus', async () => {
     renderAt('/master-data/contacts/c-1/overview');
     fireEvent.click(await screen.findByRole('button', { name: 'contacts.status.active' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'contacts.status.inactive' }));
-    await waitFor(() => expect(lastPatch()).toEqual(['/contacts/c-1', { email: 'alex@example.com', active: false }]));
+    await waitFor(() => expect(lastPatch()).toEqual(['/contacts/c-1', { active: false }]));
 
     fireEvent.click(screen.getByRole('button', { name: 'contacts.fields.contactType' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'contacts.roles.technical' }));
     await waitFor(() => expect(lastPatch()).toEqual([
       '/contacts/c-1',
-      { email: 'alex@example.com', supplier_id: 's-1', supplier_role: 'technical' },
+      { supplier_role: 'technical' },
     ]));
   });
 
@@ -305,7 +320,7 @@ describe('ContactWorkspacePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'pick supplier' }));
     await waitFor(() => expect(lastPatch()).toEqual([
       '/contacts/c-1',
-      { email: 'alex@example.com', supplier_id: 's-2', supplier_role: 'commercial' },
+      { supplier_id: 's-2', supplier_role: 'commercial' },
     ]));
     expect(await screen.findByRole('link', { name: 'Supplier B' })).toBeInTheDocument();
   });
@@ -317,12 +332,12 @@ describe('ContactWorkspacePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'pick supplier' }));
     await waitFor(() => expect(lastPatch()).toEqual([
       '/contacts/c-1',
-      { email: 'alex@example.com', supplier_id: 's-2', supplier_role: 'support' },
+      { supplier_id: 's-2', supplier_role: 'support' },
     ]));
     fireEvent.click(screen.getByRole('button', { name: 'clear supplier' }));
     await waitFor(() => expect(lastPatch()).toEqual([
       '/contacts/c-1',
-      { email: 'alex@example.com', supplier_id: null, supplier_role: null },
+      { supplier_id: null, supplier_role: null },
     ]));
   });
 
@@ -335,7 +350,7 @@ describe('ContactWorkspacePage', () => {
     await user.click(await screen.findByRole('option', { name: 'contacts.roles.support' }));
     await waitFor(() => expect(lastPatch()).toEqual([
       '/contacts/c-1',
-      { email: 'alex@example.com', supplier_id: 's-1', supplier_role: 'support' },
+      { supplier_role: 'support' },
     ]));
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'contacts.fields.contactType' })));
     await user.tab();

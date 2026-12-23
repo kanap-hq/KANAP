@@ -131,8 +131,8 @@ describe('ContactWorkspacePage typing while the contact is created', () => {
     await finish();
 
     await until(() => { if (patchesWith('job_title', 'CTO').length === 0) throw new Error(`patches: ${JSON.stringify(mocked.patch.mock.calls)}`); });
-    // A contact is saved with its email.
-    expect(patchesWith('job_title', 'CTO')[0][1]).toEqual({ email: 'alex@example.com', job_title: 'CTO' });
+    // The changed field alone: the email is already the contact's.
+    expect(patchesWith('job_title', 'CTO')[0][1]).toEqual({ job_title: 'CTO' });
     const shown = within(screen.getByRole('complementary')).getByLabelText('contacts.fields.jobTitle') as HTMLInputElement;
     await until(() => { if (shown.value !== 'CTO') throw new Error(`job title shows "${shown.value}"`); });
   });

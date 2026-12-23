@@ -9,7 +9,7 @@ import { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { csvImportMulterOptions } from '../common/upload';
 import { languageOf, parseDateOrder, parseDecimalMark } from '../common/csv-sheet';
-import { ContactUpsertDto } from './dto/contact.dto';
+import { ContactCreateDto, ContactUpdateDto } from './dto/contact.dto';
 import { ContactsDeleteService } from './contacts-delete.service';
 import { LongRunningRequest, BULK_WRITE_TIMEOUTS } from '../common/request-db-timeouts';
 import { Tenant, TenantRequest } from '../common/decorators';
@@ -67,7 +67,7 @@ export class ContactsController {
   @UseGuards(PermissionGuard)
   @RequireLevel('contacts', 'member')
   @Post()
-  async create(@Body() body: ContactUpsertDto, @Req() req: any, @Tenant() ctx: TenantRequest) {
+  async create(@Body() body: ContactCreateDto, @Req() req: any, @Tenant() ctx: TenantRequest) {
     return withCreationToken('contacts', await this.svc.create(body, { manager: req?.queryRunner?.manager, tenantId: req.tenant.id, userId: req.user?.sub ?? null }), ctx);
   }
 
@@ -90,7 +90,7 @@ export class ContactsController {
   @UseGuards(PermissionGuard)
   @RequireLevel('contacts', 'member')
   @Patch(':id')
-  async update(@Param('id') idOrRef: string, @Body() body: ContactUpsertDto, @Req() req: any) {
+  async update(@Param('id') idOrRef: string, @Body() body: ContactUpdateDto, @Req() req: any) {
     return this.svc.update(await resolveToUuid(idOrRef, 'contact', req?.queryRunner?.manager), body, { manager: req?.queryRunner?.manager, tenantId: req.tenant.id, userId: req.user?.sub ?? null });
   }
 

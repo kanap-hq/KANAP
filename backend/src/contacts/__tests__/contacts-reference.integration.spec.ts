@@ -2,11 +2,14 @@ import 'dotenv/config';
 import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { QueryRunner } from 'typeorm';
+import { ValidationPipe } from '@nestjs/common';
 import dataSource from '../../data-source';
 import { adaptFilters } from '../../ai/query/ai-filter.adapter';
 import { resolveAiQuerySort } from '../../ai/query/ai-query.executor';
 import { contactsRegistry } from '../../ai/query/registries/contacts.registry';
+import { ContactsController } from '../contacts.controller';
 import { ContactsService } from '../contacts.service';
+import { ContactCreateDto, ContactUpdateDto } from '../dto/contact.dto';
 import { ExternalContact } from '../external-contact.entity';
 import { SupplierContactLink } from '../supplier-contact.entity';
 import { Supplier } from '../../suppliers/supplier.entity';
@@ -20,7 +23,8 @@ import { AuditLog } from '../../audit/audit.entity';
 //  - the quick search finds `CTCT-3` exactly, besides the text search, and a contact by its full name;
 //  - the assistant filters and sorts on `reference`;
 //  - the file: a `reference` column first; filled, it names the contact a row updates, its e-mail
-//    included; an unknown one refuses the row; a file without it still imports.
+//    included; an unknown one refuses the row; a file without it still imports;
+//  - a change of one field (PATCH) goes without the email, which stays as another tab has saved it.
 //
 // Every case runs inside one transaction with its own tenant, rolled back at the end.
 
@@ -76,6 +80,24 @@ async function withTenant(tag: string, fn: (ctx: Ctx) => Promise<void>) {
     await runner.rollbackTransaction();
     await runner.release();
   }
+}
+
+/** First hour of 26.12.4: the route asked for the email in every change, so an old tab wrote its older one back. */
+async function testAChangeLeavesTheEmailAlone() {
+  const [create, update] = (['create', 'update'] as const).map((name) => (body: object) => {
+    const types: any[] = Reflect.getMetadata('design:paramtypes', ContactsController.prototype, name);
+    const metatype = types.find((type) => type === ContactCreateDto || type === ContactUpdateDto);
+    return new ValidationPipe({ whitelist: true, transform: true }).transform(body, { type: 'body', metatype });
+  });
+  await assert.rejects(create({ phone: '+33 1' }), 'a new contact needs its email');
+  for (const email of [null, '', 'not-an-email']) await assert.rejects(update({ email }), `email ${email}`);
+  await withTenant('partial', async ({ runner, tenantId, contacts }) => {
+    const [{ id }] = await runner.query(`SELECT id FROM contacts WHERE tenant_id = $1 AND email = 'c01@example.test'`, [tenantId]);
+    const opts = { manager: runner.manager, tenantId, userId: null };
+    await contacts.update(id, await update({ email: 'new@example.test' }), opts);
+    const saved = await contacts.update(id, await update({ phone: '+33 123456789' }), opts);
+    assert.deepEqual([saved.email, saved.phone, saved.first_name], ['new@example.test', '+33 123456789', 'First 01']);
+  });
 }
 
 async function listNumbers(ctx: Ctx, query: Record<string, unknown>) {
@@ -380,6 +402,7 @@ async function main() {
     ['testImportRefusesANewAddressOfAnotherRow', testImportRefusesANewAddressOfAnotherRow],
     ['testExportRoundTrip', testExportRoundTrip],
     ['testDetailCarriesSupplierOption', testDetailCarriesSupplierOption],
+    ['testAChangeLeavesTheEmailAlone', testAChangeLeavesTheEmailAlone],
   ];
   try {
     for (const [name, test] of tests) {
