@@ -3,6 +3,7 @@ import { AGENT_NAME } from '../../config/product';
 import i18n from '../../i18n';
 import de from '../../locales/de/admin.json';
 import en from '../../locales/en/admin.json';
+import enCommon from '../../locales/en/common.json';
 import es from '../../locales/es/admin.json';
 import fr from '../../locales/fr/admin.json';
 import type { Translate } from './auditLogLabels';
@@ -644,6 +645,11 @@ describe('formatAuditValue', () => {
     expect(formatAuditValue({ q: 'enabled', scope: 'unlisted', sort: 'name:ASC' }, 'query', context({ table: 'export' })).text)
       .toBe('Search: enabled\nScope: unlisted\nSort: Name, ascending');
     // The export dialog's buttons and choice of rows, the report's start and end years and dimension, a list's columns.
+    // The choice of columns, named as the export dialog names it for that list.
+    expect(formatAuditValue({ preset: 'reading' }, 'query', context({ table: 'export', snapshot: { resource: 'applications' } })).text)
+      .toBe(`Fields to export: ${enCommon.csv.presets.applications.reading}`);
+    expect(formatAuditValue({ preset: 'enrichment' }, 'query', context({ table: 'export', snapshot: { resource: 'portfolio/projects' } })).text)
+      .toBe(`Fields to export: ${enCommon.csv.presets.portfolio_projects.enrichment}`);
     expect(formatAuditValue({ scope: 'template', rows: 'list', startYear: '2025', endYear: '2027', fields: 'name,description' }, 'query', context({ table: 'export' })).text)
       .toBe('Scope: Download template\nRows: What the list shows\nStart year: 2025\nEnd year: 2027\nColumns: Name, Description');
     expect(formatAuditValue({ a: 1 }, 'query', context({ table: 'suppliers' })).text).toBe('{"a":1}');

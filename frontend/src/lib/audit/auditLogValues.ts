@@ -2489,6 +2489,12 @@ function oneParamToken(key: string, part: string, context: AuditValueContext): E
     const label = screenLabel(context, `auditLogs.tableNames.${code}`);
     if (label) return plainPiece(label);
   }
+  // The choice of columns of an export dialog, named as the dialog names it.
+  if (key === 'preset') {
+    const resource = isPlainObject(context.snapshot) && typeof context.snapshot.resource === 'string' ? context.snapshot.resource : '';
+    const label = screenLabel(context, `common:csv.presets.${own(EXPORT_RESOURCE_CSV_FIELDS, resource) ?? resource}.${code}`);
+    if (label) return plainPiece(label);
+  }
   // The columns a list export holds, named as the list names them.
   if (key === 'fields') return filterName(code, context);
   // A sort: its column and its direction (`created_at:DESC`), or its column alone.
