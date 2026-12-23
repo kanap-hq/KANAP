@@ -385,7 +385,7 @@ describe('ApplicationsPage', () => {
     }
   });
 
-  it('copies the companies, the departments and the whole group flag in one replacement', async () => {
+  it('leaves the companies and departments to the copy itself', async () => {
     const get = api.get as unknown as ReturnType<typeof vi.fn>;
     const post = api.post as unknown as ReturnType<typeof vi.fn>;
     const put = api.put as unknown as ReturnType<typeof vi.fn>;
@@ -402,8 +402,9 @@ describe('ApplicationsPage', () => {
       renderPage();
       tick({ id: 'a-1', name: 'Payroll' });
       fireEvent.click(await screen.findByRole('button', { name: 'pages.applications.copyItem' }));
-      await waitFor(() => expect(put).toHaveBeenCalledWith('/applications/a-2/companies-and-departments', { all_companies: false, company_ids: ['co-1', 'co-2'], department_ids: ['d-1'] }));
-      expect(put).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(post).toHaveBeenCalledWith('/applications/a-1/copy', expect.anything()));
+      await act(async () => { await Promise.resolve(); });
+      expect(put).not.toHaveBeenCalled();
       const posted = post.mock.calls.map(([url]) => url);
       expect(posted).not.toContain('/applications/a-2/companies/bulk-replace');
       expect(posted).not.toContain('/applications/a-2/departments/bulk-replace');
@@ -694,7 +695,7 @@ describe('ApplicationsPage default lifecycle filter', () => {
     expect(text({ all_companies: true, companies: ['Fromage SA', 'Kaas BV'] })).toBe('workspace.application.ownership.wholeGroup');
   });
 
-  it('filters on the companies by name, the blank value being "None", and the departments apart', async () => {
+  it('filters on the companies by name, the blank value being the whole group, and the departments apart', async () => {
     renderPage();
     const companies = dataColumns().find((c) => c.field === 'companies') as any;
     expect(companies.filter).toBe(CheckboxSetFilter);
@@ -704,10 +705,10 @@ describe('ApplicationsPage default lifecycle filter', () => {
     expect(options).toEqual([
       { value: 'Fromage SA', label: 'Fromage SA' },
       { value: 'Kaas BV', label: 'Kaas BV' },
-      { value: null, label: 'pages.applications.noCompany' },
+      { value: null, label: 'workspace.application.ownership.wholeGroup' },
     ].sort((a, b) => a.label.localeCompare(b.label)));
-    // A saved filter on "None" keeps its word.
-    expect(companies.filterParams.labelFormatter(null)).toBe('pages.applications.noCompany');
+    // A filter on "None" saved before 26.12.4 reads as the whole group.
+    expect(companies.filterParams.labelFormatter(null)).toBe('workspace.application.ownership.wholeGroup');
     // The departments, "Department · Company", are a hidden column of their own.
     const departments = dataColumns().find((c) => c.field === 'departments') as any;
     expect(departments.defaultHidden).toBe(true);

@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { applicationParticipantCondition, type ParticipationAccessScope } from '../auth/business-contributor-scope';
-import { codedErrorOf } from './application-rules';
+import { codedErrorOf, lockTenantCompanies } from './application-rules';
 import { lockApplicationsForRemoval } from './application-company-removal';
 import {
   BULK_MAX_ROWS,
@@ -31,7 +31,8 @@ import {
  * the page saves it; empty, the role has nobody), companies (a list of companies that replaces the
  * application's, through the writer of the audience, `ApplicationsOwnersService.bulkReplaceCompanies`:
  * the departments of the companies removed go with them, those of the companies kept stay, and the
- * whole group stays only when every company stays; empty, none), category (one of the tenant's categories still
+ * whole group stays only when every company stays; never empty, an application is used by one company
+ * at least), category (one of the tenant's categories still
  * offered, never empty, as on the page; decision D15 of 26.11.9), lifecycle (one of the tenant's
  * states, never empty, as on the page), business criticality and cyber criticality (one of the
  * tenant's levels still offered, or empty).
@@ -76,7 +77,7 @@ export function applicationBulkFields(values: ApplicationBulkValues): BulkEditFi
   return [
     { name: 'owners_business', value: 'id_list', optional: true },
     { name: 'owners_it', value: 'id_list', optional: true },
-    { name: 'companies', value: 'id_list', optional: true },
+    { name: 'companies', value: 'id_list', optional: false },
     { name: 'category', value: 'enum', values: values.category, optional: false },
     { name: 'lifecycle', value: 'enum', values: values.lifecycle, optional: false },
     { name: 'criticality', value: 'enum', values: values.criticality, optional: true },
@@ -150,11 +151,11 @@ export async function bulkUpdateApplications(body: unknown, deps: ApplicationBul
         if (ids.length > BULK_MAX_ROWS) throw bulkTooMany(ids.length);
       }
       if (ids.length === 0) return [];
-      // The lock order of the update of one application: the tenant's classification catalog, then
+      // The lock order of the update of one application: the tenant's row (its catalog, its companies), then
       // the application. Without it, a change in bulk holding applications would wait for the
       // catalog an update of one of them holds. The catalog's mode (`lockClassificationCatalog`):
       // the tenant's other inserts do not wait for the change.
-      if (columns.length > 0) await manager.query(`SELECT id FROM tenants WHERE id = $1 FOR NO KEY UPDATE`, [tenantId]);
+      if (columns.length > 0 || companies) await lockTenantCompanies(manager, tenantId);
       if (companies) await lockApplicationsForRemoval(manager, tenantId, ids);
       const params: unknown[] = [tenantId, ids];
       let where = '';

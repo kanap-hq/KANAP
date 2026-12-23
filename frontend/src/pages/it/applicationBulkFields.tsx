@@ -60,8 +60,8 @@ function CompaniesPicker({ value, onChange, label, disabled }: { value: string |
  * The fields "Change the selection" changes on applications (`POST /applications/bulk-update`, lot F2
  * of 26.11.8): business owners and IT owners (the people picked replace that role's, as on the
  * application page; emptied, the role has nobody), companies (the active companies picked replace
- * the applications' own; emptied, none; the departments of a company removed go with it), category (the categories still offered, never
- * empty; decision D15 of 26.11.9), lifecycle (the lifecycles still offered, never empty), business
+ * the applications' own, one at least; the departments of a company removed go with it), category
+ * (the categories still offered, never empty; decision D15 of 26.11.9), lifecycle (the lifecycles still offered, never empty), business
  * and cyber criticality (the levels still offered, as on the application page; may be emptied).
  */
 export function useApplicationBulkFields(): BulkEditField[] {
@@ -85,7 +85,7 @@ export function useApplicationBulkFields(): BulkEditField[] {
       {
         key: 'companies',
         label: t('pages.applications.columns.companies'),
-        optional: true,
+        optional: false,
         render: ({ value, onChange, label, disabled }) => <CompaniesPicker value={value} onChange={onChange} label={label} disabled={disabled} />,
         changes: (value) => ({ companies: toIds(value) }),
       },

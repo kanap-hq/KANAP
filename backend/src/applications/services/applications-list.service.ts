@@ -265,28 +265,28 @@ const compileDepartmentsSetFilter = (model: any, nextParam: ParamNameFactory): C
 
 /**
  * The Companies column's set filter: the applications of any company ticked, by its name (the
- * whole group's included, it holds every company); the blank value (null) keeps those that have
- * none. A text model keeps the text target (`targets`).
+ * whole group's included, it holds every company); the value null, "Whole group" on the screen,
+ * keeps those used by the whole group. A text model keeps the text target (`targets`).
  */
 const compileCompaniesSetFilter = (model: any, nextParam: ParamNameFactory): CompiledCondition | null => {
   const normalized = normalizeSetFilterModel(model);
   if (!normalized) return null;
   const values = normalized.values.filter((v: any) => v !== null && v !== undefined && v !== '');
-  const blank = normalized.values.some((v: any) => v === null || v === undefined || v === '');
-  const chosen = (extra: string) => `EXISTS (
-      SELECT 1 FROM application_companies ac
-      JOIN companies c ON c.id = ac.company_id AND c.tenant_id = ac.tenant_id
-      WHERE ac.application_id = a.id
-        AND ac.tenant_id = a.tenant_id${extra}
-    )`;
+  const wholeGroup = normalized.values.some((v: any) => v === null || v === undefined || v === '');
   const clauses: string[] = [];
   const params: Record<string, unknown> = {};
   if (values.length > 0) {
     const param = nextParam();
-    clauses.push(chosen(`\n        AND c.name IN (:...${param})`));
+    clauses.push(`EXISTS (
+      SELECT 1 FROM application_companies ac
+      JOIN companies c ON c.id = ac.company_id AND c.tenant_id = ac.tenant_id
+      WHERE ac.application_id = a.id
+        AND ac.tenant_id = a.tenant_id
+        AND c.name IN (:...${param})
+    )`);
     params[param] = values.map(String);
   }
-  if (blank) clauses.push(`NOT ${chosen('')}`);
+  if (wholeGroup) clauses.push('a.all_companies');
   if (clauses.length === 0) return { sql: '1=0', params: {} };
   return { sql: clauses.length === 1 ? clauses[0] : `(${clauses.join(' OR ')})`, params };
 };
@@ -1328,15 +1328,16 @@ export class ApplicationsListService extends ApplicationsBaseService {
         continue;
       }
 
-      // One value per company named, and the blank (null) when an application has none.
+      // One value per company named, and null ("Whole group") when an application is used by the whole group.
       if (field === 'companies') {
         const qb = baseQb.clone();
-        qb.leftJoin('application_companies', 'ac', 'ac.application_id = a.id AND ac.tenant_id = a.tenant_id');
-        qb.leftJoin('companies', 'c', 'c.id = ac.company_id AND c.tenant_id = a.tenant_id');
+        qb.innerJoin('application_companies', 'ac', 'ac.application_id = a.id AND ac.tenant_id = a.tenant_id');
+        qb.innerJoin('companies', 'c', 'c.id = ac.company_id AND c.tenant_id = a.tenant_id');
         qb.select('DISTINCT c.name', 'value');
         qb.orderBy('value', 'ASC');
         const rows = await qb.getRawMany();
-        results[field] = rows.map((r: any) => r.value);
+        const wholeGroup = await baseQb.clone().andWhere('a.all_companies').getCount();
+        results[field] = [...rows.map((r: any) => r.value), ...(wholeGroup > 0 ? [null] : [])];
         continue;
       }
 

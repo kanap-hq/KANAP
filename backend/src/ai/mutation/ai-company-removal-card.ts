@@ -40,9 +40,8 @@ export function contentsCountText(kind: string, total: number): string {
  * The card lines of the thread of an application's companies removed (`application-company-removal.ts`):
  * the interfaces that lose them, and those deleted with what goes with them; the deployments that lose
  * them or are deleted, and the bindings deleted (English labels until the card words them; a
- * deployment by its label, in `language`). Shared by the relation card (`companies`), the card that
- * clears the whole group (`all_companies`), and the cards of a deployment's companies and of an
- * interface's restriction, and the card deleting a deployment. It also
+ * deployment by its label, in `language`). Shared by the relation card (`companies`), the cards of a
+ * deployment's companies and of an interface's restriction, and the card deleting a deployment. It also
  * the interface instances that lose the company and the legs left without a binding (`unboundSteps`).
  */
 export function companyRemovalCardChanges(
@@ -142,7 +141,7 @@ export function companyRemovalCardChanges(
 }
 
 /**
- * A thread as a card stores it (`thread_removal`, `audience_effects.removal`, `audience_cleared.removal`):
+ * A thread as a card stores it (`thread_removal`, `audience_effects.removal`):
  * its fingerprint and items; its steps left without a binding too.
  */
 export async function storedCompanyRemoval(

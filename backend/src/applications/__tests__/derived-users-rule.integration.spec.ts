@@ -59,7 +59,7 @@ async function testBothWritingsAgree() {
       whole: await application('Whole company', false, [alpha], []),
       byDepartments: await application('By departments', false, [beta], [betaSales, betaPlant]),
       mixed: await application('Mixed', false, [alpha, beta], [betaSales]),
-      group: await application('Whole group', true, [alpha, beta, gamma], []),
+      group: await application('Whole group', true, [], []),
       none: await application('No company', false, [], []),
     };
     // Alpha 100 / 80 IT users, Beta 200 / 150 (Sales 30, Plant 70), Gamma 50 / no IT users.

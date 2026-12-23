@@ -7,6 +7,7 @@ import { BaseDeleteService } from '../common/base-delete.service';
 import { BulkDeleteResult, DeleteOptions } from '../common/delete.types';
 import { withSavepoint } from '../common/savepoint.util';
 import { assertNotInUse, RecordInUseException, refusalDetails, refusalsOf, type DeleteRefusal } from '../common/record-in-use';
+import { lockTenantCompanies } from '../applications/application-rules';
 import { COMPANY_USAGE_QUERIES, companyUsageQueries } from './company-usages';
 import type { IncidentViewer } from '../incidents/incident-visibility';
 
@@ -85,6 +86,8 @@ export class CompaniesDeleteService extends BaseDeleteService<Company> {
       throw new NotFoundException('Company not found');
     }
 
+    // No application chooses this company, nor is created with the whole group, between the check and the delete.
+    await lockTenantCompanies(manager, company.tenant_id);
     // Check for references - throws a RecordInUseException (409) if found
     await this.beforeDelete(company, manager);
 

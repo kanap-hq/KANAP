@@ -35,6 +35,11 @@ describe('csvMessageText', () => {
     expect(csvMessageText(department, instance.getFixedT('fr'))).toBe("Le département « Ventes · Nord » n'existe pas dans cet espace.");
   });
 
+  it('names the word of the whole group when a file empties the companies of an application', () => {
+    const row = { row: 4, column: 'companies', code: 'APPLICATION_COMPANY_REQUIRED', message: '', params: {} };
+    for (const language of ['en', 'fr']) expect(csvMessageText(row, instance.getFixedT(language))).toContain('__ALL__');
+  });
+
   it('words the counts of a row in the interface language', () => {
     expect(csvMessageText(moved, instance.getFixedT('fr'))).toBe(
       'Le département « Finance » est utilisé par 2 utilisateurs et 1 ligne OPEX. Il ne peut pas changer de société.',

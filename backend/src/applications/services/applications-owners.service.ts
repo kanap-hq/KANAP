@@ -22,7 +22,7 @@ import {
   type CompanyRemoval,
 } from '../application-company-removal';
 import { ApplicationsBaseService, ServiceOpts } from './applications-base.service';
-import { applicationBadRequest, lockApplicationRow } from '../application-rules';
+import { applicationBadRequest, applicationCompanyRequired, lockApplicationRow, lockTenantCompanies } from '../application-rules';
 import { activeSql } from '../../common/record-usages';
 
 /**
@@ -38,6 +38,9 @@ export type ApplicationDepartmentRow = ApplicationDepartment & { company_id: str
 export type ApplicationAudience = { all_companies: boolean; companies: ApplicationCompany[]; departments: ApplicationDepartmentRow[] };
 
 export type AudienceIds = { companyIds: string[]; departmentIds: string[] };
+
+/** An audience a new application starts from, as the writer takes it (`audienceToCopy`). */
+export type CopiedAudience = { body: { all_companies: boolean; company_ids: string[]; department_ids: string[] }; held: AudienceIds };
 
 function unique(ids: string[]): string[] {
   return Array.from(new Set(ids));
@@ -217,11 +220,14 @@ export class ApplicationsOwnersService extends ApplicationsBaseService {
 
   // Companies and departments (Audience)
   //
+  // An application is used by the whole group (the default of a new one) or by one company at least:
+  // there is no third state, and a set left without a company is refused (`planAudience`).
   // `application_companies` holds every company chosen, `application_departments` the departments
   // chosen. A company without a chosen department counts whole, one with chosen departments counts by
   // them (`derived-users.ts`), and the company of each chosen department is among the companies. Used
   // by the whole group (`applications.all_companies`), the application holds one row per company of
-  // the tenant, kept here and by the trigger on `companies` (migration 1856550000000). Every writer
+  // the tenant, kept here and by the triggers on `companies` and `applications` (migration
+  // 1856750000000): a creation only sets the flag. Every writer
   // goes through `writeAudience`: the route `PUT :id/companies-and-departments`, the two former
   // routes, the copy, the new version and Kad.
 
@@ -337,6 +343,26 @@ export class ApplicationsOwnersService extends ApplicationsBaseService {
   }
 
   /**
+   * The audience a copy or a new version of `source` starts from: the source's companies (with the
+   * whole group) and departments, as asked. Departments copied without their companies bring them, the
+   * source's disabled ones are carried as already chosen (`held`), and nothing copied is the whole group,
+   * as any new application. The caller creates the application with `body.all_companies`, then writes
+   * the audience (`writeCopiedAudience`).
+   */
+  async audienceToCopy(source: Pick<Application, 'id' | 'tenant_id'>, copy: { companies: boolean; departments: boolean }, mg: EntityManager): Promise<CopiedAudience> {
+    const stored = await readApplicationAudience(mg, source.tenant_id, source.id);
+    const held = { companyIds: stored.companies.map((row) => String(row.company_id)), departmentIds: stored.departments.map((row) => String(row.department_id)) };
+    const companyIds = copy.companies ? held.companyIds : [];
+    const departmentIds = copy.departments ? held.departmentIds : [];
+    const wholeGroup = (copy.companies && stored.all_companies) || (companyIds.length === 0 && departmentIds.length === 0);
+    return { body: { all_companies: wholeGroup, company_ids: companyIds, department_ids: departmentIds }, held };
+  }
+
+  async writeCopiedAudience(targetId: string, audience: CopiedAudience, userId: string | null, mg: EntityManager): Promise<void> {
+    await this.replaceCompaniesAndDepartments(targetId, audience.body, userId, { manager: mg, addMissingCompanies: true, held: audience.held });
+  }
+
+  /**
    * The checks of a replacement of the whole audience (`replaceCompaniesAndDepartments`), without
    * writing: the same refusals, coded alike, for the application `appId` as it stands, or for a new
    * one (null: nothing stored, nothing removed). The import runs it on each row at the check and at
@@ -350,7 +376,7 @@ export class ApplicationsOwnersService extends ApplicationsBaseService {
       ? await mg.getRepository(Application).findOne({ where: { id: appId, tenant_id: opts.tenantId } as any })
       : null;
     if (appId && !app) throw new NotFoundException('Application not found');
-    const planned = await this.planAudience(app ?? ({ id: null, tenant_id: opts.tenantId, all_companies: false } as unknown as Application), next, mg, {});
+    const planned = await this.planAudience(app ?? ({ id: null, tenant_id: opts.tenantId } as unknown as Application), next, mg, {});
     // A removal that takes something with it is never run from here (the import): refused for the row.
     // Read without a lock: the load computes it again under its locks (`beforeAudienceRemoval`).
     if (app && planned.removedCompanies.length > 0) {
@@ -360,7 +386,8 @@ export class ApplicationsOwnersService extends ApplicationsBaseService {
   }
 
   /**
-   * The application, locked `FOR UPDATE` and read again under the lock, with the applications locked
+   * The tenant's row (`lockTenantCompanies`), then the application, locked `FOR UPDATE` and read again
+   * under the lock, with the applications locked
    * (`locked`). `removing` gives, from the companies stored (read before the lock), those the gesture
    * may remove: when there are some, the other applications of the interfaces whose restriction names
    * one of them are locked with it, in one id order (`lockApplicationForRemoval`); else the application
@@ -375,6 +402,7 @@ export class ApplicationsOwnersService extends ApplicationsBaseService {
     const resolvedAppId = await this.resolveApplicationIdentifier(appId, mg);
     const found = await mg.getRepository(Application).findOne({ where: { id: resolvedAppId } });
     if (!found) throw new NotFoundException('Application not found');
+    await lockTenantCompanies(mg, found.tenant_id);
     let locked: ReadonlySet<string> | null = new Set();
     if (!opts.lockedByCaller) {
       const removing = opts.removing ? opts.removing((await storedAudience(mg, found)).companyIds) : [];
@@ -506,6 +534,9 @@ export class ApplicationsOwnersService extends ApplicationsBaseService {
       if (inactiveCompany) {
         throw applicationBadRequest('APPLICATION_COMPANY_INACTIVE', `The company "${inactiveCompany.name}" is disabled. Choose an active company.`, { name: inactiveCompany.name });
       }
+    }
+    if (!next.allCompanies && companyIds.length === 0) {
+      throw applicationCompanyRequired();
     }
     const chosen = new Set(companyIds);
     const outside = departments.find((row) => !chosen.has(row.company_id));

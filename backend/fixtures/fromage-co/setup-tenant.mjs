@@ -1831,10 +1831,9 @@ async function linkSuites() {
 // The companies and departments of each application. Most applications are used by one or two
 // whole companies (`APP_COMPANIES`, else the parent company alone), a few by some departments of
 // their companies (`APP_DEPARTMENTS`, company::department pairs, with the companies used whole), a
-// few by the whole group, a few by no company.
+// few by the whole group.
 const PARENT_COMPANY = 'Fromage & Co SA';
 const APP_WHOLE_GROUP = ['Microsoft 365', 'Okta Workforce Identity', 'Sophos Intercept X'];
-const APP_WITHOUT_COMPANY = ['Lotus Notes', 'Old Intranet', 'Figma', 'SonarQube'];
 const APP_COMPANIES = {
   'QuickBooks Online': ['Fromage & Co Inc.'],
   // The two subsidiaries' accounting, consolidated by the parent company.
@@ -1872,7 +1871,6 @@ async function linkApplicationCompaniesAndDepartments() {
     return id;
   };
   for (const app of applications) {
-    if (APP_WITHOUT_COMPANY.includes(app.name)) continue;
     let body;
     if (APP_WHOLE_GROUP.includes(app.name)) {
       body = { all_companies: true, company_ids: [], department_ids: [] };

@@ -14,7 +14,7 @@ import { assertWebLinkUrl } from '../../common/web-link-url';
 import { Application } from '../application.entity';
 import { ApplicationOwner } from '../application-owner.entity';
 import { ApplicationCompany } from '../application-company.entity';
-import { readApplicationDepartments } from './applications-owners.service';
+import { ApplicationsOwnersService, readApplicationDepartments } from './applications-owners.service';
 import { ApplicationLink } from '../application-link.entity';
 import { ApplicationAttachment } from '../application-attachment.entity';
 import { ApplicationDataResidency } from '../application-data-residency.entity';
@@ -295,6 +295,8 @@ export class ApplicationsCrudService extends ApplicationsBaseService {
       users_override: body.users_override ?? null,
       status: 'enabled',
       disabled_at: null,
+      // Used by the whole group until somebody chooses its companies; the database adds their rows.
+      all_companies: true,
     });
     const saved = (await repo.save(entity as any)) as Application;
     // The reference (`APP-n`) is given by the database on insert: the page opens the new
@@ -621,10 +623,12 @@ export class ApplicationsCrudService extends ApplicationsBaseService {
       const copyName = await freeApplicationName(manager, tenantId, requested);
       // The description as the source's page shows it: its document's text, copied into the copy's own.
       const description = (await applicationDescriptions(manager, tenantId, [source])).get(sourceId) ?? null;
-      // A copy carries no company or department (a new version does): nor the whole group, which comes with its rows.
-      const entity = manager.getRepository(Application).create({ ...properties, ...copyClassification(source, catalog), name: copyName, description, all_companies: false });
+      const owners = new ApplicationsOwnersService(this.appRepo, this.audit);
+      const audience = await owners.audienceToCopy(source, { companies: true, departments: true }, manager);
+      const entity = manager.getRepository(Application).create({ ...properties, ...copyClassification(source, catalog), name: copyName, description, all_companies: audience.body.all_companies });
       const saved = await manager.getRepository(Application).save(entity);
       await this.audit.log({ table: 'applications', recordId: saved.id, action: 'create', before: null, after: saved, userId }, { manager });
+      await owners.writeCopiedAudience(saved.id, audience, userId, manager);
       if (this.integratedDocuments) {
         // The reference (`APP-n`) is the database's, given on insert: the document's title carries it.
         const [{ sequential_id }] = await manager.query(`SELECT sequential_id FROM applications WHERE id = $1 AND tenant_id = $2`, [saved.id, tenantId]);

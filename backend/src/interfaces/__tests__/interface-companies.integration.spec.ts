@@ -214,11 +214,14 @@ async function testCopies() {
     const mixed = await w.intf('B and C', source, target);
     await w.restrict(mixed, ['B', 'C']);
 
+    // Without the companies, the version is used by those of the departments copied: A alone.
+    await w.runner.query(`WITH d AS (INSERT INTO departments (tenant_id, company_id, name) VALUES ($1, $3, 'Sales') RETURNING id)
+      INSERT INTO application_departments (tenant_id, application_id, department_id) SELECT $1, $2, id FROM d`, [w.tenantId, source, w.company.A]);
     const audit = new AuditService(manager.getRepository(AuditLog));
     const settings = new ItOpsSettingsService(manager.getRepository(Tenant), manager.getRepository(Location), audit);
     const lifecycle = new ApplicationsLifecycleService(manager.getRepository(Application), audit, { cloneInterfaceMappings: async () => undefined } as any, settings);
     const version = await lifecycle.createVersion(source, {
-      name: 'Source 2', copyCompanies: false, copyDepartments: false, interfaceIds: [ofB, ofA, mixed],
+      name: 'Source 2', copyCompanies: false, copyDepartments: true, interfaceIds: [ofB, ofA, mixed],
     } as any, null, { manager });
     const copies: Array<{ name: string; companies: string[] }> = await w.runner.query(
       `SELECT i.name, coalesce(array_agg(c.name ORDER BY c.name) FILTER (WHERE c.id IS NOT NULL), '{}') AS companies

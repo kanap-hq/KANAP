@@ -128,7 +128,7 @@ Una celda sin valor muestra un guion.
 - Búsqueda rápida: coincide con el nombre y editor
 - Los filtros de criticidad, criticidad cibernética, clase de datos y ola de recuperación listan sus valores en el orden del catálogo (la más crítica primero, las olas en orden de restauración).
 - La mayoría de columnas usan filtros de conjunto de casillas que solo muestran los valores presentes en el conjunto de resultados actual. **Todos** marca todos los valores y **Ninguno** los desmarca todos. El filtro flotante muestra `Todos`, `Ninguno` o `N seleccionados` con una **x** para limpiar.
-- **Empresas** y **Departamentos** filtran por sus valores. **Ninguna**, en el filtro **Empresas**, encuentra las aplicaciones que todavía no nombran ninguna empresa.
+- **Empresas** y **Departamentos** filtran por sus valores. **Todo el grupo**, en el filtro **Empresas**, encuentra las aplicaciones que usa todo el grupo. Un filtro por una empresa también las encuentra.
 - **Proveedor**, **Responsables de negocio**, **Responsables IT** y **Residencia de datos** también filtran por sus valores. Una aplicación se mantiene cuando uno de sus responsables o de sus países está marcado. **Residencia de datos** ofrece una casilla por país, y **(Vacío)** para las aplicaciones que no indican ninguno.
 - Un enlace o una lista recordada que lleva un filtro de texto en una de estas cuatro columnas se abre sin él. Un filtro **Igual a** en **Proveedor** que coincide exactamente con un valor de la lista se abre con ese valor, marcado.
 - Las aplicaciones retiradas están ocultas por defecto; use el filtro de **Ciclo de vida** para incluir Retiradas.
@@ -155,9 +155,9 @@ Una celda sin valor muestra un guion.
 
 **Responsables**: Las personas elegidas sustituyen a los responsables de ese rol en cada aplicación. El otro rol conserva sus personas: modificar los **Responsables de negocio** deja los **Responsables IT** como estaban.
 
-**Empresas**: Las empresas elegidas sustituyen a las de cada aplicación. Los departamentos de una empresa quitada se van con ella; los de las empresas que se mantienen se quedan. Una retirada que cambiaría interfaces o despliegues de una aplicación se rechaza para esa aplicación: quite la empresa desde su ficha, que muestra lo que se va con ella (consulte [Quitar una empresa](#removing-a-company)).
+**Empresas**: Las empresas elegidas, al menos una, sustituyen a las de cada aplicación. Los departamentos de una empresa quitada se van con ella; los de las empresas que se mantienen se quedan. Una retirada que cambiaría interfaces o despliegues de una aplicación se rechaza para esa aplicación: quite la empresa desde su ficha, que muestra lo que se va con ella (consulte [Quitar una empresa](#removing-a-company)).
 
-**Vaciar un campo**: En **Responsables de negocio**, **Responsables IT**, **Empresas**, **Criticidad de negocio** y **Criticidad cibernética**, haga clic en **Vaciar el campo** (icono de goma) junto al valor. El valor muestra **Vacío**. En los responsables, el rol queda sin nadie. La **Categoría** y el **Ciclo de vida** no se pueden vaciar.
+**Vaciar un campo**: En **Responsables de negocio**, **Responsables IT**, **Criticidad de negocio** y **Criticidad cibernética**, haga clic en **Vaciar el campo** (icono de goma) junto al valor. El valor muestra **Vacío**. En los responsables, el rol queda sin nadie. Las **Empresas**, la **Categoría** y el **Ciclo de vida** no se pueden vaciar.
 
 **Conviene saber**:
 
@@ -220,9 +220,10 @@ Al quitar un responsable, un proceso de negocio, una suite o un contacto de sopo
 **Empresas y departamentos**: quién usa la aplicación.
 
 - **Empresas**: elija una o varias empresas. Cada empresa y cada departamento muestra su referencia, por ejemplo `COMP-3` o `DEPT-4`, junto a su nombre, y escribir la referencia encuentra ese registro.
-- **Todo el grupo**, al principio de la lista: la aplicación la usan todas las empresas, incluidas las creadas más adelante. Desmarcar **Todo el grupo** quita todas las empresas y todos los departamentos: elija después las empresas que desee.
+- **Todo el grupo**, al principio de la lista: la aplicación la usan todas las empresas, incluidas las creadas más adelante. Una aplicación nueva empieza así. La lista muestra entonces todas las empresas marcadas. Desmarque una para elegir todas las demás, incluidas las desactivadas.
+- **Todos** y **Ninguno**, debajo de la lista: **Todos** elige todo el grupo. **Ninguno** desmarca todo, para marcar solo las empresas deseadas. Las empresas marcadas después de **Ninguno** se guardan juntas al cerrar la lista. Ambos botones se ocultan durante una búsqueda.
 - **Departamentos**: la lista ofrece los departamentos de las empresas elegidas, agrupados por empresa cuando hay varias. Una empresa sin departamento elegido cuenta entera (el campo muestra entonces **Todos los departamentos**). Una empresa con departamentos elegidos cuenta solo por esos departamentos.
-- Una aplicación sin empresa significa que nadie ha indicado todavía quién la usa. Para cubrir todas las empresas, elija **Todo el grupo**. El valor **Ninguna** del filtro **Empresas** de la lista encuentra las aplicaciones sin empresa.
+- Una aplicación la usa todo el grupo o al menos una empresa. Si desmarca todo y cierra la lista, nada cambia y el campo lo indica. Para sustituir la única empresa, desmárquela, marque otra en la misma lista y cierre la lista.
 - El número de usuarios aparece en una línea bajo los departamentos, por ejemplo «250 usuarios». Haga clic en él para abrir el **Método de cálculo**: **Derivado** cuenta los usuarios IT de cada empresa contada entera y la plantilla de cada departamento elegido, en el año en curso o el año más cercano con datos. **Manual** toma el número indicado en **Usuarios manuales**.
 
 Cada cambio se guarda al momento. Un departamento elegido por una aplicación no puede pasar a otra empresa ni eliminarse: el rechazo nombra las aplicaciones.
@@ -777,7 +778,7 @@ Los responsables de cada tipo siguen sus propias celdas. Cuando todas las celdas
 | `companies` | Empresas que usan la aplicación | Nombres o referencias (`COMP-4`), separados por `;`. `__ALL__` designa todo el grupo, en todos los idiomas |
 | `departments` | Departamentos elegidos | Nombres o referencias (`DEPT-2`), separados por `;`. Un nombre que usan varias empresas se escribe `Departamento · Empresa` |
 
-Una celda vacía conserva el valor guardado, y `-` vacía la columna. Vaciar **Empresas** vacía también **Departamentos**. Cuando la celda **Empresas** cambia y la celda **Departamentos** está vacía, los departamentos de las empresas que se mantienen se quedan, y los de las empresas quitadas se van. La exportación escribe cada departamento con su empresa cuando la aplicación tiene varias empresas. En un nombre, `\` conserva el carácter siguiente como texto: escriba `\;` para un `;` y `\\` para un `\`, como hace la exportación.
+Una celda vacía conserva el valor guardado. Una aplicación nueva con la celda **Empresas** vacía la usa todo el grupo. `-` vacía **Departamentos**. En **Empresas**, `-` se rechaza para una aplicación existente: nombre una empresa o escriba `__ALL__`. Cuando la celda **Empresas** cambia y la celda **Departamentos** está vacía, los departamentos de las empresas que se mantienen se quedan, y los de las empresas quitadas se van. La exportación escribe cada departamento con su empresa cuando la aplicación tiene varias empresas. En un nombre, `\` conserva el carácter siguiente como texto: escriba `\;` para un `;` y `\\` para un `\`, como hace la exportación.
 
 #### Despliegues { #csv-deployments }
 
@@ -902,7 +903,7 @@ Custom ERP;lob;;Moderate;Active;2018-03-20;false
 
 Kad también declara una tecnología en una aplicación, o la quita, con su versión y, si usted lo pide, en los servidores de despliegue de la aplicación. Para ello necesita el derecho de leer las aplicaciones y el nivel Miembro en la infraestructura. Un Business Contributor solo lo hace en las aplicaciones en las que participa. Kad no vincula un sistema operativo: indíquelo en la página del servidor. Cada cambio llega como una vista previa que usted aprueba. Cuando pide a Kad que lo deshaga, restablece exactamente lo que cambió. Una versión creada de paso se queda en la tecnología.
 
-Kad lee las empresas y departamentos de una aplicación y los cambia, cada cambio como una vista previa que usted aprueba. También puede elegir **Todo el grupo**, o quitarlo: la aplicación ya no tiene ninguna empresa ni ningún departamento, como en su página. Cuando quitar una empresa cambia interfaces o despliegues, su vista previa lista las interfaces y los despliegues que pierden la empresa, los que se eliminan y los enlaces eliminados. Aprobarla los quita como la ventana de [Quitar una empresa](#removing-a-company). Ese cambio no se puede deshacer: vuelva a añadir la empresa con una nueva vista previa.
+Kad lee las empresas y departamentos de una aplicación y los cambia, cada cambio como una vista previa que usted aprueba. También puede elegir **Todo el grupo**. Quitar una empresa de una aplicación que usa todo el grupo conserva las demás. Kad nunca quita la última empresa: indíquele qué empresa la sustituye. Cuando quitar una empresa cambia interfaces o despliegues, su vista previa lista las interfaces y los despliegues que pierden la empresa, los que se eliminan y los enlaces eliminados. Aprobarla los quita como la ventana de [Quitar una empresa](#removing-a-company). Ese cambio no se puede deshacer: vuelva a añadir la empresa con una nueva vista previa.
 
 Kad define la categoría, el ciclo de vida y los métodos de acceso de una aplicación por su nombre o su código. Rechaza un valor que ya no se propone, salvo si la aplicación ya lo tiene, y lista los valores permitidos.
 

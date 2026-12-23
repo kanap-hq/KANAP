@@ -620,6 +620,8 @@
   "ASSET_HIDDEN_CONTRACTS_other": "This asset is linked to {{count}} contracts outside your access.",
   "TECHNOLOGY_HIDDEN_CONTRACTS_one": "This technology is linked to {{count}} contract outside your access.",
   "TECHNOLOGY_HIDDEN_CONTRACTS_other": "This technology is linked to {{count}} contracts outside your access.",
+  "APPLICATION_COMPANY_REQUIRED": "An application is used by at least one company. Choose a company, or the whole group.",
+  "APPLICATION_COMPANY_REQUIRED_csv": "The companies of an application cannot be emptied. Name a company, or write __ALL__ for the whole group.",
   "APPLICATION_COMPANY_INACTIVE": "The company \"{{name}}\" is disabled. Choose an active company.",
   "APPLICATION_DEPARTMENT_INACTIVE": "The department \"{{name}}\" is disabled. Choose an active department.",
   "APPLICATION_DEPARTMENT_OUTSIDE_COMPANIES": "The department \"{{name}}\" belongs to a company that is not chosen. Choose its company too.",
