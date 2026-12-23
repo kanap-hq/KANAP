@@ -26,7 +26,7 @@ Conecte Kadratis a su inquilino de Microsoft Entra ID para SSO:
 
 La tarjeta **Microsoft Entra ID** muestra su estado a la derecha:
 
-- **Conectado a Contoso (contoso.com) desde el 12 nov 2026**: el nombre del directorio de Microsoft, el dominio de la cuenta que estableció la conexión, y el día en que se estableció. Sin el nombre (Microsoft no lo dio), la línea da el dominio; **Reconectar** lo completa. Para una conexión establecida antes de que Kadratis los guardara, la línea solo da lo que se conoce, hasta **Conectado** solo. La tarjeta también muestra el **ID de directorio (inquilino)**, de solo lectura.
+- **Conectado a Contoso (contoso.com) desde el 12 nov 26**: el nombre del directorio de Microsoft, el dominio de la cuenta que estableció la conexión, y el día en que se estableció. Sin el nombre (Microsoft no lo dio), la línea da el dominio; **Reconectar** lo completa. Para una conexión establecida antes de que Kadratis los guardara, la línea solo da lo que se conoce, hasta **Conectado** solo. La tarjeta también muestra el **ID de directorio (inquilino)**, de solo lectura.
 - **No conectado**: solo autenticación local.
 - **La aplicación de Microsoft de esta instalación no está configurada**: la instalación no tiene aplicación de Microsoft, o le falta alguno de sus cuatro valores (consulte [La aplicación de Microsoft de la instalación](#la-aplicacion-de-microsoft-de-la-instalacion)). El inicio de sesión con Microsoft y la sincronización del directorio se detienen. Un espacio de trabajo conectado conserva **Desconectar** como única acción.
 

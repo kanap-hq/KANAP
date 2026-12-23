@@ -47,7 +47,7 @@ Solange der Arbeitsbereich noch keinen Kalender hat und keiner vorgeschlagen wir
 - **Land**: das Land eines Standardkalenders, mit der Region in Klammern, zum Beispiel „Frankreich (Département Moselle)“. Leer bei einem individuellen Kalender
 - **Jahre**: „Alle Jahre“ bei einem Standardkalender, gefolgt von den Jahren, die Sie geändert haben, zum Beispiel „Alle Jahre, 2026 geändert“. Bei einem individuellen Kalender die Jahre, die er enthält, zum Beispiel „2026, 2027“
 - **Status**: **Aktiviert** oder **Deaktiviert** (standardmäßig ausgeblendet, über die Spaltenauswahl hinzufügen)
-- **Aktualisiert**: Datum und Uhrzeit der letzten Änderung
+- **Aktualisiert**: Datum der letzten Änderung
 
 Klicken Sie auf eine beliebige Zelle, um den Arbeitsbereich zu öffnen.
 
@@ -113,7 +113,7 @@ Der Abschnitt **Arbeitstage** zeigt jeweils ein Jahr, mit denselben Jahres-Tabs 
 
 - **Zwölf Monate**: Jeder Monat zeigt seine Arbeitstage, also die Wochentage (Montag bis Freitag), die kein Feiertag sind
 - **Jahressumme**: die Zeile unter den Monaten, zum Beispiel „252 Tage in 2026“
-- **Feiertage**: Eine Zeile listet die Feiertage des Jahres mit ihrem Datum auf, zum Beispiel „Feiertage: 1. Jan. Neujahr, 6. Apr. Ostermontag, …“. Ein Feiertag, der auf einen Samstag oder Sonntag fällt, erscheint mit „(Wochenende)“: Er entfernt keinen Arbeitstag, was die Zählung erklärt
+- **Feiertage**: Eine Zeile listet die Feiertage des Jahres mit ihrem Datum auf, zum Beispiel „Feiertage: 1. Jan. 26 Neujahr, 6. Apr. 26 Ostermontag, …“. Ein Feiertag, der auf einen Samstag oder Sonntag fällt, erscheint mit „(Wochenende)“: Er entfernt keinen Arbeitstag, was die Zählung erklärt
 
 **Einen Monat ändern**: Geben Sie den gewünschten Wert ein, zum Beispiel um einen Schließtag des Unternehmens abzuziehen. Das Jahr wird dann zu einem geänderten Jahr: Seine zwölf Monate bleiben so, wie sie jetzt sind, und die anderen Jahre folgen weiterhin den Feiertagen.
 

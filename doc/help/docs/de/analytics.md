@@ -91,7 +91,7 @@ Die Liste zeigt die Werte der ausgewählten Dimension in der Reihenfolge der Dim
 | Jedes verknüpfte Feld, etwa **Run oder Build** | Eine Spalte je Feld, das die Dimension füllt, mit dessen Namen und dem verknüpften Wert jedes Werts. Siehe [Verknüpfte Felder](#linked-fields) |
 | **Status** | **Aktiviert** oder **Deaktiviert** |
 | **Verwendet für** | **OPEX und CAPEX**, **Nur OPEX** oder **Nur CAPEX**. Siehe [OPEX- oder CAPEX-Werte](#opex-oder-capex-werte) |
-| **Aktualisiert** | Datum und Uhrzeit der letzten Änderung |
+| **Aktualisiert** | Datum der letzten Änderung |
 
 Klicken Sie auf eine beliebige Zelle, um den Arbeitsbereich des Werts zu öffnen.
 

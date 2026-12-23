@@ -91,7 +91,7 @@ La lista muestra los valores de la dimensión seleccionada, en el orden de la di
 | Cada campo vinculado, por ejemplo **Run o build** | Una columna por campo que rellena la dimensión, con su nombre y el valor vinculado de cada valor. Consulte [Campos vinculados](#linked-fields) |
 | **Estado** | **Activado** o **Desactivado** |
 | **Usada para** | **OPEX y CAPEX**, **Solo OPEX** o **Solo CAPEX**. Consulte [Valores OPEX o CAPEX](#valores-opex-o-capex) |
-| **Actualizado** | Fecha y hora del último cambio |
+| **Actualizado** | Fecha del último cambio |
 
 Haga clic en cualquier celda para abrir el espacio de trabajo del valor.
 

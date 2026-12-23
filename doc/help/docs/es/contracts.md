@@ -147,11 +147,11 @@ La ficha tiene cinco pestañas: **Vista general**, **Presupuesto**, **Conformida
 
 **Vencimientos** resume la situación del contrato:
 
-- Una frase sobre lo que viene: «Rescisión posible hasta el 30 dic. 2026 · dentro de 78 días», «Preaviso vencido, renovado hasta el 30 jun. 2027», «Termina el 31 mar. 2027 sin renovación» o «Vencido el 31 dic. 2025». Cuando hay una decisión pendiente sobre el fin de un contrato sin renovación, la frase añade «decisión pendiente» con un punto naranja
+- Una frase sobre lo que viene: «Rescisión posible hasta el 30 dic 26 · dentro de 78 días», «Preaviso vencido, renovado hasta el 30 jun 27», «Termina el 31 mar 27 sin renovación» o «Vencido el 31 dic 25». Cuando hay una decisión pendiente sobre el fin de un contrato sin renovación, la frase añade «decisión pendiente» con un punto naranja
 - Una línea de tiempo de los periodos: periodos pasados, el periodo en curso, hoy, la próxima fecha límite de rescisión y el plazo de decisión anterior a ella. El periodo siguiente aparece discontinuo mientras todavía puede rescindirse, y continuo una vez vencido el preaviso
 - Una línea de datos: el periodo en curso con sus fechas, cuántas veces se ha renovado el contrato y desde cuándo, y el preaviso
 
-Una vez confirmada una renovación, la frase dice «Renovación confirmada · próximo periodo del 1 jul. 2027 al 30 jun. 2028» y la línea de tiempo deja de mostrar esa fecha límite.
+Una vez confirmada una renovación, la frase dice «Renovación confirmada · próximo periodo del 1 jul 27 al 30 jun 28» y la línea de tiempo deja de mostrar esa fecha límite.
 
 La ficha recalcula estas fechas mientras edita el inicio, la duración, el preaviso o la renovación.
 
@@ -289,18 +289,18 @@ El recuadro de decisión y la tarea van a la par: una decisión tomada en el rec
 
 ### Decidir
 
-El recuadro muestra la fecha límite, los días restantes, la tarea y su asignado, y lo que ocurre sin decisión («Sin decisión, el contrato se renovará por 12 meses el 1 jul. 2027.»). Escriba una **Justificación** opcional y elija:
+El recuadro muestra la fecha límite, los días restantes, la tarea y su asignado, y lo que ocurre sin decisión («Sin decisión, el contrato se renovará por 12 meses el 1 jul 27.»). Escriba una **Justificación** opcional y elija:
 
 - **Renovar**: la renovación queda confirmada para este periodo. La tarea se cierra, el contrato sale de **Por decidir** y vuelve al plazo en la fecha límite del periodo siguiente
 - **Renegociar**: el recuadro indica **Renegociación en curso** y la tarea sigue abierta hasta la decisión final. El contrato sigue **Por decidir**
-- **Rescindir**: el recuadro muestra la fecha de fin que debe confirmar. Kadratis propone el primer fin que permite el preaviso («Preaviso de 6 meses: el primer fin posible es el 30 jun. 2027.»). Puede elegir otro día, a partir de hoy y del inicio del contrato. Un día anterior al propuesto muestra un aviso naranja: el proveedor tiene que aceptarlo. El recuadro enumera las consecuencias para ese día: el compromiso del año y del siguiente, las aplicaciones que pierden este contrato y los activos que pierden su contrato de soporte, cada uno si puede leer su módulo. **Confirmar la rescisión** desactiva la renovación tácita, fija el fin de validez en ese día y cierra la tarea. El contrato indica entonces **Termina sin renovación** y su compromiso se detiene ese día
+- **Rescindir**: el recuadro muestra la fecha de fin que debe confirmar. Kadratis propone el primer fin que permite el preaviso («Preaviso de 6 meses: el primer fin posible es el 30 jun 27.»). Puede elegir otro día, a partir de hoy y del inicio del contrato. Un día anterior al propuesto muestra un aviso naranja: el proveedor tiene que aceptarlo. El recuadro enumera las consecuencias para ese día: el compromiso del año y del siguiente, las aplicaciones que pierden este contrato y los activos que pierden su contrato de soporte, cada uno si puede leer su módulo. **Confirmar la rescisión** desactiva la renovación tácita, fija el fin de validez en ese día y cierra la tarea. El contrato indica entonces **Termina sin renovación** y su compromiso se detiene ese día
 
-En un contrato sin renovación, el recuadro dice «Fin prevista el 31 mar. 2027 · decisión pendiente» y ofrece dos acciones:
+En un contrato sin renovación, el recuadro dice «Fin prevista el 31 mar 27 · decisión pendiente» y ofrece dos acciones:
 
 - **Renovar**: reactiva la renovación tácita y quita el fin de validez
 - **Dejar terminar**: confirma el fin. No cambia nada más
 
-Una vez decidido, el recuadro se reduce a una línea, por ejemplo «Renovación confirmada el 2 oct. 2026 por Sophie Laurent. El contrato se renueva el 1 jul. 2027.», con la tarea y la justificación. Tras una rescisión, recuerda enviar la carta de rescisión antes de la fecha límite y adjuntarla en **Relaciones**.
+Una vez decidido, el recuadro se reduce a una línea, por ejemplo «Renovación confirmada el 2 oct 26 por Sophie Laurent. El contrato se renueva el 1 jul 27.», con la tarea y la justificación. Tras una rescisión, recuerda enviar la carta de rescisión antes de la fecha límite y adjuntarla en **Relaciones**.
 
 **Anular la decisión** devuelve el contrato y la tarea a su estado anterior: antes de la fecha límite de rescisión, o antes del fin en un contrato sin renovación.
 
@@ -310,13 +310,13 @@ Necesita `contracts:member` para decidir. Los lectores ven el recuadro sin sus a
 
 **Renovación tácita**, en el panel de propiedades, sigue las mismas reglas.
 
-**No** en un contrato ya renovado, o en uno que espera una decisión de renovación, abre **Desactivar la renovación tácita**. La ventana propone una fecha de fin como una rescisión (primer fin que permite el preaviso, cualquier día a partir de hoy, aviso naranja antes del día propuesto, consecuencias para el día elegido) y dice «El contrato terminará el 30 jun. 2027, salvo renovación.». En un contrato ya renovado, añade que sus periodos anteriores se conservan. **Desactivar la renovación** fija ese fin de validez y el campo indica **No**. **Cancelar** no cambia nada.
+**No** en un contrato ya renovado, o en uno que espera una decisión de renovación, abre **Desactivar la renovación tácita**. La ventana propone una fecha de fin como una rescisión (primer fin que permite el preaviso, cualquier día a partir de hoy, aviso naranja antes del día propuesto, consecuencias para el día elegido) y dice «El contrato terminará el 30 jun 27, salvo renovación.». En un contrato ya renovado, añade que sus periodos anteriores se conservan. **Desactivar la renovación** fija ese fin de validez y el campo indica **No**. **Cancelar** no cambia nada.
 
 No se registra ninguna decisión. El contrato espera ahora una decisión sobre su fin: una tarea de decisión abierta pasa a ser «Decidir si renovar o dejar terminar» el contrato, con vencimiento en el nuevo fin y un comentario que explica el motivo. Sin tarea abierta, se crea una cuando el fin cae dentro del plazo.
 
 En un contrato en su primer periodo sin decisión pendiente, **No** se aplica al instante: el contrato se detiene al final de su primer periodo.
 
-**Sí** en un contrato sin renovación que tiene un fin de validez abre **Reactivar la renovación tácita**: «El contrato se renovará tácitamente y se retirará el fin del 31 mar. 2027.». **Reactivar la renovación** lo aplica, sea cual sea el origen de ese fin. Cuando había una decisión pendiente sobre el fin, esto cuenta como **Renovar** y puede anularse. Si no, la tarea abierta sobre el fin pasa a ser la tarea de decisión de renovación cuando esa decisión está pendiente, o se cierra. Sin fin de validez, **Sí** se aplica al instante.
+**Sí** en un contrato sin renovación que tiene un fin de validez abre **Reactivar la renovación tácita**: «El contrato se renovará tácitamente y se retirará el fin del 31 mar 27.». **Reactivar la renovación** lo aplica, sea cual sea el origen de ese fin. Cuando había una decisión pendiente sobre el fin, esto cuenta como **Renovar** y puede anularse. Si no, la tarea abierta sobre el fin pasa a ser la tarea de decisión de renovación cuando esa decisión está pendiente, o se cierra. Sin fin de validez, **Sí** se aplica al instante.
 
 ---
 

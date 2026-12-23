@@ -147,11 +147,11 @@ La fiche a cinq onglets : **Vue d'ensemble**, **Budget**, **Conformité**, **Rel
 
 **Échéances** résume où en est le contrat :
 
-- Une phrase sur ce qui vient : « Résiliation possible jusqu'au 30 déc. 2026 · dans 78 jours », « Préavis dépassé, reconduit jusqu'au 30 juin 2027 », « Fin le 31 mars 2027 sans reconduction » ou « Échu le 31 déc. 2025 ». Quand une décision est attendue sur la fin d'un contrat sans reconduction, la phrase ajoute « décision attendue » avec un point orange
+- Une phrase sur ce qui vient : « Résiliation possible jusqu'au 30 déc. 26 · dans 78 jours », « Préavis dépassé, reconduit jusqu'au 30 juin 27 », « Fin le 31 mars 27 sans reconduction » ou « Échu le 31 déc. 25 ». Quand une décision est attendue sur la fin d'un contrat sans reconduction, la phrase ajoute « décision attendue » avec un point orange
 - Une frise des termes : termes passés, terme en cours, aujourd'hui, prochaine date limite de résiliation et délai de décision qui la précède. Le terme suivant est en pointillé tant qu'il peut encore être résilié, en trait plein une fois le préavis dépassé
 - Une ligne de faits : le terme en cours et ses dates, le nombre de reconductions et depuis quand, et le préavis
 
-Une fois un renouvellement confirmé, la phrase indique « Reconduction confirmée · prochain terme du 1er juil. 2027 au 30 juin 2028 » et la frise n'affiche plus cette date limite.
+Une fois un renouvellement confirmé, la phrase indique « Reconduction confirmée · prochain terme du 1er juil. 27 au 30 juin 28 » et la frise n'affiche plus cette date limite.
 
 La fiche recalcule ces dates pendant que vous modifiez le début, la durée, le préavis ou la reconduction.
 
@@ -289,18 +289,18 @@ L'encart de décision et la tâche restent alignés : une décision prise dans l
 
 ### Décider
 
-L'encart affiche la date limite, les jours restants, la tâche et son assigné, et ce qui se passe sans décision (« Sans décision, le contrat sera reconduit pour 12 mois le 1er juil. 2027. »). Saisissez une **Justification** facultative, puis choisissez :
+L'encart affiche la date limite, les jours restants, la tâche et son assigné, et ce qui se passe sans décision (« Sans décision, le contrat sera reconduit pour 12 mois le 1er juil. 27. »). Saisissez une **Justification** facultative, puis choisissez :
 
 - **Renouveler** : le renouvellement est confirmé pour ce terme. La tâche est fermée, le contrat quitte **À décider** et revient dans le délai à la date limite du terme suivant
 - **Renégocier** : l'encart indique **Renégociation en cours** et la tâche reste ouverte jusqu'à la décision finale. Le contrat reste **À décider**
-- **Résilier** : l'encart affiche la date de fin à confirmer. Kadratis propose la première fin que permet le préavis (« Préavis de 6 mois : la première fin possible est le 30 juin 2027. »). Vous pouvez choisir un autre jour, à partir d'aujourd'hui et du début du contrat. Un jour antérieur à la date proposée affiche un avertissement orange : le fournisseur doit l'accepter. L'encart liste les conséquences pour ce jour : l'engagement de l'année et de la suivante, les applications qui perdent ce contrat et les actifs qui perdent leur contrat de support, chacun si vous pouvez lire son module. **Confirmer la résiliation** désactive la reconduction tacite, fixe la fin de validité à ce jour et ferme la tâche. Le contrat indique alors **Fin sans reconduction** et son engagement s'arrête ce jour-là
+- **Résilier** : l'encart affiche la date de fin à confirmer. Kadratis propose la première fin que permet le préavis (« Préavis de 6 mois : la première fin possible est le 30 juin 27. »). Vous pouvez choisir un autre jour, à partir d'aujourd'hui et du début du contrat. Un jour antérieur à la date proposée affiche un avertissement orange : le fournisseur doit l'accepter. L'encart liste les conséquences pour ce jour : l'engagement de l'année et de la suivante, les applications qui perdent ce contrat et les actifs qui perdent leur contrat de support, chacun si vous pouvez lire son module. **Confirmer la résiliation** désactive la reconduction tacite, fixe la fin de validité à ce jour et ferme la tâche. Le contrat indique alors **Fin sans reconduction** et son engagement s'arrête ce jour-là
 
-Pour un contrat sans reconduction, l'encart indique « Fin prévue le 31 mars 2027 · décision attendue » et propose deux actions :
+Pour un contrat sans reconduction, l'encart indique « Fin prévue le 31 mars 27 · décision attendue » et propose deux actions :
 
 - **Renouveler** : réactive la reconduction tacite et retire la fin de validité
 - **Laisser finir** : confirme la fin. Rien d'autre ne change
 
-Une fois la décision prise, l'encart se réduit à une ligne, par exemple « Renouvellement confirmé le 2 oct. 2026 par Sophie Laurent. Le contrat repart pour un terme le 1er juil. 2027. », avec la tâche et la justification. Après une résiliation, il rappelle d'envoyer la lettre de résiliation avant la date limite et de la joindre dans **Relations**.
+Une fois la décision prise, l'encart se réduit à une ligne, par exemple « Renouvellement confirmé le 2 oct. 26 par Sophie Laurent. Le contrat repart pour un terme le 1er juil. 27. », avec la tâche et la justification. Après une résiliation, il rappelle d'envoyer la lettre de résiliation avant la date limite et de la joindre dans **Relations**.
 
 **Annuler la décision** remet le contrat et la tâche dans leur état précédent : avant la date limite de résiliation, ou avant la fin pour un contrat sans reconduction.
 
@@ -310,13 +310,13 @@ Il faut `contracts:member` pour décider. Les lecteurs voient l'encart sans ses 
 
 **Reconduction tacite**, dans le panneau **Propriétés**, suit les mêmes règles.
 
-**Non** sur un contrat déjà reconduit, ou sur un contrat qui attend une décision de renouvellement, ouvre **Désactiver la reconduction tacite**. La fenêtre propose une date de fin comme une résiliation (première fin permise par le préavis, tout jour à partir d'aujourd'hui, avertissement orange avant la date proposée, conséquences pour le jour choisi) et indique « Le contrat prendra fin le 30 juin 2027, sauf renouvellement. ». Pour un contrat déjà reconduit, elle précise que ses termes passés sont conservés. **Désactiver la reconduction** fixe cette fin de validité et le champ indique **Non**. **Annuler** ne change rien.
+**Non** sur un contrat déjà reconduit, ou sur un contrat qui attend une décision de renouvellement, ouvre **Désactiver la reconduction tacite**. La fenêtre propose une date de fin comme une résiliation (première fin permise par le préavis, tout jour à partir d'aujourd'hui, avertissement orange avant la date proposée, conséquences pour le jour choisi) et indique « Le contrat prendra fin le 30 juin 27, sauf renouvellement. ». Pour un contrat déjà reconduit, elle précise que ses termes passés sont conservés. **Désactiver la reconduction** fixe cette fin de validité et le champ indique **Non**. **Annuler** ne change rien.
 
 Aucune décision n'est enregistrée. Le contrat attend maintenant une décision sur sa fin : une tâche de décision ouverte devient « Décider de renouveler ou de laisser finir » le contrat, à échéance de la nouvelle fin, avec un commentaire qui explique pourquoi. Sans tâche ouverte, une tâche est créée quand la fin tombe dans le délai.
 
 Sur un contrat dans son premier terme sans décision attendue, **Non** s'applique aussitôt : le contrat s'arrête à la fin de son premier terme.
 
-**Oui** sur un contrat sans reconduction qui a une fin de validité ouvre **Réactiver la reconduction tacite** : « Le contrat sera reconduit tacitement et la fin du 31 mars 2027 sera retirée. ». **Réactiver la reconduction** l'applique, quelle que soit l'origine de cette fin. Quand une décision était attendue sur la fin, cela vaut **Renouveler** et peut être annulé. Sinon, la tâche ouverte sur la fin devient la tâche de décision de renouvellement quand cette décision est attendue, ou elle est fermée. Sans fin de validité, **Oui** s'applique aussitôt.
+**Oui** sur un contrat sans reconduction qui a une fin de validité ouvre **Réactiver la reconduction tacite** : « Le contrat sera reconduit tacitement et la fin du 31 mars 27 sera retirée. ». **Réactiver la reconduction** l'applique, quelle que soit l'origine de cette fin. Quand une décision était attendue sur la fin, cela vaut **Renouveler** et peut être annulé. Sinon, la tâche ouverte sur la fin devient la tâche de décision de renouvellement quand cette décision est attendue, ou elle est fermée. Sans fin de validité, **Oui** s'applique aussitôt.
 
 ---
 

@@ -147,11 +147,11 @@ Die Seite hat fünf Reiter: **Übersicht**, **Budget**, **Konformität**, **Verk
 
 **Fristen** fasst zusammen, wo der Vertrag steht:
 
-- Ein Satz zum nächsten Schritt: „Kündigung möglich bis 30. Dez. 2026 · in 78 Tagen“, „Kündigungstermin verstrichen, verlängert bis 30. Juni 2027“, „Endet am 31. März 2027 ohne Verlängerung“ oder „Abgelaufen am 31. Dez. 2025“. Steht eine Entscheidung über das Ende eines Vertrags ohne Verlängerung an, ergänzt der Satz „Entscheidung ausstehend“ mit einem orangefarbenen Punkt
+- Ein Satz zum nächsten Schritt: „Kündigung möglich bis 30. Dez. 26 · in 78 Tagen“, „Kündigungstermin verstrichen, verlängert bis 30. Juni 27“, „Endet am 31. März 27 ohne Verlängerung“ oder „Abgelaufen am 31. Dez. 25“. Steht eine Entscheidung über das Ende eines Vertrags ohne Verlängerung an, ergänzt der Satz „Entscheidung ausstehend“ mit einem orangefarbenen Punkt
 - Eine Zeitleiste der Perioden: vergangene Perioden, die laufende Periode, heute, der nächste Kündigungstermin und der Entscheidungszeitraum davor. Die nächste Periode ist gestrichelt, solange sie noch gekündigt werden kann, und durchgezogen, sobald der Kündigungstermin verstrichen ist
 - Eine Zeile mit Fakten: die laufende Periode mit ihren Daten, wie oft der Vertrag seit wann verlängert wurde, und die Kündigungsfrist
 
-Ist eine Verlängerung bestätigt, lautet der Satz „Verlängerung bestätigt · nächste Periode vom 1. Juli 2027 bis 30. Juni 2028“, und die Zeitleiste zeigt diesen Kündigungstermin nicht mehr.
+Ist eine Verlängerung bestätigt, lautet der Satz „Verlängerung bestätigt · nächste Periode vom 1. Juli 27 bis 30. Juni 28“, und die Zeitleiste zeigt diesen Kündigungstermin nicht mehr.
 
 Die Seite berechnet diese Daten neu, während Sie Beginn, Laufzeit, Kündigungsfrist oder Verlängerung ändern.
 
@@ -289,18 +289,18 @@ Entscheidungskasten und Aufgabe bleiben im Gleichschritt: Eine im Kasten getroff
 
 ### Entscheiden
 
-Der Kasten zeigt den Kündigungstermin, die verbleibenden Tage, die Aufgabe und ihren Zuständigen sowie das, was ohne Entscheidung geschieht („Ohne Entscheidung verlängert sich der Vertrag am 1. Juli 2027 um 12 Monate.“). Geben Sie optional eine **Begründung** ein und wählen Sie dann:
+Der Kasten zeigt den Kündigungstermin, die verbleibenden Tage, die Aufgabe und ihren Zuständigen sowie das, was ohne Entscheidung geschieht („Ohne Entscheidung verlängert sich der Vertrag am 1. Juli 27 um 12 Monate.“). Geben Sie optional eine **Begründung** ein und wählen Sie dann:
 
 - **Verlängern**: Die Verlängerung ist für diese Periode bestätigt. Die Aufgabe wird geschlossen, der Vertrag verlässt **Zu entscheiden** und kommt am Kündigungstermin der nächsten Periode wieder in den Zeitraum
 - **Neu verhandeln**: Der Kasten zeigt **Neuverhandlung läuft**, und die Aufgabe bleibt bis zur endgültigen Entscheidung offen. Der Vertrag bleibt **Zu entscheiden**
-- **Kündigen**: Der Kasten zeigt das zu bestätigende Enddatum. Kadratis schlägt das früheste Ende vor, das die Kündigungsfrist zulässt („Kündigungsfrist von 6 Monaten: Das frühestmögliche Ende ist der 30. Juni 2027.“). Sie können einen anderen Tag wählen, ab heute und ab Vertragsbeginn. Ein Tag vor dem vorgeschlagenen zeigt eine orangefarbene Warnung: Der Lieferant muss zustimmen. Der Kasten listet die Folgen für diesen Tag: die Verpflichtung des Jahres und des folgenden, die Anwendungen, die diesen Vertrag verlieren, und die Assets, die ihren Supportvertrag verlieren, jeweils wenn Sie das zugehörige Modul lesen dürfen. **Kündigung bestätigen** beendet die stillschweigende Verlängerung, setzt das Ende der Gültigkeit auf diesen Tag und schließt die Aufgabe. Der Vertrag zeigt dann **Endet ohne Verlängerung**, und seine Verpflichtung endet an diesem Tag
+- **Kündigen**: Der Kasten zeigt das zu bestätigende Enddatum. Kadratis schlägt das früheste Ende vor, das die Kündigungsfrist zulässt („Kündigungsfrist von 6 Monaten: Das frühestmögliche Ende ist der 30. Juni 27.“). Sie können einen anderen Tag wählen, ab heute und ab Vertragsbeginn. Ein Tag vor dem vorgeschlagenen zeigt eine orangefarbene Warnung: Der Lieferant muss zustimmen. Der Kasten listet die Folgen für diesen Tag: die Verpflichtung des Jahres und des folgenden, die Anwendungen, die diesen Vertrag verlieren, und die Assets, die ihren Supportvertrag verlieren, jeweils wenn Sie das zugehörige Modul lesen dürfen. **Kündigung bestätigen** beendet die stillschweigende Verlängerung, setzt das Ende der Gültigkeit auf diesen Tag und schließt die Aufgabe. Der Vertrag zeigt dann **Endet ohne Verlängerung**, und seine Verpflichtung endet an diesem Tag
 
-Bei einem Vertrag ohne Verlängerung zeigt der Kasten „Ende am 31. März 2027 · Entscheidung ausstehend“ und bietet zwei Aktionen:
+Bei einem Vertrag ohne Verlängerung zeigt der Kasten „Ende am 31. März 27 · Entscheidung ausstehend“ und bietet zwei Aktionen:
 
 - **Verlängern**: aktiviert die stillschweigende Verlängerung wieder und entfernt das Ende der Gültigkeit
 - **Auslaufen lassen**: bestätigt das Ende. Sonst ändert sich nichts
 
-Nach der Entscheidung schrumpft der Kasten auf eine Zeile, zum Beispiel „Verlängerung am 2. Okt. 2026 von Sophie Laurent bestätigt. Der Vertrag verlängert sich am 1. Juli 2027.“, mit der Aufgabe und der Begründung. Nach einer Kündigung erinnert er daran, das Kündigungsschreiben vor dem Kündigungstermin zu senden und unter **Verknüpfungen** anzuhängen.
+Nach der Entscheidung schrumpft der Kasten auf eine Zeile, zum Beispiel „Verlängerung am 2. Okt. 26 von Sophie Laurent bestätigt. Der Vertrag verlängert sich am 1. Juli 27.“, mit der Aufgabe und der Begründung. Nach einer Kündigung erinnert er daran, das Kündigungsschreiben vor dem Kündigungstermin zu senden und unter **Verknüpfungen** anzuhängen.
 
 **Entscheidung zurücknehmen** stellt den vorherigen Zustand von Vertrag und Aufgabe wieder her: vor dem Kündigungstermin, oder vor dem Ende bei einem Vertrag ohne Verlängerung.
 
@@ -310,13 +310,13 @@ Zum Entscheiden benötigen Sie `contracts:member`. Leser sehen den Kasten ohne s
 
 **Stillschweigende Verlängerung** im Bereich **Eigenschaften** folgt denselben Regeln.
 
-**Nein** bei einem bereits verlängerten Vertrag, oder bei einem, der auf eine Verlängerungsentscheidung wartet, öffnet **Stillschweigende Verlängerung beenden**. Das Fenster schlägt ein Enddatum wie bei einer Kündigung vor (frühestes Ende laut Kündigungsfrist, jeder Tag ab heute, orangefarbene Warnung vor dem vorgeschlagenen Tag, Folgen für den gewählten Tag) und sagt „Der Vertrag endet am 30. Juni 2027, sofern er nicht verlängert wird.“ Bei einem bereits verlängerten Vertrag ergänzt es, dass seine bisherigen Perioden erhalten bleiben. **Verlängerung beenden** setzt dieses Ende der Gültigkeit, und das Feld zeigt **Nein**. **Abbrechen** ändert nichts.
+**Nein** bei einem bereits verlängerten Vertrag, oder bei einem, der auf eine Verlängerungsentscheidung wartet, öffnet **Stillschweigende Verlängerung beenden**. Das Fenster schlägt ein Enddatum wie bei einer Kündigung vor (frühestes Ende laut Kündigungsfrist, jeder Tag ab heute, orangefarbene Warnung vor dem vorgeschlagenen Tag, Folgen für den gewählten Tag) und sagt „Der Vertrag endet am 30. Juni 27, sofern er nicht verlängert wird.“ Bei einem bereits verlängerten Vertrag ergänzt es, dass seine bisherigen Perioden erhalten bleiben. **Verlängerung beenden** setzt dieses Ende der Gültigkeit, und das Feld zeigt **Nein**. **Abbrechen** ändert nichts.
 
 Dabei wird keine Entscheidung gespeichert. Der Vertrag wartet nun auf eine Entscheidung über sein Ende: Eine offene Entscheidungsaufgabe wird zu „Entscheiden, ob“ der Vertrag „verlängert wird oder ausläuft“, fällig am neuen Ende, mit einem Kommentar, der den Grund nennt. Ohne offene Aufgabe wird eine angelegt, wenn das Ende in den Zeitraum fällt.
 
 Bei einem Vertrag in seiner ersten Periode, für den keine Entscheidung ansteht, wirkt **Nein** sofort: Der Vertrag endet mit seiner ersten Periode.
 
-**Ja** bei einem Vertrag ohne Verlängerung, der ein Ende der Gültigkeit hat, öffnet **Stillschweigende Verlängerung wieder aktivieren**: „Der Vertrag verlängert sich stillschweigend und das Ende am 31. März 2027 entfällt.“ **Verlängerung wieder aktivieren** wendet das an, gleich woher dieses Ende stammt. Stand eine Entscheidung über das Ende an, zählt das als **Verlängern** und lässt sich zurücknehmen. Andernfalls wird die offene Aufgabe zum Ende zur Aufgabe der Verlängerungsentscheidung, wenn diese Entscheidung ansteht, oder sie wird geschlossen. Ohne Ende der Gültigkeit wirkt **Ja** sofort.
+**Ja** bei einem Vertrag ohne Verlängerung, der ein Ende der Gültigkeit hat, öffnet **Stillschweigende Verlängerung wieder aktivieren**: „Der Vertrag verlängert sich stillschweigend und das Ende am 31. März 27 entfällt.“ **Verlängerung wieder aktivieren** wendet das an, gleich woher dieses Ende stammt. Stand eine Entscheidung über das Ende an, zählt das als **Verlängern** und lässt sich zurücknehmen. Andernfalls wird die offene Aufgabe zum Ende zur Aufgabe der Verlängerungsentscheidung, wenn diese Entscheidung ansteht, oder sie wird geschlossen. Ohne Ende der Gültigkeit wirkt **Ja** sofort.
 
 ---
 

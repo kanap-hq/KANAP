@@ -47,7 +47,7 @@ Tant que l'espace de travail n'a aucun calendrier et qu'aucun n'est suggéré, l
 - **Pays** : le pays d'un calendrier standard, avec la région entre parenthèses, par exemple « France (Département Moselle) ». Vide pour un calendrier personnalisé
 - **Années** : « Toutes les années » pour un calendrier standard, suivi des années que vous avez modifiées, par exemple « Toutes les années, 2026 modifiée(s) ». Pour un calendrier personnalisé, les années qu'il contient, par exemple « 2026, 2027 »
 - **Statut** : **Activé** ou **Désactivé** (masquée par défaut, ajoutez-la via le sélecteur de colonnes)
-- **Mis à jour** : la date et l'heure de la dernière modification
+- **Mis à jour** : la date de la dernière modification
 
 Cliquez sur n'importe quelle cellule pour ouvrir l'espace de travail.
 
@@ -113,7 +113,7 @@ La section **Jours ouvrés** affiche une année à la fois, avec les mêmes ongl
 
 - **Douze mois** : chaque mois affiche ses jours ouvrés, c'est-à-dire les jours de semaine (du lundi au vendredi) qui ne sont pas fériés
 - **Total annuel** : la ligne sous les mois, par exemple « 252 jours en 2026 »
-- **Jours fériés** : une ligne liste les jours fériés de l'année avec leurs dates, par exemple « Jours fériés : 1 janv. Jour de l'an, 6 avr. Lundi de Pâques, … ». Un jour férié qui tombe un samedi ou un dimanche est suivi de « (week-end) » : il ne retire aucun jour ouvré, ce qui explique le décompte
+- **Jours fériés** : une ligne liste les jours fériés de l'année avec leurs dates, par exemple « Jours fériés : 1 janv. 26 Jour de l'an, 6 avr. 26 Lundi de Pâques, … ». Un jour férié qui tombe un samedi ou un dimanche est suivi de « (week-end) » : il ne retire aucun jour ouvré, ce qui explique le décompte
 
 **Modifier un mois** : saisissez la valeur voulue, par exemple pour retirer un jour de fermeture de l'entreprise. L'année devient une année modifiée : ses douze mois sont conservés tels qu'ils sont, et les autres années continuent de suivre les jours fériés.
 
