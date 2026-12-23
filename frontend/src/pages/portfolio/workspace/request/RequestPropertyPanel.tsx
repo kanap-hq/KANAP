@@ -222,7 +222,8 @@ export default function RequestPropertyPanel({
 
         <PropertyRow label={t('workspace.request.fields.targetDeliveryDate')}>
           <DateEUField
-            label=""
+            label={t('workspace.request.fields.targetDeliveryDate')}
+            hideLabel
             valueYmd={form?.target_delivery_date || ''}
             onChangeYmd={(value) => onUpdate({ target_delivery_date: value })}
             disabled={coreFieldsDisabled}

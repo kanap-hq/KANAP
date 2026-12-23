@@ -130,7 +130,8 @@ class Letter {
       }
     }
     // An address on a line of its own leaves no space at the end of the line before it.
-    return interpolate(block.text, vars).replace(/[ \u00a0\u202f]+\n/g, '\n');
+    // The look-behind starts a match only where a run of spaces starts: the time stays linear.
+    return interpolate(block.text, vars).replace(/(?<![ \u00a0\u202f])[ \u00a0\u202f]+\n/g, '\n');
   }
 
   /**

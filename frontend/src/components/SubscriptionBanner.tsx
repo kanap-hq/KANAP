@@ -20,7 +20,26 @@ function formatAmount(locale: string, cents?: number | null, currency?: string |
 // Rendered by Layout between the app bar spacer and the page scroller, so it stays put
 // while the page scrolls and does not push a full-height workspace past the viewport.
 // The scroller's own top padding gives the gap below it.
-const bannerSx = { mx: 2, mt: 2, flexShrink: 0 } as const;
+// The width that counts is the banner's own (the side menu takes its share of the window): when
+// it is narrow, the button goes under the text, aligned with it, and leaves it the whole width.
+const bannerSx = {
+  mx: 2,
+  mt: 2,
+  flexShrink: 0,
+  containerType: 'inline-size',
+  flexWrap: 'wrap',
+  '& .MuiAlert-message': { flex: '1 1 0', overflowWrap: 'anywhere' },
+  '& .MuiAlert-action': {
+    flexShrink: 0,
+    '@container (max-width: 400px)': {
+      flexBasis: '100%',
+      m: 0,
+      p: 0,
+      pl: '29px',
+      '& .MuiButton-root': { height: 'auto', minHeight: 32, lineHeight: 1.5, textAlign: 'left' },
+    },
+  },
+} as const;
 
 export default function SubscriptionBanner() {
   const { t } = useTranslation('common');
@@ -66,6 +85,7 @@ export default function SubscriptionBanner() {
 
   // Trial expired
   if (isTrialing && (trialDaysRemaining == null || trialDaysRemaining <= 0)) {
+    const deletionDate = formatShortDate(subscription.trial_deletion_at, locale, { year: 'always' });
     if (isBillingAdmin) {
       return (
         <Alert
@@ -73,17 +93,21 @@ export default function SubscriptionBanner() {
           sx={bannerSx}
           action={
             <Button color="inherit" size="small" onClick={() => navigate('/admin/billing')}>
-              {t('subscription.choosePlanToContinueAction')}
+              {deletionDate ? t('subscription.choosePlan') : t('subscription.choosePlanToContinueAction')}
             </Button>
           }
         >
-          {t('subscription.trialExpired')}
+          {deletionDate
+            ? t('subscription.trialExpiredDeletion', { date: deletionDate })
+            : t('subscription.trialExpired')}
         </Alert>
       );
     }
     return (
       <Alert severity="warning" sx={bannerSx}>
-        {t('subscription.trialExpiredContactAdmin')}
+        {deletionDate
+          ? t('subscription.trialExpiredDeletionContactAdmin', { date: deletionDate })
+          : t('subscription.trialExpiredContactAdmin')}
       </Alert>
     );
   }

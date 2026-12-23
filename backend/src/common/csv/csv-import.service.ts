@@ -474,9 +474,25 @@ export class CsvImportService {
       return column;
     };
 
+    // The parser throws its own English error on a column named twice (by its name or a title). The
+    // repeats lose their name, so that the file still reads and its header is refused with a code.
+    const repeated = new Set<string>();
+    const readHeaders = (headers: Array<string | null | undefined>) => {
+      const seen = new Set<string>();
+      return headers.map(readHeader).map((header) => {
+        if (!header) return header;
+        if (!seen.has(header)) {
+          seen.add(header);
+          return header;
+        }
+        repeated.add(header);
+        return undefined;
+      });
+    };
+
     await new Promise<void>((resolve, reject) => {
       parseString(content, {
-        headers: (headers) => headers.map(readHeader),
+        headers: readHeaders,
         // Read from the header, as the shared layer does: an English export uses commas, the
         // other languages and every older file semicolons.
         delimiter: csvSeparatorOf(content) ?? ';',
@@ -491,8 +507,18 @@ export class CsvImportService {
             ? []
             : expectedHeaders.required.filter((header) => !headers.includes(header)).map(columnTitle);
           const extra = headers.filter(
-            (h) => !expectedHeaders.all.has(h) && !h.startsWith('_') && !numberedListColumnOf(config, h),
+            (h) => h !== undefined && !expectedHeaders.all.has(h) && !h.startsWith('_') && !numberedListColumnOf(config, h),
           );
+
+          if (repeated.size > 0) {
+            const columns = [...repeated].map(columnTitle);
+            headerErrors.push({
+              row: 0,
+              message: columns.map((column) => `Column '${column}' appears twice.`).join(' '),
+              code: 'CSV_HEADER_DUPLICATE_COLUMN',
+              params: { columns: columns.join(', ') },
+            });
+          }
 
           if (missing.length > 0) {
             headerErrors.push({
@@ -506,7 +532,7 @@ export class CsvImportService {
           if (zoneless.length > 0) {
             const zone = knownTimeZone(personZone) ?? 'UTC';
             for (const column of zoneless) timeZones[column] = zone;
-            const columns = zoneless.map(columnTitle);
+            const columns = [...new Set(zoneless)].map(columnTitle);
             headerWarnings.push({
               row: 0,
               message: `Times without a time zone, read in ${zone}: ${columns.join(', ')}`,

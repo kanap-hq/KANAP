@@ -6,6 +6,8 @@ import { isoToLocalDateTimeInput } from '../../../lib/datetime';
 import { drawerDatePickerSx, drawerFieldValueSx, inlineControlSx } from '../../../theme/formSx';
 
 type Props = {
+  /** The text of the row or chip holding the field: the name of the date input. */
+  label?: string;
   value: string | null;
   onChange: (next: string | null) => void;
   disabled?: boolean;
@@ -37,7 +39,7 @@ function toIso(ymd: string, time: string): string {
  * a first date starts at 00:00. A time the field cannot read goes back to the last one it could
  * on blur, and clearing the date clears the timestamp.
  */
-export default function IncidentDateTimeField({ value, onChange, disabled = false, autoFocus = false, inline = false }: Props) {
+export default function IncidentDateTimeField({ label = '', value, onChange, disabled = false, autoFocus = false, inline = false }: Props) {
   const { t } = useTranslation('common');
   const saved = isoToLocalDateTimeInput(value); // YYYY-MM-DDTHH:MM, or ''
   const [ymd, setYmd] = React.useState(saved.slice(0, 10));
@@ -100,7 +102,7 @@ export default function IncidentDateTimeField({ value, onChange, disabled = fals
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
       <DateEUField
-        label=""
+        label={label}
         hideLabel
         valueYmd={ymd}
         onChangeYmd={onDateChange}

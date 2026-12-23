@@ -30,7 +30,7 @@ import type {
   EmailTransport,
 } from './transports/email-transport.interface';
 import type { Recipient, SendEmailOptions } from './email.types';
-import { findAddressTokens, replaceAddressTokens } from '../common/text-scan';
+import { findAddressTokens, replaceAddressTokens, trailingRun } from '../common/text-scan';
 
 export type { EmailAttachment, Recipient, SendEmailOptions } from './email.types';
 
@@ -50,7 +50,7 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 export function isExampleRecipient(entry: unknown): boolean {
   const addresses = findAddressTokens(String(entry ?? ''));
   return addresses.some((address) => {
-    const domain = address.slice(address.lastIndexOf('@') + 1).trim().toLowerCase().replace(/\.+$/, '');
+    const domain = address.slice(address.lastIndexOf('@') + 1).trim().toLowerCase().replace(trailingRun('.', false), '');
     return domain === 'example' || domain.endsWith('.example');
   });
 }

@@ -14,6 +14,7 @@ import {
 import { isRecord } from '../../common/object-guards';
 import { readStreamWithCaps, StreamLimitError } from '../../common/bounded-stream';
 import { textOrNull } from '../../common/text-or-null';
+import { TRAILING_SLASHES } from '../../common/text-scan';
 
 // Sessionless HTTP client for the PRTG classic API (v1). Auth material rides
 // in the query string (apitoken, or username+passhash fallback), so NO error
@@ -324,7 +325,7 @@ export class PrtgService {
     path: string,
     fill: (params: URLSearchParams) => void,
   ): string {
-    const base = connection.baseUrl.replace(/\/+$/, '');
+    const base = connection.baseUrl.replace(TRAILING_SLASHES, '');
     let url: URL;
     try {
       url = new URL(`${base}/${path}`);

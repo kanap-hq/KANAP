@@ -75,6 +75,7 @@ export default function UserMultiSelect({
       separatorAfter={(option) => option.id === myId && !picker.searching}
       required={required}
       sx={textFieldSx}
+      ariaLabel={label || undefined}
       placeholder={placeholder ?? (naked ? t('selects.notSet') : undefined)}
       error={error}
       helperText={helperText}

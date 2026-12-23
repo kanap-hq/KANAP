@@ -199,6 +199,17 @@ function testFrenchTypography() {
   assert.ok(!allMails('en').j0Angle.text.includes(' '));
 }
 
+/** The sign-up form takes any name: a long run of spaces in it costs no more than another text. */
+function testLongWorkspaceName() {
+  const started = performance.now();
+  const mail = buildTrialWelcomeEmail({
+    locale: 'en', firstName: 'Camille', workspace: `A${' '.repeat(200 * 1024)}B`, appUrl: APP,
+    angle: null, mode: null, call: null, unsubscribeUrl: UNSUBSCRIBE,
+  });
+  assert.ok(mail.text.includes(`A${' '.repeat(200 * 1024)}B`));
+  assert.ok(performance.now() - started < 500, 'built at once');
+}
+
 function testLinkTokens() {
   const tenant = '6f1c2b0e-4d8a-4b3e-9a51-2f0f2b6c9d10';
   const secret = 'a'.repeat(32) + '0123456789abcdef'.repeat(2);
@@ -225,6 +236,7 @@ function run() {
   testEveryMailInEveryLanguage();
   testVariants();
   testFrenchTypography();
+  testLongWorkspaceName();
   testLinkTokens();
   // eslint-disable-next-line no-console
   console.log('trial-mails.spec: OK (8 cases)');

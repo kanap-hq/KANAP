@@ -1,3 +1,4 @@
+import type { IFilterParams } from 'ag-grid-community';
 import type { CustomDateProps } from 'ag-grid-react';
 import DateEUField from './fields/DateEUField';
 
@@ -31,10 +32,12 @@ export function ymdToDate(ymd: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-export default function GridDateField({ date, onDateChange }: CustomDateProps) {
+export default function GridDateField({ date, onDateChange, filterParams, api }: CustomDateProps) {
+  // The filter menu hands the column it filters, which names the field.
+  const column = (filterParams as Partial<IFilterParams> | undefined)?.column;
   return (
     <DateEUField
-      label=""
+      label={(column && api.getDisplayNameForColumn(column, 'header')) || ''}
       hideLabel
       valueYmd={dateToYmd(date)}
       onChangeYmd={(ymd) => onDateChange(ymd ? ymdToDate(ymd) : null)}

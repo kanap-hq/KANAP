@@ -419,7 +419,7 @@ export default function SupportInfoPanel({ assetId, onDirtyChange, onSaveError }
 
         <PropertyRow label={t('workspace.asset.support.supportExpiry')} valueSx={{ maxWidth: 180 }}>
           <DateEUField
-            label=""
+            label={t('workspace.asset.support.supportExpiry')}
             hideLabel
             valueYmd={supportExpiry}
             onChangeYmd={setSupportExpiry}

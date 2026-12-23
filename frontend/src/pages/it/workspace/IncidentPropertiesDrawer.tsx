@@ -214,6 +214,7 @@ export default function IncidentPropertiesDrawer({
         <PropertyRow label={t('workspace.incident.drawer.started')}>
           <IncidentDateTimeField
             value={values.started_at}
+            label={t('workspace.incident.drawer.started')}
             onChange={(next) => onChange({ started_at: next })}
             disabled={disabled}
           />
@@ -221,6 +222,7 @@ export default function IncidentPropertiesDrawer({
         <PropertyRow label={t('workspace.incident.drawer.detected')} required>
           <IncidentDateTimeField
             value={values.detected_at}
+            label={t('workspace.incident.drawer.detected')}
             onChange={(next) => {
               if (next) onChange({ detected_at: next });
             }}
@@ -230,6 +232,7 @@ export default function IncidentPropertiesDrawer({
         <PropertyRow label={t('workspace.incident.drawer.resolved')}>
           <IncidentDateTimeField
             value={values.resolved_at}
+            label={t('workspace.incident.drawer.resolved')}
             onChange={(next) => onChange({ resolved_at: next })}
             disabled={disabled}
           />
@@ -299,6 +302,7 @@ export default function IncidentPropertiesDrawer({
           <PropertyRow label={t('workspace.incident.drawer.notifiedOn')}>
             <IncidentDateTimeField
               value={values.authority_notified_at}
+              label={t('workspace.incident.drawer.notifiedOn')}
               onChange={(next) => onChange({ authority_notified_at: next })}
               disabled={disabled}
             />

@@ -1335,6 +1335,8 @@
     "choosePlan": "Choose a plan",
     "trialExpired": "Your trial has expired.",
     "trialExpiredContactAdmin": "Your trial has expired. Contact your billing admin.",
+    "trialExpiredDeletion": "Your trial has expired. Choose a plan before {{date}}. After that date, the workspace and all its data will be deleted.",
+    "trialExpiredDeletionContactAdmin": "Your trial has expired. After {{date}}, the workspace and all its data will be deleted. Contact your billing admin.",
     "subscriptionNeedsAttention": "Your subscription needs attention.",
     "goToBilling": "Go to billing",
     "accountAccessLimited": "Account access is limited. Contact your billing admin.",

@@ -4,6 +4,7 @@ import { NetboxLocation, NetboxLocationIndex, NetboxObject, NetboxObjectType } f
 import { isRecord } from '../common/object-guards';
 import { isValidHostname } from '../assets/hostname.util';
 import { textOrNull } from '../common/text-or-null';
+import { TRAILING_SLASHES } from '../common/text-scan';
 
 // Pure normalisation and mapping: Netbox JSON in, a KANAP asset/hardware patch
 // out. No database, no HTTP, so the whole matrix is unit-testable.
@@ -274,10 +275,7 @@ export function ipv4InCidr(ip: string, cidr: string): boolean {
 
 /** The base address, trimmed, without trailing slashes. */
 export function normalizeNetboxBaseUrl(raw: string): string {
-  const trimmed = String(raw || '').trim();
-  let end = trimmed.length;
-  while (end > 0 && trimmed.charCodeAt(end - 1) === 47 /* '/' */) end -= 1;
-  return trimmed.slice(0, end);
+  return String(raw || '').trim().replace(TRAILING_SLASHES, '');
 }
 
 function netboxObjectUrl(baseUrl: string, type: NetboxObjectType, id: string): string {

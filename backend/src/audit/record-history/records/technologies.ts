@@ -62,7 +62,7 @@ export const technologiesRecord = {
 
 /** A technology, as its own audit rows record it. */
 const TECHNOLOGY_FIELDS: HistoryFields = {
-  item_number: shown(),
+  item_number: hidden('business reference, never a change'),
   name: shown(),
   editor: shown(),
   family: shown(),

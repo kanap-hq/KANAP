@@ -219,6 +219,7 @@ const StatusLifecycleField: React.FC<StatusLifecycleFieldProps> = ({
     onStatusChange(deriveStatusFromDisabledAt(iso));
   };
 
+  const dateLabel = disabledAtLabel ?? t('lifecycleField.endOfValidity');
   // The caller's error text wins (the disabled reason). Otherwise an invalid blurred text shows
   // its message, over a helper the caller passed. At rest the date stands alone: an empty end
   // date already means there is no end.
@@ -243,7 +244,7 @@ const StatusLifecycleField: React.FC<StatusLifecycleFieldProps> = ({
       {!hideDisabledAt && (
         <>
           <Box ref={dateFieldRef} sx={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            <FieldLabel>{disabledAtLabel ?? t('lifecycleField.endOfValidity')}</FieldLabel>
+            <FieldLabel>{dateLabel}</FieldLabel>
             <TextField
             placeholder={t('labels.datePlaceholder')}
             value={shownText}
@@ -257,6 +258,7 @@ const StatusLifecycleField: React.FC<StatusLifecycleFieldProps> = ({
             error={disabledAtError || ownError}
             helperText={shownHelperText}
             inputProps={{
+              'aria-label': dateLabel,
               inputMode: 'numeric',
               onMouseDown: () => { mouseDownRef.current = true; },
               onMouseUp: handleDisabledAtMouseUp,

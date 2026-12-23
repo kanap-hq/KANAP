@@ -12,6 +12,8 @@ type FieldLabelProps = {
    * (named "Missing", with a tooltip), so the signal does not rest on the colour.
    */
   missing?: boolean;
+  /** For a control to name itself after this label (`aria-labelledby`). */
+  id?: string;
   sx?: SxProps<Theme>;
 };
 
@@ -61,9 +63,10 @@ export function MissingIcon() {
   );
 }
 
-export function FieldLabel({ children, required = false, missing = false, sx }: FieldLabelProps) {
+export function FieldLabel({ children, required = false, missing = false, id, sx }: FieldLabelProps) {
   return (
     <Box
+      id={id}
       className="kanap-field-label"
       data-missing={missing ? '' : undefined}
       sx={mergeSx(
