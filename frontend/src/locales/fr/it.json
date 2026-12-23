@@ -4025,7 +4025,7 @@
       "halfInterfaceInvalid": "Ce filtre par demi-interface ne peut pas être lu.",
       "deployments": "Déploiements",
       "allDeployments": "Tous",
-      "usedIn": "Avec un déploiement en {{env}}"
+      "usedIn": "Au moins un en {{env}}"
     },
     "interfaceFileImport": {
       "title": "Importer le fichier des interfaces",

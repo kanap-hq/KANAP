@@ -60,7 +60,7 @@ export default function InstanceFilters({ value, onChange, inline }: {
     <>
       {field(t(base + 'environment'), 120, environment, t(base + 'allEnvironments'), environments,
         (next) => onChange({ ...value, environment: next || undefined }))}
-      {field(t(base + 'deployments'), 190, several.length ? SEVERAL : chosen[0]?.value ?? '', t(base + 'allDeployments'), [...several, ...deployments],
+      {field(t(base + 'deployments'), 200, several.length ? SEVERAL : chosen[0]?.value ?? '', t(base + 'allDeployments'), [...several, ...deployments],
         (next) => onChange({
           ...(value.environment && { environment: value.environment }),
           ...(next === OUTSIDE ? { outside_interface_instance_environment: 'true' }

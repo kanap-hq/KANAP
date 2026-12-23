@@ -463,7 +463,7 @@ export default function InterfaceMapPage() {
             ariaLabel={t('common.lifecycle')}
           />
         </ReportFilter>
-        <ReportFilter label={t('pages.maps.applications')} width={190} fixedWidth>
+        <ReportFilter label={t('pages.maps.applications')} width={210} fixedWidth>
           <MultiChoiceField
             size="small"
             options={nodeOptions}
@@ -505,7 +505,7 @@ export default function InterfaceMapPage() {
         </TextTooltip>
       </Stack>
       <Stack direction="row" useFlexGap alignItems="flex-end" sx={{ flexWrap: 'wrap', columnGap: 2, rowGap: 1.5 }}>
-        <ReportFilter label={t('pages.interfaceMap.linkLabel')} width={150} fixedWidth>
+        <ReportFilter label={t('pages.interfaceMap.linkLabel')} width={165} fixedWidth>
           <TextField
             select
             variant="standard"

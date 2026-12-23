@@ -37,7 +37,7 @@ describe('InstanceFilters', () => {
     expect(filter('Environment')).toHaveTextContent('All');
     expect(filter('Deployments')).toHaveTextContent('All');
     choose('Environment', 'QA');
-    choose('Deployments', 'With a deployment in Prod');
+    choose('Deployments', 'At least one in Prod');
     choose('Deployments', "Outside the instance's environment");
     choose('Deployments', 'Across two environments');
     choose('Environment', 'All');
@@ -55,7 +55,7 @@ describe('InstanceFilters', () => {
   it('reads the several conditions of an address as one choice, which another choice replaces', () => {
     const changes: InstanceSelection[] = [];
     render(<Harness initial={{ environment: 'qa', used_environment: 'prod', cross_environment: 'true' }} changes={changes} />);
-    expect(filter('Deployments')).toHaveTextContent('Across two environments, With a deployment in Prod');
+    expect(filter('Deployments')).toHaveTextContent('Across two environments, At least one in Prod');
     choose('Deployments', 'Across two environments');
     expect(changes).toEqual([{ environment: 'qa', cross_environment: 'true' }]);
     expect(filter('Deployments')).toHaveTextContent(/^Across two environments$/);
@@ -74,7 +74,7 @@ describe('InstanceFilters', () => {
     expect(filter('Environnement')).toHaveTextContent('Tous');
     fireEvent.mouseDown(filter('Déploiements'));
     expect(within(screen.getByRole('listbox')).getAllByRole('option').map((option) => option.textContent).slice(0, 4)).toEqual(
-      ['Tous', "Hors de l'environnement de l'instance", 'Sur deux environnements', 'Avec un déploiement en Prod']);
+      ['Tous', "Hors de l'environnement de l'instance", 'Sur deux environnements', 'Au moins un en Prod']);
   });
 });
 

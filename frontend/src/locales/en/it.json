@@ -4025,7 +4025,7 @@
       "halfInterfaceInvalid": "This half-interface filter cannot be read.",
       "deployments": "Deployments",
       "allDeployments": "All",
-      "usedIn": "With a deployment in {{env}}"
+      "usedIn": "At least one in {{env}}"
     },
     "interfaceFileImport": {
       "title": "Import the interface file",
