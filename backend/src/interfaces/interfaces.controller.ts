@@ -43,7 +43,7 @@ import { resolveBusinessContributorScopeForUser } from '../auth/business-contrib
 import { readJobRunnerChoices } from '../interface-bindings/job-runner-choices';
 import { interfaceRelationKindOrThrow } from './interface-relations';
 import { cancelCreation, readCreationChanges, withCreationToken } from '../common/creation/creation-routes';
-import { detailReader, instanceSelection, sharedLegFilter, usageView, wholeNumber } from './interface-read-query';
+import { detailReader, instanceSelection, usageView } from './interface-read-query';
 import { countEditedManagedDocuments, withChildCount, type CreationChanges } from '../common/creation/creation-changes';
 
 @UseGuards(JwtAuthGuard)
@@ -84,8 +84,7 @@ export class InterfacesController {
     await this.assertUnrestrictedApplicationReader(ctx);
     const usageReader = usageView(query, ctx);
     if (usageReader) {
-      return this.svc.list(query, { manager: ctx.manager, usageReader, interfaceInstanceSelection: instanceSelection(query),
-        sharedLeg: sharedLegFilter(query) });
+      return this.svc.list(query, { manager: ctx.manager, usageReader, interfaceInstanceSelection: instanceSelection(query) });
     }
     return this.svc.list(query, { manager: ctx.manager });
   }
@@ -101,23 +100,9 @@ export class InterfacesController {
     // The same selection as the list, so prev/next walks the rows it shows.
     const usageReader = usageView(query, ctx);
     if (usageReader) {
-      return this.svc.listIds(query, { manager: ctx.manager, usageReader, interfaceInstanceSelection: instanceSelection(query),
-        sharedLeg: sharedLegFilter(query) });
+      return this.svc.listIds(query, { manager: ctx.manager, usageReader, interfaceInstanceSelection: instanceSelection(query) });
     }
     return this.svc.listIds(query, { manager: ctx.manager });
-  }
-
-  // The half-interfaces the interfaces of the list use, under its parameters; declared before ':id'.
-  @UseGuards(PermissionGuard)
-  @RequireLevel('applications', 'reader')
-  @Get('half-interfaces')
-  async halfInterfaces(
-    @Query() query: ListInterfacesQueryInput,
-    @Tenant() ctx: TenantRequest,
-  ) {
-    await this.assertUnrestrictedApplicationReader(ctx);
-    return this.svc.halfInterfaces(query, { manager: ctx.manager, usageReader: ctx, interfaceInstanceSelection: instanceSelection(query),
-      sharedLeg: sharedLegFilter(query), limit: wholeNumber(query, 'limit', 50, 1, 500), offset: wholeNumber(query, 'offset', 0, 0) });
   }
 
   // Declared before ':id', which would otherwise take 'filter-values' for an id.

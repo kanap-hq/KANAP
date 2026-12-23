@@ -142,7 +142,7 @@ All tables are tenant-scoped with standard tenant-isolation policies (`tenant_id
   - Servers tab uses `ServerAssignmentsEditor`: grouped by instance, add assignment dialog (server autocomplete + role), remove assignment action, deep link to Servers workspace.
   - Save button persists logical fields + relations; Instances/Servers edits persist immediately and refresh using `/applications/:id?include=instances`.
 - **Interfaces**
-  - `InterfacesPage.tsx` lists interfaces or groups them by half-interface. Counts use the current selection of flows.
+  - `InterfacesPage.tsx` lists interfaces. Counts use the current selection of flows.
   - `InterfaceWorkspacePage.tsx` uses `InterfaceInstancesTab` to show flows and edit their cells. The application workspace shows usages by deployment and the inventory of middleware legs.
 - **Servers**
   - Grid: `frontend/src/pages/ops/ServersPage.tsx` lists assets with environment/kind/provider filters, assignments count, and actions.

@@ -97,7 +97,7 @@ describe('instance selection in an address', () => {
   it('sorts the two count columns of today on the counter they show, the others on their own id', () => {
     expect(interfaceTargetSort('environment_coverage:DESC')).toBe('environment_count:DESC');
     expect(interfaceTargetSort('bindings_count:ASC')).toBe('usage_count:ASC');
-    for (const sort of ['interface_instance_count:ASC', 'shared_leg_count:DESC', 'name:ASC']) expect(interfaceTargetSort(sort)).toBe(sort);
+    for (const sort of ['interface_instance_count:ASC', 'name:ASC']) expect(interfaceTargetSort(sort)).toBe(sort);
   });
 
   it('knows the refusal of a parameter and words only the warnings it knows', () => {

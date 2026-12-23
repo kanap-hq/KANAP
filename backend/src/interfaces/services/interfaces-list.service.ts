@@ -54,7 +54,7 @@ import {
 export type InterfaceListOptions = InterfaceDetailOptions & {
   historicalReader?: InterfaceUsageReader;
   interfaceInstanceSelection?: InterfaceInstanceSelection;
-  /** Target projection only: the half-interfaces the interfaces kept use (`sharedLegFilter`). */
+  /** Target projection only, for Kad and MCP: the half-interfaces the interfaces kept use. */
   sharedLeg?: SharedLegFilter;
   /** `listIds` only: these interfaces at most, before the filters, the total and the limit. */
   interfaceIds?: string[];
@@ -255,12 +255,12 @@ function mapCompanyIds(value: unknown): string[] {
 }
 
 /**
- * Sort keys. Criticality sorts by its rank in the tenant catalog, from the least severe up,
+ * Sort keys. The reference sorts by its number (INT-2 before INT-10). Criticality sorts by its rank in the tenant catalog, from the least severe up,
  * as the connections list does; a value outside the catalog has no rank and sorts last.
  * The business process column sorts by the process name; interface type and data category by their stored code.
  */
 const INTERFACE_SORT_EXPRESSIONS: Record<string, string> = {
-  interface_reference: 'i.interface_reference',
+  interface_reference: `CAST(NULLIF(substring(i.interface_reference FROM '([0-9]+)$'), '') AS integer)`,
   interface_id: 'i.interface_id',
   name: 'i.name',
   source_application_name: endNamesSql('source'),
@@ -278,7 +278,6 @@ const INTERFACE_SORT_EXPRESSIONS: Record<string, string> = {
 
 /** The interface list columns that sort alphabetically. */
 const INTERFACE_TEXT_SORTS = new Set([
-  'interface_reference',
   'interface_id',
   'name',
   'source_application_name',
@@ -489,55 +488,6 @@ export class InterfacesListService extends InterfacesBaseService {
     sharedLeg === 'none' ? [tenantId] : [tenantId, sharedLeg])).map((row: { interface_id: string }) => row.interface_id)) : null;
     if (legged && sharedLeg !== 'none') interfaceIds = interfaceIds ? interfaceIds.filter((id) => legged.has(id)) : [...legged];
     return { kept, counterSort, interfaceIds, leftOutIds: legged && sharedLeg === 'none' ? [...legged] : undefined };
-  }
-
-  /**
-   * The ids of every interface the list keeps under `query` and `opts` (target projection), unordered and without the
-   * 10,000 of `listIds`: the groups by half-interface count them all and name none.
-   */
-  private async keptIds(query: any, opts: TargetListOptions): Promise<string[]> {
-    const repo = this.getRepo(opts.manager);
-    const mg = opts.manager ?? repo.manager;
-    const selection = (await this.targetSelection(mg, opts))!;
-    const { q, filters } = parsePagination(query);
-    const target = await this.targetRows(mg, opts.usageReader.tenantId, selection, '', opts.sharedLeg);
-    if (target.interfaceIds?.length === 0) return [];
-    const rows = await this.buildFilteredQuery(repo, await this.quickSearch(mg, q), filters, await this.computedFilterIds(mg, filters), target.interfaceIds, target.leftOutIds).select('i.id', 'id').getRawMany<{ id: string }>();
-    return rows.map((row) => row.id);
-  }
-
-  /**
-   * The half-interfaces the interfaces of the list use (`keptIds`), by name then id, a page at a time, each with the number
-   * of those interfaces whose legs use it: one interface counts in each of its half-interfaces. Also the number of
-   * interfaces none of whose legs uses one, and of all of them. A half-interface no kept interface uses has no row.
-   * Read one table at a time by ids: the legs, the definitions, the applications of the page.
-   */
-  async halfInterfaces(query: any, opts: TargetListOptions & { limit: number; offset: number }) {
-    const mg = opts.manager ?? this.repo.manager;
-    const { tenantId } = opts.usageReader;
-    const ids = await this.keptIds(query, opts);
-    const legs: Array<{ interface_id: string; shared_leg_id: string }> = ids.length ? await mg.query(
-      `SELECT l.interface_id, l.shared_leg_id FROM interface_legs l
-        WHERE l.tenant_id = $1 AND l.interface_id = ANY($2::uuid[]) AND l.shared_leg_id IS NOT NULL`, [tenantId, ids]) : [];
-    const users = new Map<string, Set<string>>();
-    for (const leg of legs) (users.get(leg.shared_leg_id) ?? users.set(leg.shared_leg_id, new Set()).get(leg.shared_leg_id)!).add(leg.interface_id);
-    const definitions: Array<{ id: string; name: string; leg_type: string; business_application_id: string; middleware_application_id: string }> =
-      users.size ? await mg.query(`SELECT sl.id, sl.name, sl.leg_type, sl.business_application_id, sl.middleware_application_id
-        FROM interface_shared_legs sl WHERE sl.tenant_id = $1 AND sl.id = ANY($2::uuid[]) ORDER BY lower(sl.name), sl.id`, [tenantId, [...users.keys()]]) : [];
-    const page = definitions.slice(opts.offset, opts.offset + opts.limit);
-    const applications = new Map<string, { id: string; reference: string | null; name: string }>((page.length ? await mg.query(
-      'SELECT a.id::text AS id, a.sequential_id AS reference, a.name FROM applications a WHERE a.tenant_id = $1 AND a.id = ANY($2::uuid[])',
-      [tenantId, [...new Set(page.flatMap((row) => [row.business_application_id, row.middleware_application_id]))]]) : [])
-      .map((row: { id: string; reference: string | null; name: string }) => [row.id, row]));
-    const items = page.map((row) => ({
-      id: row.id, name: row.name, leg_type: row.leg_type,
-      business_application: applications.get(row.business_application_id) ?? null,
-      middleware_application: applications.get(row.middleware_application_id) ?? null,
-      interface_count: users.get(row.id)!.size,
-    }));
-    const shared = new Set(legs.map((leg) => leg.interface_id));
-    return { items, total: definitions.length, without_half_interface_count: ids.length - shared.size, interface_count: ids.length,
-      limit: opts.limit, offset: opts.offset };
   }
 
   /**

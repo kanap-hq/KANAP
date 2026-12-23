@@ -60,9 +60,8 @@ Busque una aplicación, la etiqueta de un flujo, el nombre de un trabajo, el tí
 - **Cobertura de entorno** indica en cuántos entornos tiene una instancia la interfaz
 - **Tramos** indica el número de tramos configurados en sus instancias
 - **Instancias** indica cuántas instancias tiene
-- **Medias interfaces** indica cuántas [medias interfaces](#half-interfaces) utilizan sus tramos
 
-Los puntos de **Entornos** y los cuatro recuentos siguen los filtros **Entorno** y **Despliegues** situados encima de la cuadrícula. Pase el cursor sobre el encabezado de un recuento para ver los detalles o haga clic en él para ordenar la lista.
+Los puntos de **Entornos** y los tres recuentos siguen los filtros **Entorno** y **Despliegues** situados encima de la cuadrícula. Pase el cursor sobre el encabezado de un recuento para ver los detalles o haga clic en él para ordenar la lista.
 
 **Filtrado**:
 
@@ -95,19 +94,13 @@ Una misma instancia debe cumplir los dos filtros. Por ejemplo, elija **QA** en *
 - **Eliminar** quita las interfaces seleccionadas (requiere `applications:admin`). Antes de la confirmación, la ventana muestra como conservadas las interfaces que tienen instancias. Marque **Eliminar también las instancias** para eliminarlas con sus instancias; sus conexiones se conservan. El mensaje nombra después las interfaces eliminadas y las conservadas, con el motivo.
 - **Importar** y **Exportar** permiten leer y generar el [archivo de interfaces](#the-interface-file)
 
-### Por media interfaz
-
-Elija **Por media interfaz** encima de la cuadrícula para agrupar los resultados por tramo compartido. Despliegue un grupo para ver las interfaces que lo utilizan. **Sin media interfaz** agrupa las demás. Elija **Por interfaz** para volver a la lista. Ambas vistas utilizan la misma búsqueda, los mismos filtros de columna, **Entorno** y **Despliegues**.
-
-**Ver las N en la lista** vuelve a la lista filtrada por esa media interfaz. El filtro se muestra como una etiqueta con el texto **Media interfaz** seguido del nombre y un botón para borrarlo. Al abrir una interfaz desde un grupo, las flechas de anterior y siguiente de su ficha permiten recorrer las interfaces de ese grupo.
-
 ---
 
 ## El archivo de interfaces { #the-interface-file }
 
 El archivo de interfaces puede ser un CSV o un libro de Excel de una sola hoja. Cada fila describe una interfaz, un tramo, una media interfaz, una configuración compartida, una instancia, un tramo configurado en una instancia o un vínculo a una conexión de red. La columna `row_type` identifica el tipo de fila. Los nombres de las columnas se mantienen en inglés en todos los idiomas. Para los valores de las listas de configuración, el archivo utiliza códigos. En una interfaz, `interface_type` y `data_category` son opcionales.
 
-Con el nivel Lector en Aplicaciones, use **Exportar** para descargar los resultados en CSV o Excel. La exportación respeta la búsqueda, los filtros de columna, **Entorno**, **Despliegues** y el filtro por media interfaz. Incluye los tramos, las instancias con sus configuraciones, las medias interfaces y las configuraciones compartidas. Para incluir los vínculos a conexiones de red y los servidores que ejecutan trabajos necesita acceso de lectura a Infraestructura. Un mensaje le avisa si se han omitido.
+Con el nivel Lector en Aplicaciones, use **Exportar** para descargar los resultados en CSV o Excel. La exportación respeta la búsqueda, los filtros de columna, **Entorno** y **Despliegues**. Incluye los tramos, las instancias con sus configuraciones, las medias interfaces y las configuraciones compartidas. Para incluir los vínculos a conexiones de red y los servidores que ejecutan trabajos necesita acceso de lectura a Infraestructura. Un mensaje le avisa si se han omitido.
 
 Los intercambios sencillos conservan el formato habitual. Si una instancia utiliza varias veces el mismo tramo, por ejemplo, Kadratis añade filas para describir los vínculos entre los pasos. La columna `file_version` indica entonces 2. Puede comprobar este archivo en el mismo espacio de trabajo. Conserve todas las filas, columnas y referencias en una sola hoja. Con el editor ampliado puede cambiar el estado de un uso, la configuración de un tratamiento privado o la selección de una entrada existente. Revise el informe antes de cargar los cambios. Kadratis calcula el estado de la instancia a partir de sus usos.
 

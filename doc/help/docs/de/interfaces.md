@@ -62,9 +62,8 @@ Suchen Sie nach einer Anwendung, der Bezeichnung eines Datenflusses, dem Namen e
 - **Umgebungsabdeckung** zeigt die Anzahl der Umgebungen, in denen die Schnittstelle eine Instanz hat
 - **Abschnitte** zeigt die Anzahl der in ihren Instanzen konfigurierten Abschnitte
 - **Instanzen** zeigt die Anzahl ihrer Instanzen
-- **Halbschnittstellen** zeigt die Anzahl der [Halbschnittstellen](#half-interfaces), die ihre Abschnitte nutzen
 
-Die Punkte unter **Umgebungen** und die vier Zählwerte folgen den Filtern **Umgebung** und **Bereitstellungen** oberhalb der Tabelle. Bewegen Sie den Mauszeiger über die Überschrift einer Zählspalte, um Details zu sehen. Klicken Sie zum Sortieren darauf.
+Die Punkte unter **Umgebungen** und die drei Zählwerte folgen den Filtern **Umgebung** und **Bereitstellungen** oberhalb der Tabelle. Bewegen Sie den Mauszeiger über die Überschrift einer Zählspalte, um Details zu sehen. Klicken Sie zum Sortieren darauf.
 
 **Filterung**:
 
@@ -97,19 +96,13 @@ Beide Filter müssen auf dieselbe Instanz zutreffen. Um Tests mit Produktionssys
 - Mit **Löschen** entfernen Sie die ausgewählten Schnittstellen (`applications:admin`). Vor der Bestätigung zeigt das Fenster, welche Schnittstellen wegen ihrer Instanzen erhalten bleiben. Aktivieren Sie **Auch die Instanzen löschen**, um auch diese Schnittstellen samt ihren Instanzen zu löschen. Die Verbindungen bleiben erhalten. Anschließend zeigt eine Meldung, welche Schnittstellen gelöscht wurden und welche aus welchem Grund erhalten bleiben.
 - Über **Importieren** und **Exportieren** lesen und schreiben Sie die [Schnittstellendatei](#the-interface-file)
 
-### Nach Halbschnittstelle
-
-Wählen Sie über der Tabelle **Nach Halbschnittstelle**, um die Ergebnisse nach gemeinsamem Abschnitt zu gruppieren. Klappen Sie eine Gruppe auf, um die zugehörigen Schnittstellen zu sehen. Die übrigen stehen unter **Ohne Halbschnittstelle**. Mit **Nach Schnittstelle** kehren Sie zur Liste zurück. Beide Ansichten verwenden dieselbe Suche, dieselben Spaltenfilter und dieselben Filter **Umgebung** und **Bereitstellungen**.
-
-**Alle N in der Liste anzeigen** öffnet die Liste mit einem Filter für diese Halbschnittstelle. Der Filter erscheint als Markierung mit **Halbschnittstelle:** und dem Namen. Über eine Schaltfläche entfernen Sie den Filter. Wenn Sie eine Schnittstelle aus einer Gruppe öffnen, blättern Sie mit den Pfeilen auf der Schnittstellenseite innerhalb dieser Gruppe vor und zurück.
-
 ---
 
 ## Die Schnittstellendatei { #the-interface-file }
 
 Die Schnittstellendatei ist eine CSV-Datei oder eine Excel-Arbeitsmappe mit einem Tabellenblatt. Jede Zeile beschreibt eine Schnittstelle, einen Abschnitt, eine Halbschnittstelle, eine gemeinsame Konfiguration, eine Instanz, einen in einer Instanz konfigurierten Abschnitt oder eine Verknüpfung mit einer Netzwerkverbindung. Die Spalte `row_type` gibt den Typ an. Die Spaltennamen bleiben in allen Sprachen englisch. Für Werte aus den Listen in den Einstellungen verwendet die Datei Codes. Bei einer Schnittstelle sind `interface_type` und `data_category` optional.
 
-Mit der Stufe Leser für Anwendungen laden Sie über **Exportieren** die Ergebnisse als CSV- oder Excel-Datei herunter. Der Export berücksichtigt die Suche, die Spaltenfilter, **Umgebung**, **Bereitstellungen** und den Filter für die Halbschnittstelle. Er enthält die Abschnitte, die Instanzen mit ihren Konfigurationen, die Halbschnittstellen und die gemeinsamen Konfigurationen. Für Netzwerkverknüpfungen und die Server, auf denen Jobs laufen, benötigen Sie Leserechte für die Infrastruktur. Ein Hinweis informiert Sie, wenn diese Angaben fehlen.
+Mit der Stufe Leser für Anwendungen laden Sie über **Exportieren** die Ergebnisse als CSV- oder Excel-Datei herunter. Der Export berücksichtigt die Suche, die Spaltenfilter, **Umgebung** und **Bereitstellungen**. Er enthält die Abschnitte, die Instanzen mit ihren Konfigurationen, die Halbschnittstellen und die gemeinsamen Konfigurationen. Für Netzwerkverknüpfungen und die Server, auf denen Jobs laufen, benötigen Sie Leserechte für die Infrastruktur. Ein Hinweis informiert Sie, wenn diese Angaben fehlen.
 
 Einfache Schnittstellen behalten das bisherige Dateiformat. Wenn eine Instanz zum Beispiel denselben Abschnitt mehrmals nutzt, fügt Kadratis Zeilen für die Verbindungen zwischen den Schritten hinzu. Die Spalte `file_version` enthält dann den Wert 2. Sie können diese Datei im selben Arbeitsbereich prüfen. Lassen Sie alle Zeilen, Spalten und Referenzen auf einem Blatt. Im erweiterten Editor können Sie den Status einer Nutzung, die Einstellungen einer privaten Verarbeitung oder die Auswahl eines vorhandenen Eingangs ändern. Prüfen Sie vor dem Laden den Bericht. Kadratis berechnet den Instanzstatus aus den Nutzungen.
 

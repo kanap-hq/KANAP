@@ -264,6 +264,14 @@ async function run() {
     assert.deepEqual(listB.items.map((item: any) => [item.name, item.effective_criticality, item.derived_interface_count]), [
       ['Tenant B derived', 'alpha_top', 1],
     ]);
+
+    // The reference sorts by its number: CONN-2 before CONN-10, in the list and its ids.
+    for (let n = 2; n <= 11; n += 1) await seedConnection(runner, tenantB, `Tenant B ${n}`, { risk_mode: 'manual', criticality: null });
+    const byReference = await svc.list(tenantB, { sort: 'connection_reference:ASC', limit: 100 }, opts);
+    const numbers = byReference.items.map((item: any) => Number(item.connection_reference.split('-')[1]));
+    assert.deepEqual([numbers.length, numbers], [11, [...numbers].sort((x, y) => x - y)]);
+    assert.ok(numbers.some((n) => n < 10) && numbers.some((n) => n >= 10), 'one and two digits');
+    assert.deepEqual((await svc.listIds(tenantB, { sort: 'connection_reference:ASC' }, opts)).ids, byReference.items.map((item: any) => item.id));
   } finally {
     await runner.rollbackTransaction();
     await runner.release();

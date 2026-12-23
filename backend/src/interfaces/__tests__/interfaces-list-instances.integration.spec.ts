@@ -152,6 +152,14 @@ async function twoSites() {
       assert.deepEqual(await l.counts({ companies: [w.north], environment: 'prod' }),
         { 'Lab movements': [1, 1, 2], 'Pharmacy movements': [1, 1, 2] });
       assert.deepEqual(await l.counts({ app_instance_id: w.central, app_instance_role: 'source' }), {}, 'the hub is a middleware end');
+
+      // The half-interfaces Kad and MCP keep a list to: one, or none, with the instance selection and the search.
+      const [{ id: load }] = await runner.query(`SELECT id FROM interface_shared_legs WHERE tenant_id = $1 AND name = 'Prescriptions'`, [w.tenantId]);
+      const using = async (sharedLeg: string[] | 'none', input: InterfaceInstanceSelectionInput = {}, query: Record<string, unknown> = {}) =>
+        (await l.listed({ sort: 'interface_reference:ASC', ...query }, { ...l.target(input), sharedLeg })).items.map((item: any) => item.interface_reference);
+      assert.deepEqual([await using([w.extract]), await using([load]), await using('none')], [['INT-12', 'INT-13'], ['INT-13'], []]);
+      assert.deepEqual([await using([w.extract], { environment: 'qa' }), await using([load], { environment: 'qa' })], [['INT-12'], []]);
+      assert.deepEqual([await using([w.extract], {}, { q: 'pharm' }), await using([randomUUID()])], [['INT-13'], []]);
       assert.deepEqual(await l.counts({ app_instance_id: w.central, app_instance_role: 'middleware' }),
         { 'Lab movements': [1, 2, 4], 'Pharmacy movements': [1, 2, 4] });
 
@@ -167,6 +175,11 @@ async function twoSites() {
         'model and format on two different legs');
       assert.deepEqual(await flows({ data_format: set('csv') }), ['INT-12', 'INT-13']);
       assert.deepEqual(await flows({ integration_pattern: set(null) }), []);
+
+      // An interface without half-interface, and without instance.
+      const alone = await emptyInterface(runner, w.tenantId, 'Alone', w.records, w.lab);
+      const none = async (input: InterfaceInstanceSelectionInput = {}) => (await l.listed({}, { ...l.target(input), sharedLeg: 'none' })).items.map((item: any) => item.id);
+      assert.deepEqual([await none(), await none({ environment: 'qa' })], [[alone], []]);
     }
   });
 }
@@ -307,6 +320,11 @@ async function measure() {
         const elapsed = performance.now() - started;
         assert.equal(result.total, size);
         counted.push(queries);
+        if (size === 15) {
+          const numbers = (await l.listed({ sort: 'interface_reference:ASC', limit: 100 }, l.target())).items
+            .map((item: any) => Number(item.interface_reference.split('-')[1]));
+          assert.deepEqual(numbers, Array.from({ length: 15 }, (_, i) => i + 1), 'the reference sorts by its number');
+        }
         console.log(`target list, ${size} interfaces: ${queries} queries, ${elapsed.toFixed(0)} ms`);
       }
     } finally {

@@ -790,8 +790,7 @@
         "containsPii": "Enthält PII",
         "envCoverage": "Umgebungsabdeckung",
         "bindings": "Abschnitte",
-        "instances": "Instanzen",
-        "halfInterfaces": "Halbschnittstellen"
+        "instances": "Instanzen"
       },
       "duplicated": "Schnittstelle dupliziert als „{{name}}“",
       "thisInterface": "diese Schnittstelle",
@@ -818,24 +817,6 @@
         "exportForbidden": "Ihr Zugriff erlaubt den Export dieser Schnittstellen nicht.",
         "exportFailed": "Die Schnittstellen konnten nicht exportiert werden.",
         "invalid": "Diese Auswahl von Instanzen kann nicht gelesen werden."
-      },
-      "byHalfInterface": {
-        "byInterface": "Nach Schnittstelle",
-        "byHalfInterface": "Nach Halbschnittstelle",
-        "without": "Ohne Halbschnittstelle",
-        "filter": "Halbschnittstelle: {{name}}",
-        "filterUnread": "Name nicht gelesen",
-        "details": "Schnittstellen von {{name}}",
-        "seeInList": "Alle {{count}} in der Liste anzeigen",
-        "count_one": "{{count}} Schnittstelle",
-        "count_other": "{{count}} Schnittstellen",
-        "applied": "Suche und Filter der Liste angewendet",
-        "noMatch": "Keine Schnittstelle entspricht der Suche und den Filtern.",
-        "noInterface": "Keine Schnittstelle.",
-        "withheld": "Schnittstellen mit Ihren Rechten nicht lesbar.",
-        "loadFailed": "Die Schnittstellen konnten nicht geladen werden.",
-        "invalid": "Die Suche oder die Filter der Liste können nicht gelesen werden.",
-        "clearFilter": "Halbschnittstellenfilter löschen"
       }
     },
     "locations": {
@@ -4031,7 +4012,6 @@
       "counted": "Gezählt über die Instanzen, die die Filter Umgebung und Bereitstellungen behalten",
       "invalid": "Diese Filter können nicht gelesen werden.",
       "linksWithheld": "Die Datei enthält keine Netzwerkverbindung: Ihr Zugriff umfasst die Infrastruktur nicht.",
-      "halfInterfaceInvalid": "Dieser Filter nach Halbschnittstelle kann nicht gelesen werden.",
       "deployments": "Bereitstellungen",
       "allDeployments": "Alle",
       "usedIn": "Mindestens eine in {{env}}"

@@ -342,19 +342,16 @@ describe('InterfacesPage, interface model', () => {
     expect((lastProps() as any).extraParams).toEqual({ view: 'usages' });
   });
 
-  it('reads the counts of the selection under the column ids of today, and adds instances and half-interfaces', () => {
+  it('reads the counts of the selection under the column ids of today, and adds the instances', () => {
     renderList();
     const column = (field: string) => lastProps().columns.find((c) => c.field === field) as any;
-    const data = { environment_coverage: 3, bindings_count: 9, environment_count: 1, interface_instance_count: 2, usage_count: 4, shared_leg_count: 1 };
+    const data = { environment_coverage: 3, bindings_count: 9, environment_count: 1, interface_instance_count: 2, usage_count: 4 };
     expect(column('environment_coverage').valueFormatter({ value: 3, data })).toBe('1');
     expect(column('bindings_count').valueFormatter({ value: 9, data })).toBe('4');
-    for (const field of ['interface_instance_count', 'shared_leg_count']) {
-      expect(column(field).defaultHidden).toBe(true);
-      expect(column(field).sortable).not.toBe(false);
-      expect(column(field).valueFormatter({ value: data[field as keyof typeof data], data })).toBe(field === 'shared_leg_count' ? '1' : '2');
-    }
-    expect(column('shared_leg_count').headerName).toBe('pages.interfaces.columns.halfInterfaces');
-    for (const field of ['environment_coverage', 'bindings_count', 'interface_instance_count', 'shared_leg_count']) {
+    expect(column('interface_instance_count').defaultHidden).toBe(true);
+    expect(column('interface_instance_count').sortable).not.toBe(false);
+    expect(column('interface_instance_count').valueFormatter({ value: 2, data })).toBe('2');
+    for (const field of ['environment_coverage', 'bindings_count', 'interface_instance_count']) {
       expect(column(field).headerTooltip).toBe('components.interfaceSelection.counted');
     }
   });
@@ -378,13 +375,13 @@ describe('InterfacesPage, interface model', () => {
     expect(shown({ ...row, interface_instance_environments: [] })).toBe('');
   });
 
-  it('sorts the four count columns on the server field', () => {
+  it('sorts the three count columns on the server field', () => {
     const sortable = () => ['environment_coverage', 'bindings_count'].map((field) => (lastProps().columns.find((c) => c.field === field) as any).sortable);
     renderList();
     expect(sortable()).toEqual([true, true]);
     const { serverSort } = lastProps() as any;
-    expect(['environment_coverage:DESC', 'bindings_count:ASC', 'interface_instance_count:ASC', 'shared_leg_count:DESC'].map(serverSort))
-      .toEqual(['environment_count:DESC', 'usage_count:ASC', 'interface_instance_count:ASC', 'shared_leg_count:DESC']);
+    expect(['environment_coverage:DESC', 'bindings_count:ASC', 'interface_instance_count:ASC'].map(serverSort))
+      .toEqual(['environment_count:DESC', 'usage_count:ASC', 'interface_instance_count:ASC']);
   });
 
   it('words a selection the server refuses and offers to clear it, never the English of the server', async () => {

@@ -321,9 +321,9 @@ const CONNECTION_FILTER_TARGETS: Record<string, FilterTargetConfig> = {
   contains_pii: { expression: EFFECTIVE_RISK.contains_pii, dataType: 'boolean' },
 };
 
-/** Sort keys; criticality and data class sort by their catalog rank, from the least severe up. */
+/** Sort keys; the reference sorts by its number (CONN-2 before CONN-10), criticality and data class sort by their catalog rank, from the least severe up. */
 const CONNECTION_SORT_EXPRESSIONS: Record<string, string> = {
-  connection_reference: 'c.connection_reference',
+  connection_reference: `CAST(NULLIF(substring(c.connection_reference FROM '([0-9]+)$'), '') AS integer)`,
   name: 'c.name',
   topology: 'c.topology',
   lifecycle: 'c.lifecycle',
@@ -335,7 +335,7 @@ const CONNECTION_SORT_EXPRESSIONS: Record<string, string> = {
 };
 
 /** The connection list columns that sort alphabetically. */
-const CONNECTION_TEXT_SORTS = new Set(['connection_reference', 'name']);
+const CONNECTION_TEXT_SORTS = new Set(['name']);
 
 /**
  * Service for listing, filtering, and querying connections.

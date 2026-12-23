@@ -790,8 +790,7 @@
         "containsPii": "Contiene PII",
         "envCoverage": "Cobertura de entorno",
         "bindings": "Tramos",
-        "instances": "Instancias",
-        "halfInterfaces": "Medias interfaces"
+        "instances": "Instancias"
       },
       "duplicated": "Interfaz duplicada como «{{name}}»",
       "thisInterface": "esta interfaz",
@@ -818,24 +817,6 @@
         "exportForbidden": "Su acceso no permite exportar estas interfaces.",
         "exportFailed": "No se pudieron exportar las interfaces.",
         "invalid": "Esta selección de instancias no se puede leer."
-      },
-      "byHalfInterface": {
-        "byInterface": "Por interfaz",
-        "byHalfInterface": "Por media interfaz",
-        "without": "Sin media interfaz",
-        "filter": "Media interfaz: {{name}}",
-        "filterUnread": "nombre no leído",
-        "details": "Interfaces de {{name}}",
-        "seeInList": "Ver las {{count}} en la lista",
-        "count_one": "{{count}} interfaz",
-        "count_other": "{{count}} interfaces",
-        "applied": "Búsqueda y filtros de la lista aplicados",
-        "noMatch": "Ninguna interfaz coincide con la búsqueda y los filtros.",
-        "noInterface": "Ninguna interfaz.",
-        "withheld": "Interfaces no legibles con sus permisos.",
-        "loadFailed": "No se pudieron cargar las interfaces.",
-        "invalid": "La búsqueda o los filtros de la lista no se pueden leer.",
-        "clearFilter": "Borrar el filtro por media interfaz"
       }
     },
     "locations": {
@@ -4031,7 +4012,6 @@
       "counted": "Contado sobre las instancias que conservan los filtros Entorno y Despliegues",
       "invalid": "Estos filtros no se pueden leer.",
       "linksWithheld": "El archivo no contiene enlaces de red: su acceso no incluye Infraestructura.",
-      "halfInterfaceInvalid": "Este filtro por media interfaz no se puede leer.",
       "deployments": "Despliegues",
       "allDeployments": "Todos",
       "usedIn": "Al menos uno en {{env}}"

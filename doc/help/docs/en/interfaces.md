@@ -60,9 +60,8 @@ Search for an application, a flow label, a job name, a mapping rule title or a m
 - **Env coverage**: Number of environments where the interface has an instance
 - **Legs**: Number of legs set up in its instances
 - **Instances**: Number of its instances
-- **Half-interfaces**: Number of [half-interfaces](#half-interfaces) its legs use
 
-The **Environments** dots and the four counts follow the **Environment** and **Deployments** filters above the grid. Hover over a count heading for details or click it to sort.
+The **Environments** dots and the three counts follow the **Environment** and **Deployments** filters above the grid. Hover over a count heading for details or click it to sort.
 
 **Filtering**:
 
@@ -95,19 +94,13 @@ Both filters must apply to the same instance. For example, choose **QA** under *
 - **Delete**: Remove selected interfaces (requires `applications:admin`). Before the confirmation, the window lists the interfaces that have instances as kept. Check **Also delete the instances** to delete them with their instances; their connections stay. The message then names the interfaces deleted and those kept, with the reason.
 - **Import** and **Export**: read and write the [interface file](#the-interface-file)
 
-### By half-interface
-
-Choose **By half-interface** above the grid to group the results by shared leg. Expand a group to see the interfaces that use it. **Without half-interface** groups the others. Choose **By interface** to return to the list. Both views use the same search, column filters, **Environment** and **Deployments**.
-
-**See the N in the list** goes back to the list, filtered on that half-interface. The filter shows as a chip (**Half-interface:** and its name) with a button to clear it. An interface opened from a group keeps the group: the previous and next arrows of the interface page walk through it.
-
 ---
 
 ## The interface file { #the-interface-file }
 
 The interface file is a CSV file or a single-sheet Excel workbook. Each row describes an interface, a leg, a half-interface, a shared configuration, an instance, a leg set up in an instance or a link to a network connection. The `row_type` column identifies the type. The column names stay in English in all languages. The file uses codes for values from your settings lists. For an interface, `interface_type` and `data_category` are optional.
 
-Use **Export** with Reader access to Applications to download the results in CSV or Excel. The export respects the search, the column filters, **Environment**, **Deployments** and the half-interface filter. It includes the legs, the instances with their configurations, the half-interfaces and the shared configurations. Network links and the servers that run jobs require read access to Infrastructure. A message tells you if they were omitted.
+Use **Export** with Reader access to Applications to download the results in CSV or Excel. The export respects the search, the column filters, **Environment** and **Deployments**. It includes the legs, the instances with their configurations, the half-interfaces and the shared configurations. Network links and the servers that run jobs require read access to Infrastructure. A message tells you if they were omitted.
 
 Simple exchanges keep the original file format. If the same leg runs several times in one instance, for example, Kadratis adds rows for the connections between steps and marks the file with `file_version` 2. You can check this file in the same workspace. Keep all rows, columns and references together on one sheet. With the extended editor, you can change a usage status, private processing settings or the choice of an existing input. Review the report before loading. Kadratis calculates instance status from the usages.
 
