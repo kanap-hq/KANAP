@@ -602,6 +602,29 @@ describe('InterfaceMapGraph selection', () => {
     expect(svgEl.querySelectorAll('.link-labels text')).toHaveLength(4);
   });
 
+  it('brings the whole route in view on a map too large to read at once', () => {
+    const others = Array.from({ length: 60 }, (_, i) => makeNode(`far-${i}`, `Far ${i}`));
+    const all = [...nodes, ...others];
+    const more = [...links, ...others.map((node, i) => makeLink(`far-${i}`, i % 2 ? 'other' : 'src', node.id))];
+    const big = (selected: string | null) => <InterfaceMapGraph nodes={all} links={more} selectedLinkId={selected} />;
+    const { container, rerender } = render(big(null));
+    const svgEl = svgOf(container);
+    const whole = d3.zoomTransform(svgEl);
+    expect(whole.k).toBeLessThan(0.5);
+    rerender(big('out-1'));
+    const t = d3.zoomTransform(svgEl);
+    expect(t.k).toBeGreaterThan(whole.k);
+    for (const nodeId of ['src', 'relay', 'one']) {
+      const { x, y, box } = (svgEl.querySelector(`[data-node-id="${nodeId}"]`) as any).__data__;
+      expect(t.applyX(x - box.width / 2)).toBeGreaterThanOrEqual(0);
+      expect(t.applyX(x + box.width / 2)).toBeLessThanOrEqual(WIDTH);
+      expect(t.applyY(y - box.height / 2)).toBeGreaterThanOrEqual(0);
+      expect(t.applyY(y + box.height / 2)).toBeLessThanOrEqual(HEIGHT);
+    }
+    rerender(big(null));
+    expect(d3.zoomTransform(svgEl).k).toBe(whole.k);
+  });
+
   it('highlights only the route asked for when the link carries several', () => {
     const { container } = render(map('in', ['i:1']));
     expect(highlighted(svgOf(container))).toEqual(['in', 'out-2']);

@@ -43,6 +43,8 @@ The graph groups links by unordered node pair, including both directions. Each p
 
 A link carries the ids of the paths it belongs to (`paths`). Selecting a link highlights every link that shares one of its paths, through each middleware, from the source to the targets, and raises their labels above the nodes. In the technical view, a path is one branch of an instance (`usagePaths` in `targetMap.ts`). When the address names one usage of a shared configuration, only the paths of that usage are highlighted. On the Connection Map, a path is a connection.
 
+With auto-center on, a map too large to read at once frames the whole path, at natural scale at most.
+
 ### 4. View modes
 
 Both views use `GET /interfaces/map?view=usages`. The default attachment is Prod. Selection distinguishes the flow's environment from the environments of the actual deployments. Conditions on flows must match the same flow. The settings bar holds the filters on its left (environment, deployments, company, lifecycle, applications, depth) and the display options on its right (link label, middleware). The depth counts from the applications chosen, so it is disabled without one.
@@ -101,7 +103,7 @@ The side panel of a link or a node says what travels. A link lists its messages,
     -   An "auto-center" toggle controls whether the viewport recenters on the currently selected node or link.
     -   When enabled:
         -   For nodes, the graph uses simulation coordinates (`x`, `y`) from the node datum.
-        -   For links, it uses precomputed label geometry (`labelX`, `labelY`) attached to the link datum.
+        -   For links of a longer path, it uses the bounds of the nodes of the path. For a single link, it uses precomputed label geometry (`labelX`, `labelY`) attached to the link datum.
         -   The D3 zoom behavior's `translateTo` helper is used to smoothly pan the view so the selected item moves to the viewport center, without changing the current zoom level.
     -   When disabled, selection only changes styling and the side panel; the "camera" stays where the user left it.
 -   **Snap to Grid:**

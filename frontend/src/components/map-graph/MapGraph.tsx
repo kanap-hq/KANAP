@@ -101,6 +101,13 @@ type Props<N extends MapNode, L extends MapLink<N>> = MapViewProps & MapSelectio
   labelOf: (link: L) => string;
 };
 
+/** The scale that shows a drawing whole in a map of this size, natural at most. */
+function fitScale(mapWidth: number, mapHeight: number, width: number, height: number) {
+  return Math.min(1,
+    Math.max(mapWidth - 2 * FIT_SIDE_PADDING, mapWidth / 2) / width,
+    Math.max(mapHeight - 2 * FIT_VERTICAL_PADDING, mapHeight / 2) / height);
+}
+
 // Leave room for the widest label choice so switching labels never moves the nodes.
 function linkLength(labels: string[]) {
   return Math.min(540, Math.max(360, Math.max(0, ...labels.map((label) => label.length)) * 6 + 230));
@@ -181,6 +188,13 @@ function measureLabel(this: SVGTextElement, d: any) {
   const detail = d.label.indexOf(' · ');
   d.suffix = detail < 0 ? 0 : d.label.length - detail;
   this.setAttribute('aria-label', d.label);
+}
+
+/** The links of a selection: the chosen one, and those that share its paths, or the paths asked for. */
+function routeLinks(links: any[], linkId: string | null | undefined, paths?: string[]) {
+  if (!linkId) return [];
+  const route = new Set(paths ?? links.find((d) => d.id === linkId)?.paths);
+  return links.filter((d) => d.id === linkId || d.paths?.some((path: string) => route.has(path)));
 }
 
 type Outline = { x: number; y: number; box: MapBox };
@@ -653,8 +667,8 @@ export default function MapGraph<N extends MapNode, L extends MapLink<N>>({
     const applyPaint = () => {
       const p = paletteRef.current;
       const { nodeId, linkId, paths } = selectedRef.current;
-      const route = new Set(linkId ? paths ?? linksData.find((d) => d.id === linkId)?.paths : []);
-      const isOnRoute = (d: any) => !!linkId && (d.id === linkId || !!d.paths?.some((path: string) => route.has(path)));
+      const route = new Set(routeLinks(linksData, linkId, paths));
+      const isOnRoute = (d: any) => route.has(d);
       const isNodeSelected = (d: any) => d.id === nodeId;
       const isLinkSelected = (d: any) =>
         (!!nodeId && (d.source.id === nodeId || d.target.id === nodeId)) || isOnRoute(d);
@@ -777,9 +791,7 @@ export default function MapGraph<N extends MapNode, L extends MapLink<N>>({
       if (!w || !h || !nodesData.length) return;
       const box = g.node()!.getBBox();
       if (!box.width || !box.height) return;
-      const k = Math.min(1,
-        Math.max(w - 2 * FIT_SIDE_PADDING, w / 2) / box.width,
-        Math.max(h - 2 * FIT_VERTICAL_PADDING, h / 2) / box.height);
+      const k = fitScale(w, h, box.width, box.height);
       zoom.scaleExtent([Math.min(k, ZOOM_MIN), ZOOM_MAX]);
       fitted = d3.zoomIdentity.translate(w / 2, h / 2).scale(k)
         .translate(-box.x - box.width / 2, -box.y - box.height / 2);
@@ -860,6 +872,9 @@ export default function MapGraph<N extends MapNode, L extends MapLink<N>>({
 
     let focusX: number | null = null;
     let focusY: number | null = null;
+    let focusScale = 1;
+    const width = svgEl.width.baseVal.value;
+    const height = svgEl.height.baseVal.value;
 
     if (selectedNodeId) {
       // Use simulation coordinates from the bound datum rather than DOM geometry
@@ -875,15 +890,21 @@ export default function MapGraph<N extends MapNode, L extends MapLink<N>>({
         focusY = nodeDatum.y;
       }
     } else if (selectedLinkId) {
-      const labelEls = svgEl.querySelectorAll('.link-labels text');
-      for (let i = 0; i < labelEls.length; i += 1) {
-        const el = labelEls[i] as SVGGraphicsElement;
-        const datum: any = (el as any).__data__;
-        if (datum && datum.id === selectedLinkId && datum.__geom) {
-          focusX = datum.__geom.labelX;
-          focusY = datum.__geom.labelY;
-          break;
-        }
+      const drawn = svg.selectAll<SVGTextElement, any>('.link-labels text').data();
+      const chosen = drawn.find((d) => d.id === selectedLinkId);
+      if (chosen?.__geom) {
+        focusX = chosen.__geom.labelX;
+        focusY = chosen.__geom.labelY;
+      }
+      const route = routeLinks(drawn, selectedLinkId, selectedPaths);
+      if (route.length > 1 && (frameRef.current?.fitted.k ?? 1) < 0.5) {
+        // Show the route from end to end, as close as the map allows.
+        const boxes = route.flatMap(({ source, target }) => [source, target]);
+        const left = Math.min(...boxes.map((n) => n.x - n.box.width / 2)), right = Math.max(...boxes.map((n) => n.x + n.box.width / 2));
+        const top = Math.min(...boxes.map((n) => n.y - n.box.height / 2)), bottom = Math.max(...boxes.map((n) => n.y + n.box.height / 2));
+        focusX = (left + right) / 2;
+        focusY = (top + bottom) / 2;
+        focusScale = fitScale(width, height, right - left, bottom - top);
       }
     }
 
@@ -901,13 +922,13 @@ export default function MapGraph<N extends MapNode, L extends MapLink<N>>({
         return;
       }
       if (focusX != null && focusY != null && frame.fitted.k < 0.5 && (current === frame.fitted || current === frame.focus)) {
-        frame.focus = d3.zoomIdentity.translate(svgEl.width.baseVal.value / 2 - focusX, svgEl.height.baseVal.value / 2 - focusY);
+        frame.focus = d3.zoomIdentity.translate(width / 2, height / 2).scale(focusScale).translate(-focusX, -focusY);
         svg.interrupt().call(zoom.transform, frame.focus);
         return;
       }
     }
     if (focusX != null && focusY != null) svg.transition().duration(200).call(zoom.translateTo, focusX, focusY);
-  }, [selectedNodeId, selectedLinkId, autoCenter, nodes, links]);
+  }, [selectedNodeId, selectedLinkId, selectedPaths, autoCenter, nodes, links]);
 
   const handleBgClick = () => {
     if (onClearSelection) {
