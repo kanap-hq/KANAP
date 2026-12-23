@@ -147,7 +147,7 @@ function assetHref(reference: string | null | undefined, id: string) {
 }
 
 function formatDate(value: string | null | undefined, locale: string) {
-  return formatShortDate(value ? String(value).slice(0, 10) : null, locale, { year: 'always', empty: '—' });
+  return formatShortDate(value ? String(value).slice(0, 10) : null, locale, { empty: '—' });
 }
 
 function createDeploymentDraft(deployment?: DeploymentRecord): DeploymentDraft {

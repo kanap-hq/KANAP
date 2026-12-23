@@ -1050,8 +1050,8 @@ describe('VulnerabilitiesPage', () => {
   });
 
   it('shows the exploitation block when a signal, a score or a European identifier is present', async () => {
-    const added = formatShortDate('2024-03-12', 'en', { year: 'always' });
-    const scored = formatShortDate('2026-10-18', 'en', { year: 'always' });
+    const added = formatShortDate('2024-03-12', 'en');
+    const scored = formatShortDate('2026-10-18', 'en');
     getMock.mockImplementation(async (url: string) => {
       if (url === `/vulnerabilities/${CVE}`) {
         return {
@@ -1341,8 +1341,8 @@ describe('VulnerabilitiesPage', () => {
         record: { assigner: 'apache', published_at: '2026-09-30T10:00:00.000Z', updated_at: '2026-10-02T10:00:00.000Z', state: 'PUBLISHED' },
       });
       const feeds = screen.getByTestId('vulnerability-feeds');
-      const published = formatShortDate('2026-09-30T10:00:00.000Z', 'en', { year: 'always' });
-      const updated = formatShortDate('2026-10-02T10:00:00.000Z', 'en', { year: 'always' });
+      const published = formatShortDate('2026-09-30T10:00:00.000Z', 'en');
+      const updated = formatShortDate('2026-10-02T10:00:00.000Z', 'en');
       expect(feeds.textContent).toContain(`Publisher record: released by apache on ${published}, updated on ${updated} · See on CVE.org`);
       const link = within(feeds).getByRole('link', { name: 'See on CVE.org' });
       expect(link.getAttribute('href')).toBe(`https://www.cve.org/CVERecord?id=${CVE}`);

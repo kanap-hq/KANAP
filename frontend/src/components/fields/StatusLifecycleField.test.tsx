@@ -30,12 +30,11 @@ describe('StatusLifecycleField', () => {
   it('shows the end of validity in the display format at rest and dd/mm/yyyy while editing', () => {
     renderField({ status: STATUS_ENABLED, disabledAt: '2027-12-31T12:00:00.000Z' });
     const input = screen.getByPlaceholderText(i18n.t('common:labels.datePlaceholder')) as HTMLInputElement;
-    expect(input.value).not.toBe('31/12/2027');
-    expect(input.value).toContain('2027');
+    expect(input.value).toBe('31 Dec 27');
     fireEvent.focus(input);
     expect(input.value).toBe('31/12/2027');
     fireEvent.blur(input);
-    expect(input.value).not.toBe('31/12/2027');
+    expect(input.value).toBe('31 Dec 27');
   });
 
   it('edits with dots in German', async () => {
@@ -119,7 +118,7 @@ describe('StatusLifecycleField', () => {
 
   it('says until when a future end of validity keeps the record active', () => {
     renderField({ status: STATUS_ENABLED, disabledAt: '2099-12-31T12:00:00.000Z' });
-    expect(screen.getByText(/^Active until .*2099/)).toBeInTheDocument();
+    expect(screen.getByText('Active until 31 Dec 99')).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Enabled' })).toBeChecked();
   });
 

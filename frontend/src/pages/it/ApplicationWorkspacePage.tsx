@@ -1404,7 +1404,7 @@ export default function ApplicationWorkspacePage() {
               </PortfolioMetadataItem>
             )}
             <PortfolioMetadataItem label={t('workspace.application.meta.goLive')}>
-              {formatShortDate(app.go_live_date, locale, { empty: t('common:selects.notSet'), year: 'always' })}
+              {formatShortDate(app.go_live_date, locale, { empty: t('common:selects.notSet') })}
             </PortfolioMetadataItem>
             {vulnerabilities?.totals && (
               <VulnerabilitySevereBadge

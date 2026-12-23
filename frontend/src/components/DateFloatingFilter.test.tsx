@@ -27,16 +27,16 @@ const WINDOW = { filterType: 'date' as const, operator: 'OR' as const, condition
 
 describe('dateFilterText', () => {
   it('names every condition of a combined model, joined by its operator', () => {
-    expect(dateFilterText(enT, WINDOW, 'en')).toBe('Blank or after 31 Dec 2024');
+    expect(dateFilterText(enT, WINDOW, 'en')).toBe('Blank or after 31 Dec 24');
     expect(dateFilterText(enT, { ...WINDOW, operator: 'AND', conditions: [condition('notBlank'), condition('lessThan', '2026-01-01 00:00:00')] }, 'en'))
-      .toBe('Not blank and before 1 Jan 2026');
-    expect(dateFilterText(frT, WINDOW, 'fr')).toMatch(/^Vide ou après le 31 déc\.? 2024$/);
+      .toBe('Not blank and before 1 Jan 26');
+    expect(dateFilterText(frT, WINDOW, 'fr')).toBe('Vide ou après le 31 déc. 24');
   });
 
   it('names a single condition, a range, and nothing without a model', () => {
-    expect(dateFilterText(enT, condition('greaterThan', '2024-12-31 00:00:00'), 'en')).toBe('After 31 Dec 2024');
-    expect(dateFilterText(enT, condition('equals', '2025-03-04'), 'en')).toBe('On 4 Mar 2025');
-    expect(dateFilterText(enT, condition('inRange', '2025-01-01 00:00:00', '2025-06-30 00:00:00'), 'en')).toBe('From 1 Jan 2025 to 30 Jun 2025');
+    expect(dateFilterText(enT, condition('greaterThan', '2024-12-31 00:00:00'), 'en')).toBe('After 31 Dec 24');
+    expect(dateFilterText(enT, condition('equals', '2025-03-04'), 'en')).toBe('On 4 Mar 25');
+    expect(dateFilterText(enT, condition('inRange', '2025-01-01 00:00:00', '2025-06-30 00:00:00'), 'en')).toBe('From 1 Jan 25 to 30 Jun 25');
     expect(dateFilterText(enT, condition('blank'), 'en')).toBe('Blank');
     expect(dateFilterText(enT, null, 'en')).toBe('');
   });
@@ -63,8 +63,8 @@ describe('DateFloatingFilter', () => {
 
   it('shows the combined model in words, opens the menu on a click and clears the column in one click', () => {
     const { api, showParentFilter } = setup({ disabled_at: WINDOW, has_fte: { filterType: 'set', values: ['yes'] } });
-    const box = screen.getByRole('button', { name: 'Filter End of validity: Blank or after 31 Dec 2024' });
-    expect(box).toHaveTextContent('Blank or after 31 Dec 2024');
+    const box = screen.getByRole('button', { name: 'Filter End of validity: Blank or after 31 Dec 24' });
+    expect(box).toHaveTextContent('Blank or after 31 Dec 24');
     fireEvent.click(box);
     expect(showParentFilter).toHaveBeenCalledTimes(1);
 

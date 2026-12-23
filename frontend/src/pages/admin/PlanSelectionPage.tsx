@@ -91,11 +91,11 @@ type TransferInvoice = {
   due_date: string | null;
 };
 
-/** "Invoice KAN-0027 created: €2,241.00, to pay by bank transfer before 13 Nov 2026. ..." */
+/** "Invoice KAN-0027 created: €2,241.00, to pay by bank transfer before 13 Nov 26. ..." */
 function transferMessage(invoice: TransferInvoice | null | undefined, url: string | null, t: TFunction, locale: string): string {
   if (invoice?.number && invoice.amount != null) {
     const amount = formatPrice(invoice.amount, locale, invoice.currency ?? 'EUR');
-    const date = formatShortDate(invoice.due_date, locale, { year: 'always' });
+    const date = formatShortDate(invoice.due_date, locale);
     return date
       ? t('planSelection.messages.transferInvoice', { number: invoice.number, amount, date })
       : t('planSelection.messages.transferInvoiceNoDate', { number: invoice.number, amount });
@@ -118,7 +118,7 @@ function annualFreeMonths(prices: PlanPrice): number | null {
 }
 
 /**
- * "Your subscription ends on 4 Oct 2027: undo the cancellation before changing plan." The plan of a
+ * "Your subscription ends on 4 Oct 27: undo the cancellation before changing plan." The plan of a
  * subscription whose cancellation is set does not change (`SUBSCRIPTION_ENDING`).
  */
 export function subscriptionEndingMessage(
@@ -127,7 +127,7 @@ export function subscriptionEndingMessage(
   locale: string,
 ): string {
   return endsAt
-    ? t('planSelection.errors.subscriptionEnding', { date: formatShortDate(endsAt, locale, { year: 'always' }) })
+    ? t('planSelection.errors.subscriptionEnding', { date: formatShortDate(endsAt, locale) })
     : t('planSelection.errors.subscriptionEndingNoDate');
 }
 
@@ -372,7 +372,7 @@ export default function PlanSelectionDialog({
         }
         if (change?.status === 'scheduled') {
           setActionInfo(t('planSelection.messages.switchToMonthly', {
-            date: formatShortDate(change.effective_at ?? null, locale, { year: 'always' }),
+            date: formatShortDate(change.effective_at ?? null, locale),
           }));
           return;
         }
@@ -624,7 +624,7 @@ export default function PlanSelectionDialog({
           <StatusDot color={getDotColor('info', mode)} sx={statusDotSx} />
           <span>
             {t(scheduledChange.interval === 'monthly' ? 'planSelection.messages.switchToMonthly' : 'planSelection.messages.switchToAnnual', {
-              date: formatShortDate(scheduledChange.effective_at, locale, { year: 'always' }),
+              date: formatShortDate(scheduledChange.effective_at, locale),
             })}
           </span>
         </Box>

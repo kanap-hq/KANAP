@@ -49,7 +49,7 @@ describe('ConnectionCard', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Saved, not tested yet');
 
     rerender({ configured: true, storedTest: PASSED });
-    expect(screen.getByRole('status')).toHaveTextContent(/^Last test passed on 15 Oct( 2026)? at /);
+    expect(screen.getByRole('status')).toHaveTextContent(/^Last test passed on 15 Oct 26 at /);
 
     // A change makes the stored result stale.
     rerender({ configured: true, storedTest: PASSED, dirty: true });

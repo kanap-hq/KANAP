@@ -1,4 +1,5 @@
 import i18next from 'i18next';
+import { formatShortDate } from '../../lib/dateFormat';
 import { beforeAll, describe, expect, it } from 'vitest';
 import enOps from '../../locales/en/ops.json';
 import frOps from '../../locales/fr/ops.json';
@@ -19,7 +20,6 @@ import {
   columnPeriodProblem,
   dayChangeText,
   isOneDay,
-  longDate,
   periodMonths,
   formatDecimal,
   formatMoney,
@@ -448,15 +448,8 @@ describe('an amount at a date (lot F2)', () => {
     expect(columnPeriod(2026, atDate, true, null)).toEqual({ start: '2026-02-10', end: '2026-02-10' });
   });
 
-  it('says the date in words, the French first of the month as an ordinal', () => {
-    expect(longDate('fr', '2026-02-10')).toBe('10 février 2026');
-    expect(longDate('fr', '2026-04-01')).toBe('1er avril 2026');
-    expect(longDate('en-GB', '2026-02-10')).toBe('10 February 2026');
-    expect(longDate('en-GB', '2026-04-01')).toBe('1 April 2026');
-  });
-
   it('an amount at a date says its date', () => {
-    expect(fr()('budgetTab.atDate', { date: longDate('fr', '2026-02-10') })).toBe('Le 10 février 2026');
+    expect(fr()('budgetTab.atDate', { date: formatShortDate('2026-02-10', 'fr') })).toBe('Le 10 févr. 26');
   });
 
   it('a spread at a date names no distribution: the date says how it is built', () => {

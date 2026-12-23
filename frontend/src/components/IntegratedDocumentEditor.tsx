@@ -27,6 +27,7 @@ import { normalizeMarkdownForRichTextEditor } from '../lib/markdownEditorNormali
 import { getApiErrorMessage, getDocumentSaveErrorMessage } from '../utils/apiErrorMessage';
 import { AUTOSAVE_RETRY_DELAYS_MS, autosaveRetryDelayMs, isRetriableAutosaveFailure, type AutosaveStatus } from '../hooks/useAutosave';
 import { releaseLockKeepalive } from '../lib/releaseLockKeepalive';
+import { formatShortDateTime } from '../lib/dateFormat';
 import { isRecordDeleted, noteCreationAddress } from './workspace/creation/creationStore';
 
 const MarkdownEditor = React.lazy(() => import('./MarkdownEditor'));
@@ -156,7 +157,8 @@ const DocumentEditorForOneSlot = React.forwardRef<
 ) {
   const { hasLevel, profile } = useAuth();
   const { tenantSlug } = useTenant();
-  const { t } = useTranslation('common');
+  const { t, i18n } = useTranslation('common');
+  const locale = i18n.resolvedLanguage || i18n.language || 'en';
   const qc = useQueryClient();
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const [form, setForm] = React.useState<{ content_markdown: string; revision: number }>({
@@ -769,10 +771,8 @@ const DocumentEditorForOneSlot = React.forwardRef<
   const lockExpiryLabel = React.useMemo(() => {
     const raw = activeLockInfo?.expires_at || lockExpiresAt || null;
     if (!raw) return null;
-    const dt = new Date(raw);
-    if (Number.isNaN(dt.getTime())) return null;
-    return dt.toLocaleString();
-  }, [activeLockInfo?.expires_at, lockExpiresAt]);
+    return formatShortDateTime(raw, locale) || null;
+  }, [activeLockInfo?.expires_at, lockExpiresAt, locale]);
   const isLockedByAnotherUser = !!activeLockInfo?.holder_user_id && activeLockInfo.holder_user_id !== profile?.id;
   const canEditContent = isDraftMode ? canEdit : (canEdit && editMode && !!lockToken && !isLockedByAnotherUser);
   const shouldStartInlineEdit = React.useCallback((target: EventTarget | null) => {

@@ -9,7 +9,7 @@ import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import { hierarchy as d3Hierarchy, tree as d3Tree } from 'd3';
 import { MONO_FONT_FAMILY } from '../../../config/ThemeContext';
 import { useKanapDialogs } from '../../../components/design';
-import { formatShortDate } from '../../../lib/dateFormat';
+import { formatDocumentDate } from '../../../lib/dateFormat';
 import { useLocalStorageState } from '../../../hooks/useLocalStorageState';
 import { buildItemPath } from '../../../utils/item-ref';
 import { compactSelectMenuProps, drawerMenuItemSx, drawerSelectSx, inlineControlSx } from '../../../theme/formSx';
@@ -223,7 +223,7 @@ export default function ContributorsOrgChart({ contributors, employmentTypes, on
         nodeWidth: NODE_WIDTH,
         nodeHeight: NODE_HEIGHT,
         padding: CANVAS_PADDING,
-        caption: formatShortDate(new Date(), i18n.language, { year: 'always' }),
+        caption: formatDocumentDate(new Date(), i18n.language),
         fileName: `org-chart-${new Date().toISOString().slice(0, 10)}`,
       });
     } catch {

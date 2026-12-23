@@ -11,7 +11,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import TransformIcon from '@mui/icons-material/Transform';
 import api from '../../api';
 import { useNotify } from '../../components/notify/NotifyProvider';
-import { formatDateInWords, formatShortDate } from '../../lib/dateFormat';
+import { formatShortDate, formatShortDateTime } from '../../lib/dateFormat';
 import { useRequestNav } from '../../hooks/useRequestNav';
 import { useClassificationDefaults } from '../../hooks/useClassificationDefaults';
 import { useAuth } from '../../auth/AuthContext';
@@ -107,7 +107,7 @@ const DECISION_OUTCOME_COLORS: Record<string, 'default' | 'success' | 'error' | 
 };
 
 function formatDate(locale: string, value?: string | null) {
-  return formatShortDate(value, locale, { year: 'always' }) || null;
+  return formatShortDate(value, locale) || null;
 }
 
 /** The preview of a new request (`CreationPreview`) is out of reach: its handlers never run. */
@@ -894,15 +894,7 @@ export default function RequestWorkspacePage() {
     : 'default';
   const latestRecommendationAuthor = formatUserName(latestAnalysisRecommendation)
     || t('portfolio:activity.authorUnknown');
-  const latestRecommendationCreatedAt = latestAnalysisRecommendation?.created_at
-    ? formatDateInWords(new Intl.DateTimeFormat(locale, {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    }), new Date(latestAnalysisRecommendation.created_at), locale)
-    : '';
+  const latestRecommendationCreatedAt = formatShortDateTime(latestAnalysisRecommendation?.created_at, locale);
   const latestRecommendationStatusChange = latestAnalysisRecommendation?.changed_fields?.status;
   if (!isCreate && isLoading && !data) {
     return (

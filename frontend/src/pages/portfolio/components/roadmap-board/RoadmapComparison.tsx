@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { formatDecimal } from '../../../../i18n/formatters';
 import { useLocale } from '../../../../i18n/useLocale';
+import { formatShortDate } from '../../../../lib/dateFormat';
 import { proposalFacts } from './facts';
 import type { Exploration, RoadmapResponse } from './types';
 import { lostAccess, propose } from './useExploration';
@@ -61,7 +62,6 @@ export default function RoadmapComparison({ roadmap, input, tz, onOutdated, onLo
     if (lostAccess(comparison.error)) onLostAccess();
     else if (comparison.data?.outdated) onOutdated(comparison.data.outdated);
   }, [comparison.data, comparison.error, onOutdated, onLostAccess]);
-  const date = new Intl.DateTimeFormat(locale, { year: '2-digit', month: 'numeric', day: 'numeric', timeZone: 'UTC' });
   return (
     <>
       <Box className="rp-head"><Box component="h2" className="rp-title">{t(E + '.compareTitle')}</Box></Box>
@@ -76,7 +76,7 @@ export default function RoadmapComparison({ roadmap, input, tz, onOutdated, onLo
         const { field, values } = groups[i];
         const title = t(K + '.settings.' + field);
         const columns = group.map((facts) => [
-          facts.end ? date.format(new Date(facts.end)) : t(K + '.facts.end.noDate'),
+          formatShortDate(facts.end, locale, { empty: t(K + '.facts.end.noDate') }),
           facts.weeks == null ? '–' : formatDecimal(facts.weeks, locale, 1),
           t(E + '.held', { held: facts.held, total: facts.deadlines }),
           facts.paused,

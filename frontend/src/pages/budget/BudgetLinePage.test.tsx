@@ -1503,7 +1503,7 @@ describe('BudgetLinePage edit conflicts (lot 3C)', () => {
     stored[LINE_A].disabled_at = '2026-12-31T16:00:00.000Z';
     fireEvent.click(screen.getByRole('button', { name: 'end on 31 December' }));
     const row = await screen.findByTestId('edit-conflict-disabled_at');
-    expect(row.textContent).toMatch(/31 Dec 2026, \d\d:\d\d.*31 Dec 2026, \d\d:\d\d/);
+    expect(row.textContent).toMatch(/31 Dec 26, \d\d:\d\d.*31 Dec 26, \d\d:\d\d/);
   });
 
   it('a change of the user\'s own, from another window, is said so', async () => {

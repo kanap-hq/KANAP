@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { coversItsCell, staysAboveCellLink } from '../../components/grid/renderers/wholeCellLink.testUtils';
-import { formatShortDate, formatShortDateTime } from '../../lib/dateFormat';
+import { formatShortDate } from '../../lib/dateFormat';
 
 // Every custom link cell of the IT lists covers its whole grid cell, as LinkCellRenderer does: a
 // click in the empty part of the cell opens the row. A second link in the same cell (the suite
@@ -173,7 +173,22 @@ describe('IT list link cells', () => {
     cleanup();
     const col = columns.find((c) => c.field === 'created_at') as Col;
     const iso = '2026-10-15T08:30:00.000Z';
-    expect(col.valueFormatter?.({ value: iso })).toBe(formatShortDateTime(iso, 'en'));
+    expect(col.valueFormatter?.({ value: iso })).toBe('15 Oct 26');
+  });
+
+  it('incidents: no date column shows a time', () => {
+    grid.mockClear();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter><IncidentsPage /></MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const columns = (grid.mock.calls[grid.mock.calls.length - 1][0] as { columns: Col[] }).columns;
+    cleanup();
+    for (const field of ['authority_notified_at', 'detected_at', 'resolved_at', 'closed_at', 'created_at']) {
+      const col = columns.find((c) => c.field === field) as Col;
+      expect(col.valueFormatter?.({ value: '2026-10-15T08:30:00.000Z' }), field).toBe('15 Oct 26');
+    }
   });
 
   it('assets: go-live and end-of-life dates are formatted', () => {
@@ -187,7 +202,7 @@ describe('IT list link cells', () => {
     cleanup();
     for (const field of ['go_live_date', 'end_of_life_date']) {
       const col = columns.find((c) => c.field === field) as Col;
-      expect(col.valueFormatter?.({ value: '2027-03-31' })).toBe(formatShortDate('2027-03-31', 'en', { year: 'always' }));
+      expect(col.valueFormatter?.({ value: '2027-03-31' })).toBe(formatShortDate('2027-03-31', 'en'));
     }
   });
 

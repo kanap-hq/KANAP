@@ -9,7 +9,7 @@ import { lateEnds, lateHolders, proposalFacts, roadmapEnd, toComplete, type Hold
 import { joinNames, listParts } from './listFormat';
 import { formatDay, toDay } from './geometry';
 import type { RoadmapResponse, RoadmapSettingsValue, RoadmapWho } from './types';
-import { formatDateInWords } from '../../../../lib/dateFormat';
+import { formatShortInstantDate } from '../../../../lib/dateFormat';
 
 const K = 'planning.board';
 
@@ -256,7 +256,7 @@ export function RoadmapSettings({ roadmap, settings = roadmap.settings, onChange
   const yesNo: Array<[string, string]> = [['yes', t(`${S}.yes`)], ['no', t(`${S}.no`)]];
   const { version, notCounted } = roadmap;
   const author = version?.validatedBy ? [version.validatedBy.firstName, version.validatedBy.lastName].filter(Boolean).join(' ') : '';
-  const date = version ? formatDateInWords(new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' }), new Date(version.validatedAt), locale) : '';
+  const date = formatShortInstantDate(version?.validatedAt, locale);
   const versionText = !version ? t(`${S}.noVersion`)
     : author ? t(`${S}.versionBy`, { number: version.number, date, name: author })
       : t(`${S}.version`, { number: version.number, date });

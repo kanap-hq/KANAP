@@ -3,23 +3,11 @@ import { useTheme } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
 import { BuiltinUsage } from '../aiTypes';
 import { getDotColor } from '../../utils/statusColors';
-import { formatDateInWords } from '../../lib/dateFormat';
+import { formatShortInstantDate } from '../../lib/dateFormat';
 
 type BuiltinUsageIndicatorProps = {
   usage: BuiltinUsage | null;
 };
-
-function formatResetDate(value: string, locale: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-  return formatDateInWords(new Intl.DateTimeFormat(locale, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  }), date, locale);
-}
 
 export default function BuiltinUsageIndicator({ usage }: BuiltinUsageIndicatorProps) {
   const { t, i18n } = useTranslation(['ai']);
@@ -40,7 +28,7 @@ export default function BuiltinUsageIndicator({ usage }: BuiltinUsageIndicatorPr
     return (
       <Typography variant="body2" sx={{ color: getDotColor('error', mode), fontWeight: 500, fontSize: '0.8125rem' }}>
         {t('usageIndicator.limitReached', {
-          resetDate: formatResetDate(usage.reset_date, i18n.language),
+          resetDate: formatShortInstantDate(usage.reset_date, i18n.language, { empty: usage.reset_date }),
         })}
       </Typography>
     );

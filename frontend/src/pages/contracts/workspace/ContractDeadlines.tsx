@@ -19,7 +19,7 @@ export default function ContractDeadlines({ schedule }: { schedule: ContractSche
   const { t } = useTranslation(['ops']);
   const theme = useTheme();
   const locale = useLocale();
-  const date = (ymd: string | null | undefined) => formatShortDate(ymd, locale, { year: 'always' });
+  const date = (ymd: string | null | undefined) => formatShortDate(ymd, locale);
   const inDays = (days: number) => (days === 0 ? t('contracts.deadlines.today') : t('contracts.deadlines.inDays', { count: days }));
 
   if (!schedule) {
@@ -148,7 +148,7 @@ function TermsTimeline({ timeline, urgent }: { timeline: ScheduleTimeline; urgen
           const next = segment.kind === 'next';
           const label = segmentLabel(segment.number, segment.kind);
           return (
-            <TextTooltip asChild key={segment.number} title={`${label} · ${formatShortDate(segment.start, locale, { year: 'always' })} – ${formatShortDate(segment.end, locale, { year: 'always' })}`}>
+            <TextTooltip asChild key={segment.number} title={`${label} · ${formatShortDate(segment.start, locale)} – ${formatShortDate(segment.end, locale)}`}>
               <Box
                 sx={{
                   position: 'absolute', top: 30, height: 22, borderRadius: '4px', px: '6px',
@@ -170,7 +170,7 @@ function TermsTimeline({ timeline, urgent }: { timeline: ScheduleTimeline; urgen
             left={at(timeline.deadline)}
             color={deadlineColor}
             dashed
-            label={t('contracts.timeline.deadline', { date: formatShortDate(timeline.deadline, locale, { year: 'always' }) })}
+            label={t('contracts.timeline.deadline', { date: formatShortDate(timeline.deadline, locale) })}
             position="bottom"
           />
         )}

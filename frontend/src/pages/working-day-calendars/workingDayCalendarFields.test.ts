@@ -147,12 +147,12 @@ describe('working-day calendar fields', () => {
     ]);
   });
 
-  it('writes the dates of a holiday day first, in the UI language, without the year', () => {
+  it('writes the dates of a holiday day first, in the UI language, with the year', () => {
     const run = (start: string, end: string) => ({ start, end, name: 'x', weekend: false });
-    expect(holidayRunDates(t, run('2026-04-06', '2026-04-06'), 'en')).toBe('6 Apr');
-    expect(holidayRunDates(t, run('2026-12-25', '2026-12-25'), 'de')).toMatch(/^25\.? Dez/);
-    expect(holidayRunDates(t, run('2026-05-16', '2026-05-19'), 'en')).toBe('workingDayCalendars.days.holidayRange(from=16,to=19 May)');
-    expect(holidayRunDates(t, run('2026-04-30', '2026-05-02'), 'en')).toBe('workingDayCalendars.days.holidayRange(from=30 Apr,to=2 May)');
+    expect(holidayRunDates(t, run('2026-04-06', '2026-04-06'), 'en')).toBe('6 Apr 26');
+    expect(holidayRunDates(t, run('2026-12-25', '2026-12-25'), 'de')).toBe('25. Dez. 26');
+    expect(holidayRunDates(t, run('2026-05-16', '2026-05-19'), 'en')).toBe('workingDayCalendars.days.holidayRange(from=16 May 26,to=19 May 26)');
+    expect(holidayRunDates(t, run('2026-04-30', '2026-05-02'), 'en')).toBe('workingDayCalendars.days.holidayRange(from=30 Apr 26,to=2 May 26)');
     expect(holidayRunDates(t, run('not a date', 'not a date'), 'en')).toBe('not a date');
   });
 

@@ -1,7 +1,6 @@
 import type { TFunction } from 'i18next';
 import { decimalMark, formatDigits } from '../../i18n/formatters';
 import { formatFte } from './amountColumns';
-import { formatDateInWords } from '../../lib/dateFormat';
 
 /**
  * Period of a budget column (a "round" on the server) and the texts built from
@@ -392,19 +391,6 @@ function joinRuns(t: TFunction, runs: string[]): string {
 /** "April to December", "April", "January and December". Empty when no month counts. */
 export function monthsText(t: TFunction, locale: string, months: number[]): string {
   return joinRuns(t, monthRuns(t, locale, months));
-}
-
-const longDateFormats = new Map<string, Intl.DateTimeFormat>();
-
-/** A date in words: "10 February 2026", « 10 février 2026 », « 1er avril 2026 ». `ymd` is `YYYY-MM-DD`. */
-export function longDate(locale: string, ymd: string): string {
-  if (!isYmd(ymd)) return ymd;
-  let format = longDateFormats.get(locale);
-  if (!format) {
-    format = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-    longDateFormats.set(locale, format);
-  }
-  return formatDateInWords(format, new Date(`${ymd}T00:00:00Z`), locale);
 }
 
 /** "9 months, April to December", "1 month, April". Empty when no month counts. */

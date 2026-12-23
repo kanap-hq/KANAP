@@ -3,19 +3,18 @@ import { escapeRegExp } from './escapeRegExp';
 /**
  * Shared display formatters for dates (Refined Density charter).
  *
- * All user-facing dates render as "31 Mar" (current year) or "31 Mar 2027"
- * (other years) regardless of locale word order — the day-month-year order is
- * enforced explicitly so the 'en' locale does not fall back to US ordering.
- * Numeric dd/mm/yyyy is reserved for date inputs while they are being edited
- * (see DateEUField).
+ * Every date on screen shows its day, short month and two-digit year, in that order in every
+ * language, the current year included: "13 Oct 26", "13 oct. 26", "13. Okt. 26", "1er sept. 26".
+ * - A calendar date (`due_date`): `formatShortDate`.
+ * - An instant (`created_at`): `formatShortInstantDate`, the reader's local day. Lists show it without
+ *   its time.
+ * - An instant whose time matters (audit log, History, an incident's page, activity and comments,
+ *   technical states): `formatShortDateTime`, "13 oct. 26, 14:32".
+ * - An image or a document that leaves the screen: `formatDocumentDate`, with the full year.
+ * Numeric dd/mm/yyyy is reserved for date inputs while they are being edited (see DateEUField).
  */
 
 export type FormatShortDateOptions = {
-  /**
-   * 'auto' (default) omits the year when it matches the current year; 'never' omits it always, for a
-   * date whose year the screen already shows (a year tab).
-   */
-  year?: 'auto' | 'always' | 'never';
   /** Returned for null/undefined/empty/unparsable values. Defaults to ''. */
   empty?: string;
 };
@@ -64,7 +63,7 @@ function toDate(value: string | Date | null | undefined): Date | null {
  * The parts of a formatted date, with the French ordinal on the first day of a month written in words
  * ("1er sept.", "1er septembre"). Numeric dates and the other languages keep what Intl writes.
  */
-export function dateParts(formatter: Intl.DateTimeFormat, date: Date | number, locale: string): Intl.DateTimeFormatPart[] {
+function dateParts(formatter: Intl.DateTimeFormat, date: Date | number, locale: string): Intl.DateTimeFormatPart[] {
   const parts = formatter.formatToParts(date);
   const monthInWords = parts.some((part) => part.type === 'month' && !/^\d+$/.test(part.value));
   if (!monthInWords || !locale.toLowerCase().startsWith('fr')) return parts;
@@ -76,16 +75,8 @@ export function formatDateInWords(formatter: Intl.DateTimeFormat, date: Date | n
   return dateParts(formatter, date, locale).map((part) => part.value).join('');
 }
 
-export function formatShortDate(
-  value: string | Date | null | undefined,
-  locale = 'en',
-  options: FormatShortDateOptions = {},
-): string {
-  const { year: yearMode = 'auto', empty = '' } = options;
-  const date = toDate(value);
-  if (!date) return empty;
-
-  const showYear = yearMode === 'always' || (yearMode === 'auto' && date.getFullYear() !== new Date().getFullYear());
+/** Day, short month and year, day first: the 'en' locale does not fall back to the US order. */
+function dayMonthYear(date: Date, locale: string, yearDigits: 2 | 4): string {
   const parts = dateParts(cachedFormatter(dayMonthYearFormatters, locale, {
     day: 'numeric',
     month: 'short',
@@ -97,9 +88,24 @@ export function formatShortDate(
     ? `${parts[dayIndex].value}${parts[dayIndex + 1]?.type === 'literal' && parts[dayIndex + 1].value.startsWith('.') ? '.' : ''}`
     : undefined;
   const monthPart = parts.find((part) => part.type === 'month')?.value;
-  const yearPart = showYear ? parts.find((part) => part.type === 'year')?.value : undefined;
+  const yearPart = parts.find((part) => part.type === 'year')?.value.slice(-yearDigits);
 
-  return [dayPart, monthPart, yearPart].filter(Boolean).join(' ') || empty;
+  return [dayPart, monthPart, yearPart].filter(Boolean).join(' ');
+}
+
+export function formatShortDate(
+  value: string | Date | null | undefined,
+  locale = 'en',
+  options: FormatShortDateOptions = {},
+): string {
+  const { empty = '' } = options;
+  const date = toDate(value);
+  return (date && dayMonthYear(date, locale, 2)) || empty;
+}
+
+/** The date written on an image or a document that leaves the screen, with its full year: "13 Oct 2026". */
+export function formatDocumentDate(date: Date, locale: string): string {
+  return dayMonthYear(date, locale, 4);
 }
 
 /**
@@ -129,7 +135,7 @@ export function formatShortDateTime(
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return empty;
 
-  const datePart = formatShortDate(date, locale, { year: 'always' });
+  const datePart = formatShortDate(date, locale);
   const timePart = cachedFormatter(timeFormatters, locale, {
     hour: '2-digit',
     minute: '2-digit',

@@ -329,7 +329,7 @@ describe('ApplicationRelationsTab', () => {
       ],
     }));
     const contracts = await screen.findByRole('table', { name: 'workspace.application.relations.sections.contracts' });
-    expect(within(contracts).getByText(new RegExp(`14 Dec ${thisYear}`))).toBeTruthy();
+    expect(within(contracts).getByText(new RegExp(`14 Dec ${String(thisYear).slice(-2)}`))).toBeTruthy();
   });
 
   it('opens the picker on the Add button and takes the first match with Enter', async () => {

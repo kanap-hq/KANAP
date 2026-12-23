@@ -333,7 +333,7 @@ describe('ProjectTimelineTab schedule', () => {
   };
   /** The templates and the tasks the tab reads once it opens, settled before the checks. */
   const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-  const day = (value: string) => formatShortDate(value, 'en', { year: 'always' });
+  const day = (value: string) => formatShortDate(value, 'en');
   const strip = () => document.querySelector('.kanap-schedule-strip');
   const mark = (name: string) => strip()?.querySelector<HTMLElement>(`[data-mark="${name}"]`) ?? null;
 

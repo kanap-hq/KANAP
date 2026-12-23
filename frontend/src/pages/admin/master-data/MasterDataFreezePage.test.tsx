@@ -75,12 +75,12 @@ describe('MasterDataFreezePage', () => {
   it('names the person who froze the metrics, with the date, and never the user id', async () => {
     await i18n.changeLanguage('fr');
     renderPage();
-    const date = formatShortDate('2026-10-19T10:00:00.000Z', 'fr', { year: 'always' });
+    const date = formatShortDate('2026-10-19T10:00:00.000Z', 'fr');
     expect(screen.getByText(`Gelé par Claude Test le ${date}`)).toBeInTheDocument();
     expect(screen.queryByText(ACTOR)).toBeNull();
-    expect(i18n.t('master-data:admin.freeze.frozenBy', { name: 'Claude Test', date: '19 Oct 2026', lng: 'en' })).toBe('Frozen by Claude Test on 19 Oct 2026');
-    expect(i18n.t('master-data:admin.freeze.frozenBy', { name: 'Claude Test', date: '19. Okt. 2026', lng: 'de' })).toBe('Eingefroren von Claude Test am 19. Okt. 2026');
-    expect(i18n.t('master-data:admin.freeze.frozenBy', { name: 'Claude Test', date: '19 oct 2026', lng: 'es' })).toBe('Congelado por Claude Test el 19 oct 2026');
+    expect(i18n.t('master-data:admin.freeze.frozenBy', { name: 'Claude Test', date: '19 Oct 26', lng: 'en' })).toBe('Frozen by Claude Test on 19 Oct 26');
+    expect(i18n.t('master-data:admin.freeze.frozenBy', { name: 'Claude Test', date: '19. Okt. 26', lng: 'de' })).toBe('Eingefroren von Claude Test am 19. Okt. 26');
+    expect(i18n.t('master-data:admin.freeze.frozenBy', { name: 'Claude Test', date: '19 oct 26', lng: 'es' })).toBe('Congelado por Claude Test el 19 oct 26');
   });
 
   it('stays on Frozen when the person has no name', async () => {

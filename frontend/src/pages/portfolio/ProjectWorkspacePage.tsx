@@ -91,7 +91,7 @@ interface ClassificationStream {
 }
 
 function formatDate(locale: string, value?: string | null) {
-  return formatShortDate(value, locale, { year: 'always' }) || null;
+  return formatShortDate(value, locale) || null;
 }
 
 /** The preview of a new project (`CreationPreview`) is out of reach: its handlers never run. */

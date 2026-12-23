@@ -70,7 +70,7 @@ describe('TrialChip', () => {
     renderChip();
     expect(screen.getByText('Trial: 9 days').getAttribute('aria-label')).toBeNull();
     // The last instant of a UTC day: the day itself, as billing shows it, in every time zone.
-    expect(screen.getByText('Trial: 9 days').getAttribute('aria-description')).toMatch(/^Trial ends on 21 Nov( 2026)?$/);
+    expect(screen.getByText('Trial: 9 days').getAttribute('aria-description')).toMatch(/^Trial ends on 21 Nov 26$/);
   });
 
   it('uses the singular on the last day', () => {

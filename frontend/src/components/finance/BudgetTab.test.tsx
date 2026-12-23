@@ -2740,9 +2740,9 @@ describe('BudgetTab at a date', () => {
     renderTab(YEAR, { effectiveStart: '2026-04-01' });
     await waitForAmounts();
 
-    expect(captionLines('planned')).toEqual([expect.stringMatching(/^On .*10.*2026$/)]);
+    expect(captionLines('planned')).toEqual(['On 10 Feb 26']);
     expect(within(editor()).getByRole('radio', { name: 'At a date' })).toBeChecked();
-    expect(dateFields()[0]).toHaveValue('10 Feb 2026');
+    expect(dateFields()[0]).toHaveValue('10 Feb 26');
     // Kept as stored, never moved into the line's dates: the existing warning says it.
     expect(screen.getByText("The period goes beyond the line's dates.")).toBeInTheDocument();
     expect(screen.queryByTestId('stored-period')).toBeNull();

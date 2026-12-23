@@ -232,7 +232,7 @@ export default function ContributorTimeLog({ contributorId }: ContributorTimeLog
                 const editable = canEditEntry(entry);
                 return (
                   <TableRow key={`${entry.source_type}-${entry.id}`} hover>
-                    <TableCell>{formatShortDate(entry.logged_at, locale, { year: 'always', empty: '-' })}</TableCell>
+                    <TableCell>{formatShortDate(entry.logged_at, locale, { empty: '-' })}</TableCell>
                     <TableCell>
                       <TextTooltip asChild title={entry.source_label}>
                         <Typography

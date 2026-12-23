@@ -306,8 +306,8 @@ describe('WeeklyReport', () => {
     expect(headers).toContain('Created on');
     expect(headers).toContain('Closed on');
     expect(headers.indexOf('Created on')).toBeLessThan(headers.indexOf('Closed on'));
-    expect(screen.getByText('10 Sep')).toBeTruthy();
-    expect(screen.getByText('14 Sep')).toBeTruthy();
+    expect(screen.getByText('10 Sep 26')).toBeTruthy();
+    expect(screen.getByText('14 Sep 26')).toBeTruthy();
   });
 
   it('folds a group, keeps its counts in the title row and remembers the choice', async () => {
@@ -423,7 +423,7 @@ describe('WeeklyReport', () => {
     await waitFor(() =>
       expect(
         screen.getByText(
-          'Pending review → Candidate → Approved; Priority score: 44.44 → 68; Target delivery date: empty → 30 Sep',
+          'Pending review → Candidate → Approved; Priority score: 44.44 → 68; Target delivery date: empty → 30 Sep 26',
         ),
       ).toBeTruthy(),
     );

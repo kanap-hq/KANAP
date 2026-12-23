@@ -53,7 +53,7 @@ describe('SubscriptionBanner', () => {
   it('warns a billing administrator with the amount due and the freeze date during the grace', () => {
     renderBanner(IN_GRACE);
     const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent('Payment of €249.00 overdue. Access will be limited on 24 Nov 2099.');
+    expect(alert).toHaveTextContent('Payment of €249.00 overdue. Access will be limited on 24 Nov 99.');
     expect(alert.className).toMatch(/Warning/);
     expect(screen.getByRole('button', { name: 'Go to billing' })).toBeInTheDocument();
     expect(screen.queryByText(/access is limited/i)).not.toBeInTheDocument();
@@ -63,7 +63,7 @@ describe('SubscriptionBanner', () => {
     // Without a billing permission the summary carries no amount.
     renderBanner({ status: 'past_due', is_subscription_healthy: false, access_allowed: true, freeze_effective_at: '2099-11-24T00:00:00.000Z' }, false);
     const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent('A payment is overdue. Access will be limited on 24 Nov 2099. Contact your billing admin.');
+    expect(alert).toHaveTextContent('A payment is overdue. Access will be limited on 24 Nov 99. Contact your billing admin.');
     expect(alert.className).toMatch(/Warning/);
   });
 

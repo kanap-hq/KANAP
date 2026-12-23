@@ -90,7 +90,7 @@ export default function MasterDataFreezePage() {
     if (info.frozenByName && info.frozenAt) {
       return t('admin.freeze.frozenBy', {
         name: info.frozenByName,
-        date: formatShortDate(info.frozenAt, locale, { year: 'always' }),
+        date: formatShortDate(info.frozenAt, locale),
       });
     }
     return t('admin.freeze.frozen');

@@ -618,25 +618,25 @@ Use MUI `<Avatar>` with custom sizes. Always include initials, always use `bgcol
 
 ### Date formatting
 
-Never display ISO date strings in user-facing UI. Use a localized short format:
+Every date on screen is written the same way: day, short month, two-digit year, day first in the four languages, the current year included. Never display an ISO date.
 
-```ts
-function formatShortDate(date: string | Date | null): string {
-  if (!date) return 'Not set';
-  const d = new Date(date);
-  const now = new Date();
-  const sameYear = d.getFullYear() === now.getFullYear();
-  return d.toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    ...(sameYear ? {} : { year: 'numeric' }),
-  });
-}
-```
+| Language | Date | With its time |
+|---|---|---|
+| en | `13 Oct 26` | `13 Oct 26, 02:32 PM` |
+| fr | `13 oct. 26`, `1er sept. 26` | `13 oct. 26, 14:32` |
+| de | `13. Okt. 26` | `13. Okt. 26, 14:32` |
+| es | `13 oct 26` | `13 oct 26, 14:32` |
 
-Output: `15 Mar` (same year) or `30 Nov 2025` (different year). The shared implementation lives in `lib/dateFormat.ts` (`formatShortDate` / `formatShortDateTime`) — never define a local copy.
+The formatters live in `lib/dateFormat.ts`: never define a local copy, never call `toLocaleDateString` or `Intl.DateTimeFormat` for a full date.
 
-**Date inputs (decision 2026-08-04):** date fields render the formatted display value (`31 Mar 2027`) at rest and switch to numeric `dd/mm/yyyy` only while focused for editing (see `DateEUField`).
+- `formatShortDate`: a calendar date (`due_date`), kept on its day.
+- `formatShortInstantDate`: an instant (`created_at`, `updated_at`), on the reader's local day. Every list and table column of records uses it: no time in a list, in the display only (sorting and filtering keep the stored value).
+- `formatShortDateTime`: the audit log, record History, an incident's own page, activity and comments, and technical states (last synchronisation, last check).
+- `formatDocumentDate`: an exported image, with the full year (`13 Oct 2026`).
+
+Printed and generated documents, emails, CSV and Excel files keep their own formats. Chart and planning axes that show months, and month labels, are not dates.
+
+**Date inputs:** date fields render the display value (`31 Mar 27`) at rest and switch to numeric `dd/mm/yyyy` (`dd.mm.yyyy` in German) only while focused for editing (see `DateEUField`).
 
 ### Metadata date interaction
 

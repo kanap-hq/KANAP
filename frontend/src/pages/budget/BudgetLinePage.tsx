@@ -25,13 +25,13 @@ import { ConflictChoice, EditConflict, conflictCompanions, useEditConflicts, use
 import { useLeaveGuard } from '../../hooks/leaveGuard';
 import { useRequiredDimensionsLeave } from '../../hooks/useRequiredDimensionsLeave';
 import { useLinePlacementDefault, useLinePlacementFilter } from '../../hooks/usePlacementOptions';
-import EditConflictBanner, { OtherConflictsNotice } from '../../components/workspace/EditConflictBanner';
+import EditConflictBanner, { OtherConflictsNotice, sameDay } from '../../components/workspace/EditConflictBanner';
 import OthersChangesNotice from '../../components/workspace/OthersChangesNotice';
 import { useLineOthersChanges } from '../../components/finance/useLineOthersChanges';
 import { useAuth } from '../../auth/AuthContext';
 import { isDataAccessLimited } from '../../auth/dataAccess';
 import { PRIMARY_SCROLL_ATTR } from '../../components/appScroll';
-import { formatShortDate, formatShortDateTime } from '../../lib/dateFormat';
+import { formatShortDate, formatShortDateTime, formatShortInstantDate } from '../../lib/dateFormat';
 import { useKanapDialogs } from '../../components/design';
 import { formatItemRef } from '../../utils/item-ref';
 import {
@@ -765,12 +765,13 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
   }, [analyticsAxes, t]);
 
   const formatConflictValue = React.useCallback((field: string, value: unknown, conflict: EditConflict): string | undefined => {
-    if (field === 'effective_start') return formatShortDate(String(value), locale, { year: 'always' });
+    if (field === 'effective_start') return formatShortDate(String(value), locale);
     if (field === 'disabled_at') {
       // Two ends of validity on the same day differ by their time: show it.
-      const day = (date: unknown) => (date ? formatShortDate(new Date(String(date)), locale, { year: 'always' }) : null);
-      const sameDay = day(conflict.current) !== null && day(conflict.current) === day(conflict.mine);
-      return sameDay ? formatShortDateTime(String(value), locale) : day(value) ?? undefined;
+      const bothOnOneDay = !!conflict.current && !!conflict.mine
+        && sameDay(new Date(String(conflict.current)), new Date(String(conflict.mine)));
+      if (!value) return undefined;
+      return bothOnOneDay ? formatShortDateTime(String(value), locale) : formatShortInstantDate(String(value), locale);
     }
     if (field === 'run_build' && (value === 'run' || value === 'build')) return t(`opex.runBuild.${value}`);
     return undefined;

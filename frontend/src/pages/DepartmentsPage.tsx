@@ -12,7 +12,7 @@ import { recordsInUseCheck } from '../utils/deleteCheck';
 import { LinkCellRenderer } from '../components/grid/renderers';
 import { MONO_FONT_FAMILY } from '../config/ThemeContext';
 import { useLocale } from '../i18n/useLocale';
-import { formatShortDateTime } from '../lib/dateFormat';
+import { formatShortInstantDate } from '../lib/dateFormat';
 import ForbiddenPage from './ForbiddenPage';
 import { statusColumnProps } from '../components/grid/statusColumn';
 import { countValueFormatter } from '../components/grid/countValueFormatter';
@@ -155,7 +155,7 @@ export default function DepartmentsPage() {
       filter: 'agDateColumnFilter',
       headerName: t('shared.columns.created'),
       width: 200,
-      valueFormatter: (p: any) => formatShortDateTime(p.value as string | null, locale),
+      valueFormatter: (p: any) => formatShortInstantDate(p.value as string | null, locale),
       defaultHidden: true,
       cellRenderer: (params: any) => (
         <LinkCellRenderer

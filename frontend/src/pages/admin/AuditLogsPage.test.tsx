@@ -271,7 +271,7 @@ describe('AuditLogsPage', () => {
     expect(screen.getByText('MFA supported')).toBeTruthy();
     expect(screen.getByText('Draft')).toBeTruthy();
     expect(screen.getByText('Active')).toBeTruthy();
-    expect(screen.getByText('1 Nov 2020')).toBeTruthy();
+    expect(screen.getByText('1 Nov 20')).toBeTruthy();
     expect(screen.getByText('No')).toBeTruthy();
     expect(screen.getByText('Yes')).toBeTruthy();
     expect(screen.queryByText('Name')).toBeNull();

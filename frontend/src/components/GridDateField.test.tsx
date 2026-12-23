@@ -27,7 +27,7 @@ describe('GridDateField', () => {
   it('shows the date in French and takes a French day/month/year', async () => {
     await i18n.changeLanguage('fr');
     const { onDateChange, input } = renderField(new Date(2026, 9, 15));
-    expect(input.value).toBe('15 oct. 2026');
+    expect(input.value).toBe('15 oct. 26');
     expect(input.getAttribute('type')).not.toBe('date');
     fireEvent.focus(input);
     expect(input.value).toBe('15/10/2026');

@@ -91,7 +91,7 @@ export default function SubscriptionBanner() {
   // Unpaid invoice during its grace: the workspace stays usable until the freeze date.
   if (subscription.access_allowed === true) {
     const freezeAt = subscription.freeze_effective_at;
-    const date = freezeAt ? formatShortDate(freezeAt, locale, { year: 'always' }) : null;
+    const date = freezeAt ? formatShortDate(freezeAt, locale) : null;
     const amount = formatAmount(locale, subscription.latest_invoice_amount, subscription.latest_invoice_currency);
     let message = t('subscription.subscriptionNeedsAttention');
     if (date) {

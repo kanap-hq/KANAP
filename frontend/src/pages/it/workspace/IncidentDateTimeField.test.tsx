@@ -31,7 +31,7 @@ describe('IncidentDateTimeField', () => {
     await i18n.changeLanguage('fr');
     const { date, time } = renderField(iso(2026, 10, 15, 14, 5));
     expect(document.querySelector('input[type="datetime-local"], input[type="date"]')).toBeNull();
-    expect(date.value).toBe('15 oct. 2026');
+    expect(date.value).toBe('15 oct. 26');
     expect(time.value).toBe('14:05');
     expect(time).toHaveAccessibleName('Heure');
     fireEvent.focus(date);

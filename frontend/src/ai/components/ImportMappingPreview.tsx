@@ -128,12 +128,12 @@ function ImportMappingPreview({ mapping, onChoices, choicesDisabled }: ImportMap
   const sampleCell = (column: string, value: string) => {
     if (!value) return '';
     const kind = kindOf.get(column);
-    if (kind === 'date') return formatShortDate(value, locale, { year: 'always' }) || value;
+    if (kind === 'date') return formatShortDate(value, locale) || value;
     // A day and time as the file writes it, `2026-10-02 07:48`: shown as written, in no other time zone.
     if (kind === 'datetime') {
       return /[ T]\d/.test(value)
         ? formatShortDateTime(value.replace(' ', 'T'), locale) || value
-        : formatShortDate(value, locale, { year: 'always' }) || value;
+        : formatShortDate(value, locale) || value;
     }
     // A budget line's amount, as the budget screens write it in the person's language (`52 000`).
     if (kind === 'number' && mapping.import_key === 'budget_lines' && value.trim() !== '' && Number.isFinite(Number(value))) {

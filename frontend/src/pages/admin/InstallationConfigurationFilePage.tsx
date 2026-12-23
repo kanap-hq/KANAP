@@ -17,7 +17,7 @@ import {
   type ConfigurationSource,
   type ConfigurationVariable,
 } from './installationConfigurationFileApi';
-import { formatDateInWords } from '../../lib/dateFormat';
+import { formatShortDateTime } from '../../lib/dateFormat';
 
 export const INSTALLATION_CONFIGURATION_FILE_QUERY_KEY = ['admin-installation-configuration-file'] as const;
 
@@ -109,9 +109,7 @@ export default function InstallationConfigurationFilePage() {
   // The subjects in the order the server gives the variables (the order of its registry).
   const domains = [...new Set(shown.map((variable) => variable.domain))];
 
-  const startedAt = state
-    ? formatDateInWords(new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' }), new Date(state.started_at), locale)
-    : '';
+  const startedAt = formatShortDateTime(state?.started_at, locale);
 
   return (
     <SettingsPage

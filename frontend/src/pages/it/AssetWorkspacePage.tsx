@@ -2560,7 +2560,7 @@ function AssetWorkspaceRoute() {
                               <DeploymentLabel deployment={{ environment: assignment.environment, ...assignment.deployment, alone: assignment.deployment?.alone ?? true }} environment={environmentLabel(assignment.environment)} />
                             </TableCell>
                             <TableCell>{labelFor('serverRole', assignment.role) || assignment.role}</TableCell>
-                            <TableCell>{assignment.since_date ? formatShortDate(assignment.since_date, locale, { year: 'always' }) : DASH}</TableCell>
+                            <TableCell>{assignment.since_date ? formatShortDate(assignment.since_date, locale) : DASH}</TableCell>
                             <TableCell>{assignment.notes || DASH}</TableCell>
                             {canAssignApplications && (
                             <TableCell align="right">

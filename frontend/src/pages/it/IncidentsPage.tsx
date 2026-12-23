@@ -14,7 +14,7 @@ import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
 import CheckboxSetFilter from '../../components/CheckboxSetFilter';
 import CheckboxSetFloatingFilter from '../../components/CheckboxSetFloatingFilter';
 import { useLocale } from '../../i18n/useLocale';
-import { formatShortDateTime } from '../../lib/dateFormat';
+import { formatShortInstantDate } from '../../lib/dateFormat';
 import { formatItemRef } from '../../utils/item-ref';
 import { getDotColor, INCIDENT_SEVERITY_COLORS, INCIDENT_STATUS_COLORS } from '../../utils/statusColors';
 import { INCIDENT_SEVERITIES, INCIDENT_STATUSES, type IncidentRow } from '../../api/endpoints/incidents';
@@ -302,7 +302,7 @@ export default function IncidentsPage() {
       width: 170,
       defaultHidden: true,
       filter: 'agDateColumnFilter',
-      valueFormatter: (p) => formatShortDateTime(p.value, locale),
+      valueFormatter: (p) => formatShortInstantDate(p.value, locale),
       cellRenderer: ClickToWorkspace,
     },
     {
@@ -310,7 +310,7 @@ export default function IncidentsPage() {
       field: 'detected_at',
       width: 170,
       filter: 'agDateColumnFilter',
-      valueFormatter: (p) => formatShortDateTime(p.value, locale),
+      valueFormatter: (p) => formatShortInstantDate(p.value, locale),
       cellRenderer: ClickToWorkspace,
     },
     {
@@ -318,7 +318,7 @@ export default function IncidentsPage() {
       field: 'resolved_at',
       width: 170,
       filter: 'agDateColumnFilter',
-      valueFormatter: (p) => formatShortDateTime(p.value, locale),
+      valueFormatter: (p) => formatShortInstantDate(p.value, locale),
       cellRenderer: ClickToWorkspace,
     },
     {
@@ -327,7 +327,7 @@ export default function IncidentsPage() {
       width: 170,
       hide: true,
       filter: 'agDateColumnFilter',
-      valueFormatter: (p) => formatShortDateTime(p.value, locale),
+      valueFormatter: (p) => formatShortInstantDate(p.value, locale),
       cellRenderer: ClickToWorkspace,
     },
     {
@@ -385,7 +385,7 @@ export default function IncidentsPage() {
       width: 170,
       hide: true,
       filter: 'agDateColumnFilter',
-      valueFormatter: (p) => formatShortDateTime(p.value, locale),
+      valueFormatter: (p) => formatShortInstantDate(p.value, locale),
       cellRenderer: ClickToWorkspace,
     },
   ], [ClickToWorkspace, SeverityCell, StatusCell, categoryLabel, getIncidentFilterValues, locale, severityLabel, statusLabel, t]);

@@ -48,7 +48,7 @@ import { analyticsListColumns, useAnalyticsAxes } from '../../hooks/useAnalytics
 import { readStoredBudgetListContext, writeStoredBudgetListContext } from './listContextStorage';
 import { statusScopeParams } from '../../utils/statusScopeParams';
 import { useLocale } from '../../i18n/useLocale';
-import { formatShortDate, formatShortDateTime } from '../../lib/dateFormat';
+import { formatShortDate, formatShortInstantDate } from '../../lib/dateFormat';
 import ForbiddenPage from '../ForbiddenPage';
 import { budgetListFieldPredicate } from './listFields';
 import { useTenant } from '../../tenant/TenantContext';
@@ -1091,7 +1091,7 @@ function BudgetListPageView() {
       headerName: t('opex.columns.created'),
       ...DATE_COLUMN_FILTER,
       width: 200,
-      valueFormatter: (p) => formatShortDateTime(p.value as string | null, locale),
+      valueFormatter: (p) => formatShortInstantDate(p.value as string | null, locale),
       defaultHidden: true,
       cellRenderer: (params: any) => (
         <LinkCellRenderer
@@ -1107,7 +1107,7 @@ function BudgetListPageView() {
       headerName: t('opex.columns.updated'),
       ...DATE_COLUMN_FILTER,
       width: 200,
-      valueFormatter: (p) => formatShortDateTime(p.value as string | null, locale),
+      valueFormatter: (p) => formatShortInstantDate(p.value as string | null, locale),
       defaultHidden: true,
       cellRenderer: (params: any) => (
         <LinkCellRenderer
