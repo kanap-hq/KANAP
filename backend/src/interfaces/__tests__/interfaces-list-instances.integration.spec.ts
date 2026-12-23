@@ -320,6 +320,11 @@ async function measure() {
         const elapsed = performance.now() - started;
         assert.equal(result.total, size);
         counted.push(queries);
+        if (size === 15) {
+          const numbers = (await l.listed({ sort: 'interface_reference:ASC', limit: 100 }, l.target())).items
+            .map((item: any) => Number(item.interface_reference.split('-')[1]));
+          assert.deepEqual(numbers, Array.from({ length: 15 }, (_, i) => i + 1), 'the reference sorts by its number');
+        }
         console.log(`target list, ${size} interfaces: ${queries} queries, ${elapsed.toFixed(0)} ms`);
       }
     } finally {

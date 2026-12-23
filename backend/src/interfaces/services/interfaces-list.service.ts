@@ -255,12 +255,12 @@ function mapCompanyIds(value: unknown): string[] {
 }
 
 /**
- * Sort keys. Criticality sorts by its rank in the tenant catalog, from the least severe up,
+ * Sort keys. The reference sorts by its number (INT-2 before INT-10). Criticality sorts by its rank in the tenant catalog, from the least severe up,
  * as the connections list does; a value outside the catalog has no rank and sorts last.
  * The business process column sorts by the process name; interface type and data category by their stored code.
  */
 const INTERFACE_SORT_EXPRESSIONS: Record<string, string> = {
-  interface_reference: 'i.interface_reference',
+  interface_reference: `CAST(NULLIF(substring(i.interface_reference FROM '([0-9]+)$'), '') AS integer)`,
   interface_id: 'i.interface_id',
   name: 'i.name',
   source_application_name: endNamesSql('source'),
@@ -278,7 +278,6 @@ const INTERFACE_SORT_EXPRESSIONS: Record<string, string> = {
 
 /** The interface list columns that sort alphabetically. */
 const INTERFACE_TEXT_SORTS = new Set([
-  'interface_reference',
   'interface_id',
   'name',
   'source_application_name',
