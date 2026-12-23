@@ -48,8 +48,9 @@ import {
   isInterfaceQueryRefusal, readInstanceSelection, writeInstanceSelection, type InstanceSelection,
 } from './components/interface-selection/instanceSelection';
 import TargetInterfaceInstances from './components/interface-map-target/TargetInterfaceInstances';
+import { ApplicationFlows } from './components/interface-map-target/MapFlows';
 import {
-  buildTargetBusinessGraph, buildTargetTechnicalGraph, technicalWithinDepth, type TargetMapResponse, type TargetMapUsage,
+  buildTargetBusinessGraph, buildTargetTechnicalGraph, linkFlows, technicalWithinDepth, type TargetMapResponse, type TargetMapUsage,
 } from './components/interface-map-target/targetMap';
 import TargetLinkConnections from './components/interface-map-target/TargetLinkConnections';
 import { TargetDeploymentDetails, TargetEdgePanel } from './components/interface-map-target/TargetTechnicalPanels';
@@ -755,6 +756,7 @@ export default function InterfaceMapPage() {
                 <Stack spacing={1.25}>
                   <Typography variant="h6">{selectedNode.name}</Typography>
                   {selectedDeployment && <TargetDeploymentDetails deployment={selectedDeployment} interfaces={targetInterfaces} />}
+                  {data && <ApplicationFlows data={data} nodeId={selectedNode.id} />}
                   {(() => {
                     const criticalityLabel = businessLabel(summary?.data?.criticality ?? selectedNode.criticality);
                     return (
@@ -949,7 +951,7 @@ export default function InterfaceMapPage() {
                     <Typography variant="body2">{t('pages.interfaceMap.bindings', { count: selectedLink.bindingsCount })}</Typography>
                     <Typography variant="body2">{t('pages.interfaceMap.viaMiddleware', { value: selectedLink.hasMiddleware ? t('enums.yesNo.yes') : t('enums.yesNo.no') })}</Typography>
                   </Stack>
-                  {selectedTargetInterface && <TargetInterfaceInstances intf={{
+                  {selectedTargetInterface && <TargetInterfaceInstances flows={linkFlows(selectedTargetInterface, selectedLink.id)} intf={{
                     ...selectedTargetInterface,
                     instances: selectedTargetInterface.instances.filter(instance =>
                       !selectedLink.instanceIds || selectedLink.instanceIds.includes(instance.interface_instance_id)),

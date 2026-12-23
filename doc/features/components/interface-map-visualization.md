@@ -32,6 +32,8 @@ Both views use `GET /interfaces/map?view=usages`. The default attachment is Prod
 
 Technical mode requests bindings. It draws the recorded legs and keeps parallel configurations distinct. A missing relay handoff remains visible as a gap. A shared path can be opened on a specific usage.
 
+The side panel of a link or a node says what travels. A link lists its messages, each opening its mapping, once when its instances carry the same, else on each instance. An application lists what it receives and sends by interface; a deployment adds what it relays. The companies show when the map is filtered by company or when the flow serves some of the companies of its applications: five names, then the count of the others.
+
 ### 4. Labels and hit areas
 
 - Labels fit the available middle segment. Truncation keeps the usage count, environments and warnings together when space permits.

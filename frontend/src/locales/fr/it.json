@@ -1086,7 +1086,14 @@
       },
       "clusterEndpoint": "{{name}} (cluster)",
       "allApplications": "Toutes les applications",
-      "depthNeedsApplication": "Choisissez d'abord une application"
+      "depthNeedsApplication": "Choisissez d'abord une application",
+      "flows": {
+        "messages": "Messages :",
+        "companies": "Sociétés :",
+        "received": "Reçoit",
+        "sent": "Envoie",
+        "relayed": "Relaie"
+      }
     },
     "settings": {
       "title": "Paramètres de la cartographie",
@@ -3417,7 +3424,6 @@
           }
         },
         "editor": {
-          "filter": "Instance",
           "all": "Toutes les instances",
           "source": "Source",
           "target": "Destination",

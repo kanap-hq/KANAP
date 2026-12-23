@@ -160,7 +160,8 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
   const tabAction = !!data?.legs.length && <Button variant="action-primary" startIcon={<AddIcon />} onClick={() => setAdding(true)}>{t(`${base}.add`)}</Button>;
 
   const cellDialog = cell && data && (
-    <TreatmentDialog data={data} onMapping={onMapping} cell={{ ...cell, leg: cell.leg as Stage }} readOnly={!canManage}
+    <TreatmentDialog key={cell.usage?.id ?? cell.leg.id} data={data} onMapping={onMapping}
+      onOpen={(job) => { const leg = data.legs.find((row) => row.id === job.interface_leg_id); if (leg) openCell(cell.instance, leg, job); }} cell={{ ...cell, leg: cell.leg as Stage }} readOnly={!canManage}
       refresh={() => void readAgain()} saving={editor.saving} onSave={editor.submit} onWrite={write} onClose={() => setCell(null)} network={network} />
   );
 

@@ -144,6 +144,34 @@ export function initialDraft(data: DiagramData, environment: string, companies: 
 export const jobsOf = (row: InterfaceInstanceRow, output: string): InstanceUsage[] =>
   (row.branches?.find((b) => b.output_binding_id === output)?.step_binding_ids ?? []).flatMap((id) => row.usages.find((u) => u.id === id) ?? []);
 
+/** The outputs a job of a middleware serves. */
+export const servedBy = (row: InterfaceInstanceRow, job: string): InstanceUsage[] =>
+  row.usages.filter((o) => row.branches?.some((b) => b.output_binding_id === o.id && b.step_binding_ids.includes(job)));
+
+/** The deployment of the card of a source or a destination, then that of its middleware. */
+const places = (u: InstanceUsage) => {
+  const ends = [u.source_deployment?.id, u.target_deployment?.id];
+  return u.leg_type === 'extract' ? ends : ends.reverse();
+};
+
+/** The jobs of the middleware that the deployment of a source or a destination runs: its card marks them, its window holds them. */
+export function jobsHere(row: InterfaceInstanceRow, usage: InstanceUsage): InstanceUsage[] {
+  const [card, relay] = places(usage);
+  if (!card || card === relay || !['extract', 'load'].includes(usage.leg_type ?? '')) return [];
+  const steps = new Set(row.branches?.filter((b) => [b.input_binding_id, b.output_binding_id].includes(usage.id)).flatMap((b) => b.step_binding_ids));
+  return [...steps].flatMap((id) => row.usages.find((u) => u.id === id && u.job_runner_instance_id === card) ?? []);
+}
+
+/** The jobs of the sources and destinations of a middleware that their cards do not run: its box marks them, its window holds them. */
+export function jobsThrough(row: InterfaceInstanceRow, outputs: InstanceUsage[]): InstanceUsage[] {
+  const fed = new Set(row.branches?.filter((b) => outputs.some((o) => o.id === b.output_binding_id)).map((b) => b.input_binding_id));
+  return [...row.usages.filter((u) => fed.has(u.id)), ...outputs].filter((u) => {
+    const [card, relay] = places(u);
+    const runner = u.job_runner_instance_id;
+    return (runner || u.job_runner_asset_id || u.job_runner_withheld || u.effective_job_name?.trim()) && (!runner || runner !== card || runner === relay);
+  });
+}
+
 /** The deployments a middleware exchanges with for these outputs, its own first: the places offered to run its jobs. */
 export function connected(row: InterfaceInstanceRow, outputs: InstanceUsage[]): string[] {
   const fed = new Set(row.branches?.filter((b) => outputs.some((o) => o.id === b.output_binding_id)).map((b) => b.input_binding_id));

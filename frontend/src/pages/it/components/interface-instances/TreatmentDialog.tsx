@@ -1,5 +1,6 @@
 import React from 'react';
 import { Alert, Box, Button, Stack } from '@mui/material';
+import Add from '@mui/icons-material/Add';
 import { useTranslation } from 'react-i18next';
 import { KanapDialog, PropertyRow, SaveStatus } from '../../../../components/design';
 import MultiChoiceField from '../../../../components/fields/MultiChoiceField';
@@ -14,9 +15,9 @@ import TechnicalDetails from './TechnicalDetails';
 import BindingValuesFields from './BindingValuesFields';
 import ConfigurationChoice from './ConfigurationChoice';
 import { deploymentText, endsText, instanceLabel, placeOf, placesOf, stepLabel } from './labels';
-import { binding, candidates, connected, ends, fedByAdded, form, jobsOf, ownerOf, suggest, supply } from './model';
+import { binding, candidates, connected, ends, fedByAdded, form, jobsHere, ownerOf, servedBy, suggest, supply } from './model';
 import SharedConfigLinks, { BindingLinks } from './SharedConfigLinks';
-import { Choice, Deployment, JobFields, StatusField, TextValue } from './TreatmentFields';
+import { Choice, Deployment, JobFields, JobRow, StatusField, TextValue } from './TreatmentFields';
 import type { Cell, DiagramData, Edit, InstanceUsage, Place, SourceChoice, Submit } from './types';
 
 type Patch = Record<string, string | null>;
@@ -41,6 +42,7 @@ export default function TreatmentDialog({
   onMapping,
   network,
   refresh,
+  onOpen,
 }: {
   data: DiagramData;
   cell: Cell;
@@ -52,6 +54,8 @@ export default function TreatmentDialog({
   onMapping?: (messageId: string) => void;
   network: boolean;
   refresh: () => void;
+  /** The window of a job of the middleware that runs here. */
+  onOpen: (job: InstanceUsage) => void;
 }) {
   const { t } = useTranslation(['it', 'common']);
   const { byField } = useItOpsEnumOptions();
@@ -138,7 +142,7 @@ export default function TreatmentDialog({
 
   // Sources first, as they are drawn. A job of the middleware also takes the places its box offers.
   const own = placesOf(t, data, [...new Set([...job.map((u) => valuesOf(u).source), ...job.map((u) => valuesOf(u).target),
-    ...(local ? connected(instance, instance.usages.filter((o) => jobsOf(instance, o.id).some((u) => u.id === usage?.id))) : [])])]);
+    ...(local && usage ? connected(instance, servedBy(instance, usage.id)) : [])])]);
   // The place just chosen is named here until the next read names it.
   const [place, setPlace] = React.useState<Place>();
   const runnerId = RUNNER.map(jobValue).find(Boolean);
@@ -174,6 +178,15 @@ export default function TreatmentDialog({
     const settings = { ...(trigger_type && { trigger_type }), ...(integration_pattern && { integration_pattern }) };
     return { technical, settings, restated: !!u && (u.status ?? '') !== v.status };
   };
+  // The jobs of the middleware that this source or destination runs. One given another place stays until the window closes.
+  const hosted = usage && !transfers ? jobsHere(instance, usage).map((u) => u.id) : [];
+  const [met] = React.useState(hosted);
+  const here = [...new Set([...met, ...hosted])].flatMap((id) => instance.usages.find((u) => u.id === id) ?? []);
+  const runnerHere = (u: InstanceUsage) => {
+    const id = RUNNER.map((key) => read(u, key)).find(Boolean);
+    return !id ? null : [place, ...placesOf(t, data, connected(instance, servedBy(instance, u.id))), placeOf(t, data, u)].find((p) => p?.id === id) ?? null;
+  };
+  const [adding, setAdding] = React.useState(false);
   const { technical, settings, restated } = changesOf(usage);
   const changed = Object.keys(technical).length > 0;
   const localChange = !!usage && (Object.keys(settings).length > 0 || restated || sources.length > 0);
@@ -186,24 +199,36 @@ export default function TreatmentDialog({
   const incomplete = !source || !target;
   const offers = candidates(data, leg, source, target, instance.id);
   // What a shared configuration shares goes first, then what stays local to this use.
-  const change: Edit | null = !usage || !dirty || readOnly ? null
+  const ownChange: Edit | null = !usage || !dirty || readOnly ? null
     : shared && changed ? { operation: 'update_shared_config', shared_config_id: shared, ...technical }
       : transfers ? (bindings.length === 1 ? { operation: 'update_binding', ...bindings[0] }
         : { operation: 'update_bindings', interface_instance_id: instance.id, bindings })
         : { operation: 'update_binding', interface_binding_id: usage.id, ...technical, ...settings, ...(status && { status }) };
+  const [hostedChange] = readOnly ? [] : here.flatMap((u): Edit[] => {
+    const fields = changesOf(u).technical;
+    return Object.keys(fields).length ? [{ operation: 'update_binding', interface_binding_id: u.id, ...fields }] : [];
+  });
+  const change = ownChange ?? hostedChange ?? null;
   const live = useLiveSave({
-    command: change && { change, sources: transfers || (shared && changed) ? [] : sources },
+    command: change && { change, sources: !ownChange || transfers || (shared && changed) ? [] : sources },
     send: async (command) => {
       const before = drafts;
       const outcome = await onWrite(command.change, command.sources);
       if (outcome === 'dropped') setDrafts(new Map());
-      if (outcome === 'saved' && !(shared && changed && localChange)) setDrafts((now) => (now === before ? new Map() : now));
+      // What still waits to be written stays.
+      if (outcome === 'saved' && !(shared && changed && localChange) && !(ownChange && hostedChange)) setDrafts((now) => (now === before ? new Map() : now));
       return outcome;
     },
     onClose,
   });
   // The other commands of the window start once its last field is written.
   const act: Submit = (...command) => void live.after(async () => onSave(...command));
+  const [refused, refuse] = React.useState('');
+  const removeJob = (u: InstanceUsage) => void live.after(async () => {
+    refuse('');
+    const outcome = await onWrite({ operation: 'delete_binding', interface_binding_id: u.id });
+    if (typeof outcome === 'object') refuse(outcome.error);
+  });
   const save = () =>
     onSave(
       { operation: 'create_binding', interface_instance_id: instance.id, interface_leg_id: leg.id, ...technical, ...settings, status },
@@ -220,6 +245,45 @@ export default function TreatmentDialog({
     ),
   );
   const disable = readOnly || saving;
+  const jobChange = (rows: Array<InstanceUsage | null>) => ({ name, runner: next }: { name?: string; runner?: Place | null }) => {
+    if (next) setPlace(next);
+    edit(rows, (was) => ({
+      patch: {
+        ...was.patch,
+        ...(name !== undefined && { env_job_name: name || null }),
+        ...(next !== undefined && {
+          job_runner_instance_id: next?.kind === 'deployment' ? next.id : null,
+          job_runner_asset_id: next?.kind === 'server' ? next.id : null,
+        }),
+      },
+    }));
+  };
+  const ownFields = {
+    name: jobValue('env_job_name'),
+    placeholder: job.map(jobName).find(Boolean) ?? '',
+    value: runner,
+    own,
+    environment: instance.environment,
+    withheld: !runner && job.some((u) => u?.job_runner_withheld),
+    disabled: disable,
+    onChange: jobChange(job),
+  };
+  // With jobs of the middleware beside it, the one of this exchange shows once it exists or is asked for.
+  const ownJob = adding || !!(ownFields.name || ownFields.placeholder || runner || ownFields.withheld);
+  const listed: Array<InstanceUsage | null> = leg.leg_type === 'extract' ? [...(ownJob ? [null] : []), ...here] : [...here, ...(ownJob ? [null] : [])];
+  const jobRows = !here.length ? <JobFields {...ownFields} label={job.length > 1 ? t(form + 'jobShared', { count: job.length }) : undefined} />
+    : listed.map((u, i) => {
+      const number = listed.length > 1 ? `${i + 1}. ` : '';
+      if (!u) return <JobRow key="own" {...ownFields} label={number + t(form + 'job')}
+        onRemove={disable ? undefined : () => { setAdding(false); ownFields.onChange({ name: '', runner: null }); }} />;
+      const count = servedBy(instance, u.id).length;
+      const value = runnerHere(u);
+      return <JobRow key={u.id} label={number + (count > 1 ? t(form + 'jobShared', { count }) : t(form + 'job'))}
+        name={read(u, 'env_job_name')} placeholder={u.effective_job_name || legOf(u).flow_label || ''} value={value}
+        own={placesOf(t, data, connected(instance, servedBy(instance, u.id)))} environment={instance.environment}
+        withheld={!value && !!u.job_runner_withheld} disabled={disable || !!u.shared_config_id} onChange={jobChange([u])}
+        onRemove={disable ? undefined : () => removeJob(u)} onOpen={() => live.leave(() => onOpen(u))} />;
+    });
   return (
     <>
       <KanapDialog
@@ -268,9 +332,9 @@ export default function TreatmentDialog({
         }
       >
         <Stack spacing={1.5} sx={{ fontSize: 13 }} {...live.fields}>
-          {live.error && (
-            <Alert severity="error" action={<Button size="small" variant="text" onClick={live.retry}>{t('common:buttons.retry')}</Button>}>
-              {live.error}
+          {(live.error || refused) && (
+            <Alert severity="error" action={live.error && <Button size="small" variant="text" onClick={live.retry}>{t('common:buttons.retry')}</Button>}>
+              {live.error || refused}
             </Alert>
           )}
           {transfers && usage && (
@@ -350,29 +414,10 @@ export default function TreatmentDialog({
               {t(form + 'coverage')} · {coverage.companies.map((c) => c.name).join(', ')}
             </Box>
           )}
-          <JobFields
-            label={job.length > 1 ? t(form + 'jobShared', { count: job.length }) : undefined}
-            name={jobValue('env_job_name')}
-            placeholder={job.map(jobName).find(Boolean) ?? ''}
-            value={runner}
-            own={own}
-            environment={instance.environment}
-            withheld={!runner && job.some((u) => u?.job_runner_withheld)}
-            disabled={disable}
-            onChange={({ name, runner: next }) => {
-              if (next) setPlace(next);
-              edit(job, (was) => ({
-                patch: {
-                  ...was.patch,
-                  ...(name !== undefined && { env_job_name: name || null }),
-                  ...(next !== undefined && {
-                    job_runner_instance_id: next?.kind === 'deployment' ? next.id : null,
-                    job_runner_asset_id: next?.kind === 'server' ? next.id : null,
-                  }),
-                },
-              }));
-            }}
-          />
+          {jobRows}
+          {here.length > 0 && !ownJob && !readOnly && <Box>
+            <Button variant="action" startIcon={<Add />} onClick={() => setAdding(true)}>{t(form + 'addJob')}</Button>
+          </Box>}
           {/* Without a common name yet, the name typed goes to all. */}
           {transfers && !readOnly && (alone || job.length > 1) && transfers.some((u) => u.effective_job_name?.trim()) && (
             <Choice

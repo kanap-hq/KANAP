@@ -322,7 +322,7 @@ describe('Direct transfers in the instances', () => {
     const onWrite = vi.fn(async () => 'saved' as const);
     get.mockImplementation(served({}));
     wrap(<TreatmentDialog data={data as never} cell={{ instance: data.instances[0], leg: data.legs[0], usage: usages[0], job: usages } as never}
-      onSave={vi.fn()} onWrite={onWrite} onClose={vi.fn()} saving={false} readOnly={false} network={false} refresh={vi.fn()} />);
+      onSave={vi.fn()} onWrite={onWrite} onClose={vi.fn()} saving={false} readOnly={false} network={false} refresh={vi.fn()} onOpen={vi.fn()} />);
     const form = await dialog();
     await pick(form, 'Runs on', option);
     await waitFor(() => expect(onWrite).toHaveBeenCalledWith({ operation: 'update_bindings', interface_instance_id: id(1),

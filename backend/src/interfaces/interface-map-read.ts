@@ -2,6 +2,7 @@ import { businessEnds, businessPairs, only, type BusinessPair } from './interfac
 import type { EntityManager } from 'typeorm';
 import { moduleRightRequired } from '../auth/module-right-required';
 import { readKeptInterfaceInstances, type InterfaceEndRole, type InterfaceInstanceSelection } from './interface-instance-selection';
+import { readMapFlows, type InterfaceMapFlow } from './interface-map-flows';
 import { readDeclaredMiddleware } from './interface-middleware';
 import { interfaceLegRoles, readInterfaceUsage, type EffectiveBinding, type InterfacePath } from './interface-usage-read';
 import {
@@ -23,7 +24,7 @@ export type InterfaceMapUsage = Pick<EffectiveBinding,
   | 'environment' | 'source_environment' | 'target_environment' | 'cross_environment'
   | 'outside_interface_instance_environment' | 'anomalies'
   // Its effective technical values (a shared configuration's for a shared usage), as the historical map gave them.
-  | 'source_endpoint' | 'target_endpoint' | 'env_job_name' | 'status'> & {
+  | 'source_endpoint' | 'target_endpoint' | 'env_job_name' | 'status'> & InterfaceMapFlow & {
   branch_indices: number[];
   /** Null when its leg no longer resolves. */
   interface_leg_id: string | null;
@@ -48,7 +49,8 @@ export type InterfaceMapInterface = {
   data_category: string | null;
   contains_pii: boolean;
   integration_route_type: RouteType | null;
-  business_pairs: Array<BusinessPair & { instance_ids: string[]; binding_ids: string[] }>;
+  /** `flows`: what each visible instance carries between the two applications. */
+  business_pairs: Array<BusinessPair & { instance_ids: string[]; binding_ids: string[]; flows: Array<InterfaceMapFlow & { interface_instance_id: string }> }>;
   /** Visible usages of its visible instances. */
   bindings_count: number;
   has_middleware: boolean;
@@ -120,14 +122,14 @@ type InterfaceRow = Omit<InterfaceMapInterface, 'bindings_count' | 'has_middlewa
 
 type ApplicationRow = Pick<InterfaceMapApplication, 'id' | 'name' | 'lifecycle' | 'criticality' | 'external_facing'>;
 
-function mapUsage(row: EffectiveBinding, branch_indices: number[]): InterfaceMapUsage {
+function mapUsage(row: EffectiveBinding, branch_indices: number[], flow: InterfaceMapFlow): InterfaceMapUsage {
   const safe = usageResponse(row);
   return {
     id: safe.id, interface_id: safe.interface_id, interface_instance_id: safe.interface_instance_id,
     interface_instance_name: safe.interface_instance_name, interface_leg_id: safe.interface_leg_id, leg_type: safe.leg_type,
     environment: safe.environment, source_environment: safe.source_environment, target_environment: safe.target_environment,
     cross_environment: safe.cross_environment, outside_interface_instance_environment: safe.outside_interface_instance_environment,
-    anomalies: safe.anomalies, branch_indices,
+    anomalies: safe.anomalies, branch_indices, ...flow,
     status: safe.status, source_endpoint: safe.source_endpoint, target_endpoint: safe.target_endpoint, env_job_name: safe.env_job_name,
   };
 }
@@ -135,7 +137,7 @@ function mapUsage(row: EffectiveBinding, branch_indices: number[]): InterfaceMap
 const anyTrue = (flags: (boolean | null)[]) => (flags.includes(true) ? true : flags.includes(null) ? null : false);
 
 /** The technical view: nodes are deployments, edges the visible configurations between two of them. */
-function technicalView(paths: InterfacePath[]) {
+function technicalView(paths: InterfacePath[], flowOf: Awaited<ReturnType<typeof readMapFlows>>) {
   const nodes = new Map<string, InterfaceMapDeployment>();
   const edges = new Map<string, InterfaceMapEdge>();
   const node = (deployment: NonNullable<ReturnType<typeof usageResponse>['source_deployment']>,
@@ -167,7 +169,10 @@ function technicalView(paths: InterfacePath[]) {
       const roles = row.leg_type && Object.hasOwn(interfaceLegRoles, row.leg_type) ? interfaceLegRoles[row.leg_type] : [null, null];
       const source = node(safe.source_deployment, row.source_application_name, roles[0]);
       node(safe.target_deployment, row.target_application_name, roles[1]);
-      const usage = mapUsage(row, membership.get(row.id) ?? []);
+      // An output carries its own messages, what comes before it those of the outputs it feeds.
+      const own = row.leg_type === 'direct' || row.leg_type === 'load';
+      const usage = mapUsage(row, membership.get(row.id) ?? [], flowOf(path, own ? [{ leg: row.interface_leg_id, binding: row.id }]
+        : (membership.get(row.id) ?? []).map((at) => path.branches[at]).map((b) => ({ leg: b.output_leg_id, binding: b.output_binding_id ?? undefined }))));
       if (safe.source_deployment.id === safe.target_deployment.id) {
         source.internal_usages.push(usage);
         continue;
@@ -224,9 +229,10 @@ export async function readInterfaceMap(
     return row ? [{ interface_instance_id: instance.id, ...row }] : [];
   });
   const visible = new Set(rows.map((row) => row.interface_instance_id));
-  const { paths: all, local } = await readInterfaceUsage(mg, tenantId, [...new Set(rows.map((row) => row.id))]);
+  const { paths: all, local } = await readInterfaceUsage(mg, tenantId, [...new Set(rows.map((row) => row.id))], { coverage: true });
   // A relation is present through the usages of a visible instance.
   const paths = all.filter((path) => visible.has(path.id));
+  const flowOf = await readMapFlows(mg, reader, paths, selection.companyIds);
   const byInterface = new Map<string, InterfacePath[]>();
   for (const path of paths) byInterface.set(path.interface_id, [...(byInterface.get(path.interface_id) ?? []), path]);
 
@@ -279,7 +285,9 @@ export async function readInterfaceMap(
       integration_route_type: only(summary.get(row.id)!.routes),
       business_pairs: [...summary.get(row.id)!.pairs.values()]
         .filter(p => found.has(p.source_application_id) && found.has(p.target_application_id))
-        .map(({ instances, bindings, ...pair }) => ({ ...pair, instance_ids: [...instances], binding_ids: [...bindings] })),
+        .map(({ instances: ids, bindings, ...pair }) => ({ ...pair, instance_ids: [...ids], binding_ids: [...bindings],
+          flows: instances.filter((path) => ids.has(path.id))
+            .map((path) => ({ interface_instance_id: path.id, ...flowOf(path, [{ leg: pair.output_leg_id }]) })) })),
       bindings_count: instances.reduce((sum, path) => sum + path.usage_count, 0),
       has_middleware: row.middleware_application_ids.length > 0,
       instances: instances.map((path) => ({
@@ -316,6 +324,6 @@ export async function readInterfaceMap(
     companies: selection.companyIds,
     nodes,
     interfaces,
-    ...(includeBindings ? { technical: technicalView(paths) } : {}),
+    ...(includeBindings ? { technical: technicalView(paths, flowOf) } : {}),
   };
 }

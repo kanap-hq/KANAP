@@ -323,7 +323,7 @@ export function continuity(usages: readonly EffectiveBinding[]): InterfacePath['
 }
 
 /** Read the three related projections together for details which need the local legs too. */
-export async function readInterfaceUsage(mg: EntityManager, tenantId: string, interfaceIds: string[]) {
+export async function readInterfaceUsage(mg: EntityManager, tenantId: string, interfaceIds: string[], options?: { coverage?: boolean }) {
   const local = await readEffectiveLegs(mg, tenantId, interfaceIds, true);
   const legs = local.map(({ flow_label, source_application_id, target_application_id, from_relay_id, to_relay_id, sources_confirmed, ...leg }) => leg);
   const bindings = await readEffectiveBindings(mg, tenantId, interfaceIds, new Map(local.map((leg) => [leg.id, leg])));
@@ -338,7 +338,7 @@ export async function readInterfaceUsage(mg: EntityManager, tenantId: string, in
   }
   const paths: InterfacePath[] = [];
   if (!byInterfaceInstance.size) return { legs, bindings, paths, ...(local.length ? { local } : {}) };
-  const companies = await readInterfaceInstanceCompanies(mg, tenantId, interfaceIds);
+  const companies = await readInterfaceInstanceCompanies(mg, tenantId, interfaceIds, options);
   const sources = await readBindingSources(mg, tenantId, interfaceIds);
   const byInstance = groupBy(sources, (row) => row.interface_instance_id);
   const { declarations, steps, proofs } = await readDeliveryRoutes(mg, tenantId, interfaceIds);

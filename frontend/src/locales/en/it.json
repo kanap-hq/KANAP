@@ -1086,7 +1086,14 @@
       },
       "clusterEndpoint": "{{name}} (cluster)",
       "allApplications": "All applications",
-      "depthNeedsApplication": "Choose an application first"
+      "depthNeedsApplication": "Choose an application first",
+      "flows": {
+        "messages": "Messages:",
+        "companies": "Companies:",
+        "received": "Receives",
+        "sent": "Sends",
+        "relayed": "Relays"
+      }
     },
     "settings": {
       "title": "IT landscape settings",
@@ -3417,7 +3424,6 @@
           }
         },
         "editor": {
-          "filter": "Instance",
           "all": "All instances",
           "source": "Source",
           "target": "Destination",

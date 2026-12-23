@@ -96,8 +96,8 @@ async function mixedEnvironments(runner: QueryRunner) {
   assert.deepEqual(values(w.inventory), [null, 'https://warehouse/stock', null]);
   assert.deepEqual(values(w.labProd.load), [null, null, null]);
   // Nothing more than these three values of the usage's technical fields.
-  assert.deepEqual(Object.keys(usages(valued)[0]).sort(), ['anomalies', 'branch_indices', 'cross_environment', 'env_job_name', 'environment', 'id',
-    'interface_id', 'interface_instance_id', 'interface_instance_name', 'interface_leg_id', 'leg_type', 'outside_interface_instance_environment',
+  assert.deepEqual(Object.keys(usages(valued)[0]).sort(), ['anomalies', 'branch_indices', 'companies', 'cross_environment', 'env_job_name', 'environment', 'id',
+    'interface_id', 'interface_instance_id', 'interface_instance_name', 'interface_leg_id', 'leg_type', 'messages', 'outside_interface_instance_environment',
     'source_endpoint', 'source_environment', 'status', 'target_endpoint', 'target_environment']);
 }
 
@@ -187,6 +187,8 @@ async function twoSites(runner: QueryRunner) {
     assert.deepEqual(m.nodes.filter((n) => n.is_middleware).map((n) => n.id), [w.hub]);
     assert.deepEqual(m.nodes.find((n) => n.id === w.records)!.out_degree, 2);
 
+    await flows(runner, w);
+
     // The company holds on the instance, the lifecycle on its interface.
     const north = { environment: 'all', companies: [w.north] };
     assert.deepEqual(instances(await map(runner, w.tenantId, north)),
@@ -195,6 +197,37 @@ async function twoSites(runner: QueryRunner) {
     assert.deepEqual(instances(await map(runner, w.tenantId, north)), [[w.labRoute.id, [w.labNorth.id, w.labQa.id].sort()]]);
     assert.deepEqual(instances(await map(runner, w.tenantId, north, ['retired'])), [[w.pharmacyRoute.id, [w.pharmacyNorth.id]]]);
   }
+}
+
+/** Messages of each output, one instance with its own list; companies only when a filter bears on them, and only for who reads them. */
+async function flows(runner: QueryRunner, w: Awaited<ReturnType<typeof seedTwoSites>>) {
+  const { tenantId } = w;
+  const set = (name: string) => insertOne(runner, 'INSERT INTO interface_mapping_sets (tenant_id, interface_id, name) VALUES ($1, $2, $3)',
+    [tenantId, w.pharmacyRoute.id, name]);
+  const [orders, bills] = [await set('Orders'), await set('Bills')];
+  const send = (message: string, instance: string | null) => runner.query(`INSERT INTO interface_message_links
+    (tenant_id, interface_id, output_leg_id, output_type, interface_instance_id, mapping_set_id) VALUES ($1, $2, $3, 'load', $4, $5)`,
+  [tenantId, w.pharmacyRoute.id, w.pharmacyRoute.load, instance, message]);
+  await send(orders, null);
+  await send(bills, w.pharmacySouth.id);
+  const read = (input: InterfaceInstanceSelectionInput, permissions: InterfaceUsageReader['permissions']) =>
+    readInterfaceMap(runner.manager, tenantId, { ...reader(tenantId), permissions }, options(input));
+  const both = { applications: 'reader', companies: 'reader' } as const;
+  const drawn = (m: InterfaceMap, route: string) => m.interfaces.find((i) => i.id === route)!.business_pairs.flatMap((pair) => pair.flows)
+    .map((f) => [f.interface_instance_id, f.messages.map((x) => x.name), f.companies && f.companies.map((x) => x.name)]);
+  const m = await read({ environment: 'all' }, both);
+  assert.deepEqual(new Map(drawn(m, w.pharmacyRoute.id).map(([key, ...rest]) => [key, rest])), new Map([
+    [w.pharmacyNorth.id, [['Orders'], ['North']]], [w.pharmacySouth.id, [['Bills'], ['South']]]]));
+  // The load and the extract of an instance carry what its output sends.
+  for (const usage of usages(m).filter((u) => u.interface_instance_id === w.pharmacySouth.id)) {
+    assert.deepEqual([usage.messages.map((x) => x.name), usage.companies?.map((x) => x.name)], [['Bills'], ['South']], usage.leg_type!);
+  }
+  // The QA instance serves both companies: named only on a map filtered by company, the chosen one first.
+  const qa = async (input: InterfaceInstanceSelectionInput, permissions: InterfaceUsageReader['permissions'] = both) =>
+    drawn(await read({ environment: 'qa', ...input }, permissions), w.labRoute.id);
+  assert.deepEqual(await qa({}), [[w.labQa.id, ['Fields'], []]]);
+  assert.deepEqual(await qa({ companies: [w.south] }), [[w.labQa.id, ['Fields'], ['South', 'North']]]);
+  assert.deepEqual(await qa({ companies: [w.south] }, { applications: 'reader' }), [[w.labQa.id, ['Fields'], null]]);
 }
 
 /** § 2.3: the Y both ways, three configurations, the shared side once. */

@@ -1,7 +1,10 @@
 import React from 'react';
-import { Box, MenuItem, Select, Stack, TextField } from '@mui/material';
+import { Box, IconButton, MenuItem, Select, Stack, TextField } from '@mui/material';
+import ChevronRight from '@mui/icons-material/ChevronRight';
+import Close from '@mui/icons-material/Close';
 import { useTranslation } from 'react-i18next';
 import { PropertyRow } from '../../../../components/design';
+import TextTooltip from '../../../../components/workspace/TextTooltip';
 import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../../utils/catalogOffered';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
@@ -141,6 +144,25 @@ export function JobFields({ label, name, placeholder, disabled, onChange, ...run
       <TextValue label={label ?? t(form + 'job')} value={name} placeholder={placeholder} disabled={disabled}
         onChange={(v) => onChange({ name: v })} />
       <RunnerSelect {...runner} disabled={disabled} onChange={(place) => onChange({ runner: place })} />
+    </Stack>
+  );
+}
+
+/** One job among those of a box: its fields, then what removes it and what opens its own window. */
+export function JobRow({ onRemove, onOpen, ...job }: React.ComponentProps<typeof JobFields> & { onRemove?: () => void; onOpen?: () => void }) {
+  const { t } = useTranslation(['it', 'common']);
+  const action = (label: string, icon: React.ReactNode, onClick: () => void) => (
+    <TextTooltip asChild title={label}>
+      <IconButton size="small" aria-label={[label, job.name].filter(Boolean).join(' · ')} onClick={onClick}>{icon}</IconButton>
+    </TextTooltip>
+  );
+  return (
+    <Stack direction="row" alignItems="end" gap={0.5}>
+      <Box sx={{ flex: 1, minWidth: 0 }}><JobFields {...job} /></Box>
+      <Stack direction="row" justifyContent="flex-end" sx={{ pb: '5px', minWidth: 60 }}>
+        {onRemove && action(t('common:buttons.remove'), <Close fontSize="small" />, onRemove)}
+        {onOpen && action(t(form + 'details'), <ChevronRight fontSize="small" />, onOpen)}
+      </Stack>
     </Stack>
   );
 }

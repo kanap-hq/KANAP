@@ -264,7 +264,7 @@ describe('Instance diagram', () => {
     expect(!!dialog.queryByText(/apply to this use/)).toBe(offered);
   });
 
-  it('marks the middleware when it runs a job, and opens the job or the list of them', async () => {
+  it('marks the middleware when it runs a job, and opens its window with each of them', async () => {
     const path = (extra: object, more: object = {}) => ({ ...instance(1, null, 'prod',
       [usage(21, 1, 0, ['prod', 'prod'], extra), usage(22, 1, 2, ['prod', 'prod'], more)]),
       deliveries: [{ output_leg_id: load.id, input_leg_ids: [extract.id], step_leg_ids: [] }],
@@ -273,12 +273,17 @@ describe('Instance diagram', () => {
     const onRelay = { job_runner_instance_id: relay.id, effective_job_name: 'Pull accounts' };
     const view = await open({ ...data, instances: [path(onRelay)] }, true, false);
     fireEvent.click(await button('Pull accounts · Runs on EAI Prod'));
-    expect(await screen.findByRole('dialog', { name: /^Extract/ })).toBeInTheDocument();
+    const only = within(await screen.findByRole('dialog', { name: /^EAI Prod/ }));
+    // The job of the source, and nothing else to fill.
+    expect(only.getAllByRole('textbox')).toHaveLength(1);
+    expect(only.getByRole('textbox', { name: 'Job name · DPI' })).toHaveAttribute('placeholder', 'Pull accounts');
     view.unmount();
     const both = await open({ ...data, instances: [path(onRelay, { job_runner_instance_id: relay.id })] }, true, false);
     fireEvent.click(await button('Pull accounts · Runs on EAI Prod, Unnamed job · Runs on EAI Prod'));
-    const jobs = within(await screen.findByRole('dialog', { name: 'Jobs' }));
-    fireEvent.click(jobs.getByRole('button', { name: /^Extract.*Pull accounts/ }));
+    const jobs = within(await screen.findByRole('dialog', { name: /^EAI Prod/ }));
+    expect(jobs.getByRole('textbox', { name: '1. Job name · DPI' })).toBeVisible();
+    expect(jobs.getByRole('textbox', { name: '2. Job name · Lab' })).toBeVisible();
+    fireEvent.click(jobs.getAllByRole('button', { name: /^Addresses, format and network/ })[0]);
     expect(await screen.findByRole('dialog', { name: /^Extract/ })).toBeInTheDocument();
     both.unmount();
     await open({ ...data, instances: [path({ job_runner_instance_id: source.id }, { job_runner_asset_id: id(500), effective_job_name: 'Push' })] }, true, false);
@@ -427,28 +432,47 @@ describe('Instance diagram', () => {
       await waitFor(() => expect(applied()).toHaveLength(1));
       expect(applied()[0].change).toEqual({ operation: 'update_binding', interface_binding_id: job.id, job_runner_instance_id: source.id, job_runner_asset_id: null });
       cleanup();
-      // On the card of the source, once, as a direct job; its window is that of the middleware.
+      // On the card of the source, once, as a direct job; the window of the source holds it.
       await open(world([onSource]), true, false);
       fireEvent.click(await button('Compute · Runs on DPI Prod'));
-      expect(await screen.findByRole('dialog', { name: /^EAI Prod/ })).toBeInTheDocument();
+      const window = within(await screen.findByRole('dialog', { name: /^Extract/ }));
+      expect(window.getAllByRole('textbox', { name: /Job/ })).toHaveLength(1);
+      expect(window.getByRole('textbox', { name: 'Job name · 2 flows' })).toHaveValue('Compute');
+      expect(await offered()).toHaveTextContent(/^This interfaceEAI ProdDPI ProdLab Prod/);
+      fireEvent.click(screen.getByRole('option', { name: 'DPI Prod' }));
+      // The source takes a job of its own beside it.
+      fireEvent.click(await button('Add a job'));
+      expect(window.getByRole('textbox', { name: '1. Job name' })).toHaveValue('');
+      expect(window.getByRole('textbox', { name: '2. Job name · 2 flows' })).toHaveValue('Compute');
+      await type('Compute badges', '2. Job name · 2 flows');
+      await waitFor(() => expect(applied()).toHaveLength(2));
+      expect(applied()[1].change ?? applied()[1]).toEqual({ operation: 'update_binding', interface_binding_id: job.id, env_job_name: 'Compute badges' });
       // The whole window of the job offers the same places.
       fireEvent.click(await button('Addresses, format and network · Compute'));
       await screen.findByRole('dialog', { name: /^Transform/ });
       expect(await offered()).toHaveTextContent(/^This interfaceEAI ProdDPI ProdLab Prod/);
       cleanup();
-      // The source runs a job of its own too: one mark for both, which lists them.
+      // The source runs a job of its own too: one mark for both, and one window.
       const read = world([onSource]);
       Object.assign(read.instances[0].usages[0], { job_runner_instance_id: source.id, effective_job_name: 'Extract badges' });
       await open(read, true, false);
       fireEvent.click(await button('Extract badges · Runs on DPI Prod, Compute · Runs on DPI Prod'));
-      expect(await screen.findByRole('dialog', { name: 'Jobs' })).toHaveTextContent(/Extract badges.*Compute/);
+      const twoJobs = within(await screen.findByRole('dialog', { name: /^Extract/ }));
+      expect(twoJobs.getByRole('textbox', { name: '1. Job name' })).toHaveAttribute('placeholder', 'Extract badges');
+      expect(twoJobs.getByRole('textbox', { name: '2. Job name · 2 flows' })).toHaveValue('Compute');
     });
 
     it('marks two jobs apart, one on the middleware and one on a destination', async () => {
       const run = (job: ReturnType<typeof step>, place: { id: string }) => ({ ...job, job_runner_instance_id: place.id });
       await open(world([run(step(31, 'Read'), relay), run(step(32, 'Write', NEXT), target)], undefined, undefined, [STEP, NEXT]), true, false);
       expect(await button('Read · Runs on EAI Prod')).toBeVisible();
-      expect(screen.getAllByRole('button', { name: 'Write · Runs on Lab Prod' })).toHaveLength(1);
+      // The deployment is drawn once for each of its two flows: the job shows wherever its window holds it.
+      const marks = screen.getAllByRole('button', { name: 'Write · Runs on Lab Prod' });
+      expect(marks).toHaveLength(2);
+      fireEvent.click(marks[1]);
+      const window = within(await screen.findByRole('dialog', { name: /^Load/ }));
+      expect(window.getByRole('textbox', { name: 'Job name · 2 flows' })).toHaveValue('Write');
+      expect(window.queryByDisplayValue('Read')).toBeNull();
     });
 
     it('offers them for the job of a new instance too', async () => {

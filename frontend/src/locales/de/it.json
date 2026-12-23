@@ -3415,7 +3415,6 @@
           }
         },
         "editor": {
-          "filter": "Instanz",
           "all": "Alle Instanzen",
           "source": "Quelle",
           "target": "Ziel",

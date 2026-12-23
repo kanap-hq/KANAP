@@ -3415,7 +3415,6 @@
           }
         },
         "editor": {
-          "filter": "Instancia",
           "all": "Todas las instancias",
           "source": "Origen",
           "target": "Destino",

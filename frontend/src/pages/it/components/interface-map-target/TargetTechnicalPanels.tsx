@@ -8,6 +8,7 @@ import { gapKeys } from '../interface-instances/labels';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import TargetLinkConnections from './TargetLinkConnections';
+import { FlowLines } from './MapFlows';
 import { deploymentNames, instanceHref, type TargetMapDeployment, type TargetMapEdge, type TargetMapInterface, type TargetMapUsage } from './targetMap';
 
 const SHOWN_USAGES = 10;
@@ -50,6 +51,7 @@ function UsageCard({ usage, intf, values = true }: { usage: TargetMapUsage; intf
       {usage.leg_type && <Typography sx={lineSx}>{legTypeLabel(t, usage.leg_type)}</Typography>}
       {usage.status && <StatusText code={usage.status} />}
       {values && <ValueLines usage={usage} />}
+      <FlowLines intf={intf} flow={{ messages: usage.messages ?? [], companies: usage.companies ?? null }} />
       {gapKeys(usage, usage.environment).map((key) => (
         <Typography key={key} sx={markSx}>
           <WarningAmberRoundedIcon aria-hidden sx={{ fontSize: 14, color: 'kanap.orange' }} />

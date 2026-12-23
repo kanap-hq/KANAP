@@ -11,8 +11,9 @@ export type InterfaceInstanceCompanies = {
   provisional: boolean;
   out_of_rule: boolean;
   restriction: string[];
+  /** By output: `scope_company_ids` are those its applications share, whatever the restrictions and the deployments. */
   delivery_coverage?: Array<{ output_leg_id: string | null; output_binding_id: string | null;
-    effective_company_ids: string[]; provisional: boolean }>;
+    effective_company_ids: string[]; scope_company_ids: string[]; provisional: boolean }>;
 };
 
 /** The stored restriction, including any companies since removed from the interface's scope. */
@@ -181,7 +182,7 @@ export async function assertInstancesFollowFlow(
 /** The same calculation for large reads, one table at a time. Joining all usages
  * to all legs with stale statistics can scan the workspace once per output. */
 export async function readInterfaceInstanceCompanies(
-  mg: EntityManager, tenantId: string, interfaceIds: string[], options?: { includeEmpty?: boolean },
+  mg: EntityManager, tenantId: string, interfaceIds: string[], options?: { includeEmpty?: boolean; coverage?: boolean },
 ): Promise<Map<string, InterfaceInstanceCompanies>> {
   if (!interfaceIds.length) return new Map();
   const world = await readRuleWorld(mg, tenantId, interfaceIds);
@@ -244,6 +245,7 @@ export async function readInterfaceInstanceCompanies(
         const provisional = missing || (!intercompany && !shared.length);
         const effective = shared.length || !intercompany ? shared : covered.flat();
         deliveries.push({ output_leg_id: output || null, output_binding_id: usage?.id ?? null, provisional,
+          scope_company_ids: automaticCompanies(held),
           effective_company_ids: missing && simple ? wanted : sorted(effective.filter((id) => !limits.length || limits.includes(id))) });
       }
     }
@@ -252,7 +254,7 @@ export async function readInterfaceInstanceCompanies(
       restriction, effective_company_ids: sorted(deliveries.flatMap((d) => d.effective_company_ids)),
       provisional: deliveries.some((d) => d.provisional),
       out_of_rule: deliveries.length > 0 && (broken || limits.some((id) => !possible.has(id)) || restriction.some((id) => !scope.has(id))),
-      ...(options?.includeEmpty ? { delivery_coverage: deliveries } : {}),
+      ...(options?.includeEmpty || options?.coverage ? { delivery_coverage: deliveries } : {}),
     });
   }
   return out;

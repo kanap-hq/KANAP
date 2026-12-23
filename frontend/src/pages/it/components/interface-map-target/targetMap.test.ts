@@ -1,12 +1,14 @@
 import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
-import { buildTargetBusinessGraph, buildTargetTechnicalGraph, technicalWithinDepth, type TargetMapEdge, type TargetMapResponse } from './targetMap';
+import { applicationFlows, buildTargetBusinessGraph, buildTargetTechnicalGraph, linkFlows, mergeFlows, technicalWithinDepth, type TargetMapEdge, type TargetMapResponse } from './targetMap';
 
 const t = ((key: string, options?: Record<string, unknown>) => (options ? `${key} ${JSON.stringify(options)}` : key)) as unknown as TFunction;
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 // Deployments A, T (a relay), B, C, D, E.
 const [A, T, B, C, D, E] = [1, 2, 3, 4, 5, 6].map(id);
 const NAMES: Record<string, string> = { [A]: 'A', [T]: 'T', [B]: 'B', [C]: 'C', [D]: 'D', [E]: 'E' };
+
+const [X1, X2] = [id(1001), id(1002)];
 
 let next = 100;
 /** A private edge of one usage of `instance` on a leg, as the server writes it. */
@@ -45,6 +47,34 @@ describe('business contributions', () => {
     expect(links.map(l => [l.source, l.target, l.hasMiddleware, l.bindingIds])).toEqual([
       [A, B, false, [id(90)]], [A, B, true, [id(91)]],
     ]);
+  });
+});
+
+describe('what travels', () => {
+  const [orders, bills] = [{ id: id(700), name: 'Orders' }, { id: id(701), name: 'Bills' }];
+  const [north, south] = [{ id: id(710), name: 'North' }, { id: id(711), name: 'South' }];
+  const sides = (data: TargetMapResponse, node: string) => applicationFlows(data, node)
+    .map(({ side, rows }) => [side, rows.map(({ intf, flow }) => [intf.id, flow.messages.map((m) => m.name), flow.companies?.map((c) => c.name)])]);
+
+  it('joins the flows of an application by interface, and names companies when every flow is limited', () => {
+    const pair = (n: number, source: string, target: string, flows: object[]) => ({ source_application_id: source, target_application_id: target,
+      input_leg_id: id(n), output_leg_id: id(n), route: 'direct', instance_ids: [], binding_ids: [], flows });
+    const data = { nodes: [], interfaces: [
+      { id: 'one', business_pairs: [pair(1, A, B, [{ interface_instance_id: X1, messages: [orders], companies: [north] },
+        { interface_instance_id: X2, messages: [orders, bills], companies: [south] }])] },
+      { id: 'two', business_pairs: [pair(2, B, A, [{ interface_instance_id: X1, messages: [], companies: [] }])] },
+    ] } as unknown as TargetMapResponse;
+    expect(sides(data, A)).toEqual([['received', [['two', [], []]]], ['sent', [['one', ['Orders', 'Bills'], ['North', 'South']]]]]);
+    expect(linkFlows(data.interfaces[0], `one:${id(1)}:${id(1)}`)).toHaveLength(2);
+    expect(mergeFlows([{ messages: [orders], companies: [north] }, { messages: [orders], companies: [] }])).toEqual({ messages: [orders], companies: [] });
+  });
+
+  it('says what a deployment relays apart from what it receives and sends', () => {
+    const flow = { messages: [orders], companies: [north] };
+    const edges = [edge(A, T, X1, 'extract', flow), edge(T, B, X1, 'load', flow), edge(T, C, X2, 'direct', { messages: [bills], companies: [] })];
+    const data = { nodes: [], interfaces: [{ id: id(900) }], technical: { nodes: [A, T, B, C].map((node) => ({ id: node })), edges } } as unknown as TargetMapResponse;
+    expect(sides(data, T)).toEqual([['sent', [[id(900), ['Bills'], []]]], ['relayed', [[id(900), ['Orders'], ['North']]]]]);
+    expect(sides(data, B)).toEqual([['received', [[id(900), ['Orders'], ['North']]]]]);
   });
 });
 

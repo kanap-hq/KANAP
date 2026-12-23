@@ -1,19 +1,16 @@
 import React from 'react';
-import { Alert, Box, Button, IconButton, Stack } from '@mui/material';
+import { Alert, Box, Button, Stack } from '@mui/material';
 import Add from '@mui/icons-material/Add';
-import ChevronRight from '@mui/icons-material/ChevronRight';
-import Close from '@mui/icons-material/Close';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { KanapDialog, SaveStatus } from '../../../../components/design';
-import TextTooltip from '../../../../components/workspace/TextTooltip';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
 import MessagePanel from '../interface-flow/MessagePanel';
 import { applyChange, previewChange } from '../interface-flow/flow';
 import { useLiveSave, type Outcome } from '../interface-flow/useLiveSave';
 import { deploymentText, instanceTitle, placeOf, placesOf } from './labels';
-import { connected, form, jobsOf } from './model';
-import { Choice, JobFields } from './TreatmentFields';
+import { connected, form, jobsOf, jobsThrough } from './model';
+import { Choice, JobRow } from './TreatmentFields';
 import type { DiagramData, Edit, InstanceUsage, InterfaceInstanceRow, Place, SourceChoice } from './types';
 
 type Props = {
@@ -64,11 +61,19 @@ export default function RelayDialog({ data, instance, outputs, readOnly, onWrite
   const servesOthers = (usage: InstanceUsage) =>
     instance.branches?.some((b) => b.step_binding_ids.includes(usage.id) && !scope.some((o) => o.id === b.output_binding_id)) ?? false;
 
+  // The jobs of the sources and destinations drawn on this box: each keeps its own binding, and its place in the order of the flow.
+  // One given to its own card stays until the window closes.
+  const [met] = React.useState(() => jobsThrough(instance, outputs).map((u) => u.id));
+  const through = jobsThrough(instance, scope);
+  const guests = instance.usages.filter((u) => through.includes(u) || (met.includes(u.id) && (u.leg_type === 'extract' || scope.some((o) => o.id === u.id))));
+  const [first, last] = [guests.filter((u) => u.leg_type === 'extract'), guests.filter((u) => u.leg_type !== 'extract')];
+  const [notes, setNotes] = React.useState<ReadonlyMap<string, Draft>>(new Map());
+
   // By place in the list: a job just created keeps what is being typed in its fields.
-  const [wanted, want] = React.useState(1);
+  const [wanted, want] = React.useState<number>();
   const [drafts, setDrafts] = React.useState<ReadonlyMap<number, Draft>>(new Map());
-  const rows: InstanceUsage[][] = Array.from({ length: Math.max(stored.length, wanted) }, (_, i) => stored[i] ?? []);
-  const reset = (count = 1) => { want(count); setDrafts(new Map()); };
+  const rows: InstanceUsage[][] = Array.from({ length: Math.max(stored.length, wanted ?? (guests.length ? 0 : 1)) }, (_, i) => stored[i] ?? []);
+  const reset = (count?: number) => { want(count); setDrafts(new Map()); setNotes(new Map()); };
   const legOf = (id?: string | null) => data.legs.find((l) => l.id === id);
 
   /** Where one more job goes: the places of the flow these outputs still have after their last job. */
@@ -124,11 +129,20 @@ export default function RelayDialog({ data, instance, outputs, readOnly, onWrite
     if (leaves) return { bindings: changed };
     return { create: { ...runnerFields(runner), env_job_name: name.trim() || null }, place: rows[i][0]?.interface_leg_id ?? free() ?? null };
   };
-  const command = readOnly ? null : rows.map((_, i) => commandOf(i)).find(Boolean) ?? null;
+  const guest = (u: InstanceUsage) => ({ name: notes.get(u.id)?.name ?? u.env_job_name ?? '',
+    runner: notes.get(u.id)?.runner !== undefined ? notes.get(u.id)!.runner! : placeOf(t, data, u) });
+  const guestCommand = (u: InstanceUsage): Command | null => {
+    const note = notes.get(u.id);
+    const wish: Fields = { ...(note?.name !== undefined && { env_job_name: note.name.trim() || null }), ...(note?.runner !== undefined && runnerFields(note.runner)) };
+    return Object.entries(wish).some(([key, value]) => value !== ((u[key as keyof InstanceUsage] as string | null | undefined) || null))
+      ? { bindings: [{ interface_binding_id: u.id, ...wish }] } : null;
+  };
+  const command = readOnly ? null : rows.map((_, i) => commandOf(i)).find(Boolean) ?? guests.map(guestCommand).find(Boolean) ?? null;
   const live = useLiveSave({
     command,
     send: async (next) => {
       const before = drafts;
+      const noted = notes;
       let outcome: Outcome;
       if ('join' in next) {
         const sources = scope.map((o) => ({ output_binding_id: o.id, upstream_binding_id: next.join }));
@@ -151,8 +165,13 @@ export default function RelayDialog({ data, instance, outputs, readOnly, onWrite
         outcome = await onWrite(others.length ? { operation: 'update_bindings', interface_instance_id: instance.id, bindings: next.bindings }
           : { operation: 'update_binding', ...first });
       }
-      if (outcome === 'dropped') setDrafts(new Map());
-      if (outcome === 'saved') setDrafts((now) => (now === before ? new Map() : now));
+      if (outcome === 'dropped') { setDrafts(new Map()); setNotes(new Map()); }
+      if (outcome === 'saved') {
+        // What another job still waits to write stays.
+        const own = !('bindings' in next && next.bindings.every((b) => notes.has(b.interface_binding_id)));
+        if (own) setDrafts((now) => (now === before ? new Map() : now));
+        else setNotes((now) => (now === noted ? new Map() : now));
+      }
       return outcome;
     },
     onClose,
@@ -179,6 +198,19 @@ export default function RelayDialog({ data, instance, outputs, readOnly, onWrite
   };
 
   const own = placesOf(t, data, connected(instance, outputs));
+  const total = rows.length + guests.length;
+  const numbered = (i: number, label: string) => (total > 1 ? `${i + 1}. ${label}` : label);
+  /** A job of a source or a destination: named by its application, changed on its own binding. */
+  const guestRow = (u: InstanceUsage, i: number) => {
+    const { name, runner } = guest(u);
+    return (
+      <JobRow key={u.id} label={numbered(i, [t(form + 'job'), u.leg_type === 'extract' ? u.source_application_name : u.target_application_name].filter(Boolean).join(' · '))}
+        name={name} value={runner} own={own} placeholder={u.effective_job_name ?? ''} environment={instance.environment}
+        disabled={readOnly || !!u.shared_config_id} withheld={!runner && !!u.job_runner_withheld}
+        onChange={(change) => setNotes((was) => new Map(was).set(u.id, { ...was.get(u.id), ...change }))}
+        onOpen={() => live.leave(() => onOpen([u]))} />
+    );
+  };
   const error = live.error || refused;
   return (
     <KanapDialog open title={deploymentText(t, output.source_application_name, relay)}
@@ -200,6 +232,7 @@ export default function RelayDialog({ data, instance, outputs, readOnly, onWrite
             reset();
             select(id);
           })} />}
+        {first.map(guestRow)}
         {rows.map((usages, i) => {
           const leg = legOf(usages[0]?.interface_leg_id ?? free());
           const { name, runner } = show(i);
@@ -208,27 +241,16 @@ export default function RelayDialog({ data, instance, outputs, readOnly, onWrite
           const locked = readOnly || !relay || usages.some((u) => u.shared_config_id);
           const removable = !readOnly && !(alone && usages.some(servesOthers));
           return (
-            <Stack key={i} direction="row" alignItems="end" gap={0.5}>
-              <Box sx={{ flex: 1, minWidth: 0 }}>
-                <JobFields label={rows.length > 1 ? `${i + 1}. ${label}` : label} name={name} value={runner} own={own}
-                  placeholder={usages.map((u) => u.effective_job_name).find(Boolean) ?? leg?.flow_label ?? leg?.job_name ?? ''}
-                  environment={instance.environment} disabled={locked}
-                  withheld={!runner && usages.some((u) => u.job_runner_withheld)}
-                  onChange={(change) => edit(i, change)} />
-              </Box>
-              <Stack direction="row" sx={{ pb: '5px', visibility: usages.length ? undefined : 'hidden' }}>
-                {removable && <TextTooltip asChild title={t('common:buttons.remove')}>
-                  <IconButton size="small" aria-label={[t('common:buttons.remove'), name].filter(Boolean).join(' · ')}
-                    onClick={() => remove(usages, () => reset(Math.max(1, rows.length - 1)))}><Close fontSize="small" /></IconButton>
-                </TextTooltip>}
-                <TextTooltip asChild title={t(form + 'details')}>
-                  <IconButton size="small" aria-label={[t(form + 'details'), name].filter(Boolean).join(' · ')}
-                    onClick={() => live.leave(() => onOpen(usages))}><ChevronRight fontSize="small" /></IconButton>
-                </TextTooltip>
-              </Stack>
-            </Stack>
+            <JobRow key={i} label={numbered(first.length + i, label)} name={name} value={runner} own={own}
+              placeholder={usages.map((u) => u.effective_job_name).find(Boolean) ?? leg?.flow_label ?? leg?.job_name ?? ''}
+              environment={instance.environment} disabled={locked}
+              withheld={!runner && usages.some((u) => u.job_runner_withheld)}
+              onChange={(change) => edit(i, change)}
+              onRemove={usages.length && removable ? () => remove(usages, () => reset(rows.length > 1 ? rows.length - 1 : undefined)) : undefined}
+              onOpen={usages.length ? () => live.leave(() => onOpen(usages)) : undefined} />
           );
         })}
+        {last.map((u, i) => guestRow(u, first.length + rows.length + i))}
         {!readOnly && rows.length === stored.length && <Box>
           <Button variant="action" startIcon={<Add />} onClick={() => want(rows.length + 1)}>{t(form + 'addJob')}</Button>
         </Box>}

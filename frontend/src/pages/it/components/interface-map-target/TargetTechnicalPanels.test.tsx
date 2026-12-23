@@ -66,6 +66,18 @@ describe('TargetEdgePanel', () => {
     }
   });
 
+  it('names the messages, each opening its mapping, and the companies, five then the count of the others', async () => {
+    const named = (n: number, name: string) => ({ id: id(n), name });
+    renderPanel([usage(2, { messages: [named(80, 'Order'), named(81, 'Bill')], companies: 'ABCDEFG'.split('').map((name, i) => named(90 + i, name)) })]);
+    const shown = within(card('INT-4 · Orders'));
+    expect(shown.getByRole('link', { name: 'Bill' })).toHaveAttribute('href', `/it/interfaces/INT-4/data-mapping?message=${id(81)}`);
+    expect(shown.getByText(/^Messages:/)).toHaveTextContent('Messages: Order, Bill');
+    expect(shown.getByText(/^Companies:/)).toHaveTextContent('Companies: A, B, C, D, E +2');
+    cleanup();
+    renderPanel([usage(3, { messages: [], companies: null })]);
+    expect(screen.queryByText(/Messages:|Companies:/)).toBeNull();
+  });
+
   it('speaks French', async () => {
     await i18n.changeLanguage('fr');
     renderPanel([usage(2, { env_job_name: 'MOVE_01', source_endpoint: 'sftp://records/out' })]);
