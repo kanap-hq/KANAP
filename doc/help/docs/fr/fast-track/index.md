@@ -229,9 +229,9 @@ Maintenant le vrai travail commence. Au fur et à mesure que le projet avance, g
 
 ### Mettez à jour l'avancement
 
-<!-- screenshot: Curseur Avancement -->
+<!-- screenshot: Curseur Progression -->
 
-Utilisez le curseur **Avancement** dans l'onglet Charge pour refléter la progression du projet. C'est un simple pourcentage (0-100 %) qui alimente les tableaux de bord et les rapports.
+Utilisez le curseur **Progression** dans l'onglet Charge pour refléter la progression du projet. C'est un simple pourcentage (0-100 %) qui alimente les tableaux de bord et les rapports.
 
 Faites évoluer le projet à travers les statuts au fur et à mesure que le travail progresse. En pratique, la plupart des projets passent de **Liste d'attente** ou **Planifié** vers l'exécution active :
 

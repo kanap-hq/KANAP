@@ -211,7 +211,7 @@ Ahora comienza el trabajo real. A medida que el proyecto avanza, mantenga Kadrat
 
 ### Actualice el progreso
 
-Use el deslizador de **Avance** en la pestaña Esfuerzo para reflejar cuánto ha avanzado el proyecto. Es un porcentaje simple (0-100%) que alimenta paneles de control e informes.
+Use el deslizador de **Progreso** en la pestaña Esfuerzo para reflejar cuánto ha avanzado el proyecto. Es un porcentaje simple (0-100%) que alimenta paneles de control e informes.
 
 Mueva el proyecto a través de los estados a medida que avanza el trabajo. En la práctica, la mayoría de los proyectos pasan de **Lista de espera** o **Planificado** a ejecución activa:
 
