@@ -85,7 +85,7 @@ export default function SubscriptionBanner() {
 
   // Trial expired
   if (isTrialing && (trialDaysRemaining == null || trialDaysRemaining <= 0)) {
-    const deletionDate = formatShortDate(subscription.trial_deletion_at, locale, { year: 'always' });
+    const deletionDate = formatShortDate(subscription.trial_deletion_at, locale);
     if (isBillingAdmin) {
       return (
         <Alert

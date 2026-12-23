@@ -97,7 +97,7 @@ describe('SubscriptionBanner', () => {
   it('asks a billing administrator to choose a plan before the deletion date once the trial has ended', () => {
     renderBanner(TRIAL_ENDED);
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Your trial has expired. Choose a plan before 10 Dec 2099. After that date, the workspace and all its data will be deleted.',
+      'Your trial has expired. Choose a plan before 10 Dec 99. After that date, the workspace and all its data will be deleted.',
     );
     expect(screen.getByRole('button', { name: 'Choose a plan' })).toBeInTheDocument();
   });
@@ -105,7 +105,7 @@ describe('SubscriptionBanner', () => {
   it('gives the other users the deletion date once the trial has ended', () => {
     renderBanner(TRIAL_ENDED, false);
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Your trial has expired. After 10 Dec 2099, the workspace and all its data will be deleted. Contact your billing admin.',
+      'Your trial has expired. After 10 Dec 99, the workspace and all its data will be deleted. Contact your billing admin.',
     );
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
