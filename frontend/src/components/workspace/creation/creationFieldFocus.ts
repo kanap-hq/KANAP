@@ -254,6 +254,60 @@ if (typeof document !== 'undefined') {
   }, true);
 }
 
+// The field Tab (or Shift+Tab) moved the person to from another field: they go on there, whatever
+// the field they left makes of the draft. Enter, a press or a key given elsewhere (a list opened
+// over the page) is another gesture. `tabbing`: that key is running; the browser may commit the
+// field left before the next one has the focus. `lastField`: the page's field last in use.
+let tabbedInto: HTMLElement | null = null;
+let tabbing = false;
+let lastField: HTMLElement | null = null;
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', () => { tabbedInto = null; }, true);
+  document.addEventListener('keydown', (event) => {
+    const from = event.target instanceof Element ? event.target : null;
+    if (event.key === 'Tab') {
+      tabbing = isCreationField(from) && !from.closest('[data-creation-title], [data-creation-hold]');
+      window.setTimeout(() => { tabbing = false; }, 0);
+    } else if (event.key === 'Enter' || from !== tabbedInto) {
+      tabbedInto = null;
+    }
+  }, true);
+  document.addEventListener('focusout', (event) => {
+    if (!tabbing) return;
+    const to = event.relatedTarget instanceof Element ? event.relatedTarget : null;
+    tabbedInto = isCreationField(to) && to.closest('[data-workspace-shell]') && !to.closest('[data-creation-title], [data-creation-description]') ? to : null;
+  }, true);
+  document.addEventListener('focusin', (event) => {
+    const at = event.target instanceof Element ? event.target : null;
+    if (isCreationField(at) && at.closest('[data-workspace-shell]')) lastField = at;
+  }, true);
+}
+
+/** The person has just gone to another field with Tab: the cursor is theirs. */
+function tabbedAway(): boolean {
+  if (!tabbedInto?.isConnected) return false;
+  return document.activeElement === tabbedInto || (tabbing && nowhere(document.activeElement));
+}
+
+/** The field after `from` on the page, in screen order; the title, the actions and an editor's toolbar are passed by. */
+function fieldAfter(from: Element): HTMLElement | null {
+  const shell = from.closest('[data-workspace-shell]');
+  if (!shell) return null;
+  return Array.from(shell.querySelectorAll<HTMLElement>(ENTRY_FIELDS)).find((el) => (
+    !!(from.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
+    && !from.contains(el)
+    && editable(el)
+    && !el.closest('[data-creation-title], [data-creation-actions], [role="toolbar"]')
+    && el.checkVisibility?.() !== false
+  )) ?? null;
+}
+
+/** Enters a field as Tab does: what an input holds is selected. */
+function enterField(field: HTMLElement): void {
+  field.focus();
+  if (field instanceof HTMLInputElement && document.activeElement === field) field.select();
+}
+
 /** The press under way: a pointer held down past a second focuses nothing more of its own. */
 function pressing(): typeof press {
   return press && Date.now() - press.at < 1000 ? press : null;
@@ -390,22 +444,36 @@ function returnPlace(origin: Element | null): Element | null {
 /**
  * The gesture that writes a record (`useTitleCreation` as the title is given, before the defaults
  * it waits for; `useDraftCreation`): the cursor leaves where it is for the waiting field, until the
- * record's description takes it and what was typed (`armCreatedRecordFocus`, `placeField`). Tab
- * and Shift+Tab move nothing; Enter is a new line, after a first character.
+ * record's description takes it and what was typed (`armCreatedRecordFocus`, `placeField`). Enter
+ * is a new line, after a first character. After a choice in a field, Tab goes to the field after it
+ * while nothing was typed; otherwise Tab and Shift+Tab move nothing. A person who left the field
+ * for another one, by a press or by Tab, goes on there: the cursor waits nowhere.
  */
 export function noteCreationWrite(): void {
   clearCreationFieldFocus();
   const origin = document.activeElement;
-  // A press into another field gave the last one (a passage): the person goes on there.
-  if (pressedField()) {
+  // A press or a Tab into another field gave the last one (a passage): the person goes on there.
+  if (pressedField() || tabbedAway()) {
     hold = { field: document.createElement('textarea'), origin, deadline: 0, acted: true, shown: false, done: true, composing: false, opened: null, stop: () => undefined };
     return;
   }
+  // The field the gesture was made in: a choice in a menu over the page belongs to the field it opened from.
+  const given = isCreationField(origin) && origin.closest('[data-workspace-shell]') ? origin : origin?.closest(OVER_PAGE) ? lastField : null;
   const field = waitingField();
   const current: Hold = {
     field, origin, deadline: Date.now() + HOLD_MS, acted: false, shown: false, done: false, composing: false, opened: null, stop: () => undefined,
   };
   const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'Tab' && !event.shiftKey && !field.value && !current.composing && given?.isConnected && !given.closest('[data-creation-title]')) {
+      const next = fieldAfter(given);
+      if (next) {
+        event.preventDefault();
+        current.acted = true;
+        dropHold(current, next);
+        if (next instanceof HTMLInputElement) next.select();
+        return;
+      }
+    }
     if (event.key === 'Tab' || (event.key === 'Enter' && event.repeat)) event.preventDefault();
   };
   const onCompositionStart = () => { current.composing = true; };
@@ -635,9 +703,11 @@ function atStart(root: ParentNode, active: Element | null): boolean {
 }
 
 /**
- * Tab in a record being created (new, or created and still showing Done and Cancel) follows
- * the fields to fill: from the title to each required field still empty, in screen order, then
- * to the description (or the first free text). Shift+Tab goes back from a required field through
+ * Tab in a record being created (new, or created and still showing Done and Cancel): from the
+ * title, to the first required field still empty, else to the description (or the first free
+ * text); from a required field, to the next field on screen, required or not, and from the last one
+ * to the description. The cursor stays in that field when leaving the last one writes the record
+ * (`noteCreationWrite`). Shift+Tab goes back from a required field through
  * the others and the title. A field of several inputs (first and last name, a date and its time)
  * is crossed first. Elsewhere, and from the description on, Tab is the browser's.
  *
@@ -673,6 +743,14 @@ export function followCreationFields(event: React.KeyboardEvent<HTMLElement>, on
     event.preventDefault();
     armCreationFieldFocus();
     onTitleTab();
+    return;
+  }
+  if (stops[index].kind === 'required') {
+    const after = fieldAfter(edge) ?? entryOf(stops[stops.length - 1]);
+    // The last stop is the description, when the page has one.
+    if (!after || stops[index].el.contains(after)) return;
+    event.preventDefault();
+    enterField(after);
     return;
   }
   const next = nextStop(stops, index);

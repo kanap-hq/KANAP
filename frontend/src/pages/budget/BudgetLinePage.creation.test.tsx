@@ -811,6 +811,8 @@ describe('Budget line born complete', () => {
       }
     });
     watch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['disabled'], attributeOldValue: true });
+    // A choice in the list, by Enter.
+    fireEvent.keyDown(field('opex.fields.account'), { key: 'Enter' });
     pick('opex.fields.account', 'account-1');
     await waitFor(() => expect(location()).toBe('/ops/budget/BL-12/overview'));
     await screen.findByRole('button', { name: TITLE });

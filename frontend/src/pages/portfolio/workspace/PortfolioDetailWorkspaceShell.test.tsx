@@ -695,7 +695,7 @@ describe('PortfolioDetailWorkspaceShell creation Tab', () => {
     expect(screen.getByRole('button', { name: 'common:buttons.cancel' })).not.toHaveFocus();
   });
 
-  it('goes through the required fields still empty, then to the description, and back through the required fields', async () => {
+  it('goes from the title to the first required field, then through the fields in screen order, from the last one to the description, and back through the required fields', async () => {
     renderShell({
       ...newRecord,
       properties: (
@@ -712,7 +712,9 @@ describe('PortfolioDetailWorkspaceShell creation Tab', () => {
     });
     const user = await tabFromTitle('Billing');
     expect(screen.getByLabelText('company')).toHaveFocus();
-    // A field with its value already (a default) and one that cannot change are passed by.
+    // The next field on screen, a default in it or not; one that cannot change is passed by.
+    await user.tab();
+    expect(screen.getByLabelText('currency')).toHaveFocus();
     await user.tab();
     expect(screen.getByLabelText('start')).toHaveFocus();
     // A field of several inputs is crossed first.
@@ -765,7 +767,7 @@ describe('PortfolioDetailWorkspaceShell creation Tab', () => {
     expect(screen.getByLabelText('description')).not.toHaveFocus();
   });
 
-  it('follows the required fields on a record created and still showing Create and Cancel', async () => {
+  it('goes from a required field to the next one on screen, required or not, on a record created and still showing Create and Cancel', async () => {
     const user = userEvent.setup();
     renderShell({
       title: 'Billing',
@@ -780,6 +782,8 @@ describe('PortfolioDetailWorkspaceShell creation Tab', () => {
       ),
     });
     screen.getByLabelText('company').focus();
+    await user.tab();
+    expect(screen.getByLabelText('type')).toHaveFocus();
     await user.tab();
     expect(screen.getByLabelText('start')).toHaveFocus();
   });
