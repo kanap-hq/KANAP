@@ -332,7 +332,7 @@ async function assistantInstances(w: World) {
   // The message list of the instance goes with the last usage of its output. What it leaves out stays.
   await step('delete a binding', { action: 'delete_binding', ...test, leg: 'load' }, { interface_bindings: [1, 0], interface_message_links: [1, 0] });
   const several = await refused(w, () => w.h.tools.execute(w.ctx, instanceTool, { action: 'delete_binding', ...prod, leg: 'extract' }));
-  assert.match(several.message, /This instance has 3 extract bindings: change them on the Environments tab/);
+  assert.match(several.message, /This instance has 3 extract legs: change them on the Instances tab/);
   await step('delete an instance', { action: 'delete_instance', ...test }, { interface_instances: [1, 0], interface_bindings: [1, 0], interface_instance_exclusions: [3, 0], interface_instance_companies: [1, 0] });
   await step('delete the other instance', { action: 'delete_instance', ...prod, instance: 'Main' },
     { interface_instances: [1, 0], interface_bindings: [7, 0], interface_binding_sources: [1, 0], interface_message_links: [1, 0],

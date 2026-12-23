@@ -473,8 +473,8 @@ describe('application history entries', () => {
     const lang = (code: string) => i18n.getFixedT(code, ['admin', 'ops', 'common', 'it']) as unknown as Translate;
     expect(historyChildTitle(added, en)).toBe('Leg Extract · Prod added');
     expect(historyChildTitle(added, fr)).toBe('Tronçon Extraction · Prod ajouté');
-    expect(historyChildTitle(added, lang('de'))).toBe('Bindung Extraktion · Prod hinzugefügt');
-    expect(historyChildTitle(added, lang('es'))).toBe('Enlace Extracción · Prod añadido');
+    expect(historyChildTitle(added, lang('de'))).toBe('Abschnitt Extraktion · Prod hinzugefügt');
+    expect(historyChildTitle(added, lang('es'))).toBe('Tramo Extracción · Prod añadido');
     const removed = {
       ...item({ kind: 'binding', label: 'qa', leg: 'load', bindingDeployments: { source: { environment: 'qa', name: 'Takeover', companies: null, shared: false }, target: null } }, []),
       action: 'delete',

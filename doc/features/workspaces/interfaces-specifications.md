@@ -217,7 +217,7 @@ Common leg columns:
 - `data_format` (enum, values configurable in settings)
 - `job_name` (string, only meaningful for some legs)
 
-In the UI, the **Flow** tab draws these legs: inputs, middleware or direct box, outputs.  
+In the UI, the **Flow** tab draws these legs: inputs, middleware or direct box, outputs.
 `trigger_type`, `integration_pattern`, `data_format` and `job_name` are set per instance, on the **Instances** tab. The values stored on the leg are the defaults an instance starts from.
 
 #### Case A – Integration route type = Via middleware
