@@ -46,7 +46,7 @@ vi.mock('../../hooks/useApplicationClassificationCatalog', () => ({
   default: () => ({ data: { businessCriticalityLevels: [], cyberCriticalityLevels: [], dataClasses: [], recoveryWaves: [] } }),
 }));
 vi.mock('../../hooks/useItOpsEnumOptions', () => ({
-  default: () => ({ byField: { accessMethod: [], applicationCategory: [], lifecycleStatus: [{ code: 'active', label: 'Active' }] }, labelFor: (_f: string, code: string) => code }),
+  default: () => ({ byField: { accessMethod: [], applicationCategory: [{ code: 'infrastructure', label: 'Infrastructure' }, { code: 'line_of_business', label: 'Line of business' }], lifecycleStatus: [{ code: 'active', label: 'Active' }] }, labelFor: (_f: string, code: string) => code }),
 }));
 
 const mocked = vi.mocked(api);
@@ -143,6 +143,9 @@ describe('Application creation at the title', () => {
     expect(within(previews[0]).getByText(/workspace.application.meta.goLive/)).toBeTruthy();
     expect(within(previews[1]).getByTestId('description-editor')).toBeTruthy();
     expect(within(previews[2]).getByText('workspace.application.overview.category')).toBeTruthy();
+    // What the server will write: the default category and the whole group.
+    expect(within(previews[2]).getByText('Line of business')).toBeTruthy();
+    expect(within(previews[2]).getByText('workspace.application.ownership.wholeGroup')).toBeTruthy();
     for (const preview of previews) {
       expect(preview).toHaveAttribute('inert');
       expect(preview).toHaveAttribute('aria-hidden', 'true');

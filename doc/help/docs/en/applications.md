@@ -260,6 +260,8 @@ The Overview tab is the application's narrative. It contains:
 
 **Description**: A rich-text description of the application. The editor autosaves as you type. Anyone who can edit the application can edit its description, without a Knowledge permission. The description is kept as a managed document in Knowledge, titled with the application's reference and name, in the language of the person who created it. Renaming the application, in the workspace or by an import, updates that title. An import, the API and the assistant write this same description, and the export reads it. Each change they make is kept as a version of the document.
 
+**Notes**: Free text, shown under the description only when the application has some (an import or the assistant can write them). It saves as you type.
+
 **Connections**: A read-only summary built from the application's interfaces. For non-middleware apps it shows two rows: **Receives from** and **Sends to**. For ETL/middleware apps it shows a single **Connected to** row. Each entry is a clickable pill that opens the related application; "+ N more in Interfaces" jumps to the Interfaces tab.
 
 **Knowledge**: Linked knowledge articles. If you have `knowledge:member`, you can create new articles directly from this section.

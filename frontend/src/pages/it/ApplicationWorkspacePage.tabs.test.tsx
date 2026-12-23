@@ -175,6 +175,55 @@ describe('Operations tab', () => {
   });
 });
 
+describe('Overview tab notes', () => {
+  const NOTES = 'workspace.application.overview.notes';
+  function overview(app: Record<string, unknown>, canManage: boolean, onPatch: () => Promise<undefined>) {
+    return (
+      <ThemeProvider theme={createAppTheme('light')}>
+        <MemoryRouter>
+          <OverviewTab
+            app={{ support_contacts: [], support_notes: null, ...app } as never}
+            canEditManagedDocs={canManage}
+            canCreateKnowledge={false}
+            canManage={canManage}
+            editorRef={React.createRef()}
+            connections={{ type: 'none' } as never}
+            onOpenApplication={() => undefined}
+            onShowInterfaces={() => undefined}
+            onPatch={onPatch}
+            onRefresh={async () => undefined}
+          />
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+  }
+
+  it('shows the notes above the knowledge when the application has some, and saves them', () => {
+    const onPatch = vi.fn(async () => undefined);
+    const { rerender } = render(overview({ id: 'app-1', notes: 'Shared spreadsheet' }, true, onPatch));
+    const heading = screen.getByRole('heading', { name: NOTES });
+    expect(heading.compareDocumentPosition(screen.getByTestId('knowledge-panel')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const field = screen.getByRole('textbox', { name: NOTES });
+    expect(field).toHaveValue('Shared spreadsheet');
+    fireEvent.change(field, { target: { value: '' } });
+    fireEvent.blur(field);
+    expect(onPatch).toHaveBeenCalledWith({ notes: null }, 'app-1');
+    // Emptied, the field stays for what the person types next; another application without notes has none.
+    rerender(overview({ id: 'app-1', notes: null }, true, onPatch));
+    expect(screen.getByRole('textbox', { name: NOTES })).toBeInTheDocument();
+    rerender(overview({ id: 'app-2', notes: null }, true, onPatch));
+    expect(screen.queryByRole('heading', { name: NOTES })).toBeNull();
+  });
+
+  it('shows nothing without notes, and lets a reader read them only', () => {
+    const { rerender } = render(overview({ id: 'app-1', notes: null }, false, async () => undefined));
+    expect(screen.queryByRole('heading', { name: NOTES })).toBeNull();
+    rerender(overview({ id: 'app-1', notes: 'Shared spreadsheet' }, false, async () => undefined));
+    expect(screen.getByRole('textbox', { name: NOTES })).toHaveValue('Shared spreadsheet');
+    expect(screen.getByRole('textbox', { name: NOTES })).toBeDisabled();
+  });
+});
+
 describe('Overview tab support', () => {
   const contact = { id: 'sc-1', contact_id: 'c-1', role: 'Vendor', contact: { first_name: 'Ada', last_name: 'Lovelace', email: 'ada@example.com' } };
 
