@@ -1045,8 +1045,7 @@ export default function TaskWorkspacePage() {
         : `/tasks/${task.id}`;
 
       // Only what this page changed: a page open since long never writes its older values back.
-      const payload: Record<string, any> = {};
-      if (title.trim() !== savedTitleRef.current.trim()) payload.title = title.trim();
+      const payload: Record<string, any> = title.trim() !== savedTitleRef.current.trim() ? { title: title.trim() } : {};
       if ((description.trim() || null) !== (savedDescriptionRef.current.trim() || null)) payload.description = description.trim() || null;
       const changed = (field: string) => (form as any)[field] !== undefined
         && JSON.stringify((form as any)[field]) !== JSON.stringify((task as any)[field]);
