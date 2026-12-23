@@ -77,7 +77,7 @@ describe('ApplicationInterfacesTab', () => {
   it('groups the rows by real deployment, tells two instances apart and marks the one from another environment', () => {
     renderTab();
     const regions = screen.getAllByRole('region');
-    expect(headings()).toEqual(['Prod', 'QA', 'No binding on this application']);
+    expect(headings()).toEqual(['Prod', 'QA', 'No instance on this application']);
     expect(regions.map((region) => region.getAttribute('aria-labelledby') && document.getElementById(region.getAttribute('aria-labelledby')!)?.textContent))
       .toEqual(headings());
     const [prod, qa, none] = regions;
@@ -188,7 +188,7 @@ describe('ApplicationInterfacesTab', () => {
   it('keeps the rows on screen when a new read fails, and says so', () => {
     const onRetry = renderTab({ error: { response: { status: 500 } } });
     expect(screen.getByText('The interfaces could not be loaded.')).toBeInTheDocument();
-    expect(headings()).toEqual(['Prod', 'QA', 'No binding on this application']);
+    expect(headings()).toEqual(['Prod', 'QA', 'No instance on this application']);
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
@@ -196,7 +196,7 @@ describe('ApplicationInterfacesTab', () => {
   it('speaks French', async () => {
     await i18n.changeLanguage('fr');
     renderTab();
-    expect(screen.getByRole('heading', { name: 'Sans liaison sur cette application' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Sans instance sur cette application' })).toBeInTheDocument();
     expect(screen.getAllByRole('columnheader', { name: 'Rôle' })).toHaveLength(3);
     expect(screen.getByRole('img', { name: 'Environnement QA, utilise ce déploiement Prod' })).toBeInTheDocument();
     expect(screen.getByText('Cible')).toBeInTheDocument();

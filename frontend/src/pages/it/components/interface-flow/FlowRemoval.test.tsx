@@ -90,7 +90,7 @@ describe('removing an input or an output in Flow', () => {
 
   it('does not offer it while adding', async () => {
     open(relayed);
-    fireEvent.click(await screen.findByRole('button', { name: 'Input' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add an input' }));
     expect(removeButton(within(await screen.findByRole('dialog')))).toBeNull();
   });
 

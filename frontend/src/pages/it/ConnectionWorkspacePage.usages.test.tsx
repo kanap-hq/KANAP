@@ -142,7 +142,7 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
     renderPage();
     expect(await screen.findByText('Linked interfaces (2)')).toBeVisible();
     expect(screen.getByText('Link existing')).toBeVisible();
-    expect(screen.queryByLabelText('Unlink interface binding')).toBeNull();
+    expect(screen.queryByLabelText('Unlink interface leg')).toBeNull();
   });
 
   it('lists each link with its usages: a private one to unlink, a shared one read only, QA on Prod marked', async () => {
@@ -159,7 +159,7 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
     expect(screen.getAllByLabelText('Environment QA, uses this Prod deployment')).toHaveLength(2);
     expect(screen.getAllByText('EAI · Prod')).toHaveLength(1);
     // Only the private link unlinks; the shared one leads to the Environments tab of its interface.
-    expect(screen.getAllByLabelText('Unlink interface binding')).toHaveLength(1);
+    expect(screen.getAllByLabelText('Unlink interface leg')).toHaveLength(1);
     expect(screen.getAllByLabelText("Change in the interface's Environments tab")).toHaveLength(3);
     // The risk derivation stays one line per interface.
     const derivation = screen.getByText('Risk derivation (2 interfaces)').parentElement!.parentElement!;
@@ -195,7 +195,7 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
     answer(CONNECTION, async () => LINKS);
     apiDelete.mockResolvedValue({ data: {} });
     renderPage();
-    fireEvent.click(await screen.findByLabelText('Unlink interface binding'));
+    fireEvent.click(await screen.findByLabelText('Unlink interface leg'));
     await waitFor(() => expect(apiDelete).toHaveBeenCalledWith(`/interface-bindings/${PRIVATE_BINDING_ID}/connection-links/${PRIVATE_LINK_ID}`));
     // The links are read again by their usages after the unlink, then after a link written in the dialog.
     await waitFor(() => expect(usageReads()).toBe(2));
@@ -247,7 +247,7 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
     answer(WITHHELD_CONNECTION, async () => WITHHELD);
     renderPage();
     expect(await screen.findByText('Interfaces not readable with your access.')).toBeInTheDocument();
-    expect(screen.queryByText(/No interface bindings/)).toBeNull();
+    expect(screen.queryByText(/No interface leg/)).toBeNull();
     expect(screen.queryByText(/Link existing/)).toBeNull();
     expect(screen.getByText('Linked interfaces')).toBeInTheDocument();
     expect(screen.getByTestId('drawer')).toHaveTextContent('count:null available:false');
@@ -261,7 +261,7 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
     answer(CONNECTION, () => new Promise(() => undefined));
     const { unmount } = renderPage();
     expect(await screen.findByText('Loading…')).toBeInTheDocument();
-    expect(screen.queryByText(/No interface bindings/)).toBeNull();
+    expect(screen.queryByText(/No interface leg/)).toBeNull();
     let dialog = await deleteDialog();
     expect(confirmButton(dialog)).toBeDisabled();
     unmount();
@@ -269,7 +269,7 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
     answer(CONNECTION, async () => { throw new Error('Internal server error'); });
     renderPage();
     expect(await screen.findByText('Failed to load linked interfaces')).toBeInTheDocument();
-    expect(screen.queryByText(/No interface bindings/)).toBeNull();
+    expect(screen.queryByText(/No interface leg/)).toBeNull();
     expect(screen.queryByText('Internal server error')).toBeNull();
     expect(document.querySelector('table')).toBeNull();
     dialog = await deleteDialog();

@@ -1950,7 +1950,6 @@
         "routed": "Weitergeleitet ({{count}})",
         "viaNames": "über {{names}}",
         "unbound": "Ohne Umgebung",
-        "unboundHint": "In keiner Umgebung verbunden. Fügen Sie auf der Seite der Schnittstelle eine Bindung hinzu.",
         "loadFailed": "Die Schnittstellen konnten nicht geladen werden.",
         "instances": {
           "instance": "Instanz",
@@ -2888,7 +2887,6 @@
         "path": "Pfad",
         "history": "Verlauf"
       },
-      "createFromBinding": "Erstellung aus Schnittstellen-Bindungskontext",
       "overview": {
         "connectionReference": "Referenz",
         "purpose": "Zweck",
@@ -2944,8 +2942,6 @@
       },
       "compliance": {
         "riskSummary": "Risikoübersicht",
-        "riskDerived": "Das Risiko wird von {{count}} Schnittstellen-Bindungen abgeleitet.",
-        "riskDerivedNoBindings": "Das Risiko ist auf Abgeleitet gesetzt, aber es sind keine Schnittstellen-Bindungen mit dieser Verbindung verknüpft.",
         "effectiveCriticality": "Kritikalität",
         "effectiveDataClass": "Datenklasse",
         "effectivePii": "PII",
@@ -2959,7 +2955,6 @@
       "interfaces": {
         "title": "Zugehörige Schnittstellen",
         "loadingLinked": "Verknüpfte Schnittstellen werden geladen…",
-        "noLinked": "Noch keine Schnittstellen-Bindungen verknüpft.",
         "interface": "Schnittstelle",
         "environment": "Umgebung",
         "sourceEndpoint": "Quellendpunkt",
@@ -3105,7 +3100,6 @@
         "relations": "Beziehungen",
         "history": "Verlauf"
       },
-      "selectSourceTarget": "Wählen Sie Quell- und Zielanwendungen, um Übertragungen zu verwalten.",
       "untitled": "Unbenannte Schnittstelle",
       "previous": "Vorherige Schnittstelle",
       "next": "Nächste Schnittstelle",
@@ -4015,13 +4009,9 @@
       }
     },
     "interfaceSelection": {
-      "button": "Instanzen",
-      "buttonCount": "Instanzen ({{count}})",
       "clear": "Auswahl der Instanzen löschen",
       "environment": "Umgebung der Instanz",
       "allEnvironments": "Alle",
-      "usedEnvironment": "Nutzt eine Bereitstellung in",
-      "anyEnvironment": "Beliebig",
       "outside": "Nutzt eine andere Umgebung als die eigene",
       "crossing": "Wechsel zwischen Umgebungen",
       "counted": "Gezählt über die Instanzen, die das Menü Instanzen behält",
@@ -4107,7 +4097,6 @@
     "unsavedContinue": "Sie haben nicht gespeicherte Änderungen. Ohne Speichern fortfahren?",
     "removeAssignment": "Zuordnung von {{name}} entfernen?",
     "deleteLocation": "Standort löschen?",
-    "removeBinding": "Diese Bindung entfernen?",
     "deleteAttachment": "Diesen Anhang löschen?",
     "removeFunctionalDocLink": "Diesen Link zur fachlichen Dokumentation entfernen?",
     "removeTechnicalDocLink": "Diesen Link zur technischen Dokumentation entfernen?"
@@ -4162,10 +4151,6 @@
     "interfaceIdNamePurposeRequired": "Name und Geschäftszweck sind erforderlich",
     "selectSourceAndTarget": "Quell- und Zielanwendungen auswählen",
     "selectDataCategory": "Datenkategorie auswählen",
-    "loadBindingsFailed": "Fehler beim Laden der Bindungen",
-    "saveBindingFailed": "Fehler beim Speichern der Bindung",
-    "deleteBindingFailed": "Fehler beim Löschen der Bindung",
-    "deleteEnvBindingsFailed": "Fehler beim Löschen der Umgebungs-Bindungen",
     "createApplicationFailed": "Fehler beim Erstellen der Anwendung",
     "loadRelationsFailed": "Fehler beim Laden der Beziehungen",
     "saveRelationsFailed": "Fehler beim Speichern der Beziehungen",

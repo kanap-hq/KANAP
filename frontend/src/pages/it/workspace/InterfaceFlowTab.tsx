@@ -1,6 +1,5 @@
 import React from 'react';
-import { Alert, Box, Button, Stack, TextField, MenuItem, Typography } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
+import { Alert, Box, Stack, TextField, MenuItem, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useInterfaceQuery } from '../../../auth/useInterfaceQuery';
 import api from '../../../api';
@@ -10,7 +9,7 @@ import { PropertyRow } from '../../../components/design';
 import { drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx } from '../../../theme/formSx';
 import { legTypeLabel } from '../../../utils/interfaceLegType';
 import type { ApplicationOption, InterfaceDetail } from '../components/interface-workspace/types';
-import InterfaceDiagram, { type DiagramNode, type DiagramOutput } from '../components/interface-flow/InterfaceDiagram';
+import InterfaceDiagram, { ColumnAdd, type DiagramNode, type DiagramOutput } from '../components/interface-flow/InterfaceDiagram';
 import FlowDialog from '../components/interface-flow/FlowDialog';
 import TextTooltip from '../../../components/workspace/TextTooltip';
 import { cardLabels, directJobs, legTransfer, relayBoxes } from '../components/interface-flow/directGroups';
@@ -87,15 +86,11 @@ export default function InterfaceFlowTab(props: Props) {
   const leg = dialog?.id ? byId.get(dialog.id) : undefined;
   return (
     <Stack spacing={1.5}>
-      <Stack direction="row" spacing={1} alignItems="center">
-        <Typography component="h2" sx={{ fontSize: 14, fontWeight: 500, flex: 1 }}>{t(editor + 'exchanges')}</Typography>
-        {canManage && <>
-          <Button variant="action" startIcon={<AddIcon />} onClick={() => open({ type: 'extract' })}>{t(editor + 'input')}</Button>
-          <Button variant="action" startIcon={<AddIcon />} onClick={() => open({ type: 'load' })}>{t(editor + 'output')}</Button>
-        </>}
-      </Stack>
-      {legs.length ? <InterfaceDiagram inputs={inputs} outputs={outputs} />
-        : <Typography>{t('it:workspace.interface.flow.noLegs')}</Typography>}
+      <Typography component="h2" sx={{ fontSize: 14, fontWeight: 500 }}>{t(editor + 'exchanges')}</Typography>
+      {!legs.length && <Typography>{t('it:workspace.interface.flow.noLegs')}</Typography>}
+      {(!!legs.length || canManage) && <InterfaceDiagram inputs={inputs} outputs={outputs}
+        addInput={canManage && <ColumnAdd label={t(editor + 'newInput')} onClick={() => open({ type: 'extract' })} />}
+        addOutput={canManage && <ColumnAdd label={t(editor + 'newOutput')} onClick={() => open({ type: 'load' })} />} />}
       {dialog && (leg || !dialog.id) && <FlowDialog type={dialog.type} leg={leg} relayBlock={dialog.relayBlock}
         group={legsOf((dialog.relayBlock ? relays : jobs.map(job => job.ids)).find(ids => ids.includes(dialog.id ?? '')) ?? [])}
         data={data} graph={graph} choices={choices} canManage={canManage}

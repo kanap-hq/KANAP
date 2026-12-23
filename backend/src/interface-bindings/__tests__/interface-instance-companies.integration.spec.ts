@@ -104,6 +104,31 @@ async function testParity() {
       assert.deepEqual(sql.get(binding.interface_instance_id!), expected);
     }
 
+    // A second destination in the same instance, a deployment shared by its application: the ends no longer stand for each
+    // other, but an application that names no company still constrains nothing.
+    await runner.query(`INSERT INTO app_instances (tenant_id, id, application_id, environment, name)
+      SELECT $1, gen_random_uuid(), app, 'prod', 'Annex' FROM unnest($2::uuid[]) app`, [tenantId, targets.map((target) => target.app)]);
+    await runner.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id,
+      environment, source_instance_id, target_instance_id)
+      SELECT b.tenant_id, b.interface_id, b.interface_instance_id, b.interface_leg_id, 'prod', b.source_instance_id, annex.id
+        FROM interface_bindings b JOIN app_instances t ON t.tenant_id = b.tenant_id AND t.id = b.target_instance_id
+        JOIN app_instances annex ON annex.tenant_id = t.tenant_id AND annex.application_id = t.application_id AND annex.name = 'Annex'
+       WHERE b.tenant_id = $1`, [tenantId]);
+    const both = await readInterfaceInstanceCompanies(runner.manager, tenantId, ids);
+    assert.deepEqual(both, new Map((await runner.query(`SELECT interface_instance_id, restriction, effective_company_ids, provisional, out_of_rule
+      FROM (${interfaceInstanceCompaniesSql('$1', '$2')}) scope`, [tenantId, ids])).map(({ interface_instance_id, ...scope }: any) => [interface_instance_id, scope])));
+    let silent = 0;
+    for (const { id, source, target, restriction } of cases) {
+      if (source.held.length || !target.held.length) continue;
+      silent++;
+      const scope = both.get(byInterface.get(id)!.interface_instance_id!)!;
+      assert.deepEqual(scope.effective_company_ids, restriction.length ? restriction.filter((company) => target.held.includes(company)) : [...target.held].sort());
+      assert.equal(scope.provisional, !coverage(source, target, restriction).effective_company_ids.length);
+    }
+    assert.ok(silent > 50);
+    await runner.query(`DELETE FROM interface_bindings b USING app_instances annex
+      WHERE b.tenant_id = $1 AND annex.tenant_id = $1 AND annex.id = b.target_instance_id AND annex.name = 'Annex'`, [tenantId]);
+
     // The companies the list shows (`interface-served-companies.ts`): the instance's, or those the interface could serve when
     // its instance has no usage.
     const unused = ids.filter((_, index) => index % 7 === 0);
@@ -118,5 +143,5 @@ async function testParity() {
 }
 
 void runSpecs('interface-instance-companies', [
-  ['SQL, the read by ids, I3 in memory and reversed ends agree on 4,913 company combinations', testParity],
+  ['SQL, the read by ids, I3 in memory and reversed ends agree on 4,913 company combinations, with one destination and two', testParity],
 ]);

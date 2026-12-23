@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button, IconButton, Stack } from '@mui/material';
+import { Button, Stack } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import { useQueryClient } from '@tanstack/react-query';
@@ -9,6 +9,7 @@ import { useNotify } from '../../../../components/notify/NotifyProvider';
 import DeleteIconButton from '../../../../components/workspace/DeleteIconButton';
 import TextTooltip from '../../../../components/workspace/TextTooltip';
 import { APPLICATION_ENVIRONMENTS } from '../../../../utils/applicationEnvironments';
+import { ColumnAdd } from '../interface-flow/InterfaceDiagram';
 import AddDeploymentDialog from './AddDeploymentDialog';
 import AddInstanceDialog from './AddInstanceDialog';
 import RelayDialog from './RelayDialog';
@@ -137,14 +138,8 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
   /** Next to the title of a column of the drawing, while a deployment of the instance's environment is still free there. */
   const renderAdd = (row: InterfaceInstanceRow, side: Side) => {
     if (!canManage || !data || !additions(data, row, side).some((o) => o.deployment.environment === row.environment)) return null;
-    const label = t(form + (side === 'source' ? 'addSource' : 'addTarget'));
-    return (
-      <TextTooltip asChild title={label}>
-        <IconButton size="small" aria-label={label + ' · ' + instanceLabel(t, row, instances)} onClick={() => setTaking({ instance: row, side })}>
-          <AddIcon sx={{ fontSize: 16 }} />
-        </IconButton>
-      </TextTooltip>
-    );
+    return <ColumnAdd label={t(form + (side === 'source' ? 'addSource' : 'addTarget'))} of={instanceLabel(t, row, instances)}
+      onClick={() => setTaking({ instance: row, side })} />;
   };
   const openCell = (instance: InterfaceInstanceRow, leg: InterfaceLegRow, usage: InstanceUsage | null, links = false, job?: InstanceUsage[]) => {
     if (!usage && instance.excluded_leg_ids?.includes(leg.id)) {

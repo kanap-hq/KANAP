@@ -1,5 +1,6 @@
 import React from 'react';
-import { Box, ButtonBase, Stack } from '@mui/material';
+import { Box, ButtonBase, IconButton, Stack } from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
 import ChevronRight from '@mui/icons-material/ChevronRight';
 import LayersOutlined from '@mui/icons-material/LayersOutlined';
 import AppsOutlined from '@mui/icons-material/AppsOutlined';
@@ -20,6 +21,17 @@ export type DiagramOutput = DiagramNode & {
   boxActions?: React.ReactNode;
 };
 const cutSx = { overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } as const;
+
+/** The "+" next to the title of a column, the same in the Flow and Instances tabs. */
+export function ColumnAdd({ label, of, onClick }: { label: string; of?: string; onClick: () => void }) {
+  return (
+    <TextTooltip asChild title={label}>
+      <IconButton size="small" aria-label={[label, of].filter(Boolean).join(' · ')} onClick={onClick}>
+        <AddIcon sx={{ fontSize: 16 }} />
+      </IconButton>
+    </TextTooltip>
+  );
+}
 
 /** The same geometry accepts functional legs or instance occurrences. Keys
  * are local to each column, so the two ends of a direct may share an id. */

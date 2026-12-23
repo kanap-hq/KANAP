@@ -63,10 +63,10 @@ describe('InterfaceFlowTab steps', () => {
   }
 
   // A new direct output takes one target and several sources, a new direct input the reverse.
-  const sourceField = (button: string) => button === 'Input' ? 'Source application' : 'Source applications';
-  const targetField = (button: string) => button === 'Input' ? 'Target applications' : 'Target application';
+  const sourceField = (button: string) => button === 'Add an input' ? 'Source application' : 'Source applications';
+  const targetField = (button: string) => button === 'Add an input' ? 'Target applications' : 'Target application';
 
-  it.each(['Input', 'Output'])('creates one direct transfer from %s and keeps the draft across route changes', async button => {
+  it.each(['Add an input', 'Add an output'])('creates one direct transfer from %s and keeps the draft across route changes', async button => {
     const form = await openEditor(button);
     const via = form.getByRole('button', { name: 'Via middleware' });
     const direct = form.getByRole('button', { name: 'Direct' });
@@ -77,8 +77,8 @@ describe('InterfaceFlowTab steps', () => {
     expect(form.getByRole('button', { name: 'Save' })).toBeDisabled();
     fireEvent.change(form.getByLabelText(targetField(button), { selector: 'input' }), { target: { value: 'dst' } });
     fireEvent.click(via);
-    expect(form.getByDisplayValue(button === 'Input' ? 'src' : 'dst')).toBeInTheDocument();
-    expect(form.queryByDisplayValue(button === 'Input' ? 'dst' : 'src')).toBeNull();
+    expect(form.getByDisplayValue(button === 'Add an input' ? 'src' : 'dst')).toBeInTheDocument();
+    expect(form.queryByDisplayValue(button === 'Add an input' ? 'dst' : 'src')).toBeNull();
     fireEvent.click(direct);
     expect(form.queryByText('Middleware')).toBeNull();
     fireEvent.click(form.getByRole('button', { name: 'Save' }));
@@ -89,7 +89,7 @@ describe('InterfaceFlowTab steps', () => {
     expect((vi.mocked(api.post).mock.calls[0][1] as { command: object }).command).not.toHaveProperty('also');
   });
 
-  it.each(['Input', 'Output'])('defaults to Direct on a direct flow and adds the correct middleware leg from %s', async button => {
+  it.each(['Add an input', 'Add an output'])('defaults to Direct on a direct flow and adds the correct middleware leg from %s', async button => {
     const form = await openEditor(button, false);
     expect(form.getByRole('button', { name: 'Direct' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.change(form.getByLabelText(sourceField(button), { selector: 'input' }), { target: { value: 'src' } });
@@ -102,15 +102,15 @@ describe('InterfaceFlowTab steps', () => {
     fireEvent.click(option);
     fireEvent.click(form.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/interfaces/changes/apply', {
-      command: expect.objectContaining(button === 'Input'
+      command: expect.objectContaining(button === 'Add an input'
         ? { leg_type: 'extract', source_application_id: 'src', target_application_id: null, to_relay_id: 'hub' }
         : { leg_type: 'load', source_application_id: null, target_application_id: 'dst', from_relay_id: 'hub' }), fingerprint: 'fp',
     }));
   });
 
-  it.each(['Input', 'Output'])('creates one direct transfer per pair from %s, the known other side already chosen', async button => {
+  it.each(['Add an input', 'Add an output'])('creates one direct transfer per pair from %s, the known other side already chosen', async button => {
     const form = await openEditor(button, false);
-    const input = button === 'Input';
+    const input = button === 'Add an input';
     const many = form.getByLabelText(input ? 'Target applications' : 'Source applications', { selector: 'input' });
     expect(many).toHaveValue(input ? 'erp' : 'shop');
     fireEvent.change(form.getByLabelText(input ? 'Source application' : 'Target application'), { target: { value: 'new' } });
@@ -234,7 +234,7 @@ describe('InterfaceFlowTab steps', () => {
     expect(form.getByLabelText('Target application')).toHaveValue('entra');
   });
 
-  it.each(['Input', /^Shop/])('links or unlinks the only output from %s without changing the other sources', async button => {
+  it.each(['Add an input', /^Shop/])('links or unlinks the only output from %s without changing the other sources', async button => {
     const form = await openEditor(button);
     expect(form.getByRole('button', { name: 'Via middleware' })).toHaveAttribute('aria-pressed', 'true');
     expect(form.getByRole('button', { name: 'Direct' })).toBeEnabled();
@@ -252,7 +252,7 @@ describe('InterfaceFlowTab steps', () => {
   });
 
   it('sends a new input through the middleware to the only output, fed or not', async () => {
-    const form = await openEditor('Input', true, [hub], false);
+    const form = await openEditor('Add an input', true, [hub], false);
     expect(form.getByRole('button', { name: 'Via middleware' })).toHaveAttribute('aria-pressed', 'true');
     expect(form.getByRole('checkbox', { name: 'ERP' })).toHaveProperty('checked', true);
     fireEvent.change(form.getByLabelText('Source application'), { target: { value: 'extra' } });

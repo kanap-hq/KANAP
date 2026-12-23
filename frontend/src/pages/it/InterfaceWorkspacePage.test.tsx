@@ -503,7 +503,7 @@ describe('InterfaceWorkspacePage delete', () => {
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
   });
 
-  it('explains the bindings, and deletes the interface once that option is checked', async () => {
+  it('explains the instances, and deletes the interface once that option is checked', async () => {
     post.mockResolvedValue({ data: { refused: [BINDINGS] } });
     renderRecord();
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
@@ -511,14 +511,14 @@ describe('InterfaceWorkspacePage delete', () => {
     const dialog = await screen.findByRole('dialog');
     expect(post).toHaveBeenCalledWith('/interfaces/delete-check', { ids: ['int-1'] });
     expect(within(dialog).getByRole('heading', { name: 'Delete Orders sync?' })).toBeInTheDocument();
-    expect(dialog).toHaveTextContent('This interface has 2 interface bindings. Delete its bindings with it, or remove them first.');
+    expect(dialog).toHaveTextContent('This interface still has instances. Delete them with it, or remove them first.');
     expect(dialog).toHaveTextContent('This cannot be undone.');
-    expect(within(dialog).getByRole('checkbox', { name: 'Also delete related bindings' })).not.toBeChecked();
-    expect(dialog).toHaveTextContent('Interfaces with bindings are then deleted with their bindings. Connections stay.');
+    expect(within(dialog).getByRole('checkbox', { name: 'Also delete the instances' })).not.toBeChecked();
+    expect(dialog).toHaveTextContent('Connections stay.');
     const remove = within(dialog).getByRole('button', { name: 'Delete' });
     expect(remove).toBeDisabled();
 
-    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Also delete related bindings' }));
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Also delete the instances' }));
     expect(remove).toBeEnabled();
     fireEvent.click(remove);
 

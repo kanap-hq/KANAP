@@ -40,7 +40,7 @@ import { countValueFormatter } from '../../components/grid/countValueFormatter';
 import ExportFormatButton from '../../components/csv/ExportFormatButton';
 import type { ExportFormat } from '../../components/csv/exportFormat';
 import { downloadServerExport } from '../../components/csv/serverExport';
-import InstanceSelectionButton from './components/interface-selection/InstanceSelectionButton';
+import InstanceFilters from './components/interface-selection/InstanceFilters';
 import {
   instanceSelectionCount, interfaceExportWarningKeys, interfaceTargetSort, isInterfaceQueryRefusal, readInstanceSelection,
   writeInstanceSelection,
@@ -598,11 +598,13 @@ export default function InterfacesPage() {
           onDeleteSuccess={() => {
             setRefreshKey((k) => k + 1);
           }}
-          // Asked on click: interfaces with bindings are kept, unless the option deletes their bindings too.
+          // Asked on click: interfaces with instances are kept, unless the option deletes them too.
           checkDelete={async (ids) => ({ ...(await recordsInUseCheck('/interfaces', ids)), cascadeLifts: ['INTERFACE_HAS_BINDINGS'] })}
           itemLabels={{
             toDelete: (count) => t('pages.interfaces.delete.toDelete', { count }),
             kept: (count) => t('pages.interfaces.delete.kept', { count }),
+            // The line above already says why: the names alone.
+            keptReason: () => '',
             deleted: (count) => t('pages.interfaces.delete.deleted', { count }),
           }}
           cascadeOption={{
@@ -666,8 +668,8 @@ export default function InterfacesPage() {
         endpoint="/interfaces"
         extraParams={extraParams}
         toolbarExtras={
-          <Stack direction="row" spacing={1} alignItems="center">
-            <InstanceSelectionButton value={selection} onChange={setSelection} />
+          <Stack direction="row" alignItems="center" useFlexGap flexWrap="wrap" sx={{ columnGap: 2, rowGap: 1 }}>
+            <InstanceFilters inline value={selection} onChange={setSelection} />
             {sharedLegId && (
               <HalfInterfaceFilterChip
                 id={sharedLegId}

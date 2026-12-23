@@ -172,11 +172,11 @@ describe('LegInventoryTab', () => {
     expect(screen.getByText('Unused')).toBeInTheDocument();
     expect(screen.getAllByText((_, node) => node?.tagName === 'TD' && node.textContent === 'DPI · Prod → EAI · Prod')).toHaveLength(1);
     // The interface attached without binding is not an unused configuration.
-    expect(screen.getByRole('heading', { name: 'Interfaces attached without binding' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Interfaces attached without an instance' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Results/ }).getAttribute('href')).toBe('/it/interfaces/INT-34/environments');
-    expect(screen.getByText('No shared configuration and no binding.')).toBeInTheDocument();
+    expect(screen.getByText('No shared configuration and no instance.')).toBeInTheDocument();
     // The private bindings: the instance by its name, else its attachment, and the QA one using production marked.
-    expect(screen.getByRole('heading', { name: 'Private bindings' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Instances without a shared configuration' })).toBeInTheDocument();
     expect(screen.getByText('Acceptance')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Environment QA, uses a Prod deployment' })).toBeInTheDocument();
     expect(screen.getAllByRole('img', { name: /uses a/ })).toHaveLength(1);
@@ -187,17 +187,17 @@ describe('LegInventoryTab', () => {
     expect(get).toHaveBeenCalledTimes(1);
     expect(document.body.textContent).not.toMatch(UUID);
     fireEvent.click(screen.getByRole('button', { name: 'Details of Orders' }));
-    expect(screen.queryByText('No shared configuration and no binding.')).toBeNull();
+    expect(screen.queryByText('No shared configuration and no instance.')).toBeNull();
     expect(screen.getByRole('button', { name: 'Details of Orders' }).getAttribute('aria-controls')).toBeNull();
   });
 
-  it('says a private leg without usage has no binding', async () => {
+  it('says a private leg without usage has no instance', async () => {
     const INT36 = { id: '5d9e3a2c-7f4b-4c0d-8e6a-2b3c4d5e6f7a', interface_reference: 'INT-36', name: 'Samples' };
     get.mockResolvedValue(page({ items: [line({ kind: 'private_leg', interface_leg_id: '6e0f4b3d-8a5c-4d1e-9f7b-3c4d5e6f7a8b', interface: INT36, flow_count: 1 })], total: 1 }));
     renderTab();
     fireEvent.click(await screen.findByRole('button', { name: 'Details of Samples' }));
-    expect(screen.getByText('No binding.')).toBeInTheDocument();
-    expect(screen.queryByText('No shared configuration and no binding.')).toBeNull();
+    expect(screen.getByText('No instance.')).toBeInTheDocument();
+    expect(screen.queryByText('No shared configuration and no instance.')).toBeNull();
   });
 
   it('brings a page beyond the last back to the last one, and an empty list back to the first', async () => {
@@ -351,7 +351,11 @@ describe('LegInventoryTab', () => {
     expect(params()[0]).toEqual(['/interface-shared-legs/inventory', {
       middleware_application_id: EAI, limit: 50, offset: 50, environment: 'qa', used_environment: 'prod',
     }]);
-    expect(screen.getByRole('button', { name: 'Instances (2)' })).toBeInTheDocument();
+    const choose = (label: string, option: string) => {
+      fireEvent.mouseDown(screen.getByRole('combobox', { name: label }));
+      fireEvent.click(screen.getByRole('option', { name: option }));
+    };
+    expect(screen.getByRole('combobox', { name: 'Environment' })).toHaveTextContent('QA');
     fireEvent.click(screen.getByRole('button', { name: 'Export the register' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'CSV' }));
     await waitFor(() => expect(exportFile).toHaveBeenCalledTimes(1));
@@ -359,20 +363,18 @@ describe('LegInventoryTab', () => {
     expect(await screen.findByText('The file holds no network link: your access does not include Infrastructure.')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/INTERFACE_FILE_LINKS_WITHHELD/);
 
-    // A setting of the menu goes to the address under the tab's names and back to the first page.
-    fireEvent.click(screen.getByRole('button', { name: 'Instances (2)' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Crosses environments' }));
+    // A filter goes to the address under the tab's names and back to the first page.
+    choose('Deployments', 'Across two environments');
     const address = () => Object.fromEntries(new URLSearchParams(screen.getByTestId('location').textContent ?? ''));
     await waitFor(() => expect(address()).toEqual({
-      environment: 'prod', legs_environment: 'qa', legs_used_environment: 'prod', legs_cross_environment: 'true',
+      environment: 'prod', legs_environment: 'qa', legs_cross_environment: 'true',
     }));
     await waitFor(() => expect(params()[params().length - 1][1]).toEqual({
-      middleware_application_id: EAI, limit: 50, offset: 0, environment: 'qa', used_environment: 'prod', cross_environment: 'true',
+      middleware_application_id: EAI, limit: 50, offset: 0, environment: 'qa', cross_environment: 'true',
     }));
-    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Instances' }), { key: 'Escape' });
-    fireEvent.click(screen.getByRole('button', { name: 'Clear the instance selection' }));
+    choose('Deployments', 'All');
+    choose('Environment', 'All');
     await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('?environment=prod'));
-    expect(screen.getByRole('button', { name: 'Instances' })).toBeInTheDocument();
   }, 20_000);
 
   it('opens the card of any half-interface from its name, used or not, and reads the inventory again once it is deleted', async () => {
@@ -554,7 +556,7 @@ describe('LegInventoryTab', () => {
     expect(screen.getByText('Tronçon privé')).toBeInTheDocument();
     fireEvent.click(lineRow('Lab results'));
     expect(screen.getByText('Inutilisée')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Interfaces rattachées sans liaison' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Interfaces rattachées sans instance' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Exporter le registre' })).toBeInTheDocument();
   });
 });

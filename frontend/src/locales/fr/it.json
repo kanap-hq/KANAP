@@ -753,19 +753,19 @@
       "noMiddleware": "Sans middleware",
       "addInterface": "Ajouter une interface",
       "duplicateInterface": "Dupliquer l'interface",
-      "alsoDeleteBindings": "Supprimer également les liaisons associées",
-      "deleteBindingsDescription": "Les interfaces qui ont des liaisons sont alors supprimées avec leurs liaisons. Les connexions sont conservées.",
+      "alsoDeleteBindings": "Supprimer également les instances",
+      "deleteBindingsDescription": "Les connexions sont conservées.",
       "delete": {
         "toDelete_one": "{{count}} interface sera supprimée :",
         "toDelete_other": "{{count}} interfaces seront supprimées :",
-        "kept_one": "{{count}} interface a des liaisons et est conservée :",
-        "kept_other": "{{count}} interfaces ont des liaisons et sont conservées :",
+        "kept_one": "{{count}} interface a des instances et est conservée :",
+        "kept_other": "{{count}} interfaces ont des instances et sont conservées :",
         "deleted_one": "{{count}} interface supprimée",
         "deleted_other": "{{count}} interfaces supprimées"
       },
       "duplicateDialogTitle": "Dupliquer l'interface",
       "duplicateDescription": "Créer une copie de « {{name}} ».",
-      "copyEnvBindings": "Copier les liaisons d'environnement",
+      "copyEnvBindings": "Copier les instances",
       "copyUnavailable": "Cette version ne permet pas de copier tous les flux ou traitements des interfaces sélectionnées.",
       "completeCopy": "Chaque instance conserve ses déploiements, exclusions, traitements, statuts et liens réseau. La copie est indépendante de l’original.",
       "duplicating": "Duplication en cours…",
@@ -789,7 +789,7 @@
         "dataCategory": "Catégorie de données",
         "containsPii": "Contient des PII",
         "envCoverage": "Couverture env.",
-        "bindings": "Liaisons",
+        "bindings": "Tronçons",
         "instances": "Instances",
         "halfInterfaces": "Demi-interfaces"
       },
@@ -798,21 +798,21 @@
       "empty": "Aucune interface pour l'instant.",
       "duplicateCompany": "Pour une société",
       "duplicateCompanyNone": "Non, garder ses sociétés",
-      "duplicateCopied_one": "Cette liaison est copiée sur les déploiements de la société",
-      "duplicateCopied_other": "Ces liaisons sont copiées sur les déploiements de la société",
-      "duplicateLeftOut_one": "Cette liaison n'est pas copiée",
-      "duplicateLeftOut_other": "Ces liaisons ne sont pas copiées",
+      "duplicateCopied_one": "Ce tronçon est copié sur les déploiements de la société",
+      "duplicateCopied_other": "Ces tronçons sont copiés sur les déploiements de la société",
+      "duplicateLeftOut_one": "Ce tronçon n'est pas copié",
+      "duplicateLeftOut_other": "Ces tronçons ne sont pas copiés",
       "duplicateReason": {
         "tie": "plusieurs déploiements de {{side}} servent la société",
         "noDeployment": "aucun déploiement de {{side}} ne sert la société"
       },
       "duplicateBindingLeftOut": "non copiée, {{reason}}",
       "duplicateInstances": "Instances à copier",
-      "duplicateInstanceNotCopied": "Aucune de ses liaisons ne peut être copiée : cette instance n'est pas créée.",
+      "duplicateInstanceNotCopied": "Aucun de ses tronçons ne peut être copié : cette instance n'est pas créée.",
       "duplicateInstancesChanged": "Les instances de cette interface ont changé entre-temps. Fermez cette fenêtre et rouvrez-la.",
       "duplicateNotSelected": "Non copié (hors de la sélection)",
-      "duplicateUnassigned_one": "{{count}} liaison sans instance en {{environment}}",
-      "duplicateUnassigned_other": "{{count}} liaisons sans instance en {{environment}}",
+      "duplicateUnassigned_one": "{{count}} tronçon sans instance en {{environment}}",
+      "duplicateUnassigned_other": "{{count}} tronçons sans instance en {{environment}}",
       "exportErrors": {
         "exportTooLarge": "Ces interfaces comptent trop de lignes pour un seul fichier.",
         "exportForbidden": "Votre accès ne permet pas d'exporter ces interfaces.",
@@ -1027,9 +1027,9 @@
     "interfaceMap": {
       "unavailable": "Cette interface est indisponible.",
       "filtered": "Les filtres actuels masquent {{ref}}.",
-      "bindingFiltered": "Les filtres actuels masquent cette liaison de {{ref}}.",
-      "bindingMissing": "Cette liaison n’est plus disponible sur {{ref}}.",
-      "noBindings": "Aucune liaison d’environnement n’est encore enregistrée pour {{ref}}.",
+      "bindingFiltered": "Les filtres actuels masquent cette instance de {{ref}}.",
+      "bindingMissing": "Cette instance n’est plus disponible sur {{ref}}.",
+      "noBindings": "{{ref}} n’a pas encore d’instance.",
       "title": "Carte des interfaces",
       "company": "Société",
       "allCompanies": "Toutes les sociétés",
@@ -1053,7 +1053,7 @@
       "openApplication": "Ouvrir l'application",
       "criticalityValue": "Criticité : {{value}}",
       "route": "Route : {{value}}",
-      "bindings": "Liaisons : {{count}}",
+      "bindings": "Tronçons : {{count}}",
       "viaMiddleware": "Via middleware : {{value}}",
       "endpointsEnv": "Points de terminaison (environnement : {{env}})",
       "job": "Tâche : {{value}}",
@@ -1063,7 +1063,7 @@
       "sourceValue": "Source : {{value}}",
       "destinationValue": "Destination : {{value}}",
       "protocolsValue": "Protocoles : {{value}}",
-      "bindingValue": "Liaison : {{env}} · {{leg}}",
+      "bindingValue": "Instance : {{env}} · {{leg}}",
       "viewInConnectionMap": "Voir dans la carte des connexions",
       "openConnection": "Ouvrir la connexion",
       "openInterface": "Ouvrir l'interface",
@@ -1084,7 +1084,9 @@
         "noConnections": "Aucune connexion d'infrastructure liée.",
         "serversWithheld": "Serveurs non lisibles sans accès à l'infrastructure."
       },
-      "clusterEndpoint": "{{name}} (cluster)"
+      "clusterEndpoint": "{{name}} (cluster)",
+      "allApplications": "Toutes les applications",
+      "depthNeedsApplication": "Choisissez d'abord une application"
     },
     "settings": {
       "title": "Paramètres de la cartographie",
@@ -1160,12 +1162,12 @@
         },
         "lifecycleStates": {
           "title": "Statuts du cycle de vie",
-          "description": "Options de cycle de vie partagées par les applications, les déploiements, les interfaces, les instances d'interface, les liaisons d'interface et les serveurs.",
+          "description": "Options de cycle de vie partagées par les applications, les déploiements, les interfaces, leurs instances et les serveurs.",
           "usage": "Applications, interfaces et serveurs / Statut"
         },
         "interfaceProtocols": {
           "title": "Protocoles d'interface",
-          "usage": "Liaisons d'interface / Transport"
+          "usage": "Instances d'interface / Transport"
         },
         "interfaceTypes": {
           "title": "Types d'interface",
@@ -1189,7 +1191,7 @@
         },
         "interfaceAuthModes": {
           "title": "Modes d'authentification d'interface",
-          "usage": "Liaisons d'interface / Authentification"
+          "usage": "Instances d'interface / Authentification"
         },
         "incidentCategories": {
           "title": "Catégories d'incident",
@@ -1950,7 +1952,6 @@
         "routed": "Relayées ({{count}})",
         "viaNames": "via {{names}}",
         "unbound": "Sans environnement",
-        "unboundHint": "Liée à aucun environnement. Ajoutez une liaison dans la fiche de l'interface.",
         "loadFailed": "Les interfaces n'ont pas pu être chargées.",
         "instances": {
           "instance": "Instance",
@@ -1962,7 +1963,7 @@
             "target": "Cible"
           },
           "outside": "Environnement {{environment}}, utilise ce déploiement {{used}}",
-          "noBindingHere": "Sans liaison sur cette application",
+          "noBindingHere": "Sans instance sur cette application",
           "together_one": "{{label}} · {{count}} instance",
           "together_other": "{{label}} · {{count}} instances",
           "unknownDeployment": "Déploiement inconnu",
@@ -2181,9 +2182,9 @@
         "refusals": {
           "interfaces": "Source ou cible d’interfaces : {{count}}",
           "middleware": "Middleware d’interfaces : {{count}}",
-          "integration_tool": "Outil d’intégration de liaisons d’interface : {{count}}",
+          "integration_tool": "Outil d’intégration de tronçons d’interface : {{count}}",
           "suite_components": "Suite avec des composants : {{count}}",
-          "interface_bindings": "Liaisons d’interface sur ses déploiements : {{count}}",
+          "interface_bindings": "Tronçons d’interface sur ses déploiements : {{count}}",
           "name_taken": "Une technologie porte déjà ce nom",
           "invalid_fields": "Valeurs qu’une technologie ne peut pas reprendre : {{fields}}",
           "missing_files": "Fichiers absents du stockage : {{files}}"
@@ -2262,8 +2263,8 @@
         "contents": {
           "legs_one": "{{count}} tronçon",
           "legs_other": "{{count}} tronçons",
-          "bindings_one": "{{count}} liaison",
-          "bindings_other": "{{count}} liaisons",
+          "bindings_one": "{{count}} tronçon d'instance",
+          "bindings_other": "{{count}} tronçons d'instance",
           "mappings_one": "{{count}} correspondance",
           "mappings_other": "{{count}} correspondances",
           "dependencies_one": "{{count}} dépendance",
@@ -2288,12 +2289,12 @@
           "delete_other": "Ces déploiements sont supprimés, cette société était la seule"
         },
         "binding": {
-          "delete_one": "Cette liaison est supprimée, son déploiement ne servirait plus aucune société de l'interface",
-          "delete_other": "Ces liaisons sont supprimées, leur déploiement ne servirait plus aucune société de l'interface"
+          "delete_one": "Ce tronçon est retiré de son instance, son déploiement ne servirait plus aucune société de l'interface",
+          "delete_other": "Ces tronçons sont retirés de leur instance, leur déploiement ne servirait plus aucune société de l'interface"
         },
         "effects": {
-          "unboundSteps_one": "Ce tronçon reste sans liaison",
-          "unboundSteps_other": "Ces tronçons restent sans liaison",
+          "unboundSteps_one": "Ce tronçon reste sans instance",
+          "unboundSteps_other": "Ces tronçons restent sans instance",
           "unlinkedConnections_one": "Cette connexion perd son interface",
           "unlinkedConnections_other": "Ces connexions perdent leur interface"
         },
@@ -2330,11 +2331,11 @@
         "usages_one": "{{count}} usage",
         "usages_other": "{{count}} usages",
         "unused": "Inutilisée",
-        "bindings": "Liaisons privées",
+        "bindings": "Instances sans configuration partagée",
         "interface": "Interface",
-        "attachedWithoutBinding": "Interfaces rattachées sans liaison",
-        "nothing": "Aucune configuration partagée ni liaison.",
-        "noBinding": "Aucune liaison.",
+        "attachedWithoutBinding": "Interfaces rattachées sans instance",
+        "nothing": "Aucune configuration partagée ni instance.",
+        "noBinding": "Aucune instance.",
         "outside": "Environnement {{environment}}, utilise un déploiement {{used}}",
         "empty": "Aucun tronçon pour le moment.",
         "noMatch": "Aucun tronçon ne correspond à ces filtres.",
@@ -2888,7 +2889,6 @@
         "path": "Chemin",
         "history": "Historique"
       },
-      "createFromBinding": "Création depuis le contexte de liaison d'interface",
       "overview": {
         "connectionReference": "Référence",
         "purpose": "Objectif",
@@ -2912,14 +2912,14 @@
         "riskDerivation_other": "Dérivation du risque ({{count}} interfaces)",
         "linkExisting": "Associer une existante",
         "linkedInterfaces": "Interfaces associées ({{count}})",
-        "noLinkedBindings": "Aucune liaison d'interface n'est encore associée à cette connexion.",
-        "linkBinding": "Associer une liaison d'interface",
+        "noLinkedBindings": "Aucun tronçon d'interface n'est encore associé à cette connexion.",
+        "linkBinding": "Associer un tronçon d'interface",
         "leg": "Tronçon",
         "pattern": "Modèle",
         "target": "Cible",
-        "unlinkBinding": "Dissocier la liaison d'interface",
+        "unlinkBinding": "Dissocier le tronçon d'interface",
         "unlink": "Dissocier",
-        "unlinkFailed": "Échec de la dissociation de la liaison d'interface"
+        "unlinkFailed": "Échec de la dissociation du tronçon d'interface"
       },
       "layers": {
         "title": "Couches",
@@ -2944,8 +2944,6 @@
       },
       "compliance": {
         "riskSummary": "Résumé du risque",
-        "riskDerived": "Le risque est dérivé de {{count}} liaisons d'interface.",
-        "riskDerivedNoBindings": "Le risque est défini sur Dérivé, mais aucune liaison d'interface n'est associée à cette connexion.",
         "effectiveCriticality": "criticité",
         "effectiveDataClass": "classification des données",
         "effectivePii": "PII",
@@ -2959,7 +2957,6 @@
       "interfaces": {
         "title": "Interfaces associées",
         "loadingLinked": "Chargement des interfaces liées…",
-        "noLinked": "Aucune liaison d'interface associée pour le moment.",
         "interface": "Interface",
         "environment": "Environnement",
         "sourceEndpoint": "Endpoint source",
@@ -2990,13 +2987,13 @@
       "deleteDialog": {
         "title": "Supprimer la connexion ?",
         "message": "Cette connexion sera définitivement supprimée.",
-        "messageWithBindings_one": "Cette connexion sera définitivement supprimée et détachée de {{count}} liaison d'interface. Les interfaces elles-mêmes ne sont pas supprimées.",
-        "messageWithBindings_other": "Cette connexion sera définitivement supprimée et détachée de {{count}} liaisons d'interface. Les interfaces elles-mêmes ne sont pas supprimées.",
+        "messageWithBindings_one": "Cette connexion sera définitivement supprimée et détachée de {{count}} tronçon d'interface. Les interfaces elles-mêmes ne sont pas supprimées.",
+        "messageWithBindings_other": "Cette connexion sera définitivement supprimée et détachée de {{count}} tronçons d'interface. Les interfaces elles-mêmes ne sont pas supprimées.",
         "hops_one": "son {{count}} saut",
         "hops_other": "ses {{count}} sauts",
         "messageWithHops": "Cette connexion sera définitivement supprimée, ainsi que {{hops}}.",
-        "messageWithBindingsAndHops_one": "Cette connexion sera définitivement supprimée, ainsi que {{hops}}, et détachée de {{count}} liaison d'interface. Les interfaces elles-mêmes ne sont pas supprimées.",
-        "messageWithBindingsAndHops_other": "Cette connexion sera définitivement supprimée, ainsi que {{hops}}, et détachée de {{count}} liaisons d'interface. Les interfaces elles-mêmes ne sont pas supprimées.",
+        "messageWithBindingsAndHops_one": "Cette connexion sera définitivement supprimée, ainsi que {{hops}}, et détachée de {{count}} tronçon d'interface. Les interfaces elles-mêmes ne sont pas supprimées.",
+        "messageWithBindingsAndHops_other": "Cette connexion sera définitivement supprimée, ainsi que {{hops}}, et détachée de {{count}} tronçons d'interface. Les interfaces elles-mêmes ne sont pas supprimées.",
         "messageWithUsages_one": "Cette connexion sera définitivement supprimée et détachée de {{count}} usage d'interface ({{interfaces}}). Les interfaces elles-mêmes ne sont pas supprimées.",
         "messageWithUsages_other": "Cette connexion sera définitivement supprimée et détachée de {{count}} usages d'interface ({{interfaces}}). Les interfaces elles-mêmes ne sont pas supprimées.",
         "messageWithUsagesAndHops_one": "Cette connexion sera définitivement supprimée, ainsi que {{hops}}, et détachée de {{count}} usage d'interface ({{interfaces}}). Les interfaces elles-mêmes ne sont pas supprimées.",
@@ -3035,7 +3032,7 @@
       "properties": {
         "removeHops": "Supprimez tous les sauts pour changer de topologie",
         "derivedFromInterfaces": "Dérivé des interfaces",
-        "linkToDerive": "Associez une liaison d'interface pour activer le risque dérivé",
+        "linkToDerive": "Associez un tronçon d'interface pour activer le risque dérivé",
         "created": "Créé le",
         "updated": "Mis à jour le"
       },
@@ -3046,16 +3043,16 @@
         "portPlaceholder": "ex. : 8443"
       },
       "linkInterfaces": {
-        "loadFailed": "Échec du chargement des liaisons d'interface",
-        "linkFailed": "Échec de l'association des liaisons d'interface",
-        "title": "Associer des liaisons d'interface",
+        "loadFailed": "Échec du chargement des tronçons d'interface",
+        "linkFailed": "Échec de l'association des tronçons d'interface",
+        "title": "Associer des tronçons d'interface",
         "linkCount": "Associer {{count}}",
         "searchPlaceholder": "Rechercher par interface, environnement ou point de terminaison…",
-        "noMatch": "Aucune liaison d'interface ne correspond à votre recherche.",
-        "allLinked": "Toutes les liaisons d'interface sont déjà associées à cette connexion.",
-        "selected_one": "{{count}} liaison sélectionnée",
-        "selected_other": "{{count}} liaisons sélectionnées",
-        "selectHint": "Sélectionnez une ou plusieurs liaisons d'interface à associer à cette connexion."
+        "noMatch": "Aucun tronçon d'interface ne correspond à votre recherche.",
+        "allLinked": "Tous les tronçons d'interface sont déjà associés à cette connexion.",
+        "selected_one": "{{count}} tronçon sélectionné",
+        "selected_other": "{{count}} tronçons sélectionnés",
+        "selectHint": "Sélectionnez un ou plusieurs tronçons d'interface à associer à cette connexion."
       },
       "interfaceLinks": {
         "sharedConfiguration_one": "Configuration partagée · demi-interface {{name}} ({{type}}) · {{count}} usage",
@@ -3105,13 +3102,12 @@
         "relations": "Relations",
         "history": "Historique"
       },
-      "selectSourceTarget": "Sélectionnez les applications source et cible pour gérer les transferts.",
       "untitled": "Interface sans nom",
       "previous": "Interface précédente",
       "next": "Interface suivante",
       "viewInMap": "Voir sur la carte",
       "loading": "Chargement de l'interface…",
-      "environmentsAfterCreate": "Créez d'abord l'interface pour gérer les transferts d'environnement.",
+      "environmentsAfterCreate": "Créez d'abord l'interface pour gérer ses instances.",
       "unsavedMappingHint": "Appuyez sur Ctrl+S pour enregistrer les modifications du mappage.",
       "discardDialog": {
         "title": "Abandonner le brouillon d'interface",
@@ -3708,11 +3704,12 @@
         "previous": "Règles précédentes",
         "next": "Règles suivantes",
         "gone": "Cette règle est indisponible.",
-        "newInput": "Nouvelle contribution",
+        "newInput": "Ajouter une entrée",
         "discard": "Abandonner les modifications ?",
         "discardText": "Les modifications de ce formulaire seront perdues.",
         "addInput": "Une nouvelle entrée acheminera les données au middleware.",
-        "multiSource": "Conservez une seule entrée pour passer en direct."
+        "multiSource": "Conservez une seule entrée pour passer en direct.",
+        "newOutput": "Ajouter une sortie"
       }
     },
     "location": {
@@ -3874,7 +3871,7 @@
       "copyBudgetItems": "Lignes budgétaires",
       "copyContracts": "Contrats",
       "copyInstances": "Déploiements",
-      "copyBindings": "Liaisons de déploiement",
+      "copyBindings": "Instances des interfaces",
       "bindingsHint": "Chaque instance conserve ses déploiements, exclusions, traitements et liens réseau, et démarre au statut Proposé. La copie est indépendante de l’original.",
       "suitesNotCopied": "Non copiés : les suites, les pièces jointes, les dates, le dernier test de reprise et la revue de classification.",
       "loadingInterfaces": "Chargement des interfaces…",
@@ -4017,19 +4014,18 @@
       }
     },
     "interfaceSelection": {
-      "button": "Instances",
-      "buttonCount": "Instances ({{count}})",
-      "clear": "Effacer la sélection d'instances",
+      "clear": "Effacer ces filtres",
       "environment": "Environnement",
       "allEnvironments": "Tous",
-      "usedEnvironment": "Utilise un déploiement de",
-      "anyEnvironment": "Indifférent",
-      "outside": "Utilise un autre environnement que le sien",
-      "crossing": "Passage entre environnements",
-      "counted": "Compté sur les instances que retient le menu Instances",
-      "invalid": "Cette sélection d'instances ne peut pas être lue.",
+      "outside": "Hors de l'environnement de l'instance",
+      "crossing": "Sur deux environnements",
+      "counted": "Compté sur les instances que gardent les filtres Environnement et Déploiements",
+      "invalid": "Ces filtres ne peuvent pas être lus.",
       "linksWithheld": "Le fichier ne contient aucun lien réseau, faute d'accès à l'Infrastructure.",
-      "halfInterfaceInvalid": "Ce filtre par demi-interface ne peut pas être lu."
+      "halfInterfaceInvalid": "Ce filtre par demi-interface ne peut pas être lu.",
+      "deployments": "Déploiements",
+      "allDeployments": "Tous",
+      "usedIn": "Avec un déploiement en {{env}}"
     },
     "interfaceFileImport": {
       "title": "Importer le fichier des interfaces",
@@ -4109,7 +4105,6 @@
     "unsavedContinue": "Vous avez des modifications non enregistrées. Continuer sans enregistrer ?",
     "removeAssignment": "Retirer l'affectation de {{name}} ?",
     "deleteLocation": "Supprimer le site ?",
-    "removeBinding": "Retirer cette liaison ?",
     "deleteAttachment": "Supprimer cette pièce jointe ?",
     "removeFunctionalDocLink": "Retirer ce lien de documentation fonctionnelle ?",
     "removeTechnicalDocLink": "Retirer ce lien de documentation technique ?"
@@ -4164,10 +4159,6 @@
     "interfaceIdNamePurposeRequired": "Le nom et l'objectif métier sont requis",
     "selectSourceAndTarget": "Sélectionnez les applications source et cible",
     "selectDataCategory": "Sélectionnez une catégorie de données",
-    "loadBindingsFailed": "Échec du chargement des liaisons",
-    "saveBindingFailed": "Échec de l'enregistrement de la liaison",
-    "deleteBindingFailed": "Échec de la suppression de la liaison",
-    "deleteEnvBindingsFailed": "Échec de la suppression des liaisons d'environnement",
     "createApplicationFailed": "Échec de la création de l'application",
     "loadRelationsFailed": "Échec du chargement des relations",
     "saveRelationsFailed": "Échec de l'enregistrement des relations",

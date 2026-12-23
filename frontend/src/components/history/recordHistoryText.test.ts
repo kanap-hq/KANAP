@@ -459,27 +459,27 @@ describe('application history entries', () => {
 
   it('names an interface binding by its environment, and its deployments when the environment holds several', () => {
     const removed = { ...item({ kind: 'binding', label: 'prod' }, []), action: 'delete' };
-    expect(historyChildTitle(removed, en)).toBe('Binding Prod removed');
+    expect(historyChildTitle(removed, en)).toBe('Leg Prod removed');
     const added = {
       ...item({ kind: 'binding', label: 'qa', bindingDeployments: { source: { environment: 'qa', name: 'Takeover', companies: [{ id: 'c-2', name: 'Kaas BV' }], shared: false }, target: null } }, []),
       action: 'create',
     };
-    expect(historyChildTitle(added, en)).toBe('Binding QA · Takeover · Kaas BV → QA added');
-    expect(historySubjectText({ kind: 'binding', label: 'pre_prod' }, en)).toBe('Binding Pre-prod');
+    expect(historyChildTitle(added, en)).toBe('Leg QA · Takeover · Kaas BV → QA added');
+    expect(historySubjectText({ kind: 'binding', label: 'pre_prod' }, en)).toBe('Leg Pre-prod');
   });
 
   it('names the leg of a binding on a route with several legs, in each language', () => {
     const added = { ...item({ kind: 'binding', label: 'prod', leg: 'extract' }, []), action: 'create' };
     const lang = (code: string) => i18n.getFixedT(code, ['admin', 'ops', 'common', 'it']) as unknown as Translate;
-    expect(historyChildTitle(added, en)).toBe('Binding Extract · Prod added');
-    expect(historyChildTitle(added, fr)).toBe('Liaison Extraction · Prod ajoutée');
+    expect(historyChildTitle(added, en)).toBe('Leg Extract · Prod added');
+    expect(historyChildTitle(added, fr)).toBe('Tronçon Extraction · Prod ajouté');
     expect(historyChildTitle(added, lang('de'))).toBe('Bindung Extraktion · Prod hinzugefügt');
     expect(historyChildTitle(added, lang('es'))).toBe('Enlace Extracción · Prod añadido');
     const removed = {
       ...item({ kind: 'binding', label: 'qa', leg: 'load', bindingDeployments: { source: { environment: 'qa', name: 'Takeover', companies: null, shared: false }, target: null } }, []),
       action: 'delete',
     };
-    expect(historyChildTitle(removed, en)).toBe('Binding Load · QA · Takeover → QA removed');
+    expect(historyChildTitle(removed, en)).toBe('Leg Load · QA · Takeover → QA removed');
   });
 
   it('names an interface instance by its name and attachment, and reads its changes', () => {
@@ -513,7 +513,7 @@ describe('application history entries', () => {
     expect(historyLines(replaced, { t: en, locale: 'en' })).toEqual([{ label: 'Source deployment', before: 'Prod', after: 'Prod · Takeover' }]);
     const gone = item({ kind: 'shared_config' }, [{ field: 'target_deployment', before: { hidden: true, kind: 'deployment', deleted: true }, after: { environment: 'qa', name: null, companies: null, shared: false } }]);
     expect(historyLines(gone, { t: fr, locale: 'fr' })).toEqual([{ label: 'Déploiement cible', before: 'un déploiement supprimé', after: 'QA' }]);
-    expect(historySubjectText({ kind: 'link', carrier: 'binding', label: 'prod', leg: 'extract', instance: 'North' }, en)).toBe('Binding Extract · North · Prod');
+    expect(historySubjectText({ kind: 'link', carrier: 'binding', label: 'prod', leg: 'extract', instance: 'North' }, en)).toBe('Leg Extract · North · Prod');
     expect(historySubjectText({ kind: 'link', carrier: 'shared_config', bindingDeployments: {
       source: { environment: 'prod', name: 'Takeover', companies: null, shared: false }, target: { environment: 'prod', name: null, companies: null, shared: false } } }, en))
       .toBe('Shared configuration Prod · Takeover → Prod');
@@ -535,7 +535,7 @@ describe('application history entries', () => {
     const sides = { source: { environment: 'prod', name: 'Takeover', companies: null, shared: false }, target: { environment: 'prod', name: null, companies: null, shared: false } };
     expect(historyChildTitle({ ...item({ kind: 'shared_config', bindingDeployments: sides }, []), action: 'create' }, en)).toBe('Shared configuration added: Prod · Takeover → Prod');
     const born = { ...item({ kind: 'binding', label: 'prod', leg: 'extract' }, [{ field: 'sharing', text: 'attached', after: { kind: 'interface_shared_leg', id: ID, label: 'Orders' } }]), action: 'create' };
-    expect(historyChildTitle(born, fr)).toBe('Liaison Extraction · Prod ajoutée');
+    expect(historyChildTitle(born, fr)).toBe('Tronçon Extraction · Prod ajouté');
     expect(historyLines(born, { t: fr, locale: 'fr' }).map((line) => line.text)).toEqual(['Rattachée à la configuration partagée de Orders']);
     expect(historySubjectText({ kind: 'link', label: 'Runbook' }, en, 'interfaces')).toBe('Link Runbook changed');
     expect(historySubjectText({ kind: 'link', label: 'Runbook' }, en, 'applications')).toBeNull();

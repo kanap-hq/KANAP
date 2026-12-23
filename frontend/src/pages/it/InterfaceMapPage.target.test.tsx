@@ -129,8 +129,9 @@ describe('InterfaceMapPage, business view of the interface model', () => {
     renderPage('/it/interface-map', () => THREE);
     await waitFor(() => expect(pairs()).toHaveLength(3));
     expect(mapCalls()).toEqual([{ view: 'usages', environment: 'prod', lifecycles: 'active', includeBindings: false }]);
-    expect(screen.queryByRole('combobox', { name: 'common.environment' })).toBeNull();
-    expect(screen.getByRole('button', { name: /components\.interfaceSelection\.buttonCount/ })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: 'components.interfaceSelection.environment' })).toHaveTextContent('enums.environment.prod');
+    // The depth counts from chosen applications: none is chosen yet.
+    expect(screen.getByRole('combobox', { name: 'pages.maps.depth' })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('draws three then four business relations, never a pair between middlewares', async () => {
@@ -190,14 +191,18 @@ describe('InterfaceMapPage, business view of the interface model', () => {
     renderPage('/it/interface-map?environment=all', () => target([MOVEMENTS], NODES, 'all'));
     await waitFor(() => expect(pairs()).toHaveLength(1));
     expect(mapCalls()[0]).toMatchObject({ view: 'usages', environment: 'all' });
-    expect(screen.getByRole('button', { name: 'components.interfaceSelection.button' })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: 'components.interfaceSelection.environment' })).toHaveTextContent('components.interfaceSelection.allEnvironments');
   });
 
-  it('asks for all once the selection is cleared', async () => {
+  it('asks for all once both filters are back to all', async () => {
     renderPage('/it/interface-map?environment=qa&cross_environment=true', (params) => target([MOVEMENTS], NODES, String(params.environment)));
     await waitFor(() => expect(pairs()).toHaveLength(1));
     expect(mapCalls()[0]).toEqual({ view: 'usages', environment: 'qa', cross_environment: 'true', lifecycles: 'active', includeBindings: false });
-    fireEvent.click(await screen.findByRole('button', { name: 'components.interfaceSelection.clear' }));
+    for (const [name, all] of [['environment', 'allEnvironments'], ['deployments', 'allDeployments']]) {
+      fireEvent.mouseDown(screen.getByRole('combobox', { name: `components.interfaceSelection.${name}` }));
+      fireEvent.click(screen.getByRole('option', { name: `components.interfaceSelection.${all}` }));
+      await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    }
     await waitFor(() => expect(lastCall()).toEqual({ view: 'usages', environment: 'all', lifecycles: 'active', includeBindings: false }));
     expect(where()).toContain('environment=all');
     expect(where()).not.toContain('cross_environment');
@@ -447,6 +452,7 @@ describe('InterfaceMapPage, technical view of the interface model', () => {
     await waitFor(() => expect(screen.queryAllByTestId('node').map((node) => node.textContent).sort()).toEqual(['Hub A', 'Lab', 'Records']));
     await waitFor(() => expect(where()).toContain(`rootIds=${D_NORTH}`));
     expect(where()).toContain('depth=1');
+    expect(screen.getByRole('combobox', { name: 'pages.maps.depth', hidden: true })).not.toHaveAttribute('aria-disabled');
     // Exactly the path of the North instance: the shared extraction and its load; Prescriptions stops at the hub.
     expect(screen.queryAllByTestId('link').map((link) => link.getAttribute('data-label')).sort()).toEqual([
       'MOV-1 · it:enums.legType.load {"defaultValue":"load"}',

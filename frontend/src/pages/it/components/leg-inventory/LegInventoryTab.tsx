@@ -17,7 +17,7 @@ import type { ExportFormat } from '../../../../components/csv/exportFormat';
 import { downloadServerExport } from '../../../../components/csv/serverExport';
 import { useNotify } from '../../../../components/notify/NotifyProvider';
 import SharedLegDialog from '../interface-sharing/SharedLegDialog';
-import InstanceSelectionButton from '../interface-selection/InstanceSelectionButton';
+import InstanceFilters from '../interface-selection/InstanceFilters';
 import {
   INSTANCE_SELECTION_PARAMS, instanceSelectionCount, interfaceExportWarningKeys, readInstanceSelection, writeInstanceSelection,
   type InstanceSelection,
@@ -257,7 +257,7 @@ export default function LegInventoryTab({ applicationId, interfaceHref }: {
           <MenuItem value="">{t(`${base}.side.all`)}</MenuItem>
           {SIDES.map((value) => <MenuItem key={value} value={value}>{t(`${base}.side.${value}`)}</MenuItem>)}
         </Select>
-        <InstanceSelectionButton value={selection} onChange={select} />
+        <InstanceFilters inline value={selection} onChange={select} />
         <Box sx={{ flex: 1 }} />
         {data && <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${base}.count`, { count: total })}</Typography>}
         {status !== 404 && <ExportFormatButton label={t(`${base}.export`)} tooltip={t(`${base}.exportHint`)} onExport={exportRegister} />}

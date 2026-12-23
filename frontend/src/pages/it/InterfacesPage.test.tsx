@@ -332,8 +332,8 @@ describe('InterfacesPage, interface model', () => {
   it('writes each setting of its menu into the address and the request, and clears it', async () => {
     renderList('?sort=name:ASC');
     const toolbar = render(<ThemeProvider theme={createAppTheme('light')}>{(lastProps() as any).toolbarExtras}</ThemeProvider>);
-    fireEvent.click(toolbar.getByRole('button', { name: 'components.interfaceSelection.button' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'components.interfaceSelection.crossing' }));
+    fireEvent.mouseDown(toolbar.getByRole('combobox', { name: 'components.interfaceSelection.deployments' }));
+    fireEvent.click(screen.getByRole('option', { name: 'components.interfaceSelection.crossing' }));
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('?sort=name%3AASC&cross_environment=true'));
     expect((lastProps() as any).extraParams).toEqual({ view: 'usages', cross_environment: 'true' });
     act(() => { (lastProps() as any).onResetFilters(); });

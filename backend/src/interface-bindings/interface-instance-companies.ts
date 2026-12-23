@@ -24,7 +24,8 @@ export function interfaceInstanceRestrictionSql(path: string): string {
 
 /** Resolve each business end of each output occurrence before intersecting companies.
  * The deployment of a relay is never a business end. Several deployments of one end serve what
- * each serves. An explicit NULL choice is a gap, even when a single input remains. */
+ * each serves. An application that names no company serves any (I3 does not constrain its deployments either): its end
+ * is `quiet`, the other ends decide. An explicit NULL choice is a gap, even when a single input remains. */
 export function interfaceInstanceCompaniesSql(tenantSql: string, interfaceIdsSql: string): string {
   return `WITH ends AS MATERIALIZED (
     SELECT e.*, count(*) OVER (PARTITION BY e.instance_id, e.output_id) AS size
@@ -71,13 +72,17 @@ export function interfaceInstanceCompaniesSql(tenantSql: string, interfaceIdsSql
         WHERE tenant_id = ${tenantSql} GROUP BY application_id) ac ON ac.application_id = e.application_id
       LEFT JOIN (SELECT app_instance_id, array_agg(company_id) AS ids FROM app_instance_companies
         WHERE tenant_id = ${tenantSql} GROUP BY app_instance_id) dc ON dc.app_instance_id = d.id
+  ), hushed AS (
+    SELECT pid, output_id, oid, count(DISTINCT (leg_id, destination)) AS quiet
+      FROM resolved WHERE deployment IS NOT NULL AND held = '{}' GROUP BY pid, output_id, oid
   ), candidates AS MATERIALIZED (
-    SELECT r.*, greatest(2, size) AS needed FROM resolved r
+    SELECT r.*, greatest(2, size) AS needed, coalesce(h.quiet, 0) AS quiet FROM resolved r
+      LEFT JOIN hushed h ON h.pid = r.pid AND h.output_id IS NOT DISTINCT FROM r.output_id AND h.oid IS NOT DISTINCT FROM r.oid
   ), votes AS (
-    SELECT pid, output_id, oid, company, needed, count(DISTINCT (leg_id, destination)) = needed AS common,
+    SELECT pid, output_id, oid, company, needed - quiet AS needed, count(DISTINCT (leg_id, destination)) = needed AS common,
            count(DISTINCT (leg_id, destination)) FILTER (WHERE deployment IS NOT NULL AND (served = '{}' OR company = ANY(served))) AS votes
       FROM candidates CROSS JOIN LATERAL unnest(held) company
-     GROUP BY pid, output_id, oid, company, needed
+     GROUP BY pid, output_id, oid, company, needed, quiet
   ), totals AS (
     SELECT *, bool_or(common) OVER (PARTITION BY pid, output_id, oid) AS overlap FROM votes
   ), scopes AS (
@@ -98,13 +103,13 @@ export function interfaceInstanceCompaniesSql(tenantSql: string, interfaceIdsSql
     SELECT pid, iid, output_id, oid, restriction, limits, simple AND bool_and(implicit) AND size >= 2 AS simple, wanted, scope, possible, any_served, all_served,
            bool_or(deployment IS NULL) OR size < 2 AS missing,
            size >= 2 AND count(DISTINCT (leg_id, destination)) FILTER (WHERE deployment IS NOT NULL AND EXISTS (SELECT 1 FROM unnest(held) x
-             WHERE x = ANY(wanted) AND (served = '{}' OR x = ANY(served)))) = size AS represented,
+             WHERE x = ANY(wanted) AND (served = '{}' OR x = ANY(served)))) = nullif(size - quiet, 0) AS represented,
            bool_or(deployment IS NOT NULL AND held && wanted AND served <> '{}'
              AND NOT EXISTS (SELECT 1 FROM unnest(held) x WHERE x = ANY(wanted) AND x = ANY(served))) AS broken
       FROM requested
-     GROUP BY pid, iid, output_id, oid, restriction, limits, simple, size, wanted, scope, possible, any_served, all_served
+     GROUP BY pid, iid, output_id, oid, restriction, limits, simple, size, quiet, wanted, scope, possible, any_served, all_served
   ), decisions AS (
-    SELECT d.*, simple OR (represented AND (limits <> '{}' OR restriction <> '{}')) AS intercompany
+    SELECT d.*, simple OR (coalesce(represented, false) AND (limits <> '{}' OR restriction <> '{}')) AS intercompany
       FROM deliveries d
   ), coverage AS (
     SELECT d.*, missing OR (NOT intercompany AND NOT (wanted && all_served)) AS provisional,
@@ -207,7 +212,8 @@ export async function readInterfaceInstanceCompanies(
       for (const usage of outputs) {
         let missing = required.length < 2 || !usage;
         let simple = required.length >= 2 && required[0].simple && cells.size === rows.length;
-        const covered = required.map((e, index) => {
+        const quiet = new Set<number>();
+        const ofEnds = required.map((e, index) => {
           const inputs = cells.get(e.leg_id ?? '') ?? [];
           const chosen = choices.get(sourceKey(usage?.id ?? '', e.leg_id ?? ''));
           if (chosen) simple = false;
@@ -223,12 +229,15 @@ export async function readInterfaceInstanceCompanies(
               missing = true;
               continue;
             }
+            if (!held[index].length) quiet.add(index);
             const own = relevant.filter((id) => !deployment.companies.length || deployment.companies.some((c) => c.id === id));
             if (relevant.length && !own.length) broken = true;
             own.forEach((id) => served.add(id));
           }
           return relevant.filter((id) => served.has(id));
         });
+        // An application that names no company serves any: the other ends decide.
+        const covered = quiet.size < required.length ? ofEnds.filter((_, index) => !quiet.has(index)) : ofEnds;
         if (required.length < 2) covered.push([]);
         const shared = common(covered);
         const intercompany = simple || (!!(limits.length || restriction.length) && covered.every((set) => set.length));

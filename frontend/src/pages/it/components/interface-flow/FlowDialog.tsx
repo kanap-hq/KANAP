@@ -197,7 +197,7 @@ export default function FlowDialog({ data, graph, choices, leg, type: opened, ca
         disabled={!canEdit || (type === 'load' && direct && !!singleInput)} />
     </PropertyRow>;
   };
-  const heading = leg && relayBlock ? relayName(t, graph, leg) : leg ? legName(t, leg) : t(editor + (type === 'extract' ? 'input' : 'output'));
+  const heading = leg && relayBlock ? relayName(t, graph, leg) : leg ? legName(t, leg) : t(editor + (type === 'extract' ? 'newInput' : 'newOutput'));
   const byButton = adding || rerouting;
   const shownError = error || live.error;
   return (

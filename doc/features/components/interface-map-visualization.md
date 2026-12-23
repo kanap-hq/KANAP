@@ -28,7 +28,7 @@ The graph groups links by unordered node pair, including both directions. Each p
 
 ### 3. View modes
 
-Both views use `GET /interfaces/map?view=usages`. The default attachment is Prod. Selection distinguishes the flow's environment from the environments of the actual deployments. Conditions on flows must match the same flow.
+Both views use `GET /interfaces/map?view=usages`. The default attachment is Prod. Selection distinguishes the flow's environment from the environments of the actual deployments. Conditions on flows must match the same flow. The settings bar holds the filters on its left (environment, deployments, company, lifecycle, applications, depth) and the display options on its right (link label, middleware). The depth counts from the applications chosen, so it is disabled without one.
 
 Technical mode requests bindings. It draws the recorded legs and keeps parallel configurations distinct. A missing relay handoff remains visible as a gap. A shared path can be opened on a specific usage.
 

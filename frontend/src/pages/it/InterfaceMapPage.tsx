@@ -25,6 +25,9 @@ import ZoomOutIcon from '@mui/icons-material/ZoomOut';
 import GridOnIcon from '@mui/icons-material/GridOn';
 import SubdirectoryArrowRightIcon from '@mui/icons-material/SubdirectoryArrowRight';
 import PageHeader from '../../components/PageHeader';
+import TextTooltip from '../../components/workspace/TextTooltip';
+import { ReportFilter, reportFilterMenuProps, reportFilterSelectSx } from '../../components/reports/ReportLayout';
+import { drawerMenuItemSx } from '../../theme/formSx';
 import ClusterMark from '../../components/workspace/ClusterMark';
 import MultiChoiceField, { lookupFieldProps } from '../../components/fields/MultiChoiceField';
 import { useLookupPicker } from '../../hooks/useLookupPicker';
@@ -40,7 +43,7 @@ import { routeTypeLabel } from '../../utils/interfaceLegType';
 import { deploymentLabelFull, type DeploymentLabelPieces } from '../../utils/deploymentLabel';
 import { catalogOptionLabel } from '../../utils/catalogOffered';
 import { STEP_LINE_HEIGHT } from '../../components/onboarding/stepLineHeight';
-import InstanceSelectionButton from './components/interface-selection/InstanceSelectionButton';
+import InstanceFilters from './components/interface-selection/InstanceFilters';
 import {
   isInterfaceQueryRefusal, readInstanceSelection, writeInstanceSelection, type InstanceSelection,
 } from './components/interface-selection/instanceSelection';
@@ -405,127 +408,145 @@ export default function InterfaceMapPage() {
 
   const lifecycleSelectValue = lifecycles.length > 0 ? lifecycles : ['active'];
 
-  const headerActions = (
-    <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mb: 2, '& > *': { maxWidth: '100%' } }}>
-      <InstanceSelectionButton value={selection} onChange={setSelection} />
-      <MultiChoiceField
-        size="small"
-        fullWidth={false}
-        sx={{ width: 220 }}
-        options={lifecycleOptions}
-        getOptionLabel={(option) => option.label}
-        getOptionKey={(option) => option.value}
-        isOptionEqualToValue={(a, b) => a.value === b.value}
-        value={lifecycleSelectValue.map((value) => lifecycleOptions.find((option) => option.value === value)
-          ?? { value, label: labelFor('lifecycleStatus', value) || value })}
-        onChange={(chosen) => {
-          // Nothing ticked falls back on the active interfaces.
-          const normalized = chosen.length > 0 ? chosen.map((option) => option.value) : ['active'];
-          setLifecycles(normalized);
-          const next = new URLSearchParams(searchParams);
-          next.set('environment', attachment);
-          next.set('lifecycles', normalized.join(','));
-          setSearchParams(next, { replace: true });
-        }}
-        label={t('common.lifecycle')}
-        InputLabelProps={{ shrink: true }}
-      />
-      <MultiChoiceField<{ id: string; name: string }>
-        {...lookupFieldProps(companyPicker.autocomplete)}
-        size="small"
-        fullWidth={false}
-        sx={{ width: 220 }}
-        options={companyPicker.options}
-        value={companyPicker.selected}
-        getOptionLabel={(option) => companyPicker.label(option, (company) => company.name ?? '')}
-        getOptionKey={(option) => option.id}
-        onChange={(chosen) => {
-          companyPicker.remember(chosen);
-          const ids = chosen.map((company) => company.id);
-          setCompanyIds(ids);
-          setSelectedNodeId(null);
-          const next = new URLSearchParams(searchParams);
-          if (ids.length > 0) next.set('companies', ids.join(','));
-          else next.delete('companies');
-          setSearchParams(next, { replace: true });
-        }}
-        label={t('pages.interfaceMap.company')}
-        allLabel={t('pages.interfaceMap.allCompanies')}
-        disabled={companyPicker.hydrating}
-        InputLabelProps={{ shrink: true }}
-      />
-      <MultiChoiceField
-        size="small"
-        fullWidth={false}
-        sx={{ width: 240 }}
-        options={nodeOptions}
-        groupBy={(opt) => opt.group}
-        getOptionLabel={(opt) => opt.label}
-        isOptionEqualToValue={(a, b) => a.id === b.id}
-        value={nodeOptions.filter((opt) => rootNodeIds.includes(opt.id))}
-        onChange={(val) => {
-          const nextIds = val.map((v) => v.id);
-          setRootNodeIds(nextIds);
-          if (nextIds.length > 0 && depthLimit === 'all') setDepthLimit(1);
-        }}
-        label={t('pages.maps.applications')}
-        placeholder={t('pages.maps.selectApplications')}
-        InputLabelProps={{ shrink: true }}
-      />
-      <TextField
-        select
-        size="small"
-        label={t('pages.maps.depth')}
-        sx={{ minWidth: 120 }}
-        value={depthLimit}
-        onChange={(e) => {
-          const v = e.target.value === 'all' ? 'all' : (Number(e.target.value) as DepthLimit);
-          setDepthLimit(v);
-        }}
-      >
-        {DEPTH_OPTIONS.map((depth) => (
-          <MenuItem key={depth} value={depth}>
-            {depth === 'all' ? t('pages.maps.all') : depth}
-          </MenuItem>
-        ))}
-      </TextField>
-      <TextField
-        select
-        size="small"
-        label={t('pages.interfaceMap.linkLabel')}
-        sx={{ width: 184 }}
-        value={linkLabelMode}
-        onChange={(e) => setLinkLabelMode(e.target.value as LinkLabelMode)}
-      >
-        <MenuItem value="code">{t('pages.interfaces.columns.interfaceCode')}</MenuItem>
-        <MenuItem value="reference">{t('pages.interfaces.columns.reference')}</MenuItem>
-        <MenuItem value="name">{t('common.name')}</MenuItem>
-      </TextField>
-      <FormControlLabel
-        control={(
-          <Switch
-            color="primary"
-            checked={viewMode === 'technical'}
-            onChange={(e) => {
-              setViewMode(e.target.checked ? 'technical' : 'business');
-              setFocusPair(null);
-              setFocusInterfaceId(null);
+  const settingsBar = (
+    <Stack
+      direction="row"
+      useFlexGap
+      alignItems="flex-end"
+      justifyContent="space-between"
+      sx={{ flexWrap: 'wrap', columnGap: 3, rowGap: 1.5, mb: 2, px: 2, py: 1.5, bgcolor: 'kanap.bg.drawer', border: '1px solid', borderColor: 'kanap.border.soft', borderRadius: '8px' }}
+    >
+      {/* What the map keeps, then how it is drawn. */}
+      <Stack direction="row" useFlexGap alignItems="flex-end" sx={{ flexWrap: 'wrap', columnGap: 1.5, rowGap: 1.5 }}>
+        <InstanceFilters value={selection} onChange={setSelection} />
+        <ReportFilter label={t('pages.interfaceMap.company')} width={180} fixedWidth>
+          <MultiChoiceField<{ id: string; name: string }>
+            {...lookupFieldProps(companyPicker.autocomplete)}
+            size="small"
+            options={companyPicker.options}
+            value={companyPicker.selected}
+            getOptionLabel={(option) => companyPicker.label(option, (company) => company.name ?? '')}
+            getOptionKey={(option) => option.id}
+            onChange={(chosen) => {
+              companyPicker.remember(chosen);
+              const ids = chosen.map((company) => company.id);
+              setCompanyIds(ids);
               setSelectedNodeId(null);
+              const next = new URLSearchParams(searchParams);
+              if (ids.length > 0) next.set('companies', ids.join(','));
+              else next.delete('companies');
+              setSearchParams(next, { replace: true });
             }}
+            ariaLabel={t('pages.interfaceMap.company')}
+            allLabel={t('pages.interfaceMap.allCompanies')}
+            disabled={companyPicker.hydrating}
           />
-        )}
-        label={t('pages.interfaceMap.showMiddleware')}
-      />
-      {isFetching && (
-        <Typography variant="caption" color="text.disabled">{t('pages.maps.updating')}</Typography>
-      )}
+        </ReportFilter>
+        <ReportFilter label={t('common.lifecycle')} width={150} fixedWidth>
+          <MultiChoiceField
+            size="small"
+            options={lifecycleOptions}
+            getOptionLabel={(option) => option.label}
+            getOptionKey={(option) => option.value}
+            isOptionEqualToValue={(a, b) => a.value === b.value}
+            value={lifecycleSelectValue.map((value) => lifecycleOptions.find((option) => option.value === value)
+              ?? { value, label: labelFor('lifecycleStatus', value) || value })}
+            onChange={(chosen) => {
+              // Nothing ticked falls back on the active interfaces.
+              const normalized = chosen.length > 0 ? chosen.map((option) => option.value) : ['active'];
+              setLifecycles(normalized);
+              const next = new URLSearchParams(searchParams);
+              next.set('environment', attachment);
+              next.set('lifecycles', normalized.join(','));
+              setSearchParams(next, { replace: true });
+            }}
+            ariaLabel={t('common.lifecycle')}
+          />
+        </ReportFilter>
+        <ReportFilter label={t('pages.maps.applications')} width={190} fixedWidth>
+          <MultiChoiceField
+            size="small"
+            options={nodeOptions}
+            groupBy={(opt) => opt.group}
+            getOptionLabel={(opt) => opt.label}
+            isOptionEqualToValue={(a, b) => a.id === b.id}
+            value={nodeOptions.filter((opt) => rootNodeIds.includes(opt.id))}
+            onChange={(val) => {
+              const nextIds = val.map((v) => v.id);
+              setRootNodeIds(nextIds);
+              if (nextIds.length > 0 && depthLimit === 'all') setDepthLimit(1);
+            }}
+            ariaLabel={t('pages.maps.applications')}
+            allLabel={t('pages.interfaceMap.allApplications')}
+          />
+        </ReportFilter>
+        {/* The depth counts from the applications chosen: without one, there is nothing to count from. */}
+        <TextTooltip asChild title={rootNodeIds.length ? null : t('pages.interfaceMap.depthNeedsApplication')}>
+          <Box>
+            <ReportFilter label={t('pages.maps.depth')} width={90} fixedWidth>
+              <TextField
+                select
+                variant="standard"
+                size="small"
+                value={depthLimit}
+                disabled={rootNodeIds.length === 0}
+                onChange={(e) => setDepthLimit(e.target.value === 'all' ? 'all' : (Number(e.target.value) as DepthLimit))}
+                sx={reportFilterSelectSx}
+                SelectProps={{ inputProps: { 'aria-label': t('pages.maps.depth') } }}
+              >
+                {DEPTH_OPTIONS.map((depth) => (
+                  <MenuItem key={depth} value={depth} sx={drawerMenuItemSx}>
+                    {depth === 'all' ? t('pages.maps.all') : depth}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </ReportFilter>
+          </Box>
+        </TextTooltip>
+      </Stack>
+      <Stack direction="row" useFlexGap alignItems="flex-end" sx={{ flexWrap: 'wrap', columnGap: 2, rowGap: 1.5 }}>
+        <ReportFilter label={t('pages.interfaceMap.linkLabel')} width={150} fixedWidth>
+          <TextField
+            select
+            variant="standard"
+            size="small"
+            value={linkLabelMode}
+            onChange={(e) => setLinkLabelMode(e.target.value as LinkLabelMode)}
+            sx={reportFilterSelectSx}
+            SelectProps={{ MenuProps: reportFilterMenuProps, inputProps: { 'aria-label': t('pages.interfaceMap.linkLabel') } }}
+          >
+            <MenuItem value="code" sx={drawerMenuItemSx}>{t('pages.interfaces.columns.interfaceCode')}</MenuItem>
+            <MenuItem value="reference" sx={drawerMenuItemSx}>{t('pages.interfaces.columns.reference')}</MenuItem>
+            <MenuItem value="name" sx={drawerMenuItemSx}>{t('common.name')}</MenuItem>
+          </TextField>
+        </ReportFilter>
+        <FormControlLabel
+          sx={{ mx: 0, height: 32 }}
+          control={(
+            <Switch
+              size="small"
+              checked={viewMode === 'technical'}
+              onChange={(e) => {
+                setViewMode(e.target.checked ? 'technical' : 'business');
+                setFocusPair(null);
+                setFocusInterfaceId(null);
+                setSelectedNodeId(null);
+              }}
+            />
+          )}
+          label={<Typography sx={{ fontSize: 13, ml: 0.5 }}>{t('pages.interfaceMap.showMiddleware')}</Typography>}
+        />
+      </Stack>
     </Stack>
   );
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-      <PageHeader title={t('pages.interfaceMap.title')} />
-      {headerActions}
+      <PageHeader
+        title={t('pages.interfaceMap.title')}
+        actions={isFetching && <Typography variant="caption" color="text.disabled">{t('pages.maps.updating')}</Typography>}
+      />
+      {settingsBar}
       {isLoading && (
         <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <Stack spacing={2} alignItems="center">

@@ -1950,7 +1950,6 @@
         "routed": "Enrutadas ({{count}})",
         "viaNames": "vía {{names}}",
         "unbound": "Sin entorno",
-        "unboundHint": "Sin enlace en ningún entorno. Añada un enlace en la ficha de la interfaz.",
         "loadFailed": "No se pudieron cargar las interfaces.",
         "instances": {
           "instance": "Instancia",
@@ -2888,7 +2887,6 @@
         "path": "Ruta",
         "history": "Historial"
       },
-      "createFromBinding": "Creación desde el contexto de enlace de interfaz",
       "overview": {
         "connectionReference": "Referencia",
         "purpose": "Propósito",
@@ -2944,8 +2942,6 @@
       },
       "compliance": {
         "riskSummary": "Resumen de riesgo",
-        "riskDerived": "El riesgo se deriva de {{count}} enlaces de interfaz.",
-        "riskDerivedNoBindings": "El riesgo está configurado como Derivado, pero no hay enlaces de interfaz asociados a esta conexión.",
         "effectiveCriticality": "criticidad",
         "effectiveDataClass": "clasificación de datos",
         "effectivePii": "PII",
@@ -2959,7 +2955,6 @@
       "interfaces": {
         "title": "Interfaces relacionadas",
         "loadingLinked": "Cargando interfaces vinculadas…",
-        "noLinked": "Aún no hay enlaces de interfaz asociados.",
         "interface": "Interfaz",
         "environment": "Entorno",
         "sourceEndpoint": "Endpoint de origen",
@@ -3105,7 +3100,6 @@
         "relations": "Relaciones",
         "history": "Historial"
       },
-      "selectSourceTarget": "Seleccione las aplicaciones de origen y destino para gestionar las transferencias.",
       "untitled": "Interfaz sin nombre",
       "previous": "Interfaz anterior",
       "next": "Interfaz siguiente",
@@ -4015,13 +4009,9 @@
       }
     },
     "interfaceSelection": {
-      "button": "Instancias",
-      "buttonCount": "Instancias ({{count}})",
       "clear": "Borrar la selección de instancias",
       "environment": "Entorno de la instancia",
       "allEnvironments": "Todos",
-      "usedEnvironment": "Usa un despliegue de",
-      "anyEnvironment": "Indiferente",
       "outside": "Usa otro entorno que el suyo",
       "crossing": "Paso entre entornos",
       "counted": "Contado sobre las instancias que retiene el menú Instancias",
@@ -4107,7 +4097,6 @@
     "unsavedContinue": "Tiene cambios no guardados. ¿Continuar sin guardar?",
     "removeAssignment": "¿Eliminar la asignación de {{name}}?",
     "deleteLocation": "¿Eliminar ubicación?",
-    "removeBinding": "¿Eliminar este enlace?",
     "deleteAttachment": "¿Eliminar este archivo adjunto?",
     "removeFunctionalDocLink": "¿Eliminar este enlace de documentación funcional?",
     "removeTechnicalDocLink": "¿Eliminar este enlace de documentación técnica?"
@@ -4162,10 +4151,6 @@
     "interfaceIdNamePurposeRequired": "El nombre y el propósito de negocio son obligatorios",
     "selectSourceAndTarget": "Seleccione las aplicaciones de origen y destino",
     "selectDataCategory": "Seleccione una categoría de datos",
-    "loadBindingsFailed": "Error al cargar los enlaces",
-    "saveBindingFailed": "Error al guardar el enlace",
-    "deleteBindingFailed": "Error al eliminar el enlace",
-    "deleteEnvBindingsFailed": "Error al eliminar los enlaces de entorno",
     "createApplicationFailed": "Error al crear la aplicación",
     "loadRelationsFailed": "Error al cargar las relaciones",
     "saveRelationsFailed": "Error al guardar las relaciones",
