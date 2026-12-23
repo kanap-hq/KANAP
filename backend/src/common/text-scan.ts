@@ -728,6 +728,9 @@ export function trailingRun(chars: string, withSpaces: boolean): TextReplacer {
   };
 }
 
+/** `/\/+$/` in `text.replace(..., '')`: the slashes that end an address. */
+export const TRAILING_SLASHES = trailingRun('/', false);
+
 /** Group 1 of `/(?:^[A-Z]+-)?(\d+)$/i`: the digits that end the text, or null. */
 export function trailingDigits(text: string): string | null {
   let start = text.length;

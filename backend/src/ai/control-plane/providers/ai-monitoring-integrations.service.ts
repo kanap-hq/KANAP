@@ -21,6 +21,7 @@ import { PRTG_MONITORING_IMPLEMENTATION, PRTG_MONITORING_PROVIDER_KEY } from './
 import { PRTG_MAX_TIMEOUT_SECONDS, PRTG_MIN_TIMEOUT_SECONDS } from './prtg-monitoring.provider';
 import { ProviderCredentialRef } from './provider.types';
 import { AiTenantSecretResolverService } from './tenant-secret-resolver.service';
+import { TRAILING_SLASHES } from '../../../common/text-scan';
 
 // Admin-facing monitoring integration management (Phase 15). Mirrors the GLPI
 // settings UX/security pattern: credentials are WRITE-ONLY (stored as an
@@ -131,7 +132,7 @@ const TIMEOUT_MESSAGE = 'The request timeout must be a whole number of seconds b
   + `${PRTG_MIN_TIMEOUT_SECONDS} and ${PRTG_MAX_TIMEOUT_SECONDS}, or empty to use the default.`;
 
 export function normalizePrtgBaseUrl(raw: string): string {
-  const trimmed = raw.trim().replace(/\/+$/, '');
+  const trimmed = raw.trim().replace(TRAILING_SLASHES, '');
   let parsed: URL;
   try {
     parsed = new URL(trimmed);

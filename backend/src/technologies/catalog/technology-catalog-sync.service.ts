@@ -17,6 +17,7 @@ import { TENANT_LANGUAGE_METADATA_KEY, tenantSeedLanguage } from '../../analytic
 import { TechnologyCpeEvents } from '../technology-cpe-events';
 import { catalogCveNames, cveNameIdentity, sortCveNames, type CveName } from '../../vulnerabilities/cve-affected-rules';
 import { TechnologyCatalogService, type CatalogLanguage, type CatalogProduct } from './technology-catalog.service';
+import { TRAILING_SLASHES } from '../../common/text-scan';
 
 export const CATALOG_SYNC_TASK_NAME = 'technology-catalog';
 export const ENDOFLIFE_DEFAULT_BASE_URL = 'https://endoflife.date/api/v1';
@@ -337,7 +338,7 @@ async function readBody(response: Response): Promise<string> {
 
 export function defaultCatalogRuntime(): CatalogRuntime {
   return {
-    baseUrl: ((process.env.ENDOFLIFE_API_BASE_URL ?? '').trim() || ENDOFLIFE_DEFAULT_BASE_URL).replace(/\/+$/, ''),
+    baseUrl: ((process.env.ENDOFLIFE_API_BASE_URL ?? '').trim() || ENDOFLIFE_DEFAULT_BASE_URL).replace(TRAILING_SLASHES, ''),
     fetch: (input, init) => fetch(input, init),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     now: () => Date.now(),
