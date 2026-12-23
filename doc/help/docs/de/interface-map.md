@@ -119,7 +119,7 @@ Klicken Sie auf einen Anwendungsknoten, um seine Verbindungen hervorzuheben und 
 
 ### Kanten auswählen
 
-Klicken Sie auf eine Schnittstellenkante, um Schnittstellendetails im Seitenpanel zu sehen. Kanten haben einen breiteren unsichtbaren Trefferbereich, sodass Sie die Linie nicht präzise anklicken müssen.
+Klicken Sie auf eine Schnittstellenkante, um Schnittstellendetails im Seitenpanel zu sehen. Führt die Kante über eine Middleware, hebt die Karte den gesamten Weg hervor, von der Quelle bis zu den Zielen, die sie versorgt. Kanten haben einen breiteren unsichtbaren Trefferbereich, sodass Sie die Linie nicht präzise anklicken müssen.
 
 ### Knoten ziehen
 

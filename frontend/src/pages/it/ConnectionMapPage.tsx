@@ -1,35 +1,20 @@
 import useApplicationClassificationCatalog from '../../hooks/useApplicationClassificationCatalog';
 import React from 'react';
-import {
-  Alert,
-  Box,
-  Button,
-  CircularProgress,
-  FormControlLabel,
-  IconButton,
-  MenuItem,
-  Stack,
-  Switch,
-  TextField,
-  Tooltip,
-  Typography,
-} from '@mui/material';
-import { alpha } from '@mui/material/styles';
+import { Alert, Box, Button, Stack, Typography } from '@mui/material';
 import { useInterfaceQuery } from '../../auth/useInterfaceQuery';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import PlayCircleOutlineIcon from '@mui/icons-material/PlayCircleOutline';
-import PauseCircleOutlineIcon from '@mui/icons-material/PauseCircleOutline';
-import CenterFocusStrongIcon from '@mui/icons-material/CenterFocusStrong';
-import ZoomInIcon from '@mui/icons-material/ZoomIn';
-import ZoomOutIcon from '@mui/icons-material/ZoomOut';
-import GridOnIcon from '@mui/icons-material/GridOn';
 import PageHeader from '../../components/PageHeader';
 import MultiChoiceField from '../../components/fields/MultiChoiceField';
+import MapFrame, {
+  addressDepth, addressList, MapDepthField, MapLifecycleField, MapLoading, MapSelect, MapSettingsBar, MapSwitch, useMapTools, withAddress, type MapDepth,
+} from '../../components/map-graph/MapFrame';
+import { pathsWithinDepth, type MapPath } from '../../components/map-graph/mapPaths';
+import { ReportFilter } from '../../components/reports/ReportLayout';
 import ViaAssetNames from '../../components/workspace/ViaAssetNames';
 import api from '../../api';
 import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
 import ConnectionMapInterfaceLinks from './components/connection-interface-links/ConnectionMapInterfaceLinks';
-import ConnectionMapGraph, { ClusterMembership, ConnectionMapLink, ConnectionMapNode, GraphControlsApi } from './components/ConnectionMapGraph';
+import ConnectionMapGraph, { type ClusterMembership, type ConnectionLabelMode, type ConnectionMapLink, type ConnectionMapNode } from './components/ConnectionMapGraph';
 import { foldMembers, withImplicitMembers } from './connectionMapMembers';
 
 import { useTranslation } from 'react-i18next';
@@ -37,8 +22,8 @@ import { classificationText } from '../../utils/applicationClassification';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { deploymentLabelNamesMore, type DeploymentLabelPieces } from '../../utils/deploymentLabel';
 import DeploymentLabel from './components/DeploymentLabel';
-import { catalogOptionLabel } from '../../utils/catalogOffered';
-import { STEP_LINE_HEIGHT } from '../../components/onboarding/stepLineHeight';
+import { APPLICATION_ENVIRONMENTS, compareEnvironments, environmentLabel } from '../../utils/applicationEnvironments';
+
 type ApiConnectionMapNode = {
   id: string;
   name: string;
@@ -97,15 +82,6 @@ type AppWithServerAssignments = {
   environments: string[];
 };
 
-type ServerFromApp = {
-  id: string;
-  name: string;
-  environment: string;
-  kind: string;
-  provider: string;
-  is_cluster: boolean;
-};
-
 type ConnectionMapResponse = {
   environment: string;
   lifecycles: string[];
@@ -117,8 +93,7 @@ type ConnectionMapResponse = {
 type GraphData = { nodes: ConnectionMapNode[]; links: ConnectionMapLink[] };
 
 const EMPTY_GRAPH: GraphData = { nodes: [], links: [] };
-type DepthLimit = 'all' | 0 | 1 | 2 | 3 | 4 | 5;
-const DEPTH_OPTIONS: DepthLimit[] = ['all', 0, 1, 2, 3, 4, 5];
+const DEPTHS: MapDepth[] = ['all', 0, 1, 2, 3, 4, 5];
 
 type ServerMapSummary = {
   id: string;
@@ -173,12 +148,13 @@ export function toGraphNodes(nodes: ApiConnectionMapNode[], entityName: (code: s
   });
 }
 
+/** The links the map draws, and each connection as the path they make: its ends count a step, the equipment it crosses none. */
 function buildLinks(
   connections: ApiConnectionMapConnection[],
   showMultiServer: boolean,
   showLayers: boolean,
   typicalPortsByCode: Map<string, string>,
-): ConnectionMapLink[] {
+): { links: ConnectionMapLink[]; paths: Map<string, MapPath> } {
   const computeTypicalPorts = (
     codes: string[] | undefined | null,
     override?: string | null,
@@ -204,11 +180,18 @@ function buildLinks(
   };
 
   const links: ConnectionMapLink[] = [];
+  const paths = new Map<string, MapPath>();
+  const addPath = (id: string, points: Array<string | null>, ends: Array<string | null> = points) => {
+    const nodes = points.filter((point): point is string => !!point);
+    const known = ends.filter((end): end is string => !!end);
+    paths.set(id, { nodes, ends: new Set(known.length > 0 ? known : nodes) });
+  };
   connections.forEach((conn) => {
     if (conn.topology === 'multi_server' && !showMultiServer) return;
 
     const base = {
       connectionDbId: conn.id,
+      paths: [conn.id],
       connectionReference: conn.connection_reference,
       name: conn.name,
       purpose: conn.purpose,
@@ -221,7 +204,7 @@ function buildLinks(
       protocolLabels: (conn.protocol_labels && conn.protocol_labels.length > 0
         ? conn.protocol_labels
         : conn.protocol_codes || []),
-    } as const;
+    };
 
     const legs = Array.isArray(conn.legs) ? conn.legs : [];
     if (showLayers && legs.length > 0) {
@@ -243,6 +226,7 @@ function buildLinks(
         points.push({ id: hopPointId, hopRef: hop });
       }
       points.push({ id: pathEnd });
+      addPath(conn.id, points.map((point) => point.id), [pathStart, pathEnd]);
 
       for (let i = 0; i < points.length - 1; i += 1) {
         const from = points[i].id;
@@ -284,6 +268,7 @@ function buildLinks(
         conn.destination_asset_id || conn.destination_server_id
         || (conn.destination_entity_code ? `entity:${conn.destination_entity_code}` : null);
       if (source && target) {
+        addPath(conn.id, [source, target]);
         links.push({
           ...base,
           id: conn.id,
@@ -296,6 +281,7 @@ function buildLinks(
     }
 
     const servers = Array.from(new Set((conn.server_ids || []).filter(Boolean)));
+    addPath(conn.id, servers);
     for (let i = 0; i < servers.length; i += 1) {
       for (let j = i + 1; j < servers.length; j += 1) {
         const source = servers[i];
@@ -312,7 +298,7 @@ function buildLinks(
       }
     }
   });
-  return links;
+  return { links, paths };
 }
 
 export default function ConnectionMapPage() {
@@ -320,58 +306,23 @@ export default function ConnectionMapPage() {
   const businessLabel = (code?: string | null) => classificationCatalog?.businessCriticalityLevels.find((item) => item.code === code)?.label || code || classificationText('Not set');
   const { t } = useTranslation(['it', 'common']);
   const navigate = useNavigate();
-  const { byField, labelFor, settings, entityName } = useItOpsEnumOptions();
+  const { labelFor, settings, entityName } = useItOpsEnumOptions();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [lifecycles, setLifecycles] = React.useState<string[]>(() => {
-    const raw = searchParams.get('lifecycles');
-    if (!raw) return ['active'];
-    const parts = raw
-      .split(',')
-      .map((v) => v.trim())
-      .filter((v) => v.length > 0);
-    return parts.length > 0 ? parts : ['active'];
-  });
-  const [focusConnectionId, setFocusConnectionId] = React.useState<string | null>(() => searchParams.get('focusConnectionId'));
-  const [showMultiServer, setShowMultiServer] = React.useState<boolean>(true);
+  const [lifecycles, setLifecycles] = React.useState(() => (addressList(searchParams, 'lifecycles').length ? addressList(searchParams, 'lifecycles') : ['active']));
+  const askedEnvironment = searchParams.get('environment')?.trim().toLowerCase();
+  const environment = askedEnvironment === 'all' || APPLICATION_ENVIRONMENTS.some((env) => env.value === askedEnvironment) ? askedEnvironment! : 'prod';
+  const [focusConnectionId, setFocusConnectionId] = React.useState(() => searchParams.get('focusConnectionId'));
+  const [showMultiServer, setShowMultiServer] = React.useState(true);
+  const [showLayers, setShowLayers] = React.useState(true);
+  const [roleTierEnabled, setRoleTierEnabled] = React.useState(true);
+  const [linkLabelMode, setLinkLabelMode] = React.useState<ConnectionLabelMode>('ports');
   const [selectedNodeId, setSelectedNodeId] = React.useState<string | null>(null);
   const [selectedLinkId, setSelectedLinkId] = React.useState<string | null>(null);
-  const [isFrozen, setIsFrozen] = React.useState<boolean>(false);
-  const [autoCenterEnabled, setAutoCenterEnabled] = React.useState<boolean>(true);
-  const [showLayers, setShowLayers] = React.useState<boolean>(true);
-  const [roleTierEnabled, setRoleTierEnabled] = React.useState<boolean>(true);
-  const zoomApiRef = React.useRef<{ zoomIn: () => void; zoomOut: () => void } | null>(null);
-  const graphControlsRef = React.useRef<GraphControlsApi | null>(null);
-  const [rootNodeIds, setRootNodeIds] = React.useState<string[]>(() => {
-    const raw = searchParams.get('rootIds');
-    if (!raw) return [];
-    return raw.split(',').map((v) => v.trim()).filter(Boolean);
-  });
-  const [depthLimit, setDepthLimit] = React.useState<DepthLimit>(() => {
-    const raw = searchParams.get('depth');
-    if (!raw) return 'all';
-    if (raw === 'all') return 'all';
-    const num = Number(raw);
-    return num === 0 || [1, 2, 3, 4, 5].includes(num) ? (num as DepthLimit) : 'all';
-  });
-
-  // App-based server selection state
-  const [selectedAppIds, setSelectedAppIds] = React.useState<string[]>([]);
-  const [selectedAppEnvs, setSelectedAppEnvs] = React.useState<string[]>([]);
-  const [appDerivedServerIds, setAppDerivedServerIds] = React.useState<string[]>([]);
-  const [appServersLoading, setAppServersLoading] = React.useState(false);
-  const prevAppDerivedServerIdsRef = React.useRef<string[]>([]);
-
-  // Servers popover state (for overflow chips)
-
-  const lifecycleOptions = React.useMemo(() => {
-    const list = byField.lifecycleStatus || [];
-    if (list.length === 0) return [{ label: t('pages.maps.active'), value: 'active' }];
-    return list.map((item) => ({
-      value: item.code,
-      label: catalogOptionLabel(item, t),
-      deprecated: !!item.deprecated,
-    }));
-  }, [byField.lifecycleStatus, t]);
+  const tools = useMapTools();
+  // Where the map starts: the servers of the applications chosen, and the servers chosen themselves.
+  const [applicationIds, setApplicationIds] = React.useState(() => addressList(searchParams, 'applicationIds'));
+  const [serverIds, setServerIds] = React.useState(() => addressList(searchParams, 'rootIds'));
+  const [depthLimit, setDepthLimit] = React.useState(() => addressDepth(searchParams, DEPTHS));
 
   // Query applications with server assignments
   const { data: appsWithAssignments, isLoading: appsLoading } = useInterfaceQuery<AppWithServerAssignments[]>({
@@ -382,103 +333,44 @@ export default function ConnectionMapPage() {
     },
   });
 
-  // Compute available environments based on selected applications
-  const availableAppEnvs = React.useMemo(() => {
-    if (selectedAppIds.length === 0 || !appsWithAssignments) return [];
-    const envSet = new Set<string>();
-    appsWithAssignments
-      .filter((app) => selectedAppIds.includes(app.id))
-      .forEach((app) => app.environments.forEach((env) => envSet.add(env)));
-    const envOrder = ['prod', 'pre_prod', 'qa', 'test', 'dev', 'sandbox'];
-    return Array.from(envSet).sort((a, b) => envOrder.indexOf(a) - envOrder.indexOf(b));
-  }, [selectedAppIds, appsWithAssignments]);
-
-  // Clear environment selection when it becomes invalid
   React.useEffect(() => {
-    if (selectedAppEnvs.length === 0) return;
-    const valid = selectedAppEnvs.filter((env) => availableAppEnvs.includes(env));
-    if (valid.length !== selectedAppEnvs.length) {
-      setSelectedAppEnvs(valid);
+    // An application of the address that has no server any more would filter without showing in its field.
+    if (appsWithAssignments && applicationIds.some((id) => !appsWithAssignments.some((app) => app.id === id))) {
+      setApplicationIds(applicationIds.filter((id) => appsWithAssignments.some((app) => app.id === id)));
     }
-  }, [availableAppEnvs, selectedAppEnvs]);
+  }, [appsWithAssignments, applicationIds]);
 
-  // Fetch servers when apps/environments are selected
-  React.useEffect(() => {
-    if (selectedAppIds.length === 0 || selectedAppEnvs.length === 0) {
-      setAppDerivedServerIds([]);
-      return;
-    }
+  const applicationServers = useInterfaceQuery<string[]>({
+    queryKey: ['connection-map-application-servers', environment, applicationIds.slice().sort().join(',')],
+    enabled: applicationIds.length > 0,
+    queryFn: async ({ signal }) => {
+      const environments = environment === 'all' ? APPLICATION_ENVIRONMENTS.map((env) => env.value) : [environment];
+      const res = await api.post<{ items: Array<{ id: string }> }>('/app-server-assignments/servers-by-apps', { applicationIds, environments }, { signal });
+      return (res.data.items || []).map((server) => server.id);
+    },
+  });
+  const rootNodeIds = React.useMemo(
+    () => [...new Set([...serverIds, ...(applicationIds.length > 0 ? applicationServers.data ?? [] : [])])],
+    [serverIds, applicationIds, applicationServers.data],
+  );
+  const hasStart = applicationIds.length > 0 || serverIds.length > 0;
 
-    let cancelled = false;
-    const fetchServers = async () => {
-      setAppServersLoading(true);
-      try {
-        const res = await api.post<{ items: ServerFromApp[] }>(
-          '/app-server-assignments/servers-by-apps',
-          { applicationIds: selectedAppIds, environments: selectedAppEnvs },
-        );
-        if (!cancelled) {
-          const serverIds = (res.data.items || []).map((s) => s.id);
-          setAppDerivedServerIds(serverIds);
-        }
-      } catch (err) {
-        console.error('Failed to fetch servers for apps:', err);
-        if (!cancelled) setAppDerivedServerIds([]);
-      } finally {
-        if (!cancelled) setAppServersLoading(false);
-      }
-    };
-
-    void fetchServers();
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedAppIds, selectedAppEnvs]);
-
-  // Sync app-derived servers with rootNodeIds (add new, remove old)
-  React.useEffect(() => {
-    const prevDerived = prevAppDerivedServerIdsRef.current;
-    const nextDerived = appDerivedServerIds;
-
-    // Find servers to remove (were derived before, but not anymore)
-    const toRemove = new Set(prevDerived.filter((id) => !nextDerived.includes(id)));
-    // Find servers to add (newly derived)
-    const toAdd = nextDerived.filter((id) => !prevDerived.includes(id));
-
-    if (toRemove.size > 0 || toAdd.length > 0) {
-      setRootNodeIds((prev) => {
-        // Remove servers that are no longer derived
-        const filtered = prev.filter((id) => !toRemove.has(id));
-        // Add newly derived servers
-        const merged = new Set([...filtered, ...toAdd]);
-        return Array.from(merged);
-      });
-    }
-
-    // Update ref for next comparison
-    prevAppDerivedServerIdsRef.current = nextDerived;
-
-    // Set depth to 1 when selecting from apps (if currently 'all' and we have derived servers)
-    if (nextDerived.length > 0 && depthLimit === 'all') {
-      setDepthLimit(0);
-    }
-  }, [appDerivedServerIds, depthLimit]);
-
-  const { data, isLoading, isError, error, refetch, isFetching } = useInterfaceQuery<ConnectionMapResponse>({
-    queryKey: ['connection-map', lifecycles.slice().sort().join(','), showMultiServer],
+  const map = useInterfaceQuery<ConnectionMapResponse>({
+    queryKey: ['connection-map', environment, lifecycles.slice().sort().join(',')],
     queryFn: async ({ signal }) => {
       const response = await api.get<ConnectionMapResponse>('/connections/map', {
         signal,
-        params: {
-          lifecycles: lifecycles.join(','),
-        },
+        params: { environment, lifecycles: lifecycles.join(',') },
       });
       return response.data;
     },
   });
+  const { data, isFetching } = map;
+  const isLoading = map.isLoading || applicationServers.isLoading;
+  const failed = map.isError ? map : applicationServers.isError ? applicationServers : null;
 
-  const graphData = React.useMemo<GraphData>(() => {
-    if (!data) return EMPTY_GRAPH;
+  const { graph: graphData, paths } = React.useMemo<{ graph: GraphData; paths: Map<string, MapPath> }>(() => {
+    if (!data) return { graph: EMPTY_GRAPH, paths: new Map() };
     const allNodes = toGraphNodes(data.nodes || []).map((node) => (
       node.kind === 'entity' ? { ...node, name: entityName(node.id.replace(/^entity:/, ''), node.name) } : node
     ));
@@ -486,8 +378,8 @@ export default function ConnectionMapPage() {
     (settings?.connectionTypes || []).forEach((ct) => {
       if (ct.code) typicalPortsByCode.set(ct.code, (ct as any).typicalPorts || (ct as any).typical_ports || '');
     });
-    const links = buildLinks(data.connections || [], showMultiServer, showLayers, typicalPortsByCode);
-    if (links.length === 0) return { nodes: [], links };
+    const { links, paths } = buildLinks(data.connections || [], showMultiServer, showLayers, typicalPortsByCode);
+    if (links.length === 0) return { graph: EMPTY_GRAPH, paths };
     const nodeIds = new Set<string>();
     links.forEach((l) => {
       const sid = typeof l.source === 'object' ? l.source.id : l.source;
@@ -506,7 +398,7 @@ export default function ConnectionMapPage() {
       if (rootSet.has(m.server_id)) drawnNodeIds.add(m.cluster_id);
     });
     const nodes = withImplicitMembers(allNodes, drawnNodeIds, data.clusterMemberships ?? []);
-    return { nodes, links };
+    return { graph: { nodes, links }, paths };
   }, [data, showMultiServer, showLayers, settings?.connectionTypes, entityName, rootNodeIds]);
 
   // Memoize clusterMemberships to avoid triggering graph re-render on every parent render
@@ -539,106 +431,40 @@ export default function ConnectionMapPage() {
   React.useEffect(() => {
     // The map has not answered yet: its empty node list would drop the starts of the address.
     if (!data) return;
-    if (rootNodeIds.length === 0) return;
-    const valid = rootNodeIds.filter((id) => graphData.nodes.some((n) => n.id === id));
-    if (valid.length !== rootNodeIds.length) {
-      setRootNodeIds(valid);
-      if (valid.length === 0) setDepthLimit('all');
-    }
-  }, [data, graphData.nodes, rootNodeIds]);
+    const valid = serverIds.filter((id) => graphData.nodes.some((n) => n.id === id));
+    if (valid.length !== serverIds.length) setServerIds(valid);
+  }, [data, graphData.nodes, serverIds]);
 
   React.useEffect(() => {
-    if (rootNodeIds.length === 0 && depthLimit !== 'all') {
-      setDepthLimit('all');
-    }
-  }, [rootNodeIds, depthLimit]);
+    if (!hasStart && depthLimit !== 'all') setDepthLimit('all');
+  }, [hasStart, depthLimit]);
 
-  const isPrimaryNode = React.useCallback((node: ConnectionMapNode) => {
-    return node.kind === 'server' || node.kind === 'cluster' || node.kind === 'entity';
-  }, []);
+  // A start opens the map on what it connects to. Another depth stays as chosen.
+  const startAt = () => { if (depthLimit === 'all') setDepthLimit(1); };
 
   const filteredGraph = React.useMemo<GraphData>(() => {
-    if (rootNodeIds.length === 0 || depthLimit === 'all') {
-      return graphData;
-    }
-
-    const nodeMap = new Map<string, ConnectionMapNode>();
-    graphData.nodes.forEach((n) => nodeMap.set(n.id, n));
-
+    if (!hasStart || depthLimit === 'all') return graphData;
+    const limit = Number(depthLimit);
+    const kinds = new Map(graphData.nodes.map((node) => [node.id, node.kind]));
     // A member taken as a start brings the connections of its clusters: the cluster becomes a
     // start at depth 0, so its counterparts are at depth 1, as if they were neighbours of the member.
-    const rootSet = new Set(rootNodeIds);
-    clusterMembershipsRaw.forEach((m) => {
-      if (rootSet.has(m.server_id)) {
-        rootSet.add(m.cluster_id);
-      }
-    });
-
-    // Also for depth=0, include adjacent entity nodes (they can't be selected via apps but are key endpoints).
-    if (depthLimit === 0) {
-      graphData.links.forEach((l) => {
-        const sid = typeof l.source === 'object' ? l.source.id : l.source;
-        const tid = typeof l.target === 'object' ? l.target.id : l.target;
-        const sourceNode = nodeMap.get(sid);
-        const targetNode = nodeMap.get(tid);
-        if (sourceNode && targetNode) {
-          if (rootSet.has(sid) && targetNode.kind === 'entity') rootSet.add(tid);
-          if (rootSet.has(tid) && sourceNode.kind === 'entity') rootSet.add(sid);
-        }
+    const starts = new Set(rootNodeIds.filter((id) => kinds.has(id)));
+    clusterMembershipsRaw.forEach((m) => { if (starts.has(m.server_id)) starts.add(m.cluster_id); });
+    // At depth 0, the entities the starts connect to stay: they are ends no server field offers for an application.
+    if (limit === 0) {
+      const chosen = new Set(starts);
+      paths.forEach(({ ends }) => {
+        if ([...ends].some((id) => chosen.has(id))) ends.forEach((id) => { if (kinds.get(id) === 'entity') starts.add(id); });
       });
     }
-
-    const adjacency = new Map<string, Set<string>>();
-    graphData.links.forEach((l) => {
-      const sid = typeof l.source === 'object' ? l.source.id : l.source;
-      const tid = typeof l.target === 'object' ? l.target.id : l.target;
-      if (!nodeMap.has(sid) || !nodeMap.has(tid)) return;
-      if (!adjacency.has(sid)) adjacency.set(sid, new Set());
-      if (!adjacency.has(tid)) adjacency.set(tid, new Set());
-      adjacency.get(sid)!.add(tid);
-      adjacency.get(tid)!.add(sid);
-    });
-
-    const queue: Array<{ id: string; depth: number }> = [];
-    const visited = new Map<string, number>();
-    rootSet.forEach((id) => {
-      if (!nodeMap.has(id)) return;
-      visited.set(id, 0);
-      queue.push({ id, depth: 0 });
-    });
-
-    while (queue.length > 0) {
-      const { id, depth } = queue.shift()!;
-      const neighbors = adjacency.get(id);
-      if (!neighbors) continue;
-      neighbors.forEach((nbrId) => {
-        const nbrNode = nodeMap.get(nbrId);
-        if (!nbrNode) return;
-        const nextDepth = depth + (isPrimaryNode(nbrNode) ? 1 : 0);
-        if (nextDepth > depthLimit) return;
-        const prevDepth = visited.get(nbrId);
-        if (prevDepth === undefined || nextDepth < prevDepth) {
-          visited.set(nbrId, nextDepth);
-          queue.push({ id: nbrId, depth: nextDepth });
-        }
-      });
-    }
-
-    const includedIds = new Set<string>(visited.keys());
+    const shown = pathsWithinDepth(paths, [...starts], limit);
     // A drawn cluster shows its members, even outside the depth. They bring no link of their own.
-    clusterMembershipsRaw.forEach((m) => {
-      if (includedIds.has(m.cluster_id) && nodeMap.has(m.server_id)) {
-        includedIds.add(m.server_id);
-      }
-    });
-    const nodes = graphData.nodes.filter((n) => includedIds.has(n.id));
-    const links = graphData.links.filter((l) => {
-      const sid = typeof l.source === 'object' ? l.source.id : l.source;
-      const tid = typeof l.target === 'object' ? l.target.id : l.target;
-      return includedIds.has(sid) && includedIds.has(tid);
-    });
-    return { nodes, links };
-  }, [graphData, rootNodeIds, depthLimit, isPrimaryNode, clusterMembershipsRaw]);
+    clusterMembershipsRaw.forEach((m) => { if (shown.nodes.has(m.cluster_id)) shown.nodes.add(m.server_id); });
+    return {
+      nodes: graphData.nodes.filter((node) => shown.nodes.has(node.id)),
+      links: graphData.links.filter((link) => link.paths?.some((path) => shown.paths.has(path))),
+    };
+  }, [graphData, paths, rootNodeIds, hasStart, depthLimit, clusterMembershipsRaw]);
 
   // Filter cluster memberships to only include those where both cluster and member are in the filtered graph
   const clusterMemberships = React.useMemo(() => {
@@ -687,357 +513,211 @@ export default function ConnectionMapPage() {
     queryFn: async ({ signal }) => (await api.get<ServerMapSummary>(`/assets/${assetId}/map-summary`, { signal })).data,
   });
 
+  // The connection an address names, by its id or its reference.
+  const focusMatch = focusConnectionId
+    ? filteredGraph.links.find((link) => link.connectionDbId === focusConnectionId || link.connectionReference === focusConnectionId.toUpperCase()) : undefined;
+  const settled = !isLoading && !isFetching && !failed && !!data;
   React.useEffect(() => {
-    if (!focusConnectionId) return;
-    if (!graphData.links || graphData.links.length === 0) return;
-    const match = graphData.links.find((l) => l.connectionDbId === focusConnectionId);
-    if (match) {
-      setSelectedLinkId(match.id);
-      setSelectedNodeId(null);
-      setFocusConnectionId(null);
-    }
-  }, [graphData.links, focusConnectionId]);
+    if (!settled || !focusMatch) return;
+    setSelectedLinkId(focusMatch.id);
+    setSelectedNodeId(null);
+    setFocusConnectionId(null);
+  }, [settled, focusMatch]);
+  const missingFocus = settled && !!focusConnectionId && !focusMatch;
+  const focus = useInterfaceQuery({
+    queryKey: ['connection-map-focus', focusConnectionId],
+    enabled: missingFocus,
+    queryFn: async ({ signal }) => (await api.get<{ connection_reference: string }>(`/connections/${encodeURIComponent(focusConnectionId!)}`, { signal })).data,
+    retry: false,
+    gcTime: 0,
+  });
 
-  const lifecycleSelectValue = lifecycles.length > 0 ? lifecycles : ['active'];
+  // The address keeps what the map shows, for a reload or a shared link.
+  const shownConnection = selectedLink ? selectedLink.connectionReference || selectedLink.connectionDbId : undefined;
+  React.useEffect(() => {
+    if (focusConnectionId) return;
+    const next = withAddress(searchParams, {
+      applicationIds: applicationIds.join(','),
+      rootIds: serverIds.join(','),
+      depth: hasStart && depthLimit !== 'all' ? String(depthLimit) : undefined,
+      focusConnectionId: shownConnection,
+    });
+    if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true });
+  }, [focusConnectionId, applicationIds, serverIds, hasStart, depthLimit, shownConnection, searchParams, setSearchParams]);
 
-  const headerActions = (
-    <Stack spacing={1} direction="column" sx={{ width: '100%' }}>
-      <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', md: 'center' }} flexWrap="wrap">
-        <MultiChoiceField
-          size="small"
-          fullWidth={false}
-          sx={{ width: 220 }}
-          options={lifecycleOptions}
-          getOptionLabel={(option) => option.label}
-          getOptionKey={(option) => option.value}
-          isOptionEqualToValue={(a, b) => a.value === b.value}
-          value={lifecycleSelectValue.map((value) => lifecycleOptions.find((option) => option.value === value)
-            ?? { value, label: labelFor('lifecycleStatus', value) || value })}
-          onChange={(chosen) => {
-            // Nothing ticked falls back on the active connections.
-            const normalized = chosen.length > 0 ? chosen.map((option) => option.value) : ['active'];
-            setLifecycles(normalized);
-            const next = new URLSearchParams(searchParams);
-            next.set('lifecycles', normalized.join(','));
-            setSearchParams(next, { replace: true });
-          }}
-          label={t('common.lifecycle')}
-          InputLabelProps={{ shrink: true }}
+  // The points of the selected connection, from one end to the other.
+  const selectedPoints = React.useMemo(() => {
+    const names = new Map(graphData.nodes.map((node) => [node.id, node.name]));
+    return (selectedLink?.paths ?? []).flatMap((path) => paths.get(path)?.nodes ?? []).map((id) => names.get(id) ?? id);
+  }, [graphData.nodes, paths, selectedLink]);
+
+  const clearSelection = () => {
+    setSelectedNodeId(null);
+    setSelectedLinkId(null);
+  };
+
+  const settingsBar = (
+    <MapSettingsBar
+      filters={<>
+        <MapSelect
+          label={t('components.interfaceSelection.environment')}
+          width={120}
+          value={environment}
+          options={[
+            { value: 'all', label: t('components.interfaceSelection.allEnvironments') },
+            ...APPLICATION_ENVIRONMENTS.map((env) => ({ value: env.value as string, label: t(env.labelKey) })),
+          ]}
+          onChange={(value) => setSearchParams(withAddress(searchParams, { environment: value }), { replace: true })}
         />
-        <MultiChoiceField
-          size="small"
-          fullWidth={false}
-          sx={{ width: 260 }}
-          options={appsWithAssignments || []}
-          loading={appsLoading}
-          getOptionLabel={(opt) => opt.name}
-          isOptionEqualToValue={(a, b) => a.id === b.id}
-          value={(appsWithAssignments || []).filter((a) => selectedAppIds.includes(a.id))}
-          onChange={(val) => {
-            const nextIds = val.map((v) => v.id);
-            setSelectedAppIds(nextIds);
-            if (nextIds.length === 0) {
-              setSelectedAppEnvs([]);
-            }
+        <MapLifecycleField
+          value={lifecycles}
+          onChange={(codes) => {
+            setLifecycles(codes);
+            setSearchParams(withAddress(searchParams, { lifecycles: codes.join(',') }), { replace: true });
           }}
-          renderOption={(option) => (
-            <div>
-              <div style={{ fontWeight: 500 }}>{option.name}</div>
-              <div style={{ fontSize: '0.75rem', opacity: 0.7 }}>
-                {labelFor('lifecycleStatus', option.lifecycle)} · {option.environments.map((e) => e.toUpperCase()).join(', ')}
+        />
+        <ReportFilter label={t('pages.maps.applications')} width={210} fixedWidth>
+          <MultiChoiceField
+            size="small"
+            options={(appsWithAssignments ?? []).filter((app) => environment === 'all' || app.environments.includes(environment))}
+            loading={appsLoading}
+            getOptionLabel={(app) => app.name}
+            getOptionKey={(app) => app.id}
+            isOptionEqualToValue={(a, b) => a.id === b.id}
+            value={(appsWithAssignments ?? []).filter((app) => applicationIds.includes(app.id))}
+            onChange={(chosen) => {
+              setApplicationIds(chosen.map((app) => app.id));
+              if (chosen.length > 0) startAt();
+            }}
+            renderOption={(app) => (
+              <div>
+                <div>{app.name}</div>
+                <Box sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>
+                  {labelFor('lifecycleStatus', app.lifecycle)} · {app.environments.slice().sort(compareEnvironments).map((env) => environmentLabel(t, env)).join(', ')}
+                </Box>
               </div>
-            </div>
-          )}
-          label={t('pages.maps.applications')}
-          placeholder={t('pages.maps.selectApplications')}
-          InputLabelProps={{ shrink: true }}
+            )}
+            ariaLabel={t('pages.maps.applications')}
+            allLabel={t('pages.maps.allApplications')}
+          />
+        </ReportFilter>
+        <ReportFilter label={t('pages.connectionMap.servers')} width={210} fixedWidth>
+          <MultiChoiceField
+            size="small"
+            windowed
+            options={nodeOptions}
+            groupBy={(opt) => opt.group}
+            getOptionLabel={(opt) => opt.label}
+            isOptionEqualToValue={(a, b) => a.id === b.id}
+            value={nodeOptions.filter((opt) => serverIds.includes(opt.id))}
+            onChange={(chosen) => {
+              setServerIds(chosen.map((opt) => opt.id));
+              if (chosen.length > 0) startAt();
+            }}
+            ariaLabel={t('pages.connectionMap.servers')}
+            allLabel={applicationIds.length > 0 ? t('pages.connectionMap.applicationServers') : t('pages.connectionMap.allServers')}
+          />
+        </ReportFilter>
+        <MapDepthField value={depthLimit} choices={DEPTHS} onChange={setDepthLimit} needs={hasStart ? null : t('pages.connectionMap.depthNeedsStart')} />
+      </>}
+      drawing={<>
+        <MapSelect<ConnectionLabelMode>
+          label={t('pages.maps.linkLabel')}
+          width={130}
+          value={linkLabelMode}
+          options={[
+            { value: 'ports', label: t('pages.connectionMap.ports') },
+            { value: 'reference', label: t('pages.interfaces.columns.reference') },
+            { value: 'name', label: t('common.name') },
+          ]}
+          onChange={setLinkLabelMode}
         />
-        <MultiChoiceField<string>
-          size="small"
-          fullWidth={false}
-          sx={{ width: 140 }}
-          disabled={selectedAppIds.length === 0}
-          options={availableAppEnvs}
-          value={selectedAppEnvs}
-          onChange={setSelectedAppEnvs}
-          getOptionLabel={(env) => env.toUpperCase()}
-          label={t('pages.connectionMap.appEnv')}
-          placeholder={t('pages.connectionMap.selectEnv')}
-          InputLabelProps={{ shrink: true }}
-        />
-        {appServersLoading && (
-          <Stack direction="row" spacing={0.5} alignItems="center">
-            <CircularProgress size={14} />
-            <Typography variant="caption" color="text.disabled">{t('pages.connectionMap.loadingServers')}</Typography>
-          </Stack>
-        )}
-        <MultiChoiceField
-          size="small"
-          fullWidth={false}
-          sx={{ width: 260 }}
-          windowed
-          options={nodeOptions}
-          groupBy={(opt) => opt.group}
-          getOptionLabel={(opt) => opt.label}
-          isOptionEqualToValue={(a, b) => a.id === b.id}
-          value={nodeOptions.filter((opt) => rootNodeIds.includes(opt.id))}
-          onChange={(val) => {
-            const nextIds = val.map((v) => v.id);
-            setRootNodeIds(nextIds);
-            if (nextIds.length > 0 && depthLimit === 'all') setDepthLimit(0);
-          }}
-          label={t('pages.connectionMap.servers')}
-          placeholder={t('pages.connectionMap.selectServers')}
-          InputLabelProps={{ shrink: true }}
-        />
-        <TextField
-          select
-          size="small"
-          label={t('pages.maps.depth')}
-          sx={{ minWidth: 120 }}
-          value={depthLimit}
-          onChange={(e) => {
-            const v = e.target.value === 'all' ? 'all' : (Number(e.target.value) as DepthLimit);
-            setDepthLimit(v);
-          }}
-        >
-          {DEPTH_OPTIONS.map((depth) => (
-            <MenuItem key={depth} value={depth}>
-              {depth === 'all' ? t('pages.maps.all') : depth}
-            </MenuItem>
-          ))}
-        </TextField>
-      </Stack>
-
-      <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ xs: 'flex-start', md: 'center' }} flexWrap="wrap">
-        <FormControlLabel
-          control={(
-            <Switch
-              color="primary"
-              checked={showMultiServer}
-              onChange={(e) => {
-                setShowMultiServer(e.target.checked);
-                setSelectedLinkId(null);
-              }}
-            />
-          )}
-          label={t('pages.connectionMap.showMultiServer')}
-        />
-        <FormControlLabel
-          control={(
-            <Switch
-              color="primary"
-              checked={showLayers}
-              onChange={(e) => {
-                setShowLayers(e.target.checked);
-                setSelectedLinkId(null);
-              }}
-            />
-          )}
+        <MapSwitch label={t('pages.connectionMap.showMultiServer')} checked={showMultiServer} onChange={setShowMultiServer} />
+        <MapSwitch
           label={t('pages.connectionMap.showLayers')}
+          checked={showLayers}
+          onChange={(checked) => {
+            setShowLayers(checked);
+            // The same connection has other links in the other view: it stays chosen.
+            if (shownConnection) setFocusConnectionId(shownConnection);
+          }}
         />
-        <FormControlLabel
-          control={(
-            <Switch
-              color="primary"
-              checked={roleTierEnabled}
-              onChange={(e) => setRoleTierEnabled(e.target.checked)}
-            />
-          )}
-          label={t('pages.connectionMap.roleBased')}
-        />
-        {isFetching && <Typography variant="caption" color="text.disabled">{t('pages.maps.updating')}</Typography>}
-      </Stack>
-    </Stack>
+        <MapSwitch label={t('pages.connectionMap.roleBased')} checked={roleTierEnabled} onChange={setRoleTierEnabled} />
+      </>}
+    />
   );
-
-  const renderCriticality = businessLabel;
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-      <PageHeader title={t('pages.connectionMap.title')} actions={headerActions} />
-      {isLoading && (
-        <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Stack spacing={2} alignItems="center">
-            <CircularProgress size={32} />
-            <Typography variant="body2" color="text.secondary">
-              {t('pages.connectionMap.building')}
-            </Typography>
-          </Stack>
-        </Box>
-      )}
-      {!isLoading && isError && (
+      <PageHeader
+        title={t('pages.connectionMap.title')}
+        actions={isFetching && <Typography variant="caption" color="text.disabled">{t('pages.maps.updating')}</Typography>}
+      />
+      {settingsBar}
+      {isLoading && <MapLoading>{t('pages.connectionMap.building')}</MapLoading>}
+      {!isLoading && failed && (
         <Alert
           severity="error"
-          action={<Button color="inherit" size="small" onClick={() => refetch()}>{t('common:buttons.retry')}</Button>}
+          action={<Button color="inherit" size="small" onClick={() => failed.refetch()}>{t('common:buttons.retry')}</Button>}
           sx={{ mb: 2 }}
         >
-          {error instanceof Error ? error.message : t('pages.connectionMap.loadFailed')}
+          {failed.error instanceof Error ? failed.error.message : t('pages.connectionMap.loadFailed')}
         </Alert>
       )}
-      {!isLoading && !isError && filteredGraph.nodes.length === 0 && (
+      {missingFocus && !focus.isFetching && (
+        <Alert severity="info" sx={{ mb: 2 }} action={focus.data?.connection_reference ? (
+          <Button size="small" color="inherit" onClick={() => navigate(`/it/connections/${focus.data!.connection_reference}/overview`)}>
+            {t('pages.connectionMap.openConnection')}
+          </Button>
+        ) : undefined}>
+          {focus.data?.connection_reference ? t('pages.maps.filtered', { ref: focus.data.connection_reference }) : t('pages.connectionMap.unavailable')}
+        </Alert>
+      )}
+      {!missingFocus && !isLoading && !failed && filteredGraph.nodes.length === 0 && (
         <Alert severity="info" sx={{ mb: 2 }}>
           {t('pages.connectionMap.empty')}
         </Alert>
       )}
-      {!isLoading && !isError && filteredGraph.nodes.length > 0 && (
-        <Box
-          sx={{
-            height: `calc(100vh - 220px - ${STEP_LINE_HEIGHT})`,
-            minHeight: 400,
-            borderRadius: 2,
-            bgcolor: 'background.default',
-            border: '1px solid',
-            borderColor: 'divider',
-            overflow: 'hidden',
-            position: 'relative',
-            display: 'flex',
-          }}
-        >
-          <Box
-            sx={{
-              position: 'absolute',
-              left: 12,
-              top: 12,
-              zIndex: 2,
-              bgcolor: (theme) => alpha(theme.palette.background.paper, 0.9),
-              borderRadius: 2,
-              boxShadow: 1,
-              p: 0.5,
-            }}
-          >
-            <Stack spacing={0.5}>
-              <Tooltip title={isFrozen ? t('pages.maps.unfreeze') : t('pages.maps.freeze')}>
-                <IconButton
-                  size="small"
-                  onClick={() => setIsFrozen((prev) => !prev)}
-                  color={isFrozen ? 'primary' : 'default'}
-                >
-                  {isFrozen ? <PlayCircleOutlineIcon fontSize="small" /> : <PauseCircleOutlineIcon fontSize="small" />}
-                </IconButton>
-              </Tooltip>
-              <Tooltip title={autoCenterEnabled ? t('pages.maps.autoCenterOff') : t('pages.maps.autoCenterOn')}>
-                <IconButton
-                  size="small"
-                  onClick={() => setAutoCenterEnabled((prev) => !prev)}
-                  color={autoCenterEnabled ? 'primary' : 'default'}
-                >
-                  <CenterFocusStrongIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
-              <Tooltip title={t('pages.maps.zoomIn')}>
-                <IconButton size="small" onClick={() => zoomApiRef.current?.zoomIn()}>
-                  <ZoomInIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
-              <Tooltip title={t('pages.maps.zoomOut')}>
-                <IconButton size="small" onClick={() => zoomApiRef.current?.zoomOut()}>
-                  <ZoomOutIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
-              <Box sx={{ borderTop: '1px solid', borderColor: 'divider', my: 0.5 }} />
-              <Tooltip title={t('pages.maps.snapToGrid')}>
-                <IconButton size="small" onClick={() => graphControlsRef.current?.snapToGrid()}>
-                  <GridOnIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
-              <Tooltip title={t('pages.maps.exportSvg')}>
-                <IconButton size="small" onClick={() => graphControlsRef.current?.exportSvg()}>
-                  <Typography
-                    variant="caption"
-                    sx={{ fontWeight: 600, fontSize: '0.65rem', height: 20, display: 'flex', alignItems: 'center' }}
-                  >
-                    SVG
-                  </Typography>
-                </IconButton>
-              </Tooltip>
-              <Tooltip title={t('pages.maps.exportPng')}>
-                <IconButton size="small" onClick={() => graphControlsRef.current?.exportPng()}>
-                  <Typography
-                    variant="caption"
-                    sx={{ fontWeight: 600, fontSize: '0.65rem', height: 20, display: 'flex', alignItems: 'center' }}
-                  >
-                    PNG
-                  </Typography>
-                </IconButton>
-              </Tooltip>
-            </Stack>
-          </Box>
-
-          <Box sx={{ flex: 1, minWidth: 0 }}>
+      {!isLoading && !failed && filteredGraph.nodes.length > 0 && (
+        <MapFrame
+          tools={tools}
+          graph={(view) => (
             <ConnectionMapGraph
+              {...view}
               nodes={foldedGraph.nodes}
               links={filteredGraph.links}
               clusterMemberships={foldedGraph.memberships}
               selectedNodeId={selectedNodeId}
               selectedLinkId={selectedLinkId}
-              frozen={isFrozen}
-              autoCenter={autoCenterEnabled}
               roleTierEnabled={roleTierEnabled}
+              linkLabelMode={linkLabelMode}
               onSelectNode={(id) => {
                 setSelectedNodeId(id);
                 setSelectedLinkId(null);
+                setFocusConnectionId(null);
               }}
               onSelectLink={(id) => {
                 setSelectedLinkId(id);
                 setSelectedNodeId(null);
+                // A clicked link replaces the connection the address asked for, found or not.
+                setFocusConnectionId(null);
               }}
-              onClearSelection={() => {
-                setSelectedNodeId(null);
-                setSelectedLinkId(null);
-              }}
-              onRegisterZoomControls={(api) => {
-                zoomApiRef.current = api;
-              }}
-              onRegisterGraphControls={(api) => {
-                graphControlsRef.current = api;
-              }}
+              onClearSelection={clearSelection}
             />
-          </Box>
-
-          {(selectedNode || selectedLink) && (
-            <Box
-              sx={{
-                width: 360,
-                borderLeft: (theme) => `1px solid ${theme.palette.divider}`,
-                bgcolor: 'background.paper',
-                p: 2,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 1.25,
-              }}
-            >
-              <Stack direction="row" justifyContent="space-between" alignItems="center">
-                <Typography variant="subtitle1">
-                  {selectedNode ? t('pages.connectionMap.nodeDetails') : t('pages.connectionMap.connectionDetails')}
-                </Typography>
-                <Button
-                  size="small"
-                  onClick={() => {
-                    setSelectedNodeId(null);
-                    setSelectedLinkId(null);
-                  }}
-                >
-                  {t('common:buttons.close')}
-                </Button>
-              </Stack>
-
+          )}
+          panel={(selectedNode || selectedLink) && {
+            title: selectedNode ? t('pages.connectionMap.nodeDetails') : t('pages.connectionMap.connectionDetails'),
+            onClose: clearSelection,
+            content: <>
               {selectedNode && (
                 <Stack spacing={1.25}>
                   <Typography variant="h6">{selectedNode.name}</Typography>
                   {(() => {
                     const kindLabel =
                       labelFor('serverKind', summary?.data?.kind) ||
-                      (selectedNode.kind === 'cluster' ? t('pages.connectionMap.cluster') : selectedNode.kind === 'server' ? t('workspace.connection.server') : selectedNode.kind);
+                      (selectedNode.kind === 'cluster' ? t('pages.connectionMap.cluster') : t('workspace.connection.server'));
                     if (selectedNode.kind !== 'server' && selectedNode.kind !== 'cluster') {
-                      return (
-                        <Stack spacing={0.5}>
-                          <Typography variant="body2">{t('pages.connectionMap.typeValue', { value: selectedNode.kind })}</Typography>
-                          {selectedNode.environment && (
-                            <Typography variant="body2">{t('pages.connectionMap.environmentValue', { value: selectedNode.environment.toUpperCase() })}</Typography>
-                          )}
-                        </Stack>
-                      );
+                      return <Typography variant="body2"><strong>{t('pages.connectionMap.type')}</strong> {t('workspace.connection.picker.entity')}</Typography>;
                     }
                     return (
                       <Stack spacing={0.75}>
@@ -1078,7 +758,6 @@ export default function ConnectionMapPage() {
                           {!summary.data ? null : !summary.data.assigned_applications_withheld && summary.data.assigned_applications?.length ? (
                             <Stack spacing={0.6} sx={{ mt: 0.5 }}>
                               {(() => {
-                                const envOrder = ['prod', 'pre_prod', 'qa', 'test', 'dev', 'sandbox'];
                                 const grouped = summary.data.assigned_applications.reduce<Record<string, typeof summary.data.assigned_applications>>(
                                   (acc, app) => {
                                     const list = acc[app.environment] || [];
@@ -1089,11 +768,11 @@ export default function ConnectionMapPage() {
                                   {},
                                 );
                                 return Object.keys(grouped)
-                                  .sort((a, b) => envOrder.indexOf(a) - envOrder.indexOf(b))
+                                  .sort(compareEnvironments)
                                   .map((env) => (
                                     <Box key={env}>
                                       <Typography variant="caption" color="text.secondary">
-                                        {env.toUpperCase()}
+                                        {environmentLabel(t, env)}
                                       </Typography>
                                       <Stack spacing={0.25} sx={{ mt: 0.25 }}>
                                         {grouped[env]
@@ -1160,12 +839,13 @@ export default function ConnectionMapPage() {
                       </Typography>
                     )}
                   </Stack>
+                  <Typography variant="body2">{selectedPoints.join(selectedLink.topology === 'multi_server' ? ' ↔ ' : ' → ')}</Typography>
 
                   <Stack spacing={0.5}>
                     <Typography variant="body2"><strong>{t('pages.connectionMap.purpose')}</strong> {selectedLink.purpose || '—'}</Typography>
                     <Typography variant="body2"><strong>{t('pages.maps.protocolsLabel')}</strong> {selectedLink.protocolLabels.join(', ') || '—'}</Typography>
                     <Typography variant="body2"><strong>{t('pages.connectionMap.typicalPorts')}</strong> {selectedLink.typicalPorts || '—'}</Typography>
-                    <Typography variant="body2"><strong>{t('pages.maps.criticalityLabel')}</strong> {renderCriticality(selectedLink.criticality)}</Typography>
+                    <Typography variant="body2"><strong>{t('pages.maps.criticalityLabel')}</strong> {businessLabel(selectedLink.criticality)}</Typography>
                   </Stack>
 
                   <Typography variant="body2"><strong>{t('pages.connectionMap.topology')}</strong> {selectedLink.topology === 'multi_server' ? t('enums.topology.multiServer') : t('enums.topology.serverToServer')}</Typography>
@@ -1196,9 +876,9 @@ export default function ConnectionMapPage() {
                   </Box>
                 </Stack>
               )}
-            </Box>
-          )}
-        </Box>
+            </>,
+          }}
+        />
       )}
     </Box>
   );

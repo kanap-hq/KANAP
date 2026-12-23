@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { deploymentLabel } from '../../../../utils/deploymentLabel';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
+import { pathsWithinDepth } from '../../../../components/map-graph/mapPaths';
 import type { MapGraphLink, MapGraphNode } from '../InterfaceMapGraph';
 
 /** One visible instance of an interface, as `GET /interfaces/map?view=usages` returns it. */
@@ -310,6 +311,7 @@ export function buildTargetTechnicalGraph(t: TFunction, data: TargetMapResponse)
       hasMiddleware: !!intf?.has_middleware,
       integrationRouteType: intf?.integration_route_type ?? '',
       bindingsCount: edge.usage_count,
+      paths: usagePaths(edge.usages),
       fixedLabel: several ? [edge.shared_leg_name?.trim(), t(`${tech}.usages`, { count: edge.usage_count })].filter(Boolean).join(' · ') : null,
       labelDetail: [
         twin && first ? first.interface_instance_name?.trim() || env(first.environment) : null,
@@ -327,62 +329,55 @@ const LEG_ROLES: Record<string, [string, string]> = {
   direct: ['source', 'target'], extract: ['source', 'middleware'], transform: ['middleware', 'middleware'], load: ['middleware', 'target'],
 };
 
+/** The declared paths of a usage. A legacy response names only an instance; a usage without proven upstream choices stays by itself. */
+const pathsOf = (usage: TargetMapUsage) => usage.branch_indices === undefined
+  ? [usage.interface_instance_id]
+  : usage.branch_indices.length ? usage.branch_indices.map((index) => `${usage.interface_instance_id}:${index}`) : [usage.id];
+
+/** The paths of a link that carries these usages. */
+export const usagePaths = (usages: readonly TargetMapUsage[]) => [...new Set(usages.flatMap(pathsOf))];
+
 /**
- * The part of the technical view within `limit` business steps of `roots`, along declared paths. A root opens every
- * interface instance that uses it; any other deployment only the instances where it is a source or a target, so a
- * relay leads nowhere else and two interfaces through the same relay deployment are not neighbours. A step to a
- * source or a target costs one, a step to a relay nothing. A link stays when the whole path of one of its instances
- * is within reach.
+ * The part of the technical view within `limit` business steps of `roots`, along the declared paths of the interface
+ * instances: a step to a source or a target costs one, a step to a relay nothing. A link stays when the whole path of
+ * one of its instances is within reach.
  */
 export function technicalWithinDepth(
   graph: { nodes: MapGraphNode[]; links: MapGraphLink[] }, edges: TargetMapEdge[], roots: string[], limit: number,
 ) {
-  // Legacy responses have only an instance. A usage without proven upstream choices stays by itself.
-  const pathsOf = (usage: TargetMapUsage) => usage.branch_indices === undefined
-    ? [usage.interface_instance_id]
-    : usage.branch_indices.length ? usage.branch_indices.map(index => usage.interface_instance_id + ':' + index) : [usage.id];
   const known = new Set(graph.nodes.map((node) => node.id));
-  const pathOf = new Map<string, Set<string>>();
-  const endsOf = new Map<string, Set<string>>();
-  const instancesAt = new Map<string, Set<string>>();
-  const add = <K, V>(map: Map<K, Set<V>>, key: K, value: V) => map.set(key, (map.get(key) ?? new Set<V>()).add(value));
+  const paths = new Map<string, { nodes: string[]; ends: Set<string> }>();
   for (const edge of edges) {
     for (const usage of edge.usages) {
       const roles = LEG_ROLES[usage.leg_type ?? ''] ?? [];
-      [edge.source_deployment_id, edge.target_deployment_id].forEach((end, side) => {
-        for (const branch of pathsOf(usage)) {
-          add(pathOf, branch, end);
-          add(instancesAt, end, branch);
-          if (roles[side] === 'source' || roles[side] === 'target') add(endsOf, branch, end);
-        }
-      });
-    }
-  }
-  const rootIds = new Set(roots.filter((id) => known.has(id)));
-  const depth = new Map<string, number>([...rootIds].map((id) => [id, 0]));
-  const queue = [...rootIds];
-  while (queue.length > 0) {
-    const id = queue.shift()!;
-    for (const instance of instancesAt.get(id) ?? []) {
-      const ends = endsOf.get(instance) ?? new Set<string>();
-      if (!rootIds.has(id) && !ends.has(id)) continue;
-      for (const other of pathOf.get(instance) ?? []) {
-        if (!known.has(other) || other === id) continue;
-        const next = depth.get(id)! + (ends.has(other) ? 1 : 0);
-        if (next > limit || (depth.has(other) && depth.get(other)! <= next)) continue;
-        depth.set(other, next);
-        if (ends.has(other)) queue.push(other);
+      for (const key of pathsOf(usage)) {
+        const path = paths.get(key) ?? { nodes: [], ends: new Set<string>() };
+        paths.set(key, path);
+        [edge.source_deployment_id, edge.target_deployment_id].forEach((end, side) => {
+          path.nodes.push(end);
+          if (roles[side] === 'source' || roles[side] === 'target') path.ends.add(end);
+        });
       }
     }
   }
-  const whole = new Set([...pathOf].filter(([, path]) => [...path].every((id) => depth.has(id))).map(([instance]) => instance));
-  const shown = new Set([...rootIds, ...[...whole].flatMap((instance) => [...pathOf.get(instance)!])]);
+  const shown = pathsWithinDepth(paths, roots.filter((id) => known.has(id)), limit);
   const edgeOf = new Map(edges.map((edge) => [edge.id, edge]));
   return {
-    nodes: graph.nodes.filter((node) => shown.has(node.id)),
-    links: graph.links.flatMap(link => {
-      const usages = edgeOf.get(link.id)?.usages.filter(usage => pathsOf(usage).some(branch => whole.has(branch)));
-      return usages?.length ? [{ ...link, bindingIds: usages.map(u => u.id), bindingsCount: usages.length }] : [];
+    nodes: graph.nodes.filter((node) => shown.nodes.has(node.id)),
+    links: graph.links.flatMap((link) => {
+      const usages = edgeOf.get(link.id)?.usages.filter((usage) => pathsOf(usage).some((path) => shown.paths.has(path)));
+      return usages?.length ? [{
+        ...link, bindingIds: usages.map((usage) => usage.id), bindingsCount: usages.length,
+        paths: usagePaths(usages).filter((path) => shown.paths.has(path)),
+      }] : [];
     }),
   };
+}
+
+/** The part of the business view within `limit` steps of `roots`: each link is a path of its own. */
+export function businessWithinDepth(graph: { nodes: MapGraphNode[]; links: MapGraphLink[] }, roots: string[], limit: number) {
+  const known = new Set(graph.nodes.map((node) => node.id));
+  const ends = (link: MapGraphLink) => [link.source, link.target].map((end) => (typeof end === 'string' ? end : end.id));
+  const shown = pathsWithinDepth(new Map(graph.links.map((link) => [link.id, { nodes: ends(link), ends: new Set(ends(link)) }])), roots.filter((id) => known.has(id)), limit);
+  return { nodes: graph.nodes.filter((node) => shown.nodes.has(node.id)), links: graph.links.filter((link) => shown.paths.has(link.id)) };
 }

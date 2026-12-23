@@ -1,38 +1,19 @@
 import useApplicationClassificationCatalog from '../../hooks/useApplicationClassificationCatalog';
 import React from 'react';
-import {
-  Alert,
-  Box,
-  Button,
-  CircularProgress,
-  FormControlLabel,
-  IconButton,
-  MenuItem,
-  Stack,
-  Switch,
-  TextField,
-  Tooltip,
-  Typography,
-} from '@mui/material';
-import { alpha } from '@mui/material/styles';
+import { Alert, Box, Button, Stack, Typography } from '@mui/material';
 import { useInterfaceQuery } from '../../auth/useInterfaceQuery';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import PlayCircleOutlineIcon from '@mui/icons-material/PlayCircleOutline';
-import PauseCircleOutlineIcon from '@mui/icons-material/PauseCircleOutline';
-import CenterFocusStrongIcon from '@mui/icons-material/CenterFocusStrong';
-import ZoomInIcon from '@mui/icons-material/ZoomIn';
-import ZoomOutIcon from '@mui/icons-material/ZoomOut';
-import GridOnIcon from '@mui/icons-material/GridOn';
 import SubdirectoryArrowRightIcon from '@mui/icons-material/SubdirectoryArrowRight';
 import PageHeader from '../../components/PageHeader';
-import TextTooltip from '../../components/workspace/TextTooltip';
-import { ReportFilter, reportFilterMenuProps, reportFilterSelectSx } from '../../components/reports/ReportLayout';
-import { drawerMenuItemSx } from '../../theme/formSx';
+import { ReportFilter } from '../../components/reports/ReportLayout';
+import MapFrame, {
+  addressDepth, addressList, MapDepthField, MapLifecycleField, MapLoading, MapSelect, MapSettingsBar, MapSwitch, useMapTools, withAddress, type MapDepth,
+} from '../../components/map-graph/MapFrame';
 import ClusterMark from '../../components/workspace/ClusterMark';
 import MultiChoiceField, { lookupFieldProps } from '../../components/fields/MultiChoiceField';
 import { useLookupPicker } from '../../hooks/useLookupPicker';
 import api from '../../api';
-import InterfaceMapGraph, { GraphControlsApi, LinkLabelMode, MapGraphLink, MapGraphNode, resolveLinkLabel } from './components/InterfaceMapGraph';
+import InterfaceMapGraph, { LinkLabelMode, MapGraphLink, MapGraphNode, resolveLinkLabel } from './components/InterfaceMapGraph';
 import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
 
 import { useTranslation } from 'react-i18next';
@@ -42,7 +23,6 @@ import { environmentLabel } from '../../utils/applicationEnvironments';
 import { routeTypeLabel } from '../../utils/interfaceLegType';
 import { deploymentLabelFull, type DeploymentLabelPieces } from '../../utils/deploymentLabel';
 import { catalogOptionLabel } from '../../utils/catalogOffered';
-import { STEP_LINE_HEIGHT } from '../../components/onboarding/stepLineHeight';
 import InstanceFilters from './components/interface-selection/InstanceFilters';
 import {
   isInterfaceQueryRefusal, readInstanceSelection, writeInstanceSelection, type InstanceSelection,
@@ -50,7 +30,8 @@ import {
 import TargetInterfaceInstances from './components/interface-map-target/TargetInterfaceInstances';
 import { ApplicationFlows } from './components/interface-map-target/MapFlows';
 import {
-  buildTargetBusinessGraph, buildTargetTechnicalGraph, linkFlows, technicalWithinDepth, type TargetMapResponse, type TargetMapUsage,
+  buildTargetBusinessGraph, buildTargetTechnicalGraph, businessWithinDepth, linkFlows, technicalWithinDepth, usagePaths,
+  type TargetMapResponse, type TargetMapUsage,
 } from './components/interface-map-target/targetMap';
 import TargetLinkConnections from './components/interface-map-target/TargetLinkConnections';
 import { TargetDeploymentDetails, TargetEdgePanel } from './components/interface-map-target/TargetTechnicalPanels';
@@ -84,8 +65,7 @@ type ApplicationMapSummary = {
 };
 
 const EMPTY_GRAPH: GraphData = { nodes: [], links: [] };
-type DepthLimit = 'all' | 1 | 2 | 3 | 4 | 5;
-const DEPTH_OPTIONS: DepthLimit[] = ['all', 1, 2, 3, 4, 5];
+const DEPTHS: MapDepth[] = ['all', 1, 2, 3, 4, 5];
 /** The interfaces without a type, as the server names them in `interface_types`. */
 const NO_INTERFACE_TYPE = '-';
 
@@ -95,20 +75,12 @@ export default function InterfaceMapPage() {
   const { t } = useTranslation(['it', 'common']);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [lifecycles, setLifecycles] = React.useState<string[]>(() => {
-    const raw = searchParams.get('lifecycles');
-    if (!raw) return ['active'];
-    const parts = raw
-      .split(',')
-      .map((v) => v.trim())
-      .filter((v) => v.length > 0);
-    return parts.length > 0 ? parts : ['active'];
-  });
+  const [lifecycles, setLifecycles] = React.useState(() => (addressList(searchParams, 'lifecycles').length ? addressList(searchParams, 'lifecycles') : ['active']));
   // The companies the map keeps, by id (`companies` in the address): the interfaces one of whose companies is chosen.
-  const [companyIds, setCompanyIds] = React.useState<string[]>(() => (searchParams.get('companies') || '').split(',').map((v) => v.trim()).filter(Boolean));
+  const [companyIds, setCompanyIds] = React.useState(() => addressList(searchParams, 'companies'));
   const companyPicker = useLookupPicker<{ id: string; name: string }>({ endpoint: '/companies/lookup', value: companyIds });
   // The types the map keeps, by code (`interface_types` in the address); none chosen shows them all.
-  const [interfaceTypes, setInterfaceTypes] = React.useState<string[]>(() => (searchParams.get('interface_types') || '').split(',').map((v) => v.trim()).filter(Boolean));
+  const [interfaceTypes, setInterfaceTypes] = React.useState(() => addressList(searchParams, 'interface_types'));
   const [focusInterfaceId, setFocusInterfaceId] = React.useState<string | null>(() => searchParams.get('focusInterfaceId'));
   const [focusPair, setFocusPair] = React.useState(() => searchParams.get('focusPairId'));
   const focusBinding = searchParams.get('focusBindingId');
@@ -119,31 +91,10 @@ export default function InterfaceMapPage() {
   const [linkLabelMode, setLinkLabelMode] = React.useState<LinkLabelMode>('code');
   const [selectedNodeId, setSelectedNodeId] = React.useState<string | null>(null);
   const [selectedLinkId, setSelectedLinkId] = React.useState<string | null>(null);
-  const [isFrozen, setIsFrozen] = React.useState<boolean>(false);
-  const [autoCenterEnabled, setAutoCenterEnabled] = React.useState<boolean>(true);
-  const zoomApiRef = React.useRef<{ zoomIn: () => void; zoomOut: () => void } | null>(null);
-  const graphControlsRef = React.useRef<GraphControlsApi | null>(null);
+  const tools = useMapTools();
   const { byField, labelFor } = useItOpsEnumOptions();
-  const [rootNodeIds, setRootNodeIds] = React.useState<string[]>(() => {
-    const raw = searchParams.get('rootIds');
-    if (!raw) return [];
-    return raw.split(',').map((v) => v.trim()).filter(Boolean);
-  });
-  const [depthLimit, setDepthLimit] = React.useState<DepthLimit>(() => {
-    const raw = searchParams.get('depth');
-    if (!raw) return 'all';
-    if (raw === 'all') return 'all';
-    const num = Number(raw);
-    return [1, 2, 3, 4, 5].includes(num) ? (num as DepthLimit) : 'all';
-  });
-  const lifecycleOptions = React.useMemo(() => {
-    const list = byField.lifecycleStatus || [];
-    if (list.length === 0) return [{ label: t('pages.maps.active'), value: 'active' }];
-    return list.map((item) => ({
-      value: item.code,
-      label: catalogOptionLabel(item, t),
-    }));
-  }, [byField.lifecycleStatus, t]);
+  const [rootNodeIds, setRootNodeIds] = React.useState(() => addressList(searchParams, 'rootIds'));
+  const [depthLimit, setDepthLimit] = React.useState(() => addressDepth(searchParams, DEPTHS));
 
   const interfaceTypeOptions = React.useMemo(() => [
     ...(byField.interfaceType || []).map((item) => ({ value: item.code, label: catalogOptionLabel(item, t) })),
@@ -233,63 +184,12 @@ export default function InterfaceMapPage() {
     }
   }, [rootNodeIds, depthLimit]);
 
-  const isPrimaryNode = React.useCallback((node: MapGraphNode) => !node.isMiddleware, []);
-
   const filteredGraph = React.useMemo<GraphData>(() => {
-    if (rootNodeIds.length === 0 || depthLimit === 'all') {
-      return graphData;
-    }
+    if (rootNodeIds.length === 0 || depthLimit === 'all') return graphData;
     // Deployments: along the declared paths of the interface instances, never by mere neighbourhood.
-    if (targetTechnical) return technicalWithinDepth(graphData, targetTechnical.edges, rootNodeIds, depthLimit);
-
-    const nodeMap = new Map<string, MapGraphNode>();
-    graphData.nodes.forEach((n) => nodeMap.set(n.id, n));
-
-    const adjacency = new Map<string, Set<string>>();
-    graphData.links.forEach((l) => {
-      const sid = typeof l.source === 'object' ? (l.source as any).id : l.source;
-      const tid = typeof l.target === 'object' ? (l.target as any).id : l.target;
-      if (!nodeMap.has(sid) || !nodeMap.has(tid)) return;
-      if (!adjacency.has(sid)) adjacency.set(sid, new Set());
-      if (!adjacency.has(tid)) adjacency.set(tid, new Set());
-      adjacency.get(sid)!.add(tid);
-      adjacency.get(tid)!.add(sid);
-    });
-
-    const queue: Array<{ id: string; depth: number }> = [];
-    const visited = new Map<string, number>();
-    rootNodeIds.forEach((id) => {
-      if (!nodeMap.has(id)) return;
-      visited.set(id, 0);
-      queue.push({ id, depth: 0 });
-    });
-
-    while (queue.length > 0) {
-      const { id, depth } = queue.shift()!;
-      const neighbors = adjacency.get(id);
-      if (!neighbors) continue;
-      neighbors.forEach((nbrId) => {
-        const nbrNode = nodeMap.get(nbrId);
-        if (!nbrNode) return;
-        const nextDepth = depth + (isPrimaryNode(nbrNode) ? 1 : 0);
-        if (nextDepth > depthLimit) return;
-        const prevDepth = visited.get(nbrId);
-        if (prevDepth === undefined || nextDepth < prevDepth) {
-          visited.set(nbrId, nextDepth);
-          queue.push({ id: nbrId, depth: nextDepth });
-        }
-      });
-    }
-
-    const includedIds = new Set<string>(visited.keys());
-    const nodes = graphData.nodes.filter((n) => includedIds.has(n.id));
-    const links = graphData.links.filter((l) => {
-      const sid = typeof l.source === 'object' ? (l.source as any).id : l.source;
-      const tid = typeof l.target === 'object' ? (l.target as any).id : l.target;
-      return includedIds.has(sid) && includedIds.has(tid);
-    });
-    return { nodes, links };
-  }, [graphData, rootNodeIds, depthLimit, isPrimaryNode, targetTechnical]);
+    return targetTechnical ? technicalWithinDepth(graphData, targetTechnical.edges, rootNodeIds, Number(depthLimit))
+      : businessWithinDepth(graphData, rootNodeIds, Number(depthLimit));
+  }, [graphData, rootNodeIds, depthLimit, targetTechnical]);
 
   React.useEffect(() => {
     if (!selectedNodeId || !data) return;
@@ -384,7 +284,7 @@ export default function InterfaceMapPage() {
     }
     const environments = focus.data?.environment_coverage?.environments;
     if (!environments) return t('pages.interfaceMap.unavailable');
-    return environments.length ? t('pages.interfaceMap.filtered', { ref }) : t('pages.interfaceMap.noBindings', { ref });
+    return environments.length ? t('pages.maps.filtered', { ref }) : t('pages.interfaceMap.noBindings', { ref });
   };
 
   const selectedTargetInterface = selectedLink && viewMode === 'business' ? targetInterfaces.get(selectedLink.interfaceDbId) : undefined;
@@ -398,37 +298,32 @@ export default function InterfaceMapPage() {
   const requested = edge?.usages.find(usage => usage.id === focusBinding);
   const selectedEdge = edge && requested && requested !== edge.usages[0]
     ? { ...edge, usages: [requested, ...edge.usages.filter(usage => usage !== requested)] } : edge;
+  // A shared configuration carries several routes: the usage the address names highlights its own.
+  const requestedPaths = React.useMemo(() => requested && usagePaths([requested]), [requested]);
   const shownUsage = requested ?? (edge?.usages.length === 1 ? edge.usages[0] : undefined) ?? selectedDeployment?.internal_usages.find(usage => usage.id === focusBinding);
   const shownInterface = shownUsage ? targetInterfaces.get(shownUsage.interface_id)?.interface_reference || shownUsage.interface_id
     : edge ? undefined : selectedLink?.interfaceReference || selectedLink?.interfaceDbId;
   const shownPair = selectedLink && !shownUsage && (edge || selectedLink.instanceIds) ? selectedLink.id : undefined;
   React.useEffect(() => {
     if (focusInterfaceId || focusPair) return;
-    const next = new URLSearchParams(searchParams);
-    for (const [key, value] of Object.entries({
+    const next = withAddress(searchParams, {
       // A deployment root only exists in technical view, even when no binding is selected.
       technical: (rootNodeIds.length || shownPair) && viewMode === 'technical' ? '1' : undefined,
       rootIds: rootNodeIds.join(','),
       depth: rootNodeIds.length && depthLimit !== 'all' ? String(depthLimit) : undefined,
       focusPairId: shownPair, focusInterfaceId: shownInterface, focusInstanceId: shownUsage?.interface_instance_id, focusBindingId: shownUsage?.id,
-    })) {
-      if (value) next.set(key, value); else next.delete(key);
-    }
+    });
     if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true });
   }, [focusInterfaceId, focusPair, shownPair, shownInterface, shownUsage, viewMode, rootNodeIds, depthLimit, searchParams, setSearchParams]);
 
-  const lifecycleSelectValue = lifecycles.length > 0 ? lifecycles : ['active'];
+  const clearSelection = () => {
+    setSelectedNodeId(null);
+    setSelectedLinkId(null);
+  };
 
   const settingsBar = (
-    <Stack
-      direction="row"
-      useFlexGap
-      alignItems="flex-end"
-      justifyContent="space-between"
-      sx={{ flexWrap: 'wrap', columnGap: 3, rowGap: 1.5, mb: 2, px: 2, py: 1.5, bgcolor: 'kanap.bg.drawer', border: '1px solid', borderColor: 'kanap.border.soft', borderRadius: '8px' }}
-    >
-      {/* What the map keeps, then how it is drawn. */}
-      <Stack direction="row" useFlexGap alignItems="flex-end" sx={{ flexWrap: 'wrap', columnGap: 1.5, rowGap: 1.5 }}>
+    <MapSettingsBar
+      filters={<>
         <InstanceFilters value={selection} onChange={setSelection} />
         <ReportFilter label={t('pages.interfaceMap.company')} width={180} fixedWidth>
           <MultiChoiceField<{ id: string; name: string }>
@@ -443,10 +338,7 @@ export default function InterfaceMapPage() {
               const ids = chosen.map((company) => company.id);
               setCompanyIds(ids);
               setSelectedNodeId(null);
-              const next = new URLSearchParams(searchParams);
-              if (ids.length > 0) next.set('companies', ids.join(','));
-              else next.delete('companies');
-              setSearchParams(next, { replace: true });
+              setSearchParams(withAddress(searchParams, { companies: ids.join(',') }), { replace: true });
             }}
             ariaLabel={t('pages.interfaceMap.company')}
             allLabel={t('pages.interfaceMap.allCompanies')}
@@ -466,36 +358,19 @@ export default function InterfaceMapPage() {
               const codes = chosen.map((option) => option.value);
               setInterfaceTypes(codes);
               setSelectedNodeId(null);
-              const next = new URLSearchParams(searchParams);
-              if (codes.length > 0) next.set('interface_types', codes.join(','));
-              else next.delete('interface_types');
-              setSearchParams(next, { replace: true });
+              setSearchParams(withAddress(searchParams, { interface_types: codes.join(',') }), { replace: true });
             }}
             ariaLabel={t('pages.interfaces.columns.interfaceType')}
             allLabel={t('pages.interfaceMap.allTypes')}
           />
         </ReportFilter>
-        <ReportFilter label={t('common.lifecycle')} width={150} fixedWidth>
-          <MultiChoiceField
-            size="small"
-            options={lifecycleOptions}
-            getOptionLabel={(option) => option.label}
-            getOptionKey={(option) => option.value}
-            isOptionEqualToValue={(a, b) => a.value === b.value}
-            value={lifecycleSelectValue.map((value) => lifecycleOptions.find((option) => option.value === value)
-              ?? { value, label: labelFor('lifecycleStatus', value) || value })}
-            onChange={(chosen) => {
-              // Nothing ticked falls back on the active interfaces.
-              const normalized = chosen.length > 0 ? chosen.map((option) => option.value) : ['active'];
-              setLifecycles(normalized);
-              const next = new URLSearchParams(searchParams);
-              next.set('environment', attachment);
-              next.set('lifecycles', normalized.join(','));
-              setSearchParams(next, { replace: true });
-            }}
-            ariaLabel={t('common.lifecycle')}
-          />
-        </ReportFilter>
+        <MapLifecycleField
+          value={lifecycles}
+          onChange={(codes) => {
+            setLifecycles(codes);
+            setSearchParams(withAddress(searchParams, { environment: attachment, lifecycles: codes.join(',') }), { replace: true });
+          }}
+        />
         <ReportFilter label={t('pages.maps.applications')} width={210} fixedWidth>
           <MultiChoiceField
             size="small"
@@ -510,67 +385,35 @@ export default function InterfaceMapPage() {
               if (nextIds.length > 0 && depthLimit === 'all') setDepthLimit(1);
             }}
             ariaLabel={t('pages.maps.applications')}
-            allLabel={t('pages.interfaceMap.allApplications')}
+            allLabel={t('pages.maps.allApplications')}
           />
         </ReportFilter>
-        {/* The depth counts from the applications chosen: without one, there is nothing to count from. */}
-        <TextTooltip asChild title={rootNodeIds.length ? null : t('pages.interfaceMap.depthNeedsApplication')}>
-          <Box>
-            <ReportFilter label={t('pages.maps.depth')} width={90} fixedWidth>
-              <TextField
-                select
-                variant="standard"
-                size="small"
-                value={depthLimit}
-                disabled={rootNodeIds.length === 0}
-                onChange={(e) => setDepthLimit(e.target.value === 'all' ? 'all' : (Number(e.target.value) as DepthLimit))}
-                sx={reportFilterSelectSx}
-                SelectProps={{ inputProps: { 'aria-label': t('pages.maps.depth') } }}
-              >
-                {DEPTH_OPTIONS.map((depth) => (
-                  <MenuItem key={depth} value={depth} sx={drawerMenuItemSx}>
-                    {depth === 'all' ? t('pages.maps.all') : depth}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </ReportFilter>
-          </Box>
-        </TextTooltip>
-      </Stack>
-      <Stack direction="row" useFlexGap alignItems="flex-end" sx={{ flexWrap: 'wrap', columnGap: 2, rowGap: 1.5 }}>
-        <ReportFilter label={t('pages.interfaceMap.linkLabel')} width={165} fixedWidth>
-          <TextField
-            select
-            variant="standard"
-            size="small"
-            value={linkLabelMode}
-            onChange={(e) => setLinkLabelMode(e.target.value as LinkLabelMode)}
-            sx={reportFilterSelectSx}
-            SelectProps={{ MenuProps: reportFilterMenuProps, inputProps: { 'aria-label': t('pages.interfaceMap.linkLabel') } }}
-          >
-            <MenuItem value="code" sx={drawerMenuItemSx}>{t('pages.interfaces.columns.interfaceCode')}</MenuItem>
-            <MenuItem value="reference" sx={drawerMenuItemSx}>{t('pages.interfaces.columns.reference')}</MenuItem>
-            <MenuItem value="name" sx={drawerMenuItemSx}>{t('common.name')}</MenuItem>
-          </TextField>
-        </ReportFilter>
-        <FormControlLabel
-          sx={{ mx: 0, height: 32 }}
-          control={(
-            <Switch
-              size="small"
-              checked={viewMode === 'technical'}
-              onChange={(e) => {
-                setViewMode(e.target.checked ? 'technical' : 'business');
-                setFocusPair(null);
-                setFocusInterfaceId(null);
-                setSelectedNodeId(null);
-              }}
-            />
-          )}
-          label={<Typography sx={{ fontSize: 13, ml: 0.5 }}>{t('pages.interfaceMap.showMiddleware')}</Typography>}
+        <MapDepthField value={depthLimit} choices={DEPTHS} onChange={setDepthLimit} needs={rootNodeIds.length ? null : t('pages.interfaceMap.depthNeedsApplication')} />
+      </>}
+      drawing={<>
+        <MapSelect<LinkLabelMode>
+          label={t('pages.maps.linkLabel')}
+          width={165}
+          value={linkLabelMode}
+          options={[
+            { value: 'code', label: t('pages.interfaces.columns.interfaceCode') },
+            { value: 'reference', label: t('pages.interfaces.columns.reference') },
+            { value: 'name', label: t('common.name') },
+          ]}
+          onChange={setLinkLabelMode}
         />
-      </Stack>
-    </Stack>
+        <MapSwitch
+          label={t('pages.interfaceMap.showMiddleware')}
+          checked={viewMode === 'technical'}
+          onChange={(checked) => {
+            setViewMode(checked ? 'technical' : 'business');
+            setFocusPair(null);
+            setFocusInterfaceId(null);
+            setSelectedNodeId(null);
+          }}
+        />
+      </>}
+    />
   );
 
   return (
@@ -580,16 +423,7 @@ export default function InterfaceMapPage() {
         actions={isFetching && <Typography variant="caption" color="text.disabled">{t('pages.maps.updating')}</Typography>}
       />
       {settingsBar}
-      {isLoading && (
-        <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Stack spacing={2} alignItems="center">
-            <CircularProgress size={32} />
-            <Typography variant="body2" color="text.secondary">
-              {attachment === 'all' ? t('pages.interfaceMap.buildingAll') : t('pages.interfaceMap.building', { env: environmentText })}
-            </Typography>
-          </Stack>
-        </Box>
-      )}
+      {isLoading && <MapLoading>{attachment === 'all' ? t('pages.interfaceMap.buildingAll') : t('pages.interfaceMap.building', { env: environmentText })}</MapLoading>}
       {refused && (
         <Alert
           severity="warning"
@@ -636,104 +470,23 @@ export default function InterfaceMapPage() {
           {t('pages.interfaceMap.empty')}
         </Alert>
       )}
-	      {!isLoading && !isError && filteredGraph.nodes.length > 0 && (
-	        <Box
-	          sx={{
-	            height: `calc(100vh - 220px - ${STEP_LINE_HEIGHT})`,
-	            minHeight: 400,
-	            borderRadius: 2,
-	            bgcolor: 'background.default',
-	            border: '1px solid',
-	            borderColor: 'divider',
-	            overflow: 'hidden',
-	            position: 'relative',
-	            display: 'flex',
-	          }}
-	        >
-	          <Box
-	            sx={{
-	              position: 'absolute',
-	              left: 12,
-	              top: 12,
-	              zIndex: 2,
-	              bgcolor: (theme) => alpha(theme.palette.background.paper, 0.9),
-	              borderRadius: 2,
-	              boxShadow: 1,
-	              p: 0.5,
-	            }}
-	          >
-	            <Stack spacing={0.5}>
-	              <Tooltip placement="right" title={isFrozen ? t('pages.maps.unfreeze') : t('pages.maps.freeze')}>
-	                <IconButton
-	                  size="small"
-	                  onClick={() => setIsFrozen((prev) => !prev)}
-	                  color={isFrozen ? 'primary' : 'default'}
-	                >
-	                  {isFrozen ? <PlayCircleOutlineIcon fontSize="small" /> : <PauseCircleOutlineIcon fontSize="small" />}
-	                </IconButton>
-	              </Tooltip>
-	              <Tooltip placement="right" title={autoCenterEnabled ? t('pages.maps.autoCenterOff') : t('pages.maps.autoCenterOn')}>
-	                <IconButton
-	                  size="small"
-	                  onClick={() => setAutoCenterEnabled((prev) => !prev)}
-	                  color={autoCenterEnabled ? 'primary' : 'default'}
-	                >
-	                  <CenterFocusStrongIcon fontSize="small" />
-	                </IconButton>
-	              </Tooltip>
-	              <Tooltip placement="right" title={t('pages.maps.zoomIn')}>
-	                <IconButton
-	                  size="small"
-	                  onClick={() => zoomApiRef.current?.zoomIn()}
-	                >
-	                  <ZoomInIcon fontSize="small" />
-	                </IconButton>
-	              </Tooltip>
-	              <Tooltip placement="right" title={t('pages.maps.zoomOut')}>
-	                <IconButton
-	                  size="small"
-	                  onClick={() => zoomApiRef.current?.zoomOut()}
-	                >
-	                  <ZoomOutIcon fontSize="small" />
-	                </IconButton>
-	              </Tooltip>
-	              <Box sx={{ borderTop: '1px solid', borderColor: 'divider', my: 0.5 }} />
-	              <Tooltip placement="right" title={t('pages.maps.snapToGrid')}>
-	                <IconButton size="small" onClick={() => graphControlsRef.current?.snapToGrid()}>
-	                  <GridOnIcon fontSize="small" />
-	                </IconButton>
-	              </Tooltip>
-	              <Tooltip placement="right" title={t('pages.maps.exportSvg')}>
-	                <IconButton size="small" onClick={() => graphControlsRef.current?.exportSvg()}>
-	                  <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.65rem', height: 20, display: 'flex', alignItems: 'center' }}>
-	                    SVG
-	                  </Typography>
-	                </IconButton>
-	              </Tooltip>
-	              <Tooltip placement="right" title={t('pages.maps.exportPng')}>
-	                <IconButton size="small" onClick={() => graphControlsRef.current?.exportPng()}>
-	                  <Typography variant="caption" sx={{ fontWeight: 600, fontSize: '0.65rem', height: 20, display: 'flex', alignItems: 'center' }}>
-	                    PNG
-	                  </Typography>
-	                </IconButton>
-	              </Tooltip>
-	            </Stack>
-	          </Box>
-
-	          <Box sx={{ flex: 1, minWidth: 0 }}>
-	            <InterfaceMapGraph
-	              nodes={filteredGraph.nodes}
-	              links={filteredGraph.links}
-	              selectedNodeId={selectedNodeId}
-	              selectedLinkId={selectedLinkId}
-	              linkLabelMode={linkLabelMode}
-	              frozen={isFrozen}
-	              autoCenter={autoCenterEnabled}
-	              onSelectNode={(id) => {
-	                setSelectedNodeId(id);
+      {!isLoading && !isError && filteredGraph.nodes.length > 0 && (
+        <MapFrame
+          tools={tools}
+          graph={(view) => (
+            <InterfaceMapGraph
+              {...view}
+              nodes={filteredGraph.nodes}
+              links={filteredGraph.links}
+              selectedNodeId={selectedNodeId}
+              selectedLinkId={selectedLinkId}
+              selectedPaths={requestedPaths}
+              linkLabelMode={linkLabelMode}
+              onSelectNode={(id) => {
+                setSelectedNodeId(id);
+                setSelectedLinkId(null);
                 setFocusPair(null);
                 setFocusInterfaceId(null);
-	                setSelectedLinkId(null);
               }}
               onSelectLink={(id) => {
                 setSelectedLinkId(id);
@@ -742,48 +495,13 @@ export default function InterfaceMapPage() {
                 setFocusPair(null);
                 setFocusInterfaceId(null);
               }}
-	              onClearSelection={() => {
-	                setSelectedNodeId(null);
-	                setSelectedLinkId(null);
-	              }}
-	              onRegisterZoomControls={(api) => {
-	                zoomApiRef.current = api;
-	              }}
-	              onRegisterGraphControls={(api) => {
-	                graphControlsRef.current = api;
-	              }}
-	            />
-	          </Box>
-          {(selectedNode || selectedLink) && (
-            <Box
-              sx={{
-                width: 360,
-                maxWidth: '80%',
-                overflowWrap: 'anywhere',
-                borderLeft: (theme) => `1px solid ${theme.palette.divider}`,
-                bgcolor: 'background.paper',
-                p: 2,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 1.5,
-                minHeight: 0, overflowY: 'auto',
-              }}
-            >
-              <Stack direction="row" justifyContent="space-between" alignItems="center">
-                <Typography variant="subtitle1">
-                  {selectedNode ? t('pages.interfaceMap.applicationDetails') : t('pages.interfaceMap.interfaceDetails')}
-                </Typography>
-                <Button
-                  size="small"
-                  onClick={() => {
-                    setSelectedNodeId(null);
-                    setSelectedLinkId(null);
-                  }}
-                >
-                  {t('common:buttons.close')}
-                </Button>
-              </Stack>
-
+              onClearSelection={clearSelection}
+            />
+          )}
+          panel={(selectedNode || selectedLink) && {
+            title: selectedNode ? t('pages.interfaceMap.applicationDetails') : t('pages.interfaceMap.interfaceDetails'),
+            onClose: clearSelection,
+            content: <>
               {selectedNode && (
                 <Stack spacing={1.25}>
                   <Typography variant="h6">{selectedNode.name}</Typography>
@@ -993,10 +711,10 @@ export default function InterfaceMapPage() {
                   }} />}
                   <TargetLinkConnections interfaceId={selectedLink.interfaceDbId} params={connectionParams} bindingIds={selectedLink.bindingIds}
                     heading={t('pages.interfaceMap.infraConnections', { env: environmentText })} />
-	                  <Box sx={{ mt: 1 }}>
-	                    <Button
-	                      variant="contained"
-	                      size="small"
+                  <Box sx={{ mt: 1 }}>
+                    <Button
+                      variant="contained"
+                      size="small"
                       onClick={() => {
                         navigate(`/it/interfaces/${selectedLink.interfaceReference || selectedLink.interfaceDbId}/overview`);
                       }}
@@ -1006,10 +724,10 @@ export default function InterfaceMapPage() {
                   </Box>
                 </Stack>
               )}
-	            </Box>
-	          )}
-	        </Box>
-	      )}
-	    </Box>
-	  );
+            </>,
+          }}
+        />
+      )}
+    </Box>
+  );
 }

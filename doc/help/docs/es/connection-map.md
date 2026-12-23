@@ -17,7 +17,9 @@ El mapa utiliza un diseño de grafo dirigido por fuerzas donde:
 - **Nodos** representan servidores, clústeres o entidades externas
 - **Aristas** representan conexiones entre componentes de infraestructura
 - **Colores** indican el tipo de alojamiento (on-premise, nube) o el tipo de nodo
-- **Posicionamiento basado en rol** (activado por defecto) mantiene el diseño por fuerzas pero empuja los nodos a bandas de niveles de arriba a abajo
+- **Ubicación por rol** (activado por defecto) mantiene el diseño por fuerzas pero empuja los nodos a bandas de niveles de arriba a abajo
+
+El mapa muestra todos los nodos en pantalla al abrirse y cuando un filtro cambia el resultado.
 
 ### Tipos de nodo
 
@@ -33,43 +35,45 @@ Un clúster trae sus miembros en servicio: cada uno es un nodo de servidor, unid
 
 ## Filtros
 
+Todos los ajustes están en una misma barra sobre el mapa.
+
+### Entorno
+
+Elija el entorno que muestra el mapa. Por defecto **Prod**. Una conexión aparece en cuanto uno de sus extremos es un servidor o un clúster de ese entorno. Una conexión entre dos entidades sigue los equipos que atraviesa, y aparece en todos los entornos si no indica ninguno. Elija **Todos** para mostrar todas las conexiones.
+
 ### Ciclo de vida
 
 Marque los estados del ciclo de vida de las conexiones que quiere mostrar (Activa, Planificada, Obsoleta, etc.). Por defecto **Activa**.
 
-### Aplicaciones y Entorno App
+### Aplicaciones
 
-Encuentre servidores a través de las aplicaciones que se ejecutan en ellos:
-
-1. Seleccione una o más aplicaciones del desplegable **Aplicaciones**
-2. Marque entornos en la lista **Entorno de la app** (solo aparecen los entornos donde las apps seleccionadas tienen servidores asignados)
-3. Los servidores coincidentes se añaden automáticamente al filtro **Servidores**. Una aplicación asignada a un clúster aporta el clúster y sus miembros
-
-Esto es útil cuando desea ver las conexiones de infraestructura de una aplicación sin saber en qué servidores se ejecuta.
+Elija una o varias aplicaciones para ver las conexiones de los servidores en los que se ejecutan, en el entorno elegido. La lista contiene las aplicaciones que tienen un servidor en él. Una aplicación asignada a un clúster aporta el clúster y sus miembros. Por defecto **Todas las aplicaciones**.
 
 ### Servidores
 
-Elija directamente servidores, clústeres o entidades en los que centrarse:
-
-1. Haga clic en el desplegable **Servidores**
-2. Elija elementos (agrupados por **Entidades**, **Clústeres**, **Servidores**)
-3. Use el filtro **Profundidad** para controlar cuántos saltos mostrar
+Elija los servidores, clústeres o entidades en los que centrarse, agrupados por tipo. Si hay aplicaciones elegidas, el mapa parte de sus servidores y de los que elija aquí. Por defecto **Todos los servidores**.
 
 El campo muestra los elementos seleccionados como texto. Cuando no caben, termina con **+N**, y al pasar el cursor sobre el campo se ven todos. Abra el campo y desmarque un elemento para quitarlo.
 
 ### Profundidad
 
-Limite cuántos saltos desde los elementos seleccionados se muestran:
+Limite hasta dónde llega el mapa desde las aplicaciones y los servidores elegidos:
 
-- **Todos**: Mostrar cada conexión (sin filtrado de profundidad)
-- **0**: Mostrar solo los elementos seleccionados, sus clústeres padre y entidades directamente adyacentes
-- **1-5**: Mostrar elementos dentro de N saltos de las raíces seleccionadas
+- **Todo**: Mostrar todas las conexiones (sin límite)
+- **0**: Mostrar los elementos seleccionados, sus clústeres, las entidades con las que se conectan y las conexiones entre ellos
+- **1-5**: Mostrar las conexiones a un máximo de N pasos de los elementos seleccionados
 
-La profundidad cambia automáticamente a **0** cuando selecciona raíces a través de los filtros de Aplicaciones o Servidores.
+Una conexión se muestra siempre entera, con los equipos que atraviesa, y cuenta como un paso. Atravesar un cortafuegos no trae sus otras conexiones: elija el cortafuegos en **Servidores** para verlas.
+
+La profundidad pasa de **Todo** a **1** cuando elige una primera aplicación o un primer servidor. Hasta entonces, se queda en **Todo**.
 
 ---
 
 ## Opciones de visualización
+
+### Etiqueta de los enlaces
+
+Elija lo que muestran los enlaces: **Puertos** (predeterminado), **Referencia** o **Nombre**. El cambio conserva el zoom, la selección y la posición de los nodos. Las exportaciones llevan las mismas etiquetas.
 
 ### Mostrar conexiones multi-servidor
 
@@ -79,7 +83,7 @@ Alternar la visibilidad de las conexiones multi-servidor (conexiones que involuc
 
 Cuando está activado (predeterminado), cada tramo de una conexión multi-tramo se renderiza como su propia arista, de modo que pueda ver cómo se enruta a través de puntos intermedios. Cuando está desactivado, las conexiones se renderizan como aristas simples de origen a destino.
 
-### Posicionamiento basado en rol
+### Ubicación por rol
 
 Cuando está activado (predeterminado), el mapa mantiene su diseño por fuerzas pero añade una guía de niveles vertical:
 
@@ -127,8 +131,9 @@ Haga clic en un nodo de entidad para ver su tipo y entorno.
 
 ### Seleccionar aristas
 
-Haga clic en una arista de conexión para ver:
+Haga clic en una conexión para resaltar todo su recorrido, de un extremo al otro, a través de cada equipo que atraviesa. El panel muestra:
 
+- Los puntos de la conexión, en orden (por ejemplo `PAR-FW-01 → GOU-FW-01 → PAR-SQL-CL01`)
 - **Propósito**, **Protocolos**, **Puertos típicos**, **Criticidad**
 - **Topología**: Servidor a servidor o Multi-servidor
 - Botón **Abrir conexión** para abrir el espacio de trabajo de la conexión
@@ -148,12 +153,16 @@ El mapa admite parámetros de URL para compartir vistas específicas:
 
 | Parámetro | Descripción | Ejemplo |
 |-----------|-------------|---------|
+| `environment` | Preseleccionar **Entorno** (`all` para todos) | `prod`, `qa`, `all` |
 | `lifecycles` | Preseleccionar filtros de ciclo de vida (separados por comas) | `active,planned` |
-| `focusConnectionId` | Resaltar una conexión específica | UUID |
+| `focusConnectionId` | Resaltar una conexión concreta. Al seleccionar una conexión, el mapa añade este parámetro para volver a abrirla al recargar la página o al seguir un enlace compartido | `CONN-1` |
+| `applicationIds` | Preseleccionar aplicaciones (separadas por comas) | UUIDs |
 | `rootIds` | Preseleccionar servidores/clústeres/entidades en los que centrarse (separados por comas) | UUIDs |
 | `depth` | Establecer el límite de profundidad | `0`, `1`, `all` |
 
-**Ejemplo**: `/it/connection-map?lifecycles=active&rootIds=abc123&depth=1`
+**Ejemplo**: `/it/connection-map?environment=prod&rootIds=abc123&depth=1`
+
+Cuando los filtros ocultan la conexión de un enlace compartido, el mapa lo indica y ofrece abrirla.
 
 ---
 
@@ -181,10 +190,10 @@ Los cambios de nivel surten efecto la próxima vez que se carguen los datos del 
 
 ## Consejos
 
-- **Empiece desde las aplicaciones**: Use los filtros Aplicaciones + Entorno App para encontrar servidores de una aplicación específica sin conocer los nombres de los servidores.
-- **Use profundidad=0 para vistas centradas**: Cuando solo desee ver las conexiones directamente vinculadas a servidores específicos, selecciónelos y establezca la profundidad a 0.
+- **Empiece desde las aplicaciones**: Elija una aplicación en **Aplicaciones** para ver sus conexiones sin conocer los nombres de sus servidores.
+- **Siga una conexión**: Seleccione una conexión para resaltar todo su recorrido y copie la dirección para compartirla.
 - **Exporte para docs de arquitectura**: SVG produce diagramas de red vectoriales adecuados para documentación; PNG produce una imagen rasterizada de alto DPI.
 - **Active las capas para diagnóstico**: Active **Mostrar capas de conexión** para ver exactamente cómo se enrutan las conexiones multi-tramo a través de su infraestructura.
-- **Use niveles de rol para vistas de arquitectura**: Mantenga **Posicionamiento basado en rol** activado al presentar diagramas de arquitectura por capas.
-- **Cruce con el Mapa de interfaces**: Use **Ver en el Mapa de interfaces** en el panel de interfaces vinculadas para ver qué interfaces de negocio dependen de una conexión de infraestructura dada.
+- **Use niveles de rol para vistas de arquitectura**: Mantenga **Ubicación por rol** activado al presentar diagramas de arquitectura por capas.
+- **Cruce con el Mapa de interfaces**: Use **Ver en el mapa de interfaces** en el panel de interfaces asociadas para ver qué interfaces de negocio dependen de una conexión de infraestructura dada.
 - **Ajuste y congele antes de exportar**: Después de posicionar los nodos, congele el diseño y use **Ajustar a la cuadrícula** para producir el resultado más limpio.

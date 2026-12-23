@@ -837,23 +837,17 @@
     },
     "connectionMap": {
       "title": "Connection map",
-      "appEnv": "App env",
-      "selectEnv": "Select env",
-      "loadingServers": "Loading servers…",
       "servers": "Servers",
-      "selectServers": "Select servers, clusters or entities",
       "showMultiServer": "Show multi-server connections",
       "showLayers": "Show connection layers",
       "roleBased": "Role-based placement",
       "building": "Building connection map…",
       "loadFailed": "Failed to load connection map",
-      "empty": "No connections match the current filters (lifecycle, depth, layers).",
+      "empty": "No connections match the current filters.",
       "nodeDetails": "Node details",
       "connectionDetails": "Connection details",
       "cluster": "Cluster",
       "clusterLine": "Cluster:",
-      "typeValue": "Type: {{value}}",
-      "environmentValue": "Environment: {{value}}",
       "serverType": "Server type:",
       "serverLocation": "Server location:",
       "operatingSystem": "Operating system:",
@@ -879,7 +873,13 @@
       },
       "hiddenMembers_one": "{{count}} more member",
       "hiddenMembers_other": "{{count}} more members",
-      "interfaceUsage": "Leg: {{leg}} · Instance: {{instance}}"
+      "interfaceUsage": "Leg: {{leg}} · Instance: {{instance}}",
+      "allServers": "All servers",
+      "applicationServers": "Those of the applications",
+      "depthNeedsStart": "Choose an application or a server first",
+      "ports": "Ports",
+      "type": "Type:",
+      "unavailable": "This connection is unavailable."
     },
     "administrationView": {
       "tabs": {
@@ -1007,7 +1007,6 @@
     },
     "interfaceMap": {
       "unavailable": "This interface is unavailable.",
-      "filtered": "The current filters hide {{ref}}.",
       "bindingFiltered": "The current filters hide this instance of {{ref}}.",
       "bindingMissing": "This instance is no longer available on {{ref}}.",
       "noBindings": "{{ref}} has no instance yet.",
@@ -1016,7 +1015,6 @@
       "allCompanies": "All companies",
       "allTypes": "All types",
       "infraServices": "Infrastructure services",
-      "linkLabel": "Link label",
       "showMiddleware": "Show middleware",
       "building": "Building interface map for {{env}}…",
       "loadFailed": "Failed to load interface map",
@@ -1067,7 +1065,6 @@
         "serversWithheld": "Servers not readable without Infrastructure access."
       },
       "clusterEndpoint": "{{name}} (cluster)",
-      "allApplications": "All applications",
       "depthNeedsApplication": "Choose an application first",
       "flows": {
         "messages": "Messages:",
@@ -1656,9 +1653,9 @@
       "exportSvg": "Export as SVG",
       "exportPng": "Export as PNG",
       "applications": "Applications",
-      "selectApplications": "Select applications",
       "depth": "Depth",
       "all": "All",
+      "linkLabel": "Link label",
       "updating": "Updating…",
       "loadingDetails": "Loading details…",
       "active": "Active",
@@ -1667,7 +1664,9 @@
       "sourceEndpoint": "Source endpoint: {{value}}",
       "targetEndpoint": "Target endpoint: {{value}}",
       "interfaceCount_one": "{{count}} interface",
-      "interfaceCount_other": "{{count}} interfaces"
+      "interfaceCount_other": "{{count}} interfaces",
+      "allApplications": "All applications",
+      "filtered": "The current filters hide {{ref}}."
     }
   },
   "workspace": {

@@ -19,6 +19,8 @@ The map uses a force-directed graph layout where:
 - **Colours** indicate hosting type (on-premises, cloud) or node kind
 - **Role-based placement** (enabled by default) keeps the force layout but pushes nodes into top-to-bottom tier bands
 
+The map fits every node on screen when it opens and when a filter changes the results.
+
 ### Node types
 
 | Type | Shape | Border colour | Description |
@@ -33,43 +35,45 @@ A cluster brings its members in service: each one is a server node, tied to the 
 
 ## Filters
 
+All settings are in one bar above the map.
+
+### Environment
+
+Choose the environment the map shows. The default is **Prod**. A connection appears as soon as one of its ends is a server or a cluster of that environment. A connection between two entities follows the equipment it crosses, and appears in every environment when it names none. Choose **All** to show every connection.
+
 ### Lifecycle
 
 Tick the lifecycle statuses of the connections to show (Active, Planned, Deprecated, etc.). Defaults to **Active**.
 
-### Applications and App Env
+### Applications
 
-Find servers via the applications that run on them:
-
-1. Select one or more applications from the **Applications** dropdown
-2. Tick environments in the **App Env** list (only environments where the selected apps have assigned servers appear)
-3. The matching servers are automatically added to the **Servers** filter. An application assigned to a cluster brings the cluster and its members
-
-This is useful when you want to see the infrastructure connections for an application without knowing which servers it runs on.
+Pick one or more applications to show the connections of the servers they run on, in the environment you chose. The list holds the applications with a server there. An application assigned to a cluster brings the cluster and its members. Defaults to **All applications**.
 
 ### Servers
 
-Directly pick servers, clusters, or entities to focus on:
-
-1. Click the **Servers** dropdown
-2. Pick items (grouped by **Entities**, **Clusters**, **Servers**)
-3. Use the **Depth** filter to control how many hops to show
+Pick servers, clusters or entities to focus on, grouped by kind. With applications chosen, the map starts from their servers and from those you pick here. Defaults to **All servers**.
 
 The field lists the selected items as text. When they do not fit, it ends with **+N**, and hovering the field shows them all. Open the field and untick an item to remove it.
 
 ### Depth
 
-Limit how many hops from the selected items to display:
+Limit how far the map goes from the applications and servers you chose:
 
-- **All**: Show every connection (no depth filtering)
-- **0**: Show only the selected items, their parent clusters, and directly adjacent entities
-- **1-5**: Show items within N hops of the selected roots
+- **All**: Show every connection (no limit)
+- **0**: Show the selected items, their clusters, the entities they connect to, and the connections between them
+- **1-5**: Show the connections within N steps of the selected items
 
-Depth automatically switches to **0** when you select roots through the Applications or Servers filters.
+A connection is always shown whole, with the equipment it crosses, and counts as one step. Crossing a firewall does not bring in its other connections: pick the firewall in **Servers** to see them.
+
+Depth goes from **All** to **1** when you choose a first application or server. Until then, it stays on **All**.
 
 ---
 
 ## Display options
+
+### Link label
+
+Choose what the links say: **Ports** (the default), **Reference** or **Name**. Changing it keeps your zoom, your selection and the position of the nodes. The exports carry the same labels.
 
 ### Show multi-server connections
 
@@ -127,8 +131,9 @@ Click an entity node to see its type and environment.
 
 ### Selecting edges
 
-Click a connection edge to see:
+Click a connection to highlight its whole path, from one end to the other, through every piece of equipment it crosses. The panel shows:
 
+- The points of the connection, in order (for example `PAR-FW-01 → GOU-FW-01 → PAR-SQL-CL01`)
 - **Purpose**, **Protocols**, **Typical ports**, **Criticality**
 - **Topology**: Server to server or Multi-server
 - **Open connection** button to open the connection workspace
@@ -148,12 +153,16 @@ The map supports URL parameters for sharing specific views:
 
 | Parameter | Description | Example |
 |-----------|-------------|---------|
+| `environment` | Pre-select **Environment** (`all` for every one) | `prod`, `qa`, `all` |
 | `lifecycles` | Pre-select lifecycle filters (comma-separated) | `active,planned` |
-| `focusConnectionId` | Highlight a specific connection | UUID |
+| `focusConnectionId` | Highlight a specific connection. The map writes it when you select a connection, so a reload or a shared link opens it again | `CONN-1` |
+| `applicationIds` | Pre-select applications (comma-separated) | UUIDs |
 | `rootIds` | Pre-select servers/clusters/entities to focus on (comma-separated) | UUIDs |
 | `depth` | Set the depth limit | `0`, `1`, `all` |
 
-**Example**: `/it/connection-map?lifecycles=active&rootIds=abc123&depth=1`
+**Example**: `/it/connection-map?environment=prod&rootIds=abc123&depth=1`
+
+When the filters hide the connection of a link, the map says so and offers to open it.
 
 ---
 
@@ -181,8 +190,8 @@ Tier changes take effect the next time the map data is loaded.
 
 ## Tips
 
-- **Start from applications**: Use the Applications + App Env filters to find servers for a specific application without knowing the server names.
-- **Use depth=0 for focused views**: When you only want to see the connections directly attached to specific servers, select them and set depth to 0.
+- **Start from applications**: Pick an application in **Applications** to see its connections without knowing the names of its servers.
+- **Follow one connection**: Select a connection to see its whole path stand out, then copy the address to share it.
 - **Export for architecture docs**: SVG produces vector network diagrams suitable for documentation; PNG produces a high-DPI raster image.
 - **Enable layers for troubleshooting**: Turn on **Show connection layers** to see exactly how multi-leg connections route through your infrastructure.
 - **Use role tiers for architecture views**: Keep **Role-based placement** on when presenting layered architecture diagrams.

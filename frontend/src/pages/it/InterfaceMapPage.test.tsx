@@ -330,9 +330,9 @@ describe('InterfaceMapPage connection card', () => {
     expect(await screen.findByRole('button', { name: 'pages.interfaceMap.openConnection' })).toBeVisible();
   });
 
-  it.each([['INT-2', 'noBindings'], ['INT-3', 'filtered'], ['INT-4', 'unavailable']])('explains why %s is absent even with other routes', async (ref, reason) => {
+  it.each([['INT-2', 'interfaceMap.noBindings'], ['INT-3', 'maps.filtered'], ['INT-4', 'interfaceMap.unavailable']])('explains why %s is absent even with other routes', async (ref, reason) => {
     renderPage('/it/interface-map?environment=dev&focusInterfaceId=' + ref, LINKED_MAP);
-    expect(await screen.findByText('pages.interfaceMap.' + reason)).toBeVisible();
+    expect(await screen.findByText('pages.' + reason)).toBeVisible();
     expect(screen.queryByText('pages.interfaceMap.empty')).toBeNull();
   });
 
@@ -362,12 +362,12 @@ describe('InterfaceMapPage deployments in the technical view', () => {
 describe('InterfaceMapPage connection map link', () => {
   beforeEach(() => { get.mockReset(); });
 
-  it('opens the connection map without an environment parameter', async () => {
+  it('opens the connection map on every environment, where the connection shows whatever its ends', async () => {
     renderPage('/it/interface-map?environment=dev&focusInterfaceId=if-1', LINKED_MAP);
     fireEvent.click(await screen.findByRole('button', { name: 'pages.interfaceMap.viewInConnectionMap' }));
     expect(screen.getByTestId('where').textContent).toBe('/it/connection-map');
     const params = new URLSearchParams(screen.getByTestId('search').textContent || '');
-    expect(params.has('environment')).toBe(false);
+    expect(params.get('environment')).toBe('all');
     expect(params.get('lifecycles')).toBe('planned');
     expect(params.get('focusConnectionId')).toBe('conn-1');
     expect(params.get('depth')).toBe('1');
@@ -396,7 +396,7 @@ describe('InterfaceMapPage lifecycle filter', () => {
 
 describe('InterfaceMapPage link labels', () => {
   beforeEach(() => { get.mockReset(); });
-  const select = () => screen.getByRole('combobox', { name: 'pages.interfaceMap.linkLabel' });
+  const select = () => screen.getByRole('combobox', { name: 'pages.maps.linkLabel' });
   const labelOf = (id: string) => screen.getByTestId(`link-label-${id}`).textContent;
   const choose = async (optionName: string) => {
     fireEvent.mouseDown(select());

@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -12,13 +12,14 @@ import es from '../../locales/es/it.json';
 import ConnectionMapPage from './ConnectionMapPage';
 
 const get = vi.hoisted(() => vi.fn());
+const post = vi.hoisted(() => vi.fn());
 
 const translation = vi.hoisted(() => ({
   t: (key: string) => key,
   i18n: { language: 'en', resolvedLanguage: 'en' },
 }));
 vi.mock('react-i18next', () => ({ initReactI18next: { type: '3rdParty', init: () => undefined }, useTranslation: () => translation }));
-vi.mock('../../api', () => ({ default: { get } }));
+vi.mock('../../api', () => ({ default: { get, post } }));
 const catalog = vi.hoisted(() => ({ data: undefined }));
 vi.mock('../../hooks/useApplicationClassificationCatalog', () => ({ default: () => catalog }));
 const enums = vi.hoisted(() => ({
@@ -74,6 +75,11 @@ function Search() {
 function renderPage(entry = '/it/connection-map', map: typeof MAP = MAP, summaries: Record<string, Record<string, unknown>> = {}) {
   get.mockImplementation(async (url: string) => {
     if (url === '/connections/map') return { data: map };
+    if (url === '/applications/with-server-assignments') {
+      return { data: { items: [{ id: 'app-1', name: 'Orders', lifecycle: 'active', environments: ['qa', 'prod'] }, { id: 'app-2', name: 'Lab', lifecycle: 'active', environments: ['dev'] }] } };
+    }
+    if (url === '/connections/conn-9') return { data: { connection_reference: 'CONN-9' } };
+    if (url === '/connections/gone') throw new Error('not found');
     if (url.endsWith('/map-summary')) {
       const id = url.split('/')[2];
       return { data: { id, name: id, kind: 'vm', environment: 'prod', operating_system: null, ip_addresses: null, network_segment: null, clusters: [], location_reference: null, location_name: null, assigned_applications: APPLICATIONS[id] ?? [], is_cluster: id === 'cl-1', ...summaries[id] } };
@@ -133,12 +139,13 @@ describe('ConnectionMapPage server picker', () => {
     fireEvent.mouseDown(field);
     const listbox = await screen.findByRole('listbox');
     const options = within(listbox).getAllByRole('option');
-    expect(options.slice(0, 2).map((option) => [option.textContent, option.getAttribute('aria-selected')])).toEqual([
+    expect(options[0].textContent).toBe('pages.connectionMap.allServers');
+    expect(options.slice(1, 3).map((option) => [option.textContent, option.getAttribute('aria-selected')])).toEqual([
       ['QA-CL-A', 'true'],
       ['QA-VM2', 'true'],
     ]);
     expect(within(listbox).getByText('it:pages.connectionMap.nodeGroups.server')).toBeTruthy();
-    expect(listbox.querySelectorAll('[data-multi-choice-separator]')).toHaveLength(1);
+    expect(listbox.querySelectorAll('[data-multi-choice-separator]')).toHaveLength(2);
   });
 });
 
@@ -319,14 +326,103 @@ describe('ConnectionMapPage lifecycle filter', () => {
   });
 });
 
-describe('ConnectionMapPage application environment filter', () => {
-  beforeEach(() => { get.mockReset(); translation.t = (key: string) => key; });
+describe('ConnectionMapPage filters', () => {
+  beforeEach(() => { get.mockReset(); post.mockReset(); translation.t = (key: string) => key; });
 
-  it('stays inactive, with its hint, until an application is chosen', async () => {
+  const node = (id: string, environment: string | null = 'prod', kind = 'server') => ({ id, name: id.toUpperCase(), kind, environment, network_segment: null, hosting_category: null });
+  const connection = (id: string, source: string, destination: string, hops: string[] = []) => ({
+    ...MAP.connections[0], id, connection_reference: id.toUpperCase(), name: `Flow ${id}`, source_asset_id: source, destination_asset_id: destination, server_ids: [source, destination],
+    legs: hops.map((hop, index) => ({ id: `${id}-hop-${index}`, order_index: index + 1, equipment_asset_id: hop, equipment_entity_code: null, protocol_codes: [], port_override: null, function_code: null, notes: null })),
+  });
+  // Two connections cross the same firewall: a > fw > b, and c > fw > d. A third one leaves b.
+  const CROSSED = {
+    ...MAP,
+    nodes: ['a', 'b', 'c', 'd', 'e', 'fw'].map((id) => node(id)),
+    connections: [connection('conn-1', 'a', 'b', ['fw']), connection('conn-2', 'c', 'd', ['fw']), connection('conn-3', 'b', 'e')],
+  } as unknown as typeof MAP;
+  const shown = () => screen.queryAllByRole('button', { name: /^node /, hidden: true }).map((button) => button.textContent!.slice(5));
+  const params = () => new URLSearchParams(screen.getByTestId('search').textContent ?? '');
+  const mapCalls = () => get.mock.calls.filter(([url]) => url === '/connections/map').map(([, config]) => config.params);
+  const choose = (field: string, option: string | RegExp) => {
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: field }));
+    fireEvent.click(screen.getByRole('option', { name: option }));
+  };
+
+  it('asks for Prod, then for the environment chosen, which the address keeps', async () => {
     renderPage();
     await screen.findByRole('button', { name: 'node QA-CL-A' });
-    const field = screen.getByRole('combobox', { name: 'pages.connectionMap.appEnv', hidden: true });
-    expect(field.textContent).toBe('pages.connectionMap.selectEnv');
-    expect(field).toHaveAttribute('aria-disabled', 'true');
+    expect(mapCalls()).toEqual([{ environment: 'prod', lifecycles: 'active' }]);
+    expect(screen.queryByRole('combobox', { name: 'pages.connectionMap.appEnv' })).toBeNull();
+    choose('components.interfaceSelection.environment', 'components.interfaceSelection.allEnvironments');
+    await waitFor(() => expect(mapCalls()).toContainEqual({ environment: 'all', lifecycles: 'active' }));
+    expect(params().get('environment')).toBe('all');
+  });
+
+  it('keeps a connection whole within the depth, and leads nowhere through the equipment it crosses', async () => {
+    renderPage('/it/connection-map?rootIds=a&depth=1', CROSSED);
+    await waitFor(() => expect(shown()).toEqual(['A', 'B', 'FW']));
+  });
+
+  it('opens every connection of an equipment taken as a start', async () => {
+    renderPage('/it/connection-map?rootIds=fw&depth=1', CROSSED);
+    await waitFor(() => expect(shown()).toEqual(['A', 'B', 'C', 'D', 'FW']));
+  });
+
+  it('filters on an application alone, through its servers in the environment shown, and keeps it in the address', async () => {
+    post.mockResolvedValue({ data: { items: [{ id: 'c' }] } });
+    renderPage('/it/connection-map', CROSSED);
+    await screen.findByRole('button', { name: 'node A' });
+    expect(screen.getByRole('combobox', { name: 'pages.maps.depth' })).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'pages.maps.applications' }));
+    // One without a server in Prod leads nowhere there.
+    expect(screen.queryByRole('option', { name: /Lab/ })).toBeNull();
+    fireEvent.click(screen.getByRole('option', { name: /Orders/ }));
+    await waitFor(() => expect(shown()).toEqual(['C', 'D', 'FW']));
+    expect(post).toHaveBeenCalledWith('/app-server-assignments/servers-by-apps', { applicationIds: ['app-1'], environments: ['prod'] }, expect.anything());
+    expect(screen.getByRole('combobox', { name: 'pages.connectionMap.servers', hidden: true }).textContent).toBe('pages.connectionMap.applicationServers');
+    await waitFor(() => expect(Object.fromEntries(params())).toEqual({ applicationIds: 'app-1', depth: '1' }));
+  });
+
+  it('says so when no server of the application is on the map, instead of showing every connection', async () => {
+    post.mockResolvedValue({ data: { items: [] } });
+    renderPage('/it/connection-map?applicationIds=app-1&depth=1', CROSSED);
+    expect(await screen.findByText('pages.connectionMap.empty')).toBeTruthy();
+    expect(shown()).toEqual([]);
+  });
+
+  it('keeps the servers and the depth in the address, and leaves it when none is chosen', async () => {
+    renderPage('/it/connection-map', CROSSED);
+    await screen.findByRole('button', { name: 'node A' });
+    choose('pages.connectionMap.servers', 'E');
+    await waitFor(() => expect(Object.fromEntries(params())).toEqual({ rootIds: 'e', depth: '1' }));
+    expect(shown()).toEqual(['B', 'E']);
+    fireEvent.click(screen.getByRole('option', { name: 'pages.connectionMap.allServers' }));
+    await waitFor(() => expect(Object.fromEntries(params())).toEqual({}));
+  });
+
+  it('chooses the connection of the address by its reference, names its points, and keeps it across the layers', async () => {
+    renderPage('/it/connection-map?focusConnectionId=conn-1', CROSSED);
+    expect(await screen.findByText('A → FW → B')).toBeTruthy();
+    await waitFor(() => expect(params().get('focusConnectionId')).toBe('CONN-1'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'pages.connectionMap.showLayers' }));
+    expect(await screen.findByText('A → B')).toBeTruthy();
+    expect(params().get('focusConnectionId')).toBe('CONN-1');
+  });
+
+  it('explains a connection the filters hide, and one that is not there', async () => {
+    renderPage('/it/connection-map?focusConnectionId=conn-9', CROSSED);
+    expect(await screen.findByText('pages.maps.filtered')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'node A' }));
+    await waitFor(() => expect(screen.queryByText('pages.maps.filtered')).toBeNull());
+    cleanup();
+    renderPage('/it/connection-map?focusConnectionId=gone', CROSSED);
+    expect(await screen.findByText('pages.connectionMap.unavailable')).toBeTruthy();
+  });
+
+  it('names the type of an entity in the language of the person', async () => {
+    renderPage('/it/connection-map', { ...MAP, nodes: [...MAP.nodes, node('entity:wan', null, 'entity')],
+      connections: [{ ...MAP.connections[0], source_asset_id: null, source_entity_code: 'wan' }] } as unknown as typeof MAP);
+    fireEvent.click(await screen.findByRole('button', { name: 'node ENTITY:WAN' }));
+    expect(screen.getByText('pages.connectionMap.type').parentElement?.textContent).toBe('pages.connectionMap.type workspace.connection.picker.entity');
   });
 });

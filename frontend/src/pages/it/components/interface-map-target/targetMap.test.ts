@@ -86,6 +86,19 @@ describe('technicalWithinDepth', () => {
     expect(drawn(edges, [A], 1)).toEqual({ nodes: ['A', 'B', 'T'], links: ['A>T', 'T>B'] });
   });
 
+  it('gives each link the paths it carries, those out of reach left out', () => {
+    // One entry delivered to B and to D: its link belongs to both paths, until the depth leaves D out.
+    const instance = id(1011);
+    const other = id(1012);
+    const edges = [edge(A, T, instance, 'extract', { branch_indices: [0, 1] }), edge(T, B, instance, 'load', { branch_indices: [0] }),
+      edge(T, D, instance, 'load', { branch_indices: [1] }), edge(D, E, other, 'direct', { branch_indices: [] })];
+    const technical = { nodes: [], edges };
+    const built = buildTargetTechnicalGraph(t, { nodes: [], interfaces: [], technical } as unknown as TargetMapResponse);
+    expect(built.links.map((link) => link.paths)).toEqual([[`${instance}:0`, `${instance}:1`], [`${instance}:0`], [`${instance}:1`], [edges[3].usages[0].id]]);
+    const near = technicalWithinDepth({ ...graph(edges), links: built.links }, edges, [B], 1);
+    expect(near.links.map((link) => link.paths)).toEqual([[`${instance}:0`], [`${instance}:0`]]);
+  });
+
   const [X, Y, Z] = [id(11), id(12), id(13)];
 
   it('draws a link only when the whole path of one of its instances is within reach', () => {

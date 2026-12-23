@@ -107,6 +107,7 @@ export default function InterfaceMapConnectionCard({ connection, captions }: { c
               if (connection.source_server_id) serverIds.add(connection.source_server_id);
               if (connection.destination_server_id) serverIds.add(connection.destination_server_id);
               const params = new URLSearchParams({
+                environment: 'all',
                 lifecycles: connection.lifecycle || 'active',
                 focusConnectionId: connection.id,
                 depth: '1',
