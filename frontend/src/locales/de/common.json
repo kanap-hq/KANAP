@@ -1335,6 +1335,8 @@
     "choosePlan": "Plan auswählen",
     "trialExpired": "Ihre Testphase ist abgelaufen.",
     "trialExpiredContactAdmin": "Ihre Testphase ist abgelaufen. Kontaktieren Sie Ihren Abrechnungsadministrator.",
+    "trialExpiredDeletion": "Ihre Testphase ist abgelaufen. Wählen Sie vor dem {{date}} einen Plan aus. Nach diesem Datum wird der Arbeitsbereich mit allen Daten gelöscht.",
+    "trialExpiredDeletionContactAdmin": "Ihre Testphase ist abgelaufen. Nach dem {{date}} wird der Arbeitsbereich mit allen Daten gelöscht. Kontaktieren Sie Ihren Abrechnungsadministrator.",
     "subscriptionNeedsAttention": "Ihr Abonnement erfordert Ihre Aufmerksamkeit.",
     "goToBilling": "Zur Abrechnung",
     "accountAccessLimited": "Der Kontozugang ist eingeschränkt. Kontaktieren Sie Ihren Abrechnungsadministrator.",

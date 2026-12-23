@@ -20,7 +20,7 @@ Without a running subscription (a trial, an expired trial or an ended subscripti
 
 During a trial, a pill in the top bar also shows the days left, for example "Trial: 9 days". For billing administrators it opens this page. Hover over it to see the trial end date. Once the trial has expired, a banner takes its place.
 
-When a trial ends without a subscription, the workspace stays readable for 30 days. It is then deleted with all its data. Subscribing before that date keeps the workspace as it is.
+When a trial ends without a subscription, the workspace stays readable for 30 days. It is then deleted with all its data. Subscribing before that date keeps the workspace as it is. Once the trial has expired, the banner at the top of every page gives this date to all users.
 
 On the cloud service, the person who started the trial receives a few e-mails from Kadratis during the trial, and a thank-you when the workspace subscribes. Each trial e-mail ends with a link that stops the next ones in one click. The thank-you is sent in any case.
 
