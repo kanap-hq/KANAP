@@ -142,7 +142,7 @@ async function changedForAll(order: 'screen' | 'approval') {
   });
 }
 
-/** A card deleting the unused "Spare", and B's extract attached to it on the Environments tab. */
+/** A card deleting the unused "Spare", and B's extract attached to it on the Instances tab. */
 async function attachedWhileDeleted(order: 'screen' | 'approval') {
   await withRace(`half-interface-delete-${order}`, async (race) => {
     const w = await world(race);

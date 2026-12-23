@@ -678,10 +678,10 @@ export function deploymentInUseRefusal(usages: Array<{ type: string; total: numb
     const total = usages.find((usage) => usage.type === type)?.total ?? 0;
     return total > 0 ? `${total} ${one}${total > 1 ? 's' : ''}` : null;
   };
-  const uses = [counted('interface_bindings', 'interface binding'), counted('server_assignments', 'server assignment')].filter(Boolean).join(' and ');
+  const uses = [counted('interface_bindings', 'interface leg'), counted('server_assignments', 'server assignment')].filter(Boolean).join(' and ');
   return new ConflictException(
     `This shared deployment is still used by ${uses}. `
-    + 'Remove its servers (relation asset_assignments) and its bindings (the Environments tab of each interface) first, then delete it. Nothing was deleted.',
+    + 'Remove its servers (relation asset_assignments) and its interface legs (the Instances tab of each interface) first, then delete it. Nothing was deleted.',
   );
 }
 
@@ -798,8 +798,8 @@ export class AiRelationMutationSupportService {
     const ran = this.coerceThreadRemoval(preview.mutation_input?.thread_removal);
     if (ran) {
       throw new BadRequestException(ran.items.some((item) => item.type === 'deployment' && item.action === 'delete')
-        ? 'This change cannot be undone: the deployment was deleted with its server assignments and interface bindings, which would not come back with it. Create the deployment again with a new change if needed.'
-        : 'This change cannot be undone: removing the company deleted interface bindings, which would not come back with it. Add the company again with a new change if needed.');
+        ? 'This change cannot be undone: the deployment was deleted with its server assignments and interface legs, which would not come back with it. Create the deployment again with a new change if needed.'
+        : 'This change cannot be undone: removing the company removed interface legs, which would not come back with it. Add the company again with a new change if needed.');
     }
     const target = await this.resolveSource(context, config.sourceEntity, preview.target_entity_id);
     await this.assertLinkedModuleRead(context, config);

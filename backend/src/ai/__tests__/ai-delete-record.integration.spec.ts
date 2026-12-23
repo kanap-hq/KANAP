@@ -1098,7 +1098,7 @@ async function testInterfaceDelete(h: Harness, runner: QueryRunner, s: Seed) {
   const refused = await refusal(() => h.previews.createPreview(context, 'delete_record', {
     entity_type: 'interfaces', ref: 'INT-2',
   }));
-  assert.match(refused, /1 binding/);
+  assert.match(refused, /1 configured leg/);
   assert.match(refused, /delete_related_bindings/);
   assert.equal(await count(runner, 'ai_mutation_previews', 'tenant_id = $1', [s.tenantId]), before);
   assert.equal(await count(runner, 'interfaces', 'tenant_id = $1 AND id = $2', [s.tenantId, s.interfaceWithBindings]), 1);
@@ -1112,7 +1112,7 @@ async function testInterfaceDelete(h: Harness, runner: QueryRunner, s: Seed) {
   assert.equal(preview.target.title, 'INT-2 - Orders');
   const impact = String(preview.changes.deletion.to);
   for (const line of [
-    'Bindings: 1',
+    'Legs of the instances: 1',
     'Links to connections: 1',
     'Links to dependent interfaces: 1',
     'Attachments: 1',
@@ -1134,7 +1134,7 @@ async function testInterfaceDelete(h: Harness, runner: QueryRunner, s: Seed) {
   assert.deepEqual(hidden.actions, []);
   assert.deepEqual(hidden.changes, {});
   assert.equal(hidden.target.title, null);
-  assert.doesNotMatch(JSON.stringify(hidden), /Orders|INT-2|Bindings/);
+  assert.doesNotMatch(JSON.stringify(hidden), /Orders|INT-2|Legs/);
   await runner.query("INSERT INTO role_permissions (tenant_id, role_id, resource, level) VALUES ($1,$2,'applications','admin')", [s.tenantId, role_id]);
   assert.deepEqual((await history())[0], preview);
 
@@ -1219,7 +1219,7 @@ async function testInterfaceCards(h: Harness, runner: QueryRunner, s: Seed) {
   const first = await h.previews.createPreview(context, 'delete_record', ask);
   const impact = String(first.changes.deletion.to);
   assert.equal(impact, [
-    '- Bindings: 3',
+    '- Legs of the instances: 3',
     '- Links to applications: 2',
     '- Instances deleted: Prod, QA · Nightly',
     '- Shared configurations that lose a usage (kept): SAP extract (Prod, 1 usage left)',

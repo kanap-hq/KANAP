@@ -273,11 +273,11 @@ async function main() {
     const removed = await card({ relation: 'deployments', remove: [{ deployment_id: s.prodA }] });
     // Asked directly, its line does not say its only company was removed.
     assert.equal(removed.changes.deployments_deleted, undefined, JSON.stringify(removed.changes));
-    assert.equal(removed.changes.deployments_deleted_direct?.label, 'Deployments deleted, with their bindings and server assignments');
+    assert.equal(removed.changes.deployments_deleted_direct?.label, 'Deployments deleted, with their interface legs and server assignments');
     assert.deepEqual(removed.changes.deployments_deleted_direct?.relation_items?.from?.[0]?.contents, { server_assignments: 1 }, JSON.stringify(removed.changes));
     // The English text for the model agrees in number.
     assert.match(String(removed.changes.deployments_deleted_direct?.from), /\(1 server assignment\)$/, JSON.stringify(removed.changes));
-    assert.equal(emptied.changes.deployments_deleted?.label, 'Deployments deleted, their only company removed, with their bindings and server assignments');
+    assert.equal(emptied.changes.deployments_deleted?.label, 'Deployments deleted, their only company removed, with their interface legs and server assignments');
     // A deletion card shows the deletion and what it takes, no field emptied one by one.
     for (const deletion of [emptied, removed]) {
       const fields = Object.keys(deletion.changes).filter((key) => !/_deleted(_direct)?$/.test(key));

@@ -31,7 +31,8 @@ export const AI_INTERFACE_DETAIL_CHARS = 58_000;
 const ROW_NAMES = 100;
 const REST_NAMES = 1_500;
 
-export const AI_INTERFACE_DETAIL_NOTE = 'instances_without_usage counts additional instances with no binding. unassigned_usage_count counts bindings without an instance. interface_instances lists the bound instances with the attachment and the name or sequence number. computed_lifecycle is calculated from local usage statuses as on the Instances tab. lifecycle has the same calculated value, '
+export const AI_INTERFACE_DETAIL_NOTE = 'A binding is one leg set up in one instance: to the person, say leg (tronçon, Abschnitt, tramo), never binding. '
+  + 'instances_without_usage counts additional instances with no binding. unassigned_usage_count counts bindings without an instance. interface_instances lists the bound instances with the attachment and the name or sequence number. computed_lifecycle is calculated from local usage statuses as on the Instances tab. lifecycle has the same calculated value, '
   + 'interface_instance_bindings their bindings, including repeated uses of a leg, each with the title of its instance; the deployments are named as on the tab. '
   + 'Binding trigger_type and integration_pattern override leg settings when present. '
   + 'A binding\'s environments are those of its deployments: outside_interface_instance_environment is true when a deployment is not in the '

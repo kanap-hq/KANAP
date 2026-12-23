@@ -803,12 +803,12 @@ export class AiDeleteMutationSupportService {
    * connections with the interface.
    */
   private interfaceBindingsRefusal(name: string, total: number): ConflictException {
-    const bindings = total === 1 ? '1 binding' : `${total} bindings`;
+    const bindings = total === 1 ? '1 configured leg' : `${total} configured legs`;
     return new ConflictException({
       statusCode: 409,
       error: 'Conflict',
       code: 'INTERFACE_HAS_BINDINGS',
-      message: `Cannot delete interface "${name}" because it has ${bindings}. Ask again with delete_related_bindings set to true to delete it with its bindings, or remove them first.`,
+      message: `Cannot delete interface "${name}" because it has ${bindings}. Ask again with delete_related_bindings set to true to delete it with its instances, or remove them first.`,
       usages: [{ type: 'interface_bindings', total }],
     });
   }

@@ -32,7 +32,7 @@ import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationP
 const TOOL = 'change_interface_instances';
 const MAX_BINDINGS = 10;
 const LEG_TYPES = ['extract', 'transform', 'load', 'direct'] as const;
-const NO_BINDING = 'An instance is created with at least one binding: name a leg of the interface and its two deployments (source and target).';
+const NO_BINDING = 'An instance is created with at least one leg: give its type and its two deployments (source and target).';
 const ACTIONS = ['create_instance', 'update_instance', 'delete_instance', 'create_binding', 'update_binding', 'delete_binding'] as const;
 /** The fields of each action besides `action`, `interface` and `environment`: any other is refused, so the card is the whole request. */
 const FIELDS: Record<typeof ACTIONS[number], string[]> = {
@@ -40,8 +40,8 @@ const FIELDS: Record<typeof ACTIONS[number], string[]> = {
   delete_instance: ['instance'], create_binding: ['instance', 'leg', 'source', 'target'], update_binding: ['instance', 'leg', 'source', 'target', 'status', 'usage_number'],
   delete_binding: ['instance', 'leg'],
 };
-/** A binding of the sharing model is not changed here: `change_interface_sharing` attaches it, the Environments tab does the rest. */
-const SHARED = (leg: string) => `The ${leg} binding of this instance uses a shared configuration or a shared leg: it is changed on the Environments tab `
+/** A binding of the sharing model is not changed here: `change_interface_sharing` attaches it, the Instances tab does the rest. */
+const SHARED = (leg: string) => `The ${leg} leg of this instance uses a shared configuration or a shared leg: it is changed on the Instances tab `
   + 'of the interface; nothing was prepared.';
 
 export const END = z.object({
@@ -112,7 +112,7 @@ type CreateCommand = { interface_id: string; environment: string; name?: string;
 export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOperation<ChangeInterfaceInstancesInput> {
   readonly toolName = TOOL;
   readonly description = 'Create a preview to add, change or delete an instance of an interface (the interface in one environment), or to add, change or remove '
-    + 'one of its bindings, as the Environments tab of the interface does. Requires explicit user approval before execution.';
+    + 'one of its bindings, as the Instances tab of the interface does. Requires explicit user approval before execution.';
   readonly inputSchema = ChangeInterfaceInstancesInputSchema;
   readonly inputSummary = {
     action: 'create_instance, update_instance, delete_instance, create_binding, update_binding or delete_binding.',
@@ -143,7 +143,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
       + 'To move an instance, use `update_instance` with its current `environment` and a different `new_environment`, without other changes. '
       + 'Only the attachment changes. Never use this to change a deployment environment. '
       + '`update_instance` renames an instance, changes its companies; `delete_instance` deletes it with its bindings; '
-      + '`create_binding`, `update_binding` and `delete_binding` add, change or remove the binding of one leg of an existing instance. '
+      + '`create_binding`, `update_binding` and `delete_binding` add, change or remove the binding of one leg of an existing instance: to the person, say leg (tronçon), never binding. '
       + 'An instance is named by its environment, and by its name or title ("No name 2") only when the environment has several. '
       + 'For a status change, use update_binding with status and the usage_number from the instance detail. '
       + 'This also works on shared bindings. All other changes to shared bindings stay on the Instances tab. The preview cannot be undone.',
@@ -181,7 +181,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
       const found = legs.filter((row) => row.leg_type === leg);
       if (found.length === 1) return found[0].id;
       throw new BadRequestException(found.length
-        ? `${intf.label} has ${found.length} ${leg} legs: add this binding on the Environments tab of the interface.`
+        ? `${intf.label} has ${found.length} ${leg} legs: add this one on the Instances tab of the interface.`
         : `${intf.label} has no ${leg} leg; its legs: ${legs.map((row) => row.leg_type).join(', ') || 'none'}.`);
     });
     const ends = await resolveInterfaceDeployments(context, this.records, readsCompanies, bindings.flatMap((row) => [row.source, row.target]), input.environment);
@@ -237,7 +237,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
   /**
    * A change of an existing instance (all actions but `create_instance`): the instance designated in its
    * attachment, read as the card says it (`readInstanceFacts`, with the person's rights), the command
-   * of the Environments tab, and the server's preview. Nothing the server would take by default is
+   * of the Instances tab, and the server's preview. Nothing the server would take by default is
    * left unsaid: what an update leaves out stays as it is, a new binding's status is the card's.
    */
   private async changeInstance(context: AiExecutionContextWithManager, reader: InterfaceUsageReader, input: ChangeInterfaceInstancesInput): Promise<AiPreparedMutationPreview> {
@@ -248,7 +248,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     if (action === 'update_instance' && !input.new_environment && !edit) {
       throw new BadRequestException('Say what changes on the instance: its name or its companies.');
     }
-    if (action !== 'update_instance' && action !== 'delete_instance' && !input.leg) throw new BadRequestException(`${action} names the leg of the binding (leg).`);
+    if (action !== 'update_instance' && action !== 'delete_instance' && !input.leg) throw new BadRequestException(`${action} names the leg (leg).`);
     // The restriction is said before and after: any change of it, even its removal, needs the right on companies.
     if (input.companies !== undefined) await this.policy.assertEntityTypeReadAccess(context, 'companies', context.manager);
     const rights: InstanceReadRights = {
@@ -261,7 +261,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     const facts = await readInstanceFacts(context, intf.id, instance.id, rights, action === 'delete_instance');
     if (!facts) throw interfaceNotFound();
     if (action === 'update_instance' && !facts.bindings.length) {
-      throw new BadRequestException('This instance has no binding: it is removed at the next write of the interface. Give it a binding first, '
+      throw new BadRequestException('This instance has no leg: it is removed at the next write of the interface. Give it one first, '
         + 'or delete it; nothing was prepared.');
     }
     const settings = await this.settings.getSettingsForWrite(context.tenantId, context.manager);
@@ -295,10 +295,10 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     } else if (action === 'delete_instance') {
       command = { operation: action, interface_instance_id: instance.id };
     } else if (action === 'create_binding') {
-      if (!input.source || !input.target) throw new BadRequestException('create_binding names the two deployments of the binding (source and target).');
+      if (!input.source || !input.target) throw new BadRequestException('create_binding names the two deployments of the leg (source and target).');
       const legs = (await readEffectiveLegs(context.manager, context.tenantId, [intf.id])).filter((row) => row.leg_type === input.leg);
       if (legs.length !== 1) {
-        throw new BadRequestException(legs.length ? `${intf.label} has ${legs.length} ${input.leg} legs: add this binding on the Environments tab of the interface.`
+        throw new BadRequestException(legs.length ? `${intf.label} has ${legs.length} ${input.leg} legs: add this one on the Instances tab of the interface.`
           : `${intf.label} has no ${input.leg} leg.`);
       }
       if (legs[0].shared_leg_id) throw new BadRequestException(SHARED(input.leg!));
@@ -311,8 +311,8 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
       if (input.usage_number && !input.status) throw new BadRequestException('usage_number requires a status change.');
       const own = facts.bindings.filter((row, i) => row.leg === input.leg && (!input.usage_number || i + 1 === input.usage_number));
       if (own.length !== 1) {
-        throw new BadRequestException(own.length ? `This instance has ${own.length} ${input.leg} bindings: change them on the Environments tab of the interface.`
-          : `This instance has no ${input.leg} binding; its bindings: ${facts.bindings.map((row) => row.leg).join(', ') || 'none'}.`);
+        throw new BadRequestException(own.length ? `This instance has ${own.length} ${input.leg} legs: change them on the Instances tab of the interface.`
+          : `This instance has no ${input.leg} leg; its legs: ${facts.bindings.map((row) => row.leg).join(', ') || 'none'}.`);
       }
       binding = own[0];
       if (binding.shared && !input.status) throw new BadRequestException(SHARED(input.leg!));
@@ -328,7 +328,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
         const resolved = await resolveInterfaceDeployments(context, this.records, rights.companies,
           [input.source, input.target].filter((end) => !!end) as Array<NonNullable<typeof input.source>>, input.environment);
         ends = [input.source ? resolved[0] : binding.source, input.target ? resolved[resolved.length - 1] : binding.target];
-        if (ends[0].id === binding.source.id && ends[1].id === binding.target.id) throw new BadRequestException('The binding already uses these deployments: nothing to change.');
+        if (ends[0].id === binding.source.id && ends[1].id === binding.target.id) throw new BadRequestException('The leg already uses these deployments: nothing to change.');
         command = { ...command, environment: input.environment,
           ...(input.source ? { source_instance_id: ends[0].id } : {}), ...(input.target ? { target_instance_id: ends[1].id } : {}) };
       }
@@ -528,7 +528,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     const removed = card.action === 'delete_instance' ? card.facts.bindings : card.action === 'delete_binding' ? card.facts.bindings.filter((row) => row.id === own?.key) : [];
     if ((companies && !await this.policy.canReadEntityType(context, 'companies', manager))
         || (connections && !await canNameInterfaceConnections(this.policy, context))) throw readRightInterfaceCard();
-    // The leg written: still private (else the Environments tab), still the only one of its type for a new binding.
+    // The leg written: still private (else the Instances tab), still the only one of its type for a new binding.
     const legId = card.leg_id ?? (card.action === 'update_binding' ? card.facts.bindings.find((row) => row.id === own?.key)?.leg_id : undefined);
     if (legId && !card.usage) {
       const legs = await readEffectiveLegs(manager, tenantId, [interfaceId]);

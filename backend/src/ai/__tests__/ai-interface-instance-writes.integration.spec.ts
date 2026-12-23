@@ -6,7 +6,7 @@ import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
 
 // Kad creates an interface instance with its bindings (`change_interface_instances`), through
-// the commands and the preview of the Environments tab, under the person's approval.
+// the commands and the preview of the Instances tab, under the person's approval.
 //
 // - Two bindings: the card keeps the server's preview and its fingerprint; the approval writes the
 //   instance and its bindings, audited `ai_chat` with the card as operation reference.
@@ -37,7 +37,7 @@ const STALE = 'The interface changed since this card was prepared, so nothing wa
 const REFUSED = 'The interface no longer allows this change, so nothing was changed.';
 const BUSY = 'The data this change writes was busy with another operation, so nothing was changed. Approve it again in a moment.';
 const DEPLOYMENT_MOVE = 'Kad cannot change the environment of an existing deployment. '
-  + 'Create a deployment in the other environment and update any interface bindings that need it.';
+  + 'Create a deployment in the other environment and update any interface instances that need it.';
 const ROUTE_FIELDS = 'The route type, source, target and middleware applications of an interface are changed with change_interface_route, '
   + 'whose card shows what the change removes; nothing was prepared. Change the other fields of the interface without them.';
 
@@ -214,7 +214,7 @@ async function testTwoBindings(harness: Harness) {
       [seed.deployments['erp:prod'], seed.deployments['hub:prod']]);
     assert.equal(preview.summary, `Create the Prod instance of ${seed.ref}.`);
     const text = preview.changes.interface_instance.to as string;
-    assert.match(text, /^New Prod instance\nLifecycle: .+\.\n\nBindings:\n- Extract: .*ERP.* · Prod → .*Hub.* · Prod\n- Load: .*Hub.* · Prod → .*Warehouse.* · Prod$/);
+    assert.match(text, /^New Prod instance\nLifecycle: .+\.\n\nLegs:\n- Extract: .*ERP.* · Prod → .*Hub.* · Prod\n- Load: .*Hub.* · Prod → .*Warehouse.* · Prod$/);
     assert.ok(!/[0-9a-f]{8}-[0-9a-f]{4}-/.test(JSON.stringify(preview.changes)), 'no raw id on the card');
 
     const executed = await harness.previews.executePreview(ctx, preview.preview_id) as any;
@@ -319,12 +319,12 @@ async function testBlockerAndCodedRefusal(harness: Harness) {
     };
     try {
       await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'create_instance', interface: seed.ref, environment: 'prod', bindings: [path(seed)[0]] }),
-        'This change cannot be made. extract leg: A rule of the interface refuses it; the Environments tab of the interface shows why.');
+        'This change cannot be made. extract leg: A rule of the interface refuses it; the Instances tab of the interface shows why.');
     } finally {
       harness.changes.preview = original;
     }
     await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'create_instance', interface: seed.ref, environment: 'prod' }),
-      'An instance is created with at least one binding: name a leg of the interface and its two deployments (source and target).');
+      'An instance is created with at least one leg: give its type and its two deployments (source and target).');
     assert.equal((await runner.query('SELECT count(*)::int AS n FROM ai_mutation_previews WHERE tenant_id = $1', [seed.tenantId]))[0].n, 0);
 
     // A 409 `retry` of the commands (fabricated in their answer: a concurrent change of the locked scope): the card stays to approve.
@@ -499,7 +499,7 @@ async function testDeploymentEnvironmentRefusal(harness: Harness) {
       DEPLOYMENT_MOVE);
     const { previewErrorText } = require('../ai-write-texts');
     assert.equal(previewErrorText('fr', DEPLOYMENT_MOVE), "Kad ne peut pas changer l'environnement d'un déploiement existant. "
-      + "Créez un déploiement dans l'autre environnement et rattachez-y les liaisons concernées.");
+      + "Créez un déploiement dans l'autre environnement et rattachez-y les instances d'interface concernées.");
     // The deployment need not be used by an interface: all environment changes require a separate preview.
     await rejects(() => harness.tools.execute(ctx, 'update_entity_relations', { ...move,
       add: [{ deployment_id: seed.deployments['erp:qa'], environment: 'test' }] }), DEPLOYMENT_MOVE);

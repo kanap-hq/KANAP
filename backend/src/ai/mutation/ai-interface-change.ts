@@ -100,12 +100,12 @@ const BLOCKER_SENTENCES: Record<string, (deployment: string) => string> = {
   INTERFACE_PATH_WRONG_APPLICATION: (deployment) => `${deployment} is not a deployment of the application of its end.`,
   INTERFACE_PATH_MIDDLEWARE_NOT_DECLARED: (deployment) => `${deployment} is not a deployment of a middleware of the interface.`,
   INTERFACE_INSTANCE_DUPLICATE_PATH: () => 'it would duplicate another instance of this environment: same deployments, same companies. It needs a different job.',
-  INTERFACE_INSTANCE_DUPLICATE_BINDING: () => 'this instance already has a binding between these deployments. It needs another deployment, or a different job name on each.',
-  INTERFACE_PATH_DUPLICATE_CELL: () => 'this leg already has a binding in this instance.',
+  INTERFACE_INSTANCE_DUPLICATE_BINDING: () => 'this instance already links these deployments. It needs another deployment, or a different job name on each.',
+  INTERFACE_PATH_DUPLICATE_CELL: () => 'this leg is already in this instance.',
   INTERFACE_PATH_CONTRADICTS_STEP: (deployment) => `${deployment} does not meet the transformation on the same deployment.`,
   INTERFACE_SHARING_CELL_MIDDLEWARE: (deployment) => `${deployment} is not a deployment of the middleware of the shared half-interface of this leg.`,
   INTERFACE_SHARING_CELL_APPLICATION: (deployment) => `${deployment} is not a deployment of the business application of the shared half-interface of this leg.`,
-  INTERFACE_BINDING_TAKEN: () => 'another instance of this environment already has a binding on this leg.',
+  INTERFACE_BINDING_TAKEN: () => 'this leg already has an instance in this environment.',
   INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE: () => 'the companies of the instance must be among the companies of its interface.',
   INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE: (deployment) => `${deployment} serves none of the companies of this interface: choose a deployment that serves one of them.`,
 };
@@ -114,7 +114,7 @@ const BLOCKER_SENTENCES: Record<string, (deployment: string) => string> = {
 export function interfaceBlockerSentence(blocker: InterfaceChangeBlocker, end: InterfaceBlockerEnd | null): string {
   const side = blocker.params?.side === 'source' || blocker.params?.side === 'target' ? blocker.params.side : null;
   const deployment = end && side ? `the ${side} deployment "${end[side]}"` : 'a deployment';
-  const sentence = BLOCKER_SENTENCES[blocker.code]?.(deployment) ?? 'a rule of the interface refuses it; the Environments tab of the interface shows why.';
+  const sentence = BLOCKER_SENTENCES[blocker.code]?.(deployment) ?? 'a rule of the interface refuses it; the Instances tab of the interface shows why.';
   return `${end ? `${end.step}: ` : ''}${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}`;
 }
 
@@ -174,7 +174,7 @@ export const interfaceRefusalKind = (code: string | null | undefined): Interface
 
 /** The card no longer holds (`assertCardHolds` of an operation): nothing is written, the card says the data changed. */
 export const staleInterfaceCard = () => new AiPreviewExecutionRefusal(INTERFACE_CHANGE_STALE_MESSAGE, { interface_change_refusal: { kind: 'stale' } });
-/** The leg of the card's binding became shared since the card: it is changed on the Environments tab. */
+/** The leg of the card's binding became shared since the card: it is changed on the Instances tab. */
 export const sharedInterfaceCard = () => new AiPreviewExecutionRefusal(INTERFACE_CHANGE_REFUSED_MESSAGE, { interface_change_refusal: { kind: 'shared' } });
 /** The right to read the companies or connections the card writes or names, lost since the card. */
 export const readRightInterfaceCard = () => new AiPreviewExecutionRefusal(INTERFACE_CHANGE_READ_RIGHT_MESSAGE, { interface_change_refusal: { kind: 'read_right' } });
@@ -295,11 +295,11 @@ export function pickAttachmentInstance(rows: AttachmentInstance[], name: string 
   // Names that differ only by case or spaces: the exact name, spaces aside, tells them apart.
   const exact = name === undefined ? [] : matches.filter((row) => row.name?.trim() === name.trim());
   // A real name may also be the translated title of an unnamed sibling.
-  if (matches.some(titled) && exact.length) throw new BadRequestException(`${where} has both a name and a title matching "${name}": rename one on the Environments tab of the interface; nothing was prepared.`);
+  if (matches.some(titled) && exact.length) throw new BadRequestException(`${where} has both a name and a title matching "${name}": rename one on the Instances tab of the interface; nothing was prepared.`);
   if (exact.length === 1) return exact[0];
   const named = matches.filter((row) => row.name);
   if (name !== undefined && named.length > 1 && new Set(named.map((row) => row.name!.trim())).size === 1) {
-    throw new BadRequestException(`${where} has ${named.length} instances named "${named[0].name!.trim()}": rename one on the Environments tab of the interface; nothing was prepared.`);
+    throw new BadRequestException(`${where} has ${named.length} instances named "${named[0].name!.trim()}": rename one on the Instances tab of the interface; nothing was prepared.`);
   }
   const names = matches.map((row) => (row.name ? `"${row.name}"` : row.unnamed !== undefined ? `"${unnamedInstanceText('en', row.unnamed)}"` : 'one without a name')).join(', ');
   throw new BadRequestException(`${where} has ${matches.length} instances (${names}): say which one by its ${name === undefined ? '' : 'exact '}name${matches.some((row) => row.unnamed !== undefined) ? ' or title' : ''}.`);
@@ -359,7 +359,7 @@ export async function resolveInterfaceDeployments(
       const labels = found.map((row) => row.label);
       if (new Set(labels).size < labels.length) {
         throw new BadRequestException(`${found.length} deployments of ${where} are told apart only by the companies they serve, which this person `
-          + 'does not read: nothing was prepared. The binding is made on the Environments tab of the interface.');
+          + 'does not read: nothing was prepared. The leg is added on the Instances tab of the interface.');
       }
       throw new BadRequestException(`${found.length} deployments of ${where}: ${labels.join('; ')}. Ask the person which one, then name it by its `
         + `name or label (deployment)${readsCompanies ? ' or by a company it serves (company)' : ''}; nothing was prepared.`);
