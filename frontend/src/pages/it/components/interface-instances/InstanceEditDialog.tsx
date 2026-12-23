@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { InterfaceInstanceCommand } from '../../../../api/endpoints/interfaceChanges';
 import { KanapDialog, PropertyRow } from '../../../../components/design';
 import MultiChoiceField from '../../../../components/fields/MultiChoiceField';
+import { companyLabels } from '../servedCompanies';
 import { form, ui } from './model';
 import { Choice, TextValue } from './TreatmentFields';
 import type { InterfaceInstanceRow } from './types';
@@ -41,6 +42,7 @@ export default function InstanceEditDialog({
   instance,
   title,
   companies,
+  group,
   environments,
   saving,
   onSave,
@@ -49,6 +51,8 @@ export default function InstanceEditDialog({
   instance: InterfaceInstanceRow;
   title: string;
   companies: Company[];
+  /** The companies that make the whole group. */
+  group?: string[];
   environments: { id: string; name: string }[];
   saving: boolean;
   onSave: (command: Extract<InterfaceInstanceCommand, { operation: 'update_instance' | 'reclassify_instance' }>) => void;
@@ -79,7 +83,7 @@ export default function InstanceEditDialog({
         <TextValue label={t('common.name')} value={name} onChange={setName} placeholder={t(ui + 'namePlaceholder')} />
         {!!instance.effective_companies.length && (
           <Box sx={{ fontSize: 13 }}>
-            {t(form + 'coverage')} · {instance.effective_companies.map((c) => c.name).join(', ')}
+            {t(form + 'coverage')} · {companyLabels(t, instance.effective_companies, group).join(', ')}
           </Box>
         )}
         {!!companies.length && (

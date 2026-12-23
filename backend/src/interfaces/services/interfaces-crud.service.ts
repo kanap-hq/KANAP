@@ -57,7 +57,7 @@ import { markdownWorkBudget, normalizeMarkdownRichText } from '../../common/mark
 import { checkIds, RecordInUseException, refusalDetails, refusalsFrom, type DeleteRefusal } from '../../common/record-in-use';
 import type { BulkDeleteResult } from '../../common/delete.types';
 import { touchUpdatedAt } from '../../common/updated-at-trigger';
-import { assertRestrictionFollowsApplications, interfaceBadRequest, lockInterfaceWriteScope, readInterfaceCompanies, restrictionKeptFor } from '../interface-companies';
+import { assertRestrictionFollowsApplications, interfaceBadRequest, lockInterfaceWriteScope, readGroupCompanyIds, readInterfaceCompanies, restrictionKeptFor } from '../interface-companies';
 import { checkCopyCompany, planCopyForCompany, type CopyForCompanyPlan } from '../interface-copy-for-company';
 
 /**
@@ -275,6 +275,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
     // each link with its company's name and its I2 flag, with the relations.
     const companies = (await readInterfaceCompanies(mg, entity.tenant_id, [entity.id])).get(entity.id);
     data.effective_companies = companies?.effective ?? [];
+    data.group_company_ids = await readGroupCompanyIds(mg, entity.tenant_id);
     if (usage && include.has('instances')) {
       const visible = (ids: string[]) => {
         const held = new Set(ids);

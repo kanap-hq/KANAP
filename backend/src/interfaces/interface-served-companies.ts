@@ -27,8 +27,9 @@ export async function readServedCompanyIds(mg: EntityManager, tenantId: string, 
 }
 
 /** `readServedCompanyIds` by name, in the order the Companies column shows them. */
-export async function readServedCompanyNames(mg: EntityManager, tenantId: string, ids: string[]): Promise<Map<string, string[]>> {
-  const served = await readServedCompanyIds(mg, tenantId, ids);
+export async function readServedCompanyNames(mg: EntityManager, tenantId: string, ids: string[],
+  read?: Map<string, string[]>): Promise<Map<string, string[]>> {
+  const served = read ?? await readServedCompanyIds(mg, tenantId, ids);
   const named = [...new Set([...served.values()].flat())];
   const companies: Array<{ id: string; name: string }> = named.length ? await mg.query(
     'SELECT c.id, c.name FROM companies c WHERE c.tenant_id = $1 AND c.id = ANY($2::uuid[]) ORDER BY lower(c.name), c.name, c.id', [tenantId, named]) : [];

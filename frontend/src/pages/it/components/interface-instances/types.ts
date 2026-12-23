@@ -39,7 +39,7 @@ export type InterfaceInstanceRow = {
   auto_name?: string; flow_number?: number; provisional?: boolean; out_of_rule?: boolean;
   excluded_leg_ids?: string[];
   branches?: Branch[]; deliveries?: Delivery[];
-  coverage?: Array<{ output_binding_id: string; provisional: boolean; companies: Array<{ name: string }> }>;
+  coverage?: Array<{ output_binding_id: string; provisional: boolean; companies: Array<{ id: string; name: string }> }>;
   id: string;
   name: string | null;
   environment: string;

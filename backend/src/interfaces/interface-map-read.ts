@@ -112,6 +112,8 @@ export type InterfaceMap = {
   environment: EnvironmentValue | 'all';
   lifecycles: string[];
   companies: string[];
+  /** Every company in use of the workspace, when a flow names some: flows that hold them all serve the whole group. */
+  group_company_ids: string[];
   nodes: InterfaceMapApplication[];
   interfaces: InterfaceMapInterface[];
   technical?: { nodes: InterfaceMapDeployment[]; edges: InterfaceMapEdge[] };
@@ -137,7 +139,7 @@ function mapUsage(row: EffectiveBinding, branch_indices: number[], flow: Interfa
 const anyTrue = (flags: (boolean | null)[]) => (flags.includes(true) ? true : flags.includes(null) ? null : false);
 
 /** The technical view: nodes are deployments, edges the visible configurations between two of them. */
-function technicalView(paths: InterfacePath[], flowOf: Awaited<ReturnType<typeof readMapFlows>>) {
+function technicalView(paths: InterfacePath[], flowOf: Awaited<ReturnType<typeof readMapFlows>>['flowOf']) {
   const nodes = new Map<string, InterfaceMapDeployment>();
   const edges = new Map<string, InterfaceMapEdge>();
   const node = (deployment: NonNullable<ReturnType<typeof usageResponse>['source_deployment']>,
@@ -232,7 +234,7 @@ export async function readInterfaceMap(
   const { paths: all, local } = await readInterfaceUsage(mg, tenantId, [...new Set(rows.map((row) => row.id))], { coverage: true });
   // A relation is present through the usages of a visible instance.
   const paths = all.filter((path) => visible.has(path.id));
-  const flowOf = await readMapFlows(mg, reader, paths, selection.companyIds);
+  const { flowOf, group } = await readMapFlows(mg, reader, paths, selection.companyIds);
   const byInterface = new Map<string, InterfacePath[]>();
   for (const path of paths) byInterface.set(path.interface_id, [...(byInterface.get(path.interface_id) ?? []), path]);
 
@@ -321,7 +323,7 @@ export async function readInterfaceMap(
   return {
     environment: selection.environment ?? 'all',
     lifecycles,
-    companies: selection.companyIds,
+    companies: selection.companyIds, group_company_ids: group,
     nodes,
     interfaces,
     ...(includeBindings ? { technical: technicalView(paths, flowOf) } : {}),

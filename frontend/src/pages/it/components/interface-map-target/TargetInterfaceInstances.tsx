@@ -15,9 +15,11 @@ const markSx = { ...lineSx, display: 'flex', alignItems: 'center', gap: 0.5, col
  * environment), with its environment, lifecycle, the environments it uses and its gaps in words. A click opens it
  * in the Environments tab of its interface. What travels is said once when every instance carries the same, else on each.
  */
-export default function TargetInterfaceInstances({ intf, flows = [] }: {
+export default function TargetInterfaceInstances({ intf, flows = [], group }: {
   intf: TargetMapInterface;
   flows?: ReadonlyArray<TargetMapFlow & { interface_instance_id: string }>;
+  /** The companies that make the whole group. */
+  group?: string[];
 }) {
   const { t } = useTranslation(['it', 'common']);
   const navigate = useNavigate();
@@ -25,7 +27,7 @@ export default function TargetInterfaceInstances({ intf, flows = [] }: {
   const same = new Set(flows.map((flow) => JSON.stringify([flow.messages, flow.companies]))).size === 1;
   return (
     <Stack spacing={0.75} sx={{ mt: 1 }}>
-      {same && <Box><FlowLines intf={intf} flow={flows[0]} /></Box>}
+      {same && <Box><FlowLines intf={intf} flow={flows[0]} group={group} /></Box>}
       <Typography variant="subtitle2">{t('workspace.interface.instances.count', { count: intf.instances.length })}</Typography>
       {intf.instances.map((instance) => (
         <Box key={instance.interface_instance_id} sx={{ borderRadius: 1, border: (theme) => `1px solid ${theme.palette.divider}`, p: 0.75 }}>
@@ -50,7 +52,7 @@ export default function TargetInterfaceInstances({ intf, flows = [] }: {
             </Typography>
           )}
           {!same && flows.filter((flow) => flow.interface_instance_id === instance.interface_instance_id)
-            .map((flow) => <FlowLines key={flow.interface_instance_id} dense intf={intf} flow={flow} />)}
+            .map((flow) => <FlowLines key={flow.interface_instance_id} dense intf={intf} flow={flow} group={group} />)}
           {[...instanceGapKeys(instance).map((key) => t(`components.interfacePath.gaps.${key}`)),
             ...(instance.continuity === 'discontinuous' ? [t('workspace.interface.instances.discontinuous')] : [])].map((text) => (
             <Typography key={text} sx={markSx}>

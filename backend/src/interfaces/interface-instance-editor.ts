@@ -5,6 +5,7 @@ import { UUID_RE } from '../common/relations/relation-target';
 import { deploymentOption, readRuleWorld, servesInterface, worldInterfaceCompanies } from '../interface-bindings/binding-rule';
 import { readTreatments, treatmentAccess } from '../interface-bindings/interface-treatment-reuse';
 import type { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
+import { readGroupCompanyIds } from './interface-companies';
 import { messageCatalog } from './interface-messages';
 import { readInterfaceExchanges } from './interface-exchange-read';
 import type { InterfaceImpactAccess } from './interface-usage-impact';
@@ -85,6 +86,7 @@ export async function readInstanceEditor(mg: EntityManager, actor: InterfaceImpa
     source_application_name: names.get(graph.source_application_id ?? ''), target_application_name: names.get(graph.target_application_id ?? ''),
     middleware: graph.middleware_application_ids.map(key => ({ id: key, name: names.get(key) })),
     effective_companies: companyList(worldInterfaceCompanies(world, intf)), companies_withheld: !companies,
+    group_company_ids: companies ? await readGroupCompanyIds(mg, tenant) : [],
     network_withheld: !network, unassigned_count: graph.unassigned.length,
   };
 }

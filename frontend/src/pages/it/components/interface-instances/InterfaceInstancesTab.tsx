@@ -18,6 +18,7 @@ import MessageMark from '../interface-flow/MessageMark';
 import { messagesOf } from '../interface-flow/flow';
 import { cardLabels, directJobs, relayBoxes, usageTransfer } from '../interface-flow/directGroups';
 import { StatusText } from './InstanceSummary';
+import { companyLabels } from '../servedCompanies';
 import { deploymentText, instanceLabel, instanceTitle, placeOf, legText, restrictionText, usageText } from './labels';
 import { binding, diagramGroups, form, jobsHere, jobsThrough, ownerOf, ui } from './model';
 import { useInstanceGestures } from './useInstanceGestures';
@@ -235,7 +236,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
         .filter((l) => l.leg_type !== 'transform' && !active.usages.some((u) => u.interface_leg_id === l.id))
         .map((leg) => ({ leg, excluded: active.excluded_leg_ids?.includes(leg.id) }));
     const other = groups.other.filter((u) => jobName(u) || runner([u]));
-    const served = active.effective_companies.map((c) => c.name).join(', ');
+    const served = companyLabels(t, active.effective_companies, data.group_company_ids).join(', ');
     const coverage =
       [
         restrictionText(t, active, data.effective_companies ?? []),

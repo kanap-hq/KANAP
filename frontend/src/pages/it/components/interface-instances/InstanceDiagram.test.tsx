@@ -462,6 +462,65 @@ describe('Instance diagram', () => {
       expect(twoJobs.getByRole('textbox', { name: '2. Job name · 2 flows' })).toHaveValue('Compute');
     });
 
+    it('adds one more job from the window of a destination that has its own, kept under the cursor once written', async () => {
+      const read = world([]);
+      const held = [read.instances[0].usages.find((u) => u.id === OUT)!, read.instances[0].usages.find((u) => u.id === IN)!];
+      for (const u of held) Object.assign(u, { env_job_name: 'Local', effective_job_name: 'Local' });
+      await open(read, true, false);
+      fireEvent.click(await button(/^Lab Prod/));
+      const window = within(await screen.findByRole('dialog', { name: /^Load/ }));
+      expect(window.getByRole('textbox', { name: 'Job name' })).toHaveValue('Local');
+      fireEvent.click(window.getByRole('button', { name: 'Add a job' }));
+      // It runs before the one that loads, on this destination.
+      expect(window.getByRole('textbox', { name: '2. Job name' })).toHaveValue('Local');
+      expect(window.queryByRole('button', { name: 'Add a job' })).toBeNull();
+      expect(window.getAllByRole('combobox', { name: 'Runs on' }).map((box) => (box as HTMLInputElement).value)).toEqual(['Lab Prod', '']);
+      const input = window.getByRole('textbox', { name: '1. Job name' });
+      const job = { ...step(31, 'Check'), job_runner_instance_id: target.id };
+      const after = world([job], [job], []);
+      for (const u of after.instances[0].usages) if (u.id === OUT) Object.assign(u, { env_job_name: 'Local', effective_job_name: 'Local' });
+      get.mockResolvedValue({ data: after });
+      await type('Check', '1. Job name');
+      await waitFor(() => expect(applied()).toHaveLength(1));
+      expect(applied()[0]).toMatchObject({ sources: [{ output_binding_id: OUT, upstream_binding_id: 'new:0' }],
+        change: { operation: 'create_binding', interface_leg_id: STEP.id, env_job_name: 'Check', source_instance_id: relay.id,
+          target_instance_id: relay.id, job_runner_instance_id: target.id, job_runner_asset_id: null } });
+      expect(await window.findByRole('button', { name: 'Remove · Check' })).toBeVisible();
+      expect(window.getByRole('textbox', { name: '1. Job name' })).toBe(input);
+      expect(window.getByRole('button', { name: 'Add a job' })).toBeVisible();
+      expect(applied()).toHaveLength(1);
+      // The name of its own job cleared: the row waits for the next one while it is typed.
+      const own = window.getByRole('textbox', { name: '2. Job name' });
+      fireEvent.change(own, { target: { value: '' } });
+      expect(window.getByRole('textbox', { name: '2. Job name' })).toBe(own);
+      cleanup();
+      // From a source, for all that it feeds.
+      await open(read, true, false);
+      fireEvent.click(await button(/^DPI Prod/));
+      const from = within(await screen.findByRole('dialog', { name: /^Extract/ }));
+      fireEvent.click(from.getByRole('button', { name: 'Add a job' }));
+      expect(from.getByRole('textbox', { name: '1. Job name' })).toHaveValue('Local');
+      expect(from.getByRole('textbox', { name: '2. Job name · 2 flows' })).toHaveValue('');
+      await type('Sort', '2. Job name · 2 flows');
+      await waitFor(() => expect(applied()).toHaveLength(2));
+      expect(applied()[1]).toMatchObject({ sources: both, change: { env_job_name: 'Sort', job_runner_instance_id: source.id } });
+    });
+
+    it('names the companies served, or the whole group when none is missing', async () => {
+      const north = { id: id(91), name: 'North' };
+      const south = { id: id(92), name: 'South' };
+      for (const [companies, group, shown] of [[[north, south], [north, south], 'Whole group'], [[north], [north, south], 'North'],
+        [[north, south], [], 'North, South']] as const) {
+        const read = world([]);
+        Object.assign(read.instances[0], { name: 'Main', effective_companies: companies, coverage: [{ output_binding_id: OUT, provisional: false, companies }] });
+        await open({ ...read, group_company_ids: group.map((company) => company.id) }, true, false);
+        expect(await screen.findByText(shown)).toBeVisible();
+        fireEvent.click(await button(/^Lab Prod/));
+        expect(await screen.findByText('Companies served · ' + shown)).toBeVisible();
+        cleanup();
+      }
+    });
+
     it('marks two jobs apart, one on the middleware and one on a destination', async () => {
       const run = (job: ReturnType<typeof step>, place: { id: string }) => ({ ...job, job_runner_instance_id: place.id });
       await open(world([run(step(31, 'Read'), relay), run(step(32, 'Write', NEXT), target)], undefined, undefined, [STEP, NEXT]), true, false);

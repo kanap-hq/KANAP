@@ -150,6 +150,7 @@ describe('InterfacesPage', () => {
     expect(text([])).toBe('—');
     expect(text(['Fromage SA'])).toBe('Fromage SA');
     expect(text(['Fromage SA', 'Kaas BV', 'Lait SRL'])).toBe('Fromage SA +2');
+    expect(column.valueFormatter({ value: ['Fromage SA', 'Kaas BV'], data: { whole_group: true } })).toBe('workspace.application.ownership.wholeGroup');
   });
 
   it('filters the companies by name, "None" standing for the interfaces without any', async () => {

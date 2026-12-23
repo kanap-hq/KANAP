@@ -134,8 +134,10 @@ export function TextValue({
 }
 
 /** A job: its name and the place that runs it. */
-export function JobFields({ label, name, placeholder, disabled, onChange, ...runner }: {
+export function JobFields({ label, name, placeholder, disabled, fixed, onChange, ...runner }: {
   label?: string; name: string; placeholder?: string; disabled?: boolean;
+  /** The place is that of the window until the job is written. */
+  fixed?: boolean;
   onChange: (change: { name?: string; runner?: Place | null }) => void;
 } & Omit<React.ComponentProps<typeof RunnerSelect>, 'onChange'>) {
   const { t } = useTranslation('it');
@@ -143,7 +145,7 @@ export function JobFields({ label, name, placeholder, disabled, onChange, ...run
     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ '& > *': { flex: 1, minWidth: 0 } }}>
       <TextValue label={label ?? t(form + 'job')} value={name} placeholder={placeholder} disabled={disabled}
         onChange={(v) => onChange({ name: v })} />
-      <RunnerSelect {...runner} disabled={disabled} onChange={(place) => onChange({ runner: place })} />
+      <RunnerSelect {...runner} disabled={disabled || fixed} onChange={(place) => onChange({ runner: place })} />
     </Stack>
   );
 }

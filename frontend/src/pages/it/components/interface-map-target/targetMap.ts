@@ -124,6 +124,8 @@ export type TargetMapResponse = {
   environment: string;
   lifecycles: string[];
   companies: string[];
+  /** The companies that make the whole group. */
+  group_company_ids?: string[];
   nodes: TargetMapApplication[];
   interfaces: TargetMapInterface[];
   /** With `includeBindings` only. */

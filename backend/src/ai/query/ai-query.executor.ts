@@ -3507,6 +3507,7 @@ export class AiQueryExecutor {
       row.companies_out_of_rule = null;
     }
     delete row.effective_companies;
+    delete row.group_company_ids;
     return withheld.length ? { fields_withheld: withheld } : {};
   }
 

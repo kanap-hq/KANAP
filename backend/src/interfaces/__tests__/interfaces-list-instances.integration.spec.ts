@@ -222,7 +222,7 @@ async function historicalContract() {
       const columns = runner.connection.getMetadata(InterfaceEntity).columns.map((column) => column.propertyName);
       const keys = [...new Set([...columns, 'binding_deployments', 'binding_environments', 'bindings_count',
         'business_process_name', 'companies', 'companies_out_of_rule', 'data_format', 'environment_coverage',
-        'integration_pattern', 'middleware', 'restricted_companies', 'source_application_name', 'target_application_name'])].sort();
+        'integration_pattern', 'middleware', 'restricted_companies', 'source_application_name', 'target_application_name', 'whole_group'])].sort();
       for (const item of legacy.items) {
         assert.deepEqual(Object.keys(item).sort(), keys);
         assert.ok(TARGET_FIELDS.every((field) => !(field in item)), 'no target field leaks');

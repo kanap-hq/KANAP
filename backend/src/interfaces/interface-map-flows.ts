@@ -1,5 +1,6 @@
 import type { EntityManager } from 'typeorm';
 import { hasLevel } from '../common/relations/relations-access';
+import { readGroupCompanyIds } from './interface-companies';
 import { groupBy } from './interface-deliveries';
 import { messagesFor, readMessageLinks } from './interface-messages';
 import type { InterfacePath } from './interface-usage-read';
@@ -17,7 +18,7 @@ export type InterfaceMapFlow = {
   companies: Named[] | null;
 };
 
-/** The messages and the companies of the outputs of these instances, read once for the whole map. */
+/** The messages and the companies of the outputs of these instances, read once for the whole map, and the companies that make the whole group. */
 export async function readMapFlows(mg: EntityManager, reader: InterfaceUsageReader, paths: InterfacePath[], chosen: readonly string[]) {
   const tenant = reader.tenantId;
   const links = groupBy(paths.length ? await readMessageLinks(mg, tenant, [...new Set(paths.map((p) => p.interface_id))]) : [], (l) => l.interface_id);
@@ -30,7 +31,7 @@ export async function readMapFlows(mg: EntityManager, reader: InterfaceUsageRead
     : await mg.query('SELECT id, name FROM companies WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY lower(name), id', [tenant, served]);
 
   /** `outputs`: the flow by its output leg, or one binding of it. */
-  return (path: InterfacePath, outputs: ReadonlyArray<{ leg: string; binding?: string }>): InterfaceMapFlow => {
+  const flowOf = (path: InterfacePath, outputs: ReadonlyArray<{ leg: string; binding?: string }>): InterfaceMapFlow => {
     const own = links.get(path.interface_id) ?? [];
     const sent = new Set(outputs.flatMap((o) => messagesFor(own, o.leg, path.id)));
     const covered = (path.delivery_coverage ?? []).filter((c) => outputs.some((o) =>
@@ -41,4 +42,5 @@ export async function readMapFlows(mg: EntityManager, reader: InterfaceUsageRead
     return { messages: messages.filter((m) => sent.has(m.id)),
       companies: named && [...named.filter((c) => chosen.includes(c.id)), ...named.filter((c) => !chosen.includes(c.id))] };
   };
+  return { flowOf, group: served.length ? await readGroupCompanyIds(mg, tenant) : [] };
 }

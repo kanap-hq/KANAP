@@ -199,6 +199,13 @@ async function testListAndMap() {
     assert.deepEqual(rows.get('Common').companies, ['Company A', 'Company B'], 'the column: the companies served');
     // Out of rule: neither deployment serves the company Legacy is restricted to, so its instance runs for none.
     assert.deepEqual(rows.get('Legacy').companies, []);
+    assert.ok([...rows.values()].every((row: any) => row.whole_group === false), 'no interface serves all three');
+    // One company closed: those that serve the two others serve the whole group.
+    await w.runner.query('SAVEPOINT closed');
+    await w.runner.query(`UPDATE companies SET status = 'disabled', disabled_at = now() - interval '1 day' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.company.C]);
+    const now = new Map((await list.list({ limit: 50 }, opts)).items.map((row: any) => [row.name, row.whole_group]));
+    assert.deepEqual([now.get('Common'), now.get('Only C')], [true, false]);
+    await w.runner.query('ROLLBACK TO SAVEPOINT closed');
     assert.deepEqual(rows.get('Only C').restricted_companies, ['Company C'], 'the restriction');
     assert.equal(rows.get('Legacy').companies_out_of_rule, true, 'the I2 flag');
     assert.equal(rows.get('Only C').companies_out_of_rule, false);

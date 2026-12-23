@@ -5,7 +5,7 @@ import { validate as isUuid } from 'uuid';
 import { textSortKey } from '../../common/list-sort';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, EntityManager, In, Repository, SelectQueryBuilder } from 'typeorm';
-import { effectiveCompanyIdsSql, hasOutOfRuleSql, readInterfaceRestrictions } from '../interface-companies';
+import { effectiveCompanyIdsSql, hasOutOfRuleSql, readGroupCompanyIds, readInterfaceRestrictions } from '../interface-companies';
 import { readServedCompanyIds, readServedCompanyNames } from '../interface-served-companies';
 import { flowGroup, FlowField, readFlowCodes } from '../interface-flow-values';
 import { middlewareJoins, readDeclaredMiddleware, readMiddleware } from '../interface-middleware';
@@ -645,7 +645,9 @@ export class InterfacesListService extends InterfacesBaseService {
     }
 
     // The Companies column (those really served), the restriction and its I2 flag, one batch for the page.
-    const served = await readServedCompanyNames(mg, entities[0]?.tenant_id ?? '', pageIds);
+    const served = await readServedCompanyIds(mg, entities[0]?.tenant_id ?? '', pageIds);
+    const servedNames = await readServedCompanyNames(mg, entities[0]?.tenant_id ?? '', pageIds, served);
+    const group = entities.length ? await readGroupCompanyIds(mg, entities[0].tenant_id) : [];
     const restrictions = await readInterfaceRestrictions(mg, entities[0]?.tenant_id ?? '', pageIds);
 
     // The deployments its bindings name, each with the pieces of its label: one environment may hold several.
@@ -682,7 +684,9 @@ export class InterfacesListService extends InterfacesBaseService {
       base.binding_environments = agg?.envs ?? [];
       base.binding_deployments = deploymentRefs(designations, deploymentIdsByInterface.get(entity.id) ?? []);
       const restriction = restrictions.get(entity.id) ?? [];
-      base.companies = served.get(entity.id) ?? [];
+      base.companies = servedNames.get(entity.id) ?? [];
+      const own = new Set(served.get(entity.id));
+      base.whole_group = group.length > 0 && group.every((id) => own.has(id));
       base.restricted_companies = restriction.map((link) => link.name);
       base.companies_out_of_rule = restriction.some((link) => link.out_of_rule);
       if (selection) {

@@ -15,6 +15,17 @@ import type { EntityManager } from 'typeorm';
  * flagged (`out_of_rule`), never corrected, and removing them stays allowed.
  */
 
+/**
+ * The companies in use of the workspace: a list that holds them all reads "Whole group" on screen. Empty with fewer than
+ * two, where the name says more.
+ */
+export async function readGroupCompanyIds(mg: EntityManager, tenantId: string): Promise<string[]> {
+  const rows: Array<{ id: string }> = await mg.query(
+    `SELECT c.id::text AS id FROM companies c
+      WHERE c.tenant_id = $1 AND c.status = 'enabled' AND (c.disabled_at IS NULL OR c.disabled_at > now()) ORDER BY c.id`, [tenantId]);
+  return rows.length > 1 ? rows.map((row) => row.id) : [];
+}
+
 /** The effective companies (uuid[]) of the interface aliased `alias`. */
 export function effectiveCompanyIdsSql(alias: string): string {
   return `interface_effective_company_ids(${alias}.tenant_id, ${alias}.id)`;

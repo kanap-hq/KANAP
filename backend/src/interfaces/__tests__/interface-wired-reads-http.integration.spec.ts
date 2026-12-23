@@ -352,7 +352,7 @@ const TODAY: Record<string, string[]> = {
       + 'contains_pii:b pii_description:z typical_data:z audit_logging:z security_controls_summary:z created_at:s '
       + 'updated_at:s source_application_name:s target_application_name:s business_process_name:z integration_pattern:a '
       + 'data_format:a middleware:a bindings_count:n environment_coverage:n binding_environments:a '
-      + 'binding_deployments:a companies:a restricted_companies:a companies_out_of_rule:b',
+      + 'binding_deployments:a companies:a whole_group:b restricted_companies:a companies_out_of_rule:b',
     '.items[].binding_deployments[] id:s environment:s name:z companies:a shared:b alone:b',
     '.items[].middleware[] name:s reference:s',
   ],

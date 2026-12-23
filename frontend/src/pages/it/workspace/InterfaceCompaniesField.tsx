@@ -7,6 +7,7 @@ import api from '../../../api';
 import MultiChoiceField from '../../../components/fields/MultiChoiceField';
 import { fetchLookupByIds } from '../../../hooks/useLookupPicker';
 import { drawerFieldValueSx } from '../../../theme/formSx';
+import { companyLabels } from '../components/servedCompanies';
 import type { InterfaceDetail } from '../components/interface-workspace/types';
 
 type CompanyOption = { id: string; name: string; outOfRule: boolean };
@@ -69,7 +70,7 @@ export default function InterfaceCompaniesField({
     ...(offered.data ?? []).filter((company) => !chosenIds.has(company.id)).map((company) => ({ id: company.id, name: company.name, outOfRule: false })),
   ];
   // "Automatic · Fromage & Co SA, Kaasmeester BV": the word, then the computed companies by name.
-  const computed = (data?.effective_companies ?? []).map((company) => company.name).sort(byName);
+  const computed = companyLabels(t, data?.effective_companies ?? [], data?.group_company_ids).sort(byName);
   const automaticLabels = computed.length > 0 ? [`${autoOption.name} · ${computed[0]}`, ...computed.slice(1)] : [autoOption.name];
   const outOfRule = chosen.filter((option) => option.outOfRule);
   const warning = (names: string) => t('it:workspace.interface.fields.companyOutOfRule', { names });

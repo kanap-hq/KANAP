@@ -228,6 +228,16 @@ async function flows(runner: QueryRunner, w: Awaited<ReturnType<typeof seedTwoSi
   assert.deepEqual(await qa({}), [[w.labQa.id, ['Fields'], []]]);
   assert.deepEqual(await qa({ companies: [w.south] }), [[w.labQa.id, ['Fields'], ['South', 'North']]]);
   assert.deepEqual(await qa({ companies: [w.south] }, { applications: 'reader' }), [[w.labQa.id, ['Fields'], null]]);
+  // The companies in use make the whole group; one closed is no longer expected of anybody, and nobody reads them without the right.
+  const group = async (permissions: InterfaceUsageReader['permissions'] = both) => (await read({ environment: 'qa' }, permissions)).group_company_ids;
+  const inUse: string[] = (await runner.query(`SELECT id::text AS id FROM companies WHERE tenant_id = $1 AND status = 'enabled' ORDER BY id`, [tenantId])).map((c: any) => c.id);
+  assert.ok(inUse.includes(w.north) && inUse.includes(w.south));
+  assert.deepEqual(await group(), inUse);
+  assert.deepEqual(await group({ applications: 'reader' }), []);
+  await runner.query('SAVEPOINT closed');
+  await runner.query(`UPDATE companies SET disabled_at = now() - interval '1 day', status = 'disabled' WHERE tenant_id = $1 AND id = $2`, [tenantId, w.north]);
+  assert.deepEqual(await group(), inUse.length > 2 ? inUse.filter((c) => c !== w.north) : [], 'a single company in use keeps its name');
+  await runner.query('ROLLBACK TO SAVEPOINT closed');
 }
 
 /** § 2.3: the Y both ways, three configurations, the shared side once. */

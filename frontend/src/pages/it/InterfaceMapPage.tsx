@@ -758,7 +758,7 @@ export default function InterfaceMapPage() {
                   {(() => {
                     const flows = data && <ApplicationFlows data={data} nodeId={selectedNode.id} />;
                     return selectedDeployment
-                      ? <TargetDeploymentDetails deployment={selectedDeployment} interfaces={targetInterfaces}>{flows}</TargetDeploymentDetails> : flows;
+                      ? <TargetDeploymentDetails deployment={selectedDeployment} interfaces={targetInterfaces} group={data?.group_company_ids}>{flows}</TargetDeploymentDetails> : flows;
                   })()}
                   {(() => {
                     const criticalityLabel = businessLabel(summary?.data?.criticality ?? selectedNode.criticality);
@@ -932,7 +932,7 @@ export default function InterfaceMapPage() {
               {selectedLink && selectedEdge && (
                 <Stack spacing={1}>
                   <Typography variant="h6">{resolveLinkLabel(selectedLink, 'code')}</Typography>
-                  <TargetEdgePanel edge={selectedEdge} interfaces={targetInterfaces} params={connectionParams}
+                  <TargetEdgePanel edge={selectedEdge} interfaces={targetInterfaces} group={data?.group_company_ids} params={connectionParams}
                     heading={t('pages.interfaceMap.infraConnections', { env: environmentText })} />
                 </Stack>
               )}
@@ -954,7 +954,7 @@ export default function InterfaceMapPage() {
                     <Typography variant="body2">{t('pages.interfaceMap.bindings', { count: selectedLink.bindingsCount })}</Typography>
                     <Typography variant="body2">{t('pages.interfaceMap.viaMiddleware', { value: selectedLink.hasMiddleware ? t('enums.yesNo.yes') : t('enums.yesNo.no') })}</Typography>
                   </Stack>
-                  {selectedTargetInterface && <TargetInterfaceInstances flows={linkFlows(selectedTargetInterface, selectedLink.id)} intf={{
+                  {selectedTargetInterface && <TargetInterfaceInstances flows={linkFlows(selectedTargetInterface, selectedLink.id)} group={data?.group_company_ids} intf={{
                     ...selectedTargetInterface,
                     instances: selectedTargetInterface.instances.filter(instance =>
                       !selectedLink.instanceIds || selectedLink.instanceIds.includes(instance.interface_instance_id)),

@@ -75,6 +75,15 @@ describe('InterfaceCompaniesField', () => {
     expect(screen.getByRole('option', { name: 'Kaas BV' })).toHaveAttribute('aria-selected', 'false');
   });
 
+  it('says the whole group when the computed companies are all those of the workspace', () => {
+    const effective_companies = [{ id: 'c-2', name: 'Kaas BV' }, { id: 'c-1', name: 'Fromage SA' }];
+    renderField(detail({ effective_companies, group_company_ids: ['c-1', 'c-2'] }));
+    expect(field().textContent).toBe(`${AUTO} · it:workspace.application.ownership.wholeGroup`);
+    cleanup();
+    renderField(detail({ effective_companies, group_company_ids: ['c-1', 'c-2', 'c-3'] }));
+    expect(field().textContent).toBe(`${AUTO} · Fromage SA, Kaas BV`);
+  });
+
   it('reads Automatic alone when no company is computed', () => {
     renderField(detail({ effective_companies: [] }));
     expect(field().textContent).toBe(AUTO);

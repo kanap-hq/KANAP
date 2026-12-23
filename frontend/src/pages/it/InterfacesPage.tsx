@@ -75,6 +75,8 @@ type InterfaceRow = {
   contains_pii: boolean;
   /** The companies the interface serves, by name: those of its instances, else those its applications could serve. */
   companies?: string[];
+  /** They are all the companies of the workspace. */
+  whole_group?: boolean;
   restricted_companies?: string[];
   /** The restriction holds a company of neither application (rule I2, stored before it). */
   companies_out_of_rule?: boolean;
@@ -425,7 +427,7 @@ export default function InterfacesPage() {
       field: 'companies',
       width: 200,
       sortable: false,
-      valueFormatter: (p) => firstLabel(p.value as string[] | undefined),
+      valueFormatter: (p) => (p.data?.whole_group ? t('workspace.application.ownership.wholeGroup') : firstLabel(p.value as string[] | undefined)),
       ...companyFilter,
       cellRenderer: ClickToWorkspace,
     },

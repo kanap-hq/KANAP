@@ -6,8 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { KanapDialog, SaveStatus } from '../../../../components/design';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
 import MessagePanel from '../interface-flow/MessagePanel';
-import { applyChange, previewChange } from '../interface-flow/flow';
 import { useLiveSave, type Outcome } from '../interface-flow/useLiveSave';
+import { addJobPlace, freeJobPlace, jobPlaces } from './jobPlaces';
 import { deploymentText, instanceTitle, placeOf, placesOf } from './labels';
 import { connected, form, jobsOf, jobsThrough } from './model';
 import { Choice, JobRow } from './TreatmentFields';
@@ -45,7 +45,6 @@ export default function RelayDialog({ data, instance, outputs, readOnly, onWrite
   const [selected, select] = React.useState(outputs[0].id);
   const output = outputs.find((o) => o.id === selected) ?? outputs[0];
   const relay = output.source_deployment;
-  const routeOf = (o: InstanceUsage) => (instance.deliveries ?? data.deliveries).find((d) => d.output_leg_id === o.interface_leg_id);
 
   // As for a direct job, one output can part from the others to have jobs of its own.
   const [apart, setApart] = React.useState<ReadonlySet<string>>(new Set());
@@ -76,30 +75,12 @@ export default function RelayDialog({ data, instance, outputs, readOnly, onWrite
   const reset = (count?: number) => { want(count); setDrafts(new Map()); setNotes(new Map()); };
   const legOf = (id?: string | null) => data.legs.find((l) => l.id === id);
 
-  /** Where one more job goes: the places of the flow these outputs still have after their last job. */
-  const places = () => {
-    const routes = scope.map((o) => ({ steps: routeOf(o)?.step_leg_ids ?? [], held: jobsOf(instance, o.id).map((u) => u.interface_leg_id!) }));
-    const after = ({ steps, held }: (typeof routes)[number], id: string) => steps.indexOf(id) > Math.max(-1, ...held.map((h) => steps.indexOf(h)));
-    return routes[0].steps.filter((id) => routes.every((route) => after(route, id)));
-  };
-  const free = () => {
-    const [place] = places();
-    if (place) return place;
-    // A simple interface has one from its creation, which nothing shows until a job takes it.
-    return scope.some((o) => routeOf(o)?.historical) && !stored.length
-      ? data.legs.find((l) => l.leg_type === 'transform' && !data.deliveries.some((d) => d.step_leg_ids.includes(l.id)))?.id : undefined;
-  };
+  const places = () => jobPlaces(data, instance, scope);
+  const free = () => freeJobPlace(data, instance, scope);
   const addPlace = async () => {
-    const command = {
-      operation: 'edit_flow', interface_id: data.id, leg_id: null, leg_type: 'transform', flow_label: null,
-      source_application_id: null, target_application_id: null, from_relay_id: relay!.application_id, to_relay_id: relay!.application_id,
-      input_ids: [], output_ids: data.legs.filter((l) => l.leg_type === 'load' && l.source.includes(relay!.id)).map((l) => l.id),
-    };
-    const { fingerprint } = await previewChange(command);
-    const { data: written } = await applyChange(command, fingerprint);
-    void client.invalidateQueries({ queryKey: ['interface-flow', data.id] });
+    const id = await addJobPlace(client, data, relay!);
     onFlow?.();
-    return written.leg_id as string;
+    return id;
   };
 
   const nameOf = (usages: InstanceUsage[]) => usages.map((u) => u.env_job_name).find(Boolean) ?? '';

@@ -35,7 +35,7 @@ function ValueLines({ usage }: { usage: TargetMapUsage }) {
  * A usage: its interface, its instance (title, attachment), its leg, its own values unless its link says them once,
  * and its gaps in words; a click opens the instance.
  */
-function UsageCard({ usage, intf, values = true }: { usage: TargetMapUsage; intf?: TargetMapInterface; values?: boolean }) {
+function UsageCard({ usage, intf, group, values = true }: { usage: TargetMapUsage; intf?: TargetMapInterface; group?: string[]; values?: boolean }) {
   const { t } = useTranslation(['it', 'common']);
   const navigate = useNavigate();
   const name = usage.interface_instance_name?.trim();
@@ -52,7 +52,7 @@ function UsageCard({ usage, intf, values = true }: { usage: TargetMapUsage; intf
       {usage.leg_type && <Typography sx={lineSx}>{legTypeLabel(t, usage.leg_type)}</Typography>}
       {usage.status && <StatusText code={usage.status} />}
       {values && <ValueLines usage={usage} />}
-      <FlowLines dense intf={intf} flow={{ messages: usage.messages ?? [], companies: usage.companies ?? null }} />
+      <FlowLines dense intf={intf} flow={{ messages: usage.messages ?? [], companies: usage.companies ?? null }} group={group} />
       {gapKeys(usage, usage.environment).map((key) => (
         <Typography key={key} sx={markSx}>
           <WarningAmberRoundedIcon aria-hidden sx={{ fontSize: 14, color: 'kanap.orange' }} />
@@ -68,9 +68,11 @@ function UsageCard({ usage, intf, values = true }: { usage: TargetMapUsage; intf
  * its visible usages (ten shown, the rest counted, each with its own values when private), then the network
  * connections of its configuration, read once.
  */
-export function TargetEdgePanel({ edge, interfaces, params, heading }: {
+export function TargetEdgePanel({ edge, interfaces, group, params, heading }: {
   edge: TargetMapEdge;
   interfaces: ReadonlyMap<string, TargetMapInterface>;
+  /** The companies that make the whole group. */
+  group?: string[];
   params: Record<string, string>;
   heading: string;
 }) {
@@ -84,7 +86,7 @@ export function TargetEdgePanel({ edge, interfaces, params, heading }: {
       {shared && first && <ValueLines usage={first} />}
       <Typography variant="subtitle2">{t(`${tech}.usages`, { count: edge.usage_count })}</Typography>
       {edge.usages.slice(0, SHOWN_USAGES).map((usage) => (
-        <UsageCard key={usage.id} usage={usage} intf={interfaces.get(usage.interface_id)} values={!shared} />
+        <UsageCard key={usage.id} usage={usage} intf={interfaces.get(usage.interface_id)} group={group} values={!shared} />
       ))}
       {edge.usages.length > SHOWN_USAGES && (
         <Typography sx={{ ...lineSx, color: 'kanap.text.secondary' }}>{t(`${tech}.moreUsages`, { count: edge.usages.length - SHOWN_USAGES })}</Typography>
@@ -101,9 +103,11 @@ export function TargetEdgePanel({ edge, interfaces, params, heading }: {
 }
 
 /** What the panel of a deployment adds to its application's: the deployment, its roles, what travels (`children`) and its internal transformations. */
-export function TargetDeploymentDetails({ deployment, interfaces, children }: {
+export function TargetDeploymentDetails({ deployment, interfaces, group, children }: {
   deployment: TargetMapDeployment;
   interfaces: ReadonlyMap<string, TargetMapInterface>;
+  /** The companies that make the whole group. */
+  group?: string[];
   children?: ReactNode;
 }) {
   const { t } = useTranslation(['it', 'common']);
@@ -118,7 +122,7 @@ export function TargetDeploymentDetails({ deployment, interfaces, children }: {
       {deployment.internal_usages.length > 0 && (
         <Stack spacing={0.75}>
           <Typography variant="subtitle2">{t(`${tech}.internal`)}</Typography>
-          {deployment.internal_usages.map((usage) => <UsageCard key={usage.id} usage={usage} intf={interfaces.get(usage.interface_id)} />)}
+          {deployment.internal_usages.map((usage) => <UsageCard key={usage.id} usage={usage} intf={interfaces.get(usage.interface_id)} group={group} />)}
         </Stack>
       )}
     </Stack>
