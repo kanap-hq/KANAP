@@ -421,7 +421,7 @@ export default function AssetsPage() {
     {
       headerName: t('pages.assets.columns.os'),
       field: 'operating_system',
-      width: 110,
+      width: 170,
       filter: CheckboxSetFilter,
       floatingFilterComponent: CheckboxSetFloatingFilter,
       filterParams: {
