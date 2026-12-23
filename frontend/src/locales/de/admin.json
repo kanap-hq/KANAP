@@ -1490,8 +1490,8 @@
           "removed": "IT-Verantwortlicher entfernt: {{label}}"
         },
         "owner_business": {
-          "added": "Fachlicher Verantwortlicher hinzugefügt: {{label}}",
-          "removed": "Fachlicher Verantwortlicher entfernt: {{label}}"
+          "added": "Fachverantwortlicher hinzugefügt: {{label}}",
+          "removed": "Fachverantwortlicher entfernt: {{label}}"
         },
         "operating_system": {
           "added": "Betriebssystem hinzugefügt: {{label}}",
@@ -1506,8 +1506,8 @@
           "removed": "Person entfernt: {{label}}"
         },
         "owner": {
-          "added": "Eigentümer hinzugefügt: {{label}}",
-          "removed": "Eigentümer entfernt: {{label}}"
+          "added": "Verantwortlicher hinzugefügt: {{label}}",
+          "removed": "Verantwortlicher entfernt: {{label}}"
         },
         "company": {
           "added": "Unternehmen hinzugefügt: {{label}}",
