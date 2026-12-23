@@ -248,7 +248,7 @@ Con el mismo nivel, cuando se siguen las vulnerabilidades, Kad cambia el estado 
 
 Con el nivel **Miembro** en Aplicaciones, puede pedir a Kad que añada, modifique o quite [instancias](interfaces.md#instances) y sus tramos. Puede mover una instancia a otro entorno y conservar sus despliegues. La vista previa muestra los cambios en las reglas de mapeo aplicables y las diferencias entre entornos.
 
-Kad también puede crear o reutilizar una media interfaz, compartir la configuración de una instancia, modificar una configuración compartida para todas las instancias que la utilizan, cambiar sus conexiones de red o hacer independiente un tramo, en todas partes o en una sola instancia. Para crear o completar varias interfaces, pida a Kad que prepare una [serie](interfaces.md#creating-a-series) a partir de un modelo e indique si desea compartir el tramo común. Revise la vista previa y apruebe cada cambio.
+Kad también puede crear o reutilizar una media interfaz, compartir la configuración de una instancia, modificar una configuración compartida para todas las instancias que la utilizan, cambiar sus conexiones de red o hacer independiente un tramo, en todas partes o en una sola instancia. Revise la vista previa y apruebe cada cambio.
 
 Para eliminar una media interfaz o una configuración compartida sin uso, necesita el nivel **Administrador** en Aplicaciones. Si va a cambiar una ruta, indique a Kad qué hacer con las reglas de mapeo asociadas a los tramos anteriores. Revise las eliminaciones en la tarjeta de aprobación. Los asistentes conectados a través de MCP solo tienen acceso de lectura.
 

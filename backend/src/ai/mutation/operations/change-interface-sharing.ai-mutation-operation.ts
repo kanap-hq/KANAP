@@ -36,7 +36,7 @@ const FIELDS: Record<InterfaceSharingAction, string[]> = {
   detach_binding: ['environment', 'instance'], detach_leg: [],
 };
 /** The values a card names from a catalog of the settings; the others are said as stored. */
-export const SHARING_CATALOGS: Record<string, AiCatalogListName> = {
+const SHARING_CATALOGS: Record<string, AiCatalogListName> = {
   trigger_type: 'interfaceTriggerTypes', integration_pattern: 'interfacePatterns', data_format: 'interfaceFormats',
   authentication_mode: 'interfaceAuthModes', status: 'lifecycleStates',
 };
@@ -497,7 +497,7 @@ function commandOf(base: Base): Record<string, unknown> {
  * `promote_leg`): the relay application its bindings reach (the lowest id when several, which the command then refuses),
  * else the only middleware the interface declares; `declared`: how many it declares.
  */
-export async function promoteMiddleware(context: AiExecutionContextWithManager, interfaceId: string, legId: string, extract: boolean) {
+async function promoteMiddleware(context: AiExecutionContextWithManager, interfaceId: string, legId: string, extract: boolean) {
   const [row]: Array<{ relays: string[]; declared: string[] }> = await context.manager.query(
     `SELECT ARRAY(SELECT DISTINCT d.application_id::text FROM interface_bindings b
                    JOIN app_instances d ON d.tenant_id = b.tenant_id AND d.id = CASE WHEN $4 THEN b.target_instance_id ELSE b.source_instance_id END

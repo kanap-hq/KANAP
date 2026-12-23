@@ -92,7 +92,6 @@ async function run() {
     assert.deepEqual(forTool.map((row) => `${row.name}:${row.environment}`), ['Orders:prod'],
       'the integration tool lists the interface in the environment it carries');
     assert.ok(forTool[0].via_middleware);
-    assert.equal(forTool[0].integration_route_type, 'direct', 'an integration tool does not change the declared route');
     console.log('  ok listByApplication');
 
     // Ties: two middlewares of one name come by id; two usages of one environment written at one instant (one transaction)
@@ -120,7 +119,6 @@ async function run() {
       ORDER BY b.id LIMIT 1`, [t, relay]);
     const [tied] = (await svc.listByApplication(bus, t, { manager: runner.manager })).items;
     assert.equal(tied.deployment?.id, first.interface_leg_id === usages[0][0] ? busOne : busTwo, 'the first usage by id');
-    assert.equal(tied.integration_route_type, 'via_middleware');
     assert.deepEqual(tied.middleware_application_ids, [bus, twin].sort(), 'middlewares of one name by id');
     console.log('  ok ties');
     let rowsBefore = 0;

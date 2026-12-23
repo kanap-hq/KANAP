@@ -16,16 +16,15 @@ import { InterfaceSharingCommandsService, type InterfaceSharingCommand } from '.
 import { InterfaceRouteChangeService } from '../interfaces/interface-route-change';
 import type { InterfacePath } from '../interfaces/interface-usage-read';
 import { ENVIRONMENTS, usageResponse, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
-import { InterfaceSeriesService, type InterfaceSeriesCommand } from '../interface-series/interface-series.service';
 
 function instanceResponse(path: InterfacePath | null) {
   return path && { ...path, usages: path.usages.map(usageResponse) };
 }
 
 
-type Family = 'editor' | 'instance' | 'sharing' | 'route' | 'deployment' | 'series';
+type Family = 'editor' | 'instance' | 'sharing' | 'route' | 'deployment';
 type Operation = 'edit_instance' | 'edit_message' | 'edit_flow' | 'edit_mapping' | InterfaceInstanceCommand['operation'] | InterfaceSharingCommand['operation']
-  | DeploymentEnvironmentCommand['operation'] | 'change_interface_route' | InterfaceSeriesCommand['operation'];
+  | DeploymentEnvironmentCommand['operation'] | 'change_interface_route';
 
 /** The service of each operation. Typed on the commands' own unions: an operation added or removed there fails to compile here. */
 const FAMILIES: Record<Operation, Family> = {
@@ -38,7 +37,6 @@ const FAMILIES: Record<Operation, Family> = {
   create_shared_link: 'sharing', delete_shared_link: 'sharing',
   change_interface_route: 'route',
   change_deployment_environment: 'deployment',
-  create_interface_series: 'series',
 };
 
 export type InterfaceChangeOptions = { manager: EntityManager; audit?: AuditSourceOptions };
@@ -51,21 +49,16 @@ function fingerprintOf(value: unknown): string | null {
   return value;
 }
 
-/**
- * `{ command, fingerprint?, idempotency_key? }`: a command with a known operation, a fingerprint as
- * text; the key belongs to a series alone.
- */
-function envelope(body: unknown): { command: Record<string, unknown>; family: Family; fingerprint: string | null; idempotencyKey: unknown } {
+/** `{ command, fingerprint? }`: a command with a known operation, a fingerprint as text. */
+function envelope(body: unknown): { command: Record<string, unknown>; family: Family; fingerprint: string | null } {
   if (!isObject(body)) throw invalid('command');
-  const extra = Object.keys(body).find((key) => key !== 'command' && key !== 'fingerprint' && key !== 'idempotency_key');
+  const extra = Object.keys(body).find((key) => key !== 'command' && key !== 'fingerprint');
   if (extra) throw invalid(extra);
   const { command } = body;
   if (!isObject(command)) throw invalid('command');
   const { operation } = command;
   if (typeof operation !== 'string' || !Object.hasOwn(FAMILIES, operation)) throw invalid('operation');
-  const family = FAMILIES[operation as Operation];
-  if (body.idempotency_key !== undefined && family !== 'series') throw invalid('idempotency_key');
-  return { command, family, fingerprint: fingerprintOf(body.fingerprint), idempotencyKey: body.idempotency_key };
+  return { command, family: FAMILIES[operation as Operation], fingerprint: fingerprintOf(body.fingerprint) };
 }
 
 /** The body of an instance route, an object: the command's fields, less those the path gives, and the fingerprint. */
@@ -90,7 +83,6 @@ export class InterfaceChangesService {
     private readonly sharing: InterfaceSharingCommandsService,
     private readonly route: InterfaceRouteChangeService,
     private readonly deployments: AppInstancesService,
-    private readonly series: InterfaceSeriesService,
     private readonly editor: IsolatedInterfaceEditor,
     @Optional() private readonly mappings?: InterfaceMappingsService,
   ) {}
@@ -153,12 +145,11 @@ export class InterfaceChangesService {
       case 'sharing': return this.sharing.preview(command, actor, manager);
       case 'route': return this.route.preview(withoutOperation(command), actor, manager);
       case 'deployment': return this.deployments.previewEnvironmentChange(command, actor, manager);
-      case 'series': return this.series.preview(command, actor, opts);
     }
   }
 
   apply(body: unknown, actor: InterfaceUsageReader, opts: InterfaceChangeOptions): Promise<unknown> {
-    const { command, family, fingerprint, idempotencyKey } = envelope(body);
+    const { command, family, fingerprint } = envelope(body);
     const options = { ...opts, fingerprint };
     switch (family) {
       case 'editor': return this.edit(command, actor, opts, fingerprint ?? '');
@@ -166,7 +157,6 @@ export class InterfaceChangesService {
       case 'sharing': return this.sharing.apply(command, actor, options);
       case 'route': return this.route.apply(withoutOperation(command), actor, options);
       case 'deployment': return this.deployments.applyEnvironmentChange(command, actor, options);
-      case 'series': return this.series.apply(command, actor, { ...options, idempotencyKey });
     }
   }
 

@@ -10,7 +10,6 @@ import { InterfaceChangesService } from '../../interface-changes/interface-chang
 import { IsolatedInterfaceEditor } from '../../interfaces/isolated-interface-editor';
 import { InterfaceFileExportService } from '../../interface-files/interface-file-export';
 import { readInterfaceFileState } from '../../interface-files/interface-file-import';
-import { readSeriesModel } from '../../interface-series/series-proposals';
 import { editorFixture } from '../../interfaces/__tests__/interface-editor.fixtures';
 import { services } from '../../interfaces/__tests__/interface-instance.fixtures';
 import { reference } from '../../interfaces/__tests__/interface-usage-reference';
@@ -29,7 +28,7 @@ async function exercise(runner: QueryRunner) {
   const manager = runner.manager;
   const { settings, crud } = services(manager);
   const commands = new InterfaceInstanceCommandsService(settings);
-  const editor = new InterfaceChangesService(commands, null!, null!, null!, null!, new IsolatedInterfaceEditor(settings));
+  const editor = new InterfaceChangesService(commands, null!, null!, null!, new IsolatedInterfaceEditor(settings));
   const read = async () => (await readInterfaceExchanges(manager, actor, [interface_id], settings))[0];
   const [prod] = (await read()).instances;
   const fields = prod.usages.filter(u => u.interface_leg_id !== course).map(u => ({
@@ -112,7 +111,6 @@ async function exercise(runner: QueryRunner) {
     line: 2, cells: { instance: north.id, row_type: 'usage' }, dates: {}, amounts: {}, errors: [],
   }]), { status: 409 });
   await assert.rejects(crud.duplicate(interface_id, tenantId, userId, { manager }), { status: 409 });
-  await assert.rejects(readSeriesModel(manager, tenantId, interface_id), { status: 409 });
   const removal = await commands.preview({ operation: 'delete_instance', interface_instance_id: north.id }, actor, { manager });
   assert.deepEqual([removal.blockers, removal.removes.at(-1)], [[], { table: 'interface_instances', id: north.id }], 'named by its id, an instance with an excluded leg can go');
   const other = (await reference(runner, 'foreign')).tenantId;

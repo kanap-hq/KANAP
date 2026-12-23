@@ -1215,7 +1215,7 @@ async function testVulnerabilityStateToolFollowsTheRightAndTheFeed() {
  */
 async function testInterfaceToolRights() {
   for (const toolName of ['change_interface_instances', 'change_interface_sharing', 'change_interface_shared_definition',
-    'change_interface_route', 'create_interface_series']) await interfaceToolRights(toolName);
+    'change_interface_route']) await interfaceToolRights(toolName);
 }
 
 async function interfaceToolRights(toolName: string) {

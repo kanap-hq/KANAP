@@ -192,7 +192,6 @@ import { ChangeInterfaceInstancesAiMutationOperation } from './mutation/operatio
 import { ChangeInterfaceSharingAiMutationOperation } from './mutation/operations/change-interface-sharing.ai-mutation-operation';
 import { ChangeInterfaceSharedDefinitionAiMutationOperation } from './mutation/operations/change-interface-shared-definition.ai-mutation-operation';
 import { ChangeInterfaceRouteAiMutationOperation } from './mutation/operations/change-interface-route.ai-mutation-operation';
-import { CreateInterfaceSeriesAiMutationOperation } from './mutation/operations/create-interface-series.ai-mutation-operation';
 import { InterfaceChangesModule } from '../interface-changes/interface-changes.module';
 import { BulkUpdateBudgetLinesAiMutationOperation } from './mutation/operations/bulk-update-budget-lines.ai-mutation-operation';
 import { AlignBudgetLinesLinkedValuesAiMutationOperation } from './mutation/operations/align-budget-lines-linked-values.ai-mutation-operation';
@@ -373,7 +372,6 @@ import { AiHelpManualService } from './ai-help-manual.service';
     ChangeInterfaceSharingAiMutationOperation,
     ChangeInterfaceSharedDefinitionAiMutationOperation,
     ChangeInterfaceRouteAiMutationOperation,
-    CreateInterfaceSeriesAiMutationOperation,
     BulkUpdateBudgetLinesAiMutationOperation,
     AlignBudgetLinesLinkedValuesAiMutationOperation,
     BulkUpdateApplicationsAiMutationOperation,

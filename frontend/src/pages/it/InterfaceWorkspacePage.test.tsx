@@ -16,7 +16,7 @@ const post = vi.fn();
 const get = vi.fn();
 const del = vi.fn();
 const patch = vi.mocked(api).patch;
-const auth = vi.hoisted(() => ({ admin: true, member: true, profile: null as null | { role: string } }));
+const auth = vi.hoisted(() => ({ admin: true }));
 vi.mock('../../api', () => ({
   default: {
     get: (...args: any[]) => get(...args),
@@ -26,7 +26,7 @@ vi.mock('../../api', () => ({
   },
 }));
 vi.mock('../../auth/AuthContext', () => ({
-  useAuth: () => ({ profile: auth.profile, hasLevel: (_resource: string, level: string) => (level === 'admin' ? auth.admin : level !== 'member' || auth.member) }),
+  useAuth: () => ({ hasLevel: (_resource: string, level: string) => level !== 'admin' || auth.admin }),
 }));
 // What prev/next is asked for, render after render.
 const navCalls = vi.hoisted(() => [] as Array<Record<string, unknown>>);
@@ -52,7 +52,6 @@ vi.mock('./components/interface-changes-route/RouteChangeDialog', () => ({
   ) : null),
 }));
 const routeFlow = vi.hoisted(() => ({ refusals: [] as unknown[], patch: {} as Record<string, unknown> }));
-vi.mock('./components/interface-series/InterfaceSeriesDialog', () => ({ default: () => <div data-testid="series-dialog" /> }));
 // The draft's fields: each button fills one, as the real pickers would.
 vi.mock('./workspace/InterfaceFlowTab', () => ({
   default: ({ onPatch, missingFields, data }: {
@@ -438,9 +437,9 @@ function Where() {
   return <div data-testid="where">{`${location.pathname}${location.search}`}</div>;
 }
 
-function SeriesResultLink() {
+function OtherInterfaceLink() {
   const navigate = useNavigate();
-  return <button onClick={() => navigate('/it/interfaces/INT-2?q=orders')}>Open series result</button>;
+  return <button onClick={() => navigate('/it/interfaces/INT-2?q=orders')}>Open the other interface</button>;
 }
 
 function renderRecord(path = '/it/interfaces/int-1/overview?q=orders') {
@@ -451,7 +450,7 @@ function renderRecord(path = '/it/interfaces/int-1/overview?q=orders') {
         <KanapDialogProvider>
           <MemoryRouter initialEntries={[path]}>
             <Where />
-            <SeriesResultLink />
+            <OtherInterfaceLink />
             <Routes>
               <Route path="/it/interfaces" element={<div />} />
               <Route path="/it/interfaces/:id" element={<InterfaceWorkspacePage />} />
@@ -477,12 +476,12 @@ describe('InterfaceWorkspacePage delete', () => {
     ));
   });
 
-  it('resolves a result link without a tab against the new interface and keeps its query', async () => {
+  it('resolves a link without a tab against the new interface and keeps its query', async () => {
     get.mockImplementation(async (url: string) => ({ data: url === '/interfaces/INT-2'
       ? { ...INTERFACE, id: 'int-2', interface_reference: 'INT-2', name: 'Other destination' } : INTERFACE }));
     renderRecord();
     await screen.findByDisplayValue('Orders sync');
-    fireEvent.click(screen.getByText('Open series result'));
+    fireEvent.click(screen.getByText('Open the other interface'));
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/it/interfaces/INT-2/overview?q=orders'));
     expect(await screen.findByDisplayValue('Other destination')).toBeInTheDocument();
   });
@@ -768,8 +767,6 @@ describe('InterfaceWorkspacePage environments tab', () => {
 
   afterEach(async () => {
     cleanup();
-    auth.member = true;
-    auth.profile = null;
   });
 
   it('shows the instances on the environments tab', async () => {
@@ -792,26 +789,5 @@ describe('InterfaceWorkspacePage environments tab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'go to flow tab' }));
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/flow?q=orders'));
     expect(screen.getByTestId('where')).not.toHaveTextContent('instance=');
-  });
-
-  it('offers a series to an Applications member', async () => {
-    auth.member = false;
-    const reader = renderRecord();
-    expect(await screen.findByRole('heading', { name: 'Orders sync' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Create a series' })).toBeNull();
-    reader.unmount();
-
-    // A business contributor reads no interface list: no series either.
-    auth.member = true;
-    auth.profile = { role: 'Business Contributor' };
-    const contributor = renderRecord();
-    expect(await screen.findByRole('heading', { name: 'Orders sync' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Create a series' })).toBeNull();
-    contributor.unmount();
-
-    auth.profile = null;
-    renderRecord();
-    fireEvent.click(await screen.findByRole('button', { name: 'Create a series' }));
-    expect(screen.getByTestId('series-dialog')).toBeInTheDocument();
   });
 });

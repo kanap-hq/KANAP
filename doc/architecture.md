@@ -586,7 +586,7 @@ headers only. Losing a summary must preserve each historical endpoint.
 
 The API always composes the interface editor, in both deployment modes:
 `AppModule` imports the global `InterfaceEditorModule`, which provides
-`IsolatedInterfaceEditor`. The editors, copies, versions, series and file
+`IsolatedInterfaceEditor`. The editors, copies, versions and file
 updates always run the complete path. An API started before the migration
 step has finished receives no traffic until `/health/ready` answers.
 Legacy routes retain their shape checks.

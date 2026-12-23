@@ -78,7 +78,7 @@ export async function checkCopyRelays(mg: EntityManager, tenant: string, ids: st
   await assertMiddlewareEligible(mg, tenant, relays.map(r => r.id).filter(Boolean));
 }
 
-export type Replacement = { from: string; to: string; deployments: Map<string, string>; leg?: string; side?: 'sources' | 'targets' };
+export type Replacement = { from: string; to: string; deployments: Map<string, string> };
 export function replaceApp(id: string | null, change?: Replacement) {
   return change && id === change.from ? change.to : id;
 }
@@ -96,15 +96,8 @@ export async function copyLegs(
     to_role: l.to_role, trigger_type: l.trigger_type, integration_pattern: l.integration_pattern,
     data_format: l.data_format, job_name: l.job_name, order_index: l.order_index,
   })));
-  const ends = legs.map(l => {
-    const move = !change?.leg || change.leg === l.id ? change : undefined;
-    return [
-      move?.side === 'targets' ? l.source_application_id : replaceApp(l.source_application_id ?? null, move),
-      move?.side === 'sources' ? l.target_application_id : replaceApp(l.target_application_id ?? null, move),
-      replaceApp(l.from_relay_id ?? null, move?.leg ? undefined : move),
-      replaceApp(l.to_relay_id ?? null, move?.leg ? undefined : move),
-    ];
-  });
+  const ends = legs.map(l => [l.source_application_id, l.target_application_id, l.from_relay_id, l.to_relay_id]
+    .map(id => replaceApp(id ?? null, change)));
   await mg.query(`UPDATE interface_legs l SET flow_label=x.label, source_application_id=x.source, target_application_id=x.target,
     from_relay_id=x.relay_in, to_relay_id=x.relay_out, sources_confirmed=x.confirmed
     FROM unnest($3::uuid[],$4::text[],$5::uuid[],$6::uuid[],$7::uuid[],$8::uuid[],$9::boolean[])

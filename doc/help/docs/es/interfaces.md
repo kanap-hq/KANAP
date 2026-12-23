@@ -129,7 +129,7 @@ Haga clic en cualquier fila para abrir el espacio de trabajo. Edite el nombre en
 
 **Valores que ya no se proponen**: el tipo de interfaz, la categoría de datos, el ciclo de vida, la criticidad, la clasificación de datos, y el estado y el modo de autenticación de una instancia ofrecen los valores que siguen disponibles en [Configuración del Panorama IT](it-ops-settings.md). Un valor con **Dejar de proponer** marcado permanece en las interfaces y las instancias que ya lo tienen, que lo conservan al guardarse. Los demás no pueden tomarlo, ni en esta página ni a través de Kad. En la pestaña **Flujo**, un disparador, un patrón o un formato que ya no se propone sigue disponible mientras un tramo de la interfaz lo tenga.
 
-El encabezado ofrece **Ver en el mapa**, **Crear una serie** (consulte [Crear una serie](#creating-a-series)) y **Eliminar**, el icono de papelera con el nombre en la información emergente (`applications:admin`). La confirmación realiza la misma comprobación que **Eliminar** en la lista e indica que la acción no se puede deshacer. Si la interfaz tiene instancias, lo indica y ofrece **Eliminar también las instancias**. Marque esta opción para habilitar la eliminación. Se eliminan la interfaz y sus instancias, y se conservan las conexiones. Después se vuelve a abrir la lista.
+El encabezado ofrece **Ver en el mapa** y **Eliminar**, el icono de papelera con el nombre en la información emergente (`applications:admin`). La confirmación realiza la misma comprobación que **Eliminar** en la lista e indica que la acción no se puede deshacer. Si la interfaz tiene instancias, lo indica y ofrece **Eliminar también las instancias**. Marque esta opción para habilitar la eliminación. Se eliminan la interfaz y sus instancias, y se conservan las conexiones. Después se vuelve a abrir la lista.
 
 ### Propiedades de la interfaz (panel lateral)
 
@@ -272,7 +272,7 @@ Una media interfaz es una extracción o una carga compartida por varias interfac
 
 En **Flujo**, abra la entrada o salida y pulse el nombre de la media interfaz para ver su aplicación, middleware, usos e historial. Para eliminar una media interfaz o una configuración sin uso, abra la [pestaña Tramos del middleware](applications.md#legs). Necesita el nivel Administrador en Aplicaciones.
 
-Una media interfaz se crea mediante una [serie](#creating-a-series) con **Compartir el tramo común**, mediante el [archivo de interfaces](#the-interface-file) o con Kad. Para que un mismo trabajo sirva a varias interfaces, abra la entrada o la salida en **Instancias** y elija **Reutilizar procesamiento**. El botón aparece cuando otra instancia ya tiene un procesamiento entre los mismos despliegues y con el mismo formato.
+Una media interfaz se crea mediante el [archivo de interfaces](#the-interface-file) o con Kad. Para que un mismo trabajo sirva a varias interfaces, abra la entrada o la salida en **Instancias** y elija **Reutilizar procesamiento**. El botón aparece cuando otra instancia ya tiene un procesamiento entre los mismos despliegues y con el mismo formato.
 
 Cuando un tramo usa una media interfaz, la ventana de la entrada o la salida ofrece dos acciones con `applications:member`.
 
@@ -394,22 +394,6 @@ Si marca **Copiar las instancias** y elige una empresa, **Instancias que copiar*
 
 La copia recibe su propia referencia. En español, su nombre termina en « - copia ». El código de interfaz conserva el sufijo técnico `-copy`. Un código vacío sigue vacío.
 
-### Crear una serie { #creating-a-series }
-
-Use **Crear una serie** en el encabezado de una interfaz cuando una aplicación envíe los mismos datos a varias aplicaciones o los reciba de varias. La interfaz de partida sirve de modelo. Para utilizar el botón necesita `applications:member`.
-
-Elija un extremo de un flujo. Cada nueva aplicación recibe una copia de la interfaz. Los demás flujos se mantienen. Asigne un nombre a cada copia y elija los nuevos despliegues. Revise la vista previa antes de crear la serie.
-
-Si la ventana pregunta qué aplicaciones envían o reciben datos, siga los pasos de la serie sencilla.
-
-1. En **Esta interfaz**, elija **Alimenta varios destinos** (se mantiene el origen y cambian los destinos) o **Recibe de varios orígenes**
-2. En **Aplicaciones del otro lado**, elija las aplicaciones. Se crea una fila por aplicación
-3. En **Crear o completar una interfaz**, elija para cada fila una **Nueva interfaz**, con su nombre y un código de negocio opcional, o una interfaz existente con la misma ruta entre las dos aplicaciones. Elija después el despliegue de la aplicación de la fila para cada instancia del modelo. Los despliegues del entorno de la instancia aparecen primero
-4. En una ruta vía middleware, **Compartir el tramo común** permite usar la misma media interfaz en toda la serie. Si el tramo era privado, solo las instancias reutilizadas por la serie reciben una configuración compartida. Sus vínculos a conexiones de red pasan a ella. Si el tramo ya se compartía, sus configuraciones privadas siguen siendo privadas
-5. **Verificar** muestra la vista previa fila por fila. Revise la interfaz que se crea o completa, cada nueva instancia y sus tramos con sus entornos reales y sus diferencias, lo que falta por completar y el alcance del tramo compartido. Confirme con **Crear N interfaces** o **Completar las interfaces**
-
-La nueva interfaz toma del modelo la ruta, el middleware, el tipo de interfaz, la categoría de datos, el propósito y el proceso de negocio, la clasificación de datos, los campos de datos personales, los objetos de negocio, los principales casos de uso y las reglas funcionales. Solo el tramo del lado que se mantiene conserva sus valores. La serie no copia puntos de conexión, transformaciones, mapeos, vínculos a conexiones de red ni dependencias. Las instancias que reutilizan una configuración compartida usan directamente sus puntos de conexión y sus vínculos a conexiones de red. Una serie admite hasta 50 filas, 10 instancias por fila y 100 instancias en total.
-
 ### Migración de versión (desde el versionado de aplicaciones)
 
 Use esto al actualizar una aplicación a una nueva versión y necesite migrar interfaces a la nueva versión. Consulte [Aplicaciones > Gestión de versiones](applications.md#gestion-de-versiones) para más detalles.
@@ -438,7 +422,7 @@ Cuando Kad lee una interfaz o su historial, no recibe las direcciones de origen 
 
 [Kad](ai-assistant.md) lee el tipo de cada interfaz y puede encontrar interfaces por tipo. También lee sus empresas, calculadas o restringidas. Puede restringir una interfaz a algunas empresas, o quitar la restricción, como una vista previa que usted aprueba. Cuando el cambio retira tramos de instancias, la vista previa los lista, y la aprobación los comprueba de nuevo. Ese cambio no se puede deshacer: cambie de nuevo las empresas con una nueva vista previa.
 
-Kad puede mover una instancia a otro entorno sin cambiar sus despliegues. Puede compartir la configuración de una instancia en una media interfaz o preparar una serie para crear o completar interfaces. Revise la vista previa y apruebe el cambio. También puede pedir a Kad que cambie una ruta. Indíquele qué reglas de mapeo debe trasladar a un nuevo tramo y cuáles debe eliminar. Antes de aprobar, revise las instancias, las configuraciones y los vínculos a conexiones de red afectados.
+Kad puede mover una instancia a otro entorno sin cambiar sus despliegues. También puede compartir la configuración de una instancia en una media interfaz. Revise la vista previa y apruebe el cambio. También puede pedir a Kad que cambie una ruta. Indíquele qué reglas de mapeo debe trasladar a un nuevo tramo y cuáles debe eliminar. Antes de aprobar, revise las instancias, las configuraciones y los vínculos a conexiones de red afectados.
 
 Pida a Kad que cambie el estado de un solo uso. Si el mismo tramo se utiliza varias veces, pida a Kad la lista de usos de la instancia e indique el número deseado. Revise los despliegues y el estado propuesto antes de aprobar el cambio.
 
@@ -449,8 +433,8 @@ Pida a Kad que cambie el estado de un solo uso. Si el mismo tramo se utiliza var
 - **Documente primero el "por qué"**: Use la **Especificación** de la pestaña Vista general para capturar la intención antes de sumergirse en tramos e instancias.
 - **Use el panel lateral desde cualquier pestaña**: Responsables, criticidad, indicador PII y el resto persisten inmediatamente, de modo que puede actualizarlos mientras revisa reglas o instancias.
 - **Una interfaz, varios entornos**. Use una sola interfaz con una instancia por entorno. Añada más instancias cuando las sedes o las empresas utilicen sus propios despliegues.
-- **Comparta lo que tengan en común**: si un mismo trabajo sirve a varias interfaces, elija **Reutilizar procesamiento** en **Instancias**. Al crear una serie, **Compartir el tramo común** asigna la misma media interfaz a todas sus interfaces.
+- **Comparta lo que tengan en común**: si un mismo trabajo sirve a varias interfaces, elija **Reutilizar procesamiento** en **Instancias**.
 - **Agrupe sus reglas de mapeo**: Para interfaces con más de un puñado de campos, organice las reglas en grupos de mapeo (Cabecera, Líneas de detalle, Pie, etc.). Hace que la revisión y el análisis de impacto sean mucho más fáciles.
 - **Mantenga el middleware explícito**: Si los datos fluyen a través de middleware, defina el tipo de ruta como **Vía middleware** en la pestaña Flujo y elija las aplicaciones middleware. El Mapa de interfaces renderizará entonces la ruta de datos real.
-- **Duplique las interfaces similares**. Para crear una interfaz parecida a otra, use **Duplicar interfaz** y modifique lo que cambie. Si hay un emisor y varios destinatarios, use **Crear una serie**.
+- **Duplique las interfaces similares**. Para crear una interfaz parecida a otra, use **Duplicar interfaz** y modifique lo que cambie. Si hay un emisor y varios destinatarios, conserve una sola interfaz y añada cada destino en **Flujo**, con **+** junto a **Salidas**.
 - **Vincule cada origen y cada destino a su conexión de red**, en **Instancias**, para poder seguir la ruta desde la interfaz de negocio hasta la conexión de red.

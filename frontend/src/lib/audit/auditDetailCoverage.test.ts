@@ -202,12 +202,10 @@ const RAW_VALUE_FIELDS = new Set<string>([
  */
 const DATA_KEYED_PATHS = new Set([
   ...['role_map', 'site_map', 'os_map', 'cluster_map', 'cluster_names'].map((field) => `ai_adapter_configs.${field}`),
-  // The answer an interface series gave, kept whole to answer its replays.
-  'interface_series.result',
 ]);
 
-/** Nested values that stay as stored: the codes of the IT settings values in use, as the lists show their codes; an interface series' answer. */
-const RAW_VALUE_PATHS = new Set<string>(['tenants.lockedCodes', 'tenants.protectedCodes', 'interface_series.result']);
+/** Nested values that stay as stored: the codes of the IT settings values in use, as the lists show their codes. */
+const RAW_VALUE_PATHS = new Set<string>(['tenants.lockedCodes', 'tenants.protectedCodes']);
 
 const t = i18n.getFixedT('en', 'admin') as unknown as Translate;
 const IDENTIFIER = t('auditLogs.values.identifier');

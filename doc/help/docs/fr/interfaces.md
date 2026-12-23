@@ -129,7 +129,7 @@ Cliquez sur une ligne pour ouvrir l'espace de travail. Modifiez le nom dans l'en
 
 **Valeurs qui ne sont plus proposées** : le type d'interface, la catégorie de données, le cycle de vie, la criticité, la classification des données, ainsi que le statut et le mode d'authentification d'une instance listent les valeurs encore proposées dans les [Paramètres de la cartographie](it-ops-settings.md). Une valeur dont la case **Ne plus proposer** est cochée reste sur les interfaces et les instances qui l'ont déjà, et elles la gardent quand elles sont enregistrées. Les autres ne peuvent pas la prendre, sur cette page ou par Kad. Dans l'onglet **Flux**, un déclencheur, un modèle ou un format qui n'est plus proposé reste disponible tant qu'un tronçon de l'interface l'utilise.
 
-L'en-tête propose **Voir sur la carte**, **Créer une série** (voir [Créer une série](#creating-a-series)) et **Supprimer**. L'icône de corbeille affiche le nom de cette dernière action en infobulle (`applications:admin`). La confirmation effectue les mêmes vérifications que le bouton **Supprimer** de la liste et précise que la suppression est irréversible. Si l'interface a des instances, la fenêtre l’indique et propose **Supprimer également les instances**. Cochez cette option pour activer la suppression. Les instances sont supprimées avec l'interface et les connexions sont conservées. La liste s'ouvre ensuite.
+L'en-tête propose **Voir sur la carte** et **Supprimer**. L'icône de corbeille affiche le nom de cette dernière action en infobulle (`applications:admin`). La confirmation effectue les mêmes vérifications que le bouton **Supprimer** de la liste et précise que la suppression est irréversible. Si l'interface a des instances, la fenêtre l’indique et propose **Supprimer également les instances**. Cochez cette option pour activer la suppression. Les instances sont supprimées avec l'interface et les connexions sont conservées. La liste s'ouvre ensuite.
 
 ### Propriétés de l'interface (panneau latéral)
 
@@ -274,7 +274,7 @@ Une demi-interface est une extraction ou un chargement que plusieurs interfaces 
 
 Dans **Flux**, ouvrez l’entrée ou la sortie et cliquez sur le nom de la demi-interface pour consulter son application, son middleware, ses usages et son historique. Pour supprimer une demi-interface ou une configuration inutilisée, ouvrez l’[onglet Tronçons du middleware](applications.md#legs). Cette opération demande le niveau Administrateur sur les applications.
 
-Une demi-interface est créée par une [série](#creating-a-series) avec **Partager le tronçon commun**, par le [fichier des interfaces](#the-interface-file) ou par Kad. Pour qu’un même job serve à plusieurs interfaces, ouvrez l’entrée ou la sortie dans **Instances** et choisissez **Réutiliser un traitement**. Le bouton apparaît quand une autre instance a déjà un traitement entre les mêmes déploiements et dans le même format.
+Une demi-interface est créée par le [fichier des interfaces](#the-interface-file) ou par Kad. Pour qu’un même job serve à plusieurs interfaces, ouvrez l’entrée ou la sortie dans **Instances** et choisissez **Réutiliser un traitement**. Le bouton apparaît quand une autre instance a déjà un traitement entre les mêmes déploiements et dans le même format.
 
 Quand un tronçon utilise une demi-interface, la fenêtre de l’entrée ou de la sortie propose deux actions avec le droit `applications:member`.
 
@@ -396,22 +396,6 @@ Si vous cochez **Copier les instances** et choisissez une société, la section 
 
 La copie reçoit sa propre référence. En français, son nom se termine par « - copie ». Le code d’interface conserve le suffixe technique `-copy`. Un code vide reste vide.
 
-### Créer une série { #creating-a-series }
-
-Cliquez sur **Créer une série** dans l'en-tête d'une interface quand une application envoie les mêmes données à plusieurs autres ou les reçoit de plusieurs applications. L'interface de départ sert de modèle. Ce bouton demande le droit `applications:member`.
-
-Choisissez une extrémité de flux. Chaque nouvelle application reçoit une copie de l’interface. Les autres flux restent identiques. Pour chaque copie, nommez l’interface et choisissez les déploiements de remplacement. Vérifiez l’aperçu avant de créer la série.
-
-Si la fenêtre demande quelles applications envoient ou reçoivent les données, suivez les étapes de la série simple.
-
-1. Sous **Cette interface**, choisissez **Alimente plusieurs cibles** (la source reste la même, les cibles changent) ou **Reçoit de plusieurs sources**.
-2. Sous **Applications de l'autre côté**, sélectionnez les applications. Chacune donne lieu à une ligne.
-3. Pour chaque ligne, sous **Créer ou compléter une interface**, choisissez **Nouvelle interface** et renseignez son nom et éventuellement un code métier. Vous pouvez aussi choisir une interface existante qui suit la même route entre les deux applications. Pour chaque instance du modèle, sélectionnez ensuite un déploiement de l'application de la ligne. Les déploiements de l'environnement de l'instance apparaissent en premier.
-4. Si la route passe par un middleware, **Partager le tronçon commun** permet à toute la série d’utiliser la même demi-interface. Si le tronçon était privé, seules les instances réutilisées par la série reçoivent une configuration partagée. Leurs liens réseau suivent. Si le tronçon était déjà partagé, ses configurations privées restent privées.
-5. Cliquez sur **Vérifier** pour consulter l'aperçu ligne par ligne. Il indique l'interface créée ou complétée, chaque nouvelle instance et ses tronçons, les environnements réellement utilisés et les écarts éventuels, les éléments à compléter et les effets du partage du tronçon. Confirmez avec **Créer N interfaces** ou **Compléter les interfaces**.
-
-Une nouvelle interface reprend du modèle la route, le middleware, le type d’interface, la catégorie de données, la finalité et le processus métier, la classification des données, les champs de données personnelles, les objets métier, les principaux cas d’utilisation et les règles fonctionnelles. Seul le tronçon du côté conservé garde ses valeurs. La série ne copie ni les points de terminaison, ni les transformations, ni le mappage, ni les liens réseau, ni les dépendances. Les instances qui réutilisent une configuration partagée utilisent directement ses points de terminaison et ses liens réseau. Une série peut contenir jusqu'à 50 lignes, 10 instances par ligne et 100 instances au total.
-
 ### Migration de version (depuis le versionnage d'application)
 
 Utilisez cela lors de la mise à niveau d'une application vers une nouvelle version et que vous devez migrer les interfaces vers la nouvelle version. Voir [Applications > Gestion des versions](applications.md#gestion-des-versions) pour les détails.
@@ -440,7 +424,7 @@ Quand Kad lit une interface ou son historique, il ne reçoit ni les adresses sou
 
 [Kad](ai-assistant.md) lit le type de chaque interface et peut retrouver les interfaces par type. Il lit aussi leurs sociétés, calculées ou restreintes. Il peut restreindre une interface à certaines sociétés, ou effacer la restriction, sous forme d'aperçu que vous approuvez. Quand la modification retire des tronçons d’une instance, l'aperçu les liste, et l'approbation les vérifie de nouveau. Une telle modification ne peut pas être annulée : changez de nouveau les sociétés par un nouvel aperçu.
 
-Kad peut rattacher une instance à un autre environnement en conservant ses déploiements. Il peut partager la configuration d’une instance sur une demi-interface ou préparer une série pour créer ou compléter des interfaces. Vérifiez l'aperçu et approuvez la modification. Vous pouvez aussi demander à Kad de changer une route. Indiquez-lui quelles règles de mappage déplacer vers un nouveau tronçon et lesquelles supprimer. Vérifiez les instances, les configurations et les liens réseau concernés avant d'approuver.
+Kad peut rattacher une instance à un autre environnement en conservant ses déploiements. Il peut aussi partager la configuration d’une instance sur une demi-interface. Vérifiez l'aperçu et approuvez la modification. Vous pouvez aussi demander à Kad de changer une route. Indiquez-lui quelles règles de mappage déplacer vers un nouveau tronçon et lesquelles supprimer. Vérifiez les instances, les configurations et les liens réseau concernés avant d'approuver.
 
 Demandez à Kad de modifier le statut d’un seul usage. Si le même tronçon sert plusieurs fois, demandez à Kad de lister les usages de l’instance et précisez le numéro souhaité. Vérifiez les déploiements et le statut proposé avant d’approuver.
 
@@ -451,8 +435,8 @@ Demandez à Kad de modifier le statut d’un seul usage. Si le même tronçon se
 - **Documentez d'abord l'objectif** dans la **Spécification** de l'onglet Vue d'ensemble avant de détailler les tronçons et les instances.
 - **Utilisez le panneau latéral depuis n'importe quel onglet** : Responsables, criticité, indicateur PII et le reste persistent immédiatement, vous pouvez donc les mettre à jour pendant que vous examinez les règles ou les instances.
 - **Utilisez une seule interface pour plusieurs environnements** en créant une instance par environnement. Ajoutez des instances quand des sites ou des sociétés l'exécutent sur leurs propres déploiements.
-- **Partagez ce qui est commun** : quand un même job sert à plusieurs interfaces, choisissez **Réutiliser un traitement** dans **Instances**. Quand vous créez une série, **Partager le tronçon commun** donne la même demi-interface à toutes ses interfaces.
+- **Partagez ce qui est commun** : quand un même job sert à plusieurs interfaces, choisissez **Réutiliser un traitement** dans **Instances**.
 - **Groupez vos règles de mappage** : Pour les interfaces ayant plus de quelques champs, organisez les règles en groupes de mappage (En-tête, Lignes d'articles, Pied de page, etc.). Cela rend la revue et l'analyse d'impact bien plus faciles.
 - **Gardez le middleware explicite** : Si les données passent par un middleware, définissez le type de route sur **Via middleware** dans l'onglet Flux et choisissez les applications middleware. La Carte des interfaces affichera alors le chemin de données réel.
-- Pour créer une interface semblable à une autre, cliquez sur **Dupliquer l'interface** afin de copier tous ses paramètres, puis modifiez ce qui diffère. Pour un seul émetteur et plusieurs destinataires, utilisez **Créer une série**.
+- Pour créer une interface semblable à une autre, cliquez sur **Dupliquer l'interface** afin de copier tous ses paramètres, puis modifiez ce qui diffère. Pour un seul émetteur et plusieurs destinataires, gardez une seule interface et ajoutez chaque destination dans **Flux**, avec le **+** à côté de **Sorties**.
 - Dans **Instances**, **associez chaque source et chaque destination à sa connexion réseau** pour suivre le chemin complet de l'interface métier jusqu'au réseau.

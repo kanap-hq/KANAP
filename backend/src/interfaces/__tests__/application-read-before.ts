@@ -100,8 +100,6 @@ async function historicalItemsBefore(mg: EntityManager, tenantId: string, appId:
     source_application_reference: row.source_application_reference, target_application_id: row.target_application_id,
     target_application_name: row.target_application_name, target_application_reference: row.target_application_reference,
     middleware_application_ids: row.middleware_application_ids || [], middleware_application_names: row.middleware_application_names || [],
-    // The original query compared the route before adding the roles of the application.
-    integration_route_type: row.via_middleware == null ? null : row.via_middleware ? 'via_middleware' : 'direct',
     via_middleware: !!(row.via_middleware || row.is_middleware || row.is_integration_tool),
     deployment: row.deployment_id ? designations.get(row.deployment_id.toLowerCase()) ?? null : null,
   }));

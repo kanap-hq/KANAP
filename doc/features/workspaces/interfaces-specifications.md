@@ -18,7 +18,7 @@ See [Interface Map Visualization](../components/interface-map-visualization.md) 
 - Instances → bindings (one leg set up in one instance) → application deployments (section 5)
 
 **Cardinality note**
-- One interface can have several sources, targets and routes. A leg records its own ends. A series creates separate interfaces. Several usages can share a treatment while keeping their own status.
+- One interface can have several sources, targets and routes. A leg records its own ends. Several usages can share a treatment while keeping their own status.
 
 **Configurable lists**
 - All enum fields used by Interfaces (e.g. `interface_type`, `data_category`, `trigger_type`, `integration_pattern`, `data_format`, `authentication_mode`, `data_classification`) are tenant-configurable via IT Landscape settings. The default sets are provided out-of-the-box; tenants can extend or deprecate values without breaking existing records.

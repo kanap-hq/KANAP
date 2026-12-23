@@ -3,8 +3,7 @@ import type { EntityManager } from 'typeorm';
 import type { InterfaceChangeBlocker } from '../interface-bindings/interface-instance-commands.service';
 
 /**
- * What a change composed of several commands shares (the creation of a series, the load of an interface
- * file): the INTs and deployments its shared resources reach, the versions its fingerprint reads, the
+ * What a change composed of several commands shares (the load of an interface file): the INTs and deployments its shared resources reach, the versions its fingerprint reads, the
  * refusal of one command, and the savepoint under which it runs.
  */
 

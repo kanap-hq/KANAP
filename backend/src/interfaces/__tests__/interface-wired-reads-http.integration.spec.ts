@@ -143,7 +143,7 @@ const none = {} as any;
     {
       provide: InterfaceChangesService,
       useValue: new InterfaceChangesService(new InterfaceInstanceCommandsService(settings), new InterfaceSharingCommandsService(settings),
-        new InterfaceRouteChangeService(settings), deployments, none, new IsolatedInterfaceEditor(settings)),
+        new InterfaceRouteChangeService(settings), deployments, new IsolatedInterfaceEditor(settings)),
     },
     { provide: AssetsService, useValue: new AssetsService(new AssetsListService(m.getRepository(Asset), settings), none, none, none, none, none) },
     { provide: AppAssetAssignmentsService, useValue: new AppAssetAssignmentsService(m.getRepository(AppAssetAssignment),

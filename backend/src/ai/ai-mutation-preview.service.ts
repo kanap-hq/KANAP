@@ -231,7 +231,7 @@ export class AiMutationPreviewService {
     if (!previews.length) return [];
     const language = await this.languageOf(context);
     const needs = previews.map((preview) => {
-      if (!preview.tool_name.startsWith('change_interface_') && preview.tool_name !== 'create_interface_series'
+      if (!preview.tool_name.startsWith('change_interface_')
           && preview.tool_name !== 'delete_record') return null;
       try {
         return this.operations.getOperation(preview.tool_name).interfaceCardReads?.(preview) ?? null;
