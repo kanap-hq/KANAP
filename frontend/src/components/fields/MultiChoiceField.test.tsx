@@ -363,6 +363,26 @@ describe('MultiChoiceField open', () => {
     expect(screen.queryByRole('listbox')).toBeNull();
   });
 
+  it('offers "All" and "None" under the list only to a field that asks for them, and lets Tab reach them', () => {
+    const onChooseAll = vi.fn();
+    const onChooseNone = vi.fn();
+    const { unmount } = renderField();
+    open();
+    expect(screen.queryByRole('button', { name: 'None' })).toBeNull();
+    unmount();
+    const { onChange } = renderField({ onChooseAll, onChooseNone });
+    open();
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search' }), { key: 'Tab' });
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    fireEvent.click(screen.getByRole('button', { name: 'None' }));
+    expect(onChooseAll).toHaveBeenCalledTimes(1);
+    expect(onChooseNone).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search' }), { target: { value: 'eur' } });
+    expect(screen.queryByRole('button', { name: 'All' })).toBeNull();
+  });
+
   it('never drops a value on Backspace in an empty search', () => {
     const { onChange } = renderField();
     open();

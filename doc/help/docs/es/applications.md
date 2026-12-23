@@ -220,9 +220,10 @@ Al quitar un responsable, un proceso de negocio, una suite o un contacto de sopo
 **Empresas y departamentos**: quién usa la aplicación.
 
 - **Empresas**: elija una o varias empresas. Cada empresa y cada departamento muestra su referencia, por ejemplo `COMP-3` o `DEPT-4`, junto a su nombre, y escribir la referencia encuentra ese registro.
-- **Todo el grupo**, al principio de la lista: la aplicación la usan todas las empresas, incluidas las creadas más adelante. Una aplicación nueva empieza así. Para nombrar en su lugar las empresas, desmarque **Todo el grupo** y marque una empresa en la misma lista: el cambio se guarda en ese momento.
+- **Todo el grupo**, al principio de la lista: la aplicación la usan todas las empresas, incluidas las creadas más adelante. Una aplicación nueva empieza así. La lista muestra entonces todas las empresas marcadas. Desmarque una para elegir todas las demás, incluidas las desactivadas.
+- **Todos** y **Ninguno**, debajo de la lista: **Todos** elige todo el grupo. **Ninguno** desmarca todo, para marcar solo las empresas deseadas. Las empresas marcadas después de **Ninguno** se guardan juntas al cerrar la lista. Ambos botones se ocultan durante una búsqueda.
 - **Departamentos**: la lista ofrece los departamentos de las empresas elegidas, agrupados por empresa cuando hay varias. Una empresa sin departamento elegido cuenta entera (el campo muestra entonces **Todos los departamentos**). Una empresa con departamentos elegidos cuenta solo por esos departamentos.
-- Una aplicación la usa todo el grupo o al menos una empresa. Si desmarca la última empresa y cierra la lista, nada cambia y el campo lo indica. Para sustituir la única empresa, desmárquela y marque otra en la misma lista.
+- Una aplicación la usa todo el grupo o al menos una empresa. Si desmarca todo y cierra la lista, nada cambia y el campo lo indica. Para sustituir la única empresa, desmárquela, marque otra en la misma lista y cierre la lista.
 - El número de usuarios aparece en una línea bajo los departamentos, por ejemplo «250 usuarios». Haga clic en él para abrir el **Método de cálculo**: **Derivado** cuenta los usuarios IT de cada empresa contada entera y la plantilla de cada departamento elegido, en el año en curso o el año más cercano con datos. **Manual** toma el número indicado en **Usuarios manuales**.
 
 Cada cambio se guarda al momento. Un departamento elegido por una aplicación no puede pasar a otra empresa ni eliminarse: el rechazo nombra las aplicaciones.

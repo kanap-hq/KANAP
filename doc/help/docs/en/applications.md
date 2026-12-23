@@ -220,9 +220,10 @@ Removing an owner, a business process, a suite or a support contact shows a mess
 **Companies and departments**: who uses the application.
 
 - **Companies**: pick one or more companies. Each company and department shows its reference, such as `COMP-3` or `DEPT-4`, next to its name, and typing the reference finds it.
-- **Whole group**, at the top of the list: the application is used by every company, including the companies created later. A new application starts with it. To name the companies instead, untick **Whole group**, then tick a company in the same list: the change is saved at that moment.
+- **Whole group**, at the top of the list: the application is used by every company, including the companies created later. A new application starts with it. The list then shows every company ticked. Untick one to choose all the others, disabled companies included.
+- **All** and **None**, under the list: **All** chooses the whole group. **None** unticks everything, so that you tick only the companies you want. The companies ticked after **None** are saved together when you close the list. Both buttons are hidden during a search.
 - **Departments**: the list offers the departments of the companies chosen, grouped by company when there are several. A company with no department chosen counts whole (the field then shows **All departments**). A company with departments chosen counts by those departments only.
-- An application is used by the whole group or by at least one company. If you untick the last company and close the list, nothing changes and the field says so. To replace the only company, untick it and tick another one in the same list.
+- An application is used by the whole group or by at least one company. If you untick everything and close the list, nothing changes and the field says so. To replace the only company, untick it, tick another one in the same list, then close the list.
 - The number of users shows in a line under the departments, for example "250 users". Click it to open the **Calculation method**: **Derived** counts the IT users of each company counted whole and the headcount of each department chosen, for the current year or the nearest year with data. **Manual** takes the number you type in **Manual users**.
 
 Each change is saved at once. A department chosen by an application cannot move to another company or be deleted: the refusal names the applications.

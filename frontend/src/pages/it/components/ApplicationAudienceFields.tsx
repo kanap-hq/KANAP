@@ -38,9 +38,12 @@ const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensiti
  * saved value again when the save ends without changing it. A removal that changes other records
  * is not written until the person has read what it takes with it (`ApplicationCompanyRemovalDialog`).
  *
- * An application is used by the whole group or by one company at least. Unticking "Whole group" or
- * the last company writes nothing: the open list waits for a company, and closed without one, the
- * field shows the saved value again and says why.
+ * With the whole group, the list shows every company ticked: unticking one chooses all the others.
+ *
+ * An application is used by the whole group or by one company at least. Unticking everything ("None",
+ * "Whole group" or the last company) writes nothing: the companies ticked from there are saved
+ * together when the list closes, so the departments of each one stay and the removal is asked once.
+ * Closed without a company, the field shows the saved value again and says why.
  */
 export default function ApplicationAudienceFields({
   saved,
@@ -56,12 +59,14 @@ export default function ApplicationAudienceFields({
   const [review, setReview] = React.useState<{ next: ApplicationAudience; removal: CompanyRemoval; changed: boolean } | null>(null);
   const [working, setWorking] = React.useState(false);
   const latestSave = React.useRef(0);
-  // The open list holds no company yet: the choice is not saved.
-  const [waiting, setWaiting] = React.useState(false);
+  // Everything was unticked: the companies ticked since, saved when the list closes.
+  const [draft, setDraft] = React.useState<string[] | null>(null);
+  // The companies unticked since the list opened: they stay listed, to be ticked again.
+  const [unticked, setUnticked] = React.useState<CompanyOption[]>([]);
   // The list closed without a company: the field says that nothing changed, until it opens again.
   const [unchanged, setUnchanged] = React.useState(false);
   const shown = pending ?? saved;
-  const wholeGroup = shown.all_companies && !waiting;
+  const wholeGroup = shown.all_companies && draft === null;
   React.useEffect(() => { setUnchanged(false); }, [saved]);
 
   const save = React.useCallback(async (next: ApplicationAudience, fingerprint?: string) => {
@@ -95,7 +100,7 @@ export default function ApplicationAudienceFields({
   const allOption = React.useMemo<CompanyOption>(() => ({ id: ALL_ID, name: t('workspace.application.ownership.wholeGroup') }), [t]);
   const companyPicker = useLookupPicker<CompanyOption>({
     endpoint: '/companies/lookup',
-    value: shown.all_companies || waiting ? [] : shown.company_ids,
+    value: draft ?? (shown.all_companies ? [] : shown.company_ids),
   });
   // One company: its own departments (`company_id`). Several: those of the companies chosen
   // (`company_ids`, joined by commas). The whole group: all. The list is also kept below to the
@@ -149,31 +154,18 @@ export default function ApplicationAudienceFields({
       .sort((a, b) => companyNameOf(a).localeCompare(companyNameOf(b))),
   ];
 
+  // The rows of the companies list: the page read, in its order, then the others by name. A tick
+  // never moves a row.
+  const companyRows = React.useMemo(() => {
+    const rows = new Map(companyPicker.results.map((option) => [option.id, option]));
+    [...companyPicker.options, ...unticked]
+      .sort((a, b) => byName(a.name ?? '', b.name ?? ''))
+      .forEach((option) => { if (!rows.has(option.id)) rows.set(option.id, option); });
+    return [...rows.values()];
+  }, [companyPicker.options, companyPicker.results, unticked]);
+
   const companyListProps = lookupFieldProps(companyPicker.autocomplete);
-  const openCompanies = () => {
-    setUnchanged(false);
-    companyListProps.onOpen();
-  };
-  const closeCompanies = () => {
-    setUnchanged(waiting);
-    setWaiting(false);
-    companyListProps.onClose();
-  };
-  const changeCompanies = (next: CompanyOption[]) => {
-    if (next.some((option) => option.id === ALL_ID)) {
-      setWaiting(false);
-      if (!shown.all_companies) void save({ all_companies: true, company_ids: [], department_ids: shown.department_ids });
-      return;
-    }
-    if (next.length === 0) {
-      setWaiting(true);
-      return;
-    }
-    setWaiting(false);
-    companyPicker.remember(next);
-    const companyIds = next.map((option) => option.id);
-    // The last company unticked, then ticked again: back to what is saved.
-    if (waiting && !shown.all_companies && shown.company_ids.length === 1 && shown.company_ids[0] === companyIds[0]) return;
+  const saveCompanies = (companyIds: string[]) => {
     const companyOfDepartment = new Map(departmentPicker.selected.map((option) => [option.id, option.company_id]));
     // A company removed takes its departments with it, in the same save.
     void save({
@@ -184,6 +176,51 @@ export default function ApplicationAudienceFields({
         return !companyId || companyIds.includes(companyId);
       }),
     });
+  };
+  const openCompanies = () => {
+    setUnchanged(false);
+    setUnticked([]);
+    companyListProps.onOpen();
+  };
+  const closeCompanies = () => {
+    companyListProps.onClose();
+    if (draft === null) return;
+    setDraft(null);
+    setUnchanged(draft.length === 0);
+    const asSaved = !shown.all_companies && draft.length === shown.company_ids.length && draft.every((id) => shown.company_ids.includes(id));
+    if (draft.length > 0 && !asSaved) saveCompanies(draft);
+  };
+  const chooseWholeGroup = () => {
+    setDraft(null);
+    if (!shown.all_companies) void save({ all_companies: true, company_ids: [], department_ids: shown.department_ids });
+  };
+  const chooseCompanies = (companyIds: string[]) => {
+    if (draft !== null || companyIds.length === 0) setDraft(companyIds);
+    else saveCompanies(companyIds);
+  };
+  const changeCompanies = (next: CompanyOption[]) => {
+    const ticked = new Set(next.map((option) => option.id));
+    if (wholeGroup) {
+      if (!ticked.has(ALL_ID)) {
+        setDraft([]);
+        return;
+      }
+      const removed = companyRows.filter((option) => !ticked.has(option.id));
+      setUnticked((prev) => [...prev, ...removed]);
+      // Every company the application holds, not the page read: the disabled ones are among them. A
+      // company created since the page opened is listed ticked: it stays too.
+      const companyIds = new Set([...saved.company_ids, ...companyRows.map((option) => option.id)]);
+      removed.forEach((option) => companyIds.delete(option.id));
+      chooseCompanies([...companyIds]);
+      return;
+    }
+    if (ticked.has(ALL_ID)) {
+      chooseWholeGroup();
+      return;
+    }
+    companyPicker.remember(next);
+    setUnticked((prev) => [...prev, ...companyPicker.selected.filter((option) => !ticked.has(option.id))]);
+    chooseCompanies(next.map((option) => option.id));
   };
 
   return (
@@ -202,14 +239,20 @@ export default function ApplicationAudienceFields({
           {...companyListProps}
           onOpen={openCompanies}
           onClose={closeCompanies}
-          options={wholeGroup ? [allOption] : [allOption, ...companyPicker.options]}
-          value={wholeGroup ? [allOption] : chosenCompanies}
+          onChooseAll={chooseWholeGroup}
+          onChooseNone={() => setDraft([])}
+          options={[allOption, ...companyRows]}
+          value={!wholeGroup ? chosenCompanies : companyPicker.open ? [allOption, ...companyRows] : [allOption]}
           onChange={changeCompanies}
+          // The field reads "Whole group" alone, whatever rows the list shows ticked.
+          getValueLabel={(option) => (option.id === ALL_ID ? option.name : wholeGroup ? [] : companyLabel(option))}
+          // Its companies are known once the choice of the whole group is saved.
+          getOptionDisabled={(option) => wholeGroup && !saved.all_companies && option.id !== ALL_ID}
           getOptionLabel={(option) => (option.id === ALL_ID ? option.name : companyLabel(option))}
           getOptionKey={(option) => option.id}
           getOptionFirst={(option) => option.id === ALL_ID}
           getOptionHint={(option) => (option.id === ALL_ID ? t('workspace.application.ownership.wholeGroupHint') : null)}
-          placeholder={waiting ? t('workspace.application.ownership.chooseCompany') : t('common:selects.notSet')}
+          placeholder={draft ? t('workspace.application.ownership.chooseCompany') : t('common:selects.notSet')}
           helperText={unchanged ? <span role="status">{t('workspace.application.ownership.companyRequired')}</span> : undefined}
           ariaLabel={t('workspace.application.ownership.companies')}
           size="small"
@@ -235,7 +278,7 @@ export default function ApplicationAudienceFields({
           ariaLabel={t('workspace.application.ownership.departments')}
           size="small"
           sx={drawerFieldValueSx}
-          disabled={!canManage || !hasCompanies || waiting || departmentPicker.hydrating}
+          disabled={!canManage || !hasCompanies || draft !== null || departmentPicker.hydrating}
         />
       </PropertyRow>
     </>

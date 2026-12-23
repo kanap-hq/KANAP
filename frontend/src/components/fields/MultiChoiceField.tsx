@@ -2,10 +2,12 @@ import React from 'react';
 import {
   Autocomplete,
   Box,
+  Button,
   Checkbox,
   CircularProgress,
   Divider,
   Popover,
+  Stack,
   TextField,
   Tooltip,
   type AutocompleteChangeDetails,
@@ -134,6 +136,12 @@ export type MultiChoiceFieldProps<T> = {
   onInputChange?: (event: React.SyntheticEvent | null, value: string, reason: AutocompleteInputChangeReason) => void;
   onOpen?: () => void;
   onClose?: () => void;
+  /**
+   * "All" and "None" under the open list, as in the lists' filters. They act on every value, not on
+   * the rows a search shows, so they leave while text is typed. Tab reaches them.
+   */
+  onChooseAll?: () => void;
+  onChooseNone?: () => void;
   loading?: boolean;
   /**
    * The options could not be read: the closed field reads this text, the open list says it once
@@ -393,6 +401,8 @@ export default function MultiChoiceField<T>({
   onInputChange,
   onOpen,
   onClose,
+  onChooseAll,
+  onChooseNone,
   loading = false,
   loadError,
   noOptionsText,
@@ -469,6 +479,7 @@ export default function MultiChoiceField<T>({
   const valueLabels = value.flatMap((item) => labelOf(item));
 
   const typed = inputValue.trim();
+  const showsActions = !typed && !!(onChooseAll || onChooseNone);
   // The add row shows only for a text the field would take.
   const addLabel = createOption && typed && createOption(typed) !== null && createOption(typed) !== undefined ? t('selects.multiChoiceAdd', { value: typed }) : '';
   const searchText = searchPlaceholder ?? t('selects.multiChoiceSearch');
@@ -648,6 +659,8 @@ export default function MultiChoiceField<T>({
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement> & { defaultMuiPrevented?: boolean }) => {
     if (event.key === 'Tab') {
+      // The focus goes on to "All" and "None", and stays in the open list.
+      if (showsActions) return;
       event.preventDefault();
       event.defaultMuiPrevented = true;
       close();
@@ -927,6 +940,13 @@ export default function MultiChoiceField<T>({
           <Box data-multi-choice-error="" sx={{ px: '14px', pt: '4px', pb: '4px', fontSize: 13, color: 'kanap.text.secondary' }}>
             {loadError}
           </Box>
+        ) : null}
+        {showsActions ? (
+          // A click leaves the focus in the search field, so the arrows still move in the list.
+          <Stack direction="row" spacing={1} justifyContent="space-between" onMouseDown={(event) => event.preventDefault()} sx={{ px: '8px', pt: '4px' }}>
+            {onChooseAll ? <Button size="small" onClick={onChooseAll}>{t('labels.all')}</Button> : <span />}
+            {onChooseNone ? <Button size="small" onClick={onChooseNone}>{t('labels.none')}</Button> : null}
+          </Stack>
         ) : null}
         </WindowedListContext.Provider>
       </Popover>
