@@ -131,7 +131,7 @@ const BUDGET_LINE_FIELDS: HistoryFields = {
   ppe_type: shown(),
   investment_type: shown(),
   priority: shown(),
-  item_number: shown(),
+  item_number: hidden('business reference, never a change'),
   disabled_at: shown(),
   supplier_id: shown('supplier'),
   account_id: shown('account'),
