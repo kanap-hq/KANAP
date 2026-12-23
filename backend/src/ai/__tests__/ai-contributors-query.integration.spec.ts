@@ -326,6 +326,48 @@ async function testTheAdministratorReadsThemAsTheScreen(): Promise<void> {
   console.log('ok - contributors: list, filters, detail by MEM-n, groups and values as the screen, for an administrator');
 }
 
+/** First hour of 26.12.4: a built-in contract type is stored in English, and Kad said "Internal" to a French reader. */
+async function testTheContractTypeInThePersonsLanguage(): Promise<void> {
+  await inTransaction(async (runner) => {
+    const s = await seed(runner);
+    const { query, aggregates, history } = executors();
+    const type = async (name: string, system: boolean) => (await runner.query(
+      'INSERT INTO portfolio_employment_types (tenant_id, name, is_system) VALUES ($1, $2, $3) RETURNING id', [s.tenantId, name, system]))[0].id as string;
+    const [internal, external, freelance] = [await type('Internal', true), await type('External', true), await type('Freelance', false)];
+    for (const [id, value] of [[s.ids.alice, internal], [s.ids.bob, external], [s.ids.carl, freelance]]) {
+      await runner.query('UPDATE portfolio_team_member_configs SET employment_type_id = $3 WHERE tenant_id = $1 AND id = $2', [s.tenantId, id, value]);
+    }
+    for (const [userId, words] of [[s.admin, ['Internal', 'External', 'Freelance']], [s.french, ['Interne', 'Externe', 'Freelance']]] as const) {
+      const ctx = context(runner, s, userId);
+      const all: any = await query.execute(ctx, { entity_type: 'contributors' });
+      assert.deepEqual(all.items.map((item: any) => item.metadata.employment_type), words);
+      const detail: any = await query.executeDetail(ctx, { entity_type: 'contributors', entity_id: 'MEM-1' });
+      assert.equal(detail.data.employment_type, words[0]);
+      assert.doesNotMatch(JSON.stringify([all, detail]), /employment_type_names/, 'the other languages stay on the server');
+      // Its name in any language finds it, the one of the answer first.
+      for (const word of ['Internal', 'interne', 'Intern', 'Interno']) {
+        const found: any = await query.execute(ctx, { entity_type: 'contributors', filters: { employment_type: word } });
+        assert.deepEqual(refs(found), ['MEM-1'], word);
+      }
+      const custom: any = await query.execute(ctx, { entity_type: 'contributors', filters: { employment_type: 'free' } });
+      assert.deepEqual(refs(custom), ['MEM-3']);
+      const groups: any = await aggregates.execute(ctx, { entity_type: 'contributors', group_by: 'employment_type' });
+      assert.deepEqual(groups.groups.map((group: any) => group.key).sort(), [...words].sort());
+      const values: any = await query.executeFilterValues(ctx, { entity_type: 'contributors', fields: ['employment_type'] });
+      assert.deepEqual([...values.values.employment_type].sort(), [...words].sort());
+    }
+    // The History tab's words too.
+    await writeAuditLog(runner.manager, {
+      table: 'portfolio_team_member_configs', recordId: s.ids.alice, action: 'update',
+      before: { employment_type_id: freelance }, after: { employment_type_id: internal },
+    });
+    const page: any = await withoutSurfaceChecks(() => history.getRecordHistory(context(runner, s, s.french), { entity_type: 'contributors', entity_id: 'MEM-1', limit: 20 }));
+    const [change] = page.items[0].changes;
+    assert.deepEqual([change.before.label, change.after.label], ['Freelance', 'Interne']);
+  });
+  console.log('ok - contributors: a built-in contract type by its name in the person\'s language, found in any');
+}
+
 async function testTheLanguageAndTheSearch(): Promise<void> {
   await inTransaction(async (runner) => {
     const s = await seed(runner);

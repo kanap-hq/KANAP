@@ -4,12 +4,13 @@ import { codeLabels } from '../import/ai-import-code-labels';
 import { LOOKUP_MAX_IDS } from '../../common/lookup/reference-lookup';
 import { COMPANY_LOOKUP, lookupReference } from '../../common/lookup/reference-lookups';
 import { ORGANISATION_LOOKUP_READERS } from '../../common/lookup/lookup-requirements';
+import { employmentTypeLabel } from '../../it-ops-settings/catalog-shipped-labels.data';
 import type { PermissionLevel } from '../../permissions/permissions.service';
 import type { PortfolioClassificationService } from '../../portfolio/portfolio-classification.service';
 import type { PortfolioSkillsService } from '../../portfolio/portfolio-skills.service';
 import { weeklyCapacity } from '../../portfolio/services/portfolio-planning-prepare';
 import type { TeamMemberConfigService } from '../../portfolio/team-member-config.service';
-import type { AiScreenLanguage } from '../ai-unread-families';
+import { AI_SCREEN_LANGUAGES, type AiScreenLanguage } from '../ai-unread-families';
 import type { AiWithheldField } from './ai-filter.types';
 import { compareText, dateMatch, numberMatch, paged, textMatch } from './ai-support.query';
 
@@ -22,9 +23,9 @@ import { compareText, dateMatch, numberMatch, paged, textMatch } from './ai-supp
  *
  * The person is named as the list names them, with the job title of their profile; a person
  * without a name by their `MEM-n` (their email stays out). The team, the manager and the contract
- * type come by the names the list route gives. A manager who is a contributor too carries their
- * `MEM-n`, as the page links them. The skills come by name with their level in the person's
- * language, as the Skills tab; two skills of the same name in two categories are named
+ * type come by the names the page shows, a built-in contract type in the person's language. A manager
+ * who is a contributor too carries their `MEM-n`, as the page links them. The skills come by name
+ * with their level in the person's language, as the Skills tab; two skills of the same name in two categories are named
  * "category / name", as the Skills tab files them under their category. The default
  * company of the drawer is named only for a person who reads the company lookup, as its field
  * (`/companies/lookup`, `ORGANISATION_LOOKUP_READERS`); for the others it is withheld, said so.
@@ -76,6 +77,8 @@ export type AiContributorRow = {
   manager: string | null;
   manager_ref: string | null;
   employment_type: string | null;
+  /** The names the contract type is found by: the screen's in the four languages, and the stored one. Never leaves the server. */
+  employment_type_names: string[];
   availability_days: number;
   availability_days_per_week: number;
   skills: AiContributorSkill[];
@@ -187,8 +190,18 @@ export async function readContributors(services: AiContributorServices, opts: Ai
     for (const company of found.items as Array<{ id: string; name: string }>) companies.set(company.id, company.name);
   }
 
+  const types: Array<{ id: string; name: string; is_system: boolean }> = await opts.manager.query(
+    'SELECT id::text AS id, name, is_system FROM portfolio_employment_types WHERE tenant_id = $1', [opts.tenantId],
+  );
   const language = opts.language ?? 'en';
+  // A built-in contract type is stored in English and shown in the person's language, as on the page.
+  const typeNames = new Map(types.map((type) => {
+    const others = types.filter((other) => other.id !== type.id).map((other) => other.name);
+    const shown = (each: AiScreenLanguage) => employmentTypeLabel(type, each, others);
+    return [type.id, { shown: shown(language), names: [...new Set([type.name, ...AI_SCREEN_LANGUAGES.map(shown)])] }];
+  }));
   return items.map((item) => {
+    const contractType = item.employment_type_id ? typeNames.get(String(item.employment_type_id)) : undefined;
     const own: Array<{ skill_id: string; proficiency: number }> = Array.isArray(item.skills) ? item.skills : [];
     const named: AiContributorSkill[] = own.flatMap((entry) => {
       const skill = skillsById.get(entry.skill_id);
@@ -222,7 +235,8 @@ export async function readContributors(services: AiContributorServices, opts: Ai
       team: nameOrNull(item.team_name),
       manager,
       manager_ref: managerRef,
-      employment_type: nameOrNull(item.employment_type_name),
+      employment_type: nameOrNull(contractType?.shown),
+      employment_type_names: contractType?.names ?? [],
       availability_days: availability,
       availability_days_per_week: Number(weeklyCapacity(availability).toFixed(1)),
       skills: named,
@@ -260,7 +274,7 @@ function filtered(rows: AiContributorRow[], query: Record<string, any>): AiContr
     && textMatch(row.job_title, filters?.job_title)
     && textMatch(row.team, filters?.team)
     && textMatch(row.manager, filters?.manager)
-    && textMatch(row.employment_type, filters?.employment_type)
+    && (textMatch(row.employment_type, filters?.employment_type) || row.employment_type_names.some((name) => textMatch(name, filters?.employment_type)))
     && numberMatch(row.availability_days, filters?.availability_days)
     && textMatch(row.skills.map((skill) => skill.skill).join(', ') || null, filters?.skill)
     && numberMatch(row.skill_count, filters?.skill_count)
@@ -396,7 +410,7 @@ export async function contributorDetail(
   row: AiContributorRow,
 ): Promise<Record<string, unknown>> {
   const time = await services.members.getTimeStats(row.id, { manager: opts.manager });
-  const { id: _id, item_number: _number, ...rest } = row;
+  const { id: _id, item_number: _number, employment_type_names: _names, ...rest } = row;
   return {
     ...rest,
     skills: publicSkills(row),

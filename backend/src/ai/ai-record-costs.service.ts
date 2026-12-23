@@ -4,6 +4,7 @@ import { PortfolioCostsService, type CostShare, type RecordCosts } from '../port
 import { PortfolioCostBaselinesService, type ProjectCosts } from '../portfolio/portfolio-cost-baselines.service';
 import { costsViewOf } from '../portfolio/portfolio-time-costs.service';
 import { AiPolicyService } from './ai-policy.service';
+import { employmentTypeLabel } from '../it-ops-settings/catalog-shipped-labels.data';
 import type { AiExecutionContextWithManager } from './ai.types';
 import type { AiWithheldField } from './query/ai-filter.types';
 import { entityNotFound, resolveAiEntityReference } from './ai-entity-reference.util';
@@ -107,18 +108,24 @@ const BLOCK_KEYS: Readonly<Record<string, string>> = {
  * The block as Kad and the MCP server read it: the Costs tab's answer with its figures untouched,
  * renamed so that no figure reads in the wrong unit. The reporting currency comes first; an amount
  * is named `..._amount` (or `amount`, `line_amount`, `daily_rate`, `day_rate`), a number of days `..._days`;
- * each contract type of the time is named; the screen's buttons are left out, and a request's
- * actual, expected landing and budget, which its Costs tab does not show.
+ * each contract type of the time is named as the tab names it, a built-in one in the person's
+ * language; the screen's buttons are left out, and a request's actual, expected landing and budget,
+ * which its Costs tab does not show.
  */
-function kadCostView(cost: ProjectCosts | RecordCosts, family: AiCostFamily): Record<string, unknown> {
+function kadCostView(cost: ProjectCosts | RecordCosts, family: AiCostFamily, language: AiWriteLanguage): Record<string, unknown> {
+  const types = cost.employment_types;
+  const typeNames = new Map(types.map((type) => [
+    type.id, employmentTypeLabel(type, language, types.filter((other) => other.id !== type.id).map((other) => other.name)),
+  ]));
   const shape = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(shape);
     if (!value || typeof value !== 'object') return value;
-    return Object.fromEntries(Object.entries(value)
+    // A cause of the variance: its contract type as the tab names it, one deleted since by the budget's own copy.
+    const typeName = 'employment_type_name' in value && 'employment_type_id' in value ? typeNames.get(String(value.employment_type_id)) : undefined;
+    return Object.fromEntries(Object.entries(typeName === undefined ? value : { ...value, employment_type_name: typeName })
       .filter(([key]) => !SCREEN_FLAGS.has(key) && !(family === 'requests' && REQUEST_LEFT_OUT.has(key)))
       .map(([key, entry]) => [typeof entry === 'number' ? AMOUNT_KEYS[key] ?? key : key, shape(entry)]));
   };
-  const typeNames = new Map(cost.employment_types.map((type) => [type.id, type.name]));
   const { currency, employment_types: _types, blocks, unvalued, unassigned, ...rest } = cost;
   const named = {
     currency,
@@ -151,7 +158,8 @@ export class AiRecordCostsService {
 
   async costBlock(context: AiExecutionContextWithManager, family: AiCostFamily, recordId: string): Promise<AiRecordCostBlock> {
     const access = await this.policy.effectiveAccess(context, context.manager);
-    const words = costRightWords(await personWriteLanguage(context.manager, context.tenantId, context.userId, context.screenLanguage));
+    const language = await personWriteLanguage(context.manager, context.tenantId, context.userId, context.screenLanguage);
+    const words = costRightWords(language);
     if (!hasLevel(access, 'portfolio_costs', 'reader')) return { fields_withheld: [noRight(words)] };
     const view = costsViewOf(access);
     // The person's time zone dates the hours logged and today, as the Costs tab's `?tz=` does.
@@ -172,7 +180,7 @@ export class AiRecordCostsService {
     if (budget?.state === 'frozen' && budget.currency_changed) withheld.push(CURRENCY_CHANGED);
     const partial: AiWithheldField[] = cost.hidden_lines || (budget?.state === 'frozen' && budget.baseline.hidden_lines) ? [HIDDEN_LINES] : [];
     return {
-      cost: kadCostView(cost, family),
+      cost: kadCostView(cost, family, language),
       ...(withheld.length ? { fields_withheld: withheld } : {}),
       ...(partial.length ? { fields_partial: partial } : {}),
     };
