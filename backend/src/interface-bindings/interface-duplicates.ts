@@ -137,6 +137,10 @@ function matches(next: Identity, peer: Identity, bothChanged: boolean, historica
   return match(0);
 }
 
+/** Every value the first holds is that of the second, whatever the change. */
+const within = (a: Identity, b: Identity) => matches(a, b, false, true);
+const twins = (a: Identity, b: Identity) => within(a, b) && within(b, a);
+
 /** Only an actual change to a technical identity can introduce a collision. Unrelated
  * edits and incomplete historical parents stay possible, with no automatic merging. */
 export function duplicateAfter(before: State | null, after: State) {
@@ -149,8 +153,8 @@ export function duplicateAfter(before: State | null, after: State) {
       for (const peer of peers) {
         if (path === peer || !matches(path, peer, changed.has(peer))) continue;
         const old = previous.get(path.parent.id), other = previous.get(peer.parent.id);
-        // Keep pre-existing identical pairs when a common change affects both.
-        if (old && other && old.key === other.key && matches(old, other, false, true) && matches(other, old, false, true)) continue;
+        // Keep a pair that was already so: identical, or told apart by the values of one alone, as it still is.
+        if (old && other && old.key === other.key && (twins(old, other) || ((within(old, other) || within(other, old)) && !twins(path, peer)))) continue;
         return { ...path.parent, twin_id: peer.parent.id };
       }
     }

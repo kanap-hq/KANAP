@@ -1194,6 +1194,14 @@ async function distinctOutputs() {
     const same = (values: object) => ({ ...before, usages: before.usages.map((b) =>
       ({ ...b, env_job_name: 'Night', ...(b.id === first.bindings[0] ? {} : values) })) });
     assert.ok(duplicateAfter(before, same({})));
+    // One without a job beside one that has its own: what changes on both leaves them as distinct as they were.
+    const state = (from: typeof before, one: object, two: object) => ({ ...from, usages: from.usages.map((b) =>
+      ({ ...b, ...(b.id === first.bindings[0] ? one : two) })) });
+    const half = state(before, { env_job_name: null }, {});
+    const named = { result_name: 'Accounts' };
+    assert.equal(duplicateAfter(half, state(half, named, named)), null);
+    assert.ok(duplicateAfter(half, state(half, { ...named, env_job_name: 'Day' }, named)), 'the unnamed one takes the job of the other');
+    assert.ok(duplicateAfter(half, state(half, named, { ...named, env_job_name: null })), 'the other loses its job');
     for (const [field, one, two] of [
       ['job_runner_instance_id', from, to], ['job_runner_asset_id', from, to],
       ['result_name', 'Accounts', 'Groups'], ['produced_format', 'csv', 'json'],
