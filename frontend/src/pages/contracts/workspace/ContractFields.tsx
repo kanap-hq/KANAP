@@ -125,8 +125,9 @@ export function NumberField({
   const { t } = useTranslation(['ops']);
   const locale = useLocale();
   const shown = value == null ? '' : kind === 'amount' ? formatAmount(value, locale) : String(value);
-  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(shown);
   const parse = kind === 'amount' ? parseAmount : parseMonths;
+  // Leaving the field shows the number as the page writes it ("12000" typed reads "12,000").
+  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(shown, (text) => String(parse(text) ?? text));
   const invalid = draft.trim() !== '' && parse(draft) === null;
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   const mouseDownRef = React.useRef(false);

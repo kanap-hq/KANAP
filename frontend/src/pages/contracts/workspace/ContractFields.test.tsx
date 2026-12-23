@@ -42,6 +42,18 @@ function renderNumber(kind: 'amount' | 'months', initial: number | null) {
   };
 }
 
+describe('NumberField', () => {
+  it('shows the amount typed with its separator once the field is left', async () => {
+    const user = userEvent.setup();
+    const { input } = renderNumber('amount', 0);
+    await user.click(input());
+    await user.keyboard('12000');
+    expect(input().value).toBe('12000');
+    await user.tab();
+    expect(input().value).toBe('12,000');
+  });
+});
+
 describe('NumberField selects its content on entry', () => {
   it('replaces a yearly amount of 0 when 12000 is typed where a click lands', async () => {
     const user = userEvent.setup();
