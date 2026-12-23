@@ -132,7 +132,7 @@ Haga clic en una arista de conexión para ver:
 - **Propósito**, **Protocolos**, **Puertos típicos**, **Criticidad**
 - **Topología**: Servidor a servidor o Multi-servidor
 - Botón **Abrir conexión** para abrir el espacio de trabajo de la conexión
-- La sección **Interfaces asociadas** muestra las interfaces de aplicación que utilizan esta conexión. Cada tarjeta indica la interfaz, el tramo y la instancia. Si el vínculo pertenece a una configuración compartida, debajo aparecen los enlaces que la utilizan. Desde aquí puede
+- La sección **Interfaces asociadas** muestra las interfaces de aplicación que utilizan esta conexión. Cada tarjeta indica la interfaz, el tramo y la instancia. Si el vínculo pertenece a una configuración compartida, debajo aparecen las instancias que la utilizan. Desde aquí puede
   - Hacer clic en **Abrir interfaz** para ver la interfaz
   - Hacer clic en **Ver en el mapa de interfaces** para ir a la interfaz en su contexto, en el entorno de su instancia
 

@@ -132,7 +132,7 @@ Klicken Sie auf eine Verbindungskante, um Folgendes zu sehen:
 - **Zweck**, **Protokolle**, **Typische Ports**, **Kritikalität**
 - **Topologie**: Server zu Server oder Multi-Server
 - Schaltfläche **Verbindung öffnen**, um den Verbindungs-Arbeitsbereich zu öffnen
-- Unter **Verknüpfte Schnittstellen** sehen Sie, welche Anwendungsschnittstellen diese Verbindung nutzen. Jede Karte nennt die Schnittstelle, den Abschnitt und die Instanz. Unter der Verknüpfung einer gemeinsamen Konfiguration stehen die Bindungen, die sie nutzen. Die Karte bietet zwei Aktionen.
+- Unter **Verknüpfte Schnittstellen** sehen Sie, welche Anwendungsschnittstellen diese Verbindung nutzen. Jede Karte nennt die Schnittstelle, den Abschnitt und die Instanz. Unter der Verknüpfung einer gemeinsamen Konfiguration stehen die Instanzen, die sie nutzen. Die Karte bietet zwei Aktionen.
   - **Schnittstelle öffnen** zeigt die Schnittstelle an
   - **In der Schnittstellenkarte anzeigen** öffnet die Karte bei der Schnittstelle in der Umgebung ihrer Instanz
 

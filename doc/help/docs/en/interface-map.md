@@ -1,8 +1,8 @@
 # Interface Map
 
-The Interface Map is an interactive visualization of your application integration landscape. Applications appear as nodes and interfaces as connecting edges, giving you a bird's-eye view of how data flows across your systems. It shows the interface [instances](interfaces.md#instances) you choose, those of production by default.
+The Interface Map is an interactive visualization of your application integration landscape. Applications appear as nodes and interfaces as connecting edges, giving you a bird's-eye view of how data flows across your systems. It shows the interface [instances](interfaces.md#instances) you choose, those of the Prod environment by default.
 
-When you open the map from a specific interface, it tells you whether that interface has no bindings or the current filters hide it. **Environments** then opens the Environments tab of the interface.
+When you open the map from a specific interface, it tells you whether that interface has no instance yet or the current filters hide it. **Instances** then opens the Instances tab of the interface.
 
 ## Where to find it
 
@@ -31,8 +31,8 @@ Toggle between the two view modes with the **Show middleware** switch in the too
 **Technical view** (switch on):
 
 - Shows one node per deployment, named by its application and its [label](applications.md#deployments). A deployment that only relays data is drawn as a middleware node (a diamond)
-- Draws one link per shared configuration, and one per binding that shares nothing, between its two deployments
-- A link used by one binding carries the label of its interface and its leg. A shared configuration used by several carries the name of its half-interface and the count of its usages
+- Draws one link per shared configuration, and one per leg of an instance that shares nothing, between its two deployments
+- A link used by one instance carries the label of its interface and its leg. A shared configuration used by several carries the name of its half-interface and the count of its usages
 - A link also says when its two deployments sit in different environments (`QA → Production`), or when it runs outside the environment of its instance
 - Best for understanding the technical architecture
 
@@ -42,18 +42,21 @@ Your choice carries over between views and into SVG and PNG exports.
 
 ## Filters
 
-All filters are in the toolbar above the map.
+All settings are in one bar above the map.
 
-### Instances
+### Environment
 
-The **Instances** button chooses the interface instances the map draws. It works as on the [Interfaces list](interfaces.md#working-with-the-list):
+Choose the environment of the interface instances the map draws. The default is **Prod**. Choose **All** for every environment.
 
-- **Instance environment**: the environment of the instances. The default is **Production**. Choose **All** for every environment
-- **Uses a deployment in**: an environment where a binding of the instance has a deployment
-- **Uses another environment than its own**: instances with a deployment outside their environment
-- **Crosses environments**: instances with a binding whose two deployments are in different environments
+### Deployments
 
-The button shows the number of settings in use. The side panel and the linked infrastructure connections follow the same choice.
+Narrow the instances by where their deployments are, as on the [Interfaces list](interfaces.md#working-with-the-list):
+
+- **Outside the instance's environment**: instances with a deployment outside their environment
+- **Across two environments**: instances with a leg that goes from one environment to another
+- **At least one in Prod**, and the same for each environment: instances that use a deployment there
+
+The side panel and the linked infrastructure connections follow the same choice.
 
 ### Lifecycle
 
@@ -61,7 +64,7 @@ Tick the lifecycle statuses of the interfaces to show (Active, Planned, Deprecat
 
 ### Company
 
-Pick one or more companies to show only the interfaces that serve one of them, with their applications. The companies of an interface are those it is restricted to, or else those computed from its two applications (see [Companies of an interface](interfaces.md#companies-of-an-interface)). Defaults to **All companies**.
+Pick one or more companies to show only the interfaces that serve one of them, with their applications. The map looks at the instances: an interface with one instance for Company A and another for Company B appears for both, each time with its own route. When a company is chosen, the panels of the map name the companies served. Defaults to **All companies**.
 
 ### Applications
 
@@ -82,7 +85,7 @@ Limit how many hops from the selected applications to display:
 
 Middleware nodes do not count as a hop: the depth counter only increments when traversing through a primary application node.
 
-This filter only takes effect when you have at least one application selected; with no selection the value is locked to **All**.
+This filter needs at least one application. Until you choose one, the value stays on **All**.
 
 ---
 
@@ -128,10 +131,10 @@ The map supports URL parameters for sharing specific views:
 
 | Parameter | Description | Example |
 |-----------|-------------|---------|
-| `environment` | Pre-select the instance environment (`all` for every one) | `prod`, `dev`, `all` |
-| `used_environment` | Pre-select **Uses a deployment in** | `prod` |
-| `outside_interface_instance_environment` | Tick **Uses another environment than its own** | `true` |
-| `cross_environment` | Tick **Crosses environments** | `true` |
+| `environment` | Pre-select **Environment** (`all` for every one) | `prod`, `dev`, `all` |
+| `used_environment` | Pre-select **At least one in** an environment under **Deployments** | `prod` |
+| `outside_interface_instance_environment` | Pre-select **Outside the instance's environment** | `true` |
+| `cross_environment` | Pre-select **Across two environments** | `true` |
 | `lifecycles` | Pre-select lifecycle filters (comma-separated) | `active,planned` |
 | `focusInterfaceId` | Highlight a specific interface. The map writes it when you select an interface, so a reload or a shared link opens it again | `INT-1` |
 | `companies` | Pre-select companies (comma-separated) | UUIDs |
@@ -154,6 +157,7 @@ When you select a node or edge, a side panel opens on the right with details.
 - **Servers**: Servers hosting this app, grouped by deployment, each group titled by the deployment's [label](applications.md#deployments). A cluster comes first, with a cluster icon and its members under it. Click a server name to open its workspace.
 - **Business owners** and **IT owners**: Responsible contacts
 - **Support information**: Support contacts with their roles. Click a contact name to navigate to the application's Technical tab.
+- **Messages**: What the application receives, sends and, for a middleware, relays. Click a message to open its mapping. When a company is chosen in the filter, the panel also names the companies served
 - **Open application**: Opens the application workspace
 
 In the technical view, a node is one deployment. Its panel shows the servers of that deployment only, its **Roles** in the interfaces drawn (source, middleware, target), and its **Internal transformations**: the legs that run from this deployment to itself, which the map does not draw.
@@ -162,14 +166,16 @@ In the technical view, a node is one deployment. Its panel shows the servers of 
 
 In the business view, a link is one interface. Its panel shows:
 
-- **Criticality**, **Route**, **Bindings count**, **Via middleware** (yes/no)
-- The instances the **Instances** menu keeps: each by its name or its environment, with its environment, its lifecycle, the environments it uses (**Uses**) and its environment gaps, such as **Production used outside production**. Click an instance to open it in the Environments tab of its interface
-- **Infra connections**: the network connections linked to the bindings of these instances. Each card shows source, destination, protocols, and the instance and leg of each binding it serves. From the card you can:
+- **Criticality**, **Route**, the number of **Legs**, **Via middleware** (yes/no)
+- **Messages**: The messages that travel on this link. Click one to open its mapping
+- **Companies**: The companies served, when a company is chosen in the filter
+- The instances the filters keep: each by its name or its environment, with its environment, its lifecycle, the environments it uses (**Uses**) and its environment gaps, such as **Production used outside production**. Click an instance to open it in the Instances tab of its interface
+- **Infra connections**: the network connections linked to these instances. Each card shows source, destination, protocols, and the instances and legs it serves. From the card you can:
   - Click **Open connection** to open the connection workspace
   - Click **View in Connection Map** to jump to the infrastructure topology, pre-focused on the connection
 - **Open interface**: Opens the interface workspace
 
-In the technical view, select a link to see its deployments, endpoints and job name when available. The panel shows shared values once. It lists up to ten uses with the interface, instance, environment, leg and any environment gaps. It counts the remaining uses. Select a use to open its instance. The network connections appear below the list.
+In the technical view, select a link to see its deployments, endpoints and job name when available. The panel shows shared values once. It lists up to ten uses with the interface, instance, environment, leg and any environment gaps. It counts the remaining uses. Select a use to open its instance. The messages and the network connections appear in the same panel.
 
 Without read access to Infrastructure, the panels say the network connections and servers are not readable.
 
@@ -177,7 +183,7 @@ Without read access to Infrastructure, the panels say the network connections an
 
 ## Tips
 
-- **Start with Production**: The map opens on the production instances, your most critical integrations.
+- **Start with Production**: The map opens on the Prod instances, your most critical integrations.
 - **Focus on specific apps**: Pick a few apps in the Applications filter and use depth 1 or 2 to explore one application's neighbourhood without the full landscape.
 - **Switch to Technical view**: When troubleshooting, enable **Show middleware** to see the actual data path through integration platforms.
 - **Export for documentation**: Use SVG to create vector architecture diagrams, or PNG when you need a raster image.

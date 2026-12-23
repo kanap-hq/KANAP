@@ -140,7 +140,7 @@ Une cellule sans valeur affiche un tiret.
 - **Exporter** : Exporter les applications que la liste affiche dans un fichier CSV ou un classeur Excel (`applications:admin`). Voir [Options d'export](#export-options).
 - **Copier l'élément** : Dupliquer l'application cochée dans la liste, avec toutes ses relations principales (`applications:member`). Voir [Copier des applications](#copier-des-applications) pour ce qui est et n'est pas copié.
 - **Modifier la sélection** : Modifier un champ sur toutes les applications sélectionnées à la fois (`applications:member`). Voir [Modifier des applications en masse](#changing-applications-in-bulk)
-- **Supprimer la sélection** : Supprimer les applications sélectionnées (`applications:admin`). Cochez les applications une à une. Cette action est indisponible lorsque vous sélectionnez toutes les lignes filtrées depuis l’en-tête. Vous ne pouvez pas supprimer une application qu’une interface utilise comme source, cible, middleware ou outil d’intégration. Cette règle vaut aussi lorsqu’une liaison utilise l’un de ses déploiements. Désactivez l’application ou modifiez les interfaces pour qu’elles ne l’utilisent plus. La fenêtre de confirmation liste les applications conservées et indique combien d’interfaces utilisent chacune d’elles. Elle compte aussi les déploiements supprimés avec les autres applications et leurs liens vers d’autres éléments.
+- **Supprimer la sélection** : Supprimer les applications sélectionnées (`applications:admin`). Cochez les applications une à une. Cette action est indisponible lorsque vous sélectionnez toutes les lignes filtrées depuis l’en-tête. Vous ne pouvez pas supprimer une application qu’une interface utilise comme source, cible, middleware ou outil d’intégration. Cette règle vaut aussi lorsqu’une instance d’interface utilise l’un de ses déploiements. Désactivez l’application ou modifiez les interfaces pour qu’elles ne l’utilisent plus. La fenêtre de confirmation liste les applications conservées et indique combien d’interfaces utilisent chacune d’elles. Elle compte aussi les déploiements supprimés avec les autres applications et leurs liens vers d’autres éléments.
 
 ### Modifier des applications en masse { #changing-applications-in-bulk }
 
@@ -232,13 +232,13 @@ Chaque modification s'enregistre aussitôt. Un département choisi par une appli
 
 Les interfaces et les déploiements de l'application peuvent dépendre de la société que vous retirez (voir [Sociétés d'une interface](interfaces.md#companies-of-an-interface) et [Sociétés d'un déploiement](#deployments)). La modification ne s'enregistre alors pas tout de suite : une fenêtre liste d'abord ce qui part avec elle.
 
-- Une interface restreinte aussi à d'autres sociétés perd la société. Une interface dont c'était la seule société est supprimée, avec ce qu'elle contient. La fenêtre le compte, par exemple ses tronçons, liaisons, correspondances, liens et pièces jointes.
-- Un déploiement réservé aussi à d'autres sociétés perd la société. Un déploiement dont c'était la seule société est supprimé, avec ses affectations de serveurs et ses liaisons d'interface. La fenêtre les compte. Un déploiement partagé ne change pas.
+- Une interface restreinte aussi à d'autres sociétés perd la société. Une interface dont c'était la seule société est supprimée, avec ce qu'elle contient. La fenêtre le compte, par exemple ses tronçons, instances, correspondances, liens et pièces jointes.
+- Un déploiement réservé aussi à d'autres sociétés perd la société. Un déploiement dont c'était la seule société est supprimé, avec ses affectations de serveurs et les tronçons qui l’utilisent dans les instances d’interface. La fenêtre les compte. Un déploiement partagé ne change pas.
 - Si une instance d'interface est restreinte à cette société et à d'autres, elle perd cette société. La fenêtre indique les sociétés qu'elle conserve.
-- Une liaison d'interface est supprimée quand son déploiement ne servirait plus aucune des sociétés de son instance.
-- La fenêtre nomme aussi les tronçons laissés sans liaison dans une instance et les connexions qui perdent leur interface.
+- Un tronçon est retiré d’une instance d’interface quand son déploiement ne servirait plus aucune des sociétés de cette instance.
+- La fenêtre nomme aussi les tronçons laissés sans instance et les connexions qui perdent leur interface.
 
-La même fenêtre s'ouvre quand vous décochez une société dans les **Sociétés** d'un déploiement, ou dans les **Sociétés** d'une interface, et que ce changement supprime des liaisons.
+La même fenêtre s'ouvre quand vous décochez une société dans les **Sociétés** d'un déploiement, ou dans les **Sociétés** d'une interface, et que ce changement retire des tronçons d’instances d’interface.
 
 Cliquez sur **Retirer** pour confirmer, ou sur **Annuler** pour garder la société. Quand la liste a changé entre-temps, la fenêtre le dit et la montre de nouveau.
 
@@ -285,15 +285,15 @@ L'onglet Déploiements documente où l'application s'exécute réellement : un b
 - **SSO activé** / **MFA supporté**
 - **Notes**
 
-**Ajouter un déploiement** ouvre une boîte de dialogue avec ces champs. Un nouveau déploiement part sur le premier environnement qui n'en a pas encore. Deux déploiements du même environnement, avec les mêmes sociétés et le même nom, sont refusés : donnez un nom à l'un d'eux, ou d'autres sociétés. La pastille de cycle de vie sur l'en-tête d'un déploiement peut aussi être modifiée en ligne depuis un menu contextuel. Un déploiement qui a encore des serveurs ou des liaisons d'interface ne peut pas être supprimé : retirez-les d'abord.
+**Ajouter un déploiement** ouvre une boîte de dialogue avec ces champs. Un nouveau déploiement part sur le premier environnement qui n'en a pas encore. Deux déploiements du même environnement, avec les mêmes sociétés et le même nom, sont refusés : donnez un nom à l'un d'eux, ou d'autres sociétés. La pastille de cycle de vie sur l'en-tête d'un déploiement peut aussi être modifiée en ligne depuis un menu contextuel. Un déploiement qui a encore des serveurs ou qu’une instance d’interface utilise ne peut pas être supprimé : retirez-les d'abord.
 
-Choisissez l'environnement à la création du déploiement. Ce choix est définitif, aussi bien dans cet onglet qu'avec Kad. Pour passer à un autre environnement, créez-y un déploiement et mettez à jour les liaisons concernées dans l'[onglet Environnements](interfaces.md#environnements) de chaque interface. Si vous rattachez une instance d'interface à un autre environnement, elle conserve ses déploiements.
+Choisissez l'environnement à la création du déploiement. Ce choix est définitif, aussi bien dans cet onglet qu'avec Kad. Pour passer à un autre environnement, créez-y un déploiement et choisissez-le dans les instances concernées, dans l'[onglet Instances](interfaces.md#instances) de chaque interface. Si vous rattachez une instance d'interface à un autre environnement, elle conserve ses déploiements.
 
 **Sociétés d'un déploiement** : le champ s'affiche quand l'application a des sociétés, et ne propose que celles-ci.
 
 - **Toutes les sociétés de l'application** est coché par défaut. Le déploiement est alors partagé : il sert toutes les sociétés de l'application, y compris une société ajoutée plus tard à l'application.
 - Cocher des sociétés réserve le déploiement à celles-ci. Cochez de nouveau **Toutes les sociétés de l'application**, ou décochez la dernière société, pour le partager de nouveau.
-- Décocher une société dont dépendent des liaisons d'interface ouvre la fenêtre de [Retirer une société](#removing-a-company) avant tout enregistrement. De même pour un déploiement partagé réservé à certaines sociétés quand des liaisons dépendent des autres.
+- Décocher une société dont dépendent des instances d'interface ouvre la fenêtre de [Retirer une société](#removing-a-company) avant tout enregistrement. De même pour un déploiement partagé réservé à certaines sociétés quand des instances dépendent des autres.
 
 **En-tête d'un déploiement** : chaque bloc commence par l'environnement et le nom du déploiement, son cycle de vie, puis ses **Sociétés** : leurs noms, ou **Toutes les sociétés de l'application** pour un déploiement partagé. Au-delà de deux sociétés, l'en-tête montre les deux premières et un nombre, et son infobulle les nomme toutes. Quand l'application n'a aucune société, l'en-tête n'en montre pas. L'URL de base, le SSO et la MFA sont dans la fenêtre de modification du déploiement.
 
@@ -328,7 +328,7 @@ Les lignes sont regroupées par déploiement de l'application. Chaque groupe por
 - **Autre application** indique quelles applications envoient ou reçoivent des données sur ce trajet. Cliquez sur un nom pour ouvrir l’application.
 - **Via middleware** liste les applications middleware de l'interface autres que celle-ci.
 
-Les interfaces qui n'ont aucune liaison sur cette application figurent à la fin, sous **Sans liaison sur cette application**.
+Les interfaces qui n'ont aucune instance sur cette application figurent à la fin, sous **Sans instance sur cette application**.
 
 Gérez les interfaces depuis la page Interfaces. Cet onglet en lecture seule offre le chemin le plus rapide entre les applications connectées.
 
@@ -341,15 +341,15 @@ L'onglet **Tronçons** est disponible pour les applications middleware. Il s'agi
 - L'**Application métier** à l'autre extrémité du tronçon
 - Le nombre d'**Interfaces** et d'**Instances** qui l'utilisent
 
-Recherchez un nom ou filtrez par **Sens**. Choisissez **Vers le middleware** pour les extractions et **Depuis le middleware** pour les chargements. Affinez les résultats avec le menu [Instances](interfaces.md#travailler-avec-la-liste).
+Recherchez un nom ou filtrez par **Sens**. Choisissez **Vers le middleware** pour les extractions et **Depuis le middleware** pour les chargements. Affinez les résultats avec les [filtres **Environnement** et **Déploiements**](interfaces.md#travailler-avec-la-liste).
 
-Développez une ligne pour voir les déploiements, le statut de chaque usage et les interfaces encore sans liaison. Développez une configuration partagée pour voir les instances qui l’utilisent.
+Développez une ligne pour voir les déploiements, le statut de chaque usage et les interfaces encore sans instance. Développez une configuration partagée pour voir les instances qui l’utilisent.
 
 Activez **Intégration de données / ETL** avant d’utiliser une application comme middleware. Pour désactiver cette option, retirez d’abord l’application des trajets et des demi-interfaces qui l’utilisent comme middleware.
 
 Un administrateur des applications peut supprimer une configuration marquée **Inutilisée**. Pour supprimer une demi-interface qu'aucun tronçon n'utilise, cliquez sur son nom puis sur **Supprimer**. L'aperçu indique les configurations qui seront supprimées avec elle et le nombre de liens réseau retirés. Les connexions sont conservées.
 
-**Exporter le registre** inclut les interfaces du middleware retenues par le menu **Instances**. La recherche et le filtre de sens s'appliquent uniquement à l'écran. Voir [Le fichier des interfaces](interfaces.md#the-interface-file).
+**Exporter le registre** inclut les interfaces du middleware retenues par les filtres **Environnement** et **Déploiements**. La recherche et le filtre de sens s'appliquent uniquement à l'écran. Voir [Le fichier des interfaces](interfaces.md#the-interface-file).
 
 ---
 
@@ -492,7 +492,7 @@ La fenêtre vérifie d'abord ce que la conversion change. Choisissez une **Famil
 
 La technologie garde le nom, l'éditeur, la description, les notes, les notes de support, le cycle de vie, la criticité cyber et les champs de reprise. Chaque contact de support n'est listé qu'une fois, avec le premier rôle qu'il avait. La fenêtre nomme le type d'hébergement que prend la technologie. Avec des serveurs, c'est le type d'hébergement de leurs sites (celui qui a le plus de serveurs), sinon **Sur site**. Sans serveur, c'est l'**Hébergement** de l'application, sinon **SaaS**. Vous pourrez le changer ensuite sur la technologie. **Convertir** crée la technologie, supprime l'application et ouvre la nouvelle fiche. Le journal d'audit garde l'ancienne référence.
 
-**En cas de refus** : la fenêtre liste les raisons et **Convertir** reste indisponible. Une application ne peut pas être convertie tant qu'elle est source, cible ou middleware d'interfaces, outil d'intégration de liaisons d'interface, suite avec des composants, ou qu'elle porte des liaisons d'interface sur ses déploiements. Une technologie du même nom, des valeurs qu'une technologie ne peut pas prendre (y compris une liste **Types d'hébergement** sans aucun type en service) ou des fichiers absents du stockage la bloquent aussi. Retirez d'abord ces liens, ou gardez la fiche comme application.
+**En cas de refus** : la fenêtre liste les raisons et **Convertir** reste indisponible. Une application ne peut pas être convertie tant qu'elle est source, cible ou middleware d'interfaces, outil d'intégration de tronçons d'interface, suite avec des composants, ou que des instances d'interface utilisent ses déploiements. Une technologie du même nom, des valeurs qu'une technologie ne peut pas prendre (y compris une liste **Types d'hébergement** sans aucun type en service) ou des fichiers absents du stockage la bloquent aussi. Retirez d'abord ces liens, ou gardez la fiche comme application.
 
 ---
 
@@ -548,7 +548,7 @@ Les valeurs de classification et de continuité sont copiées, mais la nouvelle 
 | Lignes budgétaires (OPEX + CAPEX, appariées) | Activé |
 | Contrats | Activé |
 | Déploiements | Désactivé |
-| Liaisons de déploiement | Désactivé (disponible uniquement lorsque Déploiements est sélectionné) |
+| Instances des interfaces | Désactivé (disponible uniquement lorsque Déploiements est sélectionné) |
 
 **Toujours copiés** : la description, les processus métier, les méthodes d'accès, les cases **Exposition externe**, **Intégration de données / ETL** et **Peut contenir des applications enfants**, et le nombre d'utilisateurs saisi à la main.
 
@@ -560,11 +560,11 @@ L'assistant de création de version liste les interfaces qui utilisent cette app
 
 **Copie des déploiements** : les déploiements copiés gardent leur nom. Avec **Sociétés** copiées aussi, ils gardent leurs sociétés. Sans elles, chaque copie est partagée. Quand deux déploiements d'un environnement et d'un nom ne diffèrent que par leurs sociétés, la copie est refusée : copiez les sociétés de l'application avec eux.
 
-Pour la **copie des liaisons**, sélectionnez à la fois **Déploiements** et **Liaisons de déploiement** pour copier entières les instances de chaque interface sélectionnée, avec toutes leurs liaisons sur le chemin complet. C'est vrai pour une application source, cible ou middleware. Chaque instance conserve son nom, son environnement, ses sociétés, ses exclusions, ses paramètres de traitement (points de terminaison, authentification, noms de jobs, etc.) et ses liens réseau. Ces valeurs décrivent encore l'ancienne version : vérifiez-les pour la nouvelle. Les instances copiées et toutes leurs liaisons démarrent au statut **Proposé**. Les liaisons sur l'application dont vous créez une version passent sur ses nouveaux déploiements. Les autres déploiements restent tels quels. Une interface qui utilise l'application seulement comme outil d'intégration (elle n'y exécute qu'un job) figure dans l'assistant uniquement si vous copiez les liaisons. Quand une interface sélectionnée ou l'une de ses instances est restreinte à une société, copiez aussi **Sociétés**. Sans elles, la copie est refusée.
+Pour **copier les instances des interfaces**, sélectionnez à la fois **Déploiements** et **Instances des interfaces** pour copier entières les instances de chaque interface sélectionnée, avec tous leurs tronçons sur le chemin complet. C'est vrai pour une application source, cible ou middleware. Chaque instance conserve son nom, son environnement, ses sociétés, ses exclusions, ses paramètres de traitement (points de terminaison, authentification, noms de jobs, etc.) et ses liens réseau. Ces valeurs décrivent encore l'ancienne version : vérifiez-les pour la nouvelle. Les instances copiées et tous leurs tronçons démarrent au statut **Proposé**. Les tronçons sur l'application dont vous créez une version passent sur ses nouveaux déploiements. Les autres déploiements restent tels quels. Une interface qui utilise l'application seulement comme outil d'intégration (elle n'y exécute qu'un job) figure dans l'assistant uniquement si vous copiez les instances. Quand une interface sélectionnée ou l'une de ses instances est restreinte à une société, copiez aussi **Sociétés**. Sans elles, la copie est refusée.
 
-Les copies ont leurs propres demi-interfaces et configurations partagées. Les liaisons qui partageaient une demi-interface dans les interfaces d'origine partagent une nouvelle demi-interface dans les copies, sur tous les tronçons partagés des interfaces copiées. Les liaisons qui partageaient une configuration et utilisent toujours la même paire de déploiements partagent une nouvelle configuration. Rien ne reste partagé avec les interfaces d'origine, et vous modifiez les copies indépendamment d'elles.
+Les copies ont leurs propres demi-interfaces et configurations partagées. Les tronçons qui partageaient une demi-interface dans les interfaces d'origine partagent une nouvelle demi-interface dans les copies, sur tous les tronçons partagés des interfaces copiées. Les instances qui partageaient une configuration et utilisent toujours la même paire de déploiements partagent une nouvelle configuration. Rien ne reste partagé avec les interfaces d'origine, et vous modifiez les copies indépendamment d'elles.
 
-**Conseil** : Utilisez cela lors de la mise à niveau de votre ERP ou ETL : migrez les interfaces critiques et copiez optionnellement les liaisons pour prendre de l'avance sur la configuration des environnements.
+**Conseil** : Utilisez cela lors de la mise à niveau de votre ERP ou ETL : migrez les interfaces critiques et copiez optionnellement les instances pour prendre de l'avance sur la configuration des environnements.
 
 ---
 
@@ -611,7 +611,7 @@ Utilisez cela lorsque vous souhaitez créer un duplicata indépendant d'une appl
 | Lignes CAPEX | Oui | Optionnel (par défaut : oui) |
 | Contrats | Oui | Optionnel (par défaut : oui) |
 | Déploiements | Non | Optionnel (par défaut : non) |
-| Liaisons | Non | Optionnel (par défaut : non) |
+| Instances des interfaces | Non | Optionnel (par défaut : non) |
 | Interfaces | Non | Sélectionné par l'utilisateur |
 | Affectations d'actifs | Non | Non |
 | Pièces jointes | Non | Non |
@@ -802,7 +802,7 @@ Par exemple, `prod:Société A; prod:Société B; prod/Groupe; qa` donne deux pr
 - Une entrée sans sociétés est un déploiement partagé, créé s'il n'existe pas. Elle ne rend jamais partagé un déploiement qui nomme des sociétés. Pour ajouter un déploiement partagé à côté d'un tel déploiement, écrivez aussi celui-ci dans la cellule, avec ses sociétés.
 - L'import ne supprime jamais de déploiement. Une cellule vide garde les déploiements, et `-` est refusé.
 
-Les sociétés d'une entrée doivent être des sociétés de l'application une fois la ligne écrite : nommez-les d'abord dans `companies`. La ligne est refusée quand une entrée ne peut pas être lue ou est écrite deux fois, quand un environnement ou une société est inconnu, quand une entrée pourrait modifier plusieurs déploiements (écrivez chaque déploiement avec ses sociétés, ou donnez-leur des noms), quand une entrée sans sociétés rendrait partagé un déploiement qui nomme des sociétés, quand un nom est trop long, et quand un déploiement cesserait de servir une société dont dépendent des liaisons d'interface (un déploiement partagé qui reçoit des sociétés compris). Un export réimporté tel quel ne change rien.
+Les sociétés d'une entrée doivent être des sociétés de l'application une fois la ligne écrite : nommez-les d'abord dans `companies`. La ligne est refusée quand une entrée ne peut pas être lue ou est écrite deux fois, quand un environnement ou une société est inconnu, quand une entrée pourrait modifier plusieurs déploiements (écrivez chaque déploiement avec ses sociétés, ou donnez-leur des noms), quand une entrée sans sociétés rendrait partagé un déploiement qui nomme des sociétés, quand un nom est trop long, et quand un déploiement cesserait de servir une société dont dépendent des instances d'interface (un déploiement partagé qui reçoit des sociétés compris). Un export réimporté tel quel ne change rien.
 
 **Champs en export uniquement** (inclus dans Export complet mais non importables) :
 
@@ -903,11 +903,11 @@ Custom ERP;lob;;Moderate;Active;2018-03-20;false
 
 Kad déclare aussi une technologie sur une application, ou la retire, avec sa version et, si vous le demandez, sur les serveurs de déploiement de l'application. Il faut pour cela le droit de lire les applications et le niveau Membre sur l'infrastructure. Un Business Contributor ne le fait que sur les applications auxquelles il participe. Kad ne lie pas un système d'exploitation : renseignez-le sur la page du serveur. Chaque modification arrive sous forme d'aperçu que vous approuvez. Quand vous demandez à Kad de l'annuler, il remet exactement ce qu'il a changé. Une version créée au passage reste sur la technologie.
 
-Kad lit les sociétés et départements d'une application et les modifie, chaque modification sous forme d'aperçu que vous approuvez. Il peut aussi choisir **Tout le groupe**. Retirer une société d'une application utilisée par tout le groupe garde les autres. Kad ne retire jamais la dernière société : dites-lui quelle société la remplace. Quand retirer une société modifie des interfaces ou des déploiements, son aperçu liste les interfaces et les déploiements qui perdent la société, ceux qui sont supprimés et les liaisons supprimées. L'approuver les retire comme la fenêtre de [Retirer une société](#removing-a-company). Une telle modification ne peut pas être annulée : rajoutez la société par un nouvel aperçu.
+Kad lit les sociétés et départements d'une application et les modifie, chaque modification sous forme d'aperçu que vous approuvez. Il peut aussi choisir **Tout le groupe**. Retirer une société d'une application utilisée par tout le groupe garde les autres. Kad ne retire jamais la dernière société : dites-lui quelle société la remplace. Quand retirer une société modifie des interfaces ou des déploiements, son aperçu liste les interfaces et les déploiements qui perdent la société, ceux qui sont supprimés et les tronçons retirés d’instances d’interface. L'approuver les retire comme la fenêtre de [Retirer une société](#removing-a-company). Une telle modification ne peut pas être annulée : rajoutez la société par un nouvel aperçu.
 
 Kad définit la catégorie, le cycle de vie et les méthodes d'accès d'une application par leur nom ou leur code. Il refuse une valeur qui n'est plus proposée, sauf si l'application l'a déjà, et liste les valeurs autorisées.
 
-Avec le niveau Membre sur les applications, Kad crée, modifie et supprime un déploiement, avec les champs de l'onglet **Déploiements**, son nom et ses sociétés compris, un déploiement par aperçu. L'aperçu nomme le déploiement par son libellé et montre chaque champ qu'il modifie. Vous pouvez nommer un déploiement comme vous le diriez, par exemple « la production de la société A » : Kad prend, parmi les déploiements de cet environnement qui servent la société, celui qui a le moins de sociétés. Quand plusieurs sont à égalité, Kad les liste et vous demande lequel. Il refuse un déploiement qui a le même environnement, les mêmes sociétés et le même nom qu'un autre. Supprimer un déploiement qui sert des sociétés, ou lui retirer sa dernière société, le supprime avec ses rattachements de serveurs et ses liaisons : l'aperçu les compte, et la modification ne peut pas être annulée. Un déploiement partagé que des serveurs ou des liaisons utilisent encore n'est pas supprimé : Kad dit quoi retirer d'abord. Nommer des sociétés demande le droit de lire les sociétés. Quand un déploiement cesse de servir une société dont dépendent des liaisons (un déploiement partagé qui reçoit des sociétés compris), l'aperçu liste les liaisons supprimées, et la modification ne peut pas être annulée. Pour ajouter un serveur, Kad nomme son déploiement de la même façon.
+Avec le niveau Membre sur les applications, Kad crée, modifie et supprime un déploiement, avec les champs de l'onglet **Déploiements**, son nom et ses sociétés compris, un déploiement par aperçu. L'aperçu nomme le déploiement par son libellé et montre chaque champ qu'il modifie. Vous pouvez nommer un déploiement comme vous le diriez, par exemple « la production de la société A » : Kad prend, parmi les déploiements de cet environnement qui servent la société, celui qui a le moins de sociétés. Quand plusieurs sont à égalité, Kad les liste et vous demande lequel. Il refuse un déploiement qui a le même environnement, les mêmes sociétés et le même nom qu'un autre. Supprimer un déploiement qui sert des sociétés, ou lui retirer sa dernière société, le supprime avec ses rattachements de serveurs et ses tronçons d’interface : l'aperçu les compte, et la modification ne peut pas être annulée. Un déploiement partagé que des serveurs ou des instances d’interface utilisent encore n'est pas supprimé : Kad dit quoi retirer d'abord. Nommer des sociétés demande le droit de lire les sociétés. Quand un déploiement cesse de servir une société dont dépendent des instances d’interface (un déploiement partagé qui reçoit des sociétés compris), l'aperçu liste les tronçons retirés, et la modification ne peut pas être annulée. Pour ajouter un serveur, Kad nomme son déploiement de la même façon.
 
 Demandez par exemple : « Ajoute PostgreSQL 16 à CheeseTrack et à ses serveurs », « Retire PostgreSQL 14 de CheeseTrack », « Quelles applications arrivent en fin de support dans les six mois ? » ou « Quelles applications déclarent PostgreSQL 14 ? »
 

@@ -1,6 +1,6 @@
 # Schnittstellen
 
-Schnittstellen dokumentieren die logischen Datenflüsse zwischen Ihren Anwendungen. Jede Schnittstelle beschreibt, welche Daten die Anwendungen zu welchem Zweck austauschen, unabhängig von der technischen Umsetzung. Im Arbeitsbereich beschreiben Sie die Schnittstelle, definieren die Abschnitte des Datenflusses und richten für jede Umgebung die Instanzen ein, über die die Schnittstelle läuft. Außerdem erfassen Sie Zuordnungsregeln für einzelne Felder und verknüpfen zugehörige Schnittstellen, Dokumente und Anhänge.
+Schnittstellen dokumentieren die logischen Datenflüsse zwischen Ihren Anwendungen. Jede Schnittstelle beschreibt, welche Daten die Anwendungen zu welchem Zweck austauschen, unabhängig von der technischen Umsetzung. Im Arbeitsbereich beschreiben Sie die Schnittstelle, zeichnen ihre Flüsse und dokumentieren über die Instanzen, wie sie in jeder Umgebung laufen. Außerdem legen Sie die Nachrichten und die Zuordnung ihrer Felder fest und verknüpfen zugehörige Schnittstellen, Dokumente und Anhänge.
 
 ## Erste Schritte
 
@@ -45,7 +45,7 @@ Suchen Sie nach einer Anwendung, der Bezeichnung eines Datenflusses, dem Titel e
 - **Routentyp** zeigt beide Typen, wenn die Daten direkt und über Middleware fließen. Beide Filter finden diese Schnittstelle.
 - **Middleware** zeigt die beteiligten Middleware-Anwendungen in alphabetischer Reihenfolge.
 - **Muster** und **Format** zeigen die Werte aller Abschnitte. Bewegen Sie den Mauszeiger über die Zelle, um die vollständige Liste zu sehen.
-- **Unternehmen**: Die Unternehmen der Schnittstelle (siehe [Unternehmen einer Schnittstelle](#companies-of-an-interface))
+- **Unternehmen**: Die Unternehmen, für die ihre Instanzen laufen, über alle Umgebungen hinweg. **Gesamter Konzern** ersetzt eine Liste, die alle verwendeten Unternehmen nennen würde. Eine Schnittstelle ohne genutzte Instanz zeigt die Unternehmen, denen sie dienen könnte (siehe [Unternehmen einer Schnittstelle](#companies-of-an-interface))
 - **Lebenszyklus**: Aktueller Status
 - **Kritikalität**: Geschäftliche Bedeutung
 - **Erstellt am**: Wann der Datensatz erstellt wurde
@@ -60,11 +60,11 @@ Suchen Sie nach einer Anwendung, der Bezeichnung eines Datenflusses, dem Titel e
 - **Beschränkt auf**: Die Unternehmen, auf die die Schnittstelle beschränkt ist, falls sie es ist
 - **Unternehmen außerhalb der Anwendungen**: **Ja**, wenn die Beschränkung ein Unternehmen keiner der beiden Anwendungen nennt
 - **Umgebungsabdeckung** zeigt die Anzahl der Umgebungen, in denen die Schnittstelle eine Instanz hat
-- **Bindungen** zeigt die Anzahl der Bindungen ihrer Instanzen
+- **Abschnitte** zeigt die Anzahl der in ihren Instanzen konfigurierten Abschnitte
 - **Instanzen** zeigt die Anzahl ihrer Instanzen
 - **Halbschnittstellen** zeigt die Anzahl der [Halbschnittstellen](#half-interfaces), die ihre Abschnitte nutzen
 
-Die Punkte unter **Umgebungen** und die vier Zählwerte berücksichtigen die Filter im Menü **Instanzen**. Bewegen Sie den Mauszeiger über die Überschrift einer Zählspalte, um Details zu sehen. Klicken Sie zum Sortieren darauf.
+Die Punkte unter **Umgebungen** und die vier Zählwerte folgen den Filtern **Umgebung** und **Bereitstellungen** oberhalb der Tabelle. Bewegen Sie den Mauszeiger über die Überschrift einer Zählspalte, um Details zu sehen. Klicken Sie zum Sortieren darauf.
 
 **Filterung**:
 
@@ -76,14 +76,15 @@ Die Punkte unter **Umgebungen** und die vier Zählwerte berücksichtigen die Fil
 - **Unternehmen außerhalb der Anwendungen** filtert auf **Ja**, um die zu prüfenden Beschränkungen zu finden
 - **Lebenszyklus**, **Kritikalität**, **Geschäftsprozess**, **Schnittstellentyp**, **Datenkategorie** und **Enthält PII** verwenden Kontrollkästchen-Filter, sodass Sie mehrere Werte auf einmal wählen können. Die Filter **Kritikalität**, **Schnittstellentyp** und **Datenkategorie** bieten außerdem **(Leer)** für Schnittstellen ohne Wert
 
-Über **Instanzen** oberhalb der Tabelle filtern Sie die Schnittstellen nach ihren [Instanzen](#instances). Die Schaltfläche zeigt die Anzahl der aktiven Filter. Klicken Sie auf das Kreuz, um sie zurückzusetzen.
+Zwei Filter oberhalb der Tabelle beziehen sich auf die [Instanzen](#instances) der Schnittstellen. Das Kreuz setzt sie zurück.
 
-- **Umgebung der Instanz** filtert nach der Umgebung der Instanz (Standard **Alle**)
-- **Nutzt eine Bereitstellung in** filtert nach der Umgebung einer Bereitstellung, die eine Bindung der Instanz nutzt (Standard **Beliebig**)
-- **Nutzt eine andere Umgebung als die eigene** findet Instanzen mit einer Bereitstellung außerhalb ihrer Umgebung, etwa eine QA-Instanz, die Daten aus einer Produktionsquelle liest
-- **Wechsel zwischen Umgebungen** findet Instanzen mit einer Bindung, deren Bereitstellungen in verschiedenen Umgebungen liegen
+- **Umgebung** filtert nach der Umgebung der Instanz (Standard **Alle**)
+- **Bereitstellungen** filtert danach, wo die Bereitstellungen der Instanz liegen (Standard **Alle**)
+    - **Außerhalb der Umgebung der Instanz** findet zum Beispiel eine QA-Instanz, die Daten aus einer Produktionsquelle liest
+    - **Über zwei Umgebungen** findet eine Instanz mit einem Abschnitt, der von einer Umgebung in eine andere führt
+    - **Mindestens eine in Prod**, ebenso für jede andere Umgebung, findet die Instanzen, die dort eine Bereitstellung nutzen
 
-Alle gewählten Bedingungen müssen auf dieselbe Instanz zutreffen. Um Tests mit Produktionssystemen zu finden, wählen Sie unter **Umgebung der Instanz** den Wert **QA** und unter **Nutzt eine Bereitstellung in** den Wert **Produktion**. Eine Schnittstelle mit einer eigenen Produktionsinstanz erscheint nur, wenn auch ihre QA-Instanz die Produktion nutzt. Dasselbe Menü filtert die [Schnittstellenkarte](interface-map.md) und den Reiter **Abschnitte** einer Middleware-Anwendung.
+Beide Filter müssen auf dieselbe Instanz zutreffen. Um Tests mit Produktionssystemen zu finden, wählen Sie unter **Umgebung** den Wert **QA** und unter **Bereitstellungen** den Wert **Mindestens eine in Prod**. Eine Schnittstelle mit einer eigenen Produktionsinstanz erscheint nur, wenn auch ihre QA-Instanz die Produktion nutzt. Die [Schnittstellenkarte](interface-map.md) und der Reiter **Abschnitte** einer Middleware-Anwendung bieten dieselben Filter.
 
 **Sortierung**:
 
@@ -92,13 +93,13 @@ Alle gewählten Bedingungen müssen auf dieselbe Instanz zutreffen. Um Tests mit
 **Aktionen**:
 
 - **Schnittstelle hinzufügen**: Eine neue Schnittstelle erstellen (erfordert `applications:member`)
-- **Schnittstelle duplizieren**: Eine Kopie einer ausgewählten Schnittstelle erstellen (erfordert `applications:member`). Wählen Sie genau eine Zeile aus, um diese Aktion zu aktivieren. Ein Dialog ermöglicht es Ihnen zu wählen, ob Umgebungs-Bindungen kopiert werden sollen und ob die Kopie für ein Unternehmen erstellt wird. Siehe [Schnittstellen kopieren](#schnittstellen-kopieren) unten.
-- Mit **Löschen** entfernen Sie die ausgewählten Schnittstellen (`applications:admin`). Vor der Bestätigung zeigt das Fenster, welche Schnittstellen wegen ihrer Bindungen erhalten bleiben und wie viele Bindungen sie haben. Aktivieren Sie **Zugehörige Bindungen ebenfalls löschen**, um auch diese Schnittstellen samt Bindungen zu löschen. Die Verbindungen bleiben erhalten. Anschließend zeigt eine Meldung, welche Schnittstellen gelöscht wurden und welche aus welchem Grund erhalten bleiben.
+- **Schnittstelle duplizieren**: Eine Kopie einer ausgewählten Schnittstelle erstellen (erfordert `applications:member`). Wählen Sie genau eine Zeile aus, um diese Aktion zu aktivieren. Ein Dialog ermöglicht es Ihnen zu wählen, ob die Instanzen kopiert werden sollen und ob die Kopie für ein Unternehmen erstellt wird. Siehe [Schnittstellen kopieren](#schnittstellen-kopieren) unten.
+- Mit **Löschen** entfernen Sie die ausgewählten Schnittstellen (`applications:admin`). Vor der Bestätigung zeigt das Fenster, welche Schnittstellen wegen ihrer Instanzen erhalten bleiben. Aktivieren Sie **Auch die Instanzen löschen**, um auch diese Schnittstellen samt ihren Instanzen zu löschen. Die Verbindungen bleiben erhalten. Anschließend zeigt eine Meldung, welche Schnittstellen gelöscht wurden und welche aus welchem Grund erhalten bleiben.
 - Über **Importieren** und **Exportieren** lesen und schreiben Sie die [Schnittstellendatei](#the-interface-file)
 
 ### Nach Halbschnittstelle
 
-Wählen Sie über der Tabelle **Nach Halbschnittstelle**, um die Ergebnisse nach gemeinsamem Abschnitt zu gruppieren. Klappen Sie eine Gruppe auf, um die zugehörigen Schnittstellen zu sehen. Die übrigen stehen unter **Ohne Halbschnittstelle**. Mit **Nach Schnittstelle** kehren Sie zur Liste zurück. Beide Ansichten verwenden dieselbe Suche, dieselben Spaltenfilter und dasselbe Menü **Instanzen**.
+Wählen Sie über der Tabelle **Nach Halbschnittstelle**, um die Ergebnisse nach gemeinsamem Abschnitt zu gruppieren. Klappen Sie eine Gruppe auf, um die zugehörigen Schnittstellen zu sehen. Die übrigen stehen unter **Ohne Halbschnittstelle**. Mit **Nach Schnittstelle** kehren Sie zur Liste zurück. Beide Ansichten verwenden dieselbe Suche, dieselben Spaltenfilter und dieselben Filter **Umgebung** und **Bereitstellungen**.
 
 **Alle N in der Liste anzeigen** öffnet die Liste mit einem Filter für diese Halbschnittstelle. Der Filter erscheint als Markierung mit **Halbschnittstelle:** und dem Namen. Über eine Schaltfläche entfernen Sie den Filter. Wenn Sie eine Schnittstelle aus einer Gruppe öffnen, blättern Sie mit den Pfeilen auf der Schnittstellenseite innerhalb dieser Gruppe vor und zurück.
 
@@ -106,17 +107,17 @@ Wählen Sie über der Tabelle **Nach Halbschnittstelle**, um die Ergebnisse nach
 
 ## Die Schnittstellendatei { #the-interface-file }
 
-Die Schnittstellendatei ist eine CSV-Datei oder eine Excel-Arbeitsmappe mit einem Tabellenblatt. Jede Zeile beschreibt eine Schnittstelle, einen Abschnitt, eine Halbschnittstelle, eine gemeinsame Konfiguration, eine Instanz, eine Bindung oder eine Verknüpfung mit einer Netzwerkverbindung. Die Spalte `row_type` gibt den Typ an. Die Spaltennamen bleiben in allen Sprachen englisch. Für Werte aus den Listen in den Einstellungen verwendet die Datei Codes. Bei einer Schnittstelle sind `interface_type` und `data_category` optional.
+Die Schnittstellendatei ist eine CSV-Datei oder eine Excel-Arbeitsmappe mit einem Tabellenblatt. Jede Zeile beschreibt eine Schnittstelle, einen Abschnitt, eine Halbschnittstelle, eine gemeinsame Konfiguration, eine Instanz, einen in einer Instanz konfigurierten Abschnitt oder eine Verknüpfung mit einer Netzwerkverbindung. Die Spalte `row_type` gibt den Typ an. Die Spaltennamen bleiben in allen Sprachen englisch. Für Werte aus den Listen in den Einstellungen verwendet die Datei Codes. Bei einer Schnittstelle sind `interface_type` und `data_category` optional.
 
-Mit der Stufe Leser für Anwendungen laden Sie über **Exportieren** die Ergebnisse als CSV- oder Excel-Datei herunter. Der Export berücksichtigt die Suche, die Spaltenfilter, das Menü **Instanzen** und den Filter für die Halbschnittstelle. Er enthält Abschnitte, Instanzen, Bindungen, Halbschnittstellen und gemeinsame Konfigurationen. Für Netzwerkverknüpfungen und die Server, auf denen Jobs laufen, benötigen Sie Leserechte für die Infrastruktur. Ein Hinweis informiert Sie, wenn diese Angaben fehlen.
+Mit der Stufe Leser für Anwendungen laden Sie über **Exportieren** die Ergebnisse als CSV- oder Excel-Datei herunter. Der Export berücksichtigt die Suche, die Spaltenfilter, **Umgebung**, **Bereitstellungen** und den Filter für die Halbschnittstelle. Er enthält die Abschnitte, die Instanzen mit ihren Konfigurationen, die Halbschnittstellen und die gemeinsamen Konfigurationen. Für Netzwerkverknüpfungen und die Server, auf denen Jobs laufen, benötigen Sie Leserechte für die Infrastruktur. Ein Hinweis informiert Sie, wenn diese Angaben fehlen.
 
-Einfache Übertragungen behalten das bisherige Dateiformat. Wenn eine Instanz zum Beispiel denselben Abschnitt mehrmals nutzt, fügt Kadratis Zeilen für die Verbindungen zwischen den Schritten hinzu. Die Spalte `file_version` enthält dann den Wert 2. Sie können diese Datei im selben Arbeitsbereich prüfen. Lassen Sie alle Zeilen, Spalten und Referenzen auf einem Blatt. Im erweiterten Editor können Sie den Status einer Nutzung, die Einstellungen einer privaten Verarbeitung oder die Auswahl eines vorhandenen Eingangs ändern. Prüfen Sie vor dem Laden den Bericht. Kadratis berechnet den Instanzstatus aus den Nutzungen.
+Einfache Schnittstellen behalten das bisherige Dateiformat. Wenn eine Instanz zum Beispiel denselben Abschnitt mehrmals nutzt, fügt Kadratis Zeilen für die Verbindungen zwischen den Schritten hinzu. Die Spalte `file_version` enthält dann den Wert 2. Sie können diese Datei im selben Arbeitsbereich prüfen. Lassen Sie alle Zeilen, Spalten und Referenzen auf einem Blatt. Im erweiterten Editor können Sie den Status einer Nutzung, die Einstellungen einer privaten Verarbeitung oder die Auswahl eines vorhandenen Eingangs ändern. Prüfen Sie vor dem Laden den Bericht. Kadratis berechnet den Instanzstatus aus den Nutzungen.
 
 Um den gesamten Arbeitsbereich mit den Feldzuordnungen zu übertragen, bitten Sie Ihre Administration um einen Mandantentransfer einschließlich des Verlaufs.
 
 Mit der Stufe Mitglied für Anwendungen klicken Sie auf **Importieren** und wählen eine Datei aus oder ziehen sie in das Fenster **Schnittstellendatei importieren**. Enthält die Datei Netzwerkverknüpfungen oder Server, auf denen Jobs laufen, benötigen Sie auch Leserechte für die Infrastruktur.
 
-1. Prüfen Sie den Bericht. Er listet die anzulegenden oder zu aktualisierenden Datensätze auf und erklärt, warum Zeilen abgelehnt wurden. Unter **Zu bestätigen** sehen Sie Bindungen, die eine Bereitstellung außerhalb ihrer Instanzumgebung nutzen. Sie sehen auch, wie viele weitere Schnittstellen von einer Änderung an einer Halbschnittstelle oder gemeinsamen Konfiguration betroffen sind.
+1. Prüfen Sie den Bericht. Er listet die anzulegenden oder zu aktualisierenden Datensätze auf und erklärt, warum Zeilen abgelehnt wurden. Unter **Zu bestätigen** sehen Sie Zeilen, die eine Bereitstellung außerhalb der Umgebung ihrer Instanz nutzen. Sie sehen auch, wie viele weitere Schnittstellen von einer Änderung an einer Halbschnittstelle oder gemeinsamen Konfiguration betroffen sind.
 2. Klicken Sie auf **Laden** oder bei Änderungen, die Sie bestätigen müssen, auf **Bestätigen und laden**.
 
 Sie können bis zu 100 Schnittstellen pro Datei importieren. Schon eine abgelehnte Zeile verhindert den gesamten Import. Beim erneuten Laden derselben Daten entstehen keine Duplikate. Datensätze, die in der Datei fehlen, bleiben erhalten. Ändern sich die Daten nach der Prüfung, prüfen Sie vor dem erneuten Laden den aktualisierten Bericht.
@@ -127,11 +128,17 @@ Exportieren Sie einige einfache Schnittstellen, um die Datei als Vorlage zu verw
 
 ## Der Schnittstellen-Arbeitsbereich
 
-Klicken Sie auf eine Zeile, um den Arbeitsbereich zu öffnen. Auf dem Reiter **Verlauf**, einem der sechs Reiter, sehen Sie die [Änderungen am Datensatz](record-history.md). Den Namen bearbeiten Sie in der Kopfzeile, die Schnittstelleneigenschaften im rechten Seitenpanel.
+Klicken Sie auf eine Zeile, um den Arbeitsbereich zu öffnen. Den Namen bearbeiten Sie in der Kopfzeile, die Schnittstelleneigenschaften im rechten Seitenpanel. Drei der sechs Reiter beschreiben den Austausch, von der Idee bis zum Detail:
 
-Für **nicht mehr angebotene Werte** gilt folgende Regel. Schnittstellentyp, Datenkategorie, Lebenszyklus, Kritikalität, Datenklasse sowie Status und Authentifizierungsmodus einer Bindung bieten die Werte an, die in den [IT-Landschaft-Einstellungen](it-ops-settings.md) noch angeboten werden. Ein Wert, bei dem **Nicht mehr anbieten** angekreuzt ist, bleibt bei den Schnittstellen und Bindungen, die ihn bereits haben, und sie behalten ihn beim Speichern. Andere können ihn nicht übernehmen, weder auf dieser Seite noch über Kad. Im Reiter **Fluss** bleibt ein nicht mehr angebotener Auslöser, ein Muster oder ein Format verfügbar, solange ein Abschnitt der Schnittstelle ihn verwendet.
+- **Fluss** zeichnet die logischen Flüsse: die Eingänge, die Ausgänge und das, was die Daten dazwischen befördert
+- **Instanzen** dokumentiert, wie diese Flüsse in jeder Umgebung laufen: Bereitstellungen, Jobs, Adressen und Netzwerkverbindungen
+- **Datenzuordnung** legt die übermittelten Nachrichten und ihre Felder fest
 
-In der Kopfzeile finden Sie **In Karte anzeigen**, **Serie erstellen** (siehe [Eine Serie erstellen](#creating-a-series)) und **Löschen** (Papierkorbsymbol mit Tooltip, `applications:admin`). Vor der Bestätigung führt Kadratis dieselbe Prüfung durch wie bei **Löschen** in der Liste. Ein Hinweis erklärt, dass sich das Löschen nicht rückgängig machen lässt. Hat die Schnittstelle Bindungen, zeigt das Fenster diese an. Aktivieren Sie **Zugehörige Bindungen ebenfalls löschen**, um die Schnittstelle mit ihren Bindungen zu löschen. Die Verbindungen bleiben erhalten. Danach öffnet sich wieder die Liste.
+**Übersicht** enthält die Spezifikation, **Beziehungen** die Verknüpfungen mit anderen Datensätzen und **Verlauf** die [Änderungen am Datensatz](record-history.md).
+
+Für **nicht mehr angebotene Werte** gilt folgende Regel. Schnittstellentyp, Datenkategorie, Lebenszyklus, Kritikalität, Datenklasse sowie Status und Authentifizierungsmodus einer Instanz bieten die Werte an, die in den [IT-Landschaft-Einstellungen](it-ops-settings.md) noch angeboten werden. Ein Wert, bei dem **Nicht mehr anbieten** angekreuzt ist, bleibt bei den Schnittstellen und Instanzen, die ihn bereits haben, und sie behalten ihn beim Speichern. Andere können ihn nicht übernehmen, weder auf dieser Seite noch über Kad. Im Reiter **Fluss** bleibt ein nicht mehr angebotener Auslöser, ein Muster oder ein Format verfügbar, solange ein Abschnitt der Schnittstelle ihn verwendet.
+
+In der Kopfzeile finden Sie **In Karte anzeigen**, **Serie erstellen** (siehe [Eine Serie erstellen](#creating-a-series)) und **Löschen** (Papierkorbsymbol mit Tooltip, `applications:admin`). Vor der Bestätigung führt Kadratis dieselbe Prüfung durch wie bei **Löschen** in der Liste. Ein Hinweis erklärt, dass sich das Löschen nicht rückgängig machen lässt. Hat die Schnittstelle Instanzen, weist das Fenster darauf hin. Aktivieren Sie **Auch die Instanzen löschen**, um die Schnittstelle mit ihren Instanzen zu löschen. Die Verbindungen bleiben erhalten. Danach öffnet sich wieder die Liste.
 
 ### Schnittstelleneigenschaften (Seitenpanel)
 
@@ -169,7 +176,7 @@ Kadratis fasst die Unternehmen aller Lieferungen zusammen. Bei einer einzigen Qu
 - die Unternehmen, die Quelle und Ziel gemeinsam haben;
 - ohne gemeinsames Unternehmen die Unternehmen beider.
 
-Zum Beispiel dient SAP, genutzt von A, B und C, das an Salesforce, genutzt von A und B, sendet, A und B. Eine Anwendung von A, die an eine Anwendung von B sendet, dient A und B. Die Unternehmen folgen den Änderungen der beiden Anwendungen. Im Feld **Unternehmen** ist dann **Automatisch** angehakt, gefolgt von diesen Unternehmen. Es ist standardmäßig angehakt.
+Zum Beispiel dient SAP, genutzt von A, B und C, das an Salesforce, genutzt von A und B, sendet, A und B. Eine Anwendung von A, die an eine Anwendung von B sendet, dient A und B. Die Unternehmen folgen den Änderungen der beiden Anwendungen. Im Feld **Unternehmen** ist dann **Automatisch** angehakt, gefolgt von diesen Unternehmen. Es ist standardmäßig angehakt. Wird allen im Arbeitsbereich verwendeten Unternehmen gedient, zeigen die Seiten **Gesamter Konzern**, statt sie aufzuzählen.
 
 **Eine Schnittstelle beschränken**: Wenn dieselben beiden Anwendungen für jedes Unternehmen andere Daten austauschen, legen Sie eine Schnittstelle pro Unternehmen an und haken Sie ihre Unternehmen im Feld **Unternehmen** an. Ein angehaktes Unternehmen entfernt den Haken bei **Automatisch** und beschränkt die Schnittstelle auf die angehakten Unternehmen. Das Feld bietet nur die Unternehmen der Quell- und Zielanwendungen an. Haken Sie **Automatisch** wieder an oder entfernen Sie den Haken beim letzten Unternehmen, um zu den berechneten Unternehmen zurückzukehren. Das Ändern einer Quelle oder eines Ziels wird abgelehnt, wenn die Beschränkung ein Unternehmen nennt, das dann zu keiner Quell- oder Zielanwendung mehr gehören würde.
 
@@ -179,7 +186,7 @@ Ein Unternehmen der Beschränkung, das zu keiner Quell- oder Zielanwendung mehr 
 
 Wird ein Unternehmen aus einer Anwendung entfernt, verlieren die darauf beschränkten Schnittstellen es oder werden gelöscht, wenn es ihr einziges Unternehmen war. Die Seite der Anwendung listet sie auf, bevor etwas gespeichert wird. Siehe [Ein Unternehmen entfernen](applications.md#removing-a-company).
 
-Für **Unternehmen und Bindungen** ist die Instanz entscheidend. Eine Bindung verbindet Bereitstellungen, die einem Unternehmen ihrer Instanz dienen. Maßgeblich sind die Unternehmen, auf die die Instanz beschränkt ist, andernfalls alle Unternehmen der Schnittstelle (siehe [Instanzen](#instances)). Ändern Sie die Unternehmen der Schnittstelle, kann es vorkommen, dass eine Bereitstellung keinem dieser Unternehmen mehr dient. Dann wird die Bindung gelöscht. Entfällt ein Unternehmen, auf das eine Instanz beschränkt war, wird es aus deren Beschränkung entfernt. Vor dem Speichern zeigt ein Fenster die betroffenen Bindungen und Instanzen, die Abschnitte ohne verbleibende Bindung und die Verbindungen, die ihre Schnittstelle verlieren. Würde die Beschränkung einer Instanz kein Unternehmen mehr umfassen, lehnt Kadratis die Änderung ab. Siehe [Ein Unternehmen entfernen](applications.md#removing-a-company).
+**Unternehmen und Instanzen**: Jeder Abschnitt einer Instanz verbindet Bereitstellungen, die einem Unternehmen dieser Instanz dienen. Maßgeblich sind die Unternehmen, auf die die Instanz beschränkt ist, andernfalls alle Unternehmen der Schnittstelle (siehe [Instanzen](#instances)). Ändern Sie die Unternehmen der Schnittstelle, kann es vorkommen, dass eine Bereitstellung keinem dieser Unternehmen mehr dient. Dann wird der Abschnitt aus seiner Instanz entfernt. Entfällt ein Unternehmen, auf das eine Instanz beschränkt war, wird es aus deren Beschränkung entfernt. Vor dem Speichern zeigt ein Fenster die betroffenen Instanzen, die Abschnitte ohne Instanz und die Verbindungen, die ihre Schnittstelle verlieren. Würde die Beschränkung einer Instanz kein Unternehmen mehr umfassen, lehnt Kadratis die Änderung ab. Siehe [Ein Unternehmen entfernen](applications.md#removing-a-company).
 
 ---
 
@@ -197,35 +204,34 @@ Wählen Sie beim Anlegen die Quell- und die Zielanwendung sowie die Route. Wähl
 
 Folgen Sie nach dem Speichern der Linie von links nach rechts. Zeigen Sie mit der Maus auf einen Ausgang oder setzen Sie den Tastaturfokus darauf. Die zugehörigen Eingänge werden hervorgehoben. Eine Middleware kann Daten unverändert weiterleiten.
 
-Direkte Übertragungen werden gruppiert. Jede Anwendung erscheint auf jeder Seite einmal, mit einem Feld **Direkt** zwischen den Quellen und den Zielen, die sie versorgen. Sendet SAP Daten an Schulung, Ausweise und Abwesenheiten, steht im Kopf **Eingänge (1) → Ausgänge (3)**. Ziele teilen sich ein Feld nur, wenn dieselben Quellen sie versorgen. Teilen sich Übertragungen mit unterschiedlichen Bezeichnungen eine Karte, zeigt diese ihre Bezeichnungen an, ebenso das Feld **Übertragung**.
+Direkte Flüsse werden gruppiert. Jede Anwendung erscheint auf jeder Seite einmal, mit einem Feld **Direkt** zwischen den Quellen und den Zielen, die sie versorgen. Sendet SAP Daten an Schulung, Ausweise und Abwesenheiten, zeigt das Diagramm einen Eingang und drei Ausgänge. Ziele teilen sich ein Feld nur, wenn dieselben Quellen sie versorgen. Teilen sich Flüsse mit unterschiedlichen Bezeichnungen eine Karte, zeigt diese ihre Bezeichnungen an, ebenso die Auswahl **Fluss**.
 
-Die Quelle, das Feld und das Ziel öffnen dasselbe Fenster. Enthält das Feld mehrere Übertragungen, wählen Sie oben im Fenster unter **Übertragung** die gewünschte aus.
+Die Quelle, das Feld und das Ziel öffnen dasselbe Fenster. Enthält das Feld mehrere Flüsse, wählen Sie oben im Fenster unter **Fluss** den gewünschten aus.
 
-Im Fenster eines bestehenden Eingangs, Ausgangs, einer Middleware oder einer direkten Übertragung speichert sich jedes Feld selbst: eine Auswahl sofort, ein Text beim Verlassen des Feldes. Das Fenster bleibt offen, bis Sie auf **Schließen** klicken. Entfernt eine Änderung auch Einstellungen von Instanzen oder betrifft sie Zuordnungsregeln, fragt Kadratis zuerst nach einer Bestätigung. **Zurück** stellt die Felder wieder her.
+Im Fenster eines bestehenden Eingangs, Ausgangs, einer Middleware oder eines direkten Flusses speichert sich jedes Feld selbst: eine Auswahl sofort, ein Text beim Verlassen des Feldes. Das Fenster bleibt offen, bis Sie auf **Schließen** klicken. Entfernt eine Änderung auch Einstellungen von Instanzen oder betrifft sie Zuordnungsregeln, fragt Kadratis zuerst nach einer Bestätigung. **Zurück** stellt die Felder wieder her.
 
-Wenn Sie einen Eingang oder Ausgang hinzufügen oder zwischen **Direkt** und **Über Middleware** wechseln, klicken Sie auf **Speichern**, um Ihre Auswahl zu übernehmen.
+Um eine Quelle hinzuzufügen, klicken Sie neben **Eingänge** auf **+**. Um ein Ziel hinzuzufügen, klicken Sie neben **Ausgänge** auf **+**. Wenn Sie etwas hinzufügen oder zwischen **Direkt** und **Über Middleware** wechseln, klicken Sie auf **Speichern**, um Ihre Auswahl zu übernehmen.
 
-Um direkte Übertragungen hinzuzufügen, klicken Sie auf **Ausgang** und wählen **Direkt**. Wählen Sie die Zielanwendung und eine oder mehrere Quellanwendungen aus. Bei **Eingang** wählen Sie die Quellanwendung und eine oder mehrere Zielanwendungen aus. Hat die Schnittstelle nur eine Quelle oder nur ein Ziel, schlägt Kadratis diese Anwendung vor. Jedes Anwendungspaar erhält eine eigene Übertragung. Bei einer direkten Übertragung liest eine Zuordnungsregel die Felder einer einzigen Quelle. Um Felder mehrerer Quellen in einer Regel zu kombinieren, nutzen Sie eine Middleware.
+- Bei **Direkt** fragt das **+** der Ausgänge nach der Zielanwendung und einer oder mehreren Quellanwendungen. Das **+** der Eingänge fragt nach der Quellanwendung und einer oder mehreren Zielanwendungen. Hat die Schnittstelle nur eine Quelle oder nur ein Ziel, schlägt Kadratis diese Anwendung vor. Jedes Anwendungspaar erhält einen eigenen Fluss. Bei einem direkten Fluss liest eine Zuordnungsregel die Felder einer einzigen Quelle. Um Felder mehrerer Quellen in einer Regel zu kombinieren, nutzen Sie eine Middleware.
+- Bei **Über Middleware** führt ein neuer Eingang von der Quelle zur Middleware und ein neuer Ausgang von der Middleware zum Ziel. Hat die Schnittstelle hinter der Middleware nur einen Ausgang, öffnet sich ein neuer Eingang auf **Über Middleware** und versorgt diesen Ausgang, auch wenn andere Eingänge ihn bereits versorgen. Bei mehreren Ausgängen listet das Fenster sie auf: Aktivieren Sie die Ausgänge, die der neue Eingang versorgt.
 
-Bei **Über Middleware** fügen Sie mit **Eingang** eine Übertragung von der Quelle zur Middleware hinzu, mit **Ausgang** eine Übertragung von der Middleware zum Ziel. Hat die Schnittstelle hinter der Middleware nur einen Ausgang, öffnet sich ein neuer Eingang auf **Über Middleware** und versorgt diesen Ausgang, auch wenn andere Eingänge ihn bereits versorgen. Bei mehreren Ausgängen listet der Dialog sie auf: Aktivieren Sie die Ausgänge, die der neue Eingang versorgt.
-
-Wählen Sie unter **Fluss** die Middleware aus. Nutzt die Schnittstelle bereits eine einzige Middleware, wählt Kadratis sie vorab aus. Wählen Sie unter **Instanzen** eine ihrer Bereitstellungen aus. Bei einer bestehenden Übertragung bedeutet **Je nach Instanz**, dass jede Instanz eine andere Middleware nutzen kann.
+Wählen Sie unter **Fluss** die Middleware aus. Nutzt die Schnittstelle bereits eine einzige Middleware, wählt Kadratis sie vorab aus. Wählen Sie unter **Instanzen** eine ihrer Bereitstellungen aus. Bei einem bestehenden Fluss bedeutet **Je nach Instanz**, dass jede Instanz eine andere Middleware nutzen kann.
 
 Öffnen Sie einen Eingang, um seine Ausgänge auszuwählen, oder einen Ausgang, um seine Eingänge auszuwählen. Um eine Verbindung zu entfernen, die eine aktive Regel benötigt, bearbeiten Sie zuerst die Regel unter **Datenzuordnung**.
 
 Sie können bei einem bestehenden Eingang **Direkt** wählen, wenn er allein einen unabhängigen Ausgang versorgt. Kommen mehrere Ausgänge infrage, wählen Sie den gewünschten Ausgang aus. Der Eingang bleibt über Middleware verfügbar.
 
-Um einen Eingang, einen Ausgang oder eine direkte Übertragung zu entfernen, öffnen Sie das Element und klicken Sie auf **Entfernen**. Vor der Bestätigung zeigt das Fenster die Bindungen, Netzwerkverknüpfungen und leeren Instanzen, die mit entfallen, die Nachrichten ohne Ziel und die Zuordnungsregeln, die den entfernten Eingang lesen. Die Nachrichten und ihre Regeln bleiben unter **Datenzuordnung** erhalten. Wählen Sie in den genannten Regeln den Eingang neu aus: Bis dahin zeigt das Feld **Zu klären**. Enthält ein Feld im Diagramm mehrere direkte Übertragungen, wird nur die unter **Übertragung** gewählte entfernt. Beim letzten Eingang und beim letzten Ausgang fehlt die Schaltfläche **Entfernen**: Löschen Sie stattdessen die Schnittstelle.
+Um einen Eingang, einen Ausgang oder einen direkten Fluss zu entfernen, öffnen Sie das Element und klicken Sie auf **Entfernen**. Vor der Bestätigung zeigt das Fenster die Konfigurationen, Netzwerkverknüpfungen und leeren Instanzen, die mit entfallen, die Nachrichten ohne Ziel und die Zuordnungsregeln, die den entfernten Eingang lesen. Die Nachrichten und ihre Regeln bleiben unter **Datenzuordnung** erhalten. Wählen Sie in den genannten Regeln den Eingang neu aus: Bis dahin zeigt das Feld **Zu klären**. Enthält ein Feld im Diagramm mehrere direkte Flüsse, wird nur der unter **Fluss** gewählte entfernt. Beim letzten Eingang und beim letzten Ausgang fehlt die Schaltfläche **Entfernen**: Löschen Sie stattdessen die Schnittstelle.
 
-Öffnen Sie die Middleware oder die direkte Übertragung, um die Nachrichten für dieses Ziel zu sehen. Wählen Sie **Nachricht erstellen**, geben Sie einen Namen ein und klicken Sie auf **Erstellen und verknüpfen**. Mit **Nachricht verknüpfen** fügen Sie eine vorhandene Nachricht hinzu. Mit **Verknüpfung aufheben** bleiben die Nachricht und ihre Regeln unter **Datenzuordnung** erhalten. **Zuordnung anzeigen** öffnet die gewählte Nachricht. Im Diagramm zeigt ein Nachrichtensymbol im mittleren Feld, dass Nachrichten verknüpft sind. Zeigen Sie darauf, um sie aufzulisten, oder klicken Sie darauf, um die erste unter **Datenzuordnung** zu öffnen.
+Öffnen Sie die Middleware oder den direkten Fluss, um die Nachrichten für dieses Ziel zu sehen. Wählen Sie **Nachricht erstellen**, geben Sie einen Namen ein und klicken Sie auf **Erstellen und verknüpfen**. Mit **Nachricht verknüpfen** fügen Sie eine vorhandene Nachricht hinzu. Mit **Verknüpfung aufheben** bleiben die Nachricht und ihre Regeln unter **Datenzuordnung** erhalten. **Zuordnung anzeigen** öffnet die gewählte Nachricht. Im Diagramm zeigt ein Nachrichtensymbol im mittleren Feld, dass Nachrichten verknüpft sind. Zeigen Sie darauf, um sie aufzulisten, oder klicken Sie darauf, um die erste unter **Datenzuordnung** zu öffnen.
 
 #### Die Route ändern { #changing-the-route }
 
-Um eine einzelne Lieferung zu ändern, öffnen Sie deren Ziel. Wählen Sie eine direkte Übertragung oder eine Middleware und prüfen Sie die Eingänge für dieses Ziel. Eine Änderung der Route zur Schulung erhält zum Beispiel die Lieferungen für Ausweise und Abwesenheiten. Prüfen Sie vor der Bestätigung die betroffenen Regeln und Bereitstellungen.
+Um eine einzelne Lieferung zu ändern, öffnen Sie deren Ziel. Wählen Sie **Direkt** oder eine Middleware und prüfen Sie die Eingänge für dieses Ziel. Eine Änderung der Route zur Schulung erhält zum Beispiel die Lieferungen für Ausweise und Abwesenheiten. Prüfen Sie vor der Bestätigung die betroffenen Regeln und Bereitstellungen.
 
-Wenn Sie den Routentyp, die Quelle, das Ziel oder die Middleware ändern, kann sich eine Vorschau öffnen. Kadratis verlangt eine Bestätigung, wenn eine Instanz oder Bindung entfällt oder eine Zuordnungsregel für einen entfallenden Abschnitt betroffen ist. Die Vorschau zeigt folgende Angaben.
+Wenn Sie den Routentyp, die Quelle, das Ziel oder die Middleware ändern, kann sich eine Vorschau öffnen. Kadratis verlangt eine Bestätigung, wenn eine Instanz oder die Konfiguration eines Abschnitts entfällt oder eine Zuordnungsregel für einen entfallenden Abschnitt betroffen ist. Die Vorschau zeigt folgende Angaben.
 
-- Die Instanzen und Bindungen, die entfernt werden, oder den Hinweis **Nichts wird entfernt. Die Instanzen und ihre Bindungen bleiben erhalten.**
+- Die Instanzen und Konfigurationen, die entfernt werden, oder den Hinweis **Nichts wird entfernt. Die Instanzen und ihre Konfigurationen bleiben erhalten.**
 - Die Netzwerkverbindungen, die danach mit keiner Schnittstelle mehr verknüpft sind
 - Die Abschnitte, die durch Abschnitte der neuen Route ersetzt werden, mit Auslösertyp, Muster, Format und Jobname
 - Die Zuordnungsregeln, die auf einen entfallenden Abschnitt beschränkt sind. Wählen Sie für jede Regel einen Abschnitt der neuen Route oder **Regel entfernen**. Mit **Für jede Regel ohne Auswahl** und **Anwenden** treffen Sie dieselbe Wahl für alle übrigen Regeln
@@ -239,29 +245,41 @@ Bei einer Vorschau speichert Kadratis erst nach Ihrer Bestätigung. Änderungen 
 
 ### Instanzen { #instances }
 
-Jede Instanz hat ein eigenes Diagramm. Klicken Sie zum Ein- oder Ausklappen auf ihren Namen. Ein Link aus der [Schnittstellenkarte](interface-map.md) führt zur zugehörigen Instanz. Die Überschrift zeigt ihre Umgebung. Eine QA-Instanz kann eine Bereitstellung aus der Produktion lesen.
+Eine Instanz ist eine Art, wie die Schnittstelle läuft: in einer Umgebung, mit eigenen Bereitstellungen, Jobs und Adressen. Jede Instanz hat ein eigenes Diagramm. Klicken Sie zum Ein- oder Ausklappen auf ihren Namen. Ein Link aus der [Schnittstellenkarte](interface-map.md) führt zur zugehörigen Instanz. Die Überschrift zeigt ihre Umgebung. Eine QA-Instanz kann eine Bereitstellung aus der Produktion lesen.
 
-Öffnen Sie den gewünschten Eingang oder Ausgang. Bei einer direkten Übertragung öffnen die Quelle, das Feld und das Ziel dasselbe Fenster. Wählen Sie unter **Adressen, Format und Netzwerk** Auslöser, Muster und Format für diese Übertragung in dieser Instanz. Sie können beispielsweise CSV empfangen und XML senden. Ihr Browser merkt sich, ob der Abschnitt zuletzt geöffnet war.
+Öffnen Sie die gewünschte Quelle oder das gewünschte Ziel. Bei einem direkten Fluss öffnen die Quelle, das Feld und das Ziel dasselbe Fenster. Wählen Sie unter **Adressen, Format und Netzwerk** Auslöser, Muster und Format für diesen Abschnitt in dieser Instanz. Sie können beispielsweise CSV empfangen und XML senden. Ihr Browser merkt sich, ob dieser Bereich zuletzt geöffnet war.
 
-Im Fenster einer bestehenden Bindung speichert sich jedes Feld selbst, wie unter [Fluss](#flow). Sie schließen es mit **Schließen**. Eine Änderung mit weiter reichenden Folgen, zum Beispiel an einer gemeinsamen Konfiguration, verlangt zuerst eine Bestätigung.
+Im Fenster eines bestehenden Abschnitts speichert sich jedes Feld selbst, wie unter [Fluss](#flow). Sie schließen es mit **Schließen**. Eine Änderung mit weiter reichenden Folgen, zum Beispiel an einer gemeinsamen Konfiguration, verlangt zuerst eine Bestätigung.
 
-Direkte Übertragungen werden nach Bereitstellung um ein Feld **Direkt** gruppiert. Geben Sie den Jobnamen und **Ausgeführt auf** einmal für alle Übertragungen des Feldes ein. Jede Übertragung behält ihre eigenen Bereitstellungen, ihren Status, ihre Nachrichten, Adressen und Netzwerkverbindungen.
+**Zu ergänzen** kennzeichnet einen fehlenden Abschnitt. Öffnen Sie ihn und wählen Sie die Bereitstellungen aus. Benötigt diese Instanz den Abschnitt nicht, wählen Sie **Für diese Instanz ausschließen**. Abschnitte **Außerhalb des Umfangs** haben keinen Einfluss auf den Status oder die abgedeckten Unternehmen.
 
-Ein kleines Terminalsymbol kennzeichnet die Anwendung oder die Middleware, auf der ein Job läuft. Läuft ein Job außerhalb der dargestellten Anwendungen oder ist sein Ort nicht angegeben, steht das Symbol im mittleren Feld. Zeigen Sie darauf, um den Jobnamen zu sehen, und den Ort, wenn er außerhalb des Diagramms liegt. Klicken Sie darauf, um den Job zu öffnen.
+##### Quellen und Ziele { #sources-and-destinations }
 
-Übertragungen mit unterschiedlichen Jobnamen werden getrennt dargestellt, jeweils mit eigener Quelle und eigenen Zielen. Dasselbe gilt für einen Jobnamen, der an verschiedenen Orten ausgeführt wird. Um ein Ziel abzutrennen, öffnen Sie es, wählen unter **Gilt für** die Option **Nur diese Übertragung** und geben einen anderen Jobnamen ein. Diese Auswahl erscheint, sobald die Gruppe einen Jobnamen hat. Übertragungen ohne Jobnamen bleiben mit den anderen gruppiert, solange nur ein Jobname bekannt ist.
+Eine Instanz kann mehrere Bereitstellungen derselben Anwendung nutzen, zum Beispiel die beiden Produktionsbereitstellungen eines Werkssystems. Klicken Sie neben **Eingänge** (**Quelle hinzufügen**) oder **Ausgänge** (**Ziel hinzufügen**) auf **+**. Wählen Sie dann die Bereitstellung, ihren Status und, falls bekannt, ihren Job. Kadratis verbindet sie mit allen Flüssen, die ihre Anwendung in dieser Instanz bereits hat. Das **+** ist sichtbar, solange in der Umgebung der Instanz noch eine Bereitstellung frei ist.
+
+Über eine Middleware liest ein Ziel alle Bereitstellungen jeder seiner Quellen: **Eingang von** zeigt **Alle Bereitstellungen**. Wählen Sie eine oder mehrere Bereitstellungen, um nur diese zu lesen.
+
+##### Jobs { #jobs }
+
+Geben Sie den **Jobnamen** ein und unter **Ausgeführt auf** die Anwendung oder den Server, auf dem der Job läuft. Ein Job ist optional.
+
+- **Direkt**: Geben Sie den Job einmal für alle Flüsse des Feldes ein. Jeder Fluss behält seine eigenen Bereitstellungen, seinen Status, seine Nachrichten, Adressen und Netzwerkverbindungen. Flüsse mit unterschiedlichen Jobnamen werden getrennt dargestellt, jeweils mit eigener Quelle und eigenen Zielen. Dasselbe gilt für einen Jobnamen, der an verschiedenen Orten ausgeführt wird. Flüsse ohne Jobnamen bleiben mit den anderen gruppiert, solange nur ein Jobname bekannt ist.
+- **Middleware**: Ein einziges Feld zeigt die Middleware und die Ziele, die sie versorgt. Ihr Fenster listet die Jobs auf, die sie ausführt. **Ausgeführt auf** bietet zuerst die Middleware, die Quellen, die sie versorgen, und die Ziele, die sie versorgt. **Job hinzufügen** fügt danach einen weiteren hinzu: Die Jobs laufen nacheinander in der angezeigten Reihenfolge. Beschreiben Sie die Berechnung unter **Datenzuordnung**.
+- **Quelle oder Ziel hinter einer Middleware**: Das Fenster zeigt den eigenen Job und die Jobs der Middleware, die auf dieser Bereitstellung laufen. **Job hinzufügen** fügt einen Job der Middleware hinzu, der dort ausgeführt wird.
+
+Versorgt ein Feld mehrere Ziele, legt **Gilt für** fest, ob der Job für alle gilt oder **Nur dieser Fluss**. Die Auswahl ist verfügbar, sobald ein Jobname eingegeben ist. Um ein Ziel abzutrennen, öffnen Sie es, wählen **Nur dieser Fluss** und geben einen anderen Jobnamen ein. Der Pfeil am Ende eines Jobs öffnet seine Details. Das Kreuz entfernt ihn.
+
+Ein kleines Terminalsymbol kennzeichnet die Anwendung oder die Middleware, auf der Jobs laufen. Läuft ein direkter Job außerhalb der dargestellten Anwendungen oder ist sein Ort nicht angegeben, steht das Symbol im mittleren Feld. Zeigen Sie darauf, um die Jobnamen zu sehen, und den Ort, wenn er außerhalb des Diagramms liegt. Klicken Sie darauf, um das Fenster mit den Jobs zu öffnen.
 
 Zwei Instanzen derselben Umgebung können dieselben Bereitstellungen für dieselben Unternehmen verwenden, solange etwas sie unterscheidet, meist der Jobname. Würde eine Änderung sie zu Duplikaten machen, etwa das Leeren eines Jobnamens, lehnt Kadratis sie ab und nennt beide Instanzen. Geben Sie einer davon einen anderen Job oder löschen Sie eine.
 
-Öffnen Sie die Middleware, um Eingänge, Jobs und Ausgang für diesen Weg zu sehen. Klicken Sie zum Bearbeiten auf eine Zeile. Führt die Middleware einen eigenen Job aus, wählen Sie **Technischen Job hinzufügen**. Das ergänzt den Datenfluss um einen Schritt. Konfigurieren Sie ihn in jeder Instanz. Beschreiben Sie die Berechnung unter **Datenzuordnung**.
+##### Nachrichten einer Instanz { #instance-messages }
 
-Die Middleware und die direkte Übertragung übernehmen die Nachrichten aus **Fluss**. Sobald Sie hier eine Nachricht hinzufügen oder entfernen, hat diese Instanz eine eigene Liste für dieses Ziel. Wenn Sie die letzte Nachricht entfernen, bleibt die Liste leer. Mit **Zur Liste des Flusses zurückkehren** folgen Sie wieder den Änderungen im Fluss. Das Nachrichtensymbol im mittleren Feld listet die Nachrichten dieser Instanz auf. Änderungen an den Regeln gelten für alle Wege, die diese Nachricht verwenden.
-
-**Zu ergänzen** kennzeichnet eine fehlende Übertragung. Öffnen Sie sie und wählen Sie die Bereitstellungen aus. Benötigt diese Instanz die Übertragung nicht, wählen Sie **Für diese Instanz ausschließen**. Übertragungen **Außerhalb des Umfangs** haben keinen Einfluss auf den Status oder die abgedeckten Unternehmen.
+Die Middleware und der direkte Fluss übernehmen die Nachrichten aus **Fluss**. Sobald Sie hier eine Nachricht hinzufügen oder entfernen, hat diese Instanz eine eigene Liste für dieses Ziel. Wenn Sie die letzte Nachricht entfernen, bleibt die Liste leer. Mit **Zur Liste des Flusses zurückkehren** folgen Sie wieder den Änderungen im Fluss. Das Nachrichtensymbol im mittleren Feld listet die Nachrichten dieser Instanz auf. Änderungen an den Regeln gelten für alle Wege, die diese Nachricht verwenden.
 
 #### Halbschnittstellen { #half-interfaces }
 
-Eine Halbschnittstelle ist ein gemeinsamer Abschnitt für die Extraktion oder das Laden von Daten. Die beteiligten Schnittstellen nutzen dieselbe Fachanwendung und dieselbe Middleware in derselben Richtung. Die Halbschnittstelle liefert Standardwerte für jede Bindung. Ihre [gemeinsamen Konfigurationen](#shared-configurations) enthalten Bereitstellungen und technische Werte. Jede Bindung kann einen eigenen Auslöser und ein eigenes Muster haben.
+Eine Halbschnittstelle ist ein gemeinsamer Abschnitt für die Extraktion oder das Laden von Daten. Die beteiligten Schnittstellen nutzen dieselbe Fachanwendung und dieselbe Middleware in derselben Richtung. Die Halbschnittstelle liefert Standardwerte für jede Instanz. Ihre [gemeinsamen Konfigurationen](#shared-configurations) enthalten Bereitstellungen und technische Werte. Jede Instanz kann einen eigenen Auslöser und ein eigenes Muster haben.
 
 Öffnen Sie unter **Fluss** den Eingang oder Ausgang. Klicken Sie auf den Namen der Halbschnittstelle, um die Anwendung, die Middleware, die Verwendungen und den Verlauf zu sehen. Eine ungenutzte Halbschnittstelle oder Konfiguration löschen Sie auf dem [Reiter Abschnitte der Middleware](applications.md#legs). Dafür benötigen Sie Administratorrechte für Anwendungen.
 
@@ -270,29 +288,29 @@ Eine Halbschnittstelle entsteht durch eine [Serie](#creating-a-series) mit **Gem
 Nutzt ein Abschnitt eine Halbschnittstelle, bietet das Fenster des Eingangs oder Ausgangs mit `applications:member` zwei Aktionen.
 
 - **Für alle bearbeiten** ändert den Namen und die vier Werte der Halbschnittstelle. Die Vorschau nennt die betroffenen Schnittstellen und Instanzen. Bestätigen Sie mit **Für alle speichern**
-- **Unabhängig machen** übernimmt die aktuellen Werte als eigene Werte des Abschnitts. Dasselbe gilt für seine Bindungen, die eine gemeinsame Konfiguration genutzt haben. Sie erhalten eine Kopie der Netzwerkverknüpfungen. Die Halbschnittstelle bleibt für die anderen Schnittstellen erhalten
+- **Unabhängig machen** übernimmt die aktuellen Werte als eigene Werte des Abschnitts, in jeder Instanz, die eine gemeinsame Konfiguration genutzt hat. Die Netzwerkverknüpfungen werden dorthin kopiert. Die Halbschnittstelle bleibt für die anderen Schnittstellen erhalten
 
 #### Instanz hinzufügen oder ändern { #environments }
 
 Mit `applications:member` wählen Sie **Instanz hinzufügen** und füllen das Fenster aus.
 
 1. **Umgebung**: Die Liste bietet die Umgebungen an, in denen die Anwendungen der Schnittstelle bereitgestellt sind.
-2. **Status**: Er gilt für die Instanz und alle ihre Übertragungen. Danach können Sie jede Übertragung in ihrem eigenen Fenster ändern.
+2. **Status**: Er gilt für die Instanz und alle ihre Abschnitte. Danach können Sie jeden Abschnitt in seinem eigenen Fenster ändern.
 3. **Name** und die Beschränkung auf bestimmte Unternehmen sind optional.
-4. Wählen Sie die Bereitstellungen von Quelle und Ziel und, falls vorhanden, die der Middleware. Gibt es in dieser Umgebung genau eine passende Bereitstellung, ist sie vorausgewählt. Bereitstellungen anderer Umgebungen wählen Sie ausdrücklich aus. Bei direkten Übertragungen wählen Sie eine Bereitstellung pro Quellanwendung und eine pro Ziel. Fehlende Abschnitte können Sie später ergänzen.
+4. Wählen Sie die Bereitstellungen von Quelle und Ziel und, falls vorhanden, die der Middleware. Gibt es in dieser Umgebung genau eine passende Bereitstellung, ist sie vorausgewählt. Bereitstellungen anderer Umgebungen wählen Sie ausdrücklich aus. Bei direkten Flüssen wählen Sie eine Bereitstellung pro Quellanwendung und eine pro Ziel. Fehlende Abschnitte können Sie später ergänzen.
 5. **Jobname** und **Ausgeführt auf**: Suchen Sie den Ort, an dem der Job läuft. Die Liste beginnt mit den Bereitstellungen, die der Job liest oder versorgt. Danach folgen die anderen bereitgestellten Anwendungen (zum Beispiel ein Scheduler) und dann die Server (zum Beispiel für eine geplante Aufgabe). Um einen Server auszuwählen oder zu sehen, benötigen Sie Zugriff auf Infrastruktur. Ohne diesen Zugriff meldet das Feld, dass der Server ausgeblendet ist, und Sie können es nicht ändern. Ein Server kann nicht gelöscht werden, solange ein Job darauf läuft. Hat die Instanz mehrere Jobs, öffnen Sie **Jobs** und füllen jeden einzeln aus.
 
 Für einen gemeinsamen Start wählen Sie neben dem ersten Ziel **Ziel hinzufügen** und dann jede weitere Bereitstellung. Für getrennte Starts legen Sie eine Instanz pro Standort an.
 
-Die Instanz ist aktiv, sobald eine Übertragung aktiv ist. Wenn Sie eine Übertragung ändern oder entfernen, wird der Status neu berechnet. Die Bereitstellungen bestimmen die abgedeckten Unternehmen. Eine Einschränkung verkleinert diesen Umfang. Eine zweite Instanz in derselben Umgebung braucht eine andere Übertragung oder andere Unternehmen. Eine Änderung von Name oder Status allein lässt die Übertragung unverändert.
+Die Instanz ist aktiv, sobald einer ihrer Abschnitte aktiv ist. Wenn Sie einen Abschnitt ändern oder entfernen, wird der Status neu berechnet. Die Bereitstellungen bestimmen die abgedeckten Unternehmen. Eine Einschränkung verkleinert diesen Umfang. Eine zweite Instanz in derselben Umgebung braucht andere Bereitstellungen, andere Unternehmen oder einen anderen Job. Ein anderer Name oder Status reicht nicht aus.
 
-Rechts im Kopf einer Instanz stehen drei Symbole: eine Übertragung hinzufügen, die Instanz bearbeiten, die Instanz löschen. Eine Übertragung führt auf einem der Abschnitte der Schnittstelle von einer Quell- zu einer Zielbereitstellung. **Übertragung hinzufügen** ergänzt dieselbe Instanz um eine weitere, mit einer anderen Bereitstellung oder einem anderen Job. Zwei Übertragungen zwischen denselben Bereitstellungen haben jeweils einen eigenen Jobnamen. **Bearbeiten** ändert die Umgebung der Instanz, ihren Namen und ihre Einschränkung. Eine neue Umgebung behält die Bereitstellungen bei: Prüfen Sie die Abweichungen zwischen Umgebungen und die Zuordnungsregeln, die neu gelten oder entfallen. Entfernen Sie die letzte Übertragung, entfällt auch die Instanz.
+Rechts im Kopf einer Instanz stehen zwei Symbole: die Instanz bearbeiten und die Instanz löschen. **Bearbeiten** ändert ihre Umgebung, ihren Namen und ihre Einschränkung. Eine neue Umgebung behält die Bereitstellungen bei: Prüfen Sie die Abweichungen zwischen Umgebungen und die Zuordnungsregeln, die neu gelten oder entfallen. Entfernen Sie den letzten Abschnitt, entfällt auch die Instanz.
 
 #### Bereitstellungen und Netzwerkverbindungen
 
-Öffnen Sie eine Übertragung, um Bereitstellungen, Job, Authentifizierung, Endpunkte, Auslöser, Überwachung und Notizen zu prüfen. Eine orange Warnung kennzeichnet eine Bereitstellung außerhalb der erwarteten Umgebung oder des Unternehmensbereichs. Ein orangefarbenes unterbrochenes Kettenglied kennzeichnet eine aktive Übertragung ohne Netzwerkverbindung. Über das Symbol sehen Sie mit Zugriff auf Infrastruktur die Verbindungen. Beim Entfernen einer Verknüpfung bleibt die [Verbindung](connections.md) im Verzeichnis.
+Öffnen Sie eine Quelle oder ein Ziel, um Bereitstellungen, Job, Authentifizierung, Endpunkte, Auslöser, Überwachung und Notizen zu prüfen. Eine orange Warnung kennzeichnet eine Bereitstellung außerhalb der erwarteten Umgebung oder des Unternehmensbereichs. Ein orangefarbenes unterbrochenes Kettenglied kennzeichnet einen aktiven Abschnitt ohne Netzwerkverbindung. Über das Symbol sehen Sie mit Zugriff auf Infrastruktur die Verbindungen. Beim Entfernen einer Verknüpfung bleibt die [Verbindung](connections.md) im Verzeichnis.
 
-Um eine Verbindung zu verknüpfen, klicken Sie bei den Netzwerkverbindungen der Übertragung auf **Hinzufügen**. Die Liste bietet zuerst die Verbindungen an, an denen ein Server der Quell- oder Zielbereitstellung beteiligt ist. Deaktivieren Sie **Nur Server dieser Bereitstellungen**, um alle zu sehen. Gibt es für diese Server keine passende Verbindung, zeigt die Liste von Anfang an alle Verbindungen.
+Um eine Verbindung zu verknüpfen, klicken Sie im Fenster des Abschnitts bei den Netzwerkverbindungen auf **Hinzufügen**. Die Liste bietet zuerst die Verbindungen an, an denen ein Server der Quell- oder Zielbereitstellung beteiligt ist. Deaktivieren Sie **Nur Server dieser Bereitstellungen**, um alle zu sehen. Gibt es für diese Server keine passende Verbindung, zeigt die Liste von Anfang an alle Verbindungen.
 
 #### Gemeinsame Konfigurationen { #shared-configurations }
 
@@ -349,22 +367,22 @@ Verwenden Sie dies, wenn Sie eine unabhängige Kopie einer Schnittstelle wünsch
 
 1. Wählen Sie eine Schnittstelle im Raster aus
 2. Klicken Sie auf **Schnittstelle duplizieren**
-3. Wählen Sie, ob Umgebungs-Bindungen kopiert werden sollen:
-   - **Ohne Bindungen** übernehmen Sie nur die Schnittstellendefinition, Abschnitte, Verantwortlichen und Metadaten
-   - **Mit Bindungen** übernehmen Sie auch die Instanzen und Bindungen. Prüfen Sie vor der Bestätigung die Beschreibung der Kopie.
+3. Wählen Sie, ob die Instanzen kopiert werden sollen (**Instanzen kopieren**):
+   - **Ohne die Instanzen** übernehmen Sie nur die Schnittstellendefinition, Abschnitte, Verantwortlichen und Metadaten
+   - **Mit den Instanzen** übernehmen Sie auch die Instanzen mit allem, was darin eingerichtet ist. Prüfen Sie vor der Bestätigung die Beschreibung der Kopie.
 4. Wählen Sie bei Bedarf ein Unternehmen unter **Für ein Unternehmen** (siehe unten). **Nein, Unternehmen beibehalten** ist die Voreinstellung
 
 Die Reihenfolge der Zuordnungsgruppen und Regeln bleibt erhalten. Feldzuordnungen, Bedingungen und Verarbeitungsorte beziehen sich auf die entsprechenden Schritte der Kopie. Für die Auswahl eines Unternehmens benötigen Sie Leserechte für Unternehmen. Wenn sich die Schnittstelle vor der Bestätigung ändert, prüfen Sie die aktualisierten Kopieroptionen.
 
-Eine Kopie mit Bindungen behält Bereitstellungen, Einstellungen, Status, Ausschlüsse und Netzwerkverknüpfungen. Die Kopie ist unabhängig vom Original.
+Eine Kopie mit den Instanzen behält deren Bereitstellungen, Einstellungen, Status, Ausschlüsse und Netzwerkverknüpfungen. Die Kopie ist unabhängig vom Original.
 
-**Für ein Unternehmen**: Verwenden Sie es, wenn dieselben zwei Anwendungen dieselben Daten für ein anderes Unternehmen austauschen, über andere Bereitstellungen. Das Feld bietet die Unternehmen der Quelle und des Ziels an und erscheint, wenn sie welche haben. Die Kopie wird auf das gewählte Unternehmen beschränkt. Jede kopierte Bindung geht, Seite für Seite, auf die Bereitstellung über, die dem Unternehmen in ihrer Umgebung dient: unter denen, die ihm dienen, die mit den wenigsten Unternehmen. Eine Seite, deren Anwendung das Unternehmen nicht nutzt, behält ihre Bereitstellung, ebenso die der Middleware.
+**Für ein Unternehmen**: Verwenden Sie es, wenn dieselben zwei Anwendungen dieselben Daten für ein anderes Unternehmen austauschen, über andere Bereitstellungen. Das Feld bietet die Unternehmen der Quelle und des Ziels an und erscheint, wenn sie welche haben. Die Kopie wird auf das gewählte Unternehmen beschränkt. Jeder kopierte Abschnitt geht, Seite für Seite, auf die Bereitstellung über, die dem Unternehmen in ihrer Umgebung dient: unter denen, die ihm dienen, die mit den wenigsten Unternehmen. Er bleibt auf einer vom gesamten Konzern genutzten Bereitstellung, wenn keine andere dem Unternehmen gezielter dient. Eine Seite, deren Anwendung das Unternehmen nicht nutzt, behält ihre Bereitstellung, ebenso die der Middleware.
 
-Wenn Sie **Umgebungs-Bindungen kopieren** aktivieren und ein Unternehmen auswählen, listet **Zu kopierende Instanzen** alle Instanzen der Schnittstelle auf. Anfangs sind alle ausgewählt. Entfernen Sie das Häkchen bei den Instanzen, die Sie auslassen möchten. Vor der Bestätigung zeigt der Dialog für jede Instanz folgende Angaben.
+Wenn Sie **Instanzen kopieren** aktivieren und ein Unternehmen auswählen, listet **Zu kopierende Instanzen** alle Instanzen der Schnittstelle auf. Anfangs sind alle ausgewählt. Entfernen Sie das Häkchen bei den Instanzen, die Sie auslassen möchten. Vor der Bestätigung zeigt der Dialog die Abschnitte, Instanz für Instanz.
 
-- Die Bindungen, die auf die Bereitstellungen des Unternehmens kopiert werden, jeweils mit ihrem Abschnitt und ihren beiden Bereitstellungen
-- Die Bindungen, die nicht kopiert werden, mit Begründung. Auf einer Seite kommen mehrere Bereitstellungen gleichermaßen infrage oder keine Bereitstellung dient dem Unternehmen
-- **Keine ihrer Bindungen kann kopiert werden: Diese Instanz wird nicht angelegt.**
+- Die Abschnitte, die auf die Bereitstellungen des Unternehmens kopiert werden, jeweils mit ihren beiden Bereitstellungen
+- Die Abschnitte, die nicht kopiert werden, mit Begründung. Auf einer Seite kommen mehrere Bereitstellungen gleichermaßen infrage oder keine Bereitstellung dient dem Unternehmen
+- **Keiner ihrer Abschnitte kann kopiert werden: Diese Instanz wird nicht angelegt.**
 - **Nicht kopiert (nicht ausgewählt)** nennt die abgewählten Instanzen
 
 **Was kopiert wird**:
@@ -381,7 +399,7 @@ Wenn Sie **Umgebungs-Bindungen kopieren** aktivieren und ein Unternehmen auswäh
 | Externe URL-Links | Ja |
 | Datenhaltung | Ja |
 | Spezifikation | Ja, mit ihren Bildern |
-| Instanzen und Bindungen | Optional |
+| Instanzen und ihre Einstellungen | Optional |
 | Zuordnungsgruppen und -regeln | Ja |
 | Anhänge | Nein |
 
@@ -398,8 +416,8 @@ Fragt der Dialog nach den sendenden oder empfangenden Anwendungen, gehen Sie wie
 1. Wählen Sie unter **Diese Schnittstelle** entweder **Versorgt mehrere Ziele** (die Quelle bleibt gleich, die Ziele wechseln) oder **Empfängt von mehreren Quellen**.
 2. Wählen Sie unter **Anwendungen auf der anderen Seite** die Anwendungen aus. Für jede Anwendung erscheint eine Zeile.
 3. Treffen Sie für jede Zeile unter **Schnittstelle erstellen oder ergänzen** eine Auswahl. Wählen Sie **Neue Schnittstelle** und geben Sie einen Namen und optional einen Fachcode ein. Sie können auch eine bestehende Schnittstelle mit derselben Route zwischen den beiden Anwendungen wählen. Wählen Sie dann für jede Instanz der Vorlage die Bereitstellung der jeweiligen Anwendung. Die Bereitstellungen aus der Umgebung der Instanz stehen zuerst.
-4. Bei einer Route über Middleware nutzt die ganze Serie mit **Gemeinsamen Abschnitt teilen** dieselbe Halbschnittstelle. War der Abschnitt privat, werden nur die in der Serie wiederverwendeten Bindungen zu gemeinsamen Konfigurationen. Ihre Netzwerkverknüpfungen gehen mit ihnen über. War der Abschnitt bereits geteilt, bleiben seine privaten Bindungen privat.
-5. Mit **Prüfen** öffnen Sie die Vorschau. Sie sehen für jede Zeile die erstellte oder ergänzte Schnittstelle, die neuen Instanzen und Bindungen mit ihren tatsächlichen Umgebungen und möglichen Abweichungen. Die Vorschau zeigt auch, was noch zu ergänzen ist und welche Schnittstellen der gemeinsame Abschnitt betrifft. Bestätigen Sie mit **N Schnittstellen erstellen** oder **Schnittstellen ergänzen**.
+4. Bei einer Route über Middleware nutzt die ganze Serie mit **Gemeinsamen Abschnitt teilen** dieselbe Halbschnittstelle. War der Abschnitt privat, erhalten nur die in der Serie wiederverwendeten Instanzen eine gemeinsame Konfiguration. Ihre Netzwerkverknüpfungen gehen mit über. War der Abschnitt bereits geteilt, bleiben seine privaten Konfigurationen privat.
+5. Mit **Prüfen** öffnen Sie die Vorschau. Sie sehen für jede Zeile die erstellte oder ergänzte Schnittstelle, die neuen Instanzen und ihre Abschnitte mit ihren tatsächlichen Umgebungen und möglichen Abweichungen. Die Vorschau zeigt auch, was noch zu ergänzen ist und welche Schnittstellen der gemeinsame Abschnitt betrifft. Bestätigen Sie mit **N Schnittstellen erstellen** oder **Schnittstellen ergänzen**.
 
 Eine neue Schnittstelle übernimmt aus der Vorlage die Route, Middleware, den Schnittstellentyp, die Datenkategorie, den Geschäftszweck, den Geschäftsprozess, die Datenklasse, Felder zu personenbezogenen Daten, Geschäftsobjekte, die wichtigsten Anwendungsfälle und die fachlichen Regeln. Nur der Abschnitt auf der unveränderten Seite behält seine Werte. Die Serie kopiert keine Endpunkte, Transformationen, Datenzuordnungen, Netzwerkverknüpfungen oder Abhängigkeiten. Instanzen mit einer gemeinsamen Konfiguration nutzen deren Endpunkte und Netzwerkverknüpfungen direkt. Eine Serie umfasst höchstens 50 Zeilen, 10 Instanzen pro Zeile und insgesamt 100 Instanzen.
 
@@ -415,7 +433,7 @@ Verwenden Sie dies beim Upgrade einer Anwendung auf eine neue Version, wenn Sie 
 | App-Referenzen | Unverändert | Auf neue Version aktualisiert |
 | Middleware-Referenzen | Unverändert | Aktualisiert, wenn App Middleware ist |
 | Abhängigkeiten | Kopiert | Nicht kopiert |
-| Bindungen | Optional (Bereitstellungen unverändert, oder die des gewählten Unternehmens) | Optional (Bereitstellungen der neuen App zugeordnet) |
+| Instanzen | Optional (Bereitstellungen unverändert, oder die des gewählten Unternehmens) | Optional (Bereitstellungen der neuen App zugeordnet) |
 | Lebenszyklus | Erhalten | Auf Vorgeschlagen zurückgesetzt |
 | Namenssuffix | „ - Kopie" | „ (new version)" |
 
@@ -423,11 +441,11 @@ Verwenden Sie dies beim Upgrade einer Anwendung auf eine neue Version, wenn Sie 
 
 ## Den Assistenten fragen
 
-Fragen Sie Kad, welche Instanzen eine Schnittstelle hat, in welchen Umgebungen sie laufen und welche Bereitstellungen die Bindungen der einzelnen Abschnitte nutzen.
+Fragen Sie Kad, welche Instanzen eine Schnittstelle hat, in welchen Umgebungen sie laufen und welche Bereitstellungen sie Abschnitt für Abschnitt nutzen.
 
-[Kad](ai-assistant.md) liest den Typ jeder Schnittstelle und kann Schnittstellen nach Typ finden. Er liest auch ihre Unternehmen, berechnet oder beschränkt. Er kann eine Schnittstelle auf einige Unternehmen beschränken oder die Beschränkung aufheben, als Vorschau, die Sie genehmigen. Löscht die Änderung Bindungen, listet die Vorschau sie auf, und die Genehmigung prüft sie erneut. Eine solche Änderung kann nicht rückgängig gemacht werden: Ändern Sie die Unternehmen erneut mit einer neuen Vorschau.
+[Kad](ai-assistant.md) liest den Typ jeder Schnittstelle und kann Schnittstellen nach Typ finden. Er liest auch ihre Unternehmen, berechnet oder beschränkt. Er kann eine Schnittstelle auf einige Unternehmen beschränken oder die Beschränkung aufheben, als Vorschau, die Sie genehmigen. Entfernt die Änderung Abschnitte aus Instanzen, listet die Vorschau sie auf, und die Genehmigung prüft sie erneut. Eine solche Änderung kann nicht rückgängig gemacht werden: Ändern Sie die Unternehmen erneut mit einer neuen Vorschau.
 
-Kad kann eine Instanz in eine andere Umgebung verschieben und dabei ihre Bereitstellungen beibehalten, eine gespeicherte Bindung einer Halbschnittstelle teilen oder eine Serie zum Erstellen oder Ergänzen von Schnittstellen vorbereiten. Prüfen Sie die Vorschau und genehmigen Sie die Änderung. Auch eine Route kann Kad ändern. Geben Sie an, welche Zuordnungsregeln auf einen neuen Abschnitt wechseln und welche entfallen sollen. Prüfen Sie vor der Genehmigung die betroffenen Instanzen, Bindungen und Netzwerkverbindungen.
+Kad kann eine Instanz in eine andere Umgebung verschieben und dabei ihre Bereitstellungen beibehalten, die Konfiguration einer Instanz über eine Halbschnittstelle teilen oder eine Serie zum Erstellen oder Ergänzen von Schnittstellen vorbereiten. Prüfen Sie die Vorschau und genehmigen Sie die Änderung. Auch eine Route kann Kad ändern. Geben Sie an, welche Zuordnungsregeln auf einen neuen Abschnitt wechseln und welche entfallen sollen. Prüfen Sie vor der Genehmigung die betroffenen Instanzen, Konfigurationen und Netzwerkverbindungen.
 
 Bitten Sie Kad, den Status einer einzelnen Nutzung zu ändern. Bei mehreren Nutzungen eines Abschnitts bitten Sie Kad um eine Liste der Nutzungen dieser Instanz und geben die gewünschte Nummer an. Prüfen Sie vor der Freigabe die Bereitstellungen und den vorgeschlagenen Status.
 
@@ -435,11 +453,11 @@ Bitten Sie Kad, den Status einer einzelnen Nutzung zu ändern. Bei mehreren Nutz
 
 ## Tipps
 
-- **Dokumentieren Sie zuerst den Zweck** der Schnittstelle in der **Spezifikation** auf dem Reiter Übersicht, bevor Sie die Abschnitte und Bindungen einrichten.
-- **Verwenden Sie das Seitenpanel von jedem Reiter aus**: Verantwortliche, Kritikalität, PII-Flag und der Rest werden sofort gespeichert, sodass Sie sie aktualisieren können, während Sie Regeln oder Bindungen überprüfen.
+- **Dokumentieren Sie zuerst den Zweck** der Schnittstelle in der **Spezifikation** auf dem Reiter Übersicht, bevor Sie die Abschnitte und Instanzen einrichten.
+- **Verwenden Sie das Seitenpanel von jedem Reiter aus**: Verantwortliche, Kritikalität, PII-Flag und der Rest werden sofort gespeichert, sodass Sie sie aktualisieren können, während Sie Regeln oder Instanzen überprüfen.
 - Verwenden Sie **eine Schnittstelle für mehrere Umgebungen** und richten Sie je eine Instanz pro Umgebung ein. Legen Sie weitere Instanzen an, wenn Standorte oder Unternehmen eigene Bereitstellungen nutzen.
 - **Teilen Sie, was gemeinsam ist**: Dient ein Job mehreren Schnittstellen, wählen Sie unter **Instanzen** die Option **Verarbeitung wiederverwenden**. Beim Erstellen einer Serie erhalten mit **Gemeinsamen Abschnitt teilen** alle Schnittstellen dieselbe Halbschnittstelle.
 - **Gruppieren Sie Ihre Zuordnungsregeln** bei umfangreichen Schnittstellen nach Themen wie Kopfzeile, Positionen und Fußzeile. Das erleichtert die Prüfung und die Analyse der Auswirkungen.
 - **Halten Sie Middleware explizit**: Wenn Daten durch Middleware fließen, setzen Sie den Routentyp im Reiter Fluss auf **Über Middleware** und wählen Sie die Middleware-Anwendungen aus. Die Schnittstellenkarte rendert dann den echten Datenpfad.
 - Für **ähnliche Schnittstellen** kopieren Sie mit **Schnittstelle duplizieren** die Einstellungen einer bestehenden Schnittstelle und passen anschließend die Unterschiede an. Bei einem Sender und mehreren Empfängern wählen Sie **Serie erstellen**.
-- **Verknüpfen Sie jede Bindung** im Bindungsfenster mit ihrer Netzwerkverbindung. So können Sie den gesamten Pfad von der fachlichen Schnittstelle bis zur Netzwerkverbindung verfolgen.
+- **Verknüpfen Sie jede Quelle und jedes Ziel** unter **Instanzen** mit ihrer Netzwerkverbindung. So können Sie den gesamten Pfad von der fachlichen Schnittstelle bis zur Netzwerkverbindung verfolgen.
