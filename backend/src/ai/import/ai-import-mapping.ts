@@ -9,7 +9,7 @@ import { sheetCellText } from '../../common/csv-sheet/read';
 import type { AiImportMappingPreviewDto } from '../ai.types';
 import { clip, isBlank, TABLE_SUMMARY_MAX_COLUMNS, TableGrid } from '../attachments/table-attachment';
 import { AI_IMPORT_CLEARING_RULE, type AiImportKey } from './ai-import-access';
-import { isImportMatchedColumn } from './ai-import-targets';
+import { AI_IMPORT_PER_ROW_COLUMNS, isImportMatchedColumn } from './ai-import-targets';
 import { accentFreeKey, proposalFor } from '../../common/name-matching';
 import type { CsvEntityConfig } from '../../common/csv/csv-field.types';
 import { numberedListColumnOf, numberedListHeader } from '../../common/csv/csv-numbered-lists';
@@ -128,6 +128,38 @@ function assertMappingShape(request: AiImportMappingRequest, template: AiImportT
 function headerText(grid: TableGrid, position: number): string {
   const cell = grid.header[position - 1];
   return isBlank(cell) ? '' : sheetCellText(cell!);
+}
+
+/**
+ * Refuses one value for every row on a column the file gives row by row (`AI_IMPORT_PER_ROW_COLUMNS`,
+ * the servers' type): the mapping reads the file's column, and `values` says what its values stand for,
+ * all the same one when the person wants it. A column without a value, mapped elsewhere or left aside
+ * at the person's request, gives nothing.
+ */
+function assertNoValueOverFileColumn(request: AiImportMappingRequest, template: AiImportTemplateColumn[], grid: TableGrid): void {
+  const perRow = AI_IMPORT_PER_ROW_COLUMNS[request.importKey as AiImportKey] ?? {};
+  const used = new Set(request.columns.map((entry) => entry.source));
+  const aside = new Set((request.leftAside ?? []).map((name) => looseKey(String(name))));
+  for (const entry of request.columns) {
+    if (entry.source != null || !Object.hasOwn(perRow, entry.column)) continue;
+    const titles = Object.values(template.find((column) => column.column === entry.column)?.titles ?? {});
+    // A spreadsheet writes "Type d'actif" with either apostrophe.
+    const nameKey = (name: string) => looseKey(name.replace(/’/g, "'"));
+    const names = new Set([entry.column, ...titles, ...perRow[entry.column]].map(nameKey));
+    for (let position = 1; position <= describedWidth(grid); position += 1) {
+      const header = headerText(grid, position);
+      if (!names.has(nameKey(header)) || used.has(position) || aside.has(looseKey(header))) continue;
+      const blanks = grid.rows.filter((row) => isBlank(row[position - 1])).length;
+      if (blanks === grid.rows.length) continue;
+      throw refusal(
+        `Column ${position} of the file, "${clip(header)}", gives ${entry.column} row by row: one value for every row would replace it. `
+        + `Map ${entry.column} with source ${position}, and say in values what each value of that column stands for: `
+        + 'an answer of the person about some rows changes the value of those rows only. '
+        + 'When the person wants the same one for every row, map each value of the column to it'
+        + `${blanks > 0 ? '; since some of its cells are blank, name the column in left_aside instead, and give the value again' : ''}.`,
+      );
+    }
+  }
 }
 
 /**
@@ -282,6 +314,7 @@ export function buildImportMapping(
   language: CsvLanguage,
 ): AiImportMappingResult {
   assertMappingShape(request, template, grid);
+  assertNoValueOverFileColumn(request, template, grid);
   const named = screenNamedColumns(grid, template, request, language);
   template = [...template, ...named.columns];
   const mappedColumns = [...request.columns, ...named.entries];

@@ -553,6 +553,21 @@ export const AI_IMPORT_MATCHED_COLUMNS: Readonly<Partial<Record<AiImportKey, rea
   technology_application_links: ['application_name', 'technology_name', 'version'],
 };
 
+/**
+ * The columns that take no single value for every row while the file has a column of their own, and the
+ * headers that column goes by beside the template's titles. Only the servers' type: a person's answer
+ * about some rows ("virtual machines") once replaced the type of all of them. Elsewhere a header may
+ * name something else (a "Nature" that is no OPEX or CAPEX), and one value for every row stays free.
+ */
+export const AI_IMPORT_PER_ROW_COLUMNS: Readonly<Partial<Record<AiImportKey, Readonly<Record<string, readonly string[]>>>>> = {
+  assets: {
+    kind: [
+      'Type', 'Typ', 'Tipo', 'Server type', 'Type de serveur', 'Servertyp', 'Tipo de servidor',
+      'Machine type', 'Type de machine', 'Maschinentyp', 'Tipo de máquina',
+    ],
+  },
+};
+
 /** Whether the import `key` finds the column's names beyond case, takes Kad's proposals for it and lets a match be undone. */
 export function isImportMatchedColumn(key: string, column: string): boolean {
   if (key === 'budget_lines') return isMatchedColumn(column);

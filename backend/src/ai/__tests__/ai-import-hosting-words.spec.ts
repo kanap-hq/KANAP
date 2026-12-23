@@ -204,8 +204,46 @@ async function testFirstRowsShowAMatchedNameInAList() {
   console.log('  first rows: each matched name of a list cell: OK');
 }
 
+// First hour of 26.12.4: the person said "virtual machines" of two servers, and Kad gave that type to
+// every row, the physical server included, though the file has a "Type" column.
+async function testOneTypeForEveryRowNeverReplacesTheFilesColumn() {
+  const mapping = new AiImportMappingService({} as any, { getSettings: async () => SETTINGS } as any, {} as any, {} as any);
+  const { columns } = await mapping.templateColumns({ tenantId: 't1', manager: {} } as any, AI_IMPORT_TARGETS.assets, 'fr');
+  const prepare = async (header: string, cells: string[], kind: object, extra: { others?: object[]; leftAside?: string[] } = {}) => {
+    const grid = await readTableAttachment(Buffer.from([`Serveur;${header}`, ...cells.map((cell, index) => `srv${index + 1};${cell}`)].join('\n'), 'utf8'));
+    const { file } = buildImportMapping(grid, columns, {
+      importKey: 'assets', filename: 'srv.csv', assumptions: [], leftAside: extra.leftAside,
+      columns: [{ column: 'name', source: 1, confidence: 'high' }, { column: 'kind', confidence: 'high', ...kind }, ...(extra.others ?? [])] as any,
+    }, 'fr');
+    return file.rows.map((row) => row[file.columns.findIndex((column) => column.column === 'kind')]);
+  };
+  const cells = ['Virtuel', 'Physique', 'Cloud'];
+  const everyRow = { value: 'Machine virtuelle' };
+  for (const header of ['Type', 'TYPE', 'kind', "Type d'actif", 'Type d’actif', 'Asset type', 'Typ', 'Type de serveur']) {
+    await assert.rejects(prepare(header, cells, everyRow), (error: Error) => {
+      assert.match(error.message, /Column 2 of the file/, header);
+      assert.match(error.message, /Map kind with source 2, and say in values/);
+      return true;
+    }, header);
+  }
+  await assert.rejects(prepare('Type', ['Virtuel', ''], everyRow), /since some of its cells are blank, name the column in left_aside instead/);
+  // The answer about the "Cloud" rows, and one type the person wants for every row: both through `values`.
+  assert.deepEqual(await prepare('Type', cells, { source: 2, values: { Virtuel: 'virtual_machine', Physique: 'physical_server', Cloud: 'virtual_machine' } }),
+    ['virtual_machine', 'physical_server', 'Cloud'], 'the hosting word is a proposal the check matches');
+  assert.deepEqual(await prepare('Type', ['Virtuel', 'Physique'], { source: 2, values: { Virtuel: 'virtual_machine', Physique: 'virtual_machine' } }),
+    ['virtual_machine', 'virtual_machine']);
+  // Nothing to replace: no such column, a blank one, one read elsewhere, one the person asked to leave out.
+  const all = ['virtual_machine', 'virtual_machine', 'virtual_machine'];
+  assert.deepEqual(await prepare('Type de site', cells, everyRow), all);
+  assert.deepEqual(await prepare('Type', ['', '', ''], everyRow), all);
+  assert.deepEqual(await prepare('Type', cells, everyRow, { others: [{ column: 'notes', source: 2, confidence: 'low' }] }), all);
+  assert.deepEqual(await prepare('Type', cells, everyRow, { leftAside: ['type'] }), all);
+  console.log('  one type for every row never replaces the type the file gives row by row: OK');
+}
+
 (async () => {
   await testHostingWordsStayAsWritten();
+  await testOneTypeForEveryRowNeverReplacesTheFilesColumn();
   await testFirstRowsShowTheMatchedType();
   await testFirstRowsShowAMatchedNameInAList();
   console.log('ai-import-hosting-words.spec: ok');
