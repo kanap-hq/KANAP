@@ -435,6 +435,13 @@ async function testRoadmapTool(h: Harness, runner: QueryRunner, s: Seed) {
   assert.match(roadmapAnswer(excluded, { project: first.ref }, null).summary, /no effort estimate/);
   const deadlines = roadmapAnswer({ ...page, projects: [deadline, both] }, {}, null);
   assert.match(deadlines.week_basis!, /last Friday on or before/);
+  // Business effort left out by the settings: said with the dates of a project and of the list, and nowhere else.
+  const leftOut = { ...page, notCounted: { businessDays: 15 } };
+  for (const question of [{ project: first.ref }, {}]) {
+    assert.match(roadmapAnswer(leftOut, question, null).business_effort, /do not count business effort: it moves no date/);
+    assert.equal('business_effort' in roadmapAnswer(page, question, null), false, 'no business effort is left out');
+  }
+  assert.equal('business_effort' in roadmapAnswer(leftOut, { person: card.ref }, null), false);
   assert.equal(deadlines.late_projects.total, 1);
   assert.match(deadlines.late_projects.items[0], /PRJ-57.*weeks? late/);
   assert.equal(deadlines.mandatory_deadlines_at_risk.total, 2);
