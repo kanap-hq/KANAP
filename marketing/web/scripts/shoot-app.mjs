@@ -1784,6 +1784,61 @@ const PAGES = {
       await sleep(1200);
     },
   },
+  // Release 26.12.4 and the interfaces article: the « Prices » interface (IF-FROMAGE-015, fromage-co only): SAP to the online shop
+  // and the CRM through Talend, to Snowflake directly. Read-only.
+  'interface-flow-2026-12-23': {
+    frame: 1440,
+    path: '/it/interfaces/INT-11/flow',
+    waitFor: 'main',
+    async prepare(page) {
+      await page.waitForFunction(() => /Snowflake/.test(document.querySelector('main')?.innerText || ''), { timeout: 30000 });
+      await page.mouse.move(5, 700);
+    },
+  },
+  // Two production instances, one per shop, with their deployments and jobs.
+  'interface-instances-2026-12-23': {
+    frame: 1920,
+    path: '/it/interfaces/INT-11/environments',
+    waitFor: 'main',
+    async prepare(page) {
+      await page.waitForFunction(() => /Trade/.test(document.querySelector('main')?.innerText || ''), { timeout: 30000 });
+      await page.mouse.move(5, 700);
+    },
+  },
+  // One message with its Header and Line groups.
+  'interface-mapping-2026-12-23': {
+    frame: 1600,
+    path: '/it/interfaces/INT-11/data-mapping',
+    waitFor: 'main',
+    async prepare(page) {
+      await page.waitForFunction(() => /Net price/.test(document.querySelector('main')?.innerText || ''), { timeout: 30000 });
+      await page.mouse.move(5, 700);
+    },
+  },
+  // The shared SAP_PRICES job renamed in the form, then left: the interfaces concerned are listed. Never saved.
+  'interface-shared-job-2026-12-23': {
+    frame: 1440,
+    path: '/it/interfaces/INT-11/environments',
+    waitFor: 'main',
+    async prepare(page) {
+      await page.waitForFunction(() => /Trade/.test(document.querySelector('main')?.innerText || ''), { timeout: 30000 });
+      await sleep(1000);
+      const [card] = await page.$$('xpath/.//main//button[contains(., "SAP S/4HANA")] | .//main//*[@role="button"][contains(., "SAP S/4HANA")]');
+      await card.click();
+      await page.waitForSelector('[role=dialog] input', { timeout: 15000 });
+      await sleep(1000);
+      const job = await page.evaluateHandle(() => [...document.querySelectorAll('[role=dialog] input')].find((i) => i.value === 'SAP_PRICES'));
+      await job.click();
+      await page.keyboard.down('Control');
+      await page.keyboard.press('a');
+      await page.keyboard.up('Control');
+      await job.type('SAP_PRICES_V2');
+      await page.keyboard.press('Tab');
+      await page.waitForFunction(() => /Price labels/.test([...document.querySelectorAll('[role=dialog]')].map((d) => d.innerText).join()), { timeout: 15000 });
+      await sleep(1000);
+      if (has('dump')) console.log(await page.evaluate(() => [...document.querySelectorAll('[role=dialog]')].map((d) => d.innerText).join('\n---\n')));
+    },
+  },
   // Release 26.12.2: the Costs tab of a project in progress (PRJ-16 Cave Climate Digital Twin): frozen budget, actual, expected landing
   // and variance in the banner, then time by contract type, budget lines by nature, entered costs, total. Read-only on the page.
   'project-costs-2026-12-13': {
