@@ -1,3 +1,5 @@
+import type { EntityManager } from 'typeorm';
+
 export const treatmentFields = ['produced_format', 'result_name', 'job_runner_instance_id', 'job_runner_asset_id'] as const;
 
 // A private usage can still inherit defaults. A snapshot owns even an explicitly absent job.
@@ -9,22 +11,26 @@ export function treatmentOutput(owner: Record<string, unknown>, leg?: { job_name
   };
 }
 
-const legJob = (leg: string) => `CASE WHEN ${leg}.shared_leg_id IS NULL THEN ${leg}.job_name ELSE (
-  SELECT js.job_name FROM interface_shared_legs js WHERE js.tenant_id = ${leg}.tenant_id AND js.id = ${leg}.shared_leg_id) END`;
-
 /**
- * SQL condition: the interface `i` has a job whose name matches `pattern`, each named as `treatmentOutput` names it; a leg
- * set up in no instance keeps its own name. Each table is read by its key, without a join: with stale statistics, a planner
- * would read the half-interfaces of the workspace for each leg.
+ * The interfaces of the current tenant with a job whose name matches the LIKE `pattern`, each job named as `treatmentOutput`
+ * names it; a leg set up in no instance keeps its own name. Each table is read once: as one condition per interface, a planner
+ * with stale statistics would read a whole table for each of them.
  */
-export const jobNameMatches = (pattern: string) => `(EXISTS (SELECT 1 FROM interface_bindings jb
-  WHERE jb.tenant_id = i.tenant_id AND jb.interface_id = i.id AND CASE
-    WHEN jb.shared_config_id IS NOT NULL THEN (
-      SELECT jc.env_job_name FROM interface_shared_configs jc WHERE jc.tenant_id = jb.tenant_id AND jc.id = jb.shared_config_id)
-    WHEN jb.env_job_name IS NOT NULL OR jb.produced_format IS NOT NULL THEN jb.env_job_name
-    ELSE (SELECT ${legJob('jl')} FROM interface_legs jl WHERE jl.tenant_id = jb.tenant_id AND jl.id = jb.interface_leg_id) END ILIKE ${pattern})
-  OR EXISTS (SELECT 1 FROM interface_legs jl WHERE jl.tenant_id = i.tenant_id AND jl.interface_id = i.id AND ${legJob('jl')} ILIKE ${pattern}
-    AND NOT EXISTS (SELECT 1 FROM interface_bindings jb WHERE jb.tenant_id = jl.tenant_id AND jb.interface_leg_id = jl.id)))`;
+export async function interfacesWithJob(mg: EntityManager, pattern: string): Promise<string[]> {
+  const ids = async (sql: string, ...params: unknown[]) => (await mg.query<Array<{ id: string }>>(sql, params)).map((row) => row.id);
+  const definitions = await ids('SELECT id FROM interface_shared_legs WHERE tenant_id = app_current_tenant() AND job_name ILIKE $1', pattern);
+  const configs = await ids('SELECT id FROM interface_shared_configs WHERE tenant_id = app_current_tenant() AND env_job_name ILIKE $1', pattern);
+  const legs = await mg.query<Array<{ id: string; interface_id: string }>>(`SELECT id, interface_id FROM interface_legs
+    WHERE tenant_id = app_current_tenant() AND ((shared_leg_id IS NULL AND job_name ILIKE $1) OR shared_leg_id = ANY($2::uuid[]))`, [pattern, definitions]);
+  const legIds = legs.map((leg) => leg.id);
+  const owners = await ids(`SELECT DISTINCT interface_id AS id FROM interface_bindings WHERE tenant_id = app_current_tenant() AND (
+      shared_config_id = ANY($2::uuid[]) OR (shared_config_id IS NULL AND (env_job_name ILIKE $1
+        OR (env_job_name IS NULL AND produced_format IS NULL AND interface_leg_id = ANY($3::uuid[])))))`, pattern, configs, legIds);
+  if (!legs.length) return owners;
+  const used = new Set(await ids(`SELECT DISTINCT interface_leg_id AS id FROM interface_bindings
+    WHERE tenant_id = app_current_tenant() AND interface_leg_id = ANY($1::uuid[])`, legIds));
+  return [...new Set([...owners, ...legs.filter((leg) => !used.has(leg.id)).map((leg) => leg.interface_id)])];
+}
 
 /** A server names an asset: without the right to read the infrastructure, only its presence is said. */
 export function withholdServer<T extends { job_runner_asset_id?: string | null }>(row: T, network: boolean): T & { job_runner_withheld?: true } {

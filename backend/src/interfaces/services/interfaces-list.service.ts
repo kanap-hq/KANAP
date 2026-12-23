@@ -38,7 +38,7 @@ import {
 } from '../interface-instance-selection';
 import { readApplicationInterfaces } from '../interface-application-read';
 import { interfaceQueryInvalid, type SharedLegFilter } from '../interface-read-query';
-import { jobNameMatches } from '../interface-treatment';
+import { interfacesWithJob } from '../interface-treatment';
 import { readInterfaceMap, type InterfaceMap } from '../interface-map-read';
 import {
   assertInterfaceUsageReader,
@@ -197,6 +197,9 @@ const INTERFACE_FILTER_TARGETS: Record<string, FilterTargetConfig> = {
   companies_out_of_rule: { expression: `(${hasOutOfRuleSql('i')})`, numericExpression: `(${hasOutOfRuleSql('i')})`, dataType: 'boolean' },
 };
 
+/** What the quick search looks for: a LIKE pattern, and the interfaces with a job of this name. */
+type QuickSearch = { pattern: string; jobOwners: string[] };
+
 /** The columns filtered on values read by ids before the list (`computedFilterIds`). */
 const COMPUTED_FILTER_FIELDS = ['integration_pattern', 'data_format', 'companies'] as const;
 type ComputedFilterField = (typeof COMPUTED_FILTER_FIELDS)[number];
@@ -294,6 +297,13 @@ export class InterfacesListService extends InterfacesBaseService {
     super(repo, legs, middlewareApps, apps, bindings, itOpsSettings);
   }
 
+  /** The typed value is read as it is (`\`, `%` and `_` are characters of it), and the interfaces with a job of this name. */
+  private async quickSearch(mg: EntityManager, q: string | undefined): Promise<QuickSearch | undefined> {
+    if (!q) return undefined;
+    const pattern = `%${escapeLikePattern(q)}%`;
+    return { pattern, jobOwners: await interfacesWithJob(mg, pattern) };
+  }
+
   /**
    * The interfaces of the current tenant matching the quick search and the grid's filter model.
    * `list` and `listIds` both start from it, so the rows and the prev/next ids always agree.
@@ -302,7 +312,7 @@ export class InterfacesListService extends InterfacesBaseService {
    * interfaces, by id, and `leftOutIds` (the half-interface filter `none`) leaves these out.
    */
   private buildFilteredQuery(
-    repo: Repository<InterfaceEntity>, q: string | undefined, filters: any, computedIds: Partial<Record<ComputedFilterField, string[]>>,
+    repo: Repository<InterfaceEntity>, search: QuickSearch | undefined, filters: any, computedIds: Partial<Record<ComputedFilterField, string[]>>,
     keptInterfaceIds?: string[], leftOutIds?: string[],
   ): SelectQueryBuilder<InterfaceEntity> {
     const qb = repo.createQueryBuilder('i');
@@ -311,19 +321,18 @@ export class InterfacesListService extends InterfacesBaseService {
     if (keptInterfaceIds) qb.andWhere('i.id = ANY(CAST(:keptInterfaceIds AS uuid[]))', { keptInterfaceIds });
     if (leftOutIds?.length) qb.andWhere('NOT (i.id = ANY(CAST(:leftOutIds AS uuid[])))', { leftOutIds });
 
-    if (q) {
-      // The typed value is read as it is: `\`, `%` and `_` are characters of it.
+    if (search) {
       qb.andWhere(
         new Brackets((expr) => {
           expr.where(`i.name ILIKE :q OR i.interface_reference ILIKE :q OR i.interface_id ILIKE :q OR i.business_purpose ILIKE :q
             OR ${endNamesSql('source')} ILIKE :q OR ${endNamesSql('target')} ILIKE :q
             OR EXISTS (SELECT 1 FROM interface_legs fl WHERE fl.tenant_id=i.tenant_id AND fl.interface_id=i.id AND fl.flow_label ILIKE :q)
-            OR ${jobNameMatches(':q')}
+            OR i.id = ANY(CAST(:jobOwners AS uuid[]))
             OR EXISTS (SELECT 1 FROM interface_mapping_rules mr WHERE mr.tenant_id=i.tenant_id AND mr.interface_id=i.id
               AND (mr.title ILIKE :q OR EXISTS (SELECT 1 FROM jsonb_array_elements(
                 CASE WHEN jsonb_typeof(mr.source_bindings)='array' THEN mr.source_bindings ELSE '[]'::jsonb END ||
                 CASE WHEN jsonb_typeof(mr.target_bindings)='array' THEN mr.target_bindings ELSE '[]'::jsonb END) f WHERE f->>'path' ILIKE :q)))`, {
-            q: `%${escapeLikePattern(q)}%`,
+            q: search.pattern, jobOwners: search.jobOwners,
           });
         }),
       );
@@ -488,7 +497,7 @@ export class InterfacesListService extends InterfacesBaseService {
     const { q, filters } = parsePagination(query);
     const target = await this.targetRows(mg, opts.usageReader.tenantId, selection, '', opts.sharedLeg);
     if (target.interfaceIds?.length === 0) return [];
-    const rows = await this.buildFilteredQuery(repo, q, filters, await this.computedFilterIds(mg, filters), target.interfaceIds, target.leftOutIds).select('i.id', 'id').getRawMany<{ id: string }>();
+    const rows = await this.buildFilteredQuery(repo, await this.quickSearch(mg, q), filters, await this.computedFilterIds(mg, filters), target.interfaceIds, target.leftOutIds).select('i.id', 'id').getRawMany<{ id: string }>();
     return rows.map((row) => row.id);
   }
 
@@ -561,7 +570,7 @@ export class InterfacesListService extends InterfacesBaseService {
     const tenantId = opts?.usageReader?.tenantId ?? '';
     const target = selection ? await this.targetRows(mg, tenantId, selection, sort.field, opts?.sharedLeg) : null;
     if (target?.interfaceIds?.length === 0) return { items: [], total: 0, page, limit };
-    const qb = this.buildFilteredQuery(repo, q, filters, await this.computedFilterIds(mg, filters), target?.interfaceIds, target?.leftOutIds);
+    const qb = this.buildFilteredQuery(repo, await this.quickSearch(mg, q), filters, await this.computedFilterIds(mg, filters), target?.interfaceIds, target?.leftOutIds);
     qb.addSelect('bp.name', 'business_process_name');
 
     let total: number;
@@ -711,7 +720,7 @@ export class InterfacesListService extends InterfacesBaseService {
     // The kept instances only for an instance filter or a sort on a counter (no column filter reads them).
     const target = selection ? await this.targetRows(mg, tenantId, selection, sort.field, opts?.sharedLeg) : null;
     if (target?.interfaceIds?.length === 0) return { ids: [], refs: [], total: 0 };
-    const qb = this.buildFilteredQuery(repo, q, filters, await this.computedFilterIds(mg, filters), target?.interfaceIds, target?.leftOutIds)
+    const qb = this.buildFilteredQuery(repo, await this.quickSearch(mg, q), filters, await this.computedFilterIds(mg, filters), target?.interfaceIds, target?.leftOutIds)
       .select('i.id', 'id').addSelect('i.interface_reference', 'ref');
     if (opts?.interfaceIds) qb.andWhere('i.id = ANY(CAST(:restrictedIds AS uuid[]))', { restrictedIds: opts.interfaceIds });
     const total = await qb.clone().getCount();
