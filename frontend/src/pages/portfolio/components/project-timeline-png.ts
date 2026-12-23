@@ -1,6 +1,5 @@
 // Redraw the complete filtered timeline from data, including rows outside the virtual viewport.
-import { formatShortDate } from '../../../lib/dateFormat';
-import { localTodayYmd } from '../../../lib/datetime';
+import { formatDocumentDate } from '../../../lib/dateFormat';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -86,7 +85,7 @@ export async function exportProjectTimelineGanttAsPng({
   // Date the image and paint alternate rows before the grid and today's marker.
   ctx.fillStyle = '#334155';
   ctx.font = '500 12px Arial, sans-serif';
-  ctx.fillText(formatShortDate(localTodayYmd(), locale, { year: 'always' }), 12, 25);
+  ctx.fillText(formatDocumentDate(new Date(), locale), 12, 25);
   ctx.fillStyle = '#fcfdff';
   for (let i = 1; i < rows.length; i += 2) {
     ctx.fillRect(leftWidth, headerHeight + i * rowHeight, chartWidth, rowHeight);

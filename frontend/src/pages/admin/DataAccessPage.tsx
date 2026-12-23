@@ -244,10 +244,10 @@ function DataAccessAdminContent() {
                       {person.updated_at && person.updated_by_name
                         ? t('admin:dataAccess.modified', {
                           name: person.updated_by_name,
-                          date: formatShortInstantDate(person.updated_at, locale, { year: 'always' }),
+                          date: formatShortInstantDate(person.updated_at, locale),
                         })
                         : person.updated_at
-                          ? formatShortInstantDate(person.updated_at, locale, { year: 'always' })
+                          ? formatShortInstantDate(person.updated_at, locale)
                           : null}
                     </TableCell>
                   </TableRow>

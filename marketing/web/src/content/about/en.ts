@@ -40,7 +40,7 @@ const content: AboutContent = {
       title: 'Why open source',
       paragraphs: [
         "A governance tool holds an IT department's most sensitive information: its costs, its contracts, its suppliers, the weak spots of its information system. You must be able to read it, host it yourself and never be locked in.",
-        'That is why Kadratis is released under the AGPL v3 license: the code is public, you can install it on your own servers, modify it, and your data stays yours. If you entrust the run to Kadratis, the application is hosted in Germany on dedicated servers, your data can be exported to CSV, and you can always move back to your own servers.',
+        'Kadratis source code is public under AGPL v3. You can modify it and run it on your own servers. If you ask us to run it, you can choose shared cloud in Germany or dedicated cloud in France by default. You can export your data as CSV and move back to your servers at any time.',
       ],
     },
     {

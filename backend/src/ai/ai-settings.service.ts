@@ -18,6 +18,7 @@ import { PRODUCT_NAME } from '../config/product';
 import { WEB_SEARCH_UNAVAILABLE } from './web-search/brave-search.service';
 import { providerValidationCode } from './providers/provider-validation';
 import { AI_SETTINGS_DAY_BOUNDS, assertWholeNumberInBounds } from './ai-limit-bounds';
+import { TRAILING_SLASHES } from '../common/text-scan';
 
 export type AiSettingsView = {
   id: string;
@@ -105,7 +106,7 @@ function normalizeHttpUrl(value: string | null | undefined, fieldName: string): 
   parsed.hash = '';
   parsed.pathname = fieldName === 'glpi_url'
     ? normalizeGlpiPathname(parsed.pathname)
-    : ((parsed.pathname || '/').replace(/\/+$/, '') || '/');
+    : ((parsed.pathname || '/').replace(TRAILING_SLASHES, '') || '/');
   return parsed.toString();
 }
 

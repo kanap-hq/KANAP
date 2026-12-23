@@ -14,19 +14,19 @@ Gestione su suscripción, su información de facturación y sus facturas.
 
 La parte superior de la página resume su suscripción en dos líneas:
 - El plan, la frecuencia de facturación y el importe, por ejemplo «Kadratis Cloud · Anual · 2490,00 € / año». La suscripción incluye usuarios ilimitados, con facturación mensual o anual.
-- El estado (Activo, En prueba, Pago vencido, Cancelado, etc.), la fecha de renovación y el método de pago, por ejemplo «Activo · se renueva el 7 oct 2027 · Visa •••• 4242».
+- El estado (Activo, En prueba, Pago vencido, Cancelado, etc.), la fecha de renovación y el método de pago, por ejemplo «Activo · se renueva el 7 oct 27 · Visa •••• 4242».
 
 Sin una suscripción en curso (una prueba, una prueba expirada o una suscripción finalizada), solo se muestra el estado. Durante una prueba, lo acompañan la fecha de fin de la prueba y los días restantes.
 
 Durante una prueba, una etiqueta en la barra superior también muestra los días restantes, por ejemplo «Prueba: 9 días». Para los administradores de facturación, abre esta página. Pase el ratón por encima para ver la fecha de fin de la prueba. Cuando la prueba ha expirado, un banner ocupa su lugar.
 
-Cuando una prueba termina sin suscripción, el espacio de trabajo sigue disponible en solo lectura durante 30 días. Después se elimina con todos sus datos. Suscribirse antes de esa fecha conserva el espacio de trabajo tal como está.
+Cuando una prueba termina sin suscripción, el espacio de trabajo sigue disponible en solo lectura durante 30 días. Después se elimina con todos sus datos. Suscribirse antes de esa fecha conserva el espacio de trabajo tal como está. Cuando la prueba ha expirado, el banner en la parte superior de cada página indica esta fecha a todos los usuarios.
 
 En el servicio en la nube, la persona que inició la prueba recibe algunos correos electrónicos de Kadratis durante la prueba, y un agradecimiento cuando el espacio de trabajo se suscribe. Cada correo electrónico de la prueba termina con un enlace que detiene los siguientes con un clic. El agradecimiento se envía en cualquier caso.
 
-Cuando está previsto un paso a la facturación mensual, una tercera línea lo indica, por ejemplo «Pasa a mensual el 7 oct 2027.» Haga clic en **Mantener anual** en esa línea para cancelar el cambio.
+Cuando está previsto un paso a la facturación mensual, una tercera línea lo indica, por ejemplo «Pasa a mensual el 7 oct 27.» Haga clic en **Mantener anual** en esa línea para cancelar el cambio.
 
-Una vez cancelada la suscripción en el portal de cliente de Stripe, la segunda línea muestra su fecha de fin en lugar de la fecha de renovación, por ejemplo «Activo · finaliza el 7 oct 2027». Haga clic en **No cancelar** en esa línea para abrir el portal y anular la cancelación. Requiere administrador de facturación. Mientras la cancelación esté programada, **Cambiar plan** aparece atenuado: anule primero la cancelación.
+Una vez cancelada la suscripción en el portal de cliente de Stripe, la segunda línea muestra su fecha de fin en lugar de la fecha de renovación, por ejemplo «Activo · finaliza el 7 oct 27». Haga clic en **No cancelar** en esa línea para abrir el portal y anular la cancelación. Requiere administrador de facturación. Mientras la cancelación esté programada, **Cambiar plan** aparece atenuado: anule primero la cancelación.
 
 ## Acciones
 
@@ -38,8 +38,8 @@ Sin una suscripción en curso (prueba expirada, suscripción finalizada), el cua
 ## Factura impagada
 
 Cuando la última factura no está pagada, una línea bajo el estado lo indica:
-- Tarjeta: «Pago rechazado el 10 nov 2026: fondos insuficientes.»
-- Transferencia bancaria: «Factura KAN-0041 de 2490,00 € vencida el 3 nov 2026.»
+- Tarjeta: «Pago rechazado el 10 nov 26: fondos insuficientes.»
+- Transferencia bancaria: «Factura KAN-0041 de 2490,00 € vencida el 3 nov 26.»
 
 Una segunda línea indica la fecha en que se limitará el acceso, como muy tarde 14 días después de la factura (14 días después de su vencimiento para una transferencia), o desde cuándo está limitado. Hasta esa fecha el espacio de trabajo sigue siendo utilizable, y un banner en la parte superior de cada página muestra la fecha; los administradores de facturación ven también el importe adeudado. Una vez limitado el acceso, los administradores de facturación son dirigidos a esta página.
 

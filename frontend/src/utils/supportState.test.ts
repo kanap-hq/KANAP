@@ -65,9 +65,9 @@ describe('supportStateColor', () => {
 describe('formatSupportDate', () => {
   it('always shows the year, in the current year too', () => {
     const thisYear = new Date().getFullYear();
-    expect(formatSupportDate(`${thisYear}-11-12`, 'en')).toBe(`12 Nov ${thisYear}`);
-    expect(formatSupportDate(`${thisYear}-11-12`, 'fr')).toBe(`12 nov. ${thisYear}`);
-    expect(formatSupportDate('2029-11-08', 'en')).toBe('8 Nov 2029');
+    expect(formatSupportDate(`${thisYear}-11-12`, 'en')).toBe(`12 Nov ${String(thisYear).slice(-2)}`);
+    expect(formatSupportDate(`${thisYear}-11-12`, 'fr')).toBe(`12 nov. ${String(thisYear).slice(-2)}`);
+    expect(formatSupportDate('2029-11-08', 'en')).toBe('8 Nov 29');
     expect(formatSupportDate(null, 'en', '—')).toBe('—');
   });
 });

@@ -47,7 +47,7 @@ Cuando el espacio de trabajo aún no tiene ningún calendario y no se sugiere ni
 - **País**: el país de un calendario estándar, con la región entre paréntesis, por ejemplo "Francia (Département Moselle)". Vacío para un calendario personalizado
 - **Años**: "Todos los años" para un calendario estándar, seguido de los años que usted cambió, por ejemplo "Todos los años, 2026 modificado(s)". Para un calendario personalizado, los años que contiene, por ejemplo "2026, 2027"
 - **Estado**: **Activado** o **Desactivado** (oculta por defecto, añádala desde el selector de columnas)
-- **Actualizado**: la fecha y la hora del último cambio
+- **Actualizado**: la fecha del último cambio
 
 Haga clic en cualquier celda para abrir el espacio de trabajo.
 
@@ -113,7 +113,7 @@ La sección **Días laborables** muestra un año cada vez, con las mismas pesta�
 
 - **Doce meses**: cada mes muestra sus días laborables, los días de lunes a viernes que no son festivos
 - **Total anual**: la línea bajo los meses, por ejemplo "252 días en 2026"
-- **Festivos**: una línea lista los festivos del año con sus fechas, por ejemplo "Festivos: 1 ene Año Nuevo, 6 abr Lunes de Pascua, …". Un festivo que cae en sábado o domingo aparece con "(fin de semana)": no quita ningún día laborable, lo que explica el recuento
+- **Festivos**: una línea lista los festivos del año con sus fechas, por ejemplo "Festivos: 1 ene 26 Año Nuevo, 6 abr 26 Lunes de Pascua, …". Un festivo que cae en sábado o domingo aparece con "(fin de semana)": no quita ningún día laborable, lo que explica el recuento
 
 **Cambiar un mes**: escriba el valor que necesita, por ejemplo para quitar un día de cierre de la empresa. El año pasa a ser un año modificado: sus doce meses se conservan tal como están ahora, y los demás años siguen los festivos.
 

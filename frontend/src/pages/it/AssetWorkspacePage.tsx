@@ -2120,12 +2120,12 @@ function AssetWorkspaceRoute() {
         )}
         {previewOnCreate(
         <PropertyRow label={t('workspace.asset.overview.goLiveDate')}>
-          <DateEUField label="" valueYmd={goLiveDate} onChangeYmd={(val) => { setGoLiveDate(val); updateScalar('go_live_date', (val || null) as AssetRecord['go_live_date']); }} disabled={!canManage} size="small" hideLabel textFieldSx={drawerFieldValueSx} />
+          <DateEUField label={t('workspace.asset.overview.goLiveDate')} valueYmd={goLiveDate} onChangeYmd={(val) => { setGoLiveDate(val); updateScalar('go_live_date', (val || null) as AssetRecord['go_live_date']); }} disabled={!canManage} size="small" hideLabel textFieldSx={drawerFieldValueSx} />
         </PropertyRow>
         )}
         {previewOnCreate(
         <PropertyRow label={t('workspace.asset.overview.endOfLifeDate')}>
-          <DateEUField label="" valueYmd={endOfLifeDate} onChangeYmd={(val) => { setEndOfLifeDate(val); updateScalar('end_of_life_date', (val || null) as AssetRecord['end_of_life_date']); }} disabled={!canManage} size="small" hideLabel textFieldSx={drawerFieldValueSx} />
+          <DateEUField label={t('workspace.asset.overview.endOfLifeDate')} valueYmd={endOfLifeDate} onChangeYmd={(val) => { setEndOfLifeDate(val); updateScalar('end_of_life_date', (val || null) as AssetRecord['end_of_life_date']); }} disabled={!canManage} size="small" hideLabel textFieldSx={drawerFieldValueSx} />
         </PropertyRow>
         )}
       </PropertyGroup>
@@ -2560,7 +2560,7 @@ function AssetWorkspaceRoute() {
                               <DeploymentLabel deployment={{ environment: assignment.environment, ...assignment.deployment, alone: assignment.deployment?.alone ?? true }} environment={environmentLabel(assignment.environment)} />
                             </TableCell>
                             <TableCell>{labelFor('serverRole', assignment.role) || assignment.role}</TableCell>
-                            <TableCell>{assignment.since_date ? formatShortDate(assignment.since_date, locale, { year: 'always' }) : DASH}</TableCell>
+                            <TableCell>{assignment.since_date ? formatShortDate(assignment.since_date, locale) : DASH}</TableCell>
                             <TableCell>{assignment.notes || DASH}</TableCell>
                             {canAssignApplications && (
                             <TableCell align="right">
@@ -3064,7 +3064,7 @@ function AssetWorkspaceRoute() {
             </PropertyRow>
             <PropertyRow label={t('workspace.asset.assignments.since')}>
               <DateEUField
-                label=""
+                label={t('workspace.asset.assignments.since')}
                 hideLabel
                 valueYmd={assignSince}
                 onChangeYmd={setAssignSince}

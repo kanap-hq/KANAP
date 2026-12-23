@@ -46,7 +46,7 @@ La liste affiche toutes les sociétés de votre espace de travail. Utilisez-la p
 | **Adresse 2** | Ligne d'adresse secondaire |
 | **État** | État ou province |
 | **Notes** | Notes en texte libre |
-| **Créé** | Date et heure de création de l'enregistrement |
+| **Créé** | Date de création de l'enregistrement |
 
 **Filtrage** :
 

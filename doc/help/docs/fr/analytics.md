@@ -91,7 +91,7 @@ La liste affiche les valeurs de la dimension sélectionnée, dans l'ordre de la 
 | Chaque champ lié, par exemple **Run ou build** | Une colonne par champ que la dimension renseigne, à son nom, avec la valeur liée de chaque valeur. Voir [Champs liés](#linked-fields) |
 | **Statut** | **Activé** ou **Désactivé** |
 | **Utilisé pour** | **OPEX et CAPEX**, **OPEX uniquement** ou **CAPEX uniquement**. Voir [Valeurs OPEX ou CAPEX](#valeurs-opex-ou-capex) |
-| **Mis à jour** | Date et heure de la dernière modification |
+| **Mis à jour** | Date de la dernière modification |
 
 Cliquez sur n'importe quelle cellule pour ouvrir l'espace de travail de la valeur.
 

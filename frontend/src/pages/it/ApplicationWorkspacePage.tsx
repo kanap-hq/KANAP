@@ -484,13 +484,13 @@ function ApplicationProperties({
         </PropertyRow>
         <ApplicationVersionLinks applicationId={app.id} />
         <PropertyRow label={t('workspace.application.overview.goLiveDate')}>
-          <DateEUField label="" valueYmd={app.go_live_date || ''} onChangeYmd={(value) => { void onPatch({ go_live_date: value || null }); }} disabled={!canManage} size="small" hideLabel textFieldSx={drawerFieldValueSx} />
+          <DateEUField label={t('workspace.application.overview.goLiveDate')} valueYmd={app.go_live_date || ''} onChangeYmd={(value) => { void onPatch({ go_live_date: value || null }); }} disabled={!canManage} size="small" hideLabel textFieldSx={drawerFieldValueSx} />
         </PropertyRow>
         <PropertyRow label={t('workspace.application.overview.endOfSupport')}>
-          <DateEUField label="" valueYmd={app.end_of_support_date || ''} onChangeYmd={(value) => { void onPatch({ end_of_support_date: value || null }); }} disabled={!canManage} size="small" hideLabel textFieldSx={drawerFieldValueSx} />
+          <DateEUField label={t('workspace.application.overview.endOfSupport')} valueYmd={app.end_of_support_date || ''} onChangeYmd={(value) => { void onPatch({ end_of_support_date: value || null }); }} disabled={!canManage} size="small" hideLabel textFieldSx={drawerFieldValueSx} />
         </PropertyRow>
         <PropertyRow label={t('workspace.application.overview.retiredDate')}>
-          <DateEUField label="" valueYmd={app.retired_date || ''} onChangeYmd={(value) => { void onPatch({ retired_date: value || null }); }} disabled={!canManage} size="small" hideLabel textFieldSx={drawerFieldValueSx} />
+          <DateEUField label={t('workspace.application.overview.retiredDate')} valueYmd={app.retired_date || ''} onChangeYmd={(value) => { void onPatch({ retired_date: value || null }); }} disabled={!canManage} size="small" hideLabel textFieldSx={drawerFieldValueSx} />
         </PropertyRow>
       </PropertyGroup>
 
@@ -1404,7 +1404,7 @@ export default function ApplicationWorkspacePage() {
               </PortfolioMetadataItem>
             )}
             <PortfolioMetadataItem label={t('workspace.application.meta.goLive')}>
-              {formatShortDate(app.go_live_date, locale, { empty: t('common:selects.notSet'), year: 'always' })}
+              {formatShortDate(app.go_live_date, locale, { empty: t('common:selects.notSet') })}
             </PortfolioMetadataItem>
             {vulnerabilities?.totals && (
               <VulnerabilitySevereBadge

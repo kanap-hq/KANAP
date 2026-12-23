@@ -38,7 +38,7 @@ Die [Richtlinie zur Markennutzung](https://github.com/kanap-hq/KANAP/blob/main/T
 - **Die Software**: dieselben Funktionen, dieselben Daten, dieselbe Roadmap.
 - **Die Lizenz**: AGPL v3; der Code bleibt öffentlich, Self-Hosting bleibt kostenlos und ohne eingeschränkte Funktionen.
 - **Der Herausgeber**: die Firma KANAP in Frankreich. Ihre Verträge, Ihre Rechnungen und der Support laufen weiterhin auf ihren Namen.
-- **Das Hosting**: Kadratis Cloud läuft auf denselben dedizierten Servern bei Hetzner in Deutschland.
+- **Das Hosting**: Die gemeinsame Kadratis Cloud läuft weiterhin bei Hetzner in Deutschland.
 - **Das GitHub-Repository**: dasselbe Repository; es wird in den kommenden Wochen umbenannt, und GitHub wird die alte Adresse weiterleiten.
 
 Fragen zu dieser Änderung: Schreiben Sie an [contact@kadratis.com](mailto:contact@kadratis.com).

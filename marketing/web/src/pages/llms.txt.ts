@@ -20,9 +20,9 @@ const PRODUCT: [string, string, string][] = [
 ];
 
 const COMPANY: [string, string, string][] = [
-  ['/offer', 'Offer and prices', 'self-hosting is free; Kadratis Cloud is 249 EUR per month or 2,490 EUR per year; support for self-hosted installations is 2,490 EUR per year; prices exclude VAT'],
+  ['/offer', 'Plans and pricing', 'free software, standard support and Enterprise support for unlimited users and companies'],
   ['/on-premise', 'Self-hosting', 'Docker, PostgreSQL, Linux; every feature included'],
-  ['/security', 'Security', 'tenant isolation, access control, audit trail, hosting in Germany'],
+  ['/security', 'Security', 'shared and dedicated cloud locations, backups, recovery tests, monitoring and access control'],
   ['/faq', 'FAQ', 'common questions on licensing, hosting, data and AI'],
   ['/about', 'About', 'who builds Kadratis and why it is open source'],
   ['/changelog', 'Changelog', 'what each version brings'],
@@ -39,8 +39,10 @@ export async function GET(ctx: APIContext): Promise<Response> {
 
 - License: AGPL v3, open source, every feature included.
 - Self-hosting: free, with Docker, PostgreSQL and Linux.
-- Kadratis Cloud: hosted in Germany, 249 EUR per month or 2,490 EUR per year, excluding VAT. Free trial.
-- Support for self-hosted installations: 2,490 EUR per year, excluding VAT.
+- Standard support for self-hosting: 2,490 EUR per year excluding VAT. Priority email support for production, response within one business day for blocking incidents, 90 days of support per version.
+- Shared Kadratis Cloud: 2,490 EUR per year or 249 EUR per month excluding VAT, including standard support and 1,500 Kad messages per month. Hosted in Germany with encrypted nightly backups in France. Free trial.
+- Enterprise support: 12,490 EUR per year excluding VAT. Contact Kadratis for a contract covering production and user acceptance testing. Work on blocking incidents starts within four business hours. Target times are one business day for a workaround and five for a fix. Versions are supported for one year, with release notes tailored to the installation.
+- Enterprise deployment: self-host or use the included dedicated production instance hosted in France by default. Dedicated Kadratis Cloud includes 10,000 Kad messages per month. Encrypted dedicated cloud backups go to the customer's S3-compatible storage or Hetzner in Germany. Hosting on SecNumCloud-qualified infrastructure is a paid option quoted separately.
 - Interface and user manual in English, French, German and Spanish. Web application.
 - Publisher: KANAP SARL, France.
 

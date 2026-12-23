@@ -14,19 +14,19 @@ Gérez votre abonnement, vos informations de facturation et vos factures.
 
 Le haut de la page résume votre abonnement en deux lignes :
 - Le plan, la fréquence de facturation et le montant, par exemple « Kadratis Cloud · Annuel · 2 490,00 € / an ». L'abonnement inclut un nombre illimité d'utilisateurs, avec une facturation mensuelle ou annuelle.
-- Le statut (Actif, En période d'essai, En retard, Annulé, etc.), la date de renouvellement et le moyen de paiement, par exemple « Actif · renouvellement le 7 oct. 2027 · Visa •••• 4242 ».
+- Le statut (Actif, En période d'essai, En retard, Annulé, etc.), la date de renouvellement et le moyen de paiement, par exemple « Actif · renouvellement le 7 oct. 27 · Visa •••• 4242 ».
 
 Sans abonnement en cours (un essai, un essai expiré ou un abonnement terminé), seul le statut est affiché. Pendant un essai, il est accompagné de la date de fin d'essai et du nombre de jours restants.
 
 Pendant un essai, une pastille dans la barre du haut indique aussi les jours restants, par exemple « Essai : 9 j ». Pour les administrateurs de la facturation, elle ouvre cette page. Survolez-la pour voir la date de fin d'essai. Une fois l'essai expiré, un bandeau prend sa place.
 
-Lorsqu'un essai se termine sans abonnement, l'espace de travail reste consultable pendant 30 jours. Il est ensuite supprimé avec toutes ses données. Un abonnement souscrit avant cette date conserve l'espace de travail tel quel.
+Lorsqu'un essai se termine sans abonnement, l'espace de travail reste consultable pendant 30 jours. Il est ensuite supprimé avec toutes ses données. Un abonnement souscrit avant cette date conserve l'espace de travail tel quel. Une fois l'essai expiré, le bandeau en haut de chaque page indique cette date à tous les utilisateurs.
 
 Sur le service cloud, la personne qui a démarré l'essai reçoit quelques e-mails de Kadratis pendant l'essai, puis un remerciement quand l'espace de travail souscrit un abonnement. Chaque e-mail d'essai se termine par un lien qui arrête les suivants en un clic. Le remerciement est envoyé dans tous les cas.
 
-Lorsqu'un passage à la facturation mensuelle est prévu, une troisième ligne l'indique, par exemple « Passe en mensuel le 7 oct. 2027. » Cliquez sur **Rester en annuel** sur cette ligne pour annuler ce passage.
+Lorsqu'un passage à la facturation mensuelle est prévu, une troisième ligne l'indique, par exemple « Passe en mensuel le 7 oct. 27. » Cliquez sur **Rester en annuel** sur cette ligne pour annuler ce passage.
 
-Une fois l'abonnement résilié dans le portail client Stripe, la deuxième ligne affiche sa date de fin à la place de la date de renouvellement, par exemple « Actif · se termine le 7 oct. 2027 ». Cliquez sur **Ne pas résilier** sur cette ligne pour ouvrir le portail et revenir sur la résiliation. Nécessite l'admin facturation. Tant que la résiliation est en place, **Changer de plan** est grisé : revenez d'abord sur la résiliation.
+Une fois l'abonnement résilié dans le portail client Stripe, la deuxième ligne affiche sa date de fin à la place de la date de renouvellement, par exemple « Actif · se termine le 7 oct. 27 ». Cliquez sur **Ne pas résilier** sur cette ligne pour ouvrir le portail et revenir sur la résiliation. Nécessite l'admin facturation. Tant que la résiliation est en place, **Changer de plan** est grisé : revenez d'abord sur la résiliation.
 
 ## Actions
 
@@ -38,8 +38,8 @@ Sans abonnement en cours (essai expiré, abonnement terminé), la boîte de dial
 ## Facture impayée
 
 Quand la dernière facture n'est pas payée, une ligne sous le statut l'indique :
-- Carte : « Paiement refusé le 10 nov. 2026 : provision insuffisante. »
-- Virement : « Facture KAN-0041 de 2 490,00 € échue le 3 nov. 2026. »
+- Carte : « Paiement refusé le 10 nov. 26 : provision insuffisante. »
+- Virement : « Facture KAN-0041 de 2 490,00 € échue le 3 nov. 26. »
 
 Une deuxième ligne donne la date à laquelle l'accès sera limité, au plus tard 14 jours après la facture (14 jours après son échéance pour un virement), ou depuis quand il l'est. Jusqu'à cette date, l'espace de travail reste utilisable, et un bandeau en haut de chaque page indique la date ; les administrateurs de la facturation y voient aussi la somme due. Une fois l'accès limité, les administrateurs de facturation sont conduits sur cette page.
 

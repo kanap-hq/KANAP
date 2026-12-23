@@ -96,7 +96,7 @@ La cuadrícula muestra cuentas solo del CoA seleccionado.
 - **Estado**: Si la cuenta está habilitada o deshabilitada.
 - **Introducción por cantidad y precio**: **Sí** cuando la cuenta espera sus líneas presupuestarias por cantidad y precio. Su filtro ofrece **Sí** y **No**. Consulte [Introducción por cantidad y precio](#quantity-and-price-entry).
 - **Unidades esperadas**: Las unidades en las que la cuenta espera sus líneas de cálculo. Una cuenta con **Introducción por cantidad y precio** y sin unidades muestra **Cualquier unidad**. Su filtro ofrece cada unidad y **Cualquier unidad**.
-- **Creado**: Marca de tiempo de la creación de la cuenta.
+- **Creado**: Fecha de creación de la cuenta.
 
 **Filtrado**:
 - Búsqueda rápida: Busca en las columnas de texto visibles.

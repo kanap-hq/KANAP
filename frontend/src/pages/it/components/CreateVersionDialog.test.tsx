@@ -243,3 +243,18 @@ describe('CreateVersionDialog', () => {
     await expectHint(middlewareIcon, middlewareHint);
   });
 });
+
+describe('CreateVersionDialog field names', () => {
+  it('names the two dates after their rows', async () => {
+    await i18n.changeLanguage('en');
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <CreateVersionDialog open onClose={vi.fn()} onSuccess={vi.fn()} sourceApp={{ id: 'app-1', name: 'Billing hub' }} />
+      </ThemeProvider>,
+    );
+    for (const key of ['components.createVersion.goLiveDate', 'components.createVersion.endOfSupportDate']) {
+      expect(screen.getByRole('textbox', { name: text(key) })).toBeInTheDocument();
+    }
+    cleanup();
+  });
+});

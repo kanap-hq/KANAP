@@ -16,6 +16,7 @@ import {
   type AiAgentControlWorkItem,
 } from '../../ai/aiApi';
 import i18n from '../../i18n';
+import { formatShortDateTime } from '../../lib/dateFormat';
 import { getDotColor } from '../../utils/statusColors';
 import { StatusDot } from '../design';
 
@@ -241,10 +242,7 @@ export function resolveAgentSummary(
 }
 
 export function formatDateTime(value: string | null | undefined, locale: string): string {
-  if (!value) return agentText('common.notSet', 'Not set');
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return agentText('common.notSet', 'Not set');
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(date);
+  return formatShortDateTime(value, locale, { empty: agentText('common.notSet', 'Not set') });
 }
 
 export function formatPercent(value: number | null | undefined): string {

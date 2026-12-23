@@ -14,7 +14,7 @@ const content: LegalContent = {
     header: {
       eyebrow: 'Legal',
       title: 'Privacy policy',
-      lastUpdated: 'Last updated: 11 November 2026',
+      lastUpdated: 'Last updated: 20 December 2026',
     },
     body: `
 <h2>Preamble</h2>
@@ -66,7 +66,8 @@ const content: LegalContent = {
 <p>KANAP undertakes not to share users' personal data for commercial purposes other than those mentioned above. KANAP will never sell or rent your personal data to third parties.</p>
 <p>The service providers (sub-processors) that process personal data on behalf of KANAP for the cloud service are:</p>
 <ul>
-  <li><strong>Hetzner Online GmbH</strong> (Germany): hosting of the servers, database and file storage.</li>
+  <li><strong>Hetzner Online GmbH</strong> (Germany): hosting for the shared cloud (servers, database and files) and, at the customer’s option, storage for encrypted dedicated cloud backups.</li>
+  <li><strong>OVHcloud</strong> (France): storage of encrypted shared cloud backups.</li>
   <li><strong>Cloudflare</strong> (United States): network, CDN and TLS termination in front of the servers, with contractual safeguards for transfers outside the European Union.</li>
   <li><strong>Resend</strong> (transactional email, United States): account activation, password reset and notification emails, and trial messages.</li>
   <li><strong>Stripe</strong> (payments, Ireland and United States): payment processing and subscription billing.</li>
@@ -78,7 +79,8 @@ const content: LegalContent = {
 <h2>6. Data retention period</h2>
 <ul>
   <li>Account data and the data entered by customers into the Platform are retained for the duration of the contract. On termination, they are deleted at the customer's request.</li>
-  <li>A trial workspace without a subscription is permanently deleted, with all its data, thirty days after the trial ends.</li>
+  <li>A trial workspace without a subscription is removed from the platform thirty days after the trial ends.</li>
+  <li>Deleting data from the platform does not immediately remove it from existing backups. Encrypted shared cloud copies stored with OVHcloud are protected from deletion for thirty days from creation.</li>
   <li>A sign-up whose activation link was never used is deleted after 90 days.</li>
   <li>Discovery call data is kept for at most sixty days after the call.</li>
   <li>Billing and invoicing data is retained for 10 years in accordance with French accounting and tax regulations.</li>
@@ -90,7 +92,7 @@ const content: LegalContent = {
   <li>HTTPS for all connections to the Platform</li>
   <li>Encryption at rest of secrets and credentials stored by the Platform (AES-256-GCM)</li>
   <li>Role-based access control and authentication mechanisms</li>
-  <li>Hosting in the European Union (Hetzner, Germany)</li>
+  <li>Shared cloud hosted in Germany with encrypted backups in France</li>
   <li>Password hashing using industry-standard algorithms (Argon2id)</li>
   <li>Multi-tenant isolation using Row-Level Security (RLS) in the database</li>
   <li>Source code published under AGPL v3, and a private channel to report vulnerabilities</li>
@@ -110,7 +112,7 @@ const content: LegalContent = {
 <p>To exercise your rights, you can contact KANAP at <a href="mailto:contact@kadratis.com">contact@kadratis.com</a>. You also have the right to lodge a complaint with the French Data Protection Authority (CNIL).</p>
 
 <h2>9. International data transfers</h2>
-<p>The Platform is hosted in the European Union, in Germany. Some providers listed in section 5 may process personal data outside the European Union, for example Cloudflare for network traffic. In that case, KANAP ensures that appropriate safeguards are in place (the EU-US Data Privacy Framework or standard contractual clauses).</p>
+<p>The shared cloud is hosted in Germany and an encrypted backup is stored in France. The dedicated cloud is hosted in France by default. Customers choose their own S3-compatible storage or Hetzner in Germany for encrypted dedicated cloud backups. Some providers listed in section 5 may process personal data outside the European Union, for example Cloudflare for network traffic. In that case, KANAP ensures that appropriate safeguards are in place (the EU-US Data Privacy Framework or standard contractual clauses).</p>
 
 <h2>10. Cookies and tracking technologies</h2>
 <p>The kadratis.com website sets no advertising or analytics cookies and shows no cookie banner. We measure audience with Cloudflare Web Analytics, which works without cookies and without storing anything on your device. The contact and trial forms use Cloudflare Turnstile, a security check that tells people from automated programs. The website remembers your light or dark theme choice in your browser, only when you pick one.</p>

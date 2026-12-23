@@ -32,7 +32,7 @@ import api from '../../api';
 
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../../i18n/useLocale';
-import { formatShortDateTime } from '../../lib/dateFormat';
+import { formatShortInstantDate } from '../../lib/dateFormat';
 import { classificationText } from '../../utils/applicationClassification';
 import { environmentLabel } from '../../utils/applicationEnvironments';
 import { setListFiltersParam, withListContext } from '../../lib/listContext';
@@ -450,7 +450,7 @@ export default function InterfacesPage() {
       ]),
       cellRenderer: ClickToWorkspace,
     },
-    { headerName: t('pages.assets.columns.created'), field: 'created_at', width: 180, filter: 'agDateColumnFilter', valueFormatter: (p: any) => formatShortDateTime(p.value as string | null, locale), cellRenderer: ClickToWorkspace },
+    { headerName: t('pages.assets.columns.created'), field: 'created_at', width: 180, filter: 'agDateColumnFilter', valueFormatter: (p: any) => formatShortInstantDate(p.value as string | null, locale), cellRenderer: ClickToWorkspace },
     {
       headerName: t('pages.interfaces.columns.businessProcess'),
       field: 'business_process_id',

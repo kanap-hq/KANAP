@@ -26,7 +26,7 @@ Verbinden Sie Kadratis mit Ihrem Microsoft Entra ID-Mandanten für SSO:
 
 Die Karte **Microsoft Entra ID** zeigt ihren Zustand rechts:
 
-- **Verbunden mit Contoso (contoso.com) seit 12. Nov. 2026**: der Name des Microsoft-Verzeichnisses, die Domäne des Kontos, das die Verbindung hergestellt hat, und der Tag, an dem sie hergestellt wurde. Ohne den Namen (Microsoft hat ihn nicht geliefert) nennt die Zeile die Domäne; **Erneut verbinden** ergänzt ihn. Bei einer Verbindung, die hergestellt wurde, bevor Kadratis diese Angaben speicherte, nennt die Zeile nur, was bekannt ist, bis hin zu **Verbunden**. Die Karte zeigt außerdem die **Verzeichnis-ID (Mandant)**, schreibgeschützt.
+- **Verbunden mit Contoso (contoso.com) seit 12. Nov. 26**: der Name des Microsoft-Verzeichnisses, die Domäne des Kontos, das die Verbindung hergestellt hat, und der Tag, an dem sie hergestellt wurde. Ohne den Namen (Microsoft hat ihn nicht geliefert) nennt die Zeile die Domäne; **Erneut verbinden** ergänzt ihn. Bei einer Verbindung, die hergestellt wurde, bevor Kadratis diese Angaben speicherte, nennt die Zeile nur, was bekannt ist, bis hin zu **Verbunden**. Die Karte zeigt außerdem die **Verzeichnis-ID (Mandant)**, schreibgeschützt.
 - **Nicht verbunden**: nur lokale Authentifizierung.
 - **Die Microsoft-Anwendung dieser Installation ist nicht eingerichtet**: Die Installation hat keine Microsoft-Anwendung oder nicht alle ihre vier Werte (siehe [Die Microsoft-Anwendung der Installation](#die-microsoft-anwendung-der-installation)). Die Anmeldung mit Microsoft und die Verzeichnissynchronisierung halten an. Ein verbundener Arbeitsbereich behält **Trennen** als einzige Aktion.
 

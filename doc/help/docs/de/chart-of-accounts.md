@@ -96,7 +96,7 @@ Das Grid zeigt nur Konten für den ausgewählten Kontenplan.
 - **Status**: Ob das Konto aktiviert oder deaktiviert ist.
 - **Erfassung nach Menge und Preis**: **Ja**, wenn das Konto seine Budgetzeilen nach Menge und Preis erwartet. Sein Filter bietet **Ja** und **Nein**. Siehe [Erfassung nach Menge und Preis](#quantity-and-price-entry).
 - **Erwartete Einheiten**: Die Einheiten, in denen das Konto seine Berechnungszeilen erwartet. Ein Konto mit **Erfassung nach Menge und Preis** ohne Einheiten zeigt **Jede Einheit**. Sein Filter bietet jede Einheit und **Jede Einheit**.
-- **Erstellt**: Zeitstempel der Kontoerstellung.
+- **Erstellt**: Datum der Kontoerstellung.
 
 **Filtern**:
 - Schnellsuche: Durchsucht sichtbare Textspalten.

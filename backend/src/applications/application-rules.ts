@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
+import type { EntityManager } from 'typeorm';
 import { escapeLikePattern } from '../common/ag-grid-filtering';
 
 /** The longest application name the API and the import accept. */
@@ -12,6 +13,21 @@ type Params = Record<string, string | number>;
  */
 export function applicationBadRequest(code: string, message: string, params?: Params): BadRequestException {
   return new BadRequestException({ code, message, ...(params ? { params } : {}) });
+}
+
+/**
+ * The tenant's row, taken before the application by every writer of its companies, and by the
+ * creation and the deletion of a company (the trigger of `companies`, `CompaniesDeleteService`):
+ * the whole group holds every company, and a company created, deleted or chosen meanwhile would
+ * otherwise be missed. The catalogs' mode (`lockClassificationCatalog`).
+ */
+export async function lockTenantCompanies(manager: EntityManager, tenantId: string): Promise<void> {
+  await manager.query('SELECT id FROM tenants WHERE id = $1 FOR NO KEY UPDATE', [tenantId]);
+}
+
+/** An application is used by the whole group or by one company at least: its last company is never removed. */
+export function applicationCompanyRequired(): BadRequestException {
+  return applicationBadRequest('APPLICATION_COMPANY_REQUIRED', 'An application is used by at least one company. Choose a company, or the whole group.');
 }
 
 export function applicationConflict(code: string, message: string, params?: Params): ConflictException {

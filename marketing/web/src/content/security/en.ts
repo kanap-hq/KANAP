@@ -2,19 +2,54 @@ import type { SecurityContent } from './types';
 
 const content: SecurityContent = {
   meta: {
-    title: 'Security',
-    description:
-      'How Kadratis protects your data: row-level security, hashed passwords, encrypted secrets, RBAC, a security audit log, agent governance, SSO, a transparent build, and open source. Self-host or cloud.',
+    title: 'Security and trust',
+    description: 'Where we host your data, how we monitor and back up shared Kadratis Cloud, and your options for dedicated cloud or self-hosting.',
   },
   header: {
-    eyebrow: 'Security',
-    title: 'Security that respects your data.',
-    lead: 'Governance-grade controls from day one. The same platform runs on our cloud and on your own servers, with the same isolation, access control, auditability, and governance over what agents may do.',
+    eyebrow: 'Security and trust',
+    title: 'Where is your data hosted?',
+    lead: 'We operate Kadratis Cloud for you. Your plan determines where production runs and where backups go. When you self-host, you control both.',
+  },
+  hosting: {
+    production: 'Production',
+    backups: 'Backups',
+    shared: {
+      title: 'Shared Kadratis Cloud',
+      support: 'Standard support',
+      production: 'Hetzner in Nuremberg, Germany. Workspaces share the infrastructure. The database keeps their data separate.',
+      backups: 'Every night, we send an encrypted copy to OVHcloud in Paris, France.',
+    },
+    dedicated: {
+      title: 'Dedicated Kadratis Cloud',
+      support: 'Enterprise support',
+      production: 'A production instance exclusively for your organization, hosted in France by default and included at no extra charge.',
+      backups: 'We send encrypted backups to your own S3-compatible storage or to Hetzner in Germany, whichever you prefer.',
+    },
+    compare: 'Compare plans',
+    contact: 'With Enterprise support, hosting on SecNumCloud-qualified infrastructure costs extra. Request a quote.',
+    operations: 'How we protect shared Kadratis Cloud',
+    practices: [
+      {
+        title: 'Daily backups',
+        body: 'We encrypt the database, attachments and configuration before sending them to OVHcloud. Each copy is protected from deletion for 30 days. Hetzner also keeps the seven most recent daily server backups.',
+      },
+      {
+        title: 'Last restore test on November 15, 2026',
+        body: 'In a recovery exercise, we restored Kadratis on a new server at our second provider using the overnight backup. We checked that the application worked and the attachments were present.',
+      },
+      {
+        title: 'External monitoring',
+        body: 'Every two minutes an independent service checks that the application responds and can access the database. We also receive an alert if an expected backup is missing.',
+      },
+      {
+        title: 'Updates and network protection',
+        body: 'The operating system applies security patches automatically. We test every Kadratis release before deploying it. Cloudflare protects traffic to the application and handles TLS termination.',
+      },
+    ],
   },
   overview: {
     title: 'Principles',
-    intro:
-      'Kadratis is designed for IT departments that handle sensitive data. We treat your data the way we want IT vendors to treat ours, transparent, isolated, and within reach when you need it.',
+    intro: 'The source code is public. You can review access controls and export your data wherever you run Kadratis.',
     pillars: [
       {
         title: 'Transparent by default',
@@ -48,7 +83,7 @@ const content: SecurityContent = {
     body:
       'Standard practices, applied rigorously. Strong password hashing, encrypted secrets, hashed tokens, and HTTPS on every cloud connection.',
     bullets: [
-      'Cloud: HTTPS for every connection between users and the platform, with HTTP redirected to HTTPS and Cloudflare terminating TLS in front of our servers. Self-hosted: you terminate TLS with your own certificates',
+      'Kadratis Cloud connections use HTTPS. When self-hosting, you configure TLS with your own certificates',
       'Argon2id password hashing (64 MiB memory cost) with per-user salts',
       'Secrets stored via environment, not checked into source',
       'Your own AI provider keys and integration credentials (GLPI, Netbox) encrypted at rest with AES-256-GCM',
@@ -115,17 +150,15 @@ const content: SecurityContent = {
     ],
   },
   deployment: {
-    title: 'Deployment & operations',
-    body:
-      'Cloud deployments run on Linux hosts in Germany, in the European Union, with Cloudflare in front. Self-hosted deployments run wherever you choose. Both ship with the same security model.',
+    title: 'Self-hosting',
+    body: 'You choose and run the infrastructure. Standard support and Enterprise support are both available for self-hosted installations.',
     bullets: [
-      'Cloud hosting by Hetzner Online GmbH in Nuremberg, Germany (EU), with Cloudflare as CDN, TLS termination and protection in front',
-      'Self-hosted: the full source is public, and you build and run it yourself with Docker Compose',
-      'Self-hosted: no mandatory outbound calls for core functions, so Kadratis can run without internet access',
-      'Self-hosted: you choose where it runs and how it is backed up',
-      'Self-hosted: AI features use only the model provider your administrator configures',
-      'Self-hosted: at start-up, Kadratis warns when the signing secret is short or the first administrator password is still an example value or too short',
-      'Self-hosted: the health of the API and web containers shows in the docker ps output, and Docker logs are capped at about 50 MB per container',
+      'The full source is public, and you build and run it yourself with Docker Compose',
+      'No mandatory outbound calls for core functions, so Kadratis can run without internet access',
+      'You choose where it runs and how it is backed up',
+      'AI features use only the model provider your administrator configures',
+      'At start-up, Kadratis warns when the signing secret is short or the first administrator password is still an example value or too short',
+      'The health of the API and web containers shows in the docker ps output, and Docker logs are capped at about 50 MB per container',
     ],
   },
   disclosure: {

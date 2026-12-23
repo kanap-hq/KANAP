@@ -516,7 +516,7 @@ describe('BudgetFileImportDialog, rows that look like an existing line', () => {
     }) });
     renderDialog();
     const warning = await screen.findByText(/BUDGET_FILE_END_BEFORE_AMOUNTS/);
-    expect(warning.textContent).toContain('30 juin 2025');
+    expect(warning.textContent).toContain('30 juin 25');
     expect(warning.textContent).not.toContain('2025-06-30\\"');
   });
 

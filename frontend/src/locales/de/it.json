@@ -1900,6 +1900,8 @@
         "companies": "Unternehmen",
         "wholeGroup": "Gesamter Konzern",
         "wholeGroupHint": "Umfasst auch die später angelegten Unternehmen.",
+        "chooseCompany": "Unternehmen wählen",
+        "companyRequired": "Nichts geändert: Wählen Sie ein Unternehmen oder den gesamten Konzern.",
         "usersCount_one": "{{formattedCount}} Benutzer",
         "usersCount_other": "{{formattedCount}} Benutzer",
         "departments": "Abteilungen",

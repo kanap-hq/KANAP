@@ -636,6 +636,10 @@ async function testMasterDataPreviewApprovalAuditAndUndo(harness: Harness) {
 async function testRelationWritesAndSupplierPropagationUndo(harness: Harness) {
   await withSeededTransaction(harness, async (runner, seed) => {
     const ctx = context(seed, runner, 'relations');
+    // An application is used by one company at least: the card adds a second one, its undo removes it.
+    const [held] = await runner.query(
+      `INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Capability first company', 'FR', 'Paris') RETURNING id`, [seed.tenantId]);
+    await runner.query(`INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)`, [seed.tenantId, seed.applicationId, held.id]);
     const appRelationPreview = await executeToolPreview(harness, ctx, 'update_entity_relations', {
       entity_type: 'applications',
       ref: seed.applicationId,
@@ -649,7 +653,7 @@ async function testRelationWritesAndSupplierPropagationUndo(harness: Harness) {
        WHERE tenant_id = $1 AND application_id = $2`,
       [seed.tenantId, seed.applicationId],
     );
-    assert.deepEqual(relationRows.map((row: any) => row.company_id), [seed.companyId]);
+    assert.deepEqual(relationRows.map((row: any) => row.company_id).sort(), [held.id, seed.companyId].sort());
 
     const appUndoPreview = await harness.tools.execute(ctx, 'undo_preview', {
       preview_id: appRelationPreview.preview_id,
@@ -661,7 +665,7 @@ async function testRelationWritesAndSupplierPropagationUndo(harness: Harness) {
        WHERE tenant_id = $1 AND application_id = $2`,
       [seed.tenantId, seed.applicationId],
     );
-    assert.equal(relationRows.length, 0);
+    assert.deepEqual(relationRows.map((row: any) => row.company_id), [held.id]);
 
     const supplierCtx = context(seed, runner, 'supplier-relations');
     // In Kad's chat, a contact's role is the one the person said in the conversation (lot K2d).

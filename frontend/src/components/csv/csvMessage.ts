@@ -53,7 +53,9 @@ export function csvMessageText(item: CsvReportMessage, t: TFunction, columnName?
     : {};
   // A named value comes from the file. The same code without a name means a record disappeared.
   const missingAudience = item.code === 'APPLICATION_COMPANY_NOT_FOUND' || item.code === 'APPLICATION_DEPARTMENT_NOT_FOUND';
-  const key = missingAudience && params?.name ? `${item.code}_csv` : item.code;
+  // A file names the whole group `__ALL__`, a page has a choice for it.
+  const inFile = item.code === 'APPLICATION_COMPANY_REQUIRED' || (missingAudience && params?.name);
+  const key = inFile ? `${item.code}_csv` : item.code;
   return t(`errors:${key}`, { ...params, ...usages, defaultValue: item.message });
 }
 

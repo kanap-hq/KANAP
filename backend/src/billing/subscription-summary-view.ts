@@ -6,7 +6,7 @@ export type SubscriptionSummary = Awaited<ReturnType<BillingService['getSubscrip
 /**
  * The part of the subscription summary every signed-in user reads: the trial and freeze banners
  * and the redirect to billing (frontend `SubscriptionBanner`, `ProtectedRoute`), which follow
- * `access_allowed` and `freeze_effective_at`. Amounts, payment method, invoices and Stripe ids stay
+ * `access_allowed`, `freeze_effective_at` and `trial_deletion_at`. Amounts, payment method, invoices and Stripe ids stay
  * with the users who hold a billing permission.
  */
 const SUBSCRIPTION_STATUS_FIELDS = [
@@ -16,6 +16,7 @@ const SUBSCRIPTION_STATUS_FIELDS = [
   'is_subscription_healthy',
   'access_allowed',
   'freeze_effective_at',
+  'trial_deletion_at',
 ] as const;
 
 export type SubscriptionStatusView = Pick<SubscriptionSummary, (typeof SUBSCRIPTION_STATUS_FIELDS)[number]>;
@@ -28,6 +29,7 @@ export function subscriptionStatusView(summary: SubscriptionSummary): Subscripti
     is_subscription_healthy: summary.is_subscription_healthy,
     access_allowed: summary.access_allowed,
     freeze_effective_at: summary.freeze_effective_at,
+    trial_deletion_at: summary.trial_deletion_at,
   };
 }
 

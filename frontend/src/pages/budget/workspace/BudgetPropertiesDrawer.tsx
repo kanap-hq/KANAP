@@ -363,14 +363,15 @@ export default function BudgetPropertiesDrawer({
       <PropertyGroup>
         <PropertyRow label={t('opex.fields.effectiveStart')} required missing={missing('effective_start')}>
           <Box sx={hideInnerLabelSx} {...{ [LINE_FIELD_ATTR]: 'effective_start' }}>
-            <DateEUField label="" valueYmd={effectiveStart || ''} onChangeYmd={onEffectiveStartChange} disabled={disabled} required />
+            <DateEUField label={t('opex.fields.effectiveStart')} hideLabel valueYmd={effectiveStart || ''} onChangeYmd={onEffectiveStartChange} disabled={disabled} required />
           </Box>
         </PropertyRow>
         {mode === 'create' && onDisabledAtChange && (
           <PropertyRow label={t('opex.fields.endOfValidity')}>
             <Box sx={hideInnerLabelSx}>
               <DateEUField
-                label=""
+                label={t('opex.fields.endOfValidity')}
+                hideLabel
                 valueYmd={isoToLocalDateInput(disabledAt)}
                 onChangeYmd={(ymd) => onDisabledAtChange(localDateInputToEndOfDayIso(ymd))}
                 disabled={disabled}
@@ -438,10 +439,10 @@ export default function BudgetPropertiesDrawer({
           {dimUnlessLive(false, (
             <>
               <PropertyRow label={t('opex.fields.created')}>
-                <Typography sx={{ fontSize: 13, color: 'kanap.text.primary' }}>{formatShortInstantDate(createdAt, locale, { year: 'always', empty: '-' })}</Typography>
+                <Typography sx={{ fontSize: 13, color: 'kanap.text.primary' }}>{formatShortInstantDate(createdAt, locale, { empty: '-' })}</Typography>
               </PropertyRow>
               <PropertyRow label={t('opex.fields.updated')}>
-                <Typography sx={{ fontSize: 13, color: 'kanap.text.primary' }}>{formatShortInstantDate(updatedAt, locale, { year: 'always', empty: '-' })}</Typography>
+                <Typography sx={{ fontSize: 13, color: 'kanap.text.primary' }}>{formatShortInstantDate(updatedAt, locale, { empty: '-' })}</Typography>
               </PropertyRow>
             </>
           ))}

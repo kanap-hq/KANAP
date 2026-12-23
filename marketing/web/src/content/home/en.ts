@@ -186,7 +186,7 @@ const content: HomeContent = {
 
   cta: {
     title: 'Run your IT on a system you own.',
-    body: 'Try Kadratis Cloud with sample data, or deploy Kadratis for free on your own servers. Same product, no feature paywall.',
+    body: 'Shared Kadratis Cloud includes standard support and encrypted backups in France. Enterprise support includes dedicated cloud, hosted in France by default. Self-hosting is free.',
     primary: 'Try it with sample data',
     secondary: 'Deploy for free',
   },

@@ -85,6 +85,7 @@ const DepartmentSelect = React.forwardRef<HTMLInputElement, DepartmentSelectProp
         renderInput={(params) => (
           <TextField
             {...params}
+            inputProps={{ ...params.inputProps, 'aria-label': label || undefined }}
             inputRef={(node) => {
               assignRef((params.inputProps as any)?.ref, node);
               assignRef(ref, node ?? null);

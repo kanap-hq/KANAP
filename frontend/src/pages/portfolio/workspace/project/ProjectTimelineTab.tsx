@@ -95,6 +95,7 @@ import {
   useElementWidth,
   useFontsLoaded,
 } from './timelineColumns';
+import { formatShortDate } from '../../../../lib/dateFormat';
 
 type ProjectTimelineTabProps = {
   canManage: boolean;
@@ -168,26 +169,8 @@ function getDatePart(value: string | null | undefined): string {
   return value.includes('T') ? value.split('T')[0] : value;
 }
 
-function formatShortDate(value: string | null | undefined, locale: string): string {
-  const datePart = getDatePart(value);
-  if (!datePart) return '–';
-  const [yearText, monthText, dayText] = datePart.split('-');
-  const year = Number(yearText);
-  const month = Number(monthText);
-  const day = Number(dayText);
-  if (!year || !month || !day) return '–';
-
-  const date = new Date(year, month - 1, day);
-  const parts = new Intl.DateTimeFormat(locale, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).formatToParts(date);
-  const dayPart = parts.find((part) => part.type === 'day')?.value;
-  const monthPart = parts.find((part) => part.type === 'month')?.value;
-  const yearPart = parts.find((part) => part.type === 'year')?.value;
-
-  return [dayPart, monthPart, yearPart].filter(Boolean).join(' ') || '–';
+function dateText(value: string | null | undefined, locale: string): string {
+  return formatShortDate(value, locale, { empty: '–' });
 }
 
 function formatCompactVariance(diff: number | null): { days: number; tone: 'late' | 'early' } | null {
@@ -339,7 +322,7 @@ function CompactPhaseDateField({
       }}
     >
       <TextField
-        value={formatShortDate(valueYmd, locale)}
+        value={dateText(valueYmd, locale)}
         disabled={disabled}
         fullWidth
         onClick={openPicker}
@@ -1567,7 +1550,8 @@ export default function ProjectTimelineTab({
                     <TableCell>
                       <DateEUField
                         valueYmd={milestone.target_date || ''}
-                        label=""
+                        label={t('workspace.project.timeline.fields.targetDate')}
+                        hideLabel
                         textFieldSx={[tableCellTextFieldSx, {
                           '& .MuiInputBase-input': { minWidth: 0 },
                           '& .MuiInputAdornment-root': { ml: 0 },
@@ -1684,10 +1668,10 @@ export default function ProjectTimelineTab({
                 </Tooltip>
               </TableCell>
               <TableCell className="kanap-tl-value">
-                {formatShortDate(form?.actual_start, locale)}
+                {dateText(form?.actual_start, locale)}
               </TableCell>
               <TableCell className="kanap-tl-value">
-                {formatShortDate(form?.actual_end, locale)}
+                {dateText(form?.actual_end, locale)}
               </TableCell>
               {showVariance && <TableCell />}
             </TableRow>
@@ -1698,16 +1682,16 @@ export default function ProjectTimelineTab({
                     <Box component="span" className="kanap-tl-label">
                       {/* The launch is the move to In progress: its day, when the project keeps it. */}
                       {form?.actual_start
-                        ? t('workspace.project.timeline.summary.baselineOn', { date: formatShortDate(form.actual_start, locale) })
+                        ? t('workspace.project.timeline.summary.baselineOn', { date: dateText(form.actual_start, locale) })
                         : t('workspace.project.timeline.summary.baseline')}
                     </Box>
                   </Tooltip>
                 </TableCell>
                 <TableCell className="kanap-tl-value">
-                  {formatShortDate(form?.baseline_start_date, locale)}
+                  {dateText(form?.baseline_start_date, locale)}
                 </TableCell>
                 <TableCell className="kanap-tl-value">
-                  {formatShortDate(form?.baseline_end_date, locale)}
+                  {dateText(form?.baseline_end_date, locale)}
                 </TableCell>
                 {varianceCell(baselineEndDisplay)}
               </TableRow>
@@ -1719,8 +1703,8 @@ export default function ProjectTimelineTab({
                     {t('workspace.project.timeline.summary.roadmap')}
                   </Link>
                 </TableCell>
-                <TableCell className="kanap-tl-value">{formatShortDate(roadmapRow.start, locale)}</TableCell>
-                <TableCell className="kanap-tl-value">{formatShortDate(roadmapRow.end, locale)}</TableCell>
+                <TableCell className="kanap-tl-value">{dateText(roadmapRow.start, locale)}</TableCell>
+                <TableCell className="kanap-tl-value">{dateText(roadmapRow.end, locale)}</TableCell>
                 {varianceCell(roadmapEndDisplay)}
               </TableRow>
             )}

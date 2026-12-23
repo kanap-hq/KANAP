@@ -11,6 +11,7 @@ import {
 } from './database-error.mapping';
 import { invalidIdLogLine, mapInvalidIdError } from './invalid-id-error.mapping';
 import { mapMultipartError } from './multipart-error.mapping';
+import { mapNullCharacterError, nullCharacterLogLine } from './null-character-error.mapping';
 
 /**
  * Global exception filter. Rolls back and releases the request's tenant runner
@@ -34,6 +35,9 @@ import { mapMultipartError } from './multipart-error.mapping';
  * - a value PostgreSQL refused as a uuid (SQLSTATE 22P02 naming the uuid
  *   type) as 400 `INVALID_ID`, see `invalid-id-error.mapping.ts` (one warning
  *   line instead of a stack trace). A 22P02 on another type stays a 500;
+ * - a null character PostgreSQL refused (22021 on byte 0x00, 22P05 on
+ *   `\u0000`) as 400 `NULL_CHARACTER`, see `null-character-error.mapping.ts`
+ *   (one warning line);
  * - anything else as before (BaseExceptionFilter).
  */
 @Catch()
@@ -120,6 +124,12 @@ export class ReleaseTenantRunnerFilter extends BaseExceptionFilter {
       // eslint-disable-next-line no-console
       console.warn(invalidIdLogLine(req));
       return super.catch(invalidId, host);
+    }
+    const nullCharacter = mapNullCharacterError(exception);
+    if (nullCharacter) {
+      // eslint-disable-next-line no-console
+      console.warn(nullCharacterLogLine(req));
+      return super.catch(nullCharacter, host);
     }
     return super.catch(mapMultipartError(exception) ?? exception, host);
   }

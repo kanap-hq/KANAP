@@ -622,6 +622,8 @@
   "ASSET_HIDDEN_CONTRACTS_other": "Este activo está vinculado a {{count}} contratos fuera de su acceso.",
   "TECHNOLOGY_HIDDEN_CONTRACTS_one": "Esta tecnología está vinculada a {{count}} contrato fuera de su acceso.",
   "TECHNOLOGY_HIDDEN_CONTRACTS_other": "Esta tecnología está vinculada a {{count}} contratos fuera de su acceso.",
+  "APPLICATION_COMPANY_REQUIRED": "Una aplicación la utiliza al menos una empresa. Elija una empresa o todo el grupo.",
+  "APPLICATION_COMPANY_REQUIRED_csv": "Las empresas de una aplicación no se pueden vaciar. Indique una empresa o escriba __ALL__ para todo el grupo.",
   "APPLICATION_COMPANY_INACTIVE": "La empresa «{{name}}» está desactivada. Elija una empresa activa.",
   "APPLICATION_DEPARTMENT_INACTIVE": "El departamento «{{name}}» está desactivado. Elija un departamento activo.",
   "APPLICATION_DEPARTMENT_OUTSIDE_COMPANIES": "El departamento «{{name}}» pertenece a una empresa que no está elegida. Elija también su empresa.",

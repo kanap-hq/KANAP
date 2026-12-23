@@ -147,7 +147,7 @@ function assetHref(reference: string | null | undefined, id: string) {
 }
 
 function formatDate(value: string | null | undefined, locale: string) {
-  return formatShortDate(value ? String(value).slice(0, 10) : null, locale, { year: 'always', empty: '—' });
+  return formatShortDate(value ? String(value).slice(0, 10) : null, locale, { empty: '—' });
 }
 
 function createDeploymentDraft(deployment?: DeploymentRecord): DeploymentDraft {
@@ -810,7 +810,7 @@ export default function DeploymentsEditor({
             </PropertyRow>
             <PropertyRow label={t('workspace.application.deployments.since')}>
               <DateEUField
-                label=""
+                label={t('workspace.application.deployments.since')}
                 valueYmd={assignmentDraft.since_date}
                 onChangeYmd={(value) => setAssignmentDraft((prev) => (prev ? { ...prev, since_date: value } : prev))}
                 size="small"

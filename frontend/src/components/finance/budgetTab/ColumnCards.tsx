@@ -5,7 +5,8 @@ import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import { alpha, type Theme } from '@mui/material/styles';
 import { StatusDot } from '../../design/StatusDot';
 import { formatAmount } from '../../../i18n/formatters';
-import { chipLines, isOneDay, linesText, longDate, periodMonths, periodText } from '../roundPeriod';
+import { formatShortDate } from '../../../lib/dateFormat';
+import { chipLines, isOneDay, linesText, periodMonths, periodText } from '../roundPeriod';
 import type { AmountCol, BudgetTabState } from './useBudgetTab';
 import { EntryCheckDot } from './entryCheck';
 
@@ -17,7 +18,7 @@ const multilineTooltip = { tooltip: { sx: { whiteSpace: 'pre-line' } } } as cons
 /**
  * How a column is built, in short lines: how its amounts were produced ("Spread flat", "Quantity
  * and price · 1 line · 0.40 FTE", "Copied from Budget 2025 +2%", "Edited by hand"), then its period
- * ("9 months, April to December") or its date ("On 10 February 2026"). A column with nothing yet shows its zero alone; a column
+ * ("9 months, April to December") or its date ("On 10 Feb 26"). A column with nothing yet shows its zero alone; a column
  * whose line has no month in the year says that. Hover lists the column's lines.
  */
 export function ColumnHowText({ tab, col, testId }: { tab: BudgetTabState; col: AmountCol; testId?: string }) {
@@ -26,10 +27,10 @@ export function ColumnHowText({ tab, col, testId }: { tab: BudgetTabState; col: 
   if (!loaded) return <Box data-testid={testId} sx={{ minHeight: '1.4em' }} />;
   const record = recordFor(col);
   const period = periodFor(col, roundInputs, storedAmounts);
-  // An amount at a date says its date ("On 10 February 2026"), a period its months.
+  // An amount at a date says its date ("On 10 Feb 26"), a period its months.
   const text = !period ? ''
     : isOneDay(period.start, period.end) && periodMonths(year, period.start, period.end).length > 0
-      ? t('budgetTab.atDate', { date: longDate(locale, period.start) })
+      ? t('budgetTab.atDate', { date: formatShortDate(period.start, locale) })
       : periodText(t, locale, periodMonths(year, period.start, period.end));
   // Nothing entered, whatever record a copy or a seed left with its zeros.
   const empty = isEmptyColumn(col);

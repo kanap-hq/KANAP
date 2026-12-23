@@ -84,7 +84,7 @@ export default function ContractStopRenewalDialog({
     >
       <Stack spacing={1.5}>
         <Typography sx={{ fontSize: 13, color: 'kanap.text.primary' }}>
-          {t('contracts.stopRenewal.body', { date: formatShortDate(isValidEnd(endDate, startDate) ? endDate : proposed, locale, { year: 'always' }) })}
+          {t('contracts.stopRenewal.body', { date: formatShortDate(isValidEnd(endDate, startDate) ? endDate : proposed, locale) })}
         </Typography>
         <ContractEndChoice
           contractId={contractId}

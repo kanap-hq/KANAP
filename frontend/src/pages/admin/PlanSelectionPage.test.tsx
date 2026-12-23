@@ -303,7 +303,7 @@ describe('PlanSelectionDialog', () => {
     renderDialog({ invoiceMissingFields: [] });
     await switchToAnnual();
     acceptTerms();
-    const refusal = 'Your subscription ends on 4 Oct 2099: undo the cancellation before changing plan.';
+    const refusal = 'Your subscription ends on 4 Oct 99: undo the cancellation before changing plan.';
 
     fireEvent.click(screen.getByRole('button', { name: 'Change plan (card)' }));
     expect(await screen.findByText(refusal)).toBeInTheDocument();
@@ -317,7 +317,7 @@ describe('PlanSelectionDialog', () => {
     authState.subscription = { ...TRIAL, trial_end: `${year}-10-20`, trial_days_remaining: 14 };
     renderDialog();
 
-    expect(await screen.findByText('Your trial ends 20 Oct · 14 days left')).toBeInTheDocument();
+    expect(await screen.findByText('Your trial ends 20 Oct 26 · 14 days left')).toBeInTheDocument();
   });
 
   it('says when the trial has ended', async () => {
@@ -467,7 +467,7 @@ describe('PlanSelectionDialog', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Change plan (bank transfer)' }));
 
       expect(await screen.findByText(
-        'Invoice KAN-0027 created: €2,241.00, to pay by bank transfer before 13 Nov 2026. The bank details are on the invoice.',
+        'Invoice KAN-0027 created: €2,241.00, to pay by bank transfer before 13 Nov 26. The bank details are on the invoice.',
       )).toBeInTheDocument();
       const link = screen.getByRole('link', { name: 'Open invoice' });
       expect(link).toHaveAttribute('href', 'https://invoice.stripe.test/in_transfer');
@@ -519,7 +519,7 @@ describe('PlanSelectionDialog', () => {
       acceptTerms();
       fireEvent.click(screen.getByRole('button', { name: 'Change plan (card)' }));
 
-      expect(await screen.findByText('Your plan switches to monthly on 14 Oct 2027.')).toBeInTheDocument();
+      expect(await screen.findByText('Your plan switches to monthly on 14 Oct 27.')).toBeInTheDocument();
       expect(api.post).toHaveBeenCalledWith('/billing/change-plan', {
         plan_key: 'max',
         subscription_type: 'monthly',
@@ -553,7 +553,7 @@ describe('PlanSelectionDialog', () => {
       renderDialog({ invoiceMissingFields: [], subscription: { ...ANNUAL_TRANSFER, scheduled_change: PLANNED_SWITCH }, onSuccess });
       await planLoaded();
 
-      expect(screen.getByText('Your plan switches to monthly on 14 Oct 2027.')).toBeInTheDocument();
+      expect(screen.getByText('Your plan switches to monthly on 14 Oct 27.')).toBeInTheDocument();
       // Monthly is already planned: nothing to change.
       acceptTerms();
       expect(screen.getByRole('button', { name: 'Change plan (card)' })).toBeDisabled();

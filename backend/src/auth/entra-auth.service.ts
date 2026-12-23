@@ -19,6 +19,7 @@ import {
   installationSettingsSnapshot,
   InstallationSettingsSnapshot,
 } from '../installation/installation-settings.snapshot';
+import { TRAILING_SLASHES } from '../common/text-scan';
 
 type EntraMode = 'setup' | 'login';
 
@@ -191,7 +192,7 @@ function sendRequest(
 
 /** An authority without its trailing slash and `/v2.0`: the base of its addresses. */
 function authorityBase(authority: string): string {
-  return authority.replace(/\/+$/, '').replace(/\/v2\.0$/, '');
+  return authority.replace(TRAILING_SLASHES, '').replace(/\/v2\.0$/, '');
 }
 
 /** Whether `endpoint` sits on the scheme, host and port of `authority` (an https address, checked on write). */

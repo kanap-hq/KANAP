@@ -11,7 +11,8 @@ import { ApplicationCompaniesAndDepartments1856550000000 } from '../../migration
  * Migration 1856550000000, in a rolled-back transaction: the company of each chosen department
  * joins the application's companies, once (rerun, it adds nothing and logs nothing); the column
  * "whole group" and its trigger: a new company joins the applications of its own tenant that are
- * used by the whole group, never another tenant's.
+ * used by the whole group, never another tenant's. The rows of a new application of the whole group
+ * come from its own trigger (migration 1856750000000).
  */
 
 async function seedTenant(runner: QueryRunner, label: string): Promise<string> {
@@ -110,13 +111,12 @@ async function testANewCompanyJoinsTheWholeGroupOfItsTenantOnly() {
     await inTenant(runner, other);
     const otherFirst = await company(runner, other, 'Other first');
     const otherGroup = await application(runner, other, 'Other intranet', true);
-    await runner.query(`INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)`, [other, otherGroup, otherFirst]);
 
     await inTenant(runner, mine);
     const first = await company(runner, mine, 'First');
     const group = await application(runner, mine, 'Intranet', true);
     const chosen = await application(runner, mine, 'Chosen by hand');
-    await runner.query(`INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3), ($1, $4, $3)`, [mine, group, first, chosen]);
+    await runner.query(`INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)`, [mine, chosen, first]);
     const added = await company(runner, mine, 'Added later');
 
     assert.deepEqual(await companiesOf(runner, mine, group), [first, added].sort(), 'the new company joins the whole group');

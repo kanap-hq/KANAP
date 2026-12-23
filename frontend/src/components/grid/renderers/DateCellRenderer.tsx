@@ -15,8 +15,6 @@ export type DateFormat = 'date' | 'datetime' | 'time' | 'relative' | 'iso';
 export interface DateCellRendererProps<T = unknown> extends ICellRendererParams<T> {
   /** Format to display the date in */
   format?: DateFormat;
-  /** Custom date format options for toLocaleString */
-  formatOptions?: Intl.DateTimeFormatOptions;
   /** Locale for date formatting */
   locale?: string;
   /** Show tooltip with full date/time */
@@ -59,19 +57,14 @@ function formatDate(
   date: Date,
   format: DateFormat,
   locale: string,
-  formatOptions?: Intl.DateTimeFormatOptions
 ): string {
   switch (format) {
     case 'date':
-      return formatOptions
-        ? date.toLocaleDateString(locale, formatOptions)
-        : formatShortDate(date, locale, { year: 'always' });
+      return formatShortDate(date, locale);
     case 'datetime':
-      return formatOptions
-        ? date.toLocaleString(locale, formatOptions)
-        : formatShortDateTime(date, locale);
+      return formatShortDateTime(date, locale);
     case 'time':
-      return date.toLocaleTimeString(locale, formatOptions ?? {
+      return date.toLocaleTimeString(locale, {
         hour: '2-digit',
         minute: '2-digit',
       });
@@ -80,7 +73,7 @@ function formatDate(
     case 'iso':
       return date.toISOString();
     default:
-      return date.toLocaleDateString(locale);
+      return formatShortDate(date, locale);
   }
 }
 
@@ -155,7 +148,6 @@ export function DateCellRenderer<T = unknown>(
     value,
     data,
     format = 'date',
-    formatOptions,
     locale,
     showTooltip = true,
     emptyText = '',
@@ -180,7 +172,7 @@ export function DateCellRenderer<T = unknown>(
     displayFormat = 'relative';
   }
 
-  const displayText = formatDate(date, displayFormat, resolvedLocale, formatOptions);
+  const displayText = formatDate(date, displayFormat, resolvedLocale);
   const tooltipText = displayFormat !== 'datetime'
     ? formatDate(date, 'datetime', resolvedLocale)
     : undefined;

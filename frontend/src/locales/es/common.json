@@ -1337,6 +1337,8 @@
     "choosePlan": "Elegir un plan",
     "trialExpired": "Su período de prueba ha expirado.",
     "trialExpiredContactAdmin": "Su período de prueba ha expirado. Contacte a su administrador de facturación.",
+    "trialExpiredDeletion": "Su período de prueba ha expirado. Elija un plan antes del {{date}}. Después de esa fecha, el espacio de trabajo y todos sus datos se eliminarán.",
+    "trialExpiredDeletionContactAdmin": "Su período de prueba ha expirado. Después del {{date}}, el espacio de trabajo y todos sus datos se eliminarán. Contacte a su administrador de facturación.",
     "subscriptionNeedsAttention": "Su suscripción requiere atención.",
     "goToBilling": "Ir a facturación",
     "accountAccessLimited": "El acceso a la cuenta está limitado. Contacte a su administrador de facturación.",

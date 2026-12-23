@@ -958,7 +958,7 @@ describe('CostsTab: the budget band of a project', () => {
   it('shows the frozen budget, its photo in a tooltip, the variance and one link to its causes, and no gesture', async () => {
     renderTab('projects', withBudget(frozen()));
     expect(await screen.findByText('18,200 EUR')).toBeInTheDocument();
-    expect(within(band()).getByRole('img', { name: /^portfolio:workspace\.costs\.budget\.photo \{"kind":"portfolio:workspace\.costs\.budget\.kinds\.first","date":"14 Apr 2026","name":"Ada Spec"\}$/ })).toBeInTheDocument();
+    expect(within(band()).getByRole('img', { name: /^portfolio:workspace\.costs\.budget\.photo \{"kind":"portfolio:workspace\.costs\.budget\.kinds\.first","date":"14 Apr 26","name":"Ada Spec"\}$/ })).toBeInTheDocument();
     expect(within(band()).getByText('+3,100 EUR (+17%)')).toHaveClass('kanap-variance-over');
     expect(within(band()).getByRole('button', { name: 'portfolio:workspace.costs.budget.causes {"total":4}' })).toBeInTheDocument();
     // No cause in the band itself.

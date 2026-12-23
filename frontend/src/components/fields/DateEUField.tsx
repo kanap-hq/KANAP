@@ -66,7 +66,7 @@ export default function DateEUField({ label, valueYmd = '', onChangeYmd, disable
   }, [normalizedYmd, focused, sep, invalid]);
 
   // At rest the field shows the charter display format; numeric dd/mm/yyyy (dd.mm.yyyy) only while editing.
-  const restText = normalizedYmd ? formatShortDate(normalizedYmd, locale, { year: 'always' }) : '';
+  const restText = normalizedYmd ? formatShortDate(normalizedYmd, locale) : '';
 
   const onTextChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value;
@@ -198,8 +198,6 @@ export default function DateEUField({ label, valueYmd = '', onChangeYmd, disable
   const shownHelperText = helperText ?? (ownError ? t('labels.dateInvalid') : undefined);
 
   const naked = hideLabel || !label;
-  // A hidden label still names the field for assistive technology; the placeholder must not.
-  const ariaLabel = naked && label ? label : undefined;
 
   return (
     <Box ref={rootRef} sx={{ position: 'relative', ...sx }}>
@@ -226,7 +224,8 @@ export default function DateEUField({ label, valueYmd = '', onChangeYmd, disable
           inputMode: 'numeric',
           onMouseDown: () => { mouseDownRef.current = true; },
           onMouseUp: onInputMouseUp,
-          ...(ariaLabel ? { 'aria-label': ariaLabel } : {}),
+          // The label names the input, shown or hidden; the placeholder must not.
+          'aria-label': label || undefined,
         }}
         InputProps={{
           endAdornment: (

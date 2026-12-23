@@ -221,16 +221,12 @@ export function holidayRuns(holidays: HolidayDay[]): HolidayRun[] {
 }
 
 /**
- * The dates of a holiday, day first like every short date in the app and without the year (the tab's):
- * "6 Apr", "16 to 19 May", "30 Apr to 2 May".
+ * The dates of a holiday, each written like every date in the app: "6 Apr 26", "16 May 26 to 19 May 26".
  */
 export function holidayRunDates(t: TFunction, run: HolidayRun, locale: string): string {
-  const end = formatShortDate(run.end, locale, { year: 'never', empty: run.end });
+  const end = formatShortDate(run.end, locale, { empty: run.end });
   if (run.start === run.end) return end;
-  const start = run.start.slice(0, 7) === run.end.slice(0, 7)
-    ? String(Number(run.start.slice(8, 10)))
-    : formatShortDate(run.start, locale, { year: 'never', empty: run.start });
-  return t('workingDayCalendars.days.holidayRange', { from: start, to: end });
+  return t('workingDayCalendars.days.holidayRange', { from: formatShortDate(run.start, locale, { empty: run.start }), to: end });
 }
 
 /** "France, Netherlands and Italy" in the UI language. */

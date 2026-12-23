@@ -140,8 +140,9 @@ export class Application {
 
   /**
    * Used by the whole group: the application holds every company of the tenant, and each new
-   * company joins it (migration 1856550000000). Written by its own route only
-   * (`ApplicationsOwnersService.replaceCompaniesAndDepartments`).
+   * company joins it (triggers of migration 1856750000000). Set at the creation, then written by its
+   * own route only (`ApplicationsOwnersService.replaceCompaniesAndDepartments`). False, the
+   * application names one company at least: a creation that leaves it out must add its companies.
    */
   @Column('boolean', { default: false })
   all_companies!: boolean;

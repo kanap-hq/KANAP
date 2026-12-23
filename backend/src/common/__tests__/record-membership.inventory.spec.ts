@@ -20,7 +20,6 @@ const EXEMPT: Record<string, string> = {
   'ai/query/ai-chargeback.query.ts': 'reads: builds report rows, writes no record',
   'ai/mutation/ai-relation-mutation-support.service.ts': "hands an application's departments to ApplicationsOwnersService, which checks them",
   'applications/services/applications-owners.service.ts': "an application's departments: checked there (the company of each one chosen is among the application's companies)",
-  'applications/services/applications-lifecycle.service.ts': "a new version's departments: handed to ApplicationsOwnersService, which checks them",
   'departments/department-metrics.service.ts': "a department's yearly metrics, keyed by the department alone",
   'departments/departments.service.ts': 'the departments themselves: their company is the parent, not a pair to check',
   'knowledge/knowledge.service.ts': "a document's classifications: checked there (a stream of another category is refused)",

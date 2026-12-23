@@ -36,7 +36,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocale } from '../../i18n/useLocale';
 import { useCountryName } from '../../i18n/countries';
 import { APPLICATION_SET_COLUMNS_ONCE_TEXT, useRestoredSetColumnModels } from '../../components/setColumnModels';
-import { formatShortDateTime } from '../../lib/dateFormat';
+import { formatShortInstantDate } from '../../lib/dateFormat';
 import { setListFiltersParam, getWithListContext, withClearedDefaults } from '../../lib/listContext';
 import { useUrlFilterModel } from '../../hooks/useListContextSearch';
 import { useFeatures } from '../../config/FeaturesContext';
@@ -843,7 +843,7 @@ export default function ApplicationsPage() {
     { headerName: 'RTO', field: 'rto_minutes', width: 110, defaultHidden: true, filter: 'agNumberColumnFilter', valueFormatter: (p: any) => formatDuration(p.value, ''), cellRenderer: ClickToCompliance },
     { headerName: 'RPO', field: 'rpo_minutes', width: 110, defaultHidden: true, filter: 'agNumberColumnFilter', valueFormatter: (p: any) => formatDuration(p.value, ''), cellRenderer: ClickToCompliance },
     { headerName: classificationText("Classification review"), field: 'classification_review_state', filter: CheckboxSetFilter, floatingFilterComponent: CheckboxSetFloatingFilter, filterParams: { ...appFilterParams('classification_review_state', { labelFormatter: (value: string) => ({ incomplete: classificationText('To complete'), stale: classificationText('Review needed'), reviewed: classificationText('Reviewed') }[value] || value) }) }, width: 170, defaultHidden: true, valueFormatter: (p: any) => ({ incomplete: classificationText("To complete"), stale: classificationText("Review needed"), reviewed: classificationText("Reviewed") }[String(p.value)] || classificationText("To complete")), cellRenderer: ClickToCompliance },
-    { headerName: classificationText("Classification reviewed"), field: 'classification_reviewed_at', filter: 'agDateColumnFilter', width: 180, defaultHidden: true, valueFormatter: (p: any) => p.value ? new Date(p.value).toLocaleDateString(locale) : '', cellRenderer: ClickToCompliance },
+    { headerName: classificationText("Classification reviewed"), field: 'classification_reviewed_at', filter: 'agDateColumnFilter', width: 180, defaultHidden: true, valueFormatter: (p: any) => formatShortInstantDate(p.value, locale), cellRenderer: ClickToCompliance },
     { headerName: t('pages.applications.columns.publisher'), field: 'editor', width: 160, cellRenderer: ClickToOverview },
     {
       // The whole group shows that word; else the companies, the first one and "+N" (as the owners columns).
@@ -854,7 +854,7 @@ export default function ApplicationsPage() {
       valueGetter: (p) => (p.data?.all_companies ? [t('workspace.application.ownership.wholeGroup')] : (p.data?.companies ?? [])),
       filter: CheckboxSetFilter,
       floatingFilterComponent: CheckboxSetFloatingFilter,
-      filterParams: appFilterParams('companies', { emptyLabel: t('pages.applications.noCompany'), labelFormatter: (name: string) => name }),
+      filterParams: appFilterParams('companies', { emptyLabel: t('workspace.application.ownership.wholeGroup'), labelFormatter: (name: string) => name }),
       cellRenderer: OwnersCell,
     },
     {
@@ -866,7 +866,7 @@ export default function ApplicationsPage() {
       filter: 'agNumberColumnFilter',
       cellRenderer: ClickToOwnership,
     },
-    { headerName: t('pages.assets.columns.created'), field: 'created_at', width: 160, filter: 'agDateColumnFilter', valueFormatter: (p: any) => formatShortDateTime(p.value as string | null, locale), cellRenderer: ClickToOverview },
+    { headerName: t('pages.assets.columns.created'), field: 'created_at', width: 160, filter: 'agDateColumnFilter', valueFormatter: (p: any) => formatShortInstantDate(p.value as string | null, locale), cellRenderer: ClickToOverview },
 
     // Additional chooser columns (hidden by default)
     {
@@ -1122,13 +1122,11 @@ export default function ApplicationsPage() {
       const created = await api.post(`/applications/${source.id}/copy`, { name: `${head}${tail}` });
       const newId = created?.data?.id as string | undefined;
       if (newId) {
-        // Prepare relation payloads
+        // Prepare relation payloads (the companies and departments come with the copy itself)
         const ownersRaw = ((a?.owners as any[]) || []).filter(Boolean) as Array<{ user_id: string; owner_type: 'business' | 'it' }>;
         const ownersPayload = ownersRaw
           .filter((o) => typeof o.user_id === 'string' && o.user_id.trim() !== '')
           .map((o) => ({ user_id: o.user_id, owner_type: o.owner_type } as const));
-        const companies = ((a?.companies as any[]) || []).map((c: any) => c.company_id).filter((id: any) => typeof id === 'string');
-        const departments = ((a?.departments as any[]) || []).map((d: any) => d.department_id).filter((id: any) => typeof id === 'string');
         const suites = (((suitesRes?.data?.items) as any[]) || []).map((s: any) => s.id).filter((id: any) => typeof id === 'string');
         // The lines of both natures, read and replaced in one call each: the replacement sets each
         // nature's links from the ids it is given, so the two sets go together.
@@ -1145,10 +1143,6 @@ export default function ApplicationsPage() {
         try {
           await Promise.all([
             ownersPayload.length ? api.post(`/applications/${newId}/owners/bulk-replace`, { owners: ownersPayload }) : Promise.resolve(),
-            // Companies, departments and the whole group flag go together in one replacement.
-            (a?.all_companies || companies.length || departments.length)
-              ? api.put(`/applications/${newId}/companies-and-departments`, { all_companies: !!a?.all_companies, company_ids: companies, department_ids: departments })
-              : Promise.resolve(),
             suites.length ? api.post(`/applications/${newId}/suites/bulk-replace`, { suite_ids: suites }) : Promise.resolve(),
             budgetLines.length ? api.post(`/applications/${newId}/budget-lines/bulk-replace`, { budget_line_ids: budgetLines }) : Promise.resolve(),
             contracts.length ? api.post(`/applications/${newId}/contracts/bulk-replace`, { contract_ids: contracts }) : Promise.resolve(),

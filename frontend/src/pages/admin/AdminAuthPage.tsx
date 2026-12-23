@@ -94,7 +94,7 @@ function entraStatus(settings: AuthSettings, appConfigured: boolean, t: Translat
   const domain = metadataText(metadata.primary_domain);
   const directory = name && domain ? `${name} (${domain})` : name || domain;
   const date = typeof metadata.connected_at === 'string'
-    ? formatShortInstantDate(metadata.connected_at, locale, { year: 'always' })
+    ? formatShortInstantDate(metadata.connected_at, locale)
     : '';
   const key = directory && date ? 'connectedToSince' : directory ? 'connectedTo' : date ? 'connectedSince' : 'connected';
   return { tone: 'success', text: t(`auth.entra.${key}`, { ...(directory ? { directory } : {}), ...(date ? { date } : {}) }) };

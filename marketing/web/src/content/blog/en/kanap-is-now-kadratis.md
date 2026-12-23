@@ -38,7 +38,7 @@ The [trademark policy](https://github.com/kanap-hq/KANAP/blob/main/TRADEMARKS.md
 - **The software**: same features, same data, same roadmap.
 - **The license**: AGPL v3; the code stays public, and self-hosting stays free, with no feature held back.
 - **The publisher**: KANAP, a company based in France. Your contracts, invoices and support remain in its name.
-- **The hosting**: Kadratis Cloud runs on the same dedicated servers at Hetzner, in Germany.
+- **The hosting**: Shared Kadratis Cloud continues to run at Hetzner in Germany.
 - **The GitHub repository**: the same repository; it will be renamed in the coming weeks, and GitHub will redirect the old address.
 
 Questions about this change: write to [contact@kadratis.com](mailto:contact@kadratis.com).

@@ -57,7 +57,7 @@ export default function ContractEndChoice({
 }) {
   const { t } = useTranslation(['ops', 'common']);
   const locale = useLocale();
-  const date = (ymd: string | null | undefined) => formatShortDate(ymd, locale, { year: 'always' });
+  const date = (ymd: string | null | undefined) => formatShortDate(ymd, locale);
   const valid = isValidEnd(value, startDate);
   const known = value === proposed && proposedImpact ? proposedImpact : null;
   const impactQuery = useQuery({
@@ -83,7 +83,7 @@ export default function ContractEndChoice({
       <Box sx={{ maxWidth: 220 }}>
         <PropertyRow label={t('contracts.endChoice.label')}>
           <DateEUField
-            label=""
+            label={t('contracts.endChoice.label')}
             hideLabel
             valueYmd={value}
             onChangeYmd={onChange}

@@ -1,10 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { AgGridReact } from 'ag-grid-react';
 import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { _serialiseDate } from 'ag-grid-community';
+import { _serialiseDate, type GridApi } from 'ag-grid-community';
 import i18n from '../i18n';
 import { createAppTheme } from '../config/ThemeContext';
-import GridDateField, { GRID_POPUP_CLASS } from './GridDateField';
+import GridDateField, { GRID_DATE_COMPONENTS, GRID_POPUP_CLASS } from './GridDateField';
 
 // The date input of the grid date filters: the app's date field in the app's language, handing
 // the grid a local day that the filter model writes as an ISO date.
@@ -27,7 +28,7 @@ describe('GridDateField', () => {
   it('shows the date in French and takes a French day/month/year', async () => {
     await i18n.changeLanguage('fr');
     const { onDateChange, input } = renderField(new Date(2026, 9, 15));
-    expect(input.value).toBe('15 oct. 2026');
+    expect(input.value).toBe('15 oct. 26');
     expect(input.getAttribute('type')).not.toBe('date');
     fireEvent.focus(input);
     expect(input.value).toBe('15/10/2026');
@@ -41,6 +42,26 @@ describe('GridDateField', () => {
     // What the grid's date filter writes into its model and the server receives.
     expect(_serialiseDate(emitted, false)).toBe('2026-10-20');
     expect(_serialiseDate(emitted)).toBe('2026-10-20 00:00:00');
+  });
+
+  it('takes the name of the column it filters', async () => {
+    let api: GridApi | undefined;
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <AgGridReact<{ due_date: string }>
+          columnDefs={[{ field: 'due_date', headerName: 'Due date', filter: 'agDateColumnFilter' }]}
+          rowData={[]}
+          components={GRID_DATE_COMPONENTS}
+          /* jsdom has no offsetParent, which the popup is placed against otherwise. */
+          popupParent={document.body}
+          onGridReady={(event) => { api = event.api; }}
+        />
+      </ThemeProvider>,
+    );
+    // The filter popup hangs from the header cell, which has to be there first.
+    await screen.findByRole('columnheader', { name: /Due date/ });
+    act(() => { api!.showColumnFilter('due_date'); });
+    expect((await screen.findAllByRole('textbox', { name: 'Due date' })).length).toBeGreaterThan(0);
   });
 
   it('hands the grid no date once the field is emptied', () => {

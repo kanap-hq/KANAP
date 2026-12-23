@@ -51,6 +51,7 @@ import {
 } from '../../services/adminTenants';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { useLocale } from '../../i18n/useLocale';
+import { formatShortDateTime, formatShortInstantDate } from '../../lib/dateFormat';
 
 const STATUS_OPTIONS = ['active', 'frozen', 'deleting', 'deleted'] as const;
 type TenantStatusOption = (typeof STATUS_OPTIONS)[number];
@@ -482,8 +483,8 @@ const renderStatCard = (label: string, value: React.ReactNode) => (
                   </Stack>
                   <Typography variant="caption" color="text.secondary">
                     {t('tenants.detail.timestamps', {
-                      createdAt: new Date(effectiveDetail.created_at).toLocaleString(locale),
-                      updatedAt: new Date(effectiveDetail.updated_at).toLocaleString(locale),
+                      createdAt: formatShortInstantDate(effectiveDetail.created_at, locale),
+                      updatedAt: formatShortInstantDate(effectiveDetail.updated_at, locale),
                     })}
                   </Typography>
                   {detailQuery.data?.deletion_reason && (
@@ -499,7 +500,7 @@ const renderStatCard = (label: string, value: React.ReactNode) => (
                   {effectiveDetail.status === 'deleted' && (
                     <Typography sx={stateLineSx}>
                       {t('tenants.detail.deletedAt', {
-                        value: effectiveDetail.deleted_at ? new Date(effectiveDetail.deleted_at).toLocaleString(locale) : t('tenants.shared.none'),
+                        value: formatShortDateTime(effectiveDetail.deleted_at, locale, { empty: t('tenants.shared.none') }),
                       })}
                     </Typography>
                   )}
@@ -544,9 +545,9 @@ const renderStatCard = (label: string, value: React.ReactNode) => (
                   </Stack>
                 </Stack>
                 <Stack spacing={0.5}>
-                  <Typography variant="body2">{t('tenants.lifecycle.frozenAt', { value: effectiveDetail.frozen_at ? new Date(effectiveDetail.frozen_at).toLocaleString(locale) : t('tenants.shared.none') })}</Typography>
-                  <Typography variant="body2">{t('tenants.lifecycle.deletionRequested', { value: effectiveDetail.deletion_requested_at ? new Date(effectiveDetail.deletion_requested_at).toLocaleString(locale) : t('tenants.shared.none') })}</Typography>
-                  <Typography variant="body2">{t('tenants.lifecycle.deletionConfirmed', { value: effectiveDetail.deletion_confirmed_at ? new Date(effectiveDetail.deletion_confirmed_at).toLocaleString(locale) : t('tenants.shared.none') })}</Typography>
+                  <Typography variant="body2">{t('tenants.lifecycle.frozenAt', { value: formatShortDateTime(effectiveDetail.frozen_at, locale, { empty: t('tenants.shared.none') }) })}</Typography>
+                  <Typography variant="body2">{t('tenants.lifecycle.deletionRequested', { value: formatShortDateTime(effectiveDetail.deletion_requested_at, locale, { empty: t('tenants.shared.none') }) })}</Typography>
+                  <Typography variant="body2">{t('tenants.lifecycle.deletionConfirmed', { value: formatShortDateTime(effectiveDetail.deletion_confirmed_at, locale, { empty: t('tenants.shared.none') }) })}</Typography>
                 </Stack>
               </Box>
 

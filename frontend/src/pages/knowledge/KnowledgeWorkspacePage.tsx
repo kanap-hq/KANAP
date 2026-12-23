@@ -27,7 +27,7 @@ import { StatusDot } from '../../components/design';
 import { importDocument as importMarkdownDocument, type ImportDocumentResult } from '../../api/endpoints/import';
 import { useAuth } from '../../auth/AuthContext';
 import { useLocale } from '../../i18n/useLocale';
-import { formatShortDateTime } from '../../lib/dateFormat';
+import { formatShortDateTime, formatShortInstantDate } from '../../lib/dateFormat';
 import { buildInlineImageUrl, resolveInlineImageTenantSlug } from '../../utils/inlineImageUrls';
 import { useTenant } from '../../tenant/TenantContext';
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
@@ -1920,7 +1920,7 @@ export default function KnowledgeWorkspacePage() {
   const workflow = doc?.workflow || null;
   const workflowActive = !!workflow?.is_active;
   const isValidatedCurrentRevision = !!doc?.is_validated_current_revision;
-  const validatedAtLabel = doc?.validated_at ? formatShortDateTime(doc.validated_at, locale) : null;
+  const validatedAtLabel = formatShortInstantDate(doc?.validated_at, locale) || null;
   const isManagedIntegratedDocument = !isCreate && !!doc?.is_managed_integrated_document;
   const showTitleMeta = (!isCreate && !!doc?.item_number) || isManagedIntegratedDocument;
   const hasWorkflowAssignments = contributorAssignments.reviewer_user_ids.length > 0 || contributorAssignments.approver_user_ids.length > 0;

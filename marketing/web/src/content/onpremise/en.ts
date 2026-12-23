@@ -137,16 +137,13 @@ const content: OnPremContent = {
   },
 
   support: {
-    title: 'Need priority help?',
-    body:
-      'The Self-Hosted Support plan adds priority email support, install troubleshooting, and 20% off consulting, without changing the deployment model.',
+    title: 'Which support level fits your installation?',
+    body: 'Self-hosting is free. Add support while keeping your infrastructure.',
     bullets: [
-      'Priority email support (real humans, best-effort response)',
-      'Installation and upgrade troubleshooting',
-      '20% discount on all consulting services',
-      '€2,490/yr, annual billing',
+      'Standard support costs €2,490 a year excluding VAT. Get priority email support for production, a response to blocking incidents within one business day and 90 days of coverage per version.',
+      'Enterprise support costs €12,490 a year excluding VAT. It covers production and user acceptance testing. We start work on blocking incidents within 4 business hours, support versions for one year and write release notes for your installation.',
     ],
-    ctaLabel: 'See pricing',
+    ctaLabel: 'Compare support plans',
     ctaHref: '/offer',
   },
 

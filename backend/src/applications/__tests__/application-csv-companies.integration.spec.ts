@@ -21,7 +21,8 @@ import { ApplicationsOwnersService } from '../services/applications-owners.servi
 // The Companies and Departments columns of the applications file. The export writes the names,
 // separated by `;`, a department with its company when the application has more than one, and the
 // whole group by its reserved word `__ALL__`; imported back as it is, it changes nothing. The import
-// reads names and references, keeps what a blank cell leaves, and writes each row through the
+// reads names and references, keeps what a blank cell leaves (a new application: the whole group),
+// refuses to empty the companies, and writes each row through the
 // writer of the audience: a value it refuses (unknown, disabled and new, outside the companies,
 // ambiguous) is an error of its row, the other rows read on.
 
@@ -29,6 +30,7 @@ type Ctx = {
   runner: QueryRunner;
   tenantId: string;
   csv: ApplicationsCsvService;
+  owners: ApplicationsOwnersService;
   apps: Record<'alpha' | 'beta' | 'gamma' | 'delta', string>;
   companies: Record<'north' | 'south' | 'old', string>;
   departments: Record<'financeNorth' | 'salesNorth' | 'financeSouth' | 'opsSouth', string>;
@@ -74,7 +76,7 @@ async function inTenant(fn: (ctx: Ctx) => Promise<void>) {
       gamma: await app('Gamma', { company_ids: [companies.north], department_ids: [departments.salesNorth] }),
       delta: await app('Delta'),
     };
-    await fn({ runner, tenantId, csv, apps, companies, departments });
+    await fn({ runner, tenantId, csv, owners, apps, companies, departments });
   });
 }
 
@@ -153,7 +155,7 @@ async function testExportImportsBackUnchanged() {
       assert.equal(byName.get('Alpha')?.[departments], 'Finance · North; Ops · South', `${language}: each department with its company`);
       assert.equal(byName.get('Beta')?.[companies], '__ALL__', `${language}: the whole group by its reserved word`);
       assert.equal(byName.get('Gamma')?.[departments], 'Sales', `${language}: one company, the name alone`);
-      assert.equal(byName.get('Delta')?.[companies], '', `${language}: none`);
+      assert.equal(byName.get('Delta')?.[companies], '__ALL__', `${language}: created without a word on its companies, the whole group`);
 
       const check = await importCsv(ctx, exported.content, { dryRun: true });
       assert.deepEqual(check.errors, [], `${language}: the export imports back without an error`);
@@ -172,8 +174,7 @@ async function testReservedCharactersInNames() {
       `INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Nord; Est \\ SA', 'FR', 'Quimper') RETURNING id::text AS id`, [ctx.tenantId]);
     const [rnd] = await ctx.runner.query(`INSERT INTO departments (tenant_id, company_id, name) VALUES ($1, $2, 'R;D') RETURNING id::text AS id`, [ctx.tenantId, odd.id]);
     const [lab] = await ctx.runner.query(`INSERT INTO departments (tenant_id, company_id, name) VALUES ($1, $2, 'Lab;1') RETURNING id::text AS id`, [ctx.tenantId, ctx.companies.north]);
-    await ctx.runner.query(`INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)`, [ctx.tenantId, ctx.apps.delta, odd.id]);
-    await ctx.runner.query(`INSERT INTO application_departments (tenant_id, application_id, department_id) VALUES ($1, $2, $3)`, [ctx.tenantId, ctx.apps.delta, rnd.id]);
+    await ctx.owners.replaceCompaniesAndDepartments(ctx.apps.delta, { company_ids: [odd.id], department_ids: [rnd.id] }, null, { manager: ctx.runner.manager });
     await ctx.runner.query(`INSERT INTO application_departments (tenant_id, application_id, department_id) VALUES ($1, $2, $3)`, [ctx.tenantId, ctx.apps.gamma, lab.id]);
     const before = await Promise.all(Object.values(ctx.apps).map((id) => audienceOf(ctx, id)));
     const exported = await ctx.csv.export({ manager: ctx.runner.manager, tenantId: ctx.tenantId, language: 'en', scope: 'data' });
@@ -216,6 +217,7 @@ async function testImportRefusesRowByRow() {
       '5 departments APPLICATION_DEPARTMENT_OUTSIDE_COMPANIES',
       '6 companies APPLICATION_COMPANY_NOT_FOUND',
       '7 departments APPLICATION_DEPARTMENT_AMBIGUOUS',
+      '8 companies APPLICATION_COMPANY_REQUIRED',
       '9 departments APPLICATION_DEPARTMENT_NOT_FOUND',
       '10 departments APPLICATION_COMPANY_NOT_FOUND',
     ].sort(), 'each refusal for its row, coded as the writer\'s, the other rows read on');
@@ -228,10 +230,10 @@ async function testImportRefusesRowByRow() {
     }, 'a check writes nothing');
 
     // The rows without an error: the check counts what they remove, the load writes them.
-    const good = [lines[0], lines[1], lines[2], lines[7]].join('\n') + '\n';
+    const good = [lines[0], lines[1], lines[2], 'Beta,,', 'Kappa,,', 'Lambda,-,', 'Mu,North,'].join('\n') + '\n';
     const second = await importCsv(ctx, good, { dryRun: true });
     assert.deepEqual(second.errors, []);
-    assert.deepEqual([second.updated, second.cleared], [3, 2 + 3], 'Alpha leaves South and Ops, Beta its three companies');
+    assert.deepEqual([second.inserted, second.updated, second.unchanged, second.cleared], [3, 2, 1, 2], 'Alpha leaves South and Ops, Beta keeps its companies');
     const load = await importCsv(ctx, good);
     assert.equal(load.ok, true, JSON.stringify(load.errors));
     assert.deepEqual(await audienceOf(ctx, ctx.apps.alpha), { all: false, companies: [ctx.companies.north], departments: [ctx.departments.financeNorth] },
@@ -239,7 +241,12 @@ async function testImportRefusesRowByRow() {
     assert.deepEqual(await audienceOf(ctx, ctx.apps.delta), {
       all: true, companies: Object.values(ctx.companies).sort(), departments: [ctx.departments.opsSouth],
     }, 'the whole group, and a department found by its name');
-    assert.deepEqual(await audienceOf(ctx, ctx.apps.beta), { all: false, companies: [], departments: [] }, '- empties the companies');
+    const everyCompany = { all: true, companies: Object.values(ctx.companies).sort(), departments: [] };
+    assert.deepEqual(await audienceOf(ctx, ctx.apps.beta), everyCompany, 'a blank cell keeps the companies');
+    const created = async (name: string) => audienceOf(ctx, (await ctx.runner.query(`SELECT id FROM applications WHERE tenant_id = $1 AND name = $2`, [ctx.tenantId, name]))[0].id);
+    assert.deepEqual(await created('Kappa'), everyCompany, 'a new application without a word on its companies: the whole group');
+    assert.deepEqual(await created('Lambda'), everyCompany, '- reads as blank on a new application');
+    assert.deepEqual(await created('Mu'), { all: false, companies: [ctx.companies.north], departments: [] }, 'a new application by the companies named');
     const history = await ctx.runner.query(
       `SELECT table_name FROM audit_log WHERE tenant_id = $1 AND record_id = $2 AND table_name IN ('application_companies', 'application_departments')`,
       [ctx.tenantId, ctx.apps.alpha],

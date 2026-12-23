@@ -210,7 +210,7 @@ describe('SampleDataPage', () => {
     });
     renderPage();
 
-    expect(await screen.findByText(/^7 Oct 2026, .+ by Ada Admin$/)).toBeInTheDocument();
+    expect(await screen.findByText(/^7 Oct 26, .+ by Ada Admin$/)).toBeInTheDocument();
     expect(screen.getByText('Loaded on')).toBeInTheDocument();
   });
 

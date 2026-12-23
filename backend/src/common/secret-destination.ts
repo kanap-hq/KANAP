@@ -1,3 +1,5 @@
+import { TRAILING_SLASHES } from './text-scan';
+
 /**
  * A stored secret (token, API key, password) is sent only to the address it was entered
  * for. These helpers compare two addresses the way the request sees them: two spellings
@@ -16,7 +18,7 @@ export function secretDestinationKey(value: string | null | undefined): string |
     return text.toLowerCase();
   }
   // URL already lowercases the scheme and host and drops the default port.
-  const path = parsed.pathname.replace(/\/+$/, '');
+  const path = parsed.pathname.replace(TRAILING_SLASHES, '');
   return `${parsed.protocol}//${parsed.username}:${parsed.password}@${parsed.host}${path}${parsed.search}`;
 }
 

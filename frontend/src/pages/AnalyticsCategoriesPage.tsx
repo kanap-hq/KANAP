@@ -14,7 +14,7 @@ import { ChipToggleContextLine } from '../components/ChipToggleBar';
 import { useAuth } from '../auth/AuthContext';
 import { LinkCellRenderer } from '../components/grid/renderers';
 import { useLocale } from '../i18n/useLocale';
-import { formatShortDateTime } from '../lib/dateFormat';
+import { formatShortInstantDate } from '../lib/dateFormat';
 import { ANALYTICS_AXES_QUERY_KEY, useAnalyticsAxes } from '../hooks/useAnalyticsAxes';
 import {
   ANALYTICS_LINKED_FIELDS_KEY,
@@ -237,7 +237,7 @@ function AnalyticsValuesList() {
         headerName: t('shared.columns.updated'),
         width: 200,
         filter: 'agDateColumnFilter',
-        valueFormatter: (p: any) => formatShortDateTime(p.value as string | null, locale),
+        valueFormatter: (p: any) => formatShortInstantDate(p.value as string | null, locale),
         cellRenderer: link,
       },
     ];

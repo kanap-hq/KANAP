@@ -225,7 +225,7 @@ describe.each(['opex', 'capex'] as const)('BudgetLineRelationsTab %s', (nature) 
     expect(within(projects).getByText('PRJ-4')).toBeTruthy();
     expect(within(projects).getByText('Ledger migration')).toBeTruthy();
     expect(within(projects).getByText('portfolio:statuses.project.in_progress')).toBeTruthy();
-    expect(within(projects).getByText('1 Dec 2030')).toBeTruthy();
+    expect(within(projects).getByText('1 Dec 30')).toBeTruthy();
     expect(within(projects).getByText(COL('plannedEnd'))).toBeTruthy();
 
     const applications = screen.getByRole('region', { name: SECTION('applications') });
@@ -250,7 +250,7 @@ describe.each(['opex', 'capex'] as const)('BudgetLineRelationsTab %s', (nature) 
     const contracts = screen.getByRole('region', { name: SECTION('contracts') });
     expect(within(contracts).getByText('Oracle support')).toBeTruthy();
     expect(within(contracts).getByText('Oracle')).toBeTruthy();
-    expect(within(contracts).getByText('31 Mar 2030')).toBeTruthy();
+    expect(within(contracts).getByText('31 Mar 30')).toBeTruthy();
     expect(within(contracts).getByText('12,000 EUR')).toBeTruthy();
     expect(within(contracts).getByText('workspace.application.relations.renewal.tacit')).toBeTruthy();
     expect(within(contracts).getByText(COL('yearlyAmount'))).toBeTruthy();

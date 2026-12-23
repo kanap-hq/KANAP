@@ -14,9 +14,9 @@ export type DateFilterModel = DateCondition & { operator?: 'AND' | 'OR'; conditi
 
 type FloatingFilterProps = IFloatingFilterParams<any>;
 
-/** A model date (`2024-12-31 00:00:00`) as the app shows dates: "31 Dec 2024". */
+/** A model date (`2024-12-31 00:00:00`) as the app shows dates: "31 Dec 24". */
 function day(value: string | null | undefined, locale: string): string {
-  return value ? formatShortDate(value.slice(0, 10), locale, { year: 'always' }) : '';
+  return value ? formatShortDate(value.slice(0, 10), locale) : '';
 }
 
 function conditionText(t: TFunction, condition: DateCondition, locale: string): string {
@@ -35,7 +35,7 @@ function conditionText(t: TFunction, condition: DateCondition, locale: string): 
 
 /**
  * A date filter model in words, every condition of a combined model included: "Blank or after
- * 31 Dec 2024". Empty without a model.
+ * 31 Dec 24". Empty without a model.
  */
 export function dateFilterText(t: TFunction, model: DateFilterModel | null | undefined, locale: string): string {
   if (!model) return '';
@@ -91,7 +91,7 @@ const DateFloatingFilter = React.forwardRef<IFloatingFilter, FloatingFilterProps
   }, [props.api, colId]);
 
   return (
-    // A grid whose text track may shrink to nothing: a long filter ("Blank or after 31 Dec 2024") ends
+    // A grid whose text track may shrink to nothing: a long filter ("Blank or after 31 Dec 24") ends
     // in an ellipsis and the clear button stays in the box (a flex row grew to the text's width and
     // pushed it out of the column).
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', gap: 4, width: '100%' }}>

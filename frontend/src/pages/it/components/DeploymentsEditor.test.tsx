@@ -161,7 +161,7 @@ describe('DeploymentsEditor servers', () => {
   it('shows the date since without a leading zero', async () => {
     renderEditor(true);
     await screen.findByRole('link', { name: 'CAVE-EDGE-01' });
-    expect(screen.getByText('1 Jan 2026')).toBeTruthy();
+    expect(screen.getByText('1 Jan 26')).toBeTruthy();
   });
 
   it('names each deployment of an environment by its label, and creates a second one with its name and companies', async () => {

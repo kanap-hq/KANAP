@@ -307,7 +307,7 @@ export default function CreateVersionDialog({ open, onClose, sourceApp, onSucces
             </PropertyRow>
             <PropertyRow label={t('components.createVersion.goLiveDate')}>
               <DateEUField
-                label=""
+                label={t('components.createVersion.goLiveDate')}
                 valueYmd={goLiveDate}
                 onChangeYmd={setGoLiveDate}
                 hideLabel
@@ -316,7 +316,7 @@ export default function CreateVersionDialog({ open, onClose, sourceApp, onSucces
             </PropertyRow>
             <PropertyRow label={t('components.createVersion.endOfSupportDate')}>
               <DateEUField
-                label=""
+                label={t('components.createVersion.endOfSupportDate')}
                 valueYmd={endOfSupportDate}
                 onChangeYmd={setEndOfSupportDate}
                 hideLabel

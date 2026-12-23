@@ -13,6 +13,7 @@ import { AuditService } from '../../audit/audit.service';
 import { AiSecretCipherService } from '../../ai/ai-secret-cipher.service';
 import { Features } from '../../config/features';
 import { assertThrowawayConnection, assertThrowawayDatabase } from '../../common/__tests__/throwaway-database';
+import { waitUntil } from '../../common/__tests__/wait-until';
 import { missingEncryptionSecretWarning } from '../settings-encryption-secret';
 import { BraveSearchService } from '../../ai/web-search/brave-search.service';
 import { InstallationAiSettings1856320000000 as Migration } from '../../migrations/1856320000000-installation-ai-settings';
@@ -120,12 +121,6 @@ async function refusalCode(promise: Promise<unknown>): Promise<string> {
     return String((error.getResponse() as Record<string, unknown>).code);
   }
   assert.fail('expected a refusal');
-}
-
-/** Until the condition holds, at most `rounds` turns of the event loop (no timer: setInterval is simulated). */
-async function eventually(condition: () => boolean, rounds = 200) {
-  for (let round = 0; round < rounds && !condition(); round += 1) await new Promise((resolve) => setImmediate(resolve));
-  assert.ok(condition(), 'the condition holds');
 }
 
 async function testMigration() {
@@ -295,11 +290,18 @@ async function testConcurrentWritesAndRefresh(seeded: Seeded) {
     await finish(writer, 'commit');
     await first.service.refresh(); // the controller, once the response is sent
     assert.equal(first.snapshot.value(AI_INSTALLATION_DOMAIN, 'chat_max_tokens'), 2000, 'the writing process after the commit');
+    // The timer calls the refresh inside the tick: whether one has started is known without waiting.
+    const timed = watchRefreshes(third.service);
     mock.timers.tick(29_999);
-    for (let round = 0; round < 20; round += 1) await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(timed.length, 0, 'no refresh before 30 seconds');
     assert.equal(third.snapshot.value(AI_INSTALLATION_DOMAIN, 'chat_max_tokens'), 3000, 'not before 30 seconds');
     mock.timers.tick(1);
-    await eventually(() => third.snapshot.value(AI_INSTALLATION_DOMAIN, 'chat_max_tokens') === 2000);
+    assert.equal(timed.length, 1, 'one refresh at 30 seconds');
+    await waitUntil(
+      'the third process to read the new value at its refresh',
+      () => third.snapshot.value(AI_INSTALLATION_DOMAIN, 'chat_max_tokens'),
+      (value) => value === 2000,
+    );
   } finally {
     third.service.stop();
     mock.timers.reset();
@@ -328,9 +330,9 @@ function requestOf(runner: QueryRunner, seeded: Seeded) {
   return { ctx: { manager: runner.manager, userId: seeded.userId, tenantId: seeded.tenantId } as any, req: { res }, res };
 }
 
-/** After the response: the refresh the controller starts (a few turns of the event loop), then its end. */
+/** After the response: the refresh the controller starts, then its end. */
 async function refreshed(started: Array<Promise<void>>) {
-  for (let round = 0; round < 20 && started.length === 0; round += 1) await new Promise((resolve) => setImmediate(resolve));
+  await waitUntil('the refresh the controller starts after the response', () => started.length, (count) => count > 0);
   await Promise.all(started);
 }
 
@@ -417,7 +419,6 @@ async function testSnapshotFollowsTheCommit(seeded: Seeded) {
       await finish(runner, 'commit');
       request.res.emit('finish');
       await refreshed(refreshes);
-      if (refreshes.length === 0) await service.refresh();
       assert.equal(chat(snapshot), 6000, 'the refresh after the commit');
       release();
       await late;

@@ -74,7 +74,7 @@ function DocumentList({ items }: { items: any[] }) {
 }
 
 function CommentsList({ result }: { result: any }) {
-  const { t } = useTranslation(['ai']);
+  const { t, i18n } = useTranslation(['ai']);
   const items = Array.isArray(result?.items) ? result.items : [];
   if (!items.length) {
     return <Typography variant="body2" color="text.secondary">{t('toolResults.noComments', { defaultValue: 'No comments found.' })}</Typography>;
@@ -96,7 +96,7 @@ function CommentsList({ result }: { result: any }) {
             </Typography>
             {item.created_at && (
               <Typography variant="caption" color="text.secondary">
-                {item.created_at}
+                {formatShortDateTime(item.created_at, i18n.resolvedLanguage || i18n.language || 'en', { empty: String(item.created_at) })}
               </Typography>
             )}
             {item.edited && (

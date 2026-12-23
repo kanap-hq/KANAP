@@ -770,7 +770,7 @@ const KnowledgeSidebar = React.memo(function KnowledgeSidebar({
                       </Stack>
                       <Typography variant="body2">
                         {t('sidebar.workflow.requestedBy', { user: workflow?.requested_by_name || t('shared.unknown') })}
-                        {workflow?.requested_at ? ` on ${new Date(workflow.requested_at).toLocaleString(locale)}` : ''}
+                        {workflow?.requested_at ? ` on ${formatShortDateTime(workflow.requested_at, locale)}` : ''}
                       </Typography>
                       {!!currentStageExplanation && (
                         <Alert severity="info" sx={{ fontSize: '0.75rem' }}>
@@ -935,7 +935,7 @@ const KnowledgeSidebar = React.memo(function KnowledgeSidebar({
                     </Typography>
                     {lastApprovedRevision != null && latestApprovedWorkflow?.approved_at && (
                       <Typography variant="caption" color="text.secondary">
-                        {t('sidebar.workflow.approvedOn', { value: new Date(latestApprovedWorkflow.approved_at).toLocaleString(locale) })}
+                        {t('sidebar.workflow.approvedOn', { value: formatShortDateTime(latestApprovedWorkflow.approved_at, locale) })}
                       </Typography>
                     )}
                   </Stack>
@@ -957,7 +957,7 @@ const KnowledgeSidebar = React.memo(function KnowledgeSidebar({
                           </Typography>
                           {entry.created_at && (
                             <Typography variant="caption" color="text.secondary">
-                              {new Date(entry.created_at).toLocaleString(locale)}
+                              {formatShortDateTime(entry.created_at, locale)}
                             </Typography>
                           )}
                           {!!entry.detail && (
@@ -1228,7 +1228,7 @@ const KnowledgeSidebar = React.memo(function KnowledgeSidebar({
                   {activity.author_name || t('shared.unknown')} - {activity.type}
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
-                  {activity.created_at ? new Date(activity.created_at).toLocaleString(locale) : ''}
+                  {activity.created_at ? formatShortDateTime(activity.created_at, locale) : ''}
                 </Typography>
                 {!!activity.content && (
                   <Typography variant="body2" sx={{ mt: 0.5 }}>

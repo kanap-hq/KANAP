@@ -7,6 +7,8 @@ export const JSON_BODY_LIMIT = '20mb';
 // ai/oauth); the Entra sign-in returns in the query string, the public forms post
 // JSON: a small limit is enough.
 export const URLENCODED_BODY_LIMIT = '64kb';
+// The /oauth routes take small JSON bodies too: the same limit applies.
+export const OAUTH_JSON_BODY_LIMIT = URLENCODED_BODY_LIMIT;
 
 type VerifyFn = (req: any, res: any, buffer: Buffer, encoding: string) => void;
 
@@ -15,8 +17,11 @@ type VerifyFn = (req: any, res: any, buffer: Buffer, encoding: string) => void;
  * before Nest's own (Nest then leaves `jsonParser` / `urlencodedParser` alone).
  */
 export function createBodyParsers(verify?: VerifyFn): RequestHandler[] {
+  const json = express.json({ limit: JSON_BODY_LIMIT, ...(verify ? { verify } : {}) });
+  const oauthJson = express.json({ limit: OAUTH_JSON_BODY_LIMIT, ...(verify ? { verify } : {}) });
   return [
-    express.json({ limit: JSON_BODY_LIMIT, ...(verify ? { verify } : {}) }),
+    // Express matches routes in any letter case: so does this test.
+    (req, res, next) => (/^\/oauth\//i.test(req.path) ? oauthJson : json)(req, res, next),
     express.urlencoded({ limit: URLENCODED_BODY_LIMIT, extended: false, ...(verify ? { verify } : {}) }),
   ];
 }

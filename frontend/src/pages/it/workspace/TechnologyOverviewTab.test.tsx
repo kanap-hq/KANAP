@@ -96,7 +96,7 @@ describe('TechnologyOverviewTab', () => {
     expect(link).toHaveAttribute('href', 'https://www.checkpoint.com/support-services/support-life-cycle-policy/');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-    expect(within(row).getByText(/verified on 20 Oct 2026/)).toBeInTheDocument();
+    expect(within(row).getByText(/verified on 20 Oct 26/)).toBeInTheDocument();
     expect(within(row).getByText('Catalog')).toBeInTheDocument();
   });
 
@@ -192,7 +192,7 @@ describe('TechnologyOverviewTab', () => {
   it('shows every end of support with its year, in the current year too', () => {
     const thisYear = new Date().getFullYear();
     renderTab({ ...TECHNOLOGY, versions: [{ ...TECHNOLOGY.versions[0], standard_support_end: `${thisYear}-11-12` }] });
-    expect(screen.getByText(`12 Nov ${thisYear}`)).toBeInTheDocument();
+    expect(screen.getByText(`12 Nov ${String(thisYear).slice(-2)}`)).toBeInTheDocument();
   });
 
   it('asks before deleting a version and names the servers and applications that use it', async () => {
@@ -725,5 +725,15 @@ describe('TechnologyOverviewTab', () => {
       unmount();
       expect(onPatch).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe('TechnologyOverviewTab version dates', () => {
+  it('names the date fields of a table row after their columns', () => {
+    renderTab();
+    fireEvent.click(screen.getByRole('button', { name: 'Add version' }));
+    for (const name of ['End of standard support', 'End of extended support']) {
+      expect(screen.getByRole('textbox', { name })).toBeInTheDocument();
+    }
   });
 });

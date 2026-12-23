@@ -186,7 +186,7 @@ const content: HomeContent = {
 
   cta: {
     title: 'Führen Sie Ihre IT auf einem System, das Ihnen gehört.',
-    body: 'Testen Sie die gehostete Version mit Beispieldaten oder stellen Sie Kadratis kostenlos auf Ihren eigenen Servern bereit. Dasselbe Produkt, ohne eingeschränkte Funktionen.',
+    body: 'Die gemeinsame Kadratis Cloud umfasst Standardsupport und verschlüsselte Sicherungen in Frankreich. Der Enterprise-Support umfasst die dedizierte Cloud, standardmäßig in Frankreich. Self-Hosting ist kostenlos.',
     primary: 'Mit Beispieldaten testen',
     secondary: 'Kostenlos bereitstellen',
   },

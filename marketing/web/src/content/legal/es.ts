@@ -17,7 +17,7 @@ const content: LegalContent = {
     header: {
       eyebrow: 'Legal',
       title: 'Política de privacidad',
-      lastUpdated: 'Última actualización: 11 de noviembre de 2026',
+      lastUpdated: 'Última actualización: 20 de diciembre de 2026',
     },
     body: `
 <h2>Preámbulo</h2>
@@ -69,7 +69,8 @@ const content: LegalContent = {
 <p>KANAP se compromete a no compartir los datos personales de los usuarios con fines comerciales distintos de los mencionados anteriormente. KANAP nunca venderá ni alquilará tus datos personales a terceros.</p>
 <p>Los proveedores (subencargados del tratamiento) que tratan datos personales por cuenta de KANAP en el marco del servicio en la nube son:</p>
 <ul>
-  <li><strong>Hetzner Online GmbH</strong> (Alemania): alojamiento de los servidores, de la base de datos y del almacenamiento de archivos.</li>
+  <li><strong>Hetzner Online GmbH</strong> (Alemania): alojamiento de la nube compartida (servidores, base de datos y archivos) y, a elección del cliente, almacenamiento de las copias de seguridad cifradas de la nube dedicada.</li>
+  <li><strong>OVHcloud</strong> (Francia): almacenamiento de las copias cifradas de la nube compartida.</li>
   <li><strong>Cloudflare</strong> (Estados Unidos): red, CDN y terminación TLS por delante de los servidores, con garantías contractuales para las transferencias fuera de la Unión Europea.</li>
   <li><strong>Resend</strong> (emails transaccionales, Estados Unidos): emails de activación de cuenta, de restablecimiento de contraseña, de notificación y mensajes de la prueba.</li>
   <li><strong>Stripe</strong> (pagos, Irlanda y Estados Unidos): procesamiento de pagos y facturación de las suscripciones.</li>
@@ -81,7 +82,8 @@ const content: LegalContent = {
 <h2>6. Plazo de conservación de los datos</h2>
 <ul>
   <li>Los datos de la cuenta y los datos que los clientes introducen en la Plataforma se conservan durante la vigencia del contrato. Al finalizar el contrato, se eliminan a petición del cliente.</li>
-  <li>Un espacio de prueba sin suscripción se elimina definitivamente, con todos sus datos, treinta días después del fin de la prueba.</li>
+  <li>Los espacios de prueba sin suscripción se eliminan de la plataforma treinta días después de que finalice la prueba.</li>
+  <li>La eliminación de datos en la plataforma no los borra de inmediato de las copias de seguridad existentes. Las copias cifradas de la nube compartida en OVHcloud están protegidas contra el borrado durante treinta días desde su creación.</li>
   <li>Un registro cuyo enlace de activación nunca se ha usado se elimina a los 90 días.</li>
   <li>Los datos de una llamada de descubrimiento se conservan como máximo sesenta días después de la llamada.</li>
   <li>Los datos de facturación se conservan 10 años conforme a la normativa contable y fiscal francesa.</li>
@@ -93,7 +95,7 @@ const content: LegalContent = {
   <li>HTTPS para todas las conexiones a la Plataforma</li>
   <li>Cifrado en reposo de los secretos y credenciales que almacena la Plataforma (AES-256-GCM)</li>
   <li>Control de acceso basado en roles y mecanismos de autenticación</li>
-  <li>Alojamiento en la Unión Europea (Hetzner, Alemania)</li>
+  <li>Nube compartida alojada en Alemania con copias cifradas en Francia</li>
   <li>Hash de las contraseñas con algoritmos reconocidos (Argon2id)</li>
   <li>Aislamiento multiinquilino mediante seguridad a nivel de fila (Row-Level Security, RLS) en la base de datos</li>
   <li>Código fuente publicado bajo licencia AGPL v3, y un canal privado para notificar vulnerabilidades</li>
@@ -113,7 +115,7 @@ const content: LegalContent = {
 <p>Para ejercer tus derechos, puedes contactar con KANAP en <a href="mailto:contact@kadratis.com">contact@kadratis.com</a>. También tienes derecho a presentar una reclamación ante la autoridad francesa de protección de datos (Commission nationale de l'informatique et des libertés, CNIL).</p>
 
 <h2>9. Transferencias internacionales de datos</h2>
-<p>La Plataforma está alojada en la Unión Europea, en Alemania. Algunos proveedores mencionados en la sección 5 pueden tratar datos personales fuera de la Unión Europea, por ejemplo Cloudflare para el tráfico de red. En ese caso, KANAP se asegura de que existan garantías adecuadas (el Marco de Privacidad de Datos UE-EE. UU. o cláusulas contractuales tipo).</p>
+<p>La nube compartida se aloja en Alemania y se guarda una copia cifrada en Francia. La nube dedicada se aloja por defecto en Francia. El cliente elige su propio almacenamiento compatible con S3 o Hetzner en Alemania para las copias de seguridad cifradas de la nube dedicada. Algunos proveedores mencionados en la sección 5 pueden tratar datos personales fuera de la Unión Europea, por ejemplo Cloudflare para el tráfico de red. En ese caso, KANAP se asegura de que existan garantías adecuadas (el Marco de Privacidad de Datos UE-EE. UU. o cláusulas contractuales tipo).</p>
 
 <h2>10. Cookies y tecnologías de seguimiento</h2>
 <p>El sitio web kadratis.com no instala ninguna cookie publicitaria ni de medición de audiencia y no muestra banner de cookies. Medimos la audiencia con Cloudflare Web Analytics, que funciona sin cookies y sin almacenar nada en tu dispositivo. Los formularios de contacto y de prueba usan Cloudflare Turnstile, una comprobación de seguridad que distingue a las personas de los programas automatizados. El sitio recuerda en tu navegador tu elección de tema claro u oscuro, solo si eliges uno.</p>

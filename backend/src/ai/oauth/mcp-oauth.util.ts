@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'crypto';
 import { isSecureRequest } from '../../auth/auth-cookie.util';
+import { TRAILING_SLASHES } from '../../common/text-scan';
 
 /**
  * MCP OAuth: addresses, resource indicators (RFC 8707), redirect matching and PKCE (RFC 7636).
@@ -13,7 +14,7 @@ export const MCP_RESOURCE_PATH = `${PUBLIC_API_PREFIX}/ai/mcp`;
 export const MCP_OAUTH_SCOPE = 'mcp:read';
 export const MCP_OAUTH_SCOPES_SUPPORTED = [MCP_OAUTH_SCOPE] as const;
 
-/** Longest client_id and redirect_uri accepted: the authorization code that carries both stays small. */
+/** Longest client_id, redirect_uri and resource accepted: the authorization code that carries them stays small. */
 export const MAX_OAUTH_URL_LENGTH = 512;
 
 export const AUTHORIZATION_CODE_TTL_SECONDS = 60;
@@ -52,10 +53,11 @@ export function protectedResourceMetadataUrl(origin: string): string {
 
 /**
  * Canonical form of a resource indicator: lowercase scheme and host, no default port, no
- * trailing slash, no query or fragment. Null for anything that is not an absolute http(s) URL.
+ * trailing slash, no query or fragment. Null for anything that is not an absolute http(s) URL
+ * of at most MAX_OAUTH_URL_LENGTH characters.
  */
 export function canonicalResource(value: unknown): string | null {
-  if (typeof value !== 'string' || value.trim() === '') return null;
+  if (typeof value !== 'string' || value.length > MAX_OAUTH_URL_LENGTH || value.trim() === '') return null;
   let url: URL;
   try {
     url = new URL(value.trim());
@@ -64,7 +66,7 @@ export function canonicalResource(value: unknown): string | null {
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
   if (url.username || url.password || url.search || url.hash) return null;
-  const path = url.pathname.replace(/\/+$/, '');
+  const path = url.pathname.replace(TRAILING_SLASHES, '');
   return `${url.origin}${path}`;
 }
 

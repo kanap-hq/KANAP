@@ -287,7 +287,7 @@ describe('WorkingDayProfileEditor on a standard calendar', () => {
   it('lists the public holidays of the year, those on a weekend marked', () => {
     renderStandard({});
     expect(screen.getByTestId('working-days-holidays')).toHaveTextContent(
-      "workingDayCalendars.days.holidays list=1 Jan New Year's Day, 6 Apr Easter Monday, 15 Aug Assumption workingDayCalendars.days.weekend, 1 Nov All Saints' Day workingDayCalendars.days.weekend",
+      "workingDayCalendars.days.holidays list=1 Jan 26 New Year's Day, 6 Apr 26 Easter Monday, 15 Aug 26 Assumption workingDayCalendars.days.weekend, 1 Nov 26 All Saints' Day workingDayCalendars.days.weekend",
     );
   });
 
@@ -299,7 +299,7 @@ describe('WorkingDayProfileEditor on a standard calendar', () => {
       { date: '2026-05-19', name: 'Kurbanski bajram', weekend: false },
     ]));
     expect(screen.getByTestId('working-days-holidays')).toHaveTextContent(
-      'workingDayCalendars.days.holidays list=workingDayCalendars.days.holidayRange from=16 to=19 May Kurbanski bajram',
+      'workingDayCalendars.days.holidays list=workingDayCalendars.days.holidayRange from=16 May 26 to=19 May 26 Kurbanski bajram',
     );
   });
 

@@ -93,8 +93,8 @@ async function twoRemovalsOfTheSameCompany() {
   await withRace('co-removal-both', async (race) => {
     const w = await race.seedWith(async (runner) => {
       const world = await seedWorld(runner, race.tenantId);
-      await holds(runner, race.tenantId, world.high, [world.X]);
-      await holds(runner, race.tenantId, world.low, [world.X]);
+      await holds(runner, race.tenantId, world.high, [world.X, world.Y]);
+      await holds(runner, race.tenantId, world.low, [world.X, world.Y]);
       await world.intf(world.high, world.low, [world.X]);
       return world;
     });
@@ -102,9 +102,9 @@ async function twoRemovalsOfTheSameCompany() {
     const second = await race.open('removal on low');
     // The first removal stops after its thread (empty: low still holds X), before it writes.
     const gate = race.gate(first, { label: 'remove the company', when: 'before', match: sql.deleteFrom('application_companies') });
-    const firstWork = race.start(first, (m) => services(m).owners.replaceCompaniesAndDepartments(w.high, { company_ids: [] }, null, { manager: m }));
+    const firstWork = race.start(first, (m) => services(m).owners.replaceCompaniesAndDepartments(w.high, { company_ids: [w.Y] }, null, { manager: m }));
     assert.equal(await progress(firstWork, { party: first, gate }), 'gated');
-    const secondWork = race.start(second, (m) => services(m).owners.replaceCompaniesAndDepartments(w.low, { company_ids: [] }, null, { manager: m }));
+    const secondWork = race.start(second, (m) => services(m).owners.replaceCompaniesAndDepartments(w.low, { company_ids: [w.Y] }, null, { manager: m }));
     assert.equal(await progress(secondWork, { party: second }), 'blocked', 'the second removal waits for the first');
     gate.release();
     assertSucceeded(await settle(firstWork), 'removal on high');

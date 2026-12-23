@@ -119,6 +119,7 @@ const ServerSelect: React.FC<ServerSelectProps> = ({
       renderInput={(params) => (
         <TextField
           {...params}
+          inputProps={{ ...params.inputProps, 'aria-label': label || undefined }}
           required={required}
           placeholder={placeholder ?? (naked ? t('selects.chooseServer') : undefined)}
           helperText={helperText}

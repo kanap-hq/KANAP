@@ -1,0 +1,135 @@
+---
+import type { HostingOptions as Props } from '../../content/offer/types';
+import { getLocaleFromUrl, localePath } from '../../i18n/ui';
+
+const locale = getLocaleFromUrl(Astro.url);
+const { question, selfHosted, cloud } = Astro.props;
+---
+
+<div class="mk-hosting">
+  <div>
+    <h4>{question}</h4>
+    <section class="mk-hosting__path">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <rect x="2" y="3" width="20" height="7" rx="2" />
+        <rect x="2" y="14" width="20" height="7" rx="2" />
+        <path d="M5 6.5h2M5 17.5h2" />
+      </svg>
+      <div>
+        <h5>{selfHosted.title}</h5>
+        <p>{selfHosted.description}</p>
+        {selfHosted.subscribe && (
+          <button type="button" class="mk-hosting__action" data-open-support-invoice="true" aria-haspopup="dialog">
+            {selfHosted.subscribe} <span aria-hidden="true">→</span>
+          </button>
+        )}
+      </div>
+    </section>
+  </div>
+
+  <section class="mk-hosting__path">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+      <path d="M6 19a5 5 0 0 1-.7-9.95A7 7 0 0 1 19 10.1 4.5 4.5 0 0 1 18 19Z" />
+    </svg>
+    <div>
+      <h5>{cloud.title}</h5>
+      {cloud.monthly && <small>{cloud.monthly}</small>}
+      <p>
+        {cloud.href
+          ? <a href={localePath(locale, cloud.href)}>{cloud.description}</a>
+          : <strong>{cloud.description}</strong>}
+      </p>
+      {cloud.backups && <p>{cloud.backups}</p>}
+      <p>{cloud.messages}</p>
+      {cloud.trial && (
+        <a class="mk-hosting__action" href={localePath(locale, '/trial/start')}>
+          {cloud.trial} <span aria-hidden="true">→</span>
+        </a>
+      )}
+    </div>
+  </section>
+</div>
+
+<style>
+  .mk-hosting {
+    font-size: 14px;
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+
+  strong {
+    font-weight: 500;
+    color: var(--kanap-text-primary);
+  }
+
+  p {
+    margin-top: 5px;
+  }
+
+  .mk-hosting__path {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    gap: 12px;
+    padding-top: 14px;
+  }
+
+  .mk-hosting > .mk-hosting__path {
+    margin-top: 10px;
+    border-top: 1px solid var(--kanap-border-default);
+  }
+
+  @media (min-width: 1024px) {
+    .mk-hosting {
+      display: grid;
+      grid-row: span 2;
+      grid-template-rows: subgrid;
+      align-items: start;
+    }
+
+    .mk-hosting > .mk-hosting__path {
+      margin-top: 0;
+    }
+  }
+
+  .mk-hosting__path svg {
+    margin-top: 1px;
+    color: var(--kanap-teal);
+  }
+
+  h5 {
+    font-size: 15px;
+  }
+
+  small {
+    font-size: 13px;
+    color: var(--kanap-text-secondary);
+    display: block;
+    margin: 2px 0 7px;
+  }
+
+  .mk-hosting__path strong {
+    background: var(--kanap-nav-chip-bg);
+    padding-block: 2px;
+  }
+
+  .mk-hosting__action {
+    display: inline-flex;
+    gap: 7px;
+    align-items: center;
+    min-height: 44px;
+    max-width: 100%;
+    text-align: start;
+    padding: 0;
+    background: none;
+    border: 0;
+    color: var(--kanap-teal);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .mk-hosting__action:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+</style>

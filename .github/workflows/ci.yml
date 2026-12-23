@@ -26,7 +26,7 @@ concurrency:
 # Actions are pinned to the full commit SHA of a release, its version in the comment
 # (Dependabot updates both). Each job's timeout-minutes is about three times its usual duration
 # (3 minutes at least), so a stuck job fails and frees the queue before its 60-minute limit.
-# A backend test shard (about 10 minutes) stops at 30.
+# A backend test shard (about 6 minutes) stops at 20.
 permissions:
   contents: read
 
@@ -81,7 +81,7 @@ jobs:
           QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
         run: bash .github/scripts/stack-order.sh merge-group "$QUEUE_REF" "$QUEUE_BASE"
 
-  # The backend specs run in three shards in parallel, each on its own runner and PostgreSQL;
+  # The backend specs run in seven shards in parallel, each on its own runner and PostgreSQL;
   # the `backend (cloud)` job below gathers their results into the required check. Every spec
   # runs when the changes reach the backend, only the specs that read the user manual (in shard
   # 1 alone) when the manual alone changed, and the shards are skipped otherwise (see `changes`).
@@ -93,15 +93,16 @@ jobs:
       ${{ !cancelled() && github.event_name == 'merge_group' &&
         (needs.changes.result != 'success' || needs.changes.outputs.backend != 'none') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     permissions:
       contents: read
     strategy:
       # Every shard finishes, so one run lists every failing spec.
       fail-fast: false
-      # Shards 1 to N: the count passed to the runner is the size of this list.
+      # Shards 1 to N: the count passed to the runner is the size of this list. A full run has at
+      # most 15 jobs at once, for a limit of 20 on the whole organisation (GitHub Free).
       matrix:
-        shard: [ 1, 2, 3 ]
+        shard: [ 1, 2, 3, 4, 5, 6, 7 ]
     services:
       postgres:
         image: postgres:16
@@ -234,7 +235,7 @@ jobs:
           echo "::error::Backend tests did not pass (changed files=$CHANGES, backend=$NEEDED, tests=$TESTS)."
           exit 1
 
-  # The frontend check runs as one build job and three test shards in parallel; the
+  # The frontend check runs as one build job and five test shards in parallel; the
   # `frontend (cloud)` job below gathers their results into the required check. Both wait for
   # `stack order` and are skipped when it fails, so a stacking problem fails the run at once.
   frontend-build:
@@ -263,7 +264,7 @@ jobs:
         run: npm ci && npm run build
 
   frontend-tests:
-    name: frontend tests (${{ matrix.shard }}/3)
+    name: frontend tests (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: [ stack-order, changes ]
     if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.frontend == 'true' }}
     runs-on: ubuntu-latest
@@ -274,7 +275,7 @@ jobs:
       # Every shard finishes, so one run lists every failing test.
       fail-fast: false
       matrix:
-        shard: [ 1, 2, 3 ]
+        shard: [ 1, 2, 3, 4, 5 ]
     defaults:
       run:
         working-directory: frontend
@@ -292,8 +293,8 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
       # Vitest splits the test files by a hash of their path: each file runs in exactly one shard.
-      - name: Run frontend tests (shard ${{ matrix.shard }} of 3)
-        run: npm test -- --shard=${{ matrix.shard }}/3
+      - name: Run frontend tests (shard ${{ matrix.shard }} of ${{ strategy.job-total }})
+        run: npm test -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   # The required check. In the merge queue it always runs, even when the run is cancelled, so
   # it never reports a skip (which would count as passed) when the stack order check, the build

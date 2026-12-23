@@ -4,6 +4,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
 import { KanapDialog, StatusDot } from '../../components/design';
 import { useLocale } from '../../i18n/useLocale';
+import { formatShortInstantDate } from '../../lib/dateFormat';
 import { getDotColor } from '../../utils/statusColors';
 import type { AiBuiltinProvider, IncludedModelIdentity } from '../../ai/includedModel';
 import { useRegionName } from '../../ai/useRegionName';
@@ -22,7 +23,7 @@ export function IncludedModelStatus({ provider, disabled, onConfirm, onWithdraw 
   const regionName = useRegionName();
   const { mode } = useTheme().palette;
   const color = getDotColor(provider.accepted ? 'success' : 'warning', mode);
-  const date = provider.accepted_at ? new Date(provider.accepted_at).toLocaleDateString(locale) : '';
+  const date = formatShortInstantDate(provider.accepted_at, locale);
 
   let detail: string;
   if (!provider.accepted) {

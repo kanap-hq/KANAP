@@ -9,6 +9,7 @@ const content: TrialContent = {
     lead: 'Your workspace will be provisioned in two minutes. You will start with a sample data set you can erase, or with an empty workspace ready for your data.',
     benefits: [
       'All features for fourteen days, no credit card.',
+      'A shared cloud workspace hosted in Germany with encrypted daily backups in France.',
       'Three guided paths to discover Kadratis: budget, IT landscape map, projects.',
       'Kad, the assistant, answers your questions about your data and can help you import it.',
       'A thirty-minute discovery call, to schedule from your workspace whenever you like.',

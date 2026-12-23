@@ -24,7 +24,9 @@ import { Tenant } from '../../tenants/tenant.entity';
  * - the former departments route adds the missing companies, the former companies route takes the
  *   departments of a company removed with it;
  * - a new version copies the whole group, the companies and the departments through the same writer
- *   (departments copied alone bring their companies, disabled ones are carried); a copy carries none;
+ *   (departments copied alone bring their companies, disabled ones are carried), and so does a copy;
+ * - an application is used by the whole group (every creation) or by one company at least: a body
+ *   that leaves it none is refused (`APPLICATION_COMPANY_REQUIRED`), whatever the route;
  * - the application's read gives the whole group, the companies and each department with its company;
  * - each set that changed leaves one audit row, in the History's form (the sorted ids).
  */
@@ -205,6 +207,27 @@ async function testTheFormerRoutesKeepTheRule() {
   });
 }
 
+async function testNeverWithoutACompany() {
+  await withSeed(async (runner, seed, svc, logged) => {
+    const manager = runner.manager;
+    await svc.replaceCompaniesAndDepartments(seed.app, { company_ids: [seed.north], department_ids: [seed.sales] }, null, { manager });
+    const before = logged.length;
+    for (const body of [{ company_ids: [] }, { all_companies: false }, { all_companies: false, company_ids: [], department_ids: [] }]) {
+      await refusedWith(() => svc.replaceCompaniesAndDepartments(seed.app, body, null, { manager }), 'APPLICATION_COMPANY_REQUIRED');
+    }
+    await refusedWith(() => svc.bulkReplaceCompanies(seed.app, [], null, { manager }), 'APPLICATION_COMPANY_REQUIRED');
+    await svc.replaceCompaniesAndDepartments(seed.app, { all_companies: true }, null, { manager });
+    await refusedWith(() => svc.replaceCompaniesAndDepartments(seed.app, { all_companies: false }, null, { manager }), 'APPLICATION_COMPANY_REQUIRED');
+    const [{ all_companies }] = await runner.query(`SELECT all_companies FROM applications WHERE id = $1`, [seed.app]);
+    assert.equal(all_companies, true, 'the refusal leaves the whole group');
+    assert.ok(logged.length > before);
+    // A department unticked never empties the companies.
+    await svc.replaceCompaniesAndDepartments(seed.app, { company_ids: [seed.north], department_ids: [seed.sales] }, null, { manager });
+    await svc.bulkReplaceDepartments(seed.app, [], null, { manager });
+    assert.deepEqual(await targets(runner, 'application_companies', seed), [seed.north]);
+  });
+}
+
 async function testTheNewVersionAndTheCopy() {
   await withSeed(async (runner, seed, svc) => {
     const manager = runner.manager;
@@ -232,8 +255,24 @@ async function testTheNewVersionAndTheCopy() {
     const departmentsOnly = await lifecycle.createVersion(seed.app, { name: 'Audience app 3', copyCompanies: false } as any, null, { manager });
     assert.deepEqual(await audience(departmentsOnly.id), { all: false, companies: [seed.north], departments: [seed.sales] }, 'the departments bring their company');
 
+    const nothing = await lifecycle.createVersion(seed.app, { name: 'Audience app 4', copyCompanies: false, copyDepartments: false } as any, null, { manager });
+    const everyCompany = [seed.north, seed.south, seed.east].sort();
+    assert.deepEqual(await audience(nothing.id), { all: true, companies: everyCompany, departments: [] }, 'nothing copied: the whole group, as a new application');
+    const created = await crud.create({ name: 'Audience app 5' } as any, null, { manager });
+    assert.deepEqual(await audience(created.id), { all: true, companies: everyCompany, departments: [] }, 'a new application: the whole group');
+
     const copy = await crud.copyApplication(seed.app, '', null, { manager });
-    assert.deepEqual(await audience(copy.id), { all: false, companies: [], departments: [] }, 'a copy carries no audience');
+    assert.deepEqual(await audience(copy.id), { all: true, companies: everyCompany, departments: [seed.sales] }, 'a copy carries the audience, disabled rows too');
+    await svc.replaceCompaniesAndDepartments(seed.app, { company_ids: [seed.north], department_ids: [seed.sales] }, null, { manager });
+    const second = await crud.copyApplication(seed.app, 'Audience copy 2', null, { manager });
+    assert.deepEqual(await audience(second.id), { all: false, companies: [seed.north], departments: [seed.sales] });
+    // A source from before the rule, without a company: its copy and its new version are of the whole group.
+    await runner.query(`DELETE FROM application_departments WHERE application_id = $1`, [seed.app]);
+    await runner.query(`DELETE FROM application_companies WHERE application_id = $1`, [seed.app]);
+    const third = await crud.copyApplication(seed.app, 'Audience copy 3', null, { manager });
+    assert.deepEqual(await audience(third.id), { all: true, companies: everyCompany, departments: [] });
+    const fourth = await lifecycle.createVersion(seed.app, { name: 'Audience app 6' } as any, null, { manager });
+    assert.deepEqual(await audience(fourth.id), { all: true, companies: everyCompany, departments: [] });
   });
 }
 
@@ -245,6 +284,7 @@ async function main() {
     await testTheWholeGroup();
     await testDisabledCompanies();
     await testTheFormerRoutesKeepTheRule();
+    await testNeverWithoutACompany();
     await testTheNewVersionAndTheCopy();
     console.log('application-audience: ok');
   } finally {

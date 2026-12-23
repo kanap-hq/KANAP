@@ -279,6 +279,12 @@ function testUrlHelpers() {
   assert.equal(isThisMcpResource('https://other.kanap.net/api/ai/mcp', origin), false);
   assert.equal(isThisMcpResource('https://acme.kanap.net/api/ai/mcp?x=1', origin), false);
   assert.equal(isThisMcpResource(undefined, origin), false);
+  // An address longer than any of this server is refused before it is read.
+  assert.equal(canonicalResource(`https://acme.kanap.net/${'a'.repeat(600)}`), null);
+  const long = `https://acme.kanap.net${'/'.repeat(1024 * 1024)}x`;
+  const started = performance.now();
+  assert.equal(isThisMcpResource(long, origin), false);
+  assert.ok(performance.now() - started < 100, 'a 1 MB address is refused at once');
 
   // Loopback redirects match on any port; everything else exactly.
   assert.equal(redirectUriMatches('http://localhost/callback', 'http://localhost:53123/callback'), true);

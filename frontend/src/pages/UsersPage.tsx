@@ -14,7 +14,7 @@ import { recordRefusal, recordsInUseCheck } from '../utils/deleteCheck';
 import { deleteFailureReason } from '../utils/deleteRefusal';
 import { getApiErrorMessage } from '../utils/apiErrorMessage';
 import { useLocale } from '../i18n/useLocale';
-import { formatShortDateTime } from '../lib/dateFormat';
+import { formatShortInstantDate } from '../lib/dateFormat';
 import { useTranslation } from 'react-i18next';
 import ForbiddenPage from './ForbiddenPage';
 import { StatusDot, useKanapDialogs, WorkingLabel } from '../components/design';
@@ -300,7 +300,7 @@ export default function UsersPage() {
       width: 160,
       filter: 'agDateColumnFilter',
       filterParams: dateFilterParams,
-      valueFormatter: (p: any) => (p.value ? formatShortDateTime(p.value as string, locale) : t('users.lastLogin.never')),
+      valueFormatter: (p: any) => (p.value ? formatShortInstantDate(p.value as string, locale) : t('users.lastLogin.never')),
       ...openCell,
     },
     {
@@ -377,7 +377,7 @@ export default function UsersPage() {
       width: 200,
       filter: 'agDateColumnFilter',
       filterParams: dateFilterParams,
-      valueFormatter: (p: any) => formatShortDateTime(p.value as string | null, locale),
+      valueFormatter: (p: any) => formatShortInstantDate(p.value as string | null, locale),
       defaultHidden: true,
       ...openCell,
     },

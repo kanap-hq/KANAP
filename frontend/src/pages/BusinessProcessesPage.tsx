@@ -12,7 +12,7 @@ import { recordsInUseCheck } from '../utils/deleteCheck';
 import { useAuth } from '../auth/AuthContext';
 import { LinkCellRenderer } from '../components/grid/renderers';
 import { useLocale } from '../i18n/useLocale';
-import { formatShortDateTime } from '../lib/dateFormat';
+import { formatShortInstantDate } from '../lib/dateFormat';
 import CheckboxSetFilter from '../components/CheckboxSetFilter';
 import CheckboxSetFloatingFilter from '../components/CheckboxSetFloatingFilter';
 import { uniqueSorted } from '../lib/uniqueSortedOptions';
@@ -153,7 +153,7 @@ export default function BusinessProcessesPage() {
         headerName: t('shared.columns.updated'),
         width: 200,
         filter: 'agDateColumnFilter',
-        valueFormatter: (p: any) => formatShortDateTime(p.value as string | null, locale),
+        valueFormatter: (p: any) => formatShortInstantDate(p.value as string | null, locale),
         cellRenderer: (params: any) => (
           <LinkCellRenderer {...params} linkType="internal" getHref={getBusinessProcessHref} onNavigate={(href) => navigate(href)} />
         ),

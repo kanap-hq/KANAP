@@ -12,6 +12,7 @@ import DateEUField from '../../../components/fields/DateEUField';
 import { drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx } from '../../../theme/formSx';
 import useApplicationClassificationCatalog from '../../../hooks/useApplicationClassificationCatalog';
 import DurationEditor, { formatDuration } from './DurationEditor';
+import { formatShortInstantDate } from '../../../lib/dateFormat';
 
 export type ApplicationClassification = {
   id: string;
@@ -173,7 +174,7 @@ export default function ApplicationClassificationPanel({ app, canManage, onPatch
           {rtoExceedsDowntime && <Alert severity="warning" sx={{ maxWidth: 700 }}>{t('classification.rto_exceeds_level_downtime', { level: level?.label, duration: formatDuration(level!.maxMtdMinutes as number) })}</Alert>}
           <PropertyRow label={<HelpLabel text="Recovery point objective (RPO)" help="RPO help" />} sx={rowSx} valueSx={valueSx}><DurationEditor value={app.rpo_minutes} onCommit={(value) => onPatch({ rpo_minutes: value })} onDraftStateChange={(blocking) => setDurationDraftBlocking('rpo', blocking)} allowZero disabled={!canManage} placeholder={classificationText('Choose a duration')} ariaLabel={classificationText('Recovery point objective')} /></PropertyRow>
           <PropertyRow label={classificationText('Last recovery test')} sx={rowSx} valueSx={valueSx}>
-            <DateEUField label="" valueYmd={app.last_dr_test || ''} onChangeYmd={(value) => patch({ last_dr_test: value || null })} disabled={!canManage} hideLabel textFieldSx={drawerFieldValueSx} />
+            <DateEUField label={classificationText('Last recovery test')} valueYmd={app.last_dr_test || ''} onChangeYmd={(value) => patch({ last_dr_test: value || null })} disabled={!canManage} hideLabel textFieldSx={drawerFieldValueSx} />
             {criticalWithoutRecentTest && <Typography sx={hintSx}>{classificationText('No recovery test in the last twelve months for an application at the most critical level.')}</Typography>}
           </PropertyRow>
           {recoveryLinks}
@@ -188,7 +189,7 @@ export default function ApplicationClassificationPanel({ app, canManage, onPatch
           <Stack direction="row" spacing={2} alignItems="center">
             <Box>
               {hasReview
-                ? <Typography sx={(theme) => ({ fontSize: 13, color: theme.palette.kanap.text.primary })}>{t('classification.reviewed_on', { date: new Date(app.classification_reviewed_at!).toLocaleString(i18n.resolvedLanguage, { dateStyle: 'medium', timeStyle: 'short' }) })}{app.classification_reviewer_name ? ` · ${app.classification_reviewer_name}` : ''}</Typography>
+                ? <Typography sx={(theme) => ({ fontSize: 13, color: theme.palette.kanap.text.primary })}>{t('classification.reviewed_on', { date: formatShortInstantDate(app.classification_reviewed_at, i18n.resolvedLanguage) })}{app.classification_reviewer_name ? ` · ${app.classification_reviewer_name}` : ''}</Typography>
                 : <Typography sx={(theme) => ({ fontSize: 13, color: theme.palette.kanap.text.primary })}>{classificationText('Never reviewed')}</Typography>}
               {changedSinceReview && <Typography sx={(theme) => ({ fontSize: 11, color: theme.palette.kanap.text.tertiary })}>{classificationText('Changed since review')}</Typography>}
               {missingFields.length > 0 && <Typography sx={(theme) => ({ fontSize: 12, color: theme.palette.kanap.text.secondary })}>{t('classification.complete_before_review', { fields: missingFields.join(', ') })}</Typography>}

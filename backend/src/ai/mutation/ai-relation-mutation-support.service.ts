@@ -41,6 +41,7 @@ import { aiParticipationScopeSql } from '../query/ai-query-scope.util';
 import { SupplierContactsService } from '../../suppliers/supplier-contacts.service';
 import { AssetsService } from '../../assets/services/assets.service';
 import { LocationsService } from '../../locations/locations.service';
+import { applicationCompanyRequired } from '../../applications/application-rules';
 import { ApplicationsOwnersService } from '../../applications/services/applications-owners.service';
 import { bindingUsageFingerprint, type CompanyRemoval, type CompanyRemovalItem } from '../../applications/application-company-removal';
 import { InterfacesService } from '../../interfaces/services/interfaces.service';
@@ -1341,6 +1342,8 @@ export class AiRelationMutationSupportService {
     if (config.relation === 'companies') {
       const removed = [...before].filter((id) => !after.has(id));
       if (removed.length === 0) return null;
+      // The write's rule (`planAudience`), told before the card.
+      if (after.size === 0) throw applicationCompanyRequired();
       const rows: DetachedAsset[] = await context.manager.query(
         `SELECT d.id::text AS id, d.name FROM application_departments l
            JOIN departments d ON d.tenant_id = l.tenant_id AND d.id = l.department_id

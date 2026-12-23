@@ -15,10 +15,11 @@ import type { ApplicationAudienceInput } from './services/applications-owners.se
  *
  * The import reads a company by its name (case aside) or its reference (COMP-4), a department by
  * its reference (DEPT-2), "Department · Company", or its name alone when one department of the
- * application's companies carries it. A blank cell keeps what is stored, `-` empties the column;
- * new companies without a Departments cell keep the departments of the companies kept, as the
- * screen does. What the file names is then checked by the writer of the audience
- * (`ApplicationsOwnersService.checkCompaniesAndDepartments`): an unknown, disabled or misplaced
+ * application's companies carries it. A blank cell keeps what is stored (a new application is used
+ * by the whole group); `-` empties the departments and is refused on the companies, an application
+ * being used by one company at least; new companies without a Departments cell keep the departments
+ * of the companies kept, as the screen does. What the file names is then checked by the writer of
+ * the audience (`ApplicationsOwnersService.checkCompaniesAndDepartments`): an unknown, disabled or misplaced
  * value is refused for its row, as every other error of the import.
  */
 
@@ -126,7 +127,7 @@ export async function loadStoredAudiences(manager: EntityManager, tenantId: stri
 /** A value of a cell the import cannot name, coded as the writer's refusals. */
 export type AudienceCellError = { column: 'companies' | 'departments'; code: string; message: string; params: Record<string, string> };
 
-/** What a row asks: the writer's body, whether it changes the stored audience, and how many stored values it removes. */
+/** What a row asks: the writer's body, whether it changes what the application holds (a new one: the whole group), and how many stored values it removes. */
 export type AudienceRowInput = { body: ApplicationAudienceInput; changed: boolean; removed: number };
 
 const key = (text: string) => text.trim().toLowerCase();
@@ -160,14 +161,19 @@ export function audienceRowInput(
   const companiesCellRead = importCell(raw, 'companies');
   const departmentsCellRead = importCell(raw, 'departments');
   if (companiesCellRead.kind === 'blank' && departmentsCellRead.kind === 'blank') return null;
-  const held: StoredAudience = stored ?? { all_companies: false, companyIds: [], departments: [] };
+  const held: StoredAudience = stored ?? { all_companies: true, companyIds: [], departments: [] };
   const errors: AudienceCellError[] = [];
 
   let allCompanies = held.all_companies;
   let companyIds = held.companyIds;
-  if (companiesCellRead.kind === 'clear') {
-    allCompanies = false;
-    companyIds = [];
+  // On a new application, `-` reads as a blank cell, as in the other columns.
+  if (companiesCellRead.kind === 'clear' && stored) {
+    errors.push({
+      column: 'companies',
+      code: 'APPLICATION_COMPANY_REQUIRED',
+      message: `The companies cannot be emptied. Name a company, or write ${APPLICATION_ALL_COMPANIES_CELL} for the whole group.`,
+      params: {},
+    });
   } else if (companiesCellRead.kind === 'value') {
     const named = tokens(companiesCellRead.text).map((token) => unescapeCellName(token).trim());
     allCompanies = named.some((token) => token.toUpperCase() === APPLICATION_ALL_COMPANIES_CELL);

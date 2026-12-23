@@ -253,10 +253,10 @@ export default function ContractPropertiesDrawer({ values, isCreate = false, mis
         {!isCreate && (
         <Box sx={twoColumnsSx}>
           <PropertyRow label={t('contracts.fields.created')}>
-            <Typography sx={{ fontSize: 13, color: 'kanap.text.primary' }}>{formatShortInstantDate(values.created_at, locale, { year: 'always', empty: '-' })}</Typography>
+            <Typography sx={{ fontSize: 13, color: 'kanap.text.primary' }}>{formatShortInstantDate(values.created_at, locale, { empty: '-' })}</Typography>
           </PropertyRow>
           <PropertyRow label={t('contracts.fields.updated')}>
-            <Typography sx={{ fontSize: 13, color: 'kanap.text.primary' }}>{formatShortInstantDate(values.updated_at, locale, { year: 'always', empty: '-' })}</Typography>
+            <Typography sx={{ fontSize: 13, color: 'kanap.text.primary' }}>{formatShortInstantDate(values.updated_at, locale, { empty: '-' })}</Typography>
           </PropertyRow>
         </Box>
         )}

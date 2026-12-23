@@ -260,12 +260,15 @@ async function flowCompanies() {
       assert.deepEqual((await flows(kept.id)).map((row: any) => [row.name, row.companies, row.cells]), [
         ['North', [a], [extract]], ['South', [a, b].sort(), [extract, cell('load', route.load)].sort()]]);
       assert.deepEqual(await shared(), { definitions: 2, configurations: 2 });
-      // Without the companies of the application the copy cannot keep Armor: the answer says to copy them.
+      // Without the companies of the application, the copy is used by those of the departments copied, Breizh alone:
+      // it cannot keep Armor, and the answer says to copy the companies.
+      await query(`WITH d AS (INSERT INTO departments (tenant_id, company_id, name) VALUES ($1, $3, 'Sales') RETURNING id)
+        INSERT INTO application_departments (tenant_id, application_id, department_id) SELECT $1, $2, id FROM d`, apps.source, b);
       const needsCompanies = (error: any) => error.getResponse?.().code === 'interface_copy_needs_companies';
-      await assert.rejects(version(apps.source, 'Source 3', { copyCompanies: false, copyDepartments: false }), needsCompanies);
+      await assert.rejects(version(apps.source, 'Source 3', { copyCompanies: false, copyDepartments: true }), needsCompanies);
       // The same holds for an instance restricted to Armor on an interface that has no restriction of its own.
       await query('DELETE FROM interface_companies WHERE tenant_id = $1 AND interface_id = $2', route.id);
-      await assert.rejects(version(apps.source, 'Source 4', { copyCompanies: false, copyDepartments: false }), needsCompanies);
+      await assert.rejects(version(apps.source, 'Source 4', { copyCompanies: false, copyDepartments: true }), needsCompanies);
       assert.deepEqual(await query("SELECT name FROM applications WHERE tenant_id = $1 AND name IN ('Source 3', 'Source 4')"), []);
     }
   });

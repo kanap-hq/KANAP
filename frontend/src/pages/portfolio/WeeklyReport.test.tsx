@@ -306,8 +306,8 @@ describe('WeeklyReport', () => {
     expect(headers).toContain('Created on');
     expect(headers).toContain('Closed on');
     expect(headers.indexOf('Created on')).toBeLessThan(headers.indexOf('Closed on'));
-    expect(screen.getByText('10 Sep')).toBeTruthy();
-    expect(screen.getByText('14 Sep')).toBeTruthy();
+    expect(screen.getByText('10 Sep 26')).toBeTruthy();
+    expect(screen.getByText('14 Sep 26')).toBeTruthy();
   });
 
   it('folds a group, keeps its counts in the title row and remembers the choice', async () => {
@@ -423,7 +423,7 @@ describe('WeeklyReport', () => {
     await waitFor(() =>
       expect(
         screen.getByText(
-          'Pending review → Candidate → Approved; Priority score: 44.44 → 68; Target delivery date: empty → 30 Sep',
+          'Pending review → Candidate → Approved; Priority score: 44.44 → 68; Target delivery date: empty → 30 Sep 26',
         ),
       ).toBeTruthy(),
     );
@@ -471,6 +471,161 @@ describe('WeeklyReport', () => {
       'Labels: 0 items → 2 items',
       'Task type: unknown → Bug',
     ]);
+  });
+
+  describe('reads coded values with the words of their screens', () => {
+    const coded = () =>
+      report({
+        requests: {
+          created: [],
+          modified: [
+            requestRow({
+              changes: {
+                statusChain: [],
+                fields: [{ key: 'converted_to_project_id', before: null, after: 'Cheese grading', kind: 'ref' }],
+              },
+            }),
+          ],
+          closed: [],
+        },
+        projects: {
+          created: [],
+          modified: [
+            projectRow({
+              changes: {
+                statusChain: [],
+                fields: [
+                  { key: 'scheduling_mode', before: 'collaborative', after: 'independent', kind: 'text' },
+                  { key: 'origin', before: 'fast_track', after: 'legacy', kind: 'text' },
+                ],
+              },
+            }),
+            projectRow({
+              projectId: 'p2',
+              ref: 'PRJ-17',
+              changes: {
+                statusChain: [],
+                fields: [
+                  { key: 'it_effort_allocation_mode', before: 'auto', after: 'manual', kind: 'text' },
+                  { key: 'business_effort_allocation_mode', before: 'manual', after: 'auto', kind: 'text' },
+                ],
+              },
+            }),
+            projectRow({
+              projectId: 'p3',
+              ref: 'PRJ-18',
+              changes: {
+                statusChain: [],
+                fields: [{ key: 'scheduling_mode', before: 'old_mode', after: null, kind: 'text' }],
+              },
+            }),
+            projectRow({
+              projectId: 'p4',
+              ref: 'PRJ-19',
+              changes: {
+                statusChain: [],
+                fields: [
+                  { key: 'baseline_effort_it', before: null, after: '12', kind: 'number' },
+                  { key: 'baseline_effort_business', before: null, after: '8', kind: 'number' },
+                ],
+              },
+            }),
+            projectRow({
+              projectId: 'p5',
+              ref: 'PRJ-20',
+              changes: {
+                statusChain: [],
+                fields: [
+                  { key: 'baseline_start_date', before: '2026-09-01', after: null, kind: 'date' },
+                  { key: 'baseline_end_date', before: '2026-09-30', after: null, kind: 'date' },
+                ],
+              },
+            }),
+          ],
+          closed: [],
+        },
+        tasks: {
+          created: [],
+          modified: [
+            taskRow({
+              changes: {
+                statusChain: [],
+                fields: [
+                  { key: 'priority_level', before: 'normal', after: 'blocker', kind: 'text' },
+                  { key: 'converted_to_request_id', before: null, after: 'Cave twin', kind: 'ref' },
+                ],
+              },
+            }),
+          ],
+          closed: [],
+        },
+      });
+
+    it.each([
+      ['en', [
+        'Converted to project: empty → Cheese grading',
+        'Teamwork: Together → Each on their own; Origin: Fast-track → Legacy',
+        'IT effort allocation mode: Automatic → Manual; Business effort allocation mode: Manual → Automatic',
+        // An unknown code (old data) stays as stored.
+        'Teamwork: old_mode → empty',
+        'Baseline IT effort: empty → 12; Baseline business effort: empty → 8',
+        /^Baseline start: .+ → empty; Baseline end: .+ → empty$/,
+        'Priority: Medium → Blocker; Converted to request: empty → Cave twin',
+      ]],
+      ['fr', [
+        'Converti en projet : vide → Cheese grading',
+        'Travail en équipe : Ensemble → Chacun pour soi; Origine : Fast-track → Historique',
+        'Mode de ventilation de la charge IT : Automatique → Manuel; Mode de ventilation de la charge métier : Manuel → Automatique',
+        'Travail en équipe : old_mode → vide',
+        'Charge IT de référence : vide → 12; Charge métier de référence : vide → 8',
+        /^Début de référence : .+ → vide; Fin de référence : .+ → vide$/,
+        'Priorité : Moyenne → Bloquant; Converti en demande : vide → Cave twin',
+      ]],
+    ])('in %s', async (language, lines) => {
+      mockApi(coded());
+      await i18n.changeLanguage(language);
+      try {
+        renderReport();
+        for (const line of lines) {
+          // The default matcher reads a non-breaking space as a space.
+          expect(await screen.findByText(line)).toBeTruthy();
+        }
+      } finally {
+        await i18n.changeLanguage('en');
+      }
+    });
+  });
+
+  it.each([
+    ['en', ['Baseline IT effort: 9 → 11', 'Baseline business effort: 7.5 → 1,250', 'Name: 0042 → 2026.00']],
+    ['fr', ['Charge IT de référence : 9 → 11', 'Charge métier de référence : 7,5 → 1 250', 'Nom : 0042 → 2026.00']],
+  ])('writes a quantity as the project page does and a name as typed, in %s', async (language, lines) => {
+    const fields = [
+      { key: 'baseline_effort_it', before: '9.00', after: '11.00', kind: 'number' },
+      { key: 'baseline_effort_business', before: '7.50', after: '1250.00', kind: 'number' },
+      { key: 'name', before: '0042', after: '2026.00', kind: 'number' },
+    ];
+    mockApi(
+      report({
+        projects: {
+          created: [],
+          modified: fields.map((field, index) =>
+            projectRow({ projectId: `p${index}`, ref: `PRJ-${index + 1}`, changes: { statusChain: [], fields: [field] } }),
+          ),
+          closed: [],
+        },
+      }),
+    );
+    await i18n.changeLanguage(language);
+    try {
+      renderReport();
+      for (const line of lines) {
+        // The default matcher reads a non-breaking space as a space.
+        expect(await screen.findByText(line)).toBeTruthy();
+      }
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 
   it('reads a status with the labels of the row object', async () => {
