@@ -1393,6 +1393,8 @@
         "deadlineHeld": "Fecha límite {{date}}: cumplida",
         "deadlineMissed_one": "Fecha límite {{date}}: incumplida por {{count}} semana",
         "deadlineMissed_other": "Fecha límite {{date}}: incumplida por {{count}} semanas",
+        "deadlineMissedDays_one": "Fecha límite {{date}}: incumplida por {{count}} día",
+        "deadlineMissedDays_other": "Fecha límite {{date}}: incumplida por {{count}} días",
         "deadlineUnscheduled": "Fecha límite {{date}}: incumplida, el proyecto no está planificado",
         "weekOf": "Semana del {{date}}",
         "cell": "{{period}}: {{load}} d de carga, {{capacity}} d de capacidad ({{percent}})"
@@ -1453,6 +1455,8 @@
         "deadlineHeld": "Fecha límite {{date}}: cumplida.",
         "deadlineMissed_one": "Fecha límite {{date}}: incumplida por {{count}} semana.",
         "deadlineMissed_other": "Fecha límite {{date}}: incumplida por {{count}} semanas.",
+        "deadlineMissedDays_one": "Fecha límite {{date}}: incumplida por {{count}} día.",
+        "deadlineMissedDays_other": "Fecha límite {{date}}: incumplida por {{count}} días.",
         "deadlineUnscheduled": "Fecha límite {{date}}: incumplida, el proyecto no está planificado.",
         "deadlineMissing": "Queda por hacer: {{list}}.",
         "deadlineMissingItem": "{{days}}\u00a0d ({{who}})",
@@ -1665,7 +1669,13 @@
         "closed_other": "{{count}} cerradas",
         "open_one": "{{count}} abierta",
         "open_other": "{{count}} abiertas",
-        "netTooltip": "Creadas, más reabiertas, menos cerradas"
+        "createdProjects_one": "{{count}} creado",
+        "createdProjects_other": "{{count}} creados",
+        "closedProjects_one": "{{count}} cerrado",
+        "closedProjects_other": "{{count}} cerrados",
+        "openProjects_one": "{{count}} abierto",
+        "openProjects_other": "{{count}} abiertos",
+        "netTooltip": "Creaciones, más reaperturas, menos cierres"
       },
       "attention": {
         "title": "Requiere atención",

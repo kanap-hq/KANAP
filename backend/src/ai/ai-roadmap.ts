@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Simulation } from './ai-roadmap-simulation';
+import { deadlineMiss, Simulation } from './ai-roadmap-simulation';
 import { moduleRightRequired } from '../auth/module-right-required';
 import { accentFreeKey, matchByName } from '../common/name-matching';
 import { isCalendarDate } from '../common/report-period';
@@ -169,7 +169,7 @@ function finishes(r: PlanningRoadmapResponse, ref?: string) {
     if (p.deadline && category !== 'finish') {
       const gapWeeks = p.deadlineGapWeeks;
       if (gapWeeks == null) words.push(`Mandatory deadline ${p.deadline} cannot be confirmed.`);
-      else if (gapWeeks > 0) words.push(`The forecast exceeds the mandatory deadline of ${p.deadline} by ${weeks(gapWeeks)}.`);
+      else if (gapWeeks > 0) words.push(`The forecast exceeds the mandatory deadline of ${p.deadline} by ${deadlineMiss(p)}.`);
       else words.push(`Mandatory deadline ${p.deadline} holds.`);
       if (gap.code === 'holds') words.push(`The planned finish of ${p.plannedEnd} still holds.`);
     }
@@ -278,7 +278,7 @@ export function roadmapAnswer(r: PlanningRoadmapResponse, input: Input, origin: 
     page_url: (origin ?? '') + '/portfolio/planning?view=board' + ('link' in result ? result.link ?? '' : ''),
     as_of: r.today,
     ...(!input.topic && !input.person && !input.team && result.lines !== null ? {
-      week_basis: 'Forecast finishes fall on Fridays. The roadmap counts weeks from the last Friday on or before the planned finish or deadline. Finishing on Friday after a Thursday deadline is one calendar day late and one week late on the roadmap.',
+      week_basis: 'Forecast finishes fall on Fridays. The roadmap counts weeks from the last Friday on or before the planned finish or deadline. Under a week, the gap with a deadline is said in calendar days: finishing on Friday after a Thursday deadline is one day late.',
     } : {}),
     ...(!r.readsPersons ? { access: REPORTS_REQUIRED } : {}),
     summary: result.summary,

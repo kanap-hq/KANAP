@@ -117,10 +117,17 @@ export async function simulateRoadmap(reader: RoadmapReader, s: Scenario, origin
   return describeSimulation(before, after, s, origin, offset, comparison);
 }
 
+/** By how much a deadline is missed, as the roadmap says it: in days under a week, else in its weeks. */
+export function deadlineMiss(p: Pick<Row, 'deadline' | 'end' | 'deadlineGapWeeks'>): string {
+  const days = p.end && p.deadline ? Math.round((Date.parse(p.end) - Date.parse(p.deadline)) / 86_400_000) : 0;
+  const [count, unit] = days > 0 && days < 7 ? [days, 'day'] : [p.deadlineGapWeeks ?? 0, 'week'];
+  return `${count} ${unit}${count === 1 ? '' : 's'}`;
+}
+
 function deadline(p: Row) {
   if (!p.deadline) return '';
   const gap = p.deadlineGapWeeks;
-  const outcome = gap == null ? 'unconfirmed' : gap > 0 ? gap + (gap === 1 ? ' week late' : ' weeks late') : 'met';
+  const outcome = gap == null ? 'unconfirmed' : gap > 0 ? deadlineMiss(p) + ' late' : 'met';
   return ' Deadline ' + p.deadline + ' ' + outcome + '. ' + (p.servedFirst ? 'Priority required.' : 'No priority required.');
 }
 

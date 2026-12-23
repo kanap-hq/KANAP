@@ -30,7 +30,7 @@ function isCut(box: HTMLElement): boolean {
 }
 
 /**
- * One fact: its title, its value on one line, a second line on two lines at most. When something
+ * One fact: its title, its value then a second text, each on two lines at most. When something
  * is still cut, the block takes the keyboard focus and shows the whole text in a tooltip.
  */
 function Fact({ title, value, sub, alert, onOpen, open }: {
@@ -159,13 +159,12 @@ export function RoadmapFacts({ roadmap, onToComplete, toCompleteOpen, onPerson }
           '& .rf-fact:focus-visible': { boxShadow: `inset 0 0 0 2px ${theme.palette.primary.main}` },
           '& .rf-open': { cursor: 'pointer' },
           '& .rf-open:hover': { bgcolor: k.bg.hover },
-          '& .rf-title, & .rf-value': { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
           // Two lines at most, then an ellipsis.
-          '& .rf-sub': {
+          '& .rf-value, & .rf-sub': {
             display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere',
-            fontSize: 12, color: k.text.secondary,
           },
-          '& .rf-title': { fontSize: 12, color: k.text.tertiary },
+          '& .rf-sub': { fontSize: 12, color: k.text.secondary },
+          '& .rf-title': { fontSize: 12, color: k.text.tertiary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
           '& .rf-value': { fontSize: 15, fontWeight: 500, color: k.text.primary, fontVariantNumeric: 'tabular-nums' },
           '& .rf-alert': { color: k.roadmap.late },
           '& .rf-link': {

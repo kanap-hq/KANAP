@@ -1393,6 +1393,8 @@
         "deadlineHeld": "Deadline {{date}}: held",
         "deadlineMissed_one": "Deadline {{date}}: missed by {{count}} week",
         "deadlineMissed_other": "Deadline {{date}}: missed by {{count}} weeks",
+        "deadlineMissedDays_one": "Deadline {{date}}: missed by {{count}} day",
+        "deadlineMissedDays_other": "Deadline {{date}}: missed by {{count}} days",
         "deadlineUnscheduled": "Deadline {{date}}: missed, the project is not scheduled",
         "weekOf": "Week of {{date}}",
         "cell": "{{period}}: {{load}} d of load, {{capacity}} d of capacity ({{percent}})"
@@ -1453,6 +1455,8 @@
         "deadlineHeld": "Deadline of {{date}}: held.",
         "deadlineMissed_one": "Deadline of {{date}}: missed by {{count}} week.",
         "deadlineMissed_other": "Deadline of {{date}}: missed by {{count}} weeks.",
+        "deadlineMissedDays_one": "Deadline of {{date}}: missed by {{count}} day.",
+        "deadlineMissedDays_other": "Deadline of {{date}}: missed by {{count}} days.",
         "deadlineUnscheduled": "Deadline of {{date}}: missed, the project is not scheduled.",
         "deadlineMissing": "Still to do: {{list}}.",
         "deadlineMissingItem": "{{days}}\u00a0d ({{who}})",
@@ -1665,6 +1669,12 @@
         "closed_other": "{{count}} closed",
         "open_one": "{{count}} open",
         "open_other": "{{count}} open",
+        "createdProjects_one": "{{count}} created",
+        "createdProjects_other": "{{count}} created",
+        "closedProjects_one": "{{count}} closed",
+        "closedProjects_other": "{{count}} closed",
+        "openProjects_one": "{{count}} open",
+        "openProjects_other": "{{count}} open",
         "netTooltip": "Created, plus reopened, minus closed"
       },
       "attention": {

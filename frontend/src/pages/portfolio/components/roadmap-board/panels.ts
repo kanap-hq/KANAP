@@ -4,7 +4,7 @@
  * and can be redone by hand from the response. A hidden project is counted, never named: its key
  * (`hidden-N`) never leaves the page.
  */
-import { deadlineState } from './facts';
+import { deadlineMiss, deadlineState } from './facts';
 import { toDay } from './geometry';
 import type { RoadmapProject, RoadmapResponse, RoadmapSelection, RoadmapWho } from './types';
 
@@ -93,9 +93,9 @@ export interface WhyDate {
   paused: { weeks: number; holders: PlaceHolding[] };
   deadline: {
     date: string;
-    /** Held, missed by `missedWeeks`, or not held because the project has no calculated end. */
+    /** Held, missed by `missedBy`, or not held because the project has no calculated end. */
     state: 'held' | 'missed' | 'unscheduled';
-    missedWeeks: number;
+    missedBy: { unit: 'days' | 'weeks'; count: number };
     missing: Array<{ who: RoadmapWho; days: number }>;
     servedBefore: ProjectMention[];
   } | null;
@@ -164,7 +164,7 @@ export function whyDate(roadmap: RoadmapResponse, key: string): WhyDate | null {
       ? {
         date: project.deadline,
         state: deadlineState(project)!,
-        missedWeeks: Math.max(0, project.deadlineGapWeeks ?? 0),
+        missedBy: deadlineMiss(project),
         missing: project.deadlineMissing,
         servedBefore: project.deadlineLateBecause.map((k) => mention(mentions, k)),
       }

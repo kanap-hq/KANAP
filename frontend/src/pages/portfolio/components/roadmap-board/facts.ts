@@ -56,6 +56,15 @@ export function deadlineState(p: Pick<RoadmapProject, 'deadline' | 'deadlineGapW
   return p.deadlineGapWeeks > 0 ? 'missed' : 'held';
 }
 
+/**
+ * By how much a deadline is missed: in days under a week (the calculated end falls on a Friday, so
+ * a deadline of that Thursday is one day late), else in weeks of the roadmap.
+ */
+export function deadlineMiss(p: Pick<RoadmapProject, 'deadline' | 'deadlineGapWeeks' | 'end'>): { unit: 'days' | 'weeks'; count: number } {
+  const days = p.end && p.deadline ? toDay(p.end) - toDay(p.deadline) : 0;
+  return days > 0 && days < 7 ? { unit: 'days', count: days } : { unit: 'weeks', count: Math.max(0, p.deadlineGapWeeks ?? 0) };
+}
+
 export interface RoadmapEnd {
   /** The latest calculated end (`YYYY-MM-DD`), or null when no project has one. */
   end: string | null;

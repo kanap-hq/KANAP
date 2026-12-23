@@ -36,7 +36,7 @@ import {
   type LoadIndex,
   type Run,
 } from './geometry';
-import { deadlineState } from './facts';
+import { deadlineMiss, deadlineState } from './facts';
 import { joinNames } from './listFormat';
 import { projectsWithout } from './panels';
 import type { RoadmapProject, RoadmapResponse, RoadmapScale, RoadmapSelection, RoadmapWho } from './types';
@@ -89,9 +89,9 @@ function deadlineText(p: RoadmapProject, ctx: Ctx): string {
   const date = formatDay(toDay(p.deadline), ctx.locale);
   const state = deadlineState(p);
   if (state === 'unscheduled') return ctx.t(`${K}.tip.deadlineUnscheduled`, { date });
-  return state === 'missed'
-    ? ctx.t(`${K}.tip.deadlineMissed`, { date, count: p.deadlineGapWeeks })
-    : ctx.t(`${K}.tip.deadlineHeld`, { date });
+  if (state === 'held') return ctx.t(`${K}.tip.deadlineHeld`, { date });
+  const miss = deadlineMiss(p);
+  return ctx.t(`${K}.tip.${miss.unit === 'days' ? 'deadlineMissedDays' : 'deadlineMissed'}`, { date, count: miss.count });
 }
 
 function buildProjectRow(p: RoadmapProject, ctx: Ctx): ProjectRowView {

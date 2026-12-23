@@ -1393,6 +1393,8 @@
         "deadlineHeld": "Frist {{date}}: eingehalten",
         "deadlineMissed_one": "Frist {{date}}: um {{count}} Woche verfehlt",
         "deadlineMissed_other": "Frist {{date}}: um {{count}} Wochen verfehlt",
+        "deadlineMissedDays_one": "Frist {{date}}: um {{count}} Tag verfehlt",
+        "deadlineMissedDays_other": "Frist {{date}}: um {{count}} Tage verfehlt",
         "deadlineUnscheduled": "Frist {{date}}: verfehlt, das Projekt ist nicht eingeplant",
         "weekOf": "Woche vom {{date}}",
         "cell": "{{period}}: {{load}} T Last, {{capacity}} T Kapazität ({{percent}})"
@@ -1453,6 +1455,8 @@
         "deadlineHeld": "Frist {{date}}: eingehalten.",
         "deadlineMissed_one": "Frist {{date}}: um {{count}} Woche verfehlt.",
         "deadlineMissed_other": "Frist {{date}}: um {{count}} Wochen verfehlt.",
+        "deadlineMissedDays_one": "Frist {{date}}: um {{count}} Tag verfehlt.",
+        "deadlineMissedDays_other": "Frist {{date}}: um {{count}} Tage verfehlt.",
         "deadlineUnscheduled": "Frist {{date}}: verfehlt, das Projekt ist nicht eingeplant.",
         "deadlineMissing": "Noch zu leisten: {{list}}.",
         "deadlineMissingItem": "{{days}}\u00a0T ({{who}})",
@@ -1665,6 +1669,12 @@
         "closed_other": "{{count}} abgeschlossen",
         "open_one": "{{count}} offen",
         "open_other": "{{count}} offen",
+        "createdProjects_one": "{{count}} erstellt",
+        "createdProjects_other": "{{count}} erstellt",
+        "closedProjects_one": "{{count}} abgeschlossen",
+        "closedProjects_other": "{{count}} abgeschlossen",
+        "openProjects_one": "{{count}} offen",
+        "openProjects_other": "{{count}} offen",
         "netTooltip": "Erstellt, plus wieder geöffnet, minus abgeschlossen"
       },
       "attention": {
