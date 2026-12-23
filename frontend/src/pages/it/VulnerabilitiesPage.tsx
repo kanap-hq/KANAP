@@ -1309,7 +1309,7 @@ export default function VulnerabilitiesPage() {
         return true;
       },
     }] : []),
-    { headerName: t('pages.vulnerabilities.columns.cve'), field: 'cve_id', width: 125, cellStyle: { fontFamily: MONO_FONT_FAMILY, fontSize: '12px' } },
+    { headerName: t('pages.vulnerabilities.columns.cve'), field: 'cve_id', width: 145, cellStyle: { fontFamily: MONO_FONT_FAMILY, fontSize: '12px' } },
     {
       headerName: t('pages.vulnerabilities.columns.severity'),
       field: 'severity',
