@@ -201,23 +201,23 @@ Pase el cursor sobre los encabezados **Bosque**, **Número de cuentas** y **Núm
 
 ### Entidades
 
-Endpoints utilizados en conexiones y mapas (p. ej., Usuarios internos, Internet, Redes de partners, Sistemas externos). El nivel del grafo define su posición predeterminada en el mapa.
+Puntos de conexión utilizados en conexiones y mapas (p. ej., Usuarios internos, Internet, Redes de partners, Sistemas externos). El nivel del grafo define su posición predeterminada en el mapa.
 
 **Columnas**: Nombre, Nivel del grafo, Dejar de proponer
 
 **Dónde se usa**:
 - Espacio de trabajo de Conexiones → campos de **Entidad de origen** y **Entidad de destino**
-- Mapa de conexiones → las entidades aparecen como endpoints de flujo y usan su nivel del grafo para la ubicación vertical (las entidades predeterminadas son Superior)
+- Mapa de conexiones → las entidades aparecen como puntos de conexión de flujo y usan su nivel del grafo para la ubicación vertical (las entidades predeterminadas son Superior)
 
 ### Valores del nivel del grafo
 
 El nivel del grafo controla la banda vertical preferida en el Mapa de conexiones cuando la **Ubicación basada en roles** está habilitada:
 
-- **Superior**: Endpoints más orientados al usuario o externos
+- **Superior**: Puntos de conexión más orientados al usuario o externos
 - **Medio superior**: Capa de aplicación/servicio superior
 - **Centro**: Capa media neutral/predeterminada
 - **Medio inferior**: Infraestructura de soporte
-- **Inferior**: Endpoints pesados en datos/almacenamiento
+- **Inferior**: Puntos de conexión pesados en datos/almacenamiento
 
 ### Tipos de dirección IP
 

@@ -1120,8 +1120,8 @@
         },
         "entities": {
           "title": "Entidades",
-          "description": "Endpoints utilizados en conexiones y mapas. El nivel del grafo define su posición predeterminada en el mapa.",
-          "usage": "Conexiones / Endpoints"
+          "description": "Puntos de conexión utilizados en conexiones y mapas. El nivel del grafo define su posición predeterminada en el mapa.",
+          "usage": "Conexiones / Puntos de conexión"
         },
         "ipAddressTypes": {
           "title": "Tipos de dirección IP",
@@ -1935,7 +1935,7 @@
         "viaMiddleware": "Vía middleware",
         "source": "Origen",
         "target": "Destino",
-        "endpoints": "Endpoints",
+        "endpoints": "Puntos de conexión",
         "noRows": "No hay interfaces.",
         "inbound": "Entrantes ({{count}})",
         "outbound": "Salientes ({{count}})",
@@ -2949,8 +2949,8 @@
         "loadingLinked": "Cargando interfaces vinculadas…",
         "interface": "Interfaz",
         "environment": "Entorno",
-        "sourceEndpoint": "Endpoint de origen",
-        "targetEndpoint": "Endpoint de destino",
+        "sourceEndpoint": "Punto de conexión de origen",
+        "targetEndpoint": "Punto de conexión de destino",
         "lifecycle": "Ciclo de vida",
         "actions": "Acciones",
         "goToInterface": "Ir a la interfaz"
@@ -2967,11 +2967,11 @@
       "serverCount_other": "{{count}} servidores",
       "multiServerCount_one": "{{count}} servidor (multi-servidor)",
       "multiServerCount_other": "{{count}} servidores (multi-servidor)",
-      "endpointsMissing": "Faltan endpoints",
+      "endpointsMissing": "Faltan puntos de conexión",
       "sourceMissing": "Falta el origen",
       "destinationMissing": "Falta el destino",
       "create": {
-        "endpoints": "Endpoints",
+        "endpoints": "Puntos de conexión",
         "description": "Descripción"
       },
       "deleteDialog": {
@@ -2998,10 +2998,10 @@
       },
       "topologyDialog": {
         "title": "¿Cambiar la topología?",
-        "toMultiServer": "Al cambiar a multi-servidor se borrarán los endpoints de origen y destino.",
+        "toMultiServer": "Al cambiar a multi-servidor se borrarán los puntos de conexión de origen y destino.",
         "toServerToServer": "Al cambiar a servidor a servidor se borrará la lista multi-servidor.",
-        "layersKept_one": "Se conserva {{count}} capa existente; revise sus endpoints después del cambio.",
-        "layersKept_other": "Se conservan {{count}} capas existentes; revise sus endpoints después del cambio."
+        "layersKept_one": "Se conserva {{count}} capa existente; revise sus puntos de conexión después del cambio.",
+        "layersKept_other": "Se conservan {{count}} capas existentes; revise sus puntos de conexión después del cambio."
       },
       "picker": {
         "entity": "Entidad",

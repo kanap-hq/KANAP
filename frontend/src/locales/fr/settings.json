@@ -17,7 +17,7 @@
       "lastName": "Nom",
       "jobTitle": "Poste",
       "businessPhone": "Téléphone professionnel",
-      "mobilePhone": "Téléphone portable",
+      "mobilePhone": "Téléphone mobile",
       "language": "Langue"
     },
     "placeholders": {
@@ -117,7 +117,7 @@
     "license": "Code source sous licence AGPL-3.0",
     "trialDaysLeft_one": "{{count}} jour restant dans votre essai",
     "trialDaysLeft_other": "{{count}} jours restants dans votre essai",
-    "choosePlan": "Choisir une offre",
+    "choosePlan": "Choisir un plan",
     "support": {
       "title": "Support",
       "contract": "Si vous avez un contrat de support, écrivez à {{email}}",

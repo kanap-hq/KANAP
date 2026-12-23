@@ -6,13 +6,13 @@ Las Conexiones documentan las rutas de red a nivel de infraestructura entre serv
 
 Navegue a **Panorama IT > Conexiones** para ver su registro de conexiones. Para crear una conexión:
 
-1. Haga clic en **Añadir conexión**. La página de la conexión se abre con un título vacío en el encabezado. El título, la topología, los endpoints y los protocolos están abiertos. El resto de la página aparece atenuado.
+1. Haga clic en **Añadir conexión**. La página de la conexión se abre con un título vacío en el encabezado. El título, la topología, los puntos de conexión y los protocolos están abiertos. El resto de la página aparece atenuado.
 2. Escriba un nombre descriptivo.
 3. Elija la **Topología** en la barra bajo el título: **Servidor a servidor** o **Multi-servidor**.
-4. Elija los **Endpoints**: un origen y un destino para **Servidor a servidor** (cada uno un servidor, un clúster o una entidad), o al menos dos servidores para **Multi-servidor**.
+4. Elija los **Puntos de conexión**: un origen y un destino para **Servidor a servidor** (cada uno un servidor, un clúster o una entidad), o al menos dos servidores para **Multi-servidor**.
 5. Añada al menos un protocolo de red en **Protocolos**.
 
-Puede rellenarlos en cualquier orden. No se guarda nada hasta que se indiquen el nombre, los endpoints y un protocolo. En cuanto se indican, Kadratis crea la conexión con todo lo que ha introducido y le asigna su referencia (`CONN-12`). El resto de la página se abre, con las pestañas **Ruta** e **Historial**.
+Puede rellenarlos en cualquier orden. No se guarda nada hasta que se indiquen el nombre, los puntos de conexión y un protocolo. En cuanto se indican, Kadratis crea la conexión con todo lo que ha introducido y le asigna su referencia (`CONN-12`). El resto de la página se abre, con las pestañas **Ruta** e **Historial**.
 
 **Consejo**: Las conexiones pueden vincularse a tramos de interfaz para mostrar qué infraestructura soporta cada integración de aplicaciones.
 
@@ -107,7 +107,7 @@ El icono de papelera **Eliminar** del encabezado elimina la conexión tras una c
 ### Vista general
 
 - **Descripción**: Por qué existe esta conexión y qué transporta
-- **Endpoints**: El origen y el destino, o los servidores de una conexión multi-servidor. Consulte [Tipos de conexión](#connection-types)
+- **Puntos de conexión**: El origen y el destino, o los servidores de una conexión multi-servidor. Consulte [Tipos de conexión](#connection-types)
 - **Protocolos**: Uno o varios protocolos de red, de su configuración de tipos de conexión, con sus puertos habituales
 - **Derivación del riesgo**: En modo de riesgo derivado, las interfaces de las que viene el riesgo, con su criticidad, su clasificación de datos y su PII
 - **Interfaces asociadas** muestra la interfaz, la instancia, el entorno y los dos despliegues de cada tramo asociado. Señala los despliegues que están fuera del entorno de la instancia. Si se usa una [configuración compartida](interfaces.md#shared-configurations), la sección indica el nombre de la media interfaz y cuántas veces se utiliza. Modifique sus vínculos en la pestaña **Instancias** de la interfaz. Con el nivel Miembro en Infraestructura, use **Asociar existente** para añadir un tramo por instancia y entorno. Para desvincular aquí un tramo con su propia configuración, también necesita el nivel Miembro en Aplicaciones. Para ver estos datos necesita acceso de lectura a Aplicaciones.
