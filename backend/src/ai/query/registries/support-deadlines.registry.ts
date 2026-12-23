@@ -59,7 +59,7 @@ export const supportDeadlinesRegistry: AiEntityFilterRegistry = {
       ai: 'date',
       grid: 'date',
       type: 'date',
-      description: 'The date that matters: the next end of support, or the one that passed. For hardware, the end of life or the end of the support contract. YYYY-MM-DD.',
+      description: 'The end of support that puts the row in the list: the one to come within the horizon, or the one that passed. In extended support it is the standard end, passed; extended_support_end says until when it is still covered. For hardware, the end of life or the end of the support contract. YYYY-MM-DD.',
       sortable: true,
       groupable: false,
       aggregable: true,

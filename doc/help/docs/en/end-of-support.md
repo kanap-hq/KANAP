@@ -29,7 +29,7 @@ Retired assets, disabled applications and versions nobody uses are left out.
 **State**:
 
 - **Out of support**: every end date has passed.
-- **Extended support**: standard support has ended, extended support still runs.
+- **Extended support**: standard support has ended, extended support still runs. **End date** gives the end of standard support, and the state says until when extended support runs.
 - **Ends soon**: support ends within the horizon.
 
 **What an item touches**: click a row to unfold the servers and the applications behind its counts. Each name opens its record.

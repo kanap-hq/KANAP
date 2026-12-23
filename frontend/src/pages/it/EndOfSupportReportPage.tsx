@@ -57,6 +57,7 @@ export type DeadlineRow = {
   version: string | null;
   milestone: 'end_of_life' | 'support_contract' | null;
   date: string;
+  extended_support_end: string | null;
   state: 'out_of_support' | 'extended_support' | 'upcoming';
   server_count: number;
   servers: ServerRef[];
@@ -135,14 +136,21 @@ const SUPPORT_STATE_OF: Record<DeadlineRow['state'], SupportState> = {
   upcoming: 'ending_soon',
 };
 
-function StateCell({ state }: { state: DeadlineRow['state'] }) {
+/** The state of a deadline. The extended support says until when it runs: the date column holds the standard end. */
+function StateCell({ state, extendedEnd }: { state: DeadlineRow['state']; extendedEnd: string | null }) {
   const { t } = useTranslation('it');
+  const locale = useLocale();
   const theme = useTheme();
   const color = supportStateColor(SUPPORT_STATE_OF[state], theme);
   return (
     <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 500, color }}>
       <StatusDot color={color} />
       {t(`pages.endOfSupport.states.${state}`)}
+      {state === 'extended_support' && extendedEnd && (
+        <Box component="span" sx={{ fontWeight: 400, color: 'kanap.text.tertiary' }}>
+          {t('pages.endOfSupport.states.until', { date: formatShortDate(extendedEnd, locale) })}
+        </Box>
+      )}
     </Box>
   );
 }
@@ -227,7 +235,7 @@ function DeadlinesTable({ rows, applicationsVisible }: { rows: DeadlineRow[]; ap
         <col />
         <col style={{ width: 140 }} />
         <col style={{ width: 110 }} />
-        <col style={{ width: 150 }} />
+        <col style={{ width: 260 }} />
         <col style={{ width: 80 }} />
         {applicationsVisible && <col style={{ width: 100 }} />}
       </colgroup>
@@ -273,7 +281,7 @@ function DeadlinesTable({ rows, applicationsVisible }: { rows: DeadlineRow[]; ap
                 <td>{own ? <RecordLink to={own}>{item}</RecordLink> : item}</td>
                 <td>{row.version ?? (row.milestone ? t(`pages.endOfSupport.milestones.${row.milestone}`) : '')}</td>
                 <td>{formatShortDate(row.date, locale)}</td>
-                <td><StateCell state={row.state} /></td>
+                <td><StateCell state={row.state} extendedEnd={row.extended_support_end} /></td>
                 <td className="r">{row.server_count}</td>
                 {applicationsVisible && <td className="r">{row.application_count ?? ''}</td>}
               </tr>

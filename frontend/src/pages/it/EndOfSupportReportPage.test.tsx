@@ -33,6 +33,7 @@ const SQL: DeadlineRow = {
   version: '2016',
   milestone: null,
   date: '2026-07-14',
+  extended_support_end: null,
   state: 'out_of_support',
   server_count: 1,
   servers: [{ id: 'asset-1', name: 'SRV-SQL-01', reference: 'AST-4' }],
@@ -48,6 +49,7 @@ const HARDWARE: DeadlineRow = {
   version: null,
   milestone: 'end_of_life',
   date: '2027-01-31',
+  extended_support_end: null,
   state: 'upcoming',
   server_count: 2,
   servers: [{ id: 'asset-9', name: 'ESX-09', reference: 'AST-9' }, { id: 'asset-10', name: 'VM-APP-10', reference: 'AST-10' }],
@@ -63,6 +65,7 @@ const APPLICATION: DeadlineRow = {
   version: null,
   milestone: null,
   date: '2027-03-31',
+  extended_support_end: null,
   state: 'upcoming',
   server_count: 0,
   servers: [],
@@ -78,6 +81,7 @@ const OS: DeadlineRow = {
   version: '2012',
   milestone: null,
   date: '2023-10-10',
+  extended_support_end: '2031-10-14',
   state: 'extended_support',
   server_count: 1,
   servers: [{ id: 'asset-1', name: 'SRV-SQL-01', reference: 'AST-4' }],
@@ -162,7 +166,9 @@ describe('EndOfSupportReportPage', () => {
     expect(getMock).toHaveBeenCalledWith('/technologies/reports/end-of-support', { params: { horizon_months: 12 } });
     expect(screen.getByText('Out of support')).toBeTruthy();
     expect(screen.getAllByText('Ends soon')).toHaveLength(2);
-    expect(screen.getByText('Extended support')).toBeTruthy();
+    // In extended support: the standard end in the date column, the extended one beside the state.
+    const extended = screen.getByText('Extended support').closest('tr')!;
+    expect(extended.textContent).toMatch(/Oct 23Extended support\s*until.*Oct 31/);
     expect(screen.getByText('End of life')).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Applications' })).toBeTruthy();
 

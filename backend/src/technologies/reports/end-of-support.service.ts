@@ -65,7 +65,10 @@ export type DeadlineRow = {
   version: string | null;
   /** Hardware: the asset's end of life, or the end of its support contract. */
   milestone: 'end_of_life' | 'support_contract' | null;
-  /** The date that matters: the end passed, or the next one to come. YYYY-MM-DD. */
+  /**
+   * The end that puts the row in the list, never after the horizon: the last one passed, or the one to
+   * come. In extended support, the standard end; `extended_support_end` says how long it still runs. YYYY-MM-DD.
+   */
   date: string;
   standard_support_end: string | null;
   extended_support_end: string | null;
@@ -427,6 +430,7 @@ export class EndOfSupportService {
           ...(applications ? [{ header: labels.applications, kind: 'number' as const }] : []),
           { header: labels.serverNames, kind: 'text' },
           ...(applications ? [{ header: labels.applicationNames, kind: 'text' as const }] : []),
+          { header: labels.extendedEnd, kind: 'date' },
         ],
         rows: report.items.map((r): ReportCell[] => [
           labels[`type_${r.type}`],
@@ -439,6 +443,7 @@ export class EndOfSupportService {
           ...(applications ? [count(r.application_count)] : []),
           r.servers.map((s) => s.name).join(', '),
           ...(applications ? [(r.applications ?? []).map((a) => a.name).join(', ')] : []),
+          r.state === 'extended_support' && r.extended_support_end ? { kind: 'date', iso: r.extended_support_end } : null,
         ]),
       }],
     };
@@ -446,7 +451,8 @@ export class EndOfSupportService {
 
   /**
    * The versions in use whose support ended or ends within the window, with what they reach. The
-   * state and its date follow `versionSupportSql`: a version still supported is upcoming here.
+   * state and its date follow `versionSupportSql`: a version still supported is upcoming here, and one
+   * in extended support is listed at its standard end.
    */
   private async technologyDeadlines(mg: EntityManager, tenantId: string, window: ReportWindow): Promise<Candidate[]> {
     const support = versionSupportSql('v', '$3::date');
@@ -466,7 +472,11 @@ export class EndOfSupportService {
     );
     const kept = rows.map((row) => ({
       row,
-      support: { state: row.state === 'supported' ? 'upcoming' as const : row.state, date: row.date },
+      support: {
+        state: row.state === 'supported' ? 'upcoming' as const : row.state,
+        // Extended support starts once the standard end has passed, so that date is known.
+        date: row.state === 'extended_support' ? row.standard! : row.date,
+      },
     }));
     if (kept.length === 0) return [];
     const techIds = Array.from(new Set(kept.map((k) => k.row.technology_id)));

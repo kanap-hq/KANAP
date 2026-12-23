@@ -378,7 +378,8 @@
       "states": {
         "out_of_support": "Ohne Support",
         "extended_support": "Erweiterter Support",
-        "upcoming": "Endet bald"
+        "upcoming": "Endet bald",
+        "until": "bis {{date}}"
       },
       "milestones": {
         "end_of_life": "Lebensende",

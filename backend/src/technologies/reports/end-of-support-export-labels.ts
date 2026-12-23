@@ -3,7 +3,7 @@ import type { CsvLanguage } from '../../common/csv-sheet/types';
 /**
  * The words of the end of support export (`GET technologies/reports/end-of-support/export`): the screen's
  * words, copied from `frontend/src/locales/<lang>/it.json` at the keys below (a spec checks them), plus the
- * three headers only the file has (`serverNames`, `applicationNames`, `recordType`).
+ * four headers only the file has (`extendedEnd`, `serverNames`, `applicationNames`, `recordType`).
  */
 
 /** Where each screen label comes from in `it.json`. */
@@ -47,7 +47,7 @@ export const END_OF_SUPPORT_EXPORT_KEYS = {
   record_asset: 'workspace.application.relations.types.asset',
 } as const;
 
-export type EndOfSupportExportLabels = Record<keyof typeof END_OF_SUPPORT_EXPORT_KEYS | 'serverNames' | 'applicationNames' | 'recordType', string>;
+export type EndOfSupportExportLabels = Record<keyof typeof END_OF_SUPPORT_EXPORT_KEYS | 'extendedEnd' | 'serverNames' | 'applicationNames' | 'recordType', string>;
 
 export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExportLabels> = {
   en: {
@@ -88,6 +88,7 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     gap_link_without_version: 'Technology link without a version',
     gap_version_without_end_date: 'Version in use without an end of support date',
     record_asset: 'Asset',
+    extendedEnd: 'Extended support until',
     serverNames: 'Server names',
     applicationNames: 'Application names',
     recordType: 'Record type',
@@ -130,6 +131,7 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     gap_link_without_version: 'Lien de technologie sans version',
     gap_version_without_end_date: 'Version en service sans date de fin de support',
     record_asset: 'Actif',
+    extendedEnd: "Support étendu jusqu'au",
     serverNames: 'Noms des serveurs',
     applicationNames: 'Noms des applications',
     recordType: 'Type de fiche',
@@ -172,6 +174,7 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     gap_link_without_version: 'Technologieverknüpfung ohne Version',
     gap_version_without_end_date: 'Version im Einsatz ohne Supportende-Datum',
     record_asset: 'Asset',
+    extendedEnd: 'Erweiterter Support bis',
     serverNames: 'Servernamen',
     applicationNames: 'Anwendungsnamen',
     recordType: 'Datensatztyp',
@@ -214,6 +217,7 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     gap_link_without_version: 'Vínculo de tecnología sin versión',
     gap_version_without_end_date: 'Versión en uso sin fecha de fin de soporte',
     record_asset: 'Activo',
+    extendedEnd: 'Soporte extendido hasta',
     serverNames: 'Nombres de servidores',
     applicationNames: 'Nombres de aplicaciones',
     recordType: 'Tipo de ficha',
