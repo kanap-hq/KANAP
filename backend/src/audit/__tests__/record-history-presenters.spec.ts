@@ -74,6 +74,11 @@ function testVersionYear() {
     after_json: { version_name: 'Y2027' },
   }), recordHistoryEntry('spend_items')!, context());
   assert.equal(unnamed.subject.label, undefined, 'without a year the stored name is not shown');
+
+  for (const table of ['spend_allocations', 'spend_amounts']) {
+    const child = presentItem(row({ table_name: table, action: 'update' }), recordHistoryEntry('spend_items')!, context(loaded));
+    assert.equal(child.subject.label, '2027', `${table}: named by the year too`);
+  }
   console.log('  a version is named by its year: OK');
 }
 

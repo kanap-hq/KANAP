@@ -84,8 +84,8 @@ export default function AmountEditor({ tab, i18nPrefix, disabled }: { tab: Budge
             <DateEUField label={t('budgetTab.date')} valueYmd={spreadPeriod.start} onChangeYmd={onSpreadSingleDateChange} disabled={disabled} size="small" sx={{ width: 150 }} />
           </PanelPeriod>
         )}
-        {/* At a date the month of the date takes it all: nothing to spread. */}
-        {!atDate && <PanelField label={t('budgetTab.distribution')} width={120}>
+        {/* At a date the month of the date takes it all: nothing to spread. Wide enough for "Gleichmäßig". */}
+        {!atDate && <PanelField label={t('budgetTab.distribution')} width={144}>
           <TextField
             select size="small" variant="standard" value={spreadProfile}
             disabled={disabled}
