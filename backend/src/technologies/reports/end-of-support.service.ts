@@ -65,10 +65,7 @@ export type DeadlineRow = {
   version: string | null;
   /** Hardware: the asset's end of life, or the end of its support contract. */
   milestone: 'end_of_life' | 'support_contract' | null;
-  /**
-   * The end that puts the row in the list, never after the horizon: the last one passed, or the one to
-   * come. In extended support, the standard end; `extended_support_end` says how long it still runs. YYYY-MM-DD.
-   */
+  /** The date that matters: the end passed, or the next one to come. YYYY-MM-DD. */
   date: string;
   standard_support_end: string | null;
   extended_support_end: string | null;
@@ -93,6 +90,14 @@ export type GapRow = {
   related_name: string | null;
   version: string | null;
 };
+
+/**
+ * The end date the report shows and sorts on, never after the horizon: in extended support, the
+ * standard end that brings the row in (the state says until when extended support runs); `date` otherwise.
+ */
+export function shownEndDate(row: Pick<DeadlineRow, 'state' | 'date' | 'standard_support_end'>): string {
+  return row.state === 'extended_support' ? row.standard_support_end ?? row.date : row.date;
+}
 
 /** One deadline before its servers and applications are named. */
 type Candidate = Omit<DeadlineRow, 'server_count' | 'servers' | 'application_count' | 'applications'> & {
@@ -204,7 +209,7 @@ export class EndOfSupportService {
       const appRefs = apps ? Array.from(new Set(applicationIds)).flatMap((id) => (apps.has(id) ? [apps.get(id)!] : [])).sort(byName) : null;
       return { ...row, server_count: serverRefs.length, servers: serverRefs, application_count: appRefs ? appRefs.length : null, applications: appRefs };
     });
-    items.sort((a, b) => a.date.localeCompare(b.date)
+    items.sort((a, b) => shownEndDate(a).localeCompare(shownEndDate(b))
       || DEADLINE_TYPES.indexOf(a.type) - DEADLINE_TYPES.indexOf(b.type)
       || a.item_name.localeCompare(b.item_name, 'en', { sensitivity: 'base' })
       || String(a.version ?? '').localeCompare(String(b.version ?? '')));
@@ -437,7 +442,7 @@ export class EndOfSupportService {
           r.item_reference,
           r.item_name,
           r.version ?? (r.milestone ? labels[`milestone_${r.milestone}`] : null),
-          { kind: 'date', iso: r.date },
+          { kind: 'date', iso: shownEndDate(r) },
           labels[`state_${r.state}`],
           count(r.server_count),
           ...(applications ? [count(r.application_count)] : []),
@@ -451,8 +456,7 @@ export class EndOfSupportService {
 
   /**
    * The versions in use whose support ended or ends within the window, with what they reach. The
-   * state and its date follow `versionSupportSql`: a version still supported is upcoming here, and one
-   * in extended support is listed at its standard end.
+   * state and its date follow `versionSupportSql`: a version still supported is upcoming here.
    */
   private async technologyDeadlines(mg: EntityManager, tenantId: string, window: ReportWindow): Promise<Candidate[]> {
     const support = versionSupportSql('v', '$3::date');
@@ -472,11 +476,7 @@ export class EndOfSupportService {
     );
     const kept = rows.map((row) => ({
       row,
-      support: {
-        state: row.state === 'supported' ? 'upcoming' as const : row.state,
-        // Extended support starts once the standard end has passed, so that date is known.
-        date: row.state === 'extended_support' ? row.standard! : row.date,
-      },
+      support: { state: row.state === 'supported' ? 'upcoming' as const : row.state, date: row.date },
     }));
     if (kept.length === 0) return [];
     const techIds = Array.from(new Set(kept.map((k) => k.row.technology_id)));

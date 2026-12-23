@@ -57,6 +57,7 @@ export type DeadlineRow = {
   version: string | null;
   milestone: 'end_of_life' | 'support_contract' | null;
   date: string;
+  standard_support_end: string | null;
   extended_support_end: string | null;
   state: 'out_of_support' | 'extended_support' | 'upcoming';
   server_count: number;
@@ -148,7 +149,7 @@ function StateCell({ state, extendedEnd }: { state: DeadlineRow['state']; extend
       {t(`pages.endOfSupport.states.${state}`)}
       {state === 'extended_support' && extendedEnd && (
         <Box component="span" sx={{ fontWeight: 400, color: 'kanap.text.tertiary' }}>
-          {t('pages.endOfSupport.states.until', { date: formatShortDate(extendedEnd, locale) })}
+          {t('pages.endOfSupport.extendedUntil', { date: formatShortDate(extendedEnd, locale) })}
         </Box>
       )}
     </Box>
@@ -280,7 +281,7 @@ function DeadlinesTable({ rows, applicationsVisible }: { rows: DeadlineRow[]; ap
                 <TextTooltip asChild title={t(`pages.endOfSupport.types.${row.type}`)}><td>{t(`pages.endOfSupport.typesShort.${row.type}`)}</td></TextTooltip>
                 <td>{own ? <RecordLink to={own}>{item}</RecordLink> : item}</td>
                 <td>{row.version ?? (row.milestone ? t(`pages.endOfSupport.milestones.${row.milestone}`) : '')}</td>
-                <td>{formatShortDate(row.date, locale)}</td>
+                <td>{formatShortDate(row.state === 'extended_support' ? row.standard_support_end ?? row.date : row.date, locale)}</td>
                 <td><StateCell state={row.state} extendedEnd={row.extended_support_end} /></td>
                 <td className="r">{row.server_count}</td>
                 {applicationsVisible && <td className="r">{row.application_count ?? ''}</td>}

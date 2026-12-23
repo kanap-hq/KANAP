@@ -378,9 +378,9 @@
       "states": {
         "out_of_support": "Sin soporte",
         "extended_support": "Soporte extendido",
-        "upcoming": "Termina pronto",
-        "until": "hasta el {{date}}"
+        "upcoming": "Termina pronto"
       },
+      "extendedUntil": "hasta el {{date}}",
       "milestones": {
         "end_of_life": "Fin de vida",
         "support_contract": "Contrato de soporte"
