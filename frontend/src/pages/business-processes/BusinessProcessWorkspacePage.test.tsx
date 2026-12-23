@@ -79,6 +79,7 @@ function StartPage() {
 function renderPage(entries: InitialEntry[], changes: { fields: number; children: Record<string, number> } = { fields: 0, children: {} }) {
   mocked.get.mockImplementation(async (url: string) => {
     if (url === '/business-processes/bp-1') return { data: PROCESS } as never;
+    if (url === '/business-processes/BPR-999') throw { response: { status: 404 } };
     if (url === '/business-processes/bp-new') return { data: { ...CREATED, creation_token: undefined } } as never;
     if (url === '/business-processes/bp-new/creation') return { data: { changes } } as never;
     return { data: { items: [], total: 0 } } as never;
@@ -301,6 +302,12 @@ describe('Business process creation at the title', () => {
     expect(urls.filter((url) => /undefined|null|\/\/|^\/business-processes\/new\b/.test(url))).toEqual([]);
     expect(mocked.post).not.toHaveBeenCalled();
     expect(addToRecent).not.toHaveBeenCalled();
+  });
+
+  it('says a process that does not exist is not there', async () => {
+    renderPage(['/master-data/business-processes/BPR-999/overview']);
+    expect(await screen.findByText('recordNotFound.message')).toBeTruthy();
+    expect(screen.queryAllByRole('tab')).toEqual([]);
   });
 
   it('creates the process when the title is committed, then opens every tab', async () => {

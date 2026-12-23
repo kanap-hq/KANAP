@@ -15,6 +15,7 @@ import { PortfolioMetadataItem, PortfolioStatusMetadata } from '../portfolio/wor
 import RecordDeleteButton from '../../components/workspace/RecordDeleteButton';
 import { CreationActions, CreationPreview, useCreationReturn, useRecordCreation, useTitleCreation } from '../../components/workspace/creation';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
+import RecordNotFound, { isNotFound } from '../../components/workspace/RecordNotFound';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 import { STATUS_DISABLED, STATUS_ENABLED, normalizeStatus, type StatusValue } from '../../constants/status';
 import { getApiErrorMessage, isDuplicateError } from '../../utils/apiErrorMessage';
@@ -280,6 +281,8 @@ export default function BusinessProcessWorkspacePage() {
       {!!saveError && <Alert severity="error">{saveError}</Alert>}
     </>
   ) : undefined;
+
+  if (!isCreate && !data && isNotFound(loadError)) return <RecordNotFound listPath={listPath} />;
 
   return (
     <Box sx={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>

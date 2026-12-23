@@ -23,7 +23,7 @@ import DependencySelector from './components/DependencySelector';
 import RelationsSectionTitle from './components/RelationsSectionTitle';
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
 import { buildInlineImageUrl, resolveInlineImageTenantSlug } from '../../utils/inlineImageUrls';
-import RecordNotFound, { isNotFound } from './workspace/RecordNotFound';
+import RecordNotFound, { isNotFound } from '../../components/workspace/RecordNotFound';
 import RoadmapLinkButton from './components/roadmap-board/RoadmapLinkButton';
 import { buildItemPath, formatItemRef, itemAddress } from '../../utils/item-ref';
 import useRecordEditorKey from '../../components/workspace/useRecordEditorKey';

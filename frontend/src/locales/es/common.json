@@ -2061,5 +2061,9 @@
     "wholeNumber": "Un número entero.",
     "unitOf": "Unidad de {{label}}",
     "fileUnreadable": "El valor del archivo de configuración no se puede leer y se ignora."
+  },
+  "recordNotFound": {
+    "message": "Esta ficha no existe o no puede verla.",
+    "backToList": "Volver a la lista"
   }
 }

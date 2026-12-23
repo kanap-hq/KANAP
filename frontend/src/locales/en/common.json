@@ -2061,5 +2061,9 @@
     "wholeNumber": "A whole number.",
     "unitOf": "Unit of {{label}}",
     "fileUnreadable": "The value in the configuration file cannot be read and is ignored."
+  },
+  "recordNotFound": {
+    "message": "This record does not exist, or you cannot see it.",
+    "backToList": "Back to the list"
   }
 }

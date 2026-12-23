@@ -12,7 +12,7 @@ import { formatShortDate } from '../../lib/dateFormat';
 import { useProjectNav } from '../../hooks/useProjectNav';
 import { useClassificationDefaults } from '../../hooks/useClassificationDefaults';
 import { useAuth } from '../../auth/AuthContext';
-import RecordNotFound, { isNotFound } from './workspace/RecordNotFound';
+import RecordNotFound, { isNotFound } from '../../components/workspace/RecordNotFound';
 import DependencySelector from './components/DependencySelector';
 import RelationsSectionTitle from './components/RelationsSectionTitle';
 import StatusChangeDialog from './components/StatusChangeDialog';

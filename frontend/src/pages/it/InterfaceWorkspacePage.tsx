@@ -49,6 +49,7 @@ import { carryListFilters } from '../../lib/listContext';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
 import { CreationActions, focusWhenMounted, useCreationReturn, useDraftCreation, useMissingMarks } from '../../components/workspace/creation';
+import RecordNotFound, { isNotFound } from '../../components/workspace/RecordNotFound';
 import { useLeaveGuard } from '../../hooks/leaveGuard';
 import { useRecordSaveStatus } from '../../hooks/useRecordSaveStatus';
 
@@ -263,12 +264,14 @@ export default function InterfaceWorkspacePage() {
     setMappingDirty(false);
   }, [routeEntityKey]);
 
+  const [notFound, setNotFound] = React.useState(false);
   const latestLoad = React.useRef(0);
   const load = React.useCallback(async () => {
     if (isCreate) return;
     const request = ++latestLoad.current;
     setLoading(true);
     setError(null);
+    setNotFound(false);
     try {
       const response = await api.get<InterfaceDetail>(`/interfaces/${id}`, {
         params: { include: 'relations,legs' },
@@ -279,6 +282,7 @@ export default function InterfaceWorkspacePage() {
     } catch (loadError: any) {
       if (request !== latestLoad.current) return;
       setError(getApiErrorMessage(loadError, t, t('messages.loadInterfaceFailed')));
+      setNotFound(isNotFound(loadError));
       setData(null);
       dataRef.current = null;
     } finally {
@@ -815,6 +819,8 @@ export default function InterfaceWorkspacePage() {
       onFlowClick={() => handleTabChange('flow')}
     />
   ) : undefined;
+
+  if (!isCreate && !data && notFound) return <RecordNotFound listPath={listPath} />;
 
   return (
     <Box sx={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>

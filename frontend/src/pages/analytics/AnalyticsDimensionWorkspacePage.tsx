@@ -54,6 +54,7 @@ import { oneOffListLink } from '../reports/reportListLink';
 import { dropValues, keepValues } from '../reports/reportAggregates';
 import ListLinkAnchor from '../reports/ListLinkAnchor';
 import DeleteIconButton from '../../components/workspace/DeleteIconButton';
+import RecordNotFound, { isNotFound } from '../../components/workspace/RecordNotFound';
 
 type FieldErrors = Partial<Record<AnalyticsField, string>>;
 /** `title` is the click-to-edit name in the header: its refusals show above the workspace. */
@@ -322,6 +323,8 @@ export default function AnalyticsDimensionWorkspacePage() {
   ) : canDelete && data ? (
     <DeleteIconButton onClick={() => setConfirmOpen(true)} disabled={deleting} />
   ) : undefined;
+
+  if (!isCreate && !stored && isNotFound(loadError)) return <RecordNotFound listPath={ANALYTICS_LIST_PATH} />;
 
   return (
     <Box sx={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>

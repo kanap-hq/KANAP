@@ -2061,5 +2061,9 @@
     "wholeNumber": "Eine ganze Zahl.",
     "unitOf": "Einheit von {{label}}",
     "fileUnreadable": "Der Wert in der Konfigurationsdatei ist nicht lesbar und wird ignoriert."
+  },
+  "recordNotFound": {
+    "message": "Dieser Datensatz existiert nicht, oder Sie können ihn nicht sehen.",
+    "backToList": "Zurück zur Liste"
   }
 }

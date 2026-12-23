@@ -48,6 +48,7 @@ import {
 } from './analyticsFields';
 import AnalyticsLinesUsage from './AnalyticsLinesUsage';
 import DeleteIconButton from '../../components/workspace/DeleteIconButton';
+import RecordNotFound, { isNotFound } from '../../components/workspace/RecordNotFound';
 
 type FieldErrors = Partial<Record<AnalyticsField, string>>;
 
@@ -344,6 +345,8 @@ export default function AnalyticsWorkspacePage() {
   ) : canDelete && data ? (
     <DeleteIconButton onClick={() => { void askDelete(); }} disabled={deleting} />
   ) : undefined;
+
+  if (!isCreate && !stored && isNotFound(loadError)) return <RecordNotFound listPath={`${ANALYTICS_LIST_PATH}${listContext ? `?${listContext}` : ''}`} />;
 
   return (
     <Box sx={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>

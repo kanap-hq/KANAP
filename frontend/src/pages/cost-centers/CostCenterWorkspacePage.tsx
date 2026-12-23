@@ -34,6 +34,7 @@ import {
   type CostCenterField,
 } from './costCenterFields';
 import DeleteIconButton from '../../components/workspace/DeleteIconButton';
+import RecordNotFound, { isNotFound } from '../../components/workspace/RecordNotFound';
 import CostCenterAccessTab from './CostCenterAccessTab';
 
 const LIST_PATH = '/master-data/cost-centers';
@@ -382,6 +383,8 @@ export default function CostCenterWorkspacePage() {
     <DeleteIconButton onClick={() => void handleDelete()} disabled={deleting || !!deleteBlock} />
   ) : undefined;
 
+
+  if (!isCreate && !stored && isNotFound(loadError)) return <RecordNotFound listPath={`${LIST_PATH}${listContext ? `?${listContext}` : ''}`} />;
 
   return (
     <Box sx={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
