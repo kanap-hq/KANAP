@@ -106,6 +106,8 @@ type Subscription = {
   trial_days_remaining?: number | null;
   payment_due_at?: string | null;
   freeze_effective_at?: string | null;
+  /** When the workspace of a trial that ends without a subscription is deleted; null for any other subscription. */
+  trial_deletion_at?: string | null;
 };
 
 type TenantAuth = {
