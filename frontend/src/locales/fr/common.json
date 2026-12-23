@@ -447,7 +447,7 @@
       "recordedDecision": "{{author}} a enregistré une décision",
       "changedStatus": "{{author}} a modifié le statut du projet",
       "createdTask": "{{author}} a créé une tâche de projet",
-      "updatedProgress": "{{author}} a mis à jour la charge d'exécution",
+      "updatedProgress": "{{author}} a mis à jour l'avancement",
       "updatedPhase": "{{author}} a mis à jour la phase du projet",
       "updatedProject": "{{author}} a mis à jour le projet",
       "compliance": "Conformité",

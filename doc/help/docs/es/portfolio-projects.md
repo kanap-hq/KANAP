@@ -46,7 +46,7 @@ La lista de proyectos está diseñada para responder rápidamente a dos pregunta
 | **Prioridad** | Puntuación de prioridad calculada |
 | **Estado** | Estado de ejecución actual con un punto de color |
 | **Origen** | Solicitud, Fast-track o Legacy |
-| **Esfuerzo** | Progreso de ejecución como barra |
+| **Avance** | Progreso de ejecución como barra |
 | **Origen** | Clasificación de origen del portafolio |
 | **Categoría** | Categoría del portafolio |
 | **Línea** | Línea del portafolio |

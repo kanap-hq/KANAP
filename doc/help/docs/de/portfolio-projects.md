@@ -46,7 +46,7 @@ Die Projektliste ist darauf ausgelegt, zwei Fragen schnell zu beantworten: „Wo
 | **Priorität** | Berechneter Prioritätswert |
 | **Status** | Aktueller Ausführungszustand mit einem farbigen Punkt |
 | **Herkunft** | Anfrage, Schnellstart oder Legacy |
-| **Aufwand** | Ausführungsfortschritt als Balken |
+| **Fortschritt** | Ausführungsfortschritt als Balken |
 | **Quelle** | Portfolio-Quellklassifizierung |
 | **Kategorie** | Portfolio-Kategorie |
 | **Stream** | Portfolio-Stream |

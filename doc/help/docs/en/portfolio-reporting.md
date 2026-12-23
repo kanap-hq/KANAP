@@ -250,7 +250,7 @@ Every list starts with the business reference (`REQ-12`, `PRJ-3`, `T-4`) and the
 
 **Requests**: Reference, Request name, Source, Category, Stream, Company, Status, date of the event.
 
-**Projects**: Reference, Project name, Origin (created list), Priority, Source, Category, Stream, Company, Effort, Status, date of the event.
+**Projects**: Reference, Project name, Origin (created list), Priority, Source, Category, Stream, Company, Progress, Status, date of the event.
 
 **Tasks**: Reference, Task name, Task type, Priority, Source, Category, Stream, Company, Status, date of the event.
 

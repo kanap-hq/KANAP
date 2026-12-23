@@ -46,7 +46,7 @@ La liste des projets est conçue pour répondre rapidement à deux questions : �
 | **Priorité** | Score de priorité calculé |
 | **Statut** | État d'exécution actuel avec un point coloré |
 | **Origine** | Demande, Fast-track ou Legacy |
-| **Charge** | Progression d'exécution sous forme de barre |
+| **Avancement** | Progression d'exécution sous forme de barre |
 | **Source** | Classification source du portefeuille |
 | **Catégorie** | Catégorie du portefeuille |
 | **Filière** | Filière du portefeuille |

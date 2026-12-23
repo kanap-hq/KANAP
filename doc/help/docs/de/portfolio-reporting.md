@@ -250,7 +250,7 @@ Jede Liste beginnt mit der Geschäftsreferenz (`REQ-12`, `PRJ-3`, `T-4`) und dem
 
 **Anfragen**: Referenz, Anfragenname, Quelle, Kategorie, Stream, Unternehmen, Status, Datum des Ereignisses.
 
-**Projekte**: Referenz, Projektname, Herkunft (Liste der Erstellungen), Priorität, Quelle, Kategorie, Stream, Unternehmen, Aufwand, Status, Datum des Ereignisses.
+**Projekte**: Referenz, Projektname, Herkunft (Liste der Erstellungen), Priorität, Quelle, Kategorie, Stream, Unternehmen, Fortschritt, Status, Datum des Ereignisses.
 
 **Aufgaben**: Referenz, Aufgabenname, Aufgabentyp, Priorität, Quelle, Kategorie, Stream, Unternehmen, Status, Datum des Ereignisses.
 

@@ -250,7 +250,7 @@ Chaque liste commence par la référence métier (`REQ-12`, `PRJ-3`, `T-4`) et l
 
 **Demandes** : Référence, Nom de la demande, Source, Catégorie, Filière, Société, Statut, date de l'événement.
 
-**Projets** : Référence, Nom du projet, Origine (liste des créations), Priorité, Source, Catégorie, Filière, Société, Charge, Statut, date de l'événement.
+**Projets** : Référence, Nom du projet, Origine (liste des créations), Priorité, Source, Catégorie, Filière, Société, Avancement, Statut, date de l'événement.
 
 **Tâches** : Référence, Nom de la tâche, Type de tâche, Priorité, Source, Catégorie, Filière, Société, Statut, date de l'événement.
 
