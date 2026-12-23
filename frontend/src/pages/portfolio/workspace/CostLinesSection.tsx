@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Checkbox, FormControlLabel, IconButton, Link, MenuItem, Select, TextField, Tooltip, Typography } from '@mui/material';
+import { Box, Checkbox, FormControlLabel, IconButton, MenuItem, Select, TextField, Tooltip, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
@@ -7,12 +7,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
 import api from '../../../api';
-import { useAuth } from '../../../auth/AuthContext';
 import KanapDialog from '../../../components/design/KanapDialog';
 import InfoHint from '../../../components/workspace/InfoHint';
 import RelationAddPicker from '../../../components/workspace/RelationAddPicker';
 import { RelationRef, RelationsEmpty, RelationsSection } from '../../../components/workspace/RelationsTable';
 import { DASH, pathOf, refOf } from '../../../components/workspace/relations/helpers';
+import NoBudgetLines from '../../../components/workspace/relations/NoBudgetLines';
 import { searchBudgetLines } from '../../../components/workspace/relations/sections';
 import { formatAmount, formatDecimal } from '../../../i18n/formatters';
 import { useLocale } from '../../../i18n/useLocale';
@@ -84,7 +84,6 @@ type Props = {
 export function useCostLinesActions({ kind, id, data, columnLabel, typeName, onError }: Pick<Props, 'kind' | 'id' | 'data' | 'columnLabel' | 'typeName' | 'onError'>) {
   const { t } = useTranslation(['portfolio', 'common', 'ops']);
   const queryClient = useQueryClient();
-  const { hasLevel } = useAuth();
   const [picker, setPicker] = React.useState<HTMLElement | null>(null);
   const [editing, setEditing] = React.useState<CostLine | null>(null);
   const base = `/portfolio/${kind}/${id}/costs/lines`;
@@ -114,21 +113,7 @@ export function useCostLinesActions({ kind, id, data, columnLabel, typeName, onE
           search={searchBudgetLines(t)}
           readError={(error) => (error as { response?: { status?: number } })?.response?.status === 403
             ? t('portfolio:workspace.costs.lines.denied') : t('portfolio:workspace.costs.loadError')}
-          emptyList={(
-            <Box sx={{ p: 1, fontSize: 13 }}>
-              {t('portfolio:workspace.costs.lines.noneAvailable')}
-              {hasLevel('budget', 'manager') && (
-                <Box sx={{ display: 'flex', gap: 1, mt: 1 }}>
-                  {t('ops:budget.newLine')}
-                  {(['opex', 'capex'] as const).map(nature => (
-                    <Link component={RouterLink} key={nature} target="_blank" rel="noopener" to={`/ops/budget/new?nature=${nature}`}>
-                      {t(`ops:budget.${nature}`)}
-                    </Link>
-                  ))}
-                </Box>
-              )}
-            </Box>
-          )}
+          emptyList={<NoBudgetLines />}
           excludeIds={new Set(data.lines.map((line) => line.id))}
           placeholder={t('common:selects.searchBudgetLines')}
           ariaLabel={t('portfolio:workspace.costs.lines.link')}

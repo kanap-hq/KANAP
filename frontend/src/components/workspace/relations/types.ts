@@ -130,6 +130,8 @@ export type SectionSpec<T extends AnyRow> = {
   /** The rows the picker never offers (all by default). */
   linkedIds?: (rows: T[]) => Set<string>;
   search: (q: string, signal?: AbortSignal) => Promise<RelationOption[]>;
+  /** What the picker shows when there is nothing at all to link ("No results" by default). */
+  emptyList?: React.ReactNode;
   /** Total lines under the table, shown from two rows on. */
   totals?: (rows: T[]) => RelationTotal[];
   /** A line under the table (what its totals leave out). */

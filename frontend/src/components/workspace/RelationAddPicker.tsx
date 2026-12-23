@@ -90,6 +90,8 @@ export default function RelationAddPicker({ anchorEl, searchKey, search, exclude
     queryKey: ['relation-add', searchKey, q],
     queryFn: ({ signal }) => search(q, signal),
     staleTime: emptyList ? 0 : 30_000,
+    // The record created from `emptyList` in another tab is in the list on the way back.
+    refetchOnWindowFocus: !!emptyList,
     ...(readError && { retry: false }),
     placeholderData: (previous) => previous,
   });
