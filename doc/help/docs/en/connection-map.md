@@ -105,7 +105,7 @@ The control panel on the left side of the map provides these tools:
 | Zoom - | **Zoom out** | Decrease zoom level |
 | Grid | **Snap to grid** | Align all nodes to a grid for cleaner layouts |
 | SVG | **Export SVG** | Download the current view as a vector image |
-| PNG | **Export PNG** | Download the current view as a raster image |
+| PNG | **Export PNG** | Download the entire map as a raster image |
 
 You can also zoom with the mouse wheel and pan by clicking and dragging the background.
 

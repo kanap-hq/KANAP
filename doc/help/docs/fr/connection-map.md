@@ -105,7 +105,7 @@ Le panneau de contrôle sur le côté gauche de la carte fournit ces outils :
 | Zoom - | **Zoom arrière** | Diminuer le niveau de zoom |
 | Grille | **Aligner sur la grille** | Aligner tous les nœuds sur une grille pour des dispositions plus propres |
 | SVG | **Exporter en SVG** | Télécharger la vue actuelle comme image vectorielle |
-| PNG | **Exporter en PNG** | Télécharger la vue actuelle comme image matricielle |
+| PNG | **Exporter en PNG** | Télécharger la carte entière au format PNG |
 
 Vous pouvez également zoomer avec la molette de la souris et faire un panoramique en cliquant et faisant glisser l'arrière-plan.
 

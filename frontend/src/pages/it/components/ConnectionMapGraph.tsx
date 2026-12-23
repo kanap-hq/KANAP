@@ -346,13 +346,14 @@ export default function ConnectionMapGraph({
     // The controls outlive a theme switch. Use the current colors for both export formats.
     const serialize = (copy: SVGSVGElement, x: number, y: number, w: number, h: number, scale = 1) => {
       const { background, text } = paletteRef.current;
-      const drawing = d3.select(copy);
+      // An image has no page to take its font from.
+      const drawing = d3.select(copy).attr('font-family', 'sans-serif');
       drawing.selectAll('path.hit').remove();
       drawing.insert('rect', ':first-child')
         .attr('x', x).attr('y', y).attr('width', w).attr('height', h).attr('fill', background.default);
       drawing.append('text')
         .attr('x', x + w - 10 / scale).attr('y', y + h - 10 / scale)
-        .attr('text-anchor', 'end').attr('font-size', 12 / scale).attr('font-family', 'sans-serif')
+        .attr('text-anchor', 'end').attr('font-size', 12 / scale)
         .attr('paint-order', 'stroke').attr('stroke', background.default).attr('stroke-width', 3 / scale)
         .attr('fill', text.primary).text(new Date().toLocaleDateString(i18n.resolvedLanguage));
       return new XMLSerializer().serializeToString(copy);
@@ -446,14 +447,6 @@ export default function ConnectionMapGraph({
           clonedSvg.querySelectorAll('[style*="drop-shadow"]').forEach((el) => {
             (el as HTMLElement).style.filter = 'none';
           });
-
-
-          // Remove markers/defs to prevent canvas marker glitches
-          clonedSvg.querySelectorAll('path[marker-end]').forEach((el) => {
-            el.removeAttribute('marker-end');
-            el.removeAttribute('marker-start');
-          });
-          clonedSvg.querySelectorAll('defs').forEach((el) => el.remove());
 
           // Reposition content so viewBox starts at (0,0)
           const mainG = clonedSvg.querySelector('g');

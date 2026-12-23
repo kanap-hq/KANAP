@@ -114,6 +114,40 @@ describe('ConnectionMapPage labels', () => {
     expect(shape).toHaveAttribute('fill', lightFill);
   });
 
+  it('exports the drawing in the active theme, with its arrows and the date', async () => {
+    const { container, setTheme } = renderPage();
+    await screen.findByText(/Tronçon\s*: Direct · Instance\s*: North/);
+    const dark = createAppTheme('dark');
+    setTheme(dark);
+    const serializer = vi.spyOn(XMLSerializer.prototype, 'serializeToString');
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const original = window.URL;
+    vi.stubGlobal('URL', class extends original {
+      static createObjectURL() { return 'blob:map'; }
+      static revokeObjectURL() {}
+    });
+    try {
+      fireEvent.click(screen.getByRole('button', { name: i18n.t('it:pages.maps.exportSvg') }));
+      fireEvent.click(screen.getByRole('button', { name: i18n.t('it:pages.maps.exportPng') }));
+      expect(serializer.mock.results).toHaveLength(2);
+      for (const result of serializer.mock.results) {
+        const image = new DOMParser().parseFromString(result.value, 'image/svg+xml').documentElement;
+        const end = container.querySelector('.links .visual')!.getAttribute('marker-end')!;
+        expect(image.querySelector('.links .visual')?.getAttribute('marker-end')).toBe(end);
+        expect(image.querySelector(`marker${end.slice(4, -1)}`)).toBeTruthy();
+        expect(image.firstElementChild?.getAttribute('fill')).toBe(dark.palette.background.default);
+        expect(image.getAttribute('font-family')).toBe('sans-serif');
+        expect(image.lastElementChild?.textContent).toBe(new Date().toLocaleDateString('fr'));
+      }
+    } finally {
+      vi.stubGlobal('URL', original);
+      serializer.mockRestore();
+      canvas.mockRestore();
+      click.mockRestore();
+    }
+  });
+
   it('shows an application lifecycle by its label in the picker', async () => {
     renderPage();
     const picker = await screen.findByRole('combobox', { name: 'Applications' });

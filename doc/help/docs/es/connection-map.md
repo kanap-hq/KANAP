@@ -105,7 +105,7 @@ El panel de control en el lado izquierdo del mapa proporciona estas herramientas
 | Zoom - | **Alejar** | Disminuir el nivel de zoom |
 | Cuadrícula | **Ajustar a la cuadrícula** | Alinear todos los nodos a una cuadrícula para diseños más limpios |
 | SVG | **Exportar SVG** | Descargar la vista actual como imagen vectorial |
-| PNG | **Exportar PNG** | Descargar la vista actual como imagen rasterizada |
+| PNG | **Exportar PNG** | Descargar el mapa completo como imagen rasterizada |
 
 También puede hacer zoom con la rueda del ratón y desplazarse haciendo clic y arrastrando el fondo.
 

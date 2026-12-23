@@ -106,13 +106,9 @@
 ### PNG Export
 - Button: "PNG" text button in left toolbar
 - Function: `exportPng()` in `ConnectionMapGraph.tsx`
-- Implementation:
-  - Clones SVG and applies cleanup (removes hit areas, drop-shadow filters, defs/markers, main `<g>` transform)
-  - Adds explicit background rect (`#F8FAFC`)
-  - Uses `OffscreenCanvas` (if available) or regular canvas
-  - Renders SVG to canvas via Image element at 2x scale, exports as PNG
-- Output: `connection-map.png` at 2x resolution for clarity
-- Known limitation: Browser SVG-to-canvas rendering may produce minor artifacts (gray lines, anti-aliasing issues); use SVG export for production-quality output
+- The export holds the whole map, with its arrowheads, at the zoom on screen and the pixel density of the display, and downloads as `connection-map.png`. SVG remains available for vector output.
+
+Both exports take the background and the colors of the active theme and carry the date.
 
 ## Maintenance Notes
 
