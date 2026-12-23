@@ -36,7 +36,7 @@ import {
   ProviderContext,
   RefItem,
 } from './provider.types';
-import { HTML_TAGS } from '../../../common/text-scan';
+import { HTML_TAGS, TRAILING_SLASHES } from '../../../common/text-scan';
 import { textOrNull } from '../../../common/text-or-null';
 
 // PRTG monitoring adapter — READS ONLY (Phase 15.A). The optional 15.B
@@ -439,7 +439,7 @@ export class PrtgMonitoringProvider implements MonitoringProvider {
     // Credential material (never echoed): plain string = API token; JSON
     // { api_token } or { username, passhash } fallback.
     const raw = runtime.credential.reveal().trim();
-    const normalizedBaseUrl = baseUrl.replace(/\/+$/, '');
+    const normalizedBaseUrl = baseUrl.replace(TRAILING_SLASHES, '');
     // Server timezone (IANA) from adapter-config metadata: PRTG absolute
     // `*_raw` datetimes and sdate/edate are server-local wall-clock values.
     // Absent means UTC; validated at admin write time.

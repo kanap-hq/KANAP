@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as http from 'node:http';
 import { AddressInfo } from 'node:net';
 import express = require('express');
-import { createBodyParsers, URLENCODED_BODY_LIMIT } from '../body-parsers';
+import { createBodyParsers, OAUTH_JSON_BODY_LIMIT, URLENCODED_BODY_LIMIT } from '../body-parsers';
 import { backendPath } from './backend-root';
 
 // The API's body parsers: JSON keeps its 20 MB limit; form-encoded bodies,
@@ -25,13 +25,13 @@ async function run() {
   const app = express();
   const seenRaw: number[] = [];
   app.use(...createBodyParsers((req, _res, buffer) => { seenRaw.push(buffer.length); (req as any).rawBody = buffer; }));
-  app.post('/echo', (req, res) => res.json({ body: req.body }));
+  app.post(['/echo', '/oauth/token'], (req, res) => res.json({ body: req.body }));
   app.use((error: any, _req: any, res: any, _next: any) => res.status(error.status || 500).json({ type: error.type }));
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const post = async (contentType: string, body: string) => {
-    const res = await fetch(`${base}/echo`, { method: 'POST', headers: { 'content-type': contentType }, body });
+  const post = async (contentType: string, body: string, path = '/echo') => {
+    const res = await fetch(`${base}${path}`, { method: 'POST', headers: { 'content-type': contentType }, body });
     return { status: res.status, json: await res.json() as any };
   };
   try {
@@ -52,6 +52,15 @@ async function run() {
     assert.equal(json.status, 200);
     assert.equal(json.json.body.text.length, 1024 * 1024);
     assert.ok(seenRaw.at(-1)! > 1024 * 1024);
+
+    // The OAuth routes take a small JSON body only, whatever the case of the path.
+    assert.equal(OAUTH_JSON_BODY_LIMIT, '64kb');
+    const token = JSON.stringify({ grant_type: 'refresh_token' });
+    assert.deepEqual((await post('application/json', token, '/oauth/token')).json.body, { grant_type: 'refresh_token' });
+    for (const path of ['/oauth/token', '/OAuth/Token', '/oauth/token?x=1']) {
+      const refused = await post('application/json', JSON.stringify({ resource: 'y'.repeat(100 * 1024) }), path);
+      assert.equal(refused.status, 413, path);
+    }
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }

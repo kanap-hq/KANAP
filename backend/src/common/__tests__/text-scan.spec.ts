@@ -1,4 +1,6 @@
 import * as assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import {
   EMAIL_ADDRESSES,
@@ -21,10 +23,12 @@ import {
   SPACES_BEFORE_LINE_BREAKS,
   trailingDigits,
   trailingRun,
+  TRAILING_SLASHES,
   HTML_TAGS,
   untilLast,
   wordsInOrder,
 } from '../text-scan';
+import { backendPath } from './backend-root';
 
 // The scans give the result of the regular expression they stand for on any text,
 // and read a text of 200 KB in well under 50 ms whatever it holds.
@@ -199,6 +203,8 @@ function run() {
   assertFast('trailingRun', [' ', '. a'], (t) => t.replace(trailingRun('"\')}].,:;!?', true), ''));
   sameAsPattern('trailingRun _', ['_', 'a', '.', '-'], (t) => t.replace(/_+$/, ''), (t) => t.replace(trailingRun('_', false), ''));
   assertFast('trailingRun _', ['_', '_a'], (t) => t.replace(trailingRun('_', false), ''));
+  sameAsPattern('TRAILING_SLASHES', ['/', '//', 'a', '.', ' '], (t) => t.replace(/\/+$/, ''), (t) => t.replace(TRAILING_SLASHES, ''));
+  assertFast('TRAILING_SLASHES', ['/', '/a', '//////a'], (t) => `${t}x`.replace(TRAILING_SLASHES, ''));
   sameAsPattern('trailingDigits', ['1', '0', 'a', 'DOC-', '-', ' '], (t) => t.match(/(?:^[A-Z]+-)?(\d+)$/i)?.[1] ?? null, trailingDigits);
   assertFast('trailingDigits', ['1', '1a'], trailingDigits);
   const numberPieces = ['1', '0', '.', 'e', 'E', '+', '-', 'x'];
@@ -213,5 +219,15 @@ function run() {
   assertFast('removeSvgBlipElements', ['<svgBlip ', '<asvg:svgBlip ', '<a', 'a:svgBlip ', '<svgBlip/>'], removeSvgBlipElements);
 }
 
+/** An address is cut with TRAILING_SLASHES: the expression reads a long run of slashes again from each one. */
+function testNoSlashExpressionInSources(): void {
+  const root = backendPath('src');
+  const found = (fs.readdirSync(root, { recursive: true }) as string[])
+    .filter((file) => file.endsWith('.ts') && !file.includes('__tests__'))
+    .filter((file) => fs.readFileSync(path.join(root, file), 'utf8').includes('.replace(/\\/+$/'));
+  assert.deepEqual(found, [], 'use TRAILING_SLASHES (common/text-scan.ts)');
+}
+
 run();
+testNoSlashExpressionInSources();
 console.log('text-scan.spec OK');
