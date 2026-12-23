@@ -60,9 +60,8 @@ Recherchez une application, un libellé de flux, un nom de job, un titre de règ
 - **Couverture env.** indique le nombre d'environnements où l'interface a une instance.
 - **Tronçons** indique le nombre de tronçons configurés dans ses instances.
 - **Instances** indique le nombre de ses instances.
-- **Demi-interfaces** indique le nombre de [demi-interfaces](#half-interfaces) utilisées par ses tronçons.
 
-Les points de couleur de la colonne **Environnements** et les quatre décomptes suivent les filtres **Environnement** et **Déploiements** placés au-dessus de la grille. Survolez l'en-tête d'une colonne de décompte pour en savoir plus ou cliquez dessus pour trier les résultats.
+Les points de couleur de la colonne **Environnements** et les trois décomptes suivent les filtres **Environnement** et **Déploiements** placés au-dessus de la grille. Survolez l'en-tête d'une colonne de décompte pour en savoir plus ou cliquez dessus pour trier les résultats.
 
 **Filtrage** :
 
@@ -95,19 +94,13 @@ Une même instance doit remplir les deux conditions. Par exemple, pour trouver l
 - **Supprimer** retire les interfaces sélectionnées (`applications:admin`). Avant la confirmation, la fenêtre indique quelles interfaces ont des instances. Par défaut, ces interfaces sont conservées. Cochez **Supprimer également les instances** pour les supprimer avec leurs instances. Leurs connexions sont conservées. Le message précise ensuite quelles interfaces ont été supprimées et lesquelles ont été conservées, avec le motif.
 - **Importer** et **Exporter** permettent de lire et de produire le [fichier des interfaces](#the-interface-file).
 
-### Par demi-interface
-
-Au-dessus de la grille, choisissez **Par demi-interface** pour regrouper les résultats par tronçon partagé. Développez un groupe pour voir les interfaces qui l'utilisent. Le groupe **Sans demi-interface** réunit les autres. Choisissez **Par interface** pour revenir à la liste. Les deux vues partagent la recherche, les filtres de colonne, **Environnement** et **Déploiements**.
-
-**Voir les N dans la liste** vous ramène à la liste filtrée sur cette demi-interface. Une pastille affiche **Demi-interface** et son nom, avec un bouton pour effacer le filtre. Si vous ouvrez une interface depuis un groupe, les flèches Précédent et Suivant de sa fiche vous permettent de parcourir les interfaces de ce groupe.
-
 ---
 
 ## Le fichier des interfaces { #the-interface-file }
 
 Le fichier des interfaces est un fichier CSV ou un classeur Excel à une seule feuille. Chaque ligne décrit une interface, un tronçon, une demi-interface, une configuration partagée, une instance, un tronçon configuré dans une instance ou un lien vers une connexion réseau. La colonne `row_type` indique le type de ligne. Les noms de colonnes restent en anglais dans toutes les langues. Le fichier utilise les codes des valeurs des listes de vos paramètres. Pour une interface, `interface_type` et `data_category` sont facultatifs.
 
-Avec le niveau Lecteur sur les applications, cliquez sur **Exporter** pour télécharger les résultats au format CSV ou Excel. L'export tient compte de la recherche, des filtres de colonne, d’**Environnement**, de **Déploiements** et du filtre par demi-interface. Il inclut les tronçons, les instances avec leurs configurations, les demi-interfaces et les configurations partagées. L'export des liens réseau et des serveurs qui exécutent des jobs demande un accès en lecture à l'infrastructure. Un message vous avertit s'ils ont été omis.
+Avec le niveau Lecteur sur les applications, cliquez sur **Exporter** pour télécharger les résultats au format CSV ou Excel. L'export tient compte de la recherche, des filtres de colonne, d’**Environnement** et de **Déploiements**. Il inclut les tronçons, les instances avec leurs configurations, les demi-interfaces et les configurations partagées. L'export des liens réseau et des serveurs qui exécutent des jobs demande un accès en lecture à l'infrastructure. Un message vous avertit s'ils ont été omis.
 
 Les échanges simples gardent le format habituel. Si un tronçon est utilisé plusieurs fois dans une instance, par exemple, Kadratis ajoute des lignes pour décrire les liens entre les étapes. La colonne `file_version` indique alors 2. Vous pouvez vérifier ce fichier dans le même espace. Gardez toutes les lignes, colonnes et références sur une seule feuille. Avec l’éditeur étendu, vous pouvez modifier le statut d’un usage, les paramètres d’un traitement privé ou le choix d’une entrée existante. Vérifiez le rapport avant le chargement. Kadratis calcule le statut de l’instance à partir des usages.
 

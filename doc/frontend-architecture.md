@@ -103,7 +103,7 @@ The frontend implements automatic session management with sliding expiration:
     - Technical tab now focuses on DR/external/ETL; hosting/auth toggles live under Instances.
     - Relations/Compliance mirror previous behavior (links/attachments, suites/components, data residency).
 - **Interfaces**
-  - `InterfacesPage.tsx` lists interfaces or groups them by half-interface. The list, file and map use the same flow selection. Members can select a row to copy it. Bulk deletion requires an administrator.
+  - `InterfacesPage.tsx` lists interfaces. The list, file and map use the same flow selection. Members can select a row to copy it. Bulk deletion requires an administrator.
   - Workspace: `frontend/src/pages/it/InterfaceWorkspacePage.tsx` features:
     - Overview, Ownership & Criticality, Functional Definition, Technical Definition, Environments, Compliance.
     - Technical tab: leg template editor backed by `interface_legs` plus technical docs/attachments.

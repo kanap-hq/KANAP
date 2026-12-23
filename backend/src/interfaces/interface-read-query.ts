@@ -52,21 +52,8 @@ export function wholeNumber(query: Query, field: string, fallback: number, min: 
   return value;
 }
 
-/** The half-interfaces a list keeps: the interfaces a leg of which uses one of these, or (`none`) those no leg of which uses any. */
+/** The half-interfaces Kad and MCP keep a list to: the interfaces a leg of which uses one of these, or (`none`) those no leg of which uses any. */
 export type SharedLegFilter = string[] | 'none';
-
-/**
- * `shared_leg_id` of the list, its ids and its file: a half-interface's id, or `none`; undefined when absent or blank.
- * A malformed value is `INTERFACE_QUERY_INVALID`; the id of no half-interface of the workspace keeps no interface.
- */
-export function sharedLegFilter(query: Query): SharedLegFilter | undefined {
-  const raw = query?.shared_leg_id;
-  if (raw === undefined || (typeof raw === 'string' && raw.trim() === '')) return undefined;
-  const value = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
-  if (value === 'none') return 'none';
-  if (!isUuid(value)) throw interfaceQueryInvalid('shared_leg_id', 'shared_leg_id takes the id of a half-interface, or none.');
-  return [value];
-}
 
 const USAGE_INCLUDES = ['instances', 'legs', 'environment_coverage'];
 

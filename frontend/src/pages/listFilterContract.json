@@ -420,8 +420,7 @@
       "companies_out_of_rule",
       "environment_coverage",
       "bindings_count",
-      "interface_instance_count",
-      "shared_leg_count"
+      "interface_instance_count"
     ]
   },
   "/locations": {

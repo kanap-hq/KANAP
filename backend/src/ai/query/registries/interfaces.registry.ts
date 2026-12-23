@@ -324,7 +324,7 @@ const INTERFACE_INSTANCE_FIELDS: Record<string, AiFilterFieldDef> = {
 };
 
 /**
- * The half-interface filter of the list (`sharedLegFilter`), by name: the executors pass it to the list as its
+ * The half-interface filter of the list (`SharedLegFilter`), by name: the executors pass it to the list as its
  * `sharedLeg`, never as a column. Its values are the names its group reads, null for an interface without one.
  */
 export const HALF_INTERFACE_FIELD = 'half_interface';

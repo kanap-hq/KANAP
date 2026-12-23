@@ -837,12 +837,15 @@ async function volume() {
     const volumeIds: string[] = (await seed(w.volume, (runner) => runner.query('SELECT id FROM interfaces WHERE tenant_id = $1', [w.volume])))
       .map((row: { id: string }) => row.id);
     const filter = 'environment=prod&used_environment=prod';
-    const reads: Array<[string, string]> = [
+    // The list Kad and MCP keep to a half-interface, or to none: no route takes that filter.
+    const ofHalfInterface = (sharedLeg: string[] | 'none') => async (mg: EntityManager) => services(mg).list.list({}, {
+      manager: mg, usageReader: { tenantId: w.volume, userId: person.id, permissions: { applications: 'reader' } },
+      interfaceInstanceSelection: parseInterfaceInstanceSelection({}), sharedLeg });
+    const reads: Array<[string, string | ((mg: EntityManager) => Promise<unknown>)]> = [
       ['list', `/interfaces?view=usages&${filter}`], ['list by usages, page 3', `/interfaces?view=usages&${filter}&sort=usage_count:DESC&page=3&limit=50`],
       ['ids', `/interfaces/ids?view=usages&${filter}`], ['map', '/interfaces/map?view=usages&used_environment=prod'],
       ['file', `/interface-files/export?format=csv&language=en&${filter}`],
-      ['file of a half-interface', `/interface-files/export?format=csv&language=en&shared_leg_id=${leg}`],
-      ['file without half-interface', '/interface-files/export?format=csv&language=en&shared_leg_id=none'],
+      ['list of a half-interface', ofHalfInterface([leg])], ['interfaces without half-interface', ofHalfInterface('none')],
       ['file of a search', '/interface-files/export?format=csv&language=en&q=Bulk'],
       ['half-interface configurations', `/interface-shared-legs/${leg}/configurations`], ['half-interface usages', `/interface-shared-legs/${leg}/usages`],
       ['by company', `/interfaces?view=usages&companies=${randomUUID()}`], ['by application', `/interfaces/by-application/${hub}?view=usages&${filter}`],
@@ -889,7 +892,8 @@ async function volume() {
         captured = [];
         const started = Date.now();
         // A read that does not answer is named.
-        const res = await call('GET', path, person).catch((error) => assert.fail(`${stage} ${name}: no answer (${error?.name}: ${error?.message})`));
+        const res = await (typeof path === 'string' ? call('GET', path, person)
+          : seed(w.volume, (runner) => path(runner.manager)).then((body: any) => ({ status: 200, body, text: '' }))).catch((error) => assert.fail(`${stage} ${name}: no answer (${error?.name}: ${error?.message})`));
         const ms = Date.now() - started;
         const statements = captured;
         captured = null;
@@ -897,7 +901,7 @@ async function volume() {
         assert.ok(res.status === 200 || file, `${stage} ${name}: ${res.status} ${res.text.slice(0, 200)}`);
         if (name.startsWith('list') || name === 'ids') assert.equal(res.body.total, VOLUME, `${stage} ${name}`);
         if (name === 'half-interface usages') assert.equal(res.body.usage_count, VOLUME, `${stage} ${name}`);
-        if (name === 'by company') assert.equal(res.body.total, 0, `${stage} ${name}`);
+        if (name === 'by company' || name === 'interfaces without half-interface') assert.equal(res.body.total, 0, `${stage} ${name}`);
         if (name.startsWith('by application')) assert.equal(res.body.items.length, VOLUME, `${stage} ${name}`);
         if (name === 'map without view') assert.equal(res.body.interfaces.length, VOLUME, `${stage} ${name}`);
         if (name === 'links of the connection') assert.equal(res.body.items.length, VOLUME, `${stage} ${name}`);

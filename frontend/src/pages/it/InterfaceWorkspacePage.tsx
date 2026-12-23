@@ -47,7 +47,6 @@ import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { useInterfaceItemNav } from '../../hooks/useModuleItemNav';
 import { interfaceTargetSort, readInstanceSelection, writeInstanceSelection } from './components/interface-selection/instanceSelection';
-import { SHARED_LEG_PARAM, carryHalfInterfaceView } from './components/interface-groups/halfInterfaceView';
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
 import { carryListFilters } from '../../lib/listContext';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
@@ -256,13 +255,12 @@ export default function InterfaceWorkspacePage() {
   const navQ = searchParams.get('q') || null;
   const navFilters = searchParams.get('filters') || null;
   const navSelection = readInstanceSelection(searchParams);
-  const navSharedLeg = searchParams.get(SHARED_LEG_PARAM)?.trim();
   const nav = useInterfaceItemNav({
     id: interfaceApiId,
     sort: navSort ? interfaceTargetSort(navSort) : navSort,
     q: navQ,
     filters: navFilters,
-    extraParams: { view: 'usages', ...navSelection, ...(navSharedLeg ? { [SHARED_LEG_PARAM]: navSharedLeg } : {}) },
+    extraParams: { view: 'usages', ...navSelection },
   });
   const routeEntityKey = routeMatchesLoadedInterface && data?.id ? data.id : idParam;
 
@@ -566,7 +564,7 @@ export default function InterfaceWorkspacePage() {
     if (sort) sp.set('sort', sort);
     if (q) sp.set('q', q);
     carryListFilters(sp, searchParams);
-    return carryHalfInterfaceView(writeInstanceSelection(sp, readInstanceSelection(searchParams)), searchParams);
+    return writeInstanceSelection(sp, readInstanceSelection(searchParams));
   }, [searchParams]);
 
   const listPath = `/it/interfaces${listContextParams.toString() ? `?${listContextParams.toString()}` : ''}`;

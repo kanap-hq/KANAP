@@ -42,10 +42,6 @@ export class InterfacesService {
     return this.listService.listIds(query, opts);
   }
 
-  halfInterfaces(query: any, opts: TargetListOptions & { limit: number; offset: number }) {
-    return this.listService.halfInterfaces(query, opts);
-  }
-
   businessProcessFilterValues(opts?: ServiceOpts) {
     return this.listService.businessProcessFilterValues(opts);
   }

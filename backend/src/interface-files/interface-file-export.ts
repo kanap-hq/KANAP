@@ -11,7 +11,7 @@ import { readCrossReadAccess } from '../interface-connection-links/connection-li
 import { interfaceBadRequest } from '../interfaces/interface-companies';
 import { readDeliveryRoutes } from '../interfaces/interface-deliveries';
 import { hasInterfaceInstanceFilter, readInterfaceInstanceSelection } from '../interfaces/interface-instance-selection';
-import { instanceSelection, interfaceQueryInvalid, sharedLegFilter } from '../interfaces/interface-read-query';
+import { instanceSelection, interfaceQueryInvalid } from '../interfaces/interface-read-query';
 import { readDeclaredMiddleware } from '../interfaces/interface-middleware';
 import { treatmentFields } from '../interfaces/interface-treatment';
 import { readEffectiveBindings, readEffectiveLegs } from '../interfaces/interface-usage-read';
@@ -56,7 +56,7 @@ export class InterfaceFileExportService {
   constructor(private readonly interfaces: InterfacesService) {}
 
   /**
-   * The interface file of the interfaces the list keeps (`q`, `filters`, `shared_leg_id`) and of their instances the usage reads
+   * The interface file of the interfaces the list keeps (`q`, `filters`) and of their instances the usage reads
    * keep (`environment`, `used_environment`, ...: every attachment by default), each value written once, on its
    * owner: interfaces, legs, definitions, configurations, instances, usages, then network links. Definitions and
    * configurations nobody uses are written without any interface filter, or those of `middleware_application_id`,
@@ -79,12 +79,11 @@ export class InterfaceFileExportService {
     // A middleware's interfaces first: the bound on the interfaces applies to them, not to the workspace.
     const ofMiddleware = middleware ? await interfacesOfMiddleware(mg, reader, middleware) : undefined;
     if (ofMiddleware && ofMiddleware.length > MAX_INTERFACES) assertInterfaceFileSize(Number.MAX_SAFE_INTEGER, maxRows);
-    const sharedLeg = sharedLegFilter(query);
     const listed = await this.interfaces.listIds({ ...query, limit: MAX_INTERFACES },
-      { manager: mg, usageReader: reader, interfaceInstanceSelection: selection, interfaceIds: ofMiddleware, sharedLeg });
+      { manager: mg, usageReader: reader, interfaceInstanceSelection: selection, interfaceIds: ofMiddleware });
     if (listed.total > listed.ids.length) assertInterfaceFileSize(Number.MAX_SAFE_INTEGER, maxRows);
     const { q, filters } = parsePagination(query);
-    const unused = middleware != null || !(q || (filters && Object.keys(filters).length) || hasInterfaceInstanceFilter(selection) || sharedLeg);
+    const unused = middleware != null || !(q || (filters && Object.keys(filters).length) || hasInterfaceInstanceFilter(selection));
     const kept = new Set((await readInterfaceInstanceSelection(mg, tenantId, selection, listed.ids)).map((row) => row.interface_instance_id));
 
     const { rows, headers, warnings } = await readInterfaceTable(mg, reader, {

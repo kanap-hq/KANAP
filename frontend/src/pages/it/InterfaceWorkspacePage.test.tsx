@@ -541,19 +541,6 @@ describe('InterfaceWorkspacePage delete', () => {
     expect(screen.getByTestId('where')).not.toHaveTextContent('legs_');
   });
 
-  it('walks prev/next within the half-interface of the list and returns to its view', async () => {
-    const LEG = '4d8e2a1c-6f3b-4c9d-9e5a-1b2c3d4e5f6a';
-    const path = `/it/interfaces/int-1/overview?q=orders&sort=name%3AASC&environment=qa&shared_leg_id=${LEG}&group=half-interface`;
-    post.mockResolvedValue({ data: { refused: [] } });
-    navCalls.length = 0;
-    renderRecord(path);
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
-    expect(navCalls[navCalls.length - 1].extraParams).toEqual({ view: 'usages', environment: 'qa', shared_leg_id: LEG });
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(screen.getByTestId('where'))
-      .toHaveTextContent(`/it/interfaces?sort=name%3AASC&q=orders&environment=qa&group=half-interface&shared_leg_id=${LEG}`));
-  });
-
   it('deletes an interface with no bindings and returns to the list', async () => {
     post.mockResolvedValue({ data: { refused: [] } });
     renderRecord();
