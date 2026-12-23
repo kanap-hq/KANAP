@@ -278,7 +278,9 @@ export default function TreatmentDialog({
       sources,
     );
   const coverage = instance.coverage?.find((c) => c.output_binding_id === usage?.id);
-  const title = [legTypeLabel(t, leg.leg_type), !transfers && stepLabel(leg), instanceLabel(t, instance, data.instances)]
+  // An instance without a name takes that of its job: the heading stays the one the window opened with, on as many lines.
+  const [heading] = React.useState(() => instanceLabel(t, instance, data.instances));
+  const title = [legTypeLabel(t, leg.leg_type), !transfers && stepLabel(leg), heading]
     .filter(Boolean)
     .join(' · ');
   const destinations = instance.usages.filter((row) =>

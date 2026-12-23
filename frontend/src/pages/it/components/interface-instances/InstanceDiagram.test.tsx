@@ -497,6 +497,8 @@ describe('Instance diagram', () => {
       const job = { ...step(31, 'Check'), job_runner_instance_id: target.id };
       const after = world([job], [job], []);
       for (const u of after.instances[0].usages) if (u.id === OUT) Object.assign(u, { env_job_name: 'Local', effective_job_name: 'Local' });
+      Object.assign(after.instances[0], { auto_name: 'Check' });
+      const heading = window.getByRole('heading', { level: 2 }).textContent;
       get.mockResolvedValue({ data: after });
       await type('Check', '1. Job name');
       await waitFor(() => expect(applied()).toHaveLength(1));
@@ -505,6 +507,8 @@ describe('Instance diagram', () => {
           target_instance_id: relay.id, job_runner_instance_id: target.id, job_runner_asset_id: null } });
       expect(await window.findByRole('button', { name: 'Remove · Check' })).toBeVisible();
       expect(window.getByRole('textbox', { name: '1. Job name' })).toBe(input);
+      // The instance now named after its job, the window keeps its heading.
+      expect(window.getByRole('heading', { level: 2 }).textContent).toBe(heading);
       expect(window.getByRole('button', { name: 'Add a job' })).toBeEnabled();
       expect(applied()).toHaveLength(1);
       // The name of its own job cleared: the row waits for the next one while it is typed.

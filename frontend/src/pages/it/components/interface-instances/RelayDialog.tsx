@@ -194,10 +194,12 @@ export default function RelayDialog({ data, instance, outputs, readOnly, onWrite
     );
   };
   const error = live.error || refused;
+  // An instance without a name takes that of its job: the heading stays the one the window opened with, on as many lines.
+  const [heading] = React.useState(() => instanceTitle(t, instance, data.instances));
   return (
     <KanapDialog open title={deploymentText(t, output.source_application_name, relay)}
-      subtitle={instanceTitle(t, instance, data.instances) || undefined} onClose={live.close} onSave={() => undefined}
-      showSave={false} cancelLabel={t('common:buttons.close')} footerLeft={!readOnly && <SaveStatus status={live.status} />}
+      subtitle={heading || undefined} onClose={live.close} onSave={() => undefined}
+      showSave={false} cancelLabel={t('common:buttons.close')} footerLeft={!readOnly && <Stack alignItems="flex-end"><SaveStatus status={live.status} /></Stack>}
       notice={error && <Alert severity="error" action={live.error && <Button size="small" variant="text" onClick={live.retry}>{t('common:buttons.retry')}</Button>}>
         {error}
       </Alert>}>

@@ -166,10 +166,11 @@ export function JobRow({ onRemove, onOpen, ...job }: React.ComponentProps<typeof
   return (
     <Stack direction="row" alignItems="end" gap={0.5}>
       <Box sx={{ flex: 1, minWidth: 0 }}><JobFields {...job} /></Box>
-      <Stack direction="row" justifyContent="flex-end" sx={{ pb: '5px', minWidth: 60 }}>
-        {onRemove && action(t('common:buttons.remove'), <Close fontSize="small" />, onRemove)}
-        {onOpen && action(t(form + 'details'), <ChevronRight fontSize="small" />, onOpen)}
-      </Stack>
+      {/* Each button has its place, there or not: a job just written gains the second one. */}
+      <Box sx={{ display: 'grid', gridTemplateColumns: '30px 30px', pb: '5px' }}>
+        <Box>{onRemove && action(t('common:buttons.remove'), <Close fontSize="small" />, onRemove)}</Box>
+        <Box>{onOpen && action(t(form + 'details'), <ChevronRight fontSize="small" />, onOpen)}</Box>
+      </Box>
     </Stack>
   );
 }
