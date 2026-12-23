@@ -1178,7 +1178,7 @@
       "skills": "Kompetenzen",
       "sourceColumn": "Quellspalte",
       "sourceYear": "Quelljahr",
-      "source_bindings": "Quellbindungen",
+      "source_bindings": "Quellfelder",
       "source_field": "Quellfeld",
       "source_instance_id": "Quellbereitstellung",
       "sources_confirmed": "Quellen bestätigt",
@@ -1194,7 +1194,7 @@
       "stripe_subscription_id": "Stripe-Abonnement",
       "subnets": "Subnetze",
       "subscription_type": "Abonnementart",
-      "target_bindings": "Zielbindungen",
+      "target_bindings": "Zielfelder",
       "target_instance_id": "Zielbereitstellung",
       "task_id": "Aufgabe",
       "task_type_id": "Aufgabentyp",
@@ -1465,6 +1465,10 @@
           "added": "Wert hinzugefügt: {{label}}",
           "removed": "Wert entfernt: {{label}}"
         },
+        "supplier": {
+          "added": "Lieferant hinzugefügt: {{label}}",
+          "removed": "Lieferant entfernt: {{label}}"
+        },
         "budget_line": {
           "added": "Budgetzeile hinzugefügt: {{label}}",
           "removed": "Budgetzeile entfernt: {{label}}"
@@ -1492,10 +1496,6 @@
         "operating_system": {
           "added": "Betriebssystem hinzugefügt: {{label}}",
           "removed": "Betriebssystem entfernt: {{label}}"
-        },
-        "supplier": {
-          "added": "Lieferant hinzugefügt: {{label}}",
-          "removed": "Lieferant entfernt: {{label}}"
         },
         "sub_item": {
           "added": "Unterstandort hinzugefügt: {{label}}",
@@ -1614,7 +1614,7 @@
           "removed": "Deckt {{label}} nicht mehr ab"
         },
         "shared_link": {
-          "added": "Verknüpfung aus ihrer Bindung übernommen: {{label}}",
+          "added": "Verknüpfung aus ihrem Abschnitt übernommen: {{label}}",
           "removed": "Verknüpfung in die gemeinsame Konfiguration verschoben: {{label}}"
         }
       },
@@ -1667,7 +1667,7 @@
         "sub_item": "ein Unterstandort",
         "leg": "ein Abschnitt",
         "set": "ein Satz",
-        "binding": "eine Bindung",
+        "binding": "ein Abschnitt",
         "person": "eine Person",
         "instance": "eine Umgebung",
         "assignment": "ein Server",
@@ -1736,7 +1736,7 @@
         "sub_item": "ein gelöschter Unterstandort",
         "leg": "ein gelöschter Abschnitt",
         "set": "ein gelöschter Satz",
-        "binding": "eine gelöschte Bindung",
+        "binding": "ein gelöschter Abschnitt",
         "person": "eine gelöschte Person",
         "instance": "eine gelöschte Umgebung",
         "assignment": "ein gelöschter Server",
@@ -1769,11 +1769,11 @@
       "hopCreated": "Hop {{index}} hinzugefügt",
       "hopDeleted": "Hop {{index}} entfernt",
       "subItem": "Unterstandort {{name}}",
-      "binding": "Bindung {{environment}}",
+      "binding": "Abschnitt {{environment}}",
       "legCreated": "Abschnitt {{index}} hinzugefügt",
       "legDeleted": "Abschnitt {{index}} entfernt",
-      "bindingCreated": "Bindung {{environment}} hinzugefügt",
-      "bindingDeleted": "Bindung {{environment}} entfernt",
+      "bindingCreated": "Abschnitt {{environment}} hinzugefügt",
+      "bindingDeleted": "Abschnitt {{environment}} entfernt",
       "interfaceInstance": "Instanz {{name}}",
       "sharedConfig": "Gemeinsame Konfiguration {{deployments}}",
       "sharedConfigCreated": "Gemeinsame Konfiguration hinzugefügt: {{deployments}}",
@@ -2031,7 +2031,7 @@
       "interface_attachments": "Schnittstellenanhänge",
       "interface_binding_sources": "Quellen der Schnittstellenlieferungen",
       "interface_instance_exclusions": "Ausgeschlossene Schnittstellenabschnitte",
-      "interface_bindings": "Schnittstellenbindungen",
+      "interface_bindings": "Abschnitte der Instanzen",
       "interface_companies": "Unternehmen von Schnittstellen",
       "interface_connection_links": "Verbindungen der Schnittstellen",
       "interface_data_residency": "Datenresidenz von Schnittstellen",
