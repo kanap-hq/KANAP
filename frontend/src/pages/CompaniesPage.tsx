@@ -13,7 +13,7 @@ import { LinkCellRenderer } from '../components/grid/renderers';
 import { MONO_FONT_FAMILY } from '../config/ThemeContext';
 import { getWithListContext } from '../lib/listContext';
 import { useLocale } from '../i18n/useLocale';
-import { formatShortDateTime } from '../lib/dateFormat';
+import { formatShortInstantDate } from '../lib/dateFormat';
 import ForbiddenPage from './ForbiddenPage';
 import { statusColumnProps } from '../components/grid/statusColumn';
 import { metricValueFormatter } from '../components/grid/metricValueFormatter';
@@ -377,7 +377,7 @@ export default function CompaniesPage() {
       headerName: t('shared.columns.created'),
       width: 200,
       defaultHidden: true,
-      valueFormatter: (p: any) => formatShortDateTime(p.value as string | null, locale),
+      valueFormatter: (p: any) => formatShortInstantDate(p.value as string | null, locale),
       cellRenderer: (params: any) => (
         <LinkCellRenderer
           {...params}

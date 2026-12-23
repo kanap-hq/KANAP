@@ -56,7 +56,7 @@ describe('MonitoringIntegrationCard', () => {
     renderCard();
 
     // The cause stays after a reload, from its code.
-    const failed = await screen.findByText(/^Last test failed on 16 Oct( 2026)? at /);
+    const failed = await screen.findByText(/^Last test failed on 16 Oct 26 at /);
     expect(within(failed).getByText(/PRTG rejected the API key\./)).toBeInTheDocument();
     expect(screen.getByLabelText('Server address')).toHaveValue('https://prtg.example.com');
     expect(screen.getByLabelText('API key')).toBeDisabled();
@@ -119,7 +119,7 @@ describe('MonitoringIntegrationCard', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Test' }));
     // The same line as after a reload: the date, then the cause.
-    const failed = await screen.findByText(/^Last test failed on 20 Nov( 2026)? at /);
+    const failed = await screen.findByText(/^Last test failed on 20 Nov 26 at /);
     expect(within(failed).getByText(/· PRTG rejected the API key\. Check that it was copied in full\.$/)).toBeInTheDocument();
     expect(screen.queryByText(/HTTP 401/)).toBeNull();
   });

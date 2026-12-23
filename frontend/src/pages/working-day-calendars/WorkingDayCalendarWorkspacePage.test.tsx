@@ -351,7 +351,7 @@ describe('WorkingDayCalendarWorkspacePage', () => {
     await waitFor(() => expect(mocked.getWorkingDayProfileYear).toHaveBeenCalledWith('wd-57', Y, 'en'));
     await waitFor(() => expect(monthInput(1, Y)).toHaveValue('21'));
     expect(screen.getByTestId('working-days-total')).toHaveTextContent(`total=252 year=${Y}`);
-    expect(screen.getByTestId('working-days-holidays')).toHaveTextContent("1 Jan New Year's Day");
+    expect(screen.getByTestId('working-days-holidays')).toHaveTextContent("1 Jan 26 New Year's Day");
     expect(screen.queryByRole('button', { name: /copyFrom|removeYear|resetToStandard/ })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: String(Y + 1) }));
     await waitFor(() => expect(mocked.getWorkingDayProfileYear).toHaveBeenCalledWith('wd-57', Y + 1, 'en'));

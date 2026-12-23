@@ -157,7 +157,7 @@ function termStateLabel(t: TFunction, row: Pick<ContractRow, 'term_state' | 'cur
   const state = row.term_state;
   if (!state) return '';
   if (state === 'renewed' && row.current_term_end) {
-    return t('contracts.list.states.renewedOn', { date: formatShortDate(nextDay(row.current_term_end), locale, { year: 'always' }) });
+    return t('contracts.list.states.renewedOn', { date: formatShortDate(nextDay(row.current_term_end), locale) });
   }
   return t(`contracts.list.states.${state}`);
 }
@@ -187,9 +187,9 @@ function NextDueCell({ data }: { data?: ContractRow }) {
   if (!data) return null;
   if (data.term_state === 'expired' || !data.next_due_date) {
     const ended = endedOn(data);
-    return ended ? <Box component="span" sx={tertiarySx}>{formatShortDate(ended, locale, { year: 'always' })}</Box> : null;
+    return ended ? <Box component="span" sx={tertiarySx}>{formatShortDate(ended, locale)}</Box> : null;
   }
-  const date = formatShortDate(data.next_due_date, locale, { year: 'always' });
+  const date = formatShortDate(data.next_due_date, locale);
   const label = nextDueIsCancellation(data)
     ? t('contracts.deadlines.cancelUntil', { date })
     : t('contracts.deadlines.endsOn', { date });

@@ -14,7 +14,7 @@ Manage your subscription, your invoicing information and your invoices.
 
 The top of the page sums up your subscription in two lines:
 - The plan, the billing frequency and the amount, for example "Kadratis Cloud · Annual · €2,490.00 / year". The subscription includes unlimited users, billed monthly or annually.
-- The status (Active, Trialing, Past due, Canceled, etc.), the renewal date and the payment method, for example "Active · renews 7 Oct 2027 · Visa •••• 4242".
+- The status (Active, Trialing, Past due, Canceled, etc.), the renewal date and the payment method, for example "Active · renews 7 Oct 27 · Visa •••• 4242".
 
 Without a running subscription (a trial, an expired trial or an ended subscription), only the status is shown. During a trial, it comes with the trial end date and the number of days remaining.
 
@@ -24,9 +24,9 @@ When a trial ends without a subscription, the workspace stays readable for 30 da
 
 On the cloud service, the person who started the trial receives a few e-mails from Kadratis during the trial, and a thank-you when the workspace subscribes. Each trial e-mail ends with a link that stops the next ones in one click. The thank-you is sent in any case.
 
-When a switch to monthly billing is planned, a third line shows it, for example "Switches to monthly on 7 Oct 2027." Click **Keep annual** on that line to cancel the switch.
+When a switch to monthly billing is planned, a third line shows it, for example "Switches to monthly on 7 Oct 27." Click **Keep annual** on that line to cancel the switch.
 
-Once the subscription is cancelled in the Stripe customer portal, the second line shows its end date in place of the renewal date, for example "Active · ends 7 Oct 2027". Click **Don't cancel** on that line to open the portal and take the cancellation back. Requires billing admin. While the cancellation is set, **Change plan** is greyed: take the cancellation back first.
+Once the subscription is cancelled in the Stripe customer portal, the second line shows its end date in place of the renewal date, for example "Active · ends 7 Oct 27". Click **Don't cancel** on that line to open the portal and take the cancellation back. Requires billing admin. While the cancellation is set, **Change plan** is greyed: take the cancellation back first.
 
 ## Actions
 
@@ -38,8 +38,8 @@ Without a running subscription (expired trial, ended subscription), the plan sel
 ## Unpaid invoice
 
 When the latest invoice is not paid, a line under the status says so:
-- Card: "Payment refused on 10 Nov 2026: insufficient funds."
-- Bank transfer: "Invoice KAN-0041 of €2,490.00 was due on 3 Nov 2026."
+- Card: "Payment refused on 10 Nov 26: insufficient funds."
+- Bank transfer: "Invoice KAN-0041 of €2,490.00 was due on 3 Nov 26."
 
 A second line gives the date access becomes limited, at the latest 14 days after the invoice (14 days after its due date for a bank transfer), or since when it is limited. Until that date the workspace stays usable, and a banner at the top of every page shows the date; billing administrators also see the amount due. Once access is limited, billing administrators are taken to this page.
 

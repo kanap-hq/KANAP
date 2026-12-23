@@ -79,11 +79,11 @@ describe('ContractRenewalDecision', () => {
     renderBox(PENDING);
     expect(await screen.findByText('contracts.renewal.title')).toBeInTheDocument();
     const box = screen.getByTestId('contract-renewal-decision');
-    expect(box).toHaveTextContent('contracts.renewal.dueBefore {"date":"30 Dec 2026"}');
+    expect(box).toHaveTextContent('contracts.renewal.dueBefore {"date":"30 Dec 26"}');
     expect(box).toHaveTextContent('contracts.deadlines.inDays {"count":78}');
     expect(screen.getByRole('link', { name: 'T-142' })).toHaveAttribute('href', '/portfolio/tasks/T-142/overview');
     expect(box).toHaveTextContent('contracts.renewal.taskFor {"name":"Thomas Berger"}');
-    expect(box).toHaveTextContent('contracts.renewal.withoutDecision {"count":12,"date":"1 Jul 2027"}');
+    expect(box).toHaveTextContent('contracts.renewal.withoutDecision {"count":12,"date":"1 Jul 27"}');
     expect(mocked.get).toHaveBeenCalledWith('/contracts/c-1/renewal');
   });
 
@@ -93,8 +93,8 @@ describe('ContractRenewalDecision', () => {
     fireEvent.change(await screen.findByRole('textbox', { name: 'contracts.renewal.reasonLabel' }), { target: { value: ' Best offer ' } });
     fireEvent.click(screen.getByRole('button', { name: 'contracts.renewal.renew' }));
     await waitFor(() => expect(mocked.post).toHaveBeenCalledWith('/contracts/c-1/renewal/renew', { reason: 'Best offer' }));
-    expect(await screen.findByText(/contracts\.renewal\.renewedBy/)).toHaveTextContent('{"date":"12 Oct 2026","name":"Thomas Berger"}');
-    expect(screen.getByTestId('contract-renewal-decision')).toHaveTextContent('contracts.renewal.renewsOn {"date":"1 Jul 2027"}');
+    expect(await screen.findByText(/contracts\.renewal\.renewedBy/)).toHaveTextContent('{"date":"12 Oct 26","name":"Thomas Berger"}');
+    expect(screen.getByTestId('contract-renewal-decision')).toHaveTextContent('contracts.renewal.renewsOn {"date":"1 Jul 27"}');
     expect(onDecided).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: 'contracts.renewal.renew' })).toBeNull();
   });
@@ -104,7 +104,7 @@ describe('ContractRenewalDecision', () => {
     renderBox(PENDING);
     fireEvent.click(await screen.findByRole('button', { name: 'contracts.renewal.terminate' }));
     const consequences = screen.getByTestId('contract-renewal-consequences');
-    expect(consequences).toHaveTextContent('contracts.renewal.consequenceEnd {"date":"30 Jun 2027"}');
+    expect(consequences).toHaveTextContent('contracts.renewal.consequenceEnd {"date":"30 Jun 27"}');
     expect(consequences).toHaveTextContent('contracts.renewal.consequenceCommitment {"year":2027,"before":"350,000","after":"175,000","currency":"EUR"}');
     expect(consequences).toHaveTextContent('contracts.renewal.consequenceNoCommitment {"year":2028,"before":"350,000","currency":"EUR"}');
     expect(consequences).toHaveTextContent('contracts.renewal.consequenceApplications {"count":1,"names":"SAP S/4HANA"}');
@@ -117,7 +117,7 @@ describe('ContractRenewalDecision', () => {
     fireEvent.click(screen.getByRole('button', { name: 'contracts.renewal.confirmTerminate' }));
     await waitFor(() => expect(mocked.post).toHaveBeenCalledWith('/contracts/c-1/renewal/terminate', { reason: null, end_date: '2027-06-30' }));
     expect(await screen.findByText(/contracts\.renewal\.terminatedBy/)).toBeInTheDocument();
-    expect(screen.getByText(/contracts\.renewal\.noticeHint/)).toHaveTextContent('{"date":"30 Dec 2026"}');
+    expect(screen.getByText(/contracts\.renewal\.noticeHint/)).toHaveTextContent('{"date":"30 Dec 26"}');
   });
 
   it('proposes the end the notice allows, takes another day with a warning before it, and its consequences', async () => {
@@ -128,7 +128,7 @@ describe('ContractRenewalDecision', () => {
       options?.params?.end_date ? { data: { ...PENDING, impact: early } } : { data: PENDING }
     ));
     fireEvent.click(await screen.findByRole('button', { name: 'contracts.renewal.terminate' }));
-    expect(screen.getByText('contracts.endChoice.earliest {"count":6,"date":"30 Jun 2027"}')).toBeInTheDocument();
+    expect(screen.getByText('contracts.endChoice.earliest {"count":6,"date":"30 Jun 27"}')).toBeInTheDocument();
     expect(screen.queryByTestId('contract-end-warning')).toBeNull();
     const input = screen.getByPlaceholderText('labels.datePlaceholder');
     fireEvent.focus(input);
@@ -137,14 +137,14 @@ describe('ContractRenewalDecision', () => {
     expect(screen.getByTestId('contract-end-warning')).toHaveTextContent('contracts.endChoice.beforeAllowed');
     await waitFor(() => expect(mocked.get).toHaveBeenCalledWith('/contracts/c-1/renewal', { params: { end_date: '2026-11-15' } }));
     const consequences = await screen.findByTestId('contract-renewal-consequences');
-    expect(consequences).toHaveTextContent('contracts.renewal.consequenceEnd {"date":"15 Nov 2026"}');
+    expect(consequences).toHaveTextContent('contracts.renewal.consequenceEnd {"date":"15 Nov 26"}');
     await waitFor(() => expect(consequences).toHaveTextContent('{"year":2026,"before":"350,000","after":"300,000","currency":"EUR"}'));
 
     // A day before today is refused on the spot.
     fireEvent.focus(input);
     fireEvent.change(input, { target: { value: '01/10/2026' } });
     fireEvent.blur(input);
-    expect(screen.getByText('contracts.endChoice.tooEarly {"date":"13 Oct 2026"}')).toBeInTheDocument();
+    expect(screen.getByText('contracts.endChoice.tooEarly {"date":"13 Oct 26"}')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'contracts.renewal.confirmTerminate' })).toBeDisabled();
 
     fireEvent.focus(input);
@@ -152,7 +152,7 @@ describe('ContractRenewalDecision', () => {
     fireEvent.blur(input);
     fireEvent.click(screen.getByRole('button', { name: 'contracts.renewal.confirmTerminate' }));
     await waitFor(() => expect(mocked.post).toHaveBeenCalledWith('/contracts/c-1/renewal/terminate', { reason: null, end_date: '2026-11-15' }));
-    expect(await screen.findByText(/contracts\.renewal\.endsOn \{"date":"15 Nov 2026"\}/)).toBeInTheDocument();
+    expect(await screen.findByText(/contracts\.renewal\.endsOn \{"date":"15 Nov 26"\}/)).toBeInTheDocument();
   });
 
   it('asks to renew or let end a contract without renewal whose end is near', async () => {
@@ -162,15 +162,15 @@ describe('ContractRenewalDecision', () => {
       data: { ...endPending, state: 'decided', can_undo: true, decision: { decision: 'end', reason: null, decided_at: '2026-10-13T09:00:00.000Z', decided_by_name: 'Thomas Berger', end_date: '2027-03-31' } },
     });
     renderBox(endPending);
-    expect(await screen.findByText('contracts.renewal.endTitle {"date":"31 Mar 2027"}')).toBeInTheDocument();
-    expect(screen.getByText('contracts.renewal.endWithoutDecision {"date":"31 Mar 2027"}')).toBeInTheDocument();
+    expect(await screen.findByText('contracts.renewal.endTitle {"date":"31 Mar 27"}')).toBeInTheDocument();
+    expect(screen.getByText('contracts.renewal.endWithoutDecision {"date":"31 Mar 27"}')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'contracts.renewal.terminate' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'contracts.renewal.renegotiate' })).toBeNull();
     expect(screen.getByRole('button', { name: 'contracts.renewal.renew' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'contracts.renewal.letEnd' }));
     await waitFor(() => expect(mocked.post).toHaveBeenCalledWith('/contracts/c-1/renewal/end', { reason: null }));
     expect(await screen.findByText(/contracts\.renewal\.endConfirmedBy/)).toBeInTheDocument();
-    expect(screen.getByText(/contracts\.renewal\.endsOn \{"date":"31 Mar 2027"\}/)).toBeInTheDocument();
+    expect(screen.getByText(/contracts\.renewal\.endsOn \{"date":"31 Mar 27"\}/)).toBeInTheDocument();
   });
 
   it('undoes a decision while its deadline has not passed', async () => {

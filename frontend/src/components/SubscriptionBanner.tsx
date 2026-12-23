@@ -85,7 +85,7 @@ export default function SubscriptionBanner() {
 
   // Trial expired
   if (isTrialing && (trialDaysRemaining == null || trialDaysRemaining <= 0)) {
-    const deletionDate = formatShortDate(subscription.trial_deletion_at, locale, { year: 'always' });
+    const deletionDate = formatShortDate(subscription.trial_deletion_at, locale);
     if (isBillingAdmin) {
       return (
         <Alert
@@ -115,7 +115,7 @@ export default function SubscriptionBanner() {
   // Unpaid invoice during its grace: the workspace stays usable until the freeze date.
   if (subscription.access_allowed === true) {
     const freezeAt = subscription.freeze_effective_at;
-    const date = freezeAt ? formatShortDate(freezeAt, locale, { year: 'always' }) : null;
+    const date = freezeAt ? formatShortDate(freezeAt, locale) : null;
     const amount = formatAmount(locale, subscription.latest_invoice_amount, subscription.latest_invoice_currency);
     let message = t('subscription.subscriptionNeedsAttention');
     if (date) {

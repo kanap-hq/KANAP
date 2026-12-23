@@ -26,6 +26,7 @@ import { SettingsPage, useRequestedValues, useSettingsAutosave } from '../../com
 import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import { autosaveErrorMessage, isTransientSaveFailure } from '../../hooks/useAutosave';
 import { useLocale } from '../../i18n/useLocale';
+import { formatShortDateTime } from '../../lib/dateFormat';
 import {
   fetchScheduledTasks,
   updateScheduledTask,
@@ -71,11 +72,6 @@ function formatDuration(ms: number | null): string {
   if (ms < 1000) return `${ms}ms`;
   if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
   return `${(ms / 60_000).toFixed(1)}m`;
-}
-
-function formatDate(locale: string, iso: string | null): string {
-  if (!iso) return '-';
-  return new Date(iso).toLocaleString(locale);
 }
 
 const TASKS_QUERY_KEY = ['scheduled-tasks'] as const;
@@ -274,7 +270,7 @@ export default function ScheduledTasksPage() {
                     />
                   </TableCell>
                   <TableCell sx={{ verticalAlign: 'top' }}>
-                    <Typography variant="body2">{formatDate(locale, task.last_run_at)}</Typography>
+                    <Typography variant="body2">{formatShortDateTime(task.last_run_at, locale, { empty: '-' })}</Typography>
                     {task.last_duration_ms != null && (
                       <Typography sx={quietLineSx}>{formatDuration(task.last_duration_ms)}</Typography>
                     )}
@@ -348,7 +344,7 @@ export default function ScheduledTasksPage() {
                 <TableBody>
                   {(runsQuery.data?.runs ?? []).map((run: ScheduledTaskRun) => (
                     <TableRow key={run.id}>
-                      <TableCell><Typography variant="body2">{formatDate(locale, run.started_at)}</Typography></TableCell>
+                      <TableCell><Typography variant="body2">{formatShortDateTime(run.started_at, locale, { empty: '-' })}</Typography></TableCell>
                       <TableCell><StatusDot status={run.status} t={t} mode={mode} /></TableCell>
                       <TableCell><Typography variant="body2">{formatDuration(run.duration_ms)}</Typography></TableCell>
                       <TableCell>

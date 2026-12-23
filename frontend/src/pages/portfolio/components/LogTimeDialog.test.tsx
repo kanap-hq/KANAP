@@ -52,7 +52,7 @@ describe('LogTimeDialog', () => {
     renderDialog();
 
     expect(screen.getByText('Date')).toBeTruthy();
-    expect(screen.getByDisplayValue(formatShortDate(today, 'en', { year: 'always' }))).toBeTruthy();
+    expect(screen.getByDisplayValue(formatShortDate(today, 'en'))).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText(/^Hours/), { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Log time' }));

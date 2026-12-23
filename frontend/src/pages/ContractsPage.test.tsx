@@ -284,7 +284,7 @@ describe('ContractsPage', () => {
     });
     expect(within(today.container).getByText(/contracts\.list\.dueToday/)).toBeInTheDocument();
     renderCell('next_due_date', { id: 'c-2', next_due_date: null, term_state: 'expired', current_term_end: '2026-05-31' });
-    expect(screen.getByText('31 May 2026')).toBeInTheDocument();
+    expect(screen.getByText('31 May 26')).toBeInTheDocument();
     expect(daysFromToday(isoDaysFromToday(-3))).toBe(-3);
   });
 
@@ -299,7 +299,7 @@ describe('ContractsPage', () => {
     renderCell('term_state', { id: 'c-1', term_state: 'to_decide' });
     expect(screen.getByText('contracts.list.states.to_decide')).toBeInTheDocument();
     renderCell('term_state', { id: 'c-2', term_state: 'renewed', current_term_end: '2026-12-31' });
-    expect(screen.getByText('contracts.list.states.renewedOn {"date":"1 Jan 2027"}')).toBeInTheDocument();
+    expect(screen.getByText('contracts.list.states.renewedOn {"date":"1 Jan 27"}')).toBeInTheDocument();
   });
 
   it('adds a totals row for the request the grid shows, naming the currencies without a rate', async () => {

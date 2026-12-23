@@ -158,7 +158,7 @@ export default function TaskWorkLog({ taskId, projectId, readOnly = false, relat
     }
   };
 
-  const formatDate = (dateStr: string) => formatShortDate(dateStr, locale, { year: 'always' });
+  const formatDate = (dateStr: string) => formatShortDate(dateStr, locale);
 
   const formatHours = (hours: number | string | null | undefined) => {
     const h = Number(hours) || 0;

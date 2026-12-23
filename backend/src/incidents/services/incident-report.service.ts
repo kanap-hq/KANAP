@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DocumentExportService, ExportImageFetchOptions } from '../../common/document-export.service';
 import { normalizeReportTimeZone } from '../../common/report-period';
+import { formatDateInWords } from '../../i18n/date-words';
 import { shippedLabelIn } from '../../it-ops-settings/catalog-shipped-labels';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { isIncidentReviewSystemTemplate } from '../../knowledge/integrated-document.constants';
@@ -520,7 +521,7 @@ export function formatDateTime(
 ): string | null {
   const date = toDate(value);
   if (!date) return null;
-  return new Intl.DateTimeFormat(DATE_LOCALES[lang], {
+  return formatDateInWords(new Intl.DateTimeFormat(DATE_LOCALES[lang], {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -528,7 +529,7 @@ export function formatDateTime(
     minute: '2-digit',
     timeZone: normalizeReportTimeZone(timeZone),
     timeZoneName: 'short',
-  }).format(date);
+  }), date, DATE_LOCALES[lang]);
 }
 
 /**
@@ -563,7 +564,7 @@ export function formatJournalDateTime(
  * as YYYY-MM-DD and formatted in UTC, so the time zone of the reader never shifts it by a day.
  * A full timestamp is still formatted as its UTC calendar date.
  */
-function formatDateOnly(value: Date | string | null | undefined, lang: ReportLang): string | null {
+export function formatDateOnly(value: Date | string | null | undefined, lang: ReportLang): string | null {
   const raw = String(value ?? '').trim();
   if (!raw) return null;
   const calendar = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -571,12 +572,12 @@ function formatDateOnly(value: Date | string | null | undefined, lang: ReportLan
     ? new Date(Date.UTC(Number(calendar[1]), Number(calendar[2]) - 1, Number(calendar[3])))
     : toDate(value);
   if (!date || Number.isNaN(date.getTime())) return null;
-  return new Intl.DateTimeFormat(DATE_LOCALES[lang], {
+  return formatDateInWords(new Intl.DateTimeFormat(DATE_LOCALES[lang], {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
     timeZone: 'UTC',
-  }).format(date);
+  }), date, DATE_LOCALES[lang]);
 }
 
 function formatSize(bytes: number, lang: ReportLang): string {

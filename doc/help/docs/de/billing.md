@@ -14,7 +14,7 @@ Verwalten Sie Ihr Abonnement, Ihre Rechnungsinformationen und Ihre Rechnungen.
 
 Oben auf der Seite wird Ihr Abonnement in zwei Zeilen zusammengefasst:
 - Der Tarif, die Abrechnungsfrequenz und der Betrag, zum Beispiel „Kadratis Cloud · Jährlich · 2.490,00 € / Jahr“. Das Abonnement umfasst unbegrenzte Nutzer, mit monatlicher oder jährlicher Abrechnung.
-- Der Status (Aktiv, Testphase, Überfällig, Gekündigt usw.), das Verlängerungsdatum und die Zahlungsmethode, zum Beispiel „Aktiv · Verlängerung am 7. Okt. 2027 · Visa •••• 4242“.
+- Der Status (Aktiv, Testphase, Überfällig, Gekündigt usw.), das Verlängerungsdatum und die Zahlungsmethode, zum Beispiel „Aktiv · Verlängerung am 7. Okt. 27 · Visa •••• 4242“.
 
 Ohne laufendes Abonnement (eine Testphase, eine abgelaufene Testphase oder ein beendetes Abonnement) wird nur der Status angezeigt. Während einer Testphase stehen daneben das Ende der Testphase und die verbleibenden Tage.
 
@@ -24,9 +24,9 @@ Endet eine Testphase ohne Abonnement, bleibt der Arbeitsbereich 30 Tage lang les
 
 Im Cloud-Dienst erhält die Person, die die Testphase gestartet hat, während der Testphase einige E-Mails von Kadratis und ein Dankeschön, sobald der Arbeitsbereich ein Abonnement abschließt. Jede E-Mail der Testphase endet mit einem Link, der die folgenden mit einem Klick abbestellt. Das Dankeschön wird in jedem Fall gesendet.
 
-Ist ein Wechsel zur monatlichen Abrechnung geplant, zeigt ihn eine dritte Zeile an, zum Beispiel „Wechselt am 7. Okt. 2027 zu monatlich.“ Klicken Sie in dieser Zeile auf **Jährlich beibehalten**, um den Wechsel abzubrechen.
+Ist ein Wechsel zur monatlichen Abrechnung geplant, zeigt ihn eine dritte Zeile an, zum Beispiel „Wechselt am 7. Okt. 27 zu monatlich.“ Klicken Sie in dieser Zeile auf **Jährlich beibehalten**, um den Wechsel abzubrechen.
 
-Sobald das Abonnement im Stripe-Kundenportal gekündigt ist, zeigt die zweite Zeile statt des Verlängerungsdatums sein Enddatum an, zum Beispiel „Aktiv · endet am 7. Okt. 2027“. Klicken Sie in dieser Zeile auf **Nicht kündigen**, um das Portal zu öffnen und die Kündigung zurückzunehmen. Erfordert Abrechnungsadministrator. Solange die Kündigung besteht, ist **Plan ändern** ausgegraut: Nehmen Sie zuerst die Kündigung zurück.
+Sobald das Abonnement im Stripe-Kundenportal gekündigt ist, zeigt die zweite Zeile statt des Verlängerungsdatums sein Enddatum an, zum Beispiel „Aktiv · endet am 7. Okt. 27“. Klicken Sie in dieser Zeile auf **Nicht kündigen**, um das Portal zu öffnen und die Kündigung zurückzunehmen. Erfordert Abrechnungsadministrator. Solange die Kündigung besteht, ist **Plan ändern** ausgegraut: Nehmen Sie zuerst die Kündigung zurück.
 
 ## Aktionen
 
@@ -38,8 +38,8 @@ Ohne laufendes Abonnement (abgelaufene Testphase, beendetes Abonnement) öffnet 
 ## Unbezahlte Rechnung
 
 Ist die letzte Rechnung nicht bezahlt, zeigt eine Zeile unter dem Status dies an:
-- Karte: „Zahlung am 10. Nov. 2026 abgelehnt: unzureichende Deckung.“
-- Banküberweisung: „Rechnung KAN-0041 über 2.490,00 € war am 3. Nov. 2026 fällig.“
+- Karte: „Zahlung am 10. Nov. 26 abgelehnt: unzureichende Deckung.“
+- Banküberweisung: „Rechnung KAN-0041 über 2.490,00 € war am 3. Nov. 26 fällig.“
 
 Eine zweite Zeile nennt das Datum, ab dem der Zugang eingeschränkt wird, spätestens 14 Tage nach der Rechnung (14 Tage nach ihrem Fälligkeitsdatum bei Banküberweisung), oder seit wann er eingeschränkt ist. Bis zu diesem Datum bleibt der Arbeitsbereich nutzbar, und ein Banner oben auf jeder Seite zeigt das Datum; Abrechnungsadministratoren sehen dort auch den fälligen Betrag. Sobald der Zugang eingeschränkt ist, werden Abrechnungsadministratoren auf diese Seite geleitet.
 

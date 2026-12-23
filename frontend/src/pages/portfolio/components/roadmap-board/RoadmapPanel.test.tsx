@@ -78,8 +78,8 @@ describe('RoadmapPanel, why this date', () => {
     expect(panel().textContent).toContain('Rank 1 · started');
     expect(panel().textContent).toContain('Priority44');
     expect(panel().textContent).toContain('Critical resource: Ada Lovelace (3.5 d to do, 2.3 d a week).');
-    expect(panel().textContent).toContain('Starts on 7 Dec 2026; its first week of work is the week of 14 Dec 2026, 1 week later.');
-    expect(panel().textContent).toContain('Planned end on 18 Dec 2026: late by 3 weeks.');
+    expect(panel().textContent).toContain('Starts on 7 Dec 26; its first week of work is the week of 14 Dec 26, 1 week later.');
+    expect(panel().textContent).toContain('Planned end on 18 Dec 26: late by 3 weeks.');
   });
 
   it('shows a hidden project without its name, its score or a link', () => {
@@ -108,7 +108,7 @@ describe('RoadmapPanel, why this date', () => {
     expect(panel().textContent).toContain('Delayed 2 weeks by a project you cannot read (Applications team, 2\u00a0wk).');
     expect(panel().textContent).not.toContain('Ada');
     expect(panel().textContent).not.toContain('to do');
-    expect(within(panel()).getAllByRole('row')[1].textContent).toBe('Applications218 Dec 2026');
+    expect(within(panel()).getAllByRole('row')[1].textContent).toBe('Applications218 Dec 26');
   });
 
   it('says how many places it lists no more than three of, and groups the projects that cannot be read', () => {
@@ -146,7 +146,7 @@ describe('RoadmapPanel, why this date', () => {
     renderPanel(data, { kind: 'project', key: 'a' });
     expect(panel().textContent).toContain('This project gets priority because it risks missing its deadline.');
     expect(panel().textContent).toContain('Calculated end');
-    expect(panel().textContent).toContain('Deadline of 31 Dec 2026: missed by 2 weeks.');
+    expect(panel().textContent).toContain('Deadline of 31 Dec 26: missed by 2 weeks.');
     expect(panel().textContent).toContain('Still to do: 4\u00a0d (Ada Lovelace).');
     expect(panel().textContent).toContain('Deadlines served before it: a project you cannot read.');
   });
@@ -176,7 +176,7 @@ describe('RoadmapPanel, why this date', () => {
       })],
     });
     renderPanel(data, { kind: 'project', key: 'a' });
-    expect(panel().textContent).toContain('Deadline of 31 Dec 2026: missed, the project is not scheduled.');
+    expect(panel().textContent).toContain('Deadline of 31 Dec 26: missed, the project is not scheduled.');
     expect(panel().textContent).toContain('Still to do: 6\u00a0d (Ada Lovelace).');
     expect(panel().textContent).not.toContain('held.');
   });
@@ -199,7 +199,7 @@ describe('RoadmapPanel, why this date', () => {
     // The places lost before the start (the server's count), and the weeks between the start and
     // the first week of work (what the bar draws thin, and its tooltip says).
     expect(panel().textContent).toContain('Delayed 4 weeks.');
-    expect(panel().textContent).toContain('its first week of work is the week of 21 Dec 2026, 2 weeks later.');
+    expect(panel().textContent).toContain('its first week of work is the week of 21 Dec 26, 2 weeks later.');
   });
 
   it('titles the panel as a heading', () => {
@@ -214,9 +214,9 @@ describe('RoadmapPanel, person', () => {
     expect(within(panel()).getByRole('link', { name: 'MEM-4Ada Lovelace' })).toHaveAttribute('href', '/portfolio/contributors/MEM-4');
     expect(panel().textContent).toContain('Applications · 2.3 d/wk');
     expect(panel().textContent).toContain('Critical resource of: Project 1 (late) and Project you cannot read (late).');
-    expect(panel().textContent).toContain('More than half free from the week of 28 Dec 2026.');
+    expect(panel().textContent).toContain('More than half free from the week of 28 Dec 26.');
     const rows = within(panel()).getAllByRole('row');
-    expect(rows[1].textContent).toBe('PRJ-1Project 13.525 Dec 2026');
+    expect(rows[1].textContent).toBe('PRJ-1Project 13.525 Dec 26');
   });
 
   it('gives no link to her page without the right to open contributors', () => {

@@ -47,7 +47,7 @@ When the workspace has no calendar yet and none is suggested, the middle of the 
 - **Country**: the country of a standard calendar, with the region in parentheses, for example "France (Département Moselle)". Empty for a custom calendar
 - **Years**: "All years" for a standard calendar, followed by the years you changed, for example "All years, 2026 edited". For a custom calendar, the years it holds, for example "2026, 2027"
 - **Status**: **Enabled** or **Disabled** (hidden by default, add it from the column chooser)
-- **Updated**: the date and time of the last change
+- **Updated**: the date of the last change
 
 Click any cell to open the workspace.
 
@@ -113,7 +113,7 @@ The **Working days** section shows one year at a time, with the same year tabs a
 
 - **Twelve months**: each month shows its working days, the weekdays (Monday to Friday) that are not a public holiday
 - **Yearly total**: the line under the months, for example "252 days in 2026"
-- **Public holidays**: one line lists the holidays of the year with their dates, for example "Public holidays: 1 Jan New Year's Day, 6 Apr Easter Monday, …". A holiday that falls on a Saturday or a Sunday is listed with "(weekend)": it removes no working day, which explains the count
+- **Public holidays**: one line lists the holidays of the year with their dates, for example "Public holidays: 1 Jan 26 New Year's Day, 6 Apr 26 Easter Monday, …". A holiday that falls on a Saturday or a Sunday is listed with "(weekend)": it removes no working day, which explains the count
 
 **Changing a month**: type the value you need, for example to remove a company closing day. The year becomes an edited year: its twelve months are kept as they are now, and the other years keep following the public holidays.
 

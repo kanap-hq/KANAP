@@ -51,7 +51,7 @@ const CALENDARS_PATH = '/master-data/working-day-calendars';
 
 /**
  * The least width of each column of the lines table, in px: what a field needs to read whole
- * ("31 Dec 2026", "United States", a price with "per month" after it). The description is fixed:
+ * ("31 Dec 26", "United States", a price with "per month" after it). The description is fixed:
  * the fields stay next to it on a wide screen, and the filler column before Amount takes the free
  * width. A narrower panel scrolls the table sideways instead of squeezing the fields.
  * The unit price is its number field (`UNIT_PRICE_NUMBER_WIDTH`), then what the price is for: the

@@ -355,7 +355,7 @@ describe('Budget line born complete', () => {
     expect(field('opex.fields.payingCompany')).toBeEnabled();
     expect(field('opex.fields.account')).toBeDisabled();
     expect((within(fieldRow('opex.fields.currency')).getByRole('combobox') as HTMLInputElement).value).toContain('CHF');
-    expect(within(fieldRow('opex.fields.effectiveStart')).getByRole('textbox')).toHaveValue(formatShortDate(YEAR_START, 'en', { year: 'always' }));
+    expect(within(fieldRow('opex.fields.effectiveStart')).getByRole('textbox')).toHaveValue(formatShortDate(YEAR_START, 'en'));
     // Dimmed, out of reach: the supplier, the lifecycle.
     for (const label of ['opex.fields.supplier', 'opex.fields.created']) {
       expect(dimmed(label), label).toBe(true);
@@ -373,7 +373,7 @@ describe('Budget line born complete', () => {
   it('starts the line on 1 January of the year in the address', async () => {
     renderPage(['/ops/budget/new/overview?nature=opex&year=2027']);
     await screen.findByRole('textbox', { name: TITLE_FIELD });
-    expect(within(fieldRow('opex.fields.effectiveStart')).getByRole('textbox')).toHaveValue(formatShortDate('2027-01-01', 'en', { year: 'always' }));
+    expect(within(fieldRow('opex.fields.effectiveStart')).getByRole('textbox')).toHaveValue(formatShortDate('2027-01-01', 'en'));
     await giveTitle();
     pick('opex.fields.payingCompany', 'company-1');
     pick('opex.fields.account', 'account-1');
@@ -821,25 +821,25 @@ describe('Budget line born complete', () => {
     // The line written, the cursor goes to its description (the rule of the creation frame).
     expect(descriptionField()).toHaveFocus();
     expect(start).not.toHaveFocus();
-    expect(start).toHaveValue(formatShortDate(YEAR_START, 'en', { year: 'always' }));
+    expect(start).toHaveValue(formatShortDate(YEAR_START, 'en'));
     // Through the date and out of it: nothing is sent.
     fireEvent.focus(start);
     fireEvent.blur(start);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(mocked.patch).not.toHaveBeenCalled();
-    expect(start).toHaveValue(formatShortDate(YEAR_START, 'en', { year: 'always' }));
+    expect(start).toHaveValue(formatShortDate(YEAR_START, 'en'));
   });
 
   it('sends no empty start date for a line that has one: the date shows again', async () => {
     renderPage(['/ops/budget/BL-12/overview']);
     const start = await waitFor(() => within(fieldRow('opex.fields.effectiveStart')).getByRole('textbox'));
-    await waitFor(() => expect(start).toHaveValue(formatShortDate(YEAR_START, 'en', { year: 'always' })));
+    await waitFor(() => expect(start).toHaveValue(formatShortDate(YEAR_START, 'en')));
     fireEvent.focus(start);
     fireEvent.change(start, { target: { value: '' } });
     fireEvent.blur(start);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(mocked.patch).not.toHaveBeenCalled();
-    expect(start).toHaveValue(formatShortDate(YEAR_START, 'en', { year: 'always' }));
+    expect(start).toHaveValue(formatShortDate(YEAR_START, 'en'));
   });
 
   it('keeps the red labels of a line stored without company, editable, and leaves it without asking', async () => {

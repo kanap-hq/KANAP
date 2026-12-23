@@ -14,7 +14,7 @@ import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
 
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../../i18n/useLocale';
-import { formatShortDateTime } from '../../lib/dateFormat';
+import { formatShortInstantDate } from '../../lib/dateFormat';
 import { setListFiltersParam } from '../../lib/listContext';
 import { countValueFormatter } from '../../components/grid/countValueFormatter';
 type LocationRow = {
@@ -165,7 +165,7 @@ export default function LocationsPage() {
         fontVariantNumeric: 'tabular-nums',
       },
     },
-    { headerName: t('pages.locations.columns.created'), field: 'created_at', width: 160, filter: 'agDateColumnFilter', valueFormatter: (p: any) => formatShortDateTime(p.value as string | null, locale), cellRenderer: ClickableCell },
+    { headerName: t('pages.locations.columns.created'), field: 'created_at', width: 160, filter: 'agDateColumnFilter', valueFormatter: (p: any) => formatShortInstantDate(p.value as string | null, locale), cellRenderer: ClickableCell },
   ];
 
   const canCreate = hasLevel('locations', 'member');

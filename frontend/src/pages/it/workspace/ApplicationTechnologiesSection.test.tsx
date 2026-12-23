@@ -137,7 +137,7 @@ describe('ApplicationTechnologiesSection', () => {
     expect(sql.getByText('2019')).toBeTruthy();
     expect(sql.getByText('workspace.application.relations.technologyLink.hosted')).toBeTruthy();
     expect(sql.getByText('srv-etl-1')).toBeTruthy();
-    expect(getComputedStyle(sql.getByText(/2020/)).color).not.toBe(getComputedStyle(within(rows[3] as HTMLElement).getByText(/2099/)).color);
+    expect(getComputedStyle(sql.getByText('14 Jan 20')).color).not.toBe(getComputedStyle(within(rows[3] as HTMLElement).getByText('11 Oct 99')).color);
 
     const java = within(rows[0] as HTMLElement);
     expect(java.getByText('runtime')).toBeTruthy();
@@ -170,13 +170,13 @@ describe('ApplicationTechnologiesSection', () => {
     }));
     const table = await screen.findByRole('table', { name: 'workspace.application.relations.sections.technologies' });
     const rows = [...table.querySelectorAll('tbody tr')] as HTMLElement[];
-    const extended = within(rows[0]).getByText(/2098/);
+    const extended = within(rows[0]).getByText('12 Oct 98');
     expect(extended.getAttribute('data-state')).toBe('extended');
     expect(extended.getAttribute('aria-description')).toBe(
-      'pages.endOfSupport.states.extended_support · workspace.asset.technical.standardSupportEnds(date=11 Oct 2022) / workspace.asset.technical.extendedSupportEnds(date=12 Oct 2098)',
+      'pages.endOfSupport.states.extended_support · workspace.asset.technical.standardSupportEnds(date=11 Oct 22) / workspace.asset.technical.extendedSupportEnds(date=12 Oct 98)',
     );
-    expect(within(rows[0]).queryByText(/2022/)).toBeNull();
-    const ended = within(rows[1]).getByText(/2022/);
+    expect(within(rows[0]).queryByText('11 Oct 22')).toBeNull();
+    const ended = within(rows[1]).getByText('31 Dec 22');
     expect(ended.getAttribute('data-state')).toBe('ended');
     expect(ended.getAttribute('aria-description')).toMatch(/^pages\.endOfSupport\.states\.out_of_support · /);
     expect(getComputedStyle(ended).color).not.toBe(getComputedStyle(extended).color);

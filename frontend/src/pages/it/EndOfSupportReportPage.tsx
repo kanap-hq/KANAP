@@ -272,7 +272,7 @@ function DeadlinesTable({ rows, applicationsVisible }: { rows: DeadlineRow[]; ap
                 <TextTooltip asChild title={t(`pages.endOfSupport.types.${row.type}`)}><td>{t(`pages.endOfSupport.typesShort.${row.type}`)}</td></TextTooltip>
                 <td>{own ? <RecordLink to={own}>{item}</RecordLink> : item}</td>
                 <td>{row.version ?? (row.milestone ? t(`pages.endOfSupport.milestones.${row.milestone}`) : '')}</td>
-                <td>{formatShortDate(row.date, locale, { year: 'always' })}</td>
+                <td>{formatShortDate(row.date, locale)}</td>
                 <td><StateCell state={row.state} /></td>
                 <td className="r">{row.server_count}</td>
                 {applicationsVisible && <td className="r">{row.application_count ?? ''}</td>}

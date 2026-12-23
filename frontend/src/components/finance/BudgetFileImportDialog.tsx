@@ -775,7 +775,7 @@ function monthName(year: number, month: number, locale: string): string {
 function withShortDates<T extends { params?: Record<string, unknown> }>(warning: T, locale: string): T {
   const params = warning.params;
   if (!params || (typeof params.start !== 'string' && typeof params.end !== 'string')) return warning;
-  const day = (value: unknown) => (typeof value === 'string' ? formatShortDate(value, locale, { year: 'always', empty: value }) : value);
+  const day = (value: unknown) => (typeof value === 'string' ? formatShortDate(value, locale, { empty: value }) : value);
   return { ...warning, params: { ...params, ...('start' in params ? { start: day(params.start) } : {}), ...('end' in params ? { end: day(params.end) } : {}) } };
 }
 

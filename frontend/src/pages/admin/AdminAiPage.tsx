@@ -29,6 +29,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { useDataAccessLimited } from '../../auth/dataAccess';
 import { useTenant } from '../../tenant/TenantContext';
 import { useLocale } from '../../i18n/useLocale';
+import { formatShortInstantDate } from '../../lib/dateFormat';
 import {
   aiAdminApi,
   aiKeysApi,
@@ -544,7 +545,7 @@ export default function AdminAiPage() {
                       <LinearProgress variant="determinate" value={Math.round(builtinUsageRatio * 100)} color={builtinUsageColor} />
                       <Typography sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>
                         {t('aiAdmin.provider.builtinUsage.reset', {
-                          date: new Date(builtinUsageQuery.data.reset_date).toLocaleDateString(locale),
+                          date: formatShortInstantDate(builtinUsageQuery.data.reset_date, locale),
                         })}
                       </Typography>
                     </Stack>
@@ -692,13 +693,9 @@ export default function AdminAiPage() {
                             </>
                           )}
                           <TableCell>{key.user_name ?? ''}</TableCell>
-                          <TableCell>{new Date(key.created_at).toLocaleDateString(locale)}</TableCell>
-                          <TableCell>{key.expires_at ? new Date(key.expires_at).toLocaleDateString(locale) : t('aiAdmin.shared.never')}</TableCell>
-                          <TableCell>
-                            {key.last_used_at
-                              ? new Date(key.last_used_at).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })
-                              : t('aiAdmin.shared.never')}
-                          </TableCell>
+                          <TableCell>{formatShortInstantDate(key.created_at, locale)}</TableCell>
+                          <TableCell>{formatShortInstantDate(key.expires_at, locale, { empty: t('aiAdmin.shared.never') })}</TableCell>
+                          <TableCell>{formatShortInstantDate(key.last_used_at, locale, { empty: t('aiAdmin.shared.never') })}</TableCell>
                           <TableCell>
                             <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
                               <StatusDot color={getDotColor(key.revoked_at ? 'error' : 'success', mode)} />

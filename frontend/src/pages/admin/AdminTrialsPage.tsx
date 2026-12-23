@@ -27,7 +27,7 @@ import { KanapDialog, PropertyRow, StatusDot } from '../../components/design';
 import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import { useAuth } from '../../auth/AuthContext';
 import { useLocale } from '../../i18n/useLocale';
-import { formatShortDate, formatShortDateTime } from '../../lib/dateFormat';
+import { formatShortDate, formatShortDateTime, formatShortInstantDate } from '../../lib/dateFormat';
 import { getDotColor } from '../../utils/statusColors';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { attentionDotSx, compactSelectMenuProps, drawerMenuItemSx, drawerSelectSx, inlineControlSx } from '../../theme/formSx';
@@ -72,7 +72,7 @@ type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 /** Back after `days`: the date, "No" once the window has passed, nothing before. */
 function backCell(at: string | null, firstSignIn: string | null, days: number, locale: string, t: Translate) {
-  if (at) return formatShortDate(at, locale);
+  if (at) return formatShortInstantDate(at, locale);
   if (firstSignIn && Date.now() - new Date(firstSignIn).getTime() >= days * DAY_MS) {
     return <Box component="span" sx={tertiarySx}>{t('trials.values.no')}</Box>;
   }
@@ -242,8 +242,9 @@ export default function AdminTrialsPage() {
 
   if (!claims?.isPlatformAdmin) return <ForbiddenPage />;
 
-  const date = (value: string | null) => formatShortDate(value, locale);
-  const dateTime = (value: string | null) => formatShortDateTime(value, locale);
+  const date = (value: string | null) => formatShortInstantDate(value, locale);
+  // As billing shows it: a trial ends, and a workspace is deleted, on a UTC day.
+  const utcDate = (value: string | null) => formatShortDate(value, locale);
   const funnel = query.data;
   const columns = [
     'workspace', 'state', 'signedUp', 'activated', 'firstSignIn', 'lastSignIn', 'path', 'steps', 'sampleData', 'firstRecord',
@@ -319,10 +320,10 @@ export default function AdminTrialsPage() {
                               {row.needs_attention ? t('trials.noSignIn') : t(`trials.states.${row.state}`)}
                             </Box>
                           </TableCell>
-                          <TableCell sx={cellSx}>{dateTime(row.created_at)}</TableCell>
-                          <TableCell sx={cellSx}>{dateTime(row.activated_at)}</TableCell>
-                          <TableCell sx={cellSx}>{dateTime(row.first_sign_in_at)}</TableCell>
-                          <TableCell sx={cellSx}>{dateTime(row.last_sign_in_at)}</TableCell>
+                          <TableCell sx={cellSx}>{date(row.created_at)}</TableCell>
+                          <TableCell sx={cellSx}>{date(row.activated_at)}</TableCell>
+                          <TableCell sx={cellSx}>{date(row.first_sign_in_at)}</TableCell>
+                          <TableCell sx={cellSx}>{date(row.last_sign_in_at)}</TableCell>
                           <TableCell sx={cellSx}>{pathText(row, t)}</TableCell>
                           <TableCell sx={{ ...cellSx, fontVariantNumeric: 'tabular-nums' }}>
                             {row.steps_total ? `${row.steps_done ?? 0}/${row.steps_total}` : ''}
@@ -334,8 +335,8 @@ export default function AdminTrialsPage() {
                           <TableCell sx={cellSx}>{date(row.first_invitation_at)}</TableCell>
                           <TableCell sx={cellSx}>{backCell(row.back_after_1_day_at, row.first_sign_in_at, 1, locale, t)}</TableCell>
                           <TableCell sx={cellSx}>{backCell(row.back_after_7_days_at, row.first_sign_in_at, 7, locale, t)}</TableCell>
-                          <TableCell sx={cellSx}>{date(row.trial_end)}</TableCell>
-                          <TableCell sx={cellSx}>{date(row.deletion_at)}</TableCell>
+                          <TableCell sx={cellSx}>{utcDate(row.trial_end)}</TableCell>
+                          <TableCell sx={cellSx}>{utcDate(row.deletion_at)}</TableCell>
                           <TableCell sx={cellSx}>{row.state === 'converted' ? date(row.converted_at) || t('trials.values.yes') : ''}</TableCell>
                           <TableCell sx={cellSx}>
                             {row.discovery_call_first_click && (

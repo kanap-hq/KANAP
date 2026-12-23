@@ -150,7 +150,7 @@ A column layout you saved keeps its own choice of columns. The layout you had sa
 - **All but a few**: Tick **All**, then untick the values you want to leave out: the filter keeps everything except those (the header reads, for example, **All but 3**), and a value created later is included automatically
 - **Amount filters**: Every amount column has a number filter. A number typed in the box under the header keeps the lines with at least that amount. Open the filter menu for the other conditions: greater than, less than, equal, not equal, or between two amounts
 - **FTE filters**: Every FTE column has a number filter with the same conditions, plus blank and not blank. **Blank** keeps the lines whose column has no quantity and price lines
-- **Date filters**: **Effective start**, **End of validity**, **Created** and **Updated** have date filters. The box under the header shows the filter in words, every condition included, for example "Blank or after 31 Dec 2024". Click it to open the filter menu (on, before, after, between, blank or not blank), or click × to remove the filter. **End of validity** takes two conditions joined by AND or OR, for example blank or after a date
+- **Date filters**: **Effective start**, **End of validity**, **Created** and **Updated** have date filters. The box under the header shows the filter in words, every condition included, for example "Blank or after 31 Dec 24". Click it to open the filter menu (on, before, after, between, blank or not blank), or click × to remove the filter. **End of validity** takes two conditions joined by AND or OR, for example blank or after a date
 - **Text columns** use text filters, ignoring accents and case. On **Ref**, type the number or the full reference, for example `12` or `BL-12`
 - **Status scope**: Use the **Show: All / Enabled / Disabled** toggle above the grid (defaults to **Enabled**). **Enabled** lists the lines with no end of validity or one in the current year or later: lines that end during the current year stay in **Enabled** until 31 December. **Disabled** lists the lines that ended before 1 January of the current year
 - **Sharing a view**: Your sort, search and filters are kept in the page's web address, so reloading the page or sharing the link reopens the same view. A link whose filters are no longer available shows "The filters of this link are no longer available." When a link filters a hidden column, for example a report row opening the list, the list shows that column right after the product name for this visit. Your saved column layout does not change. The **Show** choice is kept in the address too. A list opened from a report is a view of that report: what you change in it stays in its address, and the list opened from the menu keeps your own sort, search and filters
@@ -408,7 +408,7 @@ On an empty column, a click on a tab switches at once. On a column with amounts,
 - **Annual amount**: the total of the column for the year
 - **When**: **Whole year**, **A period** with **From** and **To** dates, or **At a date** with a single **Date**
 - **Distribution**: **Flat** or **4-4-5**. At a date there is no distribution: the month of the date takes the whole amount
-- The card of the column says what you get, for example "Spread flat" and "9 months, April to December", or "On 10 February 2026". With **A period**, hover the info icon next to the dates to read the 15th rule
+- The card of the column says what you get, for example "Spread flat" and "9 months, April to December", or "On 10 Feb 26". With **A period**, hover the info icon next to the dates to read the 15th rule
 - When some months of the year fall outside the period, a note says which ones will be set to zero, for example "January to March will be set to zero."
 - A warning appears when the period goes beyond the line's dates. The amount is still saved
 - While a date is missing or no month counts, a note in red says why and nothing is saved. When the line's dates leave no month in the year, the editor reads "No month of 2026 is within the line's dates." Choose **A period** to set the dates yourself
@@ -473,7 +473,7 @@ On an empty column, a click on a tab switches at once. On a column with amounts,
 - **Copied from Budget 2025 +2%**: the amounts come from **Copy budget columns** in Budget settings, or from **Start from**, with the percentage shown when there is one
 - **Quantity and price · 3 lines · 1.00 FTE**: the amounts come from lines, with their number and, when the lines count people or days, the column's FTE. The FTE is the full-year average. Hover the card to see the lines, for example "Project manager: 1 person × 1,200 per day, 5 days per month, Feb to Jul"
 - **Edited by hand**: a month was changed in the table or by a budget file import
-- An amount at a date shows its date instead of a period, for example "On 10 February 2026"
+- An amount at a date shows its date instead of a period, for example "On 10 Feb 26"
 - A column with no label kept the data it had before periods existed
 
 **When someone else is editing the same column**:

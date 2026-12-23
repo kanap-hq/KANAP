@@ -215,7 +215,7 @@ export function contractsSection({
         width: 110,
         render: (row) => (
           <Box component="span" sx={row.in_renewal_window && row.status !== 'disabled' ? { color: 'kanap.orange' } : undefined}>
-            {row.end_date ? formatShortDate(row.end_date, lang, { year: 'always' }) : DASH}
+            {row.end_date ? formatShortDate(row.end_date, lang) : DASH}
           </Box>
         ),
       },

@@ -779,7 +779,7 @@ describe('audit log detail coverage', () => {
       const say = (key: string) => {
         const value = sent[key];
         if (typeof value === 'number') return value.toLocaleString(locale, { maximumFractionDigits: 20 });
-        if (key === 'dateFrom' || key === 'dateTo') return formatShortDate(String(value).slice(0, 10), locale, { year: 'always' });
+        if (key === 'dateFrom' || key === 'dateTo') return formatShortDate(String(value).slice(0, 10), locale);
         return String(value);
       };
       const values = Object.keys(sent).filter((key) => !['filterType', 'type', 'mode'].includes(key) && sent[key] !== null);

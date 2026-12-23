@@ -14,6 +14,7 @@ import FxMissingNotice from '../finance/FxMissingNotice';
 import type { FxMissing } from '../finance/fxMissing';
 import ReportExportButton, { type ReportTableExport } from './ReportExportButton';
 import { subscribeStepLineHeight } from '../onboarding/stepLineHeight';
+import { formatDateInWords } from '../../lib/dateFormat';
 
 /**
  * Label-above wrapper for a filter control in a report filter bar. The charter bans
@@ -195,7 +196,7 @@ export default function ReportLayout({
   }, [requestPrint, busy]);
 
   const printedOn = printing
-    ? new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date())
+    ? formatDateInWords(new Intl.DateTimeFormat(locale, { dateStyle: 'long' }), new Date(), locale)
     : null;
 
   // Paper is white: the print view always uses the light palette, whatever the screen mode.

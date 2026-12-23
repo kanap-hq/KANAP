@@ -96,7 +96,7 @@ The grid shows accounts for the selected CoA only.
 - **Status**: Whether the account is enabled or disabled.
 - **Quantity and price entry**: **Yes** when the account expects its budget lines in quantity and price. Its filter offers **Yes** and **No**. See [Quantity and price entry](#quantity-and-price-entry).
 - **Expected units**: The units the account expects its calculation lines in. An account with **Quantity and price entry** and no units shows **Any unit**. Its filter offers each unit and **Any unit**.
-- **Created**: Timestamp when the account was created.
+- **Created**: When the account was created.
 
 **Filtering**:
 - Quick search: Searches across visible text columns.

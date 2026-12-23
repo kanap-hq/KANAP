@@ -96,7 +96,7 @@ La grille affiche uniquement les comptes du CoA sélectionné.
 - **Statut** : Indique si le compte est activé ou désactivé.
 - **Saisie en quantité et prix** : **Oui** lorsque le compte attend ses lignes budgétaires en quantité et prix. Son filtre propose **Oui** et **Non**. Voir [Saisie en quantité et prix](#quantity-and-price-entry).
 - **Unités attendues** : les unités dans lesquelles le compte attend ses lignes de calcul. Un compte en **Saisie en quantité et prix** sans unité affiche **Toute unité**. Son filtre propose chaque unité et **Toute unité**.
-- **Créé** : Date et heure de création du compte.
+- **Créé** : Date de création du compte.
 
 **Filtrage** :
 - Recherche rapide : Recherche dans les colonnes texte visibles.

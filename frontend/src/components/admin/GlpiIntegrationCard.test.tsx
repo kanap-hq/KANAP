@@ -61,7 +61,7 @@ describe('GlpiIntegrationCard', () => {
     mockSettings({ glpi_last_test: { ok: true, tested_at: '2026-10-15T10:42:00.000Z' } });
     renderCard();
 
-    expect(await screen.findByText(/^Last test passed on 15 Oct( 2026)? at /)).toBeInTheDocument();
+    expect(await screen.findByText(/^Last test passed on 15 Oct 26 at /)).toBeInTheDocument();
     expect(screen.getByLabelText('GLPI URL')).toHaveValue('https://glpi.example.com/');
     expect(screen.getByLabelText('User token')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Replace User token' })).toBeInTheDocument();

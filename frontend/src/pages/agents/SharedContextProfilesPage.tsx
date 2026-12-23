@@ -8,11 +8,12 @@ import ArchiveIcon from '@mui/icons-material/Archive';
 import UnarchiveIcon from '@mui/icons-material/Unarchive';
 import PageHeader from '../../components/PageHeader';
 import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
-import { EmptyState, formatDateTime, Section } from '../../components/agents/agentControlPrimitives';
+import { EmptyState, Section } from '../../components/agents/agentControlPrimitives';
 import { PropertyRow } from '../../components/design';
 import KanapDialog from '../../components/design/KanapDialog';
 import { useAuth } from '../../auth/AuthContext';
 import { useLocale } from '../../i18n/useLocale';
+import { formatShortInstantDate } from '../../lib/dateFormat';
 import { aiAgentControlApi, AiSharedContextProfile } from '../../ai/aiApi';
 import { SHARED_CONTEXT_PROFILES_QUERY_KEY } from './useAgentControlData';
 import { drawerFieldValueSx, longFormSurfaceFieldSx } from '../../theme/formSx';
@@ -137,7 +138,7 @@ export default function SharedContextProfilesPage() {
                         )}
                         <Typography variant="caption" color="text.secondary">
                           {t('sharedContext.lineCount', { count: lineCount })}
-                          {profile.updated_at ? ` · ${t('sharedContext.updated', { value: formatDateTime(profile.updated_at, locale) })}` : ''}
+                          {profile.updated_at ? ` · ${t('sharedContext.updated', { value: formatShortInstantDate(profile.updated_at, locale) })}` : ''}
                         </Typography>
                       </Box>
                       {canAdmin && !archived && (

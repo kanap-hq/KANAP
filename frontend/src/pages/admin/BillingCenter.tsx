@@ -224,14 +224,14 @@ function isPaymentPending(
 
 /**
  * The unpaid latest invoice of a subscription past due, unpaid or ended on it: "Payment refused on
- * 10 Nov 2026: insufficient funds." for a card, "Invoice KAN-0041 of €249.00 was due on 3 Nov 2026."
+ * 10 Nov 26: insufficient funds." for a card, "Invoice KAN-0041 of €249.00 was due on 3 Nov 26."
  * for a bank transfer, and when access becomes (or became) limited. Null when nothing is owed.
  */
 function unpaidLines(subscription: BillingSubscription | null | undefined, t: Translate, locale: string) {
   if (!subscription?.stripe_subscription_id) return null;
   if (!UNPAID_SUBSCRIPTION_STATUSES.includes(subscription.status ?? '')) return null;
   if (!UNPAID_INVOICE_STATUSES.includes(subscription.latest_invoice_status ?? '')) return null;
-  const date = (value: string) => formatShortDate(value, locale, { year: 'always' });
+  const date = (value: string) => formatShortDate(value, locale);
   const transfer = subscription.collection_method
     ? subscription.collection_method === 'send_invoice'
     : subscription.payment_mode === 'bank_transfer';
@@ -326,14 +326,14 @@ function takePayOnReturnMark(): boolean {
 
 type BillingInterval = 'monthly' | 'annual';
 
-/** "Switches to monthly on 14 Oct 2027." for a live subscription with a planned switch, else null. */
+/** "Switches to monthly on 14 Oct 27." for a live subscription with a planned switch, else null. */
 function scheduledChangeLine(subscription: BillingSubscription | null | undefined, t: Translate, locale: string) {
   const change = isLiveSubscription(subscription) ? subscription?.scheduled_change ?? null : null;
   if (!change) return null;
   const toMonthly = change.interval === 'monthly';
   return {
     text: t(toMonthly ? 'billing.subscription.scheduledChange.monthly' : 'billing.subscription.scheduledChange.annual', {
-      date: formatShortDate(change.effective_at, locale, { year: 'always' }),
+      date: formatShortDate(change.effective_at, locale),
     }),
     keepLabel: t(toMonthly ? 'billing.subscription.scheduledChange.keepAnnual' : 'billing.subscription.scheduledChange.keepMonthly'),
   };

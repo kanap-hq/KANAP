@@ -49,7 +49,7 @@ export default function ContractRenewalDecision({
 
   const { data } = useContractRenewal(contractId);
 
-  const date = (ymd: string | null | undefined) => formatShortDate(ymd, locale, { year: 'always' });
+  const date = (ymd: string | null | undefined) => formatShortDate(ymd, locale);
 
   const act = async (action: RenewalAction) => {
     if (busy) return;

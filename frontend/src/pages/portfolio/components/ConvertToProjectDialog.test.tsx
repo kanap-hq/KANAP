@@ -101,7 +101,7 @@ describe('ConvertToProjectDialog deadline', () => {
 
   it('offers the target delivery date and sends it as the deadline', async () => {
     renderDialog({ target_delivery_date: '2026-09-30' });
-    expect((await deadlineInput()).value).toMatch(/30.*2026/);
+    expect((await deadlineInput()).value).toBe('30 Sep 26');
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/portfolio/requests/req-1/convert', {
       name: 'Portail',

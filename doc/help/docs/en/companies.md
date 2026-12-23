@@ -46,7 +46,7 @@ The list shows all companies for your workspace. Use it to review key informatio
 | **Address 2** | Secondary address line |
 | **State** | State or province |
 | **Notes** | Free-text notes |
-| **Created** | Date and time the record was created |
+| **Created** | Date the record was created |
 
 **Filtering**:
 

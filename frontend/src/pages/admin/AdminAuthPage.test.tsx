@@ -118,7 +118,7 @@ describe('AdminAuthPage status line', () => {
   it('names the directory, its domain and the day of the connection, never the person who made it', async () => {
     api.get.mockResolvedValue({ data: settings({}, { display_name: 'Alice Martin', directory_name: 'Contoso', primary_domain: 'contoso.com', connected_at: '2026-11-12T10:00:00Z' }) });
     renderPage();
-    expect(await screen.findByText('auth.entra.connectedToSince [Contoso (contoso.com)|12 Nov 2026]')).toBeTruthy();
+    expect(await screen.findByText('auth.entra.connectedToSince [Contoso (contoso.com)|12 Nov 26]')).toBeTruthy();
     expect(screen.queryByText(/Alice Martin/)).toBeNull();
     expect((screen.getByLabelText('auth.entra.tenantId') as HTMLInputElement).value).toBe('directory');
     expect(screen.getByLabelText('auth.entra.tenantId').hasAttribute('readonly')).toBe(true);
@@ -127,7 +127,7 @@ describe('AdminAuthPage status line', () => {
   it('says the domain and the day when Microsoft gave no directory name', async () => {
     api.get.mockResolvedValue({ data: settings({}, { display_name: 'Alice Martin', primary_domain: 'contoso.com', connected_at: '2026-11-12T10:00:00Z' }) });
     renderPage();
-    expect(await screen.findByText('auth.entra.connectedToSince [contoso.com|12 Nov 2026]')).toBeTruthy();
+    expect(await screen.findByText('auth.entra.connectedToSince [contoso.com|12 Nov 26]')).toBeTruthy();
   });
 
   it('says what is known of a connection made before the domain and the day were kept', async () => {
@@ -140,7 +140,7 @@ describe('AdminAuthPage status line', () => {
   it('says the day alone when the domain is unknown, and the domain alone when the day is', async () => {
     api.get.mockResolvedValue({ data: settings({}, { connected_at: '2026-11-12T10:00:00Z' }) });
     const first = renderPage();
-    expect(await screen.findByText('auth.entra.connectedSince [|12 Nov 2026]')).toBeTruthy();
+    expect(await screen.findByText('auth.entra.connectedSince [|12 Nov 26]')).toBeTruthy();
     first.unmount();
     api.get.mockResolvedValue({ data: settings({}, { primary_domain: 'contoso.com', connected_at: 'not a date' }) });
     renderPage();

@@ -64,7 +64,7 @@ describe('IncidentMetadataBar detected date popover', () => {
     const onDetectedAtChange = vi.fn();
     renderBar(onDetectedAtChange);
 
-    fireEvent.click(screen.getByRole('button', { name: /2022/ }));
+    fireEvent.click(screen.getByRole('button', { name: /15 Mar 22, / }));
     const date = screen.getByPlaceholderText('dd/mm/yyyy') as HTMLInputElement;
     expect(date.selectionStart).toBe(0);
     expect(date.selectionEnd).toBe(date.value.length);
@@ -80,7 +80,7 @@ describe('IncidentMetadataBar detected date popover', () => {
     const onDetectedAtChange = vi.fn();
     renderBar(onDetectedAtChange);
 
-    fireEvent.click(screen.getByRole('button', { name: /2022/ }));
+    fireEvent.click(screen.getByRole('button', { name: /15 Mar 22, / }));
     const date = screen.getByPlaceholderText('dd/mm/yyyy') as HTMLInputElement;
     const saved = date.value;
     await user.type(date, '2110', { skipClick: true });
@@ -97,7 +97,7 @@ describe('IncidentMetadataBar detected date popover', () => {
     const onDetectedAtChange = vi.fn();
     renderBar(onDetectedAtChange);
 
-    fireEvent.click(screen.getByRole('button', { name: /2022/ }));
+    fireEvent.click(screen.getByRole('button', { name: /15 Mar 22, / }));
     const date = screen.getByPlaceholderText('dd/mm/yyyy') as HTMLInputElement;
     fireEvent.change(date, { target: { value: '21/10/26' } });
     fireEvent.blur(date);

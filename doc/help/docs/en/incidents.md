@@ -169,7 +169,7 @@ The review is itself a Knowledge document, with its own `DOC-N` reference, filed
 
 The journal is what makes this a register rather than a form. It lists everything that happened to the incident, most recent first, and **nothing in it can be edited or deleted**, by anyone, at any time.
 
-**Adding a note**: type it in the composer at the top and click **Add** (or press Ctrl+Enter). The date and time next to the button set the moment the note refers to. The time is typed on 24 hours (23:40). It defaults to now, and you can set it to the past: a note added on Tuesday can be recorded as having happened at 23:40 on Saturday, and it will sort into the timeline at that point. Kadratis separately stores the moment the note was actually saved, and nobody can change it, so backdating stays honest. When a note refers to a time earlier than its saving, its row also shows when it was recorded, for example "recorded 27 Oct, 10:12". The PDF report gives both times in two columns.
+**Adding a note**: type it in the composer at the top and click **Add** (or press Ctrl+Enter). The date and time next to the button set the moment the note refers to. The time is typed on 24 hours (23:40). It defaults to now, and you can set it to the past: a note added on Tuesday can be recorded as having happened at 23:40 on Saturday, and it will sort into the timeline at that point. Kadratis separately stores the moment the note was actually saved, and nobody can change it, so backdating stays honest. When a note refers to a time earlier than its saving, its row also shows when it was recorded, for example "recorded 27 Oct 26, 10:12". The PDF report gives both times in two columns.
 
 **Automatic entries** appear alongside your notes:
 
@@ -229,7 +229,7 @@ The incident review is not listed here. It belongs to the incident itself and is
 
 **Resolved** means service is restored. **Closed** means the record is final.
 
-Closing locks the incident. Fields, the incident review, journal notes, links, attachments and task creation are all refused, in the interface, in Knowledge, in the assistant and through the API. The Overview shows a one-line banner: "Closed on 12 Mar 2026. Reopen it to make changes." The review is frozen at the version the journal entry names, whether it was closed from the incident or by an import.
+Closing locks the incident. Fields, the incident review, journal notes, links, attachments and task creation are all refused, in the interface, in Knowledge, in the assistant and through the API. The Overview shows a one-line banner: "Closed on 12 Mar 26. Reopen it to make changes." The review is frozen at the version the journal entry names, whether it was closed from the incident or by an import.
 
 **Reopen** (`incidents:admin`) takes a resolved, closed or cancelled incident back to In progress and clears the resolution and closing dates. A reason is required and is written into the journal, so the record shows why it was touched again.
 

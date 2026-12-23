@@ -91,7 +91,7 @@ The list shows the values of the selected dimension, in the dimension's order. S
 | Each linked field, such as **Run or build** | One column per field the dimension fills, named after it, with each value's linked value. See [Linked fields](#linked-fields) |
 | **Status** | **Enabled** or **Disabled** |
 | **Used for** | **OPEX and CAPEX**, **OPEX only** or **CAPEX only**. See [OPEX or CAPEX values](#opex-or-capex-values) |
-| **Updated** | Date and time of the last change |
+| **Updated** | Date of the last change |
 
 Click any cell to open the value's workspace.
 

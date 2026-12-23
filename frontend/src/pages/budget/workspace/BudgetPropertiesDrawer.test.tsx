@@ -284,7 +284,6 @@ describe('BudgetPropertiesDrawer end of validity', () => {
 });
 
 describe('BudgetPropertiesDrawer created and updated', () => {
-  // The default year mode drops the current year ("9 Nov"). Both dates keep it, as on a contract.
   it('shows the year on both dates, including a date of the current year', () => {
     const year = new Date().getFullYear();
     const createdAt = `${year}-11-09T08:00:00.000Z`;
@@ -297,10 +296,8 @@ describe('BudgetPropertiesDrawer created and updated', () => {
       return row?.textContent ?? '';
     };
 
-    expect(valueOf('opex.fields.created')).toContain(`${year}`);
-    expect(valueOf('opex.fields.updated')).toContain(`${year}`);
-    expect(valueOf('opex.fields.created')).toContain(`9 Nov ${year}`);
-    expect(valueOf('opex.fields.updated')).toContain(`4 Mar ${year}`);
+    expect(valueOf('opex.fields.created')).toMatch(new RegExp(`9 Nov ${String(year).slice(-2)}$`));
+    expect(valueOf('opex.fields.updated')).toMatch(new RegExp(`4 Mar ${String(year).slice(-2)}$`));
   });
 });
 

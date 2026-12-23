@@ -9,6 +9,7 @@ import { compactSelectMenuProps, drawerMenuItemSx, drawerSelectSx } from '../../
 import { formatDay, toDay } from './geometry';
 import type { Exploration, RoadmapSettingsValue } from './types';
 import { roadmapPath, useRoadmapScope } from './useRoadmap';
+import { formatShortDateTime } from '../../../../lib/dateFormat';
 
 interface History {
   versions: { number: number; savedAt: string; author: string | null }[];
@@ -37,7 +38,6 @@ export default function RoadmapVersions({ close, simulate }: { close: () => void
   });
   const snapshot = query.data?.snapshot;
   const day = (date: string | null) => date ? formatDay(toDay(date), locale) : '–';
-  const date = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const yesNo = (enabled: boolean) => t(S + (enabled ? '.yes' : '.no'));
   const rows = snapshot?.projects.map((p, index) => ({
     ...p, rank: index + 1, late: !!p.currentEnd && !!p.end && p.currentEnd > p.end,
@@ -62,7 +62,7 @@ export default function RoadmapVersions({ close, simulate }: { close: () => void
               {query.data.versions.map((v, i) => (
                 <MenuItem key={v.number} value={v.number} sx={drawerMenuItemSx}>
                   {v.number === 0 ? t(K + '.before') : t(K + (i ? '.number' : '.active'), { number: v.number })}
-                  {' · '}{date.format(new Date(v.savedAt))}{v.author && ' · ' + v.author}
+                  {' · '}{formatShortDateTime(v.savedAt, locale)}{v.author && ' · ' + v.author}
                 </MenuItem>
               ))}
             </Select>

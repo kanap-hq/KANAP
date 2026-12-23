@@ -16,7 +16,7 @@ import DeleteSelectedButton from '../../components/DeleteSelectedButton';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useLocale } from '../../i18n/useLocale';
-import { formatShortDateTime } from '../../lib/dateFormat';
+import { formatShortInstantDate } from '../../lib/dateFormat';
 import { classificationText } from '../../utils/applicationClassification';
 import { setListFiltersParam } from '../../lib/listContext';
 import { countValueFormatter } from '../../components/grid/countValueFormatter';
@@ -325,7 +325,7 @@ export default function ConnectionsPage() {
       field: 'created_at',
       filter: 'agDateColumnFilter',
       width: 130,
-      valueFormatter: (p) => formatShortDateTime(p.value as string | null, locale),
+      valueFormatter: (p) => formatShortInstantDate(p.value as string | null, locale),
       cellRenderer: ClickToWorkspace,
     },
   ];

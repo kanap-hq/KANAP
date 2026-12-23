@@ -66,7 +66,7 @@ export default function DateEUField({ label, valueYmd = '', onChangeYmd, disable
   }, [normalizedYmd, focused, sep, invalid]);
 
   // At rest the field shows the charter display format; numeric dd/mm/yyyy (dd.mm.yyyy) only while editing.
-  const restText = normalizedYmd ? formatShortDate(normalizedYmd, locale, { year: 'always' }) : '';
+  const restText = normalizedYmd ? formatShortDate(normalizedYmd, locale) : '';
 
   const onTextChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value;

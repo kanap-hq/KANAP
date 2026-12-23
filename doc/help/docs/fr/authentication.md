@@ -26,7 +26,7 @@ Connectez Kadratis à votre tenant Microsoft Entra ID pour le SSO :
 
 La carte **Microsoft Entra ID** indique son état à droite :
 
-- **Connecté à Contoso (contoso.com) depuis le 12 nov. 2026** : le nom du répertoire Microsoft, le domaine du compte qui a établi la connexion, et le jour où elle l'a été. Sans le nom (Microsoft ne l'a pas donné), la ligne donne le domaine ; **Reconnecter** le complète. Pour une connexion établie avant que Kadratis ne les conserve, la ligne ne donne que ce qui est connu, jusqu'à **Connecté** seul. La carte montre aussi l'**Identifiant du répertoire (tenant)**, en lecture seule.
+- **Connecté à Contoso (contoso.com) depuis le 12 nov. 26** : le nom du répertoire Microsoft, le domaine du compte qui a établi la connexion, et le jour où elle l'a été. Sans le nom (Microsoft ne l'a pas donné), la ligne donne le domaine ; **Reconnecter** le complète. Pour une connexion établie avant que Kadratis ne les conserve, la ligne ne donne que ce qui est connu, jusqu'à **Connecté** seul. La carte montre aussi l'**Identifiant du répertoire (tenant)**, en lecture seule.
 - **Non connecté** : authentification locale uniquement.
 - **L'application Microsoft de cette installation n'est pas configurée** : l'installation n'a pas d'application Microsoft, ou pas ses quatre valeurs (voir [L'application Microsoft de l'installation](#lapplication-microsoft-de-linstallation)). La connexion avec Microsoft et la synchronisation de l'annuaire s'arrêtent. Un espace de travail connecté garde **Déconnecter** comme seule action.
 

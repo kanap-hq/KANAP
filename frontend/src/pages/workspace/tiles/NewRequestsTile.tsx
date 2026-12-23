@@ -13,6 +13,7 @@ import { buildItemPath, itemAddress } from '../../../utils/item-ref';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../../../i18n/useLocale';
 import DashboardTile, { TileEmptyState } from './DashboardTile';
+import { formatShortInstantDate } from '../../../lib/dateFormat';
 
 interface PortfolioRequest {
   id: string;
@@ -60,11 +61,6 @@ export default function NewRequestsTile({ config }: NewRequestsTileProps) {
 
   const requests = data || [];
 
-  const formatDate = (dateStr: string) => {
-    const date = new Date(dateStr);
-    return date.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
-  };
-
   return (
     <DashboardTile
       title={t('dashboard.tiles.newRequests', { days })}
@@ -106,7 +102,7 @@ export default function NewRequestsTile({ config }: NewRequestsTileProps) {
                       </Typography>
                     )}
                     <Typography variant="caption" color="text.secondary">
-                      {formatDate(request.created_at)}
+                      {formatShortInstantDate(request.created_at, locale)}
                     </Typography>
                   </Box>
                 }

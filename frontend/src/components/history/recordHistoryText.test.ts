@@ -67,7 +67,7 @@ describe('history values', () => {
   });
 
   it('formats a scalar through the audit formatters', () => {
-    expect(historyValueText('2026-01-01', 'effective_start', context)).toBe('1 Jan 2026');
+    expect(historyValueText('2026-01-01', 'effective_start', context)).toBe('1 Jan 26');
     expect(historyValueText(1234.5, 'amount', context)).toBe('1,234.5');
     expect(historyValueText(null, 'description', context)).toBe('—');
   });
@@ -283,7 +283,7 @@ describe('history lines', () => {
     ]), context)).toEqual([{ label: 'State', before: 'To review', after: 'Handled' }]);
     expect(historyLines(item({ kind: 'technology_version', label: '2.1' }, [
       { field: 'standard_support_end', before: '2027-06-30', after: '2028-06-30' },
-    ]), context)).toEqual([{ label: 'Standard support end', before: '30 Jun 2027', after: '30 Jun 2028' }]);
+    ]), context)).toEqual([{ label: 'Standard support end', before: '30 Jun 27', after: '30 Jun 28' }]);
   });
 
   it('reads the technology enumerations in the reader language', () => {
@@ -778,13 +778,13 @@ describe('costed line causes of a budget input (H1)', () => {
       { label: 'Costed line Consultant, price per', before: 'per day', after: 'per month' },
       { label: 'Costed line no. 2, how often', before: 'per month', after: 'once' },
       { label: 'Costed line Consultant, days per month', before: 'Full time', after: '5' },
-      { label: 'Costed line Consultant, period', before: '1 Feb 2026 to 30 Oct 2026', after: '20 Mar 2026' },
+      { label: 'Costed line Consultant, period', before: '1 Feb 26 to 30 Oct 26', after: '20 Mar 26' },
     ]);
     expect(historyLines(input(changes.slice(0, 1).concat(changes.slice(4, 5), changes.slice(7, 9))), frContext)).toEqual([
       { label: 'Ligne chiffrée Consultant, calendrier', before: 'France', after: 'Germany' },
       { label: 'Ligne chiffrée Consultant, prix unitaire', before: '12\u202f000', after: '12\u202f450,5' },
       { label: 'Ligne chiffrée Consultant, jours par mois', before: 'Temps plein', after: '5' },
-      { label: 'Ligne chiffrée Consultant, période', before: 'du 1 févr. 2026 au 30 oct. 2026', after: '20 mars 2026' },
+      { label: 'Ligne chiffrée Consultant, période', before: 'du 1er févr. 26 au 30 oct. 26', after: '20 mars 26' },
     ]);
   });
 

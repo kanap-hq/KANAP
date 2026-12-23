@@ -258,7 +258,7 @@ describe('RoadmapBoard', () => {
     fireEvent.keyDown(rows[0], { key: 'ArrowDown' });
     expect(document.activeElement).toBe(rows[1]);
     expect(projectRows().filter((row) => row.tabIndex === 0).map((row) => row.getAttribute('data-row'))).toEqual(['p-deadline']);
-    expect(await openTooltip()).toHaveTextContent(/Work from Dec 21, 2026 to Jan 8, 2027/);
+    expect(await openTooltip()).toHaveTextContent(/Work from 21 Dec 26 to 8 Jan 27/);
     fireEvent.keyDown(rows[1], { key: 'Enter' });
     expect(onSelect).toHaveBeenLastCalledWith({ kind: 'project', key: 'p-deadline' });
     rerender(

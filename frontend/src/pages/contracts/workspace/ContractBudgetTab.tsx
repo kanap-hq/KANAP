@@ -172,9 +172,9 @@ export default function ContractBudgetTab({ contractId, readOnly, onChanged, ter
     const currency = figures?.reporting_currency ?? '';
     const parts = [t('contracts.budget.coverage.hint', { currency })];
     if (terms?.disabled_at) {
-      parts.push(t('contracts.budget.coverage.hintEndOfValidity', { date: formatShortDate(terms.disabled_at.slice(0, 10), locale, { year: 'always' }) }));
+      parts.push(t('contracts.budget.coverage.hintEndOfValidity', { date: formatShortDate(terms.disabled_at.slice(0, 10), locale) }));
     } else if (terms && !terms.auto_renewal && terms.current_term_end) {
-      parts.push(t('contracts.budget.coverage.hintEnds', { date: formatShortDate(terms.current_term_end, locale, { year: 'always' }) }));
+      parts.push(t('contracts.budget.coverage.hintEnds', { date: formatShortDate(terms.current_term_end, locale) }));
     } else if (terms?.auto_renewal) {
       parts.push(t('contracts.budget.coverage.hintRenewal'));
     }

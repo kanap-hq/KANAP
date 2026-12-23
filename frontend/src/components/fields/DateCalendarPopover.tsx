@@ -7,6 +7,7 @@ import KeyboardDoubleArrowLeftIcon from '@mui/icons-material/KeyboardDoubleArrow
 import KeyboardDoubleArrowRightIcon from '@mui/icons-material/KeyboardDoubleArrowRight';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../../i18n/useLocale';
+import { formatDateInWords } from '../../lib/dateFormat';
 
 /**
  * In-page calendar for date fields. It replaces the browser's native picker, which the page
@@ -359,7 +360,7 @@ function CalendarBody({
                     type="button"
                     data-ymd={ymd}
                     tabIndex={isFocusTarget ? 0 : -1}
-                    aria-label={formatters.fullDate.format(toDate(day))}
+                    aria-label={formatDateInWords(formatters.fullDate, toDate(day), locale)}
                     aria-current={isToday ? 'date' : undefined}
                     onClick={() => select(ymd)}
                     sx={(theme) => ({

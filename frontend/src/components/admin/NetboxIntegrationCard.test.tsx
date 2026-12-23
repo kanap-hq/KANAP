@@ -150,7 +150,7 @@ describe('NetboxIntegrationCard', () => {
     renderCard();
 
     // The cause stays after a reload, from its code.
-    const failed = await screen.findByText(/^Last test failed on 24 Oct( 2026)? at /);
+    const failed = await screen.findByText(/^Last test failed on 24 Oct 26 at /);
     expect(within(failed).getByText(/The Netbox server could not be reached\./)).toBeInTheDocument();
   });
 
