@@ -20,6 +20,7 @@ import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { parseAmount } from '../../contracts/contractForm';
 import { effortTabSx } from './project/effortTabSx';
 import { portfolioRelationsKey } from './portfolioRelations';
+import { yearsWithoutAmount } from './projectCostRows';
 import { COSTS_QUERY_KEY, personName, type CostDayRate, type CostLine, type RecordCosts } from './costsTypes';
 
 /** A percentage as the tab shows it ("12.5%", "12,5 %"). */
@@ -53,6 +54,13 @@ export function FxMissingMark({ text }: { text: string }) {
       <WarningAmberOutlinedIcon tabIndex={0} role="img" aria-hidden={false} aria-label={text} className="kanap-cost-missing" />
     </Tooltip>
   );
+}
+
+/** Beside a line without an amount in the years counted: why it shows 0. */
+export function NoAmountHint({ line }: { line: CostLine }) {
+  const { t } = useTranslation('portfolio');
+  const years = yearsWithoutAmount(line);
+  return years ? <InfoHint text={t('portfolio:workspace.costs.lines.noAmount', { years })} placement="right" /> : null;
 }
 
 type Props = {
@@ -202,6 +210,7 @@ export default function CostLinesSection({ kind, id, data, year, columnLabel, ca
                       {opened(line.product_name)}
                       {line.supplier_name && <Box component="span" className="kanap-cost-meta">{`· ${line.supplier_name}`}</Box>}
                       {line.source === 'budget_file' && <InfoHint text={t('portfolio:workspace.costs.lines.fromBudgetFile')} placement="right" />}
+                      <NoAmountHint line={line} />
                     </Box>
                     {covers.length > 0 && (
                       <Box className="kanap-cost-meta" sx={{ ml: '0 !important' }}>

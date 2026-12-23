@@ -1110,6 +1110,7 @@
         "noneAvailable": "No hay líneas presupuestarias activas en su ámbito.",
         "fromBudgetFile": "Vinculada por el archivo de presupuesto: cuenta como línea completa.",
         "fxMissing": "Sin tipo de cambio para {{year}}: no se cuenta.",
+        "noAmount": "Esta línea no tiene importe en {{years}}. Sus otros años no se cuentan.",
         "counted": "Contado en los totales: {{estimate}} en la estimación, {{atCompletion}} en el coste final previsto. El resto está en las filas de tiempo de los miembros que cubre esta línea.",
         "fxMissingHidden": "Algunas de estas líneas no tienen tipo de cambio: no se cuentan.",
         "covers": "Cubre a {{names}}",

@@ -17,7 +17,7 @@ import { compactToggleGroupSx } from '../../../theme/formSx';
 import { useLocale } from '../../../i18n/useLocale';
 import { formatFigure } from '../figures';
 import { effortTabSx } from './project/effortTabSx';
-import { FxMissingMark, useCostLinesActions } from './CostLinesSection';
+import { FxMissingMark, NoAmountHint, useCostLinesActions } from './CostLinesSection';
 import { useCostItemsActions } from './CostItemsSection';
 import FundedEffortDialog from './FundedEffortDialog';
 import CostBudgetBand from './CostBudgetBand';
@@ -271,7 +271,7 @@ export default function ProjectCosts({ id, data, status, columnLabel, typeName, 
                     ))}
                     {open && contracts.map(c => (
                       <tr className="kanap-cost-sub" key={c.line.id}>
-                        <td>{t('portfolio:workspace.costs.breakdown.net')}{contracts.length > 1 && ' · ' + c.line.product_name}</td>
+                        <td>{t('portfolio:workspace.costs.breakdown.net')}{contracts.length > 1 && ' · ' + c.line.product_name}{' '}<NoAmountHint line={c.line} /></td>
                         <td><Box component="button" type="button" sx={toggleSx} onClick={() => setDetailId(c.line.id)}>{t('portfolio:workspace.costs.breakdown.calculation')}</Box></td>
                         {cells(c.amounts, false)}
                         {canWrite && <td className="cost-actions">{contracts.length > 1 && lineActions(c.line)}</td>}
@@ -356,7 +356,8 @@ export default function ProjectCosts({ id, data, status, columnLabel, typeName, 
                   <tr key={line.id} className="kanap-cost-block">
                     <td>
                       {canOpenLines ? <RouterLink to={pathOf('budget', line)} className="kanap-cost-link">{line.product_name}</RouterLink> : line.product_name}
-                      {line.source === 'budget_file' && <InfoHint text={t('portfolio:workspace.costs.lines.fromBudgetFile')} placement="right" />}
+                      {line.source === 'budget_file' && <InfoHint text={t('portfolio:workspace.costs.lines.fromBudgetFile')} placement="right" />}{' '}
+                      <NoAmountHint line={line} />
                       {period(line.years).map(e => e.fx_missing && <React.Fragment key={e.year}>{fx(e.year)}</React.Fragment>)}
                     </td>
                     <td>{lineButton(line)}</td>{cells(row.amounts, false)}

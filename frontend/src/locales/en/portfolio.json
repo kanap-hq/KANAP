@@ -1110,6 +1110,7 @@
         "noneAvailable": "No active budget lines in your scope.",
         "fromBudgetFile": "Linked by the budget file: counts as a whole line.",
         "fxMissing": "No exchange rate for {{year}}: not counted.",
+        "noAmount": "This line has no amount in {{years}}. Its other years are not counted.",
         "counted": "Counted in the totals: {{estimate}} in the estimate, {{atCompletion}} in the forecast final cost. The rest is on the rows of the members this line covers.",
         "fxMissingHidden": "Some of these lines have no exchange rate: not counted.",
         "covers": "Covers {{names}}",
