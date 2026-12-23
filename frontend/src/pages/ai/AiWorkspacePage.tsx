@@ -8,6 +8,7 @@ import PageHeader from '../../components/PageHeader';
 import { useKanapDialogs } from '../../components/design';
 import { useFeatures } from '../../config/FeaturesContext';
 import { useChat, MAX_PENDING_ATTACHMENTS } from '../../ai/useChat';
+import { takeHandedFile } from '../../ai/fileHandoff';
 import { useStickToBottom } from '../../ai/useStickToBottom';
 import { aiConversationsApi } from '../../ai/aiApi';
 import { chatAwaitsIncludedModelConfirmation, chatTurnedOffByAdmin } from '../../ai/includedModel';
@@ -237,6 +238,14 @@ export default function AiWorkspacePage() {
     },
     [chat.sendMessage, queryClient],
   );
+
+  // An import refused elsewhere gave its file: attached here, with the request to send.
+  useEffect(() => {
+    const handed = takeHandedFile();
+    if (!handed) return;
+    chat.addPendingFiles([handed.file]);
+    inputRef.current?.setText(handed.text);
+  }, [chat.addPendingFiles]);
 
   const handleSuggestion = useCallback(
     (text: string) => {

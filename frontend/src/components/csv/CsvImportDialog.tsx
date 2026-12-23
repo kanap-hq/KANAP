@@ -12,6 +12,7 @@ import { withCatalogValueName } from '../../utils/catalogReportMessage';
 import { AmountReading, DateReading, amountReadingOf, dateReadingOf, screenLanguage } from './readings';
 import { useImportFiles } from './importFiles';
 import ImportExampleButton, { type ImportExampleKey } from './ImportExampleButton';
+import ImportHeaderHelp, { refusedForHeader } from './ImportHeaderHelp';
 import ImportMatchesView, { type UndoneMatch } from './ImportMatchesView';
 import { importFollowsClearingRule } from './clearingRule';
 import InfoHint from '../workspace/InfoHint';
@@ -284,10 +285,12 @@ export default function CsvImportDialog({
     }
   };
 
+  const title = titleProp || t(workbook ? 'buttons.import' : 'csv.importTitle');
+
   return (
     <KanapDialog
       open={open}
-      title={titleProp || t(workbook ? 'buttons.import' : 'csv.importTitle')}
+      title={title}
       titleAdornment={importFollowsClearingRule(endpoint) ? <InfoHint text={t('csv.clearingRule')} /> : undefined}
       onClose={onClose}
       onExited={reset}
@@ -405,6 +408,15 @@ export default function CsvImportDialog({
                   <Typography variant="caption">{t('csv.andMoreErrors', { count: (report as any).errors.length - 5 })}</Typography>
                 )}
               </Box>
+            )}
+            {refusedForHeader(report.errors) && (
+              <ImportHeaderHelp
+                entity={entity}
+                file={file}
+                request={title}
+                onDownloadTemplate={() => { void downloadTemplate(); }}
+                onLeave={onClose}
+              />
             )}
             {warnings.length > 0 && (
               <Alert severity="warning" sx={{ mt: 1 }} data-testid="csv-import-warnings">

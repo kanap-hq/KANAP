@@ -19,6 +19,7 @@ import { CsvValidationResults } from './CsvValidationResults';
 import type { CsvImportResult, ImportLookalike, ImportLookalikeChoice } from './csv.types';
 import { useImportFiles } from './importFiles';
 import ImportExampleButton, { type ImportExampleKey } from './ImportExampleButton';
+import ImportHeaderHelp, { refusedForHeader } from './ImportHeaderHelp';
 import ImportMatchesView, { type UndoneMatch } from './ImportMatchesView';
 import ImportLookalikesView, { applicationLookalikeReason, applicationUpdateChoice } from './ImportLookalikesView';
 import { buildEntityUrl } from '../../ai/utils/entityUrls';
@@ -210,10 +211,12 @@ export default function CsvImportDialogV2({
     }
   };
 
+  const title = titleProp || t(workbook ? 'buttons.import' : 'csv.importTitle');
+
   return (
     <KanapDialog
       open={open}
-      title={titleProp || t(workbook ? 'buttons.import' : 'csv.importTitle')}
+      title={title}
       titleAdornment={importFollowsClearingRule(endpoint) ? <InfoHint text={t('csv.clearingRule')} /> : undefined}
       onClose={handleClose}
       footerLeft={phase === 'validate' ? <Button variant="action" onClick={goBack}>{t('buttons.back')}</Button> : undefined}
@@ -282,6 +285,15 @@ export default function CsvImportDialogV2({
         {(phase === 'validate' || phase === 'result') && result && (
           <>
             <CsvValidationResults result={result} entity={entity} />
+            {refusedForHeader(result.errors) && (
+              <ImportHeaderHelp
+                entity={entity}
+                file={file}
+                request={title}
+                onDownloadTemplate={() => { void downloadTemplate(); }}
+                onLeave={handleClose}
+              />
+            )}
             {/* Under the warnings: the names found beyond case, undone on the check only. */}
             {((result.matches?.length ?? 0) > 0 || (result.refusedProposals?.length ?? 0) > 0 || (choosing && unmatched.length > 0)) && (
               <Box sx={{ mt: 2 }}>
