@@ -35,7 +35,7 @@ Un cluster amène ses membres en service : chacun est un nœud serveur, relié a
 
 ## Filtres
 
-Tous les réglages sont dans une même barre au-dessus de la carte.
+Toutes les options se trouvent dans une seule barre au-dessus de la carte.
 
 ### Environnement
 

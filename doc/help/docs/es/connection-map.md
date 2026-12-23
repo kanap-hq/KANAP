@@ -35,7 +35,7 @@ Un clúster trae sus miembros en servicio: cada uno es un nodo de servidor, unid
 
 ## Filtros
 
-Todos los ajustes están en una misma barra sobre el mapa.
+Todas las opciones están en una sola barra encima del mapa.
 
 ### Entorno
 

@@ -134,12 +134,14 @@ function clearLinks(springs: any[]) {
   const move = (node: any, x: number, y: number) => { node.vx += x; node.vy += y; };
   const force = (alpha: number) => {
     if (springs.length * nodes.length > CLEAR_LIMIT) return;
+    // The other forces fade as the layout settles. This one has the last word.
+    const strength = Math.max(3 * alpha, 0.15);
     for (const spring of springs) {
       const { source, target } = spring;
       for (const node of nodes) {
         const over = node !== source && node !== target && overlap(spring, node, 14);
         if (!over) continue;
-        const x = over.x * 1.5 * alpha, y = over.y * 1.5 * alpha;
+        const x = over.x * strength, y = over.y * strength;
         move(node, x, y);
         move(source, -x * (1 - over.along), -y * (1 - over.along));
         move(target, -x * over.along, -y * over.along);

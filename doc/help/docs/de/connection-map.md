@@ -35,7 +35,7 @@ Ein Cluster bringt seine Mitglieder in Betrieb mit: Jedes ist ein Server-Knoten,
 
 ## Filter
 
-Alle Einstellungen stehen in einer Leiste über der Karte.
+Alle Einstellungen befinden sich in einer einzigen Leiste über der Karte.
 
 ### Umgebung
 
