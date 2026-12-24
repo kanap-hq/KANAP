@@ -25,7 +25,6 @@ export type MapGraphNode = {
 };
 
 export type MapGraphLink = {
-  instanceIds?: string[];
   bindingIds?: string[];
   id: string;
   interfaceDbId: string;

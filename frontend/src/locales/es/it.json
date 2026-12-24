@@ -1011,6 +1011,7 @@
       "bindingFiltered": "Los filtros actuales ocultan esta instancia de {{ref}}.",
       "bindingMissing": "Esta instancia ya no está disponible en {{ref}}.",
       "noBindings": "{{ref}} todavía no tiene ninguna instancia.",
+      "noFlow": "{{ref}} todavía no tiene ningún flujo completo.",
       "title": "Mapa de interfaces",
       "company": "Empresa",
       "allCompanies": "Todas las empresas",
@@ -1034,8 +1035,7 @@
       "openApplication": "Abrir aplicación",
       "criticalityValue": "Criticidad: {{value}}",
       "route": "Ruta: {{value}}",
-      "bindings": "Tramos: {{count}}",
-      "viaMiddleware": "Vía middleware: {{value}}",
+      "middlewareValue": "Middleware: {{value}}",
       "endpointsEnv": "Puntos de conexión (entorno: {{env}})",
       "job": "Trabajo: {{value}}",
       "infraConnections": "Conexiones de infraestructura (entorno: {{env}})",
@@ -1048,10 +1048,12 @@
       "viewInConnectionMap": "Ver en el mapa de conexiones",
       "openConnection": "Abrir conexión",
       "openInterface": "Abrir interfaz",
+      "seeInstances_one": "Ver la instancia",
+      "seeInstances_other": "Ver las {{count}} instancias",
       "buildingAll": "Creando el mapa de interfaces para todos los entornos…",
+      "buildingFlows": "Creando el mapa de flujos…",
       "instances": {
-        "attachment": "Entorno de la instancia: {{env}}",
-        "used": "Usa: {{envs}}"
+        "attachment": "Entorno de la instancia: {{env}}"
       },
       "technical": {
         "instances_one": "{{count}} instancia",
@@ -1666,7 +1668,8 @@
       "interfaceCount_one": "{{count}} interfaz",
       "interfaceCount_other": "{{count}} interfaces",
       "allApplications": "Todas las aplicaciones",
-      "filtered": "Los filtros actuales ocultan {{ref}}."
+      "filtered": "Los filtros actuales ocultan {{ref}}.",
+      "view": "Vista"
     }
   },
   "workspace": {
@@ -3342,7 +3345,6 @@
         "restrictedOnlyOutside_other": "Limitada a {{count}} empresas fuera del ámbito de la interfaz",
         "coverage_one": "{{covered}} de {{count}} tramo",
         "coverage_other": "{{covered}} de {{count}} tramos",
-        "discontinuous": "Ruta discontinua",
         "halfInterface": "Media interfaz {{name}}",
         "sharedConfiguration": "Configuración compartida de {{name}}",
         "outOfRoute_one": "{{count}} configuración fuera de la ruta",

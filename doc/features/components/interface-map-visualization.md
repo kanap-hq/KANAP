@@ -2,10 +2,10 @@
 
 ## Overview
 
-The Interface Map provides a visual representation of the application landscape and the integrations between systems. It supports two distinct views to serve different audiences:
+The Interface Map provides a visual representation of the application landscape and the integrations between systems. It has two views:
 
-1. Business view groups the selected flows by interface between their source and target applications.
-2. Technical view shows the actual deployments, including middleware. A shared configuration has one path with its usages.
+1. **Flow** (`view=flows`, the default) draws every flow described between applications, deployed or not.
+2. **Instances** (`view=instances`) draws the actual deployments, middleware included. A shared configuration has one path with its usages.
 
 ## Technology Stack
 
@@ -41,17 +41,28 @@ The graph groups links by unordered node pair, including both directions. Each p
 
 ### 3. Whole path of a selection
 
-A link carries the ids of the paths it belongs to (`paths`). Selecting a link highlights every link that shares one of its paths, through each middleware, from the source to the targets, and raises their labels above the nodes. In the technical view, a path is one branch of an instance (`usagePaths` in `targetMap.ts`). When the address names one usage of a shared configuration, only the paths of that usage are highlighted. On the Connection Map, a path is a connection.
+A link carries the ids of the paths it belongs to (`paths`). Selecting a link highlights every link that shares one of its paths, through each middleware, from the source to the targets, and raises their labels above the nodes. By flow, a path is one flow (`buildFlowGraph` in `flowMap.ts`). By instance, it is one branch of an instance (`usagePaths` in `targetMap.ts`). When the address names one usage of a shared configuration, only the paths of that usage are highlighted. On the Connection Map, a path is a connection.
 
 With auto-center on, a map too large to read at once frames the whole path, at natural scale at most.
 
 ### 4. View modes
 
-Both views use `GET /interfaces/map?view=usages`. The default attachment is Prod. Selection distinguishes the flow's environment from the environments of the actual deployments. Conditions on flows must match the same flow. The settings bar holds the filters on its left (environment, deployments, company, lifecycle, applications, depth) and the display options on its right (link label, middleware). The depth counts from the applications chosen, so it is disabled without one.
+| | Flow | Instances |
+|---|---|---|
+| Read | `GET /interfaces/map?view=flows` | `GET /interfaces/map?view=usages` |
+| Boxes | Applications | Deployments |
+| Links | One per flow | One per shared configuration or private leg |
+| Environment, deployments | No filter: a flow is described once for all environments | Prod by default; conditions on the deployments apply to one instance |
+| Company | The interface serves it, as on the list | The instance serves it |
+| Middleware | `middleware=1` draws it; hidden by default | Always drawn |
 
-Technical mode requests bindings. It draws the recorded legs and keeps parallel configurations distinct. A missing relay handoff remains visible as a gap. A shared path can be opened on a specific usage.
+The lifecycle, the interface type, the applications, the depth and the link label are common. The depth counts from the applications chosen, so it is disabled without one, and a middleware counts no step. The applications chosen follow from one view to the other: an application becomes its deployments, a deployment its application.
 
-The side panel of a link or a node says what travels. A link lists its messages, each opening its mapping, once when its instances carry the same, else on each instance. An application lists what it receives and sends by interface; a deployment adds what it relays. The companies show when the map is filtered by company or when the flow serves some of the companies of its applications: five names, then the count of the others.
+`addressMapView` (`instanceSelection.ts`) reads the view of an address. Without `view`, an address that targets an instance, a deployment or an environment other than Prod opens the instances, so that addresses shared before the views had a name keep their meaning.
+
+By flow, the relays come from the flow itself (its steps and its own middleware, else the only one its interface declares). A flow via middleware that names none is a direct link marked "Via middleware". By instance, the map draws the recorded legs and keeps parallel configurations distinct. A missing relay handoff remains visible as a gap. A shared path can be opened on a specific usage.
+
+The side panel of a link or a node says what travels. A link lists its messages, each opening its mapping. An application lists what it receives and sends by interface; a deployment adds what it relays. The companies show when the map is filtered by company or when the flow serves some of the companies of its applications: five names, then the count of the others.
 
 ### 5. Labels and hit areas
 
@@ -123,7 +134,7 @@ The side panel of a link or a node says what travels. A link lists its messages,
 -   **Selection Details Panel:**
     -   Selecting an application node or interface link opens a details panel on the right of the map.
     -   For applications, the panel shows name, description, publisher, criticality, servers grouped by environment (items are `Server name`, environment conveyed by the group header), business owners, IT owners, and support contacts (click → Application workspace “Technical & Support” tab). Chips were removed to match the Connection Map styling.
-    - Business view summarizes the interface. Technical view shows actual deployments, endpoints and job details for a binding. Link visibility follows Infrastructure permissions.
+    - By flow, a link shows the criticality, the route, the middleware and what travels, with a button to the instances when there are any. By instance, it shows the actual deployments, endpoints, job details and network connections. Link visibility follows Infrastructure permissions.
 -   **Edit & Cross-Map Navigation:**
     -   The panel exposes “Open application” and “Open interface” buttons that deep-link into the corresponding IT Landscape workspaces:
         -   Applications: `/it/applications/:id/overview`
@@ -137,7 +148,7 @@ The side panel of a link or a node says what travels. A link lists its messages,
 
 -   **Component:** `src/pages/it/components/InterfaceMapGraph.tsx`
 -   **Data Transformation & Cross-Map Integration:** `src/pages/it/InterfaceMapPage.tsx` handles the logic for:
-    - `buildTargetBusinessGraph` and `buildTargetTechnicalGraph` build the two views. A link can specify `focusInterfaceId` and `focusBindingId` to reopen a usage.
+    - `buildFlowGraph` (`flowMap.ts`) and `buildTargetTechnicalGraph` (`targetMap.ts`) build the two views. A link can specify `focusInterfaceId` and `focusBindingId` to reopen a usage.
     - The panel queries links for the selected interface or the owners of the selected path.
     -   Driving “View in Connection Map” deep-links using the `focusConnectionId` URL parameter plus optional `rootIds`/`depth` to preselect nodes and limit depth.
 

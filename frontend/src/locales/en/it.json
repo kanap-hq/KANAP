@@ -1011,6 +1011,7 @@
       "bindingFiltered": "The current filters hide this instance of {{ref}}.",
       "bindingMissing": "This instance is no longer available on {{ref}}.",
       "noBindings": "{{ref}} has no instance yet.",
+      "noFlow": "{{ref}} has no complete flow yet.",
       "title": "Interface map",
       "company": "Company",
       "allCompanies": "All companies",
@@ -1034,8 +1035,7 @@
       "openApplication": "Open application",
       "criticalityValue": "Criticality: {{value}}",
       "route": "Route: {{value}}",
-      "bindings": "Legs: {{count}}",
-      "viaMiddleware": "Via middleware: {{value}}",
+      "middlewareValue": "Middleware: {{value}}",
       "endpointsEnv": "Endpoints (environment: {{env}})",
       "job": "Job: {{value}}",
       "infraConnections": "Infra connections (environment: {{env}})",
@@ -1048,10 +1048,12 @@
       "viewInConnectionMap": "View in connection map",
       "openConnection": "Open connection",
       "openInterface": "Open interface",
+      "seeInstances_one": "View the instance",
+      "seeInstances_other": "View the {{count}} instances",
       "buildingAll": "Building interface map for all environments…",
+      "buildingFlows": "Building the map of flows…",
       "instances": {
-        "attachment": "Instance environment: {{env}}",
-        "used": "Uses: {{envs}}"
+        "attachment": "Instance environment: {{env}}"
       },
       "technical": {
         "instances_one": "{{count}} instance",
@@ -1666,7 +1668,8 @@
       "interfaceCount_one": "{{count}} interface",
       "interfaceCount_other": "{{count}} interfaces",
       "allApplications": "All applications",
-      "filtered": "The current filters hide {{ref}}."
+      "filtered": "The current filters hide {{ref}}.",
+      "view": "View"
     }
   },
   "workspace": {
@@ -3342,7 +3345,6 @@
         "restrictedOnlyOutside_other": "Restricted to {{count}} companies outside the interface's scope",
         "coverage_one": "{{covered}} of {{count}} leg",
         "coverage_other": "{{covered}} of {{count}} legs",
-        "discontinuous": "Discontinuous path",
         "halfInterface": "Half-interface {{name}}",
         "sharedConfiguration": "Shared configuration of {{name}}",
         "outOfRoute_one": "{{count}} configuration outside the route",

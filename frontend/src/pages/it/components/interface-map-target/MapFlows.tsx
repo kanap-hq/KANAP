@@ -3,14 +3,16 @@ import { useTranslation } from 'react-i18next';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import TextTooltip from '../../../../components/workspace/TextTooltip';
 import { companyLabels } from '../servedCompanies';
-import { applicationFlows, mappingHref, type TargetMapFlow, type TargetMapInterface, type TargetMapResponse } from './targetMap';
+import { mappingHref, type FlowSides, type TargetMapFlow } from './targetMap';
+
+type Named = { id: string; interface_reference: string; name: string };
 
 const SHOWN_COMPANIES = 5;
 const lineSx = { fontSize: 12, lineHeight: 1.35 } as const;
 const base = 'pages.interfaceMap.flows';
 
 /** What travels: the messages, each opening its mapping, then the companies when a filter bears on them. `dense` in a card. */
-export function FlowLines({ intf, flow, group, dense }: { intf?: TargetMapInterface; flow: TargetMapFlow; group?: string[]; dense?: boolean }) {
+export function FlowLines({ intf, flow, group, dense }: { intf?: Named; flow: TargetMapFlow; group?: string[]; dense?: boolean }) {
   const { t } = useTranslation(['it']);
   const companies = companyLabels(t, flow.companies ?? [], group);
   const hidden = companies.slice(SHOWN_COMPANIES);
@@ -38,12 +40,12 @@ export function FlowLines({ intf, flow, group, dense }: { intf?: TargetMapInterf
 }
 
 /** What the application, or the deployment, of a node receives, sends and relays, by interface. */
-export function ApplicationFlows({ data, nodeId }: { data: TargetMapResponse; nodeId: string }) {
+export function ApplicationFlows({ sides, group }: { sides: FlowSides<Named>; group?: string[] }) {
   const { t } = useTranslation(['it']);
   const navigate = useNavigate();
   return (
     <>
-      {applicationFlows(data, nodeId).map(({ side, rows }) => (
+      {sides.map(({ side, rows }) => (
         <Stack key={side} spacing={0.75}>
           <Typography variant="subtitle2">{t(`${base}.${side}`)}</Typography>
           {rows.map(({ intf, flow }) => (
@@ -52,7 +54,7 @@ export function ApplicationFlows({ data, nodeId }: { data: TargetMapResponse; no
                 sx={{ justifyContent: 'flex-start', textAlign: 'left', px: 0, minWidth: 0, height: 'auto' }}>
                 {[intf.interface_reference, intf.name].filter(Boolean).join(' · ')}
               </Button>
-              <FlowLines intf={intf} flow={flow} group={data.group_company_ids} />
+              <FlowLines intf={intf} flow={flow} group={group} />
             </Box>
           ))}
         </Stack>
