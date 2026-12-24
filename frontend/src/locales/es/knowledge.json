@@ -86,7 +86,8 @@
   "empty": {
     "all": "Todavía no hay documentos en estas bibliotecas.",
     "folder": "Todavía no hay documentos en esta carpeta.",
-    "library": "Todavía no hay documentos en esta biblioteca."
+    "library": "Todavía no hay documentos en esta biblioteca.",
+    "unfiled": "Todavía no hay documentos sin clasificar en esta biblioteca."
   },
   "folderMoveDialog": {
     "actions": {
@@ -107,14 +108,9 @@
   },
   "folderTree": {
     "actions": {
-      "dragFolder": "Arrastrar carpeta",
       "newSubfolder": "Nueva subcarpeta",
       "newTopLevelFolder": "Nueva carpeta de nivel superior",
       "rename": "Renombrar"
-    },
-    "aria": {
-      "folderActions": "Acciones de carpeta para {{name}}",
-      "rootActions": "Acciones de carpeta"
     },
     "confirmations": {
       "deleteFolder": "Los documentos de «{{name}}» se moverán a Sin clasificar. Esta acción no se puede deshacer."
@@ -128,13 +124,8 @@
       "parentFolder": "Carpeta padre"
     },
     "messages": {
-      "folderMoved": "Carpeta movida.",
-      "moveFailed": "No se pudo mover la carpeta.",
-      "moveInProgress": "Movimiento de carpeta en curso",
       "deleteFailed": "No se pudo eliminar la carpeta."
     },
-    "libraryRoot": "Raíz",
-    "title": "Carpetas",
     "values": {
       "root": "Raíz"
     }
@@ -144,7 +135,6 @@
     "documentCount_other": "{{count}} documentos",
     "label": "Bibliotecas",
     "manage": "Gestionar biblioteca",
-    "newChip": "Nueva",
     "newLibrary": "Nueva biblioteca",
     "restrictedAccess": "Acceso restringido"
   },
@@ -155,7 +145,6 @@
   "messages": {
     "documentMoved": "Documento movido.",
     "documentsMoved": "{{count}} documentos movidos.",
-    "dragSingleLibraryOnly": "Arrastrar solo está disponible en la vista de biblioteca única.",
     "dragToFolderOrLibrary": "Arrastrar a una carpeta u otra biblioteca",
     "folderMoved": "Carpeta movida.",
     "managedDocsCannotDelete": "Los documentos gestionados no se pueden eliminar desde la base de conocimiento.",

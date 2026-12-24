@@ -86,7 +86,8 @@
   "empty": {
     "all": "Aucun document dans ces bibliothèques pour l'instant.",
     "folder": "Aucun document dans ce dossier pour l'instant.",
-    "library": "Aucun document dans cette bibliothèque pour l'instant."
+    "library": "Aucun document dans cette bibliothèque pour l'instant.",
+    "unfiled": "Aucun document non classé dans cette bibliothèque pour l'instant."
   },
   "folderMoveDialog": {
     "actions": {
@@ -107,14 +108,9 @@
   },
   "folderTree": {
     "actions": {
-      "dragFolder": "Glisser le dossier",
       "newSubfolder": "Nouveau sous-dossier",
       "newTopLevelFolder": "Nouveau dossier racine",
       "rename": "Renommer"
-    },
-    "aria": {
-      "folderActions": "Actions du dossier {{name}}",
-      "rootActions": "Actions des dossiers"
     },
     "confirmations": {
       "deleteFolder": "Les documents de « {{name}} » seront déplacés vers Non classé. Cette action est irréversible."
@@ -128,13 +124,8 @@
       "parentFolder": "Dossier parent"
     },
     "messages": {
-      "folderMoved": "Dossier déplacé.",
-      "moveFailed": "Impossible de déplacer le dossier.",
-      "moveInProgress": "Déplacement du dossier en cours",
       "deleteFailed": "Impossible de supprimer le dossier."
     },
-    "libraryRoot": "Racine",
-    "title": "Dossiers",
     "values": {
       "root": "Racine"
     }
@@ -144,7 +135,6 @@
     "documentCount_other": "{{count}} documents",
     "label": "Bibliothèques",
     "manage": "Gérer la bibliothèque",
-    "newChip": "Nouvelle",
     "newLibrary": "Nouvelle bibliothèque",
     "restrictedAccess": "Accès restreint"
   },
@@ -155,7 +145,6 @@
   "messages": {
     "documentMoved": "Document déplacé.",
     "documentsMoved": "{{count}} documents déplacés.",
-    "dragSingleLibraryOnly": "Le glisser-déposer n'est disponible que dans une vue à bibliothèque unique.",
     "dragToFolderOrLibrary": "Glisser vers un dossier ou une autre bibliothèque",
     "folderMoved": "Dossier déplacé.",
     "managedDocsCannotDelete": "Les documents managés ne peuvent pas être supprimés depuis la base de connaissances.",
