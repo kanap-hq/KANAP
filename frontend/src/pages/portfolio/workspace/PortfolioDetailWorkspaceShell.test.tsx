@@ -380,6 +380,70 @@ describe('PortfolioDetailWorkspaceShell panel width', () => {
   });
 });
 
+// The document page (`breadcrumb`): the bar alone stays in place, the rest scrolls with the text.
+describe('PortfolioDetailWorkspaceShell document page', () => {
+  const page = {
+    breadcrumb: <nav aria-label="Breadcrumb"><a href="/knowledge">Knowledge</a></nav>,
+    tabs: [{ key: 'overview', label: 'Document' }, { key: 'history', label: 'History' }],
+    metadata: <span>Published</span>,
+    notices: <div role="alert">Locked</div>,
+    actions: <button type="button">Edit</button>,
+    properties: <div>drawer fields</div>,
+    drawerStorageKey: 'kanap.page.drawerOpen',
+  };
+
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('puts the breadcrumb in place of the way back and the actions in the bar', () => {
+    renderShell(page);
+    const bar = screen.getByRole('banner');
+    expect(bar).toContainElement(screen.getByRole('link', { name: 'Knowledge' }));
+    expect(bar).toContainElement(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+  });
+
+  it('scrolls the title, the metadata, the notices and the tabs with the content', () => {
+    stubMatchMedia(false);
+    renderShell(page);
+    const scroller = screen.getByText('content').closest('[data-primary-scroll]') as HTMLElement;
+    for (const part of [
+      screen.getByRole('heading', { level: 1 }),
+      screen.getByText('Published'),
+      screen.getByRole('alert'),
+      screen.getByRole('tab', { name: 'History' }),
+    ]) expect(scroller).toContainElement(part);
+    expect(scroller).not.toContainElement(screen.getByRole('banner'));
+    expect(screen.getByText('content').parentElement).toHaveStyle({ maxWidth: '780px' });
+  });
+
+  it('starts the panel and its tab under the bar, and leaves the tab row its full width', () => {
+    stubMatchMedia(false);
+    renderShell(page);
+    expect(screen.getByRole('complementary')).toHaveStyle({ marginTop: '0px', height: 'calc(100% + 0px)' });
+    expect(screen.getByRole('button', { name: 'workspace.closeProperties' })).toHaveStyle({ top: '0px' });
+    expect(screen.getByTestId('workspace-tab-row')).toHaveStyle({ marginRight: '0px' });
+  });
+
+  it('keeps the panel, P and Escape of the other records', () => {
+    stubMatchMedia(false);
+    const store = stubLocalStorage();
+    const onBack = vi.fn();
+    renderShell({ ...page, onBack });
+    fireEvent.keyDown(document.body, { key: 'p' });
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(store.get('kanap.page.drawerOpen')).toBe('false');
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the bar in view on a phone, where the whole page scrolls', () => {
+    stubMatchMedia(true);
+    renderShell(page);
+    expect(screen.getByRole('banner').parentElement).toHaveStyle({ position: 'sticky', top: '0px' });
+    expect(screen.getByRole('complementary')).toHaveTextContent('drawer fields');
+  });
+});
+
 // The actions sat 7px below the row top: about 10px under the title's centre, more beside the
 // taller field of a title being typed. Their first line is now centred on the title line, and the
 // title field keeps that line's height in every state.
