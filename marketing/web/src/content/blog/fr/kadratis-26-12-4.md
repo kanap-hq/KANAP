@@ -72,8 +72,6 @@ Voir la page [Applications](https://doc.kadratis.com/fr/applications/) du manuel
 
 **Si vous hébergez Kadratis**, faites une sauvegarde avant la mise à jour : les migrations s'exécutent automatiquement au démarrage, et le retour à la version précédente passe par une restauration. Lisez la section on-premise des [notes de version](https://github.com/kanap-hq/KANAP/releases/tag/v26.12.4), puis suivez la procédure du [guide d'exploitation](https://doc.kadratis.com/fr/on-premise/operations/#procedure-de-mise-a-jour).
 
-**Si vos scripts utilisent l'API**, revoyez ceux qui écrivent les paramètres techniques des interfaces : adresses, déclenchement, authentification et nom de job passent maintenant par les jobs.
-
 ## Suivre les nouvelles versions
 
 - **Sur GitHub** : suivez le dépôt et choisissez « Releases » pour être prévenu à chaque version.
