@@ -353,6 +353,9 @@ export default function PortfolioDetailWorkspaceShell({
         if (event.defaultPrevented || isInsideWidget(event.target) || overlayOpenAtEscape.current) return;
         const active = document.activeElement;
         if ((!active || active === document.body) && Date.now() - lastWidgetUse.current < WIDGET_SETTLE_MS) return;
+      } else if (document.querySelector('[role="dialog"][aria-modal="true"]')) {
+        // A window over the page: a letter typed beside its fields must not change the record behind it.
+        return;
       }
 
       // In create mode only Escape (close) is meaningful — no prev/next, no drawer toggle.

@@ -106,6 +106,7 @@ import CheckboxSetFilter from '../../components/CheckboxSetFilter';
 import CheckboxSetFloatingFilter from '../../components/CheckboxSetFloatingFilter';
 import DateFloatingFilter from '../../components/DateFloatingFilter';
 import BudgetListPage from './BudgetListPage';
+import { resetBudgetList } from './listContextStorage';
 import { DEFAULT_BUDGET_COLUMNS, type BudgetColumnsSettings } from '../../services/budgetColumns';
 
 type Col = {
@@ -296,6 +297,16 @@ describe('BudgetListPage', () => {
     columnsSetting = DEFAULT_BUDGET_COLUMNS;
     await openList();
     await waitFor(() => expect(new URLSearchParams(location.search).get('sort')).toBe('yRevision:ASC'));
+  });
+
+  it('opens again without its search once the example it was typed on is erased', async () => {
+    await renderPage('/ops/budget?q=Microsoft');
+    act(() => lastProps().onQueryStateChange({ sort: 'yBudget:DESC', filterModel: {}, q: 'Microsoft', statusScope: 'enabled' }));
+    expect(window.sessionStorage.getItem('budget-list-context')).toContain('Microsoft');
+    expect((lastProps() as any).testSearch).toContain('Microsoft');
+    act(() => resetBudgetList());
+    await waitFor(() => expect((lastProps() as any).testSearch).not.toContain('Microsoft'));
+    expect(window.sessionStorage.getItem('budget-list-context') ?? '').not.toContain('Microsoft');
   });
 
   it('stamps the saved layout with the default amount columns, so a layout saved under Budget follows a new default column', async () => {

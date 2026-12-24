@@ -147,7 +147,8 @@ async function reads() {
     // The jobs offered while a name is typed: their place and the interfaces that use them, never their settings.
     await w.change(full.jobs.find((job: any) => job.name === 'Nightly')!.id, { source_addresses: 'sftp://secret' });
     const offered = async (query: Record<string, unknown>, actor: any = w.actor) => (await readJobChoices(w.manager, actor, query)).items;
-    assert.deepEqual((await offered({ q: 'nIGHT' })).map((job) => [job.name, job.runner?.kind, job.used_by.map((use) => use.interface_reference)]), [['Nightly', 'server', ['INT-7']]]);
+    assert.deepEqual((await offered({ q: 'nIGHTly' })).map((job) => [job.name, job.runner?.kind, job.used_by.map((use) => use.interface_reference)]), [['Nightly', 'server', ['INT-7']]]);
+    assert.deepEqual((await offered({ q: 'night' })).map((job) => job.name), ['Nightly', 'Push'], 'by the name of its deployment too');
     assert.deepEqual((await offered({ q: 'night' }, w.blind))[0].runner, { kind: 'server', withheld: true });
     assert.deepEqual((await offered({})).map((job) => job.name).sort(), ['Nightly', 'Push']);
     assert.doesNotMatch(JSON.stringify(await offered({})), /secret/);

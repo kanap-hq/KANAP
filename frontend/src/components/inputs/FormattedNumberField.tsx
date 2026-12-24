@@ -113,6 +113,13 @@ const FormattedNumberField = React.forwardRef<HTMLDivElement, FormattedNumberFie
   // typed ("400.10", "1."), instead of being rewritten from the parent's form of the same value.
   const emittedRef = React.useRef<Emitted>(null);
   const separatorRef = React.useRef(separator);
+  // Tab selects the whole field, then the input form replaces the form at rest and the browser drops the selection:
+  // it is put back, or the digits typed would follow the former amount.
+  const selectedOnFocus = React.useRef<HTMLInputElement | null>(null);
+  React.useLayoutEffect(() => {
+    if (focused) selectedOnFocus.current?.select();
+    selectedOnFocus.current = null;
+  }, [focused]);
 
   React.useEffect(() => {
     const separatorChanged = separatorRef.current !== separator;
@@ -168,6 +175,8 @@ const FormattedNumberField = React.forwardRef<HTMLDivElement, FormattedNumberFie
       value={restText ?? text}
       onChange={handleChange}
       onFocus={(e) => {
+        const field = e.target as HTMLInputElement;
+        if (restAsLocale && field.value && field.selectionStart === 0 && field.selectionEnd === field.value.length) selectedOnFocus.current = field;
         setFocused(true);
         onFocus?.(e);
       }}

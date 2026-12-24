@@ -325,6 +325,24 @@ describe('PortfolioDetailWorkspaceShell panel width', () => {
     expect(store.get('kanap.test.drawerWidth')).toBe('280');
   });
 
+  it('leaves the record in place while a window is open over it', () => {
+    stubMatchMedia(false);
+    stubLocalStorage();
+    const onNext = vi.fn();
+    renderShell({
+      nav: { currentIndex: 1, totalCount: 3, hasPrev: true, hasNext: true, onPrev: vi.fn(), onNext, previousLabel: 'Previous', nextLabel: 'Next' },
+    });
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    document.body.appendChild(dialog);
+    fireEvent.keyDown(document.body, { key: 'k' });
+    expect(onNext).not.toHaveBeenCalled();
+    dialog.remove();
+    fireEvent.keyDown(document.body, { key: 'k' });
+    expect(onNext).toHaveBeenCalledTimes(1);
+  });
+
   it('moves with the arrow keys and comes back with Enter, without leaving the record', () => {
     stubMatchMedia(false);
     setWindowWidth(1400);

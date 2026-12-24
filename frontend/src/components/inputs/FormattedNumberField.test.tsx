@@ -243,6 +243,18 @@ describe('FormattedNumberField', () => {
       expect(seen).toEqual([]);
     });
 
+    it('keeps the whole amount selected when Tab reaches it, and leaves the caret of a click alone', () => {
+      render(<Host initial={18000} restAsLocale seen={[]} />);
+      const input = screen.getByLabelText('typed') as HTMLInputElement;
+      input.setSelectionRange(0, input.value.length);
+      fireEvent.focus(input);
+      expect([input.value, input.selectionStart, input.selectionEnd]).toEqual(['18 000', 0, 6]);
+      fireEvent.blur(input);
+      input.setSelectionRange(2, 2);
+      fireEvent.focus(input);
+      expect(input.selectionStart).toBe(input.selectionEnd);
+    });
+
     it('the German rest 18.000 never becomes eighteen: focus shows the input form, blur the rest, nothing sent', async () => {
       await i18n.changeLanguage('de');
       const seen: unknown[] = [];
