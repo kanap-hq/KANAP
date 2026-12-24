@@ -229,10 +229,10 @@ export function previewSummaryText(
 
 /** A change of the text of a published document: it waits in the draft for "Publish". */
 const DRAFT_WRITE_NOTICE: Texts = {
-  en: 'The change goes into the draft: the published text stays as it is until the document is published.',
-  fr: 'La modification va dans le brouillon : le texte publié ne change pas avant la publication du document.',
-  de: 'Die Änderung kommt in den Entwurf: Der veröffentlichte Text bleibt unverändert, bis das Dokument veröffentlicht wird.',
-  es: 'El cambio va al borrador: el texto publicado no cambia hasta que se publique el documento.',
+  en: 'The change is saved in the draft: the published text stays as it is until the document is published.',
+  fr: 'La modification est enregistrée dans le brouillon : le texte publié ne change pas avant la publication du document.',
+  de: 'Die Änderung wird im Entwurf gespeichert: Der veröffentlichte Text bleibt unverändert, bis das Dokument veröffentlicht wird.',
+  es: 'El cambio se guarda en el borrador: el texto publicado no cambia hasta que se publique el documento.',
 };
 
 export function draftWriteNoticeText(language: AiWriteLanguage): string {

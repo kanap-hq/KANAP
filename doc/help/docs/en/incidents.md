@@ -155,7 +155,7 @@ Rewrite them, remove the ones you do not need, add your own. For a minor inciden
 
 The headings come in the language of the person who logs the incident (English, French, German or Spanish). A template your administrators have rewritten keeps its own words.
 
-The template is an ordinary Knowledge document, stored in the **Templates** library under the **Incident review** document type. Anyone with `knowledge:admin` edits it like any other document of that library, to match your own post-mortem format. A new template applies to the incidents logged afterwards and never rewrites a review that already exists.
+The template is an ordinary Knowledge document, stored in the **Templates** library under the **Incident review** document type. Anyone with `knowledge:admin` edits it like any other document of that library, to match your own post-mortem format. Click **Publish** when the new text is ready: it applies to the incidents logged afterwards. Reviews that already exist keep their text.
 
 Every save that changes the review keeps a version, so the text can be read back as it stood at any moment, including at the closure of the incident. See [Journal](#journal).
 

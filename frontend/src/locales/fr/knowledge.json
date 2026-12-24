@@ -294,6 +294,14 @@
         "importedApplication": "Importé depuis l'ancienne description de l'application",
         "importedIncident": "Importé depuis les anciens champs de l'incident",
         "importedProject": "Importé depuis l'ancien champ du projet"
+      },
+      "automatic": {
+        "title": "Sauvegardes automatiques",
+        "beforeEditing": "Avant modification",
+        "beforeRestore": "Avant une restauration",
+        "draftDiscarded": "Modifications non publiées retirées",
+        "replacedByDraft": "Texte publié remplacé",
+        "revert": "Restauration d'une sauvegarde automatique"
       }
     },
     "workflow": {
@@ -306,7 +314,8 @@
         "approvedPublished": "Approuvé et publié",
         "changesRequested": "Modifications demandées",
         "reviewCancelled": "Revue annulée",
-        "reviewRequested": "Revue demandée"
+        "reviewRequested": "Revue demandée",
+        "reviewCompleted": "Revue terminée"
       },
       "empty": "Aucune activité de workflow pour le moment.",
       "fields": {
@@ -317,7 +326,7 @@
       "messages": {
         "approversWaiting": "Les approbateurs sont en attente. Ils seront notifiés uniquement après que tous les relecteurs auront approuvé.",
         "publishWhenApproversApprove": "Ce document sera publié uniquement lorsque tous les approbateurs auront approuvé.",
-        "publishWhenReviewersApprove": "Ce document sera publié lorsque tous les relecteurs auront approuvé."
+        "reviewersPublishNothing": "La revue se termine quand tous les relecteurs ont approuvé. Elle ne publie pas le document."
       },
       "recentActivity": "Activité récente du workflow",
       "requestedBy": "Demandé par {{user}}",
@@ -426,13 +435,12 @@
   "workspace": {
     "actions": {
       "cancelReviewAndEdit": "Annuler la revue et modifier",
-      "createVersion": "Créer une version",
       "done": "Terminé",
       "edit": "Modifier",
       "requestReview": "Demander une revue",
       "retryLock": "Réessayer le verrouillage",
-      "versionAlreadyCurrent": "Déjà à jour",
-      "versionCreated": "Version créée"
+      "backToPublished": "Revenir au texte publié",
+      "publish": "Publier"
     },
     "breadcrumbs": {
       "knowledge": "Connaissances",
@@ -447,7 +455,6 @@
       "approveWorkflowFailed": "Échec de l'approbation du workflow.",
       "cancelReviewFailed": "Échec de l'annulation de la revue.",
       "clickToCopyReference": "Cliquer pour copier la référence",
-      "createVersionFailed": "Échec de la création de la version.",
       "importAvailableAfterCreate": "L'importation de document est disponible après la création du document.",
       "importFailed": "Échec de l'importation du document.",
       "inReview": "Ce document est en revue. La modification est désactivée jusqu'à ce que le workflow soit approuvé, que des modifications soient demandées ou que la revue soit annulée.",
@@ -462,13 +469,19 @@
       "saveContributorsFailed": "Échec de l'enregistrement des contributeurs.",
       "saveFailed": "Échec de l'enregistrement du document.",
       "saveRelationsFailed": "Échec de l'enregistrement des relations.",
-      "selectOwnerBeforeSaving": "Sélectionnez un responsable avant d'enregistrer les contributeurs."
+      "selectOwnerBeforeSaving": "Sélectionnez un responsable avant d'enregistrer les contributeurs.",
+      "backToPublishedConfirm": "Les modifications non publiées seront retirées du document. Elles restent dans l'historique, sous Sauvegardes automatiques.",
+      "backToPublishedDone": "Le document est revenu à son texte publié.",
+      "backToPublishedFailed": "Échec du retour au texte publié.",
+      "publishFailed": "Échec de la publication du document.",
+      "textChangedBeforeDecision": "Le texte a changé depuis que vous l'avez ouvert. Relisez-le avant de décider."
     },
     "values": {
       "anotherUser": "un autre utilisateur",
       "integrated": "Intégré",
       "ownerLabel": "Responsable : {{value}}",
-      "untitled": "Document sans titre"
+      "untitled": "Document sans titre",
+      "unpublishedChanges": "Modifications non publiées"
     },
     "errors": {
       "notFoundTitle": "Document introuvable ou accès restreint",
@@ -479,6 +492,10 @@
     },
     "creation": {
       "record": "Le document"
+    },
+    "review": {
+      "approversHint": "Leur approbation publie le document.",
+      "reviewersHint": "Ils donnent un avis. Cela ne publie pas le document."
     }
   },
   "delete": {
