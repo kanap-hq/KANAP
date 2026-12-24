@@ -304,17 +304,19 @@ async function settle() {
 function Harness({
   initial,
   disabled,
-  fillHeight,
   onChange,
   setValueRef,
   onImageUpload,
+  page,
+  onLeaveText,
 }: {
   initial: string;
   disabled: boolean;
-  fillHeight?: boolean;
   onChange: (markdown: string) => void;
   setValueRef: { current: (markdown: string, refresh?: boolean) => void };
   onImageUpload?: (file: File) => Promise<string>;
+  page?: boolean;
+  onLeaveText?: () => void;
 }) {
   const [value, setValue] = React.useState(initial);
   const [refreshNonce, setRefreshNonce] = React.useState(0);
@@ -327,9 +329,11 @@ function Harness({
       <MarkdownEditor
         value={value}
         disabled={disabled}
-        fillHeight={fillHeight}
         refreshNonce={refreshNonce}
         onImageUpload={onImageUpload}
+        page={page}
+        fullToolbar={page}
+        onLeaveText={onLeaveText}
         onChange={(markdown) => {
           onChange(markdown);
           setValue(markdown);
@@ -354,9 +358,15 @@ export async function mountEditor(
   text: string,
   {
     disabled = false,
-    fillHeight = false,
     onImageUpload,
-  }: { disabled?: boolean; fillHeight?: boolean; onImageUpload?: (file: File) => Promise<string> } = {},
+    page,
+    onLeaveText,
+  }: {
+    disabled?: boolean;
+      onImageUpload?: (file: File) => Promise<string>;
+    page?: boolean;
+    onLeaveText?: () => void;
+  } = {},
 ) {
   const onChange = vi.fn<(markdown: string) => void>();
   const setValueRef = { current: (_markdown: string, _refresh?: boolean) => {} };
@@ -364,8 +374,9 @@ export async function mountEditor(
     <Harness
       initial={text}
       disabled={disabled}
-      fillHeight={fillHeight}
       onImageUpload={onImageUpload}
+      page={page}
+      onLeaveText={onLeaveText}
       onChange={onChange}
       setValueRef={setValueRef}
     />,

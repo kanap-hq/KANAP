@@ -306,4 +306,28 @@ describe('Document page, with its editor', () => {
     expect(mocked.patch).toHaveBeenCalledTimes(1);
     expect(mocked.patch.mock.calls[0][1]).toMatchObject({ content_markdown: expect.stringMatching(/^Body\s+Heat$/) });
   }, 20000);
+
+  it('gives the keyboard to the first action of the page on Escape in the text, and leaves the page on a second one', async () => {
+    await openDocument();
+    fireEvent.pointerDown(content()!);
+    await act(async () => { content()!.focus(); });
+    await act(async () => { editor().update(() => { $getRoot().selectEnd(); }); });
+    fireEvent.keyDown(content()!, { key: 'Escape' });
+    const action = document.querySelector('header button')!;
+    await waitFor(() => expect(document.activeElement === action).toBe(true));
+    expect(screen.queryByTestId('document-list')).toBeNull();
+    fireEvent.keyDown(action, { key: 'Escape' });
+    expect(await screen.findByTestId('document-list')).toBeInTheDocument();
+    expect(mocked.post).not.toHaveBeenCalled();
+  }, 20000);
+
+  it('opens another tab at its top, and brings the text back where it was read', async () => {
+    await openDocument();
+    const column = document.querySelector<HTMLElement>('[data-primary-scroll]')!;
+    column.scrollTop = 700;
+    fireEvent.click(screen.getByRole('tab', { name: 'sidebar.tabs.comments' }));
+    await waitFor(() => expect(column.scrollTop).toBe(0));
+    fireEvent.click(screen.getByRole('tab', { name: 'shared.document' }));
+    await waitFor(() => expect(column.scrollTop).toBe(700));
+  }, 20000);
 });

@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import api from '../../api';
 import { useKanapDialogs } from '../../components/design';
+import { pageScrollerOf } from '../../components/appScroll';
 import ExportButton from '../../components/ExportButton';
 import ImportButton from '../../components/ImportButton';
 import SendLinkButton from '../../components/workspace/SendLinkButton';
@@ -163,19 +164,18 @@ const EMPTY_ACTIVITY_LIST: any[] = [];
 /** On the new page, the editor and the properties of the document to come, dimmed (`CreationPreview`). */
 function CreationFrame({ dimmed, children }: { dimmed: boolean; children: React.ReactNode }) {
   if (!dimmed) return <>{children}</>;
-  return <CreationPreview sx={{ height: '100%' }}>{children}</CreationPreview>;
+  return <CreationPreview>{children}</CreationPreview>;
 }
 
-function MarkdownEditorLoadingFallback({ minRows }: { minRows: number }) {
+function MarkdownEditorLoadingFallback() {
   return (
     <Box
       sx={{
-        minHeight: minRows * 24,
-        height: '100%',
+        minHeight: '55vh',
         border: 1,
-        borderColor: 'divider',
-        borderRadius: 1,
-        bgcolor: 'background.paper',
+        borderColor: 'kanap.border.default',
+        borderRadius: '8px',
+        bgcolor: 'kanap.bg.composer',
         display: 'grid',
         placeItems: 'center',
       }}
@@ -183,6 +183,16 @@ function MarkdownEditorLoadingFallback({ minRows }: { minRows: number }) {
       <CircularProgress size={24} />
     </Box>
   );
+}
+
+/** Out of the text, the keyboard is on the first action of the page: Tab goes on from there, Escape leaves the page. */
+function focusHeader() {
+  // On the next turn: Escape first drops the focus of a button (`useBlurPointerOpenedTriggerOnEscape`).
+  window.setTimeout(() => {
+    const action = document.querySelector<HTMLElement>('[data-workspace-shell] header button:not(:disabled)');
+    if (action) action.focus();
+    else (document.activeElement as HTMLElement | null)?.blur();
+  });
 }
 
 /** The new document has no library it may be written in: its title says so. */
@@ -288,59 +298,12 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
     }
     updateForm(() => next);
   }, [updateForm]);
-  const [editorRows, setEditorRows] = React.useState(30);
   const trackedRecentDocumentIdRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
     if (!isCreate) return;
     updateForm((prev) => (prev.folder_id === createFolderIdParam ? prev : { ...prev, folder_id: createFolderIdParam }));
   }, [createFolderIdParam, isCreate, updateForm]);
-
-  const updateEditorRows = React.useCallback((height: number) => {
-    // Another tab is shown: the hidden editor keeps the height it had.
-    if (!height) return;
-    const safeHeight = Math.max(240, Math.floor(height));
-    const chromeHeight = 52; // editor border + toolbar chrome
-    const contentHeight = Math.max(160, safeHeight - chromeHeight);
-    const nextRows = Math.max(8, Math.floor((contentHeight + 24) / 24));
-    setEditorRows((prev) => (prev === nextRows ? prev : nextRows));
-  }, []);
-
-  // Callback ref: re-attaches ResizeObserver whenever the host element
-  // mounts (e.g. after the loading-spinner early-return unmounts it).
-  const roRef = React.useRef<ResizeObserver | null>(null);
-  const resizeListenerRef = React.useRef<(() => void) | null>(null);
-  const editorHostRef = React.useCallback(
-    (node: HTMLDivElement | null) => {
-      // Cleanup previous observer / listener
-      if (roRef.current) { roRef.current.disconnect(); roRef.current = null; }
-      if (resizeListenerRef.current) {
-        window.removeEventListener('resize', resizeListenerRef.current);
-        resizeListenerRef.current = null;
-      }
-
-      if (!node) return;
-
-      // Measure immediately
-      updateEditorRows(node.getBoundingClientRect().height);
-
-      // Window resize listener
-      const onResize = () => updateEditorRows(node.getBoundingClientRect().height);
-      window.addEventListener('resize', onResize);
-      resizeListenerRef.current = onResize;
-
-      // ResizeObserver
-      if (typeof ResizeObserver !== 'undefined') {
-        const ro = new ResizeObserver((entries) => {
-          const entry = entries[0];
-          if (entry) updateEditorRows(entry.contentRect.height);
-        });
-        ro.observe(node);
-        roRef.current = ro;
-      }
-    },
-    [updateEditorRows],
-  );
 
   // Fetch template document content when creating from a template
   const { data: templateDoc, status: templateStatus } = useQuery({
@@ -473,7 +436,17 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
   const activeTab = !isCreate && tabs.some(({ key }) => key === tab) ? String(tab) : 'document';
   const documentPath = doc?.item_number ? `/knowledge/DOC-${doc.item_number}` : `/knowledge/${id}`;
   // The tab is in the address: the way back from a linked record leads to it.
-  const showTab = (key: string) => navigate(`${documentPath}${key === 'document' ? '' : `/${key}`}${location.search}`);
+  const showTab = (key: string) => {
+    if (activeTab === 'document' && textRef.current) readingAtRef.current = pageScrollerOf(textRef.current).scrollTop;
+    navigate(`${documentPath}${key === 'document' ? '' : `/${key}`}${location.search}`);
+  };
+  // The tabs share the scroll of the page: another one opens at its top, and the text comes back
+  // where it was being read.
+  const textRef = React.useRef<HTMLDivElement>(null);
+  const readingAtRef = React.useRef(0);
+  React.useLayoutEffect(() => {
+    if (textRef.current) pageScrollerOf(textRef.current).scrollTop = activeTab === 'document' ? readingAtRef.current : 0;
+  }, [activeTab]);
 
   // The folders of the breadcrumb. The panel reads the same tree for its choice.
   const { data: folderTree } = useKnowledgeFolderTree(workspaceLibraryId, !!form.folder_id);
@@ -1370,16 +1343,15 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
     >
       {/* The editor stays mounted behind the other tabs: the cursor and the undo steps are kept. */}
       <Box
-        ref={editorHostRef}
+        ref={textRef}
         hidden={activeTab !== 'document'}
         data-creation-description={canEditText ? '' : undefined}
         // The cursor enters the text: it is read again, so that a change made elsewhere comes before the first word.
         onFocus={(event: React.FocusEvent<HTMLElement>) => { if (!event.currentTarget.contains(event.relatedTarget)) refresh(); }}
         {...(textHeld ? { inert: '' } : {})}
-        sx={{ flex: '1 1 0px', minHeight: { xs: '60vh', md: 320 } }}
       >
         <CreationFrame dimmed={isCreate}>
-          <React.Suspense fallback={<MarkdownEditorLoadingFallback minRows={editorRows} />}>
+          <React.Suspense fallback={<MarkdownEditorLoadingFallback />}>
             <MarkdownEditor
               key={contentResetNonce}
               value={form.content_markdown}
@@ -1388,11 +1360,9 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
               focusNonce={contentFocusNonce}
               onImageUpload={!isCreate ? uploadInlineImage : undefined}
               onImageUrlImport={!isCreate ? importInlineImageUrl : undefined}
-              minRows={editorRows}
-              maxRows={editorRows}
-              fillHeight
+              page
+              onLeaveText={focusHeader}
               fullToolbar
-              hideToolbarUntilFocus
               surface
             />
           </React.Suspense>
