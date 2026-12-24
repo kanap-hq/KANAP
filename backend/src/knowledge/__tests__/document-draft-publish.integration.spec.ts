@@ -59,7 +59,8 @@ async function testTextGoesToTheDraft(t: DraftTenant) {
   assert.equal(saved.title, 'Procedure', 'the current fields keep the published text');
   assert.equal(saved.content_markdown, 'Published body');
   assert.equal(saved.draft.title, 'New title');
-  assert.equal(saved.draft.revision, 1);
+  const first = saved.draft.revision;
+  assert.ok(Number.isInteger(first) && first >= 1 && first <= 1_000_000_000, 'the first revision is drawn at random');
   assert.equal(saved.draft.updated_by, t.people.writer);
   assert.equal(saved.draft.updated_by_name, 'Writer Tester');
   assert.deepEqual(await storedDocument(t, doc.id), before, 'a draft touches no revision, date, audit, activity or citation');
@@ -70,7 +71,7 @@ async function testTextGoesToTheDraft(t: DraftTenant) {
   assert.equal(due.revision, before.revision + 1);
   assert.equal(due.content_markdown, 'Published body');
   assert.equal(due.draft.content_markdown, 'Second draft');
-  assert.equal(due.draft.revision, 2);
+  assert.equal(due.draft.revision, first + 1);
   const contributors = await session(t, doc.id, 'writer', { contributors: [{ user_id: t.people.writer, role: 'owner', is_primary: true }] });
   assert.equal(contributors.revision, due.revision, 'the same contributors write nothing');
 
@@ -90,19 +91,19 @@ async function testDraftConflicts(t: DraftTenant) {
     doc.id, { revision: doc.revision, save_mode: 'autosave', ...body }, t.people.writer, token, { manager },
   ));
   await refused(save({ content_markdown: 'A', draft_revision: 1 }), 409, 'a draft that is gone');
-  await save({ content_markdown: 'A' });
+  const first = (await save({ content_markdown: 'A' })).draft.revision;
   await refused(save({ content_markdown: 'B' }), 409, 'a draft the client did not read');
-  await save({ content_markdown: 'B', draft_revision: 1 });
-  await refused(save({ content_markdown: 'C', draft_revision: 1 }), 409, 'an old revision of the draft');
+  await save({ content_markdown: 'B', draft_revision: first });
+  await refused(save({ content_markdown: 'C', draft_revision: first }), 409, 'an old revision of the draft');
   await refused(save({ status: 'draft' }), 409, 'leaving "published" takes the draft: its revision is read');
   const publishWith = (body: Record<string, unknown>, person: Person = 'writer') => request(t.tenantId, ({ knowledge, manager }) => (
     knowledge.publish(doc.id, body, t.people[person], { manager })
   ));
   await refused(publishWith({ revision: doc.revision }), 409, 'publish without the revision of the draft');
-  await refused(publishWith({ revision: doc.revision + 1, draft_revision: 2 }), 409, 'publish with another revision');
-  await refused(publishWith({ draft_revision: 2 }), 400, 'publish without a revision');
-  await refused(publishWith({ revision: doc.revision, draft_revision: 2 }, 'colleague'), 423, 'the lock of someone else');
-  await refused(publishWith({ revision: doc.revision, draft_revision: 2 }, 'reader'), 404, 'a reader, as `update` refuses one');
+  await refused(publishWith({ revision: doc.revision + 1, draft_revision: first + 1 }), 409, 'publish with another revision');
+  await refused(publishWith({ draft_revision: first + 1 }), 400, 'publish without a revision');
+  await refused(publishWith({ revision: doc.revision, draft_revision: first + 1 }, 'colleague'), 423, 'the lock of someone else');
+  await refused(publishWith({ revision: doc.revision, draft_revision: first + 1 }, 'reader'), 404, 'a reader, as `update` refuses one');
 }
 
 async function testWhoReadsTheDraft(t: DraftTenant) {
@@ -231,13 +232,13 @@ async function testLeavingPublished(t: DraftTenant) {
 async function testDiscard(t: DraftTenant) {
   const doc = await createDocument(t);
   const before = await storedDocument(t, doc.id);
-  await session(t, doc.id, 'writer', { content_markdown: 'Abandoned text' });
+  const { revision: abandoned } = (await session(t, doc.id, 'writer', { content_markdown: 'Abandoned text' })).draft;
   const discard = (body: Record<string, unknown>, person: Person = 'colleague') => request(t.tenantId, ({ knowledge, manager }) => (
     knowledge.discardDraft(doc.id, body, t.people[person], { manager })
   ));
-  await refused(discard({ draft_revision: 1 }, 'reader'), 404, 'a reader discards nothing');
+  await refused(discard({ draft_revision: abandoned }, 'reader'), 404, 'a reader discards nothing');
   await refused(discard({}), 409, 'the revision of the draft is asked for');
-  const result = await discard({ draft_revision: 1 });
+  const result = await discard({ draft_revision: abandoned });
   assert.equal(result.draft, null);
   assert.equal(result.content_markdown, 'Published body');
   assert.deepEqual(await storedDocument(t, doc.id), before);
@@ -245,6 +246,11 @@ async function testDiscard(t: DraftTenant) {
   assert.equal(kept.version_number, null);
   assert.equal(kept.content_markdown, 'Abandoned text');
   assert.equal(kept.change_note, 'Draft discarded');
+
+  // The draft written next is another one: a client left on the first does not write over it.
+  const next = (await session(t, doc.id, 'colleague', { content_markdown: 'Another draft' })).draft;
+  assert.notEqual(next.revision, abandoned);
+  await refused(session(t, doc.id, 'writer', { content_markdown: 'Late', draft_revision: abandoned }), 409, 'the discarded draft');
 }
 
 /** Moves the automatic versions of a document into the past, as if time had gone by. */
@@ -331,11 +337,11 @@ async function act(t: DraftTenant, id: string, { as, run }: ReviewAct) {
 const ask = (body: Record<string, unknown>): ReviewAct => ({
   as: 'writer', run: ({ workflows, manager }, id, userId) => workflows.requestWorkflowReview(id, body, userId, 'https://x.test', { manager }),
 });
-const approve = (as: Person): ReviewAct => ({
-  as, run: ({ workflows, manager }, id, userId) => workflows.approveWorkflow(id, {}, userId, 'https://x.test', { manager }),
+const approve = (as: Person, body: Record<string, unknown> = {}): ReviewAct => ({
+  as, run: ({ workflows, manager }, id, userId) => workflows.approveWorkflow(id, body, userId, 'https://x.test', { manager }),
 });
-const refuse = (as: Person, comment: string): ReviewAct => ({
-  as, run: ({ workflows, manager }, id, userId) => workflows.requestWorkflowChanges(id, { comment }, userId, 'https://x.test', { manager }),
+const refuse = (as: Person, comment: string, body: Record<string, unknown> = {}): ReviewAct => ({
+  as, run: ({ workflows, manager }, id, userId) => workflows.requestWorkflowChanges(id, { comment, ...body }, userId, 'https://x.test', { manager }),
 });
 const cancel = (as: Person): ReviewAct => ({
   as, run: ({ workflows, manager }, id, userId) => workflows.cancelWorkflowReview(id, userId, 'https://x.test', { manager }),
@@ -367,6 +373,13 @@ async function testReviewOfChosenPeople(t: DraftTenant) {
   assert.equal(snapshot.change_note, 'Review requested');
   assert.equal(document.current_version_number, 1);
 
+  const listChanges = () => request(t.tenantId, async ({ manager }) => (await manager.query(
+    `SELECT user_id FROM audit_log WHERE tenant_id = $1 AND table_name = 'documents' AND record_id = $2 AND after_json ? 'contributors_changed'`,
+    [t.tenantId, doc.id],
+  )).map((row: any) => row.user_id));
+  assert.deepEqual(await listChanges(), [writer], 'the history says that the contributors changed, as after a save');
+  assert.ok((await read(t, doc.id, 'reader')).workflow, 'the review of a document never published is shown to its readers');
+
   await act(t, doc.id, approve('reviewer'));
   const done = (await act(t, doc.id, approve('approver'))).document;
   assert.equal(done.status, 'published');
@@ -377,17 +390,18 @@ async function testReviewOfChosenPeople(t: DraftTenant) {
   // Without lists: everyone the document names, as before.
   const everyone = (await act(t, doc.id, ask({ revision: done.revision }))).document;
   assert.deepEqual(everyone.workflow.participants.map((p: any) => p.user_id).sort(), [reader, reviewer, approver].sort());
+  assert.equal((await listChanges()).length, 1, 'nobody was added');
 }
 
 async function testReviewOfAPublishedDocument(t: DraftTenant) {
   const { reviewer, approver } = t.people;
   const doc = await createDocument(t);
-  await session(t, doc.id, 'writer', { content_markdown: 'Draft in review' });
+  const { revision: draftRevision } = (await session(t, doc.id, 'writer', { content_markdown: 'Draft in review' })).draft;
   const before = await storedDocument(t, doc.id);
   const people = { reviewer_ids: [reviewer], approver_ids: [approver] };
   await refused(act(t, doc.id, ask({ revision: doc.revision, ...people })), 409, 'the revision of the draft is checked');
 
-  const asked = (await act(t, doc.id, ask({ revision: doc.revision, draft_revision: 1, ...people }))).document;
+  const asked = (await act(t, doc.id, ask({ revision: doc.revision, draft_revision: draftRevision, ...people }))).document;
   assert.equal(asked.status, 'published');
   assert.equal(asked.workflow.status, 'pending_review');
 
@@ -408,7 +422,7 @@ async function testReviewOfAPublishedDocument(t: DraftTenant) {
   await refused(session(t, doc.id, 'writer', { content_markdown: 'x' }), 409, 'no writing');
   await refused(publish(t, doc.id), 409, 'no publication');
   await refused(request(t.tenantId, ({ knowledge, manager }) => (
-    knowledge.discardDraft(doc.id, { draft_revision: 1 }, t.people.writer, { manager })
+    knowledge.discardDraft(doc.id, { draft_revision: draftRevision }, t.people.writer, { manager })
   )), 409, 'no discard');
 
   // A refusal, then a cancellation: the document stays published, its draft stays.
@@ -423,15 +437,15 @@ async function testReviewOfAPublishedDocument(t: DraftTenant) {
   assert.equal((await read(t, doc.id, 'reader')).last_changes_request, null);
   assert.ok(!(await activitiesOf('reader')).some((content: string) => content.includes('secret plan')));
 
-  const again = (await act(t, doc.id, ask({ revision: doc.revision, draft_revision: 1, ...people }))).document;
+  const again = (await act(t, doc.id, ask({ revision: doc.revision, draft_revision: draftRevision, ...people }))).document;
   assert.equal(again.last_changes_request, null, 'another review follows the note');
   await act(t, doc.id, cancel('writer'));
-  const { activities: _now, ...untouched } = await storedDocument(t, doc.id);
-  const { activities: _then, ...asBefore } = before;
-  assert.deepEqual(untouched, asBefore, 'the published document never moved');
+  const { activities: _now, updated_at: _dated, ...untouched } = await storedDocument(t, doc.id);
+  const { activities: _then, updated_at: _date, ...asBefore } = before;
+  assert.deepEqual(untouched, { ...asBefore, audits: before.audits + 1 }, 'the published document never moved: the added contributors alone are in its history, and date it');
 
   // The approval publishes the draft, and the new revision is the validated one.
-  await act(t, doc.id, ask({ revision: doc.revision, draft_revision: 1, approver_ids: [approver] }));
+  await act(t, doc.id, ask({ revision: doc.revision, draft_revision: draftRevision, approver_ids: [approver] }));
   const approved = (await act(t, doc.id, approve('approver'))).document;
   assert.equal(approved.content_markdown, 'Draft in review');
   assert.equal(approved.revision, doc.revision + 1);
@@ -462,13 +476,99 @@ async function testReviewWithoutApprover(t: DraftTenant) {
   assert.equal(status, 'reviewed');
 
   const published = await createDocument(t);
-  await session(t, published.id, 'writer', { content_markdown: 'Reviewed draft' });
-  await act(t, published.id, ask({ revision: published.revision, draft_revision: 1, reviewer_ids: [t.people.reviewer] }));
+  const { draft } = await session(t, published.id, 'writer', { content_markdown: 'Reviewed draft' });
+  await act(t, published.id, ask({ revision: published.revision, draft_revision: draft.revision, reviewer_ids: [t.people.reviewer] }));
   await act(t, published.id, approve('reviewer'));
   const after = await read(t, published.id, 'writer');
   assert.equal(after.status, 'published');
   assert.equal(after.content_markdown, 'Published body');
   assert.equal(after.draft.content_markdown, 'Reviewed draft');
+}
+
+/** The note of a review of a draft stays with those who read the draft once the document is archived. */
+async function testReviewOfAnArchivedDraft(t: DraftTenant) {
+  for (const status of ['archived', 'obsolete']) {
+    const doc = await createDocument(t);
+    const { draft } = await session(t, doc.id, 'writer', { content_markdown: 'Draft kept apart' });
+    await act(t, doc.id, ask({ revision: doc.revision, draft_revision: draft.revision, reviewer_ids: [t.people.reviewer] }));
+    await act(t, doc.id, refuse('reviewer', 'Name the secret plan'));
+    await session(t, doc.id, 'writer', { status });
+    assert.equal((await read(t, doc.id, 'writer')).last_changes_request.note, 'Name the secret plan');
+    assert.doesNotMatch(JSON.stringify(await read(t, doc.id, 'reader')), /secret plan/, `${status}: the note is about the draft`);
+    const activities = await request(t.tenantId, ({ knowledge, manager }) => knowledge.listActivities(doc.id, { manager, userId: t.people.reader }));
+    assert.doesNotMatch(JSON.stringify(activities), /secret plan|Review requested/);
+  }
+}
+
+/** Who is told of the end of a review: of a draft, no owner or author who does not read it. */
+async function testReviewEmails(t: DraftTenant) {
+  const { colleague, reader, reviewer, approver } = t.people;
+  const contributors = [
+    { user_id: colleague, role: 'author' }, { user_id: reader, role: 'author' }, { user_id: approver, role: 'author' },
+  ];
+  const told = ({ emails }: { emails: Array<{ to: string[] }> }) => emails.flatMap((email) => email.to.map((address) => address.split('-')[0])).sort();
+
+  const doc = await createDocument(t, { contributors });
+  const { draft } = await session(t, doc.id, 'writer', { content_markdown: 'Draft in review' });
+  const asked = ask({ revision: doc.revision, draft_revision: draft.revision, reviewer_ids: [reviewer], approver_ids: [approver] });
+  await act(t, doc.id, asked);
+  assert.deepEqual(told(await act(t, doc.id, refuse('reviewer', 'A note'))), ['approver', 'colleague', 'writer'], 'an author who only reads is not told, a participant is');
+  await act(t, doc.id, asked);
+  assert.deepEqual(told(await act(t, doc.id, cancel('writer'))), ['approver', 'colleague', 'reviewer', 'writer']);
+  await act(t, doc.id, ask({ revision: doc.revision, draft_revision: draft.revision, approver_ids: [approver] }));
+  assert.deepEqual(told(await act(t, doc.id, approve('approver'))), ['approver', 'colleague', 'reader', 'writer'], 'a publication is told to all of them');
+
+  const unpublished = await createDocument(t, { status: 'draft', contributors });
+  await act(t, unpublished.id, ask({ revision: unpublished.revision, reviewer_ids: [reviewer] }));
+  assert.deepEqual(told(await act(t, unpublished.id, refuse('reviewer', 'A note'))), ['approver', 'colleague', 'reader', 'writer'], 'its text is read by all');
+}
+
+/** A decision names the text it is about: another text since is a conflict, for a participant only. */
+async function testDecisionOnTheTextRead(t: DraftTenant) {
+  const doc = await createDocument(t);
+  const { draft } = await session(t, doc.id, 'writer', { content_markdown: 'Read by the reviewer' });
+  await act(t, doc.id, ask({ revision: doc.revision, draft_revision: draft.revision, reviewer_ids: [t.people.reviewer], approver_ids: [t.people.approver] }));
+  for (const stale of [{ revision: doc.revision + 1 }, { draft_revision: draft.revision + 1 }, { draft_revision: null }]) {
+    await refused(act(t, doc.id, approve('reviewer', stale)), 409, `approve with ${JSON.stringify(stale)}`);
+    await refused(act(t, doc.id, refuse('reviewer', 'No', stale)), 409, `request changes with ${JSON.stringify(stale)}`);
+    await refused(act(t, doc.id, approve('reader', stale)), 403, 'a reader learns nothing of the draft');
+  }
+  const current = { revision: doc.revision, draft_revision: draft.revision };
+  assert.equal((await act(t, doc.id, approve('reviewer', current))).document.workflow.status, 'pending_approval');
+  await act(t, doc.id, refuse('approver', 'Not yet', current));
+  assert.equal((await read(t, doc.id, 'writer')).last_changes_request.note, 'Not yet');
+}
+
+/** "Create a version" would number the published text beside a draft: refused, nothing written. */
+async function testNoManualVersionBesideADraft(t: DraftTenant) {
+  const doc = await createDocument(t);
+  await session(t, doc.id, 'writer', { content_markdown: 'Draft' });
+  const before = await storedDocument(t, doc.id);
+  const { lock_token: token } = await request(t.tenantId, ({ knowledge, manager }) => knowledge.acquireLock(doc.id, t.people.writer, { manager }));
+  await refused(request(t.tenantId, ({ knowledge, manager }) => (
+    knowledge.createVersion(doc.id, { change_note: 'Mine' }, t.people.writer, token, { manager })
+  )), 409, 'a version beside a draft');
+  assert.deepEqual(await storedDocument(t, doc.id), before);
+  assert.equal((await versions(t, doc.id)).length, 1);
+}
+
+/** Within the ten minutes, only the autosaves of one's own text keep nothing. */
+async function testAutomaticVersionsOfSeveralPeople(t: DraftTenant) {
+  for (const status of ['draft', 'published']) {
+    const doc = await createDocument(t, { status, content_markdown: 'v1' });
+    const automatic = async () => (await versions(t, doc.id)).filter((version) => version.version_number === null).map((version) => version.content_markdown);
+    await session(t, doc.id, 'writer', { content_markdown: 'a' });
+    await session(t, doc.id, 'writer', { content_markdown: 'b' });
+    await session(t, doc.id, 'writer', { content_markdown: 'c' });
+    assert.deepEqual(await automatic(), ['a'], `${status}: their own text goes on`);
+    await session(t, doc.id, 'colleague', { content_markdown: 'd' });
+    assert.deepEqual(await automatic(), ['c', 'a'], `${status}: someone else keeps the text they found`);
+    await session(t, doc.id, 'writer', { review_due_at: '2030-01-31' }, { content_markdown: 'e' });
+    assert.deepEqual(await automatic(), ['d', 'c', 'a'], `${status}: a property written first does not make the text theirs`);
+    // The assistant writes for the person, with a manual save.
+    await session(t, doc.id, 'writer', { content_markdown: 'f', save_mode: 'manual' });
+    assert.deepEqual(await automatic(), ['e', 'd', 'c', 'a'], `${status}: a save that is not an autosave keeps it too`);
+  }
 }
 
 async function outcomes(...promises: Array<Promise<any>>): Promise<Array<number | 'ok'>> {
@@ -479,9 +579,9 @@ async function outcomes(...promises: Array<Promise<any>>): Promise<Array<number 
 
 async function testConcurrency(t: DraftTenant) {
   const doc = await createDocument(t);
-  await session(t, doc.id, 'writer', { content_markdown: 'Race' });
+  const race = (await session(t, doc.id, 'writer', { content_markdown: 'Race' })).draft;
   const publishOnce = () => request(t.tenantId, ({ knowledge, manager }) => (
-    knowledge.publish(doc.id, { revision: doc.revision, draft_revision: 1 }, t.people.writer, { manager })
+    knowledge.publish(doc.id, { revision: doc.revision, draft_revision: race.revision }, t.people.writer, { manager })
   ));
   assert.deepEqual((await outcomes(publishOnce(), publishOnce())).sort(), [409, 'ok'], 'two publications: one wins');
   assert.equal((await read(t, doc.id, 'writer')).current_version_number, 2);
@@ -489,14 +589,14 @@ async function testConcurrency(t: DraftTenant) {
   // A save and a publication of the same draft: one after the other, never both.
   for (let round = 0; round < 6; round += 1) {
     const start = await read(t, doc.id, 'writer');
-    await session(t, doc.id, 'writer', { content_markdown: `Round ${round}` });
+    const { draft } = await session(t, doc.id, 'writer', { content_markdown: `Round ${round}` });
     const { lock_token: token } = await request(t.tenantId, ({ knowledge, manager }) => knowledge.acquireLock(doc.id, t.people.writer, { manager }));
     const results = await outcomes(
       request(t.tenantId, ({ knowledge, manager }) => knowledge.update(
-        doc.id, { content_markdown: `Late ${round}`, revision: start.revision, draft_revision: 1, save_mode: 'autosave' }, t.people.writer, token, { manager },
+        doc.id, { content_markdown: `Late ${round}`, revision: start.revision, draft_revision: draft.revision, save_mode: 'autosave' }, t.people.writer, token, { manager },
       )),
       request(t.tenantId, ({ knowledge, manager }) => (
-        knowledge.publish(doc.id, { revision: start.revision, draft_revision: 1 }, t.people.writer, { manager })
+        knowledge.publish(doc.id, { revision: start.revision, draft_revision: draft.revision }, t.people.writer, { manager })
       )),
     );
     assert.deepEqual([...results].sort(), [409, 'ok']);
@@ -517,6 +617,42 @@ async function testConcurrency(t: DraftTenant) {
   const end = await read(t, reviewed.id, 'writer');
   assert.equal(end.status, 'published');
   assert.equal(end.workflow, null);
+}
+
+/** Runs `second` while `first` holds the document's row, before `first` goes on to its end. */
+async function whileHeld(t: DraftTenant, first: (r: any, held: () => Promise<void>) => Promise<unknown>, second: (r: any) => Promise<unknown>) {
+  let reached = () => {};
+  const isHeld = new Promise<void>((resolve) => { reached = resolve; });
+  const pause = async () => { reached(); await new Promise((resolve) => setTimeout(resolve, 400)); };
+  return outcomes(request(t.tenantId, (r) => first(r, pause)), isHeld.then(() => request(t.tenantId, second)));
+}
+
+async function testRowOrder(t: DraftTenant) {
+  const { writer, reviewer } = t.people;
+  // The first save holds the document, then writes the lock row; the assistant takes the lock, then the document.
+  const doc = await createDocument(t);
+  const { lock_token: token } = await request(t.tenantId, ({ knowledge, manager }) => knowledge.acquireLock(doc.id, writer, { manager }));
+  assert.deepEqual(await whileHeld(t, ({ knowledge, manager }, held) => {
+    const lockRow = knowledge.lockDocumentRow.bind(knowledge);
+    knowledge.lockDocumentRow = async (id: string, em: any) => { await lockRow(id, em); await held(); };
+    return knowledge.update(doc.id, { content_markdown: 'First save', revision: doc.revision, save_mode: 'autosave' }, writer, token, { manager });
+  }, async ({ knowledge, manager }) => {
+    await knowledge.acquireLock(doc.id, writer, { manager });
+    await knowledge.lockDocumentRow(doc.id, manager);
+  }), ['ok', 'ok'], 'no deadlock');
+
+  // A move waits for the review being requested, then reads it.
+  const moved = await createDocument(t);
+  const [folder] = await request(t.tenantId, ({ manager }) => manager.query(
+    `INSERT INTO document_folders (tenant_id, library_id, name) VALUES ($1, $2, 'Target') RETURNING id`, [t.tenantId, t.libraryId],
+  ));
+  assert.deepEqual(await whileHeld(t, async ({ workflows, manager }, held) => {
+    await workflows.requestWorkflowReview(moved.id, { revision: moved.revision, reviewer_ids: [reviewer] }, writer, null, { manager });
+    await held();
+  }, ({ knowledge, manager }) => (
+    knowledge.move(moved.id, { library_id: t.libraryId, folder_id: folder.id }, writer, { manager })
+  )), ['ok', 409], 'a document in review does not move');
+  assert.equal((await read(t, moved.id, 'writer')).folder_id, null);
 }
 
 async function testImagesOfTheDraft(t: DraftTenant) {
@@ -599,6 +735,12 @@ async function testManagedDocumentsHaveNoDraft(t: DraftTenant) {
   await session(t, doc.id, 'writer', { content_markdown: 'Direct three' });
   assert.deepEqual((await versions(t, doc.id)).map((version) => version.version_number), [1], 'and keeps no automatic version');
   await refused(publish(t, doc.id), 400, 'there is nothing to publish on it');
+  await session(t, doc.id, 'writer', { content_markdown: 'Direct four', save_mode: 'manual' });
+  await request(t.tenantId, ({ manager }) => manager.query(
+    `UPDATE document_versions SET created_at = created_at - interval '1 day' WHERE tenant_id = $1 AND document_id = $2 AND version_number = 2`,
+    [t.tenantId, doc.id],
+  ));
+  assert.deepEqual((await versions(t, doc.id)).map((version) => version.version_number), [2, 1], 'its versions are listed by number');
   await request(t.tenantId, async ({ manager }) => {
     await manager.query('DELETE FROM integrated_document_bindings WHERE tenant_id = $1', [t.tenantId]);
     await manager.query('DELETE FROM portfolio_projects WHERE tenant_id = $1', [t.tenantId]);
@@ -616,7 +758,8 @@ async function run() {
     for (const test of [
       testTextGoesToTheDraft, testDraftConflicts, testWhoReadsTheDraft, testAnotherTenantReadsNothing, testPublish,
       testLeavingPublished, testDiscard, testAutomaticVersions, testRestore, testReviewOfChosenPeople,
-      testReviewOfAPublishedDocument, testReviewWithoutApprover, testConcurrency, testImagesOfTheDraft,
+      testReviewOfAPublishedDocument, testReviewWithoutApprover, testReviewOfAnArchivedDraft, testReviewEmails,
+      testDecisionOnTheTextRead, testNoManualVersionBesideADraft, testAutomaticVersionsOfSeveralPeople, testConcurrency, testRowOrder, testImagesOfTheDraft,
       testCancelCreationAndDelete, testManagedDocumentsHaveNoDraft,
     ]) {
       try {

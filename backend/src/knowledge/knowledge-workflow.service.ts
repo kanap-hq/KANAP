@@ -205,6 +205,18 @@ export class KnowledgeWorkflowService {
     await this.knowledge.createSystemActivity(document.id, userId, type, activity, manager, { status: ['in_review', 'draft'] });
   }
 
+  /**
+   * A decision is about the text that was read: a revision the body gives and that moved is a
+   * conflict. `draft_revision: null` says that no draft was read. Asked after the person is known as
+   * a participant, since the answer tells whether there is a draft.
+   */
+  private async assertDecisionOnTextRead(document: Document, body: any, manager: EntityManager): Promise<void> {
+    if (body?.revision != null && Number(body.revision) !== Number(document.revision)) throw documentRevisionConflict();
+    if (body?.draft_revision !== undefined) {
+      this.knowledge.assertDraftRevision(await this.knowledge.getDraft(document.id, manager), body.draft_revision);
+    }
+  }
+
   /** An activity in the course of a review: kept from the readers of a published document. */
   private async recordReviewStep(
     document: Document,
@@ -229,7 +241,7 @@ export class KnowledgeWorkflowService {
     document: Document,
     body: any,
     manager: EntityManager,
-  ): Promise<{ reviewerIds: string[]; approverIds: string[] }> {
+  ): Promise<{ reviewerIds: string[]; approverIds: string[]; added: boolean }> {
     const repo = manager.getRepository(DocumentContributor);
     const contributors = await repo.find({
       where: { document_id: document.id, tenant_id: document.tenant_id },
@@ -237,7 +249,7 @@ export class KnowledgeWorkflowService {
     });
     const idsOf = (role: string) => dedupeStrings(contributors.filter((row) => row.role === role).map((row) => row.user_id));
     if (body?.reviewer_ids == null && body?.approver_ids == null) {
-      return { reviewerIds: idsOf('reviewer'), approverIds: idsOf('validator') };
+      return { reviewerIds: idsOf('reviewer'), approverIds: idsOf('validator'), added: false };
     }
 
     const listOf = (value: unknown, field: string): string[] => {
@@ -253,13 +265,16 @@ export class KnowledgeWorkflowService {
     if (wanted.some((id) => !known.has(id))) {
       throw new BadRequestException('One or more reviewers or approvers were not found');
     }
+    let added = false;
     for (const [role, ids] of [['reviewer', reviewerIds], ['validator', approverIds]] as const) {
       const present = new Set(idsOf(role));
       for (const user_id of ids) {
-        if (!present.has(user_id)) await repo.insert({ tenant_id: document.tenant_id, document_id: document.id, user_id, role, is_primary: false });
+        if (present.has(user_id)) continue;
+        await repo.insert({ tenant_id: document.tenant_id, document_id: document.id, user_id, role, is_primary: false });
+        added = true;
       }
     }
-    return { reviewerIds, approverIds };
+    return { reviewerIds, approverIds, added };
   }
 
   async requestWorkflowReview(
@@ -298,7 +313,7 @@ export class KnowledgeWorkflowService {
 
     await this.knowledge.assertDocumentUnlockedForUser(documentId, userId, manager);
 
-    const { reviewerIds, approverIds } = await this.resolveParticipants(document, body, manager);
+    const { reviewerIds, approverIds, added } = await this.resolveParticipants(document, body, manager);
     if (!reviewerIds.length && !approverIds.length) {
       throw new BadRequestException('Assign at least one reviewer or approver before requesting review');
     }
@@ -348,6 +363,8 @@ export class KnowledgeWorkflowService {
       await manager.getRepository(Document).save(document);
       await this.knowledge.createSystemActivity(documentId, userId, 'change', activity, manager, { status: [previousStatus, 'in_review'] });
     }
+    // After the save above, which would write back the date the document was read with: this row dates it.
+    if (added) await this.knowledge.auditContributorsAdded(document, userId, manager);
 
     const documentUrl = this.knowledge.buildKnowledgeDocumentUrl(appBaseUrl, document.item_number);
     const requesterName = await this.knowledge.getUserDisplayName(userId, manager);
@@ -393,6 +410,7 @@ export class KnowledgeWorkflowService {
     if (!workflow) throw new NotFoundException('Workflow not found');
 
     const participant = await this.getPendingWorkflowParticipantOrThrow(workflow.id, userId, currentStage, manager);
+    await this.assertDecisionOnTextRead(document, body, manager);
     const comment = await normalizeMarkdownRichText(body?.comment, { fieldName: 'comment' }) || null;
 
     participant.decision = 'approved';
@@ -489,6 +507,7 @@ export class KnowledgeWorkflowService {
     if (!workflow) throw new NotFoundException('Workflow not found');
 
     const participant = await this.getPendingWorkflowParticipantOrThrow(workflow.id, userId, currentStage, manager);
+    await this.assertDecisionOnTextRead(document, body, manager);
     participant.decision = 'changes_requested';
     participant.comment = comment;
     participant.acted_at = new Date();
@@ -506,6 +525,7 @@ export class KnowledgeWorkflowService {
       manager,
       document.id,
       [workflow.requested_by],
+      document.status === 'published' ? workflowView : null,
     );
     await this.knowledge.sendWorkflowEmail(recipients, (locale, branding) => buildKnowledgeWorkflowChangesRequestedEmail({
       documentRef: `DOC-${document.item_number}`,
@@ -564,7 +584,12 @@ export class KnowledgeWorkflowService {
       [workflow.id],
     );
     const recipients = new Map<string, { email: string; locale: string | null }>();
-    for (const recipient of await this.knowledge.getDocumentNotificationRecipients(manager, document.id, [workflow.requested_by, userId])) {
+    for (const recipient of await this.knowledge.getDocumentNotificationRecipients(
+      manager,
+      document.id,
+      [workflow.requested_by, userId],
+      document.status === 'published' ? workflowView : null,
+    )) {
       recipients.set(recipient.email, recipient);
     }
     for (const row of participantEmails) {
