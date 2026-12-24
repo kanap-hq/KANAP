@@ -97,7 +97,7 @@ function RelationField({ family, value, onChange }: {
   const [search, setSearch] = React.useState('');
   const options = useKnowledgeRelationOptions(family, search, opened);
   const label = t(`sidebar.relations.labels.${family}`);
-  const searchLabel = t('sidebar.relations.search', { value: family });
+  const searchLabel = t('sidebar.relations.search', { value: label });
   return (
     <PropertyRow label={label}>
       <MultiChoiceField

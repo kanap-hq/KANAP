@@ -732,13 +732,15 @@ export default function KnowledgeWorkspacePage() {
   // The lock is gone: the page is read again, what was not saved kept on it. It names the holder
   // when the server does (the notice reads the lock of the document), else says the lock expired.
   const leaveLostLock = React.useCallback((e: any) => {
-    const holder = parseLockInfoFromError(e);
+    // A save tried again without a lock names nobody: another holder already known stays.
+    const known = parseLockInfo(qc.getQueryData<any>(['knowledge', id])?.edit_lock);
+    const holder = parseLockInfoFromError(e) ?? (known?.holder_user_id !== profile?.id ? known : null);
     setEditMode(false);
     setLockToken(null);
     setLockExpiresAt(null);
     if (holder) updateDocumentCache((current) => ({ ...current, edit_lock: holder }));
     setError(holder ? null : t('workspace.messages.lockExpired'));
-  }, [parseLockInfoFromError, setLockToken, t, updateDocumentCache]);
+  }, [id, parseLockInfo, parseLockInfoFromError, profile?.id, qc, setLockToken, t, updateDocumentCache]);
 
   // Lock heartbeat
   React.useEffect(() => {

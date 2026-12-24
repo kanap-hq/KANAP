@@ -367,6 +367,20 @@ describe('Document page, leaving while writing', () => {
     expect(screen.getByLabelText('Document body')).toHaveValue('Heat the sugar');
   }, 10000);
 
+  it('says the lock expired when the document was last read with the lock of the person', async () => {
+    await openDocument();
+    await write();
+    type('Heat the sugar');
+    const edit_lock = { holder_user_id: 'user-1', holder_name: 'Me', expires_at: '2099-01-01T00:00:00Z' };
+    mocked.patch.mockImplementationOnce(async (_url: string, body: any) => ({ data: { ...stored, ...body, revision: 15, edit_lock } }) as never);
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(1), { timeout: 4000 });
+    await settle();
+    type('Pour');
+    mocked.patch.mockRejectedValue({ response: { status: 410, data: {} } });
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(await screen.findByText('workspace.messages.lockExpired')).toBeInTheDocument();
+  }, 10000);
+
   it('saves the text kept from an expired lock once the document is edited again', async () => {
     await openDocument();
     await write();
@@ -403,6 +417,14 @@ describe('Document page, leaving while writing', () => {
     mocked.patch.mockRejectedValue({ response: { status: 423, data: { lock: { holder_user_id: 'user-2', holder_name: 'Paul Martin', expires_at: '2099-01-01T00:00:00Z' } } } });
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(await screen.findByText('workspace.messages.lockedByUser')).toBeInTheDocument();
+    expect(screen.queryByText('workspace.messages.lockExpired')).toBeNull();
+
+    // Leaving tries the save again, without a lock: the server names nobody, the page still does.
+    mocked.patch.mockClear();
+    mocked.patch.mockRejectedValue({ response: { status: 423, data: { message: 'Missing lock token' } } });
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByText('workspace.messages.lockedByUser')).toBeInTheDocument());
     expect(screen.queryByText('workspace.messages.lockExpired')).toBeNull();
     expect(location()).toBe(DOC_URL);
 
