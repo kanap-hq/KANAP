@@ -164,6 +164,10 @@ async function reads() {
     assert.deepEqual(await near(w.route.extract.source_instance_id), [['Nightly', true], ['Push', false]]);
     assert.deepEqual(await near(w.night), [['Push', true], ['Nightly', false]]);
     assert.deepEqual((await names({ q: 'nightly', deployments: w.night })), ['Nightly']);
+    // The environments of its flows, for a job without a place only.
+    const nightly = full.jobs.find((job: any) => job.name === 'Nightly')!.id;
+    await w.change(nightly, { runner_asset_id: null });
+    assert.deepEqual((await offered({})).map((job) => [job.name, job.environments]), [['Nightly', ['prod']], ['Push', []]]);
     await w.refused(() => offered({ deployments: 'x' }), 'INTERFACE_QUERY_INVALID', 'deployments');
     await w.refused(() => offered({ q: ['a'] }), 'INTERFACE_QUERY_INVALID', 'q');
     await w.refused(() => offered({}, { ...w.actor, permissions: {} }), RIGHT);

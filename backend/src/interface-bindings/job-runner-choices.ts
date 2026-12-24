@@ -4,7 +4,7 @@ import { escapeLikePattern } from '../common/ag-grid-filtering';
 import { hasLevel } from '../common/relations/relations-access';
 import { interfaceQueryInvalid } from '../interfaces/interface-read-query';
 import { ENVIRONMENTS, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
-import { JOB_COLUMNS, type InterfaceJob } from '../interfaces/interface-jobs';
+import { JOB_COLUMNS, jobPlace, type InterfaceJob } from '../interfaces/interface-jobs';
 import { nameJobs, treatmentAccess } from './interface-treatments';
 
 const LIMIT = 50;
@@ -70,7 +70,13 @@ export async function readJobChoices(mg: EntityManager, actor: InterfaceUsageRea
         (coalesce(d.environment, CASE WHEN $6 THEN s.environment END) = $4) IS TRUE DESC, lower(j.name), j.id LIMIT $5`,
     [actor.tenantId, `%${escapeLikePattern(text)}%`, text, environment, LIMIT, network, around]);
   const related = new Set(jobs.filter((job) => job.related).map((job) => job.id));
+  // Jobs of one name without a place are told apart by where their flows run.
+  const placeless = jobs.filter((job) => !jobPlace(job)).map((job) => job.id);
+  const environments = new Map((placeless.length ? await mg.query<Array<{ id: string; environments: string[] }>>(
+    `SELECT c.job_id AS id, array_agg(DISTINCT b.environment::text) AS environments FROM interface_binding_jobs c
+       JOIN interface_bindings b ON b.tenant_id = c.tenant_id AND b.id = c.binding_id
+      WHERE c.tenant_id = $1 AND c.job_id = ANY($2::uuid[]) GROUP BY c.job_id`, [actor.tenantId, placeless]) : []).map((row) => [row.id, row.environments]));
   // Only what tells them apart: their settings are read in their own window.
   return { items: (await nameJobs(mg, actor.tenantId, jobs, network)).map(({ id, name, roles, runner_instance_id, runner_asset_id, runner_withheld, runner, used_by }) =>
-    ({ id, name, roles, runner_instance_id, runner_asset_id, runner_withheld, runner, used_by, related: related.has(id) })) };
+    ({ id, name, roles, runner_instance_id, runner_asset_id, runner_withheld, runner, used_by, related: related.has(id), environments: environments.get(id) ?? [] })) };
 }

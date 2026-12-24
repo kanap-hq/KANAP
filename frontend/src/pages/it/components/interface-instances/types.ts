@@ -98,6 +98,8 @@ export type Job = Required<Omit<JobFields, 'runner_asset_id'>> & {
 export type JobChoice = Pick<Job, 'id' | 'name' | 'roles' | 'runner_instance_id' | 'runner_asset_id' | 'runner_withheld' | 'runner' | 'used_by'> & {
   /** It runs on a deployment of the box, or another flow of one of them uses it. */
   related?: boolean;
+  /** Without a place: the environments of its flows. */
+  environments?: string[];
 };
 export type NetworkLink = { id: string; interface_binding_id: string; connection_reference: string | null; name: string };
 export type Delivery = import('../interface-flow/flow').Delivery & { historical?: boolean };

@@ -6,7 +6,7 @@ import { useAuth } from '../../../../auth/AuthContext';
 import { useNotify } from '../../../../components/notify/NotifyProvider';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
 import JobDialog from '../interface-instances/JobDialog';
-import { runnerText } from '../interface-instances/labels';
+import { jobWhere } from '../interface-instances/labels';
 import type { Job } from '../interface-instances/types';
 import { useInstanceEditor } from '../interface-instances/useInstanceEditor';
 import { PATH_BLOCKERS } from '../interface-instances/useInstanceGestures';
@@ -26,7 +26,8 @@ export function InterfaceContents({ intf, group, onOpenJob }: { intf: FlowMapInt
   const { t } = useTranslation(['it', 'common']);
   const read = useInstanceEditor(intf.id);
   const flow = mergeFlows(intf.flows);
-  const place = ({ runner }: Job) => (runner ? ` · ${runnerText(t, runner)}` : '');
+  const where = (job: Job) => jobWhere(t, job, [...new Set((read.data?.instances ?? []).flatMap((row) =>
+    row.usages.filter((usage) => usage.job_ids?.includes(job.id)).map((usage) => usage.environment)))]);
   return (
     <>
       {/* The map names the messages its flows send. The interface may hold others, still to link. */}
@@ -37,7 +38,7 @@ export function InterfaceContents({ intf, group, onOpenJob }: { intf: FlowMapInt
           <Typography variant="body2">{t('pages.interfaceMap.flows.jobs')}</Typography>
           {read.data.jobs.map((job) => (
             <Typography key={job.id} variant="body2" sx={{ pl: 1 }}>
-              <JobLink name={job.name} onOpen={() => onOpenJob(job.id)} />{place(job)}
+              <JobLink name={job.name} onOpen={() => onOpenJob(job.id)} />{where(job) && ` · ${where(job)}`}
             </Typography>
           ))}
         </Stack>

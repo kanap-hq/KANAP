@@ -120,7 +120,7 @@ describe('The window of a job', () => {
   it('offers the jobs of the deployments of the box first, finds the others by their interface, and never names a job after a reference', async () => {
     const offer = (name: string, related: boolean, reference: string) => ({ id: jobId(name), name, roles: [], runner_instance_id: null, runner: null, related,
       used_by: [{ id: id(97), interface_reference: reference, name: 'Other', flows: 1 }] });
-    await open(read([]), true, [offer('Far', false, 'INT-33'), offer('Close', true, 'INT-34')]);
+    await open(read([]), true, [{ ...offer('Far', false, 'INT-33'), environments: ['qa', 'prod'] }, offer('Close', true, 'INT-34')]);
     const box = await screen.findByRole('combobox', { name: 'Job name' });
     fireEvent.mouseDown(box);
     const list = await screen.findByRole('listbox');
@@ -129,7 +129,7 @@ describe('The window of a job', () => {
     expect(asked.params.deployments.split(',').sort()).toEqual([source.id, target.id].sort());
     fireEvent.change(box, { target: { value: 'int-33' } });
     await waitFor(() => expect(within(screen.getByRole('listbox')).getAllByRole('option')).toHaveLength(1));
-    expect(screen.getByRole('option')).toHaveTextContent('Far');
+    expect(screen.getByRole('option')).toHaveTextContent('FarProd, QA · INT-33');
     fireEvent.blur(box);
     expect(box).toHaveValue('');
     expect(applied()).toEqual([]);

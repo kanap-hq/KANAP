@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { environmentLabel } from '../../../../utils/applicationEnvironments';
+import { compareEnvironments, environmentLabel } from '../../../../utils/applicationEnvironments';
 import { deploymentLabelFull } from '../../../../utils/deploymentLabel';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import type { InterfacePathStop } from '../../../../components/interface-changes/InterfacePath';
@@ -75,9 +75,13 @@ export function placeOf(t: TFunction, job: JobChoice | undefined): Place | null 
   return id && job.runner ? { id, kind: job.runner_instance_id ? 'deployment' : 'server', name: runnerText(t, job.runner) } : null;
 }
 
+/** Where a job runs, in words. Without a place, the environments of its flows tell it from the others of the same name. */
+export const jobWhere = (t: TFunction, job: Pick<JobChoice, 'runner'>, environments: readonly string[] = []) =>
+  (job.runner ? runnerText(t, job.runner) : [...environments].sort(compareEnvironments).map((code) => environmentLabel(t, code)).join(', '));
+
 /** What tells a job from the others of the same name: its place, then the interfaces that use it. */
 export const jobContext = (t: TFunction, job: JobChoice) =>
-  [job.runner && runnerText(t, job.runner), job.used_by.map((use) => use.interface_reference || use.name).join(', ')].filter(Boolean).join(' · ');
+  [jobWhere(t, job, job.environments), job.used_by.map((use) => use.interface_reference || use.name).join(', ')].filter(Boolean).join(' · ');
 
 /** These deployments of the interface, as places to run a job. */
 export const placesOf = (t: TFunction, data: DiagramData, ids: string[]): Place[] =>
