@@ -137,7 +137,7 @@ Cliquez sur une connexion pour mettre en évidence tout son trajet, d'une extré
 - **Objet**, **Protocoles**, **Ports usuels**, **Criticité**
 - **Topologie** : Serveur à serveur ou Multi-serveur
 - Bouton **Ouvrir la connexion** pour ouvrir l'espace de travail de la connexion
-- La section **Interfaces associées** indique les interfaces applicatives qui utilisent cette connexion. Chaque carte indique l'interface, le tronçon et l'instance. Si le lien appartient à une configuration partagée, les instances qui l'utilisent sont listées sous celle-ci. La carte propose deux actions.
+- La section **Interfaces associées** indique les interfaces applicatives qui utilisent cette connexion. Chaque carte indique l'interface, le tronçon et l'instance. La carte propose deux actions.
   - Cliquer sur **Ouvrir l'interface** pour consulter l'interface
   - Cliquer sur **Voir dans la carte des interfaces** pour retrouver l'interface dans son contexte, dans l'environnement de son instance
 

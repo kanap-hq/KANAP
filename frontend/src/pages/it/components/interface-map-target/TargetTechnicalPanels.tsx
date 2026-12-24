@@ -71,7 +71,6 @@ export function TargetEdgePanel({ edge, interfaces, group, params, heading }: {
   params: Record<string, string>;
   heading: string;
 }) {
-  const { t } = useTranslation(['it', 'common']);
   const { usage } = edge;
   return (
     <Stack spacing={0.75}>

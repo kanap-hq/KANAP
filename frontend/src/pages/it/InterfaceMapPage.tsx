@@ -33,7 +33,7 @@ import {
 } from './components/interface-map-target/flowMap';
 import { ApplicationFlows } from './components/interface-map-target/MapFlows';
 import {
-  buildTargetTechnicalGraph, deploymentFlows, technicalWithinDepth, usagePaths, type TargetMapResponse, type TargetMapUsage,
+  buildTargetTechnicalGraph, deploymentFlows, technicalWithinDepth, type TargetMapResponse, type TargetMapUsage,
 } from './components/interface-map-target/targetMap';
 import { TargetDeploymentDetails, TargetEdgePanel } from './components/interface-map-target/TargetTechnicalPanels';
 import { viewTabsSx } from '../../theme/formSx';

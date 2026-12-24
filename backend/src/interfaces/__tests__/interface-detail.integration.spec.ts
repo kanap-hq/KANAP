@@ -6,7 +6,7 @@ import { BadRequestException, ForbiddenException, NotFoundException } from '@nes
 import type { QueryRunner } from 'typeorm';
 import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { InterfaceBindingsController } from '../../interface-bindings/interface-bindings.controller';
-import { insert, reject, seed, setTenant } from '../../migrations/__tests__/interface-instances.fixtures';
+import { reject, seed, setTenant } from '../../migrations/__tests__/interface-instances.fixtures';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 import { InterfacesController } from '../interfaces.controller';
 import { InterfacesService } from '../services/interfaces.service';

@@ -54,12 +54,6 @@ const APPROVAL_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
   catalog_value_unknown: 'catalog_value_retired', catalog_value_retired: 'catalog_value_retired', catalog_value_ambiguous: 'catalog_value_retired',
 };
 
-/** Interfaces in the order of the number of their reference (INT-2 before INT-10), then by reference, name and id. */
-export function interfaceReferenceOrder(alias = ''): string {
-  const p = alias ? `${alias}.` : '';
-  return `substring(${p}interface_reference from '[0-9]+$')::numeric NULLS LAST, ${p}interface_reference, lower(${p}name), ${p}id`;
-}
-
 /**
  * The blockers `create_instance` can meet (`InterfaceInstanceCommandsService.run`): the path rule
  * (`PATH_MESSAGES`), the older unique key

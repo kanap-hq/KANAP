@@ -81,7 +81,7 @@ Two filters above the grid act on the [instances](#instances) of the interfaces.
     - **Leg across two environments** finds an instance with a leg that goes from one environment to another
     - **At least one in Prod**, and the same for each environment, finds the instances that use a deployment there
 
-Both filters must apply to the same instance. For example, choose **QA** under **Environment** and **At least one in Prod** under **Deployments** to find tests that use production systems. An interface with a separate production instance only appears if its QA instance also uses production. The [Interface Map](interface-map.md) and the **Legs** tab of a middleware application have the same filters.
+Both filters must apply to the same instance. For example, choose **QA** under **Environment** and **At least one in Prod** under **Deployments** to find tests that use production systems. An interface with a separate production instance only appears if its QA instance also uses production. The [Interface Map](interface-map.md) has the same filters.
 
 **Sorting**:
 
@@ -98,17 +98,17 @@ Both filters must apply to the same instance. For example, choose **QA** under *
 
 ## The interface file { #the-interface-file }
 
-The interface file is a CSV file or a single-sheet Excel workbook. Each row describes an interface, a leg, a half-interface, a shared configuration, an instance, a leg set up in an instance or a link to a network connection. The `row_type` column identifies the type. The column names stay in English in all languages. The file uses codes for values from your settings lists. For an interface, `interface_type` and `data_category` are optional.
+The interface file is a CSV file or a single-sheet Excel workbook. Each row describes an interface, a leg, an instance, a leg set up in an instance or a link to a network connection. The `row_type` column identifies the type. The column names stay in English in all languages. The file uses codes for values from your settings lists. For an interface, `interface_type` and `data_category` are optional.
 
-Use **Export** with Reader access to Applications to download the results in CSV or Excel. The export respects the search, the column filters, **Environment** and **Deployments**. It includes the legs, the instances with their configurations, the half-interfaces and the shared configurations. Network links and the servers that run jobs require read access to Infrastructure. A message tells you if they were omitted.
+Use **Export** with Reader access to Applications to download the results in CSV or Excel. The export respects the search, the column filters, **Environment** and **Deployments**. It includes the legs and the instances with their configurations. Network links and the servers that run jobs require read access to Infrastructure. A message tells you if they were omitted.
 
-Simple exchanges keep the original file format. If the same leg runs several times in one instance, for example, Kadratis adds rows for the connections between steps and marks the file with `file_version` 2. You can check this file in the same workspace. Keep all rows, columns and references together on one sheet. With the extended editor, you can change a usage status, private processing settings or the choice of an existing input. Review the report before loading. Kadratis calculates instance status from the usages.
+Simple exchanges keep the original file format. If the same leg runs several times in one instance, for example, Kadratis adds rows for the connections between steps and marks the file with `file_version` 2. You can check this file in the same workspace. Keep all rows, columns and references together on one sheet. With the extended editor, you can change a usage status, processing settings or the choice of an existing input. Review the report before loading. Kadratis calculates instance status from the usages.
 
 To move an entire workspace with its field mappings, ask your administrator for a tenant transfer. Request the audit history as part of the transfer.
 
 With Member access to Applications, click **Import** and choose a file or drop it in **Import the interface file**. Files with network links or servers that run jobs also require read access to Infrastructure.
 
-1. Review the report. It lists records to create or update and explains any rejected rows. **To confirm** flags the rows that use a deployment outside the environment of their instance. It also shows how many other interfaces a change to a half-interface or shared configuration affects.
+1. Review the report. It lists records to create or update and explains any rejected rows. **To confirm** flags the rows that use a deployment outside the environment of their instance.
 2. Click **Load** or, if the report lists changes to confirm, **Confirm and load**.
 
 Import up to 100 interfaces per file. One rejected row prevents the entire import. Loading the same data twice creates no duplicates. Records omitted from the file stay in place. If the data changes after the check, review the updated report before loading again.
@@ -226,7 +226,7 @@ When you change the route type, source, target or middleware, you may see a prev
 - the network connections left without any interface link
 - the legs replaced by those of the new route, with their trigger type, pattern, format and job name
 - the mapping rules limited to a leg that disappears. Choose a leg of the new route for each one, or **Remove the rule**. **For every rule without a choice** and **Apply** set the same choice for all the others
-- what prevents the change, for example a deployment that does not belong to the new application, or a half-interface that does not fit the new applications
+- what prevents the change, for example a deployment that does not belong to the new application
 
 If a preview opens, nothing is saved until you confirm. Changes that need no preview are saved immediately. If you go back without confirming, the interface stays as it was.
 
@@ -238,7 +238,7 @@ An instance is one way the interface runs: in one environment, with its own depl
 
 Open the source or the destination you want to configure. In a direct flow, the source, the box and the destination open the same window. Under **Addresses, format and network**, set the trigger, pattern and format of this leg in this instance. For example, receive CSV and send XML. A value nobody has chosen reads **Not set**. Your browser remembers whether you left this section open.
 
-The window of an existing leg saves each field by itself, as in [Flow](#flow), and closes with **Close**. A change with wider effects, for example on a shared configuration, asks for confirmation first.
+The window of an existing leg saves each field by itself, as in [Flow](#flow), and closes with **Close**. A change with wider effects, for example a deployment of another environment, asks for confirmation first.
 
 **To complete** identifies a missing leg. Open it to choose the deployments. If this instance does not use it, choose **Exclude from this instance**. An **Out of scope** leg contributes no status or company coverage.
 
@@ -266,19 +266,6 @@ Two instances of one environment can use the same deployments for the same compa
 
 The middleware and the direct flow use the messages defined in **Flow**. Adding or removing a message here gives this instance its own list for this destination. Removing the last one leaves the list empty. Select **Return to the flow's list** to follow changes in **Flow** again. The message icon in the middle box lists the messages of this instance. Editing the rules of a message affects every flow that uses it.
 
-#### Half-interfaces { #half-interfaces }
-
-A half-interface is an extract or load shared by several interfaces with the same application, middleware and direction. It provides defaults for each instance. Its [shared configurations](#shared-configurations) hold deployments and technical values. Each instance can have its own trigger and pattern.
-
-In **Flow**, open the input or output and click the shared name to see its application, middleware, usages and history. To delete an unused half-interface or configuration, open the [Legs tab of the middleware](applications.md#legs). This requires administrator access to Applications.
-
-A half-interface is created by the [interface file](#the-interface-file) or by Kad. To run one job for several interfaces, open the input or output in **Instances** and choose **Reuse processing**. The button appears when another instance already has processing between the same deployments and in the same format.
-
-When a leg uses a half-interface, the window of the input or output offers two actions with `applications:member`.
-
-- **Edit for all** changes the name and the four values of the half-interface. The preview lists the interfaces and instances that change. Confirm with **Save for all**
-- **Make independent**: the leg keeps its current values as its own, in every instance that used a shared configuration. The network links are copied there. The half-interface stays for the other interfaces
-
 #### Add or change an instance { #environments }
 
 With `applications:member`, choose **Add an instance** and fill in the window.
@@ -300,12 +287,6 @@ At the right of an instance header, two icons edit the instance or delete it. **
 Open a source or a destination to check its deployments, job, authentication, endpoints, trigger, monitoring and notes. An orange warning identifies a deployment outside the expected environment or company scope. An orange broken link marks an active leg without a network connection. Open the link icon to inspect the connections. This requires access to Infrastructure. Removing a link keeps the [connection](connections.md) in the registry.
 
 To link a connection, click **Add** in the network connections of its window. The list first offers the connections that involve a server of the source or destination deployment. Clear **Servers of these deployments only** to see them all. When these servers have no connection to offer, the list shows all connections from the start.
-
-#### Shared configurations { #shared-configurations }
-
-When Kadratis offers an existing result, check the job, format, addresses and network connections. Choose that result to reuse the processing, or **Keep separate**. Going back preserves your draft. Each usage keeps its own status.
-
-Changing a shared address affects every usage in the preview, including those outside the filter. Choose **Make independent** before editing to change only this usage. Its settings and links to the same connections are copied.
 
 ---
 
@@ -422,7 +403,7 @@ When Kad reads an interface or its history, it does not receive the source and t
 
 [Kad](ai-assistant.md) reads the type of each interface and can find interfaces by type. It also reads their companies, computed or restricted. It can restrict an interface to some companies, or clears the restriction, as a preview that you approve. When the change removes legs from instances, the preview lists them, and approving it checks them again. Such a change cannot be undone: change the companies again with a new preview.
 
-Kad can move an instance to another environment while keeping its deployments. It can also share the configuration of an instance on a half-interface. Check the preview and approve the change. You can also ask Kad to change a route. Tell it which mapping rules to move to a new leg and which to remove. Check the affected instances, configurations and network links before approving.
+Kad can move an instance to another environment while keeping its deployments. Check the preview and approve the change. You can also ask Kad to change a route. Tell it which mapping rules to move to a new leg and which to remove. Check the affected instances, configurations and network links before approving.
 
 Ask Kad to change a single usage status. If the same leg runs several times, ask Kad to list the usages for that instance and specify the number you want. Check the deployments and the proposed status before approving.
 
@@ -433,7 +414,6 @@ Ask Kad to change a single usage status. If the same leg runs several times, ask
 - **Document the "why" first**: Use the **Specification** on the Overview tab to capture intent before diving into legs and instances.
 - **Use the side panel from any tab**: Owners, criticality, PII flag and the rest persist immediately, so you can update them while reviewing rules or instances.
 - **One interface, many environments**: Don't create separate interfaces for each environment. Use one interface with one instance per environment, and more instances where sites or companies run it on their own deployments.
-- **Share what is the same**: When one job serves several interfaces, choose **Reuse processing** in **Instances**.
 - **Group your mapping rules**: For interfaces with more than a handful of fields, organise rules into mapping groups (Header, Item lines, Footer, etc.). It makes review and impact analysis far easier.
 - **Keep middleware explicit**: If data flows through middleware, set the route type to **Via middleware** on the Flow tab and pick the middleware applications. The Interface Map will then render the real data path.
 - **Duplicate for similar interfaces**: When creating a new interface that's similar to an existing one, use **Duplicate interface** to copy all settings, then modify what's different. For one sender and many receivers, keep one interface and add each destination in **Flow**, with **+** beside **Outputs**.

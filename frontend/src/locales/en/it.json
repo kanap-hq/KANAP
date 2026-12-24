@@ -2984,7 +2984,6 @@
         "selected_other": "{{count}} legs selected",
         "selectHint": "Select one or more interface legs to link to this connection."
       },
-      "interfaceLinks": {},
       "path": {
         "title_one": "Network path ({{count}} hop)",
         "title_other": "Network path ({{count}} hops)",

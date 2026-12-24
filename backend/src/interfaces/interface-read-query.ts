@@ -41,17 +41,6 @@ export function deploymentIds(query: Query): string[] | undefined {
   return values.length ? [...new Set(values)] : undefined;
 }
 
-/** A whole number of `field` from `min` (`fallback` when absent). */
-export function wholeNumber(query: Query, field: string, fallback: number, min: number, max = Number.MAX_SAFE_INTEGER): number {
-  const raw = query?.[field];
-  if (raw === undefined || raw === '') return fallback;
-  const value = typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : NaN;
-  if (!Number.isSafeInteger(value) || value < min || value > max) {
-    throw interfaceQueryInvalid(field, `${field} takes a whole number from ${min}${max < Number.MAX_SAFE_INTEGER ? ` to ${max}` : ''}.`);
-  }
-  return value;
-}
-
 const USAGE_INCLUDES = ['instances', 'legs', 'environment_coverage'];
 
 /**

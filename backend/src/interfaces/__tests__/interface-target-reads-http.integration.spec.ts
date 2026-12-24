@@ -151,13 +151,6 @@ const refused = async (path: string, person: Person, status: number, code: strin
   if (code) assert.equal(body.code, code, `GET ${path}`);
   if (field) assert.equal(body.params?.field, field, `GET ${path}`);
 };
-/** Queries the database runs for one request. */
-async function queriesOf(path: string) {
-  const before = queries;
-  await get(path);
-  return queries - before;
-}
-
 async function confirmed(body: Record<string, unknown>): Promise<any> {
   const preview = await call('POST', '/interfaces/changes/preview', w.member, { command: body });
   assert.equal(preview.status, 200, preview.text);

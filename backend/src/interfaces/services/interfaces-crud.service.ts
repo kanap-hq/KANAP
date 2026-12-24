@@ -848,8 +848,8 @@ export class InterfacesCrudService extends InterfacesBaseService {
    * Duplicate an interface. `companyId`: the copy is restricted to that company (a company of the
    * source or the target), and each binding copied (`copyBindings`) moves onto that company's
    * deployment in its environment, or is left out (`interface-copy-for-company.ts`); `interfaceInstanceIds`
-   * limits that copy to the flows it names, and is refused on any other copy. The copy owns its
-   * definitions and treatments: it shares none with the source (`copyUsages`).
+   * limits that copy to the flows it names, and is refused on any other copy. The copy has its
+   * own values and network links (`copyUsages`).
    */
   async duplicate(
     id: string, tenantId: string, userId: string | null,

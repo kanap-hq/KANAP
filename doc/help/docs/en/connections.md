@@ -110,7 +110,7 @@ Click any row to open the workspace. It has three tabs: **Overview**, **Path** a
 - **Endpoints**: The source and the destination, or the servers of a multi-server connection. See [Connection types](#connection-types)
 - **Protocols**: One or more network protocols, from your Connection Types settings, with their typical ports
 - **Risk derivation**: In derived risk mode, the interfaces the risk comes from, with their criticality, data class and PII
-- **Linked interfaces** shows the interface, leg, instance, environment and both deployments of each leg linked. It marks deployments outside the instance environment. For a [shared configuration](interfaces.md#shared-configurations), the section names the half-interface and counts its uses. Edit its links on the **Instances** tab of the interface. With Member access to Infrastructure, use **Link existing** to add a leg by instance and environment. Unlinking a leg with its own configuration here also requires Member access to Applications. Viewing these details requires read access to Applications.
+- **Linked interfaces** shows the interface, leg, instance, environment and both deployments of each leg linked. It marks deployments outside the instance environment. With Member access to Infrastructure, use **Link existing** to add a leg by instance and environment. Unlinking a leg here also requires Member access to Applications. Viewing these details requires read access to Applications.
 
 ### Path
 

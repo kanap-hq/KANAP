@@ -915,7 +915,7 @@ function peopleLine(change: RecordHistoryChange, context: HistoryTextContext): H
 }
 
 /** A changed field: its label, and the side(s) the write carried, or the full sentence of an event. */
-function fieldLine(change: RecordHistoryChange, context: HistoryTextContext, subjectKind?: RecordHistorySubject['kind']): HistoryLine | null {
+function fieldLine(change: RecordHistoryChange, context: HistoryTextContext): HistoryLine | null {
   if (change.field === 'source_deployment' || change.field === 'target_deployment') return deploymentLine(change, context.t);
   if (change.field === 'job_runner_instance_id') {
     return { label: auditFieldLabel(change.field, context.t), ...sides(change, (value) => runnerText(value, context.t)) };
@@ -1093,7 +1093,7 @@ export function historyLines(item: RecordHistoryItem, entryContext: HistoryTextC
           ? changes.map((change) => costLine(change, context))
           : item.subject.kind === 'cost_baseline'
             ? changes.map((change) => costBaselineLine(change, context))
-            : changes.map((change) => fieldLine(change, context, item.subject.kind));
+            : changes.map((change) => fieldLine(change, context));
   // One change made to several interfaces: how many others it reached.
   const others = item.scope?.interfaces ?? 0;
   if (others > 0) {

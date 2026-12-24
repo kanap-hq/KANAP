@@ -432,15 +432,6 @@ async function testBoundedRetry(harness: Harness) {
   });
 }
 
-/** A write of the screen through the commands, as the person: its preview, then its application with the fingerprint. */
-async function screenWrite(harness: Harness, ctx: any, command: Record<string, unknown>) {
-  const { interfaceChangeReader } = require('../mutation/ai-interface-change');
-  const reader = await interfaceChangeReader(harness.policy, ctx);
-  const preview = await harness.changes.preview({ command }, reader, { manager: ctx.manager });
-  assert.deepEqual(preview.blockers ?? [], [], 'the screen write is allowed');
-  await harness.changes.apply({ command, fingerprint: preview.fingerprint }, reader, { manager: ctx.manager });
-}
-
 /** Review 2: an existing empty instance survives other changes: the card says it, it is read again, and the creation says it too. */
 async function testOrphanInstances(harness: Harness) {
   await withSeed(harness, async (runner, seed) => {

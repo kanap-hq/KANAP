@@ -2984,7 +2984,6 @@
         "selected_other": "{{count}} tramos seleccionados",
         "selectHint": "Seleccione uno o varios tramos de interfaz para asociarlos a esta conexión."
       },
-      "interfaceLinks": {},
       "path": {
         "title_one": "Ruta de red ({{count}} salto)",
         "title_other": "Ruta de red ({{count}} saltos)",

@@ -37,8 +37,8 @@ Choose the view at the start of the bar above the map.
 **Instances**:
 
 - Shows one node per deployment, named by its application and its [label](applications.md#deployments). A deployment that only relays data is drawn as a middleware node (a diamond)
-- Draws one link per shared configuration, and one per leg of an instance that shares nothing, between its two deployments
-- A link used by one instance carries the label of its interface and its leg. A shared configuration used by several carries the name of its half-interface and the number of these instances
+- Draws one link for each leg set up in an instance, between its two deployments
+- A link carries the label of its interface and its leg. When several instances run the same leg between the same deployments, each link also names its instance
 - A link also says when its two deployments sit in different environments (`QA → Production`), or when it runs outside the environment of its instance
 - Best for checking what runs in each environment, and for troubleshooting
 
@@ -190,7 +190,7 @@ In the Flow view, a link is one flow of an interface. Its panel shows:
 - **Open interface**: Opens the interface workspace
 - **View the instances**: Opens the Instances view on this interface, when it has any. If none runs in the environment chosen, the map shows all environments
 
-In the Instances view, select a link to see its deployments, endpoints and job name when available. The panel shows shared values once. It lists up to ten uses with the interface, instance, environment, leg and any environment gaps. It counts the remaining uses. Select a use to open its instance. The messages and the network connections appear in the same panel. Each connection card shows source, destination, protocols, and the instances and legs it serves. **Open connection** opens the connection workspace. **View in Connection Map** opens the infrastructure topology, focused on the connection.
+In the Instances view, select a link to see its deployments, endpoints and job name when available. The panel names the interface, instance, environment, leg and status of the link, with any environment gaps. Click the interface to open its instance. The messages and the network connections appear in the same panel. Each connection card shows source, destination, protocols, and the instance and leg it serves. **Open connection** opens the connection workspace. **View in Connection Map** opens the infrastructure topology, focused on the connection.
 
 Without read access to Infrastructure, the panels say the network connections and servers are not readable.
 

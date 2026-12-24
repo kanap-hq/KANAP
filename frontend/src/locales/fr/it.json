@@ -2984,7 +2984,6 @@
         "selected_other": "{{count}} tronçons sélectionnés",
         "selectHint": "Sélectionnez un ou plusieurs tronçons d'interface à associer à cette connexion."
       },
-      "interfaceLinks": {},
       "path": {
         "title_one": "Chemin réseau ({{count}} saut)",
         "title_other": "Chemin réseau ({{count}} sauts)",

@@ -334,25 +334,6 @@ Les interfaces qui n'ont aucune instance sur cette application figurent à la fi
 
 Gérez les interfaces depuis la page Interfaces. Cet onglet en lecture seule offre le chemin le plus rapide entre les applications connectées.
 
-### Tronçons { #legs }
-
-L'onglet **Tronçons** est disponible pour les applications middleware. Il s'agit des applications dont l'option **Intégration de données / ETL** est cochée ou par lesquelles transite une interface. L'onglet liste les tronçons qui passent par le middleware, à raison d'une ligne par [demi-interface](interfaces.md#half-interfaces) et par tronçon privé. Chaque ligne indique les éléments suivants.
-
-- Le **Nom**
-- Le **Type**, soit **Demi-interface** ou **Tronçon privé**
-- L'**Application métier** à l'autre extrémité du tronçon
-- Le nombre d'**Interfaces** et d'**Instances** qui l'utilisent
-
-Recherchez un nom ou filtrez par **Sens**. Choisissez **Vers le middleware** pour les extractions et **Depuis le middleware** pour les chargements. Affinez les résultats avec les [filtres **Environnement** et **Déploiements**](interfaces.md#travailler-avec-la-liste).
-
-Développez une ligne pour voir les déploiements, le statut de chaque usage et les interfaces encore sans instance. Développez une configuration partagée pour voir les instances qui l’utilisent.
-
-Activez **Intégration de données / ETL** avant d’utiliser une application comme middleware. Pour désactiver cette option, retirez d’abord l’application des trajets et des demi-interfaces qui l’utilisent comme middleware.
-
-Un administrateur des applications peut supprimer une configuration marquée **Inutilisée**. Pour supprimer une demi-interface qu'aucun tronçon n'utilise, cliquez sur son nom puis sur **Supprimer**. L'aperçu indique les configurations qui seront supprimées avec elle et le nombre de liens réseau retirés. Les connexions sont conservées.
-
-**Exporter le registre** inclut les interfaces du middleware retenues par les filtres **Environnement** et **Déploiements**. La recherche et le filtre de sens s'appliquent uniquement à l'écran. Voir [Le fichier des interfaces](interfaces.md#the-interface-file).
-
 ---
 
 ### Exploitation { #operations }
@@ -362,7 +343,7 @@ L'onglet Exploitation regroupe, dans cet ordre, la façon dont les utilisateurs 
 **Technique** :
 - **Méthodes d'accès** (multi-sélection) : comment les utilisateurs accèdent à cette application. Les options sont configurables dans les [Paramètres de la cartographie](it-ops-settings.md). Les options par défaut incluent Web, Application installée localement, Application mobile, IHM propriétaire (interface industrielle), Terminal / CLI, VDI / Bureau distant, Borne.
 - **Exposition externe** : si l'application est accessible depuis Internet
-- **Intégration de données / ETL** : si l'application participe à des pipelines d'intégration de données (bascule également cette app en mode « middleware » pour les vues Interfaces et Connexions)
+- **Intégration de données / ETL** : si l'application participe à des pipelines d'intégration de données (bascule également cette app en mode « middleware » pour les vues Interfaces et Connexions). Cochez cette option avant d'utiliser l'application comme middleware. Pour la décocher, retirez d'abord l'application des routes qui l'utilisent comme middleware
 - **Peut avoir des apps enfants** : transformer cette application en Suite qui regroupe d'autres applications. Vous ne pouvez pas décocher la case tant que des applications sont incluses dans la suite : retirez-les d'abord de la suite
 
 **Technologies** liste ce dont l'application dépend, selon deux sources indiquées dans la colonne **Lien**. Colonnes : référence (`TEC-4`), nom, famille, versions, lien, serveurs par lesquels elle arrive (**Via**), fin de support.
@@ -564,7 +545,7 @@ L'assistant de création de version liste les interfaces qui utilisent cette app
 
 Pour **copier les instances des interfaces**, sélectionnez à la fois **Déploiements** et **Instances des interfaces** pour copier entières les instances de chaque interface sélectionnée, avec tous leurs tronçons sur le chemin complet. C'est vrai pour une application source, cible ou middleware. Chaque instance conserve son nom, son environnement, ses sociétés, ses exclusions, ses paramètres de traitement (points de terminaison, authentification, noms de jobs, etc.) et ses liens réseau. Ces valeurs décrivent encore l'ancienne version : vérifiez-les pour la nouvelle. Les instances copiées et tous leurs tronçons démarrent au statut **Proposé**. Les tronçons sur l'application dont vous créez une version passent sur ses nouveaux déploiements. Les autres déploiements restent tels quels. Une interface qui utilise l'application seulement comme outil d'intégration (elle n'y exécute qu'un job) figure dans l'assistant uniquement si vous copiez les instances. Quand une interface sélectionnée ou l'une de ses instances est restreinte à une société, copiez aussi **Sociétés**. Sans elles, la copie est refusée.
 
-Les copies ont leurs propres demi-interfaces et configurations partagées. Les tronçons qui partageaient une demi-interface dans les interfaces d'origine partagent une nouvelle demi-interface dans les copies, sur tous les tronçons partagés des interfaces copiées. Les instances qui partageaient une configuration et utilisent toujours la même paire de déploiements partagent une nouvelle configuration. Rien ne reste partagé avec les interfaces d'origine, et vous modifiez les copies indépendamment d'elles.
+Chaque copie a ses propres valeurs et ses propres liens réseau. Quand vous modifiez une copie, l'interface d'origine reste en l'état.
 
 **Conseil** : Utilisez cela lors de la mise à niveau de votre ERP ou ETL : migrez les interfaces critiques et copiez optionnellement les instances pour prendre de l'avance sur la configuration des environnements.
 

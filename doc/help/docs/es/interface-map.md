@@ -37,8 +37,8 @@ Elija la vista al principio de la barra situada encima del mapa.
 **Instancias**:
 
 - Muestra un nodo por despliegue, con el nombre de la aplicación y la [etiqueta](applications.md#deployments) del despliegue. Si el despliegue solo retransmite datos, aparece como un nodo de middleware (un rombo)
-- Dibuja una arista entre los dos despliegues de cada configuración compartida, y otra por cada tramo de una instancia que no comparte nada
-- Si una sola instancia utiliza la arista, la etiqueta indica la interfaz y el tramo. Si varias instancias utilizan una configuración compartida, indica el nombre de la media interfaz y el número de esas instancias
+- Dibuja una arista por cada tramo configurado en una instancia, entre sus dos despliegues
+- La etiqueta de una arista indica la interfaz y el tramo. Si varias instancias utilizan el mismo tramo entre los mismos despliegues, cada arista indica también su instancia
 - La arista también indica si sus dos despliegues están en entornos distintos (`QA → Production`) o si usa un entorno distinto del de su instancia
 - Mejor para comprobar lo que funciona en cada entorno y para diagnosticar problemas
 
@@ -190,7 +190,7 @@ En la vista Flujo, cada arista representa un flujo de una interfaz. Su panel mue
 - **Abrir interfaz**: abre el espacio de trabajo de la interfaz
 - **Ver las instancias**: abre la vista Instancias en esta interfaz, si tiene alguna. Si ninguna funciona en el entorno elegido, el mapa muestra todos los entornos
 
-En la vista Instancias, seleccione una arista para ver sus despliegues, puntos de conexión y nombre de trabajo, si están disponibles. El panel muestra los valores compartidos una sola vez. Enumera hasta diez usos, con su interfaz, instancia, entorno, tramo y diferencias entre entornos, e indica cuántos usos más hay. Seleccione un uso para abrir su instancia. Los mensajes y las conexiones de red aparecen en el mismo panel. Cada tarjeta de conexión indica el origen, el destino, los protocolos, y las instancias y los tramos que la utilizan. **Abrir conexión** abre el espacio de trabajo de la conexión. **Ver en el mapa de conexiones** abre la topología de infraestructura centrada en la conexión.
+En la vista Instancias, seleccione una arista para ver sus despliegues, puntos de conexión y nombre de trabajo, si están disponibles. El panel indica la interfaz, la instancia, el entorno, el tramo y el estado de la arista, así como las posibles diferencias entre entornos. Haga clic en la interfaz para abrir su instancia. Los mensajes y las conexiones de red aparecen en el mismo panel. Cada tarjeta de conexión indica el origen, el destino, los protocolos, y la instancia y el tramo que la utilizan. **Abrir conexión** abre el espacio de trabajo de la conexión. **Ver en el mapa de conexiones** abre la topología de infraestructura centrada en la conexión.
 
 Si no tiene acceso de lectura a Infraestructura, los paneles indican que no puede consultar las conexiones de red ni los servidores.
 

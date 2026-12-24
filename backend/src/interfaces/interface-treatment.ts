@@ -3,9 +3,6 @@ import type { EntityManager } from 'typeorm';
 /** The trigger, the pattern or the format nobody chose on a leg of its own: these columns refuse null there. */
 export const LEG_VALUE_NOT_SET = '';
 
-/** Two formats go together when they are the same, or when one of them is not set. */
-export const formatsAgree = (a?: string | null, b?: string | null) => !a || !b || a === b;
-
 export const treatmentFields = ['produced_format', 'result_name', 'job_runner_instance_id', 'job_runner_asset_id'] as const;
 
 // A usage inherits the defaults of its leg until it has a format of its own: from then on, even an absent job is its own.

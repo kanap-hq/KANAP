@@ -4,7 +4,6 @@ import type { TFunction } from 'i18next';
 import api from '../../../../api';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { deploymentLabelFull, type DeploymentLabelPieces } from '../../../../utils/deploymentLabel';
-import { legTypeLabel } from '../../../../utils/interfaceLegType';
 
 /** A deployment of a usage, with its application's name and APP-n (`GET /connections/:id/interface-links?view=usages`). */
 export type NamedDeployment = DeploymentLabelPieces & {
