@@ -33,23 +33,12 @@ export type TargetMapInterface = {
   interface_id: string | null;
   interface_reference: string;
   name: string;
-  /** Null when the application cannot be read. */
-  source_application_id: string | null;
-  target_application_id: string | null;
   lifecycle: string;
   criticality: string | null;
   contains_pii: boolean;
   integration_route_type: string | null;
-  business_pairs?: Array<{
-    input_leg_id: string; output_leg_id: string;
-    source_application_id: string; target_application_id: string;
-    route: string; instance_ids: string[]; binding_ids: string[];
-    flows?: Array<TargetMapFlow & { interface_instance_id: string }>;
-  }>;
   /** Visible usages of its visible instances. */
   bindings_count: number;
-  has_middleware: boolean;
-  middleware_application_ids: string[];
   instances: TargetMapInstance[];
 };
 
@@ -59,12 +48,6 @@ export type TargetMapApplication = {
   lifecycle: string;
   criticality: string | null;
   external_facing: boolean;
-  /** Source or target of a visible interface: a business node, even when it also relays another route. */
-  is_business: boolean;
-  is_middleware: boolean;
-  in_degree: number;
-  out_degree: number;
-  total_interfaces: number;
 };
 
 /** A visible usage (binding), as an edge or a deployment lists it. */
@@ -129,15 +112,8 @@ export type TargetMapResponse = {
   group_company_ids?: string[];
   nodes: TargetMapApplication[];
   interfaces: TargetMapInterface[];
-  /** With `includeBindings` only. */
-  technical?: { nodes: TargetMapDeployment[]; edges: TargetMapEdge[] };
+  technical: { nodes: TargetMapDeployment[]; edges: TargetMapEdge[] };
 };
-
-/** The link of the business view that draws a pair of applications of an interface. */
-const pairId = (intf: { id: string }, pair: { input_leg_id: string; output_leg_id: string }) => `${intf.id}:${pair.input_leg_id}:${pair.output_leg_id}`;
-
-/** What each instance carries on a link of the business view. */
-export const linkFlows = (intf: TargetMapInterface, linkId: string) => intf.business_pairs?.find((pair) => pairId(intf, pair) === linkId)?.flows ?? [];
 
 /** The mapping of a message. */
 export function mappingHref(intf: { id: string; interface_reference?: string | null }, messageId: string): string {
@@ -155,86 +131,31 @@ export function mergeFlows(flows: ReadonlyArray<Partial<TargetMapFlow>>): Target
 
 export type FlowSide = 'received' | 'sent' | 'relayed';
 
-/** What a node receives, sends and relays, by interface: from its usages for a deployment, else from the pairs of its application. */
-export function applicationFlows(data: TargetMapResponse, nodeId: string): Array<{ side: FlowSide; rows: Array<{ intf: TargetMapInterface; flow: TargetMapFlow }> }> {
+export type FlowSides<I> = Array<{ side: FlowSide; rows: Array<{ intf: I; flow: TargetMapFlow }> }>;
+
+/** What `collect` finds on each side of a node, one row per interface. */
+export function flowSides<I extends { id: string }>(
+  interfaces: readonly I[], collect: (add: (side: FlowSide, interfaceId: string, flow: Partial<TargetMapFlow>) => void) => void,
+): FlowSides<I> {
   const found: Record<FlowSide, Map<string, Partial<TargetMapFlow>[]>> = { received: new Map(), sent: new Map(), relayed: new Map() };
-  const add = (side: FlowSide, id: string, flows: Partial<TargetMapFlow>[]) => found[side].set(id, [...(found[side].get(id) ?? []), ...flows]);
-  if (data.technical?.nodes.some((node) => node.id === nodeId)) {
-    for (const edge of data.technical.edges) {
-      for (const usage of edge.usages) {
-        // The middleware end of a leg relays it.
-        if (edge.target_deployment_id === nodeId) add(['extract', 'transform'].includes(usage.leg_type ?? '') ? 'relayed' : 'received', usage.interface_id, [usage]);
-        if (edge.source_deployment_id === nodeId) add(['load', 'transform'].includes(usage.leg_type ?? '') ? 'relayed' : 'sent', usage.interface_id, [usage]);
-      }
-    }
-  } else {
-    for (const intf of data.interfaces) {
-      for (const pair of intf.business_pairs ?? []) {
-        if (pair.target_application_id === nodeId) add('received', intf.id, pair.flows ?? []);
-        if (pair.source_application_id === nodeId) add('sent', intf.id, pair.flows ?? []);
-      }
-    }
-  }
+  collect((side, id, flow) => found[side].set(id, [...(found[side].get(id) ?? []), flow]));
   return (['received', 'sent', 'relayed'] as const).flatMap((side) => {
-    const rows = data.interfaces.flatMap((intf) => (found[side].has(intf.id) ? [{ intf, flow: mergeFlows(found[side].get(intf.id)!) }] : []));
+    const rows = interfaces.flatMap((intf) => (found[side].has(intf.id) ? [{ intf, flow: mergeFlows(found[side].get(intf.id)!) }] : []));
     return rows.length ? [{ side, rows }] : [];
   });
 }
 
-/**
- * The business view of the interface model: the business applications, and one link per interface between its
- * two applications. The middlewares an interface declares (and their order) draw nothing here.
- */
-export function buildTargetBusinessGraph(data: TargetMapResponse): { nodes: MapGraphNode[]; links: MapGraphLink[] } {
-  const nodes: MapGraphNode[] = data.nodes.filter((node) => node.is_business).map((node) => ({
-    id: node.id,
-    name: node.name,
-    lifecycle: node.lifecycle,
-    criticality: node.criticality ?? '',
-    externalFacing: node.external_facing,
-    isMiddleware: false,
-    totalInterfaces: node.total_interfaces,
-    inDegree: node.in_degree,
-    outDegree: node.out_degree,
-  }));
-  const ids = new Set(nodes.map((node) => node.id));
-  const links: MapGraphLink[] = [];
-  for (const intf of data.interfaces) {
-    // Older responses have a single header. An empty set in the current response means no proven pair.
-    for (const pair of intf.business_pairs ?? [null]) {
-      const source = pair ? pair.source_application_id : intf.source_application_id;
-      const target = pair ? pair.target_application_id : intf.target_application_id;
-      if (!source || !target || !ids.has(source) || !ids.has(target)) continue;
-      links.push({
-        id: pair ? pairId(intf, pair) : intf.id,
-        interfaceDbId: intf.id,
-        interfaceCode: intf.interface_id || null,
-        interfaceReference: intf.interface_reference || null,
-        interfaceName: intf.name || null,
-        source, target,
-        lifecycle: intf.lifecycle,
-        criticality: intf.criticality ?? '',
-        containsPii: !!intf.contains_pii,
-        hasMiddleware: pair ? pair.route === 'via_middleware' : !!intf.has_middleware,
-        integrationRouteType: pair?.route ?? intf.integration_route_type ?? '',
-        bindingsCount: pair?.binding_ids.length ?? intf.bindings_count,
-        bindingIds: pair?.binding_ids,
-        instanceIds: pair?.instance_ids,
-      });
+/** What a deployment receives, sends and relays, by interface. */
+export function deploymentFlows(data: TargetMapResponse, deploymentId: string): FlowSides<TargetMapInterface> {
+  return flowSides(data.interfaces, (add) => {
+    for (const edge of data.technical.edges) {
+      for (const usage of edge.usages) {
+        // The middleware end of a leg relays it.
+        if (edge.target_deployment_id === deploymentId) add(['extract', 'transform'].includes(usage.leg_type ?? '') ? 'relayed' : 'received', usage.interface_id, usage);
+        if (edge.source_deployment_id === deploymentId) add(['load', 'transform'].includes(usage.leg_type ?? '') ? 'relayed' : 'sent', usage.interface_id, usage);
+      }
     }
-  }
-  return { nodes, links };
-}
-
-export type InstanceGapKey = 'crossEnvironment' | 'outsideInstance' | 'productionOutsideProduction';
-
-/** The environment gaps of an instance, by the names of the path labels (`components.interfacePath.gaps`). */
-export function instanceGapKeys(instance: TargetMapInstance): InstanceGapKey[] {
-  return ([
-    instance.cross_environment && 'crossEnvironment',
-    instance.outside_interface_instance_environment && 'outsideInstance',
-    instance.environment !== 'prod' && instance.used_environments.includes('prod') && 'productionOutsideProduction',
-  ] as const).filter((key): key is InstanceGapKey => !!key);
+  });
 }
 
 /** The address of an instance: its interface's Environments tab, opened on it. */
@@ -251,13 +172,13 @@ export function deploymentNames(t: TFunction, deployment: TargetMapDeployment) {
 }
 
 /**
- * The technical view of the interface model: one node per real deployment, one link per edge of the server (a shared
+ * The map by instance: one node per real deployment, one link per edge of the server (a shared
  * configuration or a private usage), never one rebuilt here. One usage keeps the label of its interface and its leg;
  * several name the half-interface and count them. The environments crossed and a usage outside its instance's
  * environment are written on the link.
  */
 export function buildTargetTechnicalGraph(t: TFunction, data: TargetMapResponse): { nodes: MapGraphNode[]; links: MapGraphLink[] } {
-  const { nodes: deployments = [], edges = [] } = data.technical ?? {};
+  const { nodes: deployments, edges } = data.technical;
   const applications = new Map(data.nodes.map((app) => [app.id, app]));
   const interfaces = new Map(data.interfaces.map((intf) => [intf.id, intf]));
   const routes = new Map<string, Set<string>>();
@@ -308,7 +229,7 @@ export function buildTargetTechnicalGraph(t: TFunction, data: TargetMapResponse)
       lifecycle: intf?.lifecycle ?? '',
       criticality: intf?.criticality ?? '',
       containsPii: !!intf?.contains_pii,
-      hasMiddleware: !!intf?.has_middleware,
+      hasMiddleware: intf?.integration_route_type === 'via_middleware',
       integrationRouteType: intf?.integration_route_type ?? '',
       bindingsCount: edge.usage_count,
       paths: usagePaths(edge.usages),
@@ -341,7 +262,7 @@ export const edgeInstances = (edge: Pick<TargetMapEdge, 'usages'>) => new Set(ed
 export const usagePaths = (usages: readonly TargetMapUsage[]) => [...new Set(usages.flatMap(pathsOf))];
 
 /**
- * The part of the technical view within `limit` business steps of `roots`, along the declared paths of the interface
+ * The part of the map by instance within `limit` business steps of `roots`, along the declared paths of the interface
  * instances: a step to a source or a target costs one, a step to a relay nothing. A link stays when the whole path of
  * one of its instances is within reach.
  */
@@ -375,12 +296,4 @@ export function technicalWithinDepth(
       }] : [];
     }),
   };
-}
-
-/** The part of the business view within `limit` steps of `roots`: each link is a path of its own. */
-export function businessWithinDepth(graph: { nodes: MapGraphNode[]; links: MapGraphLink[] }, roots: string[], limit: number) {
-  const known = new Set(graph.nodes.map((node) => node.id));
-  const ends = (link: MapGraphLink) => [link.source, link.target].map((end) => (typeof end === 'string' ? end : end.id));
-  const shown = pathsWithinDepth(new Map(graph.links.map((link) => [link.id, { nodes: ends(link), ends: new Set(ends(link)) }])), roots.filter((id) => known.has(id)), limit);
-  return { nodes: graph.nodes.filter((node) => shown.nodes.has(node.id)), links: graph.links.filter((link) => shown.paths.has(link.id)) };
 }

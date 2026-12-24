@@ -4,6 +4,7 @@ import 'reflect-metadata';
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 import { readApplicationInterfaces, readMiddlewareLegInventory } from '../interface-application-read';
+import { readInterfaceFlowMap } from '../interface-flow-map';
 import { readInterfaceMap } from '../interface-map-read';
 import { parseInterfaceInstanceSelection } from '../interface-instance-selection';
 import { readInterfaceUsageImpact } from '../interface-usage-impact';
@@ -21,7 +22,8 @@ async function mixed() {
     const { list, crud } = services(manager);
     const opts = { manager, usageReader: actor };
     const selection = parseInterfaceInstanceSelection({ environment: 'prod' });
-    const map = () => readInterfaceMap(manager, tenantId, actor, { selection, lifecycles: ['active'], includeBindings: true });
+    const map = () => readInterfaceMap(manager, tenantId, actor, { selection, lifecycles: ['active'] });
+    const flowMap = () => readInterfaceFlowMap(manager, tenantId, actor, { lifecycles: ['active'] });
     const peers = async (app: string) => (await readApplicationInterfaces(manager, tenantId, actor, app)).items[0].counterparts?.map(a => a.name);
     const impact = () => readInterfaceUsageImpact(manager, tenantId, { kind: 'mapping_rule', id: w.job }, actor);
     const { items: [item] } = await list.list({ q: 'Directory' }, opts);
@@ -44,10 +46,14 @@ async function mixed() {
       assert.deepEqual((await list.listIds({ filters: { source_application_name: model } }, opts)).ids, []);
     }
     const graph = await map();
-    const pairs = graph.interfaces[0].business_pairs;
-    assert.equal(pairs.length, 4);
-    assert.deepEqual(pairs.map(p => p.binding_ids.length).sort(), [1, 2, 3, 3]);
-    const directory = graph.nodes.find(n => n.name === 'Directory')!;
+    const described = await flowMap();
+    const pairs = described.interfaces[0].flows;
+    const directory = described.nodes.find(n => n.name === 'Directory')!;
+    const nameOf = new Map(described.nodes.map(n => [n.id, n.name]));
+    assert.deepEqual(pairs.map(p => [nameOf.get(p.source_application_id), p.relay_application_ids.map(r => nameOf.get(r)).join(), nameOf.get(p.target_application_id),
+      p.route, p.messages.map(m => m.name).join()].join(' > ')).sort(), ['Directory > Relay > Access > via_middleware > Employees',
+      'HR >  > Time > direct > ', 'HR > Relay > Access > via_middleware > Employees', 'HR > Relay > Training > via_middleware > Employees']);
+    assert.deepEqual([described.interfaces[0].instance_count, described.interfaces[0].instance_environments], [1, ['prod']]);
     assert.equal(pairs.some(p => p.source_application_id === directory.id && p.target_application_id === w.training), false);
     assert.deepEqual(await peers(directory.id), ['Access']);
     assert.deepEqual(await peers(w.hr), ['Access', 'Time', 'Training']);
@@ -57,7 +63,7 @@ async function mixed() {
     assert.deepEqual(inventory.items.map(row => row.business_application?.name).sort(), ['Access', 'Directory', 'HR', 'Training']);
     await assert.rejects(crud.update(id, { integration_route_type: 'direct' }, tenantId, actor.userId, { manager }), ConflictException);
     await assert.rejects(readInterfaceMap(manager, tenantId, { ...actor, permissions: {} },
-      { selection, lifecycles: ['active'], includeBindings: true }), ForbiddenException);
+      { selection, lifecycles: ['active'] }), ForbiddenException);
 
     const network = await seedConnection(runner, tenantId, 'Delivery');
     const [course] = await manager.query('SELECT id FROM interface_bindings WHERE tenant_id=$1 AND interface_leg_id=$2', [tenantId, w.course]);
@@ -72,13 +78,12 @@ async function mixed() {
     await manager.query('DELETE FROM interface_bindings WHERE tenant_id=$1 AND interface_instance_id=$2 AND interface_leg_id=$3',
       [tenantId, instance, w.course]);
     const undeployed = await map();
-    assert.equal(undeployed.interfaces[0].business_pairs.length, 3, 'a flow deployed nowhere is not drawn');
+    assert.deepEqual(await flowMap(), described, 'the map by flow draws a flow deployed nowhere');
     assert.equal(undeployed.nodes.some(n => n.id === w.training), false);
     await manager.query(`INSERT INTO interface_instance_exclusions(tenant_id,interface_id,interface_instance_id,interface_leg_id)
       VALUES ($1,$2,$3,$4)`, [tenantId, id, instance, w.course]);
     await manager.query("UPDATE interface_bindings SET status='retired' WHERE tenant_id=$1 AND interface_instance_id=$2", [tenantId, instance]);
     const after = await map();
-    assert.equal(after.interfaces[0].business_pairs.length, 3);
     assert.equal(after.interfaces[0].instances[0].computed_lifecycle, 'retired');
     assert.equal(after.interfaces[0].instances[0].lifecycle, 'retired');
     assert.equal(after.nodes.some(n => n.id === w.training), false);
@@ -88,6 +93,10 @@ async function mixed() {
     assert.deepEqual(unbound.counterparts, []);
     assert.deepEqual((await impact()).binding_ids, []);
     assert.deepEqual((await readApplicationInterfaces(manager, tenantId, actor, w.training, selection)).items, []);
+    await manager.query('DELETE FROM interface_bindings WHERE tenant_id=$1 AND interface_id=$2', [tenantId, id]);
+    assert.deepEqual((await map()).interfaces, []);
+    const planned = (await flowMap()).interfaces[0];
+    assert.deepEqual([planned.flows.length, planned.instance_count, planned.instance_environments], [4, 0, []], 'an interface without a deployed leg keeps its flows');
   });
 }
 

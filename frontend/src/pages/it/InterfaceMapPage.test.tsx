@@ -45,14 +45,17 @@ vi.mock('./components/InterfaceMapGraph', async () => {
   };
 });
 
+// An application no flow reaches is not drawn: this one receives an interface still to complete.
 const MAP = {
   environment: 'prod',
   lifecycles: ['active'],
   nodes: [{
-    id: 'app-1', name: 'CheeseTrack', lifecycle: 'active', criticality: 'high', external_facing: false, is_middleware: false,
-    in_degree: 0, out_degree: 0, total_interfaces: 0, is_business: true,
+    id: 'app-1', name: 'CheeseTrack', lifecycle: 'active', criticality: 'high', external_facing: false,
   }],
-  interfaces: [],
+  interfaces: [{
+    id: 'if-0', interface_id: null as string | null, interface_reference: 'IF-0', name: 'Draft', lifecycle: 'active', criticality: null as string | null, contains_pii: false,
+    source_application_ids: [] as string[], target_application_ids: ['app-1'], flows: [] as unknown[], instance_count: 0, instance_environments: [] as string[],
+  }],
 };
 
 // The servers of the application, as its summary answers: a cluster, the members that inherit it, a server of its own.
@@ -91,6 +94,13 @@ const CONNECTION_LINK = {
   },
 };
 
+const FLOW = {
+  input_leg_id: 'in-1', output_leg_id: 'out-1', source_application_id: 'app-1', target_application_id: 'app-2', route: 'direct',
+  relay_application_ids: [] as string[], messages: [], companies: [],
+};
+/** The link that draws it. */
+const LINK = 'if-1:in-1:out-1';
+
 const LINKED_MAP = {
   ...MAP,
   environment: 'dev',
@@ -102,8 +112,11 @@ const LINKED_MAP = {
     id: 'if-1',
     interface_reference: 'IF-1',
     name: 'Orders',
-    source_application_id: 'app-1',
-    target_application_id: 'app-2',
+    source_application_ids: ['app-1'],
+    target_application_ids: ['app-2'],
+    flows: [FLOW],
+    instance_count: 1,
+    instance_environments: ['dev'],
     lifecycle: 'active',
     criticality: 'high',
     data_category: 'operational',
@@ -114,8 +127,6 @@ const LINKED_MAP = {
       interface_instance_id: 'inst-1', name: 'Orders Dev', environment: 'dev', lifecycle: 'active', used_environments: ['dev'],
       continuity: 'continuous', cross_environment: false, outside_interface_instance_environment: false, usage_count: 1, anomalies: [],
     }],
-    has_middleware: false,
-    middleware_application_ids: [] as string[],
   }],
 };
 
@@ -138,6 +149,8 @@ function technical(middleware: string[] = [], named = false) {
   }));
   return { nodes, edges };
 }
+
+const DEPLOYED_MAP = { ...LINKED_MAP, technical: technical() };
 
 function Where() {
   const location = useLocation();
@@ -225,7 +238,7 @@ describe('InterfaceMapPage company filter', () => {
 
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'pages.interfaceMap.company' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Kaas BV' }));
-    await waitFor(() => expect(lastMapCall()).toMatchObject({ environment: 'prod', companies: 'c-2' }));
+    await waitFor(() => expect(lastMapCall()).toMatchObject({ view: 'flows', companies: 'c-2' }));
     expect(screen.getByTestId('search').textContent).toContain('companies=c-2');
   });
 
@@ -325,26 +338,26 @@ describe('InterfaceMapPage connection card', () => {
 
   it('opens the interface card by business reference', async () => {
     renderPage('/it/interface-map?environment=dev&focusInterfaceId=INT-1', {
-      ...LINKED_MAP, interfaces: LINKED_MAP.interfaces.map((row) => ({ ...row, interface_reference: 'INT-1' })),
+      ...DEPLOYED_MAP, interfaces: LINKED_MAP.interfaces.map((row) => ({ ...row, interface_reference: 'INT-1' })),
     });
     expect(await screen.findByRole('button', { name: 'pages.interfaceMap.openConnection' })).toBeVisible();
   });
 
   it.each([['INT-2', 'interfaceMap.noBindings'], ['INT-3', 'maps.filtered'], ['INT-4', 'interfaceMap.unavailable']])('explains why %s is absent even with other routes', async (ref, reason) => {
-    renderPage('/it/interface-map?environment=dev&focusInterfaceId=' + ref, LINKED_MAP);
+    renderPage('/it/interface-map?environment=dev&focusInterfaceId=' + ref, DEPLOYED_MAP);
     expect(await screen.findByText('pages.' + reason)).toBeVisible();
     expect(screen.queryByText('pages.interfaceMap.empty')).toBeNull();
   });
 
   it('opens the connection workspace from the card', async () => {
-    renderPage('/it/interface-map?environment=dev&focusInterfaceId=if-1', LINKED_MAP);
+    renderPage('/it/interface-map?environment=dev&focusInterfaceId=if-1', DEPLOYED_MAP);
     fireEvent.click(await screen.findByRole('button', { name: 'pages.interfaceMap.openConnection' }));
     expect(screen.queryByRole('button', { name: 'common:buttons.edit' })).toBeNull();
     expect(screen.getByTestId('where').textContent).toBe('/it/connections/CN-1/overview');
   });
 });
 
-describe('InterfaceMapPage deployments in the technical view', () => {
+describe('InterfaceMapPage deployments in the view by instance', () => {
   beforeEach(() => { get.mockReset(); });
 
   it('names the deployments a binding joins when their environment holds several', async () => {
@@ -363,7 +376,7 @@ describe('InterfaceMapPage connection map link', () => {
   beforeEach(() => { get.mockReset(); });
 
   it('opens the connection map on every environment, where the connection shows whatever its ends', async () => {
-    renderPage('/it/interface-map?environment=dev&focusInterfaceId=if-1', LINKED_MAP);
+    renderPage('/it/interface-map?environment=dev&focusInterfaceId=if-1', DEPLOYED_MAP);
     fireEvent.click(await screen.findByRole('button', { name: 'pages.interfaceMap.viewInConnectionMap' }));
     expect(screen.getByTestId('where').textContent).toBe('/it/connection-map');
     const params = new URLSearchParams(screen.getByTestId('search').textContent || '');
@@ -410,7 +423,7 @@ describe('InterfaceMapPage link labels', () => {
   };
 
   it('offers the code, the reference and the name, the code first', async () => {
-    renderPage('/it/interface-map?environment=dev&focusInterfaceId=if-1', CODED_MAP);
+    renderPage('/it/interface-map?focusInterfaceId=if-1', CODED_MAP);
     await screen.findByRole('button', { name: 'node CheeseTrack' });
     expect(select().textContent).toBe('pages.interfaces.columns.interfaceCode');
     fireEvent.mouseDown(select());
@@ -421,20 +434,19 @@ describe('InterfaceMapPage link labels', () => {
 
   it('labels the links of both views with the chosen field, and keeps the choice', async () => {
     const middleware = ['mw-1', 'mw-2'];
-    renderPage('/it/interface-map?environment=dev&focusInterfaceId=if-1', {
+    renderPage('/it/interface-map?focusInterfaceId=if-1', {
       ...CODED_MAP, technical: technical(middleware),
-      nodes: [...CODED_MAP.nodes, ...middleware.map(id => ({ ...MAP.nodes[0], id, name: id, is_middleware: true }))],
-      interfaces: [{ ...CODED_MAP.interfaces[0], has_middleware: true, middleware_application_ids: middleware }],
+      nodes: [...CODED_MAP.nodes, ...middleware.map(id => ({ ...MAP.nodes[0], id, name: id }))],
     });
     await screen.findByRole('button', { name: 'node CheeseTrack' });
-    expect(labelOf('if-1')).toBe('IF-CODE-9');
+    expect(labelOf(LINK)).toBe('IF-CODE-9');
     await choose('pages.interfaces.columns.reference');
-    expect(labelOf('if-1')).toBe('IF-1');
+    expect(labelOf(LINK)).toBe('IF-1');
     await choose('common.name');
-    expect(labelOf('if-1')).toBe('Orders');
+    expect(labelOf(LINK)).toBe('Orders');
 
-    // The technical view: the segments of the interface carry the same fields.
-    fireEvent.click(screen.getByText('pages.interfaceMap.showMiddleware'));
+    // By instance: the legs of the interface carry the same fields.
+    fireEvent.click(screen.getByRole('tab', { name: 'workspace.interface.tabs.environments' }));
     const segments = ['edge-0', 'edge-1', 'edge-2'];
     const field = (id: string) => labelOf(id)?.split(' · ')[0];
     await screen.findByTestId('link-label-edge-0');
@@ -450,11 +462,11 @@ describe('InterfaceMapPage link labels', () => {
   });
 
   it('falls back on the reference when the interface has no code', async () => {
-    renderPage('/it/interface-map?environment=dev&focusInterfaceId=if-1', LINKED_MAP);
+    renderPage('/it/interface-map?focusInterfaceId=if-1', LINKED_MAP);
     await screen.findByRole('button', { name: 'node CheeseTrack' });
-    expect(labelOf('if-1')).toBe('IF-1');
+    expect(labelOf(LINK)).toBe('IF-1');
     await choose('common.name');
-    expect(labelOf('if-1')).toBe('Orders');
+    expect(labelOf(LINK)).toBe('Orders');
   });
 
   it('names the interface in the panel even when two share a name, whatever the choice', async () => {
@@ -463,16 +475,16 @@ describe('InterfaceMapPage link labels', () => {
       nodes: [...LINKED_MAP.nodes, { ...LINKED_MAP.nodes[1], id: 'app-3', name: 'Warehouse' }],
       interfaces: [
         { ...LINKED_MAP.interfaces[0], id: 'if-1', interface_id: 'CODE-1', interface_reference: 'IF-1', name: 'Orders sync' },
-        { ...LINKED_MAP.interfaces[0], id: 'if-2', interface_id: 'CODE-2', interface_reference: 'IF-2', name: 'Orders sync', source_application_id: 'app-2', target_application_id: 'app-3' },
+        { ...LINKED_MAP.interfaces[0], id: 'if-2', interface_id: 'CODE-2', interface_reference: 'IF-2', name: 'Orders sync', source_application_ids: ['app-2'], target_application_ids: ['app-3'], flows: [{ ...FLOW, source_application_id: 'app-2', target_application_id: 'app-3' }] },
       ],
     };
-    renderPage('/it/interface-map?environment=dev&focusInterfaceId=if-2', twins);
+    renderPage('/it/interface-map?focusInterfaceId=if-2', twins);
     await screen.findByRole('button', { name: 'node CheeseTrack' });
 
     // Both links show the same name, the choice of the person.
     await choose('common.name');
-    expect(labelOf('if-1')).toBe('Orders sync');
-    expect(labelOf('if-2')).toBe('Orders sync');
+    expect(labelOf(LINK)).toBe('Orders sync');
+    expect(labelOf('if-2:in-1:out-1')).toBe('Orders sync');
 
     // The panel keeps the identity of the interface: its code, unique per tenant, and the
     // button joins the right record even when two interfaces share a name.

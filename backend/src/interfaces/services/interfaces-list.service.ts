@@ -39,6 +39,7 @@ import {
 import { readApplicationInterfaces } from '../interface-application-read';
 import { interfaceQueryInvalid, type SharedLegFilter } from '../interface-read-query';
 import { interfacesWithJob } from '../interface-treatment';
+import { readInterfaceFlowMap, type InterfaceFlowMap } from '../interface-flow-map';
 import { readInterfaceMap, type InterfaceMap } from '../interface-map-read';
 import {
   assertInterfaceUsageReader,
@@ -874,13 +875,22 @@ export class InterfacesListService extends InterfacesBaseService {
       const manager = opts.manager ?? this.repo.manager;
       const settings = await this.itOpsSettings.getSettings(tenantId, { manager });
       const lifecycles = this.normalizeLifecycleFilters(query?.lifecycles, (settings.lifecycleStates || []).map((item) => item.code));
-      const includeBindings = String(query?.includeBindings ?? 'true').toLowerCase() !== 'false';
       const selection = opts.interfaceInstanceSelection ?? parseInterfaceInstanceSelection({ environment: 'prod' });
       const interfaceTypes = mapCodes(query?.interface_types);
-      return readInterfaceMap(manager, tenantId, opts.usageReader, { selection, lifecycles, interfaceTypes, includeBindings });
+      return readInterfaceMap(manager, tenantId, opts.usageReader, { selection, lifecycles, interfaceTypes });
     }
     if (opts?.interfaceInstanceSelection) throw new Error('An interface instance selection needs its usage reader.');
     return this.historicalMap(query, tenantId, opts);
+  }
+
+  /** The interface map by flow, whether the flows are deployed or not. */
+  async getFlowMap(query: any, tenantId: string, opts: TargetListOptions): Promise<InterfaceFlowMap> {
+    const manager = opts.manager ?? this.repo.manager;
+    const settings = await this.itOpsSettings.getSettings(tenantId, { manager });
+    return readInterfaceFlowMap(manager, tenantId, opts.usageReader, {
+      lifecycles: this.normalizeLifecycleFilters(query?.lifecycles, (settings.lifecycleStates || []).map((item) => item.code)),
+      interfaceTypes: mapCodes(query?.interface_types), companyIds: mapCompanyIds(query?.companies),
+    });
   }
 
   /**

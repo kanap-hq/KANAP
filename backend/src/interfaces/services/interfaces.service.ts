@@ -60,6 +60,10 @@ export class InterfacesService {
     return this.listService.getMap(query, tenantId, opts);
   }
 
+  getFlowMap(query: any, tenantId: string, opts: TargetListOptions) {
+    return this.listService.getFlowMap(query, tenantId, opts);
+  }
+
   // =========================================================================
   // CRUD Operations (delegated to InterfacesCrudService)
   // =========================================================================

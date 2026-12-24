@@ -64,7 +64,7 @@ function UsageCard({ usage, intf, group, values = true }: { usage: TargetMapUsag
 }
 
 /**
- * The panel of a link of the technical view: a shared configuration's values once (the same for all its usages),
+ * The panel of a link of the map by instance: a shared configuration's values once (the same for all its usages),
  * its visible usages (ten shown, the rest counted, each with its own values when private), then the network
  * connections of its configuration, read once.
  */

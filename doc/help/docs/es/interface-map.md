@@ -1,8 +1,13 @@
 # Mapa de interfaces
 
-El Mapa de interfaces muestra de forma interactiva cómo se integran sus aplicaciones. Las aplicaciones aparecen como nodos y las interfaces como aristas que los conectan. Así puede ver cómo fluyen los datos entre sus sistemas. El mapa muestra las [instancias](interfaces.md#instances) de interfaz que seleccione. Por defecto muestra las del entorno Prod.
+El Mapa de interfaces muestra de forma interactiva cómo circulan los datos entre sus aplicaciones. Ofrece dos vistas:
 
-Al abrir el mapa desde una interfaz, se indica si aún no tiene ninguna instancia o si los filtros actuales la ocultan. En ese caso, **Instancias** abre la pestaña Instancias de la interfaz.
+- **Flujo** muestra los flujos que describe entre sus aplicaciones, desplegados o no.
+- **Instancias** muestra las [instancias](interfaces.md#instances) de esos flujos, entre los despliegues que utilizan realmente.
+
+Puede empezar solo con los flujos y documentar más adelante las instancias de las interfaces que lo necesiten.
+
+Al abrir el mapa desde una interfaz, se muestran los flujos. Si no puede dibujar la interfaz, indica el motivo: todavía no tiene ningún flujo completo o los filtros actuales la ocultan. En ese caso, **Flujo** abre la pestaña Flujo de la interfaz. Desde una conexión de red, el mapa se abre en la instancia correspondiente.
 
 ## Dónde encontrarlo
 
@@ -14,28 +19,30 @@ Navegue a **Panorama IT > Mapa de interfaces** para abrir la visualización.
 
 ## Comprender la visualización
 
-Al abrir el mapa o al cambiar los resultados con un filtro, la vista se ajusta para mostrar todas las aplicaciones. En la vista de negocio, cada rectángulo muestra una aplicación y su número de interfaces. Las flechas indican la dirección del flujo de datos.
+Al abrir el mapa o al cambiar los resultados con un filtro, la vista se ajusta para mostrar todas las aplicaciones. En la vista Flujo, cada rectángulo muestra una aplicación y su número de interfaces. Las flechas indican la dirección del flujo de datos.
 
 En **Etiqueta de los enlaces**, elija **Código de interfaz** (por defecto), **Referencia** o **Nombre**. Si una interfaz carece de código, aparece su referencia, por ejemplo `INT-8`. Al cambiar las etiquetas se mantienen el zoom y la selección.
 
-### Vista de Negocio vs Técnica
+### Flujo e Instancias
 
-Alterne entre los dos modos de vista con el conmutador **Mostrar middleware** en la barra de herramientas.
+Elija la vista al principio de la barra situada encima del mapa.
 
-**Vista de negocio** (predeterminado, conmutador desactivado):
+**Flujo** (por defecto):
 
-- Oculta las aplicaciones middleware
-- Dibuja los flujos desplegados en al menos una de las instancias mostradas
-- Muestra qué orígenes aportan datos a cada destino. Si un enlace guardado abarca varias rutas, elija una para ver sus instancias y conexiones de red. Compartir un middleware por sí solo no conecta dos aplicaciones.
-- Mejor para comprender los flujos de datos de negocio
+- Muestra un rectángulo por aplicación y una arista por flujo, del origen al destino
+- Dibuja todos los flujos completos de las interfaces mostradas, aunque no haya ninguna instancia documentada
+- Con **Mostrar middleware**, hace pasar cada flujo por sus aplicaciones middleware, representadas como rombos. Un flujo que pasa por un middleware sin nombrarlo lleva la indicación **Vía middleware** en su arista
+- Mejor para comprender y presentar los flujos de datos de negocio
 
-**Vista técnica** (conmutador activado):
+**Instancias**:
 
 - Muestra un nodo por despliegue, con el nombre de la aplicación y la [etiqueta](applications.md#deployments) del despliegue. Si el despliegue solo retransmite datos, aparece como un nodo de middleware (un rombo)
 - Dibuja una arista entre los dos despliegues de cada configuración compartida, y otra por cada tramo de una instancia que no comparte nada
 - Si una sola instancia utiliza la arista, la etiqueta indica la interfaz y el tramo. Si varias instancias utilizan una configuración compartida, indica el nombre de la media interfaz y el número de esas instancias
 - La arista también indica si sus dos despliegues están en entornos distintos (`QA → Production`) o si usa un entorno distinto del de su instancia
-- Mejor para comprender la arquitectura técnica
+- Mejor para comprobar lo que funciona en cada entorno y para diagnosticar problemas
+
+Las aplicaciones elegidas y los demás filtros se mantienen al pasar de una vista a otra.
 
 La elección de la etiqueta se aplica a ambas vistas y a las exportaciones en SVG y PNG.
 
@@ -43,7 +50,7 @@ La elección de la etiqueta se aplica a ambas vistas y a las exportaciones en SV
 
 ## Filtros
 
-Todas las opciones están en una sola barra encima del mapa.
+Todas las opciones están en una sola barra encima del mapa. **Entorno** y **Despliegues** aparecen solo en la vista Instancias: un flujo se describe una vez para todos los entornos.
 
 ### Entorno
 
@@ -69,7 +76,7 @@ Marque los estados del ciclo de vida de las interfaces que quiere mostrar (Activ
 
 ### Empresa
 
-Elija una o varias empresas para mostrar solo las interfaces que sirven a alguna de ellas, con sus aplicaciones. El mapa examina las instancias: una interfaz con una instancia para la empresa A y otra para la empresa B aparece para las dos, cada vez con su propia ruta. Cuando se elige una empresa, los paneles del mapa nombran las empresas atendidas. Por defecto: **Todas las empresas**.
+Elija una o varias empresas para mostrar solo las interfaces que sirven a alguna de ellas, con sus aplicaciones. En la vista Flujo, una interfaz aparece cuando sirve a la empresa, como en la [lista de interfaces](interfaces.md#working-with-the-list). En la vista Instancias, el mapa examina cada instancia: una interfaz con una instancia para la empresa A y otra para la empresa B aparece para las dos, cada vez con su propia ruta. Cuando se elige una empresa, los paneles del mapa nombran las empresas atendidas. Por defecto: **Todas las empresas**.
 
 ### Aplicaciones
 
@@ -78,6 +85,8 @@ Centre el mapa en aplicaciones o servicios específicos:
 1. Haga clic en el desplegable **Aplicaciones**
 2. Elija una o más opciones (agrupadas en **Aplicaciones** y **Servicios de infraestructura**)
 3. El mapa se filtra para mostrar solo las interfaces conectadas a su selección
+
+En la vista Instancias, la lista ofrece los despliegues de cada aplicación.
 
 Cuando elige al menos una aplicación aquí, el filtro **Profundidad** cambia automáticamente de **Todos** a **1** para que vea solo el vecindario inmediato.
 
@@ -136,6 +145,8 @@ El mapa admite parámetros de URL para compartir vistas específicas:
 
 | Parámetro | Descripción | Ejemplo |
 |-----------|-------------|---------|
+| `view` | Elegir la vista: `flows` (Flujo) o `instances` (Instancias) | `instances` |
+| `middleware` | Activar **Mostrar middleware** en la vista Flujo | `1` |
 | `environment` | Preseleccionar **Entorno** (`all` para todos) | `prod`, `dev`, `all` |
 | `used_environment` | Preseleccionar **Al menos uno en** para un entorno, en **Despliegues** | `prod` |
 | `outside_interface_instance_environment` | Preseleccionar **Al menos uno en otro entorno** | `true` |
@@ -146,7 +157,9 @@ El mapa admite parámetros de URL para compartir vistas específicas:
 | `rootIds` | Preseleccionar aplicaciones en las que centrarse (separadas por comas) | UUIDs |
 | `depth` | Establecer el límite de profundidad | `1`, `2`, `all` |
 
-**Ejemplo**: `/it/interface-map?environment=prod&rootIds=abc123&depth=2`
+**Ejemplo**: `/it/interface-map?rootIds=abc123&depth=2`
+
+Sin `view`, una dirección que apunta a una instancia, un despliegue o un entorno distinto de Prod abre la vista Instancias. Los enlaces que ya compartió siguen funcionando.
 
 ---
 
@@ -165,22 +178,19 @@ Cuando selecciona un nodo o una arista, se abre un panel lateral a la derecha co
 - **Mensajes**: lo que la aplicación recibe, envía y, en el caso de un middleware, retransmite. Haga clic en un mensaje para abrir su mapeo. Cuando se elige una empresa en el filtro, el panel nombra también las empresas atendidas
 - **Abrir aplicación**: Abre el espacio de trabajo de la aplicación
 
-En la vista técnica, cada nodo representa un despliegue. Su panel muestra únicamente los servidores de ese despliegue, sus **Roles** en las interfaces del mapa (origen, middleware, destino) y sus **Transformaciones internas**. Estas últimas son tramos que comienzan y terminan en el mismo despliegue y que el mapa no dibuja.
+En la vista Instancias, cada nodo representa un despliegue. Su panel muestra únicamente los servidores de ese despliegue, sus **Roles** en las interfaces del mapa (origen, middleware, destino) y sus **Transformaciones internas**. Estas últimas son tramos que comienzan y terminan en el mismo despliegue y que el mapa no dibuja.
 
 ### Panel de interfaz
 
-En la vista de negocio, cada arista representa una interfaz. Su panel muestra los datos siguientes.
+En la vista Flujo, cada arista representa un flujo de una interfaz. Su panel muestra los datos siguientes.
 
-- **Criticidad**, **Ruta**, número de **Tramos**, **Vía middleware** (sí/no)
+- Las aplicaciones de origen y destino, **Criticidad**, **Ruta** y **Middleware** cuando el flujo lo nombra
 - **Mensajes**: los mensajes que circulan por esta arista. Haga clic en uno para abrir su mapeo
 - **Empresas**: las empresas atendidas, cuando se elige una empresa en el filtro
-- Las instancias que cumplen los filtros. Cada una se identifica por su nombre o su entorno. Se indican su entorno, su ciclo de vida, los entornos que utiliza (**Usa**) y las diferencias entre entornos, como **Producción usada fuera de producción**. Haga clic en una instancia para abrirla en la pestaña Instancias de su interfaz
-- **Conexiones de infraestructura** muestra las conexiones de red asociadas a estas instancias. Cada tarjeta indica el origen, el destino, los protocolos, y las instancias y los tramos que utilizan la conexión. Desde la tarjeta puede
-  - Hacer clic en **Abrir conexión** para abrir el espacio de trabajo de la conexión
-  - Hacer clic en **Ver en el mapa de conexiones** para abrir la topología de infraestructura centrada en la conexión
-- **Abrir interfaz**: Abre el espacio de trabajo de la interfaz
+- **Abrir interfaz**: abre el espacio de trabajo de la interfaz
+- **Ver las instancias**: abre la vista Instancias en esta interfaz, si tiene alguna. Si ninguna funciona en el entorno elegido, el mapa muestra todos los entornos
 
-En la vista técnica, seleccione una arista para ver sus despliegues, puntos de conexión y nombre de trabajo, si están disponibles. El panel muestra los valores compartidos una sola vez. Enumera hasta diez usos, con su interfaz, instancia, entorno, tramo y diferencias entre entornos, e indica cuántos usos más hay. Seleccione un uso para abrir su instancia. Los mensajes y las conexiones de red aparecen en el mismo panel.
+En la vista Instancias, seleccione una arista para ver sus despliegues, puntos de conexión y nombre de trabajo, si están disponibles. El panel muestra los valores compartidos una sola vez. Enumera hasta diez usos, con su interfaz, instancia, entorno, tramo y diferencias entre entornos, e indica cuántos usos más hay. Seleccione un uso para abrir su instancia. Los mensajes y las conexiones de red aparecen en el mismo panel. Cada tarjeta de conexión indica el origen, el destino, los protocolos, y las instancias y los tramos que la utilizan. **Abrir conexión** abre el espacio de trabajo de la conexión. **Ver en el mapa de conexiones** abre la topología de infraestructura centrada en la conexión.
 
 Si no tiene acceso de lectura a Infraestructura, los paneles indican que no puede consultar las conexiones de red ni los servidores.
 
@@ -188,9 +198,9 @@ Si no tiene acceso de lectura a Infraestructura, los paneles indican que no pued
 
 ## Consejos
 
-- **Empiece por el entorno Prod**. El mapa se abre con sus instancias, que corresponden a sus integraciones más críticas.
+- **Empiece por los flujos**: la vista Flujo basta para compartir cómo circulan los datos entre aplicaciones. Documente las instancias donde el detalle técnico importe.
 - **Centre en apps específicas**: Elija algunas apps en el filtro Aplicaciones y use profundidad 1 o 2 para explorar el vecindario de una aplicación sin todo el panorama.
-- **Cambie a la vista Técnica**: Al diagnosticar problemas, active **Mostrar middleware** para ver la ruta de datos real a través de las plataformas de integración.
+- **Cambie a Instancias**: al diagnosticar problemas, esta vista muestra los despliegues, los trabajos y las conexiones de red de un flujo.
 - **Exporte para documentación**: Use SVG para crear diagramas de arquitectura vectoriales, o PNG cuando necesite una imagen rasterizada.
 - **Ajuste para mayor claridad**: Después de arrastrar nodos a su posición, use **Ajustar a la cuadrícula** para crear diseños más limpios y alineados.
 - **Enlace profundo para compartir**: Copie la URL después de establecer filtros para compartir vistas específicas con sus colegas.

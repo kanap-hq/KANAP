@@ -2,12 +2,12 @@ import type { EntityManager } from 'typeorm';
 import { hasLevel } from '../common/relations/relations-access';
 import { readGroupCompanyIds } from './interface-companies';
 import { groupBy } from './interface-deliveries';
-import { messagesFor, readMessageLinks } from './interface-messages';
+import { messagesFor, readMessageLinks, type MessageLink } from './interface-messages';
 import type { InterfacePath } from './interface-usage-read';
 import type { InterfaceUsageReader } from './services/interfaces-base.service';
 
 type Named = { id: string; name: string };
-/** What an instance carries through some of its outputs. */
+/** What a flow, or an instance, carries through some of its outputs. */
 export type InterfaceMapFlow = {
   /** The messages sent, in the order of the interface's own list. */
   messages: Named[];
@@ -18,13 +18,18 @@ export type InterfaceMapFlow = {
   companies: Named[] | null;
 };
 
+/** The messages these links send, in the order of their interface's own list. */
+export async function readFlowMessages(mg: EntityManager, tenant: string, links: MessageLink[]): Promise<Named[]> {
+  const sets = [...new Set(links.flatMap((link) => link.mapping_set_id ?? []))];
+  return sets.length ? mg.query(`SELECT id, name FROM interface_mapping_sets
+    WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY is_default DESC, lower(name), id`, [tenant, sets]) : [];
+}
+
 /** The messages and the companies of the outputs of these instances, read once for the whole map, and the companies that make the whole group. */
 export async function readMapFlows(mg: EntityManager, reader: InterfaceUsageReader, paths: InterfacePath[], chosen: readonly string[]) {
   const tenant = reader.tenantId;
   const links = groupBy(paths.length ? await readMessageLinks(mg, tenant, [...new Set(paths.map((p) => p.interface_id))]) : [], (l) => l.interface_id);
-  const sets = [...new Set([...links.values()].flat().flatMap((l) => l.mapping_set_id ?? []))];
-  const messages: Named[] = sets.length ? await mg.query(`SELECT id, name FROM interface_mapping_sets
-    WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY is_default DESC, lower(name), id`, [tenant, sets]) : [];
+  const messages = await readFlowMessages(mg, tenant, [...links.values()].flat());
   const served = hasLevel(reader, 'companies', 'reader')
     ? [...new Set(paths.flatMap((p) => p.delivery_coverage?.flatMap((c) => c.effective_company_ids) ?? []))] : [];
   const companies: Named[] | null = !hasLevel(reader, 'companies', 'reader') ? null : !served.length ? []

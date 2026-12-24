@@ -40,6 +40,30 @@ export function writeInstanceSelection(params: URLSearchParams, selection: Insta
   return next;
 }
 
+/** The two views of the interface map: the flows between applications, or the instances between deployments. */
+export type InterfaceMapView = 'flows' | 'instances';
+
+/**
+ * The view an address of the map opens: the one it names, else the instances when it targets an instance, a deployment
+ * or an environment other than Prod (the addresses shared before the views had a name).
+ */
+export function addressMapView(params: URLSearchParams): InterfaceMapView {
+  const view = params.get('view');
+  if (view === 'flows' || view === 'instances') return view;
+  const { environment, ...conditions } = readInstanceSelection(params);
+  return params.get('technical') === '1' || !!params.get('focusBindingId') || !!params.get('focusInstanceId')
+    || Object.keys(conditions).length > 0 || (!!environment && environment !== 'prod') ? 'instances' : 'flows';
+}
+
+/** The address of `view`: the flows are named only when the rest of the address would open the instances. */
+export function withMapView(params: URLSearchParams, view: InterfaceMapView): URLSearchParams {
+  const next = new URLSearchParams(params);
+  next.delete('view');
+  next.delete('technical');
+  if (view === 'instances' || addressMapView(next) !== view) next.set('view', view);
+  return next;
+}
+
 /** The number of settings in use, shown on the button. */
 export function instanceSelectionCount(selection: InstanceSelection): number {
   return INSTANCE_SELECTION_PARAMS.filter((name) => !!selection[name]).length;

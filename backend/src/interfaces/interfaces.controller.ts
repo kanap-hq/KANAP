@@ -157,6 +157,7 @@ export class InterfacesController {
     @Tenant() ctx: TenantRequest,
   ) {
     await this.assertUnrestrictedApplicationReader(ctx);
+    if ((query as { view?: unknown }).view === 'flows') return this.svc.getFlowMap(query, ctx.tenantId, { manager: ctx.manager, usageReader: ctx });
     const usageReader = usageView(query, ctx);
     if (usageReader) {
       return this.svc.getMap(query, ctx.tenantId, { manager: ctx.manager, usageReader, interfaceInstanceSelection: instanceSelection(query, 'prod') });

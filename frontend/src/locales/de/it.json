@@ -1011,6 +1011,7 @@
       "bindingFiltered": "Die aktuellen Filter blenden diese Instanz von {{ref}} aus.",
       "bindingMissing": "Diese Instanz ist für {{ref}} nicht mehr verfügbar.",
       "noBindings": "{{ref}} hat noch keine Instanz.",
+      "noFlow": "{{ref}} hat noch keinen vollständigen Fluss.",
       "title": "Schnittstellenkarte",
       "company": "Unternehmen",
       "allCompanies": "Alle Unternehmen",
@@ -1034,8 +1035,7 @@
       "openApplication": "Anwendung öffnen",
       "criticalityValue": "Kritikalität: {{value}}",
       "route": "Route: {{value}}",
-      "bindings": "Abschnitte: {{count}}",
-      "viaMiddleware": "Über Middleware: {{value}}",
+      "middlewareValue": "Middleware: {{value}}",
       "endpointsEnv": "Endpunkte (Umgebung: {{env}})",
       "job": "Job: {{value}}",
       "infraConnections": "Infrastrukturverbindungen (Umgebung: {{env}})",
@@ -1048,10 +1048,12 @@
       "viewInConnectionMap": "In der Verbindungskarte anzeigen",
       "openConnection": "Verbindung öffnen",
       "openInterface": "Schnittstelle öffnen",
+      "seeInstances_one": "Instanz anzeigen",
+      "seeInstances_other": "{{count}} Instanzen anzeigen",
       "buildingAll": "Schnittstellenkarte für alle Umgebungen wird erstellt…",
+      "buildingFlows": "Karte der Flüsse wird erstellt…",
       "instances": {
-        "attachment": "Umgebung der Instanz: {{env}}",
-        "used": "Nutzt: {{envs}}"
+        "attachment": "Umgebung der Instanz: {{env}}"
       },
       "technical": {
         "instances_one": "{{count}} Instanz",
@@ -1666,7 +1668,8 @@
       "interfaceCount_one": "{{count}} Schnittstelle",
       "interfaceCount_other": "{{count}} Schnittstellen",
       "allApplications": "Alle Anwendungen",
-      "filtered": "Die aktuellen Filter blenden {{ref}} aus."
+      "filtered": "Die aktuellen Filter blenden {{ref}} aus.",
+      "view": "Ansicht"
     }
   },
   "workspace": {
@@ -3342,7 +3345,6 @@
         "restrictedOnlyOutside_other": "Beschränkt auf {{count}} Unternehmen außerhalb des Bereichs der Schnittstelle",
         "coverage_one": "{{covered}} von {{count}} Abschnitt",
         "coverage_other": "{{covered}} von {{count}} Abschnitten",
-        "discontinuous": "Unterbrochener Pfad",
         "halfInterface": "Halbschnittstelle {{name}}",
         "sharedConfiguration": "Gemeinsame Konfiguration von {{name}}",
         "outOfRoute_one": "{{count}} Konfiguration außerhalb der Route",
