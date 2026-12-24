@@ -181,9 +181,9 @@ Los nuevos artículos pueden empezar de dos formas:
 
 Cuando crea desde una plantilla, el contenido de la plantilla se copia en el nuevo documento. A partir de ese momento, el nuevo artículo es independiente. Actualizar la plantilla más tarde no reescribe los documentos existentes.
 
-Un documento nuevo se abre con su título por escribir en el encabezado. Pulse Intro para crear el documento, o Tab para crearlo y empezar a escribir su texto. Se abre en modo de edición, con el editor, **Importar** y el panel lateral disponibles. **Crear** funciona como Intro. Una vez creado el documento, **Crear** pasa a ser **Listo**: haga clic en él para guardar y volver al lugar donde empezó, o a la biblioteca. Haga clic en **Cancelar** para eliminar el documento en su lugar. Kadratis pide confirmación primero cuando ha introducido más que el título. **Cancelar** se rechaza en cuanto otra persona ha hecho algún cambio o un comentario, ha pedido su revisión o lo ha abierto para editarlo, en cuanto otro documento lo cita, o en cuanto se añade una relación después de su creación, incluso por usted. En cualquier documento en modo de edición, haga clic en el título del encabezado para cambiarlo.
+Un documento nuevo se abre con su título por escribir en la parte superior de la página. Pulse Intro para crear el documento, o Tab para crearlo y empezar a escribir su texto. Se abre en modo de edición, con el editor, el menú **⋯** y el panel de propiedades disponibles. **Crear** funciona como Intro. Una vez creado el documento, **Crear** pasa a ser **Listo**: haga clic en él para guardar y volver al lugar donde empezó, o a la biblioteca. Haga clic en **Cancelar** para eliminar el documento en su lugar. Kadratis pide confirmación primero cuando ha introducido más que el título. **Cancelar** se rechaza en cuanto otra persona ha hecho algún cambio o un comentario, ha pedido su revisión o lo ha abierto para editarlo, en cuanto otro documento lo cita, o en cuanto se añade una relación después de su creación, incluso por usted. En cualquier documento en modo de edición, haga clic en el título para cambiarlo. El título de un documento gestionado no se puede cambiar aquí.
 
-El espacio de trabajo del documento mantiene la escritura en el centro y la gobernanza en la barra lateral.
+La página mantiene el texto en el centro y las propiedades en un panel a la derecha: vea [La página de un documento](#la-pagina-de-un-documento).
 
 Las propiedades principales incluyen:
 - **Título**: la etiqueta principal por la que los lectores buscarán y citarán
@@ -226,16 +226,19 @@ Esto evita las sobrescrituras silenciosas, lo cual es excelente para la integrid
 Mientras edita:
 - los cambios se guardan automáticamente un par de segundos después de que deje de escribir, mientras su bloqueo está activo
 - **Listo** guarda lo pendiente, libera el bloqueo y sale del modo de edición
+- Escape, pulsado fuera de un campo y fuera del texto, hace lo mismo y vuelve a la biblioteca. Un enlace de la ruta de navegación también guarda primero y después abre la lista
+- si un guardado se rechaza, la página sigue abierta en modo de edición y muestra el motivo bajo el título
+- el menú **⋯**, junto a **Listo**, contiene las demás acciones: **Crear versión**, **Importar**, **Exportar**, **Compartir** y **Solicitar revisión**. Una acción que no es posible en ese momento no aparece o está atenuada
 
 El espacio de trabajo también admite la subida de imágenes en línea dentro del área de contenido markdown, de modo que las capturas de pantalla y los diagramas pueden vivir con el artículo en lugar de en una carpeta misteriosa en el escritorio de alguien. Cuando pega o hace referencia a una imagen desde una URL externa, la imagen se importa automáticamente y se almacena dentro del documento, de modo que sigue estando disponible incluso si la URL original se cae.
 
 ## Importar un documento Word
 
-Puede importar un documento Word (`.docx`) a un artículo existente de la base de conocimiento. El botón **Importar** aparece en la barra de herramientas del espacio de trabajo cuando está en modo de edición. En un documento nuevo, está disponible en cuanto se introduce el título.
+Puede importar un documento Word (`.docx`) a un artículo existente de la base de conocimiento. **Importar** está en el menú **⋯** cuando está en modo de edición. En un documento nuevo, la acción está disponible en cuanto se introduce el título.
 
 Cómo funciona:
 
-- Haga clic en **Importar** y seleccione un archivo `.docx` de su ordenador.
+- Elija **⋯ > Importar** y seleccione un archivo `.docx` de su ordenador.
 - Si el artículo ya tiene contenido, un diálogo de confirmación pregunta si desea reemplazarlo. Elegir **Continuar** sobrescribe el markdown actual con el contenido importado.
 - El contenido de Word se convierte a markdown y se carga en el editor. Las imágenes incrustadas en el archivo Word se extraen y se almacenan como adjuntos en línea, de modo que no tiene que volver a subirlas manualmente.
 - El contenido importado se guarda automáticamente, como cualquier otro cambio.
@@ -254,7 +257,7 @@ Los artículos de la base de conocimiento pueden exportarse como:
 - **DOCX**
 - **ODT**
 
-La exportación está disponible cuando el artículo tiene contenido. Esto es útil cuando:
+**Exportar** está en el encabezado, o en el menú **⋯** mientras edita. La exportación está disponible cuando el artículo tiene contenido. Esto es útil cuando:
 - un documento necesita circular fuera de Kadratis
 - un revisor prefiere marcado en formato Word
 - se necesita una instantánea PDF estable para compartir o conservar
@@ -284,9 +287,11 @@ El flujo de trabajo de revisión es opcional pero deliberado:
 
 - los revisores trabajan primero
 - los aprobadores actúan después de que la etapa de revisión esté completa
-- los aprobadores y revisores pueden registrar notas de decisión
+- los aprobadores y revisores pueden registrar notas de decisión; una nota es obligatoria para solicitar cambios
 - solicitar cambios envía el documento de vuelta para revisión
-- el flujo de trabajo lleva la cuenta de la última revisión aprobada
+- la fecha de la última versión aprobada permanece en el panel de propiedades
+
+Para iniciar una revisión, elija los revisores o aprobadores en el panel de propiedades en modo de edición y haga clic en **Solicitar revisión** en el encabezado (o en el menú **⋯** mientras edita). Durante la revisión, un mensaje bajo el título indica que la edición está deshabilitada, y el panel de propiedades muestra el avance. Las personas cuya decisión se espera escriben allí su nota y hacen clic en **Aprobar** o **Solicitar cambios**. Para detener la revisión y volver al texto, haga clic en **Cancelar revisión y editar** en el encabezado.
 
 Consecuencias importantes:
 - no puede solicitar revisión mientras hay cambios sin guardar
@@ -297,24 +302,48 @@ Consecuencias importantes:
 
 Esto hace que la revisión tenga sentido. Si los autores pudieran seguir editando el contenido durante la aprobación, el documento aprobado sería un objetivo móvil, lo cual es una espléndida forma de crear discusiones y una pobre forma de crear documentación.
 
-## La barra lateral del espacio de trabajo del documento
+## La página de un documento
 
-La barra lateral tiene tres pestañas: **Propiedades**, **Comentarios** e **Historial** (los cambios hechos en el documento, vea [Historial de los registros](record-history.md)).
+El encabezado permanece visible al desplazarse. A la izquierda, la ruta de navegación indica la biblioteca, las carpetas y la referencia del documento. Haga clic en la biblioteca o en una carpeta para abrir la lista en ella. A la derecha están las acciones:
 
-### Pestaña Propiedades
+- **Al leer**: **Compartir**, **Exportar**, **Solicitar revisión** cuando es posible una revisión, y **Editar**.
+- **Al editar**: el menú **⋯** y **Listo**.
+- **Cuando otra persona está editando**: un mensaje bajo el título indica quién tiene el bloqueo y hasta cuándo. **Reintentar bloqueo** sustituye a **Editar**.
+- **Cuando no puede editar**: **Solo lectura** aparece junto al título, sin botón **Editar**. En un documento gestionado, un mensaje bajo el título indica el motivo.
 
-La pestaña Propiedades organiza los datos de gobernanza en secciones plegables:
+Bajo el título, una línea muestra la referencia (haga clic en ella para copiarla), el estado, el número de la última versión, el responsable y la fecha de la última actualización. **Integrado** señala un documento gestionado, y **Validado** un documento cuyo texto actual se aprobó en una revisión.
 
-- **Estado, Carpeta, Tipo, Plantilla y Resumen** son siempre visibles en la parte superior.
-- **Colaboradores**: asignar responsable, autores, revisores y aprobadores. Cada rol se guarda independientemente del guardado principal del documento.
-- **Flujo de trabajo de revisión**: muestra el estado actual del flujo de trabajo cuando hay una revisión activa, incluyendo el progreso de etapa, las decisiones de los participantes y la actividad reciente del flujo de trabajo. Cuando no hay flujo de trabajo activo, puede solicitar una revisión desde aquí.
-- **Clasificación**: etiquetar el documento con categorías y flujos del esquema de clasificación de su organización. Pueden añadirse múltiples filas de clasificación.
-- **Relaciones**: vincular el documento a aplicaciones, activos, proyectos, solicitudes o tareas. Cada tipo de relación tiene su propio campo de búsqueda y selección.
-- **Versiones**: lista las revisiones guardadas con marcas de tiempo. **Revertir** está disponible solo mientras tiene un bloqueo de edición activo.
+La página tiene tres pestañas: **Documento** (el texto), **Comentarios** e **Historial**. Puede cambiar de pestaña mientras edita sin perder nada.
+
+### Panel de propiedades
+
+El panel de la derecha se abre y se cierra con su pestaña vertical **Propiedades**, o con la tecla P cuando el cursor está fuera de un campo. Kadratis recuerda su elección. Arrastre el borde izquierdo del panel para cambiar su ancho.
+
+Las propiedades se leen como simples valores. Para cambiarlas, haga clic en **Editar**: el bloqueo las protege igual que protege el texto.
+
+- **Estado, Tipo, Carpeta y Basado en plantilla**: la plantilla solo se muestra cuando el documento procede de una, con un enlace a ella.
+- **Responsable y Resumen**
+- **Autores, Revisores y Aprobadores**: al leer, un rol que nadie ocupa queda oculto.
+- **Clasificación**: las categorías y los flujos del esquema de clasificación de su organización. Un documento puede tener varios.
+- **Registros vinculados**: al leer, una sola lista de los registros vinculados al documento. No aparece cuando no hay nada que mostrar. Al editar, cada tipo de registro tiene su propio campo de búsqueda: aplicaciones, activos, proyectos, solicitudes, tareas e incidentes.
+- **Flujo de trabajo**: durante una revisión, quién la solicitó y cuándo, el avance de cada etapa, las decisiones y sus notas. Después vienen la fecha de la última versión aprobada y la actividad reciente. Esta parte solo se muestra durante una revisión o una vez aprobada una versión.
+
+En un documento gestionado, el registro de origen controla el estado, el tipo, la carpeta, la plantilla y los registros vinculados: siguen en solo lectura mientras edita.
 
 ### Pestaña Comentarios
 
 La pestaña Comentarios muestra la actividad alrededor del documento: comentarios, eventos del flujo de trabajo e historial de cambios. Use comentarios para contexto de revisión, aclaración editorial o justificación de cambios que deben permanecer adjuntos al artículo.
+
+Puede comentar sin entrar en modo de edición, siempre que tenga derecho a editar el documento y nadie más lo esté editando.
+
+### Pestaña Historial
+
+La pestaña Historial tiene dos partes:
+
+- **Versiones**: cada versión con su número, su fecha y su nota. En modo de edición, **Revertir** recupera el título, el resumen y el texto de una versión. Lo que restaura pasa a ser la última versión.
+- **Cambios**: quién cambió qué en el documento, y cuándo. Vea [Historial de los registros](record-history.md).
+
+El guardado automático no añade ninguna versión. Para conservar el texto actual como versión, elija **⋯ > Crear versión** en modo de edición (no disponible en un documento gestionado). Un cambio de estado también añade una cuando el título, el resumen o el texto ha cambiado desde la última versión.
 
 ## Relaciones y contexto entre espacios de trabajo
 
@@ -325,10 +354,11 @@ Los documentos de la base de conocimiento pueden relacionarse directamente con:
 - Proyectos
 - Solicitudes
 - Tareas
+- Incidentes
 
 Las relaciones no son solo etiquetas. Controlan dónde aparece el documento en otras partes de Kadratis y cómo los usuarios lo descubren desde los espacios de trabajo operativos.
 
-Cada tipo de relación solo se muestra a las personas que pueden leer su módulo: las aplicaciones requieren las aplicaciones, los activos la infraestructura, los proyectos los proyectos, las solicitudes las solicitudes, las tareas las tareas. Un tipo que usted no puede leer no aparece en el documento, tampoco en Kad, y guardar el documento deja sus vínculos intactos. Un Business Contributor solo añade los proyectos, solicitudes, aplicaciones y tareas en los que participa.
+Cada tipo de relación solo se muestra a las personas que pueden leer su módulo: las aplicaciones requieren las aplicaciones, los activos la infraestructura, los proyectos los proyectos, las solicitudes las solicitudes, las tareas las tareas, los incidentes los incidentes. Un tipo que usted no puede leer no aparece en el documento, tampoco en Kad, y guardar el documento deja sus vínculos intactos. Un Business Contributor solo añade los proyectos, solicitudes, aplicaciones y tareas en los que participa.
 
 Consecuencias de añadir relaciones:
 - el documento se vuelve más fácil de encontrar desde el objeto vinculado

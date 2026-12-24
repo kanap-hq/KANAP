@@ -1,6 +1,6 @@
 # Connaissances
 
-Le module Connaissances est l'espace de travail documentaire de Kadratis pour les politiques, procédures, notes techniques, documents de référence et toute documentation qui doit rester connectée au travail réel. Elle combine la rédaction libre avec des fonctionnalités de gouvernance telles que les modèles, la responsabilité, la revue, l'historique des versions et les relations avec les applications, actifs, projets, demandes et tâches.
+Le module Connaissances est l'espace de travail documentaire de Kadratis pour les politiques, procédures, notes techniques, documents de référence et toute documentation qui doit rester connectée au travail réel. Elle combine la rédaction libre avec des fonctionnalités de gouvernance telles que les modèles, la responsabilité, la relecture, l'historique des versions et les relations avec les applications, actifs, projets, demandes et tâches.
 
 Contrairement à un partage de fichiers, le module Connaissances n'est pas seulement un endroit où stocker des documents. Le choix de conception important est que chaque article peut être classé, relu, versionné, exporté et lié à des objets opérationnels à travers la plateforme. Cela rend l'article plus facile à trouver et lui donne du contexte lorsque les gens l'ouvrent depuis un autre espace de travail.
 
@@ -104,7 +104,7 @@ Les documents managés conservent l'expérience d'écriture au sein du module Co
 - l'emplacement du dossier peut être fixé par l'espace de travail source
 - le type de document ou modèle peut être fixé
 - les relations directes peuvent être en lecture seule dans le module Connaissances
-- le workflow de revue du module Connaissances n'est pas disponible pour ces documents
+- le workflow de relecture du module Connaissances n'est pas disponible pour ces documents
 - les documents managés ne peuvent pas être déplacés hors du module Connaissances ni supprimés depuis sa liste
 
 Cela protège le lien entre le document et l'enregistrement opérationnel qui le possède.
@@ -177,13 +177,13 @@ Les déplacements de dossiers suivent la même idée que les déplacements de do
 Les nouveaux articles peuvent démarrer de deux manières :
 
 - **Document vierge** : idéal lorsque vous connaissez déjà la structure dont vous avez besoin
-- **À partir d'un modèle** : idéal lorsque l'équipe veut des sections, un langage ou des attentes de revue cohérents
+- **À partir d'un modèle** : idéal lorsque l'équipe veut des sections, un langage ou des attentes de relecture cohérents
 
 Lorsque vous créez à partir d'un modèle, le contenu du modèle est copié dans le nouveau document. À partir de ce moment, le nouvel article est indépendant. Mettre à jour le modèle plus tard ne réécrit pas les documents existants.
 
-Un nouveau document s'ouvre avec son titre à saisir dans l'en-tête. Appuyez sur Entrée pour créer le document, ou sur Tab pour le créer et commencer à saisir son texte. Il s'ouvre en mode édition, avec l'éditeur, **Importer** et le panneau latéral disponibles. **Créer** fait comme Entrée. Une fois le document créé, **Créer** devient **Terminé** : cliquez dessus pour enregistrer et revenir là où vous avez commencé, ou à la bibliothèque. Cliquez sur **Annuler** pour supprimer le document à la place. Kadratis demande d'abord confirmation lorsque vous avez saisi plus que le titre. **Annuler** est refusé dès qu'une autre personne y a apporté une modification ou un commentaire, en a demandé la revue ou l'a ouvert en modification, dès qu'un autre document le cite, ou dès qu'une relation y est ajoutée après sa création, même par vous. Sur tout document en mode édition, cliquez sur le titre dans l'en-tête pour le modifier.
+Un nouveau document s'ouvre avec son titre à saisir en haut de la page. Appuyez sur Entrée pour créer le document, ou sur Tab pour le créer et commencer à saisir son texte. Il s'ouvre en mode édition, avec l'éditeur, le menu **⋯** et le panneau Propriétés disponibles. **Créer** fait comme Entrée. Une fois le document créé, **Créer** devient **Terminé** : cliquez dessus pour enregistrer et revenir là où vous avez commencé, ou à la bibliothèque. Cliquez sur **Annuler** pour supprimer le document à la place. Kadratis demande d'abord confirmation lorsque vous avez saisi plus que le titre. **Annuler** est refusé dès qu'une autre personne y a apporté une modification ou un commentaire, en a demandé la relecture ou l'a ouvert en modification, dès qu'un autre document le cite, ou dès qu'une relation y est ajoutée après sa création, même par vous. Sur tout document en mode édition, cliquez sur le titre pour le modifier. Le titre d'un document managé ne se modifie pas ici.
 
-L'espace de travail document garde l'écriture au centre et la gouvernance dans la barre latérale.
+La page garde le texte au centre et les propriétés dans un panneau à droite : voir [La page d'un document](#la-page-dun-document).
 
 Les propriétés principales incluent :
 - **Titre** : le libellé principal que les lecteurs rechercheront et citeront
@@ -202,14 +202,14 @@ Le statut n'est pas décoratif. Il indique aux lecteurs avec quel sérieux ils d
 | Statut | Signification | Conséquence pratique |
 |--------|---------------|----------------------|
 | **Brouillon** | Travail en cours | Convient à la rédaction et à l'itération interne |
-| **En revue** | Sous revue formelle | L'édition est bloquée pendant que le workflow est actif |
+| **En revue** | En cours de relecture formelle | L'édition est bloquée pendant que le workflow est actif |
 | **Publié** | Approuvé pour usage normal | Meilleur choix pour le contenu sur lequel les gens doivent s'appuyer |
 | **Archivé** | Conservé pour archive | Souvent encore utile pour l'historique, pas pour les recommandations actives |
 | **Obsolète** | Remplacé ou plus valide | Les lecteurs ne devraient pas le suivre comme pratique actuelle |
 
 Les agents IA ne lisent et ne citent que les documents publiés. Kad lit tous les documents que vous pouvez ouvrir et indique le statut d'un document non publié qu'il cite.
 
-Le module Connaissances permet la publication directe même sans workflow de revue formel. C'est utile pour le matériel à faible risque, mais cela signifie aussi que les équipes ont besoin de discipline sur le moment où la revue est optionnelle et celui où elle devrait être attendue.
+Le module Connaissances permet la publication directe même sans workflow de relecture formel. C'est utile pour le matériel à faible risque, mais cela signifie aussi que les équipes ont besoin de discipline sur le moment où la relecture est optionnelle et celui où elle devrait être attendue.
 
 ## Écriture, verrous et sauvegarde automatique
 
@@ -226,16 +226,19 @@ Cela évite les écrasements silencieux, ce qui est excellent pour l'intégrité
 Pendant que vous éditez :
 - les modifications sont enregistrées automatiquement quelques secondes après que vous arrêtez de taper, tant que votre verrou est actif
 - **Terminé** enregistre ce qui reste en attente, libère le verrou et quitte le mode édition
+- Échap, hors d'un champ et hors du texte, fait de même, puis revient à la bibliothèque. Un lien du fil d'Ariane enregistre aussi d'abord, puis ouvre la liste
+- si un enregistrement est refusé, la page reste ouverte en mode édition et affiche la raison sous le titre
+- le menu **⋯**, à côté de **Terminé**, contient les autres actions : **Créer une version**, **Importer**, **Exporter**, **Partager** et **Demander une revue**. Une action impossible à ce moment-là est absente ou grisée
 
 L'espace de travail prend également en charge le téléversement d'images en ligne dans la zone de contenu markdown, afin que les captures d'écran et diagrammes puissent vivre avec l'article plutôt que dans un dossier mystérieux sur le bureau de quelqu'un. Lorsque vous collez ou référencez une image depuis une URL externe, l'image est automatiquement importée et stockée dans le document afin qu'elle reste disponible même si l'URL d'origine devient hors ligne.
 
 ## Importer un document Word
 
-Vous pouvez importer un document Word (`.docx`) dans un article de connaissances existant. Le bouton **Importer** apparaît dans la barre d'outils de l'espace de travail lorsque vous êtes en mode édition. Sur un nouveau document, il est disponible dès que le titre est saisi.
+Vous pouvez importer un document Word (`.docx`) dans un article de connaissances existant. **Importer** se trouve dans le menu **⋯** lorsque vous êtes en mode édition. Sur un nouveau document, l'action est disponible dès que le titre est saisi.
 
 Comment ça fonctionne :
 
-- Cliquez sur **Importer** et sélectionnez un fichier `.docx` depuis votre ordinateur.
+- Choisissez **⋯ > Importer** et sélectionnez un fichier `.docx` depuis votre ordinateur.
 - Si l'article a déjà du contenu, une boîte de dialogue de confirmation demande si vous souhaitez le remplacer. Choisir **Continuer** écrase le markdown actuel avec le contenu importé.
 - Le contenu Word est converti en markdown et chargé dans l'éditeur. Les images intégrées dans le fichier Word sont extraites et stockées comme pièces jointes en ligne, vous n'avez donc pas à les téléverser à nouveau manuellement.
 - Le contenu importé est enregistré automatiquement, comme toute autre modification.
@@ -254,7 +257,7 @@ Les articles de la base de connaissances peuvent être exportés au format :
 - **DOCX**
 - **ODT**
 
-L'export est disponible lorsque l'article a du contenu. C'est utile lorsque :
+**Exporter** se trouve dans l'en-tête, ou dans le menu **⋯** pendant que vous modifiez. L'export est disponible lorsque l'article a du contenu. C'est utile lorsque :
 - un document doit circuler en dehors de Kadratis
 - un relecteur préfère le balisage au format Word
 - un instantané PDF stable est nécessaire pour le partage ou l'archivage
@@ -265,9 +268,9 @@ L'export ne remplace pas l'article en direct. La version dans la base de connais
 
 Si l'Assistant IA est activé dans votre Kadratis, vous pouvez lui demander de rédiger un article de connaissances pour vous depuis le chat. L'assistant prépare un aperçu que vous examinez avant que quoi que ce soit ne soit enregistré. Confirmer l'aperçu crée un véritable document de connaissances avec le contenu, le type, la lignée de modèle et toutes les relations que vous avez spécifiées, exactement comme si vous l'aviez écrit vous-même.
 
-Les documents générés suivent les mêmes règles de gouvernance que ceux écrits à la main : responsabilité, statut, historique des versions, verrous et workflow de revue s'appliquent tous.
+Les documents générés suivent les mêmes règles de gouvernance que ceux écrits à la main : responsabilité, statut, historique des versions, verrous et workflow de relecture s'appliquent tous.
 
-## Contributeurs et workflow de revue
+## Contributeurs et workflow de relecture
 
 Chaque document peut avoir un modèle de contributeur structuré :
 
@@ -278,43 +281,69 @@ Chaque document peut avoir un modèle de contributeur structuré :
 
 Le responsable est important opérationnellement. Le filtrage par périmètre est basé sur la responsabilité, et un document sans responsable clair a beaucoup plus de chances de devenir « du matériel de fond important » que personne ne met à jour.
 
-### Workflow de revue
+### Workflow de relecture
 
-Le workflow de revue est optionnel mais délibéré :
+Le workflow de relecture est optionnel mais délibéré :
 
 - les relecteurs travaillent en premier
-- les approbateurs agissent après que l'étape de revue est terminée
-- les approbateurs et relecteurs peuvent enregistrer des notes de décision
+- les approbateurs agissent après que l'étape de relecture est terminée
+- les approbateurs et relecteurs peuvent enregistrer des notes de décision ; une note est obligatoire pour demander des modifications
 - demander des modifications renvoie le document pour révision
-- le workflow conserve la trace de la dernière révision approuvée
+- la date de la dernière version approuvée reste dans le panneau Propriétés
+
+Pour lancer une relecture, choisissez les relecteurs ou les approbateurs dans le panneau Propriétés en mode édition, puis cliquez sur **Demander une revue** dans l'en-tête (ou dans le menu **⋯** pendant que vous modifiez). Pendant la relecture, un message sous le titre indique que la modification est désactivée, et le panneau Propriétés montre l'avancement. Les personnes dont la décision est attendue y écrivent leur note et cliquent sur **Approuver** ou **Demander des modifications**. Pour arrêter la relecture et revenir au texte, cliquez sur **Annuler la revue et modifier** dans l'en-tête.
 
 Conséquences importantes :
-- vous ne pouvez pas demander de revue tant qu'il y a des modifications non sauvegardées
-- vous avez besoin de relecteurs ou approbateurs assignés avant qu'une revue puisse être demandée
-- les documents archivés et obsolètes ne sont pas candidats à une nouvelle demande de revue
-- les documents managés (intégrés) n'utilisent pas le workflow de revue du module Connaissances
-- une fois que la revue commence, l'édition normale est désactivée jusqu'à ce que la revue soit approuvée, que des modifications soient demandées, ou que la revue soit annulée
+- vous ne pouvez pas demander de relecture tant qu'il y a des modifications non sauvegardées
+- vous avez besoin de relecteurs ou approbateurs assignés avant qu'une relecture puisse être demandée
+- les documents archivés et obsolètes ne sont pas candidats à une nouvelle demande de relecture
+- les documents managés (intégrés) n'utilisent pas le workflow de relecture du module Connaissances
+- une fois que la relecture commence, l'édition normale est désactivée jusqu'à ce que la relecture soit approuvée, que des modifications soient demandées, ou que la relecture soit annulée
 
-Cela rend la revue significative. Si les auteurs pouvaient continuer à modifier le contenu pendant l'approbation, le document approuvé serait une cible mouvante, ce qui est une excellente façon de créer des disputes et une mauvaise façon de créer de la documentation.
+Cela rend la relecture significative. Si les auteurs pouvaient continuer à modifier le contenu pendant l'approbation, le document approuvé serait une cible mouvante, ce qui est une excellente façon de créer des disputes et une mauvaise façon de créer de la documentation.
 
-## La barre latérale de l'espace de travail document
+## La page d'un document
 
-La barre latérale comporte trois onglets : **Propriétés**, **Commentaires** et **Historique** (les modifications apportées au document, voir [Historique des fiches](record-history.md)).
+L'en-tête reste en place pendant le défilement. À gauche, le fil d'Ariane donne la bibliothèque, les dossiers et la référence du document. Cliquez sur la bibliothèque ou sur un dossier pour y ouvrir la liste. À droite se trouvent les actions :
 
-### Onglet Propriétés
+- **En lecture** : **Partager**, **Exporter**, **Demander une revue** lorsqu'une relecture est possible, et **Modifier**.
+- **En modification** : le menu **⋯** et **Terminé**.
+- **Quand une autre personne modifie le document** : un message sous le titre indique qui tient le verrou et jusqu'à quand. **Réessayer le verrouillage** remplace **Modifier**.
+- **Quand vous ne pouvez pas modifier** : **Lecture seule** s'affiche à côté du titre, sans bouton **Modifier**. Sur un document managé, un message sous le titre en donne la raison.
 
-L'onglet Propriétés organise les données de gouvernance en sections rétractables :
+Sous le titre, une ligne donne la référence (cliquez dessus pour la copier), le statut, le numéro de la dernière version, le responsable et la date de la dernière mise à jour. **Intégré** signale un document managé, et **Validé** un document dont le texte actuel a été approuvé lors d'une relecture.
 
-- **Statut, Dossier, Type, Modèle et Résumé** sont toujours visibles en haut.
-- **Contributeurs** : assigner responsable, auteurs, relecteurs et approbateurs. Chaque rôle est enregistré indépendamment de l'enregistrement principal du document.
-- **Workflow de revue** : affiche l'état actuel du workflow lorsqu'une revue est active, incluant la progression d'étape, les décisions des participants et l'activité récente du workflow. Lorsqu'aucun workflow n'est actif, vous pouvez demander une revue depuis ici.
-- **Classification** : taguer le document avec des catégories et flux de votre schéma de classification organisationnel. Plusieurs lignes de classification peuvent être ajoutées.
-- **Relations** : lier le document aux applications, actifs, projets, demandes ou tâches. Chaque type de relation a son propre champ recherche-et-sélection.
-- **Versions** : liste les révisions enregistrées avec horodatages. **Restaurer** est disponible uniquement pendant que vous détenez un verrou d'édition actif.
+La page comporte trois onglets : **Document** (le texte), **Commentaires** et **Historique**. Vous pouvez changer d'onglet pendant que vous modifiez sans rien perdre.
+
+### Panneau Propriétés
+
+Le panneau de droite s'ouvre et se ferme avec son onglet vertical **Propriétés**, ou avec la touche P quand le curseur est hors d'un champ. Kadratis retient votre choix. Faites glisser le bord gauche du panneau pour changer sa largeur.
+
+Les propriétés se lisent comme de simples valeurs. Pour les changer, cliquez sur **Modifier** : le verrou les protège comme il protège le texte.
+
+- **Statut, Type, Dossier et Basé sur le modèle** : le modèle s'affiche seulement si le document en est issu, avec un lien vers lui.
+- **Responsable et Résumé**
+- **Auteurs, Relecteurs et Approbateurs** : en lecture, un rôle que personne ne tient est masqué.
+- **Classification** : les catégories et les flux du schéma de classification de votre organisation. Un document peut en avoir plusieurs.
+- **Fiches liées** : en lecture, une seule liste des fiches liées au document. Elle est absente quand il n'y a rien à montrer. En modification, chaque type de fiche a son propre champ de recherche : applications, actifs, projets, demandes, tâches et incidents.
+- **Workflow** : pendant une relecture, qui l'a demandée et quand, l'avancement de chaque étape, les décisions et leurs notes. Viennent ensuite la date de la dernière version approuvée et l'activité récente. Cette partie s'affiche seulement pendant une relecture ou une fois qu'une version a été approuvée.
+
+Sur un document managé, la fiche source contrôle le statut, le type, le dossier, le modèle et les fiches liées : ils restent en lecture seule pendant que vous modifiez.
 
 ### Onglet Commentaires
 
-L'onglet Commentaires affiche l'activité autour du document : commentaires, événements de workflow et historique des modifications. Utilisez les commentaires pour le contexte de revue, la clarification éditoriale ou la justification de changement qui devrait rester attachée à l'article.
+L'onglet Commentaires affiche l'activité autour du document : commentaires, événements de workflow et historique des modifications. Utilisez les commentaires pour le contexte de relecture, la clarification éditoriale ou la justification de changement qui devrait rester attachée à l'article.
+
+Vous pouvez commenter sans passer en mode édition, tant que vous avez le droit de modifier le document et que personne d'autre ne le modifie.
+
+### Onglet Historique
+
+L'onglet Historique comporte deux parties :
+
+- **Versions** : chaque version avec son numéro, sa date et sa note. En mode édition, **Restaurer** remet le titre, le résumé et le texte d'une version. Ce que vous restaurez devient la dernière version.
+- **Modifications** : qui a changé quoi dans le document, et quand. Voir [Historique des fiches](record-history.md).
+
+L'enregistrement automatique n'ajoute pas de version. Pour garder le texte actuel comme version, choisissez **⋯ > Créer une version** en mode édition (indisponible sur un document managé). Un changement de statut en ajoute une aussi lorsque le titre, le résumé ou le texte a changé depuis la dernière version.
 
 ## Relations et contexte multi-espaces de travail
 
@@ -325,10 +354,11 @@ Les documents de la base de connaissances peuvent être directement liés à :
 - Projets
 - Demandes
 - Tâches
+- Incidents
 
 Les relations ne sont pas seulement des étiquettes. Elles contrôlent où le document apparaît ailleurs dans Kadratis et comment les utilisateurs le découvrent depuis les espaces de travail opérationnels.
 
-Chaque type de relation n'apparaît qu'aux personnes qui peuvent lire son module : les applications demandent les applications, les actifs l'infrastructure, les projets les projets, les demandes les demandes, les tâches les tâches. Un type que vous ne pouvez pas lire est absent du document, dans Kad aussi, et enregistrer le document laisse ses liens intacts. Un Business Contributor n'ajoute que les projets, demandes, applications et tâches auxquels il participe.
+Chaque type de relation n'apparaît qu'aux personnes qui peuvent lire son module : les applications demandent les applications, les actifs l'infrastructure, les projets les projets, les demandes les demandes, les tâches les tâches, les incidents les incidents. Un type que vous ne pouvez pas lire est absent du document, dans Kad aussi, et enregistrer le document laisse ses liens intacts. Un Business Contributor n'ajoute que les projets, demandes, applications et tâches auxquels il participe.
 
 Conséquences de l'ajout de relations :
 - le document devient plus facile à trouver depuis l'objet lié
@@ -351,7 +381,7 @@ Cette distinction est importante. Les liens directs expriment une relation inten
 - Utilisez les bibliothèques pour les frontières de gouvernance, les dossiers pour la navigation, et les relations pour le contexte métier.
 - Gardez la responsabilité à jour. Un bon article avec le mauvais responsable vit généralement sur du temps emprunté.
 - Utilisez les modèles lorsque la cohérence est importante entre équipes.
-- Utilisez la revue pour les documents qui guident des décisions, des contrôles ou des processus reproductibles.
+- Utilisez la relecture pour les documents qui guident des décisions, des contrôles ou des processus reproductibles.
 - Marquez le contenu obsolète comme archivé ou obsolète au lieu de laisser les lecteurs deviner.
 - Importez les documents Word lors de la migration de contenu existant vers la base de connaissances plutôt que de copier-coller, afin que les images intégrées soient préservées automatiquement.
 - Utilisez les bibliothèques restreintes lorsque l'accès importe au niveau de la bibliothèque : ne vous appuyez pas sur la disposition des dossiers pour cacher du contenu sensible.
