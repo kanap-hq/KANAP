@@ -2,6 +2,7 @@ import { codeViewOf, focusCode, insertTypedText, readTypedCaret } from '../../co
 import {
   domPointAt,
   findPoint,
+  movePlace,
   offsetIn,
   textPointAt,
   textUnitsOf,
@@ -265,7 +266,8 @@ export function createTyping() {
 
   /** Types a run again at its place, with what the person goes on typing. */
   const retype = async ({ place, typed }: Run) => {
-    const found = await goTo(place);
+    let from = place;
+    let found = await goTo(place);
     let { before } = found;
     // A selection that is no longer the same is left as it is.
     let selected = !!place?.end && !found.range;
@@ -294,6 +296,13 @@ export function createTyping() {
           own = left;
         } else if (key === 'Delete') {
           if (!selected && found.after) press(one.key);
+        } else if (MOVES.test(key) && !found.same) {
+          // Pressed on the former text, it is followed there: in other words it would lead elsewhere.
+          if (from && !own) {
+            from = movePlace(from, key, !!(modifiers.ctrlKey || modifiers.altKey));
+            found = await goTo(from);
+            before = found.before;
+          }
         } else if (MOVES.test(key) && !codeViewOf(document.activeElement!)) {
           const back = /Left|Up|Home/.test(key);
           const by = /Home|End/.test(key) ? 'lineboundary' : /Up|Down/.test(key) ? 'line' : modifiers.ctrlKey || modifiers.altKey ? 'word' : 'character';

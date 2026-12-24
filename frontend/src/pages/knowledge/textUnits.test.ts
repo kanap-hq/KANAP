@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { carryTyping, domPointAt, findPoint, sameUnits, textPointAt, textUnitsOf } from './textUnits';
+import { carryTyping, domPointAt, findPoint, movePlace, sameUnits, textPointAt, textUnitsOf } from './textUnits';
 
 /** The caret at "|" in `former`, then in `next`, a block per entry. */
 function follow(former: string[], next: string[]) {
@@ -28,6 +28,31 @@ describe('The place of a caret in a text that changed', () => {
   it('matches the blocks that hold the most text, not the empty ones', () => {
     expect(sameUnits(['', 'une ligne', ''], ['une ligne', '', ''])).toEqual([-1, 0, 2]);
     expect(findPoint([], { unit: 0, before: '', after: '' }, [])).toBeNull();
+  });
+});
+
+describe('A caret moved in a text no longer on screen', () => {
+  it.each([
+    ['un| mot', 'ArrowLeft', false, 'u|n mot'],
+    ['un| mot', 'ArrowRight', false, 'un |mot'],
+    ['un mot|', 'ArrowLeft', true, 'un |mot'],
+    ['un| mot', 'ArrowRight', true, 'un mot|'],
+    ['un\nm|ot\nfin', 'Home', false, 'un\n|mot\nfin'],
+    ['un\nm|ot\nfin', 'End', false, 'un\nmot|\nfin'],
+    ['un| mot', 'ArrowDown', false, 'un| mot'],
+  ])('"%s", %s', (from, key, byWord, to) => {
+    const point = (text: string) => { const [before, after] = text.split('|'); return { unit: 1, before, after }; };
+    const texts = ['a', from.replace('|', ''), 'z'];
+    expect(movePlace({ texts, start: point(from), end: null }, key, byWord)).toEqual({ texts, start: point(to), end: null });
+  });
+
+  it('goes on to the next block, and stops at both ends', () => {
+    const texts = ['ab', 'cd'];
+    const at = (unit: number, offset: number) => ({ texts, start: { unit, before: texts[unit].slice(0, offset), after: texts[unit].slice(offset) }, end: null });
+    expect(movePlace(at(0, 2), 'ArrowRight', false)).toEqual(at(1, 0));
+    expect(movePlace(at(1, 0), 'ArrowLeft', false)).toEqual(at(0, 2));
+    expect(movePlace(at(0, 0), 'ArrowLeft', false)).toEqual(at(0, 0));
+    expect(movePlace(at(1, 2), 'ArrowRight', false)).toEqual(at(1, 2));
   });
 });
 

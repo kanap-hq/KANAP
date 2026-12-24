@@ -192,6 +192,25 @@ export function offsetIn(text: string, { before, after }: TextPoint, found: 'sam
   return { offset: text.length, same: false, before: false, after: false };
 }
 
+/** The place an arrow, Home or End leads to in the text `place` was read in; the keys that follow the lines on screen lead nowhere. */
+export function movePlace({ texts, start: { unit, before, after } }: TextPlace, key: string, byWord: boolean): TextPlace {
+  const at = (to: number, offset: number): TextPlace => (
+    { texts, start: { unit: to, before: texts[to].slice(0, offset), after: texts[to].slice(offset) }, end: null }
+  );
+  const offset = before.length;
+  if (key === 'ArrowLeft') {
+    if (offset > 0) return at(unit, byWord ? before.replace(/\S*\s*$/, '').length : offset - 1);
+    return unit > 0 ? at(unit - 1, texts[unit - 1].length) : at(unit, 0);
+  }
+  if (key === 'ArrowRight') {
+    if (after) return at(unit, byWord ? offset + /^\s*\S*/.exec(after)![0].length : offset + 1);
+    return unit < texts.length - 1 ? at(unit + 1, 0) : at(unit, offset);
+  }
+  if (key === 'Home') return at(unit, before.lastIndexOf('\n') + 1);
+  if (key === 'End') return at(unit, offset + (after.includes('\n') ? after.indexOf('\n') : after.length));
+  return at(unit, offset);
+}
+
 /**
  * What a person changed in a field, `former` to `typed`, brought to the field as it is now: at the
  * same place, or at its end when that place changed.
