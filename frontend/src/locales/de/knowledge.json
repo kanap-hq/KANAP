@@ -244,8 +244,7 @@
         "requests": "Anfragen",
         "tasks": "Aufgaben",
         "incidents": "Vorfälle"
-      },
-      "search": "{{value}} suchen"
+      }
     },
     "sections": {
       "changes": "Änderungen",
@@ -423,10 +422,7 @@
   "workspace": {
     "actions": {
       "cancelReviewAndEdit": "Review abbrechen und bearbeiten",
-      "done": "Fertig",
-      "edit": "Bearbeiten",
       "requestReview": "Review anfordern",
-      "retryLock": "Sperre erneut versuchen",
       "backToPublished": "Zum veröffentlichten Text zurückkehren",
       "publish": "Veröffentlichen"
     },
@@ -438,15 +434,11 @@
       "titlePlaceholder": "Titel des Dokuments"
     },
     "messages": {
-      "acquireLockBeforeImport": "Erwerben Sie eine Bearbeitungssperre, bevor Sie ein Dokument importieren.",
-      "acquireLockFailed": "Sperre konnte nicht erworben werden.",
       "approveWorkflowFailed": "Workflow-Genehmigung fehlgeschlagen.",
       "cancelReviewFailed": "Review-Abbruch fehlgeschlagen.",
       "clickToCopyReference": "Klicken, um die Referenz zu kopieren",
-      "importAvailableAfterCreate": "Der Dokumentimport ist nach dem Erstellen des Dokuments verfügbar.",
       "importFailed": "Dokumentimport fehlgeschlagen.",
       "inReview": "Dieses Dokument befindet sich im Review. Die Bearbeitung ist deaktiviert, bis der Workflow genehmigt wird, Änderungen angefordert werden oder der Review abgebrochen wird.",
-      "lockExpired": "Die Bearbeitungssperre ist abgelaufen. Wechseln Sie erneut in den Bearbeitungsmodus, um fortzufahren.",
       "lockUntil": " bis {{value}}",
       "lockedByUser": "Dieser Wissensartikel ist von {{user}}{{until}} gesperrt. Sie können ihn lesen, solange die Sperre aktiv ist.",
       "managedReadOnly": "Dieses Dokument wird von einem anderen Element verwaltet. Die Bearbeitung richtet sich nach dessen Status und Berechtigungen.",
@@ -457,15 +449,17 @@
       "saveContributorsFailed": "Mitwirkende konnten nicht gespeichert werden.",
       "saveFailed": "Dokument konnte nicht gespeichert werden.",
       "saveRelationsFailed": "Verknüpfungen konnten nicht gespeichert werden.",
-      "selectOwnerBeforeSaving": "Wählen Sie einen Verantwortlichen aus, bevor Sie die Mitwirkenden speichern.",
       "backToPublishedConfirm": "Die nicht veröffentlichten Änderungen werden aus dem Dokument entfernt. Sie bleiben im Verlauf unter Automatische Sicherungen.",
       "backToPublishedDone": "Das Dokument zeigt wieder den veröffentlichten Text.",
       "backToPublishedFailed": "Rückkehr zum veröffentlichten Text fehlgeschlagen.",
       "publishFailed": "Dokument konnte nicht veröffentlicht werden.",
-      "textChangedBeforeDecision": "Der Text hat sich geändert, seit Sie ihn geöffnet haben. Lesen Sie ihn erneut, bevor Sie entscheiden."
+      "textChangedBeforeDecision": "Der Text hat sich geändert, seit Sie ihn geöffnet haben. Lesen Sie ihn erneut, bevor Sie entscheiden.",
+      "changedWhileWriting": "Dieses Dokument wurde an anderer Stelle geändert, und Ihre letzten Änderungen sind nicht gespeichert. Kopieren Sie sie, laden Sie die Seite neu und fügen Sie sie dann wieder ein.",
+      "textRefreshed": "Dieses Dokument wurde geändert, seit Sie es geöffnet haben. Die Seite zeigt jetzt den neuesten Text.",
+      "textReplaced": "Dieses Dokument wurde geändert, seit Sie es geöffnet haben. Die Seite zeigt den neuesten Text, ohne Ihre letzte Eingabe.",
+      "leftUnsaved": "Die letzten Änderungen an {{document}} wurden nicht gespeichert. {{reason}}"
     },
     "values": {
-      "anotherUser": "ein anderer Benutzer",
       "integrated": "Integriert",
       "ownerLabel": "Verantwortlicher: {{value}}",
       "untitled": "Unbenanntes Dokument",

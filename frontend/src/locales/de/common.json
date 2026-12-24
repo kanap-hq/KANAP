@@ -1478,6 +1478,7 @@
   "markdownEditor": {
     "insertEmoji": "Emoji einfügen",
     "blockStyle": "Absatzformat",
+    "outline": "Inhalt",
     "placeholder": "Beginnen Sie zu schreiben…",
     "mdx": {
       "admonitions": {

@@ -244,8 +244,7 @@
         "requests": "Requests",
         "tasks": "Tasks",
         "incidents": "Incidents"
-      },
-      "search": "Search {{value}}"
+      }
     },
     "sections": {
       "changes": "Changes",
@@ -423,10 +422,7 @@
   "workspace": {
     "actions": {
       "cancelReviewAndEdit": "Cancel review and edit",
-      "done": "Done",
-      "edit": "Edit",
       "requestReview": "Request review",
-      "retryLock": "Retry lock",
       "backToPublished": "Go back to the published text",
       "publish": "Publish"
     },
@@ -438,15 +434,11 @@
       "titlePlaceholder": "Knowledge title"
     },
     "messages": {
-      "acquireLockBeforeImport": "Acquire an editing lock before importing a document.",
-      "acquireLockFailed": "Unable to acquire lock.",
       "approveWorkflowFailed": "Failed to approve workflow.",
       "cancelReviewFailed": "Failed to cancel review.",
       "clickToCopyReference": "Click to copy reference",
-      "importAvailableAfterCreate": "Document import is available after the document is created.",
       "importFailed": "Document import failed.",
       "inReview": "This document is in review. Editing is disabled until the workflow is approved, changes are requested, or the review is cancelled.",
-      "lockExpired": "Editing lock expired. Re-enter edit mode to continue.",
       "lockUntil": " until {{value}}",
       "lockedByUser": "This knowledge article is locked by {{user}}{{until}}. You can read it while the lock is active.",
       "managedReadOnly": "This document is managed by another item. Editing follows that item's status and permissions.",
@@ -457,7 +449,6 @@
       "saveContributorsFailed": "Failed to save contributors.",
       "saveFailed": "Failed to save document.",
       "saveRelationsFailed": "Failed to save relations.",
-      "selectOwnerBeforeSaving": "Select an owner before saving contributors.",
       "backToPublishedConfirm": "The unpublished changes will be removed from the document. They stay in History, under Automatic saves.",
       "backToPublishedDone": "The document is back to its published text.",
       "backToPublishedFailed": "Failed to go back to the published text.",
@@ -469,7 +460,6 @@
       "leftUnsaved": "The last changes to {{document}} were not saved. {{reason}}"
     },
     "values": {
-      "anotherUser": "another user",
       "integrated": "Integrated",
       "ownerLabel": "Owner: {{value}}",
       "untitled": "Untitled knowledge",
