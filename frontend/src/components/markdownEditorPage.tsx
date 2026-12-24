@@ -190,7 +190,9 @@ export const nestedTypingPlugin = realmPlugin<{ onTypingRef: React.RefObject<(()
       React.useEffect(() => {
         const stop = editor.registerUpdateListener(({ dirtyElements, dirtyLeaves, prevEditorState }) => {
           // An editor just made reads its text, and makes links of the addresses it holds.
-          if ((!dirtyElements.size && !dirtyLeaves.size) || prevEditorState.isEmpty() || realm.getValue(activeEditor$) !== editor) return;
+          if ((!dirtyElements.size && !dirtyLeaves.size) || prevEditorState.isEmpty()) return;
+          // The library learns a moment after the focus came which editor has it.
+          if (realm.getValue(activeEditor$) !== editor && editor.getRootElement() !== document.activeElement) return;
           noteNestedTyping(editor, () => giveTo(editor));
           params?.onTypingRef.current?.();
         });

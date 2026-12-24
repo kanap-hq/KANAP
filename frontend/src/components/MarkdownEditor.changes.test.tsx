@@ -14,6 +14,7 @@ import {
 import { mountEditor } from './markdownEditorTestSupport';
 import { sameButOwnLinks } from './markdownEditorChanges';
 import { giveNestedText } from './markdownEditorNestedText';
+import { insertTypedText } from './markdownEditorTypedText';
 
 // Which changes of the text are a person's, and when the text of a cell or of a note is given.
 
@@ -177,6 +178,20 @@ describe('MarkdownEditor on a page: typing in a cell or in a note', () => {
     expect(squeeze(editor.lastChange())).toBe(squeeze(`Avant\n\n${written}\n\nFin`));
     expect(document.activeElement).toBe(editable);
     expect(lexicalOf(editor.content()).getEditorState().read($getSelection)).toBeNull();
+  });
+
+  it('is told of a text the page types in a cell before the editor knows that the caret is there', async () => {
+    const onTyping = vi.fn();
+    const editor = await mountEditor('Avant\n\n| a |\n| - |\n| mot |\n\nFin', { page: true, onTyping });
+    const cell = Array.from(editor.container.querySelectorAll<HTMLElement>('td [contenteditable="true"]')).find((element) => element.textContent === 'mot')!;
+    await act(async () => {
+      cell.focus();
+      insertTypedText(cell, 'X');
+    });
+    expect(onTyping).toHaveBeenCalled();
+    await give();
+    expect(editor.onChange).toHaveBeenCalledTimes(1);
+    expect(editor.onChange.mock.lastCall![0]).toContain('Xmot');
   });
 
   it('gives the text on screen after an undo', async () => {
