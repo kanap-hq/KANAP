@@ -124,6 +124,23 @@ const KNOWLEDGE_TEXT_SORTS: Record<string, string> = {
 const KNOWLEDGE_LIBRARY_KEY_SQL = 'dl.slug';
 const KNOWLEDGE_FOLDER_KEY_SQL = 'COALESCE(f.system_key, f.name)';
 
+/** The documents of one folder; with `include_subfolders`, those of every folder under it too. */
+function documentFolderSql(query: any, folderParam: string): string {
+  if (!['1', 'true'].includes(String(query?.include_subfolders || '').toLowerCase())) {
+    return `d.folder_id = ${folderParam}`;
+  }
+  return `d.folder_id IN (
+    WITH RECURSIVE subtree AS (
+      SELECT df.id FROM document_folders df
+      WHERE df.id = ${folderParam} AND df.tenant_id = app_current_tenant()
+      UNION
+      SELECT child.id FROM document_folders child
+      JOIN subtree ON child.parent_id = subtree.id
+      WHERE child.tenant_id = app_current_tenant()
+    )
+    SELECT id FROM subtree)`;
+}
+
 /**
  * The ids one access check reads at a time. `resolveDocumentAccess` is a single-document gate, so
  * the batch methods the record history calls loop over bounded pages instead of one query per
@@ -3405,7 +3422,7 @@ export class KnowledgeService {
     if (rootFolder) {
       qb.andWhere('d.folder_id IS NULL');
     } else if (folderId) {
-      qb.andWhere('d.folder_id = :folderId', { folderId: String(folderId) });
+      qb.andWhere(documentFolderSql(query, ':folderId'), { folderId: String(folderId) });
     }
 
     const typeId = query?.document_type_id || (filters as any)?.document_type_id?.filter;
@@ -3662,7 +3679,7 @@ export class KnowledgeService {
     if (rootFolder) {
       scopeConditions.push('d.folder_id IS NULL');
     } else if (folderId) {
-      scopeConditions.push(`d.folder_id = $${scopeParams.length + 1}`);
+      scopeConditions.push(documentFolderSql(query, `$${scopeParams.length + 1}`));
       scopeParams.push(String(folderId));
     }
     if (accessibleLibraries) {
