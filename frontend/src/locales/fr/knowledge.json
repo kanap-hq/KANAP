@@ -209,17 +209,10 @@
     "unknown": "Inconnu"
   },
   "sidebar": {
-    "actions": {
-      "openTemplate": "Ouvrir le modèle"
-    },
     "classification": {
-      "empty": "Aucune classification.",
       "fields": {
         "category": "Catégorie",
         "stream": "Flux"
-      },
-      "messages": {
-        "saveFirst": "Enregistrez d'abord pour classifier."
       },
       "values": {
         "select": "Sélectionner"
@@ -235,7 +228,6 @@
       }
     },
     "contributors": {
-      "empty": "Aucun contributeur.",
       "fields": {
         "approvers": "Approbateurs",
         "authors": "Auteurs",
@@ -247,16 +239,6 @@
         "authors": "Ajouter des auteurs",
         "owner": "Sélectionner un responsable",
         "reviewers": "Ajouter des relecteurs"
-      },
-      "messages": {
-        "saveFirst": "Enregistrez d'abord pour gérer les responsables, relecteurs et approbateurs."
-      },
-      "primary": "Principal",
-      "roles": {
-        "approver": "Approbateur",
-        "author": "Auteur",
-        "owner": "Responsable",
-        "reviewer": "Relecteur"
       }
     },
     "fields": {
@@ -267,7 +249,6 @@
       "type": "Type"
     },
     "relations": {
-      "empty": "Aucune relation.",
       "labels": {
         "applications": "Applications",
         "assets": "Actifs",
@@ -276,22 +257,18 @@
         "tasks": "Tâches",
         "incidents": "Incidents"
       },
-      "messages": {
-        "saveFirst": "Enregistrez d'abord pour créer des relations."
-      },
       "search": "Rechercher {{value}}"
     },
     "sections": {
+      "changes": "Modifications",
       "classification": "Classification",
-      "contributors": "Contributeurs",
-      "relations": "Relations",
+      "linkedRecords": "Fiches liées",
       "versions": "Versions",
       "workflow": "Workflow"
     },
     "tabs": {
       "comments": "Commentaires",
-      "history": "Historique",
-      "properties": "Propriétés"
+      "history": "Historique"
     },
     "tooltips": {
       "managedFolder": "Les documents managés conservent le placement en dossier contrôlé par l'espace de travail source.",
@@ -332,7 +309,6 @@
         "reviewCancelled": "Revue annulée",
         "reviewRequested": "Revue demandée"
       },
-      "approvedOn": "Approuvé le {{value}}",
       "empty": "Aucune activité de workflow pour le moment.",
       "fields": {
         "decisionNote": "Note de décision",
@@ -341,10 +317,8 @@
       "lastApprovedVersion": "Dernière version approuvée",
       "messages": {
         "approversWaiting": "Les approbateurs sont en attente. Ils seront notifiés uniquement après que tous les relecteurs auront approuvé.",
-        "noActiveWorkflow": "Aucun workflow actif. Vous pouvez publier directement, ou assigner des relecteurs et approbateurs pour utiliser le flux de revue optionnel.",
         "publishWhenApproversApprove": "Ce document sera publié uniquement lorsque tous les approbateurs auront approuvé.",
-        "publishWhenReviewersApprove": "Ce document sera publié lorsque tous les relecteurs auront approuvé.",
-        "unavailableForManagedDocs": "Le workflow de revue n'est pas disponible pour les documents intégrés gérés."
+        "publishWhenReviewersApprove": "Ce document sera publié lorsque tous les relecteurs auront approuvé."
       },
       "recentActivity": "Activité récente du workflow",
       "requestedBy": "Demandé par {{user}}",
@@ -359,7 +333,6 @@
         "completed": "Terminé",
         "neverApproved": "Jamais approuvé",
         "pending": "En attente",
-        "revision": "Révision {{count}}",
         "waiting": "En attente",
         "you": "Vous"
       }
@@ -457,10 +430,8 @@
       "createVersion": "Créer une version",
       "done": "Terminé",
       "edit": "Modifier",
-      "hideSidebar": "Masquer le panneau latéral",
       "requestReview": "Demander une revue",
       "retryLock": "Réessayer le verrouillage",
-      "showSidebar": "Afficher le panneau latéral",
       "versionAlreadyCurrent": "Déjà à jour",
       "versionCreated": "Version créée"
     },
@@ -486,7 +457,6 @@
       "lockedByUser": "Cet article est verrouillé par {{user}}{{until}}. Vous pouvez le lire tant que le verrou est actif.",
       "managedReadOnly": "Ce document est géré par un autre élément. Son édition suit le statut et les droits de cet élément.",
       "noDestinationLibrary": "Aucune bibliothèque de destination disponible.",
-      "readOnlyAccess": "Vous avez un accès en lecture seule à cet article.",
       "requestChangesFailed": "Échec de la demande de modifications.",
       "requestReviewFailed": "Échec de la demande de revue.",
       "saveClassificationsFailed": "Échec de l'enregistrement des classifications.",
@@ -499,8 +469,6 @@
       "anotherUser": "un autre utilisateur",
       "integrated": "Intégré",
       "ownerLabel": "Responsable : {{value}}",
-      "typeLabel": "Type : {{value}}",
-      "unassigned": "Non assigné",
       "untitled": "Document sans titre"
     },
     "errors": {
