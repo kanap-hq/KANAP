@@ -103,8 +103,8 @@ function testTheUpdatesCarryTheirPage() {
   console.log('  each record updated carries the address of its page, when its family has one: OK');
 }
 
-// 26.12.4: the card names what an update changes, by the column's title, before and after, and so does the sentence.
-function testTheValuesAnUpdateChangesAreSaid() {
+// 26.12.4: the card shows the values an update changes, before and after; the sentence, which the model reads, names the columns alone.
+function testTheColumnsAnUpdateChangesAreSaid() {
   const run = rowsBilan({
     ok: true, total: 1, inserted: 0, updated: 1, unchanged: 0, errors: [], warnings: [], updatesTotal: 1,
     updates: [{ row: 2, ref: 'APP-5', name: 'Ledger', changesTotal: 5, changes: [
@@ -112,12 +112,12 @@ function testTheValuesAnUpdateChangesAreSaid() {
     ] }],
   } as any, true, [2]);
   assert.equal(rowsApprovalFacts(run, { titles: new Map([['criticality', 'Criticality']]), language: 'en' }),
-    'On approval: 0 records created, 1 updated (file line 2: APP-5 Ledger [Criticality: "Critical" → "High", notes: "Old" → "", supplier_name: "SAP", and 2 more]), 0 unchanged.');
-  console.log('  the values an update changes, before and after: OK');
+    'On approval: 0 records created, 1 updated (file line 2: APP-5 Ledger [changes Criticality, notes, supplier_name, and 2 more]), 0 unchanged.');
+  console.log('  the columns an update changes, without their values: OK');
 }
 
 testThePublishersMatchesAreSaid();
-testTheValuesAnUpdateChangesAreSaid();
+testTheColumnsAnUpdateChangesAreSaid();
 testTheFirstMatchesThenHowManyMore();
 testTheUpdatesAreNamed();
 testTheUpdatesCarryTheirPage();

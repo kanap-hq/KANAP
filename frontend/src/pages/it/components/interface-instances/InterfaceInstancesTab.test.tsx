@@ -170,7 +170,7 @@ describe('InterfaceInstancesTab', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Remove' });
     expect(sent('/interfaces/changes/preview')).toEqual([['/interfaces/changes/preview', { command }]]);
     expect(dialog).toHaveTextContent('Prod · Nord');
-    expect(dialog).toHaveTextContent('4 configurations removed');
+    expect(dialog).toHaveTextContent('4 flows removed from the instances');
     expect(dialog).toHaveTextContent('2 links to network connections removed');
     expect(dialog).toHaveTextContent('This also deletes the instance.');
     expect(sent('/interfaces/changes/apply')).toEqual([]);

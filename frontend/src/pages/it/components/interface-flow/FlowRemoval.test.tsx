@@ -126,7 +126,7 @@ describe('removing an input or an output in Flow', () => {
     expect(screen.getByRole('dialog', { name: 'Remove ERP?' })).toBeInTheDocument();
     expect(api.post).toHaveBeenCalledWith('/interfaces/changes/preview', { command: removalOf('erp') });
     for (const line of [
-      '3 configurations removed: Prod (2), QA',
+      '3 flows removed from the instances: Prod (2), QA',
       '2 network links will be removed.',
       'The job EXPORT_ORDERS and its settings will be deleted.',
       '2 instances deleted because they would be empty: QA · North, Dev',

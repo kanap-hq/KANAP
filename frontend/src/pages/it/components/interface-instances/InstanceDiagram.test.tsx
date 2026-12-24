@@ -449,7 +449,7 @@ describe('Instance diagram', () => {
         Object.assign(read.instances[0], extra);
         return read;
       };
-      const read = holding(['Local'], ['Local']);
+      const read = holding(['Local'], ['Pick']);
       await open(read, true, false);
       fireEvent.click(await button(/^Lab Prod/));
       const window = within(await screen.findByRole('dialog', { name: /^Load/ }));
@@ -462,7 +462,7 @@ describe('Instance diagram', () => {
       const input = window.getByRole('combobox', { name: '2. Job name' });
       expect(input).toHaveFocus();
       const heading = window.getByRole('heading', { level: 2 }).textContent;
-      serve(holding(['Local', 'Check'], ['Local'], { auto_name: 'Check' }));
+      serve(holding(['Local', 'Check'], ['Pick'], { auto_name: 'Check' }));
       fireEvent.change(input, { target: { value: 'Check' } });
       expect(add).toBeEnabled();
       // Its field left for the button: the job is written, then the next row comes.
@@ -476,13 +476,18 @@ describe('Instance diagram', () => {
       // The instance now named after its job, the window keeps its heading.
       expect(window.getByRole('heading', { level: 2 }).textContent).toBe(heading);
       cleanup();
+      // A job both flows have: its row says so, for a new name reaches both.
+      await open(holding(['Local'], ['Local']), true, false);
+      fireEvent.click(await button(/^Lab Prod/));
+      expect(within(await screen.findByRole('dialog', { name: /^Load/ })).getByRole('combobox', { name: 'Job name · 2 flows' })).toHaveValue('Local');
+      cleanup();
       await open(read, true, false);
       fireEvent.click(await button(/^DPI Prod/));
       const from = within(await screen.findByRole('dialog', { name: /^Extract/ }));
       fireEvent.click(from.getByRole('button', { name: 'Add a job' }));
       await type('Sort', '2. Job name');
       await waitFor(() => expect(applied()).toHaveLength(2));
-      expect(applied()[1].change).toEqual({ operation: 'update_binding', interface_binding_id: IN, jobs: [{ id: jobId('Local') }, { name: 'Sort', key: 'new' }] });
+      expect(applied()[1].change).toEqual({ operation: 'update_binding', interface_binding_id: IN, jobs: [{ id: jobId('Pick') }, { name: 'Sort', key: 'new' }] });
     });
 
     it('names the companies served, or the whole group when none is missing', async () => {

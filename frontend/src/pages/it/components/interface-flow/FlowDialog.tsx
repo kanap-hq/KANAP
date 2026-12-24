@@ -319,7 +319,7 @@ function RemovalEffects({ removal, legs }: { removal: Removal; legs: FlowLeg[] }
     return environmentLabel(t, environment) + (count > 1 ? ` (${count})` : '');
   });
   return <Stack spacing={1}>
-    {!!removed.length && <Box>{t('workspace.interface.instances.bindingsRemoved', { count: removed.length })} {environments.join(', ')}</Box>}
+    {!!removed.length && <Box>{t('workspace.interface.instances.bindingsRemovedIn', { count: removed.length, names: environments.join(', ') })}</Box>}
     <LostJobs jobs={lost_jobs} fontSize="inherit" />
     {!!links && <Box>{t(editor + 'links', { count: links })}</Box>}
     {!!emptied.length && <Box>{t(editor + 'emptied', { count: emptied.length,
