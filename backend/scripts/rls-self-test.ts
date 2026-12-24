@@ -20,7 +20,7 @@ const TABLES_TO_CHECK_RLS = Array.from(new Set([
   'contracts', 'contract_tasks', 'contract_spend_items', 'contract_attachments', 'contract_links',
   'tasks', 'currency_rate_sets', 'item_sequences', 'list_contexts',
   'document_libraries', 'document_folders', 'document_types', 'documents', 'document_versions',
-  'document_edit_locks', 'document_attachments', 'document_activities', 'document_contributors',
+  'document_drafts', 'document_edit_locks', 'document_attachments', 'document_activities', 'document_contributors',
   'document_classifications', 'document_references', 'document_applications', 'document_assets',
   'document_connections', 'document_interfaces', 'document_locations', 'document_projects', 'document_requests', 'document_tasks',
   'integrated_document_bindings', 'integrated_document_slot_settings',
@@ -1901,9 +1901,11 @@ async function main() {
       [tenantOneId],
     );
 
+    await r.query(`INSERT INTO document_drafts(document_id, title, content_markdown) VALUES ($1, 'Draft', 'Draft body')`, [documentId]);
     await setTenant(r, tenantTwoId);
     await expectCrossTenantReadBlocked(r, results, 'document_libraries: cross-tenant read blocked', `SELECT 1 FROM document_libraries WHERE id = $1`, [libraryId]);
     await expectCrossTenantReadBlocked(r, results, 'documents: cross-tenant read blocked', `SELECT 1 FROM documents WHERE id = $1`, [documentId]);
+    await expectCrossTenantReadBlocked(r, results, 'document_drafts: cross-tenant read blocked', `SELECT 1 FROM document_drafts WHERE document_id = $1`, [documentId]);
     await expectCrossTenantReadBlocked(
       r,
       results,

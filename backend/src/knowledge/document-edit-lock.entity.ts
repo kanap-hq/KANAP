@@ -26,4 +26,8 @@ export class DocumentEditLock {
 
   @Column('timestamptz')
   expires_at!: Date;
+
+  /** When the text was first written under this lock; null until then (a new lock starts a new session). */
+  @Column('timestamptz', { nullable: true })
+  text_written_at!: Date | null;
 }

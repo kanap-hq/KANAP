@@ -186,6 +186,7 @@ TENANT_TABLES=(
   document_classifications
   document_connections
   document_contributors
+  document_drafts
   document_edit_locks
   document_folders
   document_incidents

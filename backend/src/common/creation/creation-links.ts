@@ -96,6 +96,8 @@ export const CREATION_CANCEL_LINKS: Readonly<Record<string, readonly CreationLin
     // Comments and review requests of another person are no audit of the document.
     { table: 'document_activities', column: 'document_id', author: 'author_id' },
     { table: 'document_workflows', column: 'document_id', author: 'requested_by' },
+    // The unpublished text of another person is no audit of it either.
+    { table: 'document_drafts', column: 'document_id', author: 'updated_by' },
     // Another person's editor open on it: their text is not saved yet.
     { table: 'document_edit_locks', column: 'document_id', author: 'holder_user_id', live: 'expires_at' },
     // Another document cites it.
