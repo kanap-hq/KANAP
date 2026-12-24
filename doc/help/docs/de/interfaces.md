@@ -44,7 +44,7 @@ Suchen Sie nach einer Anwendung, der Bezeichnung eines Datenflusses, dem Namen e
 - **Quellanwendung** und **Zielanwendung** zeigen alle Quell- und Zielanwendungen.
 - **Routentyp** zeigt beide Typen, wenn die Daten direkt und über Middleware fließen. Beide Filter finden diese Schnittstelle.
 - **Middleware** zeigt die beteiligten Middleware-Anwendungen in alphabetischer Reihenfolge.
-- **Muster** und **Format** zeigen die Werte aller Abschnitte. Bewegen Sie den Mauszeiger über die Zelle, um die vollständige Liste zu sehen.
+- **Muster** und **Format** zeigen die Werte, die ihre Instanzen in allen Abschnitten verwenden. Sie bleiben leer, solange niemand einen Wert gewählt hat. Bewegen Sie den Mauszeiger über die Zelle, um die vollständige Liste zu sehen.
 - **Unternehmen**: Die Unternehmen, für die ihre Instanzen laufen, über alle Umgebungen hinweg. **Gesamter Konzern** ersetzt eine Liste, die alle verwendeten Unternehmen nennen würde. Eine Schnittstelle ohne genutzte Instanz zeigt die Unternehmen, denen sie dienen könnte (siehe [Unternehmen einer Schnittstelle](#companies-of-an-interface))
 - **Lebenszyklus**: Aktueller Status
 - **Kritikalität**: Geschäftliche Bedeutung
@@ -67,7 +67,7 @@ Die Punkte unter **Umgebungen** und die drei Zählwerte folgen den Filtern **Umg
 
 **Filterung**:
 
-- Schnellsuche nach Name, Referenz, Schnittstellencode oder Geschäftszweck
+- Schnellsuche nach Name, Referenz, Schnittstellencode, Geschäftszweck, Anwendung, Middleware, Job oder Nachricht
 - Spaltenfilter auf den Textspalten
 - Wählen Sie unter **Middleware** eine oder mehrere Anwendungen aus. Jede Schnittstelle, die mindestens eine davon nutzt, erscheint einmal. Die Referenz (`APP-7`) unterscheidet gleichnamige Anwendungen. Mit **Ohne Middleware** finden Sie Schnittstellen ohne zugewiesene Middleware. Kombinieren Sie diesen Filter mit **Routentyp**, um die Ergebnisse einzugrenzen.
 - Wählen Sie unter **Muster** oder **Format** einen oder mehrere Werte aus. Ein Treffer pro Spalte genügt. Die Kombination aus REST und XML findet auch Schnittstellen, die beides auf unterschiedlichen Abschnitten verwenden. Jede Schnittstelle erscheint nur einmal.
@@ -79,8 +79,8 @@ Zwei Filter oberhalb der Tabelle beziehen sich auf die [Instanzen](#instances) d
 
 - **Umgebung** filtert nach der Umgebung der Instanz (Standard **Alle**)
 - **Bereitstellungen** filtert danach, wo die Bereitstellungen der Instanz liegen (Standard **Alle**)
-    - **Außerhalb der Umgebung der Instanz** findet zum Beispiel eine QA-Instanz, die Daten aus einer Produktionsquelle liest
-    - **Über zwei Umgebungen** findet eine Instanz mit einem Abschnitt, der von einer Umgebung in eine andere führt
+    - **Mindestens eine in einer anderen Umgebung** findet zum Beispiel eine QA-Instanz, die Daten aus einer Produktionsquelle liest
+    - **Abschnitt zwischen zwei Umgebungen** findet eine Instanz mit einem Abschnitt, der von einer Umgebung in eine andere führt
     - **Mindestens eine in Prod**, ebenso für jede andere Umgebung, findet die Instanzen, die dort eine Bereitstellung nutzen
 
 Beide Filter müssen auf dieselbe Instanz zutreffen. Um Tests mit Produktionssystemen zu finden, wählen Sie unter **Umgebung** den Wert **QA** und unter **Bereitstellungen** den Wert **Mindestens eine in Prod**. Eine Schnittstelle mit einer eigenen Produktionsinstanz erscheint nur, wenn auch ihre QA-Instanz die Produktion nutzt. Die [Schnittstellenkarte](interface-map.md) und der Reiter **Abschnitte** einer Middleware-Anwendung bieten dieselben Filter.
@@ -169,7 +169,7 @@ Kadratis fasst die Unternehmen aller Lieferungen zusammen. Bei einer einzigen Qu
 - die Unternehmen, die Quelle und Ziel gemeinsam haben;
 - ohne gemeinsames Unternehmen die Unternehmen beider.
 
-Zum Beispiel dient SAP, genutzt von A, B und C, das an Salesforce, genutzt von A und B, sendet, A und B. Eine Anwendung von A, die an eine Anwendung von B sendet, dient A und B. Die Unternehmen folgen den Änderungen der beiden Anwendungen. Im Feld **Unternehmen** ist dann **Automatisch** angehakt, gefolgt von diesen Unternehmen. Es ist standardmäßig angehakt. Wird allen im Arbeitsbereich verwendeten Unternehmen gedient, zeigen die Seiten **Gesamter Konzern**, statt sie aufzuzählen.
+Zum Beispiel dient SAP, genutzt von A, B und C, das an Salesforce, genutzt von A und B, sendet, A und B. Eine Anwendung von A, die an eine Anwendung von B sendet, dient A und B. Die Unternehmen folgen den Änderungen der beiden Anwendungen. Im Feld **Unternehmen** ist dann **Automatisch** angehakt, gefolgt von diesen Unternehmen. Es ist standardmäßig angehakt. Wird allen im Arbeitsbereich verwendeten Unternehmen gedient, zeigen die Seiten **Gesamter Konzern**, statt sie aufzuzählen. Laufen ihre Instanzen für andere Unternehmen als diese, nennt ein Informationssymbol neben dem Feld diese Unternehmen: Liste und Karte zeigen sie.
 
 **Eine Schnittstelle beschränken**: Wenn dieselben beiden Anwendungen für jedes Unternehmen andere Daten austauschen, legen Sie eine Schnittstelle pro Unternehmen an und haken Sie ihre Unternehmen im Feld **Unternehmen** an. Ein angehaktes Unternehmen entfernt den Haken bei **Automatisch** und beschränkt die Schnittstelle auf die angehakten Unternehmen. Das Feld bietet nur die Unternehmen der Quell- und Zielanwendungen an. Haken Sie **Automatisch** wieder an oder entfernen Sie den Haken beim letzten Unternehmen, um zu den berechneten Unternehmen zurückzukehren. Das Ändern einer Quelle oder eines Ziels wird abgelehnt, wenn die Beschränkung ein Unternehmen nennt, das dann zu keiner Quell- oder Zielanwendung mehr gehören würde.
 
@@ -240,7 +240,7 @@ Bei einer Vorschau speichert Kadratis erst nach Ihrer Bestätigung. Änderungen 
 
 Eine Instanz ist eine Art, wie die Schnittstelle läuft: in einer Umgebung, mit eigenen Bereitstellungen, Jobs und Adressen. Jede Instanz hat ein eigenes Diagramm. Klicken Sie zum Ein- oder Ausklappen auf ihren Namen. Ein Link aus der [Schnittstellenkarte](interface-map.md) führt zur zugehörigen Instanz. Die Überschrift zeigt ihre Umgebung. Eine QA-Instanz kann eine Bereitstellung aus der Produktion lesen.
 
-Öffnen Sie die gewünschte Quelle oder das gewünschte Ziel. Bei einem direkten Fluss öffnen die Quelle, das Feld und das Ziel dasselbe Fenster. Wählen Sie unter **Adressen, Format und Netzwerk** Auslöser, Muster und Format für diesen Abschnitt in dieser Instanz. Sie können beispielsweise CSV empfangen und XML senden. Ihr Browser merkt sich, ob dieser Bereich zuletzt geöffnet war.
+Öffnen Sie die gewünschte Quelle oder das gewünschte Ziel. Bei einem direkten Fluss öffnen die Quelle, das Feld und das Ziel dasselbe Fenster. Wählen Sie unter **Adressen, Format und Netzwerk** Auslöser, Muster und Format für diesen Abschnitt in dieser Instanz. Sie können beispielsweise CSV empfangen und XML senden. Ein Wert, den niemand gewählt hat, zeigt **Nicht festgelegt**. Ihr Browser merkt sich, ob dieser Bereich zuletzt geöffnet war.
 
 Im Fenster eines bestehenden Abschnitts speichert sich jedes Feld selbst, wie unter [Fluss](#flow). Sie schließen es mit **Schließen**. Eine Änderung mit weiter reichenden Folgen, zum Beispiel an einer gemeinsamen Konfiguration, verlangt zuerst eine Bestätigung.
 

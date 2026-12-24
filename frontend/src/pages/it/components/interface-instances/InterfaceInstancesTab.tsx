@@ -241,7 +241,9 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
       [
         restrictionText(t, active, data.effective_companies ?? []),
         served !== instanceTitle(t, active, all) && served,
-        active.provisional && (served || active.restriction.length > 0) && !data.companies_withheld && t(form + 'pendingCoverage'),
+        // A flow still to complete says so below: only flows deployed on both sides are told here.
+        active.provisional && missing.every((flow) => flow.excluded) && (served || active.restriction.length > 0) && !data.companies_withheld
+          && t(form + 'pendingCoverage'),
         active.out_of_rule && t(ui + 'blockers.companiesOutOfScope'),
         data.companies_withheld && t(form + 'hidden'),
       ]

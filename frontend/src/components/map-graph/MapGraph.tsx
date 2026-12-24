@@ -3,6 +3,7 @@ import * as d3 from 'd3';
 import { Box, useTheme } from '@mui/material';
 import type { Theme } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
+import { formatDocumentDate } from '../../lib/dateFormat';
 import { resolveKanapPalette } from '../../pages/tasks/theme/taskDetailTokens';
 
 /** The outline of a node: a rectangle around its centre, or a square standing on a corner. */
@@ -448,7 +449,7 @@ export default function MapGraph<N extends MapNode, L extends MapLink<N>>({
         .attr('x', x + w - 10 / scale).attr('y', y + h - 10 / scale)
         .attr('text-anchor', 'end').attr('font-size', 12 / scale)
         .attr('paint-order', 'stroke').attr('stroke', p.background).attr('stroke-width', 3 / scale)
-        .attr('fill', p.label).text(new Date().toLocaleDateString(i18n.resolvedLanguage));
+        .attr('fill', p.label).text(formatDocumentDate(new Date(), i18n.resolvedLanguage ?? 'en'));
       return new XMLSerializer().serializeToString(copy);
     };
 
@@ -628,7 +629,9 @@ export default function MapGraph<N extends MapNode, L extends MapLink<N>>({
       .attr('text-anchor', 'middle')
       .attr('dominant-baseline', 'middle')
       .attr('paint-order', 'stroke')
-      .attr('stroke-width', 3)
+      // Wide enough to cover the line between two words.
+      .attr('stroke-width', 5)
+      .attr('stroke-linejoin', 'round')
       .style('pointer-events', 'none');
 
     linkLabel.each(measureLabel);

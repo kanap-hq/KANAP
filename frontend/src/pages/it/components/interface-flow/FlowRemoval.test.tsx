@@ -94,6 +94,17 @@ describe('removing an input or an output in Flow', () => {
     expect(removeButton(within(await screen.findByRole('dialog')))).toBeNull();
   });
 
+  it('adds an input towards the destinations the interface already has', async () => {
+    open(transfers);
+    const read = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (url, ...rest) => url === '/applications'
+      ? { data: { items: [{ id: 'entra', name: 'Entra' }, { id: 'planon', name: 'Planon' }] } } : read(url, ...rest));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add an input' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const field = dialog.getByRole('combobox', { name: 'Target applications' });
+    await waitFor(() => expect(field.parentElement).toHaveTextContent('Entra, Planon'));
+  });
+
   it('stays available while a field changes, and waits for its save', async () => {
     open(relayed);
     const form = await dialogFrom('Shop');

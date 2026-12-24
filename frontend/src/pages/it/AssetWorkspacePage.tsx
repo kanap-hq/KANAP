@@ -634,6 +634,16 @@ function AssetWorkspaceRoute() {
 
   React.useEffect(() => { void refreshAssignments(); }, [refreshAssignments]);
 
+  /** An assignment came or went: its rows, what the asset's fall reaches, and the companies it serves. */
+  const refreshHosted = async () => {
+    await refreshAssignments();
+    void queryClient.invalidateQueries({ queryKey: ['asset-impact', id] });
+    // The companies alone: what the person types elsewhere on the page stays. A failed read leaves them as they were.
+    const asset = await api.get<AssetRecord>(`/assets/${id}`).catch(() => null);
+    const companies = asset?.data?.served_companies;
+    if (companies) setData((prev) => (prev && prev.id === id ? { ...prev, served_companies: companies } : prev));
+  };
+
   const [name, setName] = React.useState('');
   const [kind, setKind] = React.useState('');
   const [environment, setEnvironment] = React.useState('prod');
@@ -1034,9 +1044,7 @@ function AssetWorkspaceRoute() {
     try {
       await api.delete(`/app-instances/${assignment.app_instance_id}/assets/${assignment.id}`);
       setAssignMessage(null);
-      await refreshAssignments();
-      // The impact reads the applications the asset hosts.
-      void queryClient.invalidateQueries({ queryKey: ['asset-impact', id] });
+      await refreshHosted();
       feedbackRef.current.undo(t('workspace.asset.assignments.removed', { name }), async () => {
         try {
           await api.post(`/app-instances/${assignment.app_instance_id}/assets`, {
@@ -1045,8 +1053,7 @@ function AssetWorkspaceRoute() {
             since_date: assignment.since_date,
             notes: assignment.notes,
           });
-          await refreshAssignments();
-          void queryClient.invalidateQueries({ queryKey: ['asset-impact', id] });
+          await refreshHosted();
         } catch (err) {
           // The snackbar swallows a rejected undo, so the refusal is shown on the page.
           feedbackRef.current.error(getApiErrorMessage(err, t, t('messages.restoreFailed')));
@@ -1199,9 +1206,7 @@ function AssetWorkspaceRoute() {
       });
       setAssignMessage(t('workspace.asset.assignments.assignmentAdded'));
       setAssignDialogOpen(false);
-      await refreshAssignments();
-      // The impact reads the applications the asset hosts.
-      void queryClient.invalidateQueries({ queryKey: ['asset-impact', id] });
+      await refreshHosted();
     } catch (e: any) {
       setAssignError(getApiErrorMessage(e, t, t('messages.addAssignmentFailed')));
     } finally {
@@ -1219,9 +1224,7 @@ function AssetWorkspaceRoute() {
     }))) return;
     try {
       await api.post(`/app-instances/${set.app_instance_id}/assets`, { server_id: id, role: set.role });
-      await refreshAssignments();
-      // The impact reads the applications the asset hosts.
-      void queryClient.invalidateQueries({ queryKey: ['asset-impact', id] });
+      await refreshHosted();
     } catch (e: any) {
       setAssignmentsError(getApiErrorMessage(e, t, t('messages.addAssignmentFailed')));
     }

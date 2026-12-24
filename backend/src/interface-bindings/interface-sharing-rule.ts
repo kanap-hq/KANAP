@@ -1,6 +1,7 @@
 import type { BindingSide } from './binding-rule';
 import type { EffectiveLeg } from '../interfaces/interface-usage-read';
 import type { PathBinding, PathDeployment } from './interface-path-rule';
+import { formatsAgree } from '../interfaces/interface-treatment';
 
 /**
  * The sharing rules, computed in memory on what the caller read under its locks: whether a shared
@@ -147,7 +148,7 @@ export function checkCellConfiguration(input: CellConfigurationInput): CellConfi
   const { definition, configuration, cell } = input;
   const refusals: SharingRefusal[] = [];
   if (configuration.shared_leg_id !== definition.id) refusals.push({ code: 'INTERFACE_SHARING_OTHER_DEFINITION' });
-  else if (!input.existing && configuration.produced_format != null && configuration.produced_format !== definition.data_format) {
+  else if (!input.existing && !formatsAgree(configuration.produced_format, definition.data_format)) {
     refusals.push({ code: 'INTERFACE_SHARING_FORMAT' });
   }
   const sides = sidesOf(definition.leg_type);

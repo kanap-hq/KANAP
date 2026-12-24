@@ -1,3 +1,4 @@
+import { formatDocumentDate } from '../../../lib/dateFormat';
 import { fireEvent, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as d3 from 'd3';
@@ -527,7 +528,7 @@ describe('InterfaceMapGraph link labels', () => {
       for (const result of serializer.mock.results) {
         const image = new DOMParser().parseFromString(result.value, 'image/svg+xml');
         expect(image.documentElement.nodeName).toBe('svg');
-        expect(image.documentElement.lastElementChild?.textContent).toBe(new Date().toLocaleDateString('en'));
+        expect(image.documentElement.lastElementChild?.textContent).toBe(formatDocumentDate(new Date(), 'en'));
         expect(image.documentElement.getAttribute('font-family')).toBe('sans-serif');
         expect(image.querySelector('marker#arrow-normal')).toBeTruthy();
         expect(image.querySelector('path.visual')?.getAttribute('marker-end')).toBe('url(#arrow-normal)');

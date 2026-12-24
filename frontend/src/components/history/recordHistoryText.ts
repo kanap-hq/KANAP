@@ -31,6 +31,8 @@ export type RecordHistoryReference = {
   reference?: string | null;
   /** The code of a value KANAP ships, while the tenant keeps its name (a contract type). */
   code?: string;
+  /** What a leg of an interface links, source first. */
+  ends?: Array<RecordHistoryReference | RecordHistoryHiddenReference>;
 };
 export type RecordHistoryHiddenReference = { hidden: true; kind: string; /** The row no longer exists (not merely withheld). */ deleted?: boolean };
 export type RecordHistoryChange = {
@@ -213,6 +215,7 @@ function shippedLabel(reference: RecordHistoryReference, t: Translate): string |
 }
 
 function referenceText(reference: RecordHistoryReference, t: Translate, table?: string): string {
+  if (reference.ends?.length) return reference.ends.map((end) => namedValue(end, 'application', t)).join(' → ');
   // A connection's path segment is a hop on its screen ("Hop 2"); an interface's is a leg.
   if (reference.kind === 'leg' && reference.label) {
     return table === 'connections'

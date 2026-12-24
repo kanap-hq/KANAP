@@ -247,6 +247,12 @@ describe('record history locales', () => {
       changes: [{ field: 'interface_leg', event: 'added', after: { kind: 'leg', id: ID, label: '2' } }],
     }), frCtx);
     expect(legEventFr[0].text).toBe('Tronçon ajouté\u00a0: Tronçon 2');
+    const namedLegFr = historyLines(item({
+      subject: { kind: 'set' },
+      changes: [{ field: 'interface_leg', event: 'removed', before: { kind: 'leg', id: ID, label: '2',
+        ends: [{ kind: 'application', id: ID, label: 'Hub', reference: 'APP-7' }, { hidden: true, kind: 'application', deleted: true }] } }],
+    }), frCtx);
+    expect(namedLegFr[0].text).toBe('Tronçon retiré\u00a0: Hub (APP-7) → une application supprimée');
 
     const personEn = historyLines(item({
       subject: { kind: 'person' },

@@ -1,5 +1,6 @@
 import * as assert from 'node:assert/strict';
 import { assembleInterfaceExchanges, computedLifecycle, type ExchangeRows } from '../interface-exchange';
+import { deployedPairs, type BusinessPair } from '../interface-business';
 import { interfaceLegRoles, type EffectiveBinding, type EffectiveLeg } from '../interface-usage-read';
 
 const catalog = new Set(['active', 'proposed', 'deprecated', 'retired', 'pilot']);
@@ -132,4 +133,19 @@ const [unknown] = assembleInterfaceExchanges({ ...rows, legs: [inputs[0], output
 assert.ok(!('sources_confirmed' in unknown.deliveries[0]));
 assert.deepEqual(unknown.deliveries[0].input_leg_ids, []);
 assert.equal(unknown.contributions[0].evidence, 'unknown');
+
+// The map draws what is deployed: a flow deployed nowhere never, one whose other end is still to complete when nothing
+// else shows its deployed end.
+const pair = (input_leg_id: string, output_leg_id: string): BusinessPair => ({ input_leg_id, output_leg_id, route: 'via_middleware',
+  source_application_id: 'app ' + input_leg_id, target_application_id: 'app ' + output_leg_id });
+const drawn = (pairs: BusinessPair[], ...used: string[]) => {
+  const { pairs: kept, legs } = deployedPairs(pairs, used.map((interface_leg_id) => ({ interface_leg_id })));
+  return [kept.map((p) => `${p.input_leg_id}>${p.output_leg_id}`), [...legs].sort()];
+};
+const fan = [pair('in', 'one'), pair('in', 'two')];
+assert.deepEqual(drawn(fan), [[], []]);
+assert.deepEqual(drawn(fan, 'in', 'one'), [['in>one'], ['in', 'one']]);
+assert.deepEqual(drawn(fan, 'in'), [['in>one', 'in>two'], ['in', 'one', 'two']]);
+assert.deepEqual(drawn(fan, 'one'), [['in>one'], ['in', 'one']]);
+assert.deepEqual(drawn([pair('direct', 'direct'), pair('other', 'other')], 'direct'), [['direct>direct'], ['direct']]);
 console.log('Interface exchanges: lifecycle, repeated steps, declared sources and incomplete reads OK');

@@ -37,6 +37,8 @@ export type RecordHistoryReference = {
   reference?: string | null;
   /** The code of a value KANAP ships, while the tenant keeps its name: the page names it in the reader's language. */
   code?: string;
+  /** What a leg of an interface links, source first: the page names it so, and by its number without them. */
+  ends?: Array<RecordHistoryReference | RecordHistoryHiddenReference>;
 };
 
 /** A reference the person may not read, or a record deleted or outside their access. */
@@ -1571,12 +1573,25 @@ function setLinkKey(entry: unknown): string {
     : '';
 }
 
-/** A leg of the Flow tab, as a nameless reference the frontend reads as "Segment N". */
-function interfaceLegRef(entry: Record<string, unknown>): RecordHistoryReference | null {
+/** A leg of the Flow tab: the applications it links, and its number for the older entries that name none. */
+function interfaceLegRef(ctx: PageContext, entry: Record<string, unknown>): RecordHistoryReference | null {
   const id = entry.id;
   if (!isUuid(id)) return null;
   const order = Number(entry.order_index);
-  return { kind: 'leg', id: id.toLowerCase(), label: Number.isFinite(order) ? String(order) : null };
+  const ends = [entry.source_application_id ?? entry.from_relay_id, entry.target_application_id ?? entry.to_relay_id]
+    .flatMap((end) => referenceValue(ctx, 'application', end) ?? []);
+  return { kind: 'leg', id: id.toLowerCase(), label: Number.isFinite(order) ? String(order) : null, ...(ends.length ? { ends } : {}) };
+}
+
+/** What the Flow tab writes on the interface itself: its only source and target, empty as soon as it has several. */
+const FLOW_HEADER_FIELDS = new Set(['source_application_id', 'target_application_id', 'integration_route_type', 'middleware_applications_changed']);
+
+/** Emptied or filled again by the Flow tab, the single end follows the legs, which name what was added or removed. */
+function followsLegs(row: AuditRow, change: RecordHistoryChange): boolean {
+  return row.table_name === 'interfaces' && (change.field === 'source_application_id' || change.field === 'target_application_id')
+    && (!change.before || !change.after)
+    && row.action === 'update' && isPlainObject(row.after_json)
+    && Object.keys(row.after_json).every((field) => FLOW_HEADER_FIELDS.has(field));
 }
 
 /**
@@ -1773,7 +1788,7 @@ function setChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
     const beforeById = new Map(before.filter((leg) => isUuid(leg.id)).map((leg) => [String(leg.id).toLowerCase(), leg]));
     const afterById = new Map(after.filter((leg) => isUuid(leg.id)).map((leg) => [String(leg.id).toLowerCase(), leg]));
     for (const [id, leg] of afterById) {
-      if (!beforeById.has(id)) changes.push({ field: 'interface_leg', event: 'added', after: interfaceLegRef(leg) });
+      if (!beforeById.has(id)) changes.push({ field: 'interface_leg', event: 'added', after: interfaceLegRef(ctx, leg) });
       if (row.action === 'create') {
         if (leg.flow_label) changes.push({ field: 'flow_label', after: leg.flow_label });
         for (const field of ['source_application_id', 'from_relay_id', 'to_relay_id', 'target_application_id']) {
@@ -1782,7 +1797,7 @@ function setChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
       }
     }
     for (const [id, leg] of beforeById) {
-      if (!afterById.has(id)) changes.push({ field: 'interface_leg', event: 'removed', before: interfaceLegRef(leg) });
+      if (!afterById.has(id)) changes.push({ field: 'interface_leg', event: 'removed', before: interfaceLegRef(ctx, leg) });
     }
     for (const [id, leg] of afterById) {
       const previous = beforeById.get(id);
@@ -1796,7 +1811,7 @@ function setChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
       for (const field of ['flow_inputs', 'flow_steps']) {
         if (deepEqual(previous[field], leg[field])) continue;
         const refs = (value: unknown, index: typeof beforeById) => Array.isArray(value)
-          ? value.flatMap(key => index.has(key) ? [interfaceLegRef(index.get(key)!)] : []) : [];
+          ? value.flatMap(key => index.has(key) ? [interfaceLegRef(ctx, index.get(key)!)] : []) : [];
         changes.push({ field, before: refs(previous[field], beforeById), after: refs(leg[field], afterById) });
       }
       for (const field of ['flow_label', 'leg_type', 'from_role', 'to_role', 'trigger_type', 'integration_pattern', 'data_format', 'job_name', 'order_index', 'sources_confirmed']) {
@@ -2483,7 +2498,7 @@ function recordChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
   }
   const changes = genericChanges(row, ctx, { label: row.table_name })
     // The middleware list has its own events below; the id-list itself is never a field line.
-    .filter((change) => change.field !== 'middleware_application_ids');
+    .filter((change) => change.field !== 'middleware_application_ids' && !followsLegs(row, change));
   // An id list has no field line: each middleware application added or removed is one event.
   if (row.table_name === 'interfaces') return [...middlewareChanges(row, ctx), ...changes];
   return changes;

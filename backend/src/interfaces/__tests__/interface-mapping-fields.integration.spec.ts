@@ -103,7 +103,7 @@ async function orders(runner: QueryRunner) {
   assert.deepEqual(ungrouped.source_bindings, rule.source_bindings);
   assert.deepEqual(ungrouped.field_legs, fields);
 
-  const route = new InterfaceRouteChangeService(settings);
+  const route = new InterfaceRouteChangeService();
   const scoped = original.mapping.rules.filter(r => r.applies_to_leg_id);
   const command = { interface_id: id, integration_route_type: 'via_middleware', middleware_application_ids: [hub],
     mapping_rule_legs: Object.fromEntries(scoped.map(r => [r.id, 'transform'])) };

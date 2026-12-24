@@ -346,7 +346,7 @@ describe('InterfaceMapPage, technical view of the interface model', () => {
     await showTechnical();
     expect(pairs()).toEqual([`${D_HUB}>${D_NORTH}`, `${D_HUB}>${D_PHARMA}`, `${D_HUB}>${D_QA}`, `${D_HUB}>${D_SOUTH}`, `${D_REC}>${D_HUB}`, `${D_REC}>${D_HUB}`].sort());
     const extract = screen.getAllByRole('button', { name: `${D_REC}>${D_HUB}` }).map((link) => link.getAttribute('data-label'));
-    expect(extract).toContain('Movements · pages.interfaceMap.technical.usages {"count":3} · pages.interfaceMap.technical.outside');
+    expect(extract).toContain('Movements · pages.interfaceMap.technical.instances {"count":3} · pages.interfaceMap.technical.outside');
     expect(label(D_HUB, D_NORTH)).toBe('MOV-1 · it:enums.legType.load {"defaultValue":"load"}');
     expect(label(D_HUB, D_QA)).toBe('MOV-1 · it:enums.legType.load {"defaultValue":"load"} · enums.environment.prod → enums.environment.qa · pages.interfaceMap.technical.outside');
     // The transformation inside Hub A is not drawn.
@@ -355,7 +355,9 @@ describe('InterfaceMapPage, technical view of the interface model', () => {
 
   it('reopens the exact private binding, including the attachment and the second site', async () => {
     renderPage(`/it/interface-map?environment=prod&focusInterfaceId=INT-1&focusInstanceId=${id(13)}&focusBindingId=${id(405)}`, answer);
-    expect(await screen.findByText('pages.interfaceMap.technical.usages {"count":1}')).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'INT-1 · Movements' })).toBeVisible();
+    // A single instance is named, not counted.
+    expect(screen.queryByText(/technical.instances/)).toBeNull();
     expect(screen.getByRole('checkbox', { name: 'pages.interfaceMap.showMiddleware' })).toBeChecked();
     expect(where()).toContain(`focusBindingId=${id(405)}`);
     fireEvent.click(screen.getByRole('button', { name: `${D_HUB}>${D_NORTH}` }));
@@ -401,7 +403,7 @@ describe('InterfaceMapPage, technical view of the interface model', () => {
     const shared = screen.getAllByRole('button', { name: `${D_REC}>${D_HUB}` })
       .find((link) => link.getAttribute('data-label')?.startsWith('Movements'))!;
     fireEvent.click(shared);
-    expect(await screen.findByText('pages.interfaceMap.technical.usages {"count":3}')).toBeVisible();
+    expect(await screen.findByText('pages.interfaceMap.technical.instances {"count":3}')).toBeVisible();
     expect(await screen.findByText('CONN-4')).toBeVisible();
     expect(screen.getByText('pages.interfaceMap.destinationValue {"value":"-"}')).toBeVisible();
     expect(screen.queryByText('CONN-5')).toBeNull();
@@ -477,7 +479,7 @@ describe('InterfaceMapPage, technical view of the interface model', () => {
     // Exactly the path of the North instance: the shared extraction and its load; Prescriptions stops at the hub.
     expect(screen.queryAllByTestId('link').map((link) => link.getAttribute('data-label')).sort()).toEqual([
       'MOV-1 · it:enums.legType.load {"defaultValue":"load"}',
-      'Movements · pages.interfaceMap.technical.usages {"count":3} · pages.interfaceMap.technical.outside',
+      'Movements · pages.interfaceMap.technical.instances {"count":3} · pages.interfaceMap.technical.outside',
     ]);
     const address = where();
     cleanup();

@@ -121,7 +121,11 @@ export function TextValue({
   autoFocus?: boolean;
 }) {
   return (
-    <PropertyRow label={label}>
+    // On one line: a job named after a long application stays level with its place.
+    <PropertyRow
+      label={<TextTooltip cutOnly title={label} sx={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</TextTooltip>}
+      labelSx={{ minWidth: 0, maxWidth: '100%' }}
+    >
       <TextField
         variant="standard"
         fullWidth

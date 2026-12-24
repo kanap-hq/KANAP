@@ -84,7 +84,7 @@ describe('TargetEdgePanel', () => {
   it('speaks French', async () => {
     await i18n.changeLanguage('fr');
     renderPanel([usage(2, { env_job_name: 'MOVE_01', source_endpoint: 'sftp://records/out' })]);
-    expect(screen.getByText('Tâche : MOVE_01')).toBeInTheDocument();
+    expect(screen.getByText('Job : MOVE_01')).toBeInTheDocument();
     expect(screen.getByText('Point de terminaison source : sftp://records/out')).toBeInTheDocument();
   });
 });

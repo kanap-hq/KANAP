@@ -86,7 +86,7 @@ export default function FlowDialog({ data, graph, choices, leg, type: opened, ca
   // A new direct output takes several sources, a new direct input several targets: one transfer per pair.
   const manySide = adding && direct ? (type === 'extract' ? 'target' : 'source') : null;
   const known = new Set(graph.legs.flatMap(l => l.leg_type === 'direct' && l[type === 'extract' ? 'target_application_id' : 'source_application_id'] || []));
-  const initialMany = known.size === 1 ? [...known] : [];
+  const initialMany = [...known];
   const many = draft.many ?? initialMany;
   const label = draft.label ?? (leg?.flow_label || '');
   const relayOptions = [...choices, ...graph.middleware.filter(m => !choices.some(c => c.id === m.id))];

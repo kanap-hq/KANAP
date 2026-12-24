@@ -1530,8 +1530,8 @@
           "removed": "Tronçon retiré : {{label}}"
         },
         "mapping_set": {
-          "added": "Jeu de mappage ajouté : {{label}}",
-          "removed": "Jeu de mappage retiré : {{label}}"
+          "added": "Message ajouté : {{label}}",
+          "removed": "Message retiré : {{label}}"
         },
         "mapping_group": {
           "added": "Groupe de mappage ajouté : {{label}}",

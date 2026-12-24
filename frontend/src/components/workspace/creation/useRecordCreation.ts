@@ -42,6 +42,7 @@ type Options = {
 /** The words of the child kinds (`record-history.inventory.ts`); every other kind is a relation. */
 const KIND_WORDS: Record<string, string> = {
   instance: 'deployments',
+  interface_instance: 'instances',
   link: 'links',
   attachment: 'attachments',
   document: 'documents',

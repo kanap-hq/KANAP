@@ -364,7 +364,7 @@ describe('LegInventoryTab', () => {
     expect(document.body.textContent).not.toMatch(/INTERFACE_FILE_LINKS_WITHHELD/);
 
     // A filter goes to the address under the tab's names and back to the first page.
-    choose('Deployments', 'Across two environments');
+    choose('Deployments', 'Leg across two environments');
     const address = () => Object.fromEntries(new URLSearchParams(screen.getByTestId('location').textContent ?? ''));
     await waitFor(() => expect(address()).toEqual({
       environment: 'prod', legs_environment: 'qa', legs_cross_environment: 'true',

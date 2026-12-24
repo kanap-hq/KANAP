@@ -13,6 +13,7 @@ import {
   bindingBreaks, readRuleWorld, worldInterfaceCompanies, bindingDeploymentChoices, type BindingDeploymentContext, type BindingSide, type DeploymentOption,
   type RuleInterface, type RuleWorld,
 } from './binding-rule';
+import { formatsAgree } from '../interfaces/interface-treatment';
 
 export type LegDeploymentContext = Omit<BindingDeploymentContext, 'from_role' | 'to_role'> & {
   interface_leg_id: string;
@@ -71,7 +72,8 @@ async function configurations(
         AND d.business_application_id = $4 AND ($5::uuid IS NULL OR d.middleware_application_id = $5)
         AND d.middleware_application_id = ${extract ? 't' : 's'}.application_id
         AND s.id = ANY($6::uuid[]) AND t.id = ANY($7::uuid[])
-        AND c.produced_format = d.data_format AND c.produced_format = $10
+        AND ('' IN (c.produced_format, d.data_format) OR c.produced_format = d.data_format)
+        AND ($10 IN ('', c.produced_format) OR c.produced_format = '')
       GROUP BY c.id, d.id, s.id, t.id
       HAVING bool_or(b.interface_instance_id IS DISTINCT FROM $9::uuid)
       ORDER BY (s.environment = $8 AND t.environment = $8) DESC, d.name, c.id`,
@@ -196,5 +198,5 @@ export async function readTreatmentChoices(
     || definitionCellBlockers(after.intf, [leg], [cell]).length
     || bindingBreaks(world, { ...leg, ...input, id: 'new', environment: instance.environment, interface_instance_id: id }).length) return [];
   const owners = await readTreatments(mg, tenantId, { source: source.id, target: target.id, role: leg.leg_type }, network);
-  return owners.filter(owner => owner.produced_format === leg.data_format && !owner.usages.some(u => u.interface_instance_id === id));
+  return owners.filter(owner => formatsAgree(owner.produced_format, leg.data_format) && !owner.usages.some(u => u.interface_instance_id === id));
 }

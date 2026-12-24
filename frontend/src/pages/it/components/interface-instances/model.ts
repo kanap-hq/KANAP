@@ -13,7 +13,7 @@ export function candidates(data: DiagramData, leg: Stage, source: string, target
   return data.treatments.filter(
     (o) =>
       o.leg_type === leg.leg_type &&
-      o.produced_format === leg.data_format &&
+      (!o.produced_format || !leg.data_format || o.produced_format === leg.data_format) &&
       o.source_instance_id === source &&
       o.target_instance_id === target &&
       o.usages.length &&

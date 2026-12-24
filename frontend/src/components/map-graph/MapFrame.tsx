@@ -47,11 +47,11 @@ export function MapSettingsBar({ filters, drawing }: { filters: React.ReactNode;
       direction="row"
       useFlexGap
       alignItems="flex-end"
-      justifyContent="space-between"
-      sx={{ ...group, columnGap: 3, mb: 2, px: 2, py: 1.5, bgcolor: 'kanap.bg.drawer', border: '1px solid', borderColor: 'kanap.border.soft', borderRadius: '8px' }}
+      sx={{ ...group, columnGap: 1.5, mb: 2, px: 2, py: 1.5, bgcolor: 'kanap.bg.drawer', border: '1px solid', borderColor: 'kanap.border.soft', borderRadius: '8px' }}
     >
-      <Stack direction="row" useFlexGap alignItems="flex-end" sx={{ ...group, columnGap: 1.5 }}>{filters}</Stack>
-      <Stack direction="row" useFlexGap alignItems="flex-end" sx={{ ...group, columnGap: 2 }}>{drawing}</Stack>
+      {/* The filters wrap one by one, so that on a small screen the drawing settings share their last row. */}
+      {filters}
+      <Stack direction="row" useFlexGap alignItems="flex-end" sx={{ ...group, columnGap: 2, ml: 'auto', pl: 1.5 }}>{drawing}</Stack>
     </Stack>
   );
 }

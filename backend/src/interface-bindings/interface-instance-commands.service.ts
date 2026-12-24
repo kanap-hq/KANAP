@@ -324,7 +324,7 @@ function bindingValue(key: typeof VALUES[number], input: InterfaceBindingValues,
       what: key === 'trigger_type' ? 'trigger type' : 'integration pattern', list, held: held?.[key] as string | null,
     });
   }
-  if (key === 'produced_format' && value !== undefined) {
+  if (key === 'produced_format' && value != null) {
     return resolveOfferedCatalogCode(value, settings.interfaceFormats, {
       what: 'data format', list: 'interfaceFormats', held: held?.produced_format as string | null,
     });

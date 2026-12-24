@@ -23,6 +23,7 @@ import {
   checkExchangeRates,
   checkIncidents,
   checkPortfolioStory,
+  checkCustomerMapping,
   checkShopPrices,
   checkVmwareLandscape,
   checkVmwareNotes,
@@ -120,6 +121,7 @@ async function testLoadResetAndFailure() {
     await checkVmwareNotes(a.tenantId);
     await checkCompanyDeployments(a.tenantId);
     const prices = await checkShopPrices(a.tenantId, 'en');
+    await checkCustomerMapping(a.tenantId, 'en');
     const detail = await request(served.port, { method: 'GET', path: `/interfaces/${prices[0].id}?include=instances`, host: hostA, token });
     assert.equal(detail.status, 200);
     assert.deepEqual(detail.body.instances.map((flow: { id: string }) => flow.id).sort(), prices.map((row) => row.flow).sort());
@@ -145,6 +147,7 @@ async function testLoadResetAndFailure() {
     assert.deepEqual(await vmwareSnapshot(a.tenantId), snapshot, 'a second load changes nothing');
     await checkCompanyDeployments(a.tenantId);
     assert.deepEqual(await checkShopPrices(a.tenantId, 'en'), prices, 'the same shared configuration and bindings after both replays');
+    await checkCustomerMapping(a.tenantId, 'en');
     assert.deepEqual(await portfolioFingerprint(a.tenantId), portfolio, 'a second load changes nothing in the portfolio story');
     await checkPortfolioStory(served.port, hostA, token, a.tenantId);
     await checkExchangeRates(served.port, hostA, token);

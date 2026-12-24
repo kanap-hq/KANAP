@@ -110,6 +110,8 @@ export default function TreatmentDialog({
     return key in typed ? (typed[key] ?? '') : ((u?.[key as keyof InstanceUsage] as string | null | undefined) ?? '');
   };
   const value = (key: string) => read(usage, key);
+  // A value nobody chose can be left or put back so; one the leg gives has nothing to go back to.
+  const unset = (given?: string | null) => given ? undefined : t('common:selects.notSet');
   const update = (key: string, next: string) => edit([usage], (v) => ({ patch: { ...v.patch, [key]: next || null } }));
 
   // The name of the job and its place belong to the job: they are read and written on all its transfers,
@@ -183,7 +185,7 @@ export default function TreatmentDialog({
       ...(v.source && u?.source_deployment?.id !== v.source && { source_instance_id: v.source }),
       ...(v.target && u?.target_deployment?.id !== v.target && { target_instance_id: v.target }),
     };
-    const settings = { ...(trigger_type && { trigger_type }), ...(integration_pattern && { integration_pattern }) };
+    const settings = { ...(trigger_type !== undefined && { trigger_type }), ...(integration_pattern !== undefined && { integration_pattern }) };
     return { technical, settings, restated: !!u && (u.status ?? '') !== v.status };
   };
   // The jobs of the middleware that this source or destination runs. One given another place stays until the window closes.
@@ -497,24 +499,24 @@ export default function TreatmentDialog({
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(150px,100%),1fr))', gap: 1 }}>
                 <Choice label={t('workspace.interface.flow.triggerType')}
                   disabled={disable}
-                  value={value('trigger_type') || leg.trigger_type || ''}
+                  value={value('trigger_type') || leg.trigger_type || ''} empty={unset(leg.trigger_type)}
                   options={offeredCatalogOptions(byField.interfaceTriggerType ?? [], usage?.trigger_type || leg.trigger_type)
                     .map(o => ({ id: o.code, name: catalogOptionLabel(o, t) }))}
                   onChange={v => update('trigger_type', v)} />
                 {(!local || source !== target) && <>
                   <Choice label={t('workspace.interface.flow.pattern')}
                     disabled={disable}
-                    value={value('integration_pattern') || leg.integration_pattern || ''}
+                    value={value('integration_pattern') || leg.integration_pattern || ''} empty={unset(leg.integration_pattern)}
                     options={offeredCatalogOptions(byField.interfacePattern ?? [], usage?.integration_pattern || leg.integration_pattern)
                       .map(o => ({ id: o.code, name: catalogOptionLabel(o, t) }))}
                     onChange={v => update('integration_pattern', v)} />
                   <Choice label={t(form + 'format')}
                     disabled={disable}
-                    value={value('produced_format') || leg.data_format}
+                    value={value('produced_format') || leg.data_format || ''} empty={unset(leg.data_format)}
                     options={offeredCatalogOptions(byField.interfaceFormat, usage?.data_format || leg.data_format)
                       .map(o => ({ id: o.code, name: catalogOptionLabel(o, t) }))}
                     onChange={v => edit([usage], () => ({ patch: {
-                      ...patch, produced_format: v,
+                      ...patch, produced_format: v || null,
                       env_job_name: jobName(usage) || null,
                     } }))} />
                 </>}

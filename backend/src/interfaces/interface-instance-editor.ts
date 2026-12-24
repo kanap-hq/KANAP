@@ -9,6 +9,7 @@ import { readGroupCompanyIds } from './interface-companies';
 import { messageCatalog } from './interface-messages';
 import { readInterfaceExchanges } from './interface-exchange-read';
 import type { InterfaceImpactAccess } from './interface-usage-impact';
+import { formatsAgree } from './interface-treatment';
 
 /** Project the unfiltered exchange, including empty instances. Mapping contents,
  * internal keys and company/network details outside the reader's grants stay here. */
@@ -65,7 +66,7 @@ export async function readInstanceEditor(mg: EntityManager, actor: InterfaceImpa
   }
   const owners = await readTreatments(mg, tenant, { bindings, configs }, network);
   const treatments = owners.filter(o => (o.usages.some(u => u.interface_id === graph.id)
-    || legs.some(l => l.leg_type === o.leg_type && l.data_format === o.produced_format
+    || legs.some(l => l.leg_type === o.leg_type && formatsAgree(l.data_format, o.produced_format)
       && l.source.includes(o.source_instance_id) && l.target.includes(o.target_instance_id))));
   const instances = graph.instances.map(p => ({
     id: p.id, name: p.name, environment: p.environment, auto_name: p.auto_name, flow_number: p.flow_number,

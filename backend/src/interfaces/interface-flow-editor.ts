@@ -21,6 +21,7 @@ import { dropUnboundMessageLists, messageCatalog } from './interface-messages';
 import { readDeclaredMiddleware } from './interface-middleware';
 import { interfaceLegRoles, readEffectiveLegs } from './interface-usage-read';
 import type { InterfaceUsageReader } from './services/interfaces-base.service';
+import { LEG_VALUE_NOT_SET } from './interface-treatment';
 
 const invalid = () => new BadRequestException({ code: 'INTERFACE_FLOW_INVALID' });
 
@@ -240,13 +241,11 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
     throw invalid();
   }
   const catalogs = { trigger_type: catalog.interfaceTriggerTypes, integration_pattern: catalog.interfacePatterns, data_format: catalog.interfaceFormats };
-  // A route edit leaves existing settings alone. New transfers use the catalog defaults.
+  // A route edit leaves existing settings alone. A new leg has only those given: nothing is chosen for the person.
   const value = (key: keyof typeof catalogs) => {
-    const local = type === 'transform' && from === to && key !== 'trigger_type';
-    const options = catalogs[key].filter(o => !o.deprecated);
-    const na = local ? options.find(o => /^n\/?a$/i.test(o.code) || /^n\/a$/i.test(o.label)) : undefined;
-    const chosen = edit[key] ?? held?.[key] ?? na?.code ?? options[0]?.code;
-    if (!chosen || (chosen !== held?.[key] && !catalogs[key].some(o => o.code === chosen && !o.deprecated))) throw invalid();
+    const kept = held?.[key] ?? LEG_VALUE_NOT_SET;
+    const chosen = edit[key] ?? kept;
+    if (chosen !== kept && !catalogs[key].some(o => o.code === chosen && !o.deprecated)) throw invalid();
     return chosen;
   };
   const spec = [value('trigger_type'), value('integration_pattern'), value('data_format'),

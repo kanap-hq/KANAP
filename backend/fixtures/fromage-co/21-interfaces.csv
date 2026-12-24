@@ -1,14 +1,14 @@
-interface_id;name;source_application_name;target_application_name;business_purpose;integration_route_type;data_category;lifecycle;data_class;contains_pii;middleware_application_names
-IF-FROMAGE-001;SAP -> Salesforce Sync;SAP S/4HANA;Salesforce Sales Cloud;Customer master and pricing via Talend;via_middleware;transactional;active;internal;false;Talend Data Integration
-IF-FROMAGE-002;SAP -> Power BI Feed;SAP BW/4HANA;Power BI;Financial and operational KPIs via Talend;via_middleware;reporting;active;internal;false;Talend Data Integration
-IF-FROMAGE-003;Salesforce -> HubSpot;Salesforce Sales Cloud;HubSpot Marketing Hub;Lead handoff and campaign attribution;direct;master_data;active;internal;false;
-IF-FROMAGE-004;CheeseTrack -> SAP;CheeseTrack;SAP S/4HANA;Production batch and traceability data;direct;transactional;active;internal;false;
-IF-FROMAGE-005;CaveGuard -> Datadog;CaveGuard IoT;Datadog;IoT metrics forwarding for alerting;direct;reporting;active;internal;false;
-IF-FROMAGE-006;CaveGuard -> Cave Dashboard;CaveGuard IoT;Cave Monitoring Dashboard;Grafana dashboard feed;direct;reporting;active;internal;false;
-IF-FROMAGE-007;Okta -> All SaaS;Okta Workforce Identity;Microsoft 365;User provisioning and deprovisioning;direct;master_data;active;internal;false;
-IF-FROMAGE-008;Workday -> Okta;Workday HCM;Okta Workforce Identity;HR-driven identity lifecycle;direct;master_data;active;internal;false;
-IF-FROMAGE-009;Datadog -> PagerDuty;Datadog;PagerDuty;Alert escalation to on-call;direct;control;active;internal;false;
-IF-FROMAGE-010;Talend -> Snowflake;Talend Data Integration;Snowflake;Project Fondue data feeds;via_middleware;reporting;active;internal;false;Talend Data Integration
-IF-FROMAGE-011;Sage X3 -> Snowflake (Kaasmeester);Sage X3;Snowflake;Kaasmeester BV accounting entries for group reporting;direct;reporting;active;internal;false;
-IF-FROMAGE-012;Sage X3 -> Snowflake (Formaggio);Sage X3;Snowflake;Formaggio Supremo SRL accounting entries for group reporting;direct;reporting;active;internal;false;
-IF-FROMAGE-013;QuickBooks -> SAP Consolidation;QuickBooks Online;SAP S/4HANA;US entity closing balances for the group consolidation;direct;transactional;active;internal;false;
+interface_id;name;source_application_name;target_application_name;business_purpose;integration_route_type;data_category;lifecycle;data_class;contains_pii;middleware_application_names;interface_type;trigger_type;integration_pattern;data_format
+IF-FROMAGE-001;SAP -> Salesforce Sync;SAP S/4HANA;Salesforce Sales Cloud;Customer master and pricing via Talend;via_middleware;transactional;active;internal;false;Talend Data Integration;internal;event_based;rest_api_sync;json
+IF-FROMAGE-002;SAP -> Power BI Feed;SAP BW/4HANA;Power BI;Financial and operational KPIs via Talend;via_middleware;reporting;active;internal;false;Talend Data Integration;internal;scheduled;etl_batch;csv
+IF-FROMAGE-003;Salesforce -> HubSpot;Salesforce Sales Cloud;HubSpot Marketing Hub;Lead handoff and campaign attribution;direct;master_data;active;internal;false;;internal;event_based;webhook;json
+IF-FROMAGE-004;CheeseTrack -> SAP;CheeseTrack;SAP S/4HANA;Production batch and traceability data;direct;transactional;active;internal;false;;internal;scheduled;file_transfer_batch;csv
+IF-FROMAGE-005;CaveGuard -> Datadog;CaveGuard IoT;Datadog;IoT metrics forwarding for alerting;direct;reporting;active;internal;false;;technical;real_time;rest_api_sync;json
+IF-FROMAGE-006;CaveGuard -> Cave Dashboard;CaveGuard IoT;Cave Monitoring Dashboard;Grafana dashboard feed;direct;reporting;active;internal;false;;technical;real_time;message_queue;json
+IF-FROMAGE-007;Okta -> All SaaS;Okta Workforce Identity;Microsoft 365;User provisioning and deprovisioning;direct;master_data;active;internal;false;;technical;event_based;rest_api_sync;json
+IF-FROMAGE-008;Workday -> Okta;Workday HCM;Okta Workforce Identity;HR-driven identity lifecycle;direct;master_data;active;internal;false;;technical;event_based;rest_api_sync;json
+IF-FROMAGE-009;Datadog -> PagerDuty;Datadog;PagerDuty;Alert escalation to on-call;direct;control;active;internal;false;;technical;event_based;webhook;json
+IF-FROMAGE-010;Talend -> Snowflake;Talend Data Integration;Snowflake;Project Fondue data feeds;via_middleware;reporting;active;internal;false;Talend Data Integration;internal;scheduled;etl_batch;csv
+IF-FROMAGE-011;Sage X3 -> Snowflake (Kaasmeester);Sage X3;Snowflake;Kaasmeester BV accounting entries for group reporting;direct;reporting;active;internal;false;;intragroup;scheduled;file_transfer_batch;csv
+IF-FROMAGE-012;Sage X3 -> Snowflake (Formaggio);Sage X3;Snowflake;Formaggio Supremo SRL accounting entries for group reporting;direct;reporting;active;internal;false;;intragroup;scheduled;file_transfer_batch;csv
+IF-FROMAGE-013;QuickBooks -> SAP Consolidation;QuickBooks Online;SAP S/4HANA;US entity closing balances for the group consolidation;direct;transactional;active;internal;false;;intragroup;scheduled;file_transfer_batch;csv

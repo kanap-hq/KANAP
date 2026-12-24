@@ -6,7 +6,7 @@ import {
 import { instanceRoutes } from './interface-instance-scope';
 import { describeDeliveries, scopedProofs } from '../interfaces/interface-deliveries';
 import type { OccurrencePaths } from './interface-delivery-paths';
-import { runnerBlocker, runnerWouldLoseEndpoint, treatmentFields, treatmentOutput } from '../interfaces/interface-treatment';
+import { formatsAgree, LEG_VALUE_NOT_SET, runnerBlocker, runnerWouldLoseEndpoint, treatmentFields, treatmentOutput } from '../interfaces/interface-treatment';
 import { duplicateAfter, duplicateOf, readDuplicateState } from './interface-duplicates';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
@@ -836,7 +836,7 @@ export class InterfaceSharingCommandsService {
           source_instance_id: command.source_instance_id ?? before.source_instance_id, target_instance_id: command.target_instance_id ?? before.target_instance_id };
         const ends = (['source_instance_id', 'target_instance_id'] as const).filter((end) => before[end] !== after[end]);
         await assertJobRunner(mg, tenantId, [command.job_runner_asset_id], [after]);
-        if (command.produced_format !== undefined) after.produced_format = catalog('data_format', command.produced_format, before.produced_format);
+        if (command.produced_format !== undefined) after.produced_format = command.produced_format ? catalog('data_format', command.produced_format, before.produced_format) : LEG_VALUE_NOT_SET;
         const fields = [...storedFields.filter((field) => (before[field] ?? null) !== (after[field] ?? null)), ...ends];
         if (!fields.length) return plan;
         if (runnerWouldLoseEndpoint(before, after) && before.job_runner_instance_id === after.job_runner_instance_id) plan.blockers.push(runnerBlocker);
@@ -846,7 +846,7 @@ export class InterfaceSharingCommandsService {
         }
         const users = state.bindings.filter((row) => row.shared_config_id === before.id);
         if (details && fields.includes('produced_format') && users.some(row =>
-          state.legs.find(leg => leg.id === row.interface_leg_id)?.data_format !== after.produced_format)) {
+          !formatsAgree(state.legs.find(leg => leg.id === row.interface_leg_id)?.data_format, after.produced_format as string | null))) {
           plan.blockers.push(sharingBlocker({ code: 'INTERFACE_SHARING_FORMAT' }));
         }
         // Only a legacy, explicitly confirmed change of a common status may update a whole group.

@@ -6,20 +6,21 @@ import { InterfaceMiddlewareApplication } from '../interface-middleware-applicat
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import type { EffectiveBinding } from '../interface-usage-read';
 import { Application } from '../../applications/application.entity';
-import { ItOpsSettingsService, type ItOpsSettings } from '../../it-ops-settings/it-ops-settings.service';
+import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { resolveOfferedCatalogCode } from '../../it-ops-settings/catalog-resolve';
 import { highestClassification, resolveClassificationOption } from '../../it-ops-settings/classification-catalog';
 import { isScopeUserId, resolveBusinessContributorScopeForUser } from '../../auth/business-contributor-scope';
 import { moduleRightRequired } from '../../auth/module-right-required';
 import type { TenantRequest } from '../../common/decorators/tenant.decorator';
 import { hasLevel } from '../../common/relations/relations-access';
+import { LEG_VALUE_NOT_SET } from '../interface-treatment';
 
-/** Keep the existing leg response while the sharing link is internal. */
+/** Keep the existing leg response while the sharing link is internal. A value nobody chose is null. */
 export function publicLeg(leg: InterfaceLeg) {
   const { id, tenant_id, interface_id, leg_type, from_role, to_role, trigger_type,
     integration_pattern, data_format, job_name, order_index, created_at, updated_at } = leg;
-  return { id, tenant_id, interface_id, leg_type, from_role, to_role, trigger_type,
-    integration_pattern, data_format, job_name, order_index, created_at, updated_at };
+  return { id, tenant_id, interface_id, leg_type, from_role, to_role, trigger_type: trigger_type || null,
+    integration_pattern: integration_pattern || null, data_format: data_format || null, job_name, order_index, created_at, updated_at };
 }
 
 /** Preserve historical anomalies, without sending a key that could only resolve outside this tenant. */
@@ -75,55 +76,31 @@ export async function assertInterfaceUsageReader(manager: EntityManager, reader:
   }
 }
 
-/** The catalog value whose code or label is "n/a", lower-cased, if any. */
-function findNaDefault(list: Array<{ code: string; label: string }>): string | null {
-  if (!Array.isArray(list) || list.length === 0) return null;
-  const match = list.find((item) => {
-    const code = String(item.code || '').trim().toLowerCase();
-    const label = String(item.label || '').trim().toLowerCase();
-    return code === 'n/a' || code === 'na' || label === 'n/a';
-  });
-  return match ? String(match.code || '').trim().toLowerCase() : null;
-}
-
 /**
- * Replaces the legs of an interface by the default legs of its route, with the catalog's first values (a
- * transformation takes the "n/a" pattern and format when the catalog has them); returns the new legs. The
- * legs' foreign keys remove their bindings. `settings` is read after the former legs are deleted.
+ * Replaces the legs of an interface by the default legs of its route, their trigger, pattern and format not set
+ * (`LEG_VALUE_NOT_SET`); returns the new legs. The legs' foreign keys remove their bindings.
  */
 export async function replaceDefaultLegs(
   legRepo: Repository<InterfaceLeg>,
   intf: Pick<InterfaceEntity, 'id' | 'tenant_id' | 'integration_route_type'>,
-  settingsForWrite: () => Promise<ItOpsSettings>,
 ): Promise<InterfaceLeg[]> {
   // Clear any existing legs for safety
   await legRepo.delete({ tenant_id: intf.tenant_id, interface_id: intf.id });
 
-  const settings = await settingsForWrite();
-  const triggerDefault = (settings.interfaceTriggerTypes[0]?.code ?? 'event_based').toLowerCase();
-  const patternDefault = (settings.interfacePatterns[0]?.code ?? 'rest_api_sync').toLowerCase();
-  const formatDefault = (settings.interfaceFormats[0]?.code ?? 'json').toLowerCase();
-
-  const patternNaDefault = findNaDefault(settings.interfacePatterns as Array<{ code: string; label: string }>) || null;
-  const formatNaDefault = findNaDefault(settings.interfaceFormats as Array<{ code: string; label: string }>) || null;
-
-  const transformPatternDefault = (patternNaDefault || patternDefault).toLowerCase();
-  const transformFormatDefault = (formatNaDefault || formatDefault).toLowerCase();
-
-  const leg = (leg_type: InterfaceLeg['leg_type'], from_role: string, to_role: string, order_index: number, transform = false) => legRepo.create({
+  const leg = (leg_type: InterfaceLeg['leg_type'], from_role: string, to_role: string, order_index: number) => legRepo.create({
     tenant_id: intf.tenant_id,
     interface_id: intf.id,
     leg_type,
     from_role,
     to_role,
-    trigger_type: triggerDefault,
-    integration_pattern: transform ? transformPatternDefault : patternDefault,
-    data_format: transform ? transformFormatDefault : formatDefault,
+    trigger_type: LEG_VALUE_NOT_SET,
+    integration_pattern: LEG_VALUE_NOT_SET,
+    data_format: LEG_VALUE_NOT_SET,
     job_name: null,
     order_index,
   });
   const legs = (intf.integration_route_type as RouteType) === 'via_middleware'
-    ? [leg('extract', 'source', 'middleware', 1), leg('transform', 'middleware', 'middleware', 2, true), leg('load', 'middleware', 'target', 3)]
+    ? [leg('extract', 'source', 'middleware', 1), leg('transform', 'middleware', 'middleware', 2), leg('load', 'middleware', 'target', 3)]
     : [leg('direct', 'source', 'target', 1)];
   return legRepo.save(legs);
 }
@@ -358,6 +335,7 @@ export abstract class InterfacesBaseService {
     return allowed[0] || 'active';
   }
 
+  /** A leg's trigger, pattern or format: an empty value is stored as not set. */
   protected async normalizeLegEnum(
     value: unknown,
     tenantId: string,
@@ -366,9 +344,7 @@ export abstract class InterfacesBaseService {
     manager?: EntityManager,
     held?: unknown[] | null,
   ): Promise<string> {
-    if (!String(value ?? '').trim()) {
-      throw new BadRequestException(`${label} is required`);
-    }
+    if (!String(value ?? '').trim()) return LEG_VALUE_NOT_SET;
     const settings = await this.itOpsSettings.getSettingsForWrite(tenantId, manager);
     return resolveOfferedCatalogCode(value, settings[settingsKey] || [], { held, what: label.replace(/_/g, ' '), list: String(settingsKey) });
   }
@@ -379,7 +355,7 @@ export abstract class InterfacesBaseService {
   }
 
   protected async createDefaultLegs(intf: InterfaceEntity, tenantId: string, manager?: EntityManager) {
-    await replaceDefaultLegs(this.getLegRepo(manager), { ...intf, tenant_id: tenantId }, () => this.itOpsSettings.getSettingsForWrite(tenantId, manager));
+    await replaceDefaultLegs(this.getLegRepo(manager), { ...intf, tenant_id: tenantId });
   }
 
   protected async syncMiddlewareApplications(

@@ -48,6 +48,18 @@ describe('Delivery messages', () => {
     expect(names(['none'])).toEqual([]);
   });
 
+  it('tells apart two destinations of the same name by their source', () => {
+    const flow = (id: string, source_name: string, target_name: string) => ({ id, leg_type: 'direct', source_name, target_name });
+    render(<QueryClientProvider client={new QueryClient()}><ThemeProvider theme={createAppTheme('light')}>
+      <KanapDialogProvider>
+        <MessageDialog interfaceId="int" catalog={catalog} action="create" onClose={vi.fn()} onApplied={vi.fn()}
+          graph={{ legs: [flow('a', 'Shop', 'Sage'), flow('b', 'CRM', 'Sage'), flow('c', 'Shop', 'BI')] } as never} />
+      </KanapDialogProvider>
+    </ThemeProvider></QueryClientProvider>);
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Destination in the flow' }));
+    expect(screen.getAllByRole('option').slice(1).map((option) => option.textContent)).toEqual(['Shop → Sage', 'CRM → Sage', 'BI']);
+  });
+
   it('lets a reader open a message without rules and never edits the local list', () => {
     const onOpen = panel('prod', false);
     expect(screen.getAllByRole('button')).toHaveLength(1);

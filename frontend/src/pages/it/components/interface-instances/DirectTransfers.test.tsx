@@ -451,6 +451,7 @@ describe('Direct transfers of a new instance', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add a destination · Prod' }));
     const form = await dialog();
     expect(field(form, 'Destination')).toHaveTextContent('Salesforce Prod · North');
+    expect(form.getByText('SAP Prod, HR Prod')).toBeVisible();
     type(form, 'Job name', 'Night');
     fireEvent.click(form.getByRole('button', { name: 'Add', hidden: true }));
     const common = { target_instance_id: id(350), status: 'active', env_job_name: 'Night' };

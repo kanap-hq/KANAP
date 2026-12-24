@@ -2,6 +2,7 @@ import { InterfacesService } from '../services/interfaces.service';
 import { InterfaceBindingsService } from '../../interface-bindings/interface-bindings.service';
 import { seedManagedDocsKnowledgeAssets } from '../../knowledge/integrated-document-seed';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
+import { flowCodes, readFlowCodes } from '../interface-flow-values';
 import { assert, inP7Tenant, refusedAsRetired, retiredCode, runP7Specs, type P7Harness } from '../../it-ops-settings/__tests__/catalog-p7.fixtures';
 
 // Lot K2c of 26.12.1: rule P7 (maintainer, 2026-11-23) on an interface's catalog values: type,
@@ -108,7 +109,58 @@ async function testOptionalValues(harness: P7Harness) {
   });
 }
 
-runP7Specs('interface-catalog-values.integration.spec.ts', [['retired values', testRetiredValues], ['optional values', testOptionalValues]]).catch((error) => {
+/** The trigger, the pattern and the format of a new interface are not set: no value of the catalog is shown as a choice. */
+async function testValuesNotSet(harness: P7Harness) {
+  const interfaces = harness.get<InterfacesService>(InterfacesService);
+  await inP7Tenant(harness, async ({ tenantId, runner }) => {
+    const opts = { manager: runner.manager, tenantId };
+    await seedManagedDocsKnowledgeAssets(runner.manager as any, tenantId);
+    const apps = await runner.query(`INSERT INTO applications (tenant_id, name, status, lifecycle, etl_enabled)
+      VALUES ($1, 'Orders', 'enabled', 'active', false), ($1, 'Billing', 'enabled', 'active', false), ($1, 'Hub', 'enabled', 'active', true) RETURNING id`, [tenantId]);
+    const [source, target, hub] = apps.map((row: any) => String(row.id));
+    const base = { business_purpose: 'Invoices', source_application_id: source, target_application_id: target };
+    const legs = async (id: string): Promise<any[]> => (await interfaces.listLegs(id, opts) as any).items;
+    const codes = async (id: string) => {
+      const [sql] = await runner.query(`SELECT ${flowCodes('integration_pattern')} AS integration_pattern, ${flowCodes('data_format')} AS data_format
+        FROM interfaces i WHERE i.tenant_id = $1 AND i.id = $2`, [tenantId, id]);
+      assert.deepEqual((await readFlowCodes(runner.manager, tenantId, [id])).get(id), sql, 'the list reads the codes its filter reads');
+      return [sql.integration_pattern, sql.data_format];
+    };
+
+    const direct = await interfaces.create({ ...base, name: 'Direct' }, tenantId, null, opts) as any;
+    const relayed = await interfaces.create({ ...base, name: 'Relayed', integration_route_type: 'via_middleware', middleware_application_ids: [hub] }, tenantId, null, opts) as any;
+    for (const [id, types] of [[direct.id, ['direct']], [relayed.id, ['extract', 'transform', 'load']]] as const) {
+      const rows = await legs(id);
+      assert.deepEqual(rows.map((leg) => leg.leg_type), types);
+      assert.ok(rows.every((leg) => leg.trigger_type === null && leg.integration_pattern === null && leg.data_format === null), 'nothing is chosen for the person');
+      assert.deepEqual(await codes(id), [[], []]);
+    }
+
+    const [leg] = await legs(direct.id);
+    const set = (values: Record<string, unknown>) => interfaces.updateLegs(direct.id, { items: [{ id: leg.id, ...values }] }, tenantId, null, opts);
+    await set({ integration_pattern: 'etl_batch', data_format: 'csv' });
+    assert.deepEqual(await codes(direct.id), [['etl_batch'], ['csv']]);
+
+    // What an instance runs with comes before the value of its leg.
+    const deployments = await Promise.all([source, target].map(async (application) => String((await runner.query(
+      `INSERT INTO app_instances (tenant_id, application_id, environment, lifecycle, status) VALUES ($1, $2, 'prod', 'active', 'enabled') RETURNING id`,
+      [tenantId, application]))[0].id)));
+    const [instance] = await runner.query(`INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle)
+      VALUES ($1, $2, 'prod', 'active') RETURNING id`, [tenantId, direct.id]);
+    await runner.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, source_instance_id, target_instance_id,
+        environment, status, integration_pattern, produced_format) VALUES ($1, $2, $3, $4, $5, $6, 'prod', 'active', 'scheduled_job', 'xml')`,
+    [tenantId, direct.id, instance.id, leg.id, ...deployments]);
+    assert.deepEqual(await codes(direct.id), [['scheduled_job'], ['xml']]);
+
+    // An empty value takes the choice back.
+    await runner.query('UPDATE interface_bindings SET integration_pattern = NULL, produced_format = NULL WHERE tenant_id = $1 AND interface_id = $2', [tenantId, direct.id]);
+    await set({ integration_pattern: null, data_format: '' });
+    assert.deepEqual(await codes(direct.id), [[], []]);
+    await assert.rejects(() => set({ trigger_type: 'nonsense' }), /trigger type/);
+  });
+}
+
+runP7Specs('interface-catalog-values.integration.spec.ts', [['values not set', testValuesNotSet], ['retired values', testRetiredValues], ['optional values', testOptionalValues]]).catch((error) => {
   console.error(error);
   process.exit(1);
 });

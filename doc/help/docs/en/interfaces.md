@@ -42,7 +42,7 @@ Search for an application, a flow label, a job name, a mapping rule title or a m
 - **Source App** and **Target App** list all source and destination applications.
 - **Route type** shows both **Direct** and **Via middleware** when an interface uses both. Either filter finds the interface.
 - **Middleware** lists the applications on the route in alphabetical order.
-- **Pattern** and **Format** show the values used across all legs. Hover over the cell to see the full list.
+- **Pattern** and **Format** show the values its instances run with, across all legs. They stay empty until someone chooses a value. Hover over the cell to see the full list.
 - **Companies**: The companies its instances run for, every environment together. **Whole group** replaces a list that would name every company in use. An interface without an instance in use shows the companies it could serve (see [Companies of an interface](#companies-of-an-interface))
 - **Lifecycle**: Current status
 - **Criticality**: Business importance
@@ -65,7 +65,7 @@ The **Environments** dots and the three counts follow the **Environment** and **
 
 **Filtering**:
 
-- Quick search by name, reference, interface code or business purpose
+- Quick search by name, reference, interface code, business purpose, application, middleware, job or message
 - Column filters on the text columns
 - In **Middleware**, select one or more applications. Each interface that uses any of them appears once. The application reference (`APP-7`) distinguishes identical names. Select **No middleware** to find interfaces with no middleware assigned. Combine this filter with **Route type** to narrow the results.
 - Select one or more values in **Pattern** or **Format**. Any selected value matches. Combining REST and XML finds interfaces that use both, even on different legs. Each interface appears once.
@@ -77,8 +77,8 @@ Two filters above the grid act on the [instances](#instances) of the interfaces.
 
 - **Environment**: the environment of the instance (**All** by default)
 - **Deployments**: where the deployments of the instance are (**All** by default)
-    - **Outside the instance's environment** finds, for example, a QA instance that reads a production source
-    - **Across two environments** finds an instance with a leg that goes from one environment to another
+    - **At least one in another environment** finds, for example, a QA instance that reads a production source
+    - **Leg across two environments** finds an instance with a leg that goes from one environment to another
     - **At least one in Prod**, and the same for each environment, finds the instances that use a deployment there
 
 Both filters must apply to the same instance. For example, choose **QA** under **Environment** and **At least one in Prod** under **Deployments** to find tests that use production systems. An interface with a separate production instance only appears if its QA instance also uses production. The [Interface Map](interface-map.md) and the **Legs** tab of a middleware application have the same filters.
@@ -167,7 +167,7 @@ Kadratis combines the companies served by each delivery. For a single source and
 - the companies that the source and the target have in common;
 - with no company in common, the companies of both.
 
-For example, SAP used by A, B and C sending to Salesforce used by A and B serves A and B. An application of A sending to an application of B serves A and B. The companies follow the changes of the two applications. The **Companies** field then has **Automatic** ticked, followed by these companies. It is ticked by default. When every company in use in the workspace is served, the screens say **Whole group** instead of listing them.
+For example, SAP used by A, B and C sending to Salesforce used by A and B serves A and B. An application of A sending to an application of B serves A and B. The companies follow the changes of the two applications. The **Companies** field then has **Automatic** ticked, followed by these companies. It is ticked by default. When every company in use in the workspace is served, the screens say **Whole group** instead of listing them. When its instances run for other companies than these, an information icon beside the field names them: the list and the map show those.
 
 **Restricting an interface**: when the same two applications exchange different data for each company, create one interface per company and tick its companies in the **Companies** field. Ticking a company unticks **Automatic** and restricts the interface to the companies ticked. The field offers only the companies of the source and target applications. Tick **Automatic** again, or untick the last company, to go back to the computed companies. Changing a source or a target is refused when the restriction names a company that would then belong to none of the source and target applications.
 
@@ -236,7 +236,7 @@ If a preview opens, nothing is saved until you confirm. Changes that need no pre
 
 An instance is one way the interface runs: in one environment, with its own deployments, jobs and addresses. Each instance has its own diagram. Click its name to collapse or expand it. A link from the [Interface Map](interface-map.md) takes you to the relevant instance. The heading gives its environment. A QA instance can read a production deployment.
 
-Open the source or the destination you want to configure. In a direct flow, the source, the box and the destination open the same window. Under **Addresses, format and network**, set the trigger, pattern and format of this leg in this instance. For example, receive CSV and send XML. Your browser remembers whether you left this section open.
+Open the source or the destination you want to configure. In a direct flow, the source, the box and the destination open the same window. Under **Addresses, format and network**, set the trigger, pattern and format of this leg in this instance. For example, receive CSV and send XML. A value nobody has chosen reads **Not set**. Your browser remembers whether you left this section open.
 
 The window of an existing leg saves each field by itself, as in [Flow](#flow), and closes with **Close**. A change with wider effects, for example on a shared configuration, asks for confirmation first.
 

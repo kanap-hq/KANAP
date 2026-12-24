@@ -449,7 +449,6 @@ class FileClassifier {
     const ref = this.written('interface', 'leg_type', 'ref');
     const of = { interface: iface, leg_type: legType, definition: shared ?? null };
     if (stored) return { id: stored.id, ref, key: stored.id, fields: this.changes(values), given: givenOf(values), of };
-    if (!definition) for (const column of ['trigger_type', 'integration_pattern', 'data_format'] as const) this.required(column);
     return { id: null, ref, key: `${iface}:${legType}`, given: givenOf(values), of,
       register: (handle) => this.newLegs.push({ handle, iface, legType, definition: definition ?? null }) };
   }

@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import api from '../../../api';
-import useRecordCreation from './useRecordCreation';
+import useRecordCreation, { describeCreationChanges } from './useRecordCreation';
 import { getCreation, creationKey, isRecordDeleted, noteCreationAddress, resetCreationStore } from './creationStore';
 
 const mocks = vi.hoisted(() => ({ confirm: vi.fn() }));
@@ -68,6 +68,11 @@ describe('useRecordCreation cancelCreation', () => {
     expect(isRecordDeleted('AST-4')).toBe(true);
     expect(isRecordDeleted('AST-9')).toBe(true);
     expect(getCreation(creationKey('assets', ID))).toBeUndefined();
+  });
+
+  it('counts the instances of an interface as instances, the rest as relations', () => {
+    const t = ((key: string, { count }: { count: number }) => `${count} ${key.split('.').pop()}`) as never;
+    expect(describeCreationChanges({ fields: 1, children: { interface_instance: 2, set: 1 } }, t)).toBe('1 fields, 2 instances, 1 relations');
   });
 
   it('marks nothing when Cancel is answered with Keep', async () => {

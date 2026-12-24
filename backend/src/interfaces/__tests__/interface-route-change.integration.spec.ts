@@ -24,7 +24,7 @@ async function setup(runner: QueryRunner, tag: string) {
   const manager = runner.manager;
   const audit = new AuditService(manager.getRepository(AuditLog));
   const settings = new ItOpsSettingsService(manager.getRepository(Tenant), manager.getRepository(Location), audit);
-  const route = new InterfaceRouteChangeService(settings);
+  const route = new InterfaceRouteChangeService();
   const instances = new InterfaceInstanceCommandsService(settings);
   const sharing = new InterfaceSharingCommandsService(settings);
   const person = await seedPerson(runner, tenantId, { first: 'Ada', last: tag }, { applications: 'member', infrastructure: 'reader' });

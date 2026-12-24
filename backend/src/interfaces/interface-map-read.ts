@@ -1,4 +1,4 @@
-import { businessEnds, businessPairs, only, type BusinessPair } from './interface-business';
+import { businessEnds, businessPairs, deployedPairs, only, type BusinessPair } from './interface-business';
 import type { EntityManager } from 'typeorm';
 import { moduleRightRequired } from '../auth/module-right-required';
 import { readKeptInterfaceInstances, type InterfaceEndRole, type InterfaceInstanceSelection } from './interface-instance-selection';
@@ -259,10 +259,11 @@ export async function readInterfaceMap(
     const sources = new Set<string>(), targets = new Set<string>(), routes = new Set<RouteType>();
     for (const instance of byInterface.get(row.id)!) {
       const ends = businessEnds(row, definitions.get(row.id) ?? [], instance.excluded_leg_ids);
-      for (const id of ends.sources.values()) if (id) sources.add(id);
-      for (const id of ends.targets.values()) if (id) targets.add(id);
+      const drawn = deployedPairs(businessPairs(ends, instance.deliveries), instance.usages);
+      for (const [leg, id] of ends.sources) if (id && drawn.legs.has(leg)) sources.add(id);
+      for (const [leg, id] of ends.targets) if (id && drawn.legs.has(leg)) targets.add(id);
       for (const d of instance.deliveries) routes.add(d.route);
-      for (const pair of businessPairs(ends, instance.deliveries)) {
+      for (const pair of drawn.pairs) {
         const key = pair.input_leg_id + ':' + pair.output_leg_id;
         const entry = pairs.get(key) ?? { ...pair, instances: new Set<string>(), bindings: new Set<string>() };
         entry.instances.add(instance.id);

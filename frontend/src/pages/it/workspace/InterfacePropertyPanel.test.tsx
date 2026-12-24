@@ -209,6 +209,27 @@ describe('InterfacePropertyPanel', () => {
     expect(screen.queryByRole('option', { name: /Legacy/ })).toBeNull();
   });
 
+  it('names the companies its instances run for only when they are not all those the field gives', () => {
+    const show = (served: string[]) => {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const named = (ids: string[]) => ids.map((id) => ({ id, name: id }));
+      return render(
+        <QueryClientProvider client={client}><ThemeProvider theme={createAppTheme('light')}>
+          <InterfacePropertyPanel canManage isCreate={false}
+            data={{ id: 'int-1', owners: [], companies: [], effective_companies: named(['A', 'B']), served_companies: named(served), data_residency: [] } as never}
+            onPatch={async () => undefined} onReplaceCompanies={async () => undefined}
+            onReplaceDataResidency={async () => undefined} onReplaceOwners={async () => undefined} />
+        </ThemeProvider></QueryClientProvider>,
+      );
+    };
+    const hint = () => screen.queryByRole('img', { name: 'it:workspace.interface.fields.companiesServed' });
+    const same = show(['B', 'A']);
+    expect(hint()).toBeNull();
+    same.unmount();
+    show(['B']);
+    expect(hint()).toBeInTheDocument();
+  });
+
   it('tells a refused restriction by its own message and keeps the companies saved', async () => {
     apiGet.mockImplementation(async (url: string, config?: { params?: { ids?: string } }) => {
       if (url === '/applications/app-s/companies') return { data: [{ company_id: 'c-1' }] };

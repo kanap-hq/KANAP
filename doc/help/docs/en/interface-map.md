@@ -25,6 +25,7 @@ Toggle between the two view modes with the **Show middleware** switch in the too
 **Business view** (default, switch off):
 
 - Hides middleware applications
+- Draws the flows deployed in at least one of the instances shown
 - Shows which sources supply each destination. If a saved link covers several routes, choose one to see its instances and network connections. Sharing a middleware application alone does not connect two applications.
 - Best for understanding business data flows
 
@@ -32,7 +33,7 @@ Toggle between the two view modes with the **Show middleware** switch in the too
 
 - Shows one node per deployment, named by its application and its [label](applications.md#deployments). A deployment that only relays data is drawn as a middleware node (a diamond)
 - Draws one link per shared configuration, and one per leg of an instance that shares nothing, between its two deployments
-- A link used by one instance carries the label of its interface and its leg. A shared configuration used by several carries the name of its half-interface and the count of its usages
+- A link used by one instance carries the label of its interface and its leg. A shared configuration used by several carries the name of its half-interface and the number of these instances
 - A link also says when its two deployments sit in different environments (`QA → Production`), or when it runs outside the environment of its instance
 - Best for understanding the technical architecture
 
@@ -52,8 +53,8 @@ Choose the environment of the interface instances the map draws. The default is 
 
 Narrow the instances by where their deployments are, as on the [Interfaces list](interfaces.md#working-with-the-list):
 
-- **Outside the instance's environment**: instances with a deployment outside their environment
-- **Across two environments**: instances with a leg that goes from one environment to another
+- **At least one in another environment**: instances with a deployment outside their environment
+- **Leg across two environments**: instances with a leg that goes from one environment to another
 - **At least one in Prod**, and the same for each environment: instances that use a deployment there
 
 The side panel and the linked infrastructure connections follow the same choice.
@@ -137,8 +138,8 @@ The map supports URL parameters for sharing specific views:
 |-----------|-------------|---------|
 | `environment` | Pre-select **Environment** (`all` for every one) | `prod`, `dev`, `all` |
 | `used_environment` | Pre-select **At least one in** an environment under **Deployments** | `prod` |
-| `outside_interface_instance_environment` | Pre-select **Outside the instance's environment** | `true` |
-| `cross_environment` | Pre-select **Across two environments** | `true` |
+| `outside_interface_instance_environment` | Pre-select **At least one in another environment** | `true` |
+| `cross_environment` | Pre-select **Leg across two environments** | `true` |
 | `lifecycles` | Pre-select lifecycle filters (comma-separated) | `active,planned` |
 | `focusInterfaceId` | Highlight a specific interface. The map writes it when you select an interface, so a reload or a shared link opens it again | `INT-1` |
 | `companies` | Pre-select companies (comma-separated) | UUIDs |

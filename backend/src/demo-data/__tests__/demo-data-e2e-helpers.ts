@@ -1091,6 +1091,23 @@ async function datasetText(language: string, text: string): Promise<string> {
 }
 
 /** Two shop deployments share one SAP extract and each has a private load. */
+/** One interface shows a mapping: its message, sent to its destination, and six rules in the two groups of every message. */
+export async function checkCustomerMapping(tenantId: string, language: string) {
+  const rows: Array<{ message: string; group: string; rules: string; destinations: string }> = await inTenant(tenantId, (m) => m.query(
+    `SELECT s.name AS message, g.title AS "group", count(r.id)::text AS rules,
+            (SELECT count(*) FROM interface_message_links l WHERE l.tenant_id = s.tenant_id AND l.mapping_set_id = s.id)::text AS destinations
+       FROM interfaces i
+       JOIN interface_mapping_sets s ON s.tenant_id = i.tenant_id AND s.interface_id = i.id
+       JOIN interface_mapping_groups g ON g.tenant_id = s.tenant_id AND g.mapping_set_id = s.id
+       JOIN interface_mapping_rules r ON r.tenant_id = g.tenant_id AND r.group_id = g.id
+      WHERE i.tenant_id = $1 AND i.interface_id = 'IF-FROMAGE-001'
+      GROUP BY s.tenant_id, s.id, s.name, g.title ORDER BY g.title`, [tenantId]));
+  const message = await datasetText(language, 'Customer');
+  assert.deepEqual(rows, [
+    { message, group: 'Head', rules: '4', destinations: '1' }, { message, group: 'Item', rules: '2', destinations: '1' },
+  ]);
+}
+
 export async function checkShopPrices(tenantId: string, language: string) {
   const title = await datasetText(language, 'Shop prices');
   const rows: Array<{ id: string; flow: string; instance: string; store: string; config: string; extract: string; delivery: string }> = await inTenant(tenantId, (m) => m.query(
@@ -1187,6 +1204,7 @@ export async function checkLanguageNextToEnglish(other: 'fr' | 'de' | 'es') {
       assert.equal(row.n, 1, `${language}: the converted project is "${cave}"`);
       if (language !== 'en') assert.notEqual(cave, 'Cave Climate Digital Twin', `${language}: the name is translated`);
       await checkShopPrices(t.tenantId, language);
+      await checkCustomerMapping(t.tenantId, language);
       await assertContractApplications(t.tenantId, language);
       await assertCaveProjectDates(t.tenantId, cave, language);
       await checkPortfolioCosts(served.port, `${t.slug}.lvh.me`, served.loaderEnvs.at(-1)!.KANAP_DEMO_TOKEN, language);

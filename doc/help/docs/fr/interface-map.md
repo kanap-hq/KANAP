@@ -25,6 +25,7 @@ Basculez entre les deux modes de vue avec le commutateur **Afficher les middlewa
 **Vue métier** (par défaut, commutateur désactivé) :
 
 - Masque les applications middleware
+- Dessine les flux déployés dans au moins une des instances affichées
 - Indique quelles sources alimentent chaque destination. Si un lien enregistré couvre plusieurs trajets, choisissez-en un pour voir ses instances et ses connexions réseau. Le seul partage d’un middleware ne crée aucun lien entre deux applications.
 - Idéale pour comprendre les flux de données métier
 
@@ -32,7 +33,7 @@ Basculez entre les deux modes de vue avec le commutateur **Afficher les middlewa
 
 - Affiche un nœud par déploiement, avec le nom de l'application et le [libellé](applications.md#deployments) du déploiement. Un déploiement qui sert uniquement de relais apparaît sous la forme d'un losange, symbole du middleware
 - Trace un lien entre les deux déploiements de chaque configuration partagée, et un lien par tronçon d’une instance qui ne partage rien
-- Sur un lien utilisé par une seule instance, indique le libellé de l'interface et son tronçon. Pour une configuration partagée par plusieurs instances, indique le nom de la demi-interface et le nombre d'usages
+- Sur un lien utilisé par une seule instance, indique le libellé de l'interface et son tronçon. Pour une configuration partagée par plusieurs instances, indique le nom de la demi-interface et le nombre de ces instances
 - Signale sur le lien si les déploiements se trouvent dans deux environnements différents (`QA → Production`) ou si le lien passe hors de l'environnement de son instance
 - Idéale pour comprendre l'architecture technique
 
@@ -52,8 +53,8 @@ Choisissez l’environnement des instances d’interface à afficher sur la cart
 
 Affinez les instances selon l’emplacement de leurs déploiements, comme dans la [liste des interfaces](interfaces.md#travailler-avec-la-liste) :
 
-- **Hors de l'environnement de l'instance** : les instances dont un déploiement est hors de leur environnement
-- **Sur deux environnements** : les instances dont un tronçon va d’un environnement à un autre
+- **Au moins un dans un autre environnement** : les instances dont un déploiement est hors de leur environnement
+- **Tronçon entre deux environnements** : les instances dont un tronçon va d’un environnement à un autre
 - **Au moins un en Prod**, et de même pour chaque environnement : les instances qui y utilisent un déploiement
 
 La sélection s'applique aussi au panneau latéral et aux connexions d'infrastructure associées.
@@ -137,8 +138,8 @@ La carte prend en charge les paramètres URL pour partager des vues spécifiques
 |-----------|-------------|---------|
 | `environment` | Présélectionner **Environnement** (`all` pour tous les environnements) | `prod`, `dev`, `all` |
 | `used_environment` | Présélectionner **Au moins un en** pour un environnement, dans **Déploiements** | `prod` |
-| `outside_interface_instance_environment` | Présélectionner **Hors de l'environnement de l'instance** | `true` |
-| `cross_environment` | Présélectionner **Sur deux environnements** | `true` |
+| `outside_interface_instance_environment` | Présélectionner **Au moins un dans un autre environnement** | `true` |
+| `cross_environment` | Présélectionner **Tronçon entre deux environnements** | `true` |
 | `lifecycles` | Pré-sélectionner les filtres de cycle de vie (séparés par virgules) | `active,planned` |
 | `focusInterfaceId` | Mettre en évidence une interface. La carte renseigne ce paramètre à la sélection d'une interface pour la rouvrir au rechargement de la page ou à l'ouverture d'un lien partagé | `INT-1` |
 | `companies` | Pré-sélectionner des sociétés (séparées par virgules) | UUIDs |
