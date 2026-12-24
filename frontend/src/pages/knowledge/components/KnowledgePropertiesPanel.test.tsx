@@ -310,19 +310,46 @@ describe('KnowledgePropertiesPanel review', () => {
     expect(screen.queryByRole('button', { name: 'sidebar.workflow.actions.approve' })).toBeNull();
   });
 
-  const CHANGES = { id: 'a-1', type: 'decision', content: 'Changes requested by reviewer: Add the contacts\nand the dates', author_name: 'Paul Martin', created_at: '2026-11-12T10:00:00Z' };
   const review = () => screen.queryByText('sidebar.sections.workflow')?.parentElement ?? null;
 
-  it('keeps the changes asked for, who asked and when, until the next review', () => {
-    // A comment does not take their place, whatever it says.
-    renderPanel({ activities: [{ id: 'a-2', type: 'comment', content: 'Review requested' }, CHANGES] });
+  it('keeps the changes asked for, who asked and when, as the document gives them', () => {
+    renderPanel({ doc: { ...DOC, last_changes_request: { note: 'Add the contacts\nand the dates', author_id: 'u-2', author_name: 'Paul Martin', requested_at: '2026-11-12T10:00:00Z' } } });
     expect(review()).toHaveTextContent('Add the contacts and the dates');
     expect(review()).toHaveTextContent('Paul Martin • 12 Nov 26');
   });
 
-  it.each(['Review requested', 'Review cancelled'])('has no review to show once: %s', (content) => {
-    renderPanel({ activities: [{ id: 'a-2', type: 'change', content }, CHANGES] });
+  it('has no review to show when the document gives none, whatever its activities say', () => {
+    renderPanel({ activities: [{ id: 'a-1', type: 'decision', content: 'Changes requested by reviewer: Add the contacts' }] });
     expect(review()).toBeNull();
-    expect(screen.queryByText(/Add the contacts/)).toBeNull();
+  });
+
+  // The decision and the end of the review are written together: either may come first.
+  const COMPLETED = [
+    { id: 'a-4', type: 'decision', content: 'Approved as reviewer: Clear', author_name: 'Zoe Blanc', created_at: '2026-11-12T10:00:00Z' },
+    { id: 'a-3', type: 'decision', content: 'Review completed', author_name: 'Zoe Blanc', created_at: '2026-11-12T10:00:00Z' },
+    { id: 'a-2', type: 'decision', content: 'Approved as reviewer', author_name: 'Paul Martin' },
+    { id: 'a-1', type: 'change', content: 'Review requested' },
+    { id: 'a-0', type: 'decision', content: 'Approved as reviewer: From a former review', author_name: 'Marie Dupont' },
+  ];
+
+  it('gives the opinions of a review nobody had to approve', () => {
+    renderPanel({ activities: COMPLETED });
+    expect(review()).toHaveTextContent('sidebar.workflow.activity.reviewCompletedZoe BlancClearPaul Martin12 Nov 26');
+    expect(screen.queryByText(/former review/)).toBeNull();
+  });
+
+  it('shows them until the next review', () => {
+    renderPanel({ activities: [{ id: 'a-5', type: 'change', content: 'Review requested' }, ...COMPLETED] });
+    expect(review()).toBeNull();
+  });
+
+  it('says that reviewers alone publish nothing', () => {
+    renderPanel({
+      canEdit: false,
+      doc: { ...DOC, workflow: { id: 'wf-1', is_active: true, current_stage: 'reviewer', participants: [{ id: 'p-1', user_id: 'u-2', stage: 'reviewer', decision: 'pending' }] } },
+    });
+    expect(screen.getByText('sidebar.workflow.messages.reviewersPublishNothing')).toBeInTheDocument();
+    // Published all the same while its changes are reviewed.
+    expect(fieldRow('sidebar.fields.status')).toHaveTextContent('statuses.publishedstatuses.in_review');
   });
 });

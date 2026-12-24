@@ -294,6 +294,14 @@
         "importedApplication": "Imported from legacy application description",
         "importedIncident": "Imported from legacy incident fields",
         "importedProject": "Imported from legacy project field"
+      },
+      "automatic": {
+        "title": "Automatic saves",
+        "beforeEditing": "Before editing",
+        "beforeRestore": "Before a restore",
+        "draftDiscarded": "Unpublished changes dropped",
+        "replacedByDraft": "Published text replaced",
+        "revert": "Revert to an automatic save"
       }
     },
     "workflow": {
@@ -306,7 +314,8 @@
         "approvedPublished": "Approved and published",
         "changesRequested": "Changes requested",
         "reviewCancelled": "Review cancelled",
-        "reviewRequested": "Review requested"
+        "reviewRequested": "Review requested",
+        "reviewCompleted": "Review completed"
       },
       "empty": "No workflow activity yet.",
       "fields": {
@@ -317,7 +326,8 @@
       "messages": {
         "approversWaiting": "Approvers are waiting. They will be notified only after all reviewers approve.",
         "publishWhenApproversApprove": "This document will publish only when all approvers approve.",
-        "publishWhenReviewersApprove": "This document will publish when all reviewers approve."
+        "publishWhenReviewersApprove": "This document will publish when all reviewers approve.",
+        "reviewersPublishNothing": "The review ends when all reviewers approve. It does not publish the document."
       },
       "recentActivity": "Recent workflow activity",
       "requestedBy": "Requested by {{user}}",
@@ -432,7 +442,9 @@
       "requestReview": "Request review",
       "retryLock": "Retry lock",
       "versionAlreadyCurrent": "Already current",
-      "versionCreated": "Version created"
+      "versionCreated": "Version created",
+      "backToPublished": "Go back to the published text",
+      "publish": "Publish"
     },
     "breadcrumbs": {
       "knowledge": "Knowledge",
@@ -462,13 +474,19 @@
       "saveContributorsFailed": "Failed to save contributors.",
       "saveFailed": "Failed to save document.",
       "saveRelationsFailed": "Failed to save relations.",
-      "selectOwnerBeforeSaving": "Select an owner before saving contributors."
+      "selectOwnerBeforeSaving": "Select an owner before saving contributors.",
+      "backToPublishedConfirm": "The unpublished changes leave the document. They stay in the automatic saves of its history.",
+      "backToPublishedDone": "The document is back to its published text.",
+      "backToPublishedFailed": "Unable to go back to the published text.",
+      "publishFailed": "Failed to publish the document.",
+      "textChangedBeforeDecision": "The text has changed since you opened it. Read it again before you decide."
     },
     "values": {
       "anotherUser": "another user",
       "integrated": "Integrated",
       "ownerLabel": "Owner: {{value}}",
-      "untitled": "Untitled knowledge"
+      "untitled": "Untitled knowledge",
+      "unpublishedChanges": "Unpublished changes"
     },
     "errors": {
       "notFoundTitle": "Document not found or access restricted",
@@ -479,6 +497,10 @@
     },
     "creation": {
       "record": "The document"
+    },
+    "review": {
+      "approversHint": "Their approval publishes the document.",
+      "reviewersHint": "They give an opinion. It does not publish the document."
     }
   },
   "delete": {

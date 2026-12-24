@@ -6,15 +6,14 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../../auth/AuthContext';
 import { PropertyGroup, PropertyRow } from '../../../components/design';
-import MultiChoiceField from '../../../components/fields/MultiChoiceField';
 import { useLocale } from '../../../i18n/useLocale';
 import { formatShortDateTime } from '../../../lib/dateFormat';
 import { drawerAutocompleteListboxSx, drawerMenuItemSx, drawerSelectSx, longFormSurfaceFieldSx } from '../../../theme/formSx';
 import { knowledgeFolderName, localizeKnowledgeFolderTree } from '../../../utils/knowledgeNames';
-import { KNOWLEDGE_STATUS_COLORS } from '../../../utils/statusColors';
-import DotLabel from './DotLabel';
+import DocumentStatus from './DocumentStatus';
 import { flattenFolders } from './folderTree';
-import KnowledgeReviewGroup, { standingChangesRequest, type ReviewDecision } from './KnowledgeReviewGroup';
+import KnowledgePeopleField, { meFirst, PersonOption } from './KnowledgePeopleField';
+import KnowledgeReviewGroup, { completedReview, type ReviewDecision } from './KnowledgeReviewGroup';
 import {
   contributorLabel,
   useKnowledgeClassificationOptions,
@@ -59,7 +58,7 @@ type Props = {
   onContributorAssignmentsChange: (next: ContributorAssignments) => void;
   classificationRows: ClassificationRow[];
   onClassificationRowsChange: (rows: ClassificationRow[]) => void;
-  /** The versions of the document, the last one first. */
+  /** The numbered versions of the document, the last one first. */
   versions: any[];
   /** Shows the whole list of versions, in the History tab. */
   onOpenHistory: () => void;
@@ -134,18 +133,10 @@ const KnowledgePropertiesPanel = React.memo(function KnowledgePropertiesPanel({
       seen.add(id);
       out.push({ id, email: String(row?.email || ''), label: String(row?.user_name || id) });
     }
-    const ownIndex = out.findIndex((row) => row.id === currentUserId);
-    if (ownIndex > 0) out.unshift(...out.splice(ownIndex, 1));
-    return out;
+    return meFirst(out, currentUserId);
   }, [contributorOptions, currentUserId, doc?.contributors]);
   const personOf = (id: string | null) => people.find((row) => row.id === id) ?? null;
-  const peopleOf = (ids: string[]) => ids.map(personOf).filter((row): row is KnowledgeContributorOption => !!row);
-  const personOption = (option: KnowledgeContributorOption) => (
-    <div style={{ fontWeight: 500 }}>
-      {option.id === currentUserId ? `${contributorLabel(option)} ${t('common:selects.meSuffix')}` : contributorLabel(option)}
-    </div>
-  );
-  const isMeFirst = (option: KnowledgeContributorOption) => option.id === currentUserId && people.length > 1;
+  const namesOf = (ids: string[]) => ids.map(personOf).flatMap((row) => (row ? [contributorLabel(row)] : [])).join('\n');
   const owner = personOf(contributorAssignments.owner_user_id);
   const roles = [
     { key: 'authors', field: 'author_user_ids' },
@@ -169,7 +160,7 @@ const KnowledgePropertiesPanel = React.memo(function KnowledgePropertiesPanel({
     return stream ? `${category} / ${stream}` : category;
   };
 
-  const showsReview = !!doc?.workflow?.is_active || !!doc?.latest_approved_workflow || !!standingChangesRequest(activities);
+  const showsReview = !!doc?.workflow?.is_active || !!doc?.latest_approved_workflow || !!doc?.last_changes_request || !!completedReview(activities);
 
   return (
     <>
@@ -192,7 +183,9 @@ const KnowledgePropertiesPanel = React.memo(function KnowledgePropertiesPanel({
               ))}
             </TextField>
           ) : (
-            <DotLabel color={KNOWLEDGE_STATUS_COLORS[form.status]} label={t(`statuses.${form.status || 'draft'}`)} />
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 1.5 }}>
+              <DocumentStatus status={form.status} inReview={!!doc?.workflow?.is_active} />
+            </Box>
           )}
         </PropertyRow>
         <PropertyRow label={t('sidebar.fields.type')} hint={managedHint('managedType')}>
@@ -310,8 +303,8 @@ const KnowledgePropertiesPanel = React.memo(function KnowledgePropertiesPanel({
                   const { key, ...optionProps } = props as typeof props & { key: React.Key };
                   return (
                     <React.Fragment key={option.id}>
-                      <li {...optionProps}>{personOption(option)}</li>
-                      {isMeFirst(option) && <Divider sx={{ borderColor: 'kanap.border.soft' }} />}
+                      <li {...optionProps}><PersonOption person={option} currentUserId={currentUserId} /></li>
+                      {option.id === currentUserId && people.length > 1 && <Divider sx={{ borderColor: 'kanap.border.soft' }} />}
                     </React.Fragment>
                   );
                 }}
@@ -349,20 +342,15 @@ const KnowledgePropertiesPanel = React.memo(function KnowledgePropertiesPanel({
           {shownRoles.map(({ key, field }) => (
             <PropertyRow key={key} label={t(`sidebar.contributors.fields.${key}`)}>
               {canEdit ? (
-                <MultiChoiceField<KnowledgeContributorOption>
-                  size="small"
-                  options={people}
-                  value={peopleOf(contributorAssignments[field])}
-                  onChange={(values) => onContributorAssignmentsChange({ ...contributorAssignments, [field]: values.map((row) => row.id) })}
-                  isOptionEqualToValue={(option, value) => option.id === value.id}
-                  getOptionLabel={contributorLabel}
-                  renderOption={personOption}
-                  separatorAfter={isMeFirst}
-                  placeholder={t(`sidebar.contributors.placeholders.${key}`)}
-                  ariaLabel={t(`sidebar.contributors.fields.${key}`)}
+                <KnowledgePeopleField
+                  role={key}
+                  people={people}
+                  currentUserId={currentUserId}
+                  value={contributorAssignments[field]}
+                  onChange={(ids) => onContributorAssignmentsChange({ ...contributorAssignments, [field]: ids })}
                 />
               ) : (
-                <PropertyValue>{peopleOf(contributorAssignments[field]).map(contributorLabel).join('\n')}</PropertyValue>
+                <PropertyValue>{namesOf(contributorAssignments[field])}</PropertyValue>
               )}
             </PropertyRow>
           ))}
@@ -459,6 +447,7 @@ const KnowledgePropertiesPanel = React.memo(function KnowledgePropertiesPanel({
         <KnowledgeReviewGroup
           workflow={doc.workflow}
           latestApprovedWorkflow={doc.latest_approved_workflow}
+          changesRequest={doc.last_changes_request ?? null}
           activities={activities}
           currentUserId={currentUserId}
           decision={decision}

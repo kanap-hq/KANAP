@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { $createParagraphNode, $createTextNode, $getRoot, type LexicalEditor } from 'lexical';
@@ -49,7 +49,7 @@ async function add(words: string) {
   });
 }
 
-async function writeDocument() {
+async function openDocument() {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ThemeProvider theme={createAppTheme('light')}>
@@ -64,6 +64,9 @@ async function writeDocument() {
     </QueryClientProvider>,
   );
   await waitFor(() => expect(content()).toHaveTextContent('Body'), { timeout: 8000 });
+}
+async function writeDocument() {
+  await openDocument();
   fireEvent.click(screen.getByRole('button', { name: 'workspace.actions.edit' }));
   await screen.findByRole('button', { name: 'workspace.actions.done' });
 }
@@ -73,12 +76,28 @@ beforeEach(() => {
   vi.clearAllMocks();
   stored = { ...detail };
   mocked.get.mockImplementation(async (url: string) => ({ data: url === DOC_URL ? stored : [] }) as never);
-  mocked.post.mockResolvedValue({ data: { lock_token: 'tok-1', expires_at: '2099-01-01T00:00:00Z' } } as never);
+  mocked.post.mockImplementation(async (url: string) => {
+    if (url.endsWith('/publish')) {
+      stored = { ...stored, ...(stored.draft as object | null), draft: null, status: 'published', revision: Number(stored.revision) + 1 };
+      return { data: stored } as never;
+    }
+    if (url.endsWith('/revert/2')) {
+      stored = { ...stored, draft: { title: 'Runbook', summary: '', content_markdown: 'Restored', revision: 900 } };
+      return { data: stored } as never;
+    }
+    return { data: { lock_token: 'tok-1', expires_at: '2099-01-01T00:00:00Z' } } as never;
+  });
   mocked.patch.mockImplementation(async (_url: string, body: any) => {
-    stored = { ...stored, ...body, revision: Number(stored.revision) + 1 };
+    const draft = stored.draft as { revision: number } | null | undefined;
+    stored = draft
+      ? { ...stored, draft: { ...draft, content_markdown: body.content_markdown, revision: draft.revision + 1 } }
+      : { ...stored, ...body, revision: Number(stored.revision) + 1 };
     return { data: stored } as never;
   });
-  mocked.delete.mockResolvedValue({ data: undefined } as never);
+  mocked.delete.mockImplementation(async (url: string) => {
+    if (url.endsWith('/draft')) stored = { ...stored, draft: null };
+    return { data: stored } as never;
+  });
 });
 
 describe('Document page, with its editor', () => {
@@ -111,5 +130,59 @@ describe('Document page, with its editor', () => {
     expect(content()!.textContent).toBe('BodyHeatStir');
     await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(2), { timeout: 4000 });
     expect(mocked.patch.mock.calls[1][1]).toMatchObject({ revision: 15, content_markdown: expect.stringMatching(/^Body\s+Heat\s+Stir$/) });
+  }, 20000);
+
+  it('keeps on screen what is typed while it publishes, and saves it as the next draft', async () => {
+    stored = { ...detail, status: 'draft' };
+    await writeDocument();
+    const post = mocked.post.getMockImplementation()!;
+    let answer: () => void = () => undefined;
+    mocked.post.mockImplementation((async (url: string) => {
+      const result = await post(url);
+      if (url.endsWith('/publish')) await new Promise<void>((resolve) => { answer = resolve; });
+      return result;
+    }) as never);
+    await add('Heat');
+    fireEvent.click(screen.getByRole('button', { name: 'workspace.actions.publish' }));
+    await waitFor(() => expect(mocked.post).toHaveBeenCalledWith(`${DOC_URL}/publish`, { revision: 15, draft_revision: null }));
+    await add('Stir');
+    await act(async () => { answer(); });
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(2), { timeout: 4000 });
+    expect(content()!.textContent).toBe('BodyHeatStir');
+    const second = mocked.patch.mock.calls[1][1] as Record<string, unknown>;
+    expect(second).toMatchObject({ revision: 16, content_markdown: expect.stringMatching(/^Body\s+Heat\s+Stir$/) });
+    expect(second).not.toHaveProperty('status');
+  }, 20000);
+
+  it.each([
+    ['the published text', () => {
+      fireEvent.click(screen.getByRole('button', { name: 'workspace.actions.backToPublished' }));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'workspace.actions.backToPublished' }));
+    }, 'Body'],
+    ['a version restored', () => {
+      fireEvent.click(screen.getByRole('tab', { name: 'sidebar.tabs.history' }));
+      fireEvent.click(screen.getByRole('button', { name: 'sidebar.versions.actions.revert' }));
+      fireEvent.click(screen.getByRole('tab', { name: 'shared.document' }));
+    }, 'Restored'],
+  ])('shows %s in place of the draft, and goes on from it', async (_name, replace, text) => {
+    const get = mocked.get.getMockImplementation()!;
+    mocked.get.mockImplementation((async (url: string) => (url.endsWith('/versions') ? { data: [{ id: 'v-2', version_number: 2 }] } : get(url))) as never);
+    stored = { ...detail, draft: { title: 'Runbook', summary: '', content_markdown: 'Body\n\nDraft', revision: 700 } };
+    await writeDocument();
+    await add('Heat');
+    replace();
+    await waitFor(() => expect(content()!.textContent).toBe(text));
+    expect(mocked.patch).toHaveBeenCalledTimes(1);
+    await add('Pour');
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(2), { timeout: 4000 });
+    expect(mocked.patch.mock.calls[1][1]).toMatchObject({ content_markdown: expect.stringMatching(new RegExp(`^${text}\\s+Pour$`)) });
+  }, 20000);
+
+  it('opens no draft when a text the editor rewrites is only opened for writing', async () => {
+    // The editor puts the fence on its own line.
+    stored = { ...detail, content_markdown: 'Body ```\ncode\n```' };
+    await writeDocument();
+    await pause(2200);
+    expect(mocked.patch).not.toHaveBeenCalled();
   }, 20000);
 });

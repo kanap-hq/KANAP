@@ -20,9 +20,13 @@ export type ReviewDecision = {
   onRequestChanges: () => void;
 };
 
+/** The changes the last review asked for; the server gives them until the next review. */
+type ChangesRequest = { note: string; author_name?: string | null; requested_at?: string | null };
+
 type Props = {
   workflow: any;
   latestApprovedWorkflow: any;
+  changesRequest: ChangesRequest | null;
   activities: any[];
   currentUserId: string | null;
   decision: ReviewDecision;
@@ -30,37 +34,47 @@ type Props = {
   hint?: string;
 };
 
+const REVIEW_COMPLETED = 'activity.reviewCompleted';
+
 // The server writes these activities in English; each is shown in the reader's language.
 const WORKFLOW_ACTIVITIES: Record<string, string> = {
-  'Review requested': 'reviewRequested',
-  'Approval requested': 'approvalRequested',
-  'Review stage completed. Approval requested.': 'approvalRequested',
-  'Workflow approved and document published': 'approvedPublished',
-  'Review cancelled': 'reviewCancelled',
+  'Review requested': 'activity.reviewRequested',
+  'Approval requested': 'activity.approvalRequested',
+  'Review stage completed. Approval requested.': 'activity.approvalRequested',
+  'Review completed': REVIEW_COMPLETED,
+  'Workflow approved': 'values.approved',
+  'Workflow approved and document published': 'activity.approvedPublished',
+  'Review cancelled': 'activity.reviewCancelled',
 };
-const CHANGES_REQUESTED = /^Changes requested by [^:]+:\s*([\s\S]+)$/i;
+const CHANGES_REQUESTED = /^Changes requested by [^:]+:/i;
+const OPINION = /^Approved as reviewer(?::\s*([\s\S]+))?$/;
 
 /** The last three steps of the reviews among the document's activities, the latest first. */
 function recentWorkflowActivity(activities: any[]) {
   return activities.flatMap((activity) => {
     if (activity?.type === 'comment') return [];
     const content = String(activity?.content || '').trim();
-    const changes = CHANGES_REQUESTED.exec(content);
-    const kind = changes ? 'changesRequested' : WORKFLOW_ACTIVITIES[content];
-    return kind ? [{ id: activity.id, kind, actor: activity.author_name, detail: changes?.[1], at: activity.created_at }] : [];
+    const label = CHANGES_REQUESTED.test(content) ? 'activity.changesRequested' : WORKFLOW_ACTIVITIES[content];
+    return label ? [{ id: activity.id, label, actor: activity.author_name, at: activity.created_at }] : [];
   }).slice(0, 3);
 }
 
-/** The changes the last review asked for, until the next review: nothing happened to a review since. */
-export function standingChangesRequest(activities: any[]) {
+/** The last review when nobody had to approve it, and what its reviewers said, until the next review. */
+export function completedReview(activities: any[]) {
   const [last] = recentWorkflowActivity(activities);
-  return last?.kind === 'changesRequested' ? last : null;
+  if (last?.label !== REVIEW_COMPLETED) return null;
+  const start = activities.findIndex((activity) => activity?.type !== 'comment' && activity?.content === 'Review requested');
+  const opinions = activities.slice(0, start < 0 ? undefined : start).flatMap((activity) => {
+    const opinion = activity?.type === 'comment' ? null : OPINION.exec(String(activity?.content || '').trim());
+    return opinion ? [{ id: activity.id, author: activity.author_name, note: opinion[1] }] : [];
+  });
+  return { at: last.at, opinions };
 }
 
 const secondarySx = { fontSize: 12, color: 'kanap.text.tertiary' } as const;
 
-/** The review of a document: its stages and decisions while it runs, the changes it asked for, and the last approved version. */
-export default function KnowledgeReviewGroup({ workflow, latestApprovedWorkflow, activities, currentUserId, decision, hint }: Props) {
+/** The review of a document: its stages and decisions while it runs, the changes it asked for or the opinions it gave, and the last approved version. */
+export default function KnowledgeReviewGroup({ workflow, latestApprovedWorkflow, changesRequest: lastChangesRequest, activities, currentUserId, decision, hint }: Props) {
   const { t } = useTranslation(['knowledge']);
   const locale = useLocale();
   const active = !!workflow?.is_active;
@@ -69,11 +83,12 @@ export default function KnowledgeReviewGroup({ workflow, latestApprovedWorkflow,
   const reviewers = participants.filter((row) => row.stage === 'reviewer');
   const approvers = participants.filter((row) => row.stage === 'approver');
   const recent = React.useMemo(() => recentWorkflowActivity(activities), [activities]);
-  const changesRequest = active ? null : standingChangesRequest(activities);
+  const changesRequest = active ? null : lastChangesRequest;
+  const completed = active || changesRequest ? null : completedReview(activities);
 
   let explanation: string | null = null;
   if (currentStage === 'reviewer') {
-    explanation = approvers.length > 0 ? t('sidebar.workflow.messages.approversWaiting') : t('sidebar.workflow.messages.publishWhenReviewersApprove');
+    explanation = approvers.length > 0 ? t('sidebar.workflow.messages.approversWaiting') : t('sidebar.workflow.messages.reviewersPublishNothing');
   } else if (currentStage === 'approver') {
     explanation = t('sidebar.workflow.messages.publishWhenApproversApprove');
   }
@@ -127,8 +142,20 @@ export default function KnowledgeReviewGroup({ workflow, latestApprovedWorkflow,
       {changesRequest && (
         <PropertyRow label={t('sidebar.sections.workflow')} hint={hint}>
           <DotLabel color="error" label={t('sidebar.workflow.activity.changesRequested')} />
-          <Box sx={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{changesRequest.detail}</Box>
-          <Box sx={secondarySx}>{[changesRequest.actor, changesRequest.at && formatShortDateTime(changesRequest.at, locale)].filter(Boolean).join(' • ')}</Box>
+          <Box sx={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{changesRequest.note}</Box>
+          <Box sx={secondarySx}>{[changesRequest.author_name, changesRequest.requested_at && formatShortDateTime(changesRequest.requested_at, locale)].filter(Boolean).join(' • ')}</Box>
+        </PropertyRow>
+      )}
+      {completed && (
+        <PropertyRow label={t('sidebar.sections.workflow')} hint={hint}>
+          <DotLabel color="success" label={t('sidebar.workflow.activity.reviewCompleted')} />
+          {completed.opinions.map((opinion) => (
+            <Box key={opinion.id}>
+              {opinion.author || t('shared.unknown')}
+              {opinion.note && <Box sx={{ ...secondarySx, whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{opinion.note}</Box>}
+            </Box>
+          ))}
+          {completed.at && <Box sx={secondarySx}>{formatShortDateTime(completed.at, locale)}</Box>}
         </PropertyRow>
       )}
       {renderStage('reviewer', reviewers)}
@@ -156,7 +183,7 @@ export default function KnowledgeReviewGroup({ workflow, latestApprovedWorkflow,
           </Stack>
         </>
       )}
-      <PropertyRow label={t('sidebar.workflow.lastApprovedVersion')} hint={active || changesRequest ? undefined : hint}>
+      <PropertyRow label={t('sidebar.workflow.lastApprovedVersion')} hint={active || changesRequest || completed ? undefined : hint}>
         {latestApprovedWorkflow
           ? formatShortDateTime(latestApprovedWorkflow.approved_at || latestApprovedWorkflow.requested_at, locale)
           : <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{t('sidebar.workflow.values.neverApproved')}</Box>}
@@ -168,7 +195,7 @@ export default function KnowledgeReviewGroup({ workflow, latestApprovedWorkflow,
           <Stack spacing={0.75}>
             {recent.map((entry) => (
               <Box key={entry.id}>
-                <Box>{t(`sidebar.workflow.activity.${entry.kind}`)}{entry.actor ? ` • ${entry.actor}` : ''}</Box>
+                <Box>{t(`sidebar.workflow.${entry.label}`)}{entry.actor ? ` • ${entry.actor}` : ''}</Box>
                 {entry.at && <Box sx={secondarySx}>{formatShortDateTime(entry.at, locale)}</Box>}
               </Box>
             ))}
