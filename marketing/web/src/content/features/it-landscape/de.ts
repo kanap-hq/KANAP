@@ -26,15 +26,15 @@ const content: FeatureContent = {
     },
     {
       title: 'Schnittstellendokumentation',
-      body: 'Dokumentieren Sie Integrationen zwischen Anwendungen mit fachlicher und technischer Definition. Unterstützung für Direktverbindungen und 3-Leg-Middleware-Muster (Extract / Transform / Load). Bindings pro Umgebung mit Endpoints und Authentifizierung konfigurieren.',
+      body: 'Dokumentieren Sie Integrationen zwischen Anwendungen mit fachlicher und technischer Definition. Jeder Datenfluss läuft direkt oder über eine Middleware. Halten Sie für jede Umgebung die beteiligten Deployments und die ausgeführten Jobs mit ihren Adressen und ihrer Authentifizierung fest.',
       bullets: [
         'Fachlicher Zweck, Datenkategorie, Prozessverknüpfung',
         'Route-Typen: direkt oder via Middleware',
-        '3-Leg-Unterstützung: Extract, Transform, Load',
-        'Binding-Konfiguration pro Umgebung und pro Leg',
+        'Mehrere Quellen und Ziele in einer Schnittstelle',
+        'Instanzen pro Umgebung mit ihren Jobs und Netzwerkverbindungen',
         'Funktionale Definition: Geschäftsobjekte, Use Cases, Identifier',
       ],
-      shotAlt: 'Schnittstellendetail mit 3-Leg-Middleware',
+      shotAlt: 'Schnittstellendetail mit einer Middleware',
     },
     {
       title: 'Infrastruktur-Register',
