@@ -379,6 +379,27 @@ async function testTranslationsAndCodesBeyondCase() {
   console.log('  translations noted, e-mails and site references never beyond case: OK');
 }
 
+// A site is found by its reference, and by its name when one site alone has it; a reference comes
+// first, and the export writes the reference.
+async function testSitesByReferenceThenName() {
+  const service = new CsvResolverService();
+  const site = (id: string, location_reference: string, name: string) => ({ id, location_reference, name, tenant_id: 't1' });
+  const mockData = { locations: [
+    site('l1', 'LOC-1', 'Datacenter  Rennes'), site('l2', 'LOC-2', 'Siège'), site('l3', 'LOC-3', 'siège'), site('l4', 'LOC-4', 'LOC-1'),
+  ] };
+  const fields: CsvFieldDefinition[] = [
+    { csvColumn: 'location_reference', entityProperty: 'location_id', type: CsvFieldType.FK_BY_CODE, fkEntity: 'locations' },
+  ];
+  const cache = await service.preloadResolvers('t1', fields, createMockManager(mockData));
+  assert.equal(service.resolveId('locations', 'datacenter rennes', cache), 'l1');
+  const byName = service.resolveName('locations', 'Datacenter Rennes', cache, { beyondCase: false });
+  assert.deepEqual(byName.kind === 'one' && [byName.entry.id, byName.target], ['l1', 'LOC-1']);
+  assert.equal(service.resolveId('locations', 'LOC-1', cache), 'l1', 'a reference before the same name of another site');
+  assert.equal(service.resolveId('locations', 'Siège', cache), null, 'a name two sites share finds none');
+  assert.equal(service.reverseResolve('locations', 'l1', cache), 'LOC-1');
+  console.log('  sites by reference, then by a name of their own: OK');
+}
+
 // Beyond case only for a family whose module the person reads.
 async function testBeyondCaseFollowsReadRights() {
   const service = new CsvResolverService();
@@ -420,6 +441,7 @@ async function testListOfReferencesPreloadsItsFamily() {
   await testNamesWithDoubledInnerSpaces();
   await testSameNameOfSeveralRecordsBeyondAccents();
   await testTranslationsAndCodesBeyondCase();
+  await testSitesByReferenceThenName();
   await testBeyondCaseFollowsReadRights();
   await testListOfReferencesPreloadsItsFamily();
 

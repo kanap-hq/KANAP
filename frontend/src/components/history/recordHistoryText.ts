@@ -79,7 +79,7 @@ export type RecordHistorySubject = {
   label?: string | null;
   /** A deployment (or a server of it) whose environment holds several, or which has a name: the rest of its label beside the environment in `label`. */
   deployment?: { name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean; application?: string | null };
-  /** A binding whose source or target environment holds several deployments: each side's label pieces (null: the environment suffices). */
+  /** A binding: each side's application and deployment (null: gone since). */
   bindingDeployments?: { source: BindingSide | RecordHistoryHiddenReference | null; target: BindingSide | RecordHistoryHiddenReference | null };
   /** A binding on a route with several legs: its leg type (`extract`, `transform`, `load`). */
   leg?: string;
@@ -253,17 +253,16 @@ function namedValue(value: unknown, kind: string, t: Translate): string {
 
 type BindingSide = { environment: string; name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean; application?: string | null };
 
-/** A deployment as the binding screens name it ("Prod · Takeover"), or a deployment gone or withheld. */
+/** A deployment as the binding screens name it ("Prod · Takeover"), its application first when given, or one gone or withheld. */
 function deploymentText(pieces: BindingSide | RecordHistoryHiddenReference | null, t: Translate, fallback?: string): string {
   if (isHiddenReference(pieces)) return pieces.deleted ? deletedRecord('deployment', t) : unnamedRecord('deployment', t);
   if (!pieces) return fallback ?? unnamedRecord('deployment', t);
-  return deploymentLabelFull(t, { ...pieces, alone: false }, environmentText(pieces.environment, t));
+  return [pieces.application, deploymentLabelFull(t, { ...pieces, alone: false }, environmentText(pieces.environment, t))].filter(Boolean).join(' · ');
 }
 
 /**
- * A binding's environment as the Environments screen names it ("Prod"), or its source and target
- * deployments when either environment holds several ("Prod · Takeover · Kaas BV → Prod"); its
- * instance's name and its leg in front when it has them ("Extract · North · Prod").
+ * A binding by its two ends ("Shop · Prod → ERP · Prod"), else by its environment ("Prod"); its leg
+ * and its instance's name in front when it has them ("Extract · North · Shop · Prod → Hub · Prod").
  */
 function bindingText(subject: RecordHistorySubject, t: Translate): string | null {
   if (!subject.label) return null;
@@ -633,8 +632,7 @@ function deploymentLine(change: RecordHistoryChange, t: Translate): HistoryLine 
 /** The deployment a job runs on, its application first ("Scheduler · Prod"). */
 function runnerText(value: unknown, t: Translate): string {
   if (!value) return DASH;
-  const pieces = value as BindingSide | RecordHistoryHiddenReference;
-  return [isHiddenReference(pieces) ? null : pieces.application, deploymentText(pieces, t)].filter(Boolean).join(' · ');
+  return deploymentText(value as BindingSide | RecordHistoryHiddenReference, t);
 }
 
 function eventLine(change: RecordHistoryChange, context: Pick<HistoryTextContext, 't' | 'locale'>): HistoryLine | null {

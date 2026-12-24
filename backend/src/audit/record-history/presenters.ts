@@ -102,8 +102,7 @@ export type RecordHistorySubject = {
    */
   deployment?: { name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean };
   /**
-   * An interface's binding whose source or target environment holds several deployments: the label's
-   * pieces of each side (null for a side its environment names alone, or gone since).
+   * An interface's binding: each side as its application and its deployment (null for one gone since).
    */
   bindingDeployments?: { source: BindingDeployment | RecordHistoryHiddenReference | null; target: BindingDeployment | RecordHistoryHiddenReference | null };
   /**
@@ -174,7 +173,7 @@ export type PageContext = {
   /** The label's pieces of those deployments, read when the page is built (an environment may hold several). */
   instanceLabels?: Map<string, DeploymentDesignation>;
   /** The names of the applications whose deployments run a job, by application id. */
-  runnerApplications?: Map<string, string>;
+  deploymentApplications?: Map<string, string>;
   /** The type of each leg an interface's bindings name, by leg id (current, else as the journal keeps it). */
   bindingLegs?: Map<string, string>;
   /** The interface instances, bindings and shared configurations the page names, by id: current, else as the journal keeps them. */
@@ -1459,15 +1458,15 @@ function deploymentValue(ctx: PageContext, value: unknown): BindingDeployment | 
   if (!isUuid(value)) return null;
   const found = ctx.instanceLabels?.get(value.toLowerCase());
   if (!found) return { hidden: true, kind: 'deployment', deleted: true };
-  return { environment: found.environment, name: found.name, companies: found.alone || !ctx.readable.company ? null : found.companies, shared: found.shared };
+  return { environment: found.environment, name: found.name, companies: found.alone || !ctx.readable.company ? null : found.companies, shared: !found.alone && found.shared };
 }
 
-/** The deployment a job runs on, with its application: it may be any one of the workspace. */
-function runnerValue(ctx: PageContext, value: unknown): BindingDeployment | RecordHistoryHiddenReference | null {
+/** A deployment with its application: the one a job runs on, which may be any one of the workspace, or an end of a flow. */
+function placeValue(ctx: PageContext, value: unknown): BindingDeployment | RecordHistoryHiddenReference | null {
   const deployment = deploymentValue(ctx, value);
   if (!deployment || 'hidden' in deployment) return deployment;
   const owner = ctx.instanceLabels?.get(String(value).toLowerCase())?.application_id;
-  return { ...deployment, application: ctx.runnerApplications?.get(owner ?? '') ?? null };
+  return { ...deployment, application: ctx.deploymentApplications?.get(owner ?? '') ?? null };
 }
 
 /** The source or target deployment of a binding or a shared configuration replaced by another. */
@@ -1537,11 +1536,15 @@ function interfaceSubject(row: AuditRow, kind: RecordHistoryChildKind | null, ct
   if (binding) {
     const legType = isUuid(binding.interface_leg_id) ? ctx.bindingLegs?.get(binding.interface_leg_id.toLowerCase()) : undefined;
     const instance = text(known(binding.interface_instance_id)?.name);
-    return { carrier: 'binding', label: text(binding.environment) ?? null, ...(legType && legType !== 'direct' ? { leg: legType } : {}), ...(instance ? { instance } : {}) };
+    const sides = bindingSides(ctx, binding);
+    return {
+      carrier: 'binding', label: text(binding.environment) ?? null, ...(legType && legType !== 'direct' ? { leg: legType } : {}),
+      ...(instance ? { instance } : {}), ...(sides ? { bindingDeployments: sides } : {}),
+    };
   }
   const config = known(payload.shared_config_id);
   if (!config) return null;
-  return { carrier: 'shared_config', bindingDeployments: { source: deploymentValue(ctx, config.source_instance_id), target: deploymentValue(ctx, config.target_instance_id) } };
+  return { carrier: 'shared_config', bindingDeployments: { source: placeValue(ctx, config.source_instance_id), target: placeValue(ctx, config.target_instance_id) } };
 }
 
 /** The string states of a whole-set write (`["business:<id>"]`), unique and ordered. */
@@ -1954,27 +1957,26 @@ function subjectDeployment(row: AuditRow, kind: RecordHistoryChildKind | null, c
   return { name: found.name, companies: ctx.readable.company ? found.companies : null, shared: found.shared };
 }
 
-/** The source and target deployments of a binding, when either environment holds several; none otherwise. */
-function subjectBindingDeployments(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: PageContext): RecordHistorySubject['bindingDeployments'] | null {
-  // A shared configuration is named by its two deployments, always.
-  if (kind === 'shared_config') {
-    const payload = isPlainObject(row.after_json) ? row.after_json : isPlainObject(row.before_json) ? row.before_json : {};
-    return { source: deploymentValue(ctx, payload.source_instance_id), target: deploymentValue(ctx, payload.target_instance_id) };
-  }
-  if (kind !== 'binding') return null;
-  const side = (key: 'source_instance_id' | 'target_instance_id'): BindingDeployment | null => {
-    for (const payload of [row.after_json, row.before_json]) {
-      if (!isPlainObject(payload) || !isUuid(payload[key])) continue;
-      const found = ctx.instanceLabels?.get(payload[key].toLowerCase());
-      if (!found || (found.alone && !found.name)) return null;
-      if (found.alone) return { environment: found.environment, name: found.name, companies: null, shared: false };
-      return { environment: found.environment, name: found.name, companies: ctx.readable.company ? found.companies : null, shared: found.shared };
-    }
-    return null;
+/** The two ends of a binding as its snapshots keep them, the latest first: "Shop · Prod" and "ERP · Prod". */
+function bindingSides(ctx: PageContext, ...payloads: unknown[]): RecordHistorySubject['bindingDeployments'] | null {
+  const side = (key: 'source_instance_id' | 'target_instance_id') => {
+    const id = payloads.map((payload) => (isPlainObject(payload) ? payload[key] : null)).find(isUuid);
+    const deployment = placeValue(ctx, id);
+    return deployment && 'hidden' in deployment ? null : deployment;
   };
   const source = side('source_instance_id');
   const target = side('target_instance_id');
   return source || target ? { source, target } : null;
+}
+
+/** The source and target deployments of a binding or of a shared configuration. */
+function subjectBindingDeployments(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: PageContext): RecordHistorySubject['bindingDeployments'] | null {
+  // A shared configuration is named by its two deployments, always.
+  if (kind === 'shared_config') {
+    const payload = isPlainObject(row.after_json) ? row.after_json : isPlainObject(row.before_json) ? row.before_json : {};
+    return { source: placeValue(ctx, payload.source_instance_id), target: placeValue(ctx, payload.target_instance_id) };
+  }
+  return kind === 'binding' ? bindingSides(ctx, row.after_json, row.before_json) : null;
 }
 
 /** The leg of a binding, when the route has several (any leg type but `direct`); none otherwise. */
@@ -2314,8 +2316,8 @@ function genericChanges(row: AuditRow, ctx: PageContext, options: GenericOptions
       beforeValue = referenceValue(ctx, family, b);
       afterValue = referenceValue(ctx, family, a);
     } else if (field === 'job_runner_instance_id') {
-      beforeValue = runnerValue(ctx, b);
-      afterValue = runnerValue(ctx, a);
+      beforeValue = placeValue(ctx, b);
+      afterValue = placeValue(ctx, a);
     } else if (field.endsWith('_entity_code') && ctx.entry.table === 'connections') {
       const labelOfCode = (value: unknown) => (
         typeof value === 'string' && value.trim() && ctx.entityLabels.has(value.trim().toLowerCase())

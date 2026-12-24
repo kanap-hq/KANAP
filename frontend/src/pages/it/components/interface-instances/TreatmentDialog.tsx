@@ -11,7 +11,6 @@ import { catalogOptionLabel, offeredCatalogOptions } from '../../../../utils/cat
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import { companyLabels } from '../servedCompanies';
 import MessagePanel from '../interface-flow/MessagePanel';
-import { splitJobs, usageTransfer } from '../interface-flow/directGroups';
 import { editor } from '../interface-flow/flow';
 import { useLiveSave, type Outcome } from '../interface-flow/useLiveSave';
 import TechnicalDetails from './TechnicalDetails';
@@ -114,39 +113,32 @@ export default function TreatmentDialog({
   const unset = (given?: string | null) => given ? undefined : t('common:selects.notSet');
   const update = (key: string, next: string) => edit([usage], (v) => ({ patch: { ...v.patch, [key]: next || null } }));
 
-  // The name of the job and its place belong to the job: they are read and written on all its transfers,
-  // but the ones the person took apart to give them another job.
-  const [apart, setApart] = React.useState<ReadonlySet<string>>(new Set());
-  const alone = !!usage && apart.has(usage.id);
-  const team = transfers?.filter((u) => !apart.has(u.id)) ?? [];
-  const job = transfers && !alone ? team : [usage];
-  const common = (rows: Array<InstanceUsage | null>, key: string) => rows.map((u) => read(u, key)).find(Boolean) ?? '';
-  const jobValue = (key: string) => common(job, key);
   const nameOf = (u: InstanceUsage) =>
     (!('env_job_name' in valuesOf(u).patch) ? u.effective_job_name
       : read(u, 'env_job_name') || (read(u, 'produced_format') ? '' : legOf(u).job_name))?.trim() ?? '';
   /** The name a job runs under once its field is left as it is: a name just cleared is gone, only its flow's remains. */
   const jobName = (u: InstanceUsage | null) => (u ? nameOf(u) : read(u, 'env_job_name') || leg.job_name || '');
-  const runnerOf = (rows: Array<InstanceUsage | null>): Patch =>
-    Object.fromEntries(RUNNER.map((key) => [key, common(rows, key) || null]));
-  /** The values once taken apart: a blank the drawing filled with the job of the others is written down. */
-  const written = (u: InstanceUsage | null): Patch => {
-    const typed = valuesOf(u).patch;
-    if (!u || !apart.size || apart.has(u.id)) return typed;
-    const name = team.map(nameOf).find(Boolean);
-    return {
-      ...typed,
-      ...(!nameOf(u) && name && { env_job_name: name }),
-      ...(RUNNER.every((key) => !read(u, key)) && runnerOf(team)),
-    };
+  // The name of the job and its place belong to the job: they are read and written on all the transfers that hold
+  // the same ones. A transfer drawn with them without a job of its own shows none, and nothing is written on it.
+  const jobOf = (u: InstanceUsage) => [nameOf(u), ...RUNNER.map((key) => read(u, key))].join('\n');
+  const without = (u: InstanceUsage) => !jobOf(u).trim();
+  const sharing = (id?: string) => {
+    const one = transfers?.find((u) => u.id === id);
+    return one ? transfers!.filter((u) => jobOf(u) === jobOf(one)).map((u) => u.id) : [];
   };
+  // Chosen with the transfer, then kept: a name half typed never takes in the transfers that hold it.
+  const [scope, setScope] = React.useState(() => sharing(selected));
+  const job = transfers ? transfers.filter((u) => u === usage || scope.includes(u.id)) : [usage];
+  const alone = !!transfers && job.length === 1;
+  const jobValue = (key: string) => job.map((u) => read(u, key)).find(Boolean) ?? '';
+  /** All of them: this transfer and those without a job take the one of the others, else its own. */
+  const given = transfers?.find((u) => u !== usage && !without(u)) ?? usage;
+  const team = alone ? transfers!.filter((u) => u === usage || without(u) || jobOf(u) === jobOf(given!)) : job;
   const setAlone = (yes: boolean) => {
-    const others = team.filter((u) => u !== usage);
-    setApart(new Set(yes ? [...apart, usage!.id] : [...apart].filter((key) => key !== usage!.id)));
-    // Back with the others, the transfer takes their job.
-    if (!yes && others.length)
-      edit([usage], (v) => ({
-        patch: { ...v.patch, env_job_name: others.map(nameOf).find(Boolean) ?? null, ...runnerOf(others) },
+    setScope(yes ? [usage!.id] : team.map((u) => u!.id));
+    if (!yes)
+      edit(team, (v) => ({
+        patch: { ...v.patch, env_job_name: nameOf(given!) || null, ...Object.fromEntries(RUNNER.map((key) => [key, read(given!, key) || null])) },
       }));
   };
 
@@ -166,13 +158,9 @@ export default function TreatmentDialog({
     return !chosen || (chosen.length === current.length && current.every((u) => chosen.includes(u.id))) ? []
       : chosen.map((upstream_binding_id) => ({ upstream_binding_id, output_binding_id: usage.id }));
   });
-  // A transfer apart with the job of the others is still drawn with them: only its other fields are written.
-  const regrouped = alone && splitJobs(transfers!.map((u) =>
-    usageTransfer({ ...u, ...written(u), effective_job_name: written(u).env_job_name || nameOf(u) } as InstanceUsage),
-  )).some((drawn) => drawn.some((row) => row.id === usage.id) && drawn.some((row) => !apart.has(row.id)));
   const changesOf = (u: InstanceUsage | null) => {
     const v = valuesOf(u);
-    const patch = regrouped ? v.patch : written(u);
+    const { patch } = v;
     const differs = (key: string) => key in patch && (patch[key] || null) !== ((u?.[key as keyof InstanceUsage] as string | null | undefined) || null);
     // The two kinds of place exclude each other: the server wants both as soon as one changes.
     const runner = RUNNER.some(differs) ? Object.fromEntries(RUNNER.map((key) => [key, (key in patch ? patch[key] : u?.[key]) || null])) : {};
@@ -405,8 +393,8 @@ export default function TreatmentDialog({
                 return { id: u.id, name: [text(u), twin && u.effective_job_name, twin && i + 1].filter(Boolean).join(' · ') };
               })}
               onChange={(key) => {
-                if (regrouped) setAlone(false);
                 select(key);
+                setScope(sharing(key));
               }}
             />
           )}
@@ -477,14 +465,14 @@ export default function TreatmentDialog({
             <Button variant="action" startIcon={<Add />} disabled={more.length > 0 || (filled ? !canAdd : mine.length > 0)}
               onClick={() => (filled ? setExtra('') : setAdding(true))}>{t(form + 'addJob')}</Button>
           </Box>}
-          {/* Without a common name yet, the name typed goes to all. */}
-          {transfers && !readOnly && (alone || job.length > 1) && (
+          {/* While none has a job, the name typed goes to all. */}
+          {transfers && !readOnly && (
             <Choice
               label={t(form + 'appliesTo')}
               value={alone ? 'one' : 'all'}
-              disabled={disable || !transfers.some((u) => u.effective_job_name?.trim())}
+              disabled={disable || (!alone && !transfers.some((u) => u.effective_job_name?.trim()))}
               options={[
-                { id: 'all', name: t(form + 'appliesAll', { count: team.length + Number(alone) }) },
+                { id: 'all', name: t(form + 'appliesAll', { count: team.length }) },
                 { id: 'one', name: t(form + 'appliesOne') },
               ]}
               onChange={(v) => setAlone(v === 'one')}

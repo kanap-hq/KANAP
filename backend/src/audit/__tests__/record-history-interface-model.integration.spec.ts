@@ -155,7 +155,7 @@ async function newModel() {
       assert.deepEqual([statusA.changes, statusA.scope], [[{ field: 'status', before: 'active', after: 'proposed' }], { interfaces: 1 }]);
       const replaced = entries(pageA, 'binding', field('source_deployment'))[0];
       assert.deepEqual(replaced.changes, [{ field: 'source_deployment', before: { environment: 'prod', name: 'Origin', companies: [], shared: false },
-        after: { environment: 'prod', name: 'Takeover', companies: null, shared: true } }], 'a deployment deleted since is named by its removal');
+        after: { environment: 'prod', name: 'Takeover', companies: null, shared: false } }], 'a deployment deleted since is named by its removal');
       assert.deepEqual(replaced.scope, { interfaces: 1 });
       // A binding born shared says it; a web link changed is a link, never a leg.
       const born = entries(pageA, 'binding', (item) => item.action === 'create' && item.subject.instance === 'South' && item.subject.leg === 'extract');

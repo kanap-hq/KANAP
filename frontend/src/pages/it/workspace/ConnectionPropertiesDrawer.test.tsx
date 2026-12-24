@@ -30,7 +30,7 @@ vi.mock('../../../hooks/useApplicationClassificationCatalog', () => ({
   }),
 }));
 
-function renderDrawer(derivedInterfaceCount: number | null = 0) {
+function renderDrawer(derivedInterfaceCount: number | null = 0, derivedWithheld = false) {
   return render(
     <ThemeProvider theme={createAppTheme('light')}>
     <ConnectionPropertiesDrawer
@@ -45,6 +45,7 @@ function renderDrawer(derivedInterfaceCount: number | null = 0) {
       effectiveDataClass=""
       effectiveContainsPii={false}
       derivedInterfaceCount={derivedInterfaceCount}
+      derivedWithheld={derivedWithheld}
       derivedAvailable={false}
       createdAt={null}
       updatedAt={null}
@@ -88,8 +89,14 @@ describe('ConnectionPropertiesDrawer', () => {
     renderDrawer(0);
     expect(screen.getByText('it:workspace.connection.properties.linkToDerive')).toBeTruthy();
     cleanup();
-    renderDrawer(null);
+    renderDrawer(null, true);
     expect(screen.getByText('it:workspace.application.interfaces.instances.withheld')).toBeTruthy();
+    expect(screen.queryByText('it:workspace.connection.properties.linkToDerive')).toBeNull();
+  });
+
+  it('says nothing of the rights while the links are not read, as on a new connection', () => {
+    renderDrawer(null);
+    expect(screen.queryByText('it:workspace.application.interfaces.instances.withheld')).toBeNull();
     expect(screen.queryByText('it:workspace.connection.properties.linkToDerive')).toBeNull();
   });
 });

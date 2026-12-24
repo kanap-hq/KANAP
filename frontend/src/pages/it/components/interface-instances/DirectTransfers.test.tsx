@@ -270,18 +270,37 @@ describe('Direct transfers in the instances', () => {
     await open(reading(three(named('Night'), named('Night'), {})));
     fireEvent.click(card('Entra'));
     const form = await dialog();
-    expect(field(form, 'Applies to')).toHaveTextContent('The 3 flows');
+    expect(field(form, 'Applies to')).toHaveTextContent('The 2 flows');
     await pick(form, 'Applies to', 'This flow only');
-    // With the same job it is still drawn with the others: its own fields alone are written.
     await pick(form, 'Status', 'Proposed');
     expect(await written()).toEqual({ operation: 'update_binding', interface_binding_id: id(22), status: 'proposed' });
     await form.findByText('Saved');
     type(form, 'Job name', 'Day');
-    // The third one had no name: it was drawn in the job of the first, and stays there.
-    expect(await written(2)).toEqual({ operation: 'update_bindings', interface_instance_id: id(1), bindings: [
-      { interface_binding_id: id(22), env_job_name: 'Day' },
-      { interface_binding_id: id(23), env_job_name: 'Night' },
-    ] });
+    // The third one, drawn with the first, has no job: nothing is written on it.
+    expect(await written(2)).toEqual({ operation: 'update_binding', interface_binding_id: id(22), env_job_name: 'Day' });
+  });
+
+  it('shows a transfer without a job as such beside the job of another, and gives it that job on request', async () => {
+    const first = named('Night', { job_runner_instance_id: id(300) });
+    await open(reading(three(first, {}, {})));
+    fireEvent.click(card('Entra'));
+    const form = await dialog();
+    // The two without a job share the field: a name typed is theirs, never that of the first.
+    expect(form.getByRole('textbox', { name: 'Job name · 2 flows' })).toHaveValue('');
+    expect(field(form, 'Runs on')).toHaveValue('');
+    await pick(form, 'Applies to', 'This flow only');
+    expect(form.getByRole('textbox', { name: 'Job name' })).toHaveValue('');
+    // A name half typed that is the one of another transfer does not take it in.
+    fireEvent.change(form.getByRole('textbox', { name: 'Job name' }), { target: { value: 'Night' } });
+    get.mockImplementation(served(reading(three(first, named('Nightly'), {}))));
+    type(form, 'Job name', 'Nightly');
+    expect(await written()).toEqual({ operation: 'update_binding', interface_binding_id: id(22), env_job_name: 'Nightly' });
+    await form.findByText('Saved');
+    await pick(form, 'Flow', 'SAP Prod → Planon Prod');
+    expect(form.getByRole('textbox', { name: 'Job name' })).toHaveValue('');
+    await pick(form, 'Applies to', 'The 2 flows');
+    const night = { env_job_name: 'Night', job_runner_instance_id: id(300), job_runner_asset_id: null };
+    expect((await written(2))).toMatchObject({ interface_binding_id: id(23), ...night });
   });
 
   it('writes one binding when only that transfer changes, and joins the others again on request', async () => {
@@ -320,8 +339,8 @@ describe('Direct transfers in the instances', () => {
     ['a scheduler', 'Scheduler Prod', { job_runner_instance_id: id(390), job_runner_asset_id: null }],
     ['a server', 'BATCH-02', { job_runner_instance_id: null, job_runner_asset_id: id(502) }],
   ])('sends both kinds of place for every binding when the job moves to %s', async (_, option, runner) => {
-    // One held a server, the other a deployment: each refuses the other kind unless its own is emptied.
-    const usages = [usage(1, 0, 1, server(1, 'BATCH-01')), usage(2, 0, 2, { job_runner_instance_id: id(302) })];
+    // Each holds a server: it refuses a deployment unless its own place is emptied.
+    const usages = [usage(1, 0, 1, server(1, 'BATCH-01')), usage(2, 0, 2, server(1, 'BATCH-01'))];
     const data = reading(usages, [leg(1, 0, 1), leg(2, 0, 2)]);
     const onWrite = vi.fn(async () => 'saved' as const);
     get.mockImplementation(served({}));
@@ -353,7 +372,7 @@ describe('Direct transfers in the instances', () => {
     const form = await dialog();
     await pick(form, 'Flow', 'SAP Prod → Planon Prod');
     expect(field(form, 'Destination')).toHaveTextContent('Planon Prod');
-    expect(form.getByRole('textbox', { name: 'Job name · 3 flows' })).toBeDisabled();
+    expect(form.getByRole('textbox', { name: 'Job name · 2 flows' })).toBeDisabled();
     expect(form.queryByRole('combobox', { name: 'Applies to' })).toBeNull();
     expect(form.queryByRole('button', { name: 'Save' })).toBeNull();
     expect(form.queryByRole('button', { name: 'Remove' })).toBeNull();

@@ -22,7 +22,10 @@ type Props = {
   effectiveDataClass: string;
   effectiveContainsPii: boolean;
   /** Null when the reader may not read the interfaces (interface model): no count is shown. */
+  /** Null while the links are not read: a new connection, a reading in progress or failed, or withheld. */
   derivedInterfaceCount: number | null;
+  /** The person may not read the interfaces linked. */
+  derivedWithheld?: boolean;
   classificationIncomplete?: boolean;
   derivedAvailable: boolean;
   createdAt: string | null;
@@ -48,6 +51,7 @@ export default function ConnectionPropertiesDrawer({
   effectiveDataClass,
   effectiveContainsPii,
   derivedInterfaceCount,
+  derivedWithheld = false,
   classificationIncomplete = false,
   derivedAvailable,
   createdAt,
@@ -135,9 +139,9 @@ export default function ConnectionPropertiesDrawer({
               {t('it:workspace.connection.properties.derivedFromInterfaces')}
             </MenuItem>
           </TextField>
-          {!derivedAvailable && riskMode === 'manual' && (
+          {!derivedAvailable && riskMode === 'manual' && (derivedWithheld || derivedInterfaceCount !== null) && (
             <Typography sx={{ fontSize: 11, color: 'kanap.text.tertiary', mt: 0.25 }}>
-              {derivedInterfaceCount === null
+              {derivedWithheld
                 ? t('it:workspace.application.interfaces.instances.withheld')
                 : t('it:workspace.connection.properties.linkToDerive')}
             </Typography>

@@ -53,13 +53,16 @@ export async function serverHosting(
   const sites: Array<{ ref: string; name: string; hosting_type: string; provider: string | null }> = await manager.query(
     `SELECT upper(location_reference) AS ref, name, hosting_type, NULLIF(btrim(provider), '') AS provider
        FROM locations
-      WHERE tenant_id = $1 AND upper(location_reference) = ANY($2::text[])`,
+      WHERE tenant_id = $1 AND (upper(location_reference) = ANY($2::text[]) OR upper(btrim(name)) = ANY($2::text[]))`,
     [tenantId, references],
   );
-  const byReference = new Map(sites.map((site) => [site.ref, site]));
-  return references.flatMap((reference) => {
-    const site = byReference.get(reference);
-    if (!site) return [];
+  // A site by its reference, else by a name it alone has, as the import finds it.
+  const named = (reference: string) => {
+    const same = sites.filter((site) => site.name.trim().toUpperCase() === reference);
+    return same.length === 1 ? same[0] : undefined;
+  };
+  const found = references.flatMap((reference) => sites.find((site) => site.ref === reference) ?? named(reference) ?? []);
+  return [...new Set(found)].flatMap((site) => {
     const option = hostingTypes.find((entry) => entry.code === site.hosting_type);
     const category = option?.category === 'on_prem' || option?.category === 'cloud' ? option.category : null;
     return [{
