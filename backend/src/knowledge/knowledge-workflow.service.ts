@@ -11,6 +11,7 @@ import {
   buildKnowledgeWorkflowCancelledEmail,
   buildKnowledgeWorkflowChangesRequestedEmail,
   buildKnowledgeWorkflowRequestedEmail,
+  buildKnowledgeWorkflowReviewedEmail,
 } from '../notifications/notification-templates';
 import { DocumentContributor } from './document-contributor.entity';
 import { DocumentEditLock } from './document-edit-lock.entity';
@@ -21,7 +22,7 @@ import { KnowledgeService } from './knowledge.service';
 import { documentRevisionConflict } from './document-revision-conflict';
 
 type DocumentWorkflowStage = 'reviewer' | 'approver';
-type DocumentWorkflowStatus = 'pending_review' | 'pending_approval' | 'changes_requested' | 'approved' | 'cancelled';
+type DocumentWorkflowStatus = 'pending_review' | 'pending_approval' | 'changes_requested' | 'approved' | 'reviewed' | 'cancelled';
 
 type WorkflowMutationOptions = {
   manager?: EntityManager;
@@ -126,25 +127,21 @@ export class KnowledgeWorkflowService {
     appBaseUrl: string | null | undefined,
     manager: EntityManager,
   ): Promise<void> {
+    const draft = await this.knowledge.getDraft(document.id, manager);
+    const published = await this.knowledge.publishDocument(document, draft, actedByUserId, manager, { approval: true });
+    if (!published) {
+      // A published document approved as it stands: its review date moves, its text does not.
+      document.last_reviewed_at = new Date();
+      document.updated_by = actedByUserId;
+      await manager.getRepository(Document).save(document);
+      await this.knowledge.createSystemActivity(document.id, actedByUserId, 'decision', 'Workflow approved', manager);
+    }
+
     workflow.status = 'approved';
     workflow.completed_at = new Date();
+    // The revision the approval validates (`is_validated_current_revision`): the one just published.
+    workflow.requested_revision = Number(document.revision);
     await manager.getRepository(DocumentWorkflow).save(workflow);
-
-    document.status = 'published';
-    document.published_at = new Date();
-    document.last_reviewed_at = new Date();
-    document.updated_by = actedByUserId;
-    await manager.getRepository(Document).save(document);
-    await this.knowledge.ensureCurrentVersionSnapshot(document, 'Workflow approved', actedByUserId, manager);
-
-    await this.knowledge.createSystemActivity(
-      document.id,
-      actedByUserId,
-      'decision',
-      'Workflow approved and document published',
-      manager,
-      { status: ['in_review', 'published'] },
-    );
 
     const documentUrl = this.knowledge.buildKnowledgeDocumentUrl(appBaseUrl, document.item_number);
     const recipients = await this.knowledge.getDocumentNotificationRecipients(
@@ -160,6 +157,111 @@ export class KnowledgeWorkflowService {
     }), document.tenant_id);
   }
 
+  /**
+   * The end of a review nobody approves: an opinion, which publishes nothing. A document never
+   * published goes back to `draft`; the person who asked is told.
+   */
+  private async finalizeWorkflowReviewed(
+    document: Document,
+    workflow: DocumentWorkflow,
+    actedByUserId: string,
+    appBaseUrl: string | null | undefined,
+    manager: EntityManager,
+  ): Promise<void> {
+    workflow.status = 'reviewed';
+    workflow.completed_at = new Date();
+    await manager.getRepository(DocumentWorkflow).save(workflow);
+    await this.closeReviewWithoutPublishing(document, actedByUserId, 'decision', 'Review completed', manager);
+
+    const recipients = await this.knowledge.getWorkflowRequesterEmail(manager, workflow.requested_by);
+    await this.knowledge.sendWorkflowEmail(recipients, (locale, branding) => buildKnowledgeWorkflowReviewedEmail({
+      documentRef: `DOC-${document.item_number}`,
+      documentTitle: document.title,
+      documentUrl: this.knowledge.buildKnowledgeDocumentUrl(appBaseUrl, document.item_number),
+      branding,
+      locale,
+    }), document.tenant_id);
+  }
+
+  /**
+   * Leaves a review that publishes nothing. The status of a published document never moved, and its
+   * draft stays; any other document goes back from `in_review` to `draft`.
+   */
+  private async closeReviewWithoutPublishing(
+    document: Document,
+    userId: string,
+    type: 'change' | 'decision',
+    activity: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    await manager.getRepository(DocumentEditLock).delete({ document_id: document.id, tenant_id: document.tenant_id });
+    if (document.status === 'published') {
+      await this.knowledge.createDraftReviewActivity(document.id, userId, type, activity, manager);
+      return;
+    }
+    document.status = 'draft';
+    document.updated_by = userId;
+    await manager.getRepository(Document).save(document);
+    await this.knowledge.createSystemActivity(document.id, userId, type, activity, manager, { status: ['in_review', 'draft'] });
+  }
+
+  /** An activity in the course of a review: kept from the readers of a published document. */
+  private async recordReviewStep(
+    document: Document,
+    userId: string,
+    type: 'change' | 'decision',
+    content: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    if (document.status === 'published') {
+      await this.knowledge.createDraftReviewActivity(document.id, userId, type, content, manager);
+    } else {
+      await this.knowledge.createSystemActivity(document.id, userId, type, content, manager);
+    }
+  }
+
+  /**
+   * Who is asked: the people the body names (`reviewer_ids`, `approver_ids`), each added to the
+   * document's contributors under that role when they are not yet; without either list, every
+   * reviewer and approver of the document.
+   */
+  private async resolveParticipants(
+    document: Document,
+    body: any,
+    manager: EntityManager,
+  ): Promise<{ reviewerIds: string[]; approverIds: string[] }> {
+    const repo = manager.getRepository(DocumentContributor);
+    const contributors = await repo.find({
+      where: { document_id: document.id, tenant_id: document.tenant_id },
+      order: { created_at: 'ASC' },
+    });
+    const idsOf = (role: string) => dedupeStrings(contributors.filter((row) => row.role === role).map((row) => row.user_id));
+    if (body?.reviewer_ids == null && body?.approver_ids == null) {
+      return { reviewerIds: idsOf('reviewer'), approverIds: idsOf('validator') };
+    }
+
+    const listOf = (value: unknown, field: string): string[] => {
+      if (value == null) return [];
+      if (!Array.isArray(value)) throw new BadRequestException(`${field} must be a list of user ids`);
+      return dedupeStrings(value).map((id) => id.toLowerCase());
+    };
+    const reviewerIds = listOf(body.reviewer_ids, 'reviewer_ids');
+    const approverIds = listOf(body.approver_ids, 'approver_ids');
+    const wanted = dedupeStrings([...reviewerIds, ...approverIds]);
+    // The people the document's contributor list offers (`listContributorOptions`).
+    const known = new Set((await this.knowledge.listContributorOptions({ manager })).map((user) => user.id));
+    if (wanted.some((id) => !known.has(id))) {
+      throw new BadRequestException('One or more reviewers or approvers were not found');
+    }
+    for (const [role, ids] of [['reviewer', reviewerIds], ['validator', approverIds]] as const) {
+      const present = new Set(idsOf(role));
+      for (const user_id of ids) {
+        if (!present.has(user_id)) await repo.insert({ tenant_id: document.tenant_id, document_id: document.id, user_id, role, is_primary: false });
+      }
+    }
+    return { reviewerIds, approverIds };
+  }
+
   async requestWorkflowReview(
     idOrRef: string,
     body: any,
@@ -169,6 +271,7 @@ export class KnowledgeWorkflowService {
   ) {
     const manager = this.getManager(opts);
     const documentId = await this.knowledge.resolveDocumentId(idOrRef, manager);
+    await this.knowledge.lockDocumentRow(documentId, manager);
     await this.knowledge.assertDocumentWritable(documentId, manager, userId);
     const document = await manager.getRepository(Document).findOne({ where: { id: documentId } as any });
     if (!document) throw new NotFoundException('Document not found');
@@ -181,6 +284,8 @@ export class KnowledgeWorkflowService {
     if (incomingRevision !== Number(document.revision)) {
       throw documentRevisionConflict();
     }
+    const draft = await this.knowledge.getDraft(documentId, manager);
+    this.knowledge.assertDraftRevision(draft, body?.draft_revision);
 
     const activeWorkflow = await this.knowledge.getActiveWorkflow(documentId, manager);
     if (activeWorkflow) {
@@ -193,18 +298,12 @@ export class KnowledgeWorkflowService {
 
     await this.knowledge.assertDocumentUnlockedForUser(documentId, userId, manager);
 
-    const contributors = await manager.getRepository(DocumentContributor).find({
-      where: { document_id: documentId } as any,
-      order: { created_at: 'ASC' },
-    });
-    const reviewerIds = dedupeStrings(contributors.filter((row) => row.role === 'reviewer').map((row) => row.user_id));
-    const approverIds = dedupeStrings(contributors.filter((row) => row.role === 'validator').map((row) => row.user_id));
-
+    const { reviewerIds, approverIds } = await this.resolveParticipants(document, body, manager);
     if (!reviewerIds.length && !approverIds.length) {
       throw new BadRequestException('Assign at least one reviewer or approver before requesting review');
     }
 
-    await this.knowledge.ensureCurrentVersionSnapshot(document, 'Review requested', userId, manager);
+    await this.knowledge.keepAutomaticVersion(document, draft, 'Review requested', manager);
 
     const workflowStatus: DocumentWorkflowStatus = reviewerIds.length ? 'pending_review' : 'pending_approval';
     const workflow = manager.getRepository(DocumentWorkflow).create({
@@ -237,20 +336,18 @@ export class KnowledgeWorkflowService {
       );
     }
 
-    const previousStatus = document.status;
-    document.status = 'in_review';
-    document.updated_by = userId;
-    await manager.getRepository(Document).save(document);
-    await manager.getRepository(DocumentEditLock).delete({ document_id: documentId } as any);
-
-    await this.knowledge.createSystemActivity(
-      documentId,
-      userId,
-      'change',
-      workflowStatus === 'pending_review' ? 'Review requested' : 'Approval requested',
-      manager,
-      { status: [previousStatus, 'in_review'] },
-    );
+    await manager.getRepository(DocumentEditLock).delete({ document_id: documentId, tenant_id: document.tenant_id });
+    const activity = workflowStatus === 'pending_review' ? 'Review requested' : 'Approval requested';
+    if (document.status === 'published') {
+      // Its readers, and the agents, keep the published text while its draft is reviewed.
+      await this.knowledge.createDraftReviewActivity(documentId, userId, 'change', activity, manager);
+    } else {
+      const previousStatus = document.status;
+      document.status = 'in_review';
+      document.updated_by = userId;
+      await manager.getRepository(Document).save(document);
+      await this.knowledge.createSystemActivity(documentId, userId, 'change', activity, manager, { status: [previousStatus, 'in_review'] });
+    }
 
     const documentUrl = this.knowledge.buildKnowledgeDocumentUrl(appBaseUrl, document.item_number);
     const requesterName = await this.knowledge.getUserDisplayName(userId, manager);
@@ -277,6 +374,7 @@ export class KnowledgeWorkflowService {
   ) {
     const manager = this.getManager(opts);
     const documentId = await this.knowledge.resolveDocumentId(idOrRef, manager);
+    await this.knowledge.lockDocumentRow(documentId, manager);
     await this.knowledge.assertDocumentReadable(documentId, manager, userId);
     const document = await manager.getRepository(Document).findOne({ where: { id: documentId } as any });
     if (!document) throw new NotFoundException('Document not found');
@@ -302,8 +400,8 @@ export class KnowledgeWorkflowService {
     participant.acted_at = new Date();
     await manager.getRepository(DocumentWorkflowParticipant).save(participant);
 
-    await this.knowledge.createSystemActivity(
-      document.id,
+    await this.recordReviewStep(
+      document,
       userId,
       'decision',
       `Approved as ${currentStage}${comment ? `: ${comment}` : ''}`,
@@ -335,13 +433,7 @@ export class KnowledgeWorkflowService {
       if (approverCount > 0) {
         workflow.status = 'pending_approval';
         await manager.getRepository(DocumentWorkflow).save(workflow);
-        await this.knowledge.createSystemActivity(
-          document.id,
-          userId,
-          'change',
-          'Review stage completed. Approval requested.',
-          manager,
-        );
+        await this.recordReviewStep(document, userId, 'change', 'Review stage completed. Approval requested.', manager);
 
         const documentUrl = this.knowledge.buildKnowledgeDocumentUrl(appBaseUrl, document.item_number);
         const actorName = await this.knowledge.getUserDisplayName(userId, manager);
@@ -356,6 +448,8 @@ export class KnowledgeWorkflowService {
         }), document.tenant_id);
         return this.knowledge.get(documentId, { manager, userId });
       }
+      await this.finalizeWorkflowReviewed(document, workflow, userId, appBaseUrl, manager);
+      return this.knowledge.get(documentId, { manager, userId });
     }
 
     await this.finalizeWorkflowApproved(document, workflow, userId, appBaseUrl, manager);
@@ -371,6 +465,7 @@ export class KnowledgeWorkflowService {
   ) {
     const manager = this.getManager(opts);
     const documentId = await this.knowledge.resolveDocumentId(idOrRef, manager);
+    await this.knowledge.lockDocumentRow(documentId, manager);
     await this.knowledge.assertDocumentReadable(documentId, manager, userId);
     const document = await manager.getRepository(Document).findOne({ where: { id: documentId } as any });
     if (!document) throw new NotFoundException('Document not found');
@@ -403,19 +498,7 @@ export class KnowledgeWorkflowService {
     workflow.completed_at = new Date();
     await manager.getRepository(DocumentWorkflow).save(workflow);
 
-    document.status = 'draft';
-    document.updated_by = userId;
-    await manager.getRepository(Document).save(document);
-    await manager.getRepository(DocumentEditLock).delete({ document_id: documentId } as any);
-
-    await this.knowledge.createSystemActivity(
-      document.id,
-      userId,
-      'decision',
-      `Changes requested by ${currentStage}: ${comment}`,
-      manager,
-      { status: ['in_review', 'draft'] },
-    );
+    await this.closeReviewWithoutPublishing(document, userId, 'decision', `Changes requested by ${currentStage}: ${comment}`, manager);
 
     const documentUrl = this.knowledge.buildKnowledgeDocumentUrl(appBaseUrl, document.item_number);
     const actorName = await this.knowledge.getUserDisplayName(userId, manager);
@@ -444,6 +527,7 @@ export class KnowledgeWorkflowService {
   ) {
     const manager = this.getManager(opts);
     const documentId = await this.knowledge.resolveDocumentId(idOrRef, manager);
+    await this.knowledge.lockDocumentRow(documentId, manager);
     await this.knowledge.assertDocumentReadable(documentId, manager, userId);
     const document = await manager.getRepository(Document).findOne({ where: { id: documentId } as any });
     if (!document) throw new NotFoundException('Document not found');
@@ -468,19 +552,7 @@ export class KnowledgeWorkflowService {
     workflow.completed_at = new Date();
     await manager.getRepository(DocumentWorkflow).save(workflow);
 
-    document.status = 'draft';
-    document.updated_by = userId;
-    await manager.getRepository(Document).save(document);
-    await manager.getRepository(DocumentEditLock).delete({ document_id: documentId } as any);
-
-    await this.knowledge.createSystemActivity(
-      document.id,
-      userId,
-      'change',
-      'Review cancelled',
-      manager,
-      { status: ['in_review', 'draft'] },
-    );
+    await this.closeReviewWithoutPublishing(document, userId, 'change', 'Review cancelled', manager);
 
     const participantEmails = await manager.query<Array<{ email: string; locale: string | null }>>(
       `SELECT DISTINCT u.email, u.locale
