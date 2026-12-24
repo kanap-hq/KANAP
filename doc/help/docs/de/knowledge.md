@@ -186,7 +186,7 @@ Neue Artikel können auf zwei Arten beginnen:
 
 Wenn Sie aus einer Vorlage erstellen, wird der Vorlageninhalt in das neue Dokument kopiert. Ab diesem Zeitpunkt ist der neue Artikel unabhängig. Eine spätere Aktualisierung der Vorlage schreibt vorhandene Dokumente nicht neu.
 
-Ein neues Dokument öffnet sich mit seinem Titel zur Eingabe oben auf der Seite. Drücken Sie die Eingabetaste, um das Dokument zu erstellen, oder die Tabulatortaste, um es zu erstellen und direkt mit dem Text zu beginnen. Es öffnet sich im Bearbeitungsmodus, mit Editor, den Schaltflächen der Kopfzeile und Eigenschaftenbereich. **Erstellen** wirkt wie die Eingabetaste. Sobald das Dokument erstellt ist, wird **Erstellen** zu **Fertig**: Klicken Sie darauf, um zu speichern und dorthin zurückzukehren, wo Sie begonnen haben, oder zur Bibliothek. Klicken Sie stattdessen auf **Abbrechen**, um das Dokument zu löschen. Kadratis fragt zuerst nach, wenn Sie mehr als den Titel eingegeben haben. **Abbrechen** wird abgelehnt, sobald eine andere Person etwas daran geändert, es kommentiert, sein Review angefordert oder es zur Bearbeitung geöffnet hat, sobald ein anderes Dokument es zitiert oder sobald nach seiner Erstellung eine Beziehung hinzugefügt wird, auch von Ihnen. Bei jedem Dokument im Bearbeitungsmodus klicken Sie auf den Titel, um ihn zu ändern. Der Titel eines verwalteten Dokuments lässt sich hier nicht ändern.
+Ein neues Dokument öffnet sich mit seinem Titel zur Eingabe oben auf der Seite. Drücken Sie die Eingabetaste oder die Tabulatortaste, um das Dokument zu erstellen und mit dem Text zu beginnen. Das Dokument öffnet sich schreibbereit, mit der Formatierungsleiste, den Schaltflächen der Kopfzeile und dem Eigenschaftenbereich. **Erstellen** wirkt wie die Eingabetaste. Sobald das Dokument erstellt ist, wird **Erstellen** zu **Fertig**: Klicken Sie darauf, um zu speichern und dorthin zurückzukehren, wo Sie begonnen haben, oder zur Bibliothek. Klicken Sie stattdessen auf **Abbrechen**, um das Dokument zu löschen. Kadratis fragt zuerst nach, wenn Sie mehr als den Titel eingegeben haben. **Abbrechen** wird abgelehnt, sobald eine andere Person etwas daran geändert, es kommentiert, sein Review angefordert oder darin zu schreiben begonnen hat, sobald ein anderes Dokument es zitiert oder sobald nach seiner Erstellung eine Beziehung hinzugefügt wird, auch von Ihnen. Bei jedem Dokument, das Sie bearbeiten dürfen, klicken Sie auf den Titel, um ihn zu ändern. Der Titel eines verwalteten Dokuments lässt sich hier nicht ändern.
 
 Die Seite zeigt den Text in der Mitte und die Eigenschaften in einem Bereich rechts: siehe [Die Dokumentseite](#die-dokumentseite).
 
@@ -216,26 +216,28 @@ KI-Agenten lesen und zitieren nur veröffentlichte Dokumente. Kad liest jedes Do
 
 Das Modul Wissen erlaubt direktes Veröffentlichen auch ohne formalen Review-Workflow. Das ist nützlich für risikoarmes Material, bedeutet aber auch, dass Teams Disziplin brauchen, wann Review optional ist und wann er zu erwarten ist.
 
-## Schreiben, Sperren und Autosave
+## Schreiben und speichern
 
-Das Modul Wissen verwendet eine Bearbeitungssperre, sodass nur eine Person ein Dokument aktiv zur gleichen Zeit bearbeitet.
+Klicken Sie in den Text und schreiben Sie. Titel und Eigenschaften funktionieren genauso: Klicken Sie auf den Titel oder in ein Feld des Eigenschaftenbereichs und ändern Sie den Inhalt. Ein Dokument öffnen, hineinklicken, Text markieren oder kopieren ändert nichts.
 
-So funktioniert es:
-- Das Wechseln in den Bearbeitungsmodus erwirbt die Sperre
-- Andere Benutzer können den Artikel weiterhin öffnen und lesen
-- Sie können nicht bearbeiten, während die Sperre von jemand anderem gehalten wird
-- Wenn die Sperre abläuft oder verloren geht, stoppt der Bearbeitungsmodus und muss erneut betreten werden
+- **Das Speichern erfolgt automatisch**, ein paar Sekunden nachdem Sie aufgehört haben zu tippen. Der Stand erscheint rechts in der Kopfzeile: **Wird gespeichert…**, **Gespeichert** oder **Nicht gespeichert**. Wird ein Speichern abgelehnt, steht der Grund unter dem Titel.
+- **Strg+S** (**Cmd+S** auf einem Mac) speichert sofort.
+- **Wenn Sie die Seite verlassen**, wird Ausstehendes zuerst gespeichert. Wird dieses Speichern abgelehnt, bleibt die Seite geöffnet und zeigt den Grund. Nach der Zurück-Schaltfläche des Browsers sind Sie bereits auf der anderen Seite: Dort nennt eine Meldung das Dokument und den Grund.
+- **Wenn Sie das Fenster schließen**, während Änderungen ausstehen, bittet der Browser Sie um eine Bestätigung.
 
-Dies vermeidet stille Überschreibungen, was hervorragend für die Dokumentintegrität ist und weniger hervorragend, wenn zwei Personen beide dachten, sie hätten „nur eine schnelle Anpassung."
+Sie können Bilder in den Text einfügen, auch über die Formatierungsleiste. Sie werden mit dem Dokument gespeichert. Ein Bild von einer Webadresse wird in das Dokument kopiert und bleibt so verfügbar, wenn das Original verschwindet.
 
-Während Sie bearbeiten:
-- Änderungen werden ein paar Sekunden nach dem Aufhören mit dem Tippen automatisch gespeichert, solange Ihre Sperre aktiv ist
-- **Fertig** speichert Ausstehendes, gibt die Sperre frei und beendet den Bearbeitungsmodus
-- Escape, außerhalb eines Feldes und außerhalb des Textes gedrückt, bewirkt dasselbe und kehrt dann zur Bibliothek zurück. Auch ein Link im Navigationspfad speichert zuerst und öffnet dann die Liste
-- Wird ein Speichern abgelehnt, bleibt die Seite im Bearbeitungsmodus geöffnet und zeigt den Grund unter dem Titel
-- Die übrigen Aktionen bleiben in der Kopfzeile neben **Fertig**: **Teilen**, **Importieren**, **Exportieren**, **Review anfordern** und **Veröffentlichen**. Eine Aktion, die gerade nicht möglich ist, fehlt oder ist ausgegraut
+### Wenn mehrere Personen dasselbe Dokument öffnen
 
-Der Arbeitsbereich unterstützt auch das Inline-Hochladen von Bildern innerhalb des Markdown-Inhaltsbereichs, sodass Screenshots und Diagramme mit dem Artikel leben können, anstatt in einem mysteriösen Ordner auf dem Desktop von jemandem. Wenn Sie ein Bild von einer externen URL einfügen oder referenzieren, wird das Bild automatisch importiert und im Dokument gespeichert, sodass es verfügbar bleibt, selbst wenn die ursprüngliche URL offline geht.
+Es schreibt immer nur eine Person, und alle anderen können lesen.
+
+- Das Dokument wird mit Ihrer ersten Änderung für Sie reserviert. Es wird zwei Minuten nach Ihrer letzten Änderung wieder freigegeben oder wenn Sie es verlassen. Ihre nächste Änderung reserviert es erneut, ohne dass Sie etwas anklicken müssen.
+- Während eine andere Person schreibt, nennt eine Meldung unter dem Titel ihren Namen. Text, Titel, Eigenschaften und Verknüpfungen sind schreibgeschützt. Die Seite prüft das Dokument alle 15 Sekunden, zeigt, was diese Person gespeichert hat, und lässt Sie wieder schreiben, sobald das Dokument freigegeben ist.
+- Hat sich das Dokument geändert, seit Sie es geöffnet haben, zeigt die Seite den neuesten Text, wenn Sie zum Fenster zurückkehren oder in den Text klicken. Eine Meldung weist darauf hin, wenn der Text ersetzt wurde, in dem Sie gerade waren. Hatten Sie gerade zu tippen begonnen, wird Ihre Eingabe nicht übernommen, und auch das sagt die Meldung.
+
+### Archivierte und veraltete Dokumente
+
+Titel, Zusammenfassung und Text eines archivierten oder veralteten Dokuments sind schreibgeschützt. Die übrigen Eigenschaften lassen sich weiterhin ändern. Um wieder darin zu schreiben, wählen Sie einen anderen Status.
 
 ## Veröffentlichter Text und nicht veröffentlichte Änderungen
 
@@ -252,20 +254,20 @@ Bis zur Veröffentlichung gilt:
 - Alle anderen lesen den veröffentlichten Text und sehen **Nicht veröffentlichte Änderungen** nicht. Auch KI-Agenten und neue Dokumente aus einer Vorlage behalten den veröffentlichten Text.
 - Alles Übrige ändert sich sofort für alle: Ordner, Typ, Klassifizierung, Mitwirkende und Beziehungen.
 
-**Veröffentlichen** steht beim Lesen und beim Bearbeiten bereit, sobald es etwas zu veröffentlichen gibt: ein Dokument mit dem Status **Entwurf** oder nicht veröffentlichte Änderungen. Kadratis speichert zuerst, was noch aussteht, und Sie können danach weiterschreiben. Im Bearbeitungsmodus bewirkt die Wahl des Status **Veröffentlicht** bei einem solchen Dokument dasselbe. **Veröffentlichen** fehlt, solange Sie das Dokument noch erstellen, während eines Reviews, während jemand anderes das Dokument bearbeitet, und bei einem verwalteten, archivierten oder veralteten Dokument.
+**Veröffentlichen** steht bereit, sobald es etwas zu veröffentlichen gibt: ein Dokument mit dem Status **Entwurf** oder nicht veröffentlichte Änderungen. Kadratis speichert zuerst, was noch aussteht, und Sie können danach weiterschreiben. Bei einem Dokument mit dem Status **Entwurf** bewirkt die Wahl des Status **Veröffentlicht** dasselbe. **Veröffentlichen** fehlt, solange Sie das Dokument noch erstellen, während eines Reviews, während jemand anderes schreibt, und bei einem verwalteten, archivierten oder veralteten Dokument.
 
 **Zum veröffentlichten Text zurückkehren** unter dem Titel entfernt die nicht veröffentlichten Änderungen nach einer Bestätigung. Sie bleiben in den automatischen Sicherungen im [Reiter Verlauf](#reiter-verlauf).
 
 Wenn Sie den Status ändern, während es nicht veröffentlichte Änderungen gibt:
 
 - **Entwurf**: Die nicht veröffentlichten Änderungen werden zum Text des Dokuments, und alle, die es öffnen können, lesen sie. Was Sie danach schreiben, ist bis zur nächsten Veröffentlichung sofort lesbar.
-- **Archiviert** oder **Veraltet**: Leser behalten den veröffentlichten Text, und Ihre Änderungen bleiben unveröffentlicht. Um sie zu veröffentlichen, wählen Sie im Bearbeitungsmodus den Status **Veröffentlicht**.
+- **Archiviert** oder **Veraltet**: Leser behalten den veröffentlichten Text, und Ihre Änderungen bleiben unveröffentlicht. Um sie zu veröffentlichen, wählen Sie den Status **Veröffentlicht**.
 
 Ein verwaltetes Dokument hat keine nicht veröffentlichten Änderungen: Was Sie schreiben, ist sofort lesbar.
 
 ## Ein Word-Dokument importieren
 
-Sie können ein Word-Dokument (`.docx`) in einen vorhandenen Wissensartikel importieren. **Importieren** befindet sich in der Kopfzeile, wenn Sie im Bearbeitungsmodus sind. Bei einem neuen Dokument ist die Aktion verfügbar, sobald der Titel eingegeben ist.
+Sie können ein Word-Dokument (`.docx`) in einen vorhandenen Wissensartikel importieren. **Importieren** befindet sich in der Kopfzeile, wenn Sie im Dokument schreiben können. Bei einem neuen Dokument erscheint die Aktion, sobald das Dokument erstellt ist.
 
 So funktioniert es:
 
@@ -274,7 +276,7 @@ So funktioniert es:
 - Der Word-Inhalt wird in Markdown konvertiert und in den Editor geladen. In der Word-Datei eingebettete Bilder werden extrahiert und als Inline-Anhänge gespeichert, sodass Sie sie nicht manuell erneut hochladen müssen.
 - Der importierte Inhalt wird automatisch gespeichert, wie jede andere Änderung.
 
-Wenn der Import auf einen Sperrkonflikt (jemand anderes hat die Sperre erworben) oder eine abgelaufene Sperre stößt, endet der Bearbeitungsmodus und eine entsprechende Meldung wird angezeigt. Wechseln Sie erneut in den Bearbeitungsmodus und versuchen Sie es erneut.
+Wenn jemand anderes im Dokument schreibt, wird der Import abgelehnt, und eine Meldung unter dem Titel nennt die Person. Importieren Sie die Datei erneut, sobald das Dokument frei ist.
 
 Importwarnungen (zum Beispiel nicht unterstützte Formatierung, die während der Konvertierung vereinfacht wurde) erscheinen kurz als Benachrichtigung am unteren Bildschirmrand.
 
@@ -288,7 +290,7 @@ Wissensartikel können exportiert werden als:
 - **DOCX**
 - **ODT**
 
-**Exportieren** steht in der Kopfzeile, beim Lesen und beim Bearbeiten. Der Export ist verfügbar, wenn der Artikel Inhalt hat. Dies ist nützlich, wenn:
+**Exportieren** steht in der Kopfzeile. Der Export ist verfügbar, wenn der Artikel Inhalt hat. Dies ist nützlich, wenn:
 - ein Dokument außerhalb von Kadratis zirkulieren muss
 - ein Prüfer Word-Format-Markup bevorzugt
 - ein stabiler PDF-Snapshot zur Weitergabe oder zur Aufzeichnung benötigt wird
@@ -299,7 +301,7 @@ Der Export ersetzt nicht den Live-Artikel. Die Wissensdatenbank-Version bleibt d
 
 Wenn der AI-Assistent in Ihrem Kadratis aktiviert ist, können Sie ihn bitten, einen Wissensartikel für Sie aus dem Chat zu entwerfen. Der Assistent bereitet eine Vorschau vor, die Sie überprüfen, bevor etwas gespeichert wird. Die Bestätigung der Vorschau erstellt ein echtes Wissensdokument mit dem Inhalt, dem Typ, der Vorlagenherkunft und allen von Ihnen angegebenen Beziehungen, genau so, als hätten Sie es selbst geschrieben.
 
-Generierte Dokumente folgen den gleichen Governance-Regeln wie handgeschriebene: Verantwortlichkeit, Status, Versionshistorie, Sperren und Review-Workflow gelten alle.
+Generierte Dokumente folgen den gleichen Governance-Regeln wie handgeschriebene: Verantwortlichkeit, Status, Versionshistorie und Review-Workflow gelten alle.
 
 Kad ändert auch ein bestehendes Dokument, sobald Sie seine Vorschau genehmigen. Bei einem veröffentlichten Dokument geht eine Änderung von Titel, Zusammenfassung oder Text in die nicht veröffentlichten Änderungen ein, und die Vorschau sagt das. Bitten Sie Kad, das Dokument zu veröffentlichen, wenn es fertig ist: Eine zweite Vorschau zeigt, was die Veröffentlichung ändert, und auch sie genehmigen Sie. Kad braucht die Rechte, die Sie auf der Seite brauchen. Ein verwaltetes Dokument oder ein Dokument im Review veröffentlicht Kad nicht.
 
@@ -327,7 +329,7 @@ Der Review-Workflow ist optional, aber gewollt:
 - Die Notiz der letzten Änderungsanforderung bleibt mit Verfasser und Datum im Eigenschaftenbereich sichtbar, bis der nächste Review angefordert wird
 - Das Datum der letzten genehmigten Version bleibt im Eigenschaftenbereich sichtbar
 
-Um einen Review zu starten, klicken Sie beim Lesen oder beim Bearbeiten in der Kopfzeile auf **Review anfordern**. Ein Fenster öffnet sich mit den Prüfern und Genehmigern des Dokuments:
+Um einen Review zu starten, klicken Sie in der Kopfzeile auf **Review anfordern**. Ein Fenster öffnet sich mit den Prüfern und Genehmigern des Dokuments:
 
 - Behalten Sie die Personen, die Sie fragen möchten, entfernen Sie die übrigen oder fügen Sie jemanden hinzu.
 - Eine hinzugefügte Person wird mit dieser Rolle in das Dokument aufgenommen. Eine entfernte Person bleibt im Dokument eingetragen und wird nicht gefragt.
@@ -344,7 +346,7 @@ Ein veröffentlichtes Dokument bleibt während seines Reviews für seine Leser v
 
 Wichtige Konsequenzen:
 - Noch nicht Gespeichertes wird vor der Anforderung gespeichert: Wird ein Speichern abgelehnt, wird kein Review angefordert und die Seite zeigt den Grund
-- Ein Review lässt sich nicht anfordern, während jemand anderes das Dokument bearbeitet
+- Ein Review lässt sich nicht anfordern, während jemand anderes im Dokument schreibt
 - Archivierte und veraltete Dokumente sind keine Kandidaten für eine neue Review-Anfrage
 - Verwaltete (integrierte) Dokumente verwenden den Wissens-Review-Workflow nicht
 - Sobald der Review beginnt, ist die normale Bearbeitung bis zu seinem Ende deaktiviert: Alle gefragten Personen haben genehmigt, Änderungen werden angefordert oder der Review wird abgebrochen
@@ -353,37 +355,52 @@ Dies macht den Review aussagekräftig. Wenn Autoren während der Genehmigung wei
 
 ## Die Dokumentseite
 
-Die Kopfzeile bleibt beim Scrollen stehen. Links nennt der Navigationspfad die Bibliothek, die Ordner und die Referenz des Dokuments. Klicken Sie auf die Bibliothek oder einen Ordner, um dort die Liste zu öffnen. Rechts stehen die Aktionen:
+Die Kopfzeile bleibt beim Scrollen stehen. Auf einem Telefon scrollt sie mit der Seite. Links nennt der Navigationspfad die Bibliothek, die Ordner und die Referenz des Dokuments. Klicken Sie auf die Bibliothek oder einen Ordner, um dort die Liste zu öffnen. Rechts stehen die Aktionen:
 
-- **Beim Lesen**: **Teilen**, **Exportieren**, **Review anfordern**, wenn ein Review möglich ist, **Veröffentlichen**, wenn es etwas zu veröffentlichen gibt, und **Bearbeiten**.
-- **Beim Bearbeiten**: **Teilen**, **Importieren**, **Exportieren**, **Review anfordern**, **Veröffentlichen** und **Fertig**, unter denselben Bedingungen. **Review anfordern** und **Veröffentlichen** fehlen, solange Sie das Dokument noch erstellen.
-- **Wenn jemand anderes bearbeitet**: Eine Meldung unter dem Titel nennt, wer die Sperre hält und bis wann. **Sperre erneut versuchen** ersetzt **Bearbeiten**.
-- **Wenn Sie nicht bearbeiten dürfen**: **Nur Lesen** steht neben dem Titel, und die Schaltfläche **Bearbeiten** fehlt. Bei einem verwalteten Dokument nennt eine Meldung unter dem Titel den Grund.
+- **Wenn Sie schreiben können**: **Teilen**, **Importieren**, **Exportieren**, **Review anfordern**, wenn ein Review möglich ist, und **Veröffentlichen**, wenn es etwas zu veröffentlichen gibt.
+- **Während Sie das Dokument erstellen**: **Teilen**, **Importieren**, **Exportieren**, **Abbrechen** und **Fertig**.
+- **Wenn jemand anderes schreibt**: **Teilen** und **Exportieren**. Eine Meldung unter dem Titel nennt die Person.
+- **Während eines Reviews**: **Teilen** und **Exportieren**, dazu **Review abbrechen und bearbeiten** für Personen, die das Dokument bearbeiten dürfen.
+- **Wenn das Dokument archiviert oder veraltet ist**: **Teilen** und **Exportieren**.
+- **Wenn Sie nur lesen dürfen**: **Teilen** und **Exportieren**. **Nur Lesen** steht neben dem Titel. Bei einem verwalteten Dokument nennt stattdessen eine Meldung unter dem Titel den Grund.
 
 Unter dem Titel zeigt eine Zeile die Referenz (zum Kopieren anklicken), den Status, die Nummer der letzten Version, den Verantwortlichen und das Datum der letzten Aktualisierung. **Integriert** kennzeichnet ein verwaltetes Dokument, **Validiert** ein Dokument, dessen aktueller Text in einem Review genehmigt wurde. Gibt es nicht veröffentlichte Änderungen und dürfen Sie das Dokument bearbeiten, zeigt die Zeile auch **Nicht veröffentlichte Änderungen** und **Zum veröffentlichten Text zurückkehren**.
 
-Die Seite hat vier Reiter: **Dokument** (der Text), **Beziehungen**, **Kommentare** und **Verlauf**. Sie können beim Bearbeiten den Reiter wechseln, ohne etwas zu verlieren. Bei einem neuen Dokument lassen sich **Beziehungen** und **Kommentare** öffnen, sobald das Dokument erstellt ist.
+Die Seite hat vier Reiter: **Dokument** (der Text), **Beziehungen**, **Kommentare** und **Verlauf**. Sie können beim Schreiben den Reiter wechseln, ohne etwas zu verlieren. Haben Sie einen Datensatz aus **Beziehungen** geöffnet, führt die Zurück-Schaltfläche des Browsers wieder zu diesem Reiter. Bei einem neuen Dokument lassen sich **Beziehungen** und **Kommentare** öffnen, sobald das Dokument erstellt ist.
+
+### Text, Formatierung und Inhalt
+
+Die Formatierungsleiste steht über dem Text, sobald Sie schreiben können, und bleibt beim Scrollen sichtbar. Sie enthält Formate, Listen, Links, Emojis, Bilder, Tabellen, Codeblöcke, Hinweise und Trennlinien. Die letzte Schaltfläche zeigt den Text als Markdown-Quelltext. In einem Codeblock zeigt die Leiste die Sprache des Codes.
+
+Geben Sie `/` in einem leeren Absatz ein, um eine Überschrift, eine Liste, eine Tabelle, einen Hinweis oder einen Codeblock einzufügen. Tippen Sie weiter, um die Liste einzugrenzen, wählen Sie mit den Pfeiltasten und der Eingabetaste, oder schließen Sie sie mit Escape.
+
+Auf einer breiten Seite listet **Inhalt** links vom Text die ersten drei Überschriftenebenen auf, ab zwei Überschriften. Klicken Sie auf eine Überschrift, um dorthin zu gelangen. Die Überschrift, die Sie gerade lesen, ist markiert.
+
+Mit der Tastatur:
+
+- **Tab** rückt einen Listeneintrag ein, und **Umschalt+Tab** rückt ihn zurück. In einer Tabelle führen diese Tasten zur nächsten oder vorherigen Zelle. In einem gewöhnlichen Absatz bewirken sie nichts.
+- **Escape** verlässt den Text und führt zur ersten Schaltfläche der Kopfzeile. **Tab** führt dann zu den nächsten Schaltflächen. Drücken Sie erneut **Escape**, um zur Liste zurückzukehren.
 
 ### Eigenschaftenbereich
 
 Der Bereich rechts wird mit seinem vertikalen Reiter **Eigenschaften** geöffnet und geschlossen, oder mit der Taste P, wenn der Cursor außerhalb eines Feldes steht. Kadratis merkt sich Ihre Wahl. Ziehen Sie am linken Rand des Bereichs, um seine Breite zu ändern.
 
-Die Eigenschaften erscheinen als einfache Werte. Um sie zu ändern, klicken Sie auf **Bearbeiten**: Die Sperre schützt sie ebenso wie den Text.
+Um eine Eigenschaft zu ändern, klicken Sie in ihr Feld. Jede Änderung wird von selbst gespeichert. Wenn Sie nur lesen dürfen, erscheinen die Eigenschaften als einfache Werte.
 
 - **Status, Typ, Ordner und Basiert auf Vorlage**: Die Vorlage erscheint nur, wenn das Dokument aus einer stammt, mit einem Link zu ihr.
 - **Version**: die letzten drei Versionen mit Nummer, Datum und Notiz. **Verlauf** öffnet die vollständige Liste im Reiter Verlauf. Dieser Teil fehlt, wenn das Dokument keine Version hat.
 - **Verantwortlicher und Zusammenfassung**
-- **Autoren, Prüfer und Genehmiger**: Beim Lesen ist eine Rolle, die niemand innehat, ausgeblendet.
+- **Autoren, Prüfer und Genehmiger**: Wenn Sie nur lesen dürfen, ist eine Rolle, die niemand innehat, ausgeblendet.
 - **Klassifizierung**: die Kategorien und Streams aus dem Klassifizierungsschema Ihrer Organisation. Ein Dokument kann mehrere haben.
 - **Workflow**: während eines Reviews, wer ihn wann angefordert hat, der Fortschritt jeder Stufe, die Entscheidungen und ihre Notizen. Nach einer Änderungsanforderung bleibt die Notiz mit Verfasser und Datum hier sichtbar, bis der nächste Review angefordert wird. Nach einem Review ohne Genehmiger bleiben **Review abgeschlossen** und die Stellungnahmen ebenso stehen. Danach folgen das Datum der letzten genehmigten Version und die jüngste Aktivität. Dieser Teil erscheint nur während eines Reviews, nach einer Änderungsanforderung oder einem abgeschlossenen Review oder sobald eine Version genehmigt wurde.
 
-Bei einem verwalteten Dokument steuert der Quelldatensatz Status, Typ, Ordner und Vorlage: Sie bleiben beim Bearbeiten schreibgeschützt.
+Bei einem verwalteten Dokument steuert der Quelldatensatz Status, Typ, Ordner und Vorlage: Sie sind hier schreibgeschützt.
 
 ### Reiter Beziehungen
 
 Der Reiter Beziehungen zeigt die mit dem Dokument verknüpften Datensätze nach Art: Anwendungen, Assets, Projekte, Anfragen, Aufgaben und Vorfälle. Klicken Sie auf einen Datensatz, um ihn zu öffnen.
 
-Um die Verknüpfungen zu ändern, klicken Sie auf **Bearbeiten**: Jede Art von Datensatz hat dann ihr eigenes Suchfeld. Bei einem verwalteten Dokument steuert der Quelldatensatz die Verknüpfungen, und sie bleiben schreibgeschützt.
+Um einen Datensatz zu verknüpfen, klicken Sie neben seiner Art auf **Hinzufügen**, suchen Sie den Datensatz und wählen Sie ihn aus. Um eine Verknüpfung zu entfernen, zeigen Sie auf die Zeile und klicken Sie auf das Symbol an ihrem Ende: Der Datensatz selbst bleibt bestehen. Beides wird sofort gespeichert. Bei einem verwalteten Dokument steuert der Quelldatensatz die Verknüpfungen, und sie sind schreibgeschützt.
 
 Sie sehen nur die Arten von Datensätzen, die Sie lesen dürfen. Der Reiter fehlt, wenn Sie keine davon lesen dürfen.
 
@@ -391,7 +408,7 @@ Sie sehen nur die Arten von Datensätzen, die Sie lesen dürfen. Der Reiter fehl
 
 Der Reiter Kommentare zeigt Aktivitäten rund um das Dokument: Kommentare, Workflow-Ereignisse und Änderungshistorie. Verwenden Sie Kommentare für Review-Kontext, redaktionelle Klärung oder Änderungs-Begründung, die mit dem Artikel verbunden bleiben sollte. Bei einem veröffentlichten Dokument erscheinen die Schritte eines Reviews nur für Personen, die es bearbeiten dürfen, und für jene, deren Entscheidung erwartet wird.
 
-Sie können kommentieren, ohne in den Bearbeitungsmodus zu wechseln, solange Sie das Dokument bearbeiten dürfen und niemand anderes es gerade bearbeitet.
+Sie können kommentieren, solange Sie das Dokument bearbeiten dürfen und niemand anderes darin schreibt.
 
 ### Reiter Verlauf
 
@@ -405,7 +422,7 @@ Die erste Version ist das Dokument, wie es erstellt wurde. Danach fügt jede Ver
 
 Kadratis legt eine automatische Sicherung an:
 
-- vor der ersten Änderung des Textes, jedes Mal, wenn jemand das Dokument bearbeitet. Kehren Sie innerhalb von zehn Minuten nach einer automatischen Sicherung zu Ihrem eigenen Text zurück, genügt diese
+- vor der ersten Änderung des Textes, jedes Mal, wenn jemand im Dokument zu schreiben beginnt. Kehren Sie innerhalb von zehn Minuten nach einer automatischen Sicherung zu Ihrem eigenen Text zurück, genügt diese
 - bevor eine Version oder eine automatische Sicherung wiederhergestellt wird
 - wenn ein Review angefordert wird
 - wenn Sie zum veröffentlichten Text zurückkehren
@@ -413,7 +430,7 @@ Kadratis legt eine automatische Sicherung an:
 
 Ein Text, den die letzte Version oder die letzte automatische Sicherung bereits enthält, wird nicht erneut gesichert. Kadratis behält die 20 neuesten automatischen Sicherungen eines Dokuments.
 
-Im Bearbeitungsmodus stellt **Wiederherstellen** Titel, Zusammenfassung und Text einer Version oder einer automatischen Sicherung wieder her. Der ersetzte Text bleibt als automatische Sicherung erhalten. Bei einem veröffentlichten Dokument geht der wiederhergestellte Stand in die nicht veröffentlichten Änderungen ein: Klicken Sie auf **Veröffentlichen**, um ihn zum veröffentlichten Text zu machen. Bei einem Dokument, das nicht veröffentlicht ist und keine nicht veröffentlichten Änderungen hat, wird er zur neuesten Version. Bei einem verwalteten Dokument wird er ebenfalls zur neuesten Version, ohne automatische Sicherung.
+**Wiederherstellen** bringt Titel, Zusammenfassung und Text einer Version oder einer automatischen Sicherung zurück. Der ersetzte Text bleibt als automatische Sicherung erhalten. Bei einem veröffentlichten Dokument geht der wiederhergestellte Stand in die nicht veröffentlichten Änderungen ein: Klicken Sie auf **Veröffentlichen**, um ihn zum veröffentlichten Text zu machen. Bei einem Dokument, das nicht veröffentlicht ist und keine nicht veröffentlichten Änderungen hat, wird er zur neuesten Version. Bei einem verwalteten Dokument wird er ebenfalls zur neuesten Version, ohne automatische Sicherung. **Wiederherstellen** fehlt, wenn Sie den Text nur lesen können: während eines Reviews, während jemand anderes schreibt und bei einem archivierten oder veralteten Dokument.
 
 ## Beziehungen und arbeitsbereichübergreifender Kontext
 
