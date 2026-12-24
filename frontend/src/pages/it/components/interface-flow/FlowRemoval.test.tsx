@@ -155,14 +155,6 @@ describe('removing an input or an output in Flow', () => {
     expect(api.post).toHaveBeenCalledTimes(1);
   });
 
-  it('removes a leg attached to a shared half-interface', async () => {
-    open(relayed.map(l => l.id === 'shop' ? { ...l, shared_leg_id: 'half', shared_leg_name: 'Orders' } : l));
-    const dialog = await confirmation('Shop');
-    fireEvent.click(dialog.getByRole('button', { name: 'Remove' }));
-    await waitFor(() => expect(api.post).toHaveBeenLastCalledWith('/interfaces/changes/apply',
-      { command: removalOf('shop'), fingerprint: 'fp' }));
-  });
-
   it('removes only the transfer chosen among the grouped ones', async () => {
     open(transfers);
     const form = await dialogFrom('SAP');

@@ -22,7 +22,7 @@ import { InterfaceMiddlewareApplication } from '../../interfaces/interface-middl
 import { copiedRoutes, checkCopyRelays, copyChanged, copyLegs, copyVersions, endpointIds } from '../../interfaces/interface-copy';
 import { copyUsages, type GraphCopy } from '../../interfaces/interface-copy-usages';
 import { readDeliveryRoutes } from '../../interfaces/interface-deliveries';
-import { requireLinkScope, treatmentAccess } from '../../interface-bindings/interface-treatment-reuse';
+import { requireLinkScope, treatmentAccess } from '../../interface-bindings/interface-treatments';
 import { initializeInterfaceRoutes } from '../../common/interface-route-backfill';
 import { InterfaceOwner } from '../../interfaces/interface-owner.entity';
 import { InterfaceCompany } from '../../interfaces/interface-company.entity';
@@ -109,7 +109,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     if (body.interfaceIds?.length) {
       // Protect the selected routes and the deployments they actually reference before
       // taking the predecessor key and before copying any of those deployments.
-      await lockInterfaceWriteScope(mg, tenantId, body.interfaceIds, { copy: true, applicationIds: [source.id], copyShared: true });
+      await lockInterfaceWriteScope(mg, tenantId, body.interfaceIds, { copy: true, applicationIds: [source.id], copyRunners: true });
       await lockVersionSharing(mg, tenantId, body.interfaceIds, source.id);
       const ids = body.interfaceIds.map(id => id.toLowerCase());
       if (!opts?.usageReader) throw copyChanged();

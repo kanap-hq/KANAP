@@ -7,31 +7,27 @@ import { useTranslation } from 'react-i18next';
 import api from '../../../../api';
 import { KanapDialog, PropertyRow } from '../../../../components/design';
 import { getApiErrorCode } from '../../../../utils/apiErrorMessage';
-import { SHARED_LEGS_KEY } from '../interface-sharing/sharedLegs';
 import type { After } from '../interface-flow/MessagePanel';
 import { INTERFACE_LINKS_KEY } from './UsageLinks';
 
-/** One network link a binding reaches, its own or its shared configuration's (`view=usages`). */
-export type ConfigLink = {
-  id: string; connection_id: string; owner: 'binding' | 'shared_config'; shared_config_id: string | null; usage_count: number;
+/** One network link of a binding (`view=usages`). */
+export type BindingLink = {
+  id: string; connection_id: string;
   connection: { id: string; name: string; connection_reference: string };
 };
 export type ConnectionOption = { id: string; name: string; connection_reference: string };
 
-const base = 'workspace.interface.instances.sharedConfig.links';
+const base = 'workspace.interface.instances.links';
 const lineSx = { fontSize: 13 } as const;
 const quietSx = { ...lineSx, color: 'kanap.text.secondary' } as const;
 const failedSx = { ...lineSx, color: 'kanap.danger' } as const;
 
-/**
- * The network links of a binding: its own, or those of the shared configuration it uses. Without the
- * Infrastructure right the server withholds them. Under the sharing key: every sharing write reads them again.
- */
+/** The network links of a binding. Without the Infrastructure right the server withholds them. */
 export const useBindingLinks = (bindingId: string | null) => useInterfaceQuery({
-  queryKey: [SHARED_LEGS_KEY, 'links', bindingId],
+  queryKey: [...INTERFACE_LINKS_KEY, 'binding', bindingId],
   enabled: !!bindingId,
   staleTime: 0,
-  queryFn: async ({ signal }) => (await api.get<{ items: ConfigLink[]; withheld: 'infrastructure' | null }>(
+  queryFn: async ({ signal }) => (await api.get<{ items: BindingLink[]; withheld: 'infrastructure' | null }>(
     `/interface-bindings/${bindingId}/connection-links`, { params: { view: 'usages' }, signal })).data,
 });
 
@@ -44,8 +40,8 @@ const optionText = (option: ConnectionOption) => [option.name, option.connection
  * connections of the servers of the two deployments come alone while there are some, every connection a
  * box away; with none, or no server known, every connection is offered at once.
  */
-function AddLinkDialog({ linked, deployments = [], saveLabel, onClose, onChoose }: {
-  linked: Set<string>; deployments?: string[]; saveLabel: string; onClose: () => void; onChoose: (option: ConnectionOption) => void;
+function AddLinkDialog({ linked, deployments = [], onClose, onChoose }: {
+  linked: Set<string>; deployments?: string[]; onClose: () => void; onChoose: (option: ConnectionOption) => void;
 }) {
   const { t } = useTranslation(['it', 'common']);
   const [search, setSearch] = React.useState('');
@@ -59,7 +55,7 @@ function AddLinkDialog({ linked, deployments = [], saveLabel, onClose, onChoose 
   const [everywhere, setEverywhere] = React.useState(false);
   const ends = [...new Set(deployments.filter(Boolean))].sort().join(',');
   const read = (q: string, near: string) => ({
-    queryKey: ['interface-shared-config-connections', q, near],
+    queryKey: ['interface-link-connections', q, near],
     staleTime: 0,
     queryFn: async ({ signal }: { signal: AbortSignal }) => (await api.get<{ items: ConnectionOption[]; total: number }>('/connections', {
       params: { q: q || undefined, deployments: near || undefined, limit: SEARCH_LIMIT }, signal })).data,
@@ -74,7 +70,7 @@ function AddLinkDialog({ linked, deployments = [], saveLabel, onClose, onChoose 
   const more = !!options.data && options.data.total > options.data.items.length;
   return (
     <KanapDialog open title={t(`${base}.addTitle`)} onClose={onClose} onSave={() => { if (selected) onChoose(selected); }}
-      saveLabel={saveLabel} saveDisabled={!selected}>
+      saveLabel={t('common:buttons.add')} saveDisabled={!selected}>
       <Stack spacing={1}>
         <TextField variant="standard" fullWidth value={search} onChange={(event) => setSearch(event.target.value)}
           placeholder={t('workspace.interface.bindings.searchConnections')} inputProps={{ 'aria-label': t('workspace.interface.bindings.searchConnections') }} />
@@ -106,18 +102,16 @@ const isRefused = (error: unknown) => {
 };
 
 /**
- * The network connections of a binding, of one owner: those of its shared configuration (the default),
- * or its own. Their names, or why they are not shown (a read running, failed, refused or withheld is
+ * The network connections of a binding. Their names, or why they are not shown (a read running, failed, refused or withheld is
  * never "none"). Without `onAdd` and `onRemove` they are only shown; `busy` holds the gestures while a
  * write runs, `error` says how the last one ended.
  */
-export default function SharedConfigLinks({ bindingId, owner = 'shared_config', deployments, onAdd, onRemove, onAccessLost, busy = false, error = null }: {
+export function BindingLinkList({ bindingId, deployments, onAdd, onRemove, onAccessLost, busy = false, error = null }: {
   bindingId: string;
   /** The two ends of the binding: the connections of their servers are offered first. */
   deployments?: string[];
-  owner?: ConfigLink['owner'];
   onAdd?: (option: ConnectionOption) => void;
-  onRemove?: (link: ConfigLink) => void;
+  onRemove?: (link: BindingLink) => void;
   onAccessLost?: () => void;
   busy?: boolean;
   error?: string | null;
@@ -131,7 +125,7 @@ export default function SharedConfigLinks({ bindingId, owner = 'shared_config', 
       onAccessLost?.();
     }
   }, [links.data, links.isError, onAccessLost]);
-  const own = (links.data?.items ?? []).filter((link) => link.owner === owner);
+  const own = links.data?.items ?? [];
   const body = links.isError ? (isRefused(links.error) ? <Typography sx={quietSx}>{t(`${base}.readRefused`)}</Typography> : (
     <Stack direction="row" spacing={1} alignItems="center">
       <Typography role="alert" sx={failedSx}>{t(`${base}.loadFailed`)}</Typography>
@@ -166,7 +160,7 @@ export default function SharedConfigLinks({ bindingId, owner = 'shared_config', 
     <Box sx={{ mt: 1.5 }}>
       <PropertyRow label={t(`${base}.title`)}>{body}</PropertyRow>
       {adding && onAdd && links.data && !links.data.withheld && !links.isError && (
-        <AddLinkDialog deployments={deployments} saveLabel={t(owner === 'binding' ? 'common:buttons.add' : 'common:buttons.continue')} linked={new Set(own.map((link) => link.connection_id))} onClose={() => setAdding(false)}
+        <AddLinkDialog deployments={deployments} linked={new Set(own.map((link) => link.connection_id))} onClose={() => setAdding(false)}
           onChoose={(option) => { setAdding(false); onAdd(option); }} />
       )}
     </Box>
@@ -174,7 +168,7 @@ export default function SharedConfigLinks({ bindingId, owner = 'shared_config', 
 }
 
 /**
- * The network connections of a private binding, added and removed at once (`/interface-bindings/:id/connection-links`).
+ * The network connections of a binding, added and removed at once (`/interface-bindings/:id/connection-links`).
  * A refusal is said in the screen's words; a binding or link gone meanwhile reads the interface again (`onGone`):
  * the cell's window closes once the read no longer holds its binding as it was.
  */
@@ -192,21 +186,19 @@ export function BindingLinks({ bindingId, deployments, onGone, after }: {
       await after(run);
     } catch (failure) {
       const status = (failure as { response?: { status?: number } } | null)?.response?.status;
-      const code = getApiErrorCode(failure as Parameters<typeof getApiErrorCode>[0]);
-      const gone = status === 404 || code === 'INTERFACE_BINDING_SHARED';
+      const gone = status === 404;
       // A 400 or 409 to an addition: the connection chosen was deleted meanwhile.
       setError(t(isRefused(failure) ? `${base}.writeRefused` : gone ? 'workspace.interface.instances.changedMeanwhile'
         : status === 400 || status === 409 ? `${base}.connectionGone` : 'components.interfaceChanges.failed'));
       if (gone) onGone();
     } finally {
       setBusy(false);
-      void queryClient.invalidateQueries({ queryKey: [SHARED_LEGS_KEY, 'links', bindingId] });
       void queryClient.invalidateQueries({ queryKey: INTERFACE_LINKS_KEY });
       void queryClient.invalidateQueries({ queryKey: ['interface-instances'] });
     }
   };
   return (
-    <SharedConfigLinks bindingId={bindingId} owner="binding" deployments={deployments} busy={busy} error={error}
+    <BindingLinkList bindingId={bindingId} deployments={deployments} busy={busy} error={error}
       onAdd={(option) => { void write(() => api.post(`/interface-bindings/${bindingId}/connection-links`, { connection_id: option.id })); }}
       onRemove={(link) => { void write(() => api.delete(`/interface-bindings/${bindingId}/connection-links/${link.id}`)); }} />
   );

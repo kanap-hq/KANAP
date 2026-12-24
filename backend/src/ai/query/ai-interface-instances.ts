@@ -6,17 +6,16 @@ import {
   type InterfaceInstanceSelection,
   type InterfaceInstanceSelectionInput,
 } from '../../interfaces/interface-instance-selection';
-import type { SharedLegFilter } from '../../interfaces/interface-read-query';
 import { ENVIRONMENTS, type InterfaceUsageReader } from '../../interfaces/services/interfaces-base.service';
 import type { AiExecutionContextWithManager } from '../ai.types';
 import type { AiPolicyService } from '../ai-policy.service';
 import type { AiFilterRepairSuggestion, AiInvalidFilterValue } from './ai-filter.types';
-import { HALF_INTERFACE_FIELD, INTERFACE_INSTANCE_SELECTION_FIELDS } from './registries/interfaces.registry';
+import { INTERFACE_INSTANCE_SELECTION_FIELDS } from './registries/interfaces.registry';
 
 /** What a list of interfaces says of its counters. */
 export const AI_INTERFACE_LIST_NOTE = 'Per interface, interface_instance_count counts the instances the filters keep, '
-  + 'environment_count their distinct attachments (interface_instance_environments) and usage_count their links; '
-  + 'shared_leg_count counts the half-interfaces its legs use. An interface without instance has 0 and stays listed '
+  + 'environment_count their distinct attachments (interface_instance_environments) and usage_count their links. '
+  + 'An interface without instance has 0 and stays listed '
   + 'unless an instance filter is given.';
 
 /** What a group by attachment or used environment counts. */
@@ -29,9 +28,7 @@ export const AI_INTERFACE_GROUP_NOTE = 'count is the interfaces of each group, i
 export type AiInterfaceTargetRead = {
   /** The list's filters without the instance selection, which is no column. */
   filters: Record<string, any>;
-  options: { manager: EntityManager; usageReader: InterfaceUsageReader; interfaceInstanceSelection: InterfaceInstanceSelection; sharedLeg?: SharedLegFilter };
-  /** What the half-interface's name found, when it names none or several. */
-  half_interface_note?: string;
+  options: { manager: EntityManager; usageReader: InterfaceUsageReader; interfaceInstanceSelection: InterfaceInstanceSelection };
 };
 
 /**
@@ -44,7 +41,7 @@ export async function aiInterfaceTargetRead(
   filters: Record<string, any> | undefined,
 ): Promise<AiInterfaceTargetRead> {
   if (!policy) throw new Error('AiPolicyService is needed to read the interface instances.');
-  const { rest, selection, sharedLeg, note } = await aiInterfaceInstanceSelection(context, filters);
+  const { rest, selection } = await aiInterfaceInstanceSelection(context, filters);
   const access = await policy.effectiveAccess(context, context.manager);
   return {
     filters: rest,
@@ -52,9 +49,7 @@ export async function aiInterfaceTargetRead(
       manager: context.manager,
       usageReader: { tenantId: context.tenantId, userId: context.userId, ...access },
       interfaceInstanceSelection: selection,
-      ...(sharedLeg ? { sharedLeg } : {}),
     },
-    ...(note ? { half_interface_note: note } : {}),
   };
 }
 
@@ -76,12 +71,6 @@ export function aiInterfaceSelectionRefusal(filters: Record<string, any> | undef
   const repairs: AiFilterRepairSuggestion[] = INTERFACE_INSTANCE_SELECTION_FIELDS
     .filter((key) => given(key) && single(filters![key]) == null)
     .map((key) => ({ field: key, reason: `${key} takes one value. Nothing was searched: query once per value, or group_by environment or used_environment.` }));
-  // One name, or null for the interfaces without a half-interface: a blank name is no value.
-  const half: unknown[] | undefined = filters?.[HALF_INTERFACE_FIELD]?.values;
-  if (given(HALF_INTERFACE_FIELD) && (half?.length !== 1 || (half[0] !== null && String(half[0]).trim() === ''))) {
-    repairs.push({ field: HALF_INTERFACE_FIELD, reason: `${HALF_INTERFACE_FIELD} takes one value, a name or null for none. `
-      + 'Nothing was searched: query once per value.' });
-  }
   const same = (a: string, b: string) => given(a) && given(b) && single(filters![a]) != null && single(filters![a]) === single(filters![b]);
   if (same('environment', 'exclude_environment')) {
     repairs.push({ field: 'exclude_environment', reason: 'exclude_environment leaves out the environment asked in environment, so nothing could match. '
@@ -100,11 +89,10 @@ const NO_COMPANY = '00000000-0000-0000-0000-000000000000';
 /**
  * The instance selection of adapted filters (checked by `aiInterfaceSelectionRefusal`), and the filters left for
  * the list's columns. The instance companies are named by name or COMP reference, read as ids in one statement.
- * The half-interface by its whole name, case ignored (every half-interface of that name, said in `note` with an unknown one), null for none.
  */
 export async function aiInterfaceInstanceSelection(
   context: Pick<AiExecutionContextWithManager, 'manager' | 'tenantId'>, filters: Record<string, any> | undefined,
-): Promise<{ rest: Record<string, any>; selection: InterfaceInstanceSelection; sharedLeg?: SharedLegFilter; note?: string }> {
+): Promise<{ rest: Record<string, any>; selection: InterfaceInstanceSelection }> {
   const rest: Record<string, any> = { ...(filters ?? {}) };
   const input: InterfaceInstanceSelectionInput = {};
   for (const key of INTERFACE_INSTANCE_SELECTION_FIELDS) {
@@ -123,23 +111,7 @@ export async function aiInterfaceInstanceSelection(
     );
     input.companies = rows.length ? rows.map((row) => row.id) : [NO_COMPANY];
   }
-  const half = rest[HALF_INTERFACE_FIELD];
-  delete rest[HALF_INTERFACE_FIELD];
-  if (half === undefined) return { rest, selection: parseInterfaceInstanceSelection(input) };
-  if (half?.values?.length !== 1 || (half.values[0] !== null && String(half.values[0]).trim() === '')) {
-    throw new BadRequestException(`${HALF_INTERFACE_FIELD} takes one value, a name or null for none.`);
-  }
-  const name = half.values[0] === null ? null : String(half.values[0]);
-  const named: Array<{ id: string; middleware: string | null; business: string | null }> = name === null ? [] : await context.manager.query(
-    `SELECT sl.id::text AS id, ma.name AS middleware, ba.name AS business FROM interface_shared_legs sl
-       LEFT JOIN applications ma ON ma.tenant_id = sl.tenant_id AND ma.id = sl.middleware_application_id
-       LEFT JOIN applications ba ON ba.tenant_id = sl.tenant_id AND ba.id = sl.business_application_id
-      WHERE sl.tenant_id = $1 AND lower(sl.name) = lower($2) ORDER BY lower(ma.name), lower(ba.name), sl.id`, [context.tenantId, name]);
-  const note = name === null || named.length === 1 ? undefined : !named.length
-    ? `${HALF_INTERFACE_FIELD} "${name}" names no half-interface: no interface is kept.`
-    : `${HALF_INTERFACE_FIELD} "${name}" names ${named.length} half-interfaces (${named.slice(0, 5).map((row) => `through ${row.middleware} for ${row.business}`)
-      .join('; ')}${named.length > 5 ? '; ...' : ''}): the interfaces of each are kept.`;
-  return { rest, selection: parseInterfaceInstanceSelection(input), sharedLeg: name === null ? 'none' : named.map((row) => row.id), note };
+  return { rest, selection: parseInterfaceInstanceSelection(input) };
 }
 
 const byCatalog = (a: string, b: string) =>

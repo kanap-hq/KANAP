@@ -16,8 +16,7 @@ import {
  * an interface) updates that record, or leaves it unchanged; without one, or with a `#label`, it finds its
  * record by its natural key: none creates one, one is taken over (`matched`), several refuse the row. Legs,
  * usages and links are found by their composite keys. A blank cell keeps the stored value, `-` clears it.
- * The file never deletes, never moves an instance to another attachment, never changes who owns a value
- * (a private leg or usage, or a shared one through its definition or configuration), never changes the
+ * The file never deletes, never moves an instance to another attachment, never changes the
  * route of an interface: those rows are refused, for the interface screen. Without the Infrastructure read
  * right (`linksReadable` false), every link row is refused before anything of it is resolved.
  */
@@ -36,12 +35,10 @@ export type InterfaceFileState = {
   deployments: Array<{ id: string; application_id: string; environment: string; name: string | null; company_ids: string[] }>;
   interfaces: Array<{ id: string; reference: string; business_code: string | null; name: string; business_purpose: string | null; interface_type: string | null; data_category: string | null;
     source_application_id: string; target_application_id: string; route: string; lifecycle: string | null; middleware: string[] }>;
-  legs: Array<LegValues & { id: string; interface_id: string; leg_type: string; shared_leg_id: string | null }>;
-  definitions: Array<LegValues & { id: string; name: string; leg_type: string; business_application_id: string; middleware_application_id: string }>;
-  configurations: Array<Technical & Ends & { id: string; shared_leg_id: string }>;
+  legs: Array<LegValues & { id: string; interface_id: string; leg_type: string }>;
   instances: Array<{ id: string; interface_id: string; environment: string; name: string | null; lifecycle: string | null; company_ids: string[] }>;
-  usages: Array<Technical & Ends & { id: string; interface_instance_id: string; interface_leg_id: string; shared_config_id: string | null }>;
-  links: Array<{ id: string; connection_id: string; interface_binding_id: string | null; shared_config_id: string | null; notes: string | null }>;
+  usages: Array<Technical & Ends & { id: string; interface_instance_id: string; interface_leg_id: string }>;
+  links: Array<{ id: string; connection_id: string; interface_binding_id: string; notes: string | null }>;
   /** False without the Infrastructure read right: connections and links are then neither read nor named. */
   linksReadable: boolean;
 };
@@ -59,15 +56,15 @@ export type InterfaceFileRowResult = {
   name: string | null; matched: boolean; fields: string[]; takes?: string; error?: ImportReportError; warning?: ImportReportError;
   /** What the load writes, by column: every value given to create the record, the changed ones to update it (ids resolved, `-` as null). */
   values?: Record<string, unknown>;
-  /** The handles of the records the row hangs on (`interface`, `leg`, `instance`, `definition`, `configuration`, `owner`...). */
+  /** The handles of the records the row hangs on (`interface`, `leg`, `instance`, `owner`...). */
   of?: Record<string, string | null>;
   /** Every usage that feeds the output of `of.source` on this leg, on the first of its changed rows: they are written together. */
   sources?: string[];
 };
 
 /** The kinds in the order they are classified: each names only kinds before it. */
-const ORDER: InterfaceFileRowType[] = ['interface', 'definition', 'leg', 'configuration', 'instance', 'usage', 'link'];
-const LABELLED = new Set<InterfaceFileRowType>(['interface', 'definition', 'configuration', 'instance']);
+const ORDER: InterfaceFileRowType[] = ['interface', 'leg', 'instance', 'usage', 'link'];
+const LABELLED = new Set<InterfaceFileRowType>(['interface', 'instance']);
 const LEG_TYPES = ['extract', 'transform', 'load', 'direct'];
 
 type Next = string | null | undefined; // undefined: blank, kept; null: `-`, cleared
@@ -80,7 +77,7 @@ type Classified = {
   given?: Record<string, unknown>; of?: Record<string, string | null>;
 };
 type Pair = { source: string | null; target: string | null };
-type Leg = { handle: string; legType: string; definition: string | null };
+type Leg = { handle: string; legType: string };
 type Iface = InterfaceFileState['interfaces'][number];
 /** At most five other lines of a doubled row, and their number. */
 const others = (lines: number[], own: number) => ({ lines: lines.slice(0, 6).filter((line) => line !== own).slice(0, 5).join(', '), total: String(lines.length - 1) });
@@ -118,8 +115,7 @@ class FileClassifier {
   private readonly codes = new Map<string, string>();
   private readonly newLegs: Array<Leg & { iface: string }> = [];
   private readonly newInstances: Array<{ handle: string; iface: string; env: string }> = [];
-  private readonly newUsages = new Map<string, { handle: string; shared: boolean }>();
-  private readonly pairs = new Map<string, Pair & { definition: string }>();
+  private readonly newUsages = new Map<string, string>();
   private row!: CsvDataRow;
 
   private readonly byReference: Map<string, Iface>;
@@ -218,9 +214,7 @@ class FileClassifier {
   private classify(kind: InterfaceFileRowType): Classified {
     switch (kind) {
       case 'interface': return this.interfaceRow();
-      case 'definition': return this.definitionRow();
       case 'leg': return this.legRow();
-      case 'configuration': return this.configurationRow();
       case 'instance': return this.instanceRow();
       case 'usage': return this.usageRow();
       default: return this.linkRow();
@@ -299,8 +293,8 @@ class FileClassifier {
         d.company_ids.map((companyId) => ({ name: '', item_number: companyOf(companyId).item_number, homonym: true })))) ?? this.notFound(column, text)).id;
     }, false) as string | undefined;
   }
-  /** An interface, a definition, a configuration or an instance named by `#label`, by id, or an interface by `INT-n` or business code. */
-  private reference(kind: 'interface' | 'definition' | 'configuration' | 'instance', column: InterfaceFileColumn, text: string): string {
+  /** An interface or an instance named by `#label`, by id, or an interface by `INT-n` or business code. */
+  private reference(kind: 'interface' | 'instance', column: InterfaceFileColumn, text: string): string {
     if (text.startsWith('#')) {
       if (!this.labels.has(`${kind}${text}`)) this.notFound(column, text);
       return this.labels.get(`${kind}${text}`) ?? refuse('INTERFACE_FILE_REF_REFUSED', column, `${text} names a refused row.`, { value: text });
@@ -316,8 +310,7 @@ class FileClassifier {
       return this.pick(found, column, text, (handle) => this.state.interfaces.find((i) => i.id === handle)?.reference ?? this.nameOf(handle)) ?? this.notFound(column, text);
     }
     if (!isUuid(text)) refuse('INTERFACE_FILE_VALUE_INVALID', column, `"${text}" is neither an id nor a #label.`, { value: text });
-    const records: Array<{ id: string }> = { definition: this.state.definitions, configuration: this.state.configurations, instance: this.state.instances }[kind];
-    return records.find((record) => record.id === text.toLowerCase())?.id ?? this.notFound(column, text);
+    return this.state.instances.find((record) => record.id === text.toLowerCase())?.id ?? this.notFound(column, text);
   }
   /** The record a row's own `ref` names by id, or its `#label`. */
   private own<T extends { id: string }>(records: T[]): { label: string | null; stored: T | undefined } {
@@ -344,7 +337,7 @@ class FileClassifier {
   }
   private legsOf(iface: string, legType: string): Leg {
     const legs: Leg[] = [...this.state.legs.filter((leg) => leg.interface_id === iface)
-      .map((leg) => ({ handle: leg.id, legType: leg.leg_type, definition: leg.shared_leg_id })), ...this.newLegs.filter((leg) => leg.iface === iface)];
+      .map((leg) => ({ handle: leg.id, legType: leg.leg_type })), ...this.newLegs.filter((leg) => leg.iface === iface)];
     const types = legs.map((leg) => leg.legType);
     if (new Set(types).size < types.length) {
       refuse('INTERFACE_FILE_AMBIGUOUS', 'leg_type', 'The interface has two legs of one type: name this usage on the interface screen.',
@@ -356,12 +349,6 @@ class FileClassifier {
     const stored = this.state.instances.find((p) => p.id === handle);
     return stored ? { iface: stored.interface_id, env: stored.environment } : this.newInstances.find((p) => p.handle === handle)!;
   }
-  /** The deployments and definition of a configuration, as the file leaves them. */
-  private configuration(handle: string): Pair & { definition: string } {
-    const stored = this.state.configurations.find((c) => c.id === handle);
-    return this.pairs.get(handle) ?? { ...pairOf(stored)!, definition: stored!.shared_leg_id };
-  }
-
   // Rows -------------------------------------------------------------------------------------------
 
   private interfaceRow(): Classified {
@@ -413,23 +400,6 @@ class FileClassifier {
       given: { ...givenOf(fields), source_application: source, target_application: target, route_type: route, middleware_applications: middleware ?? [] } };
   }
 
-  private definitionRow(): Classified {
-    const { label, stored: byId } = this.own(this.state.definitions);
-    const [name, legType, business, middleware] = [this.value('name'), this.value('leg_type'), this.app('business_application'), this.app('middleware_application')];
-    const stored = byId ?? this.pick(name && legType && business && middleware ? this.state.definitions.filter((d) => key(d.name) === key(name)
-      && d.leg_type === legType && d.business_application_id === business && d.middleware_application_id === middleware) : [], 'ref', name ?? '', (d) => d.id);
-    const values: Field[] = [['name', stored?.name, name], ...LEG_VALUES.map((column): Field => [column, stored?.[column], this.next(column), column === 'job_name'])];
-    if (stored) {
-      for (const [column, was, next] of [['leg_type', stored.leg_type, legType], ['business_application', stored.business_application_id, business],
-        ['middleware_application', stored.middleware_application_id, middleware]] as const) this.keep('INTERFACE_FILE_REF_MISMATCH', column, was, next);
-      return { id: stored.id, name: stored.name, matched: !byId, key: stored.id, fields: this.changes(values), given: givenOf(values) };
-    }
-    for (const column of ['name', 'business_application', 'middleware_application', 'trigger_type', 'integration_pattern', 'data_format'] as const) this.required(column);
-    if (legType !== 'extract' && legType !== 'load') refuse('INTERFACE_FILE_VALUE_INVALID', 'leg_type', 'A definition extracts or loads.', { value: this.required('leg_type') });
-    return { id: null, key: label ?? `${key(name)}:${legType}:${business}:${middleware}`,
-      given: { ...givenOf(values), leg_type: legType, business_application: business, middleware_application: middleware } };
-  }
-
   private legRow(): Classified {
     const iface = this.reference('interface', 'interface', this.required('interface'));
     const legType = this.required('leg_type');
@@ -438,36 +408,12 @@ class FileClassifier {
     if (label) refuse('INTERFACE_FILE_VALUE_INVALID', 'ref', 'A leg is named by its interface and its type.', { value: label });
     if (byId && (byId.interface_id !== iface || byId.leg_type !== legType)) refuse('INTERFACE_FILE_REF_MISMATCH', 'ref', 'This leg belongs to another interface or has another type.');
     const stored = byId ?? this.pick(this.state.legs.filter((leg) => leg.interface_id === iface && leg.leg_type === legType), 'leg_type', legType, (leg) => leg.id);
-    const definition = this.resolved('definition', (text) => this.reference('definition', 'definition', text));
-    if (stored && definition !== undefined && definition !== stored.shared_leg_id) {
-      refuse('INTERFACE_FILE_OWNER_CHANGED', 'definition', 'Sharing a leg, or making it private again, is done on the interface screen.');
-    }
     const values = LEG_VALUES.map((column): Field => [column, stored?.[column], this.next(column), column === 'job_name']);
-    const shared = stored ? stored.shared_leg_id : definition;
-    const given = values.find(([, , next]) => next !== undefined);
-    if (shared && given) refuse('INTERFACE_FILE_SHARED_VALUE', given[0], 'A shared leg reads this value on its definition.');
     const ref = this.written('interface', 'leg_type', 'ref');
-    const of = { interface: iface, leg_type: legType, definition: shared ?? null };
+    const of = { interface: iface, leg_type: legType };
     if (stored) return { id: stored.id, ref, key: stored.id, fields: this.changes(values), given: givenOf(values), of };
     return { id: null, ref, key: `${iface}:${legType}`, given: givenOf(values), of,
-      register: (handle) => this.newLegs.push({ handle, iface, legType, definition: definition ?? null }) };
-  }
-
-  private configurationRow(): Classified {
-    const { label, stored: byId } = this.own(this.state.configurations);
-    const definition = this.resolved('definition', (text) => this.reference('definition', 'definition', text), false);
-    const [source, target] = [this.deployment('source_deployment'), this.deployment('target_deployment')];
-    if (byId && definition !== undefined && definition !== byId.shared_leg_id) refuse('INTERFACE_FILE_OWNER_CHANGED', 'definition', 'A configuration keeps its definition.');
-    const stored = byId ?? this.pick(definition && source && target ? this.state.configurations.filter((c) => c.shared_leg_id === definition
-      && c.source_instance_id === source && c.target_instance_id === target) : [], 'ref', this.row.cells.definition?.trim() ?? '', (c) => c.id);
-    const pair = this.ends(pairOf(stored), source, target);
-    const register = (handle: string) => { this.pairs.set(handle, { ...pair, definition: stored?.shared_leg_id ?? definition! }); };
-    const all: Field[] = [['source_deployment', stored?.source_instance_id, source], ['target_deployment', stored?.target_instance_id, target], ...this.technical(stored)];
-    const fields = this.changes(all);
-    const of = { definition: stored?.shared_leg_id ?? definition ?? null };
-    if (stored) return { id: stored.id, matched: !byId, key: stored.id, fields, register, given: givenOf(all), of };
-    for (const column of ['definition', 'source_deployment', 'target_deployment'] as const) this.required(column);
-    return { id: null, key: label ?? `${definition}:${source}:${target}`, register, given: givenOf(all), of };
+      register: (handle) => this.newLegs.push({ handle, iface, legType }) };
   }
 
   private instanceRow(): Classified {
@@ -494,7 +440,6 @@ class FileClassifier {
   private usageRow(): Classified {
     const legType = this.required('leg_type');
     const iface = this.resolved('interface', (text) => this.reference('interface', 'interface', text), false);
-    const config = this.resolved('configuration', (text) => this.reference('configuration', 'configuration', text));
     const [source, target, env] = [this.deployment('source_deployment'), this.deployment('target_deployment'), this.value('environment')];
     const instanceText = this.value('instance');
     let instance: { handle: string; iface: string; env: string };
@@ -509,8 +454,7 @@ class FileClassifier {
       // No instance: the interface's only one in the environment of both deployments (none: the usage creates it).
       if (!iface) this.required('instance');
       if (env && !ENVIRONMENTS.some((known) => known === env)) refuse('INTERFACE_FILE_VALUE_INVALID', 'environment', `"${env}" is not an environment.`, { value: env });
-      const pair = (config ? this.configuration(config) : undefined) ?? { source, target };
-      const [a, b] = [pair.source, pair.target].map((id) => this.state.deployments.find((d) => d.id === id)?.environment);
+      const [a, b] = [source, target].map((id) => this.state.deployments.find((d) => d.id === id)?.environment);
       const attachment = env ?? (a && a === b ? a : refuse('INTERFACE_FILE_ATTACHMENT_REQUIRED', 'instance', 'The deployments are in two environments: name the instance.'));
       const found = [...this.state.instances.filter((p) => p.interface_id === iface && p.environment === attachment).map((p) => p.id),
         ...this.newInstances.filter((p) => p.iface === iface && p.env === attachment).map((p) => p.handle)];
@@ -521,27 +465,14 @@ class FileClassifier {
     }
     const leg = this.legsOf(instance.iface, legType);
     const stored = this.state.usages.find((u) => u.interface_instance_id === instance.handle && u.interface_leg_id === leg.handle);
-    if (stored && config !== undefined && config !== stored.shared_config_id) {
-      refuse('INTERFACE_FILE_OWNER_CHANGED', 'configuration', 'Sharing a usage, or making it private again, is done on the interface screen.');
-    }
-    const shared = stored ? stored.shared_config_id : config;
     const values = this.technical(stored);
-    const given = values.find(([, , next]) => next !== undefined);
-    if (shared && given) refuse('INTERFACE_FILE_SHARED_VALUE', given[0], 'A shared usage reads this value on its configuration.');
-    const expected = shared ? this.configuration(shared) : undefined;
-    if (!stored && expected && expected.definition !== leg.definition) {
-      refuse('INTERFACE_FILE_CONFIGURATION_MISMATCH', 'configuration', 'This configuration belongs to another definition than the leg.');
-    }
-    for (const [column, id, want] of [['source_deployment', source, expected?.source], ['target_deployment', target, expected?.target]] as const) {
-      if (expected && id !== undefined && id !== want) refuse('INTERFACE_FILE_CONFIGURATION_MISMATCH', column, 'The deployments of a shared usage are those of its configuration.');
-    }
-    this.ends(expected ?? pairOf(stored), source, target);
-    const register = (handle: string) => { this.newUsages.set(`${instance.handle}|${leg.handle}`, { handle, shared: !!shared }); };
+    this.ends(pairOf(stored), source, target);
+    const register = (handle: string) => { this.newUsages.set(`${instance.handle}|${leg.handle}`, handle); };
     const ref = this.written('interface', 'instance', 'leg_type');
     const all: Field[] = [['source_deployment', stored?.source_instance_id, source], ['target_deployment', stored?.target_instance_id, target], ...values];
-    const of = { instance: instance.handle, interface: instance.iface, environment: instance.env, leg: leg.handle, configuration: shared ?? null };
+    const of = { instance: instance.handle, interface: instance.iface, environment: instance.env, leg: leg.handle };
     if (stored) return { id: stored.id, ref, takes, key: stored.id, register, fields: this.changes(all), given: givenOf(all), of };
-    if (!shared) for (const column of ['source_deployment', 'target_deployment'] as const) this.required(column);
+    for (const column of ['source_deployment', 'target_deployment'] as const) this.required(column);
     return { id: null, ref, takes, creates, key: `${instance.handle}|${leg.handle}`, register, given: givenOf(all), of };
   }
 
@@ -551,31 +482,18 @@ class FileClassifier {
     const read = readDesignation('connection', text);
     if (!read || !('number' in read)) refuse('INTERFACE_FILE_VALUE_INVALID', 'connection', `Write a connection by its reference (CONN-n): "${text}".`, { value: text });
     const connection = this.state.connections.find((c) => c.reference === `CONN-${read.number}`)?.id ?? this.notFound('connection', text);
-    const config = this.resolved('configuration', (cell) => this.reference('configuration', 'configuration', cell), false);
-    let owner: string;
-    let iface: string | null = null;
-    let stored: InterfaceFileState['links'][number] | undefined;
-    if (config) {
-      if (this.value('instance')) refuse('INTERFACE_FILE_VALUE_INVALID', 'instance', 'A link names its configuration or its usage, not both.');
-      owner = config;
-      stored = this.state.links.find((link) => link.shared_config_id === config && link.connection_id === connection);
-    } else {
-      const instance = this.reference('instance', 'instance', this.required('instance'));
-      const of = this.instanceOf(instance);
-      iface = of.iface;
-      this.keep('INTERFACE_FILE_REF_MISMATCH', 'interface', of.iface, this.resolved('interface', (cell) => this.reference('interface', 'interface', cell), false));
-      const leg = this.legsOf(of.iface, this.required('leg_type'));
-      const storedUsage = this.state.usages.find((u) => u.interface_instance_id === instance && u.interface_leg_id === leg.handle);
-      const usage = storedUsage ? { handle: storedUsage.id, shared: !!storedUsage.shared_config_id } : this.newUsages.get(`${instance}|${leg.handle}`) ?? this.notFound('leg_type', this.required('leg_type'));
-      if (usage.shared) refuse('INTERFACE_FILE_OWNER_CHANGED', 'configuration', 'A shared usage keeps its links on its configuration.');
-      owner = usage.handle;
-      stored = this.state.links.find((link) => link.interface_binding_id === owner && link.connection_id === connection);
-    }
+    const instance = this.reference('instance', 'instance', this.required('instance'));
+    const { iface } = this.instanceOf(instance);
+    this.keep('INTERFACE_FILE_REF_MISMATCH', 'interface', iface, this.resolved('interface', (cell) => this.reference('interface', 'interface', cell), false));
+    const leg = this.legsOf(iface, this.required('leg_type'));
+    const owner = this.state.usages.find((u) => u.interface_instance_id === instance && u.interface_leg_id === leg.handle)?.id
+      ?? this.newUsages.get(`${instance}|${leg.handle}`) ?? this.notFound('leg_type', this.required('leg_type'));
+    const stored = this.state.links.find((link) => link.interface_binding_id === owner && link.connection_id === connection);
     const notes: Field[] = [['notes', stored?.notes, this.next('notes'), true]];
     // No write changes the note of a stored link.
     if (stored && this.changes(notes).length) refuse('INTERFACE_FILE_LINK_NOTES_FIXED', 'notes', 'The note of a network link cannot change through the file.');
-    const ref = this.written('configuration', 'interface', 'instance', 'leg_type', 'connection');
-    const of = { owner, connection, configuration: config ?? null, interface: iface };
+    const ref = this.written('interface', 'instance', 'leg_type', 'connection');
+    const of = { owner, connection, interface: iface };
     return stored ? { id: stored.id, ref, key: stored.id, of } : { id: null, ref, key: `${owner}|${connection}`, given: givenOf(notes), of };
   }
 }

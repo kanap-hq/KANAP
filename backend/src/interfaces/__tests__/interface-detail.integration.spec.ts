@@ -6,12 +6,12 @@ import { BadRequestException, ForbiddenException, NotFoundException } from '@nes
 import type { QueryRunner } from 'typeorm';
 import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { InterfaceBindingsController } from '../../interface-bindings/interface-bindings.controller';
-import { insert, prepareSharing, reject, setTenant } from '../../migrations/__tests__/interface-instances.fixtures';
+import { reject, seed, setTenant } from '../../migrations/__tests__/interface-instances.fixtures';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 import { InterfacesController } from '../interfaces.controller';
 import { InterfacesService } from '../services/interfaces.service';
 import { services } from './interface-instance.fixtures';
-import { seedFork, seedMixedEnvironments, seedParallelRelays, seedSelectiveRoutes, seedTwoSites } from './interface-usage-reference';
+import { seedMixedEnvironments, seedParallelRelays, seedSelectiveRoutes, seedTwoSites } from './interface-usage-reference';
 
 const query = { include: 'instances,legs,environment_coverage,relations' };
 const ids = (rows: { id: string }[]) => rows.map((row) => row.id).sort();
@@ -39,8 +39,8 @@ async function historicalContract() {
     const w = await seedMixedEnvironments(runner);
     const { opts, detail, controller, bindingController, interfaces, bindings } = readers(runner, w.tenantId);
     const { id } = w.labRoute;
-    await runner.query("UPDATE interface_shared_configs SET status = 'technical', env_notes = 'Shared' WHERE tenant_id = $1 AND id = $2",
-      [w.tenantId, w.common]);
+    await runner.query("UPDATE interface_bindings SET status = 'technical', env_notes = 'Noted' WHERE tenant_id = $1 AND id = ANY($2::uuid[])",
+      [w.tenantId, [w.labProd.extract, w.labQa.extract]]);
     const ctx = { ...opts.usageReader, manager: runner.manager, userRoles: [] };
     const external = { ...query, usageReader: ctx, context: { environment: 'qa', interface_leg_id: w.labRoute.extract } };
     const req = { queryRunner: runner, user: { sub: ctx.userId }, tenant: { id: w.tenantId },
@@ -62,7 +62,7 @@ async function historicalContract() {
     const listed = await bindingController.list(id, req);
     assert.equal(listed.items.length, 4);
     const first = listed.items[0];
-    assert.deepEqual([first.status, first.env_notes, first.source_endpoint], ['technical', 'Shared', null]);
+    assert.deepEqual([first.status, first.env_notes, first.source_endpoint], ['technical', 'Noted', null]);
     assert.deepEqual(Object.keys(first).sort(), [
       'id', 'interface_id', 'interface_leg_id', 'leg_type', 'order_index', 'environment', 'source_instance_id', 'target_instance_id',
       'status', 'source_endpoint', 'target_endpoint', 'trigger_details', 'env_job_name', 'authentication_mode', 'monitoring_url',
@@ -77,7 +77,7 @@ async function historicalContract() {
     const full = await controller.get('int-31-lab', external, ctx);
     assert.deepEqual(full, await detail('INT-31'));
     assert.deepEqual(full.environment_coverage.environments, legacy.environment_coverage.environments);
-    assert.deepEqual([full.interface_instance_count, full.usage_count, full.configuration_count, full.shared_leg_count], [2, 4, 3, 1]);
+    assert.deepEqual([full.interface_instance_count, full.usage_count], [2, 4]);
     // The detail with a reader carries the local route of each leg; the list of legs leaves it out.
     const route = ['flow_label', 'source_application_id', 'target_application_id', 'from_relay_id', 'to_relay_id', 'sources_confirmed'];
     assert.ok(full.legs.every((leg: object) => route.every((field) => field in leg)));
@@ -89,10 +89,10 @@ async function historicalContract() {
     assert.deepEqual([qa.id, qa.used_environments, qa.cross_environment, qa.outside_interface_instance_environment],
       [w.labQa.id, ['prod', 'qa'], true, true]);
     const [extraction, load] = qa.usages;
-    assert.deepEqual([extraction.provenance, extraction.status, extraction.source_application_name,
+    assert.deepEqual([extraction.status, extraction.source_application_name,
       extraction.target_application_name, extraction.target_deployment.id, extraction.cross_environment,
-      extraction.outside_interface_instance_environment], ['shared', 'technical', 'Patient records', 'Hub', w.hubProd, false, true]);
-    assert.deepEqual([load.provenance, load.source_environment, load.target_environment], ['private', 'prod', 'qa']);
+      extraction.outside_interface_instance_environment], ['technical', 'Patient records', 'Hub', w.hubProd, false, true]);
+    assert.deepEqual([load.source_environment, load.target_environment], ['prod', 'qa']);
     assert.deepEqual((await bindings.list(id, opts)).items, [...full.instances[0].usages, ...qa.usages].map(withoutJob));
   });
 }
@@ -111,19 +111,15 @@ async function twoSites() {
       const lab = await detail(w.labRoute.id);
       const pharmacy = await detail(w.pharmacyRoute.id);
       assert.deepEqual(lab.application_company_ids, { source: [w.north, w.south], target: [w.north, w.south] });
-      assert.deepEqual([lab.environment_count, lab.interface_instance_count, lab.usage_count, lab.configuration_count],
-        [2, 3, 6, 6]);
-      assert.deepEqual([pharmacy.environment_count, pharmacy.interface_instance_count, pharmacy.usage_count,
-        pharmacy.configuration_count, pharmacy.shared_leg_count], [1, 2, 4, 3, 2]);
+      assert.deepEqual([lab.environment_count, lab.interface_instance_count, lab.usage_count],
+        [2, 3, 6]);
+      assert.deepEqual([pharmacy.environment_count, pharmacy.interface_instance_count, pharmacy.usage_count],
+        [1, 2, 4]);
       for (const path of lab.instances) {
         assert.deepEqual([path.covered_legs, path.total_legs, path.continuity], [2, 2, 'continuous']);
       }
-      const qa = lab.instances[2].usages[0];
-      assert.deepEqual([qa.leg_shared_leg_id, qa.provenance, qa.shared_config_id], [w.extract, 'private', null]);
       const context = { interface_leg_id: w.labRoute.extract, environment: 'prod', interface_instance_id: w.labNorth.id };
       const choices = await bindings.deploymentChoices(w.labRoute.id, { ...opts, context });
-      assert.deepEqual(ids(choices.configurations), [w.northExtract]);
-      assert.deepEqual([choices.configurations[0].usage_count, choices.configurations[0].interface_count], [2, 2]);
       assert.deepEqual(choices.source[0].companies.map((c) => c.name), ['North']);
       assert.deepEqual([choices.source.length, choices.suggested_source_deployment_id], [1, choices.source[0].id]);
       assert.deepEqual(choices.target.map((d) => d.application_name), ['Hub']);
@@ -149,14 +145,11 @@ async function mixedChoices() {
     const context = { environment: 'qa', interface_instance_id: w.labQa.id, interface_leg_id: w.labRoute.extract };
     const choices = await bindings.deploymentChoices(w.labRoute.id, { ...opts, context });
     assert.deepEqual(choices.conflicts, [{ side: 'target', code: 'path_conflict' }]);
-    assert.deepEqual(choices.configurations, []);
     const all = await bindings.deploymentChoices(w.labRoute.id, { ...opts, context: {
       ...context, source_environment: 'all', target_environment: 'all',
     } });
     assert.deepEqual(ids(all.target), [w.hubProd]);
     assert.deepEqual([all.suggested_source_deployment_id, all.suggested_target_deployment_id], [null, null]);
-    assert.deepEqual(all.configurations.map((c) => [c.id, c.usage_count, c.interface_instance_count, c.environments]),
-      [[w.common, 2, 2, ['prod', 'qa']]]);
     const direct = await detail(w.direct);
     const dev = { environment: 'dev', interface_leg_id: direct.legs[0].id, interface_instance_id: w.dev };
     const local = await bindings.deploymentChoices(w.direct, { ...opts, context: dev });
@@ -165,39 +158,6 @@ async function mixedChoices() {
     assert.deepEqual([mixed.source[0].environment, mixed.target[0].environment, mixed.suggested_source_deployment_id],
       ['prod', 'dev', null]);
     await assert.rejects(bindings.deploymentChoices(w.direct, { ...opts, context: { ...dev, environment: 'all' } }), BadRequestException);
-  });
-}
-
-async function privateAndUnused() {
-  await inRolledBackTransaction(async (runner) => {
-    const w = await prepareSharing(runner);
-    const { opts, bindings } = readers(runner, w.tenantId);
-    const context = { environment: 'prod', interface_leg_id: w.extract, target_environment: 'qa' };
-    const choices = async () => (await bindings.deploymentChoices(w.via, { ...opts, context })).configurations;
-    assert.deepEqual(await choices(), [], 'unused configurations stay in inventory only');
-    await runner.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, interface_instance_id,
-      environment, source_instance_id, target_instance_id, shared_config_id, status)
-      VALUES ($1,$2,$3,$4,'qa',$5,$6,$7,'active')`,
-    [w.tenantId, w.via, w.extract, w.qa, w.sourceDeployment, w.hubDeployment, w.shared]);
-    assert.deepEqual(ids(await choices()), [w.shared]);
-    const current = await bindings.deploymentChoices(w.via, { ...opts,
-      context: { ...context, environment: 'qa', source_environment: 'prod', interface_instance_id: w.qa } });
-    assert.deepEqual(current.configurations, [], 'the only usage is the instance being edited');
-    await runner.query(`UPDATE interface_legs SET shared_leg_id = NULL, trigger_type = 'schedule',
-      integration_pattern = 'batch', data_format = 'csv' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.extract]);
-    assert.deepEqual(await choices(), [], 'the treatment does not produce the format expected by this leg');
-    await runner.query("UPDATE interface_legs SET data_format = 'json' WHERE tenant_id = $1 AND id = $2", [w.tenantId, w.extract]);
-    const privateLeg = await choices();
-    assert.deepEqual(ids(privateLeg), [w.shared]);
-    assert.ok(privateLeg.every((c) => c.requires_definition));
-    const relay = await insert(runner, "INSERT INTO applications (tenant_id, name) VALUES ($1, 'Second relay')", [w.tenantId]);
-    await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1,$2,$3)',
-      [w.tenantId, w.via, relay]);
-    await runner.query(`WITH d AS (INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1,$3,'qa') RETURNING id)
-      UPDATE interface_bindings SET target_instance_id = (SELECT id FROM d) WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.first, relay]);
-    assert.deepEqual(await choices(), [], 'an incompatible private cell blocks attachment of the whole definition');
-    const replacing = await bindings.deploymentChoices(w.via, { ...opts, context: { ...context, interface_instance_id: w.prod } });
-    assert.deepEqual(ids(replacing.configurations), ids(privateLeg), 'the cell being replaced does not block its replacement');
   });
 }
 
@@ -230,13 +190,6 @@ async function routes() {
     const { detail } = readers(runner, w.tenantId);
     const selected = await detail(w.bPharmacy.id);
     assert.deepEqual([selected.interface_instance_count, selected.instances[0].environment], [1, 'qa']);
-    for (const side of ['extract', 'load'] as const) {
-      const fork = await seedFork(runner, side);
-      const { bindings, opts } = readers(runner, fork.tenantId);
-      const options = await bindings.deploymentChoices(fork.second.id, { ...opts,
-        context: { interface_leg_id: fork.second[side], environment: 'prod', interface_instance_id: fork.right.id } });
-      assert.deepEqual(options.configurations.map((c) => [c.id, c.usage_count, c.environments]), [[fork.common, 2, ['prod']]]);
-    }
   });
 }
 
@@ -278,8 +231,8 @@ async function access() {
 
 async function historicalOrphans() {
   await inRolledBackTransaction(async (runner) => {
-    const w = await prepareSharing(runner);
-    const other = await prepareSharing(runner);
+    const w = await seed(runner);
+    const other = await seed(runner);
     await setTenant(runner, w.tenantId);
     const { bindings, interfaces, opts } = readers(runner, w.tenantId);
     const admin = { manager: runner.manager, usageReader: { ...opts.usageReader, isAdmin: true } };
@@ -329,9 +282,8 @@ void runSpecs('Interface details', [
   ['controllers keep the historical projection and effective values', historicalContract],
   ['separate coverage, local companies and suggestions on two production paths', twoSites],
   ['widen either deployment search without selecting an outside deployment', mixedChoices],
-  ['unused configurations and whole-leg compatibility', privateAndUnused],
   ['a documented transfer constrains both relays independently of its tool', relays],
-  ['selective paths and sharing at either end', routes],
+  ['selective paths', routes],
   ['scopes, contributors and tenant isolation', access],
   ['an orphan is diagnosed without exposing the foreign key or inventing a parent', historicalOrphans],
 ]);

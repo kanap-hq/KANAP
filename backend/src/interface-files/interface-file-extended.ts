@@ -3,9 +3,8 @@ import type { EntityManager } from 'typeorm';
 import { validate as isUuid } from 'uuid';
 import { readImportCell } from '../common/csv-sheet/clear';
 import type { MasterDataFileRead } from '../common/csv-sheet/master-data';
-import { treatmentAccess } from '../interface-bindings/interface-treatment-reuse';
+import { treatmentAccess } from '../interface-bindings/interface-treatments';
 import { lockInterfaceWriteScope } from '../interfaces/interface-companies';
-import { readSharingReach } from '../interfaces/interface-composition';
 import { groupBy } from '../interfaces/interface-deliveries';
 import { lockInterfaceInstances } from '../interfaces/interface-instance-write';
 import type { InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
@@ -15,8 +14,7 @@ import { EXTENDED_HEADERS } from './interface-file-version';
 
 type Cells = Record<string, string>;
 const rowKey = (c: Cells) => JSON.stringify([c.row_type, c.ref, c.interface, c.instance, c.leg, c.usage, c.upstream_leg]);
-const localFields = new Set(['status', 'trigger_type', 'integration_pattern']);
-const privateFields = new Set<string>([...INTERFACE_FILE_TECHNICAL, ...localFields, 'result_name', 'produced_format']);
+const editableFields = new Set<string>([...INTERFACE_FILE_TECHNICAL, 'trigger_type', 'integration_pattern', 'result_name', 'produced_format']);
 const invalid = () => new BadRequestException({
   code: 'INTERFACE_FILE_STRUCTURE', message: 'Keep all rows and references of the export together.',
 });
@@ -38,18 +36,14 @@ export async function extendedFilePlan(mg: EntityManager, actor: InterfaceUsageR
   });
   const ids = keys('interface', 'interface_key');
   const kept = new Set(keys('instance'));
-  const configurations = keys('configuration'), definitions = keys('definition');
-  const reach = await readSharingReach(mg, tenantId, definitions, configurations);
-  const scope = [...new Set([...ids, ...reach.interface_ids])].sort();
-  await lockInterfaceWriteScope(mg, tenantId, scope, { deploymentIds: reach.deployment_ids });
-  const locked = await lockInterfaceInstances(mg, tenantId, scope, {
-    occurrences: true, sharing: { sharedLegIds: definitions, sharedConfigIds: configurations },
-  });
+  const scope = [...ids].sort();
+  await lockInterfaceWriteScope(mg, tenantId, scope);
+  await lockInterfaceInstances(mg, tenantId, scope, { occurrences: true });
   const network = await treatmentAccess(mg, actor, true);
   if (!network && read.rows.some(r => r.cells.row_type === 'link' || r.cells.job_runner_asset_id)) {
     throw new BadRequestException({ code: 'INTERFACE_FILE_LINK_RIGHT_REQUIRED', message: 'Network links and the servers jobs run on need Infrastructure read access.' });
   }
-  const table = await readInterfaceTable(mg, actor, { ids, kept, definitions, configurations, version: '2', network });
+  const table = await readInterfaceTable(mg, actor, { ids, kept, version: '2', network });
   if (table.rows.length !== read.rows.length) throw invalid();
   const expected = new Map<string, Cells[]>();
   const usages = new Map<string, Cells>();
@@ -84,7 +78,7 @@ export async function extendedFilePlan(mg: EntityManager, actor: InterfaceUsageR
         if (!input || input.instance !== held.instance || input.leg !== held.upstream_leg) throw invalid();
         values[column] = value;
       } else {
-        if (held.row_type !== 'usage' || (held.configuration ? !localFields.has(column) : !privateFields.has(column))) throw invalid();
+        if (held.row_type !== 'usage' || !editableFields.has(column)) throw invalid();
         const next = readImportCell(value);
         if (next.kind === 'blank') continue;
         if (next.kind === 'clear' && ['status', 'produced_format'].includes(column)) throw invalid();
@@ -106,5 +100,5 @@ export async function extendedFilePlan(mg: EntityManager, actor: InterfaceUsageR
     const changed = rows.find(r => r.result.fields.length);
     if (changed) changed.result.sources = rows.map(r => r.cells.upstream_usage);
   }
-  return { scope, locked, table, results };
+  return { scope, table, results };
 }

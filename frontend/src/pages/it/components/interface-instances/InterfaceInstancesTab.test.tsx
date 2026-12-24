@@ -28,7 +28,7 @@ function usage(n: number, instance: number, leg: number, environment: string, en
   const type = LEGS[leg].leg_type as keyof typeof APPS;
   return {
     id: id(n), interface_instance_id: id(instance), interface_leg_id: LEGS[leg].id, environment, status: 'active',
-    shared_config_id: null, shared_leg_name: null, leg_type: type,
+    leg_type: type,
     source_application_name: APPS[type][0], target_application_name: APPS[type][1],
     source_environment: ends[0], target_environment: ends[1],
     source_deployment: deployment(n + 100, ends[0]), target_deployment: deployment(n + 200, ends[1]),
@@ -41,7 +41,7 @@ const instance = (n: number, name: string | null, environment: string, usages: R
   continuity: 'continuous', restriction: [], effective_companies: [{ id: id(91), name: 'Fromage Nord' }, { id: id(92), name: 'Fromage Sud' }], ...extra,
 });
 const NORD = instance(1, 'Nord', 'prod', [
-  usage(21, 1, 0, 'prod', undefined, { shared_config_id: id(81), shared_leg_name: 'DPI to EAI movements' }), usage(22, 1, 1, 'prod'), usage(23, 1, 2, 'prod'),
+  usage(21, 1, 0, 'prod'), usage(22, 1, 1, 'prod'), usage(23, 1, 2, 'prod'),
 ]);
 const SUD = instance(2, 'Sud', 'prod', [usage(24, 2, 0, 'prod'), usage(26, 2, 2, 'prod')], { lifecycle: 'proposed', continuity: 'incomplete' });
 // Restricted to one company of the interface and one outside it; its deployments serve another one.

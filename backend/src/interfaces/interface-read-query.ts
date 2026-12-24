@@ -41,20 +41,6 @@ export function deploymentIds(query: Query): string[] | undefined {
   return values.length ? [...new Set(values)] : undefined;
 }
 
-/** A whole number of `field` from `min` (`fallback` when absent). */
-export function wholeNumber(query: Query, field: string, fallback: number, min: number, max = Number.MAX_SAFE_INTEGER): number {
-  const raw = query?.[field];
-  if (raw === undefined || raw === '') return fallback;
-  const value = typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : NaN;
-  if (!Number.isSafeInteger(value) || value < min || value > max) {
-    throw interfaceQueryInvalid(field, `${field} takes a whole number from ${min}${max < Number.MAX_SAFE_INTEGER ? ` to ${max}` : ''}.`);
-  }
-  return value;
-}
-
-/** The half-interfaces Kad and MCP keep a list to: the interfaces a leg of which uses one of these, or (`none`) those no leg of which uses any. */
-export type SharedLegFilter = string[] | 'none';
-
 const USAGE_INCLUDES = ['instances', 'legs', 'environment_coverage'];
 
 /**

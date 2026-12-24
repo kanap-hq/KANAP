@@ -334,25 +334,6 @@ Al final, en **Sin instancia en esta aplicación**, aparecen las interfaces que 
 
 **Consejo**. Gestione las interfaces desde la página Interfaces. Esta pestaña de solo lectura le permite pasar rápidamente de una aplicación a otra conectada con ella.
 
-### Tramos { #legs }
-
-Las aplicaciones middleware tienen una pestaña **Tramos**. Aparece si la aplicación está marcada como **Integración de datos / ETL** o si alguna interfaz pasa por ella. La pestaña muestra los tramos que pasan por el middleware, con una fila por [media interfaz](interfaces.md#half-interfaces) y otra por cada tramo privado.
-
-- **Nombre**
-- **Tipo**. Puede ser **Media interfaz** o **Tramo privado**
-- **Aplicación de negocio**. Es la aplicación del otro extremo del tramo
-- **Interfaces** e **Instancias**. Indican cuántas lo utilizan
-
-Busque por nombre o filtre por **Sentido**. Elija **Hacia el middleware** para las extracciones o **Desde el middleware** para las cargas. Use los [filtros **Entorno** y **Despliegues**](interfaces.md#working-with-the-list) para acotar los resultados.
-
-Amplíe una fila para ver los despliegues, el estado de cada uso y las interfaces que aún no tienen instancia. Amplíe una configuración compartida para ver qué instancias la utilizan.
-
-Active **Integración de datos / ETL** antes de usar una aplicación como middleware. Para desactivar la opción, quite primero la aplicación de las rutas y medias interfaces que la utilizan como middleware.
-
-Un administrador de Aplicaciones puede eliminar una configuración marcada como **Sin usar**. Para eliminar una media interfaz que ningún tramo utiliza, haga clic en su nombre y elija **Eliminar**. La vista previa muestra las configuraciones que se eliminarán con ella y el número de vínculos a conexiones de red que se quitarán. Las conexiones se conservan.
-
-**Exportar el registro** incluye las interfaces del middleware que cumplen los filtros **Entorno** y **Despliegues**. La búsqueda y el filtro de sentido solo afectan a lo que se muestra en pantalla. Consulte [El archivo de interfaces](interfaces.md#the-interface-file).
-
 ---
 
 ### Operaciones { #operations }
@@ -362,7 +343,7 @@ La pestaña Operaciones reúne, en este orden, cómo acceden los usuarios a la a
 **Técnico**:
 - **Métodos de acceso** (selección múltiple): cómo acceden los usuarios a esta aplicación. Las opciones son configurables en [Configuración del Panorama IT](it-ops-settings.md). Los valores predeterminados incluyen Web, Aplicación instalada localmente, Aplicación móvil, HMI propietario (interfaz industrial), Terminal / CLI, VDI / Escritorio remoto, Kiosk.
 - **Acceso externo**: si la aplicación es accesible desde internet
-- **Integración de datos / ETL**: si la aplicación participa en pipelines de integración de datos (también activa el modo "middleware" para esta app en las vistas de Interfaces y Conexiones)
+- **Integración de datos / ETL**: si la aplicación participa en pipelines de integración de datos (también activa el modo "middleware" para esta app en las vistas de Interfaces y Conexiones). Active la opción antes de usar la aplicación como middleware. Para desactivarla, quite primero la aplicación de las rutas que la utilizan como middleware
 - **Puede tener apps hijas**: convertir esta aplicación en una Suite que agrupa otras aplicaciones. No puede desmarcar la casilla mientras haya aplicaciones incluidas en la suite: quítelas primero de la suite
 
 **Tecnologías** lista aquello de lo que depende la aplicación, a partir de dos fuentes que indica la columna **Vínculo**. Columnas: referencia (`TEC-4`), nombre, familia, versiones, vínculo, servidores por los que llega (**Vía**), fin de soporte.
@@ -564,7 +545,7 @@ El asistente muestra las interfaces que utilizan esta aplicación como origen, d
 
 **Copiar las instancias de las interfaces**. Seleccione **Despliegues** e **Instancias de las interfaces** para copiar enteras las instancias de cada interfaz seleccionada, con todos sus tramos a lo largo de la ruta completa. Esto vale para una aplicación de origen, de destino o middleware. Cada instancia conserva su nombre, su entorno, sus empresas, sus exclusiones, su configuración de tratamiento (puntos de conexión, autenticación, nombres de job y similares) y sus vínculos a conexiones de red. Estos valores aún describen la versión anterior: revíselos para la nueva. Las instancias copiadas y todos sus tramos comienzan con el estado **Propuesto**. Los tramos en la aplicación de la que crea una versión pasan a sus nuevos despliegues. Los demás despliegues no cambian. Una interfaz que usa la aplicación solo como herramienta de integración (solo ejecuta un job en ella) aparece en el asistente únicamente si copia las instancias. Cuando una interfaz seleccionada o una de sus instancias está restringida a una empresa, copie también **Empresas**. Sin ellas, la copia se rechaza.
 
-Las copias tienen sus propias medias interfaces y configuraciones compartidas. Los tramos que compartían una media interfaz en las interfaces originales comparten una nueva media interfaz en las copias, en todos los tramos compartidos de las interfaces copiadas. Las instancias que compartían una configuración y siguen usando el mismo par de despliegues comparten una única configuración nueva. Nada queda compartido con las interfaces originales, y usted modifica las copias independientemente de ellas.
+Cada copia tiene sus propios valores y sus propios vínculos a conexiones de red. Al modificar una copia, la interfaz original se conserva tal como estaba.
 
 **Consejo**: Use esto al actualizar su ERP o ETL: migre las interfaces críticas y opcionalmente copie las instancias para obtener una ventaja en la configuración del entorno.
 

@@ -6,7 +6,7 @@ import type { QueryRunner } from 'typeorm';
 import { assertThrowawayDatabase, assertThrowawayConnection } from '../../common/__tests__/throwaway-database';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 import { InterfaceUsageStatus1856630000000 } from '../1856630000000-interface-usage-status';
-import { prepareSharing, reject, setTenant, SHARE } from './interface-instances.fixtures';
+import { prepareSharing, reject, restoreSharedDefinitions, setTenant, SHARE } from './interface-instances.fixtures';
 
 const migration = new InterfaceUsageStatus1856630000000();
 const tables = ['interface_bindings', 'interface_shared_configs'];
@@ -28,6 +28,7 @@ async function snapshot(runner: QueryRunner, tenant: string) {
 
 async function upgrade(runner: QueryRunner) {
   await assertThrowawayConnection(runner.connection, 'usage status');
+  await restoreSharedDefinitions(runner);
   await runner.query(`
     DROP TRIGGER interface_bindings_legacy_status ON interface_bindings;
     DROP TRIGGER interface_shared_configs_legacy_status ON interface_shared_configs;

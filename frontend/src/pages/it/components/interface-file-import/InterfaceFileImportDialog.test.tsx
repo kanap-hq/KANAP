@@ -32,7 +32,7 @@ import InterfaceFileImportDialog from './InterfaceFileImportDialog';
 // The server's answers, as `POST /interface-files/import` gives them.
 const FINGERPRINT = '0f3c2a9b8d7e6f5a4b3c2d1e0f9a8b7c';
 const OTHER_FINGERPRINT = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
-const DEFINITION = '7d9e2f4a-1b3c-4d5e-8f6a-9b0c1d2e3f4a';
+const LEG = '7d9e2f4a-1b3c-4d5e-8f6a-9b0c1d2e3f4a';
 const report = (over: Record<string, unknown> = {}) => ({
   ok: true, dryRun: true, total: 3, inserted: 1, updated: 1, unchanged: 1, errors: [], warnings: [], matched: [],
   notices: { dates: null, amounts: null }, gaps: [], requires_confirmation: false, fingerprint: FINGERPRINT, ...over,
@@ -41,7 +41,6 @@ const refusal = (status: number, data: unknown) => Object.assign(new Error(`Requ
 const gaps = [
   { row: 2, code: 'INTERFACE_FILE_OUTSIDE_ATTACHMENT', operation: 'create_instance',
     environments: [{ source_environment: 'prod', target_environment: 'prod', cross_environment: false, outside_interface_instance_environment: true }] },
-  { row: 4, code: 'INTERFACE_FILE_SHARED_CHANGE', operation: 'update_shared_leg', scope: { interface_count: 2, interface_instance_count: 5, environment_count: 2 } },
 ];
 
 const onClose = vi.fn();
@@ -135,8 +134,6 @@ describe('InterfaceFileImportDialog', () => {
     pick();
     const list = (await screen.findByText('À confirmer')).parentElement as HTMLElement;
     expect(within(list).getByText(/Cette ligne sort de l'environnement de son instance : Prod → Prod\./)).toHaveTextContent(/^Ligne 2 :/);
-    expect(within(list).getByText(/Cette ligne change une demi-interface pour toutes les interfaces qui l'utilisent : 2 interfaces, 5 instances, 2 environnements\./))
-      .toHaveTextContent(/^Ligne 4 :/);
     expect(screen.queryByRole('checkbox')).toBeNull();
     post.mockResolvedValueOnce(report({ dryRun: false }));
     fireEvent.click(loadButton());
@@ -152,10 +149,10 @@ describe('InterfaceFileImportDialog', () => {
     pick();
     await screen.findByText(/Validation réussie/);
     post.mockRejectedValueOnce(refusal(409, { code: 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED', message: 'This file needs a confirmation on its check.',
-      preview: report({ gaps: [gaps[1]], requires_confirmation: true, fingerprint: OTHER_FINGERPRINT }) }));
+      preview: report({ gaps: [gaps[0]], requires_confirmation: true, fingerprint: OTHER_FINGERPRINT }) }));
     fireEvent.click(loadButton());
     expect(await screen.findByText('Les interfaces ont changé depuis la vérification. Relisez ce nouveau compte rendu, puis chargez de nouveau.')).toBeInTheDocument();
-    expect(screen.getByText(/Ligne 4 :/)).toBeInTheDocument();
+    expect(screen.getByText(/Ligne 2 :/)).toBeInTheDocument();
     expect(onImported).not.toHaveBeenCalled();
     expect(loadButton()).toHaveTextContent('Confirmer et charger');
     post.mockResolvedValueOnce(report({ dryRun: false }));
@@ -252,7 +249,7 @@ describe('InterfaceFileImportDialog', () => {
     expect(screen.queryByText(/sera créée/)).toBeNull();
     expect(onImported).toHaveBeenCalledTimes(1);
     expect(invalidate.mock.calls.map(([filters]) => (filters as { queryKey: unknown[] }).queryKey)).toEqual([
-      ['interface-shared-legs'], ['interface-instances'], ['interface-map'], ['interface-map-focus'],
+      ['interface-links'], ['interface-instances'], ['interface-map'], ['interface-map-focus'],
     ]);
     expect(screen.queryByRole('button', { name: /^(Charger|Confirmer et charger)$/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Fermer' }));
@@ -390,18 +387,16 @@ describe('InterfaceFileImportDialog', () => {
     post.mockResolvedValueOnce(report({ ok: false, errors: [
       { row: 2, code: 'INTERFACE_SOMETHING_NEW', message: 'Something the server says in English.', params: {} },
       { row: 3, message: 'A refusal without a code.', params: {} },
-      { row: 4, column: 'leg_type', code: 'INTERFACE_SHARING_LEG_TYPE', message: 'Only an extraction or a loading of the same type can use this shared leg.', params: {} },
-      { row: 5, column: 'definition', code: 'INTERFACE_FILE_NOT_FOUND', message: `"${DEFINITION}" was not found.`, params: { column: 'definition', value: DEFINITION } },
+      { row: 5, column: 'connection', code: 'INTERFACE_FILE_NOT_FOUND', message: `"${LEG}" was not found.`, params: { column: 'connection', value: LEG } },
       { row: 6, column: 'leg_type', code: 'INTERFACE_FILE_AMBIGUOUS', message: 'The interface has two legs of one type: name this usage on the interface screen.',
-        params: { column: 'leg_type', value: 'load', candidates: `${DEFINITION}, ${DEFINITION}` } },
+        params: { column: 'leg_type', value: 'load', candidates: `${LEG}, ${LEG}` } },
     ] }));
     open();
     pick();
     expect(await screen.findAllByText(/Cette ligne est refusée par une règle des interfaces\./)).toHaveLength(2);
-    expect(screen.getByText(/Seul un tronçon du type de la demi-interface peut l'utiliser : vérifiez la colonne leg_type\./)).toBeInTheDocument();
-    expect(screen.getByText(/L'enregistrement de la colonne definition est introuvable : vérifiez sa valeur\./)).toBeInTheDocument();
+    expect(screen.getByText(/L'enregistrement de la colonne connection est introuvable : vérifiez sa valeur\./)).toBeInTheDocument();
     expect(screen.getByText(/L'interface a deux tronçons de ce type : réglez cette ligne sur la fiche de l'interface\./)).toBeInTheDocument();
-    expect(screen.queryByText(/English|without a code|shared leg|was not found/)).toBeNull();
+    expect(screen.queryByText(/English|without a code|was not found/)).toBeNull();
     noIdNorCode();
   });
 });

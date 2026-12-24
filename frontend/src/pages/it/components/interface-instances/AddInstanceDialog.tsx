@@ -12,11 +12,10 @@ import { offeredCatalogOptions } from '../../../../utils/catalogOffered';
 import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import { directJobs, legCards } from '../interface-flow/directGroups';
-import ConfigurationChoice, { type Suggestion } from './ConfigurationChoice';
 import { CompanyScope } from './InstanceEditDialog';
-import { binding, candidates, ends, form, initialDraft, instanceEnvironments, outside, suggest, ui, type Draft } from './model';
+import { binding, ends, form, initialDraft, instanceEnvironments, outside, suggest, ui, type Draft } from './model';
 import { Choice, Deployment, JobFields, StatusField, TextValue } from './TreatmentFields';
-import type { DiagramData, Stage, Submit, Treatment } from './types';
+import type { DiagramData, Stage, Submit } from './types';
 import { deploymentText, legText, placesOf, stepLabel } from './labels';
 
 export default function AddInstanceDialog({
@@ -44,7 +43,6 @@ export default function AddInstanceDialog({
   const [rows, setDraft] = React.useState(() => initialDraft(data, environment, []));
   // A deployment created from here is among those its flow may use.
   const draft = rows.map((r) => ({ ...r, leg: data.legs.find((leg) => leg.id === r.leg.id) ?? r.leg }));
-  const [suggestions, setSuggestions] = React.useState<Suggestion[]>([]);
   const scope = draft.filter((r) => r.excluded).map((r) => ({ leg_id: r.leg.id, excluded: true }));
   const available = draft.filter((r) => {
     if (r.excluded) return false;
@@ -140,7 +138,7 @@ export default function AddInstanceDialog({
     }
     setDraft(next);
   };
-  const save = (picked: Map<number, Treatment>) => {
+  const save = () => {
     onSave(
       {
         operation: 'create_instance',
@@ -150,18 +148,10 @@ export default function AddInstanceDialog({
         company_ids: companies,
         lifecycle: status,
         bindings: applied.map((r) => {
-          const owner = picked.get(r.key);
-          const initial = { interface_leg_id: r.leg.id, status };
           const { name, runner } = jobs.find(({ rows }) => rows.includes(r))!;
-          if (owner)
-            return {
-              ...initial,
-              ...(owner.shared_config_id
-                ? { shared_config_id: owner.shared_config_id }
-                : { source_binding_id: owner.source_binding_id }),
-            };
           return {
-            ...initial,
+            interface_leg_id: r.leg.id,
+            status,
             source_instance_id: r.source,
             target_instance_id: r.target,
             ...(name.trim() && { env_job_name: name.trim() }),
@@ -170,16 +160,8 @@ export default function AddInstanceDialog({
         }),
       },
       [],
-      undefined,
       scope.length ? scope : undefined,
     );
-  };
-  const proceed = () => {
-    const choices = applied
-      .map((r) => ({ key: r.key, title: labels(r), options: candidates(data, r.leg, r.source, r.target) }))
-      .filter((s) => s.options.length);
-    if (choices.length) setSuggestions(choices);
-    else save(new Map());
   };
   // The positions of one relay share one control; the windows of the instance can split them.
   const relays = new Map<string, { row: Draft; side: 'source' | 'target' }[]>();
@@ -257,112 +239,101 @@ export default function AddInstanceDialog({
   const incompleteDirect = available.some((r) => r.leg.leg_type === 'direct' && (['source', 'target'] as const).some((side) =>
     r[side] && !sharing(r, side).some((d) => applied.includes(d))));
   return (
-    <>
-      <KanapDialog
-        open={!suggestions.length}
-        title={t(ui + 'add')}
-        onClose={() => !saving && onClose()}
-        onSave={proceed}
-        saveLabel={t(relays.size ? 'common:buttons.continue' : 'common:buttons.add')}
-        saveLoading={saving}
-        saveDisabled={!applied.length || !status || incompleteDirect || creating}
-        notice={refused && <Alert severity="error">{refused}</Alert>}
-      >
-        <Stack spacing={1.5}>
-          <Stack direction="row" spacing={1.5} sx={{ '& > *': { flex: 1, minWidth: 0 } }}>
-            <Choice
-              label={t(ui + 'attachment')}
-              value={environment}
-              options={environments.offered.map((e) => ({ id: e.value, name: t(e.labelKey) }))}
-              onChange={(v) => {
-                setEnvironment(v);
-                setDraft(
-                  initialDraft(data, v, companies).map((r) => ({
-                    ...r,
-                    excluded: scope.some((x) => x.leg_id === r.leg.id),
-                  })),
-                );
-              }}
-            />
-            <StatusField label={t(binding + 'status')} value={status} onChange={setStatus} />
-          </Stack>
-          <TextValue label={t('common.name')} value={name} onChange={setName} placeholder={t(ui + 'namePlaceholder')} />
-          {!!data.effective_companies?.length && (
-            <CompanyScope
-              companies={data.effective_companies}
-              ids={companies}
-              onChange={(v) => {
-                setCompanies(v);
-                setDraft(
-                  draft.map((r) => {
-                    const reset = (side: 'source' | 'target') => {
-                      const opts = ends(data, r.leg, side, environment, v);
-                      return opts.some((o) => o.id === r[side])
-                        ? r[side]
-                        : opts.length === 1 && opts[0].environment === environment
-                          ? opts[0].id
-                          : '';
-                    };
-                    return { ...r, source: reset('source'), target: reset('target') };
-                  }),
-                );
-              }}
-            />
-          )}
-          {clusters(draft).map(({ rows, sources, targets }) => (
-            <Stack key={rows[0].key} spacing={1}>
-              {sources.map((r) => field(r, 'source'))}
-              {targets.map((r) => field(r, 'target'))}
-            </Stack>
-          ))}
-          {draft.filter((r) => r.leg.leg_type === 'extract').map((r) => field(r, 'source'))}
-          {[...relays].map(([key, group]) => {
-            const { row, side } = group[0];
-            const same = group.every((g) => g.row[g.side] === row[side]);
-            const choose = (v: string) => setDraft(
-              draft.map((r) => ({ ...r, ...Object.fromEntries(group.filter((g) => g.row === r).map((g) => [g.side, v])) })),
-            );
-            return (
-              <Deployment
-                key={key}
-                label={t(form + 'relay')}
-                options={ends(data, row.leg, side, environment)}
-                value={same ? row[side] : ''}
-                onChange={choose}
-                creation={creation(row.leg, side, choose)}
-                disabled={creating}
-              />
-            );
-          })}
-          {draft.filter((r) => r.leg.leg_type === 'load').map((r) => field(r, 'target'))}
-          {jobs.length === 1 ? jobFields(jobs[0]) : jobs.length > 1 && (
-            <Box component="details" open={expanded} onToggle={(e) => expand((e.target as HTMLDetailsElement).open)}>
-              <Box component="summary" sx={{ cursor: 'pointer', color: 'kanap.teal', fontSize: 13 }}>
-                {t(form + 'jobs')}
-              </Box>
-              <Stack spacing={1.5} sx={{ pt: 1 }}>
-                {jobs.map((job) => (
-                  <Stack key={job.rows[0].key} spacing={0.75}>
-                    <Box sx={{ fontSize: 13, fontWeight: 500 }}>
-                      {job.rows.map((r) => [legText(t, r.leg), repeats(r).length > 1 && nameOf(r.target)].filter(Boolean).join(' · ')).join(', ')}
-                    </Box>
-                    {jobFields(job)}
-                  </Stack>
-                ))}
-              </Stack>
-            </Box>
-          )}
+    <KanapDialog
+      open
+      title={t(ui + 'add')}
+      onClose={() => !saving && onClose()}
+      onSave={save}
+      saveLabel={t('common:buttons.add')}
+      saveLoading={saving}
+      saveDisabled={!applied.length || !status || incompleteDirect || creating}
+      notice={refused && <Alert severity="error">{refused}</Alert>}
+    >
+      <Stack spacing={1.5}>
+        <Stack direction="row" spacing={1.5} sx={{ '& > *': { flex: 1, minWidth: 0 } }}>
+          <Choice
+            label={t(ui + 'attachment')}
+            value={environment}
+            options={environments.offered.map((e) => ({ id: e.value, name: t(e.labelKey) }))}
+            onChange={(v) => {
+              setEnvironment(v);
+              setDraft(
+                initialDraft(data, v, companies).map((r) => ({
+                  ...r,
+                  excluded: scope.some((x) => x.leg_id === r.leg.id),
+                })),
+              );
+            }}
+          />
+          <StatusField label={t(binding + 'status')} value={status} onChange={setStatus} />
         </Stack>
-      </KanapDialog>
-      {!!suggestions.length && (
-        <ConfigurationChoice
-          data={data}
-          suggestions={suggestions}
-          saving={saving}
-          onBack={() => setSuggestions([])}
-          onChoose={save}
-        />
-      )}
-    </>
+        <TextValue label={t('common.name')} value={name} onChange={setName} placeholder={t(ui + 'namePlaceholder')} />
+        {!!data.effective_companies?.length && (
+          <CompanyScope
+            companies={data.effective_companies}
+            ids={companies}
+            onChange={(v) => {
+              setCompanies(v);
+              setDraft(
+                draft.map((r) => {
+                  const reset = (side: 'source' | 'target') => {
+                    const opts = ends(data, r.leg, side, environment, v);
+                    return opts.some((o) => o.id === r[side])
+                      ? r[side]
+                      : opts.length === 1 && opts[0].environment === environment
+                        ? opts[0].id
+                        : '';
+                  };
+                  return { ...r, source: reset('source'), target: reset('target') };
+                }),
+              );
+            }}
+          />
+        )}
+        {clusters(draft).map(({ rows, sources, targets }) => (
+          <Stack key={rows[0].key} spacing={1}>
+            {sources.map((r) => field(r, 'source'))}
+            {targets.map((r) => field(r, 'target'))}
+          </Stack>
+        ))}
+        {draft.filter((r) => r.leg.leg_type === 'extract').map((r) => field(r, 'source'))}
+        {[...relays].map(([key, group]) => {
+          const { row, side } = group[0];
+          const same = group.every((g) => g.row[g.side] === row[side]);
+          const choose = (v: string) => setDraft(
+            draft.map((r) => ({ ...r, ...Object.fromEntries(group.filter((g) => g.row === r).map((g) => [g.side, v])) })),
+          );
+          return (
+            <Deployment
+              key={key}
+              label={t(form + 'relay')}
+              options={ends(data, row.leg, side, environment)}
+              value={same ? row[side] : ''}
+              onChange={choose}
+              creation={creation(row.leg, side, choose)}
+              disabled={creating}
+            />
+          );
+        })}
+        {draft.filter((r) => r.leg.leg_type === 'load').map((r) => field(r, 'target'))}
+        {jobs.length === 1 ? jobFields(jobs[0]) : jobs.length > 1 && (
+          <Box component="details" open={expanded} onToggle={(e) => expand((e.target as HTMLDetailsElement).open)}>
+            <Box component="summary" sx={{ cursor: 'pointer', color: 'kanap.teal', fontSize: 13 }}>
+              {t(form + 'jobs')}
+            </Box>
+            <Stack spacing={1.5} sx={{ pt: 1 }}>
+              {jobs.map((job) => (
+                <Stack key={job.rows[0].key} spacing={0.75}>
+                  <Box sx={{ fontSize: 13, fontWeight: 500 }}>
+                    {job.rows.map((r) => [legText(t, r.leg), repeats(r).length > 1 && nameOf(r.target)].filter(Boolean).join(' · ')).join(', ')}
+                  </Box>
+                  {jobFields(job)}
+                </Stack>
+              ))}
+            </Stack>
+          </Box>
+        )}
+      </Stack>
+    </KanapDialog>
   );
 }

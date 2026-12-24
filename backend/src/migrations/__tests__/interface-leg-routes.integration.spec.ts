@@ -57,7 +57,7 @@ async function upgrade(runner: QueryRunner) {
     DROP TABLE interface_message_links, interface_mapping_fields, interface_leg_contributions, interface_delivery_steps;
     ALTER TABLE interface_legs DROP COLUMN source_application_id, DROP COLUMN target_application_id,
       DROP COLUMN from_relay_id, DROP COLUMN to_relay_id, DROP COLUMN sources_confirmed, DROP COLUMN flow_label;
-    ALTER TABLE interface_bindings DROP CONSTRAINT fk_interface_binding_role;
+    ALTER TABLE interface_bindings DROP CONSTRAINT IF EXISTS fk_interface_binding_role;
     DROP INDEX uq_interface_leg_role`);
   const a = await seed(runner);
   const b = await seed(runner);

@@ -977,7 +977,6 @@
       "cross_target_environment": "Paso hacia",
       "app_instance_role": "Rol del despliegue",
       "application_role": "Rol de la aplicación",
-      "shared_leg_id": "Media interfaz",
       "applicationCategories": "Categorías de aplicación",
       "applies_to_leg_id": "Se aplica al tramo",
       "areas_of_expertise": "Áreas de especialización",
@@ -1612,10 +1611,6 @@
         "covered_member": {
           "added": "Cubre a {{label}}",
           "removed": "Ya no cubre a {{label}}"
-        },
-        "shared_link": {
-          "added": "Vínculo tomado de su tramo: {{label}}",
-          "removed": "Vínculo trasladado a la configuración compartida: {{label}}"
         }
       },
       "unnamed": {
@@ -1684,8 +1679,7 @@
         "portfolio_employment_type": "un tipo de contrato",
         "role": "un rol",
         "task_type": "un tipo de tarea",
-        "deployment": "un despliegue",
-        "interface_shared_leg": "una media interfaz"
+        "deployment": "un despliegue"
       },
       "deleted": {
         "record": "un registro eliminado",
@@ -1749,8 +1743,7 @@
         "role": "un rol eliminado",
         "portfolio_team": "un equipo eliminado",
         "portfolio_employment_type": "un tipo de contrato eliminado",
-        "deployment": "un despliegue eliminado",
-        "interface_shared_leg": "una media interfaz eliminada"
+        "deployment": "un despliegue eliminado"
       },
       "title": "Historial",
       "metricsYear": "Indicadores {{year}}",
@@ -1775,26 +1768,9 @@
       "bindingCreated": "Tramo {{environment}} añadido",
       "bindingDeleted": "Tramo {{environment}} eliminado",
       "interfaceInstance": "Instancia {{name}}",
-      "sharedConfig": "Configuración compartida {{deployments}}",
-      "sharedConfigCreated": "Configuración compartida añadida: {{deployments}}",
-      "sharedConfigDeleted": "Configuración compartida eliminada: {{deployments}}",
       "attachment": "Entorno",
       "scopeOthers_one": "Operación en {{count}} interfaz más",
       "scopeOthers_other": "Operación en {{count}} interfaces más",
-      "scopeInterfaces_one": "Operación en {{count}} interfaz",
-      "scopeInterfaces_other": "Operación en {{count}} interfaces",
-      "sharing": {
-        "leg": {
-          "promoted": "Pasa a ser compartido ({{name}})",
-          "attached": "Vinculado a la media interfaz {{name}}",
-          "detached": "Pasa a ser independiente"
-        },
-        "binding": {
-          "promoted": "Pasa a ser compartido ({{name}})",
-          "attached": "Vinculado a la configuración compartida de {{name}}",
-          "detached": "Pasa a ser independiente"
-        }
-      },
       "renewalDecided": "Renovación decidida: {{decision}}",
       "renewalUndone": "Decisión de renovación anulada",
       "outsideAccess": {

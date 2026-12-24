@@ -1,7 +1,6 @@
 import type { EntityManager } from 'typeorm';
 import type { DeploymentDesignation } from '../../app-instances/deployment-designation';
 import type { ConnectionsService } from '../../connections/services';
-import type { ConnectionLinkUsageItem } from '../../connections/services/connections-list.service';
 import { readApplicationInterfaces, type ApplicationInterfaceEntry } from '../../interfaces/interface-application-read';
 import { ENVIRONMENTS, type InterfaceUsageReader } from '../../interfaces/services/interfaces-base.service';
 import { ENVIRONMENT_LABELS } from '../ai-code-names';
@@ -20,8 +19,6 @@ import type { AiWithheldField } from './ai-filter.types';
 export const AI_TEXT_MAX = 100;
 export const AI_APPLICATION_INTERFACE_ROWS = 30;
 export const AI_CONNECTION_LINKS = 20;
-export const AI_CONNECTION_USAGE_ROWS = 25;
-export const AI_SHARED_LINK_USAGES = 5;
 /** Per row, an estimate of the names the tools add to its codes; the answer itself is measured named. */
 const ROW_NAMES = 150;
 
@@ -86,15 +83,11 @@ export const AI_APPLICATION_INTERFACES_WITHHELD: AiWithheldField = {
     + 'and never say the application has no interface.',
 };
 
-/** How to read past the cap: what the filters that exist find, the inventory for a middleware. */
-function nextSentence(middleware: boolean) {
-  return 'The Interfaces tab of the application page lists every row. query_entities on interfaces filtered on source_application or '
+/** How to read past the cap: what the filters that exist find. */
+const APPLICATION_NEXT = 'The Interfaces tab of the application page lists every row. query_entities on interfaces filtered on source_application or '
     + 'target_application (the application\'s name) or middleware (its APP reference), with used_environment for a deployment\'s environment, '
     + 'finds the interfaces it is the declared source, target or middleware of; an interface that only runs through one of its deployments '
-    + 'or uses it as integration tool is not found by these filters. get_entity_detail on an interface gives its instances and bindings.'
-    + (middleware ? ' The application is a middleware: query_entities on interface_shared_legs with inventory_of set to its APP reference lists '
-      + 'its inventory, its half-interfaces and the private legs that run through it.' : '');
-}
+    + 'or uses it as integration tool is not found by these filters. get_entity_detail on an interface gives its instances and bindings.';
 
 /** The roles its usages state, else those the interface declares, as the tab (`rolesOf`). */
 function rolesOf(entry: ApplicationInterfaceEntry, applicationId: string): string[] {
@@ -141,12 +134,11 @@ export async function aiApplicationInterfaces(
     };
     return { row, cut: t.cut };
   });
-  const middleware = items.some((entry) => rolesOf(entry, applicationId).includes('middleware'));
   const data = (shown: typeof rows) => ({
     interface_deployments: shown.map((entry) => entry.row),
     interface_count: new Set(items.map((entry) => entry.id)).size,
     ...(items.length > shown.length
-      ? { interface_deployments_not_shown: items.length - shown.length, interface_deployments_next: nextSentence(middleware) } : {}),
+      ? { interface_deployments_not_shown: items.length - shown.length, interface_deployments_next: APPLICATION_NEXT } : {}),
     ...(shown.some((entry) => entry.cut) ? { texts_cut: shown.reduce((sum, entry) => sum + entry.cut, 0) } : {}),
     interface_deployments_note: AI_APPLICATION_INTERFACES_NOTE,
   });
@@ -156,12 +148,10 @@ export async function aiApplicationInterfaces(
   return { data: data(rows.slice(0, count)), withheld: [] };
 }
 
-export const AI_CONNECTION_INTERFACES_NOTE = 'interface_links lists the private links of the connection, one usage each: the interface, its instance '
-  + '(its name, else its attachment), the leg and both deployments. shared_configuration_links lists the links set on a shared configuration '
-  + '(S1, S2...) with its half-interface, its leg and its two deployments, which every usage of that configuration takes; '
-  + 'shared_configuration_usages names those usages, each with its configuration. unused is true for a configuration nobody uses. '
+export const AI_CONNECTION_INTERFACES_NOTE = 'interface_links lists the links of the connection, one usage each: the interface, its instance '
+  + '(its name, else its attachment), the leg and both deployments. '
   + `The derived counts are those of the connection page. ${CUT_SENTENCE} The links are bounded by the size of the answer: `
-  + 'interface_links_not_shown and shared_configuration_links_not_shown count the others, and interface_links_next says how to read them.';
+  + 'interface_links_not_shown counts the others, and interface_links_next says how to read them.';
 
 const CONNECTION_NEXT = 'The interfaces section of the connection page lists every link. get_entity_detail on an interface names the network '
   + 'links of each of its bindings (network_links).';
@@ -186,69 +176,44 @@ export async function aiConnectionInterfaceLinks(
 ): Promise<{ data: Record<string, unknown>; withheld: AiWithheldField[] }> {
   const links = await connections.listInterfaceLinks(connectionId, reader.tenantId, { manager, usageReader: reader });
   if (links.withheld) {
-    return { data: { interface_links: null, shared_configuration_links: null, shared_configuration_usages: null }, withheld: [AI_CONNECTION_INTERFACES_WITHHELD] };
+    return { data: { interface_links: null }, withheld: [AI_CONNECTION_INTERFACES_WITHHELD] };
   }
   const environmentName = (code: string | null) => (code ? ENVIRONMENT_LABELS[options.language][code] ?? code : null);
-  let configurations = 0;
-  // One entry per link in the order of the page: a private link's row, or a shared configuration and its first usages.
+  // One entry per link, in the order of the page.
   const entries = links.items.map((link) => {
     const t = texts();
     const deployment = (value: NamedDeployment | null) => (value
       ? t.take([value.application_name, deploymentLabel(value, options.readsCompanies, options.language)].filter(Boolean).join(' · ')) : null);
-    const usage = (u: ConnectionLinkUsageItem) => ({
+    const u = link.usage;
+    const row = {
       interface: u.interface_reference,
       interface_name: t.take(u.interface_name),
       instance: t.take(u.interface_instance_name || environmentName(u.environment)),
       environment: u.environment,
       leg_type: u.leg_type,
       status: u.binding_status,
-    });
-    if (link.owner === 'binding') {
-      const rows = link.usages.map((u) => ({ ...usage(u), source_deployment: deployment(u.source_deployment), target_deployment: deployment(u.target_deployment) }));
-      return { shared: false, rows, header: null, usages: [] as unknown[], cut: t.cut };
-    }
-    const configuration = `S${configurations += 1}`;
-    const want = Math.min(link.usages.length, AI_SHARED_LINK_USAGES);
-    const header = {
-      configuration,
-      half_interface: t.take(link.shared_leg_name),
-      leg_type: link.shared_leg_type ?? link.usages[0]?.leg_type ?? null,
-      source_deployment: deployment(link.source_deployment),
-      target_deployment: deployment(link.target_deployment),
-      usage_count: link.usage_count,
-      unused: link.usage_count === 0,
-      ...(link.usage_count > want ? { usages_not_shown: link.usage_count - want } : {}),
+      source_deployment: deployment(u.source_deployment),
+      target_deployment: deployment(u.target_deployment),
     };
-    const usages = link.usages.slice(0, want).map((u) => ({ configuration, ...usage(u) }));
-    return { shared: true, rows: [] as unknown[], header, usages, cut: t.cut };
+    return { row, cut: t.cut };
   });
   type Entry = (typeof entries)[number];
   const data = (shown: Entry[]) => {
-    const notShown = entries.slice(shown.length);
-    const privateLeft = notShown.filter((entry) => !entry.shared).length;
-    const sharedLeft = notShown.length - privateLeft;
+    const notShown = entries.length - shown.length;
     return {
-      interface_links: shown.flatMap((entry) => entry.rows),
-      shared_configuration_links: shown.flatMap((entry) => (entry.header ? [entry.header] : [])),
-      shared_configuration_usages: shown.flatMap((entry) => entry.usages),
-      ...(privateLeft ? { interface_links_not_shown: privateLeft } : {}),
-      ...(sharedLeft ? { shared_configuration_links_not_shown: sharedLeft } : {}),
-      ...(notShown.length ? { interface_links_next: CONNECTION_NEXT } : {}),
+      interface_links: shown.map((entry) => entry.row),
+      ...(notShown ? { interface_links_not_shown: notShown, interface_links_next: CONNECTION_NEXT } : {}),
       ...(shown.some((entry) => entry.cut) ? { texts_cut: shown.reduce((sum, entry) => sum + entry.cut, 0) } : {}),
       interface_links_note: AI_CONNECTION_INTERFACES_NOTE,
     };
   };
   // The links in order while they fit the caps and what the rest of the answer leaves.
-  let budget = budgetOf(measure, { ...data([]), interface_links_not_shown: entries.length, shared_configuration_links_not_shown: entries.length,
-    texts_cut: entries.length });
-  let rows = 0;
+  let budget = budgetOf(measure, { ...data([]), interface_links_not_shown: entries.length, texts_cut: entries.length });
   const shown: Entry[] = [];
   for (const entry of entries) {
-    const count = entry.rows.length + entry.usages.length;
-    const size = sizeOf([...entry.rows, ...(entry.header ? [entry.header] : []), ...entry.usages]);
-    if (shown.length >= AI_CONNECTION_LINKS || rows + count > AI_CONNECTION_USAGE_ROWS || size > budget) break;
+    const size = sizeOf([entry.row]);
+    if (shown.length >= AI_CONNECTION_LINKS || size > budget) break;
     shown.push(entry);
-    rows += count;
     budget -= size;
   }
   const kept = keptCount(shown.length, (n) => measure(data(shown.slice(0, n))) <= AI_INTERFACE_DETAIL_CHARS);

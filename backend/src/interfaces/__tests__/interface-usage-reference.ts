@@ -30,57 +30,47 @@ export async function reference(runner: QueryRunner, tag: string) {
     if (company_id) add('app_instance_companies', { application_id, app_instance_id, company_id });
     return app_instance_id;
   };
-  const definition = (leg_type: 'extract' | 'load', business_application_id: string,
-    middleware_application_id: string, name: string) => add('interface_shared_legs', {
-    name, leg_type, business_application_id, middleware_application_id,
-    trigger_type: 'schedule', integration_pattern: 'batch', data_format: 'csv',
-  });
-  const config = (shared_leg_id: string, source_instance_id: string, target_instance_id: string) =>
-    add('interface_shared_configs', { shared_leg_id, source_instance_id, target_instance_id, status: 'active' });
   const intf = (number: number, name: string, source_application_id: string,
     target_application_id: string, integration_route_type: 'direct' | 'via_middleware') =>
     add('interfaces', { interface_reference: `INT-${number}`, name, source_application_id, target_application_id,
       integration_route_type, business_purpose: name, data_category: 'operational', lifecycle: 'active' });
   const leg = (interface_id: string, leg_type: string, from_role: string, to_role: string,
-    order_index: number, shared_leg_id?: string) =>
-    add('interface_legs', { interface_id, leg_type, from_role, to_role, order_index, shared_leg_id,
-      trigger_type: shared_leg_id ? null : 'schedule', integration_pattern: shared_leg_id ? null : 'batch',
-      data_format: shared_leg_id ? null : 'json' });
+    order_index: number, data_format = 'json') =>
+    add('interface_legs', { interface_id, leg_type, from_role, to_role, order_index, data_format,
+      trigger_type: 'schedule', integration_pattern: 'batch' });
   const route = (number: number, name: string, source: string, target: string, hub: string,
-    sharedExtract?: string, sharedLoad?: string) => {
+    extractFormat?: string, loadFormat?: string) => {
     const id = intf(number, name, source, target, 'via_middleware');
     add('interface_middleware_applications', { interface_id: id, application_id: hub });
-    return { id, sharedExtract, sharedLoad,
-      extract: leg(id, 'extract', 'source', 'middleware', 0, sharedExtract),
+    return { id,
+      extract: leg(id, 'extract', 'source', 'middleware', 0, extractFormat),
       transform: leg(id, 'transform', 'middleware', 'middleware', 1),
-      load: leg(id, 'load', 'middleware', 'target', 2, sharedLoad) };
+      load: leg(id, 'load', 'middleware', 'target', 2, loadFormat) };
   };
   const path = (local: ReturnType<typeof route>, environment: string, source: string, hub: string, target: string,
-    options: { extract?: string; load?: string; company?: string; name?: string; tool?: string; exitHub?: string } = {}) => {
+    options: { company?: string; name?: string; tool?: string; exitHub?: string } = {}) => {
     const interface_id = local.id;
     const id = add('interface_instances', { interface_id, environment, name: options.name, lifecycle: 'active' });
     if (options.company) add('interface_instance_companies', { interface_instance_id: id, company_id: options.company });
-    const bind = (interface_leg_id: string, source_instance_id: string, target_instance_id: string,
-      shared_config_id?: string, definitionId?: string) =>
+    const bind = (interface_leg_id: string, source_instance_id: string, target_instance_id: string) =>
       add('interface_bindings', { interface_id, interface_instance_id: id, environment, interface_leg_id,
-        source_instance_id, target_instance_id, shared_config_id, shared_leg_id: shared_config_id ? definitionId : null,
-        status: shared_config_id ? null : 'active', integration_tool_application_id: options.tool });
+        source_instance_id, target_instance_id, status: 'active', integration_tool_application_id: options.tool });
     return { id,
-      extract: bind(local.extract, source, hub, options.extract, local.sharedExtract),
+      extract: bind(local.extract, source, hub),
       transform: options.exitHub && bind(local.transform, hub, options.exitHub),
-      load: bind(local.load, options.exitHub ?? hub, target, options.load, local.sharedLoad) };
+      load: bind(local.load, options.exitHub ?? hub, target) };
   };
   const mapping = (interface_id: string, output_leg_id: string, environment_scope?: string[], applies_to_leg_id?: string) => {
     const mapping_set_id = add('interface_mapping_sets', { interface_id, name: 'Fields' });
     add('interface_message_links', { interface_id, output_leg_id, output_type: 'load', mapping_set_id });
     return add('interface_mapping_rules', { interface_id, mapping_set_id, title: 'Identifier', environment_scope, applies_to_leg_id });
   };
-  return { tenantId, add, flush, app, deploy, definition, config, intf, leg, route, path, mapping };
+  return { tenantId, add, flush, app, deploy, intf, leg, route, path, mapping };
 }
 
 /** Seed the northern site and QA. `addSouth` adds the southern production. */
 export async function seedTwoSites(runner: QueryRunner) {
-  const { tenantId, add, flush, app, deploy, definition, config, route, path, mapping } = await reference(runner, 'sites');
+  const { tenantId, add, flush, app, deploy, route, path, mapping } = await reference(runner, 'sites');
   const north = add('companies', { name: 'North', country_iso: 'FR', city: 'Lille' });
   const south = add('companies', { name: 'South', country_iso: 'FR', city: 'Nice' });
   const records = app('Patient records'), lab = app('Laboratory'), pharmacy = app('Pharmacy'), hub = app('Hub');
@@ -90,23 +80,18 @@ export async function seedTwoSites(runner: QueryRunner) {
   const northSource = deploy(records, 'prod', north), southSource = deploy(records, 'prod', south);
   const northLab = deploy(lab, 'prod', north), southLab = deploy(lab, 'prod', south);
   const central = deploy(hub), group = deploy(pharmacy);
-  const extract = definition('extract', records, hub, 'Movements');
-  const load = definition('load', pharmacy, hub, 'Prescriptions');
-  const northExtract = config(extract, northSource, central), southExtract = config(extract, southSource, central);
-  const pharmacyLoad = config(load, central, group);
-  const labRoute = route(12, 'Lab movements', records, lab, hub, extract);
-  const pharmacyRoute = route(13, 'Pharmacy movements', records, pharmacy, hub, extract, load);
+  const labRoute = route(12, 'Lab movements', records, lab, hub, 'csv');
+  const pharmacyRoute = route(13, 'Pharmacy movements', records, pharmacy, hub, 'csv', 'csv');
   const labRule = mapping(labRoute.id, labRoute.load);
-  const northSite = { extract: northExtract, company: north, name: 'North' };
+  const northSite = { company: north, name: 'North' };
   const labNorth = path(labRoute, 'prod', northSource, central, northLab, northSite);
-  const pharmacyNorth = path(pharmacyRoute, 'prod', northSource, central, group, { ...northSite, load: pharmacyLoad });
+  const pharmacyNorth = path(pharmacyRoute, 'prod', northSource, central, group, northSite);
   const labQa = path(labRoute, 'qa', deploy(records, 'qa'), deploy(hub, 'qa'), deploy(lab, 'qa'), { name: 'Group' });
   await flush();
-  const southSite = { extract: southExtract, company: south, name: 'South' };
+  const southSite = { company: south, name: 'South' };
   const labSouth = path(labRoute, 'prod', southSource, central, southLab, southSite);
-  const pharmacySouth = path(pharmacyRoute, 'prod', southSource, central, group, { ...southSite, load: pharmacyLoad });
-  return { tenantId, addSouth: flush, north, south, records, lab, pharmacy, hub, central, extract, northExtract,
-    southExtract, pharmacyLoad, labRoute, pharmacyRoute, labRule, labNorth, labSouth, labQa, pharmacyNorth, pharmacySouth };
+  const pharmacySouth = path(pharmacyRoute, 'prod', southSource, central, group, southSite);
+  return { tenantId, addSouth: flush, north, south, records, lab, pharmacy, hub, central, labRoute, pharmacyRoute, labRule, labNorth, labSouth, labQa, pharmacyNorth, pharmacySouth };
 }
 
 export async function seedSelectiveRoutes(runner: QueryRunner) {
@@ -129,32 +114,29 @@ export async function seedSelectiveRoutes(runner: QueryRunner) {
 }
 
 export async function seedFork(runner: QueryRunner, side: 'extract' | 'load') {
-  const { tenantId, flush, app, deploy, definition, config, route, path } = await reference(runner, side);
+  const { tenantId, flush, app, deploy, route, path } = await reference(runner, side);
   const source = app('Records A'), target = app('Pharmacy'), hub = app('Hub');
   const origin = deploy(source), destination = deploy(target), relay = deploy(hub);
   const outgoing = side === 'extract';
   const other = app(outgoing ? 'Laboratory' : 'Records B');
-  const shared = definition(side, outgoing ? source : target, hub, 'Movements');
-  const common = outgoing ? config(shared, origin, relay) : config(shared, relay, destination);
   const branch = (n: number, from: string, to: string) =>
-    route(n, `Transfer ${n}`, from, to, hub, outgoing ? shared : undefined, outgoing ? undefined : shared);
+    route(n, `Transfer ${n}`, from, to, hub, outgoing ? 'csv' : undefined, outgoing ? undefined : 'csv');
   const first = branch(12, outgoing ? source : other, outgoing ? other : target);
   const second = branch(13, source, target);
-  const left = path(first, 'prod', outgoing ? origin : deploy(other), relay, outgoing ? deploy(other) : destination, { [side]: common });
-  const right = path(second, 'prod', origin, relay, destination, { [side]: common });
+  const left = path(first, 'prod', outgoing ? origin : deploy(other), relay, outgoing ? deploy(other) : destination);
+  const right = path(second, 'prod', origin, relay, destination);
   await flush();
-  return { tenantId, first, second, left, right, shared, common, source, target, hub, other };
+  return { tenantId, first, second, left, right, source, target, hub, other };
 }
 
 export async function seedMixedEnvironments(runner: QueryRunner) {
-  const { tenantId, add, flush, app, deploy, definition, config, intf, leg, route, path, mapping } = await reference(runner, 'mixed');
+  const { tenantId, add, flush, app, deploy, intf, leg, route, path, mapping } = await reference(runner, 'mixed');
   const records = app('Patient records'), lab = app('Laboratory'), pharmacy = app('Pharmacy'), hub = app('Hub');
   const sourceProd = deploy(records), sourceQa = deploy(records, 'qa'), hubProd = deploy(hub);
-  const extract = definition('extract', records, hub, 'Movements'), common = config(extract, sourceProd, hubProd);
-  const labRoute = route(31, 'Lab movements', records, lab, hub, extract);
+  const labRoute = route(31, 'Lab movements', records, lab, hub, 'csv');
   const pharmacyRoute = route(32, 'Pharmacy movements', records, pharmacy, hub);
-  const labProd = path(labRoute, 'prod', sourceProd, hubProd, deploy(lab), { extract: common });
-  const labQa = path(labRoute, 'qa', sourceProd, hubProd, deploy(lab, 'qa'), { extract: common });
+  const labProd = path(labRoute, 'prod', sourceProd, hubProd, deploy(lab));
+  const labQa = path(labRoute, 'qa', sourceProd, hubProd, deploy(lab, 'qa'));
   const pharmacyQa = path(pharmacyRoute, 'qa', sourceQa, hubProd, deploy(pharmacy, 'qa'));
   const qaRule = mapping(labRoute.id, labRoute.load, ['qa'], labRoute.extract);
   const erp = app('ERP'), warehouse = app('Warehouse');
@@ -165,11 +147,12 @@ export async function seedMixedEnvironments(runner: QueryRunner) {
     target_instance_id: deploy(warehouse, 'dev'), status: 'active' });
   const links = ['Primary', 'Backup'].map(name => {
     const connection = add('connections', { name, topology: 'server_to_server', risk_mode: 'derived' });
-    const link = add('interface_connection_links', { connection_id: connection, shared_config_id: common, notes: name });
-    return { connection, link };
+    const [link, qaLink] = [labProd, labQa].map(({ extract }) =>
+      add('interface_connection_links', { connection_id: connection, interface_binding_id: extract, notes: name }));
+    return { connection, link, qaLink };
   });
   await flush();
-  return { tenantId, records, lab, pharmacy, hub, sourceProd, sourceQa, hubProd, extract, common,
+  return { tenantId, records, lab, pharmacy, hub, sourceProd, sourceQa, hubProd,
     labRoute, pharmacyRoute, labProd, labQa, pharmacyQa, qaRule, direct, dev, inventory, links };
 }
 

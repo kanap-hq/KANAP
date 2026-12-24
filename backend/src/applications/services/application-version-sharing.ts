@@ -25,14 +25,10 @@ export async function versionInterfaces(mg: EntityManager, tenant: string, app: 
           WHERE m.tenant_id=i.tenant_id AND m.interface_id=i.id AND m.application_id=$2)
         OR EXISTS (SELECT 1 FROM interface_legs l WHERE l.tenant_id=i.tenant_id AND l.interface_id=i.id AND $2 IN (l.from_relay_id,l.to_relay_id))
         OR EXISTS (SELECT 1 FROM interface_bindings b
-          LEFT JOIN interface_shared_configs c ON c.tenant_id=b.tenant_id AND c.id=b.shared_config_id
-          WHERE b.tenant_id=i.tenant_id AND b.interface_id=i.id AND
-            CASE WHEN b.shared_config_id IS NULL THEN b.integration_tool_application_id ELSE c.integration_tool_application_id END=$2)) AS relay
+          WHERE b.tenant_id=i.tenant_id AND b.interface_id=i.id AND b.integration_tool_application_id=$2)) AS relay
     ) r WHERE i.tenant_id=$1 AND ($3::uuid[] IS NULL OR i.id=ANY($3)) AND (r.source OR r.target OR r.relay
       OR EXISTS (SELECT 1 FROM interface_bindings b
-        LEFT JOIN interface_shared_configs c ON c.tenant_id=b.tenant_id AND c.id=b.shared_config_id
-        JOIN app_instances d ON d.tenant_id=b.tenant_id AND d.application_id=$2
-          AND d.id=CASE WHEN b.shared_config_id IS NULL THEN b.job_runner_instance_id ELSE c.job_runner_instance_id END
+        JOIN app_instances d ON d.tenant_id=b.tenant_id AND d.application_id=$2 AND d.id=b.job_runner_instance_id
         WHERE b.tenant_id=i.tenant_id AND b.interface_id=i.id)
     ) ORDER BY i.name,i.id`, [tenant, app, ids ?? null]);
 }

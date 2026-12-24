@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -362,7 +362,6 @@ describe('Application workspace vulnerabilities', () => {
       if (url === '/applications/app-1/relations-count') return { data: { total: 0 } } as never;
       if (url === '/interfaces/by-application/app-1') return (typeof interfaces === 'function' ? interfaces() : { data: { items: interfaces } }) as never;
       if (url === '/incidents') return { data: { items: [], total: 0 } } as never;
-      if (url === '/interface-shared-legs/inventory') return { data: { items: [], total: 0, limit: 50, offset: 0 } } as never;
       if (/^\/applications\/[^/]+$/.test(url)) return (application ? application() : { data: APP }) as never;
       throw new Error(`unexpected GET ${url}`);
     });
@@ -517,98 +516,10 @@ describe('Application workspace vulnerabilities', () => {
     await waitFor(() => expect(screen.getByTestId('location').textContent).toContain('/it/interfaces/INT-1/environments'));
   });
 
-  describe('Legs tab', () => {
-    const eai = '2d4f6a8c-0e1a-4b3c-9d5e-7f9a1b3c5d7e';
-    const legsTab = () => screen.queryByRole('tab', { name: /workspace\.application\.tabs\.legs/ });
-    const inventoryCalls = () => mocked.get.mock.calls.filter(([url]) => String(url) === '/interface-shared-legs/inventory');
-    // INT-31 names the open application as its middleware; the application is not declared ETL.
-    const routed = () => [{
-      id: '3e5a7b9d-1f2b-4c4d-8e6f-8a0b2c4d6e8f', interface_reference: 'INT-31', interface_id: null, name: 'Movements',
-      source_application_id: '4f6b8c0e-2a3c-4d5e-9f7a-9b1c3d5e7f9a', source_application_name: 'DPI', source_application_reference: 'APP-2',
-      target_application_id: '5a7c9d1f-3b4d-4e6f-8a8b-0c2d4e6f8a0b', target_application_name: 'Laboratoire', target_application_reference: 'APP-4',
-      middleware_application_ids: [appUuid], middleware_application_names: ['Billing'], via_middleware: true,
-      interface_instance_id: null, interface_instance_name: null, environment: null, deployment: null, roles: [], integration_tools: [],
-    }];
-
-    it.each([false, true])('keeps the direct address while checking the middleware, warm cache %s', async (warm) => {
-      appUuid = eai;
-      let finish!: (value: unknown) => void;
-      const pending = new Promise((resolve) => { finish = resolve; });
-      const path = warm ? '/it/applications/APP-1/legs' : `/it/applications/${eai}/legs`;
-      renderPage(path, reach, async () => ({ data: { ...APP, id: eai } }), () => pending, warm ? routed() : undefined);
-      await waitFor(() => expect(interfaceCalls()).toHaveLength(1));
-      await act(async () => {});
-      expect(legsTab()).toBeNull();
-      expect(screen.getByTestId('location').firstChild?.textContent).toBe(path);
-      expect(screen.getByRole('tab', { selected: true })).toBeInTheDocument();
-      expect(inventoryCalls()).toEqual([]);
-      finish({ data: { items: routed() } });
-      expect(await screen.findByRole('tab', { name: /workspace\.application\.tabs\.legs/, selected: true })).toBeInTheDocument();
-      await waitFor(() => expect(inventoryCalls()).toHaveLength(1));
-    });
-
-    it('shows for an application an interface names as its middleware, without the ETL flag, and reads its inventory', async () => {
-      appUuid = eai;
-      renderPage(`/it/applications/${eai}/legs`, reach, async () => ({ data: { ...APP, id: eai } }), routed());
-      expect(await screen.findByRole('tab', { name: /workspace\.application\.tabs\.legs/, selected: true })).toBeInTheDocument();
-      await waitFor(() => expect(inventoryCalls()).toHaveLength(1));
-      expect(inventoryCalls()[0][1]).toEqual({ signal: expect.any(AbortSignal), params: { middleware_application_id: eai, limit: 50, offset: 0 } });
-      expect(await screen.findByText('workspace.application.legs.empty')).toBeInTheDocument();
-    });
-
-    it('shows for an application that a usage crosses as middleware, though no interface declares it', async () => {
-      appUuid = eai;
-      const [row] = routed();
-      renderPage(`/it/applications/${eai}/interfaces`, reach, async () => ({ data: { ...APP, id: eai } }), [{
-        ...row, middleware_application_ids: [], middleware_application_names: [], via_middleware: false,
-        interface_instance_id: '6b8d0e2a-4c5e-4f7a-9b9c-1d3e5f7a9b1c', interface_instance_name: null, environment: 'prod',
-        deployment: { id: '7c9e1f3b-5d6f-4a8b-8c0d-2e4f6a8b0c2d', application_id: eai, environment: 'prod', name: null, companies: [], shared: true, alone: true },
-        roles: ['middleware'],
-      }]);
-      expect(await screen.findByRole('tab', { name: /workspace\.application\.tabs\.legs/ })).toBeInTheDocument();
-      expect(inventoryCalls()).toEqual([]);
-    });
-
-    it('keeps the tab on its address when the interfaces cannot be read, and lets the inventory answer', async () => {
-      appUuid = eai;
-      renderPage(`/it/applications/${eai}/legs`, reach, async () => ({ data: { ...APP, id: eai } }), async () => { throw new Error('boom'); });
-      expect(await screen.findByRole('tab', { name: /workspace\.application\.tabs\.legs/, selected: true })).toBeInTheDocument();
-      await waitFor(() => expect(inventoryCalls()).toHaveLength(1));
-      expect(screen.getByTestId('location').firstChild?.textContent).toBe(`/it/applications/${eai}/legs`);
-    });
-
-    it('keeps its search and page on its own tab: not on another tab, another application or the list', async () => {
-      appUuid = eai;
-      appNav.value = { total: 2, index: 0, hasPrev: false, hasNext: true, prevId: null, nextId: 'APP-9' };
-      renderPage(`/it/applications/${eai}/legs?q=billing&legs_q=mouv&legs_side=source&legs_page=2`, reach,
-        async () => ({ data: { ...APP, id: eai, etl_enabled: true } }), routed());
-      await waitFor(() => expect(inventoryCalls()).toHaveLength(1));
-      fireEvent.click(screen.getByRole('button', { name: 'workspace.application.next' }));
-      await waitFor(() => expect(screen.getByTestId('location').firstChild?.textContent).toBe('/it/applications/APP-9/legs'));
-      expect(screen.getByTestId('search').textContent).toBe('?q=billing');
-      cleanup();
-      mocked.get.mockReset();
-      renderPage(`/it/applications/${eai}/legs?q=billing&legs_q=mouv&legs_page=2`, reach,
-        async () => ({ data: { ...APP, id: eai, etl_enabled: true } }), routed());
-      fireEvent.click(await screen.findByRole('tab', { name: /workspace\.application\.tabs\.interfaces/ }));
-      await waitFor(() => expect(screen.getByTestId('location').firstChild?.textContent).toBe('/it/applications/APP-1-billing/interfaces'));
-      expect(screen.getByTestId('search').textContent).toBe('?q=billing');
-      cleanup();
-      mocked.get.mockReset();
-      renderPage(`/it/applications/${eai}/legs?q=billing&legs_q=mouv&legs_page=2`, reach,
-        async () => ({ data: { ...APP, id: eai, etl_enabled: true } }), routed());
-      fireEvent.click(await screen.findByRole('button', { name: 'pages.applications.title' }));
-      await waitFor(() => expect(screen.getByTestId('location').firstChild?.textContent).toBe('/it/applications'));
-      expect(screen.getByTestId('search').textContent).toBe('?q=billing');
-    });
-
-    it('is absent for an ordinary application, whose Legs address opens the overview', async () => {
-      appUuid = eai;
-      renderPage(`/it/applications/${eai}/legs`, reach, async () => ({ data: { ...APP, id: eai } }), []);
-      await waitFor(() => expect(screen.getByTestId('location').textContent).toBe(`/it/applications/APP-1-billing/overview`));
-      expect(legsTab()).toBeNull();
-      expect(inventoryCalls()).toEqual([]);
-    });
+  it('opens the overview at the old address of the Legs tab', async () => {
+    renderPage('/it/applications/APP-1/legs', reach);
+    expect(await screen.findByRole('tab', { name: /workspace\.application\.tabs\.overview/, selected: true })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /workspace\.application\.tabs\.legs/ })).toBeNull();
   });
 
   it('links the severe badge to the Vulnerabilities page filtered on the application', async () => {

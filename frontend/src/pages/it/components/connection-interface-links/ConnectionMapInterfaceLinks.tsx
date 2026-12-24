@@ -2,11 +2,11 @@ import { Box, Button, Stack, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
-import { instanceLabel, usageHref, namedDeploymentLabel, sharedConfigurationText, useConnectionInterfaceLinks, type ConnectionLinkUsage } from './connectionInterfaceLinks';
+import { instanceLabel, usageHref, namedDeploymentLabel, useConnectionInterfaceLinks, type ConnectionLinkUsage } from './connectionInterfaceLinks';
 
 /**
  * The linked interfaces of the connection selected on the connection map, on the interface model: each usage
- * with its leg and instance, those of a shared configuration under it. The interface map opens on the
+ * with its leg and instance. The interface map opens on the
  * instance's attachment, with the parameters it takes today.
  */
 export default function ConnectionMapInterfaceLinks({ connectionId }: { connectionId: string }) {
@@ -57,14 +57,7 @@ export default function ConnectionMapInterfaceLinks({ connectionId }: { connecti
   );
   return (
     <Stack spacing={0.75} sx={{ mt: 0.5 }}>
-      {data.items.map((link) => (link.owner === 'shared_config' ? (
-        <Stack key={link.id} spacing={0.5}>
-          <Typography variant="caption" color="text.secondary">
-            {sharedConfigurationText(t, link)}
-          </Typography>
-          {link.usages.map((usage) => card(usage, `${link.id}:${usage.interface_binding_id}`))}
-        </Stack>
-      ) : link.usages.map((usage) => card(usage, `${link.id}:${usage.interface_binding_id}`))))}
+      {data.items.map((link) => card(link.usage, link.id))}
     </Stack>
   );
 }

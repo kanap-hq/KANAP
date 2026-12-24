@@ -22,7 +22,6 @@ async function run() {
   const { AppModule } = require('../../app.module');
   const { AppInstancesService } = require('../../app-instances/app-instances.service');
   const { InterfaceInstanceCommandsService } = require('../../interface-bindings/interface-instance-commands.service');
-  const { InterfaceSharingCommandsService } = require('../../interface-bindings/interface-sharing-commands.service');
   const { InterfaceRouteChangeService } = require('../../interfaces/interface-route-change');
   const { InterfaceChangesController } = require('../interface-changes.controller');
   const { InterfaceChangesModule } = require('../interface-changes.module');
@@ -33,7 +32,6 @@ async function run() {
     assert.equal((app.get(InterfaceChangesController) as any).changes, service, 'the controller holds the service of the routes');
     for (const [field, type] of Object.entries({
       instances: InterfaceInstanceCommandsService,
-      sharing: InterfaceSharingCommandsService,
       route: InterfaceRouteChangeService,
       deployments: AppInstancesService,
     })) {

@@ -44,7 +44,7 @@ import {
   writeInstanceSelection,
   type InstanceSelection,
 } from './components/interface-selection/instanceSelection';
-import { exportRefusalKey, type ExportRefusalKey } from './components/leg-inventory/exportRefusal';
+import { exportRefusalKey, type ExportRefusalKey } from './components/interface-file-import/exportRefusal';
 import InterfaceFileImportDialog from './components/interface-file-import/InterfaceFileImportDialog';
 import { isBusinessContributorProfile } from '../../hooks/useBusinessContributorApplicationVisibility';
 
@@ -509,8 +509,7 @@ export default function InterfacesPage() {
       const keys = interfaceExportWarningKeys(warnings);
       if (keys.length) notify({ message: keys.map((key) => t(key)).join(' '), tone: 'info' });
     } catch (error) {
-      const key = await exportRefusalKey(error);
-      setExportError(key === 'exportGone' ? 'exportFailed' : key);
+      setExportError(await exportRefusalKey(error));
     }
   };
 

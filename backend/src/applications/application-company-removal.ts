@@ -285,14 +285,12 @@ async function completeThread(
   // The bindings of the deployments deleted, in every interface, and those of the interfaces deleted.
   const deleted = [...deletedDeployments];
   if (deleted.length) {
-    // A shared configuration that names the deployment, or a usage that stays and only runs its job there.
+    // A usage that stays and only runs its job there.
     const [used] = await mg.query(
       `SELECT d.environment, count(*)::int AS total FROM app_instances d
-         JOIN (SELECT id, source_instance_id, target_instance_id, job_runner_instance_id FROM interface_shared_configs WHERE tenant_id = $1
-               UNION ALL SELECT id, NULL, NULL, job_runner_instance_id FROM interface_bindings
-                WHERE tenant_id = $1 AND job_runner_instance_id = ANY($2::uuid[]) AND NOT source_instance_id = ANY($2::uuid[])
-                  AND NOT target_instance_id = ANY($2::uuid[]) AND NOT interface_id = ANY($3::uuid[]) AND NOT id = ANY($4::uuid[])) c
-           ON d.id IN (c.source_instance_id, c.target_instance_id, c.job_runner_instance_id)
+         JOIN interface_bindings b ON b.tenant_id = d.tenant_id AND b.job_runner_instance_id = d.id
+          AND NOT b.source_instance_id = ANY($2::uuid[]) AND NOT b.target_instance_id = ANY($2::uuid[])
+          AND NOT b.interface_id = ANY($3::uuid[]) AND NOT b.id = ANY($4::uuid[])
         WHERE d.tenant_id = $1 AND d.id = ANY($2::uuid[]) GROUP BY d.id, d.environment ORDER BY d.id LIMIT 1`,
       [tenantId, deleted, [...deletedInterfaces], broken.map((entry) => entry.binding.id)],
     );
@@ -784,7 +782,7 @@ export async function bindingUsageFingerprint(
        SELECT interface_id, environment FROM touched
        UNION SELECT interface_id, $5::text FROM touched WHERE $5::text IS NOT NULL
      )
-     SELECT b.id, b.interface_id, b.environment, b.interface_leg_id, b.shared_config_id,
+     SELECT b.id, b.interface_id, b.environment, b.interface_leg_id,
             b.source_endpoint, b.target_endpoint, b.trigger_details, b.env_job_name, b.authentication_mode,
             b.monitoring_url, b.env_notes, b.status, b.integration_tool_application_id,
             b.source_instance_id, s.environment AS source_environment, b.target_instance_id, t.environment AS target_environment,

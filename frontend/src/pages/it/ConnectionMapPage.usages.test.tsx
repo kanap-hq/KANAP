@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
 import i18n from '../../i18n';
 import ConnectionMapPage from './ConnectionMapPage';
-import { CONNECTION_ID, LINKS, LINKS_WITH_UNUSED, LINKS_WITHOUT_HALF_INTERFACE, UUID, WITHHELD } from './components/connection-interface-links/connectionInterfaceLinks.testData';
+import { CONNECTION_ID, LINKS, UUID, WITHHELD } from './components/connection-interface-links/connectionInterfaceLinks.testData';
 
 const get = vi.hoisted(() => vi.fn());
 vi.mock('../../api', () => ({ default: { get } }));
@@ -76,40 +76,27 @@ describe('ConnectionMapPage, linked interfaces by usage', () => {
 
   it('lists each usage with its instance, and opens the interface map on the instance attachment', async () => {
     renderPage(async () => LINKS);
-    expect(await screen.findByText('Shared configuration · half-interface Orders extract (Extract) · 3 usages')).toBeInTheDocument();
+    expect(await screen.findByText('Leg: Direct · Instance: North')).toBeInTheDocument();
     expect(linkCalls()[0][1]).toEqual({ params: { view: 'usages' }, signal: expect.any(AbortSignal) });
-    expect(screen.getByText('Leg: Direct · Instance: North')).toBeInTheDocument();
     expect(screen.getByText('Leg: Extract · Instance: South')).toBeInTheDocument();
     expect(screen.getByText('EAI · Prod → ERP · Prod')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(UUID);
-    // The second card is the QA instance of the shared configuration.
+    // The second card is the QA instance.
     fireEvent.click(screen.getAllByText('View in interface map')[1]);
     const opened = await screen.findByText(/^opened \/it\/interface-map/);
     const params = new URLSearchParams(opened.textContent!.split('?')[1]);
     expect(Object.fromEntries(params)).toEqual({
       environment: 'qa', lifecycles: 'active', focusInterfaceId: 'INT-1', depth: '1',
-      focusBindingId: LINKS.items[1].usages[0].interface_binding_id,
-      focusInstanceId: LINKS.items[1].usages[0].interface_instance_id,
+      focusBindingId: LINKS.items[1].usage.interface_binding_id,
+      focusInstanceId: LINKS.items[1].usage.interface_instance_id,
       rootIds: 'd1a2b3c4-d5e6-4f70-8192-a3b4c5d6e703,d1a2b3c4-d5e6-4f70-8192-a3b4c5d6e702',
     });
   });
 
-  it('opens the exact instance from a shared usage', async () => {
+  it('opens the exact instance from a usage', async () => {
     renderPage(async () => LINKS);
     fireEvent.click((await screen.findAllByText('Open interface'))[1]);
-    expect(await screen.findByText(`opened /it/interfaces/INT-1/environments?instance=${LINKS.items[1].usages[0].interface_instance_id}`)).toBeInTheDocument();
-  });
-
-  it('names a shared configuration no instance uses', async () => {
-    renderPage(async () => LINKS_WITH_UNUSED);
-    expect(await screen.findByText('Shared configuration · half-interface Stock load (Load) · unused')).toBeInTheDocument();
-  });
-
-  it('without the half-interface in the answer, a shared configuration keeps its plain line', async () => {
-    renderPage(async () => LINKS_WITHOUT_HALF_INTERFACE);
-    expect(await screen.findByText('Shared configuration · 3 usages')).toBeInTheDocument();
-    expect(screen.getByText('Shared configuration · unused')).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/undefined|half-interface|\{\{/);
+    expect(await screen.findByText(`opened /it/interfaces/INT-1/environments?instance=${LINKS.items[1].usage.interface_instance_id}`)).toBeInTheDocument();
   });
 
   it('without Applications: not readable, never none', async () => {

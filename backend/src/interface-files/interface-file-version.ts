@@ -25,20 +25,12 @@ export const incompatibleFile = () => new ConflictException({
   message: 'This file cannot describe the selected interfaces. Export them again with a compatible client.',
 });
 
-export async function assertLegacyFile(mg: EntityManager, tenant: string, ids: string[], configs: string[]) {
+export async function assertLegacyFile(mg: EntityManager, tenant: string, ids: string[]) {
   try {
     await assertLegacyStructure(mg, tenant, ids);
-    await assertLegacyTreatments(mg, tenant, ids, configs);
+    await assertLegacyTreatments(mg, tenant, ids);
   } catch (error) {
     if (error instanceof ConflictException) throw incompatibleFile();
     throw error;
   }
-  // An old configuration row expresses a single status for all its usages,
-  // even when a filter hides one of them or the file names only the owner.
-  const [different] = await mg.query(`
-    SELECT 1 FROM interface_bindings b
-      JOIN interface_shared_configs c ON c.tenant_id = b.tenant_id AND c.id = b.shared_config_id
-     WHERE b.tenant_id = $1 AND (b.interface_id = ANY($2::uuid[]) OR c.id = ANY($3::uuid[]))
-       AND b.status IS DISTINCT FROM c.status LIMIT 1`, [tenant, ids, configs]);
-  if (different) throw incompatibleFile();
 }

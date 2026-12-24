@@ -6,7 +6,7 @@ import { NotFoundException } from '@nestjs/common';
 import type { QueryRunner } from 'typeorm';
 import { assert, inRolledBackTransaction, runSpecs, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
 import { readInterfaceUsageImpact, type InterfaceUsageSubject } from '../interface-usage-impact';
-import { readInterfaceUsage, type EffectiveBinding } from '../interface-usage-read';
+import { readInterfaceUsage } from '../interface-usage-read';
 import { setCurrentTenant } from './interface-seed-helpers';
 import {
   seedFork, seedMixedEnvironments, seedParallelRelays, seedSelectiveRoutes, seedTwoSites,
@@ -14,10 +14,6 @@ import {
 
 function sameIds(actual: string[], expected: string[]) {
   assert.deepEqual([...actual].sort(), [...expected].sort());
-}
-
-function configurations(bindings: EffectiveBinding[]) {
-  return new Set(bindings.map(b => b.configuration_key)).size;
 }
 
 function checkImpact(runner: QueryRunner, tenantId: string) {
@@ -40,13 +36,9 @@ async function twoSites(runner: QueryRunner) {
     const { paths, bindings, legs } = await readInterfaceUsage(runner.manager, w.tenantId, interfaces);
     sameIds(paths.map(p => p.id), all.map(p => p.id));
     sameIds(bindings.map(b => b.id), all.flatMap(p => [p.extract, p.load]));
-    assert.equal(configurations(bindings.filter(b => b.environment === 'prod')), 5);
     const qa = bindings.filter(b => b.environment === 'qa');
     sameIds(qa.map(b => b.id), [w.labQa.extract, w.labQa.load]);
-    assert.ok(qa.every(b => b.provenance === 'private'));
-    assert.equal(qa.find(b => b.id === w.labQa.extract)?.leg_shared_leg_id, w.extract);
-    sameIds(legs.filter(l => l.shared_leg_id === w.extract && l.data_format === 'csv').map(l => l.id),
-      [w.labRoute.extract, w.pharmacyRoute.extract]);
+    sameIds(legs.filter(l => l.data_format === 'csv').map(l => l.id), [w.labRoute.extract, w.pharmacyRoute.extract, w.pharmacyRoute.load]);
     for (const [site, companies] of [
       [w.labNorth, [w.north]], [w.pharmacyNorth, [w.north]], [w.labSouth, [w.south]],
       [w.pharmacySouth, [w.south]], [w.labQa, [w.north, w.south]],
@@ -58,10 +50,8 @@ async function twoSites(runner: QueryRunner) {
     }
 
     const impact = checkImpact(runner, w.tenantId);
-    await impact('definition', w.extract, all.map(p => p.extract), all.map(p => p.id), interfaces);
-    await impact('configuration', w.northExtract, [w.labNorth.extract, w.pharmacyNorth.extract],
-      [w.labNorth.id, w.pharmacyNorth.id], interfaces);
-    await impact('configuration', w.pharmacyLoad, pharmacy.map(p => p.load), pharmacy.map(p => p.id), [w.pharmacyRoute.id]);
+    await impact('deployment', w.central, [w.labNorth, w.labSouth, ...pharmacy].flatMap(p => [p.extract, p.load]),
+      [w.labNorth, w.labSouth, ...pharmacy].map(p => p.id), interfaces);
     await impact('mapping_rule', w.labRule, lab.flatMap(p => [p.extract, p.load]), lab.map(p => p.id), [w.labRoute.id]);
   }
 }
@@ -80,14 +70,13 @@ async function rollbackAfterCollision(runner: QueryRunner) {
 
 async function selectiveRoutes(runner: QueryRunner) {
   const w = await seedSelectiveRoutes(runner);
-  const { paths, bindings } = await readInterfaceUsage(runner.manager, w.tenantId,
+  const { paths } = await readInterfaceUsage(runner.manager, w.tenantId,
     [w.aLab.id, w.aPharmacy.id, w.bPharmacy.id, w.bImaging.id]);
   const routes = (env: string) => paths.filter(p => p.environment === env)
     .map(p => [p.interface_id, p.usages[0].source_application_id, p.usages[1].target_application_id]).sort();
   const production = [[w.aLab.id, w.a, w.lab], [w.aPharmacy.id, w.a, w.pharmacy], [w.bImaging.id, w.b, w.imaging]];
   assert.deepEqual(routes('prod'), production.sort());
   assert.deepEqual(routes('qa'), [...production, [w.bPharmacy.id, w.b, w.pharmacy]].sort());
-  assert.equal(configurations(bindings), 14, 'identical endpoints keep their private configurations');
   const impact = checkImpact(runner, w.tenantId);
   await impact('deployment', w.prod.sourceB, [w.prod.bImaging.extract], [w.prod.bImaging.id], [w.bImaging.id]);
   await impact('deployment', w.qa.sourceB, [w.qa.bImaging.extract, w.qa.bPharmacy!.extract],
@@ -100,14 +89,11 @@ async function fork(runner: QueryRunner, side: 'extract' | 'load') {
   const { paths, bindings } = await readInterfaceUsage(runner.manager, w.tenantId, interfaces);
   sameIds(paths.map(p => p.id), both);
   assert.equal(bindings.length, 4);
-  assert.equal(configurations(bindings), 3);
-  const shared = [w.left[side], w.right[side]];
-  sameIds(bindings.filter(b => b.shared_config_id === w.common && b.leg_type === side).map(b => b.id), shared);
   const impact = checkImpact(runner, w.tenantId);
-  await impact('configuration', w.common, shared, both, interfaces);
   const local = side === 'extract' ? w.left.load : w.left.extract;
-  const branch = bindings.find(b => b.id === local)!;
-  assert.equal(branch.provenance, 'private');
+  const branch = bindings.find(b => b.id === local)!, common = bindings.find(b => b.id === w.left[side])!;
+  await impact('deployment', side === 'extract' ? common.source_instance_id : common.target_instance_id,
+    [w.left[side], w.right[side]], both, interfaces);
   await impact('deployment', side === 'extract' ? branch.target_instance_id : branch.source_instance_id,
     [local], [w.left.id], [w.first.id]);
 }
@@ -119,7 +105,6 @@ async function mixedEnvironments(runner: QueryRunner) {
   const relayUsages = via.flatMap(p => [p.extract, p.load]);
   sameIds(paths.map(p => p.id), [...via.map(p => p.id), w.dev]);
   sameIds(bindings.map(b => b.id), [...relayUsages, w.inventory]);
-  assert.equal(configurations(bindings), 6);
   const crossings = [w.labQa.load, w.pharmacyQa.extract, w.pharmacyQa.load, w.inventory];
   sameIds(bindings.filter(b => b.cross_environment).map(b => b.id), crossings);
   sameIds(bindings.filter(b => b.outside_interface_instance_environment).map(b => b.id), [...crossings, w.labQa.extract]);
@@ -128,18 +113,16 @@ async function mixedEnvironments(runner: QueryRunner) {
   assert.deepEqual(qa.usages.map(b => [b.environment, b.source_environment, b.target_environment]),
     [['qa', 'prod', 'prod'], ['qa', 'prod', 'qa']]);
   for (const p of paths.filter(p => p.interface_id === w.labRoute.id)) {
-    assert.deepEqual([p.covered_legs, p.total_legs, p.usage_count, p.configuration_count], [2, 2, 2, 2]);
+    assert.deepEqual([p.covered_legs, p.total_legs, p.usage_count], [2, 2, 2]);
   }
   const impact = checkImpact(runner, w.tenantId);
-  const shared = [w.labProd.extract, w.labQa.extract], labPaths = [w.labProd.id, w.labQa.id];
-  await impact('configuration', w.common, shared, labPaths, [w.labRoute.id]);
+  const extracts = [w.labProd.extract, w.labQa.extract], labPaths = [w.labProd.id, w.labQa.id];
   await impact('deployment', w.hubProd, relayUsages, via.map(p => p.id), interfaces);
   await impact('deployment', w.sourceQa, [w.pharmacyQa.extract], [w.pharmacyQa.id], [w.pharmacyRoute.id]);
   await impact('mapping_rule', w.qaRule, [w.labQa.extract], [w.labQa.id], [w.labRoute.id]);
-  for (const { connection, link } of w.links) {
-    const scope = await impact('connection', connection, shared, labPaths, [w.labRoute.id]);
-    assert.deepEqual(scope.connection_link_ids, [link]);
-    assert.deepEqual(scope.shared_config_ids, [w.common]);
+  for (const { connection, link, qaLink } of w.links) {
+    const scope = await impact('connection', connection, extracts, labPaths, [w.labRoute.id]);
+    sameIds(scope.connection_link_ids, [link, qaLink]);
   }
 }
 
@@ -184,11 +167,11 @@ async function tenantIsolation(runner: QueryRunner) {
 }
 
 void runSpecs('interface-usage-reference', [
-  ['shared site configurations and private QA', () => inRolledBackTransaction(twoSites)],
+  ['two sites and QA', () => inRolledBackTransaction(twoSites)],
   ['cell collision and rollback', () => inRolledBackTransaction(rollbackAfterCollision)],
   ['selective routing through a common hub', () => inRolledBackTransaction(selectiveRoutes)],
-  ['shared extraction', () => inRolledBackTransaction(r => fork(r, 'extract'))],
-  ['shared load', () => inRolledBackTransaction(r => fork(r, 'load'))],
+  ['one source for two interfaces', () => inRolledBackTransaction(r => fork(r, 'extract'))],
+  ['one destination for two interfaces', () => inRolledBackTransaction(r => fork(r, 'load'))],
   ['physical crossings, purposes and distinct links', () => inRolledBackTransaction(mixedEnvironments)],
   ['three independent relays', () => inRolledBackTransaction(r => parallelRelays(r, false))],
   ['explicit transfer between relays', () => inRolledBackTransaction(r => parallelRelays(r, true))],

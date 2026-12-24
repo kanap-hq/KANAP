@@ -5,23 +5,19 @@ import { hasLevel } from '../common/relations/relations-access';
 import type { InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 
 /**
- * A physical network link (one row of interface_connection_links) and one of its usages. A private
- * link has its binding as its only usage. A link on a shared configuration has one row per binding
- * using that configuration, or a single row without usage (null usage columns) when none does.
+ * A network link (one row of interface_connection_links) and the usage it belongs to.
  */
 export type ConnectionLinkUsage = {
   tenant_id: string;
   link_id: string;
   connection_id: string;
   notes: string | null;
-  owner: 'binding' | 'shared_config';
-  shared_config_id: string | null;
-  interface_binding_id: string | null;
-  interface_id: string | null;
-  interface_instance_id: string | null;
+  interface_binding_id: string;
+  interface_id: string;
+  interface_instance_id: string;
   /** The environment the usage is attached to (its interface instance), not a deployment's. */
-  environment: string | null;
-  interface_leg_id: string | null;
+  environment: string;
+  interface_leg_id: string;
 };
 
 /** At least one bound is required; each given bound restricts the rows (an empty set reads nothing). */
@@ -32,50 +28,29 @@ export type ConnectionLinkUsageBounds = {
   bindingIds?: string[];
 };
 
-/**
- * One row per physical link and usage, in the tenant given by the SQL expression `tenantSql`.
- * The two owners are separate branches: a private link and its binding; a shared link, then every
- * binding of its configuration (outer join: a configuration without usage keeps its link).
- */
+/** One row per link with its usage, in the tenant given by the SQL expression `tenantSql`. */
 export function connectionLinkUsagesSql(tenantSql: string): string {
-  const usage = 'b.id AS interface_binding_id, b.interface_id, b.interface_instance_id, b.environment, b.interface_leg_id';
   return `
-  SELECT x.tenant_id, x.id AS link_id, x.connection_id, x.notes, 'binding'::text AS owner,
-         NULL::uuid AS shared_config_id, ${usage}
+  SELECT x.tenant_id, x.id AS link_id, x.connection_id, x.notes,
+         b.id AS interface_binding_id, b.interface_id, b.interface_instance_id, b.environment, b.interface_leg_id
     FROM interface_connection_links x
     JOIN interface_bindings b ON b.tenant_id = x.tenant_id AND b.id = x.interface_binding_id
-   WHERE x.tenant_id = ${tenantSql} AND x.interface_binding_id IS NOT NULL
-  UNION ALL
-  SELECT x.tenant_id, x.id, x.connection_id, x.notes, 'shared_config'::text,
-         x.shared_config_id, ${usage}
-    FROM interface_connection_links x
-    LEFT JOIN interface_bindings b ON b.tenant_id = x.tenant_id AND b.shared_config_id = x.shared_config_id
-   WHERE x.tenant_id = ${tenantSql} AND x.shared_config_id IS NOT NULL`;
+   WHERE x.tenant_id = ${tenantSql}`;
 }
 
-/** A physical link as stored. */
-export type StoredConnectionLink = {
-  id: string; connection_id: string; notes: string | null; interface_binding_id: string | null; shared_config_id: string | null;
-};
+/** A link as stored. */
+export type StoredConnectionLink = { id: string; connection_id: string; notes: string | null; interface_binding_id: string };
 
 /**
- * The rows of `connectionLinkUsagesSql` for `links`, put together in code from `bindings` read by ids: a private link
- * with its binding when it is among them, a link on a shared configuration with each of them using it, or alone (null
- * binding) when none does. Read joined to the usages of the workspace, a planner with stale statistics reads a whole
- * table for each link or usage.
+ * The rows of `connectionLinkUsagesSql` for `links`, put together in code from `bindings` read by ids. Read joined to
+ * the usages of the workspace, a planner with stale statistics reads a whole table for each link or usage.
  */
-export function linkUsagesOf<B extends { id: string; shared_config_id: string | null }>(links: StoredConnectionLink[], bindings: B[]) {
+export function linkUsagesOf<B extends { id: string }>(links: StoredConnectionLink[], bindings: B[]) {
   const byId = new Map(bindings.map((binding) => [binding.id, binding]));
-  const byConfig = new Map<string, B[]>();
-  for (const binding of byId.values()) {
-    if (binding.shared_config_id) byConfig.set(binding.shared_config_id, [...(byConfig.get(binding.shared_config_id) ?? []), binding]);
-  }
-  return links.flatMap((link) => [
-    ...(link.interface_binding_id && byId.has(link.interface_binding_id)
-      ? [{ link, owner: 'binding' as const, shared_config_id: null, binding: byId.get(link.interface_binding_id)! as B | null }] : []),
-    ...(link.shared_config_id ? (byConfig.get(link.shared_config_id) ?? [null])
-      .map((binding) => ({ link, owner: 'shared_config' as const, shared_config_id: link.shared_config_id, binding })) : []),
-  ]);
+  return links.flatMap((link) => {
+    const binding = byId.get(link.interface_binding_id);
+    return binding ? [{ link, binding }] : [];
+  });
 }
 
 /**
@@ -98,7 +73,7 @@ const boundColumns = {
   bindingIds: 'interface_binding_id',
 } as const;
 
-/** Physical links and their usages within the given bounds, in one query. */
+/** Links and their usages within the given bounds, in one query. */
 export async function readConnectionLinkUsages(
   mg: EntityManager, tenantId: string, by: ConnectionLinkUsageBounds,
 ): Promise<ConnectionLinkUsage[]> {
@@ -111,7 +86,7 @@ export async function readConnectionLinkUsages(
   return mg.query(
     `SELECT u.* FROM (${connectionLinkUsagesSql('$1')}) u
       WHERE ${where.join(' AND ')}
-      ORDER BY u.connection_id, u.link_id, u.interface_binding_id NULLS FIRST`,
+      ORDER BY u.connection_id, u.link_id`,
     params,
   );
 }

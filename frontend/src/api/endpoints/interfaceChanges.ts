@@ -20,16 +20,13 @@ export type InterfaceChangePreviewBase = {
   fingerprint: string;
 };
 
-// ---- Instances and their private bindings
+// ---- Instances and their bindings
 
 type BindingValueField = 'status' | 'source_endpoint' | 'target_endpoint' | 'trigger_details' | 'env_job_name'
   | 'authentication_mode' | 'monitoring_url' | 'env_notes' | 'integration_tool_application_id';
 export type InterfaceBindingValues = Partial<Record<BindingValueField, string | null>>;
-type BindingEnd = 'source_instance_id' | 'target_instance_id';
-/** A private binding names its two deployments and its values; a binding on a shared configuration names it alone (400 otherwise). */
-export type InterfaceBindingInput =
-  | (InterfaceBindingValues & { interface_leg_id: string; source_instance_id: string; target_instance_id: string; shared_config_id?: never })
-  | ({ interface_leg_id: string; shared_config_id: string } & Partial<Record<BindingValueField | BindingEnd, never>>);
+/** A binding names its two deployments and its values. */
+export type InterfaceBindingInput = InterfaceBindingValues & { interface_leg_id: string; source_instance_id: string; target_instance_id: string };
 export type InterfaceBindingEdit = InterfaceBindingValues & { interface_binding_id: string; source_instance_id?: string; target_instance_id?: string };
 
 export type InterfaceInstanceCommand =
@@ -93,55 +90,6 @@ export type InterfaceInstanceResult = {
   id: string; interface_id: string; name: string | null; environment: string; lifecycle: string | null;
 } | null;
 
-// ---- Shared definitions and configurations
-
-type ConfigurationValues = InterfaceBindingValues;
-type LegProperty = 'trigger_type' | 'integration_pattern' | 'data_format' | 'job_name';
-
-export type InterfaceSharingCommand =
-  | { operation: 'create_shared_leg'; name: string; leg_type: 'extract' | 'load'; business_application_id: string;
-      middleware_application_id: string; trigger_type: string; integration_pattern: string; data_format: string; job_name?: string | null }
-  | ({ operation: 'create_shared_config'; shared_leg_id: string; source_instance_id: string; target_instance_id: string } & ConfigurationValues)
-  | { operation: 'promote_leg'; interface_leg_id: string; name?: string | null; binding_ids?: string[] }
-  | { operation: 'attach_leg'; interface_leg_id: string; shared_leg_id: string }
-  /** A stored cell, or an empty cell named by its instance and its leg. */
-  | { operation: 'attach_binding'; shared_config_id: string; interface_binding_id: string; interface_instance_id?: never; interface_leg_id?: never }
-  | { operation: 'attach_binding'; shared_config_id: string; interface_instance_id: string; interface_leg_id: string; interface_binding_id?: never }
-  | { operation: 'promote_binding'; interface_binding_id: string }
-  | { operation: 'detach_binding'; interface_binding_id: string }
-  | { operation: 'detach_leg'; interface_leg_id: string }
-  | { operation: 'delete_shared_config'; shared_config_id: string }
-  | { operation: 'delete_shared_leg'; shared_leg_id: string }
-  | ({ operation: 'update_shared_leg'; shared_leg_id: string } & Partial<Record<'name' | LegProperty, string | null>>)
-  | ({ operation: 'update_shared_config'; shared_config_id: string; source_instance_id?: string; target_instance_id?: string } & ConfigurationValues)
-  | { operation: 'create_shared_link'; shared_config_id: string; connection_id: string; notes?: string | null }
-  | { operation: 'delete_shared_link'; interface_connection_link_id: string };
-
-export type InterfaceSharingItem = {
-  table: 'interface_shared_legs' | 'interface_shared_configs' | 'interface_legs' | 'interface_bindings' | 'interface_connection_links';
-  id: string;
-};
-export type InterfaceSharingChangePreview = InterfaceChangePreviewBase & {
-  command: InterfaceSharingCommand;
-  creates: InterfaceSharingItem[];
-  updates: InterfaceSharingItem[];
-  removes: InterfaceSharingItem[];
-  scope: {
-    interface_ids: string[];
-    interface_instances: Array<{ id: string; interface_id: string; environment: string }>;
-    environments: string[];
-    interface_count: number;
-    interface_instance_count: number;
-    environment_count: number;
-  };
-  differences: Array<{ table: 'interface_legs' | 'interface_bindings'; id: string; field: string; before: string | null; after: string | null }>;
-  /** What a replacement drops; `connection_ids` only for an Infrastructure reader. */
-  losses: Array<{ interface_binding_id: string; fields: Array<BindingValueField | 'job_runner'>; connection_ids: string[] | null; connection_count: number }>;
-  gaps: Array<{ interface_instance_id: string; gaps: EnvironmentGap[] }>;
-  links_to_check: Array<{ table: 'interface_connection_links'; id: string }>;
-};
-export type InterfaceSharingResult = Pick<InterfaceSharingChangePreview, 'creates' | 'updates' | 'removes'>;
-
 // ---- Route of an interface
 
 export type InterfaceRouteChangeCommand = {
@@ -157,7 +105,6 @@ export type InterfaceRouteChangeCommand = {
 export type InterfaceRouteChangeItem = {
   table: 'interface_instances' | 'interface_bindings' | 'interface_connection_links' | 'interface_mapping_rules' | 'interface_legs';
   id: string;
-  shared?: boolean;
   leg_type?: string;
 };
 export type InterfaceRouteChangePreview = InterfaceChangePreviewBase & {
@@ -182,15 +129,9 @@ export type DeploymentEnvironmentChangePreview = InterfaceChangePreviewBase & {
     interface_id: string;
     interface_instance_id: string;
     environment: string;
-    shared_config_id: string | null;
     before: PathBindingEnvironments;
     after: PathBindingEnvironments;
     gap: EnvironmentGap['change'] | null;
-  }>;
-  configurations: Array<{
-    id: string; shared_leg_id: string; source_instance_id: string; target_instance_id: string;
-    environments: { before: Array<string | null>; after: Array<string | null> };
-    usage_count: number;
   }>;
   links_to_check: Array<{ table: 'interface_connection_links'; id: string }>;
 };
@@ -200,17 +141,15 @@ export type DeploymentEnvironmentResult = { id: string; application_id: string; 
 // ---- One command, its preview and its result
 
 export type InterfaceChangeCommand =
-  InterfaceInstanceCommand | InterfaceSharingCommand | InterfaceRouteChangeCommand | DeploymentEnvironmentCommand;
+  InterfaceInstanceCommand | InterfaceRouteChangeCommand | DeploymentEnvironmentCommand;
 
 export type InterfaceChangePreviewOf<C extends InterfaceChangeCommand> =
   C extends InterfaceInstanceCommand ? InterfaceInstanceChangePreview
-    : C extends InterfaceSharingCommand ? InterfaceSharingChangePreview
       : C extends InterfaceRouteChangeCommand ? InterfaceRouteChangePreview
         : DeploymentEnvironmentChangePreview;
 
 export type InterfaceChangeResultOf<C extends InterfaceChangeCommand> =
   C extends InterfaceInstanceCommand ? InterfaceInstanceResult
-    : C extends InterfaceSharingCommand ? InterfaceSharingResult
       : C extends InterfaceRouteChangeCommand ? InterfaceRouteChangeResult
         : DeploymentEnvironmentResult;
 

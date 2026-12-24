@@ -6,7 +6,7 @@ import type { QueryRunner } from 'typeorm';
 import { assertThrowawayDatabase, assertThrowawayConnection } from '../../common/__tests__/throwaway-database';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 import { InterfaceTreatmentOwners1856660000000 } from '../1856660000000-interface-treatment-owners';
-import { prepareSharing, reject, setTenant, SHARE, PRIVATE_LINK } from './interface-instances.fixtures';
+import { prepareSharing, reject, restoreSharedDefinitions, setTenant, SHARE, PRIVATE_LINK } from './interface-instances.fixtures';
 
 const migration = new InterfaceTreatmentOwners1856660000000();
 type World = Awaited<ReturnType<typeof prepareSharing>>;
@@ -27,6 +27,7 @@ async function protect(runner: QueryRunner) {
 
 async function upgrade(runner: QueryRunner) {
   await assertThrowawayConnection(runner.connection, 'treatment owners');
+  await restoreSharedDefinitions(runner);
   const a = await shared(runner), b = await shared(runner);
   const old = async (w: World) => {
     await setTenant(runner, w.tenantId);
@@ -81,6 +82,7 @@ async function upgrade(runner: QueryRunner) {
 }
 
 async function integrity(runner: QueryRunner) {
+  await restoreSharedDefinitions(runner);
   const a = await shared(runner), b = await shared(runner);
   await setTenant(runner, a.tenantId);
   const ids = [a.tenantId, a.shared];

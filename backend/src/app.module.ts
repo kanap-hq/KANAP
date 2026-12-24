@@ -50,7 +50,6 @@ import { AppAssetAssignmentsModule } from './app-asset-assignments/app-asset-ass
 import { InterfacesModule } from './interfaces/interfaces.module';
 import { InterfaceBindingsModule } from './interface-bindings/interface-bindings.module';
 import { InterfaceChangesModule } from './interface-changes/interface-changes.module';
-import { InterfaceSharedLegsModule } from './interface-shared-legs/interface-shared-legs.module';
 import { InterfaceFilesModule } from './interface-files/interface-files.module';
 import { InterfaceConnectionLinksModule } from './interface-connection-links/interface-connection-links.module';
 import { InterfaceEditorModule } from './interfaces/interface-editor.module';
@@ -195,7 +194,6 @@ import { readPoolMax } from './common/db-pool-budget';
     InterfacesModule,
     InterfaceBindingsModule,
     InterfaceChangesModule,
-    InterfaceSharedLegsModule,
     InterfaceFilesModule,
     InterfaceConnectionLinksModule,
     InterfaceEditorModule,

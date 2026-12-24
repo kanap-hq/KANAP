@@ -7,8 +7,8 @@ import { setCurrentTenant } from '../../interfaces/__tests__/interface-seed-help
 import { seedMixedEnvironments, seedTwoSites } from '../../interfaces/__tests__/interface-usage-reference';
 
 // Kad and the MCP server read the detail of an interface by instance: its instances
-// as the Instances tab titles them, their bindings with both deployments, the gaps between environments, the
-// half-interface and the shared configuration a binding uses, its network links. The companies are named to a
+// as the Instances tab titles them, their bindings with both deployments, the gaps between environments, their
+// network links. The companies are named to a
 // reader of companies and the network links to a reader of infrastructure, otherwise withheld with the reason, never
 // "none"; no id is given; the instances and bindings are capped and the rest counted. The history names a binding's
 // environment and status.
@@ -54,7 +54,7 @@ const rulesFrom = (h: Harness, c: any, ref: string, from: number, family = 'inte
   h.tools.execute(c, 'get_entity_detail', { entity_type: family, entity_id: ref, mapping_rules_from: from });
 const withheldFields = (result: any) => (result.fields_withheld ?? []).map((entry: any) => entry.field).sort();
 const binding = (b: any) => [b.instance, b.leg_type, b.source_deployment, b.target_deployment, b.outside_interface_instance_environment,
-  b.cross_environment, b.half_interface, b.shared_configuration, b.status, b.network_links];
+  b.cross_environment, b.status, b.network_links];
 
 /** The instances and bindings of the projection are those of the screen (`GET /interfaces/:id?include=instances`). */
 async function sameAsScreen(h: Harness, c: any, id: string, result: any) {
@@ -64,12 +64,12 @@ async function sameAsScreen(h: Harness, c: any, id: string, result: any) {
   assert.deepEqual(result.data.interface_instances.map((i: any) => [i.environment, i.name, i.lifecycle, i.binding_count]),
     screen.instances.map((i: any) => [i.environment, i.name, i.lifecycle, i.usages.length]));
   assert.deepEqual(result.data.interface_instance_bindings.map((b: any) => [b.leg_type, b.source_application, b.source_environment,
-    b.target_application, b.target_environment, b.half_interface, b.shared_configuration]),
+    b.target_application, b.target_environment]),
   screen.instances.flatMap((i: any) => i.usages.map((u: any) => [u.leg_type, u.source_application_name, u.source_environment,
-    u.target_application_name, u.target_environment, u.shared_leg_name, !!u.shared_config_id])));
+    u.target_application_name, u.target_environment])));
 }
 
-/** A QA instance on Prod deployments, a shared configuration with its network links, the rights, a broken path, the counters. */
+/** A QA instance on Prod deployments, network links, the rights, a broken path, the counters. */
 async function testMixed(h: Harness, runner: QueryRunner) {
   const w = await seedMixedEnvironments(runner);
   await setCurrentTenant(runner, w.tenantId);
@@ -82,11 +82,11 @@ async function testMixed(h: Harness, runner: QueryRunner) {
     i.discontinuous_path, i.covered_legs, i.total_legs]),
   [['Prod', 'prod', 'Prod', 'prod', 2, false, 2, 2], ['QA', 'qa', 'QA', 'prod, qa', 2, false, 2, 2]], 'one instance each, alone in its attachment');
   assert.deepEqual(bindings.map(binding), [
-    ['Prod', 'extract', 'Prod', 'Prod', false, false, 'Movements', true, 'active', [backup, primary]],
-    ['Prod', 'load', 'Prod', 'Prod', false, false, null, false, 'active', []],
-    ['QA', 'extract', 'Prod', 'Prod', true, false, 'Movements', true, 'active', [backup, primary]],
-    ['QA', 'load', 'Prod', 'QA', true, true, null, false, 'active', []],
-  ], 'the QA instance runs on Prod deployments, then crosses to QA; the extraction uses the shared configuration');
+    ['Prod', 'extract', 'Prod', 'Prod', false, false, 'active', [backup, primary]],
+    ['Prod', 'load', 'Prod', 'Prod', false, false, 'active', []],
+    ['QA', 'extract', 'Prod', 'Prod', true, false, 'active', [backup, primary]],
+    ['QA', 'load', 'Prod', 'QA', true, true, 'active', []],
+  ], 'the QA instance runs on Prod deployments, then crosses to QA');
   assert.deepEqual([bindings[3].leg_type_name, bindings[3].source_environment_name, bindings[3].target_environment_name], ['Load', 'Prod', 'QA']);
   assert.equal(typeof bindings[0].status_name, 'string');
   assert.equal(typeof instances[0].lifecycle_name, 'string');
@@ -98,8 +98,6 @@ async function testMixed(h: Harness, runner: QueryRunner) {
   assert.match(result.data.interface_instances_note, /interface_instance_bindings_not_shown/);
   assert.equal(result.data.flow_deliveries.length, 1);
   assert.equal(result.data.flow_deliveries[0].route, 'via_middleware');
-  assert.equal(result.data.flow_deliveries[0].inputs[0].shared_specification, 'Movements');
-  assert.equal(result.data.flow_deliveries[0].inputs[0].shared_processing, true);
   assert.ok(!UUID.test(JSON.stringify(result.data.flow_deliveries)));
   assert.equal(result.data.mapping_rule_count, 1);
   assert.deepEqual(result.data.mapping_rules[0].attachment_environments, ['qa']);
@@ -111,18 +109,18 @@ async function testMixed(h: Harness, runner: QueryRunner) {
   const metadata = result.entity.metadata;
   for (const key of ['bindings_count', 'environment_coverage', 'binding_environments']) assert.ok(!(key in metadata), key);
   assert.deepEqual([metadata.interface_instance_count, metadata.environment_count, metadata.interface_instance_environments,
-    metadata.usage_count, metadata.shared_leg_count], [2, 2, 'prod, qa', 4, 1]);
+    metadata.usage_count], [2, 2, 'prod, qa', 4]);
   assert.deepEqual(Object.keys(result.data.legs[0]).sort(), ['created_at', 'data_format', 'data_format_name', 'from_role', 'id', 'integration_pattern',
     'interface_id', 'job_name', 'leg_type', 'order_index', 'to_role', 'trigger_type', 'updated_at'], 'today\'s legs');
   const id = (await runner.query(`SELECT id FROM interfaces WHERE tenant_id = $1 AND interface_reference = 'INT-31'`, [w.tenantId]))[0].id;
   await sameAsScreen(h, full, id, result);
 
-  // A broken path (the loading leaves from a deployment that is no relay) and six links on the shared configuration: five given.
+  // A broken path (the loading leaves from a deployment that is no relay) and six links on the first binding: five given.
   await runner.query('SAVEPOINT broken');
   await runner.query('UPDATE interface_bindings SET source_instance_id = $2 WHERE tenant_id = $1 AND id = $3', [w.tenantId, w.sourceQa, w.labQa.load]);
   await runner.query(`WITH c AS (INSERT INTO connections (tenant_id, name, topology, risk_mode)
       SELECT $1, 'Spare ' || g, 'server_to_server', 'derived' FROM generate_series(1, 4) g RETURNING id)
-    INSERT INTO interface_connection_links (tenant_id, connection_id, shared_config_id) SELECT $1, c.id, $2 FROM c`, [w.tenantId, w.common]);
+    INSERT INTO interface_connection_links (tenant_id, connection_id, interface_binding_id) SELECT $1, c.id, $2 FROM c`, [w.tenantId, w.labProd.extract]);
   const broken = await detail(h, full, 'INT-31');
   assert.deepEqual(broken.data.interface_instances.map((i: any) => i.discontinuous_path), [false, true]);
   assert.deepEqual([broken.data.interface_instance_bindings[0].network_links.length, broken.data.interface_instance_bindings[0].network_links_not_shown], [5, 1]);
@@ -163,7 +161,7 @@ async function testMixed(h: Harness, runner: QueryRunner) {
 }
 
 /**
- * The job of each leg as the Instances tab names it (its own, the shared configuration's, or its leg's by default), the
+ * The job of each leg as the Instances tab names it (its own, or its leg's by default), the
  * content of the rules, the rules a first answer leaves out, and the search by job name of the screen and of the
  * assistant. The addresses are never given, and the answer says so.
  */
@@ -174,16 +172,16 @@ async function testJobsAndRules(h: Harness, runner: QueryRunner, w: Awaited<Retu
   const written = ['job_name', 'result_name', 'trigger_details', 'authentication_mode', 'integration_tool', 'notes', 'texts_cut'];
   for (const usage of await usages()) for (const key of written) assert.ok(!(key in usage), `${key}: absent while empty`);
 
-  await runner.query(`UPDATE interface_shared_configs SET env_job_name = 'Nightly extraction', trigger_details = 'Every day at 02:00',
+  await runner.query(`UPDATE interface_bindings SET env_job_name = 'Nightly extraction', trigger_details = 'Every day at 02:00',
     authentication_mode = 'oauth2', env_notes = 'Restart by hand', source_endpoint = 'sftp://hidden-in', target_endpoint = 'sftp://hidden-out',
-    monitoring_url = 'https://hidden-watch' WHERE tenant_id = $1 AND id = $2`, [t, w.common]);
+    monitoring_url = 'https://hidden-watch' WHERE tenant_id = $1 AND interface_leg_id = $2`, [t, w.labRoute.extract]);
   await runner.query(`UPDATE interface_legs SET job_name = 'Default load' WHERE tenant_id = $1 AND id = $2`, [t, w.labRoute.load]);
   await runner.query(`UPDATE interface_bindings SET env_job_name = 'Lab load', produced_format = 'csv', env_notes = repeat('n', 600), target_endpoint = 'https://hidden-lab'
     WHERE tenant_id = $1 AND id = $2`, [t, w.labQa.load]);
   const [prodExtract, prodLoad, qaExtract, qaLoad] = await usages();
   for (const extract of [prodExtract, qaExtract]) {
     assert.deepEqual([extract.job_name, extract.trigger_details, extract.authentication_mode, extract.notes, extract.texts_cut],
-      ['Nightly extraction', 'Every day at 02:00', 'oauth2', 'Restart by hand', undefined], 'the job of the shared configuration');
+      ['Nightly extraction', 'Every day at 02:00', 'oauth2', 'Restart by hand', undefined], 'its own job');
     assert.equal(typeof extract.authentication_mode_name, 'string');
   }
   assert.deepEqual([prodLoad.job_name, qaLoad.job_name, qaLoad.data_format], ['Default load', 'Lab load', 'csv'], 'the job of the leg by default, then its own');

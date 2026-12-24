@@ -37,8 +37,8 @@ Wählen Sie die Ansicht am Anfang der Leiste über der Karte.
 **Instanzen**:
 
 - Zeigt für jede Bereitstellung einen Knoten mit dem Namen der Anwendung und der [Bezeichnung](applications.md#deployments) der Bereitstellung. Eine Bereitstellung, die nur Daten weiterleitet, erscheint als Middleware-Knoten (Raute)
-- Zeichnet eine Kante zwischen den beiden Bereitstellungen jeder gemeinsamen Konfiguration und eine Kante pro Abschnitt einer Instanz, die nichts teilt
-- Eine Kante, die nur eine Instanz nutzt, trägt die Beschriftung der Schnittstelle und ihres Abschnitts. Nutzen mehrere Instanzen eine gemeinsame Konfiguration, trägt die Kante den Namen der Halbschnittstelle und die Zahl dieser Instanzen
+- Zeichnet für jeden in einer Instanz konfigurierten Abschnitt eine Kante zwischen seinen beiden Bereitstellungen
+- Eine Kante trägt die Beschriftung der Schnittstelle und ihres Abschnitts. Nutzen mehrere Instanzen denselben Abschnitt zwischen denselben Bereitstellungen, nennt jede Kante auch ihre Instanz
 - Die Kante zeigt auch an, wenn die beiden Bereitstellungen in verschiedenen Umgebungen liegen (`QA → Production`) oder wenn sie außerhalb der Umgebung ihrer Instanz verläuft
 - Am besten geeignet, um zu prüfen, was in jeder Umgebung läuft, und um Störungen einzugrenzen
 
@@ -190,7 +190,7 @@ In der Ansicht Fluss steht jede Kante für einen Fluss einer Schnittstelle. Ihr 
 - **Schnittstelle öffnen**: Öffnet den Schnittstellen-Arbeitsbereich
 - **Instanzen anzeigen**: Öffnet die Ansicht Instanzen für diese Schnittstelle, sofern sie welche hat. Läuft keine in der gewählten Umgebung, zeigt die Karte alle Umgebungen
 
-Wählen Sie in der Ansicht Instanzen eine Kante aus, um ihre Bereitstellungen, Endpunkte und den Jobnamen zu sehen, soweit diese vorliegen. Das Panel zeigt gemeinsame Werte einmal an. Es listet bis zu zehn Nutzungen mit Schnittstelle, Instanz, Umgebung, Abschnitt und eventuellen Abweichungen zwischen den Umgebungen auf. Für die übrigen Nutzungen zeigt es die Anzahl. Wählen Sie eine Nutzung aus, um die zugehörige Instanz zu öffnen. Die Nachrichten und die Netzwerkverbindungen stehen im selben Panel. Jede Verbindungskarte nennt Quelle, Ziel und Protokolle sowie die zugehörigen Instanzen und Abschnitte. **Verbindung öffnen** öffnet den Arbeitsbereich der Verbindung. **In der Verbindungskarte anzeigen** öffnet die Infrastrukturtopologie mit Fokus auf der Verbindung.
+Wählen Sie in der Ansicht Instanzen eine Kante aus, um ihre Bereitstellungen, Endpunkte und den Jobnamen zu sehen, soweit diese vorliegen. Das Panel nennt Schnittstelle, Instanz, Umgebung, Abschnitt und Status der Kante sowie eventuelle Abweichungen zwischen den Umgebungen. Klicken Sie auf die Schnittstelle, um die zugehörige Instanz zu öffnen. Die Nachrichten und die Netzwerkverbindungen stehen im selben Panel. Jede Verbindungskarte nennt Quelle, Ziel und Protokolle sowie die zugehörige Instanz und den Abschnitt. **Verbindung öffnen** öffnet den Arbeitsbereich der Verbindung. **In der Verbindungskarte anzeigen** öffnet die Infrastrukturtopologie mit Fokus auf der Verbindung.
 
 Ohne Leserechte für die Infrastruktur weisen die Panels darauf hin, dass die Netzwerkverbindungen und Server nicht lesbar sind.
 

@@ -232,12 +232,6 @@ export const MAPPING_GROUP_LABELS = codeLabels({
   item: ['Line', 'Ligne', 'Position', 'Línea'],
 });
 
-/** A row of a middleware's inventory, as the Kind column of the Legs tab names it (`it:workspace.application.legs.kind`). */
-export const LEG_LINE_KIND_LABELS = codeLabels({
-  definition: ['Half-interface', 'Demi-interface', 'Halbschnittstelle', 'Media interfaz'],
-  private_leg: ['Private leg', 'Tronçon privé', 'Privater Abschnitt', 'Tramo privado'],
-});
-
 /** A data access node's type, as the Type column of the data access dialog names it. */
 export const DATA_ACCESS_NODE_TYPE_LABELS = codeLabels({
   all: ['Everything', 'Tout', 'Alles', 'Todo'],
@@ -483,7 +477,6 @@ export const AI_CODE_LISTS = {
   legType: fixed('it:enums.legType', LEG_TYPE_LABELS),
   mappingOperation: fixed('it:workspace.interface.mapping.operations', MAPPING_OPERATION_LABELS),
   mappingGroup: fixed('it:workspace.interface.exchange', MAPPING_GROUP_LABELS),
-  legLineKind: fixed('it:workspace.application.legs.kind', LEG_LINE_KIND_LABELS, { keys: { definition: 'definition', private_leg: 'private' } }),
   dataAccessNodeType: fixed('admin:dataAccess.types', DATA_ACCESS_NODE_TYPE_LABELS, {
     keys: { all: 'everything', company: 'company', cost_center: 'costCenter' },
   }),
@@ -759,14 +752,6 @@ export const AI_NAMED_FIELDS: Readonly<Record<string, Readonly<Record<string, Ai
     status: one(L.rateSource),
     source: one(L.rateSource),
   },
-  interface_shared_legs: {
-    leg_type: one(L.legType),
-    // A row of a middleware's inventory (`inventory_of`).
-    kind: one(L.legLineKind),
-    trigger_type: one(L.interfaceTrigger),
-    integration_pattern: one(L.interfacePattern),
-    data_format: one(L.interfaceFormat),
-  },
 };
 
 /**
@@ -788,8 +773,6 @@ export const AI_NAMED_CHILD_FIELDS: Readonly<Record<string, Readonly<Record<stri
   // Interface links of a connection (`ai-application-connection-interfaces.ts`).
   connections: {
     interface_links: { environment: one(L.environment), leg_type: one(L.legType), status: one(L.lifecycle) },
-    shared_configuration_links: { leg_type: one(L.legType) },
-    shared_configuration_usages: { environment: one(L.environment), leg_type: one(L.legType), status: one(L.lifecycle) },
   },
   interfaces: {
     legs: { trigger_type: one(L.interfaceTrigger), integration_pattern: one(L.interfacePattern), data_format: one(L.interfaceFormat) },
@@ -802,13 +785,6 @@ export const AI_NAMED_CHILD_FIELDS: Readonly<Record<string, Readonly<Record<stri
       trigger_type: one(L.interfaceTrigger), integration_pattern: one(L.interfacePattern),
       data_format: one(L.interfaceFormat), authentication_mode: one(L.interfaceAuthMode),
     },
-  },
-  interface_shared_legs: {
-    configurations: {
-      source_environment: one(L.environment), target_environment: one(L.environment), status: one(L.lifecycle), environments: many(L.environment),
-      data_format: one(L.interfaceFormat), authentication_mode: one(L.interfaceAuthMode),
-    },
-    usages: { environment: one(L.environment), status: one(L.lifecycle) },
   },
   technologies: {
     versions: { support_status: one(L.supportStatus) },

@@ -225,10 +225,10 @@ const DERIVED_REFERENCES: Readonly<Record<string, Readonly<Record<string, Derive
   portfolio_project_milestones: { phase_id: PROJECT_PHASE },
   interface_mapping_groups: { mapping_set_id: MAPPING_SET },
   interface_mapping_rules: { mapping_set_id: MAPPING_SET, group_id: MAPPING_GROUP, applies_to_leg_id: INTERFACE_LEG },
-  // A task's project phase, and the deployments and the leg an interface's environment (or a shared
-  // configuration) links.
+  // A task's project phase, and the deployments and the leg an interface's environment links.
   tasks: { phase_id: PROJECT_PHASE },
   interface_bindings: { source_instance_id: DEPLOYMENT, target_instance_id: DEPLOYMENT, job_runner_instance_id: DEPLOYMENT, interface_leg_id: INTERFACE_LEG },
+  // The table is gone; the entries written while it existed stay in the audit log.
   interface_shared_configs: { source_instance_id: DEPLOYMENT, target_instance_id: DEPLOYMENT, job_runner_instance_id: DEPLOYMENT },
 };
 

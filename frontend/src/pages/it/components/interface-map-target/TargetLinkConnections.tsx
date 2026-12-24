@@ -10,17 +10,15 @@ import InterfaceMapConnectionCard, { type MapLinkConnection } from '../Interface
 /** One physical link of `GET /interfaces/:id/connection-links?view=usages`, the fields the panel reads. */
 type TargetConnectionLink = {
   id: string;
-  owner: 'binding' | 'shared_config';
-  shared_config_id: string | null;
   connection: MapLinkConnection;
-  usages: Array<{ interface_binding_id: string; interface_instance_name: string | null; environment: string; leg_type: string }>;
+  usage: { interface_binding_id: string; interface_instance_name: string | null; environment: string; leg_type: string };
 };
 
 type TargetConnectionLinks = { items: TargetConnectionLink[]; withheld: 'infrastructure' | null };
 
 /**
  * The network connections of a link of the map by instance, read once by panel with the instance selection: with
- * `keep`, only those of one shared configuration or one usage. A read withheld or failed says so, never "no connection".
+ * `keep`, only those of one usage. A read withheld or failed says so, never "no connection".
  */
 export default function TargetLinkConnections({ interfaceId, params, keep, heading }: {
   interfaceId: string;
@@ -37,12 +35,12 @@ export default function TargetLinkConnections({ interfaceId, params, keep, headi
   });
   const links = read.isError || read.data?.withheld ? [] : (read.data?.items ?? []).filter((link) => !keep || keep(link));
   const quiet = (text: string, color = 'text.secondary') => <Typography variant="body2" color={color}>{text}</Typography>;
-  // Each usage the link carries reads alone: its instance (title, environment) and its leg.
-  const captions = (link: TargetConnectionLink) => link.usages.map((usage) => {
+  /** The usage the link carries: its instance (title, environment) and its leg. */
+  const caption = ({ usage }: TargetConnectionLink) => {
     const environment = environmentLabel(t, usage.environment);
     const name = usage.interface_instance_name?.trim();
     return t('pages.interfaceMap.bindingValue', { env: name ? `${name} · ${environment}` : environment, leg: legTypeLabel(t, usage.leg_type) });
-  });
+  };
 
   return (
     <Stack spacing={0.5} sx={{ mt: 1 }}>
@@ -53,7 +51,7 @@ export default function TargetLinkConnections({ interfaceId, params, keep, headi
       {!read.isError && read.data && !read.data.withheld && links.length === 0 && quiet(t('pages.interfaceMap.technical.noConnections'))}
       {links.length > 0 && (
         <Stack spacing={0.75}>
-          {links.map((link) => <InterfaceMapConnectionCard key={link.id} connection={link.connection} captions={captions(link)} />)}
+          {links.map((link) => <InterfaceMapConnectionCard key={link.id} connection={link.connection} captions={[caption(link)]} />)}
         </Stack>
       )}
     </Stack>

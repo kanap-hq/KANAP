@@ -64,8 +64,6 @@ const ENTITY_RESOURCE: Record<AiQueryEntityType | AiContextEntityType, string> =
   departments: 'departments',
   incidents: 'incidents',
   interfaces: 'applications',
-  // The half-interfaces of the middlewares, as their routes (Applications, reader level).
-  interface_shared_legs: 'applications',
   locations: 'locations',
   projects: 'portfolio_projects',
   requests: 'portfolio_requests',
@@ -263,9 +261,6 @@ export function isRightRefusalMessage(message: string | null | undefined): boole
     || / outside your data access\.$/.test(text);
 }
 
-/** The families of the interface screens, closed to a Business Contributor whose applications access is limited. */
-const INTERFACE_FAMILIES: ReadonlySet<string> = new Set(['interfaces', 'interface_shared_legs']);
-
 /** The entity types the policy knows; any other requested value is never readable. */
 const KNOWN_ENTITY_TYPES: ReadonlySet<string> = new Set<string>([
   ...AI_QUERY_ENTITY_TYPES,
@@ -437,7 +432,7 @@ export class AiPolicyService {
     level?: PermissionLevel,
   ): Promise<void> {
     const { userId } = context;
-    if (INTERFACE_FAMILIES.has(entityType) && await this.interfacesRestricted(context, manager)) {
+    if (entityType === 'interfaces' && await this.interfacesRestricted(context, manager)) {
       throw businessContributorNoAccess('interfaces', 'Business Contributor cannot access interfaces');
     }
     const resource = ENTITY_RESOURCE[entityType];
@@ -919,7 +914,7 @@ export class AiPolicyService {
       KNOWN_ENTITY_TYPES.has(entityType) && !entityTypeFeature(entityType)
       && (this.hasPermission(state, ENTITY_RESOURCE[entityType], entityReadLevel(entityType, level))
         || (secondRight && this.holdsSecondRight(state, entityType)))
-      && (!INTERFACE_FAMILIES.has(entityType) || !(interfacesRestricted ??= await this.interfacesRestricted(context, manager)))
+      && (entityType !== 'interfaces' || !(interfacesRestricted ??= await this.interfacesRestricted(context, manager)))
       && (!unscopedOnly || !(await isLimited()));
 
     const readable: Array<AiQueryEntityType | AiContextEntityType> = [];

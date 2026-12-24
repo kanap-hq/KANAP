@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Box, Button, ButtonBase, IconButton, ListItemButton, Stack } from '@mui/material';
+import { Alert, Box, Button, ButtonBase, IconButton, Stack } from '@mui/material';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import Link from '@mui/icons-material/Link';
 import LinkOff from '@mui/icons-material/LinkOff';
@@ -8,7 +8,6 @@ import Warning from '@mui/icons-material/WarningAmberRounded';
 import { useTranslation } from 'react-i18next';
 import { useInterfaceQuery } from '../../../../auth/useInterfaceQuery';
 import api from '../../../../api';
-import { KanapDialog } from '../../../../components/design';
 import TextTooltip from '../../../../components/workspace/TextTooltip';
 import { environmentLabel, compareEnvironments } from '../../../../utils/applicationEnvironments';
 import { deploymentLabelFull } from '../../../../utils/deploymentLabel';
@@ -20,7 +19,7 @@ import { cardLabels, directJobs, relayBoxes, usageTransfer } from '../interface-
 import { StatusText } from './InstanceSummary';
 import { companyLabels } from '../servedCompanies';
 import { deploymentText, instanceLabel, instanceTitle, placeOf, legText, restrictionText, usageText } from './labels';
-import { binding, diagramGroups, form, jobsHere, jobsThrough, ownerOf, ui } from './model';
+import { binding, diagramGroups, form, jobsHere, jobsThrough, treatmentOf, ui } from './model';
 import { useInstanceGestures } from './useInstanceGestures';
 import type { DiagramData, InstanceUsage, InterfaceInstanceRow } from './types';
 
@@ -32,7 +31,6 @@ export type InterfaceInstancesTabProps = { interfaceId: string; canManage: boole
 export default function InterfaceInstancesTab({ interfaceId, canManage, openInstanceId, onReload, onMapping }: InterfaceInstancesTabProps) {
   const { t } = useTranslation(['it', 'common']);
   const [focus, select] = React.useState(openInstanceId ?? '');
-  const [chooser, setChooser] = React.useState<{ usages: InstanceUsage[]; links: boolean }>();
   React.useEffect(() => {
     select(openInstanceId ?? '');
   }, [interfaceId, openInstanceId]);
@@ -69,10 +67,6 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
   const byId = new Map(all.map(r => [r.id, r]));
   const legs = new Map(data.legs.map((l) => [l.id, l]));
   const open = (usages: InstanceUsage[], links = false, job?: InstanceUsage[]) => {
-    if (!job && usages.length > 1) {
-      setChooser({ usages, links });
-      return;
-    }
     const u = usages[0];
     const p = byId.get(u.interface_instance_id);
     const leg = legs.get(u.interface_leg_id ?? '');
@@ -110,17 +104,15 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
     const leg = legs.get(u.interface_leg_id ?? '');
     const dep = u[`${side}_deployment`];
     const name = u[`${side}_application_name`] || unknown;
-    const owner = ownerOf(data, u);
-    const links = group.map((g) => ownerOf(data, g)?.connections);
+    const links = group.map((g) => treatmentOf(data, g)?.connections);
     const withheld = links.some((l) => !l);
     const linked = links.every((l) => l?.length);
     const networks = links.flatMap((l) => l ?? []).map((l) => [l.connection_reference, l.name].filter(Boolean).join(' · '));
     const deployment = dep && deploymentLabelFull(t, dep);
     const details = [cardLabels(group.map((g) => legs.get(g.interface_leg_id ?? '')?.flow_label)), deployment].filter(Boolean);
     const line = [...new Set(details)].join(' · ');
-    const count = owner?.usages.length ?? (job ? 1 : group.length);
     const caption = withheld
-      ? t(ui + 'sharedConfig.links.withheld')
+      ? t(ui + 'links.withheld')
       : [!linked && t(binding + 'missingConnection'), ...new Set(networks)].filter(Boolean).join(', ');
     const warning = group.some((r) => r.out_of_rule || r.outside_interface_instance_environment || r.cross_environment);
     const common = group.every((g) => g.status === u.status);
@@ -129,8 +121,6 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
     const relayed = job ? [] : [...new Set(group.flatMap((g) => jobsHere(byId.get(g.interface_instance_id)!, g)))];
     const marked = [...(here ? [job ?? group] : []), ...relayed.map((row) => [row])];
     const tip = [
-      u.shared_leg_name && t(ui + 'halfInterface', { name: u.shared_leg_name }),
-      count > 1 && t(form + 'uses', { count }),
       line,
       warning && t(group.some((g) => g.out_of_rule) ? ui + 'blockers.companiesOutOfScope' : form + 'outside'),
     ]
@@ -150,11 +140,6 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
             {warning && (
               <TextTooltip asChild title={tip}>
                 <Warning sx={{ fontSize: 15, color: 'kanap.orange' }} aria-label={tip} />
-              </TextTooltip>
-            )}
-            {count > 1 && (
-              <TextTooltip title={tip} sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                · {t(form + 'uses', { count })}
               </TextTooltip>
             )}
           </Stack>
@@ -197,7 +182,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
       // The jobs of these paths that no card shows: run by the middleware, elsewhere, or nobody said where.
       const middleware = u.source_deployment?.id;
       const openBox = () => gestures.openRelay(active, usages);
-      const onCard = new Set([...served[0].inputs.flatMap((key) => groups.inputs.get(key) ?? []), ...usages].flatMap((p) => jobsHere(active, p)));
+      const onCard = new Set([...groups.inputs.filter((p) => served[0].inputs.includes(p.id)), ...usages].flatMap((p) => jobsHere(active, p)));
       const through = jobsThrough(active, usages);
       const jobs = [...through.filter((p) => p.leg_type === 'extract'),
         ...[...new Set(served.flatMap((d) => d.steps))].filter((p) => !onCard.has(p) && (jobName(p) || runner([p]))),
@@ -214,7 +199,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
       };
       return usages.map((usage) => ({ ...node(usage.id, [usage], 'target'), ...shared }));
     });
-    const inputs = [...groups.inputs].map(([key, usages]) => node(key, usages, 'source'));
+    const inputs = groups.inputs.map((usage) => node(usage.id, [usage], 'source'));
     const direct = new Map(active.usages.filter((u) => u.leg_type === 'direct').map((u) => [u.id, u]));
     const pick = (ids: string[]) => ids.map((key) => direct.get(key)!);
     for (const drawn of directJobs([...direct.values()].map(usageTransfer))) {
@@ -313,30 +298,6 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
       </Stack>}
       {all.map(section)}
       {!!data.unassigned_count && <Box>{t(ui + 'outOfRoute', { count: data.unassigned_count })}</Box>}
-      {chooser && (
-        <KanapDialog
-          open
-          title={t(form + 'jobs')}
-          onClose={() => setChooser(undefined)}
-          showSave={false}
-          onSave={() => undefined}
-        >
-          {chooser.usages.map((u) => (
-            <ListItemButton
-              key={u.id}
-              onClick={() => {
-                setChooser(undefined);
-                open([u], chooser.links);
-              }}
-            >
-              <Box sx={{ flex: 1 }}>
-                {[usageText(t, u), jobName(u)].filter(Boolean).join(' · ')}
-              </Box>
-              {status(u.status)}
-            </ListItemButton>
-          ))}
-        </KanapDialog>
-      )}
       {gestures.dialogs}
     </Stack>
   );

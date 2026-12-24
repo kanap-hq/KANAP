@@ -15,11 +15,10 @@ import { editor } from '../interface-flow/flow';
 import { useLiveSave, type Outcome } from '../interface-flow/useLiveSave';
 import TechnicalDetails from './TechnicalDetails';
 import BindingValuesFields from './BindingValuesFields';
-import ConfigurationChoice from './ConfigurationChoice';
 import { addJobPlace, freeJobPlace } from './jobPlaces';
 import { deploymentText, endsText, instanceLabel, placeOf, placesOf, stepLabel } from './labels';
-import { binding, candidates, connected, ends, fedByAdded, form, jobsHere, ownerOf, servedBy, suggest, supply } from './model';
-import SharedConfigLinks, { BindingLinks } from './SharedConfigLinks';
+import { binding, connected, ends, fedByAdded, form, jobsHere, servedBy, suggest, supply } from './model';
+import { BindingLinkList, BindingLinks } from './BindingLinks';
 import { Choice, Deployment, JobFields, JobRow, StatusField, TextValue } from './TreatmentFields';
 import type { Cell, DiagramData, Edit, InstanceUsage, Place, SourceChoice, Submit } from './types';
 
@@ -72,10 +71,6 @@ export default function TreatmentDialog({
   const legOf = (u: InstanceUsage | null) => data.legs.find((l) => l.id === u?.interface_leg_id) ?? cell.leg;
   const leg = legOf(usage);
   const transfers = cell.job && cell.job.length > 1 ? cell.job : null;
-  const shared = usage?.shared_config_id;
-  const held = usage && ownerOf(data, usage);
-  // A copy can hold a shared configuration that nothing else uses yet: there is nothing to share or to part from.
-  const several = !!shared && (held?.usages.length ?? 1) > 1;
   const local = leg.leg_type === 'transform';
   const options = (side: 'source' | 'target') => {
     const list = ends(data, leg, side, instance.environment, instance.restriction);
@@ -103,7 +98,6 @@ export default function TreatmentDialog({
       const held = was.get(u?.id);
       return [u?.id, { ...held, ...change({ ...start(u), ...held }) }];
     })]));
-  const [reuse, setReuse] = React.useState(false);
   const read = (u: InstanceUsage | null, key: string) => {
     const typed = valuesOf(u).patch;
     return key in typed ? (typed[key] ?? '') : ((u?.[key as keyof InstanceUsage] as string | null | undefined) ?? '');
@@ -164,17 +158,13 @@ export default function TreatmentDialog({
     const differs = (key: string) => key in patch && (patch[key] || null) !== ((u?.[key as keyof InstanceUsage] as string | null | undefined) || null);
     // The two kinds of place exclude each other: the server wants both as soon as one changes.
     const runner = RUNNER.some(differs) ? Object.fromEntries(RUNNER.map((key) => [key, (key in patch ? patch[key] : u?.[key]) || null])) : {};
-    // These two choices stay local even when the job has been explicitly shared.
-    const { trigger_type, integration_pattern, ...rest } =
-      Object.fromEntries(Object.entries(patch).filter(([key]) => !(RUNNER as readonly string[]).includes(key) && differs(key)));
-    const technical: Patch = {
-      ...rest,
+    const fields: Patch = {
+      ...Object.fromEntries(Object.entries(patch).filter(([key]) => !(RUNNER as readonly string[]).includes(key) && differs(key))),
       ...runner,
       ...(v.source && u?.source_deployment?.id !== v.source && { source_instance_id: v.source }),
       ...(v.target && u?.target_deployment?.id !== v.target && { target_instance_id: v.target }),
     };
-    const settings = { ...(trigger_type !== undefined && { trigger_type }), ...(integration_pattern !== undefined && { integration_pattern }) };
-    return { technical, settings, restated: !!u && (u.status ?? '') !== v.status };
+    return { fields, restated: !!u && (u.status ?? '') !== v.status };
   };
   // The jobs of the middleware that this source or destination runs. One given another place stays until the window closes.
   const hosted = usage && !transfers ? jobsHere(instance, usage).map((u) => u.id) : [];
@@ -199,25 +189,20 @@ export default function TreatmentDialog({
     if (extra !== undefined && extra.trim() !== made.env_job_name) edit([made], (v) => ({ patch: { ...v.patch, env_job_name: extra || null } }));
     setExtra(undefined);
   }
-  const { technical, settings, restated } = changesOf(usage);
-  const changed = Object.keys(technical).length > 0;
-  const localChange = !!usage && (Object.keys(settings).length > 0 || restated || sources.length > 0);
+  const { fields, restated } = changesOf(usage);
   const bindings = (transfers ?? []).flatMap((u) => {
     const change = changesOf(u);
-    const fields = { ...change.technical, ...change.settings, ...(change.restated && { status: valuesOf(u).status }) };
+    const fields = { ...change.fields, ...(change.restated && { status: valuesOf(u).status }) };
     return Object.keys(fields).length ? [{ interface_binding_id: u.id, ...fields }] : [];
   });
-  const dirty = changed || localChange || bindings.length > 0;
+  const dirty = Object.keys(fields).length > 0 || (!!usage && (restated || sources.length > 0)) || bindings.length > 0;
   const incomplete = !source || !target;
-  const offers = candidates(data, leg, source, target, instance.id);
-  // What a shared configuration shares goes first, then what stays local to this use.
   const ownChange: Edit | null = !usage || !dirty || readOnly ? null
-    : shared && changed ? { operation: 'update_shared_config', shared_config_id: shared, ...technical }
-      : transfers ? (bindings.length === 1 ? { operation: 'update_binding', ...bindings[0] }
-        : { operation: 'update_bindings', interface_instance_id: instance.id, bindings })
-        : { operation: 'update_binding', interface_binding_id: usage.id, ...technical, ...settings, ...(status && { status }) };
+    : transfers ? (bindings.length === 1 ? { operation: 'update_binding', ...bindings[0] }
+      : { operation: 'update_bindings', interface_instance_id: instance.id, bindings })
+      : { operation: 'update_binding', interface_binding_id: usage.id, ...fields, ...(status && { status }) };
   const [hostedChange] = readOnly ? [] : here.flatMap((u): Edit[] => {
-    const fields = changesOf(u).technical;
+    const { fields } = changesOf(u);
     return Object.keys(fields).length ? [{ operation: 'update_binding', interface_binding_id: u.id, ...fields }] : [];
   });
   const change = ownChange ?? hostedChange ?? null;
@@ -237,7 +222,7 @@ export default function TreatmentDialog({
     }
   };
   const live = useLiveSave<{ change: Edit; sources: SourceChoice[] } | { job: string }>({
-    command: change ? { change, sources: !ownChange || transfers || (shared && changed) ? [] : sources }
+    command: change ? { change, sources: !ownChange || transfers ? [] : sources }
       : canAdd && extra?.trim() ? { job: extra.trim() } : null,
     send: async (command) => {
       if ('job' in command) {
@@ -249,7 +234,7 @@ export default function TreatmentDialog({
       const outcome = await onWrite(command.change, command.sources);
       if (outcome === 'dropped') setDrafts(new Map());
       // What still waits to be written stays.
-      if (outcome === 'saved' && !(shared && changed && localChange) && !(ownChange && hostedChange)) setDrafts((now) => (now === before ? new Map() : now));
+      if (outcome === 'saved' && !(ownChange && hostedChange)) setDrafts((now) => (now === before ? new Map() : now));
       return outcome;
     },
     onClose,
@@ -264,7 +249,7 @@ export default function TreatmentDialog({
   });
   const save = () =>
     onSave(
-      { operation: 'create_binding', interface_instance_id: instance.id, interface_leg_id: leg.id, ...technical, ...settings, status },
+      { operation: 'create_binding', interface_instance_id: instance.id, interface_leg_id: leg.id, ...fields, status },
       sources,
     );
   const coverage = instance.coverage?.find((c) => c.output_binding_id === usage?.id);
@@ -326,274 +311,206 @@ export default function TreatmentDialog({
     return <JobRow key={key} label={number + (count > 1 ? t(form + 'jobShared', { count }) : t(form + 'job'))}
       name={read(u, 'env_job_name')} placeholder={u.effective_job_name || legOf(u).flow_label || ''} value={value}
       own={placesOf(t, data, connected(instance, servedBy(instance, u.id)))} environment={instance.environment}
-      withheld={!value && !!u.job_runner_withheld} disabled={disable || !!u.shared_config_id} onChange={jobChange([u])}
+      withheld={!value && !!u.job_runner_withheld} disabled={disable} onChange={jobChange([u])}
       onRemove={disable ? undefined : () => removeJob(u)} onOpen={() => live.leave(() => onOpen(u))} />;
   });
   return (
-    <>
-      <KanapDialog
-        open
-        title={title}
-        subtitle={usage?.result_name || undefined}
-        onClose={() => !saving && live.close()}
-        onSave={save}
-        cancelLabel={usage ? t('common:buttons.close') : undefined}
-        showSave={!readOnly && !usage}
-        saveLabel={t('common:buttons.save')}
-        saveDisabled={!dirty || incomplete}
-        saveLoading={saving}
-        notice={(live.error || refused) && (
-          <Alert severity="error" action={live.error && <Button size="small" variant="text" onClick={live.retry}>{t('common:buttons.retry')}</Button>}>
-            {live.error || refused}
-          </Alert>
-        )}
-        footerLeft={
-          !readOnly &&
-          !usage &&
-          !local &&
-          !instance.usages.some((u) => u.interface_leg_id === leg.id) &&
-          (leg.leg_type !== 'direct' || data.deliveries.length > 1) ? (
-            <Button
-              variant="action"
-              disabled={saving}
-              onClick={() =>
-                onSave({ operation: 'update_instance', interface_instance_id: instance.id }, [], undefined, [
-                  { leg_id: leg.id, excluded: true },
-                ])
-              }
-            >
-              {t(form + 'exclude')}
-            </Button>
-          ) : (
-            usage &&
-            !readOnly && (
-              <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1}>
-                <Button
-                  variant="action-danger"
-                  disabled={saving}
-                  onClick={() => act({ operation: 'delete_binding', interface_binding_id: usage.id })}
-                >
-                  {t('common:buttons.remove')}
-                </Button>
-                <SaveStatus status={live.status} />
-              </Stack>
-            )
+    <KanapDialog
+      open
+      title={title}
+      subtitle={usage?.result_name || undefined}
+      onClose={() => !saving && live.close()}
+      onSave={save}
+      cancelLabel={usage ? t('common:buttons.close') : undefined}
+      showSave={!readOnly && !usage}
+      saveLabel={t('common:buttons.save')}
+      saveDisabled={!dirty || incomplete}
+      saveLoading={saving}
+      notice={(live.error || refused) && (
+        <Alert severity="error" action={live.error && <Button size="small" variant="text" onClick={live.retry}>{t('common:buttons.retry')}</Button>}>
+          {live.error || refused}
+        </Alert>
+      )}
+      footerLeft={
+        !readOnly &&
+        !usage &&
+        !local &&
+        !instance.usages.some((u) => u.interface_leg_id === leg.id) &&
+        (leg.leg_type !== 'direct' || data.deliveries.length > 1) ? (
+          <Button
+            variant="action"
+            disabled={saving}
+            onClick={() =>
+              onSave({ operation: 'update_instance', interface_instance_id: instance.id }, [], [
+                { leg_id: leg.id, excluded: true },
+              ])
+            }
+          >
+            {t(form + 'exclude')}
+          </Button>
+        ) : (
+          usage &&
+          !readOnly && (
+            <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1}>
+              <Button
+                variant="action-danger"
+                disabled={saving}
+                onClick={() => act({ operation: 'delete_binding', interface_binding_id: usage.id })}
+              >
+                {t('common:buttons.remove')}
+              </Button>
+              <SaveStatus status={live.status} />
+            </Stack>
           )
-        }
-      >
-        <Stack spacing={1.5} sx={{ fontSize: 13 }} {...live.fields}>
-          {transfers && usage && (
-            <Choice
-              label={t(editor + 'transfer')}
-              value={usage.id}
-              options={transfers.map((u, i) => {
-                const text = (row: InstanceUsage) => [endsText(t, row), legOf(row).flow_label].filter(Boolean).join(' · ');
-                // Two alike, stored before they were refused: the job and the order tell which one is removed.
-                const twin = transfers.some((other) => other.id !== u.id && text(other) === text(u));
-                return { id: u.id, name: [text(u), twin && u.effective_job_name, twin && i + 1].filter(Boolean).join(' · ') };
-              })}
-              onChange={(key) => {
-                select(key);
-                setScope(sharing(key));
-              }}
-            />
-          )}
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ '& > *': { flex: 1, minWidth: 0 } }}>
-            <Deployment
-              label={t(form + 'source')}
-              value={source}
-              options={options('source')}
-              onChange={(next) => (next || !usage) && edit([usage], () => ({ source: next }))}
-              disabled={disable}
-            />
-            <Deployment
-              label={t(form + 'target')}
-              value={target}
-              options={options('target')}
-              onChange={(next) => (next || !usage) && edit([usage], () => ({ target: next }))}
-              disabled={disable}
-            />
-          </Stack>
-          {several && <Box sx={{ color: 'kanap.text.secondary' }}>{t(form + 'statusScope')}</Box>}
-          <StatusField
-            label={t(binding + 'status')}
-            value={status}
-            onChange={(next) => edit([usage], () => ({ status: next }))}
+        )
+      }
+    >
+      <Stack spacing={1.5} sx={{ fontSize: 13 }} {...live.fields}>
+        {transfers && usage && (
+          <Choice
+            label={t(editor + 'transfer')}
+            value={usage.id}
+            options={transfers.map((u, i) => {
+              const text = (row: InstanceUsage) => [endsText(t, row), legOf(row).flow_label].filter(Boolean).join(' · ');
+              // Two alike, stored before they were refused: the job and the order tell which one is removed.
+              const twin = transfers.some((other) => other.id !== u.id && text(other) === text(u));
+              return { id: u.id, name: [text(u), twin && u.effective_job_name, twin && i + 1].filter(Boolean).join(' · ') };
+            })}
+            onChange={(key) => {
+              select(key);
+              setScope(sharing(key));
+            }}
+          />
+        )}
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ '& > *': { flex: 1, minWidth: 0 } }}>
+          <Deployment
+            label={t(form + 'source')}
+            value={source}
+            options={options('source')}
+            onChange={(next) => (next || !usage) && edit([usage], () => ({ source: next }))}
             disabled={disable}
           />
-          {inputs.map(({ id, options, current, all, open }) => {
-            if (options.length < 2 && !open) return null;
-            const chosen = choices[id] ?? (all ? [] : current.map((u) => u.id));
-            const input = data.legs.find((l) => l.id === id);
-            const label = [t(form + 'fedBy'), inputs.length > 1 && (input?.flow_label || input?.source_name)].filter(Boolean).join(' · ');
-            const text = (u: InstanceUsage) => deploymentText(t, u.source_application_name, u.source_deployment);
-            return (
-              <PropertyRow key={id} label={label}>
-                <MultiChoiceField<InstanceUsage>
-                  fullWidth
-                  keepOrder
-                  ariaLabel={label}
-                  options={options}
-                  value={options.filter((u) => chosen.includes(u.id) && chosen.length < options.length)}
-                  allLabel={open && !chosen.length ? undefined : t(form + 'fedByAll')}
-                  placeholder={t(form + 'later')}
-                  getOptionLabel={(u) => [text(u), options.some((o) => o !== u && text(o) === text(u))
-                    && (u.effective_job_name || options.indexOf(u) + 1)].filter(Boolean).join(' · ')}
-                  getOptionKey={(u) => u.id}
-                  isOptionEqualToValue={(a, b) => a.id === b.id}
-                  disabled={disable}
-                  // None ticked is all of them, as in every list.
-                  onChange={(next) => edit([usage], () => ({ choices: { ...choices, [id]: (next.length ? next : options).map((u) => u.id) } }))}
-                />
-              </PropertyRow>
-            );
-          })}
-          {destinations.length > 1 && (
-            <Box>
-              {t(form + 'target')} ·{' '}
-              {destinations.map((u) => deploymentText(t, u.target_application_name, u.target_deployment)).join(', ')}
-            </Box>
-          )}
-          {coverage && !!coverage.companies.length && (
-            <Box>
-              {t(form + 'coverage')} · {companyLabels(t, coverage.companies, data.group_company_ids).join(', ')}
-            </Box>
-          )}
-          {jobRows}
-          {/* What waits for a job stays in its place, off: nothing moves when the job is written. */}
-          {!readOnly && canAddHere && <Box>
-            <Button variant="action" startIcon={<Add />} disabled={more.length > 0 || (filled ? !canAdd : mine.length > 0)}
-              onClick={() => (filled ? setExtra('') : setAdding(true))}>{t(form + 'addJob')}</Button>
-          </Box>}
-          {/* While none has a job, the name typed goes to all. */}
-          {transfers && !readOnly && (
-            <Choice
-              label={t(form + 'appliesTo')}
-              value={alone ? 'one' : 'all'}
-              disabled={disable || (!alone && !transfers.some((u) => u.effective_job_name?.trim()))}
-              options={[
-                { id: 'all', name: t(form + 'appliesAll', { count: team.length }) },
-                { id: 'one', name: t(form + 'appliesOne') },
-              ]}
-              onChange={(v) => setAlone(v === 'one')}
-            />
-          )}
-          {usage && leg.leg_type === 'direct' && data.messages &&
-            <MessagePanel key={leg.id} catalog={data.messages} interfaceId={data.id} outputId={leg.id} instanceId={instance.id}
-              canManage={!readOnly} after={live.after}
-              onOpen={onMapping && (id => live.leave(() => { onClose(); onMapping(id); }))} />}
-          <TechnicalDetails network={network}>
-            <Stack spacing={1} sx={{ pt: 1 }}>
-              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(150px,100%),1fr))', gap: 1 }}>
-                <Choice label={t('workspace.interface.flow.triggerType')}
-                  disabled={disable}
-                  value={value('trigger_type') || leg.trigger_type || ''} empty={unset(leg.trigger_type)}
-                  options={offeredCatalogOptions(byField.interfaceTriggerType ?? [], usage?.trigger_type || leg.trigger_type)
-                    .map(o => ({ id: o.code, name: catalogOptionLabel(o, t) }))}
-                  onChange={v => update('trigger_type', v)} />
-                {(!local || source !== target) && <>
-                  <Choice label={t('workspace.interface.flow.pattern')}
-                    disabled={disable}
-                    value={value('integration_pattern') || leg.integration_pattern || ''} empty={unset(leg.integration_pattern)}
-                    options={offeredCatalogOptions(byField.interfacePattern ?? [], usage?.integration_pattern || leg.integration_pattern)
-                      .map(o => ({ id: o.code, name: catalogOptionLabel(o, t) }))}
-                    onChange={v => update('integration_pattern', v)} />
-                  <Choice label={t(form + 'format')}
-                    disabled={disable}
-                    value={value('produced_format') || leg.data_format || ''} empty={unset(leg.data_format)}
-                    options={offeredCatalogOptions(byField.interfaceFormat, usage?.data_format || leg.data_format)
-                      .map(o => ({ id: o.code, name: catalogOptionLabel(o, t) }))}
-                    onChange={v => edit([usage], () => ({ patch: {
-                      ...patch, produced_format: v || null,
-                      env_job_name: jobName(usage) || null,
-                    } }))} />
-                </>}
-              </Box>
-              <BindingValuesFields
-                held={usage ?? {}}
-                readOnly={disable}
-                detailOnly
-                hideAddresses={local && source === target}
-                value={value}
-                onChange={update}
-                jobName={leg.job_name}
-                tools={data.middleware}
-              />
-              {usage &&
-                (readOnly || shared ? (
-                  <SharedConfigLinks
-                    bindingId={usage.id}
-                    owner={shared ? 'shared_config' : 'binding'}
-                    busy={saving}
-                    deployments={[source, target]}
-                    onAdd={
-                      shared && !readOnly
-                        ? (o) =>
-                            act({ operation: 'create_shared_link', shared_config_id: shared, connection_id: o.id }, [], o.name)
-                        : undefined
-                    }
-                    onRemove={
-                      shared && !readOnly
-                        ? (l) =>
-                            act({ operation: 'delete_shared_link', interface_connection_link_id: l.id }, [], l.connection.name)
-                        : undefined
-                    }
-                  />
-                ) : (
-                  <BindingLinks key={usage.id} bindingId={usage.id} deployments={[source, target]} after={live.after} onGone={refresh} />
-                ))}
-            </Stack>
-          </TechnicalDetails>
-          {several && (
-            <Stack direction="row" alignItems="center" spacing={1}>
-              <span>{t(form + 'uses', { count: held!.usages.length })}</span>
-              {!readOnly && (
-                <Button
-                  variant="action"
-                  disabled={saving}
-                  onClick={() => void live.after(() => onWrite({ operation: 'detach_binding', interface_binding_id: usage!.id }))}
-                >
-                  {t(form + 'detach')}
-                </Button>
-              )}
-            </Stack>
-          )}
-          {!!offers.length && !readOnly && (
-            <Box>
-              <Button variant="action" disabled={saving} onClick={() => setReuse(true)}>
-                {t(form + 'reuseAction')}
-              </Button>
-            </Box>
-          )}
+          <Deployment
+            label={t(form + 'target')}
+            value={target}
+            options={options('target')}
+            onChange={(next) => (next || !usage) && edit([usage], () => ({ target: next }))}
+            disabled={disable}
+          />
         </Stack>
-      </KanapDialog>
-      {reuse && (
-        <ConfigurationChoice
-          data={data}
-          saving={saving}
-          replace
-          suggestions={[{ key: 0, title, options: offers }]}
-          onBack={() => setReuse(false)}
-          onChoose={(answers) => {
-            const owner = answers.get(0)!;
-            const ref = owner.shared_config_id
-              ? { shared_config_id: owner.shared_config_id }
-              : { source_binding_id: owner.source_binding_id };
-            act(
-              usage
-                ? { operation: 'update_binding', interface_binding_id: usage.id, ...ref }
-                : {
-                    operation: 'create_binding',
-                    interface_leg_id: leg.id,
-                    interface_instance_id: instance.id,
-                    status,
-                    ...ref,
-                  },
-              sources,
-            );
-          }}
+        <StatusField
+          label={t(binding + 'status')}
+          value={status}
+          onChange={(next) => edit([usage], () => ({ status: next }))}
+          disabled={disable}
         />
-      )}
-    </>
+        {inputs.map(({ id, options, current, all, open }) => {
+          if (options.length < 2 && !open) return null;
+          const chosen = choices[id] ?? (all ? [] : current.map((u) => u.id));
+          const input = data.legs.find((l) => l.id === id);
+          const label = [t(form + 'fedBy'), inputs.length > 1 && (input?.flow_label || input?.source_name)].filter(Boolean).join(' · ');
+          const text = (u: InstanceUsage) => deploymentText(t, u.source_application_name, u.source_deployment);
+          return (
+            <PropertyRow key={id} label={label}>
+              <MultiChoiceField<InstanceUsage>
+                fullWidth
+                keepOrder
+                ariaLabel={label}
+                options={options}
+                value={options.filter((u) => chosen.includes(u.id) && chosen.length < options.length)}
+                allLabel={open && !chosen.length ? undefined : t(form + 'fedByAll')}
+                placeholder={t(form + 'later')}
+                getOptionLabel={(u) => [text(u), options.some((o) => o !== u && text(o) === text(u))
+                  && (u.effective_job_name || options.indexOf(u) + 1)].filter(Boolean).join(' · ')}
+                getOptionKey={(u) => u.id}
+                isOptionEqualToValue={(a, b) => a.id === b.id}
+                disabled={disable}
+                // None ticked is all of them, as in every list.
+                onChange={(next) => edit([usage], () => ({ choices: { ...choices, [id]: (next.length ? next : options).map((u) => u.id) } }))}
+              />
+            </PropertyRow>
+          );
+        })}
+        {destinations.length > 1 && (
+          <Box>
+            {t(form + 'target')} ·{' '}
+            {destinations.map((u) => deploymentText(t, u.target_application_name, u.target_deployment)).join(', ')}
+          </Box>
+        )}
+        {coverage && !!coverage.companies.length && (
+          <Box>
+            {t(form + 'coverage')} · {companyLabels(t, coverage.companies, data.group_company_ids).join(', ')}
+          </Box>
+        )}
+        {jobRows}
+        {/* What waits for a job stays in its place, off: nothing moves when the job is written. */}
+        {!readOnly && canAddHere && <Box>
+          <Button variant="action" startIcon={<Add />} disabled={more.length > 0 || (filled ? !canAdd : mine.length > 0)}
+            onClick={() => (filled ? setExtra('') : setAdding(true))}>{t(form + 'addJob')}</Button>
+        </Box>}
+        {/* While none has a job, the name typed goes to all. */}
+        {transfers && !readOnly && (
+          <Choice
+            label={t(form + 'appliesTo')}
+            value={alone ? 'one' : 'all'}
+            disabled={disable || (!alone && !transfers.some((u) => u.effective_job_name?.trim()))}
+            options={[
+              { id: 'all', name: t(form + 'appliesAll', { count: team.length }) },
+              { id: 'one', name: t(form + 'appliesOne') },
+            ]}
+            onChange={(v) => setAlone(v === 'one')}
+          />
+        )}
+        {usage && leg.leg_type === 'direct' && data.messages &&
+          <MessagePanel key={leg.id} catalog={data.messages} interfaceId={data.id} outputId={leg.id} instanceId={instance.id}
+            canManage={!readOnly} after={live.after}
+            onOpen={onMapping && (id => live.leave(() => { onClose(); onMapping(id); }))} />}
+        <TechnicalDetails network={network}>
+          <Stack spacing={1} sx={{ pt: 1 }}>
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(150px,100%),1fr))', gap: 1 }}>
+              <Choice label={t('workspace.interface.flow.triggerType')}
+                disabled={disable}
+                value={value('trigger_type') || leg.trigger_type || ''} empty={unset(leg.trigger_type)}
+                options={offeredCatalogOptions(byField.interfaceTriggerType ?? [], usage?.trigger_type || leg.trigger_type)
+                  .map(o => ({ id: o.code, name: catalogOptionLabel(o, t) }))}
+                onChange={v => update('trigger_type', v)} />
+              {(!local || source !== target) && <>
+                <Choice label={t('workspace.interface.flow.pattern')}
+                  disabled={disable}
+                  value={value('integration_pattern') || leg.integration_pattern || ''} empty={unset(leg.integration_pattern)}
+                  options={offeredCatalogOptions(byField.interfacePattern ?? [], usage?.integration_pattern || leg.integration_pattern)
+                    .map(o => ({ id: o.code, name: catalogOptionLabel(o, t) }))}
+                  onChange={v => update('integration_pattern', v)} />
+                <Choice label={t(form + 'format')}
+                  disabled={disable}
+                  value={value('produced_format') || leg.data_format || ''} empty={unset(leg.data_format)}
+                  options={offeredCatalogOptions(byField.interfaceFormat, usage?.data_format || leg.data_format)
+                    .map(o => ({ id: o.code, name: catalogOptionLabel(o, t) }))}
+                  onChange={v => edit([usage], () => ({ patch: {
+                    ...patch, produced_format: v || null,
+                    env_job_name: jobName(usage) || null,
+                  } }))} />
+              </>}
+            </Box>
+            <BindingValuesFields
+              held={usage ?? {}}
+              readOnly={disable}
+              detailOnly
+              hideAddresses={local && source === target}
+              value={value}
+              onChange={update}
+              jobName={leg.job_name}
+              tools={data.middleware}
+            />
+            {usage &&
+              (readOnly ? (
+                <BindingLinkList bindingId={usage.id} />
+              ) : (
+                <BindingLinks key={usage.id} bindingId={usage.id} deployments={[source, target]} after={live.after} onGone={refresh} />
+              ))}
+          </Stack>
+        </TechnicalDetails>
+      </Stack>
+    </KanapDialog>
   );
 }

@@ -42,7 +42,7 @@ function everyCodeHasItsSentence() {
   const codes = interfaceFileCodes();
   // The scan itself: the rows of the report, the gaps and the refusals of a request.
   assert.ok(codes.size >= 28, `codes found: ${codes.size}`);
-  for (const code of ['INTERFACE_FILE_VALUE_INVALID', 'INTERFACE_FILE_SHARED_CHANGE', 'INTERFACE_FILE_TOO_HEAVY', 'INTERFACE_FILE_MISSING', 'INTERFACE_FILE_TOO_MANY_ROWS']) {
+  for (const code of ['INTERFACE_FILE_VALUE_INVALID', 'INTERFACE_FILE_LINK_NOTES_FIXED', 'INTERFACE_FILE_TOO_HEAVY', 'INTERFACE_FILE_MISSING', 'INTERFACE_FILE_TOO_MANY_ROWS']) {
     assert.ok(codes.has(code), code);
   }
   const phrases = Object.fromEntries(LANGUAGES.map((language) => [language,

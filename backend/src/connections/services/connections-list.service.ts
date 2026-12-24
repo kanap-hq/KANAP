@@ -38,13 +38,13 @@ import {
   type ConnectionTargetOptions,
   type WithDerivedCounts,
 } from './connections-base.service';
-import { bindingShared, normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
+import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
 import { readConnectionLinks, writeConnectionLinkEffects } from '../../interface-bindings/connection-link-effects';
 import { readDeploymentDesignations, type DeploymentDesignation } from '../../app-instances/deployment-designation';
 import {
   connectionLinkUsagesSql, databaseOrder, linkUsagesOf, type StoredConnectionLink,
 } from '../../interface-connection-links/connection-link-usages';
-import { effectiveBindingValue, effectiveLegValue, sharedConfigJoin, sharedLegJoin } from '../../interfaces/interface-usage-read';
+import { effectiveBindingValue, effectiveLegValue } from '../../interfaces/interface-usage-read';
 
 /**
  * Extended Connection type for list items with additional computed fields.
@@ -95,12 +95,12 @@ async function withApplicationNames(mg: EntityManager, tenantId: string, designa
   }));
 }
 
-/** A usage of a physical link (target projection): the interface's historical fields and the usage's effective values. */
-function usageItem(r: LinkRow, bindingId: string, designations: Map<string, NamedDeployment>) {
+/** The usage of a link (target projection): the interface's historical fields and the usage's effective values. */
+function usageItem(r: LinkRow, designations: Map<string, NamedDeployment>) {
   const { interface_id, interface_reference, interface_code, interface_name, interface_lifecycle, interface_criticality,
     interface_data_class, interface_contains_pii, source_application_id, target_application_id } = r;
   return {
-    interface_binding_id: bindingId, interface_id, interface_reference, interface_code, interface_name, interface_lifecycle,
+    interface_binding_id: r.binding_id, interface_id, interface_reference, interface_code, interface_name, interface_lifecycle,
     interface_criticality, interface_data_class, interface_contains_pii, source_application_id, target_application_id,
     interface_instance_id: r.interface_instance_id, interface_instance_name: r.interface_instance_name,
     environment: r.environment, leg_type: r.leg_type, binding_status: normalizeBindingLifecycle(r.binding_status),
@@ -111,16 +111,8 @@ function usageItem(r: LinkRow, bindingId: string, designations: Map<string, Name
 export type ConnectionLinkUsageItem = ReturnType<typeof usageItem>;
 export type ConnectionPhysicalLink = {
   id: string;
-  owner: 'binding' | 'shared_config';
-  shared_config_id: string | null;
   notes: string | null;
-  usages: ConnectionLinkUsageItem[];
-  usage_count: number;
-  /** A shared configuration's half-interface and ends, known without any usage; null for a private link (its usage has them). */
-  shared_leg_name: string | null;
-  shared_leg_type: string | null;
-  source_deployment: NamedDeployment | null;
-  target_deployment: NamedDeployment | null;
+  usage: ConnectionLinkUsageItem;
 };
 type Withheld = { items: never[]; withheld: 'applications' };
 /** A reader without Applications: the interface side is empty and flagged, never read as none. */
@@ -136,22 +128,17 @@ export type TargetInterfaceLinks = Withheld | {
 export type HistoricalInterfaceLinks = Awaited<ReturnType<ConnectionsListService['historicalInterfaceLinks']>>;
 export type HistoricalLinkOptions = { items: Array<LinkOption> };
 export type TargetLinkOptions = Withheld | { items: Array<LinkOption & OptionOwner>; withheld: null };
-/** A link option is always a private binding: one that uses a shared configuration has no link of its own. */
 type OptionOwner = {
   interface_instance_id: string | null;
   interface_instance_name: string | null;
-  owner: 'binding';
-  shared_config_id: null;
 };
 type LinkOption = ReturnType<typeof linkOption>;
 
-/** One row per physical link of a connection and usage (connectionLinkUsagesSql), with the usage's effective values. */
+/** One row per link of a connection (connectionLinkUsagesSql), with the usage's effective values. */
 export type LinkRow = {
   link_id: string;
-  owner: 'binding' | 'shared_config';
-  shared_config_id: string | null;
   notes: string | null;
-  binding_id: string | null;
+  binding_id: string;
   interface_instance_id: string | null;
   interface_instance_name: string | null;
   environment: string | null;
@@ -181,46 +168,39 @@ export type LinkRow = {
  * statistics reads a whole table for each usage.
  */
 export async function readLinkRows(mg: EntityManager, tenantId: string, connectionId: string): Promise<LinkRow[]> {
-  const links: StoredConnectionLink[] = await mg.query(`SELECT x.id, x.connection_id, x.notes, x.interface_binding_id, x.shared_config_id
+  const links: StoredConnectionLink[] = await mg.query(`SELECT x.id, x.connection_id, x.notes, x.interface_binding_id
     FROM interface_connection_links x WHERE x.tenant_id = $1 AND x.connection_id = $2`, [tenantId, connectionId]);
   const ids = (values: unknown[]) => [...new Set(values.filter(Boolean))];
   // Each read runs even for no id: as many statements whatever the links of the connection are made of.
   const byId = async (sql: string, values: unknown[]) => new Map<string, Record<string, any>>(
     (await mg.query(sql, [tenantId, ids(values)])).map((row: Record<string, any>) => [row.id, row]));
-  const bindingsBy = (where: string, values: unknown[]) => byId(`SELECT b.id, b.interface_id, b.interface_instance_id, b.environment,
-      b.interface_leg_id, b.shared_config_id, b.status, b.source_endpoint, b.target_endpoint, b.integration_pattern,
+  const bindings = [...(await byId(`SELECT b.id, b.interface_id, b.interface_instance_id, b.environment,
+      b.interface_leg_id, b.status, b.source_endpoint, b.target_endpoint, b.integration_pattern,
       b.source_instance_id::text AS source_instance_id, b.target_instance_id::text AS target_instance_id
-    FROM interface_bindings b WHERE b.tenant_id = $1 AND ${where} = ANY($2::uuid[])`, values);
-  const bindings = [...(await bindingsBy('b.id', links.map((x) => x.interface_binding_id))).values(),
-    ...(await bindingsBy('b.shared_config_id', links.map((x) => x.shared_config_id))).values()] as Array<Record<string, any> & { id: string; shared_config_id: string | null }>;
-  const configs = await byId('SELECT sc.id, sc.source_endpoint, sc.target_endpoint FROM interface_shared_configs sc WHERE sc.tenant_id = $1 AND sc.id = ANY($2::uuid[])',
-    bindings.map((b) => b.shared_config_id));
-  const legs = await byId('SELECT l.id, l.leg_type, l.order_index, l.shared_leg_id, l.integration_pattern FROM interface_legs l WHERE l.tenant_id = $1 AND l.id = ANY($2::uuid[])',
+    FROM interface_bindings b WHERE b.tenant_id = $1 AND b.id = ANY($2::uuid[])`, links.map((x) => x.interface_binding_id))).values(),
+  ] as Array<Record<string, any> & { id: string }>;
+  const legs = await byId('SELECT l.id, l.leg_type, l.order_index, l.integration_pattern FROM interface_legs l WHERE l.tenant_id = $1 AND l.id = ANY($2::uuid[])',
     bindings.map((b) => b.interface_leg_id));
-  const definitions = await byId('SELECT sl.id, sl.integration_pattern FROM interface_shared_legs sl WHERE sl.tenant_id = $1 AND sl.id = ANY($2::uuid[])',
-    [...legs.values()].map((l) => l.shared_leg_id));
   const intfs = await byId(`SELECT i.id, i.interface_reference, i.interface_id AS interface_code, i.name, i.lifecycle, i.criticality, i.data_class,
       i.contains_pii, ${businessEndSql('source')} AS sources, ${businessEndSql('target')} AS targets FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`,
   bindings.map((b) => b.interface_id));
   const instances = await byId('SELECT p.id, p.name FROM interface_instances p WHERE p.tenant_id = $1 AND p.id = ANY($2::uuid[])',
     bindings.map((b) => b.interface_instance_id));
-  const rows: LinkRow[] = linkUsagesOf(links, bindings).map(({ link, owner, shared_config_id, binding: b }) => {
-    const effective = (field: string) => (!b ? null : b.shared_config_id == null ? b[field] : configs.get(b.shared_config_id)?.[field] ?? null);
-    const l = b ? legs.get(b.interface_leg_id) : undefined;
-    const i = b ? intfs.get(b.interface_id) : undefined;
+  const rows: LinkRow[] = linkUsagesOf(links, bindings).map(({ link, binding: b }) => {
+    const l = legs.get(b.interface_leg_id);
+    const i = intfs.get(b.interface_id);
     return {
-      link_id: link.id, owner, shared_config_id, notes: link.notes, binding_id: b?.id ?? null, interface_instance_id: b?.interface_instance_id ?? null,
-      interface_instance_name: (b?.interface_instance_id && instances.get(b.interface_instance_id)?.name) ?? null, environment: b?.environment ?? null,
-      binding_status: b?.status ?? null, source_endpoint: effective('source_endpoint'), target_endpoint: effective('target_endpoint'),
+      link_id: link.id, notes: link.notes, binding_id: b.id, interface_instance_id: b.interface_instance_id ?? null,
+      interface_instance_name: (b.interface_instance_id && instances.get(b.interface_instance_id)?.name) ?? null, environment: b.environment ?? null,
+      binding_status: b.status ?? null, source_endpoint: b.source_endpoint, target_endpoint: b.target_endpoint,
       leg_type: l?.leg_type ?? null,
-      integration_pattern: !l ? null : b?.integration_pattern
-        || (l.shared_leg_id == null ? l.integration_pattern : definitions.get(l.shared_leg_id)?.integration_pattern) || null,
+      integration_pattern: !l ? null : b.integration_pattern || l.integration_pattern || null,
       order_index: l?.order_index ?? null, interface_id: i?.id ?? null, interface_reference: i?.interface_reference ?? null,
       interface_code: i?.interface_code ?? null, interface_name: i?.name ?? null, interface_lifecycle: i?.lifecycle ?? null,
       interface_criticality: i?.criticality ?? null, interface_data_class: i?.data_class ?? null, interface_contains_pii: i?.contains_pii ?? null,
       source_application_id: i?.sources.length === 1 ? i.sources[0] : null,
       target_application_id: i?.targets.length === 1 ? i.targets[0] : null,
-      source_instance_id: b?.source_instance_id ?? null, target_instance_id: b?.target_instance_id ?? null,
+      source_instance_id: b.source_instance_id ?? null, target_instance_id: b.target_instance_id ?? null,
     };
   });
   // The other end of a shared middleware deployment depends on this occurrence's
@@ -245,21 +225,6 @@ export async function readLinkRows(mg: EntityManager, tenantId: string, connecti
   const order = await databaseOrder(mg, [['text', rows.map((r) => r.interface_name)], ['text', rows.map((r) => r.environment)],
     ['int', rows.map((r) => r.order_index)], ['uuid', rows.map((r) => r.link_id)], ['uuid', rows.map((r) => r.binding_id)]]);
   return order.map((at) => rows[at]);
-}
-
-type SharedConfigRow = { id: string; shared_leg_name: string | null; shared_leg_type: string; source_instance_id: string; target_instance_id: string };
-/** The half-interface and ends of the shared configurations the links are set on, in one statement of the tenant. */
-async function readSharedConfigs(mg: EntityManager, tenantId: string, rows: LinkRow[]): Promise<Map<string, SharedConfigRow>> {
-  const ids = [...new Set(rows.flatMap((r) => (r.owner === 'shared_config' && r.shared_config_id ? [r.shared_config_id] : [])))];
-  const found: SharedConfigRow[] = ids.length ? await mg.query(
-    `SELECT sc.id::text AS id, sl.name AS shared_leg_name, sc.leg_type AS shared_leg_type,
-            sc.source_instance_id::text AS source_instance_id, sc.target_instance_id::text AS target_instance_id
-       FROM interface_shared_configs sc
-       LEFT JOIN interface_shared_legs sl ON sl.tenant_id = sc.tenant_id AND sl.id = sc.shared_leg_id
-      WHERE sc.tenant_id = $1 AND sc.id = ANY($2::uuid[])`,
-    [tenantId, ids],
-  ) : [];
-  return new Map(found.map((row) => [row.id, row]));
 }
 
 type OptionRow = {
@@ -711,8 +676,8 @@ export class ConnectionsListService extends ConnectionsBaseService {
   }
 
   /**
-   * The interface links of a connection, through both owners: one flat row per usage. With a usage reader,
-   * one item per physical link with its usages and the distinct counts; withheld without Applications.
+   * The interface links of a connection: one flat row per link. With a usage reader,
+   * one item per link with its usage and the distinct counts; withheld without Applications.
    */
   listInterfaceLinks(connectionId: string, tenantId: string, opts: ConnectionTargetOptions): Promise<TargetInterfaceLinks>;
   listInterfaceLinks(connectionId: string, tenantId: string, opts?: ConnectionHistoricalOptions): Promise<HistoricalInterfaceLinks>;
@@ -726,25 +691,12 @@ export class ConnectionsListService extends ConnectionsBaseService {
     await this.ensureConnection(connectionId, tenant, mg);
     if (applications === false) return withheld();
     const rows = await readLinkRows(mg, tenant, connectionId);
-    const configs = applications === null ? new Map<string, SharedConfigRow>() : await readSharedConfigs(mg, tenant, rows);
-    // Each binding and shared configuration names its deployments, with the pieces of their labels: one environment may hold several.
-    const designations = await readDeploymentDesignations(mg, tenant, [...rows.flatMap((r) => [r.source_instance_id, r.target_instance_id]),
-      ...[...configs.values()].flatMap((c) => [c.source_instance_id, c.target_instance_id])]);
+    // Each binding names its deployments, with the pieces of their labels: one environment may hold several.
+    const designations = await readDeploymentDesignations(mg, tenant, rows.flatMap((r) => [r.source_instance_id, r.target_instance_id]));
     if (applications === null) return this.historicalInterfaceLinks(rows, designations);
     const named = await withApplicationNames(mg, tenant, designations);
-    const links = new Map<string, ConnectionPhysicalLink>();
-    for (const r of rows) {
-      const config = r.owner === 'shared_config' && r.shared_config_id ? configs.get(r.shared_config_id) : undefined;
-      const link = links.get(r.link_id) ?? { id: r.link_id, owner: r.owner, shared_config_id: r.shared_config_id, notes: r.notes,
-        usages: [], usage_count: 0, shared_leg_name: config?.shared_leg_name ?? null, shared_leg_type: config?.shared_leg_type ?? null,
-        source_deployment: (config && named.get(config.source_instance_id)) || null,
-        target_deployment: (config && named.get(config.target_instance_id)) || null };
-      links.set(r.link_id, link);
-      if (r.binding_id) link.usages.push(usageItem(r, r.binding_id, named));
-      link.usage_count = link.usages.length;
-    }
-    const items = [...links.values()];
-    const usages = items.flatMap((link) => link.usages);
+    const items = rows.map((r): ConnectionPhysicalLink => ({ id: r.link_id, notes: r.notes, usage: usageItem(r, named) }));
+    const usages = items.map((link) => link.usage);
     const distinct = (values: Array<string | null>) => new Set(values.filter(Boolean)).size;
     const result: TargetInterfaceLinks = {
       items, withheld: null, interface_count: distinct(usages.map((u) => u.interface_id)),
@@ -757,9 +709,9 @@ export class ConnectionsListService extends ConnectionsBaseService {
   /** The historical rows: a usage with its leg and interface, as the former inner joins kept it. */
   private historicalInterfaceLinks(rows: LinkRow[], designations: Map<string, DeploymentDesignation>) {
     return {
-      items: rows.filter((r) => r.binding_id && r.leg_type && r.interface_id).map((r) => ({
+      items: rows.filter((r) => r.leg_type && r.interface_id).map((r) => ({
         id: r.link_id,
-        binding_id: r.binding_id!,
+        binding_id: r.binding_id,
         interface_id: r.interface_id!,
         interface_reference: r.interface_reference!,
         interface_code: r.interface_code!,
@@ -783,10 +735,8 @@ export class ConnectionsListService extends ConnectionsBaseService {
   }
 
   /**
-   * The bindings a link could still be set on, in the tenant (link picker source): private bindings only, as a
-   * binding that uses a shared configuration has no link of its own and is never offered. A binding already
-   * linked to the connection is left out before the limit. With a usage reader, each option also says what a
-   * link set there designates (always its own binding: `owner` is `binding`, `shared_config_id` null).
+   * The bindings a link could still be set on, in the tenant (link picker source). A binding already
+   * linked to the connection is left out before the limit. With a usage reader, each option also names its instance.
    */
   listInterfaceLinkOptions(connectionId: string, tenantId: string, query: any, opts: ConnectionTargetOptions): Promise<TargetLinkOptions>;
   listInterfaceLinkOptions(connectionId: string, tenantId: string, query: any, opts?: ConnectionHistoricalOptions):
@@ -834,17 +784,15 @@ export class ConnectionsListService extends ConnectionsBaseService {
          ${effectiveBindingValue('source_endpoint')} AS source_endpoint,
          ${effectiveBindingValue('target_endpoint')} AS target_endpoint,
          NULLIF(COALESCE(b.integration_pattern, ${effectiveLegValue('integration_pattern')}), '') AS pattern,
-         ${effectiveBindingValue('status')} AS binding_status,
+         b.status AS binding_status,
          b.source_instance_id::text AS source_instance_id,
          b.target_instance_id::text AS target_instance_id,
-         b.interface_instance_id, p.name AS interface_instance_name, b.shared_config_id
+         b.interface_instance_id, p.name AS interface_instance_name
        FROM interface_bindings b
        JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id
-       ${sharedLegJoin}
        JOIN interfaces i ON i.tenant_id = b.tenant_id AND i.id = b.interface_id
-       ${sharedConfigJoin}
        LEFT JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
-       WHERE b.tenant_id = $2 AND b.shared_config_id IS NULL AND NOT EXISTS (
+       WHERE b.tenant_id = $2 AND NOT EXISTS (
          SELECT 1 FROM (${connectionLinkUsagesSql('$2')}) u
           WHERE u.connection_id = $1 AND u.interface_binding_id = b.id
        )
@@ -859,7 +807,6 @@ export class ConnectionsListService extends ConnectionsBaseService {
     const result: TargetLinkOptions = {
       items: rows.map((r) => ({
         ...linkOption(r, designations), interface_instance_id: r.interface_instance_id, interface_instance_name: r.interface_instance_name,
-        owner: 'binding', shared_config_id: r.shared_config_id,
       })),
       withheld: null,
     };
@@ -868,8 +815,7 @@ export class ConnectionsListService extends ConnectionsBaseService {
 
   /**
    * Create N interface-binding ↔ connection links in one shot (idempotent: skips already-linked), with the
-   * history and the risk mode of a link created one by one. A binding that uses a shared configuration has no
-   * link of its own: 400 `INTERFACE_BINDING_SHARED`, nothing written.
+   * history and the risk mode of a link created one by one.
    */
   async bulkLinkInterfaceBindings(
     connectionId: string,
@@ -884,12 +830,11 @@ export class ConnectionsListService extends ConnectionsBaseService {
     const verify = await lockLinkPaths(mg, tenant, cleanIds);
     // A PATCH locks the bindings of the same interface in id order. Take the keys
     // in that order before touching the connection, regardless of selection order.
-    const bindings: { id: string; shared_config_id: string | null }[] = cleanIds.length ? await mg.query(
-      `SELECT id, shared_config_id FROM interface_bindings WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR KEY SHARE`,
+    const bindings: { id: string }[] = cleanIds.length ? await mg.query(
+      `SELECT id FROM interface_bindings WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR KEY SHARE`,
       [tenant, cleanIds],
     ) : [];
     if (bindings.length !== cleanIds.length) throw new NotFoundException('Binding not found');
-    if (bindings.some((binding) => binding.shared_config_id)) throw bindingShared();
     // The connection after the bindings, for update, as a link created one by one takes it.
     const [connection] = await mg.query(
       'SELECT id FROM connections WHERE tenant_id = $1 AND id = $2 FOR UPDATE', [tenant, connectionId],

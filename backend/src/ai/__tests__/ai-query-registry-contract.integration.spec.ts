@@ -56,7 +56,7 @@ process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
  */
 const IN_MEMORY_FAMILIES = new Set([
   'support_gaps', 'support_deadlines', 'roles', 'role_permissions', 'data_access', 'chargeback', 'chargeback_lines',
-  'cost_centers', 'working_day_calendars', 'analytics_axes', 'exchange_rates', 'contributors', 'interface_shared_legs',
+  'cost_centers', 'working_day_calendars', 'analytics_axes', 'exchange_rates', 'contributors',
 ]);
 
 /**
@@ -65,7 +65,7 @@ const IN_MEMORY_FAMILIES = new Set([
  * order can; the order itself is asserted against the joined sort by the list's own spec.
  */
 const IN_MEMORY_SORTS = new Set([
-  'interfaces.interface_instance_count', 'interfaces.environment_count', 'interfaces.usage_count', 'interfaces.shared_leg_count',
+  'interfaces.interface_instance_count', 'interfaces.environment_count', 'interfaces.usage_count',
 ]);
 
 /** The year of the seeded chargeback: outside the window of the budget line fields (y-2 to y+2). */
@@ -241,12 +241,6 @@ async function seedTenant(runner: QueryRunner): Promise<Seed> {
                              integration_route_type, interface_reference, created_at, updated_at)
      VALUES ($1, $2, 'Contract', $3, $4, 'master_data', 'direct', $5, $6, $6)`,
     [tenantId, `Interface ${n}`, rows.applications.older, rows.applications.newer, `INT-${n}`, at]));
-  // Two half-interfaces of the first application through the second, created a year apart.
-  await pair('interface_shared_legs', (n, at) => insertId(runner,
-    `INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id, trigger_type,
-                                        integration_pattern, data_format, created_at, updated_at)
-     VALUES ($1, $2, $3, $4, $5, 'schedule', 'batch', 'csv', $6, $6)`,
-    [tenantId, `Half-interface ${n}`, n === 1 ? 'extract' : 'load', rows.applications.older, rows.applications.newer, at]));
   await pair('connections', (n, at) => insertId(runner,
     `INSERT INTO connections (tenant_id, name, topology, connection_reference, created_at, updated_at) VALUES ($1, $2, 'server_to_server', $3, $4, $4)`,
     [tenantId, `Connection ${n}`, `CONN-${n}`, at]));
@@ -630,9 +624,7 @@ async function testEveryFilterShapeIsAccepted(harness: Harness, runner: QueryRun
         if (!groupBy) continue;
         const error = await runAggregate(runner, harness.aggregates, ctx, { entity_type: entityType, group_by: groupBy, filters: { [name]: value } });
         // A shape the adapter does not send for this column (an exclude set where the list has no exclude mode) is reported, not sent.
-        // A middleware's inventory is listed, never grouped: refused in words.
-        const refused = (shape === 'set to exclude' && /invalid filter/.test(error ?? ''))
-          || (entityType === 'interface_shared_legs' && name === 'inventory_of' && /is not grouped: query_entities lists it/.test(error ?? ''));
+        const refused = shape === 'set to exclude' && /invalid filter/.test(error ?? '');
         if (error && !refused) failures.push(`${label}: the aggregate fails: ${error}`);
       }
     }

@@ -25,7 +25,6 @@ export type MapGraphNode = {
 };
 
 export type MapGraphLink = {
-  bindingIds?: string[];
   id: string;
   interfaceDbId: string;
   /** Interface code (`interface_id`): blank or missing on many interfaces. */
@@ -41,9 +40,6 @@ export type MapGraphLink = {
   containsPii: boolean;
   hasMiddleware: boolean;
   integrationRouteType: string;
-  bindingsCount: number;
-  /** A label that does not follow the label choice (a shared configuration and its number of usages). */
-  fixedLabel?: string | null;
   /** The declared paths it carries, in the view by deployment. */
   paths?: string[];
   /** Written after the label: the leg, the environments crossed, a usage outside its instance's environment. */
@@ -60,7 +56,7 @@ export type LinkLabelMode = 'code' | 'reference' | 'name';
  */
 export function resolveLinkLabel(link: MapGraphLink, mode: LinkLabelMode): string {
   const chosen = mode === 'code' ? link.interfaceCode : mode === 'reference' ? link.interfaceReference : link.interfaceName;
-  const label = [link.fixedLabel, chosen, link.interfaceReference, link.interfaceCode, link.interfaceName]
+  const label = [chosen, link.interfaceReference, link.interfaceCode, link.interfaceName]
     .map((value) => (typeof value === 'string' ? value.trim() : '')).find(Boolean) ?? '';
   return [label, link.labelDetail?.trim()].filter(Boolean).join(' · ');
 }

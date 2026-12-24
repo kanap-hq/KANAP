@@ -41,13 +41,12 @@ export type LegInput = {
 };
 
 /**
- * Per connection with physical links, through both owners (connectionLinkUsagesSql: a private
- * binding, or every usage of a shared configuration): the highest criticality and data class
+ * Per connection with physical links (connectionLinkUsagesSql, one binding per link): the highest criticality and data class
  * among the interfaces of those usages by the tenant catalog's rank, each axis on its own, whether
  * any of them carries PII, and whether some value is missing from the catalog. The ranking follows
  * highestClassification: values outside the catalog do not rank and mark the result incomplete.
  * Interfaces, interface instances, usages and links are counted distinct, so several links never
- * multiply a count. A configuration without usage counts its link and brings no interface.
+ * multiply a count.
  * Every table is read in the given tenant only. With `restrictToIds`, only the links of the
  * `:erIds` connections are aggregated.
  */

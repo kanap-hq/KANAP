@@ -7,8 +7,7 @@ import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { editorFixture } from './interface-editor.fixtures';
 
 // An interface with several inputs, several outputs and a direct transfer, one leg deployed twice in
-// one instance, legs left out of another, a chosen upstream, a shared configuration another interface
-// uses, a private network link, an instance restricted to a company, a message and its rules, with the
+// one instance, legs left out of another, a chosen upstream, a network link, an instance restricted to a company, a message and its rules, with the
 // services of the application and a reading of every row of the interface model.
 
 process.env.AI_CHAT_ENABLED = 'true';
@@ -48,7 +47,7 @@ async function createHarness(): Promise<Harness> {
 
 export const GRAPH = ['interfaces', 'interface_legs', 'interface_leg_contributions', 'interface_delivery_steps', 'interface_middleware_applications',
   'interface_companies', 'interface_instances', 'interface_instance_companies', 'interface_instance_exclusions', 'interface_bindings',
-  'interface_binding_sources', 'interface_shared_legs', 'interface_shared_configs', 'interface_mapping_sets', 'interface_mapping_groups',
+  'interface_binding_sources', 'interface_mapping_sets', 'interface_mapping_groups',
   'interface_mapping_rules', 'interface_mapping_fields', 'interface_message_links', 'app_instances', 'app_instance_companies',
   'applications', 'application_companies', 'interface_connection_links', 'connections', 'interface_dependencies'] as const;
 export type Graph = Record<string, string[]>;
@@ -94,28 +93,23 @@ async function build(h: Harness, runner: QueryRunner) {
   const [{ id: instance }] = await q("SELECT id FROM interface_instances WHERE tenant_id = $1 AND interface_id = $2 AND environment = 'prod'", id);
   const bindingOf = async (leg: string, parent = instance) => (await q(
     'SELECT id FROM interface_bindings WHERE tenant_id = $1 AND interface_leg_id = $2 AND interface_instance_id = $3 ORDER BY created_at, id', leg, parent))[0].id as string;
-  const bind = (interface_id: string, parent: string, environment: string, leg: string, source: string, target: string, config: string | null = null, definition: string | null = null) =>
+  const bind = (interface_id: string, parent: string, environment: string, leg: string, source: string, target: string) =>
     insert('interface_bindings', { interface_id, interface_instance_id: parent, environment, interface_leg_id: leg, source_instance_id: source, target_instance_id: target,
-      status: 'active', shared_config_id: config, shared_leg_id: definition });
+      status: 'active' });
 
-  // The second load runs a shared configuration, which another, simple, interface runs too.
+  // Another, simple, interface loads the same application.
   await q('DELETE FROM interface_bindings WHERE tenant_id = $1 AND interface_leg_id = $2', course);
-  const definition = await insert('interface_shared_legs', { name: 'Training load', leg_type: 'load', business_application_id: training, middleware_application_id: hub,
-    trigger_type: 'scheduled', integration_pattern: 'file_transfer_batch', data_format: 'json' });
-  const config = await insert('interface_shared_configs', { shared_leg_id: definition, leg_type: 'load', produced_format: 'json', source_instance_id: prod.hub,
-    target_instance_id: prod.training, status: 'active' });
-  await q('UPDATE interface_legs SET shared_leg_id = $2, trigger_type = NULL, integration_pattern = NULL, data_format = NULL, job_name = NULL WHERE tenant_id = $1 AND id = $3', definition, course);
-  const courseBinding = await bind(id, instance, 'prod', course, prod.hub, prod.training, config, definition);
+  const courseBinding = await bind(id, instance, 'prod', course, prod.hub, prod.training);
   const other = await insert('interfaces', { interface_reference: 'INT-50', name: 'Skills', source_application_id: hr, target_application_id: training,
     integration_route_type: 'via_middleware', business_purpose: 'Skills', data_category: 'master_data', lifecycle: 'active' });
   await q('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)', other, hub);
-  const otherLeg = (leg_type: string, order_index: number, shared_leg_id: string | null) => insert('interface_legs', { interface_id: other, leg_type, order_index, shared_leg_id,
+  const otherLeg = (leg_type: string, order_index: number) => insert('interface_legs', { interface_id: other, leg_type, order_index,
     from_role: leg_type === 'extract' ? 'source' : 'middleware', to_role: leg_type === 'load' ? 'target' : 'middleware',
-    trigger_type: shared_leg_id ? null : 'scheduled', integration_pattern: shared_leg_id ? null : 'file_transfer_batch', data_format: shared_leg_id ? null : 'json' });
-  const otherExtract = await otherLeg('extract', 0, null), otherLoad = await otherLeg('load', 1, definition);
+    trigger_type: 'scheduled', integration_pattern: 'file_transfer_batch', data_format: 'json' });
+  const otherExtract = await otherLeg('extract', 0), otherLoad = await otherLeg('load', 1);
   const otherInstance = await insert('interface_instances', { interface_id: other, environment: 'prod', lifecycle: 'active' });
   await bind(other, otherInstance, 'prod', otherExtract, prod.hr, prod.hub);
-  await bind(other, otherInstance, 'prod', otherLoad, prod.hub, prod.training, config, definition);
+  await bind(other, otherInstance, 'prod', otherLoad, prod.hub, prod.training);
 
   // The second input is deployed twice. The badges name the one they take; the jobs do not say.
   const secondPeople = await bind(id, instance, 'prod', people, secondHr, prod.hub);
@@ -179,7 +173,7 @@ async function build(h: Harness, runner: QueryRunner) {
   const sources = async () => (await q(`SELECT output_leg_id AS output, upstream_binding_id AS upstream FROM interface_binding_sources
     WHERE tenant_id = $1 AND interface_id = $2 AND interface_instance_id = $3 ORDER BY output_leg_id`, id, instance)) as Array<{ output: string; upstream: string | null }>;
   return { h, runner, manager, q, tenantId, actor, ctx, id, other, otherInstance, instance, qaInstance, people, accounts, badge, course, direct, step: base.step, card: base.card, job: base.job, set: base.mapping_set_id,
-    hr, training, directory, access, time, hub, prod, secondHr, north, south, east, qa, company, serve, insert, bind, connection, definition, config, courseBinding, secondPeople, badgeBinding, qaPeople, qaBadge,
+    hr, training, directory, access, time, hub, prod, secondHr, north, south, east, qa, company, serve, insert, bind, connection, courseBinding, secondPeople, badgeBinding, qaPeople, qaBadge,
     read, changes, apply, approve, sources };
 }
 export type World = Awaited<ReturnType<typeof build>>;

@@ -1,13 +1,13 @@
 import type { TFunction } from 'i18next';
 import api from '../../../../api';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
-import type { SharingLeg } from '../interface-sharing/sharedLegs';
+import type { InterfaceLeg } from '../interface-workspace/types';
 
 export type Named = { id: string; name: string };
-export type FlowLeg = SharingLeg & {
+export type FlowLeg = InterfaceLeg & {
   source_application_id: string | null; target_application_id: string | null;
   source_name?: string; target_name?: string; flow_label: string | null;
-  from_relay_id: string | null; to_relay_id: string | null; middleware_application_id?: string | null; reused?: boolean;
+  from_relay_id: string | null; to_relay_id: string | null; middleware_application_id?: string | null;
 };
 export type Delivery = {
   output_leg_id: string; input_leg_ids: string[]; step_leg_ids: string[];

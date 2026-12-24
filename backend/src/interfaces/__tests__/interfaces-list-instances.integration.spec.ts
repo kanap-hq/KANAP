@@ -20,7 +20,7 @@ import { services } from './interface-instance.fixtures';
 import { seedTenant, setCurrentTenant } from './interface-seed-helpers';
 import { seedMixedEnvironments, seedParallelRelays, seedTwoSites } from './interface-usage-reference';
 
-const TARGET_FIELDS = ['environment_count', 'interface_instance_count', 'usage_count', 'shared_leg_count'];
+const TARGET_FIELDS = ['environment_count', 'interface_instance_count', 'usage_count'];
 const set = (...values: Array<string | null>) => ({ filterType: 'set', values });
 
 function lists(runner: QueryRunner, tenantId: string) {
@@ -112,9 +112,6 @@ async function mixedEnvironments() {
       [{}, 'usage_count:DESC', [w.labRoute.id, ...[w.pharmacyRoute.id, w.direct].sort(), empty]],
       [{ environment: 'qa' }, 'usage_count:ASC', null],
       [{}, 'environment_count:DESC', null],
-      // listIds joins the counters only for such a sort: the shared legs' one too.
-      [{}, 'shared_leg_count:DESC', null],
-      [{ environment: 'qa' }, 'shared_leg_count:ASC', null],
     ] as Array<[InterfaceInstanceSelectionInput, string, string[] | null]>) {
       const { items, total } = await l.listed({ sort, limit: 100 }, l.target(input));
       const ids = items.map((item: any) => item.id);
@@ -132,7 +129,7 @@ async function mixedEnvironments() {
   });
 }
 
-/** § 2.1: distinct counts, half-interfaces, companies through the query builder, effective model and format. */
+/** § 2.1: distinct counts, companies through the query builder, effective model and format. */
 async function twoSites() {
   await inRolledBackTransaction(async (runner) => {
     const w = await seedTwoSites(runner);
@@ -141,29 +138,21 @@ async function twoSites() {
       const l = lists(runner, w.tenantId);
       const { items } = await l.listed({ sort: 'interface_reference:ASC' }, l.target());
       assert.deepEqual(items.map((item: any) => [item.interface_reference, ...TARGET_FIELDS.map((field) => item[field])]),
-        [['INT-12', 2, 3, 6, 1], ['INT-13', 1, 2, 4, 2]]);
+        [['INT-12', 2, 3, 6], ['INT-13', 1, 2, 4]]);
       assert.deepEqual([items.length, items.reduce((n: number, item: any) => n + item.interface_instance_count, 0),
         items.reduce((n: number, item: any) => n + item.usage_count, 0)], [2, 5, 10]);
-      // QA cells are private: the half-interface still counts.
       const [qa] = (await l.service.list({}, l.target({ environment: 'qa' }))).items;
-      assert.deepEqual([qa.id, qa.interface_instance_count, qa.usage_count, qa.shared_leg_count], [w.labRoute.id, 1, 2, 1]);
+      assert.deepEqual([qa.id, qa.interface_instance_count, qa.usage_count], [w.labRoute.id, 1, 2]);
       assert.deepEqual(await l.counts({ companies: [w.north] }),
         { 'Lab movements': [2, 2, 4], 'Pharmacy movements': [1, 1, 2] }, 'the QA path serves every company');
       assert.deepEqual(await l.counts({ companies: [w.north], environment: 'prod' }),
         { 'Lab movements': [1, 1, 2], 'Pharmacy movements': [1, 1, 2] });
       assert.deepEqual(await l.counts({ app_instance_id: w.central, app_instance_role: 'source' }), {}, 'the hub is a middleware end');
 
-      // The half-interfaces Kad and MCP keep a list to: one, or none, with the instance selection and the search.
-      const [{ id: load }] = await runner.query(`SELECT id FROM interface_shared_legs WHERE tenant_id = $1 AND name = 'Prescriptions'`, [w.tenantId]);
-      const using = async (sharedLeg: string[] | 'none', input: InterfaceInstanceSelectionInput = {}, query: Record<string, unknown> = {}) =>
-        (await l.listed({ sort: 'interface_reference:ASC', ...query }, { ...l.target(input), sharedLeg })).items.map((item: any) => item.interface_reference);
-      assert.deepEqual([await using([w.extract]), await using([load]), await using('none')], [['INT-12', 'INT-13'], ['INT-13'], []]);
-      assert.deepEqual([await using([w.extract], { environment: 'qa' }), await using([load], { environment: 'qa' })], [['INT-12'], []]);
-      assert.deepEqual([await using([w.extract], {}, { q: 'pharm' }), await using([randomUUID()])], [['INT-13'], []]);
       assert.deepEqual(await l.counts({ app_instance_id: w.central, app_instance_role: 'middleware' }),
         { 'Lab movements': [1, 2, 4], 'Pharmacy movements': [1, 2, 4] });
 
-      // Model and format read the definition of a shared leg, distinct, in order of first use.
+      // Model and format, distinct, in order of first use.
       const historical = (await l.service.list({ sort: 'interface_reference:ASC' }, { manager: runner.manager })).items;
       assert.deepEqual(historical.map((item: any) => [item.data_format, item.integration_pattern]),
         [[['csv', 'json'], ['batch']], [['csv', 'json'], ['batch']]]);
@@ -175,11 +164,6 @@ async function twoSites() {
         'model and format on two different legs');
       assert.deepEqual(await flows({ data_format: set('csv') }), ['INT-12', 'INT-13']);
       assert.deepEqual(await flows({ integration_pattern: set(null) }), []);
-
-      // An interface without half-interface, and without instance.
-      const alone = await emptyInterface(runner, w.tenantId, 'Alone', w.records, w.lab);
-      const none = async (input: InterfaceInstanceSelectionInput = {}) => (await l.listed({}, { ...l.target(input), sharedLeg: 'none' })).items.map((item: any) => item.id);
-      assert.deepEqual([await none(), await none({ environment: 'qa' })], [[alone], []]);
     }
   });
 }
@@ -336,7 +320,7 @@ async function measure() {
 
 void runSpecs('Interfaces list instances', [
   ['§ 2.4 selections, witness, interface without instance, counter sort', mixedEnvironments],
-  ['§ 2.1 distinct counts, half-interfaces, companies, effective model and format', twoSites],
+  ['§ 2.1 distinct counts, companies, effective model and format', twoSites],
   ['§ 2.5 three relays and the Middleware filter', parallelRelays],
   ['historical list and ids unchanged', historicalContract],
   ['refusals', access],

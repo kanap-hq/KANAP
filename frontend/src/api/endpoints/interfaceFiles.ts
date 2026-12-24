@@ -13,12 +13,10 @@ export const INTERFACE_FILE_MAX_MB = 10;
 export type InterfaceFileGap = {
   row: number;
   operation: string;
-  code: 'INTERFACE_FILE_OUTSIDE_ATTACHMENT' | 'INTERFACE_FILE_SHARED_CHANGE';
+  code: 'INTERFACE_FILE_OUTSIDE_ATTACHMENT';
   /** Outside the attachment: the environments of each binding it places. */
   environments?: Array<{ source_environment: string | null; target_environment: string | null;
     cross_environment: boolean | null; outside_interface_instance_environment: boolean | null }>;
-  /** A shared change: what it reaches. */
-  scope?: { interface_count: number; interface_instance_count: number; environment_count: number };
   /** Outside the attachment: the instance the row writes; absent from an older server. */
   instance?: { name: string | null; environment: string };
 };

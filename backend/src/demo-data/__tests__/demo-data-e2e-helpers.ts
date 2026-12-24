@@ -1110,20 +1110,21 @@ export async function checkCustomerMapping(tenantId: string, language: string) {
 
 export async function checkShopPrices(tenantId: string, language: string) {
   const title = await datasetText(language, 'Shop prices');
-  const rows: Array<{ id: string; flow: string; instance: string; store: string; config: string; extract: string; delivery: string }> = await inTenant(tenantId, (m) => m.query(
-    `SELECT i.id, p.id AS flow, p.name AS instance, d.name AS store, e.shared_config_id AS config, e.id AS extract, l.id AS delivery
+  const rows: Array<{ id: string; flow: string; instance: string; store: string; hub: string; extract: string; delivery: string }> = await inTenant(tenantId, (m) => m.query(
+    `SELECT i.id, p.id AS flow, p.name AS instance, d.name AS store, e.target_instance_id AS hub, e.id AS extract, l.id AS delivery
        FROM interfaces i
        JOIN interface_instances p ON p.tenant_id = i.tenant_id AND p.interface_id = i.id AND p.environment = 'prod'
-       JOIN interface_bindings e ON e.tenant_id = p.tenant_id AND e.interface_instance_id = p.id AND e.shared_config_id IS NOT NULL
-       JOIN interface_bindings l ON l.tenant_id = p.tenant_id AND l.interface_instance_id = p.id AND l.is_private
+       JOIN interface_bindings e ON e.tenant_id = p.tenant_id AND e.interface_instance_id = p.id
+       JOIN interface_legs el ON el.tenant_id = e.tenant_id AND el.id = e.interface_leg_id AND el.leg_type = 'extract'
+       JOIN interface_bindings l ON l.tenant_id = p.tenant_id AND l.interface_instance_id = p.id AND l.source_instance_id = e.target_instance_id
+       JOIN interface_legs ll ON ll.tenant_id = l.tenant_id AND ll.id = l.interface_leg_id AND ll.leg_type = 'load'
        JOIN app_instances d ON d.tenant_id = l.tenant_id AND d.id = l.target_instance_id
-       JOIN interface_shared_configs c ON c.tenant_id = e.tenant_id AND c.id = e.shared_config_id AND c.target_instance_id = l.source_instance_id
       WHERE i.tenant_id = $1 AND i.interface_id = 'IF-FROMAGE-014' AND i.name = $2
       ORDER BY p.name`, [tenantId, title]));
   const names = [await datasetText(language, 'Retail'), await datasetText(language, 'Trade')].sort();
   assert.deepEqual(rows.map((row) => row.instance).sort(), names);
   assert.ok(rows.every((row) => row.instance === row.store));
-  assert.equal(rows[0].config, rows[1].config, 'one shared configuration for both instances');
+  assert.equal(rows[0].hub, rows[1].hub, 'both instances go through the same deployment');
   return rows;
 }
 

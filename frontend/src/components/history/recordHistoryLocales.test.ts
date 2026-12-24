@@ -41,7 +41,7 @@ const EVENT_KINDS = ['link', 'attachment', 'contact', 'application', 'technology
   'budget_line', 'relation_contains', 'relation_depends_on', 'member', 'owner_it', 'owner_business', 'operating_system',
   'sub_item', 'person', 'owner', 'company', 'dependency', 'country', 'key_identifier', 'interface_leg', 'mapping_set', 'mapping_group', 'mapping_rule',
   'middleware', 'renewal_task', 'instance', 'assignment', 'department', 'suite', 'business_process', 'task_owner', 'task_viewer',
-  'phase', 'milestone', 'time_entry', 'it_team', 'business_team', 'role', 'permission', 'data_access_node', 'shared_link'];
+  'phase', 'milestone', 'time_entry', 'it_team', 'business_team', 'role', 'permission', 'data_access_node'];
 const ACTORS = ['assistant', 'assistantFor', 'unknown'];
 const ACTIONS = ['create', 'update', 'delete'];
 
@@ -98,7 +98,6 @@ describe('record history locales', () => {
     for (const kind of RECORD_HISTORY_UNNAMED_KINDS) paths.push(`unnamed.${kind}`, `deleted.${kind}`);
     paths.push('versionNumber', 'versionChanged', 'texts.contentChanged', 'texts.workingDaysChanged');
     paths.push('primaryRole', 'dataAccessLimited', 'duplicatedFrom');
-    for (const owner of ['leg', 'binding']) for (const text of ['promoted', 'attached', 'detached']) paths.push(`sharing.${owner}.${text}`);
 
     for (const language of LANGUAGE_NAMES) {
       const target = LOCALES[language].auditLogs.history;
@@ -189,25 +188,18 @@ describe('record history locales', () => {
     }
   });
 
-  it('reads an interface instance, a shared leg and a shared configuration in the four languages', () => {
-    const legShared = item({ subject: { kind: 'set', label: '1' }, changes: [{ field: 'sharing', text: 'promoted', after: { kind: 'interface_shared_leg', id: ID, label: 'Orders' } }] });
-    const bindingShared = item({ subject: { kind: 'binding', label: 'prod' }, changes: [{ field: 'sharing', text: 'detached' }] });
+  it('reads an interface instance in the four languages', () => {
     const instance = item({ subject: { kind: 'interface_instance', label: 'North', environment: 'prod' }, action: 'create' });
-    const config = item({ subject: { kind: 'shared_config', bindingDeployments: { source: { environment: 'prod', name: 'Takeover', companies: null, shared: false }, target: { hidden: true, kind: 'deployment', deleted: true } } }, action: 'delete' });
     const expected: Record<string, string[]> = {
-      en: ['Leg 1', 'Becomes shared (Orders)', 'Made independent', 'Instance North · Prod added', 'Shared configuration removed: Prod · Takeover → a deleted deployment'],
-      fr: ['Tronçon 1', 'Devient partagé (Orders)', 'Rendue indépendante', 'Instance North · Prod ajoutée', 'Configuration partagée supprimée\u00a0: Prod · Takeover → un déploiement supprimé'],
-      de: ['Abschnitt 1', 'Wird gemeinsam genutzt (Orders)', 'Eigenständig gemacht', 'Instanz North · Prod hinzugefügt', 'Gemeinsame Konfiguration entfernt: Prod · Takeover → eine gelöschte Bereitstellung'],
-      es: ['Tramo 1', 'Pasa a ser compartido (Orders)', 'Pasa a ser independiente', 'Instancia North · Prod añadida', 'Configuración compartida eliminada: Prod · Takeover → un despliegue eliminado'],
+      en: ['Instance North · Prod added'],
+      fr: ['Instance North · Prod ajoutée'],
+      de: ['Instanz North · Prod hinzugefügt'],
+      es: ['Instancia North · Prod añadida'],
     };
     for (const language of LANGUAGE_NAMES) {
       const ctx = { ...context(language), t: i18n.getFixedT(language, ['admin', 'ops', 'common', 'it']) as unknown as Translate };
       expect([
-        historySubjectText(legShared.subject, ctx.t),
-        historyLines(legShared, ctx)[0].text,
-        historyLines(bindingShared, ctx)[0].text,
         historyChildTitle(instance, ctx.t),
-        historyChildTitle(config, ctx.t),
       ], language).toEqual(expected[language]);
     }
   });

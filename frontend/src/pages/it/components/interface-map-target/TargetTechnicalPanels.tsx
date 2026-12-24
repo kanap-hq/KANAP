@@ -10,9 +10,8 @@ import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import TargetLinkConnections from './TargetLinkConnections';
 import { FlowLines } from './MapFlows';
-import { deploymentNames, edgeInstances, instanceHref, type TargetMapDeployment, type TargetMapEdge, type TargetMapInterface, type TargetMapUsage } from './targetMap';
+import { deploymentNames, instanceHref, type TargetMapDeployment, type TargetMapEdge, type TargetMapInterface, type TargetMapUsage } from './targetMap';
 
-const SHOWN_USAGES = 10;
 const lineSx = { fontSize: 12, lineHeight: 1.35 } as const;
 const markSx = { ...lineSx, display: 'flex', alignItems: 'center', gap: 0.5, color: 'kanap.text.secondary' } as const;
 const boxSx = { borderRadius: 1, border: (theme: any) => `1px solid ${theme.palette.divider}`, p: 0.75 } as const;
@@ -32,10 +31,10 @@ function ValueLines({ usage }: { usage: TargetMapUsage }) {
 }
 
 /**
- * A usage: its interface, its instance (title, attachment), its leg, its own values unless its link says them once,
+ * A usage: its interface, its instance (title, attachment), its leg, its values
  * and its gaps in words; a click opens the instance.
  */
-function UsageCard({ usage, intf, group, values = true }: { usage: TargetMapUsage; intf?: TargetMapInterface; group?: string[]; values?: boolean }) {
+function UsageCard({ usage, intf, group }: { usage: TargetMapUsage; intf?: TargetMapInterface; group?: string[] }) {
   const { t } = useTranslation(['it', 'common']);
   const navigate = useNavigate();
   const name = usage.interface_instance_name?.trim();
@@ -51,7 +50,7 @@ function UsageCard({ usage, intf, group, values = true }: { usage: TargetMapUsag
       {name && <Typography sx={lineSx}>{t('pages.interfaceMap.instances.attachment', { env: environmentLabel(t, usage.environment) })}</Typography>}
       {usage.leg_type && <Typography sx={lineSx}>{legTypeLabel(t, usage.leg_type)}</Typography>}
       {usage.status && <StatusText code={usage.status} />}
-      {values && <ValueLines usage={usage} />}
+      <ValueLines usage={usage} />
       <FlowLines dense intf={intf} flow={{ messages: usage.messages ?? [], companies: usage.companies ?? null }} group={group} />
       {gapKeys(usage, usage.environment).map((key) => (
         <Typography key={key} sx={markSx}>
@@ -63,11 +62,7 @@ function UsageCard({ usage, intf, group, values = true }: { usage: TargetMapUsag
   );
 }
 
-/**
- * The panel of a link of the map by instance: a shared configuration's values once (the same for all its usages),
- * its visible usages (ten shown, the rest counted, each with its own values when private), then the network
- * connections of its configuration, read once.
- */
+/** The panel of a link of the map by instance: its usage, then the usage's network connections. */
 export function TargetEdgePanel({ edge, interfaces, group, params, heading }: {
   edge: TargetMapEdge;
   interfaces: ReadonlyMap<string, TargetMapInterface>;
@@ -76,28 +71,12 @@ export function TargetEdgePanel({ edge, interfaces, group, params, heading }: {
   params: Record<string, string>;
   heading: string;
 }) {
-  const { t } = useTranslation(['it', 'common']);
-  const first = edge.usages[0];
-  const ids = new Set(edge.usages.map((usage) => usage.id));
-  const shared = edge.provenance === 'shared';
+  const { usage } = edge;
   return (
     <Stack spacing={0.75}>
-      {edge.shared_leg_name && <Typography sx={lineSx}>{t('workspace.interface.instances.halfInterface', { name: edge.shared_leg_name })}</Typography>}
-      {shared && first && <ValueLines usage={first} />}
-      {edge.usages.length > 1 && <Typography variant="subtitle2">{t(`${tech}.instances`, { count: edgeInstances(edge) })}</Typography>}
-      {edge.usages.slice(0, SHOWN_USAGES).map((usage) => (
-        <UsageCard key={usage.id} usage={usage} intf={interfaces.get(usage.interface_id)} group={group} values={!shared} />
-      ))}
-      {edge.usages.length > SHOWN_USAGES && (
-        <Typography sx={{ ...lineSx, color: 'kanap.text.secondary' }}>{t(`${tech}.moreUsages`, { count: edge.usages.length - SHOWN_USAGES })}</Typography>
-      )}
-      {first && (
-        <TargetLinkConnections key={edge.id} interfaceId={first.interface_id} params={params} heading={heading}
-          // The links of a shared configuration are the same for all its usages; a private link is its usage's.
-          keep={(link) => (edge.shared_config_id
-            ? link.shared_config_id === edge.shared_config_id
-            : link.owner === 'binding' && link.usages.some((usage) => ids.has(usage.interface_binding_id)))} />
-      )}
+      <UsageCard usage={usage} intf={interfaces.get(usage.interface_id)} group={group} />
+      <TargetLinkConnections key={edge.id} interfaceId={usage.interface_id} params={params} heading={heading}
+        keep={(link) => link.usage.interface_binding_id === usage.id} />
     </Stack>
   );
 }

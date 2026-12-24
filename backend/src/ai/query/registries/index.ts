@@ -24,7 +24,6 @@ import { departmentsRegistry } from './departments.registry';
 import { documentsRegistry } from './documents.registry';
 import { incidentsRegistry } from './incidents.registry';
 import { interfacesRegistry } from './interfaces.registry';
-import { interfaceSharedLegsRegistry } from './interface-shared-legs.registry';
 import { locationsRegistry } from './locations.registry';
 import { projectsRegistry } from './projects.registry';
 import { requestsRegistry } from './requests.registry';
@@ -64,7 +63,6 @@ export const aiEntityRegistries: Record<AiQueryEntityType, AiEntityFilterRegistr
   documents: documentsRegistry,
   incidents: incidentsRegistry,
   interfaces: interfacesRegistry,
-  interface_shared_legs: interfaceSharedLegsRegistry,
   locations: locationsRegistry,
   projects: projectsRegistry,
   requests: requestsRegistry,

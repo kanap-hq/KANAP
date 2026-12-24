@@ -355,7 +355,7 @@ Integrationsmuster, die von Schnittstellenabschnitten verwendet werden (z. B. RE
 **Spalten**: Name, Nicht mehr anbieten
 
 **Verwendung**:
-- Schnittstellenabschnitte und Halbschnittstellen → Feld **Muster**
+- Schnittstellenabschnitte → Feld **Muster**
 
 ### Authentifizierungsmodi für Schnittstellen
 
@@ -364,7 +364,7 @@ Authentifizierungsmodi für die Abschnitte der Schnittstelleninstanzen (z. B. Di
 **Spalten**: Name, Nicht mehr anbieten
 
 **Verwendung**:
-- Schnittstelleninstanzen und gemeinsame Konfigurationen → Feld **Authentifizierungsmodus**
+- Schnittstelleninstanzen → Feld **Authentifizierungsmodus**
 
 ### Datenkategorien für Schnittstellen
 
@@ -382,7 +382,7 @@ Datenformate für Schnittstellenabschnitte (z. B. CSV, JSON, XML, IDoc, Binär).
 **Spalten**: Name, Nicht mehr anbieten
 
 **Verwendung**:
-- Schnittstellenabschnitte und Halbschnittstellen → Feld **Format**
+- Schnittstellenabschnitte → Feld **Format**
 
 ### Schnittstellenprotokolle
 
@@ -400,7 +400,7 @@ Auslösertypen für Schnittstellenabschnitte (z. B. Ereignisbasiert, Geplant, Ec
 **Spalten**: Name, Nicht mehr anbieten
 
 **Verwendung**:
-- Schnittstellenabschnitte und Halbschnittstellen → Feld **Auslösertyp**
+- Schnittstellenabschnitte → Feld **Auslösertyp**
 
 ### Schnittstellentypen { #interface-types }
 
@@ -417,14 +417,14 @@ Ihre eigene Einteilung der Schnittstellen. Das Feld ist optional. Sie können al
 
 ### Lebenszyklus-Status
 
-Gemeinsame Lebenszyklusoptionen für Anwendungen, Anwendungsinstanzen, Schnittstellen, Schnittstelleninstanzen, gemeinsame Konfigurationen und Server.
+Gemeinsame Lebenszyklusoptionen für Anwendungen, Anwendungsinstanzen, Schnittstellen, Schnittstelleninstanzen und Server.
 
 **Spalten**: Name, Nicht mehr anbieten
 
 **Integrierte Status**: Vorgeschlagen, Aktiv, Veraltet und Außer Betrieb sind Texte in Ihrer Sprache, als **Integriert** gekennzeichnet. Sie können weder umbenannt noch zurückgezogen noch gelöscht werden. Die Status, die Sie hinzufügen, werden wie jeder andere Wert bearbeitet.
 
 **Verwendung**:
-- Anwendungen, Anwendungsinstanzen, Schnittstellen, Schnittstelleninstanzen, gemeinsame Konfigurationen, Assets → Felder **Status** und **Lebenszyklus**
+- Anwendungen, Anwendungsinstanzen, Schnittstellen, Schnittstelleninstanzen, Assets → Felder **Status** und **Lebenszyklus**
 
 ---
 
@@ -466,16 +466,16 @@ So können Sie Ihre Taxonomie im Laufe der Zeit weiterentwickeln, ohne bestehend
 | **Domänen** | Assets (Reiter Netzwerk → Domäne, FQDN), Seite Administrationszonen |
 | **Entitäten** | Verbindungen (Quell-/Zielentität), Verbindungskarte (Platzierung nach Graph-Ebene) |
 | **Hosting-Typen** | Standorte (Übersicht), Technologien (Hosting-Typ) |
-| **Integrationsmuster** | Schnittstellenabschnitte und Halbschnittstellen (Muster) |
-| **Authentifizierungsmodi für Schnittstellen** | Schnittstelleninstanzen und gemeinsame Konfigurationen (Authentifizierungsmodus) |
+| **Integrationsmuster** | Schnittstellenabschnitte (Muster) |
+| **Authentifizierungsmodi für Schnittstellen** | Schnittstelleninstanzen (Authentifizierungsmodus) |
 | **Datenkategorien für Schnittstellen** | Schnittstellen (Datenkategorie) |
-| **Datenformate für Schnittstellen** | Schnittstellenabschnitte und Halbschnittstellen (Format) |
+| **Datenformate für Schnittstellen** | Schnittstellenabschnitte (Format) |
 | **Schnittstellenprotokolle** | Nur Einstellungen |
-| **Auslösertypen für Schnittstellen** | Schnittstellenabschnitte und Halbschnittstellen (Auslösertyp) |
+| **Auslösertypen für Schnittstellen** | Schnittstellenabschnitte (Auslösertyp) |
 | **Schnittstellentypen** | Schnittstellen (Schnittstellentyp) |
 | **Vorfallkategorien** | Vorfälle (Kategorie) |
 | **IP-Adresstypen** | Assets (Reiter Netzwerk → IP-Adressen → Typ) |
-| **Lebenszyklus-Status** | Anwendungen, Anwendungsinstanzen, Schnittstellen, Schnittstelleninstanzen, gemeinsame Konfigurationen, Assets |
+| **Lebenszyklus-Status** | Anwendungen, Anwendungsinstanzen, Schnittstellen, Schnittstelleninstanzen, Assets |
 | **Netzwerkzonen** | Subnetze (Netzwerkzone), Assets (automatisch aus dem Subnetz) |
 | **Subnetze** | Assets (Reiter Netzwerk → IP-Adressen → Subnetzauswahl) |
 | **Serverrollen** | Anwendungen → Reiter Server (Rolle beim Verknüpfen eines Assets mit der Anwendung), Verbindungskarte (Platzierung nach Graph-Ebene) |

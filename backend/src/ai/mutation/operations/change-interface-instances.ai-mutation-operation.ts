@@ -14,7 +14,7 @@ import { aiDeploymentCardLabel } from '../../ai-deployment-read';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import { AiPolicyService } from '../../ai-policy.service';
 import {
-  AiWriteLanguage, deleteSharingLines, INTERFACE_LEG_TYPE_LABELS, interfaceChangeActionText, interfaceChangeCardText, interfaceChangeRefusalText,
+  AiWriteLanguage, INTERFACE_LEG_TYPE_LABELS, interfaceChangeActionText, interfaceChangeCardText, interfaceChangeRefusalText,
   interfaceInstanceActionText, interfaceInstanceCardText, interfaceInstanceTitleText, orphanInstancesText, previewSummaryText, type InterfaceChangeAction, type InterfaceRefusalKind,
   INTERFACE_CARD_LABELS,
 } from '../../ai-write-texts';
@@ -23,7 +23,7 @@ import { AiBusinessRecordMutationSupportService } from '../ai-business-record-mu
 import {
   applyInterfaceChange, canNameInterfaceConnections, instanceNameKey, interfaceChangeReader, pickAttachmentInstance, previewInterfaceChange,
   readAttachmentInstances, readAttachmentTitles, readDeploymentPieces, readInstanceFacts, readOrphanInstances, readRightInterfaceCard,
-  readRiskModeReturns, resolveInterfaceDeployments, sharedInterfaceCard, staleInterfaceCard, storedInterfaceUsages,
+  readRiskModeReturns, resolveInterfaceDeployments, staleInterfaceCard, storedInterfaceUsages,
   type InstanceFacts, type InstanceFactsBinding, type InstanceReadRights, type ResolvedDeployment,
 } from '../ai-interface-change';
 import type { InterfaceUsageReader } from '../../../interfaces/services/interfaces-base.service';
@@ -40,9 +40,6 @@ const FIELDS: Record<typeof ACTIONS[number], string[]> = {
   delete_instance: ['instance'], create_binding: ['instance', 'leg', 'source', 'target'], update_binding: ['instance', 'leg', 'source', 'target', 'status', 'usage_number'],
   delete_binding: ['instance', 'leg'],
 };
-/** A binding of the sharing model is not changed here: `change_interface_sharing` attaches it, the Instances tab does the rest. */
-const SHARED = (leg: string) => `The ${leg} leg of this instance uses a shared configuration or a shared leg: it is changed on the Instances tab `
-  + 'of the interface; nothing was prepared.';
 
 export const END = z.object({
   application: z.string().trim().min(1).describe('The application of this end: its APP-n reference or its exact name.'),
@@ -76,7 +73,7 @@ export const ChangeInterfaceInstancesInputSchema = z.object({
     .describe('Only when the person restricts the instance to some companies of the interface: their COMP-n references or names. '
       + 'update_instance: replaces the restriction; an empty list removes it.'),
   bindings: z.array(BINDING).max(MAX_BINDINGS).optional().describe(`create_instance: at least one, at most ${MAX_BINDINGS}: a leg and its two deployments each.`),
-  status: z.string().trim().min(1).optional().describe('update_binding alone: new local status of this usage, including a shared treatment.'),
+  status: z.string().trim().min(1).optional().describe('update_binding alone: new status of this usage.'),
   usage_number: z.int().positive().optional().describe('For status changes, usage_number within the selected instance as returned by the interface detail.'),
   leg: z.enum(LEG_TYPES).optional().describe('create_binding, update_binding, delete_binding: the leg of the binding, by its type.'),
   source: END.optional().describe('create_binding: the deployment the leg starts from. update_binding: the new one, only when it changes.'),
@@ -146,7 +143,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
       + '`create_binding`, `update_binding` and `delete_binding` add, change or remove the binding of one leg of an existing instance: to the person, say leg (tronçon), never binding or liaison. '
       + 'An instance is named by its environment, and by its name or title ("No name 2") only when the environment has several. '
       + 'For a status change, use update_binding with status and the usage_number from the instance detail. '
-      + 'This also works on shared bindings. All other changes to shared bindings stay on the Instances tab. The preview cannot be undone.',
+      + 'The preview cannot be undone.',
   };
 
   constructor(
@@ -258,7 +255,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     const intf = await this.records.resolveRecordReference(context, 'interfaces', input.interface);
     const titles = await readAttachmentTitles(context, intf.id, input.environment);
     const instance = pickAttachmentInstance(titles, input.instance, `${intf.label} in ${input.environment}`);
-    const facts = await readInstanceFacts(context, intf.id, instance.id, rights, action === 'delete_instance');
+    const facts = await readInstanceFacts(context, intf.id, instance.id, rights);
     if (!facts) throw interfaceNotFound();
     if (action === 'update_instance' && !facts.bindings.length) {
       throw new BadRequestException('This instance has no leg: it is removed at the next write of the interface. Give it one first, '
@@ -301,7 +298,6 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
         throw new BadRequestException(legs.length ? `${intf.label} has ${legs.length} ${input.leg} legs: add this one on the Instances tab of the interface.`
           : `${intf.label} has no ${input.leg} leg.`);
       }
-      if (legs[0].shared_leg_id) throw new BadRequestException(SHARED(input.leg!));
       ends = await resolveInterfaceDeployments(context, this.records, rights.companies, [input.source, input.target], input.environment);
       command = { ...command, interface_leg_id: legs[0].id, source_instance_id: ends[0].id, target_instance_id: ends[1].id };
       card.leg_id = legs[0].id;
@@ -315,7 +311,6 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
           : `This instance has no ${input.leg} leg; its legs: ${facts.bindings.map((row) => row.leg).join(', ') || 'none'}.`);
       }
       binding = own[0];
-      if (binding.shared && !input.status) throw new BadRequestException(SHARED(input.leg!));
       command = { operation: action, interface_binding_id: binding.id };
       if (input.status) {
         if (input.source || input.target) throw new BadRequestException('Change deployments separately from the usage status.');
@@ -446,7 +441,6 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     const instance = interfaceInstanceTitleText(language, env(card.environment), card.title);
     const pair = (row: Pair | null) => (row ? { source: deployment(row.source), target: deployment(row.target) } : null);
     const value = (row: CatalogLabel) => catalogValueName('lifecycleStates', row, language) ?? row.code;
-    const named = (code: string) => code.split(' → ').map(env).join(' → ');
     const removed = card.action === 'delete_instance' ? card.facts.bindings : card.action === 'delete_binding' ? card.facts.bindings.filter((row) => row.id === card.bindings[0]?.key) : [];
     const connections = removed.flatMap((row) => row.connections ?? []);
     const text = interfaceChangeCardText(language, {
@@ -460,9 +454,6 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
       status: card.usage ? [card.usage.before ? value(card.usage.before) : '∅', value(card.usage.after)].join(' → ')
         : card.status ? value(card.status) : null,
       links: { count: removed.reduce((sum, row) => sum + row.links, 0), names: card.rights.connections ? connections : null },
-      configs: card.action === 'delete_instance' ? deleteSharingLines(language, { instances: [], legs_unused: [],
-        configs_kept: card.facts.configs_kept.map((row) => ({ ...row, environment: named(row.environment) })),
-        configs_unused: card.facts.configs_unused.map((row) => ({ ...row, environment: named(row.environment) })) }, language === 'fr' ? ' : ' : ': ') : [],
       manual: card.manual ?? 0, orphans: (card.orphans ?? []).map((row) => interfaceInstanceTitleText(language, env(row.environment), row)),
       last: card.last, sameName: card.same_name, confirm: card.confirm,
     });
@@ -528,15 +519,14 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     const removed = card.action === 'delete_instance' ? card.facts.bindings : card.action === 'delete_binding' ? card.facts.bindings.filter((row) => row.id === own?.key) : [];
     if ((companies && !await this.policy.canReadEntityType(context, 'companies', manager))
         || (connections && !await canNameInterfaceConnections(this.policy, context))) throw readRightInterfaceCard();
-    // The leg written: still private (else the Instances tab), still the only one of its type for a new binding.
+    // The leg written: still the only one of its type for a new binding.
     const legId = card.leg_id ?? (card.action === 'update_binding' ? card.facts.bindings.find((row) => row.id === own?.key)?.leg_id : undefined);
     if (legId && !card.usage) {
       const legs = await readEffectiveLegs(manager, tenantId, [interfaceId]);
-      if (legs.find((row) => row.id === legId)?.shared_leg_id) throw sharedInterfaceCard();
       if (card.leg_id && legs.filter((row) => row.leg_type === own?.leg).length !== 1) throw staleInterfaceCard();
     }
     const titles = await readAttachmentTitles(context, interfaceId, card.environment);
-    const facts = await readInstanceFacts(context, interfaceId, card.instance_id, card.rights, card.action === 'delete_instance');
+    const facts = await readInstanceFacts(context, interfaceId, card.instance_id, card.rights);
     const status = card.status ? normalizeBindingStatus(undefined, await this.settings.getSettingsForWrite(tenantId, manager)) : null;
     const after = own?.after ? [own.after.source, own.after.target] : [];
     const pieces = after.length ? await readDeploymentPieces(context, after.map((end) => end.id), card.rights.companies) : [];

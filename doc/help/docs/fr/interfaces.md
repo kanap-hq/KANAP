@@ -81,7 +81,7 @@ Au-dessus de la grille, deux filtres portent sur les [instances](#instances) des
     - **Tronçon entre deux environnements** trouve une instance dont un tronçon va d’un environnement à un autre
     - **Au moins un en Prod**, et de même pour chaque environnement, trouve les instances qui y utilisent un déploiement
 
-Une même instance doit remplir les deux conditions. Par exemple, pour trouver les tests qui utilisent des systèmes de production, choisissez **QA** dans **Environnement** et **Au moins un en Prod** dans **Déploiements**. Une interface qui a sa propre instance de production apparaît uniquement si son instance de QA utilise aussi la production. La [Carte des interfaces](interface-map.md) et l’onglet **Tronçons** d’une application middleware ont les mêmes filtres.
+Une même instance doit remplir les deux conditions. Par exemple, pour trouver les tests qui utilisent des systèmes de production, choisissez **QA** dans **Environnement** et **Au moins un en Prod** dans **Déploiements**. Une interface qui a sa propre instance de production apparaît uniquement si son instance de QA utilise aussi la production. La [Carte des interfaces](interface-map.md) a les mêmes filtres.
 
 **Tri** :
 
@@ -98,17 +98,17 @@ Une même instance doit remplir les deux conditions. Par exemple, pour trouver l
 
 ## Le fichier des interfaces { #the-interface-file }
 
-Le fichier des interfaces est un fichier CSV ou un classeur Excel à une seule feuille. Chaque ligne décrit une interface, un tronçon, une demi-interface, une configuration partagée, une instance, un tronçon configuré dans une instance ou un lien vers une connexion réseau. La colonne `row_type` indique le type de ligne. Les noms de colonnes restent en anglais dans toutes les langues. Le fichier utilise les codes des valeurs des listes de vos paramètres. Pour une interface, `interface_type` et `data_category` sont facultatifs.
+Le fichier des interfaces est un fichier CSV ou un classeur Excel à une seule feuille. Chaque ligne décrit une interface, un tronçon, une instance, un tronçon configuré dans une instance ou un lien vers une connexion réseau. La colonne `row_type` indique le type de ligne. Les noms de colonnes restent en anglais dans toutes les langues. Le fichier utilise les codes des valeurs des listes de vos paramètres. Pour une interface, `interface_type` et `data_category` sont facultatifs.
 
-Avec le niveau Lecteur sur les applications, cliquez sur **Exporter** pour télécharger les résultats au format CSV ou Excel. L'export tient compte de la recherche, des filtres de colonne, d’**Environnement** et de **Déploiements**. Il inclut les tronçons, les instances avec leurs configurations, les demi-interfaces et les configurations partagées. L'export des liens réseau et des serveurs qui exécutent des jobs demande un accès en lecture à l'infrastructure. Un message vous avertit s'ils ont été omis.
+Avec le niveau Lecteur sur les applications, cliquez sur **Exporter** pour télécharger les résultats au format CSV ou Excel. L'export tient compte de la recherche, des filtres de colonne, d’**Environnement** et de **Déploiements**. Il inclut les tronçons et les instances avec leurs configurations. L'export des liens réseau et des serveurs qui exécutent des jobs demande un accès en lecture à l'infrastructure. Un message vous avertit s'ils ont été omis.
 
-Les échanges simples gardent le format habituel. Si un tronçon est utilisé plusieurs fois dans une instance, par exemple, Kadratis ajoute des lignes pour décrire les liens entre les étapes. La colonne `file_version` indique alors 2. Vous pouvez vérifier ce fichier dans le même espace. Gardez toutes les lignes, colonnes et références sur une seule feuille. Avec l’éditeur étendu, vous pouvez modifier le statut d’un usage, les paramètres d’un traitement privé ou le choix d’une entrée existante. Vérifiez le rapport avant le chargement. Kadratis calcule le statut de l’instance à partir des usages.
+Les échanges simples gardent le format habituel. Si un tronçon est utilisé plusieurs fois dans une instance, par exemple, Kadratis ajoute des lignes pour décrire les liens entre les étapes. La colonne `file_version` indique alors 2. Vous pouvez vérifier ce fichier dans le même espace. Gardez toutes les lignes, colonnes et références sur une seule feuille. Avec l’éditeur étendu, vous pouvez modifier le statut d’un usage, les paramètres d’un traitement ou le choix d’une entrée existante. Vérifiez le rapport avant le chargement. Kadratis calcule le statut de l’instance à partir des usages.
 
 Pour transférer tout l’espace avec les règles de mappage des champs, demandez à votre administrateur de transférer le tenant en incluant l’historique.
 
 Avec le niveau Membre sur les applications, cliquez sur **Importer** et choisissez un fichier ou déposez-le dans la fenêtre **Importer le fichier des interfaces**. Si le fichier contient des liens réseau ou des serveurs qui exécutent des jobs, il faut aussi un accès en lecture à l’infrastructure.
 
-1. Consultez le rapport. Il liste les enregistrements à créer ou à mettre à jour et explique les rejets éventuels. La section **À confirmer** signale les lignes qui utilisent un déploiement hors de l'environnement de leur instance. Elle indique aussi combien d'autres interfaces sont concernées par la modification d'une demi-interface ou d'une configuration partagée.
+1. Consultez le rapport. Il liste les enregistrements à créer ou à mettre à jour et explique les rejets éventuels. La section **À confirmer** signale les lignes qui utilisent un déploiement hors de l'environnement de leur instance.
 2. Cliquez sur **Charger** ou, si le rapport indique des changements à confirmer, sur **Confirmer et charger**.
 
 Vous pouvez importer jusqu'à 100 interfaces par fichier. Une seule ligne rejetée bloque tout l'import. Charger deux fois les mêmes données ne crée aucun doublon. Les enregistrements absents du fichier sont conservés. Si les données changent après la vérification, consultez le rapport actualisé avant de relancer le chargement.
@@ -226,7 +226,7 @@ Quand vous modifiez le type de route, la source, la cible ou le middleware, un a
 - Les connexions réseau qui n'auront plus de lien avec une interface
 - Les tronçons remplacés par ceux de la nouvelle route, avec leur type de déclencheur, leur modèle, leur format et leur nom de job
 - Les règles de mappage limitées à un tronçon qui disparaît. Pour chacune, choisissez un tronçon de la nouvelle route ou **Supprimer la règle**. Pour faire le même choix pour toutes les règles restantes, sélectionnez-le dans **Pour chaque règle sans choix** et cliquez sur **Appliquer**.
-- Les obstacles au changement, par exemple un déploiement qui n'appartient pas à la nouvelle application ou une demi-interface incompatible avec les nouvelles applications
+- Les obstacles au changement, par exemple un déploiement qui n'appartient pas à la nouvelle application
 
 Si l’aperçu s’ouvre, rien n’est enregistré avant votre confirmation. Les changements sans aperçu sont enregistrés directement. Si vous revenez en arrière sans confirmer, l'interface reste en l'état.
 
@@ -240,7 +240,7 @@ Une instance est une façon dont l’interface fonctionne : dans un environnemen
 
 Ouvrez la source ou la destination à configurer. En direct, la source, la boîte et la destination ouvrent la même fenêtre. Dans **Adresses, format et réseau**, choisissez le déclencheur, le modèle et le format de ce tronçon pour cette instance. Vous pouvez par exemple recevoir du CSV et envoyer du XML. Une valeur que personne n'a choisie affiche **Non défini**. Votre navigateur conserve le dernier état de la section, ouvert ou replié.
 
-La fenêtre d’un tronçon existant enregistre chaque champ tout seul, comme dans [Flux](#flow), et se ferme avec **Fermer**. Une modification aux effets plus larges, par exemple sur une configuration partagée, demande d’abord une confirmation.
+La fenêtre d’un tronçon existant enregistre chaque champ tout seul, comme dans [Flux](#flow), et se ferme avec **Fermer**. Une modification aux effets plus larges, par exemple le choix d’un déploiement d’un autre environnement, demande d’abord une confirmation.
 
 **À compléter** signale un tronçon manquant. Ouvrez-le pour choisir ses déploiements. Si cette instance ne l’utilise pas, choisissez **Exclure de cette instance**. Un tronçon **Hors périmètre** ne compte ni dans le statut ni dans les sociétés desservies.
 
@@ -268,19 +268,6 @@ Deux instances d’un même environnement peuvent utiliser les mêmes déploieme
 
 Par défaut, le middleware et le flux direct reprennent les messages définis dans **Flux**. Dès que vous ajoutez ou retirez un message ici, cette instance a sa propre liste pour cette destination. Si vous retirez le dernier message, la liste reste vide. Choisissez **Revenir à celle du flux** pour suivre à nouveau les changements du flux. L’icône de message de la boîte centrale liste les messages de cette instance. Toute modification des règles d’un message s’applique à tous les flux qui l’utilisent.
 
-#### Demi-interfaces { #half-interfaces }
-
-Une demi-interface est une extraction ou un chargement que plusieurs interfaces partagent. L’application métier, le middleware et le sens de l’échange sont les mêmes. Elle fournit les valeurs par défaut de chaque instance. Ses [configurations partagées](#shared-configurations) contiennent les déploiements et les valeurs techniques. Chaque instance peut avoir son propre déclencheur et son propre modèle.
-
-Dans **Flux**, ouvrez l’entrée ou la sortie et cliquez sur le nom de la demi-interface pour consulter son application, son middleware, ses usages et son historique. Pour supprimer une demi-interface ou une configuration inutilisée, ouvrez l’[onglet Tronçons du middleware](applications.md#legs). Cette opération demande le niveau Administrateur sur les applications.
-
-Une demi-interface est créée par le [fichier des interfaces](#the-interface-file) ou par Kad. Pour qu’un même job serve à plusieurs interfaces, ouvrez l’entrée ou la sortie dans **Instances** et choisissez **Réutiliser un traitement**. Le bouton apparaît quand une autre instance a déjà un traitement entre les mêmes déploiements et dans le même format.
-
-Quand un tronçon utilise une demi-interface, la fenêtre de l’entrée ou de la sortie propose deux actions avec le droit `applications:member`.
-
-- **Modifier pour tous** permet de modifier le nom et les quatre valeurs de la demi-interface. L'aperçu liste les interfaces et les instances concernées. Confirmez avec **Enregistrer pour tous**.
-- **Rendre indépendant** donne au tronçon sa propre copie des valeurs actuelles, dans chaque instance qui utilisait une configuration partagée. Les liens réseau y sont recopiés. La demi-interface reste disponible pour les autres interfaces.
-
 #### Ajouter ou modifier une instance { #environments }
 
 Avec le droit `applications:member`, choisissez **Ajouter une instance** et remplissez la fenêtre.
@@ -302,12 +289,6 @@ L’instance est active dès que l’un de ses tronçons est actif. Son statut e
 Ouvrez une source ou une destination pour vérifier ses déploiements, son job, l’authentification, les adresses, le déclenchement, la supervision et les notes. Un avertissement orange signale un déploiement hors de l’environnement ou du périmètre attendu. Un lien brisé orange indique un tronçon actif sans connexion réseau. Ouvrez l’icône du lien pour consulter les connexions. Il faut avoir accès à l’infrastructure. Retirer un lien conserve la [connexion](connections.md) dans le registre.
 
 Pour lier une connexion, cliquez sur **Ajouter** dans les connexions réseau de sa fenêtre. La liste propose d’abord les connexions qui concernent un serveur du déploiement source ou destination. Décochez **Serveurs de ces déploiements uniquement** pour les voir toutes. Quand ces serveurs n’ont aucune connexion à proposer, la liste affiche d’emblée toutes les connexions.
-
-#### Configurations partagées { #shared-configurations }
-
-Quand Kadratis propose un résultat existant, vérifiez le job, le format, les adresses et les connexions réseau. Choisissez ce résultat pour reprendre le traitement ou cliquez sur **Garder un traitement indépendant**. Le retour au formulaire conserve votre saisie. Chaque usage garde son statut.
-
-La modification d’une adresse partagée concerne tous les usages de l’aperçu, y compris ceux hors filtre. Pour modifier ce seul usage, cliquez d’abord sur **Rendre indépendant**. Il conserve ses paramètres et ses liens vers les mêmes connexions.
 
 ---
 
@@ -424,7 +405,7 @@ Quand Kad lit une interface ou son historique, il ne reçoit ni les adresses sou
 
 [Kad](ai-assistant.md) lit le type de chaque interface et peut retrouver les interfaces par type. Il lit aussi leurs sociétés, calculées ou restreintes. Il peut restreindre une interface à certaines sociétés, ou effacer la restriction, sous forme d'aperçu que vous approuvez. Quand la modification retire des tronçons d’une instance, l'aperçu les liste, et l'approbation les vérifie de nouveau. Une telle modification ne peut pas être annulée : changez de nouveau les sociétés par un nouvel aperçu.
 
-Kad peut rattacher une instance à un autre environnement en conservant ses déploiements. Il peut aussi partager la configuration d’une instance sur une demi-interface. Vérifiez l'aperçu et approuvez la modification. Vous pouvez aussi demander à Kad de changer une route. Indiquez-lui quelles règles de mappage déplacer vers un nouveau tronçon et lesquelles supprimer. Vérifiez les instances, les configurations et les liens réseau concernés avant d'approuver.
+Kad peut rattacher une instance à un autre environnement en conservant ses déploiements. Vérifiez l'aperçu et approuvez la modification. Vous pouvez aussi demander à Kad de changer une route. Indiquez-lui quelles règles de mappage déplacer vers un nouveau tronçon et lesquelles supprimer. Vérifiez les instances, les configurations et les liens réseau concernés avant d'approuver.
 
 Demandez à Kad de modifier le statut d’un seul usage. Si le même tronçon sert plusieurs fois, demandez à Kad de lister les usages de l’instance et précisez le numéro souhaité. Vérifiez les déploiements et le statut proposé avant d’approuver.
 
@@ -435,7 +416,6 @@ Demandez à Kad de modifier le statut d’un seul usage. Si le même tronçon se
 - **Documentez d'abord l'objectif** dans la **Spécification** de l'onglet Vue d'ensemble avant de détailler les tronçons et les instances.
 - **Utilisez le panneau latéral depuis n'importe quel onglet** : Responsables, criticité, indicateur PII et le reste persistent immédiatement, vous pouvez donc les mettre à jour pendant que vous examinez les règles ou les instances.
 - **Utilisez une seule interface pour plusieurs environnements** en créant une instance par environnement. Ajoutez des instances quand des sites ou des sociétés l'exécutent sur leurs propres déploiements.
-- **Partagez ce qui est commun** : quand un même job sert à plusieurs interfaces, choisissez **Réutiliser un traitement** dans **Instances**.
 - **Groupez vos règles de mappage** : Pour les interfaces ayant plus de quelques champs, organisez les règles en groupes de mappage (En-tête, Lignes d'articles, Pied de page, etc.). Cela rend la revue et l'analyse d'impact bien plus faciles.
 - **Gardez le middleware explicite** : Si les données passent par un middleware, définissez le type de route sur **Via middleware** dans l'onglet Flux et choisissez les applications middleware. La Carte des interfaces affichera alors le chemin de données réel.
 - Pour créer une interface semblable à une autre, cliquez sur **Dupliquer l'interface** afin de copier tous ses paramètres, puis modifiez ce qui diffère. Pour un seul émetteur et plusieurs destinataires, gardez une seule interface et ajoutez chaque destination dans **Flux**, avec le **+** à côté de **Sorties**.

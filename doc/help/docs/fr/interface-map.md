@@ -37,8 +37,8 @@ Choisissez la vue au début de la barre située au-dessus de la carte.
 **Instances** :
 
 - Affiche un nœud par déploiement, avec le nom de l'application et le [libellé](applications.md#deployments) du déploiement. Un déploiement qui sert uniquement de relais apparaît sous la forme d'un losange, symbole du middleware
-- Trace un lien entre les deux déploiements de chaque configuration partagée, et un lien par tronçon d’une instance qui ne partage rien
-- Sur un lien utilisé par une seule instance, indique le libellé de l'interface et son tronçon. Pour une configuration partagée par plusieurs instances, indique le nom de la demi-interface et le nombre de ces instances
+- Trace un lien pour chaque tronçon configuré dans une instance, entre ses deux déploiements
+- Indique sur chaque lien le libellé de l'interface et le tronçon. Quand plusieurs instances utilisent le même tronçon entre les mêmes déploiements, chaque lien indique aussi son instance
 - Signale sur le lien si les déploiements se trouvent dans deux environnements différents (`QA → Production`) ou si le lien passe hors de l'environnement de son instance
 - Idéale pour vérifier ce qui tourne dans chaque environnement et pour diagnostiquer un incident
 
@@ -190,7 +190,7 @@ Dans la vue Flux, chaque lien représente un flux d'une interface. Son panneau p
 - **Ouvrir l'interface** : ouvre l'espace de travail de l'interface
 - **Voir les instances** : ouvre la vue Instances sur cette interface, si elle en a. Si aucune ne tourne dans l'environnement choisi, la carte affiche tous les environnements
 
-Dans la vue Instances, sélectionnez un lien pour voir ses déploiements, ses points de terminaison et le nom du job, s'il est renseigné. Le panneau affiche les valeurs partagées une seule fois. Il présente jusqu'à dix usages, chacun avec son interface, son instance, son environnement, son tronçon et ses éventuels écarts entre environnements. Il indique le nombre d'usages restants. Sélectionnez un usage pour ouvrir son instance. Les messages et les connexions réseau figurent dans le même panneau. Chaque carte de connexion indique la source, la destination, les protocoles ainsi que les instances et les tronçons desservis. **Ouvrir la connexion** ouvre l'espace de travail de la connexion. **Voir dans la carte des connexions** ouvre la topologie d'infrastructure, centrée sur la connexion.
+Dans la vue Instances, sélectionnez un lien pour voir ses déploiements, ses points de terminaison et le nom du job, s'il est renseigné. Le panneau indique l'interface, l'instance, l'environnement, le tronçon et le statut du lien, ainsi que les éventuels écarts entre environnements. Cliquez sur l'interface pour ouvrir son instance. Les messages et les connexions réseau figurent dans le même panneau. Chaque carte de connexion indique la source, la destination, les protocoles ainsi que l'instance et le tronçon desservis. **Ouvrir la connexion** ouvre l'espace de travail de la connexion. **Voir dans la carte des connexions** ouvre la topologie d'infrastructure, centrée sur la connexion.
 
 Sans accès en lecture à l'infrastructure, les panneaux indiquent que les connexions réseau et les serveurs ne sont pas lisibles.
 

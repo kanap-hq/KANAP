@@ -135,7 +135,7 @@ export default function RecordHistory(props: RecordHistoryProps) {
     ? props.url
     : `/records/${encodeURIComponent(table)}/${encodeURIComponent(props.recordId)}/history`;
 
-  const crossModule = ['interfaces', 'interface_shared_legs', 'connections'].includes(table);
+  const crossModule = ['interfaces', 'connections'].includes(table);
   const history = useInfiniteQuery({
     meta: crossModule ? interfaceAccessMeta : undefined,
     queryKey: props.settingsPage !== undefined ? [QUERY_ROOT, 'settings-page', props.settingsPage] : recordHistoryQueryKey(table, props.recordId),

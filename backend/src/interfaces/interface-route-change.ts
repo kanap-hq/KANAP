@@ -1,7 +1,7 @@
 import { assertMiddlewareEligible } from './middleware-eligibility';
 import { insertMessageLinks, readMessageLinks } from './interface-messages';
 import { fieldLegs, insertFieldReferences, readFieldReferences, type FieldReference } from './interface-mapping-fields';
-import { requireNetworkAccess, treatmentAccess } from '../interface-bindings/interface-treatment-reuse';
+import { requireNetworkAccess, treatmentAccess } from '../interface-bindings/interface-treatments';
 import { groupBy } from './interface-deliveries';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
@@ -16,7 +16,6 @@ import {
 } from '../interface-bindings/interface-instance-commands.service';
 import { interfaceInstanceRestrictionSql } from '../interface-bindings/interface-instance-companies';
 import { PATH_MESSAGES, checkInterfacePath, refusalKeys, interfaceChangeFingerprint, type PathBinding, type PathDeployment, type PathInterface } from '../interface-bindings/interface-path-rule';
-import { checkLegDefinition, sharingBlocker, sharingDefinitionOf, type SharingRefusal } from '../interface-bindings/interface-sharing-rule';
 import { readCrossReadAccess } from '../interface-connection-links/connection-link-usages';
 import { assertRestrictionFollowsApplications, interfaceBadRequest, lockInterfaceWriteScope } from './interface-companies';
 import { lockInterfaceInstances } from './interface-instance-write';
@@ -30,14 +29,12 @@ import { ROUTE_TYPES, replaceDefaultLegs, type InterfaceUsageReader, type RouteT
 /**
  * The change of an interface's route type, source application, target application and declared
  * middleware, as one final state, in the protocol of the interface commands: the author's rights, the
- * locks (applications, deployments, the INT and the INTs that share its legs or
- * configurations, its instances, the shared definitions and configurations, bindings, connections,
+ * locks (applications, deployments, the INT, its instances, bindings, connections,
  * links, then its targeted mapping rules), the state read again, the effect and its fingerprint.
- * A new route type replaces the legs: the flows, their bindings (private ones and usages of shared
- * configurations) and their private network links go; shared definitions and configurations stay. A
+ * A new route type replaces the legs: the flows, their bindings and their network links go. A
  * mapping rule limited to a removed leg is removed, or moved to the leg of the type the command names
  * (`mapping_rule_legs`); it is never widened to every leg. Without a new route type nothing is removed:
- * a binding or a shared leg the new applications or middleware no longer fit is a blocker.
+ * a binding the new applications or middleware no longer fit is a blocker.
  * Reached through `InterfaceChangesService` (the interface page and Kad's `change_interface_route`).
  */
 
@@ -53,8 +50,6 @@ export type InterfaceRouteChangeCommand = {
 export type InterfaceRouteChangeItem = {
   table: 'interface_instances' | 'interface_bindings' | 'interface_connection_links' | 'interface_mapping_rules' | 'interface_legs';
   id: string;
-  /** A binding that used a shared configuration. */
-  shared?: boolean;
   /** The type of the leg a moved mapping rule goes to. */
   leg_type?: string;
   fields?: { source: string; target: string; place?: string };
@@ -165,9 +160,7 @@ export class InterfaceRouteChangeService {
     }
     const [row] = await mg.query(
       `SELECT ARRAY(SELECT application_id FROM interface_middleware_applications WHERE tenant_id = $1 AND interface_id = $2 ORDER BY 1)::text[] AS middleware,
-              (EXISTS (SELECT 1 FROM interface_legs WHERE tenant_id = $1 AND interface_id = $2 AND shared_leg_id IS NOT NULL)
-               OR EXISTS (SELECT 1 FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 AND shared_config_id IS NOT NULL)
-               OR EXISTS (SELECT 1 FROM interface_instances WHERE tenant_id = $1 AND interface_id = $2 GROUP BY environment HAVING count(*) > 1)
+              (EXISTS (SELECT 1 FROM interface_instances WHERE tenant_id = $1 AND interface_id = $2 GROUP BY environment HAVING count(*) > 1)
                OR EXISTS (SELECT 1 FROM interface_instance_companies r JOIN interface_instances p ON p.tenant_id = r.tenant_id AND p.id = r.interface_instance_id
                            WHERE r.tenant_id = $1 AND p.interface_id = $2)) AS novel`,
       [tenantId, intf.id],
@@ -220,23 +213,10 @@ export class InterfaceRouteChangeService {
     const command = normalizeInterfaceRouteChange(raw);
     const { tenantId } = actor;
     const id = command.interface_id;
-    // The shared resources the INT uses and the INTs that use them, read before the locks and locked with it.
-    const [used] = await mg.query(
-      `WITH d AS (SELECT shared_leg_id AS id FROM interface_legs WHERE tenant_id = $1 AND interface_id = $2 AND shared_leg_id IS NOT NULL),
-            c AS (SELECT shared_config_id AS id FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 AND shared_config_id IS NOT NULL)
-       SELECT ARRAY(SELECT DISTINCT id FROM d)::text[] AS leg_ids, ARRAY(SELECT DISTINCT id FROM c)::text[] AS config_ids,
-              ARRAY(SELECT interface_id FROM interface_legs WHERE tenant_id = $1 AND shared_leg_id IN (SELECT id FROM d)
-                    UNION SELECT interface_id FROM interface_bindings WHERE tenant_id = $1 AND shared_config_id IN (SELECT id FROM c))::text[] AS interface_ids`,
-      [tenantId, id],
-    );
-    const interfaceIds = [...new Set([id, ...used.interface_ids as string[]])].sort();
     const named = [command.source_application_id, command.target_application_id, ...command.middleware_application_ids ?? []]
       .filter((app): app is string => !!app);
-    if (!await lockInterfaceWriteScope(mg, tenantId, interfaceIds, { applicationIds: named })) throw interfaceNotFound();
-    const sharing = { sharedLegIds: used.leg_ids as string[], sharedConfigIds: used.config_ids as string[] };
-    const shared = sharing.sharedLegIds.length || sharing.sharedConfigIds.length;
-    // The routes of this interface alone are checked below: those that share a leg with it do not change.
-    const locks = (await lockInterfaceInstances(mg, tenantId, interfaceIds, { occurrences: true, ...(shared ? { sharing } : {}) })).sharing;
+    if (!await lockInterfaceWriteScope(mg, tenantId, [id], { applicationIds: named })) throw interfaceNotFound();
+    await lockInterfaceInstances(mg, tenantId, [id], { occurrences: true });
 
     const network = await treatmentAccess(mg, actor, true);
     const [intf]: InterfaceRow[] = await mg.query(
@@ -252,9 +232,6 @@ export class InterfaceRouteChangeService {
          FROM interface_instances p WHERE p.tenant_id = $1 AND p.interface_id = $2 ORDER BY p.id`, [tenantId, id],
     );
     const bindings: BindingRow[] = await mg.query('SELECT * FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 ORDER BY id', [tenantId, id]);
-    // A shared resource attached between the first read and the INT's lock is not locked.
-    if (legs.some((leg) => leg.shared_leg_id && !sharing.sharedLegIds.includes(leg.shared_leg_id))
-      || bindings.some((row) => row.shared_config_id && !sharing.sharedConfigIds.includes(row.shared_config_id))) throw retry();
     if (named.length) {
       const found: unknown[] = await mg.query('SELECT id FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [tenantId, [...new Set(named)]]);
       if (found.length !== new Set(named).size) throw interfaceBadRequest('INTERFACE_APPLICATION_NOT_FOUND', 'Application not found');
@@ -326,7 +303,7 @@ export class InterfaceRouteChangeService {
 
     const removes: InterfaceRouteChangeItem[] = routeChanged ? [
       ...instances.map((row) => ({ table: 'interface_instances' as const, id: row.id })),
-      ...bindings.map((row) => ({ table: 'interface_bindings' as const, id: row.id, ...(row.shared_config_id ? { shared: true } : {}) })),
+      ...bindings.map((row) => ({ table: 'interface_bindings' as const, id: row.id })),
       ...links.map((link) => ({ table: 'interface_connection_links' as const, id: link.id })),
       ...dropped.map((rule) => ({ table: 'interface_mapping_rules' as const, id: rule.id })),
     ] : [];
@@ -359,7 +336,6 @@ export class InterfaceRouteChangeService {
         company_ids: instances.flatMap((row) => row.company_ids.map((company) => `${row.id}:${company}`)),
         // The connections left without links, as the preview counts them, even for an author who may not read them.
         link_ids: [...links.map((link) => link.id), ...unlinked.map((connection) => `connection:${connection}`)],
-        shared: [...locks?.definitions ?? [], ...locks?.configurations ?? []].map(version),
       }),
     };
     return { tenantId, intf, next, routeChanged, middlewareChanged, bindings, links, dropped, moved, preview, fields, assigned, messageLinks, general: new Set(general.map(ruleVersion)) };
@@ -374,7 +350,7 @@ export class InterfaceRouteChangeService {
 
   /**
    * Without a new route type: the refusals the new applications or middleware add, for each flow
-   * (`checkInterfacePath`) and each shared leg (`checkLegDefinition`). A refusal already there stays.
+   * (`checkInterfacePath`). A refusal already there stays.
    */
   private static usageBlockers(
     current: PathInterface, next: PathInterface, legs: EffectiveLeg[], bindings: BindingRow[], deployments: Map<string, PathDeployment>,
@@ -397,16 +373,6 @@ export class InterfaceRouteChangeService {
         code: refusal.code, message: PATH_MESSAGES[refusal.code],
         params: { binding: refusal.binding_id, ...(refusal.side ? { side: refusal.side } : {}), ...(refusal.with_binding_id ? { with_binding: refusal.with_binding_id } : {}) },
       })));
-    }
-    const cells = bindings.map(pathOf);
-    const keyOf = (refusal: SharingRefusal) => [refusal.code, refusal.binding_id ?? '', refusal.side ?? ''].join('|');
-    for (const leg of legs.filter((row) => row.shared_leg_id)) {
-      const check = (owner: PathInterface) => checkLegDefinition({ intf: owner, leg, definition: sharingDefinitionOf(leg), cells }).refusals;
-      const held = new Set(check(current).map(keyOf));
-      blockers.push(...check(next).filter((refusal) => !held.has(keyOf(refusal))).map((refusal) => {
-        const blocker = sharingBlocker(refusal);
-        return refusal.binding_id ? blocker : { ...blocker, params: { ...blocker.params, leg: leg.id } };
-      }));
     }
     return blockers;
   }
@@ -487,7 +453,7 @@ export class InterfaceRouteChangeService {
     }
     if (run.routeChanged) await initializeInterfaceRoutes(mg, tenantId, [intf.id]);
     await writeAuditLogs(mg, entries);
-    // The removed bindings' private links went with them (cascade): their history and their connections' risk mode.
+    // The removed bindings' links went with them (cascade): their history and their connections' risk mode.
     if (run.links.length) await writeConnectionLinkEffects(mg, tenantId, { removed: run.links }, userId, audit);
     return legs;
   }

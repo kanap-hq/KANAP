@@ -56,8 +56,8 @@ The **Duplicate Interface** action creates a copy of an existing interface, usef
 
 **Binding copy behavior (when `copyBindings=true`):**
 - A plain duplicate keeps the deployments. A company copy can limit the selection to specific instances. The preview identifies missing deployments and ties. It skips those bindings and omits instances left empty.
-- Shared legs and configurations become private on the duplicate. Network links stay with the original.
-- Status is reset to `proposed`
+- Each copied binding gets its own values and network links. The original keeps its own.
+- The status of each binding is kept
 - Environment-specific fields are cleared: `source_endpoint`, `target_endpoint`, `trigger_details`, `env_job_name`, `authentication_mode`, `monitoring_url`, `env_notes`
 
 **Behavior:**
@@ -76,7 +76,7 @@ When creating a new version of an application (via `POST /applications/:id/creat
 **Endpoint:** `GET /applications/:id/interfaces-for-migration`
 **Permission:** `reader` level on `applications`
 
-**Returns** the direct interfaces, declared middleware roles and integration tool usages of this application. The tool can be used through a private binding or a shared configuration.
+**Returns** the direct interfaces, declared middleware roles and integration tool usages of this application. A tool is used through the bindings that name it.
 
 | Field | Description |
 |-------|-------------|
@@ -114,7 +114,7 @@ When interfaces are selected during version creation:
 
 **Binding migration (when enabled):**
 - Instance IDs are mapped from old app instances to new app instances (same environments)
-- Usages copied together retain their sharing through independent copies of each shared definition and configuration. The originals and their network links remain in place.
+- Each copied binding gets its own values and network links. The originals and their network links remain in place.
 - Mapping rules follow the corresponding local legs. Instance restrictions retain only companies kept by the copy.
 - Status is reset to `proposed`
 - Environment-specific fields are cleared for fresh configuration
@@ -137,7 +137,7 @@ When upgrading SAP S/4HANA from 1909 to 2023:
 | **App references** | Unchanged | Updated to new version |
 | **Middleware references** | Unchanged | Updated if app is middleware |
 | **Dependencies*** | Copied | Not copied |
-| **Bindings** | Optional, private copies | Optional, sharing preserved among copied usages |
+| **Bindings** | Optional, status kept | Optional, reset to Proposed |
 | **Lifecycle** | Preserved | Reset to Proposed |
 | **Name/ID suffix** | " - copy" | " (new version)" or " (via AppName)" |
 
@@ -306,7 +306,7 @@ The change preview identifies affected usages, links and mapping rules. Confirma
 
 ### 5.1 Common env leg fields
 
-Each binding uses private values or the effective values of a shared configuration.
+Each binding holds its own values.
 
 |Field name|Label|Type|Required|Notes|
 |---|---|---|---|---|
@@ -319,11 +319,11 @@ Each binding uses private values or the effective values of a shared configurati
 |`env_notes`|Notes|Multi-line|No|Free text: specifics for this environment.|
 |`integration_tool_application_id`|Integration tool|Application reference|No|Optional ETL / integration tool application used to run this leg in the given environment. Only shown for `via_middleware` routes and defaults from the middleware applications defined on the Overview tab.|
 
-### 5.2 Routes and sharing
+### 5.2 Routes
 
 A direct leg connects the two business applications. On a middleware route, the extract goes to a relay and the load leaves a relay. A transform can connect relays explicitly. A missing handoff leaves a discontinuity.
 
-A half-interface shares the definition of an extract or load. Individual bindings can stay private. Sharing a saved configuration transfers its network links to the shared configuration. Editing it affects every usage. Detaching a binding lets it evolve independently. A configuration can remain in the middleware inventory after its last usage disappears.
+Each leg holds the default values of its interface. Each binding holds its own values and network links, so a change to one binding leaves the others as they are.
 ---
 
 ## 6. Data & Compliance (Data & Compliance tab)

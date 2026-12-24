@@ -15,15 +15,13 @@ export async function copyModel(runner: QueryRunner) {
   const step = leg(id, 'transform', 'middleware', 'middleware', 1);
   const output = leg(id, 'load', 'middleware', 'target', 2);
   const direct = leg(id, 'direct', 'source', 'target', 3);
-  const owner = add('interface_shared_configs', { leg_type: 'extract', produced_format: 'json', result_name: 'People',
-    job_runner_instance_id: relay, source_instance_id: a, target_instance_id: relay, env_job_name: 'Read',
-    source_endpoint: '/people', target_endpoint: '/in', status: 'proposed' });
   const prod = add('interface_instances', { ...base, environment: 'prod', lifecycle: 'active' });
   const qa = add('interface_instances', { ...base, environment: 'qa', lifecycle: 'proposed' });
   const bind = (interface_leg_id: string, source_instance_id: string, target_instance_id: string, values: object = {}) =>
     add('interface_bindings', { ...base, interface_instance_id: prod, environment: 'prod', interface_leg_id,
       source_instance_id, target_instance_id, status: 'proposed', ...values });
-  const shared = bind(input,a,relay,{ shared_config_id: owner, status: 'active' });
+  const people = bind(input,a,relay,{ produced_format: 'json', result_name: 'People', job_runner_instance_id: relay, env_job_name: 'Read',
+    source_endpoint: '/people', target_endpoint: '/in', status: 'active' });
   const extra = bind(input,a,relay,{ result_name: 'Contractors', env_job_name: 'External' });
   bind(step,relay,relay,{ job_runner_asset_id: server });
   const load = bind(output,relay,b);
@@ -48,7 +46,7 @@ export async function copyModel(runner: QueryRunner) {
   await q(`INSERT INTO interface_mapping_fields(tenant_id,interface_id,rule_id,side,position,leg_id,leg_type)
     VALUES ($1,$2,$3,'source',0,$4,'extract'), ($1,$2,$3,'target',0,$5,'load'), ($1,$2,$3,'place',0,$6,'transform')`,rule,input,output,step);
   const connection = await seedConnection(runner, tenantId, 'Directory service');
-  await seedConnectionLink(runner,tenantId,connection,{ shared_config_id: owner });
+  await seedConnectionLink(runner,tenantId,connection,{ interface_binding_id: people });
   await seedConnectionLink(runner,tenantId,connection,{ interface_binding_id: delivery });
-  return { tenantId,server,id,other,direct,extra,owner,shared,rule,qa,prod };
+  return { tenantId,server,id,other,direct,extra,people,rule,qa,prod };
 }

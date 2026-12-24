@@ -33,7 +33,7 @@ async function setup(runner: QueryRunner, tag: string) {
   const stored = direct(lab, 4);
   const manager = runner.manager;
   const { settings } = services(manager);
-  const changes = new InterfaceChangesService(new InterfaceInstanceCommandsService(settings), null!, null!, null!,
+  const changes = new InterfaceChangesService(new InterfaceInstanceCommandsService(settings), null!, null!,
     new IsolatedInterfaceEditor(settings));
   const preview = (command: object) => underSavepoint(runner, () =>
     changes.preview({ command }, actor, { manager }) as Promise<{ fingerprint: string }>);
@@ -209,7 +209,7 @@ async function besideMiddleware(runner: QueryRunner) {
   const { actor, interface_id, hr, training, badge, direct } = await editorFixture(runner);
   const manager = runner.manager;
   const { settings } = services(manager);
-  const changes = new InterfaceChangesService(null!, null!, null!, null!, new IsolatedInterfaceEditor(settings));
+  const changes = new InterfaceChangesService(null!, null!, null!, new IsolatedInterfaceEditor(settings));
   const before = await readFlow(manager, actor, interface_id);
   const access = before.legs.find(l => l.id === badge)!.target_application_id!;
   const command = { operation: 'edit_flow', interface_id, leg_id: null, leg_type: 'direct', flow_label: 'Copies', from_relay_id: null,

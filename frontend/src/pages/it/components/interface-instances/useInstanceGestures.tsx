@@ -34,9 +34,6 @@ const PATH_BLOCKERS: Record<string, string> = {
   INTERFACE_PATH_MIDDLEWARE_NOT_DECLARED: 'middlewareNotDeclared',
   INTERFACE_PATH_LEG_OUT_OF_ROUTE: 'legOutOfRoute',
   INTERFACE_PATH_FOREIGN_LEG: 'legOutOfRoute',
-  INTERFACE_SHARING_CELL_MIDDLEWARE: 'cellMiddleware',
-  INTERFACE_SHARING_CELL_APPLICATION: 'cellApplication',
-  INTERFACE_SHARING_FORMAT: 'outputFormat',
   INTERFACE_JOB_RUNNER_MOVED: 'runnerMoved',
 };
 type Cell = { instance: InterfaceInstanceRow; leg: InterfaceLegRow; usage: InstanceUsage | null; job?: InstanceUsage[] };
@@ -104,11 +101,11 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
     try { return await editor.write(change, sources); }
     finally { writing.current = false; }
   };
-  // The cell's binding gone, or no longer private or shared as shown, once read again: its window closes and says so.
+  // The cell's binding gone once read again: its window closes and says so.
   const notify = useNotify();
   const held = relay?.outputs ?? cell?.job ?? (cell?.usage ? [cell.usage] : []);
-  const stored = new Map(data?.instances.flatMap((row) => row.usages).map((row) => [row.id, row]));
-  const stale = !!data && !writing.current && held.some((row) => stored.get(row.id)?.shared_config_id !== row.shared_config_id);
+  const stored = new Set(data?.instances.flatMap((row) => row.usages).map((row) => row.id));
+  const stale = !!data && !writing.current && held.some((row) => !stored.has(row.id));
   React.useEffect(() => {
     if (!stale) return;
     setCell(null);
@@ -144,7 +141,7 @@ export function useInstanceGestures(data: DiagramData | undefined, onApplied: (i
   const openCell = (instance: InterfaceInstanceRow, leg: InterfaceLegRow, usage: InstanceUsage | null, links = false, job?: InstanceUsage[]) => {
     if (!usage && instance.excluded_leg_ids?.includes(leg.id)) {
       if (canManage) void editor.submit(
-        { operation: 'update_instance', interface_instance_id: instance.id }, [], undefined, [{ leg_id: leg.id, excluded: false }],
+        { operation: 'update_instance', interface_instance_id: instance.id }, [], [{ leg_id: leg.id, excluded: false }],
       );
       return;
     }

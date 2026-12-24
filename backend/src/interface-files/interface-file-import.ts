@@ -9,7 +9,6 @@ import type { CsvDataRow } from '../common/csv-sheet/types';
 import { parseReferenceNumber } from '../common/parse-item-number';
 import { csvImportMulterOptions, multipartLimits } from '../common/upload';
 import type { PathBindingEnvironments } from '../interface-bindings/interface-path-rule';
-import type { InterfaceSharingScope } from '../interface-bindings/interface-sharing-commands.service';
 import { readCrossReadAccess } from '../interface-connection-links/connection-link-usages';
 import type { InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 import { assertLegacyFile } from './interface-file-version';
@@ -24,11 +23,10 @@ export const interfaceFileMulterOptions: MulterOptions = { ...csvImportMulterOpt
 /** An effect of the load the person confirms, on the row whose command has it. */
 export type InterfaceFileGap = {
   row: number; operation: string;
-  /** `OUTSIDE_ATTACHMENT`: usages outside their instance's attachment or across environments; `SHARED_CHANGE`: a shared definition or configuration changed for every user. */
-  code: 'INTERFACE_FILE_OUTSIDE_ATTACHMENT' | 'INTERFACE_FILE_SHARED_CHANGE';
-  environments?: Array<Pick<PathBindingEnvironments, 'source_environment' | 'target_environment' | 'cross_environment' | 'outside_interface_instance_environment'>>;
-  scope?: Pick<InterfaceSharingScope, 'interface_count' | 'interface_instance_count' | 'environment_count'>;
-  /** `OUTSIDE_ATTACHMENT`: the instance the command writes, by its name and attachment, once applied. */
+  /** Usages outside their instance's attachment or across environments. */
+  code: 'INTERFACE_FILE_OUTSIDE_ATTACHMENT';
+  environments: Array<Pick<PathBindingEnvironments, 'source_environment' | 'target_environment' | 'cross_environment' | 'outside_interface_instance_environment'>>;
+  /** The instance the command writes, by its name and attachment, once applied. */
   instance?: { name: string | null; environment: string };
 };
 
@@ -68,8 +66,7 @@ const technical = (alias: string) => [...INTERFACE_FILE_TECHNICAL, 'integration_
  * The stored records the rows can name, in a constant number of queries whatever the number of rows: the applications,
  * companies and connections by their references (companies also by name), the interfaces by reference,
  * business code, name or the id of one of their instances or legs, then their instances, legs and usages,
- * the definitions and configurations they use or the file names, the deployments of the applications named
- * and of those usages, and the network links of those usages and configurations.
+ * the deployments of the applications named and of those usages, and the network links of those usages.
  */
 export async function readInterfaceFileState(mg: EntityManager, reader: InterfaceUsageReader, rows: CsvDataRow[]): Promise<InterfaceFileState> {
   const { tenantId } = reader;
@@ -80,7 +77,7 @@ export async function readInterfaceFileState(mg: EntityManager, reader: Interfac
     .flatMap((designation) => (designation && 'number' in designation ? [`${prefix}-${designation.number}`] : [])))];
   const deployments = cells('source_deployment', 'target_deployment').map(readDeploymentDesignation).filter((read) => read !== null);
   const companies = [...cells('companies').flatMap((text) => readDesignationList('company', text)), ...deployments.flatMap((read) => read.companies)];
-  const uuids = [...new Set(cells('ref', 'definition', 'configuration', 'instance').filter((text) => isUuid(text)).map((text) => text.toLowerCase()))];
+  const uuids = [...new Set(cells('ref', 'instance').filter((text) => isUuid(text)).map((text) => text.toLowerCase()))];
   // A row with an explicit reference cannot also match by name. Pulling a
   // homonym into this set could reject an otherwise simple filtered file.
   const names = (type: InterfaceFileRowType) => [...new Set(rows
@@ -90,7 +87,7 @@ export async function readInterfaceFileState(mg: EntityManager, reader: Interfac
 
   const applications = await q<InterfaceFileState['applications'][number]>(
     'SELECT a.id, a.sequential_id AS reference FROM applications a WHERE a.tenant_id = $1 AND a.sequential_id = ANY($2::text[])',
-    [references('APP', [...cells('source_application', 'target_application', 'business_application', 'middleware_application', 'integration_tool')
+    [references('APP', [...cells('source_application', 'target_application', 'integration_tool')
       .map((text) => readDesignation('application', text)), ...cells('middleware_applications').flatMap((text) => readDesignationList('application', text)),
     ...deployments.map((read) => ({ number: read.application }))])]);
   const companyRows = await q<InterfaceFileState['companies'][number]>(
@@ -119,31 +116,22 @@ export async function readInterfaceFileState(mg: EntityManager, reader: Interfac
             ARRAY(SELECT x.company_id::text FROM interface_instance_companies x WHERE x.tenant_id = p.tenant_id AND x.interface_instance_id = p.id ORDER BY 1) AS company_ids
        FROM interface_instances p WHERE p.tenant_id = $1 AND p.interface_id = ANY($2::uuid[])`, [interfaceIds]);
   const legs = await q<InterfaceFileState['legs'][number]>(
-    `SELECT l.id, l.interface_id, l.leg_type, l.shared_leg_id, l.trigger_type, l.integration_pattern, l.data_format, l.job_name
+    `SELECT l.id, l.interface_id, l.leg_type, l.trigger_type, l.integration_pattern, l.data_format, l.job_name
        FROM interface_legs l WHERE l.tenant_id = $1 AND l.interface_id = ANY($2::uuid[])`, [interfaceIds]);
   const usages = await q<InterfaceFileState['usages'][number]>(
-    `SELECT b.id, b.interface_instance_id, b.interface_leg_id, b.shared_config_id, b.source_instance_id, b.target_instance_id, ${technical('b')}
+    `SELECT b.id, b.interface_instance_id, b.interface_leg_id, b.source_instance_id, b.target_instance_id, ${technical('b')}
        FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[])`, [interfaceIds]);
-  const definitions = await q<InterfaceFileState['definitions'][number]>(
-    `SELECT sl.id, sl.name, sl.leg_type, sl.business_application_id, sl.middleware_application_id, sl.trigger_type, sl.integration_pattern,
-            sl.data_format, sl.job_name
-       FROM interface_shared_legs sl WHERE sl.tenant_id = $1 AND (sl.id = ANY($2::uuid[]) OR lower(btrim(sl.name)) = ANY($3::text[]))`,
-    [[...uuids, ...legs.flatMap((leg) => (leg.shared_leg_id ? [leg.shared_leg_id] : []))], names('definition')]);
-  const configurations = await q<InterfaceFileState['configurations'][number]>(
-    `SELECT c.id, c.shared_leg_id, c.source_instance_id, c.target_instance_id, ${technical('c')}
-       FROM interface_shared_configs c WHERE c.tenant_id = $1 AND (c.id = ANY($2::uuid[]) OR c.shared_leg_id = ANY($3::uuid[]))`,
-    [[...uuids, ...usages.flatMap((usage) => (usage.shared_config_id ? [usage.shared_config_id] : []))], definitions.map((row) => row.id)]);
-  await assertLegacyFile(mg, tenantId, interfaceIds, configurations.map((c) => c.id));
+  await assertLegacyFile(mg, tenantId, interfaceIds);
   const deploymentRows = await q<InterfaceFileState['deployments'][number]>(
     `SELECT d.id, d.application_id, d.environment, d.name,
             ARRAY(SELECT x.company_id::text FROM app_instance_companies x WHERE x.tenant_id = d.tenant_id AND x.app_instance_id = d.id ORDER BY 1) AS company_ids
        FROM app_instances d WHERE d.tenant_id = $1 AND (d.application_id = ANY($2::uuid[]) OR d.id = ANY($3::uuid[]))`,
-    [applications.map((row) => row.id), [...configurations, ...usages].flatMap((row) => [row.source_instance_id, row.target_instance_id])]);
+    [applications.map((row) => row.id), usages.flatMap((row) => [row.source_instance_id, row.target_instance_id])]);
   const links = !linksReadable ? [] : await q<InterfaceFileState['links'][number]>(
-    `SELECT x.id, x.connection_id, x.interface_binding_id, x.shared_config_id, x.notes FROM interface_connection_links x
-      WHERE x.tenant_id = $1 AND (x.interface_binding_id = ANY($2::uuid[]) OR x.shared_config_id = ANY($3::uuid[]))`,
-    [usages.map((row) => row.id), configurations.map((row) => row.id)]);
-  return { applications, companies: companyRows, connections, deployments: deploymentRows, interfaces, legs, definitions, configurations, instances, usages, links, linksReadable };
+    `SELECT x.id, x.connection_id, x.interface_binding_id, x.notes FROM interface_connection_links x
+      WHERE x.tenant_id = $1 AND x.interface_binding_id = ANY($2::uuid[])`,
+    [usages.map((row) => row.id)]);
+  return { applications, companies: companyRows, connections, deployments: deploymentRows, interfaces, legs, instances, usages, links, linksReadable };
 }
 
 /**

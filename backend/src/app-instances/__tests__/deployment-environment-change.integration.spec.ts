@@ -10,7 +10,6 @@ import { AuditLog } from '../../audit/audit.entity';
 import { AuditService } from '../../audit/audit.service';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { InterfaceInstanceCommandsService } from '../../interface-bindings/interface-instance-commands.service';
-import { InterfaceSharingCommandsService } from '../../interface-bindings/interface-sharing-commands.service';
 import { seedTenant, setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
 import { seedMixedEnvironments } from '../../interfaces/__tests__/interface-usage-reference';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
@@ -26,9 +25,8 @@ async function snapshot(runner: QueryRunner, tenantId: string) {
   const [row] = await runner.query(`SELECT
     ${rows('SELECT id, environment FROM app_instances')} AS deployments,
     ${rows('SELECT id, interface_id, environment, name, lifecycle, updated_at FROM interface_instances')} AS instances,
-    ${rows('SELECT id, interface_instance_id, environment, source_instance_id, target_instance_id, shared_config_id, updated_at FROM interface_bindings')} AS bindings,
-    ${rows('SELECT id, source_instance_id, target_instance_id, updated_at FROM interface_shared_configs')} AS configurations,
-    ${rows('SELECT id, interface_binding_id, shared_config_id, connection_id FROM interface_connection_links')} AS links,
+    ${rows('SELECT id, interface_instance_id, environment, source_instance_id, target_instance_id, updated_at FROM interface_bindings')} AS bindings,
+    ${rows('SELECT id, interface_binding_id, connection_id FROM interface_connection_links')} AS links,
     ${rows('SELECT id, environment_scope, applies_to_leg_id FROM interface_mapping_rules')} AS mappings,
     (SELECT count(*)::int FROM audit_log WHERE tenant_id = $1) AS history`, [tenantId]);
   return row;
@@ -42,7 +40,6 @@ async function setup(runner: QueryRunner, seeded?: string) {
   const deployments = new AppInstancesService(mg.getRepository(AppInstance), mg.getRepository(Application),
     mg.getRepository(InterfaceBinding), mg.getRepository(AppAssetAssignment), audit, settings);
   const instances = new InterfaceInstanceCommandsService(settings);
-  const sharing = new InterfaceSharingCommandsService(settings);
   const person = await seedPerson(runner, tenantId, { first: 'Ada', last: 'Moves' }, { applications: 'member' });
   const actor = { tenantId, userId: person.id, permissions: { applications: 'member' as const }, isAdmin: false };
   const opts = { manager: mg };
@@ -76,7 +73,7 @@ async function setup(runner: QueryRunner, seeded?: string) {
   const apply = (id: string, environment: string, fingerprint?: string, sourceRef?: string) =>
     deployments.applyEnvironmentChange(command(id, environment), actor, { ...opts, fingerprint, audit: sourceRef ? { sourceRef } : undefined });
   const move = (id: string, environment: string) => deployments.update(id, { environment }, actor.userId, { manager: mg, tenantId });
-  return { tenantId, actor, opts, deployments, sharing, app, deploy, route, flow, flowWith, command, preview, apply, move };
+  return { tenantId, actor, opts, deployments, app, deploy, route, flow, flowWith, command, preview, apply, move };
 }
 
 /** Refused with `status` and `code`, and nothing written; returns the error body. */
@@ -108,11 +105,7 @@ async function eaiMovedToTest() {
       [seeded.labQa.extract]: ['qa', 'prod', 'changed'], [seeded.labQa.load]: ['qa', 'qa', 'changed'],
       [seeded.pharmacyQa.extract]: ['qa', 'prod', 'changed'], [seeded.pharmacyQa.load]: ['qa', 'qa', 'changed'],
     });
-    const shared = seen.usages.filter((usage) => usage.shared_config_id).map((usage) => usage.interface_binding_id).sort();
-    assert.deepEqual(shared, [seeded.labProd.extract, seeded.labQa.extract].sort());
-    assert.deepEqual(seen.configurations.map(({ id, usage_count, environments }) => [id, usage_count, environments]),
-      [[seeded.common, 2, { before: ['prod', 'prod'], after: ['prod', 'test'] }]]);
-    assert.deepEqual(seen.links_to_check.map((link) => link.id), seeded.links.map(({ link }) => link).sort());
+    assert.deepEqual(seen.links_to_check.map((link) => link.id), seeded.links.flatMap(({ link, qaLink }) => [link, qaLink]).sort());
     assert.deepEqual([seen.blockers, seen.requires_confirmation, seen.deployment.environment], [[], true, { before: 'prod', after: 'test' }]);
 
     await refused(runner, s.tenantId, () => s.apply(hubProd, 'test'), 409, 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
@@ -127,7 +120,7 @@ async function eaiMovedToTest() {
     assert.equal(moved.environment, 'test');
     const after = await snapshot(runner, s.tenantId);
     assert.deepEqual(after.deployments, before.deployments.map((row: { id: string }) => (row.id === hubProd ? { ...row, environment: 'test' } : row)));
-    for (const part of ['instances', 'bindings', 'configurations', 'links', 'mappings']) assert.deepEqual(after[part], before[part], `${part} stay stable`);
+    for (const part of ['instances', 'bindings', 'links', 'mappings']) assert.deepEqual(after[part], before[part], `${part} stay stable`);
     const history = await runner.query('SELECT table_name, action, record_id FROM audit_log WHERE tenant_id = $1 AND source_ref = $2', [s.tenantId, sourceRef]);
     assert.deepEqual(history, [{ table_name: 'app_instances', action: 'update', record_id: hubProd }]);
     // Back towards QA: the QA usages of the hub become homogeneous, the production ones keep a gap.
@@ -163,17 +156,6 @@ async function publicNewForms() {
     await refused(runner, s.tenantId, () => s.move(bSource, 'test'), 409, code);
     // Moved to the environment of its other end: the binding and its flow stay as they are.
     await refused(runner, s.tenantId, () => s.move(bSource, 'qa'), 409, code);
-    // A binding on a shared configuration.
-    const c = await s.route('Shared');
-    const cSource = await s.deploy(c.records);
-    const [cell] = await s.flow(c.id, 'prod', [c.extract, cSource, await s.deploy(c.hub)]);
-    const promoted = await s.sharing.apply({ operation: 'promote_leg', interface_leg_id: c.extract, binding_ids: [cell] }, s.actor, s.opts);
-    await refused(runner, s.tenantId, () => s.move(cSource, 'test'), 409, code);
-    // A shared configuration that names the deployment, without usage.
-    const definition = promoted.creates.find((item) => item.table === 'interface_shared_legs')!.id;
-    const unused = await s.deploy(c.records, 'dev');
-    await s.sharing.apply({ operation: 'create_shared_config', shared_leg_id: definition, source_instance_id: unused, target_instance_id: await s.deploy(c.hub, 'dev') }, s.actor, s.opts);
-    await refused(runner, s.tenantId, () => s.move(unused, 'test'), 409, code);
     // Two flows of the interface in the destination, for a relay step (both ends on the deployment) that the move would carry.
     const d = await s.route('Several');
     const dHub = await s.deploy(d.hub, 'prod', 'Moved');
@@ -196,28 +178,6 @@ async function publicNewForms() {
       await s.flowWith(attachment === 'test' ? extra : {}, r.id, 'test', [r.load, await s.deploy(r.hub, 'test'), await s.deploy(r.lab, 'test')]);
       await refused(runner, s.tenantId, () => s.move(moved, 'test'), 409, code);
     }
-  });
-}
-
-/** The target operation on a deployment named only by a shared configuration without usage: a confirmation, then its fingerprint. */
-async function unusedConfiguration() {
-  await inRolledBackTransaction(async (runner) => {
-    const s = await setup(runner);
-    const c = await s.route('Unused');
-    const [cell] = await s.flow(c.id, 'prod', [c.extract, await s.deploy(c.records), await s.deploy(c.hub)]);
-    const promoted = await s.sharing.apply({ operation: 'promote_leg', interface_leg_id: c.extract, binding_ids: [cell] }, s.actor, s.opts);
-    const definition = promoted.creates.find((item) => item.table === 'interface_shared_legs')!.id;
-    const unused = await s.deploy(c.records, 'dev');
-    await s.sharing.apply({ operation: 'create_shared_config', shared_leg_id: definition, source_instance_id: unused, target_instance_id: await s.deploy(c.hub, 'dev') }, s.actor, s.opts);
-    const [config] = await runner.query('SELECT id FROM interface_shared_configs WHERE tenant_id = $1 AND source_instance_id = $2', [s.tenantId, unused]);
-    const seen = await s.preview(unused, 'test');
-    assert.deepEqual([seen.usages, seen.configurations.map(({ id, usage_count, environments }) => [id, usage_count, environments]), seen.links_to_check, seen.requires_confirmation],
-      [[], [[config.id, 0, { before: ['dev', 'dev'], after: ['test', 'dev'] }]], [], true]);
-    await refused(runner, s.tenantId, () => s.apply(unused, 'test'), 409, 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED');
-    const before = await snapshot(runner, s.tenantId);
-    assert.equal((await s.apply(unused, 'test', seen.fingerprint)).environment, 'test');
-    const after = await snapshot(runner, s.tenantId);
-    for (const part of ['instances', 'bindings', 'configurations', 'links']) assert.deepEqual(after[part], before[part], `${part} stay stable`);
   });
 }
 
@@ -251,6 +211,5 @@ async function rightsAndChecks() {
 void runSpecs('deployment-environment-change', [
   ['T22: the EAI Prod moved to Test reclassifies no flow', eaiMovedToTest],
   ['the public write refuses each new form and writes nothing', publicNewForms],
-  ['the target operation on a shared configuration without usage', unusedConfiguration],
   ['rights, tenants, command, uniqueness', rightsAndChecks],
 ]);

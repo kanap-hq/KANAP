@@ -51,14 +51,8 @@ function sameIds(actual: Array<string | null>, expected: string[]) {
   assert.deepEqual([...actual].sort(), [...expected].sort());
 }
 
-async function unusedConfig(runner: QueryRunner, w: Awaited<ReturnType<typeof seedMixedEnvironments>>) {
-  const [row] = await runner.query(`INSERT INTO interface_shared_configs (tenant_id, shared_leg_id, source_instance_id,
-    target_instance_id, status) VALUES ($1, $2, $3, $4, 'active') RETURNING id`, [w.tenantId, w.extract, w.sourceQa, w.hubProd]);
-  return row.id as string;
-}
-
-/** § 2.4: two links on the common configuration, each serving the production and QA instances. */
-async function sharedLinks(runner: QueryRunner) {
+/** § 2.4: two connections, each linked to the production and QA flows. */
+async function linkedFlows(runner: QueryRunner) {
   const w = await seedMixedEnvironments(runner);
   const read = (by: ConnectionLinkUsageBounds) => readConnectionLinkUsages(runner.manager, w.tenantId, by);
   const connections = w.links.map((l) => l.connection);
@@ -67,15 +61,13 @@ async function sharedLinks(runner: QueryRunner) {
   assert.deepEqual(all.map((u) => [u.connection_id, u.link_id]),
     [...all].sort((a, b) => a.connection_id.localeCompare(b.connection_id) || a.link_id.localeCompare(b.link_id))
       .map((u) => [u.connection_id, u.link_id]), 'stable order');
-  for (const { connection, link } of w.links) {
+  for (const { connection, link, qaLink } of w.links) {
     const rows = all.filter((u) => u.connection_id === connection);
-    assert.deepEqual(new Set(rows.map((u) => `${u.link_id} ${u.owner} ${u.shared_config_id} ${u.interface_id}`)),
-      new Set([`${link} shared_config ${w.common} ${w.labRoute.id}`]));
-    sameIds(rows.map((u) => u.interface_instance_id), [w.labProd.id, w.labQa.id]);
-    sameIds(rows.map((u) => u.interface_binding_id), [w.labProd.extract, w.labQa.extract]);
+    assert.deepEqual(new Set(rows.map((u) => `${u.link_id} ${u.interface_id} ${u.interface_instance_id} ${u.interface_binding_id}`)),
+      new Set([`${link} ${w.labRoute.id} ${w.labProd.id} ${w.labProd.extract}`, `${qaLink} ${w.labRoute.id} ${w.labQa.id} ${w.labQa.extract}`]));
   }
   const qa = await read({ interfaceInstanceIds: [w.labQa.id] });
-  sameIds(qa.map((u) => u.link_id), w.links.map((l) => l.link));
+  sameIds(qa.map((u) => u.link_id), w.links.map((l) => l.qaLink));
   assert.ok(qa.every((u) => u.interface_binding_id === w.labQa.extract && u.environment === 'qa'));
   assert.equal((await read({ bindingIds: [w.labProd.extract], connectionIds: [connections[0]] })).length, 1);
 
@@ -85,35 +77,29 @@ async function sharedLinks(runner: QueryRunner) {
   await assert.rejects(readConnectionLinkUsages(counted.mg, w.tenantId, {}), /at least one bound/);
 }
 
-/** A private link has one usage; a configuration without usage keeps its link and brings no interface. */
-async function ownersAndUnusedConfiguration(runner: QueryRunner) {
+/** Every column of a link, and the risk of a connection linked to several flows of one interface. */
+async function ownLinkAndRisk(runner: QueryRunner) {
   const w = await seedMixedEnvironments(runner);
   const read = (by: ConnectionLinkUsageBounds) => readConnectionLinkUsages(runner.manager, w.tenantId, by);
   const own = await seedConnection(runner, w.tenantId, 'Private');
   const ownLink = await seedConnectionLink(runner, w.tenantId, own, { interface_binding_id: w.pharmacyQa.extract }, 'Own');
   assert.deepEqual(await read({ connectionIds: [own] }), [{
-    tenant_id: w.tenantId, link_id: ownLink, connection_id: own, notes: 'Own', owner: 'binding', shared_config_id: null,
+    tenant_id: w.tenantId, link_id: ownLink, connection_id: own, notes: 'Own',
     interface_binding_id: w.pharmacyQa.extract, interface_id: w.pharmacyRoute.id, interface_instance_id: w.pharmacyQa.id,
     environment: 'qa', interface_leg_id: w.pharmacyRoute.extract,
   }]);
 
-  const config = await unusedConfig(runner, w);
   const spare = await seedConnection(runner, w.tenantId, 'Spare', { contains_pii: true });
-  const spareLink = await seedConnectionLink(runner, w.tenantId, spare, { shared_config_id: config });
   const [primary] = w.links;
-  await seedConnectionLink(runner, w.tenantId, primary.connection, { shared_config_id: config });
-  const [row] = await read({ connectionIds: [spare] });
-  assert.deepEqual([row.link_id, row.owner, row.shared_config_id, row.interface_binding_id, row.interface_id,
-    row.interface_instance_id, row.environment], [spareLink, 'shared_config', config, null, null, null, null]);
-  assert.equal((await read({ connectionIds: [spare] })).length, 1);
-  assert.equal((await read({ interfaceIds: [w.labRoute.id] })).length, 4, 'bounded by interface, only the usages');
+  assert.deepEqual(await read({ connectionIds: [spare] }), []);
+  assert.equal((await read({ interfaceIds: [w.labRoute.id] })).length, 4);
 
   await runner.query(`UPDATE interfaces SET criticality = 'alpha_top', data_class = 'secret', contains_pii = true
     WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.labRoute.id]);
   const risks = await readEffectiveRiskOfConnections(runner.manager, w.tenantId, [spare, primary.connection], CATALOG);
   assert.deepEqual(risks.get(spare), {
     effective_criticality: null, effective_data_class: null, effective_contains_pii: true, derived_interface_count: 0,
-    classification_incomplete: true, interface_instance_count: 0, usage_count: 0, link_count: 1,
+    classification_incomplete: true, interface_instance_count: 0, usage_count: 0, link_count: 0,
   });
   assert.deepEqual(risks.get(primary.connection), {
     effective_criticality: 'alpha_top', effective_data_class: 'secret', effective_contains_pii: true, derived_interface_count: 1,
@@ -146,9 +132,8 @@ async function derivedRisk(runner: QueryRunner) {
     [w.tenantId, [w.labProd.extract, w.labQa.extract]]);
   assert.deepEqual((await risk([primary])).get(primary), { effective_criticality: null, effective_data_class: null,
     effective_contains_pii: false, derived_interface_count: 0, classification_incomplete: true });
-  const [kept] = await readConnectionLinkUsages(runner.manager, w.tenantId, { connectionIds: [primary] });
-  assert.deepEqual([kept.link_id, kept.interface_binding_id], [w.links[0].link, null]);
-  assert.equal((await readEffectiveRiskOfConnections(runner.manager, w.tenantId, [primary], CATALOG)).get(primary)?.link_count, 1);
+  assert.deepEqual(await readConnectionLinkUsages(runner.manager, w.tenantId, { connectionIds: [primary] }), []);
+  assert.equal((await readEffectiveRiskOfConnections(runner.manager, w.tenantId, [primary], CATALOG)).get(primary)?.link_count, 0);
 }
 
 async function tenantIsolation(runner: QueryRunner) {
@@ -156,7 +141,7 @@ async function tenantIsolation(runner: QueryRunner) {
   await setCurrentTenant(runner, a.tenantId);
   const read = (tenantId: string, by: ConnectionLinkUsageBounds) => readConnectionLinkUsages(runner.manager, tenantId, by);
   const both = [a, b].flatMap((w) => w.links.map((l) => l.connection));
-  sameIds([...new Set((await read(a.tenantId, { connectionIds: both })).map((u) => u.link_id))], a.links.map((l) => l.link));
+  sameIds([...new Set((await read(a.tenantId, { connectionIds: both })).map((u) => u.link_id))], a.links.flatMap((l) => [l.link, l.qaLink]));
   assert.deepEqual(await read(a.tenantId, { interfaceIds: [b.labRoute.id] }), []);
   assert.deepEqual(await read(a.tenantId, { interfaceInstanceIds: [b.labQa.id] }), []);
   assert.deepEqual(await read(a.tenantId, { bindingIds: [b.labQa.extract] }), []);
@@ -203,9 +188,9 @@ async function crossReadAccess(runner: QueryRunner) {
 }
 
 void runSpecs('connection-link-usages', [
-  ['§ 2.4 links on the common configuration', () => inRolledBackTransaction(sharedLinks)],
-  ['private link and configuration without usage', () => inRolledBackTransaction(ownersAndUnusedConfiguration)],
-  ['derived risk through both owners', () => inRolledBackTransaction(derivedRisk)],
+  ['§ 2.4 the links of two flows', () => inRolledBackTransaction(linkedFlows)],
+  ['a link of its own and the risk', () => inRolledBackTransaction(ownLinkAndRisk)],
+  ['derived risk', () => inRolledBackTransaction(derivedRisk)],
   ['two tenants', () => inRolledBackTransaction(tenantIsolation)],
   ['one query for 1 and 200 links', () => inRolledBackTransaction(plan)],
   ['cross read access', () => inRolledBackTransaction(crossReadAccess)],

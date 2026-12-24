@@ -25,7 +25,7 @@ export function usage(n: number, instance: number, leg: number, ends: [string, s
   const { application_name: targetName, ...target } = deployment(to, ends[1]);
   return {
     id: id(n), interface_instance_id: id(instance), interface_leg_id: LEGS[leg].id, environment: ends[0], status: 'active',
-    shared_config_id: null as string | null, shared_leg_name: null as string | null, leg_type: LEGS[leg].leg_type,
+    leg_type: LEGS[leg].leg_type,
     source_application_name: sourceName, target_application_name: targetName, source_environment: ends[0], target_environment: ends[1],
     source_deployment: source, target_deployment: target, cross_environment: ends[0] !== ends[1], outside_interface_instance_environment: false,
     source_endpoint: null, target_endpoint: null, env_notes: 'Kept', ...extra,
@@ -37,7 +37,7 @@ export const instance = (n: number, name: string | null, environment: string, us
 });
 const PROD: [string, string] = ['prod', 'prod'];
 export const NORD = instance(1, 'Nord', 'prod', [
-  usage(21, 1, 0, PROD, { shared_config_id: id(81), shared_leg_name: 'DPI to EAI movements' }), usage(22, 1, 1, PROD), usage(23, 1, 2, PROD),
+  usage(21, 1, 0, PROD), usage(22, 1, 1, PROD), usage(23, 1, 2, PROD),
 ]);
 export const SUD = instance(2, 'Sud', 'prod', [usage(24, 2, 0, PROD), usage(26, 2, 2, PROD)]);
 /** A QA instance whose extraction already reaches the production EAI. */
@@ -81,6 +81,6 @@ export function choices(params: Record<string, string>, instances = READ.instanc
   return {
     environment, interface_leg_id: leg.id, from_role: leg.from_role, to_role: leg.to_role, source, target,
     suggested_source_deployment_id: suggestion(source, 'source'), suggested_target_deployment_id: suggestion(target, 'target'),
-    conflicts, configurations: [],
+    conflicts,
   };
 }

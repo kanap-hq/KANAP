@@ -334,25 +334,6 @@ The interfaces without any instance on this application come last, under **No in
 
 **Tip**: Interfaces are managed from the Interfaces page. This tab is read-only, and the fastest way to navigate between connected applications.
 
-### Legs { #legs }
-
-A middleware application has a **Legs** tab: an application flagged **Data integration / ETL**, or one an interface routes through. It lists the legs that run through the middleware, one line per [half-interface](interfaces.md#half-interfaces) and one per private leg, with:
-
-- **Name**
-- **Type**: **Half-interface** or **Private leg**
-- **Business application**: the application at the other end of the leg
-- **Interfaces** and **Instances**: how many use it
-
-Search by name or filter by **Direction**. Choose **To the middleware** for extracts and **From the middleware** for loads. Use the [**Environment** and **Deployments** filters](interfaces.md#working-with-the-list) to narrow the results.
-
-Expand a row to see the deployments, the status of each usage and the interfaces still waiting for an instance. Expand a shared configuration to see which instances use it.
-
-Enable **Data integration / ETL** before using an application as middleware. To turn it off, first remove the application from the routes and half-interfaces that use it as middleware.
-
-An Applications administrator can delete a configuration marked **Unused**. To delete a half-interface that no leg uses, open its name and choose **Delete**. The preview includes any configurations that will be deleted with it and the number of network links removed. The connections themselves remain.
-
-**Export the register** includes the middleware's interfaces selected by the **Environment** and **Deployments** filters. The search and direction filters only affect the screen. See [The interface file](interfaces.md#the-interface-file).
-
 ---
 
 ### Operations { #operations }
@@ -362,7 +343,7 @@ The Operations tab holds, in this order, how users access the application (**Tec
 **Technical**:
 - **Access methods** (multi-select): how users access this application. Options are configurable in [IT Landscape Settings](it-ops-settings.md). Defaults include Web, Locally installed application, Mobile application, Proprietary HMI (industrial interface), Terminal / CLI, VDI / Remote Desktop, Kiosk.
 - **External facing**: whether the application is accessible from the internet
-- **Data integration / ETL**: whether the application participates in data integration pipelines (also flips this app into "middleware" mode for the Interfaces and Connections views)
+- **Data integration / ETL**: whether the application participates in data integration pipelines (also flips this app into "middleware" mode for the Interfaces and Connections views). Check it before using the application as middleware. To uncheck it, first remove the application from the routes that use it as middleware
 - **Can have child apps**: turn this application into a Suite that groups other applications. You cannot uncheck it while applications are included in the suite: remove them from the suite first
 
 **Technologies** lists what the application depends on, from two sources shown in the **Link** column. Columns: reference (`TEC-4`), name, family, versions, link, servers it comes through (**Via**), end of support.
@@ -564,7 +545,7 @@ The wizard lists interfaces that use this application as a source, target, middl
 
 **Copying the interface instances**. Select both **Deployments** and **Interface instances** to copy the instances of each selected interface whole, with every leg along the path. This holds for a source, target or middleware application. Each instance keeps its name, environment, companies, exclusions, processing settings (endpoints, authentication, job names and the like) and network links. These values still describe the previous version: review them for the new one. The copied instances and all their legs start as **Proposed**. The legs on the versioned application move to its new deployments. The other deployments stay as they are. An interface that uses the application only as an integration tool (it only runs a job there) appears in the wizard only when you copy the instances. When a selected interface or one of its instances is restricted to a company, copy **Companies** too. Without it, the copy is refused.
 
-The copies own their half-interfaces and shared configurations. Legs that shared a half-interface in the original interfaces share one new half-interface in the copies, on every shared leg of the copied interfaces. Instances that shared a configuration and still use the same pair of deployments share one new configuration. Nothing stays shared with the original interfaces, and you edit the copies independently of them.
+Each copy has its own values and network links. Changing a copy leaves the original interface as it is.
 
 **Tip**: Use this when upgrading your ERP or ETL: migrate the critical interfaces and optionally copy the instances to get a head start on environment configuration.
 

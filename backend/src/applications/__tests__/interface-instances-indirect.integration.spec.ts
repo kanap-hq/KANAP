@@ -199,31 +199,9 @@ async function applicationVersion() {
   });
 }
 
-async function unusedConfiguration() {
-  await inRolledBackTransaction(async (runner) => {
-    const { opts, query, deployments, owners, deletion, route, apps, source, hub, company, replaced } = await seed(runner);
-    await company(apps.hub, hub, 'Armor');
-    await query('DELETE FROM interface_middleware_applications WHERE tenant_id = $1 AND interface_id = $2', route.id);
-    const [{ id }] = await query(
-      `INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id, trigger_type, integration_pattern, data_format)
-       VALUES ($1, 'Orders', 'extract', $2, $3, 'old_trigger', 'batch', 'json') RETURNING id`, apps.source, apps.hub);
-    await query(
-      `INSERT INTO interface_shared_configs (tenant_id, shared_leg_id, source_instance_id, target_instance_id, status, authentication_mode)
-       VALUES ($1, $2, $3, $4, 'old_state', 'old_auth')`, id, source, hub);
-    await assert.rejects(deployments.delete(hub, null, opts), coded('DEPLOYMENT_IN_USE'));
-    await assert.rejects(deletion.delete(apps.hub, opts), coded('APPLICATION_HAS_INTERFACES'));
-    await assert.rejects(owners.previewCompaniesAndDepartments(apps.hub, await replaced(), null, opts), coded('DEPLOYMENT_IN_USE'));
-    for (const [list, code] of [['lifecycleStates', 'old_state'], ['interfaceAuthModes', 'old_auth'], ['interfaceTriggerTypes', 'old_trigger']]) {
-      assert.ok((await usedCatalogCodes(opts.manager, opts.tenantId, list)).has(code));
-      assert.equal((await countCatalogUsage(opts.manager, opts.tenantId, list, { code }))[0].count, 1);
-    }
-  });
-}
-
 void runSpecs('indirect interface instance writes', [
   ['a deployment PATCH cannot move any relay or create another attachment', moveRequiresPreview],
   ['a sibling disappeared after the deployment preview', staleLastBinding],
   ['undeclared middleware, ordinary refusals and guided removal', undeclaredMiddleware],
   ['version copies only the retained groups', applicationVersion],
-  ['an unused shared configuration retains deployments and catalog values', unusedConfiguration],
 ]);

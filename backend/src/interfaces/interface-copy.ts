@@ -22,11 +22,10 @@ export async function copyVersions(mg: EntityManager, tenant: string, ids: strin
     'binding_sources', 'leg_contributions', 'delivery_steps', 'message_links', 'mapping_sets', 'mapping_groups', 'mapping_rules', 'mapping_fields'];
   const rows = await mg.query<{ owner: string; state: string }[]>(`
     WITH b AS (SELECT * FROM interface_bindings WHERE tenant_id=$1 AND interface_id=ANY($2::uuid[])),
-      c AS (SELECT * FROM interface_shared_configs WHERE tenant_id=$1 AND id IN (SELECT shared_config_id FROM b)),
       deployments AS (
-        SELECT b.interface_id AS owner, d.* FROM b LEFT JOIN c ON c.id=b.shared_config_id
+        SELECT b.interface_id AS owner, d.* FROM b
           JOIN app_instances d ON d.tenant_id=b.tenant_id AND d.id IN
-            (b.source_instance_id,b.target_instance_id,b.job_runner_instance_id,c.job_runner_instance_id)
+            (b.source_instance_id,b.target_instance_id,b.job_runner_instance_id)
       ), apps AS (
         SELECT id AS owner, unnest(ARRAY[source_application_id,target_application_id]) AS app FROM interfaces
           WHERE tenant_id=$1 AND id=ANY($2::uuid[])
@@ -41,12 +40,8 @@ export async function copyVersions(mg: EntityManager, tenant: string, ids: strin
       UNION ALL SELECT p.interface_id, to_jsonb(x)::text FROM interface_instances p
         JOIN interface_instance_companies x ON x.tenant_id=p.tenant_id AND x.interface_instance_id=p.id
         WHERE p.tenant_id=$1 AND p.interface_id=ANY($2::uuid[])
-      UNION ALL SELECT l.interface_id, to_jsonb(d)::text FROM interface_legs l
-        JOIN interface_shared_legs d ON d.tenant_id=l.tenant_id AND d.id=l.shared_leg_id
-        WHERE l.tenant_id=$1 AND l.interface_id=ANY($2::uuid[])
-      UNION ALL SELECT b.interface_id, to_jsonb(c)::text FROM b JOIN c ON c.id=b.shared_config_id
       UNION ALL SELECT b.interface_id, to_jsonb(x)::text FROM b JOIN interface_connection_links x
-        ON x.tenant_id=b.tenant_id AND (x.interface_binding_id=b.id OR x.shared_config_id=b.shared_config_id)
+        ON x.tenant_id=b.tenant_id AND x.interface_binding_id=b.id
       UNION ALL SELECT owner, to_jsonb(d)::text FROM deployments d
       UNION ALL SELECT d.owner, to_jsonb(x)::text FROM deployments d JOIN app_instance_companies x
         ON x.tenant_id=d.tenant_id AND x.app_instance_id=d.id
@@ -90,7 +85,7 @@ export async function copyLegs(
   const map = new Map(legs.map(l => [l.id, randomUUID()]));
   if (!legs.length) return map;
   const source = legs[0].interface_id;
-  if (legs.some(l => l.tenant_id !== tenant || l.interface_id !== source || (l.shared_leg_id && !l.shared_leg_name))) throw copyChanged();
+  if (legs.some(l => l.tenant_id !== tenant || l.interface_id !== source)) throw copyChanged();
   await mg.getRepository(InterfaceLeg).insert(legs.map(l => ({
     id: map.get(l.id), tenant_id: tenant, interface_id: target, leg_type: l.leg_type, from_role: l.from_role,
     to_role: l.to_role, trigger_type: l.trigger_type, integration_pattern: l.integration_pattern,
@@ -117,25 +112,18 @@ export async function copyLegs(
 }
 
 /**
- * After lockInterfaceWriteScope, hold the inputs in the sharing writers' order. Unlike an edit
- * to a shared resource this read never changes the other users, so only lock the selection.
+ * After lockInterfaceWriteScope, hold the instances, bindings and network links that are copied.
  */
 export async function lockCopyOwners(mg: EntityManager, tenantId: string, ids: string[]) {
   const params = [tenantId, ids];
   await mg.query(`SELECT id FROM interface_instances
     WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[]) ORDER BY id FOR SHARE`, params);
-  await mg.query(`SELECT id FROM interface_shared_legs WHERE tenant_id = $1 AND id IN (
-    SELECT shared_leg_id FROM interface_legs WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])
-  ) ORDER BY id FOR SHARE`, params);
-  await mg.query(`SELECT id FROM interface_shared_configs WHERE tenant_id = $1 AND id IN (
-    SELECT shared_config_id FROM interface_bindings WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])
-  ) ORDER BY id FOR SHARE`, params);
   await mg.query(`SELECT id FROM interface_bindings
     WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[]) ORDER BY id FOR SHARE`, params);
 
   await mg.query(`SELECT l.id FROM interface_connection_links l WHERE l.tenant_id=$1 AND EXISTS (
     SELECT 1 FROM interface_bindings b WHERE b.tenant_id=$1 AND b.interface_id=ANY($2::uuid[])
-      AND (b.id=l.interface_binding_id OR b.shared_config_id=l.shared_config_id)) ORDER BY l.id FOR SHARE`, params);
+      AND b.id=l.interface_binding_id) ORDER BY l.id FOR SHARE`, params);
 }
 
 /** Mixed interfaces still have non-null compatibility columns. Their history must name
