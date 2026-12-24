@@ -20,7 +20,6 @@ import { useTranslation } from 'react-i18next';
 import { classificationText } from '../../utils/applicationClassification';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { environmentLabel } from '../../utils/applicationEnvironments';
-import { routeTypeLabel } from '../../utils/interfaceLegType';
 import { deploymentLabelFull, type DeploymentLabelPieces } from '../../utils/deploymentLabel';
 import { catalogOptionLabel } from '../../utils/catalogOffered';
 import InstanceFilters from './components/interface-selection/InstanceFilters';
@@ -29,9 +28,10 @@ import {
 } from './components/interface-selection/instanceSelection';
 import FlowPanel from './components/interface-map-target/FlowPanel';
 import {
-  applicationFlows, buildFlowGraph, flowId, flowsWithinDepth, linkFlows, type FlowMapInterface, type FlowMapResponse,
+  applicationFlows, buildFlowGraph, flowsWithinDepth, type FlowMapInterface, type FlowMapResponse,
 } from './components/interface-map-target/flowMap';
 import { ApplicationFlows } from './components/interface-map-target/MapFlows';
+import { JobWindow } from './components/interface-map-target/MapJobs';
 import {
   buildTargetTechnicalGraph, deploymentFlows, technicalWithinDepth, type TargetMapResponse, type TargetMapUsage,
 } from './components/interface-map-target/targetMap';
@@ -95,6 +95,8 @@ export default function InterfaceMapPage() {
   const [linkLabelMode, setLinkLabelMode] = React.useState<LinkLabelMode>('code');
   const [selectedNodeId, setSelectedNodeId] = React.useState<string | null>(null);
   const [selectedLinkId, setSelectedLinkId] = React.useState<string | null>(null);
+  const [openedJob, setOpenedJob] = React.useState<{ interfaceId: string; job: string } | null>(null);
+  const openJob = (interfaceId: string, job: string) => setOpenedJob({ interfaceId, job });
   const tools = useMapTools();
   const { byField, labelFor } = useItOpsEnumOptions();
   const [rootNodeIds, setRootNodeIds] = React.useState(() => addressList(searchParams, 'rootIds'));
@@ -254,9 +256,8 @@ export default function InterfaceMapPage() {
     return view === 'instances' ? !!focusUsage(link)
       : link.interfaceDbId === focusInterfaceId || link.interfaceReference === focusInterfaceId.toUpperCase();
   });
-  // An interface with several flows asks which one; its instances open on their first leg.
-  const focusFlows = view === 'flows' && !focusPair ? [...new Set(matches.flatMap((link) => link.paths ?? []))] : [];
-  const focusMatch = focusFlows.length > 1 ? null : matches[0] ?? null;
+  // An interface opens on its first link: all of them are highlighted.
+  const focusMatch = matches[0] ?? null;
   const applicationNames = React.useMemo(() => new Map((flowData?.nodes ?? []).map((app) => [app.id, app.name])), [flowData]);
   // A transformation within a single deployment is shown on the node itself.
   const internal = focusInterfaceId && focusBinding && targetTechnical?.nodes.find(node =>
@@ -474,15 +475,6 @@ export default function InterfaceMapPage() {
           {error instanceof Error ? error.message : t('pages.interfaceMap.loadFailed')}
         </Alert>
       )}
-      {focusFlows.length > 1 && !isFetching && !isError && (
-        <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mb: 1 }}>
-          {flowData!.interfaces.flatMap((intf) => intf.flows.filter((flow) => focusFlows.includes(flowId(intf, flow))).map((flow) => (
-            <Button key={flowId(intf, flow)} size="small" variant="outlined" onClick={() => select(matches.find((link) => link.paths?.includes(flowId(intf, flow)))!.id, null)}>
-              {applicationNames.get(flow.source_application_id)} → {applicationNames.get(flow.target_application_id)} · {routeTypeLabel(t, flow.route)}
-            </Button>
-          )))}
-        </Stack>
-      )}
       {missingFocus && !focus.isFetching && (
         <Alert severity="info" sx={{ mb: 2 }} action={focus.data?.interface_reference && !focus.isError ? (
           <Button size="small" color="inherit"
@@ -525,7 +517,7 @@ export default function InterfaceMapPage() {
                     const sides = flowData ? applicationFlows(flowData, selectedNode.id) : instanceData ? deploymentFlows(instanceData, selectedNode.id) : [];
                     const flows = <ApplicationFlows sides={sides} group={data?.group_company_ids} />;
                     return selectedDeployment
-                      ? <TargetDeploymentDetails deployment={selectedDeployment} interfaces={targetInterfaces} group={data?.group_company_ids}>{flows}</TargetDeploymentDetails> : flows;
+                      ? <TargetDeploymentDetails deployment={selectedDeployment} interfaces={targetInterfaces} group={data?.group_company_ids} onOpenJob={openJob}>{flows}</TargetDeploymentDetails> : flows;
                   })()}
                   {(() => {
                     const criticalityLabel = businessLabel(summary?.data?.criticality ?? selectedNode.criticality);
@@ -699,19 +691,23 @@ export default function InterfaceMapPage() {
               {selectedLink && selectedEdge && (
                 <Stack spacing={1}>
                   <Typography variant="h6">{resolveLinkLabel(selectedLink, 'code')}</Typography>
-                  <TargetEdgePanel edge={selectedEdge} interfaces={targetInterfaces} group={data?.group_company_ids} params={connectionParams}
+                  <TargetEdgePanel edge={selectedEdge} interfaces={targetInterfaces} group={data?.group_company_ids} params={connectionParams} onOpenJob={openJob}
                     heading={t('pages.interfaceMap.infraConnections', { env: environmentText })} />
                 </Stack>
               )}
 
               {selectedLink && selectedInterface && (
-                <FlowPanel title={resolveLinkLabel(selectedLink, 'code')} intf={selectedInterface} flows={linkFlows(selectedInterface, selectedLink)}
+                <FlowPanel title={resolveLinkLabel(selectedLink, 'code')} intf={selectedInterface}
                   names={applicationNames} group={data?.group_company_ids} criticality={businessLabel(selectedLink.criticality)}
-                  onSeeInstances={() => seeInstances(selectedInterface)} />
+                  onSeeInstances={() => seeInstances(selectedInterface)} onOpenJob={(job) => openJob(selectedInterface.id, job)} />
               )}
             </>,
           }}
         />
+      )}
+      {openedJob && (
+        <JobWindow key={openedJob.job} intf={data?.interfaces.find((intf) => intf.id === openedJob.interfaceId) ?? { id: openedJob.interfaceId }}
+          jobId={openedJob.job} onClose={() => setOpenedJob(null)} />
       )}
     </Box>
   );

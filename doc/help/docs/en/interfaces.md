@@ -254,7 +254,7 @@ Through a middleware, a destination reads every deployment of each of its source
 
 A job is a name and the place where it runs: a deployment or a server. It carries its own technical settings, and several flows and interfaces can share it. A job is optional.
 
-Enter the **Job name** and, in **Runs on**, the application or the server that runs it. While you type the name, Kadratis suggests the existing jobs, each with its place and the interfaces that use it. Choose one to link it with its settings. If you type the name and the place of an existing job, Kadratis links that job. A name without a place creates a new job, unless you choose one in the list.
+Enter the **Job name** and, in **Runs on**, the application or the server that runs it. While you type the name, Kadratis suggests the existing jobs, each with its place and the interfaces that use it. The jobs linked to the deployments of the box come first, under their own heading. Type a name, a place or an interface reference (`INT-33`) to find one. Choose one to link it with its settings. If you type the name and the place of an existing job, Kadratis links that job. A name without a place creates a new job, unless you choose one in the list.
 
 **Add a job** adds another one, in every window. The jobs run one after the other, in the order shown.
 
@@ -363,13 +363,13 @@ Use this when you want an independent copy of an interface, typically to create 
 3. Choose whether to copy the instances (**Copy the instances**):
    - **Without the instances**: A clean copy: just the interface definition, legs, owners, and metadata
    - **With the instances**: The copy also has the instances and everything set up in them. Check the description of the copy before confirming.
-4. Optionally, choose a company in **For one company** (see below). **No, keep its companies** is the default
+4. In **Companies of the copy**, keep **The same as the original**, or reserve the copy for one company (see below)
 
 Mapping groups and rules keep their order. Field assignments, conditions and processing locations point to the corresponding steps in the copy. Choosing a company requires permission to read companies. If the interface changes before you confirm, review the updated copy options.
 
 A copy with the instances keeps their deployments, statuses, exclusions and network links. It uses the same jobs as the original: a change to a shared job applies to both. When the copy replaces the deployment where a job runs, it uses the job of the same name on the new deployment, or creates it with the same settings. The message links of the jobs go to the messages of the copy.
 
-**For one company**: use it when the same two applications exchange the same data for another company, on other deployments. The field offers the companies of the source and of the target, and shows when they have some. The copy is restricted to the company chosen. Each leg copied moves, side by side, to the deployment that serves the company in its environment: among those that serve it, the one with the fewest companies. It stays on a deployment shared by the whole group when no other serves the company more closely. A side whose application does not use the company keeps its deployment, and so do the middleware's.
+**A copy for one company**: use it when the same two applications exchange the same data for another company, on other deployments. The field offers the companies of the source and of the target, and shows when they have some. The copy is restricted to the company chosen. Each leg copied moves, side by side, to the deployment that serves the company in its environment: among those that serve it, the one with the fewest companies. It stays on a deployment shared by the whole group when no other serves the company more closely. A side whose application does not use the company keeps its deployment, and so do the middleware's.
 
 With **Copy the instances** ticked and a company chosen, **Instances to copy** lists the instances of the interface, all ticked. Untick those you leave out. The dialog then shows the legs before you confirm, instance by instance:
 

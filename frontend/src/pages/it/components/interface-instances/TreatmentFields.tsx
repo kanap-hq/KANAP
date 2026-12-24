@@ -150,14 +150,20 @@ export function TextValue({
   );
 }
 
+/** The reference of an interface, or its beginning: a search, never the name of a job. */
+const REFERENCE = /^INT-\d*$/i;
+
 /**
- * The name of a job, with the existing ones offered while it is typed, each with its place and its interfaces.
+ * The name of a job, with the existing ones offered while it is typed, each with its place and its interfaces: those of
+ * the deployments of the box first, then the others. They are found by all that the list shows of them.
  * Choosing one takes that job; a name typed is given when the field is left, or by Enter.
  */
-function JobName({ label, value, listed, environment, disabled, autoFocus, onTyped, onName, onPick }: {
+function JobName({ label, value, listed, near, environment, disabled, autoFocus, onTyped, onName, onPick }: {
   label: string; value: string; environment: string; disabled?: boolean; autoFocus?: boolean;
   /** Already in the list: not offered again. */
   listed: string[];
+  /** The deployments of the box. */
+  near: string[];
   onTyped: (typed: boolean) => void;
   onName: (name: string) => void;
   onPick: (job: JobChoice) => void;
@@ -168,14 +174,23 @@ function JobName({ label, value, listed, environment, disabled, autoFocus, onTyp
   React.useEffect(() => { setText(value); }, [value]);
   const typed = text.trim();
   const q = useDebouncedValue(typed, LOOKUP_DEBOUNCE_MS);
+  const deployments = [...near].sort().join(',');
   const { data, isPlaceholderData } = useQuery({
-    queryKey: ['interface-jobs', environment, q],
-    queryFn: async ({ signal }) => (await api.get<{ items: JobChoice[] }>('/interfaces/jobs', { params: { environment, q: q || undefined }, signal })).data,
+    queryKey: ['interface-jobs', environment, deployments, q],
+    queryFn: async ({ signal }) => (await api.get<{ items: JobChoice[] }>('/interfaces/jobs', { params: { environment, q: q || undefined, deployments: deployments || undefined }, signal })).data,
     enabled: open, meta: interfaceAccessMeta, placeholderData: keepPreviousData, staleTime: 0,
   });
   const found = (data?.items ?? []).filter((job) => !listed.includes(job.id));
-  const options = isPlaceholderData || q !== typed ? narrowToText(found, text, (job) => job.name) : found;
+  const matching = isPlaceholderData || q !== typed ? narrowToText(found, text, (job) => job.name + ' ' + jobContext(t, job)) : found;
+  // Two groups, each in the order of the server.
+  const options = [...matching.filter((job) => job.related), ...matching.filter((job) => !job.related)];
+  const grouped = options.some((job) => job.related);
   const give = () => {
+    if (REFERENCE.test(typed) && typed !== value) {
+      setText(value);
+      onTyped(false);
+      return;
+    }
     // A job keeps a name: a field left empty shows it again.
     if (!typed && value) setText(value);
     else if (typed !== value) onName(typed);
@@ -199,6 +214,7 @@ function JobName({ label, value, listed, environment, disabled, autoFocus, onTyp
         inputValue={text}
         disabled={disabled}
         filterOptions={(rows) => rows}
+        groupBy={grouped ? (job) => t(form + (job.related ? 'jobsNear' : 'jobsElsewhere')) : undefined}
         getOptionLabel={(job) => (typeof job === 'string' ? job : job.name)}
         getOptionKey={(job) => (typeof job === 'string' ? job : job.id)}
         onInputChange={(_, next, reason) => {
@@ -216,7 +232,8 @@ function JobName({ label, value, listed, environment, disabled, autoFocus, onTyp
         slotProps={{ popper: { placement: 'bottom-start', style: { width: 'max-content', minWidth: 240, maxWidth: 'min(480px, 90vw)' } }, paper: { sx: { border: '1px solid', borderColor: 'kanap.border.default' } } }}
         renderOption={(props, job) => <OptionWithHint key={job.id} optionProps={props} label={job.name} trailing={jobContext(t, job)} />}
         renderInput={(params) => (
-          <TextField {...params} variant="standard" autoFocus={autoFocus} inputProps={{ ...params.inputProps, 'aria-label': label, maxLength: 200 }} />
+          <TextField {...params} variant="standard" autoFocus={autoFocus} inputProps={{ ...params.inputProps, 'aria-label': label, maxLength: 200 }}
+            placeholder={value || disabled ? undefined : t(form + 'jobSearch')} />
         )}
       />
     </PropertyRow>
@@ -237,7 +254,7 @@ export function JobFields({ label, name, listed = [], disabled, added, onTyped, 
   React.useEffect(() => setTyped(false), [name]);
   return (
     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ '& > *': { flex: 1, minWidth: 0 } }}>
-      <JobName label={label ?? t(form + 'job')} value={name} listed={listed} environment={runner.environment} disabled={disabled} autoFocus={added}
+      <JobName label={label ?? t(form + 'job')} value={name} listed={listed} near={runner.own.map((place) => place.id)} environment={runner.environment} disabled={disabled} autoFocus={added}
         onTyped={(yes) => { setTyped(yes); onTyped?.(yes); }} onName={(next) => onChange({ name: next })}
         onPick={(job) => onChange({ id: job.id, name: job.name, runner: placeOf(t, job) })} />
       <RunnerSelect {...runner} disabled={disabled || (!name && !typed)} onChange={(place) => onChange({ runner: place })} />

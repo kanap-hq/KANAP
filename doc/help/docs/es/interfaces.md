@@ -254,7 +254,7 @@ Vía un middleware, un destino lee todos los despliegues de cada uno de sus orí
 
 Un trabajo es un nombre y el lugar donde se ejecuta: un despliegue o un servidor. Tiene sus propios parámetros técnicos, y varios flujos e interfaces pueden compartirlo. El trabajo es opcional.
 
-Introduzca el **Nombre del trabajo** y, en **Se ejecuta en**, la aplicación o el servidor que lo ejecuta. Mientras escribe el nombre, Kadratis propone los trabajos existentes, cada uno con su lugar y las interfaces que lo usan. Elija uno para vincularlo con sus parámetros. Si escribe el nombre y el lugar de un trabajo existente, Kadratis vincula ese trabajo. Un nombre sin lugar crea un trabajo nuevo, salvo que elija uno de la lista.
+Introduzca el **Nombre del trabajo** y, en **Se ejecuta en**, la aplicación o el servidor que lo ejecuta. Mientras escribe el nombre, Kadratis propone los trabajos existentes, cada uno con su lugar y las interfaces que lo usan. Los trabajos vinculados a los despliegues del cuadro aparecen primero, con su propio título. Escriba un nombre, un lugar o la referencia de una interfaz (`INT-33`) para encontrar uno. Elija uno para vincularlo con sus parámetros. Si escribe el nombre y el lugar de un trabajo existente, Kadratis vincula ese trabajo. Un nombre sin lugar crea un trabajo nuevo, salvo que elija uno de la lista.
 
 **Añadir un trabajo** agrega otro, en todas las ventanas. Los trabajos se ejecutan uno tras otro, en el orden mostrado.
 
@@ -363,13 +363,13 @@ Use esto cuando desee una copia independiente de una interfaz, típicamente para
 3. Elija si copiar las instancias (**Copiar las instancias**):
    - **Sin las instancias**: la copia incluye solo la definición de la interfaz, los tramos, los responsables y los metadatos
    - **Con las instancias**: la copia incluye también las instancias y todo lo configurado en ellas. Revise la descripción de la copia antes de confirmar.
-4. Si lo necesita, elija una empresa en **Para una empresa** (vea más abajo). **No, conservar sus empresas** es el valor por defecto
+4. En **Empresas de la copia**, conserve **Las mismas que el original** o reserve la copia para una empresa (vea más abajo)
 
 Los grupos y las reglas de mapeo conservan su orden. Las asignaciones de campos, las condiciones y los lugares de procesamiento se refieren a los pasos correspondientes de la copia. Para elegir una empresa necesita permiso de lectura de empresas. Si la interfaz cambia antes de confirmar, revise las opciones de copia actualizadas.
 
 Una copia con las instancias conserva sus despliegues, sus estados, sus exclusiones y sus vínculos a conexiones de red. Usa los mismos trabajos que el original: el cambio de un trabajo compartido se aplica a los dos. Cuando la copia sustituye el despliegue donde se ejecuta un trabajo, usa el trabajo del mismo nombre en el nuevo despliegue, o lo crea con los mismos parámetros. Los vínculos de los trabajos con mensajes apuntan a los mensajes de la copia.
 
-**Para una empresa**: úselo cuando las mismas dos aplicaciones intercambian los mismos datos para otra empresa, en otros despliegues. El campo ofrece las empresas del origen y del destino, y aparece cuando tienen alguna. La copia se restringe a la empresa elegida. Cada tramo copiado pasa, lado por lado, al despliegue que sirve a la empresa en su entorno: entre los que la sirven, el que tiene menos empresas. Se queda en un despliegue compartido por todo el grupo cuando ningún otro sirve a la empresa de forma más específica. Un lado cuya aplicación no usa la empresa conserva su despliegue, igual que los del middleware.
+**Una copia para una empresa**: úsela cuando las mismas dos aplicaciones intercambian los mismos datos para otra empresa, en otros despliegues. El campo ofrece las empresas del origen y del destino, y aparece cuando tienen alguna. La copia se restringe a la empresa elegida. Cada tramo copiado pasa, lado por lado, al despliegue que sirve a la empresa en su entorno: entre los que la sirven, el que tiene menos empresas. Se queda en un despliegue compartido por todo el grupo cuando ningún otro sirve a la empresa de forma más específica. Un lado cuya aplicación no usa la empresa conserva su despliegue, igual que los del middleware.
 
 Si marca **Copiar las instancias** y elige una empresa, **Instancias que copiar** muestra todas las instancias de la interfaz, marcadas por defecto. Desmarque las que desee excluir. Antes de confirmar, revise en el diálogo los tramos, instancia por instancia.
 

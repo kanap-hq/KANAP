@@ -25,7 +25,7 @@ import { additions, form, instanceEnvironments, jobKey, jobsIn, jobsOf, type Sid
 import type { InstanceUsage, InterfaceInstanceRow } from './types';
 
 /** The path refusals a binding written here may meet, in the screen's words. */
-const PATH_BLOCKERS: Record<string, string> = {
+export const PATH_BLOCKERS: Record<string, string> = {
   INTERFACE_INSTANCE_DUPLICATE_PATH: 'duplicatePath',
   INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE: 'companiesOutOfScope',
   INTERFACE_INSTANCE_DUPLICATE_BINDING: 'duplicateTransfer',

@@ -6,8 +6,6 @@ import LinkOff from '@mui/icons-material/LinkOff';
 import Terminal from '@mui/icons-material/Terminal';
 import Warning from '@mui/icons-material/WarningAmberRounded';
 import { useTranslation } from 'react-i18next';
-import { useInterfaceQuery } from '../../../../auth/useInterfaceQuery';
-import api from '../../../../api';
 import TextTooltip from '../../../../components/workspace/TextTooltip';
 import { environmentLabel, compareEnvironments } from '../../../../utils/applicationEnvironments';
 import { deploymentLabelFull } from '../../../../utils/deploymentLabel';
@@ -20,6 +18,7 @@ import { StatusText } from './InstanceSummary';
 import { companyLabels } from '../servedCompanies';
 import { deploymentText, instanceLabel, instanceTitle, placeOf, legText, restrictionText, usageText } from './labels';
 import { binding, diagramGroups, form, jobKey, jobsHere, jobsIn, jobsThrough, linksOf, ui, type Held } from './model';
+import { useInstanceEditor } from './useInstanceEditor';
 import { useInstanceGestures } from './useInstanceGestures';
 import type { DiagramData, InstanceUsage, InterfaceInstanceRow, Job } from './types';
 
@@ -34,11 +33,7 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
   React.useEffect(() => {
     select(openInstanceId ?? '');
   }, [interfaceId, openInstanceId]);
-  const read = useInterfaceQuery({
-    queryKey: ['interface-instances', interfaceId, 'diagram'],
-    refetchOnMount: 'always',
-    queryFn: async ({ signal }) => (await api.get<DiagramData>(`/interfaces/${interfaceId}/instance-editor`, { signal })).data,
-  });
+  const read = useInstanceEditor(interfaceId);
   const data = read.data;
   const gestures = useInstanceGestures(
     data,

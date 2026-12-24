@@ -129,7 +129,7 @@ Haga clic en un nodo de aplicación para resaltar sus conexiones y abrir un pane
 
 ### Seleccionar aristas
 
-Haga clic en una arista de interfaz para ver los detalles de la interfaz en el panel lateral. Cuando el enlace pasa por un middleware, el mapa resalta todo el recorrido, desde el origen hasta los destinos que alimenta. Las aristas tienen un área de impacto invisible más amplia, por lo que no necesita hacer clic en la línea con precisión.
+Haga clic en una arista de interfaz para resaltar todas las aristas de la interfaz y ver sus detalles en el panel lateral. La arista en la que hizo clic se dibuja más gruesa. Las aristas tienen un área de impacto invisible más amplia, por lo que no necesita hacer clic en la línea con precisión.
 
 ### Arrastrar nodos
 
@@ -175,22 +175,23 @@ Cuando selecciona un nodo o una arista, se abre un panel lateral a la derecha co
 - **Servidores**: Servidores que alojan esta app, agrupados por despliegue, cada grupo titulado con la [etiqueta](applications.md#deployments) del despliegue. Un clúster va primero, con un icono de clúster y sus miembros debajo. Haga clic en el nombre de un servidor para abrir su espacio de trabajo.
 - **Responsables de negocio** y **Responsables IT**: Contactos responsables
 - **Información de soporte**: Contactos de soporte con sus roles. Haga clic en el nombre de un contacto para navegar a la pestaña Técnico de la aplicación.
-- **Mensajes**: lo que la aplicación recibe, envía y, en el caso de un middleware, retransmite. Haga clic en un mensaje para abrir su mapeo. Cuando se elige una empresa en el filtro, el panel nombra también las empresas atendidas
+- **Mensajes**: lo que la aplicación recibe, envía y, en el caso de un middleware, retransmite. Haga clic en un mensaje para abrir su mapeo en una pestaña nueva. Cuando se elige una empresa en el filtro, el panel nombra también las empresas atendidas
 - **Abrir aplicación**: Abre el espacio de trabajo de la aplicación
 
 En la vista Instancias, cada nodo representa un despliegue. Su panel muestra únicamente los servidores de ese despliegue, sus **Roles** en las interfaces del mapa (origen, middleware, destino) y sus **Transformaciones internas**. Estas últimas son tramos que comienzan y terminan en el mismo despliegue y que el mapa no dibuja.
 
 ### Panel de interfaz
 
-En la vista Flujo, cada arista representa un flujo de una interfaz. Su panel muestra los datos siguientes.
+En la vista Flujo, el panel describe toda la interfaz. Muestra los datos siguientes.
 
-- Las aplicaciones de origen y destino, **Criticidad**, **Ruta** y **Middleware** cuando el flujo lo nombra
-- **Mensajes**: los mensajes que circulan por esta arista. Haga clic en uno para abrir su mapeo
+- Las aplicaciones de origen y destino, **Criticidad**, **Ruta** y **Middleware** cuando los flujos lo nombran
+- **Mensajes**: los mensajes de la interfaz. Haga clic en uno para abrir su mapeo en una pestaña nueva
+- **Trabajos**: los trabajos de la interfaz, cada uno con el lugar donde se ejecuta. Haga clic en uno para abrir su ventana sobre el mapa
 - **Empresas**: las empresas atendidas, cuando se elige una empresa en el filtro
 - **Abrir interfaz**: abre el espacio de trabajo de la interfaz
 - **Ver las instancias**: abre la vista Instancias en esta interfaz, si tiene alguna. Si ninguna funciona en el entorno elegido, el mapa muestra todos los entornos
 
-En la vista Instancias, seleccione una arista para ver sus despliegues y sus trabajos, cada uno con sus direcciones si están disponibles. El panel indica la interfaz, la instancia, el entorno, el tramo y el estado de la arista, así como las posibles diferencias entre entornos. Haga clic en la interfaz para abrir su instancia. Los mensajes y las conexiones de red aparecen en el mismo panel. Cada tarjeta de conexión indica el origen, el destino, los protocolos, y la instancia y el tramo que la utilizan. **Abrir conexión** abre el espacio de trabajo de la conexión. **Ver en el mapa de conexiones** abre la topología de infraestructura centrada en la conexión.
+En la vista Instancias, seleccione una arista para ver sus despliegues y sus trabajos, cada uno con sus direcciones si están disponibles. Haga clic en un trabajo para abrir su ventana sobre el mapa. El panel indica la interfaz, la instancia, el entorno, el tramo y el estado de la arista, así como las posibles diferencias entre entornos. Haga clic en la interfaz para abrir su instancia. Los mensajes y las conexiones de red aparecen en el mismo panel. Cada tarjeta de conexión indica el origen, el destino, los protocolos, y la instancia y el tramo que la utilizan. **Abrir conexión** abre el espacio de trabajo de la conexión. **Ver en el mapa de conexiones** abre la topología de infraestructura centrada en la conexión.
 
 Si no tiene acceso de lectura a Infraestructura, los paneles indican que no puede consultar las conexiones de red ni los servidores.
 

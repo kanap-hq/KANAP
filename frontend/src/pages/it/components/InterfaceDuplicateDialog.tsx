@@ -12,6 +12,7 @@ import CopyPlanSummary from './interface-instances/CopyPlanSummary';
 import { applicationNames, readCopyPlan, type CopyPlan } from './interface-instances/copyPlan';
 import { instanceLabel, restrictionText } from './interface-instances/labels';
 import type { InterfaceInstanceRow } from './interface-instances/types';
+import { companyLabels } from './servedCompanies';
 
 type Company = { id: string; name: string };
 
@@ -24,9 +25,12 @@ type InterfaceEnds = {
   target_application_name?: string | null;
   instances?: InterfaceInstanceRow[];
   effective_companies?: Company[];
+  group_company_ids?: string[];
 };
 
 const byName = (a: Company, b: Company) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+/** Beyond, the names of the companies would not fit in the field. */
+const NAMED_COMPANIES = 3;
 const sectionTitleSx = { fontSize: 13, fontWeight: 500, mb: 0.5 } as const;
 const SELECTION_REFUSED = 'INTERFACE_INSTANCE_SELECTION_INVALID';
 const codeOf = (error: unknown) => (error as { response?: { data?: { code?: string } } } | null)?.response?.data?.code;
@@ -185,6 +189,12 @@ export default function InterfaceDuplicateDialog({
     }
   };
 
+  // The companies of the original, by name while they are few.
+  const kept = companyLabels(t, ends?.effective_companies ?? [], ends?.group_company_ids);
+  const same = kept.length > 0 && kept.length <= NAMED_COMPANIES
+    ? t('it:pages.interfaces.duplicateCompaniesNamed', { names: kept.join(', ') }) : t('it:pages.interfaces.duplicateCompanyNone');
+  const company = companies.find((one) => one.id === companyId);
+
   const sideName = (side: 'source' | 'target' | null) => (side === 'target'
     ? ends?.target_application_name || t('it:workspace.interface.flow.target')
     : ends?.source_application_name || t('it:workspace.interface.flow.source'));
@@ -216,9 +226,9 @@ export default function InterfaceDuplicateDialog({
             inputProps={{ 'aria-label': t('it:pages.interfaces.duplicateCompany') }}
             sx={drawerSelectSx}
           >
-            <MenuItem value="" sx={drawerMenuItemSx}>{t('it:pages.interfaces.duplicateCompanyNone')}</MenuItem>
+            <MenuItem value="" sx={drawerMenuItemSx}>{same}</MenuItem>
             {companies.map((company) => (
-              <MenuItem key={company.id} value={company.id} sx={drawerMenuItemSx}>{company.name}</MenuItem>
+              <MenuItem key={company.id} value={company.id} sx={drawerMenuItemSx}>{t('it:pages.interfaces.duplicateCompanyOnly', { name: company.name })}</MenuItem>
             ))}
           </Select>
         </PropertyRow>
@@ -236,7 +246,7 @@ export default function InterfaceDuplicateDialog({
             label={t('it:pages.interfaces.copyEnvBindings')}
           />
           <Typography variant="caption" color="text.secondary" display="block" sx={{ ml: 4 }}>
-            {t('it:pages.interfaces.completeCopy')}
+            {company ? t('it:pages.interfaces.completeCopyCompany', { name: company.name }) : t('it:pages.interfaces.completeCopy')}
           </Typography>
         </>
       )}

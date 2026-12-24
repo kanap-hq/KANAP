@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,11 +22,12 @@ const edge = (shown: TargetMapUsage): TargetMapEdge => ({
 });
 const interfaces = new Map([[id(1), { id: id(1), interface_reference: 'INT-4', name: 'Orders' } as TargetMapInterface]]);
 
+const onOpenJob = vi.fn();
 function renderPanel(shown: TargetMapUsage, group?: string[]) {
   render(
     <ThemeProvider theme={createAppTheme('light')}>
       <MemoryRouter>
-        <TargetEdgePanel edge={edge(shown)} interfaces={interfaces} group={group} params={{}} heading="Network connections" />
+        <TargetEdgePanel edge={edge(shown)} interfaces={interfaces} group={group} params={{}} heading="Network connections" onOpenJob={onOpenJob} />
       </MemoryRouter>
     </ThemeProvider>,
   );
@@ -40,8 +41,9 @@ describe('TargetEdgePanel', () => {
   it('shows each job of a flow with its addresses, and nothing for an empty value', async () => {
     renderPanel(usage(2, { jobs: [job('MOVE_01', 'sftp://records/out\nsftp://records/late', 'mq://hub/in'), job('CHECK_01')] }));
     const shown = card('INT-4 · Orders');
-    expect(within(shown).getByText('Job: MOVE_01')).toBeInTheDocument();
-    expect(within(shown).getByText('Job: CHECK_01')).toBeInTheDocument();
+    expect(shown).toHaveTextContent(/Job: MOVE_01.*Job: CHECK_01/);
+    fireEvent.click(within(shown).getByRole('button', { name: 'MOVE_01' }));
+    expect(onOpenJob).toHaveBeenCalledWith(id(1), 'MOVE_01');
     expect(within(shown).getByText('Source endpoint: sftp://records/out, sftp://records/late')).toBeInTheDocument();
     expect(within(shown).getByText('Target endpoint: mq://hub/in')).toBeInTheDocument();
     cleanup();
@@ -61,6 +63,7 @@ describe('TargetEdgePanel', () => {
     renderPanel(usage(2, { messages: [named(80, 'Order'), named(81, 'Bill')], companies: 'ABCDEFG'.split('').map((name, i) => named(90 + i, name)) }));
     const shown = within(card('INT-4 · Orders'));
     expect(shown.getByRole('link', { name: 'Bill' })).toHaveAttribute('href', `/it/interfaces/INT-4/data-mapping?message=${id(81)}`);
+    expect(shown.getByRole('link', { name: 'Bill' })).toHaveAttribute('target', '_blank');
     expect(shown.getByText(/^Messages:/)).toHaveTextContent('Messages: Order, Bill');
     expect(shown.getByText(/^Companies:/)).toHaveTextContent('Companies: A, B, C, D, E +2');
     cleanup();
@@ -74,7 +77,7 @@ describe('TargetEdgePanel', () => {
   it('speaks French', async () => {
     await i18n.changeLanguage('fr');
     renderPanel(usage(2, { jobs: [job('MOVE_01', 'sftp://records/out')] }));
-    expect(screen.getByText('Job : MOVE_01')).toBeInTheDocument();
+    expect(card('INT-4 · Orders')).toHaveTextContent('Job : MOVE_01');
     expect(screen.getByText('Point de terminaison source : sftp://records/out')).toBeInTheDocument();
   });
 });

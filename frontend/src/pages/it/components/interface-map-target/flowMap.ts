@@ -42,9 +42,6 @@ export type FlowGraph = { nodes: MapGraphNode[]; links: MapGraphLink[]; paths: M
 
 export const flowId = (intf: { id: string }, flow: Pick<FlowMapFlow, 'input_leg_id' | 'output_leg_id'>) => `${intf.id}:${flow.input_leg_id}:${flow.output_leg_id}`;
 
-/** The flows a link draws. */
-export const linkFlows = (intf: FlowMapInterface, link: MapGraphLink) => intf.flows.filter((flow) => link.paths?.includes(flowId(intf, flow)));
-
 /**
  * One link per flow between its two applications. With `showMiddleware`, a flow goes through its middleware: flows of
  * one interface share the part they have in common, and a flow that does not say its middleware is marked.
@@ -83,6 +80,7 @@ export function buildFlowGraph(t: TFunction, data: FlowMapResponse, showMiddlewa
           hasMiddleware: flow.route === 'via_middleware',
           integrationRouteType: flow.route,
           paths: [path],
+          whole: intf.id,
           labelDetail: showMiddleware && flow.route === 'via_middleware' && !via.length ? t('it:enums.routeType.viaMiddleware') : null,
         });
       });

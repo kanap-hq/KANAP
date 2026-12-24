@@ -40,21 +40,37 @@ export async function readJobRunnerChoices(mg: EntityManager, actor: InterfaceUs
   return { deployments, servers };
 }
 
-/** The jobs a flow may take, by name, with their place and the interfaces that use them. Those that run in `environment` come first. */
+const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
+/**
+ * The jobs a flow may take, with their place and the interfaces that use them, found by their name, by one of these
+ * interfaces (`INT-33`) or by their place. `deployments` names those of the flow: a job that runs on one of them, or that
+ * another flow of one of them uses, is `related` and comes first. Then those that run in `environment`.
+ */
 export async function readJobChoices(mg: EntityManager, actor: InterfaceUsageReader, query: Record<string, unknown> = {}) {
   const network = await treatmentAccess(mg, actor, false);
-  const { q = '', environment = '' } = query;
+  const { q = '', environment = '', deployments = '' } = query;
   if (typeof q !== 'string') throw interfaceQueryInvalid('q', 'q takes a text.');
   if (environment !== '' && !ENVIRONMENTS.some((code) => code === environment)) throw interfaceQueryInvalid('environment', 'Invalid environment');
+  const around = typeof deployments === 'string' ? deployments.split(',').filter(Boolean) : [''];
+  if (around.some((id) => !UUID.test(id))) throw interfaceQueryInvalid('deployments', 'deployments takes deployment ids, separated by commas.');
   const text = q.trim();
-  const jobs: InterfaceJob[] = await mg.query(
-    `SELECT ${JOB_COLUMNS.map((column) => `j.${column}`).join(', ')} FROM interface_jobs j
+  const used = (condition: string) => `EXISTS (SELECT 1 FROM interface_binding_jobs c JOIN interfaces i ON i.tenant_id = c.tenant_id AND i.id = c.interface_id
+         WHERE c.tenant_id = j.tenant_id AND c.job_id = j.id AND ${condition})`;
+  const jobs: Array<InterfaceJob & { related: boolean }> = await mg.query(
+    `SELECT ${JOB_COLUMNS.map((column) => `j.${column}`).join(', ')}, near.related FROM interface_jobs j
        LEFT JOIN app_instances d ON d.tenant_id = j.tenant_id AND d.id = j.runner_instance_id
+       LEFT JOIN applications a ON a.tenant_id = d.tenant_id AND a.id = d.application_id
        LEFT JOIN assets s ON s.tenant_id = j.tenant_id AND s.id = j.runner_asset_id
-      WHERE j.tenant_id = $1 AND j.name ILIKE $2
-      ORDER BY (lower(j.name) = lower($3)) DESC, (coalesce(d.environment, CASE WHEN $6 THEN s.environment END) = $4) IS TRUE DESC, lower(j.name), j.id LIMIT $5`,
-    [actor.tenantId, `%${escapeLikePattern(text)}%`, text, environment, LIMIT, network]);
+      CROSS JOIN LATERAL (SELECT coalesce(j.runner_instance_id = ANY($7::uuid[]), false) OR EXISTS (
+        SELECT 1 FROM interface_binding_jobs c JOIN interface_bindings b ON b.tenant_id = c.tenant_id AND b.id = c.binding_id
+         WHERE c.tenant_id = j.tenant_id AND c.job_id = j.id AND (b.source_instance_id = ANY($7::uuid[]) OR b.target_instance_id = ANY($7::uuid[]))) AS related) near
+      WHERE j.tenant_id = $1 AND (j.name ILIKE $2 OR a.name ILIKE $2 OR ($6 AND s.name ILIKE $2) OR ${used('i.interface_reference ILIKE $2')})
+      ORDER BY (lower(j.name) = lower($3) OR ${used('lower(i.interface_reference) = lower($3)')}) DESC, near.related DESC,
+        (coalesce(d.environment, CASE WHEN $6 THEN s.environment END) = $4) IS TRUE DESC, lower(j.name), j.id LIMIT $5`,
+    [actor.tenantId, `%${escapeLikePattern(text)}%`, text, environment, LIMIT, network, around]);
+  const related = new Set(jobs.filter((job) => job.related).map((job) => job.id));
   // Only what tells them apart: their settings are read in their own window.
   return { items: (await nameJobs(mg, actor.tenantId, jobs, network)).map(({ id, name, roles, runner_instance_id, runner_asset_id, runner_withheld, runner, used_by }) =>
-    ({ id, name, roles, runner_instance_id, runner_asset_id, runner_withheld, runner, used_by })) };
+    ({ id, name, roles, runner_instance_id, runner_asset_id, runner_withheld, runner, used_by, related: related.has(id) })) };
 }

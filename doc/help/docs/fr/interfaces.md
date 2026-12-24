@@ -256,7 +256,7 @@ Via un middleware, une destination lit tous les déploiements de chacune de ses 
 
 Un job est un nom et l’endroit où il s’exécute : un déploiement ou un serveur. Il porte ses propres paramètres techniques, et plusieurs flux et interfaces peuvent le partager. Un job est facultatif.
 
-Saisissez le **Nom du job** et, dans **Exécuté sur**, l’application ou le serveur qui l’exécute. Pendant la saisie du nom, Kadratis propose les jobs existants, chacun avec son lieu d’exécution et les interfaces qui l’utilisent. Choisissez-en un pour le lier avec ses paramètres. Si vous saisissez le nom et le lieu d’un job existant, Kadratis lie ce job. Un nom sans lieu crée un nouveau job, sauf si vous en choisissez un dans la liste.
+Saisissez le **Nom du job** et, dans **Exécuté sur**, l’application ou le serveur qui l’exécute. Pendant la saisie du nom, Kadratis propose les jobs existants, chacun avec son lieu d’exécution et les interfaces qui l’utilisent. Les jobs liés aux déploiements de la boîte viennent en premier, sous leur propre titre. Saisissez un nom, un lieu ou la référence d’une interface (`INT-33`) pour en trouver un. Choisissez-en un pour le lier avec ses paramètres. Si vous saisissez le nom et le lieu d’un job existant, Kadratis lie ce job. Un nom sans lieu crée un nouveau job, sauf si vous en choisissez un dans la liste.
 
 **Ajouter un job** en ajoute un autre, dans toutes les fenêtres. Les jobs s’enchaînent dans l’ordre affiché.
 
@@ -365,13 +365,13 @@ Utilisez cela lorsque vous voulez une copie indépendante d'une interface, typiq
 3. Choisissez si vous voulez copier les instances (**Copier les instances**) :
    - **Sans les instances** : la copie reprend uniquement la définition de l'interface, les tronçons, les responsables et les métadonnées.
    - **Avec les instances** : la copie reprend aussi les instances et tout ce qui y est configuré. Vérifiez le descriptif de la copie avant de confirmer.
-4. Choisissez au besoin une société dans **Pour une société** (voir ci-dessous). **Non, garder ses sociétés** est la valeur par défaut
+4. Dans **Sociétés de la copie**, gardez **Les mêmes que l'original**, ou réservez la copie à une société (voir ci-dessous)
 
 Les groupes et les règles de mappage gardent leur ordre. Les affectations des champs, les conditions et les lieux de traitement se rapportent aux étapes correspondantes de la copie. Le choix d’une société nécessite le droit de lire les sociétés. Si l’interface change avant la confirmation, vérifiez les options de copie mises à jour.
 
 Une copie avec les instances conserve leurs déploiements, leurs statuts, leurs exclusions et leurs liens réseau. Elle utilise les mêmes jobs que l’original : la modification d’un job partagé vaut pour les deux. Quand la copie remplace le déploiement où un job s’exécute, elle utilise le job du même nom sur le nouveau déploiement, ou le crée avec les mêmes paramètres. Les liens de messages des jobs vont vers les messages de la copie.
 
-**Pour une société** : utilisez-le quand les deux mêmes applications échangent les mêmes données pour une autre société, sur d'autres déploiements. Le champ propose les sociétés de la source et de la cible, et s'affiche quand elles en ont. La copie est restreinte à la société choisie. Chaque tronçon copié passe, côté par côté, sur le déploiement qui sert la société dans son environnement : parmi ceux qui la servent, celui qui a le moins de sociétés. Il reste sur un déploiement partagé par tout le groupe quand aucun autre ne sert la société de plus près. Un côté dont l'application n'utilise pas la société garde son déploiement, de même que ceux du middleware.
+**Une copie pour une société** : utilisez-la quand les deux mêmes applications échangent les mêmes données pour une autre société, sur d'autres déploiements. Le champ propose les sociétés de la source et de la cible, et s'affiche quand elles en ont. La copie est restreinte à la société choisie. Chaque tronçon copié passe, côté par côté, sur le déploiement qui sert la société dans son environnement : parmi ceux qui la servent, celui qui a le moins de sociétés. Il reste sur un déploiement partagé par tout le groupe quand aucun autre ne sert la société de plus près. Un côté dont l'application n'utilise pas la société garde son déploiement, de même que ceux du middleware.
 
 Si vous cochez **Copier les instances** et choisissez une société, la section **Instances à copier** liste les instances de l'interface, toutes cochées. Décochez celles que vous voulez exclure. Avant la confirmation, la fenêtre présente les tronçons, instance par instance.
 

@@ -95,7 +95,10 @@ export type Job = Required<Omit<JobFields, 'runner_asset_id'>> & {
   runner: Runner | null; used_by: JobUse[]; message_ids: string[];
 };
 /** What the list of jobs offers: enough to tell them apart. */
-export type JobChoice = Pick<Job, 'id' | 'name' | 'roles' | 'runner_instance_id' | 'runner_asset_id' | 'runner_withheld' | 'runner' | 'used_by'>;
+export type JobChoice = Pick<Job, 'id' | 'name' | 'roles' | 'runner_instance_id' | 'runner_asset_id' | 'runner_withheld' | 'runner' | 'used_by'> & {
+  /** It runs on a deployment of the box, or another flow of one of them uses it. */
+  related?: boolean;
+};
 export type NetworkLink = { id: string; interface_binding_id: string; connection_reference: string | null; name: string };
 export type Delivery = import('../interface-flow/flow').Delivery & { historical?: boolean };
 export type DiagramData = Omit<InterfaceInstancesRead, 'legs'> & {

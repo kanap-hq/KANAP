@@ -151,6 +151,20 @@ async function reads() {
     assert.deepEqual((await offered({ q: 'night' }, w.blind))[0].runner, { kind: 'server', withheld: true });
     assert.deepEqual((await offered({})).map((job) => job.name).sort(), ['Nightly', 'Push']);
     assert.doesNotMatch(JSON.stringify(await offered({})), /secret/);
+    // Found by an interface that uses it and by its place too; the name of a server only by a person who may read it.
+    const names = async (query: Record<string, unknown>, actor?: any) => (await offered(query, actor)).map((job) => job.name);
+    assert.deepEqual((await names({ q: 'int-7' })).sort(), ['Nightly', 'Push']);
+    assert.deepEqual(await names({ q: 'INT-70' }), []);
+    assert.deepEqual(await names({ q: 'schedul' }), ['Push']);
+    assert.deepEqual([await names({ q: 'batch-0' }), await names({ q: 'batch-0' }, w.blind)], [['Nightly'], []]);
+    // The deployments of the box: a job of one of their flows, or that runs on one of them, comes first.
+    const near = async (deployments: string) => (await offered({ deployments, environment: 'prod' })).map((job) => [job.name, job.related]);
+    assert.deepEqual(await near(''), [['Nightly', false], ['Push', false]]);
+    assert.deepEqual(await near(w.route.load.target_instance_id), [['Push', true], ['Nightly', false]]);
+    assert.deepEqual(await near(w.route.extract.source_instance_id), [['Nightly', true], ['Push', false]]);
+    assert.deepEqual(await near(w.night), [['Push', true], ['Nightly', false]]);
+    assert.deepEqual((await names({ q: 'nightly', deployments: w.night })), ['Nightly']);
+    await w.refused(() => offered({ deployments: 'x' }), 'INTERFACE_QUERY_INVALID', 'deployments');
     await w.refused(() => offered({ q: ['a'] }), 'INTERFACE_QUERY_INVALID', 'q');
     await w.refused(() => offered({}, { ...w.actor, permissions: {} }), RIGHT);
   });

@@ -8,7 +8,7 @@ const apiPost = vi.hoisted(() => vi.fn());
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { count?: number; side?: string; reason?: string; names?: string }) => [key, options?.count, options?.side, options?.reason, options?.names]
+    t: (key: string, options?: { count?: number; side?: string; reason?: string; names?: string; name?: string }) => [key, options?.count, options?.side, options?.reason, options?.names, key.includes('duplicateCompanyOnly') || key.includes('completeCopyCompany') ? options?.name : null]
       .filter((piece) => piece != null).join(':'),
     i18n: { language: 'en', resolvedLanguage: 'en' },
   }),
@@ -92,9 +92,11 @@ describe('InterfaceDuplicateDialog', () => {
     const company = await screen.findByRole('combobox', { name: 'it:pages.interfaces.duplicateCompany' });
     fireEvent.mouseDown(company);
     expect(within(screen.getByRole('listbox')).getAllByRole('option').map((option) => option.textContent))
-      .toEqual(['it:pages.interfaces.duplicateCompanyNone', 'Fromage SA', 'Kaas BV']);
-    fireEvent.click(screen.getByRole('option', { name: 'Kaas BV' }));
+      .toEqual(['it:pages.interfaces.duplicateCompanyNone', 'it:pages.interfaces.duplicateCompanyOnly:Fromage SA', 'it:pages.interfaces.duplicateCompanyOnly:Kaas BV']);
+    fireEvent.click(screen.getByRole('option', { name: /duplicateCompanyOnly:Kaas BV$/ }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'it:pages.interfaces.copyEnvBindings' }));
+    // The copy moves to the company: the text under the box no longer says that it keeps its deployments.
+    expect(screen.getByText('it:pages.interfaces.completeCopyCompany:Kaas BV')).toBeVisible();
 
     const copied = (await screen.findByText(/Kaas BV →/)).textContent ?? '';
     expect(apiPost).toHaveBeenCalledWith('/interfaces/int-1/duplicate/preview', { company_id: 'c-2' }, { signal: undefined });
@@ -107,6 +109,23 @@ describe('InterfaceDuplicateDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'it:pages.interfaces.duplicate' }));
     await waitFor(() => expect(onDuplicated).toHaveBeenCalledWith({ id: 'int-2', name: 'Orders copy' }));
     expect(apiPost).toHaveBeenLastCalledWith('/interfaces/int-1/duplicate', { copyBindings: true, fingerprint: 'plan', company_id: 'c-2' });
+  });
+
+  it('names the companies of the original while they are few', async () => {
+    const named = (effective_companies: object[], group_company_ids: string[] = []) => apiGet.mockImplementation(async (url: string) => (url === '/interfaces/int-1'
+      ? { data: { effective_companies, group_company_ids } } : readToday(url)));
+    const shown = async () => (await screen.findByRole('combobox', { name: 'it:pages.interfaces.duplicateCompany' })).textContent;
+    named(COMPANIES);
+    renderDialog();
+    expect(await shown()).toBe('it:pages.interfaces.duplicateCompaniesNamed:Fromage SA, Kaas BV');
+    cleanup();
+    named(COMPANIES, ['c-1', 'c-2']);
+    renderDialog();
+    expect(await shown()).toContain('duplicateCompaniesNamed:it:workspace.application.ownership.wholeGroup');
+    cleanup();
+    named(['a', 'b', 'c', 'd'].map((id) => ({ id, name: id })));
+    renderDialog();
+    expect(await shown()).toBe('it:pages.interfaces.duplicateCompanyNone');
   });
 
   it('duplicates as before without a company, and asks for no preview', async () => {
@@ -157,7 +176,7 @@ describe('InterfaceDuplicateDialog', () => {
 
     async function chooseCompanyAndBindings() {
       fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'it:pages.interfaces.duplicateCompany' }));
-      fireEvent.click(screen.getByRole('option', { name: 'Kaas BV' }));
+      fireEvent.click(screen.getByRole('option', { name: /duplicateCompanyOnly:Kaas BV$/ }));
       fireEvent.click(screen.getByRole('checkbox', { name: 'it:pages.interfaces.copyEnvBindings' }));
     }
     const duplicateButton = () => screen.getByRole('button', { name: 'it:pages.interfaces.duplicate' });

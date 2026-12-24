@@ -19,6 +19,7 @@ const translation = vi.hoisted(() => ({
 }));
 vi.mock('react-i18next', () => ({ initReactI18next: { type: '3rdParty', init: () => undefined }, useTranslation: () => translation }));
 vi.mock('../../api', () => ({ default: { get } }));
+vi.mock('../../auth/AuthContext', async (original) => ({ ...await original<object>(), useAuth: () => ({ hasLevel: () => true }) }));
 const catalog = vi.hoisted(() => ({ data: undefined }));
 vi.mock('../../hooks/useApplicationClassificationCatalog', () => ({ default: () => catalog }));
 const enums = vi.hoisted(() => ({ settings: null, byField: {}, labelFor: () => '', entityName: (_code: string, fallback?: string) => fallback ?? '' }));
@@ -184,6 +185,7 @@ function renderPage(entry = '/it/interface-map', map: (typeof MAP | typeof LINKE
         },
       };
     }
+    if (url.endsWith('/instance-editor')) return { data: { jobs: [], instances: [] } };
     return { data: { items: [] } };
   });
   render(

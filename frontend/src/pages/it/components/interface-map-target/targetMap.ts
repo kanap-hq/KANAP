@@ -221,6 +221,7 @@ export function buildTargetTechnicalGraph(t: TFunction, data: TargetMapResponse)
       hasMiddleware: intf?.integration_route_type === 'via_middleware',
       integrationRouteType: intf?.integration_route_type ?? '',
       paths: usagePaths(usage),
+      whole: usage.interface_id,
       labelDetail: [
         twin ? usage.interface_instance_name?.trim() || env(usage.environment) : null,
         legTypeLabel(t, usage.leg_type),
