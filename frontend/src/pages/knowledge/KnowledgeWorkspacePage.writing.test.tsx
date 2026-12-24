@@ -48,9 +48,11 @@ async function clickOn(word: string) {
     if ($isTextNode(node)) return node.getTextContent().includes(word) ? node : undefined;
     return $isElementNode(node) ? node.getChildren().map(find).find(Boolean) : undefined;
   };
+  // The page may put another editor in its place as soon as the text has the focus.
+  const lexical = lexicalOf(editable);
   await act(async () => { fireEvent.pointerDown(editable); editable.focus(); fireEvent.click(editable); });
   await act(async () => {
-    lexicalOf(editable).update(() => {
+    lexical.update(() => {
       const text = find($getRoot());
       if ($isTextNode(text)) text.selectEnd();
     }, { tag: SKIP_SCROLL_INTO_VIEW_TAG });

@@ -24,7 +24,7 @@ import { importDocument as importMarkdownDocument, type ImportDocumentResult } f
 import { useAuth } from '../../auth/AuthContext';
 import { useLeaveGuard } from '../../hooks/leaveGuard';
 import { useLocale } from '../../i18n/useLocale';
-import { formatShortDateTime, formatShortInstantDate } from '../../lib/dateFormat';
+import { formatShortInstantDate } from '../../lib/dateFormat';
 import { buildInlineImageUrl, resolveInlineImageTenantSlug } from '../../utils/inlineImageUrls';
 import { useTenant } from '../../tenant/TenantContext';
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
@@ -485,13 +485,7 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
     return qc.getQueryData<any>(documentKey);
   };
 
-  const lockedMessage = (holder: DocumentLockHolder) => {
-    const until = new Date(holder.expires_at);
-    return t('workspace.messages.lockedByUser', {
-      user: holder.holder_name,
-      until: Number.isNaN(until.getTime()) ? '' : t('workspace.messages.lockUntil', { value: formatShortDateTime(until, locale) }),
-    });
-  };
+  const lockedMessage = (holder: DocumentLockHolder) => t('workspace.messages.lockedByUser', { user: holder.holder_name });
   const saveErrorMessage = (e: any, fallback = t('workspace.messages.saveFailed')) => {
     const holder = lockHolderIn(e);
     if (holder) return lockedMessage(holder);
