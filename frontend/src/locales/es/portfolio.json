@@ -264,6 +264,7 @@
       },
       "messages": {
         "loadFailed": "Error al cargar el proyecto",
+        "notFound": "Proyecto no encontrado",
         "loading": "Cargando proyecto…",
         "loadingTabData": "Cargando datos de la pestaña…",
         "permissionSavePanel": "No tiene permiso para guardar estos cambios del panel.",
@@ -317,7 +318,7 @@
           "teamAndRelations": "Equipo y relaciones"
         },
         "fields": {
-          "executionProgress": "Progreso"
+          "executionProgress": "Avance"
         },
         "placeholders": {
           "purpose": "Describa el objetivo de este proyecto…"
@@ -429,7 +430,7 @@
           "noTimeLogged": "Aún no se ha registrado tiempo."
         },
         "values": {
-          "executionProgress": "Progreso: {{progress}} %",
+          "executionProgress": "Avance: {{progress}} %",
           "hoursValue": "{{hours}}\u00a0h",
           "mdHigher": "{{count}}\u00a0DP más",
           "mdLower": "{{count}}\u00a0DP menos",
@@ -446,7 +447,7 @@
           "actualSplit": "(Proyecto {{project}} · Tarea {{task}})"
         },
         "overview": {
-          "progress": "Progreso",
+          "progress": "Avance",
           "setManually": "fijado manualmente",
           "fromTimeLog": "calculado automáticamente a partir del registro de tiempo"
         },
@@ -630,6 +631,7 @@
       "messages": {
         "deleteFailed": "Error al eliminar la solicitud",
         "loadFailed": "Error al cargar la solicitud",
+        "notFound": "Solicitud no encontrada",
         "loading": "Cargando solicitud…",
         "loadingTabData": "Cargando datos de la pestaña…",
         "permissionSavePanel": "No tiene permiso para guardar estos cambios del panel.",
@@ -1110,6 +1112,7 @@
         "noneAvailable": "No hay líneas presupuestarias activas en su ámbito.",
         "fromBudgetFile": "Vinculada por el archivo de presupuesto: cuenta como línea completa.",
         "fxMissing": "Sin tipo de cambio para {{year}}: no se cuenta.",
+        "noAmount": "Esta línea no tiene importe en {{years}}. Sus otros años no se cuentan.",
         "counted": "Contado en los totales: {{estimate}} en la estimación, {{atCompletion}} en el coste final previsto. El resto está en las filas de tiempo de los miembros que cubre esta línea.",
         "fxMissingHidden": "Algunas de estas líneas no tienen tipo de cambio: no se cuentan.",
         "covers": "Cubre a {{names}}",
@@ -1211,7 +1214,7 @@
       "priority": "Prioridad",
       "status": "Estado",
       "origin": "Origen",
-      "progress": "Esfuerzo",
+      "progress": "Avance",
       "source": "Origen",
       "category": "Categoría",
       "stream": "Línea",
@@ -1300,7 +1303,7 @@
         "project": "Proyecto",
         "status": "Estado",
         "date": "Fecha",
-        "progress": "Esfuerzo",
+        "progress": "Avance",
         "start": "Inicio",
         "end": "Fin",
         "contributor": "Colaborador",
@@ -1392,6 +1395,8 @@
         "deadlineHeld": "Fecha límite {{date}}: cumplida",
         "deadlineMissed_one": "Fecha límite {{date}}: incumplida por {{count}} semana",
         "deadlineMissed_other": "Fecha límite {{date}}: incumplida por {{count}} semanas",
+        "deadlineMissedDays_one": "Fecha límite {{date}}: incumplida por {{count}} día",
+        "deadlineMissedDays_other": "Fecha límite {{date}}: incumplida por {{count}} días",
         "deadlineUnscheduled": "Fecha límite {{date}}: incumplida, el proyecto no está planificado",
         "weekOf": "Semana del {{date}}",
         "cell": "{{period}}: {{load}} d de carga, {{capacity}} d de capacidad ({{percent}})"
@@ -1452,6 +1457,8 @@
         "deadlineHeld": "Fecha límite {{date}}: cumplida.",
         "deadlineMissed_one": "Fecha límite {{date}}: incumplida por {{count}} semana.",
         "deadlineMissed_other": "Fecha límite {{date}}: incumplida por {{count}} semanas.",
+        "deadlineMissedDays_one": "Fecha límite {{date}}: incumplida por {{count}} día.",
+        "deadlineMissedDays_other": "Fecha límite {{date}}: incumplida por {{count}} días.",
         "deadlineUnscheduled": "Fecha límite {{date}}: incumplida, el proyecto no está planificado.",
         "deadlineMissing": "Queda por hacer: {{list}}.",
         "deadlineMissingItem": "{{days}}\u00a0d ({{who}})",
@@ -1664,7 +1671,13 @@
         "closed_other": "{{count}} cerradas",
         "open_one": "{{count}} abierta",
         "open_other": "{{count}} abiertas",
-        "netTooltip": "Creadas, más reabiertas, menos cerradas"
+        "createdProjects_one": "{{count}} creado",
+        "createdProjects_other": "{{count}} creados",
+        "closedProjects_one": "{{count}} cerrado",
+        "closedProjects_other": "{{count}} cerrados",
+        "openProjects_one": "{{count}} abierto",
+        "openProjects_other": "{{count}} abiertos",
+        "netTooltip": "Creaciones, más reaperturas, menos cierres"
       },
       "attention": {
         "title": "Requiere atención",
@@ -1937,7 +1950,7 @@
         "category": "Categoría",
         "stream": "Línea",
         "company": "Empresa",
-        "progress": "Esfuerzo",
+        "progress": "Avance",
         "status": "Estado",
         "changes": "Cambios",
         "date": {
@@ -2379,7 +2392,7 @@
         "plannedStart": "Inicio planificado",
         "priorityOverride": "Sobrescritura de prioridad",
         "priorityScore": "Puntuación de prioridad",
-        "progress": "Esfuerzo",
+        "progress": "Avance",
         "purpose": "Objetivo",
         "requestor": "Solicitante",
         "risks": "Riesgos",
@@ -2626,7 +2639,7 @@
         "date": "Fecha",
         "estimatedEffort": "Esfuerzo est.",
         "notes": "Notas",
-        "progress": "Esfuerzo",
+        "progress": "Avance",
         "project": "Proyecto",
         "remaining": "Restante",
         "source": "Origen",

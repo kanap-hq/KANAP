@@ -115,6 +115,7 @@
     "email": "Email",
     "totalWithCount": "Total ({{count, count}})",
     "noData": "No data",
+    "noVisibleSeries": "No series shown",
     "none": "None",
     "year": "Year",
     "actions": "Actions",
@@ -447,7 +448,7 @@
       "recordedDecision": "{{author}} recorded a decision",
       "changedStatus": "{{author}} changed the project status",
       "createdTask": "{{author}} created a project task",
-      "updatedProgress": "{{author}} updated execution effort",
+      "updatedProgress": "{{author}} updated the progress",
       "updatedPhase": "{{author}} updated the project phase",
       "updatedProject": "{{author}} updated the project",
       "compliance": "Compliance",
@@ -2062,5 +2063,9 @@
     "wholeNumber": "A whole number.",
     "unitOf": "Unit of {{label}}",
     "fileUnreadable": "The value in the configuration file cannot be read and is ignored."
+  },
+  "recordNotFound": {
+    "message": "This record does not exist, or you cannot see it.",
+    "backToList": "Back to the list"
   }
 }

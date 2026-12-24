@@ -12,6 +12,11 @@ vi.mock('ag-charts-react', () => ({
   },
 }));
 
+vi.mock('react-i18next', async (load) => {
+  const t = (key: string) => key;
+  return { ...(await load<typeof import('react-i18next')>()), useTranslation: () => ({ t, i18n: { language: 'en' } }) };
+});
+
 import ChartCard from './ChartCard';
 
 const pieOptions = { data: [{ name: 'A', value: 1 }], series: [{ type: 'pie', angleKey: 'value' }] };
@@ -40,6 +45,18 @@ describe('ChartCard theme', () => {
     renderIn('light');
     expect(chartState.lastOptions.theme).toBe('ag-default');
     expect(chartState.lastOptions.background).toEqual({ fill: 'transparent' });
+  });
+
+  it('says there is no data in the interface language, also for a pie whose slices are all 0', () => {
+    renderIn('light');
+    expect(chartState.lastOptions.overlays.noData.text).toBe('common:labels.noData');
+    expect(chartState.lastOptions.data).toEqual(pieOptions.data);
+    renderIn('light', { ...pieOptions, data: [{ name: 'A', value: 0 }, { name: 'B', value: null }] });
+    expect(chartState.lastOptions.data).toEqual([]);
+    // A bar at 0 still reads on its axis.
+    const bars = { data: [{ name: 'A', value: 0 }], series: [{ type: 'bar', xKey: 'name', yKey: 'value' }] };
+    renderIn('light', bars);
+    expect(chartState.lastOptions.data).toEqual(bars.data);
   });
 
   it('keeps a theme the page chose itself', () => {

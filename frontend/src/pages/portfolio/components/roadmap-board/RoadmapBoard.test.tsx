@@ -202,6 +202,15 @@ describe('RoadmapBoard', () => {
     expect(row).toHaveAccessibleName(/deadline priority/);
   });
 
+  it('writes the priority tag beside the bar, and nowhere when the bar leaves no room for it', () => {
+    renderBoard(roadmap());
+    expect(document.querySelector('.rb-note')).not.toBeNull();
+    cleanup();
+    renderBoard(roadmap({ projects: [project('p-long', 1, { end: '2027-09-24', deadline: '2027-01-01', deadlineGapWeeks: 38, servedFirst: true })] }));
+    expect(projectRows()).toHaveLength(1);
+    expect(document.querySelector('.rb-note')).toBeNull();
+  });
+
   it('names neither a project the person cannot read nor links it', () => {
     renderBoard(roadmap());
     const hidden = projectRows()[2];

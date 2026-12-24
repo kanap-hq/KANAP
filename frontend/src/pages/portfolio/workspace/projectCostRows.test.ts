@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { projectCostRows, sumCosts } from './projectCostRows';
+import { projectCostRows, sumCosts, yearsWithoutAmount } from './projectCostRows';
 import type { CostLine, CostPerson } from './costsTypes';
 
 const person = (id: string): CostPerson => ({
@@ -21,6 +21,15 @@ const project = {
 };
 
 describe('project cost breakdown', () => {
+  it('names the years counted of a line with no amount in any of them, and only then', () => {
+    const none = { line_amount: null, share: null, pct: null, amount: 0 };
+    expect(yearsWithoutAmount({ years: [{ year: 2027, ...none }, { year: 2028, ...none, line_amount: 0 }] })).toBe('2027, 2028');
+    expect(yearsWithoutAmount({ years: [{ year: 2027, ...none }, { year: 2028, ...none, line_amount: 2400, amount: 2400 }] })).toBeNull();
+    expect(yearsWithoutAmount({ years: [{ year: 2027, ...none, line_amount: 2400, pct: 0 }] })).toBeNull();
+    expect(yearsWithoutAmount({ years: [{ year: 2027, ...none, fx_missing: true }] })).toBeNull();
+    expect(yearsWithoutAmount({ years: [] })).toBeNull();
+  });
+
   it('uses the net amount for each measure, including deductions for time in another year', () => {
     const { team, expenses } = projectCostRows(project, 2026);
     expect(expenses).toHaveLength(0);

@@ -14,8 +14,8 @@ vi.mock('react-i18next', () => ({
 }));
 
 /** A record page: Create marks the fields still empty, as every page through `useMissingMarks`. */
-function Page({ empty }: { empty: () => string[] }) {
-  const marks = useMissingMarks({ recordKey: 'new', missingNow: empty, valueOf: () => '' });
+function Page({ empty, valueOf = () => '' }: { empty: () => string[]; valueOf?: (key: string) => unknown }) {
+  const marks = useMissingMarks({ recordKey: 'new', missingNow: empty, valueOf });
   return (
     <ThemeProvider theme={createAppTheme('light')}>
       <div data-workspace-shell="">
@@ -38,6 +38,16 @@ describe('the announcement of the missing fields', () => {
     expect(announcement()).toBe('');
     create();
     await waitFor(() => expect(announcement()).toBe('common:creation.missingFields: paying company, account'));
+  });
+
+  it('is emptied once a field it names is given', async () => {
+    let missing = ['account', 'company'];
+    const view = render(<Page empty={() => missing} valueOf={(key) => (missing.includes(key) ? '' : 'given')} />);
+    create();
+    await waitFor(() => expect(announcement()).toBe('common:creation.missingFields: paying company, account'));
+    missing = ['company'];
+    view.rerender(<Page empty={() => missing} valueOf={(key) => (missing.includes(key) ? '' : 'given')} />);
+    await waitFor(() => expect(announcement()).toBe(''));
   });
 
   it('keeps an acronym label as it is', async () => {

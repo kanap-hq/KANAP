@@ -214,6 +214,20 @@ describe('ProjectWorkspacePage contribution', () => {
 
 // A project's address names it by its reference (`PRJ-7`): an address by uuid moves to it through
 // the router, and stays there through a tab change and a step back.
+describe('ProjectWorkspacePage, project that does not exist', () => {
+  it('says so and leads back to the list, without an empty record', async () => {
+    get.mockReset();
+    get.mockImplementation(async (url: string) => {
+      if (url === '/portfolio/projects/PRJ-99') throw { response: { status: 404 } };
+      return { data: {} };
+    });
+    renderPage('/portfolio/projects/PRJ-99/summary');
+    expect(await screen.findByText('portfolio:workspace.project.messages.notFound')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'portfolio:projects.backToList' })).toHaveAttribute('href', '/portfolio/projects');
+    expect(screen.queryByRole('tablist')).toBeNull();
+  });
+});
+
 describe('ProjectWorkspacePage address', () => {
   beforeEach(() => {
     get.mockReset();

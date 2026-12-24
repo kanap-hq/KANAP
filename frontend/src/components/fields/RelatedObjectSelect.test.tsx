@@ -86,6 +86,22 @@ describe('related object type picker', () => {
   });
 });
 
+describe('the record field', () => {
+  it('keeps its own title when the caller titles the pair', () => {
+    mocked.get.mockResolvedValue({ data: { items: [] } } as never);
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ThemeProvider theme={createAppTheme('light')}>
+          <RelatedObjectSelect relationType="project" relationId={null} onChangeId={() => undefined} onChangeType={() => undefined} hideLabel />
+        </ThemeProvider>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText('relatedObject.types.project')).toBeTruthy();
+    expect(screen.queryByText('labels.relatedTo')).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'relatedObject.types.project' })).toBeTruthy();
+  });
+});
+
 describe('task project picker', () => {
   function renderProjectPicker(onChangeId = vi.fn()) {
     render(

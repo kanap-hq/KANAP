@@ -123,15 +123,6 @@ export default function UnifiedActivityForm({
     });
   }, [hasAnyAction, hasComment, hasStatusChange, hasTime, i18n.language, i18n.resolvedLanguage, locale, status, t, timeHours]);
 
-  // Build success label based on what was submitted
-  const getSuccessLabel = React.useCallback(() => {
-    if (hasComment && hasTime) return `✓ Submitted & logged ${timeHours}h`;
-    if (hasStatusChange && hasTime) return `✓ Updated & logged ${timeHours}h`;
-    if (hasTime) return `✓ Logged ${timeHours}h`;
-    if (hasStatusChange) return '✓ Updated';
-    return '✓ Submitted';
-  }, [hasComment, hasStatusChange, hasTime, timeHours]);
-
   const handleSubmit = async () => {
     if (readOnly || submitting || feedbackLabel) return;
     setError(null);
@@ -145,8 +136,6 @@ export default function UnifiedActivityForm({
       setError(t('portfolio:workspace.task.activity.messages.doneRequiresTime'));
       return;
     }
-
-    const successLabel = getSuccessLabel();
 
     const payload: Record<string, unknown> = { type: 'unified' };
     if (hasComment) payload.content = comment.trim();
@@ -174,7 +163,7 @@ export default function UnifiedActivityForm({
       }
 
       // Show success feedback
-      setFeedbackLabel(successLabel);
+      setFeedbackLabel(`✓ ${t('common:status.saved')}`);
       setSubmitting(false);
 
       // Reset after 1500ms
@@ -263,7 +252,8 @@ export default function UnifiedActivityForm({
               {t('portfolio:workspace.task.sidebar.fields.status')}
             </Typography>
             <Select
-              value={status}
+              // Just submitted, the chosen status is the current one: the option standing for it is ''.
+              value={status === currentStatus ? '' : status}
               onChange={(e) => setStatus(e.target.value)}
               variant="standard"
               disabled={submitting || readOnly}

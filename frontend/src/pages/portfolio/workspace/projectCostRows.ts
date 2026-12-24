@@ -30,6 +30,15 @@ function netCost(years: (YearAmount & { counted?: Counted })[], year: number | n
   return total;
 }
 
+/**
+ * The years counted of a line that has no amount in any of them ("2027, 2028"): its money is in other
+ * years, or nowhere yet, and its 0 would say nothing. Null for a line with an amount, or without a rate.
+ */
+export function yearsWithoutAmount(line: Pick<CostLine, 'years'>): string | null {
+  if (!line.years.length || line.years.some(entry => entry.line_amount || entry.amount || entry.fx_missing)) return null;
+  return line.years.map(entry => entry.year).join(', ');
+}
+
 /** Top-level rows alone add up to the project. Children explain their parent's figures. */
 export function projectCostRows(data: Pick<RecordCosts, 'view' | 'blocks' | 'lines' | 'hidden_lines' | 'items'>, year: number | null) {
   const team: TimeRow[] = [];

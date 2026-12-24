@@ -2766,14 +2766,13 @@ function versionYear(row: AuditRow, ctx: PageContext): number | null {
 function subjectLabel(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: PageContext, changes: RecordHistoryChange[]): string | null {
   if (kind === null) return null;
   switch (kind) {
-    case 'version': {
-      // The screen names a budget year by its year ("Budget 2027"), never the stored version name.
+    case 'version':
+    case 'amounts':
+    case 'allocations': {
+      // The screen names a budget year by its year ("Budget 2027"), never the stored version name ("Y2027").
       const year = versionYear(row, ctx);
       return year === null ? null : String(year);
     }
-    case 'amounts':
-    case 'allocations':
-      return row.record_id ? ctx.versions.get(row.record_id.toLowerCase())?.name ?? null : null;
     case 'round_input': {
       const payload = isPlainObject(row.after_json) ? row.after_json : isPlainObject(row.before_json) ? row.before_json : null;
       return payload && typeof payload.measure === 'string' ? payload.measure : null;

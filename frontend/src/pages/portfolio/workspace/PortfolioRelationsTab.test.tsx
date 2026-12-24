@@ -282,6 +282,22 @@ describe('PortfolioRelationsTab', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/portfolio/projects/PRJ-8');
   });
 
+  it('offers a new line when there is no budget line to add, as the Costs tab does', async () => {
+    rights.budget = 'manager';
+    try {
+      renderTab('project', projectRelations());
+      const budget = await screen.findByRole('region', { name: 'workspace.application.relations.sections.budgetLines' });
+      const answer = mocked.get.getMockImplementation()!;
+      mocked.get.mockImplementation(async (url: string, ...rest) => (
+        url === '/budget-lines/summary' ? { data: { items: [] } } as never : answer(url, ...rest)));
+      fireEvent.click(within(budget).getByText('workspace.application.relations.add'));
+      expect(await screen.findByText('portfolio:workspace.costs.lines.noneAvailable')).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'ops:budget.opex' })).toHaveAttribute('href', '/ops/budget/new?nature=opex');
+    } finally {
+      delete rights.budget;
+    }
+  });
+
   it('adds an application and a budget line from the search', async () => {
     const onRelationsChange = renderTab('project', projectRelations());
     const applications = await screen.findByRole('region', { name: 'workspace.application.relations.sections.applications' });

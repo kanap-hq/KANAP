@@ -847,8 +847,8 @@
       "dimensionUsedValues_one": "Its value is deleted",
       "dimensionUsedValues_other": "Its {{count}} values are deleted",
       "dimensionUsed": "{{values}}, and it is removed from {{lines}}. This data cannot be recovered.",
-      "linkedValues_one": "{{count}} linked value is deleted too.",
-      "linkedValues_other": "{{count}} linked values are deleted too.",
+      "linkedValues_one": "{{count}} link with another value is removed.",
+      "linkedValues_other": "{{count}} links with other values are removed.",
       "filledBy": "{{dimension}} fills this dimension: that linked field is removed too.",
       "valueUsed_one": "It is removed from {{count}} budget line. This data cannot be recovered.",
       "valueUsed_other": "It is removed from {{count}} budget lines. This data cannot be recovered.",
@@ -872,8 +872,8 @@
     },
     "linkedFields": {
       "removeTitle": "Remove {{field}}?",
-      "removeBody_one": "{{count}} linked value of {{field}} is deleted. No budget line changes.",
-      "removeBody_other": "{{count}} linked values of {{field}} are deleted. No budget line changes."
+      "removeBody_one": "{{count}} value loses its link with {{field}}. No budget line changes.",
+      "removeBody_other": "{{count}} values lose their link with {{field}}. No budget line changes."
     },
     "appliesToConflict": {
       "capex_one": "{{count}} CAPEX line has a value for this dimension. It keeps it, hidden while the dimension is for OPEX lines only.",

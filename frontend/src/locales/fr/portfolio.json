@@ -264,6 +264,7 @@
       },
       "messages": {
         "loadFailed": "Échec du chargement du projet",
+        "notFound": "Projet introuvable",
         "loading": "Chargement du projet…",
         "loadingTabData": "Chargement des données de l'onglet…",
         "permissionSavePanel": "Vous n'avez pas la permission d'enregistrer ces modifications de panneau.",
@@ -317,7 +318,7 @@
           "teamAndRelations": "Équipe et relations"
         },
         "fields": {
-          "executionProgress": "Progression"
+          "executionProgress": "Avancement"
         },
         "placeholders": {
           "purpose": "Décrivez l'objectif de ce projet…"
@@ -429,7 +430,7 @@
           "noTimeLogged": "Aucun temps enregistré pour le moment."
         },
         "values": {
-          "executionProgress": "Progression : {{progress}} %",
+          "executionProgress": "Avancement : {{progress}} %",
           "hoursValue": "{{hours}}\u00a0h",
           "mdHigher": "{{count}}\u00a0JH de plus",
           "mdLower": "{{count}}\u00a0JH de moins",
@@ -446,7 +447,7 @@
           "actualSplit": "(Projet {{project}} · Tâche {{task}})"
         },
         "overview": {
-          "progress": "Progression",
+          "progress": "Avancement",
           "setManually": "saisie manuelle",
           "fromTimeLog": "calculé automatiquement depuis le journal de temps"
         },
@@ -630,6 +631,7 @@
       "messages": {
         "deleteFailed": "Échec de la suppression de la demande",
         "loadFailed": "Échec du chargement de la demande",
+        "notFound": "Demande introuvable",
         "loading": "Chargement de la demande…",
         "loadingTabData": "Chargement des données de l'onglet…",
         "permissionSavePanel": "Vous n'avez pas la permission d'enregistrer ces modifications de panneau.",
@@ -1110,6 +1112,7 @@
         "noneAvailable": "Aucune ligne budgétaire active dans votre périmètre.",
         "fromBudgetFile": "Liée par le fichier budgétaire : compte comme une ligne entière.",
         "fxMissing": "Aucun taux de change pour {{year}} : non comptée.",
+        "noAmount": "Cette ligne n'a aucun montant en {{years}}. Ses autres années ne sont pas comptées.",
         "counted": "Compté dans les totaux : {{estimate}} dans l'estimation, {{atCompletion}} dans le coût final prévu. Le reste est sur les lignes de temps des membres que cette ligne couvre.",
         "fxMissingHidden": "Certaines de ces lignes n'ont pas de taux de change : non comptées.",
         "covers": "Couvre {{names}}",
@@ -1211,7 +1214,7 @@
       "priority": "Priorité",
       "status": "Statut",
       "origin": "Origine",
-      "progress": "Charge",
+      "progress": "Avancement",
       "source": "Source",
       "category": "Catégorie",
       "stream": "Filière",
@@ -1300,7 +1303,7 @@
         "project": "Projet",
         "status": "Statut",
         "date": "Date",
-        "progress": "Charge",
+        "progress": "Avancement",
         "start": "Début",
         "end": "Fin",
         "contributor": "Contributeur",
@@ -1390,8 +1393,10 @@
         "inForce": "Dates prévues\u00a0: du {{from}} au {{to}}",
         "part": "{{who}}\u00a0: du {{from}} au {{to}}",
         "deadlineHeld": "Échéance du {{date}}\u00a0: tenue",
-        "deadlineMissed_one": "Échéance du {{date}}\u00a0: manquée de {{count}} semaine",
+        "deadlineMissed_one": "Échéance du {{date}}\u00a0: manquée d'une semaine",
         "deadlineMissed_other": "Échéance du {{date}}\u00a0: manquée de {{count}} semaines",
+        "deadlineMissedDays_one": "Échéance du {{date}}\u00a0: manquée d'un jour",
+        "deadlineMissedDays_other": "Échéance du {{date}}\u00a0: manquée de {{count}} jours",
         "deadlineUnscheduled": "Échéance du {{date}}\u00a0: manquée, le projet n'est pas planifié",
         "weekOf": "Semaine du {{date}}",
         "cell": "{{period}}\u00a0: {{load}}\u00a0j de charge, {{capacity}}\u00a0j de capacité ({{percent}})"
@@ -1450,8 +1455,10 @@
         "holdersMore_other": "{{count}} autres",
         "servedFirst": "Le risque de dépasser l’échéance fixée pour ce projet le fait passer en priorité.",
         "deadlineHeld": "Échéance du {{date}}\u00a0: tenue.",
-        "deadlineMissed_one": "Échéance du {{date}}\u00a0: manquée de {{count}} semaine.",
+        "deadlineMissed_one": "Échéance du {{date}}\u00a0: manquée d'une semaine.",
         "deadlineMissed_other": "Échéance du {{date}}\u00a0: manquée de {{count}} semaines.",
+        "deadlineMissedDays_one": "Échéance du {{date}}\u00a0: manquée d'un jour.",
+        "deadlineMissedDays_other": "Échéance du {{date}}\u00a0: manquée de {{count}} jours.",
         "deadlineUnscheduled": "Échéance du {{date}}\u00a0: manquée, le projet n'est pas planifié.",
         "deadlineMissing": "Reste à faire\u00a0: {{list}}.",
         "deadlineMissingItem": "{{days}}\u00a0j ({{who}})",
@@ -1658,13 +1665,19 @@
         "projects": "Projets"
       },
       "flow": {
-        "created_one": "{{count}} créé",
-        "created_other": "{{count}} créés",
-        "closed_one": "{{count}} clôturé",
-        "closed_other": "{{count}} clôturés",
-        "open_one": "{{count}} ouvert",
-        "open_other": "{{count}} ouverts",
-        "netTooltip": "Créés, plus rouverts, moins clôturés"
+        "created_one": "{{count}} créée",
+        "created_other": "{{count}} créées",
+        "closed_one": "{{count}} clôturée",
+        "closed_other": "{{count}} clôturées",
+        "open_one": "{{count}} ouverte",
+        "open_other": "{{count}} ouvertes",
+        "createdProjects_one": "{{count}} créé",
+        "createdProjects_other": "{{count}} créés",
+        "closedProjects_one": "{{count}} clôturé",
+        "closedProjects_other": "{{count}} clôturés",
+        "openProjects_one": "{{count}} ouvert",
+        "openProjects_other": "{{count}} ouverts",
+        "netTooltip": "Créations, plus réouvertures, moins clôtures"
       },
       "attention": {
         "title": "À traiter",
@@ -1937,7 +1950,7 @@
         "category": "Catégorie",
         "stream": "Filière",
         "company": "Société",
-        "progress": "Charge",
+        "progress": "Avancement",
         "status": "Statut",
         "changes": "Modifications",
         "date": {
@@ -2379,7 +2392,7 @@
         "plannedStart": "Début prévu",
         "priorityOverride": "Surcharge de priorité",
         "priorityScore": "Score de priorité",
-        "progress": "Charge",
+        "progress": "Avancement",
         "purpose": "Objectif",
         "requestor": "Demandeur",
         "risks": "Risques",
@@ -2626,7 +2639,7 @@
         "date": "Date",
         "estimatedEffort": "Charge est.",
         "notes": "Notes",
-        "progress": "Charge",
+        "progress": "Avancement",
         "project": "Projet",
         "remaining": "Restant",
         "source": "Source",

@@ -447,6 +447,9 @@ async function testRoadmapTool(h: Harness, runner: QueryRunner, s: Seed) {
   assert.equal(deadlines.mandatory_deadlines_at_risk.total, 2);
   assert.match(deadlines.mandatory_deadlines_at_risk.items[0], /PRJ-51.*mandatory deadline .*3 weeks.*planned finish .*still holds/);
   assert.match(deadlines.mandatory_deadlines_at_risk.items[1], /PRJ-57.*mandatory deadline .*2 weeks/);
+  // The end falls on a Friday: a deadline of the Thursday before is one day late, never "1 week".
+  const oneDay = roadmapAnswer({ ...page, projects: [{ ...deadline, end: '2027-01-15', deadline: '2027-01-14', deadlineGapWeeks: 1 }] }, {}, null);
+  assert.match(oneDay.mandatory_deadlines_at_risk.items[0], /mandatory deadline of 2027-01-14 by 1 day\./);
   assert.ok(!('total' in deadlines));
   const large = { ...page, projects: [both, ...Array.from({ length: 25 }, (_, i) => ({ ...deadline, ref: 'PRJ-' + (100 + i) }))] };
   const start = roadmapAnswer(large, {}, null);

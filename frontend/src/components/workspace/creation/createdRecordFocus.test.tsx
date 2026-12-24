@@ -91,7 +91,7 @@ const properties = (
 );
 
 /** A record created at its title, on the shared shell, as the seven title families are. */
-function TitlePage({ post, shape }: { post: Post; shape: Shape; pick?: 'list' | 'typed' }) {
+function TitlePage({ post, shape }: { post: Post; shape: Shape; pick?: 'list' | 'typed' | 'left' }) {
   const { id = 'new' } = useParams();
   const isCreate = id === 'new';
   const navigate = useNavigate();
@@ -147,7 +147,7 @@ function TitlePage({ post, shape }: { post: Post; shape: Shape; pick?: 'list' | 
 }
 
 /** A record written from its draft once its owner is chosen, as every other family is. */
-function DraftPage({ post, shape, pick = 'list' }: { post: Post; shape: Shape; pick?: 'list' | 'typed' }) {
+function DraftPage({ post, shape, pick = 'list' }: { post: Post; shape: Shape; pick?: 'list' | 'typed' | 'left' }) {
   const { id = 'new' } = useParams();
   const isCreate = id === 'new';
   const navigate = useNavigate();
@@ -201,8 +201,9 @@ function DraftPage({ post, shape, pick = 'list' }: { post: Post; shape: Shape; p
                 <option value="ana">Ana</option>
               </select>
             ) : (
-              // A name typed, then chosen by Enter, as a list that completes what is typed.
-              <TypedChoice onChoose={setOwner} />
+              // A name typed, then chosen by Enter, as a list that completes what is typed; `left`:
+              // given as the field is left, as a number is.
+              <TypedChoice onChoose={setOwner} onLeave={pick === 'left'} />
             )}
           </PropertyRow>
           <PropertyRow label="Category"><input aria-label="category" /></PropertyRow>
@@ -215,13 +216,14 @@ function DraftPage({ post, shape, pick = 'list' }: { post: Post; shape: Shape; p
   );
 }
 
-function TypedChoice({ onChoose }: { onChoose: (value: string) => void }) {
+function TypedChoice({ onChoose, onLeave }: { onChoose: (value: string) => void; onLeave: boolean }) {
   const [typed, setTyped] = React.useState('');
   return (
     <input
       aria-label="owner"
       value={typed}
       onChange={(event) => setTyped(event.target.value)}
+      onBlur={() => { if (onLeave) onChoose(typed); }}
       onKeyDown={(event) => { if (event.key === 'Enter') onChoose(typed); }}
     />
   );
@@ -240,7 +242,7 @@ function Where() {
   );
 }
 
-function renderPage(Page: typeof TitlePage, { post, shape = {}, at = '/things/new', pick }: { post: Post; shape?: Shape; at?: string; pick?: 'list' | 'typed' }) {
+function renderPage(Page: typeof TitlePage, { post, shape = {}, at = '/things/new', pick }: { post: Post; shape?: Shape; at?: string; pick?: 'list' | 'typed' | 'left' }) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <ThemeProvider theme={createAppTheme('light')}>
@@ -451,14 +453,52 @@ describe('what the person does while the record is written', () => {
     expect(screen.getByLabelText('description')).toHaveValue('abcde');
   });
 
-  it('goes to the description after a Tab pressed while the record is written', async () => {
+  it('goes to the field after the one chosen on a Tab pressed while the record is written', async () => {
     const user = userEvent.setup();
     const write = heldWrite();
     renderPage(DraftPage, { post: write.post });
     fireEvent.keyDown(typeTitle('Billing'), { key: 'Enter' });
     await user.selectOptions(screen.getByLabelText('owner'), 'ana');
     await user.tab();
+    expect(screen.getByLabelText('category')).toHaveFocus();
+    await user.keyboard('ab');
     await write.answer();
+    await onRecord();
+    await user.keyboard('c');
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(screen.getByLabelText('category')).toHaveFocus();
+    expect(screen.getByLabelText('category')).toHaveValue('abc');
+    expect(screen.getByLabelText('description')).toHaveValue('');
+  });
+
+  it('goes to the next field on Tab from the last required field, whose value writes the record, and stays there', async () => {
+    const user = userEvent.setup();
+    const write = heldWrite();
+    renderPage(DraftPage, { post: write.post, pick: 'left' });
+    fireEvent.keyDown(typeTitle('Billing'), { key: 'Enter' });
+    await user.click(screen.getByLabelText('owner'));
+    await user.keyboard('ana');
+    await user.tab();
+    await waitFor(() => expect(write.calls).toEqual(['Billing']));
+    expect(document.querySelector('[data-creation-hold]')).toBeNull();
+    expect(screen.getByLabelText('category')).toHaveFocus();
+    await user.keyboard('ab');
+    await write.answer();
+    await onRecord();
+    await user.keyboard('c');
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(screen.getByLabelText('category')).toHaveFocus();
+    expect(screen.getByLabelText('category')).toHaveValue('abc');
+    expect(screen.getByLabelText('description')).toHaveValue('');
+  });
+
+  it('goes to the description when a value typed in the last required field is given by Enter', async () => {
+    const user = userEvent.setup();
+    renderPage(DraftPage, { post: created, pick: 'left' });
+    fireEvent.keyDown(typeTitle('Billing'), { key: 'Enter' });
+    // Tab brought the person to the field; Enter is another gesture.
+    await user.click(screen.getByLabelText('owner'));
+    await user.keyboard('ana{Enter}');
     await onRecord();
     await waitFor(() => expect(screen.getByLabelText('description')).toHaveFocus());
   });

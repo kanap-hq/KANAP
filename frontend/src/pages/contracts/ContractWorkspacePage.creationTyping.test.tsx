@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
@@ -194,6 +195,35 @@ describe('ContractWorkspacePage typing while the contract is created', () => {
     expect(document.activeElement === shown).toBe(true);
     fireEvent.blur(shown);
     await until(() => { if (!mocked.patch.mock.calls.some(([url, body]) => url === '/contracts/c-new' && body?.yearly_amount_at_signature === 12000)) throw new Error(`patches: ${JSON.stringify(mocked.patch.mock.calls)}`); });
+  });
+
+  it('goes from the duration to the notice period on Tab while the contract is written, and saves there what is typed', async () => {
+    const user = userEvent.setup();
+    let answer: (value: unknown) => void = () => undefined;
+    mocked.post.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+    renderNew();
+    const title = screen.getByRole('textbox', { name: TITLE_FIELD });
+    fireEvent.change(title, { target: { value: 'Oracle support' } });
+    fireEvent.blur(title);
+    const drawer = screen.getByRole('complementary');
+    fireEvent.change(within(drawer).getByLabelText('contracts.fields.supplier'), { target: { value: 'sup-1' } });
+    fireEvent.change(within(drawer).getByLabelText('contracts.fields.company'), { target: { value: 'co-1' } });
+    fireEvent.change(within(drawer).getByLabelText('start-date'), { target: { value: '2026-01-01' } });
+    await waitFor(() => expect(within(drawer).getByRole('combobox', { name: 'contracts.fields.currency' })).toHaveValue('EUR · Euro'));
+    await user.click(within(drawer).getByRole('textbox', { name: 'contracts.fields.durationMonths' }));
+    await user.keyboard('24');
+    await user.tab();
+    await waitFor(() => expect(mocked.post).toHaveBeenCalledTimes(1));
+    const notice = within(drawer).getByRole('textbox', { name: 'contracts.fields.noticeMonths' }) as HTMLInputElement;
+    expect(document.activeElement === notice).toBe(true);
+    await user.keyboard('3');
+    await act(async () => { answer({ data: { ...STORED, creation_token: 'tok' } }); });
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/ops/contracts/CTR-7/overview'));
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(document.activeElement === notice).toBe(true);
+    await user.tab();
+    await until(() => { if (!mocked.patch.mock.calls.some(([url, body]) => url === '/contracts/c-new' && body?.notice_period_months === 3)) throw new Error(`patches: ${JSON.stringify(mocked.patch.mock.calls)}`); });
+    expect((screen.getByLabelText('markdown-editor', { selector: PAGE_FIELD }) as HTMLTextAreaElement).value).toBe('');
   });
 
   it('creates a complete contract on Create and stays on it with Done, which goes back where the creation started', async () => {

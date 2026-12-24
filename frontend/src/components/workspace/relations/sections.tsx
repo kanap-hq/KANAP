@@ -16,6 +16,7 @@ import { getDotColor, INCIDENT_SEVERITY_COLORS } from '../../../utils/statusColo
 import { businessProcessOptionLabel, businessProcessPathTitle } from '../../fields/businessProcessOption';
 import type { RelationOption } from '../RelationAddPicker';
 import { RelationRef, type RelationsColumn } from '../RelationsTable';
+import NoBudgetLines from './NoBudgetLines';
 import { DASH, PAGE, pathOf, refOf, relationDate } from './helpers';
 import type {
   ApplicationRelationRow,
@@ -137,6 +138,7 @@ export function budgetLinesSection({
       },
     ],
     search: searchBudgetLines(t),
+    emptyList: <NoBudgetLines />,
     // A disabled line stays listed, muted, and is left out of the total, which says so below it.
     // No total when no line has an amount, counted or left out: a "0" would add nothing.
     totals: (lines) => {

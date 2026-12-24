@@ -54,6 +54,7 @@ import {
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
 import { CreationActions, CreationPreview, useCreationReturn, useRecordCreation, useTitleCreation } from '../../components/workspace/creation';
+import RecordNotFound, { isNotFound } from '../../components/workspace/RecordNotFound';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 
 const TAB_KEYS = ['overview', 'journal', 'relations', 'documents', RECORD_HISTORY_TAB_KEY] as const;
@@ -704,6 +705,8 @@ export function IncidentWorkspacePage() {
       onDetectedAtChange={(detected_at) => void patchNow({ detected_at })}
     />
   ) : undefined;
+
+  if (!isCreate && !data && isNotFound(loadError)) return <RecordNotFound message={getApiErrorMessage(loadError, t, t('workspace.incident.messages.loadFailed'))} listPath={listPath} />;
 
   return (
     <Box sx={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>

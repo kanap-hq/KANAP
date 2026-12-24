@@ -46,7 +46,7 @@ The project list is designed to answer two questions quickly: "what should I car
 | **Priority** | Calculated priority score |
 | **Status** | Current execution state with a colored dot |
 | **Origin** | Request, Fast-track, or Legacy |
-| **Effort** | Execution progress as a bar |
+| **Progress** | Execution progress as a bar |
 | **Source** | Portfolio source classification |
 | **Category** | Portfolio category |
 | **Stream** | Portfolio stream |

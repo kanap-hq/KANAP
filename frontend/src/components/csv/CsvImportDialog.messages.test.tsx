@@ -75,7 +75,7 @@ describe('CsvImportDialog messages', () => {
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File(['a;b'], 'societes.csv', { type: 'text/csv' })] } });
     fireEvent.click(screen.getByRole('button', { name: 'Vérification préalable' }));
-    expect(await screen.findByText('En-tête : Ces colonnes apparaissent deux fois : Nom.')).toBeInTheDocument();
+    expect(await screen.findByText("En-tête : Chaque colonne ne peut figurer qu'une fois. En double : Nom.")).toBeInTheDocument();
   });
 
   // An amount header refusal (lot S2-2 of 26.12.2): the column as the file writes it, never a key.

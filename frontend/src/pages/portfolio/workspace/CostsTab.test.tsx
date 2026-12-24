@@ -524,6 +524,18 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     expect(screen.queryByText(/Alice|lines\.covers/)).toBeNull();
   });
 
+  it('says beside a line that shows 0 that it has no amount in the years counted, on a project and on a request', async () => {
+    const lines = [LINES[0], { ...LINES[1], years: [lineYear(null, null, null, 0)] }];
+    const hint = `portfolio:workspace.costs.lines.noAmount {"years":"${YEAR}"}`;
+    const { unmount } = renderTab('projects', { ...WITH_LINES, lines });
+    const row = (await screen.findByText('IT staffing')).closest('tr')!;
+    expect(within(row).getByRole('img', { name: hint })).toBeInTheDocument();
+    expect(screen.getAllByRole('img', { name: hint })).toHaveLength(1);
+    unmount();
+    renderTab('requests', { ...REQUEST, lines });
+    expect(await screen.findByRole('img', { name: hint })).toBeInTheDocument();
+  });
+
   it('puts the lines outside the reader\'s access on one row, with their amount and no name', async () => {
     rights.current = { portfolio_costs: 'reader' };
     renderTab('projects', WITH_LINES);

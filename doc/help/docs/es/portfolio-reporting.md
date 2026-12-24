@@ -250,7 +250,7 @@ Cada lista empieza por la referencia de negocio (`REQ-12`, `PRJ-3`, `T-4`) y el 
 
 **Solicitudes**: Referencia, Nombre de la solicitud, Origen, Categoría, Línea, Empresa, Estado, fecha del evento.
 
-**Proyectos**: Referencia, Nombre del proyecto, Procedencia (lista de creaciones), Prioridad, Origen, Categoría, Línea, Empresa, Esfuerzo, Estado, fecha del evento.
+**Proyectos**: Referencia, Nombre del proyecto, Procedencia (lista de creaciones), Prioridad, Origen, Categoría, Línea, Empresa, Avance, Estado, fecha del evento.
 
 **Tareas**: Referencia, Nombre de la tarea, Tipo de tarea, Prioridad, Origen, Categoría, Línea, Empresa, Estado, fecha del evento.
 

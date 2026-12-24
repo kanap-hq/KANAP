@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lateEnds, lateHolders, proposalFacts, roadmapEnd, toComplete } from './facts';
+import { deadlineMiss, lateEnds, lateHolders, proposalFacts, roadmapEnd, toComplete } from './facts';
 import type { RoadmapProject, RoadmapResponse, RoadmapWho } from './types';
 
 const ada: RoadmapWho = { personId: 'u-ada', teamId: 't1', persons: 1 };
@@ -65,6 +65,14 @@ describe('the four facts', () => {
       project('d', 4, { start: null, firstWork: null, end: null, deadline: '2027-04-01', deadlineGapWeeks: null }),
     ]);
     expect(roadmapEnd(r)).toEqual({ end: '2027-03-26', deadlinesMissed: [{ key: 'a', name: 'Project 1' }, { key: 'd', name: 'Project 4' }] });
+  });
+
+  it('says a missed deadline in days under a week, in weeks from there', () => {
+    const miss = (deadline: string, end: string | null, deadlineGapWeeks: number) => deadlineMiss(project('a', 1, { deadline, end, deadlineGapWeeks }));
+    expect(miss('2027-01-14', '2027-01-15', 1)).toEqual({ unit: 'days', count: 1 });
+    expect(miss('2027-01-09', '2027-01-15', 1)).toEqual({ unit: 'days', count: 6 });
+    expect(miss('2027-01-08', '2027-01-15', 1)).toEqual({ unit: 'weeks', count: 1 });
+    expect(miss('2026-12-31', '2027-01-15', 3)).toEqual({ unit: 'weeks', count: 3 });
   });
 
   it('says nothing on an empty roadmap', () => {

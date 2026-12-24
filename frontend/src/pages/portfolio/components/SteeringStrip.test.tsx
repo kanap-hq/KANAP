@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import '../../../i18n';
+import i18n from '../../../i18n';
 import { createAppTheme } from '../../../config/ThemeContext';
 import SteeringStrip, { type SteeringSummary } from './SteeringStrip';
 
@@ -83,6 +83,22 @@ describe('SteeringStrip', () => {
     // Requests moved as much as they closed: no parenthesis at all.
     expect(screen.queryByText('(0)')).toBeNull();
     expect(screen.getByText('Last 30 days')).toBeTruthy();
+  });
+
+  it('agrees with tasks and with projects in French', async () => {
+    get.mockResolvedValue({
+      data: summary({ tasks: flow({ created: 19, openNow: 3 }), projects: flow({ created: 5, closed: 1 }) }),
+    });
+    await i18n.changeLanguage('fr');
+    try {
+      renderStrip();
+      expect(await screen.findByText('19 créées')).toBeTruthy();
+      expect(screen.getByText('3 ouvertes')).toBeTruthy();
+      expect(screen.getByText('5 créés')).toBeTruthy();
+      expect(screen.getByText('1 clôturé')).toBeTruthy();
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 
   it('links created and closed to the period review on the same days and object', async () => {

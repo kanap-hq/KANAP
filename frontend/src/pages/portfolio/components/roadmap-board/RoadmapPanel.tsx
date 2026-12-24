@@ -168,7 +168,7 @@ function ProjectPanel({ w, projectKey, onRemove, trialDeadline, onTrial }: Trial
   if (deadline) {
     const notHeld = deadline.state !== 'held';
     deadlineLines.push(deadline.state === 'missed'
-      ? { text: t(`${P}.deadlineMissed`, { date: day(w, deadline.date), count: deadline.missedWeeks }), alert: true }
+      ? { text: t(`${P}.${deadline.missedBy.unit === 'days' ? 'deadlineMissedDays' : 'deadlineMissed'}`, { date: day(w, deadline.date), count: deadline.missedBy.count }), alert: true }
       : deadline.state === 'unscheduled'
         ? { text: t(`${P}.deadlineUnscheduled`, { date: day(w, deadline.date) }), alert: true }
         : { text: t(`${P}.deadlineHeld`, { date: day(w, deadline.date) }) });

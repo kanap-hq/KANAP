@@ -260,10 +260,13 @@ export default function SteeringStrip() {
   const flowFigures = (key: 'tasks' | 'requests' | 'projects', to: string): Figure[] => {
     const flow = data[key];
     const review = reviewPath(ENTITY_OF[key]);
+    // Tasks and requests are feminine in French and Spanish, projects masculine: each has its words.
+    const words = (figure: 'created' | 'closed' | 'open', count: number) =>
+      t(`reports.steering.flow.${figure}${key === 'projects' ? 'Projects' : ''}`, { count });
     return [
-      { key: 'created', label: t('reports.steering.flow.created', { count: flow.created }), to: flow.created > 0 ? review : null },
-      { key: 'closed', label: t('reports.steering.flow.closed', { count: flow.closed }), to: flow.closed > 0 ? review : null },
-      { key: 'open', label: t('reports.steering.flow.open', { count: flow.openNow }), to },
+      { key: 'created', label: words('created', flow.created), to: flow.created > 0 ? review : null },
+      { key: 'closed', label: words('closed', flow.closed), to: flow.closed > 0 ? review : null },
+      { key: 'open', label: words('open', flow.openNow), to },
     ];
   };
 

@@ -600,7 +600,7 @@
       "disabled_at": "Gültigkeitsende",
       "due_date": "Fälligkeitsdatum",
       "editor": "Herausgeber",
-      "effective_start": "Gültig ab",
+      "effective_start": "Beginn der Gültigkeit",
       "email": "E-Mail",
       "end_date": "Enddatum",
       "end_of_support_date": "Datum des Supportendes",

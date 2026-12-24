@@ -4,6 +4,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Box, Checkbox, FormControlLabel, MenuItem, Select, Stack, TextField, Typography } from '@mui/material';
 import { CreationActions, saveEditsSince, useCreatedFromDraft, useCreationLeave, useCreationTitle, useDraftCreation } from '../../components/workspace/creation';
+import RecordNotFound, { isNotFound } from '../../components/workspace/RecordNotFound';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { useAccountNav } from '../../hooks/useAccountNav';
@@ -513,6 +514,8 @@ export default function AccountWorkspacePage() {
       </PropertyGroup>
     </>
   ) : <Box />;
+
+  if (!isCreate && !stored && isNotFound(loadError)) return <RecordNotFound listPath={withContext(LIST_PATH)} />;
 
   return (
     <Box sx={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>

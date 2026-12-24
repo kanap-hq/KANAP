@@ -620,15 +620,12 @@ export const portfolioProjectCsvConfig: CsvEntityConfig = {
     {
       csvColumn: 'priority_score',
       entityProperty: 'priority_score',
-      type: CsvFieldType.COMPUTED,
+      type: CsvFieldType.NUMBER,
       exportable: true,
       importable: false,
       defaultExport: true,
       label: 'Priority Score',
       group: 'Scoring',
-      exportFn: (entity: any) => {
-        return entity.priority_score != null ? String(entity.priority_score) : '';
-      },
     },
     {
       csvColumn: 'priority_override',

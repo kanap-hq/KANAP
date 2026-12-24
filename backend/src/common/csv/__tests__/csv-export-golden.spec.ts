@@ -17,7 +17,8 @@ import { VULNERABILITY_CSV_PROPERTY } from '../../../vulnerabilities/vulnerabili
 // projects, requests, tasks), byte for byte, from a fixed seed: every exportable column of each
 // config, in English and in French. The files in `golden/` were written by the engine before the
 // Excel export (lot 3), then rewritten once on purpose when the lists gained their business reference
-// after `id` and the workspace's column order (lot 3, fixes); they must not change otherwise. `UPDATE_CSV_GOLDEN=1` rewrites them (never to make a
+// after `id` and the workspace's column order (lot 3, fixes), and when the priority score followed the
+// language's decimal mark (26.12.4); they must not change otherwise. `UPDATE_CSV_GOLDEN=1` rewrites them (never to make a
 // failing run pass: a difference is a change of the CSV people already use).
 
 const GOLDEN_DIR = backendPath('src', 'common', 'csv', '__tests__', 'golden');

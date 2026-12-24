@@ -115,6 +115,7 @@
     "email": "Correo electrónico",
     "totalWithCount": "Total ({{count, count}})",
     "noData": "Sin datos",
+    "noVisibleSeries": "Ninguna serie mostrada",
     "none": "Ninguno",
     "year": "Año",
     "actions": "Acciones",
@@ -447,7 +448,7 @@
       "recordedDecision": "{{author}} registró una decisión",
       "changedStatus": "{{author}} cambió el estado del proyecto",
       "createdTask": "{{author}} creó una tarea de proyecto",
-      "updatedProgress": "{{author}} actualizó el esfuerzo de ejecución",
+      "updatedProgress": "{{author}} actualizó el avance",
       "updatedPhase": "{{author}} actualizó la fase del proyecto",
       "updatedProject": "{{author}} actualizó el proyecto",
       "compliance": "Conformidad",
@@ -2062,5 +2063,9 @@
     "wholeNumber": "Un número entero.",
     "unitOf": "Unidad de {{label}}",
     "fileUnreadable": "El valor del archivo de configuración no se puede leer y se ignora."
+  },
+  "recordNotFound": {
+    "message": "Esta ficha no existe o no puede verla.",
+    "backToList": "Volver a la lista"
   }
 }

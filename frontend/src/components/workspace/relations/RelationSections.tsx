@@ -61,6 +61,7 @@ export default function RelationSections({ sections, loaded, canEdit, searchKeyP
                 anchorEl={adding.anchor}
                 searchKey={`${searchKeyPrefix}-${section.kind}`}
                 search={section.search}
+                emptyList={section.emptyList}
                 excludeIds={linkedIds}
                 placeholder={section.searchPlaceholder}
                 ariaLabel={section.searchPlaceholder}

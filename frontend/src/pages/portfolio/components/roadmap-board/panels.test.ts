@@ -81,7 +81,7 @@ describe('whyDate', () => {
   it('says the deadline missed, what it lacks and what was served before, and the gap with the end in force', () => {
     const why = whyDate(data, 'a')!;
     expect(why.deadline).toEqual({
-      date: '2027-01-01', state: 'missed', missedWeeks: 2, missing: [{ who: ada, days: 3.5 }],
+      date: '2027-01-01', state: 'missed', missedBy: { unit: 'weeks', count: 2 }, missing: [{ who: ada, days: 3.5 }],
       servedBefore: [{ key: 'b', ref: 'PRJ-2', name: 'Project 2' }],
     });
     expect(why.inForce).toEqual({ date: '2026-12-31', code: 'late', weeks: 2 });

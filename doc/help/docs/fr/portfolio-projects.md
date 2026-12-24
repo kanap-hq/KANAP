@@ -46,7 +46,7 @@ La liste des projets est conçue pour répondre rapidement à deux questions : �
 | **Priorité** | Score de priorité calculé |
 | **Statut** | État d'exécution actuel avec un point coloré |
 | **Origine** | Demande, Fast-track ou Legacy |
-| **Charge** | Progression d'exécution sous forme de barre |
+| **Avancement** | Progression d'exécution sous forme de barre |
 | **Source** | Classification source du portefeuille |
 | **Catégorie** | Catégorie du portefeuille |
 | **Filière** | Filière du portefeuille |
@@ -115,7 +115,7 @@ L'en-tête de l'espace de travail est une bande de contrôle, pas de la décorat
 
 - Une pastille de référence **PRJ-...** copiable
 - Le titre du projet (cliquez pour modifier lorsque vous avez les droits manage)
-- Une rangée de métadonnées compacte : **Statut**, **Score**, **Progression**, **Responsable IT**, **Fin planifiée** et **Origine** (ou la référence de la demande source pour les projets d'origine demande)
+- Une rangée de métadonnées compacte : **Statut**, **Score**, **Avancement**, **Responsable IT**, **Fin planifiée** et **Origine** (ou la référence de la demande source pour les projets d'origine demande)
 - **Précédent** et **Suivant** parcourent l'ensemble de résultats de la liste actuelle, pas tous les projets du système
 - L'icône de la feuille de route ouvre **Planification** avec ce projet sélectionné sur la feuille de route et son panneau « Pourquoi cette date » ouvert. Elle apparaît quand vous pouvez consulter la planification et les projets, pour un projet qui n'est ni terminé ni annulé
 - **Partager** envoie l'URL du projet courant par e-mail avec un message optionnel
@@ -288,9 +288,9 @@ Seules les phases avec des dates de début et fin utilisables apparaissent de ma
 
 L'onglet **Charge** combine la progression, la planification de la charge et la consommation réelle de temps. Cette combinaison est importante car un projet qui rapporte 80 % d'avancement avec 20 % de la charge consommée n'est pas nécessairement efficace ; il peut simplement être mal estimé.
 
-### Progression et charge
+### Avancement et charge
 
-- **Progression** est le signal global de complétion du projet
+- **Avancement** est le signal global de complétion du projet
 - **Consommation de charge** compare la charge réelle avec la charge planifiée
 
 Gardez ces deux nombres alignés avec la réalité. Si l'avancement progresse sans charge correspondante, ou si la charge s'accumule sans mouvement de livraison, le décalage vous dit généralement quelque chose d'important sur le périmètre, l'estimation ou la discipline de reporting.

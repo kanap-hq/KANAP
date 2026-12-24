@@ -36,7 +36,7 @@ import {
   type LoadIndex,
   type Run,
 } from './geometry';
-import { deadlineState } from './facts';
+import { deadlineMiss, deadlineState } from './facts';
 import { joinNames } from './listFormat';
 import { projectsWithout } from './panels';
 import type { RoadmapProject, RoadmapResponse, RoadmapScale, RoadmapSelection, RoadmapWho } from './types';
@@ -89,9 +89,9 @@ function deadlineText(p: RoadmapProject, ctx: Ctx): string {
   const date = formatDay(toDay(p.deadline), ctx.locale);
   const state = deadlineState(p);
   if (state === 'unscheduled') return ctx.t(`${K}.tip.deadlineUnscheduled`, { date });
-  return state === 'missed'
-    ? ctx.t(`${K}.tip.deadlineMissed`, { date, count: p.deadlineGapWeeks })
-    : ctx.t(`${K}.tip.deadlineHeld`, { date });
+  if (state === 'held') return ctx.t(`${K}.tip.deadlineHeld`, { date });
+  const miss = deadlineMiss(p);
+  return ctx.t(`${K}.tip.${miss.unit === 'days' ? 'deadlineMissedDays' : 'deadlineMissed'}`, { date, count: miss.count });
 }
 
 function buildProjectRow(p: RoadmapProject, ctx: Ctx): ProjectRowView {
@@ -122,12 +122,14 @@ function buildProjectRow(p: RoadmapProject, ctx: Ctx): ProjectRowView {
   let note: ProjectRowView['note'] = null;
   if (unscheduled) note = { left: 8, text: unscheduled };
   else if (p.servedFirst) {
-    // After the bar, or before it when the end of the track leaves no room: always whole.
+    // After the bar, or before it when the end of the track leaves no room: always whole. A bar that
+    // leaves room on neither side goes without it: the project's panel says it.
     const text = t(`${K}.tags.servedFirst`);
     const width = text.length * 6.2 + 8;
     const right = Math.max(0, ...marks.map((m) => m.left + m.width), deadline ? deadline.left + 5 : 0);
     const first = marks.length ? Math.min(...marks.map((m) => m.left)) : 0;
-    note = { left: right + 10 + width <= axis.width ? right + 10 : Math.max(0, first - 10 - width), text };
+    const left = right + 10 + width <= axis.width ? right + 10 : first - 10 - width;
+    if (left >= 0) note = { left, text };
   }
 
   const gapText = gap.kind === 'late' ? t(`${K}.gap.late`, { weeks: gap.weeks })

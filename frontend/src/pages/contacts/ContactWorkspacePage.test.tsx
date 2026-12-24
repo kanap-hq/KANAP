@@ -528,10 +528,8 @@ describe('ContactWorkspacePage create', () => {
     await user.click(await screen.findByRole('option', { name: 'contacts.roles.technical' }));
     await waitFor(() => expect(document.activeElement).toBe(type));
     await expectNext(screen.getByLabelText('contacts.fields.email'));
-    // The last required field leads to the notes, the contact's free text.
-    await expectNext(screen.getByLabelText('contacts.fields.notes'));
-    // The other fields follow in the drawer's order.
-    screen.getByLabelText('contacts.fields.jobTitle').focus();
+    // The other fields follow in the drawer's order, after the last required one as well.
+    await expectNext(screen.getByLabelText('contacts.fields.jobTitle'));
     await expectNext(screen.getByLabelText('contacts.fields.dialCodeOf:contacts.fields.phone'));
     await expectNext(screen.getByLabelText('contacts.fields.phone'));
     await expectNext(screen.getByLabelText('contacts.fields.dialCodeOf:contacts.fields.mobile'));

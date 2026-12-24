@@ -145,6 +145,29 @@ describe('UnifiedActivityForm time logged on a project task', () => {
   });
 });
 
+describe('UnifiedActivityForm once the status is changed', () => {
+  it('keeps a value its list offers while the task already has the new status', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const form = (status: 'open' | 'in_progress') => (
+        <QueryClientProvider client={client}>
+          <ThemeProvider theme={createAppTheme('light')}>
+            <UnifiedActivityForm taskId="task-1" currentStatus={status} onSuccess={() => {}} />
+          </ThemeProvider>
+        </QueryClientProvider>
+      );
+      const view = render(form('open'));
+      await chooseStatus('In progress');
+      view.rerender(form('in_progress'));
+      expect(screen.getByRole('combobox')).toHaveTextContent('In progress');
+      expect(warn.mock.calls.filter(([message]) => String(message).includes('out-of-range'))).toEqual([]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
 describe('UnifiedActivityForm status menu focus', () => {
   it('keeps the focus on the status menu after a keyboard choice', async () => {
     renderForm();

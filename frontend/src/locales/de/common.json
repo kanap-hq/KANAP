@@ -115,6 +115,7 @@
     "email": "E-Mail",
     "totalWithCount": "Gesamt ({{count, count}})",
     "noData": "Keine Daten",
+    "noVisibleSeries": "Keine Datenreihe angezeigt",
     "none": "Keine",
     "year": "Jahr",
     "actions": "Aktionen",
@@ -447,7 +448,7 @@
       "recordedDecision": "{{author}} hat eine Entscheidung festgehalten",
       "changedStatus": "{{author}} hat den Projektstatus geändert",
       "createdTask": "{{author}} hat eine Projektaufgabe erstellt",
-      "updatedProgress": "{{author}} hat den Ausführungsaufwand aktualisiert",
+      "updatedProgress": "{{author}} hat den Fortschritt aktualisiert",
       "updatedPhase": "{{author}} hat die Projektphase aktualisiert",
       "updatedProject": "{{author}} hat das Projekt aktualisiert",
       "compliance": "Compliance",
@@ -2062,5 +2063,9 @@
     "wholeNumber": "Eine ganze Zahl.",
     "unitOf": "Einheit von {{label}}",
     "fileUnreadable": "Der Wert in der Konfigurationsdatei ist nicht lesbar und wird ignoriert."
+  },
+  "recordNotFound": {
+    "message": "Dieser Datensatz existiert nicht, oder Sie können ihn nicht sehen.",
+    "backToList": "Zurück zur Liste"
   }
 }

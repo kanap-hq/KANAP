@@ -44,6 +44,7 @@ import {
   type WorkingDayCalendarField,
 } from './workingDayCalendarFields';
 import DeleteIconButton from '../../components/workspace/DeleteIconButton';
+import RecordNotFound, { isNotFound } from '../../components/workspace/RecordNotFound';
 
 type FieldErrors = Partial<Record<WorkingDayCalendarField, string>>;
 
@@ -355,6 +356,8 @@ export default function WorkingDayCalendarWorkspacePage() {
   ) : canDelete && data ? (
     <DeleteIconButton onClick={() => void handleDelete()} disabled={deleting || !!deleteBlock} />
   ) : undefined;
+
+  if (!isCreate && !stored && isNotFound(loadError)) return <RecordNotFound listPath={`${WORKING_DAY_CALENDARS_PATH}${listContext ? `?${listContext}` : ''}`} />;
 
   return (
     <Box sx={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>

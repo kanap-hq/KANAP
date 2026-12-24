@@ -139,6 +139,29 @@ function renderCreate() {
   );
 }
 
+it('says an interface that does not exist is not there, without its empty page', async () => {
+  await i18n.changeLanguage('fr');
+  get.mockRejectedValueOnce({ response: { status: 404, data: { message: 'Interface not found' } } });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ThemeProvider theme={createAppTheme('light')}>
+        <KanapDialogProvider>
+          <MemoryRouter initialEntries={['/it/interfaces/INT-999/overview']}>
+            <Routes>
+              <Route path="/it/interfaces/:id/:tab" element={<InterfaceWorkspacePage />} />
+            </Routes>
+          </MemoryRouter>
+        </KanapDialogProvider>
+      </ThemeProvider>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText("Cette fiche n'existe pas, ou vous ne pouvez pas la voir.")).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Retour à la liste' })).toHaveAttribute('href', '/it/interfaces');
+  expect(screen.queryByText('Mappage des données')).toBeNull();
+  cleanup();
+  await i18n.changeLanguage('en');
+});
+
 describe('InterfaceWorkspacePage (create)', () => {
   beforeEach(() => {
     auth.admin = true;
