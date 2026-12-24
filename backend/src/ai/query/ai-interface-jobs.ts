@@ -1,4 +1,4 @@
-import type { NamedJob } from '../../interface-bindings/interface-treatments';
+import type { JobRunner, NamedJob } from '../../interface-bindings/interface-treatments';
 
 /** The characters a name keeps where nothing else bounds it (a name, a job, an application, a connection). */
 export const AI_TEXT_CUT = 200;
@@ -42,6 +42,11 @@ export const AI_JOBS_NOTE = 'interface_jobs lists the jobs of the interface, eac
 /** The other interfaces a job names at most. */
 const USED_BY = 10;
 
+/** Where a job runs, in one text; null for a server that is withheld. */
+export const jobRunnerText = (runner: JobRunner, environmentName: (code: string) => string): string | null => (runner.kind === 'deployment'
+  ? [runner.application_name, environmentName(runner.environment), runner.name].filter(Boolean).join(' · ')
+  : 'withheld' in runner ? null : `${runner.name}${runner.asset_reference ? ` (${runner.asset_reference})` : ''}`);
+
 /** A job as its window shows it, without its addresses. `runs_on` is null when the server is withheld. */
 export function aiJob(job: NamedJob, interfaceId: string, messages: string[], environmentName: (code: string) => string): Record<string, unknown> {
   const { runner } = job;
@@ -49,8 +54,7 @@ export function aiJob(job: NamedJob, interfaceId: string, messages: string[], en
   const code = (field: 'trigger_type' | 'integration_pattern' | 'data_format' | 'authentication_mode') => (job[field] ? { [field]: job[field] } : {});
   return {
     name: cutText(job.name).text,
-    ...(runner && { runs_on: runner.kind === 'deployment' ? [runner.application_name, environmentName(runner.environment), runner.name].filter(Boolean).join(' · ')
-      : 'withheld' in runner ? null : `${runner.name}${runner.asset_reference ? ` (${runner.asset_reference})` : ''}` }),
+    ...(runner && { runs_on: jobRunnerText(runner, environmentName) }),
     ...(job.roles.length && { roles: job.roles.join(', ') }),
     ...code('trigger_type'), ...code('integration_pattern'), ...code('data_format'), ...code('authentication_mode'),
     ...filledTexts({ trigger_details: job.trigger_details, notes: job.notes }),

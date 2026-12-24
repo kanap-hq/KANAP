@@ -119,7 +119,7 @@ export class InterfaceChangesService {
     if (command.operation === 'edit_job') {
       const parsed = jobEdit.safeParse(command);
       if (!parsed.success) throw invalid('command');
-      return editJob(mg, actor, this.editor.settings, parsed.data, fingerprint);
+      return editJob(mg, actor, this.editor.settings, parsed.data, fingerprint, { audit: opts.audit });
     }
     if (command.operation === 'edit_message') {
       const parsed = messageEdit.safeParse(command);

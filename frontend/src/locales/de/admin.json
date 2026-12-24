@@ -1319,7 +1319,13 @@
       "flow_inputs": "Beteiligte Eingänge",
       "flow_steps": "Transformationsschritte",
       "from_relay_id": "Sendende Middleware",
-      "to_relay_id": "Empfangende Middleware"
+      "to_relay_id": "Empfangende Middleware",
+      "runner_instance_id": "Ausgeführt auf",
+      "runner_asset_id": "Ausgeführt auf",
+      "source_addresses": "Quelladressen",
+      "target_addresses": "Zieladressen",
+      "jobs": "Jobs",
+      "message_name": "Nachricht"
     },
     "history": {
       "empty": "Noch kein Verlauf",
@@ -1611,6 +1617,10 @@
         "covered_member": {
           "added": "Deckt {{label}} ab",
           "removed": "Deckt {{label}} nicht mehr ab"
+        },
+        "job_message": {
+          "added": "Nachricht verknüpft: {{label}}",
+          "removed": "Verknüpfung entfernt: {{label}}"
         }
       },
       "unnamed": {
@@ -1816,7 +1826,10 @@
         "manual": "Budget manuell eingefroren",
         "redone": "Budget neu eingefroren"
       },
-      "deployment": "Bereitstellung {{deployment}}"
+      "deployment": "Bereitstellung {{deployment}}",
+      "interfaceJob": "Job {{name}}",
+      "interfaceJobCreated": "Job {{name}} hinzugefügt",
+      "interfaceJobDeleted": "Job {{name}} gelöscht"
     },
     "messages": {
       "loadDetailsFailed": "Details des Audit-Eintrags konnten nicht geladen werden."
@@ -2144,7 +2157,10 @@
       "portfolio_cost_items": "Erfasste Kosten",
       "portfolio_project_cost_baselines": "Projektbudgets",
       "portfolio_roadmap_versions": "Roadmap-Versionen",
-      "portfolio_roadmap_version_projects": "Projekte einer Roadmap-Version"
+      "portfolio_roadmap_version_projects": "Projekte einer Roadmap-Version",
+      "interface_jobs": "Jobs der Schnittstellen",
+      "interface_job_messages": "Nachrichten der Schnittstellen-Jobs",
+      "interface_binding_jobs": "Jobs der Schnittstellenflüsse"
     },
     "title": "Audit-Protokoll",
     "values": {

@@ -1772,8 +1772,18 @@ const INTERFACE_CHANGE_FIXED_ERRORS: Record<string, TranslatedTexts> = {
 
 /** Why the interface commands refused an approval, by kind of their coded refusals (`ai-interface-change.ts`). */
 export type InterfaceRefusalKind = 'gone' | 'deployment' | 'route' | 'application' | 'taken' | 'duplicate_path' | 'companies' | 'moved'
-  | 'middleware_etl' | 'leg_gone' | 'binding_gone' | 'application_gone' | 'catalog_value_retired' | 'company_outside' | 'route_leg_absent' | 'mapping_rule_gone';
+  | 'job_taken' | 'job_twice' | 'job_gone' | 'middleware_etl' | 'leg_gone' | 'binding_gone' | 'application_gone' | 'catalog_value_retired' | 'company_outside' | 'route_leg_absent' | 'mapping_rule_gone';
 const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLanguage, string>> = {
+  job_taken: {
+    en: 'Another job already has this name at this place.', fr: 'Un autre job a déjà ce nom à cet endroit.',
+    de: 'Ein anderer Job hat an diesem Ort bereits diesen Namen.', es: 'Otro trabajo ya tiene este nombre en este lugar.',
+  },
+  job_twice: {
+    en: 'A flow already has this job.', fr: 'Un flux a déjà ce job.', de: 'Ein Fluss hat diesen Job bereits.', es: 'Un flujo ya tiene este trabajo.',
+  },
+  job_gone: {
+    en: 'The job no longer exists.', fr: "Le job n'existe plus.", de: 'Der Job existiert nicht mehr.', es: 'El trabajo ya no existe.',
+  },
   // The refusals of a route change (`InterfaceRouteChangeService`).
   company_outside: {
     en: 'A company the interface is limited to is a company of neither its new source nor its new target: remove it from the companies of the interface first.',
@@ -1857,6 +1867,7 @@ export function interfaceRefusalReasonText(language: AiWriteLanguage, kind: Inte
 
 export const INTERFACE_CARD_LABELS = {
   instance: { en: 'Interface instance', fr: 'Instance d’interface', de: 'Schnittstelleninstanz', es: 'Instancia de interfaz' },
+  job: { en: 'Interface job', fr: 'Job de l’interface', de: 'Schnittstellen-Job', es: 'Trabajo de la interfaz' },
   route: { en: 'Interface route', fr: 'Route de l’interface', de: 'Schnittstellenroute', es: 'Ruta de la interfaz' },
 } satisfies Record<string, Record<AiWriteLanguage, string>>;
 
@@ -2164,6 +2175,89 @@ export function interfaceRouteCardText(language: AiWriteLanguage, card: Interfac
     labelled(language, words.legs, card.legs.join(', ')),
     list(words.moved, card.moved), list(words.removed, card.removed),
     card.confirm ? closing.confirm : null, closing.undo].filter(Boolean).join('\n\n');
+}
+
+/** What a job card does, and the fields of a job as its window names them. */
+export type InterfaceJobAction = 'add' | 'change' | 'remove' | 'link_message' | 'unlink_message';
+export type InterfaceJobField = 'name' | 'roles' | 'trigger_type' | 'trigger_details' | 'integration_pattern' | 'data_format' | 'authentication_mode'
+  | 'monitoring_url' | 'source_addresses' | 'target_addresses' | 'notes';
+
+const JOB_CARD_WORDS: Record<AiWriteLanguage, {
+  fields: Record<InterfaceJobField, string>; actions: Record<InterfaceJobAction, string>; job: string; place: string; withheld: string; none: string;
+  replaces: string; created: string; existing: string; shared: string; alsoUsed: string; recall: string; own: string; flows: string; jobs: string;
+  deleted: string; unlinked: string; message: string;
+}> = {
+  en: { fields: { name: 'Job name', roles: 'Role', trigger_type: 'Trigger type', trigger_details: 'Trigger details', integration_pattern: 'Pattern', data_format: 'Output format',
+      authentication_mode: 'Authentication mode', monitoring_url: 'Monitoring URL', source_addresses: 'Source addresses', target_addresses: 'Target addresses', notes: 'Notes' },
+    actions: { add: 'add the job {j} to {r}', change: 'change the job {j} of {r}', remove: 'remove the job {j} from {r}',
+      link_message: 'link a message to the job {j} of {r}', unlink_message: 'unlink a message from the job {j} of {r}' },
+    job: 'Job', place: 'Runs on', withheld: 'a server you do not have access to', none: 'none', replaces: 'replaces the current value',
+    created: 'This is a new job.', existing: 'This job already exists: it comes with its settings.', shared: 'The change also applies to', alsoUsed: 'Also used by',
+    recall: '{r} takes the job that already has this name and place, with its settings.', own: '{r} gets its own job, with the same settings. The other interfaces keep theirs',
+    flows: 'Flows', jobs: 'jobs', deleted: 'Deleted with its settings', unlinked: 'Loses its message links in {r}', message: 'Message' },
+  fr: { fields: { name: 'Nom du job', roles: 'Rôle', trigger_type: 'Type de déclencheur', trigger_details: 'Détails du déclenchement', integration_pattern: 'Modèle', data_format: 'Format produit',
+      authentication_mode: "Mode d'authentification", monitoring_url: 'URL de supervision', source_addresses: 'Adresses source', target_addresses: 'Adresses cible', notes: 'Notes' },
+    actions: { add: 'ajout du job {j} à {r}', change: 'modification du job {j} de {r}', remove: 'retrait du job {j} de {r}',
+      link_message: 'liaison d\'un message au job {j} de {r}', unlink_message: 'retrait du lien d\'un message avec le job {j} de {r}' },
+    job: 'Job', place: 'Exécuté sur', withheld: "un serveur auquel vous n'avez pas accès", none: 'aucun', replaces: 'remplace la valeur actuelle',
+    created: "C'est un nouveau job.", existing: 'Ce job existe déjà : il vient avec ses paramètres.', shared: "La modification s'applique aussi à", alsoUsed: 'Également utilisé par',
+    recall: '{r} prend le job qui a déjà ce nom et ce lieu, avec ses paramètres.', own: '{r} reçoit son propre job, avec les mêmes paramètres. Les autres interfaces gardent le leur',
+    flows: 'Flux', jobs: 'jobs', deleted: 'Supprimé avec ses paramètres', unlinked: 'Perd ses liens de messages dans {r}', message: 'Message' },
+  de: { fields: { name: 'Jobname', roles: 'Rolle', trigger_type: 'Auslösertyp', trigger_details: 'Auslöserdetails', integration_pattern: 'Muster', data_format: 'Ausgabeformat',
+      authentication_mode: 'Authentifizierungsmodus', monitoring_url: 'Monitoring-URL', source_addresses: 'Quelladressen', target_addresses: 'Zieladressen', notes: 'Notizen' },
+    actions: { add: 'Job {j} zu {r} hinzufügen', change: 'Job {j} von {r} ändern', remove: 'Job {j} aus {r} entfernen',
+      link_message: 'Nachricht mit dem Job {j} von {r} verknüpfen', unlink_message: 'Verknüpfung einer Nachricht mit dem Job {j} von {r} entfernen' },
+    job: 'Job', place: 'Ausgeführt auf', withheld: 'ein Server, auf den Sie keinen Zugriff haben', none: 'keine Angabe', replaces: 'ersetzt den aktuellen Wert',
+    created: 'Dies ist ein neuer Job.', existing: 'Dieser Job existiert bereits: Er kommt mit seinen Einstellungen.', shared: 'Die Änderung gilt auch für', alsoUsed: 'Auch verwendet von',
+    recall: '{r} übernimmt den Job, der diesen Namen und Ort bereits hat, mit seinen Einstellungen.', own: '{r} erhält einen eigenen Job mit denselben Einstellungen. Die anderen Schnittstellen behalten ihren',
+    flows: 'Flüsse', jobs: 'Jobs', deleted: 'Gelöscht mit seinen Einstellungen', unlinked: 'Verliert seine Nachrichtenverknüpfungen in {r}', message: 'Nachricht' },
+  es: { fields: { name: 'Nombre del trabajo', roles: 'Función', trigger_type: 'Tipo de disparador', trigger_details: 'Detalles del disparador', integration_pattern: 'Patrón', data_format: 'Formato de salida',
+      authentication_mode: 'Modo de autenticación', monitoring_url: 'URL de supervisión', source_addresses: 'Direcciones de origen', target_addresses: 'Direcciones de destino', notes: 'Notas' },
+    actions: { add: 'adición del trabajo {j} a {r}', change: 'cambio del trabajo {j} de {r}', remove: 'retirada del trabajo {j} de {r}',
+      link_message: 'vinculación de un mensaje al trabajo {j} de {r}', unlink_message: 'desvinculación de un mensaje del trabajo {j} de {r}' },
+    job: 'Trabajo', place: 'Se ejecuta en', withheld: 'un servidor al que no tiene acceso', none: 'ninguno', replaces: 'sustituye el valor actual',
+    created: 'Es un trabajo nuevo.', existing: 'Este trabajo ya existe: viene con sus parámetros.', shared: 'El cambio también se aplica a', alsoUsed: 'También lo usan',
+    recall: '{r} toma el trabajo que ya tiene este nombre y lugar, con sus parámetros.', own: '{r} recibe su propio trabajo, con los mismos parámetros. Las demás interfaces conservan el suyo',
+    flows: 'Flujos', jobs: 'trabajos', deleted: 'Eliminado con sus parámetros', unlinked: 'Pierde sus vínculos de mensajes en {r}', message: 'Mensaje' },
+};
+
+/** The summary's action of a job card; in English, `done` gives the sentence of an executed card. */
+export function interfaceJobActionText(language: AiWriteLanguage, action: InterfaceJobAction, job: string, ref: string, done = false): string {
+  const past: Record<InterfaceJobAction, string> = { add: 'Job {j} added to {r}', change: 'Job {j} of {r} changed', remove: 'Job {j} removed from {r}',
+    link_message: 'Message linked to the job {j} of {r}', unlink_message: 'Message unlinked from the job {j} of {r}' };
+  return (language === 'en' && done ? past : JOB_CARD_WORDS[language].actions)[action].replace(/\{([jr])\}/g, (_, mark) => (mark === 'r' ? ref : quoted(language, job)));
+}
+
+/** The card of a change of a job; every name already in the person's language. A place: null when withheld, undefined when there is none. */
+export type InterfaceJobCardText = {
+  action: InterfaceJobAction; ref: string; job: string; place: string | null | undefined; effect: 'new' | 'existing' | 'update' | 'recall' | 'own' | null; others: string[];
+  /** `replaces`: a value that is never told is there today. */
+  changes: Array<{ field: InterfaceJobField; before?: string | null; after: string | null; replaces?: boolean }>;
+  moved?: { before: string | null | undefined; after: string | null | undefined }; instance: string | null;
+  flows: Array<{ step: string; source: string; target: string; jobs: string[] }>; deleted: string[]; unlinked: string[]; message: string | null;
+};
+
+export function interfaceJobCardText(language: AiWriteLanguage, card: InterfaceJobCardText): string {
+  const words = JOB_CARD_WORDS[language];
+  const colon = listColon(language);
+  const value = escapeMarkdownLabel;
+  const line = (label: string, said: string) => `${label}${colon} ${said}`;
+  const place = (said: string | null | undefined) => (said === undefined ? words.none : said === null ? words.withheld : value(said));
+  const here = (sentence: string) => sentence.replace('{r}', () => card.ref);
+  const names = (list: string[]) => list.map(value).join(', ');
+  const others = card.others.length ? names(card.others) : null;
+  const fields = card.changes.map((row) => line(words.fields[row.field], `${'before' in row ? `${row.before ? value(row.before) : words.none} → ` : ''}${
+    row.after ? value(row.after) : words.none}${row.replaces ? ` (${words.replaces})` : ''}`));
+  const head = [line(words.job, value(card.job)), card.moved ? line(words.place, `${place(card.moved.before)} → ${place(card.moved.after)}`)
+    : card.place === undefined && card.effect !== 'new' ? null : line(words.place, place(card.place)), ...fields,
+  card.message === null ? null : line(words.message, value(card.message))].filter(Boolean).join('\n');
+  const effect = card.effect === 'new' ? words.created : card.effect === 'existing' ? words.existing
+    : card.effect === 'recall' ? here(words.recall) : card.effect === 'own' ? line(here(words.own), others ?? words.none) : null;
+  const shared = others && card.effect !== 'own' && card.effect !== 'recall' ? line(card.effect === 'update' ? words.shared : words.alsoUsed, others) : null;
+  return [head, effect, shared, card.flows.length ? `${words.flows}${card.instance ? ` (${value(card.instance)})` : ''}${colon}\n${card.flows.map((row) =>
+    `- ${row.step}${colon} ${value(row.source)} → ${value(row.target)} (${words.jobs}${colon} ${names(row.jobs) || words.none})`).join('\n')}` : null,
+  card.deleted.length ? line(words.deleted, names(card.deleted)) : null, card.unlinked.length ? line(here(words.unlinked), names(card.unlinked)) : null,
+  CARD_CLOSING_WORDS[language].undo].filter(Boolean).join('\n\n');
 }
 
 // ---------------------------------------------------------------------------------------------

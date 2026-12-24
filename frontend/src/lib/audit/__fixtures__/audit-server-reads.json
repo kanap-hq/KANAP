@@ -72,6 +72,8 @@
     "interface_data_residency",
     "interface_dependencies",
     "interface_instances",
+    "interface_job_messages",
+    "interface_jobs",
     "interface_key_identifiers",
     "interface_legs",
     "interface_links",
@@ -1073,6 +1075,7 @@
       "interface_leg_id": null,
       "job_runner_asset_id": "asset",
       "job_runner_instance_id": null,
+      "jobs": null,
       "monitoring_url": null,
       "produced_format": null,
       "result_name": null,
@@ -1130,6 +1133,33 @@
       "message_routes": null,
       "name": null,
       "tenant_id": null,
+      "updated_at": null
+    },
+    "interface_job_messages": {
+      "interface_id": "interface",
+      "job_id": null,
+      "job_name": null,
+      "mapping_set_id": null,
+      "message_name": null,
+      "tenant_id": null
+    },
+    "interface_jobs": {
+      "authentication_mode": null,
+      "created_at": null,
+      "data_format": null,
+      "id": null,
+      "integration_pattern": null,
+      "monitoring_url": null,
+      "name": null,
+      "notes": null,
+      "roles": null,
+      "runner_asset_id": "asset",
+      "runner_instance_id": null,
+      "source_addresses": null,
+      "target_addresses": null,
+      "tenant_id": null,
+      "trigger_details": null,
+      "trigger_type": null,
       "updated_at": null
     },
     "interface_key_identifiers": {
@@ -5286,22 +5316,7 @@
     },
     "interface_bindings": {
       "authentication_mode": {
-        "kind": "code",
-        "values": [
-          "api_key",
-          "certificate",
-          "none",
-          "oauth2",
-          "service_account"
-        ],
-        "catalog": "interfaceAuthModes",
-        "labels": {
-          "api_key": "API key",
-          "certificate": "Certificate",
-          "none": "None",
-          "oauth2": "OAuth2",
-          "service_account": "Service account"
-        }
+        "kind": "payload"
       },
       "config_leg_type": {
         "kind": "payload"
@@ -5310,10 +5325,10 @@
         "kind": "date"
       },
       "env_job_name": {
-        "kind": "text"
+        "kind": "payload"
       },
       "env_notes": {
-        "kind": "text"
+        "kind": "payload"
       },
       "environment": {
         "kind": "code",
@@ -5330,39 +5345,10 @@
         "kind": "id"
       },
       "integration_pattern": {
-        "kind": "code",
-        "values": [
-          "db_link_view",
-          "etl_batch",
-          "file_transfer_batch",
-          "manual_import_export",
-          "message_queue",
-          "other",
-          "pub_sub_topic",
-          "rest_api_async",
-          "rest_api_sync",
-          "scheduled_job",
-          "soap_webservice",
-          "webhook"
-        ],
-        "catalog": "interfacePatterns",
-        "labels": {
-          "db_link_view": "DB link / direct DB read",
-          "etl_batch": "ETL batch job",
-          "file_transfer_batch": "File transfer (batch)",
-          "manual_import_export": "Manual import / export",
-          "message_queue": "Message queue (point-to-point)",
-          "other": "Other",
-          "pub_sub_topic": "Pub/Sub (topic)",
-          "rest_api_async": "REST API (async / callback)",
-          "rest_api_sync": "REST API (sync)",
-          "scheduled_job": "Scheduled script / job",
-          "soap_webservice": "SOAP web service",
-          "webhook": "Webhook"
-        }
+        "kind": "payload"
       },
       "integration_tool_application_id": {
-        "kind": "reference",
+        "kind": "payload",
         "family": "application"
       },
       "interface_id": {
@@ -5376,52 +5362,26 @@
         "kind": "id"
       },
       "job_runner_asset_id": {
-        "kind": "reference",
+        "kind": "payload",
         "family": "asset"
       },
       "job_runner_instance_id": {
-        "kind": "id"
+        "kind": "payload"
+      },
+      "jobs": {
+        "kind": "payload"
       },
       "monitoring_url": {
-        "kind": "text"
+        "kind": "payload"
       },
       "produced_format": {
-        "kind": "code",
-        "values": [
-          "binary_custom",
-          "csv",
-          "delimited",
-          "edi_edifact",
-          "fixed_width",
-          "json",
-          "other",
-          "pdf",
-          "sap_idoc",
-          "txt_plain",
-          "xlsx",
-          "xml"
-        ],
-        "catalog": "interfaceFormats",
-        "labels": {
-          "binary_custom": "Binary (custom)",
-          "csv": "CSV",
-          "delimited": "Delimited text",
-          "edi_edifact": "EDI EDIFACT",
-          "fixed_width": "Fixed-width text",
-          "json": "JSON",
-          "other": "Other",
-          "pdf": "PDF",
-          "sap_idoc": "SAP IDoc",
-          "txt_plain": "Plain text",
-          "xlsx": "Excel (XLSX)",
-          "xml": "XML"
-        }
+        "kind": "payload"
       },
       "result_name": {
-        "kind": "text"
+        "kind": "payload"
       },
       "source_endpoint": {
-        "kind": "text"
+        "kind": "payload"
       },
       "source_instance_id": {
         "kind": "id"
@@ -5443,7 +5403,7 @@
         }
       },
       "target_endpoint": {
-        "kind": "text"
+        "kind": "payload"
       },
       "target_instance_id": {
         "kind": "id"
@@ -5452,23 +5412,10 @@
         "kind": "id"
       },
       "trigger_details": {
-        "kind": "text"
+        "kind": "payload"
       },
       "trigger_type": {
-        "kind": "code",
-        "values": [
-          "event_based",
-          "on_demand",
-          "real_time",
-          "scheduled"
-        ],
-        "catalog": "interfaceTriggerTypes",
-        "labels": {
-          "event_based": "Event-based",
-          "on_demand": "On-demand",
-          "real_time": "Real-time",
-          "scheduled": "Scheduled"
-        }
+        "kind": "payload"
       },
       "updated_at": {
         "kind": "date"
@@ -5616,6 +5563,167 @@
       },
       "tenant_id": {
         "kind": "id"
+      },
+      "updated_at": {
+        "kind": "date"
+      }
+    },
+    "interface_job_messages": {
+      "interface_id": {
+        "kind": "reference",
+        "family": "interface"
+      },
+      "job_id": {
+        "kind": "id"
+      },
+      "job_name": {
+        "kind": "payload"
+      },
+      "mapping_set_id": {
+        "kind": "id"
+      },
+      "message_name": {
+        "kind": "payload"
+      },
+      "tenant_id": {
+        "kind": "id"
+      }
+    },
+    "interface_jobs": {
+      "authentication_mode": {
+        "kind": "code",
+        "values": [
+          "api_key",
+          "certificate",
+          "none",
+          "oauth2",
+          "service_account"
+        ],
+        "catalog": "interfaceAuthModes",
+        "labels": {
+          "api_key": "API key",
+          "certificate": "Certificate",
+          "none": "None",
+          "oauth2": "OAuth2",
+          "service_account": "Service account"
+        }
+      },
+      "created_at": {
+        "kind": "date"
+      },
+      "data_format": {
+        "kind": "code",
+        "values": [
+          "binary_custom",
+          "csv",
+          "delimited",
+          "edi_edifact",
+          "fixed_width",
+          "json",
+          "other",
+          "pdf",
+          "sap_idoc",
+          "txt_plain",
+          "xlsx",
+          "xml"
+        ],
+        "catalog": "interfaceFormats",
+        "labels": {
+          "binary_custom": "Binary (custom)",
+          "csv": "CSV",
+          "delimited": "Delimited text",
+          "edi_edifact": "EDI EDIFACT",
+          "fixed_width": "Fixed-width text",
+          "json": "JSON",
+          "other": "Other",
+          "pdf": "PDF",
+          "sap_idoc": "SAP IDoc",
+          "txt_plain": "Plain text",
+          "xlsx": "Excel (XLSX)",
+          "xml": "XML"
+        }
+      },
+      "id": {
+        "kind": "id"
+      },
+      "integration_pattern": {
+        "kind": "code",
+        "values": [
+          "db_link_view",
+          "etl_batch",
+          "file_transfer_batch",
+          "manual_import_export",
+          "message_queue",
+          "other",
+          "pub_sub_topic",
+          "rest_api_async",
+          "rest_api_sync",
+          "scheduled_job",
+          "soap_webservice",
+          "webhook"
+        ],
+        "catalog": "interfacePatterns",
+        "labels": {
+          "db_link_view": "DB link / direct DB read",
+          "etl_batch": "ETL batch job",
+          "file_transfer_batch": "File transfer (batch)",
+          "manual_import_export": "Manual import / export",
+          "message_queue": "Message queue (point-to-point)",
+          "other": "Other",
+          "pub_sub_topic": "Pub/Sub (topic)",
+          "rest_api_async": "REST API (async / callback)",
+          "rest_api_sync": "REST API (sync)",
+          "scheduled_job": "Scheduled script / job",
+          "soap_webservice": "SOAP web service",
+          "webhook": "Webhook"
+        }
+      },
+      "monitoring_url": {
+        "kind": "text"
+      },
+      "name": {
+        "kind": "text"
+      },
+      "notes": {
+        "kind": "text"
+      },
+      "roles": {
+        "kind": "_text"
+      },
+      "runner_asset_id": {
+        "kind": "reference",
+        "family": "asset"
+      },
+      "runner_instance_id": {
+        "kind": "id"
+      },
+      "source_addresses": {
+        "kind": "text"
+      },
+      "target_addresses": {
+        "kind": "text"
+      },
+      "tenant_id": {
+        "kind": "id"
+      },
+      "trigger_details": {
+        "kind": "text"
+      },
+      "trigger_type": {
+        "kind": "code",
+        "values": [
+          "event_based",
+          "on_demand",
+          "real_time",
+          "scheduled"
+        ],
+        "catalog": "interfaceTriggerTypes",
+        "labels": {
+          "event_based": "Event-based",
+          "on_demand": "On-demand",
+          "real_time": "Real-time",
+          "scheduled": "Scheduled"
+        }
       },
       "updated_at": {
         "kind": "date"
@@ -8493,6 +8601,7 @@
     "interface_bindings.job_runner_instance_id",
     "interface_bindings.source_instance_id",
     "interface_bindings.target_instance_id",
+    "interface_jobs.runner_instance_id",
     "interface_mapping_groups.mapping_set_id",
     "interface_mapping_rules.applies_to_leg_id",
     "interface_mapping_rules.group_id",
@@ -9516,6 +9625,8 @@
     "interface_data_residency",
     "interface_dependencies",
     "interface_instances",
+    "interface_job_messages",
+    "interface_jobs",
     "interface_key_identifiers",
     "interface_legs",
     "interface_links",
@@ -9780,6 +9891,7 @@
     "integrated_document_bindings",
     "integrated_document_slot_settings",
     "interface_attachments",
+    "interface_binding_jobs",
     "interface_binding_sources",
     "interface_bindings",
     "interface_companies",
@@ -9790,6 +9902,8 @@
     "interface_instance_companies",
     "interface_instance_exclusions",
     "interface_instances",
+    "interface_job_messages",
+    "interface_jobs",
     "interface_key_identifiers",
     "interface_leg_contributions",
     "interface_legs",

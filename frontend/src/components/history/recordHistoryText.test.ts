@@ -486,6 +486,25 @@ describe('application history entries', () => {
     expect(historyChildTitle(removed, en)).toBe('Leg Load · QA · Takeover → QA removed');
   });
 
+  it('names a job, reads its settings as its window does, and the messages linked to it', () => {
+    const subject = { kind: 'interface_job' as const, label: 'EXPORT_STOCK' };
+    const interfaces = (translate: Translate, locale: string): HistoryTextContext => ({ t: translate, locale, table: 'interfaces' });
+    expect(historySubjectText(subject, en)).toBe('Job EXPORT_STOCK');
+    expect(historySubjectText(subject, i18n.getFixedT('es', ['admin']) as unknown as Translate)).toBe('Trabajo EXPORT_STOCK');
+    expect(historyChildTitle({ ...item(subject, []), action: 'create' }, fr)).toBe('Job EXPORT_STOCK ajouté');
+    expect(historyChildTitle({ ...item(subject, []), action: 'delete' }, en)).toBe('Job EXPORT_STOCK deleted');
+    const changed = item(subject, [
+      { field: 'name', before: 'EXPORT', after: 'EXPORT_STOCK' }, { field: 'roles', before: [], after: ['extract', 'load'] },
+      { field: 'runner_instance_id', before: null, after: { application: 'Scheduler', environment: 'prod', name: null, companies: null, shared: false } },
+      { field: 'source_addresses', before: '/in/a', after: '/in/a\n/in/b' }]);
+    expect(historyLines(changed, interfaces(en, 'en'))).toEqual([
+      { label: 'Job name', before: 'EXPORT', after: 'EXPORT_STOCK' }, { label: 'Role', before: '—', after: 'Extract, Load' },
+      { label: 'Runs on', before: '—', after: 'Scheduler · Prod' }, { label: 'Source addresses', before: '/in/a', after: '/in/a\n/in/b' }]);
+    expect(historyLines(changed, interfaces(fr, 'fr')).map((line) => line.label)).toEqual(['Nom du job', 'Rôle', 'Exécuté sur', 'Adresses source']);
+    expect(historyLines(item(subject, [{ field: 'job_message', event: 'added', after: 'Stocks' }]), interfaces(fr, 'fr'))).toEqual([{ text: 'Message lié\u00a0: Stocks' }]);
+    expect(historyLines(item(subject, [{ field: 'job_message', event: 'removed', before: 'Stocks' }]), interfaces(en, 'en'))).toEqual([{ text: 'Message unlinked: Stocks' }]);
+  });
+
   it('names an interface instance by its name and attachment, and reads its changes', () => {
     const subject = { kind: 'interface_instance' as const, label: 'North', environment: 'prod' };
     expect(historySubjectText(subject, en)).toBe('Instance North · Prod');

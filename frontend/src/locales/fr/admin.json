@@ -1319,7 +1319,13 @@
       "flow_inputs": "Entrées contributrices",
       "flow_steps": "Étapes de transformation",
       "from_relay_id": "Middleware émetteur",
-      "to_relay_id": "Middleware destinataire"
+      "to_relay_id": "Middleware destinataire",
+      "runner_instance_id": "Exécuté sur",
+      "runner_asset_id": "Exécuté sur",
+      "source_addresses": "Adresses source",
+      "target_addresses": "Adresses cible",
+      "jobs": "Jobs",
+      "message_name": "Message"
     },
     "history": {
       "empty": "Aucun historique",
@@ -1611,6 +1617,10 @@
         "covered_member": {
           "added": "Couvre {{label}}",
           "removed": "Ne couvre plus {{label}}"
+        },
+        "job_message": {
+          "added": "Message lié : {{label}}",
+          "removed": "Message délié : {{label}}"
         }
       },
       "unnamed": {
@@ -1816,7 +1826,10 @@
         "manual": "Budget figé à la main",
         "redone": "Budget figé de nouveau"
       },
-      "deployment": "Déploiement {{deployment}}"
+      "deployment": "Déploiement {{deployment}}",
+      "interfaceJob": "Job {{name}}",
+      "interfaceJobCreated": "Job {{name}} ajouté",
+      "interfaceJobDeleted": "Job {{name}} supprimé"
     },
     "messages": {
       "loadDetailsFailed": "Impossible de charger les détails de l'entrée d'audit."
@@ -2144,7 +2157,10 @@
       "portfolio_cost_items": "Coûts saisis",
       "portfolio_project_cost_baselines": "Budgets des projets",
       "portfolio_roadmap_versions": "Versions de la feuille de route",
-      "portfolio_roadmap_version_projects": "Projets d'une version de la feuille de route"
+      "portfolio_roadmap_version_projects": "Projets d'une version de la feuille de route",
+      "interface_jobs": "Jobs des interfaces",
+      "interface_job_messages": "Messages des jobs des interfaces",
+      "interface_binding_jobs": "Jobs des flux des interfaces"
     },
     "title": "Journal d'audit",
     "values": {

@@ -18,7 +18,8 @@ export type JobInput = JobFields & { id?: string; from?: string; key?: string };
 export type PlannedJob = Omit<InterfaceJob, 'updated_at'> & { updated_at?: Date; from?: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const CODES = {
+/** The values of a job that are codes of the workspace's lists, with the list and what to call them. */
+export const JOB_CODES = {
   trigger_type: ['interfaceTriggerTypes', 'trigger type'],
   integration_pattern: ['interfacePatterns', 'integration pattern'],
   data_format: ['interfaceFormats', 'data format'],
@@ -93,7 +94,7 @@ export function normalizeJobList(raw: unknown, at: string): JobInput[] {
 /** Rule P7: a code of the workspace's lists, or the one the job already holds. */
 export function resolveJobCodes(input: JobFields, settings: ItOpsSettings, held?: InterfaceJob): JobFields {
   const out = { ...input };
-  for (const [field, [list, what]] of Object.entries(CODES) as Array<[keyof typeof CODES, typeof CODES[keyof typeof CODES]]>) {
+  for (const [field, [list, what]] of Object.entries(JOB_CODES) as Array<[keyof typeof JOB_CODES, typeof JOB_CODES[keyof typeof JOB_CODES]]>) {
     if (out[field]) out[field] = resolveOfferedCatalogCode(out[field], settings[list] || [], { what, list, held: held?.[field] });
   }
   return out;
@@ -299,6 +300,8 @@ export async function watchJobs(mg: EntityManager, tenantId: string, scope: { in
   };
 }
 
+/** A job a write takes something from for good. `stays`: another interface has it, only its message links in this one go. */
+export type LostJob = { id: string; name: string; stays?: true };
 type Dropped = ReadonlyArray<{ id: string; dropped: ReadonlyArray<{ id: string; runner_asset_id?: string | null }> }>;
 /** Where these jobs still are once the flows have dropped them. */
 async function usesLeft(mg: EntityManager, tenantId: string, flows: Dropped, ids: readonly string[]) {
@@ -333,7 +336,7 @@ export async function jobsLost(
   mg: EntityManager, tenantId: string, flows: ReadonlyArray<{ id: string; leg?: FlowJobList['leg']; dropped: readonly InterfaceJob[] }>,
   /** The jobs that the flows written by the same command have at the end. */
   kept: ReadonlySet<string>,
-): Promise<InterfaceJob[]> {
+): Promise<LostJob[]> {
   const dropped = new Map(flows.flatMap((flow) => flow.dropped.filter((job) => !kept.has(job.id)).map((job) => [job.id, { job, leg: flow.leg }] as const)));
   if (!dropped.size) return [];
   const left = await usesLeft(mg, tenantId, flows, [...dropped.keys()]);
@@ -343,7 +346,8 @@ export async function jobsLost(
     'SELECT DISTINCT job_id, interface_id FROM interface_job_messages WHERE tenant_id = $1 AND job_id = ANY($2::uuid[])', [tenantId, [...dropped.keys()]]);
   const unlinked = new Set(messages.filter((link) => !usedBy.has(`${link.job_id}|${link.interface_id}`)).map((link) => link.job_id));
   return [...dropped.values()].filter(({ job, leg }) => unlinked.has(job.id) || (!used.has(job.id) && (job.roles.some((role) => role !== leg?.leg_type)
-    || JOB_VALUES.some((field) => job[field] && job[field] !== leg?.[field as typeof LEG_JOB_VALUES[number]])))).map(({ job }) => job);
+    || JOB_VALUES.some((field) => job[field] && job[field] !== leg?.[field as typeof LEG_JOB_VALUES[number]]))))
+    .map(({ job: { id, name } }) => ({ id, name, ...(used.has(id) ? { stays: true as const } : {}) }));
 }
 
 /** Whether any of these jobs runs on a server. */
