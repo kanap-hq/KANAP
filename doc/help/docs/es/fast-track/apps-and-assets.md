@@ -282,7 +282,7 @@ Una vez documentados los activos, puede crear **Conexiones** (Servidor a servido
 
 Vaya un paso más allá: documente **Interfaces** entre aplicaciones para capturar flujos de datos, puntos de integración y contexto de negocio. Cada interfaz tiene cinco pestañas para una documentación completa: Vista general, Flujo, Entornos, Mapeo de datos y Relaciones.
 
-Luego utilice el [Mapa de interfaces](../interface-map.md) para visualizar el flujo completo de aplicaciones. En la vista de Negocio predeterminada, verá relaciones limpias origen-destino. Cambie a la vista Técnica para revelar plataformas middleware como nodos en forma de diamante, mostrando la ruta real de datos. El filtrado por profundidad cuenta solo los nodos de aplicación principales: el middleware es transparente, por lo que seleccionar una app con profundidad 2 le muestra dos saltos reales independientemente de cuántas plataformas middleware haya en medio.
+Luego utilice el [Mapa de interfaces](../interface-map.md) para visualizar el flujo completo de aplicaciones. La vista Flujo se abre primero, con relaciones claras entre origen y destino. Active **Mostrar middleware** para ver las plataformas middleware como nodos en forma de rombo. Cambie a la vista Instancias para ver los despliegues que cada interfaz utiliza realmente. El filtrado por profundidad cuenta solo los nodos de aplicación principales: el middleware es transparente, por lo que seleccionar una app con profundidad 2 le muestra dos saltos reales independientemente de cuántas plataformas middleware haya en medio.
 
 ---
 

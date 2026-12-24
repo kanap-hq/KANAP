@@ -282,7 +282,7 @@ Once assets are documented, you can create **Connections** (Server to Server or 
 
 Take it one step further: document **Interfaces** between applications to capture data flows, integration points, and business context. Each interface has five tabs for thorough documentation: Overview, Flow, Environments, Data mapping, and Relations.
 
-Then use the [Interface Map](../interface-map.md) to visualize the full application flow. In the default Business view, you see clean source-to-target relationships. Switch to the Technical view to reveal middleware platforms as diamond-shaped nodes, showing the actual data path. Depth filtering counts only primary application nodes: middleware is transparent, so selecting an app with depth 2 shows you two real hops regardless of how many middleware platforms sit in between.
+Then use the [Interface Map](../interface-map.md) to visualize the full application flow. The Flow view opens first, with clean source-to-target relationships. Turn on **Show middleware** to reveal middleware platforms as diamond-shaped nodes. Switch to the Instances view to see the deployments each interface really uses. Depth filtering counts only primary application nodes: middleware is transparent, so selecting an app with depth 2 shows you two real hops regardless of how many middleware platforms sit in between.
 
 ---
 
