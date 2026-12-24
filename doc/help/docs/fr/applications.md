@@ -260,6 +260,8 @@ L'onglet Vue d'ensemble est le récit de l'application. Il contient :
 
 **Description** : Une description en texte enrichi de l'application. L'éditeur sauvegarde automatiquement au fur et à mesure que vous tapez. Toute personne qui peut modifier l'application peut modifier sa description, sans droit sur Connaissances. La description est conservée comme document managé dans Connaissances. Son titre reprend la référence et le nom de l'application, dans la langue de la personne qui l'a créée. Renommer l'application, dans l'espace de travail ou par un import, met ce titre à jour. Un import, l'API et Kad écrivent cette même description, et l'export la lit. Chaque modification qu'ils font est conservée comme une version du document.
 
+**Notes** : Texte libre, affiché sous la description seulement quand l'application en a (un import ou Kad peut les écrire). Il s'enregistre au fur et à mesure que vous tapez.
+
 **Connexions** : Un résumé en lecture seule construit à partir des interfaces de l'application. Pour les apps non-middleware, il affiche deux lignes : **Reçoit de** et **Envoie vers**. Pour les apps ETL/middleware, il affiche une seule ligne **Connecté à**. Chaque entrée est une pastille cliquable qui ouvre l'application liée ; « + N de plus dans Interfaces » saute à l'onglet Interfaces.
 
 **Connaissances** : Articles de connaissances liés. Si vous avez `knowledge:member`, vous pouvez créer de nouveaux articles directement depuis cette section.

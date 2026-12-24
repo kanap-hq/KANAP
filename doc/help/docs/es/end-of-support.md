@@ -29,7 +29,7 @@ Quedan fuera los activos retirados, las aplicaciones desactivadas y las versione
 **Estado**:
 
 - **Sin soporte**: todas las fechas de fin han pasado.
-- **Soporte extendido**: el soporte estándar ha terminado, el soporte extendido sigue vigente.
+- **Soporte extendido**: el soporte estándar ha terminado, el soporte extendido sigue vigente. **Fecha de fin** indica el fin del soporte estándar, y el estado dice hasta cuándo sigue el soporte extendido.
 - **Termina pronto**: el soporte termina dentro del horizonte.
 
 **Lo que afecta un elemento**: haga clic en una fila para desplegar los servidores y las aplicaciones que hay detrás de sus contadores. Cada nombre abre su ficha.

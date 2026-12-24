@@ -488,7 +488,7 @@ For an existing asset, the host name and the IP addresses are checked again only
 | `aliases` | DNS aliases | No | Comma-separated list |
 | `operating_system` | Operating system | No | The technology name, with its version (`Windows Server 2019`). See below |
 | `cluster` | Cluster Membership | No | The names of the clusters the asset is a member of, separated by commas. See below |
-| `notes` | Free-form notes | No | |
+| `notes` | The description on the record | No | |
 
 **IP Address fields** (up to 4 addresses per asset):
 

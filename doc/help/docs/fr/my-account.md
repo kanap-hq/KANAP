@@ -21,7 +21,7 @@ Vos informations personnelles :
 - **E-mail**, en lecture seule
 - **Prénom** / **Nom**
 - **Poste**
-- **Téléphone professionnel** / **Téléphone portable**
+- **Téléphone professionnel** / **Téléphone mobile**
 - **Langue** : la langue de l'interface, ou **Détection automatique (navigateur)**
 
 Chaque champ s'enregistre de lui-même : un texte après une courte pause ou quand vous quittez le champ, la langue dès que vous la choisissez. L'état en haut à droite de la section indique **Enregistrement…**, puis **Enregistré**. Une valeur que le serveur refuse affiche son motif sous le champ, et le champ affiche de nouveau la valeur enregistrée.
@@ -92,7 +92,7 @@ Les applications connectées à votre compte et vos clés API, chacune avec le b
 Ouvrez **À propos de Kadratis** depuis le menu utilisateur, sous **Déconnexion**. L'entrée du menu indique aussi la version. La fenêtre affiche :
 
 - La version et le déploiement (cloud ou sur site)
-- Sur le cloud, pendant un essai, les jours restants, avec un lien **Choisir une offre** pour les administrateurs de la facturation
+- Sur le cloud, pendant un essai, les jours restants, avec un lien **Choisir un plan** pour les administrateurs de la facturation
 - Pendant un essai, le parcours choisi à la première ouverture, avec **Changer**, et **Afficher les premiers pas** quand la tuile des premiers pas est masquée. Voir [Mon tableau de bord](my-dashboard.md#trial-first-steps)
 - Des liens vers les notes de version de cette version, la documentation, kadratis.com et le code source (licence AGPL-3.0)
 - Sur site, un lien vers le guide de mise à jour

@@ -240,7 +240,13 @@ describe('record history locales', () => {
       subject: { kind: 'set' },
       changes: [{ field: 'owner_it', event: 'added', after: { kind: 'user', id: ID, label: 'Ava Reader' } }],
     }), frCtx);
-    expect(ownerFr[0].text).toBe('Propriétaire IT ajouté\u00a0: Ava Reader');
+    expect(ownerFr[0].text).toBe('Responsable IT ajouté\u00a0: Ava Reader');
+
+    // An application's fields read as its page labels them.
+    const applicationFr = historyLines(item({
+      changes: [{ field: 'criticality', before: null, after: 'x' }, { field: 'is_suite', before: false, after: true }],
+    }), { ...frCtx, table: 'applications' });
+    expect(applicationFr.map((line) => line.label)).toEqual(['Criticité business', 'Peut contenir des applications enfants']);
 
     const legEventFr = historyLines(item({
       subject: { kind: 'set' },

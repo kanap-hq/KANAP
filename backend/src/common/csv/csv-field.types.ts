@@ -143,6 +143,8 @@ export interface CsvEntityConfig {
    * keeps the technical header.
    */
   headerLabels?: Record<string, Partial<Record<CsvLanguage, string>>>;
+  /** Titles a column no longer writes, by `csvColumn`: the import still reads them, so an older export reads back. */
+  formerHeaders?: Record<string, readonly string[]>;
   /**
    * Lists the config writes in numbered columns of its own (`business_owner_email_1` to `_4`, declared
    * in `fields` with their `exportFn`): `base` names the columns, `values` gives an entity's list in

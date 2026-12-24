@@ -488,7 +488,7 @@ Bei einem bestehenden Asset werden Hostname und IP-Adressen nur erneut geprüft,
 | `aliases` | DNS-Aliase | Nein | Komma-getrennte Liste |
 | `operating_system` | Betriebssystem | Nein | Der Name der Technologie, gefolgt von ihrer Version (`Windows Server 2019`). Siehe unten |
 | `cluster` | Cluster-Mitgliedschaft | Nein | Die Namen der Cluster, in denen das Asset Mitglied ist, durch Kommas getrennt. Siehe unten |
-| `notes` | Freitext-Notizen | Nein | |
+| `notes` | Die Beschreibung des Datensatzes | Nein | |
 
 **IP-Adressfelder** (bis zu 4 Adressen pro Asset):
 

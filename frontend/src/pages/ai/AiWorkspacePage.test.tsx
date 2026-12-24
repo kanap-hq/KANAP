@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AiWorkspacePage from './AiWorkspacePage';
 import { aiConversationsApi } from '../../ai/aiApi';
+import { handFileToAgent, takeHandedFile } from '../../ai/fileHandoff';
 import type { AiMutationPreview, ChatConversation, ChatMessage } from '../../ai/aiTypes';
 import { createAppTheme } from '../../config/ThemeContext';
 import { KanapDialogProvider } from '../../components/design';
@@ -36,7 +37,9 @@ let chatState = {
   loadConversation: vi.fn(async () => undefined),
   newConversation: vi.fn(),
   cancelStream: vi.fn(),
+  addPendingFiles: vi.fn(),
 };
+const setInputText = vi.hoisted(() => vi.fn());
 
 vi.mock('../../config/FeaturesContext', () => ({
   useFeatures: () => featuresState,
@@ -116,11 +119,14 @@ vi.mock('../../ai/components/ChatConversationList', () => ({
 }));
 
 vi.mock('../../ai/components/ChatInput', () => ({
-  default: React.forwardRef((_props: any, _ref) => (
-    <button type="button" onClick={() => _props.onSend('hello from mock')} disabled={_props.disabled}>
-      Send message
-    </button>
-  )),
+  default: React.forwardRef((_props: any, _ref) => {
+    React.useImperativeHandle(_ref, () => ({ focus: () => undefined, setText: setInputText }));
+    return (
+      <button type="button" onClick={() => _props.onSend('hello from mock')} disabled={_props.disabled}>
+        Send message
+      </button>
+    );
+  }),
 }));
 
 vi.mock('../../ai/components/TokenUsageBar', () => ({
@@ -247,6 +253,7 @@ describe('AiWorkspacePage', () => {
       loadConversation: vi.fn(async () => undefined),
       newConversation: vi.fn(),
       cancelStream: vi.fn(),
+      addPendingFiles: vi.fn(),
     };
     const localStorageMock = createLocalStorageMock();
     vi.stubGlobal('localStorage', localStorageMock);
@@ -355,6 +362,26 @@ describe('AiWorkspacePage', () => {
     expect(screen.queryByText('consent box')).not.toBeInTheDocument();
     expect(screen.getByText('Send message')).toBeInTheDocument();
     expect(screen.getByTestId('conversation-list')).toHaveAttribute('data-enabled', 'true');
+  });
+
+  it('keeps the composer whole under the suggestions, which scroll on a low window', () => {
+    renderPage(new QueryClient());
+    const suggestions = screen.getByTestId('chat-welcome-suggestions');
+    const composer = screen.getByText('Send message');
+    expect(suggestions).toHaveStyle({ minHeight: '0', overflowY: 'auto' });
+    expect(suggestions).not.toContainElement(composer);
+    expect(suggestions.nextElementSibling).toContainElement(composer);
+    expect(suggestions.nextElementSibling).toHaveStyle({ flexShrink: '0' });
+  });
+
+  it('attaches the file an import gave, with its request, once', () => {
+    const file = new File(['Application'], 'Applications.csv', { type: 'text/csv' });
+    handFileToAgent({ file, text: 'Import applications' });
+    renderPage(new QueryClient());
+    expect(chatState.addPendingFiles).toHaveBeenCalledTimes(1);
+    expect(chatState.addPendingFiles).toHaveBeenCalledWith([file]);
+    expect(setInputText).toHaveBeenCalledWith('Import applications');
+    expect(takeHandedFile()).toBeNull();
   });
 
   it('forwards conversation selection and sends messages from the page controls', () => {

@@ -29,7 +29,7 @@ Ausgemusterte Assets, deaktivierte Anwendungen und Versionen, die niemand nutzt,
 **Status**:
 
 - **Ohne Support**: Alle Enddaten sind überschritten.
-- **Erweiterter Support**: Der Standardsupport ist beendet, der erweiterte Support läuft noch.
+- **Erweiterter Support**: Der Standardsupport ist beendet, der erweiterte Support läuft noch. **Enddatum** nennt das Ende des Standardsupports, und der Status sagt, bis wann der erweiterte Support läuft.
 - **Endet bald**: Der Support endet innerhalb des Zeitraums.
 
 **Was ein Element betrifft**: Klicken Sie auf eine Zeile, um die Server und Anwendungen hinter ihren Zählern aufzuklappen. Jeder Name öffnet seinen Datensatz.

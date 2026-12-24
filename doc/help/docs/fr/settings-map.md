@@ -13,7 +13,7 @@ La page [Tous les paramètres](all-settings.md) de l'application mène aux même
 
 | Page | Paramètres | Droit pour les modifier | Manuel |
 |---|---|---|---|
-| Mon compte > **Profil** | Prénom · Nom · Poste · Téléphone professionnel · Téléphone portable · Langue | Toute personne connectée | [Mon compte > Profil](my-account.md#profil) |
+| Mon compte > **Profil** | Prénom · Nom · Poste · Téléphone professionnel · Téléphone mobile · Langue | Toute personne connectée | [Mon compte > Profil](my-account.md#profil) |
 | Mon compte > **Sécurité** | Mot de passe actuel · Nouveau mot de passe · Confirmer le nouveau mot de passe · Changer le mot de passe | Un compte avec son propre mot de passe | [Mon compte > Sécurité](my-account.md#securite) |
 | Mon compte > **Notifications** | Notifications par e-mail · Notifications des tâches · Notifications du portefeuille · Notifications budgétaires · Alertes d'expiration | Toute personne connectée | [Mon compte > Notifications](my-account.md#notifications) |
 | Mon compte > **Apparence** | Clair · Sombre · Système | Toute personne connectée | [Mon compte > Apparence](my-account.md#apparence) |

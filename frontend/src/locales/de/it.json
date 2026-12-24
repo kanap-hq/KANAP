@@ -380,6 +380,7 @@
         "extended_support": "Erweiterter Support",
         "upcoming": "Endet bald"
       },
+      "extendedUntil": "bis {{date}}",
       "milestones": {
         "end_of_life": "Lebensende",
         "support_contract": "Supportvertrag"
@@ -2384,7 +2385,6 @@
         "lifecycle": "Lebenszyklus",
         "goLiveDate": "Inbetriebnahmedatum",
         "endOfLifeDate": "Datum Lebensende",
-        "notes": "Notizen",
         "searchAssetTypes": "Asset-Typen suchen",
         "searchSubLocations": "Unterstandorte suchen",
         "locationContext": "Standortkontext",

@@ -334,7 +334,7 @@ export default function AssetsPage() {
     {
       headerName: t('pages.assets.columns.assetType'),
       field: 'kind',
-      width: 110,
+      width: 150,
       filter: CheckboxSetFilter,
       floatingFilterComponent: CheckboxSetFloatingFilter,
       filterParams: {
@@ -381,7 +381,7 @@ export default function AssetsPage() {
     {
       headerName: t('pages.assets.columns.location'),
       field: 'location_name',
-      width: 130,
+      width: 180,
       filter: CheckboxSetFilter,
       floatingFilterComponent: CheckboxSetFloatingFilter,
       filterParams: {
@@ -421,7 +421,7 @@ export default function AssetsPage() {
     {
       headerName: t('pages.assets.columns.os'),
       field: 'operating_system',
-      width: 110,
+      width: 170,
       filter: CheckboxSetFilter,
       floatingFilterComponent: CheckboxSetFloatingFilter,
       filterParams: {

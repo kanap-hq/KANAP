@@ -380,6 +380,7 @@
         "extended_support": "Support étendu",
         "upcoming": "Fin proche"
       },
+      "extendedUntil": "jusqu'au {{date}}",
       "milestones": {
         "end_of_life": "Fin de vie",
         "support_contract": "Contrat de support"
@@ -1119,8 +1120,8 @@
         },
         "entities": {
           "title": "Entités",
-          "description": "Endpoints utilisés dans les connexions et les cartes. Le niveau du graphe fixe leur position par défaut sur la carte.",
-          "usage": "Connexions / Endpoints"
+          "description": "Points de terminaison utilisés dans les connexions et les cartes. Le niveau du graphe fixe leur position par défaut sur la carte.",
+          "usage": "Connexions / Points de terminaison"
         },
         "ipAddressTypes": {
           "title": "Types d'adresse IP",
@@ -1934,7 +1935,7 @@
         "viaMiddleware": "Via middleware",
         "source": "Source",
         "target": "Cible",
-        "endpoints": "Endpoints",
+        "endpoints": "Points de terminaison",
         "noRows": "Aucune interface.",
         "inbound": "Entrantes ({{count}})",
         "outbound": "Sortantes ({{count}})",
@@ -2384,7 +2385,6 @@
         "lifecycle": "Cycle de vie",
         "goLiveDate": "Date de mise en service",
         "endOfLifeDate": "Date de fin de vie",
-        "notes": "Notes",
         "searchAssetTypes": "Rechercher un type d'actif",
         "searchSubLocations": "Rechercher un sous-site",
         "locationContext": "Contexte du site",
@@ -2948,8 +2948,8 @@
         "loadingLinked": "Chargement des interfaces liées…",
         "interface": "Interface",
         "environment": "Environnement",
-        "sourceEndpoint": "Endpoint source",
-        "targetEndpoint": "Endpoint cible",
+        "sourceEndpoint": "Point de terminaison source",
+        "targetEndpoint": "Point de terminaison cible",
         "lifecycle": "Cycle de vie",
         "actions": "Actions",
         "goToInterface": "Aller à l'interface"
@@ -2966,11 +2966,11 @@
       "serverCount_other": "{{count}} serveurs",
       "multiServerCount_one": "{{count}} serveur (multi-serveur)",
       "multiServerCount_other": "{{count}} serveurs (multi-serveur)",
-      "endpointsMissing": "Endpoints manquants",
+      "endpointsMissing": "Points de terminaison manquants",
       "sourceMissing": "Source manquante",
       "destinationMissing": "Destination manquante",
       "create": {
-        "endpoints": "Endpoints",
+        "endpoints": "Points de terminaison",
         "description": "Description"
       },
       "deleteDialog": {
@@ -2997,10 +2997,10 @@
       },
       "topologyDialog": {
         "title": "Changer la topologie ?",
-        "toMultiServer": "Passer en multi-serveur effacera les endpoints source et destination.",
+        "toMultiServer": "Passer en multi-serveur effacera les points de terminaison source et destination.",
         "toServerToServer": "Passer en serveur à serveur effacera la liste multi-serveur.",
-        "layersKept_one": "{{count}} couche existante est conservée ; vérifiez ses endpoints après le changement.",
-        "layersKept_other": "{{count}} couches existantes sont conservées ; vérifiez leurs endpoints après le changement."
+        "layersKept_one": "{{count}} couche existante est conservée ; vérifiez ses points de terminaison après le changement.",
+        "layersKept_other": "{{count}} couches existantes sont conservées ; vérifiez leurs points de terminaison après le changement."
       },
       "picker": {
         "entity": "Entité",

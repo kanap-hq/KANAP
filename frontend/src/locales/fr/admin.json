@@ -823,7 +823,7 @@
       "standard_support_end": "Fin du support standard",
       "extended_support_end": "Fin du support étendu",
       "vulnerability_alerts_effective": "Alertes de vulnérabilité effectives",
-      "owner_type": "Type de propriétaire",
+      "owner_type": "Type de responsable",
       "technology_version_id": "Version",
       "is_operating_system": "Système d'exploitation",
       "cve_id": "CVE",
@@ -1486,12 +1486,12 @@
           "removed": "Membre retiré : {{label}}"
         },
         "owner_it": {
-          "added": "Propriétaire IT ajouté : {{label}}",
-          "removed": "Propriétaire IT retiré : {{label}}"
+          "added": "Responsable IT ajouté : {{label}}",
+          "removed": "Responsable IT retiré : {{label}}"
         },
         "owner_business": {
-          "added": "Propriétaire métier ajouté : {{label}}",
-          "removed": "Propriétaire métier retiré : {{label}}"
+          "added": "Responsable métier ajouté : {{label}}",
+          "removed": "Responsable métier retiré : {{label}}"
         },
         "operating_system": {
           "added": "Système d'exploitation ajouté : {{label}}",
@@ -1506,8 +1506,8 @@
           "removed": "Personne retirée : {{label}}"
         },
         "owner": {
-          "added": "Propriétaire ajouté : {{label}}",
-          "removed": "Propriétaire retiré : {{label}}"
+          "added": "Responsable ajouté : {{label}}",
+          "removed": "Responsable retiré : {{label}}"
         },
         "company": {
           "added": "Société ajoutée : {{label}}",
@@ -1662,7 +1662,7 @@
         "hardware": "une fiche matériel",
         "support": "une fiche de support",
         "technology_version": "une version",
-        "owner": "un propriétaire",
+        "owner": "un responsable",
         "vulnerability": "une vulnérabilité",
         "sub_item": "un sous-site",
         "leg": "un tronçon",
@@ -1731,7 +1731,7 @@
         "hardware": "une fiche matériel supprimée",
         "support": "une fiche de support supprimée",
         "technology_version": "une version supprimée",
-        "owner": "un propriétaire supprimé",
+        "owner": "un responsable supprimé",
         "vulnerability": "une vulnérabilité supprimée",
         "sub_item": "un sous-site supprimé",
         "leg": "un tronçon supprimé",
