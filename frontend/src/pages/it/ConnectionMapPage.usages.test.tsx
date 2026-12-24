@@ -76,9 +76,9 @@ describe('ConnectionMapPage, linked interfaces by usage', () => {
 
   it('lists each usage with its instance, and opens the interface map on the instance attachment', async () => {
     renderPage(async () => LINKS);
-    expect(await screen.findByText('Leg: Direct · Instance: North')).toBeInTheDocument();
+    expect(await screen.findByText('Flow: Direct · Instance: North')).toBeInTheDocument();
     expect(linkCalls()[0][1]).toEqual({ params: { view: 'usages' }, signal: expect.any(AbortSignal) });
-    expect(screen.getByText('Leg: Extract · Instance: South')).toBeInTheDocument();
+    expect(screen.getByText('Flow: Extract · Instance: South')).toBeInTheDocument();
     expect(screen.getByText('EAI · Prod → ERP · Prod')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(UUID);
     // The second card is the QA instance.

@@ -37,8 +37,8 @@ Choose the view at the start of the bar above the map.
 **Instances**:
 
 - Shows one node per deployment, named by its application and its [label](applications.md#deployments). A deployment that only relays data is drawn as a middleware node (a diamond)
-- Draws one link for each leg set up in an instance, between its two deployments
-- A link carries the label of its interface and its leg. When several instances run the same leg between the same deployments, each link also names its instance
+- Draws one link for each flow set up in an instance, between its two deployments
+- A link carries the label of its interface and its flow. When several instances run the same flow between the same deployments, each link also names its instance
 - A link also says when its two deployments sit in different environments (`QA → Production`), or when it runs outside the environment of its instance
 - Best for checking what runs in each environment, and for troubleshooting
 
@@ -61,7 +61,7 @@ Choose the environment of the interface instances the map draws. The default is 
 Narrow the instances by where their deployments are, as on the [Interfaces list](interfaces.md#working-with-the-list):
 
 - **At least one in another environment**: instances with a deployment outside their environment
-- **Leg across two environments**: instances with a leg that goes from one environment to another
+- **Flow across two environments**: instances with a flow that goes from one environment to another
 - **At least one in Prod**, and the same for each environment: instances that use a deployment there
 
 The side panel and the linked infrastructure connections follow the same choice.
@@ -150,7 +150,7 @@ The map supports URL parameters for sharing specific views:
 | `environment` | Pre-select **Environment** (`all` for every one) | `prod`, `dev`, `all` |
 | `used_environment` | Pre-select **At least one in** an environment under **Deployments** | `prod` |
 | `outside_interface_instance_environment` | Pre-select **At least one in another environment** | `true` |
-| `cross_environment` | Pre-select **Leg across two environments** | `true` |
+| `cross_environment` | Pre-select **Flow across two environments** | `true` |
 | `lifecycles` | Pre-select lifecycle filters (comma-separated) | `active,planned` |
 | `focusInterfaceId` | Highlight a specific interface. The map writes it when you select an interface, so a reload or a shared link opens it again | `INT-1` |
 | `companies` | Pre-select companies (comma-separated) | UUIDs |
@@ -178,7 +178,7 @@ When you select a node or edge, a side panel opens on the right with details.
 - **Messages**: What the application receives, sends and, for a middleware, relays. Click a message to open its mapping in a new tab. When a company is chosen in the filter, the panel also names the companies served
 - **Open application**: Opens the application workspace
 
-In the Instances view, a node is one deployment. Its panel shows the servers of that deployment only, its **Roles** in the interfaces drawn (source, middleware, target), and its **Internal transformations**: the legs that run from this deployment to itself, which the map does not draw.
+In the Instances view, a node is one deployment. Its panel shows the servers of that deployment only, its **Roles** in the interfaces drawn (source, middleware, target), and its **Internal transformations**: the flows that run from this deployment to itself, which the map does not draw.
 
 ### Interface panel
 
@@ -191,7 +191,7 @@ In the Flow view, the panel describes the whole interface. It shows:
 - **Open interface**: Opens the interface workspace
 - **View the instances**: Opens the Instances view on this interface, when it has any. If none runs in the environment chosen, the map shows all environments
 
-In the Instances view, select a link to see its deployments and its jobs, each with its addresses when available. Click a job to open its window over the map. The panel names the interface, instance, environment, leg and status of the link, with any environment gaps. Click the interface to open its instance. The messages and the network connections appear in the same panel. Each connection card shows source, destination, protocols, and the instance and leg it serves. **Open connection** opens the connection workspace. **View in Connection Map** opens the infrastructure topology, focused on the connection.
+In the Instances view, select a link to see its deployments and its jobs, each with its addresses when available. Click a job to open its window over the map. The panel names the interface, instance, environment, flow and status of the link, with any environment gaps. Click the interface to open its instance. The messages and the network connections appear in the same panel. Each connection card shows source, destination, protocols, and the instance and flow it serves. **Open connection** opens the connection workspace. **View in Connection Map** opens the infrastructure topology, focused on the connection.
 
 Without read access to Infrastructure, the panels say the network connections and servers are not readable.
 

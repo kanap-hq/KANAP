@@ -736,10 +736,10 @@ function testInterfaceInstanceCards() {
   assert.equal(summary(operation, pending, 'en'), 'Create the QA instance "Recette" of INT-31.');
   assert.equal(summary(operation, pending, 'fr'), "Création de l'instance QA « Recette » de INT-31.");
   assert.equal(operation.presentPreview(pending, 'en').changes.interface_instance.to,
-    'New QA instance "Recette"\nLifecycle: Active.\n\nLegs:\n- Extract: APP-1 - ERP · Prod · Europe → APP-2 - Hub · Prod (outside the environment of the instance)'
+    'New QA instance "Recette"\nLifecycle: Active.\n\nFlows:\n- Extract: APP-1 - ERP · Prod · Europe → APP-2 - Hub · Prod (outside the environment of the instance)'
     + '\n\nQA already has 1 instance: this one is told apart by its name.\n\nApproving confirms the environment gaps marked above.');
   assert.equal(String(operation.presentPreview(pending, 'de').changes.interface_instance.to).split('\n\n')[1],
-    'Abschnitte:\n- Extraktion: APP-1 - ERP · Prod · Europe → APP-2 - Hub · Prod (außerhalb der Umgebung der Instanz)');
+    'Flüsse:\n- Extraktion: APP-1 - ERP · Prod · Europe → APP-2 - Hub · Prod (außerhalb der Umgebung der Instanz)');
   const failed = (refusal: Record<string, unknown>, message: string) => preview({ tool_name: 'change_interface_instances', status: 'failed',
     error_message: message, current_values: { card, interface_change_refusal: refusal } });
   const stale = failed({ kind: 'stale', differences: [{ key: 'new:0', before: ['prod', 'prod'], after: ['pre_prod', 'prod'] }] },
@@ -782,11 +782,11 @@ function testInterfaceRouteCards() {
     + '\n\nLiens réseau de ces configurations supprimés : 1.'
     + "\n\nConnexions réseau qui n'ont plus aucun lien d'interface : 1 (CON-1 - Bus)."
     + '\n\nConnexions qui ne sont plus liées à une interface, de nouveau en risque manuel : 1.'
-    + '\n\nLes tronçons actuels, avec leur type de déclencheur, leur modèle, leur format et leur nom de job, sont remplacés par les tronçons de la nouvelle route : Direct.'
-    + '\n\nRègles de mappage déplacées vers un tronçon de la nouvelle route : 30\n- « Codes » (Extraction) → Direct\n- et 29 autres'
+    + '\n\nLes flux actuels, avec leur type de déclencheur, leur modèle, leur format et leur nom de job, sont remplacés par les flux de la nouvelle route : Direct.'
+    + '\n\nRègles de mappage déplacées vers un flux de la nouvelle route : 30\n- « Codes » (Extraction) → Direct\n- et 29 autres'
     + '\n\nRègles de mappage supprimées : 2\n- règle de mappage sans titre (Extraction)\n- « Dates » (Chargement)'
     + "\n\nL'approbation confirme les changements ci-dessus.\n\nKad ne peut pas annuler cette modification.");
-  assert.match(String(operation.presentPreview(route, 'de').changes.interface_route.to), /^Routentyp: Über Middleware → Direkt\.\n\nEntfernte Instanzen: 2\n- Prod\n- QA „North“\n\nEntfernte Konfigurationen: 21\n- Prod: Extraktion: .+\n- und 20 weitere\n\n.+\n\n.+Zuordnungsregeln, verschoben auf einen Abschnitt der neuen Route: 30\n- „Codes“ \(Extraktion\) → Direkt\n- und 29 weitere\n\nEntfernte Zuordnungsregeln: 2\n- Zuordnungsregel ohne Titel \(Extraktion\)\n- „Dates“ \(Laden\)\n\n.+\n\nKad kann diese Änderung nicht rückgängig machen\.$/s);
+  assert.match(String(operation.presentPreview(route, 'de').changes.interface_route.to), /^Routentyp: Über Middleware → Direkt\.\n\nEntfernte Instanzen: 2\n- Prod\n- QA „North“\n\nEntfernte Konfigurationen: 21\n- Prod: Extraktion: .+\n- und 20 weitere\n\n.+\n\n.+Zuordnungsregeln, verschoben auf einen Fluss der neuen Route: 30\n- „Codes“ \(Extraktion\) → Direkt\n- und 29 weitere\n\nEntfernte Zuordnungsregeln: 2\n- Zuordnungsregel ohne Titel \(Extraktion\)\n- „Dates“ \(Laden\)\n\n.+\n\nKad kann diese Änderung nicht rückgängig machen\.$/s);
   assert.match(String(operation.presentPreview(route, 'es').changes.interface_route.to), /^Tipo de ruta: Vía middleware → Directo\.\n\nInstancias eliminadas: 2\n.+Reglas de mapeo eliminadas: 2\n- regla de mapeo sin título \(Extracción\)\n- «Dates» \(Carga\)\n\n/s);
   assert.equal(summary(operation, route, 'es'), 'Cambio de la ruta de INT-4.');
   const failed = preview({ ...route, status: 'failed', error_message: 'The interface no longer allows this change, so nothing was changed.',
@@ -1374,6 +1374,7 @@ function testRelationRolesForTheCard() {
 function testContentsCountText() {
   assert.equal(contentsCountText('server_assignments', 1), '1 server assignment');
   assert.equal(contentsCountText('bindings', 1), '1 binding');
+  assert.equal(contentsCountText('legs', 2), '2 flows');
   assert.equal(contentsCountText('bindings', 2), '2 bindings');
   assert.equal(contentsCountText('dependencies', 1), '1 dependency');
   assert.equal(contentsCountText('specification', 2), '2 specifications');
@@ -1610,7 +1611,7 @@ function testDeleteRecordSummaryAndCard() {
   assert.equal(
     operation.presentPreview(iface, 'fr').changes.deletion.to,
     [
-      '- Tronçons des instances : 2',
+      '- Flux des instances : 2',
       '- Liens aux connexions : 2',
       '- Documents intégrés : 1',
       '- Liens aux documents : 1',
@@ -1727,13 +1728,13 @@ function testInterfaceCards() {
     current_values: { target_ref: 'INT-4', target_title: 'INT-4 - Orders', counts: { bindings: 2 }, interface_sharing: sharing },
   });
   const expected: Record<AiWriteLanguage, string[]> = {
-    en: ['- Legs of the instances: 2', '- Instances deleted: Prod, QA · Nightly, QA · No name',
+    en: ['- Flows of the instances: 2', '- Instances deleted: Prod, QA · Nightly, QA · No name',
       '', 'The connections stay.'],
-    fr: ['- Tronçons des instances : 2', '- Instances supprimées : Prod, QA · Nightly, QA · Sans nom',
+    fr: ['- Flux des instances : 2', '- Instances supprimées : Prod, QA · Nightly, QA · Sans nom',
       '', 'Les connexions sont conservées.'],
-    de: ['- Abschnitte der Instanzen: 2', '- Gelöschte Instanzen: Prod, QA · Nightly, QA · Ohne Namen',
+    de: ['- Flüsse der Instanzen: 2', '- Gelöschte Instanzen: Prod, QA · Nightly, QA · Ohne Namen',
       '', 'Die Verbindungen bleiben erhalten.'],
-    es: ['- Tramos de las instancias: 2', '- Instancias eliminadas: Prod, QA · Nightly, QA · Sin nombre',
+    es: ['- Flujos de las instancias: 2', '- Instancias eliminadas: Prod, QA · Nightly, QA · Sin nombre',
       '', 'Las conexiones se conservan.'],
   };
   for (const language of ['en', 'fr', 'de', 'es'] as const) {
@@ -1746,7 +1747,7 @@ function testInterfaceCards() {
   assert.match(long, /Instances supprimées : Prod · Sans nom 1, .*Prod · Sans nom 10, \+2/);
   // A card without instances.
   assert.equal(operation.presentPreview({ ...card, current_values: { ...card.current_values, interface_sharing: undefined } }, 'en').changes.deletion.to,
-    '- Legs of the instances: 2\n\nThe connections stay.');
+    '- Flows of the instances: 2\n\nThe connections stay.');
 
   const deployment = (environment: string, name: string | null) => ({ id: `d-${name}`, application_id: 'app', environment, name, companies: [], shared: false, alone: true });
   const items = [{
@@ -1765,7 +1766,7 @@ function testInterfaceCards() {
     ['INT-4 - Orders, QA · Nightly (Armor)', 'INT-4 - Orders, QA · Sans nom 2 (Armor)'], 'the rule of the tab, never the route');
   assert.equal(on.interface_instances_restricted?.label, 'Interface instances that lose the company');
   assert.deepEqual(on.unbound_steps?.relation_items?.from, [{ name: 'INT-5 - Stock, Prod', role: null, contents: { legs: 2 } }]);
-  assert.equal(on.unbound_steps?.from, 'INT-5 - Stock, Prod (2 legs)', 'the English text for the model');
+  assert.equal(on.unbound_steps?.from, 'INT-5 - Stock, Prod (2 flows)', 'the English text for the model');
   const many = companyRemovalCardChanges([], 'en', false, Array.from({ length: 11 }, (_, index) => ({ ...steps[0], interface_id: `i${index}` })));
   assert.equal(many.unbound_steps?.relation_items?.from.length, 11, 'ten named, then the rest counted');
   assert.equal(many.unbound_steps?.relation_items?.from[10].name, '+1');

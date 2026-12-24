@@ -791,7 +791,7 @@
         "dataCategory": "Datenkategorie",
         "containsPii": "Enthält PII",
         "envCoverage": "Umgebungsabdeckung",
-        "bindings": "Abschnitte",
+        "bindings": "Flüsse",
         "instances": "Instanzen"
       },
       "duplicated": "Schnittstelle dupliziert als „{{name}}“",
@@ -801,21 +801,21 @@
       "duplicateCompanyNone": "Dieselben wie beim Original",
       "duplicateCompaniesNamed": "Dieselben wie beim Original ({{names}})",
       "duplicateCompanyOnly": "Nur {{name}}",
-      "duplicateCopied_one": "Dieser Abschnitt wird auf die Bereitstellungen des Unternehmens kopiert",
-      "duplicateCopied_other": "Diese Abschnitte werden auf die Bereitstellungen des Unternehmens kopiert",
-      "duplicateLeftOut_one": "Dieser Abschnitt wird nicht kopiert",
-      "duplicateLeftOut_other": "Diese Abschnitte werden nicht kopiert",
+      "duplicateCopied_one": "Dieser Fluss wird auf die Bereitstellungen des Unternehmens kopiert",
+      "duplicateCopied_other": "Diese Flüsse werden auf die Bereitstellungen des Unternehmens kopiert",
+      "duplicateLeftOut_one": "Dieser Fluss wird nicht kopiert",
+      "duplicateLeftOut_other": "Diese Flüsse werden nicht kopiert",
       "duplicateReason": {
         "tie": "mehrere Bereitstellungen von {{side}} bedienen das Unternehmen",
         "noDeployment": "keine Bereitstellung von {{side}} bedient das Unternehmen"
       },
       "duplicateBindingLeftOut": "nicht kopiert, {{reason}}",
       "duplicateInstances": "Zu kopierende Instanzen",
-      "duplicateInstanceNotCopied": "Keiner ihrer Abschnitte kann kopiert werden: Diese Instanz wird nicht angelegt.",
+      "duplicateInstanceNotCopied": "Keiner ihrer Flüsse kann kopiert werden: Diese Instanz wird nicht angelegt.",
       "duplicateInstancesChanged": "Die Instanzen dieser Schnittstelle haben sich inzwischen geändert. Schließen Sie dieses Fenster und öffnen Sie es erneut.",
       "duplicateNotSelected": "Nicht kopiert (nicht ausgewählt)",
-      "duplicateUnassigned_one": "{{count}} Abschnitt ohne Instanz in {{environment}}",
-      "duplicateUnassigned_other": "{{count}} Abschnitte ohne Instanz in {{environment}}",
+      "duplicateUnassigned_one": "{{count}} Fluss ohne Instanz in {{environment}}",
+      "duplicateUnassigned_other": "{{count}} Flüsse ohne Instanz in {{environment}}",
       "exportErrors": {
         "exportTooLarge": "Diese Schnittstellen haben zu viele Zeilen für eine Datei.",
         "exportForbidden": "Ihr Zugriff erlaubt den Export dieser Schnittstellen nicht.",
@@ -866,7 +866,7 @@
       "topology": "Topologie:",
       "openConnection": "Verbindung öffnen",
       "noLinked": "Noch keine Schnittstellen mit dieser Verbindung verknüpft.",
-      "interfaceLeg": "Schnittstellenabschnitt: {{leg}} · Umgebung: {{env}}",
+      "interfaceLeg": "Schnittstellenfluss: {{leg}} · Umgebung: {{env}}",
       "patternValue": "Muster: {{value}}",
       "openInterface": "Schnittstelle öffnen",
       "viewInInterfaceMap": "In der Schnittstellenkarte anzeigen",
@@ -877,7 +877,7 @@
       },
       "hiddenMembers_one": "{{count}} weiteres Mitglied",
       "hiddenMembers_other": "{{count}} weitere Mitglieder",
-      "interfaceUsage": "Abschnitt: {{leg}} · Instanz: {{instance}}",
+      "interfaceUsage": "Fluss: {{leg}} · Instanz: {{instance}}",
       "allServers": "Alle Server",
       "applicationServers": "Die der Anwendungen",
       "depthNeedsStart": "Wählen Sie zuerst eine Anwendung oder einen Server",
@@ -1168,15 +1168,15 @@
         },
         "interfaceTriggerTypes": {
           "title": "Auslösertypen für Schnittstellen",
-          "usage": "Schnittstellenabschnitte / Auslöser"
+          "usage": "Schnittstellenflüsse / Auslöser"
         },
         "interfacePatterns": {
           "title": "Integrationsmuster",
-          "usage": "Schnittstellenabschnitte / Muster"
+          "usage": "Schnittstellenflüsse / Muster"
         },
         "interfaceFormats": {
           "title": "Datenformate für Schnittstellen",
-          "usage": "Schnittstellenabschnitte / Datenformat"
+          "usage": "Schnittstellenflüsse / Datenformat"
         },
         "interfaceAuthModes": {
           "title": "Authentifizierungsmodi für Schnittstellen",
@@ -2176,7 +2176,7 @@
           "interfaces": "Quelle oder Ziel von Schnittstellen: {{count}}",
           "middleware": "Middleware von Schnittstellen: {{count}}",
           "suite_components": "Suite mit Komponenten: {{count}}",
-          "interface_bindings": "Schnittstellenabschnitte auf ihren Bereitstellungen: {{count}}",
+          "interface_bindings": "Schnittstellenflüsse auf ihren Bereitstellungen: {{count}}",
           "name_taken": "Eine Technologie mit diesem Namen existiert bereits",
           "invalid_fields": "Werte, die eine Technologie nicht übernehmen kann: {{fields}}",
           "missing_files": "Im Speicher fehlende Dateien: {{files}}"
@@ -2253,10 +2253,10 @@
           "kept": "behält {{companies}}"
         },
         "contents": {
-          "legs_one": "{{count}} Abschnitt",
-          "legs_other": "{{count}} Abschnitte",
-          "bindings_one": "{{count}} Instanzabschnitt",
-          "bindings_other": "{{count}} Instanzabschnitte",
+          "legs_one": "{{count}} Fluss",
+          "legs_other": "{{count}} Flüsse",
+          "bindings_one": "{{count}} Fluss in einer Instanz",
+          "bindings_other": "{{count}} Flüsse in Instanzen",
           "mappings_one": "{{count}} Zuordnung",
           "mappings_other": "{{count}} Zuordnungen",
           "dependencies_one": "{{count}} Abhängigkeit",
@@ -2281,12 +2281,12 @@
           "delete_other": "Diese Bereitstellungen werden gelöscht, das Unternehmen war ihr einziges"
         },
         "binding": {
-          "delete_one": "Dieser Abschnitt wird aus seiner Instanz entfernt, seine Bereitstellung würde keines der Unternehmen der Schnittstelle mehr bedienen",
-          "delete_other": "Diese Abschnitte werden aus ihrer Instanz entfernt, ihre Bereitstellung würde keines der Unternehmen der Schnittstelle mehr bedienen"
+          "delete_one": "Dieser Fluss wird aus seiner Instanz entfernt, seine Bereitstellung würde keines der Unternehmen der Schnittstelle mehr bedienen",
+          "delete_other": "Diese Flüsse werden aus ihrer Instanz entfernt, ihre Bereitstellung würde keines der Unternehmen der Schnittstelle mehr bedienen"
         },
         "effects": {
-          "unboundSteps_one": "Dieser Abschnitt bleibt ohne Instanz",
-          "unboundSteps_other": "Diese Abschnitte bleiben ohne Instanz",
+          "unboundSteps_one": "Dieser Fluss bleibt ohne Instanz",
+          "unboundSteps_other": "Diese Flüsse bleiben ohne Instanz",
           "unlinkedConnections_one": "Diese Verbindung verliert ihre Schnittstelle",
           "unlinkedConnections_other": "Diese Verbindungen verlieren ihre Schnittstelle"
         },
@@ -2845,14 +2845,14 @@
         "riskDerivation_other": "Risikoableitung ({{count}} Schnittstellen)",
         "linkExisting": "Vorhandene verknüpfen",
         "linkedInterfaces": "Verknüpfte Schnittstellen ({{count}})",
-        "noLinkedBindings": "Noch ist kein Schnittstellenabschnitt mit dieser Verbindung verknüpft.",
-        "linkBinding": "Schnittstellenabschnitt verknüpfen",
-        "leg": "Abschnitt",
+        "noLinkedBindings": "Noch ist kein Schnittstellenfluss mit dieser Verbindung verknüpft.",
+        "linkBinding": "Schnittstellenfluss verknüpfen",
+        "leg": "Fluss",
         "pattern": "Muster",
         "target": "Ziel",
-        "unlinkBinding": "Verknüpfung mit dem Schnittstellenabschnitt lösen",
+        "unlinkBinding": "Verknüpfung mit dem Schnittstellenfluss lösen",
         "unlink": "Lösen",
-        "unlinkFailed": "Die Verknüpfung mit dem Schnittstellenabschnitt konnte nicht gelöst werden"
+        "unlinkFailed": "Die Verknüpfung mit dem Schnittstellenfluss konnte nicht gelöst werden"
       },
       "layers": {
         "title": "Schichten",
@@ -2920,13 +2920,13 @@
       "deleteDialog": {
         "title": "Verbindung löschen?",
         "message": "Diese Verbindung wird dauerhaft gelöscht.",
-        "messageWithBindings_one": "Diese Verbindung wird dauerhaft gelöscht und von {{count}} Schnittstellenabschnitt getrennt. Die Schnittstellen selbst werden nicht gelöscht.",
-        "messageWithBindings_other": "Diese Verbindung wird dauerhaft gelöscht und von {{count}} Schnittstellenabschnitten getrennt. Die Schnittstellen selbst werden nicht gelöscht.",
+        "messageWithBindings_one": "Diese Verbindung wird dauerhaft gelöscht und von {{count}} Schnittstellenfluss getrennt. Die Schnittstellen selbst werden nicht gelöscht.",
+        "messageWithBindings_other": "Diese Verbindung wird dauerhaft gelöscht und von {{count}} Schnittstellenflüssen getrennt. Die Schnittstellen selbst werden nicht gelöscht.",
         "hops_one": "ihrem {{count}} Hop",
         "hops_other": "ihren {{count}} Hops",
         "messageWithHops": "Diese Verbindung wird dauerhaft gelöscht, zusammen mit {{hops}}.",
-        "messageWithBindingsAndHops_one": "Diese Verbindung wird dauerhaft gelöscht, zusammen mit {{hops}}, und von {{count}} Schnittstellenabschnitt getrennt. Die Schnittstellen selbst werden nicht gelöscht.",
-        "messageWithBindingsAndHops_other": "Diese Verbindung wird dauerhaft gelöscht, zusammen mit {{hops}}, und von {{count}} Schnittstellenabschnitten getrennt. Die Schnittstellen selbst werden nicht gelöscht.",
+        "messageWithBindingsAndHops_one": "Diese Verbindung wird dauerhaft gelöscht, zusammen mit {{hops}}, und von {{count}} Schnittstellenfluss getrennt. Die Schnittstellen selbst werden nicht gelöscht.",
+        "messageWithBindingsAndHops_other": "Diese Verbindung wird dauerhaft gelöscht, zusammen mit {{hops}}, und von {{count}} Schnittstellenflüssen getrennt. Die Schnittstellen selbst werden nicht gelöscht.",
         "messageWithUsages_one": "Diese Verbindung wird dauerhaft gelöscht und von {{count}} Schnittstellennutzung getrennt ({{interfaces}}). Die Schnittstellen selbst werden nicht gelöscht.",
         "messageWithUsages_other": "Diese Verbindung wird dauerhaft gelöscht und von {{count}} Schnittstellennutzungen getrennt ({{interfaces}}). Die Schnittstellen selbst werden nicht gelöscht.",
         "messageWithUsagesAndHops_one": "Diese Verbindung wird dauerhaft gelöscht, zusammen mit {{hops}}, und von {{count}} Schnittstellennutzung getrennt ({{interfaces}}). Die Schnittstellen selbst werden nicht gelöscht.",
@@ -2965,7 +2965,7 @@
       "properties": {
         "removeHops": "Entfernen Sie alle Hops, um die Topologie zu ändern",
         "derivedFromInterfaces": "Aus Schnittstellen abgeleitet",
-        "linkToDerive": "Verknüpfen Sie einen Schnittstellenabschnitt, um das abgeleitete Risiko zu aktivieren",
+        "linkToDerive": "Verknüpfen Sie einen Schnittstellenfluss, um das abgeleitete Risiko zu aktivieren",
         "created": "Erstellt am",
         "updated": "Aktualisiert am"
       },
@@ -2976,16 +2976,16 @@
         "portPlaceholder": "z. B. 8443"
       },
       "linkInterfaces": {
-        "loadFailed": "Schnittstellenabschnitte konnten nicht geladen werden",
-        "linkFailed": "Schnittstellenabschnitte konnten nicht verknüpft werden",
-        "title": "Schnittstellenabschnitte verknüpfen",
+        "loadFailed": "Schnittstellenflüsse konnten nicht geladen werden",
+        "linkFailed": "Schnittstellenflüsse konnten nicht verknüpft werden",
+        "title": "Schnittstellenflüsse verknüpfen",
         "linkCount": "{{count}} verknüpfen",
         "searchPlaceholder": "Nach Schnittstelle, Umgebung oder Endpunkt suchen…",
-        "noMatch": "Kein Schnittstellenabschnitt entspricht Ihrer Suche.",
-        "allLinked": "Alle Schnittstellenabschnitte sind bereits mit dieser Verbindung verknüpft.",
-        "selected_one": "{{count}} Abschnitt ausgewählt",
-        "selected_other": "{{count}} Abschnitte ausgewählt",
-        "selectHint": "Wählen Sie einen oder mehrere Schnittstellenabschnitte aus, die mit dieser Verbindung verknüpft werden sollen."
+        "noMatch": "Kein Schnittstellenfluss entspricht Ihrer Suche.",
+        "allLinked": "Alle Schnittstellenflüsse sind bereits mit dieser Verbindung verknüpft.",
+        "selected_one": "{{count}} Fluss ausgewählt",
+        "selected_other": "{{count}} Flüsse ausgewählt",
+        "selectHint": "Wählen Sie einen oder mehrere Schnittstellenflüsse aus, die mit dieser Verbindung verknüpft werden sollen."
       },
       "path": {
         "title_one": "Netzwerkpfad ({{count}} Hop)",
@@ -3087,9 +3087,9 @@
       },
       "flow": {
         "logicalFlow": "Logischer Fluss",
-        "legTemplate": "Abschnittsvorlage",
-        "noLegs": "Noch keine Abschnitte. Sie erscheinen, sobald die Quellanwendung und die Zielanwendung festgelegt sind.",
-        "leg": "Abschnitt",
+        "legTemplate": "Flussvorlage",
+        "noLegs": "Noch keine Flüsse. Sie erscheinen, sobald die Quellanwendung und die Zielanwendung festgelegt sind.",
+        "leg": "Fluss",
         "fromTo": "Von / nach",
         "triggerType": "Auslösertyp",
         "pattern": "Muster",
@@ -3133,7 +3133,7 @@
           "lifecycle": "Lebenszyklus",
           "environments": "Umgebungen",
           "operation": "Operation",
-          "legScope": "Betroffener Abschnitt",
+          "legScope": "Betroffener Fluss",
           "actions": "Aktionen"
         },
         "allEnvironments": "Alle Umgebungen",
@@ -3160,7 +3160,7 @@
         },
         "untitled": "Zuordnung ohne Titel",
         "ungrouped": "Ohne Gruppe",
-        "allLegs": "Alle Abschnitte",
+        "allLegs": "Alle Flüsse",
         "copyTitle": "{{title}} (Kopie)",
         "copyFallback": "Zuordnung",
         "sourceLine": "Quelle: {{value}}",
@@ -3196,7 +3196,7 @@
         "ruleTitlePlaceholder": "Kundenkennung",
         "ruleKey": "Regelschlüssel",
         "ruleKeyHint": "Optionale, stabile technische Kennung, falls ein anderes System oder ein Export einen festen Schlüssel benötigt.",
-        "appliesToLeg": "Gilt für Abschnitt",
+        "appliesToLeg": "Gilt für Fluss",
         "noEnvironments": "Keine Umgebungen angegeben",
         "allDeclaredEnvironments": "Alle angegebenen Umgebungen",
         "otherOperation": "Andere Operation",
@@ -3269,8 +3269,8 @@
         "restrictedOutside_other": "Beschränkt auf {{names}} und {{count}} Unternehmen außerhalb des Bereichs der Schnittstelle",
         "restrictedOnlyOutside_one": "Beschränkt auf {{count}} Unternehmen außerhalb des Bereichs der Schnittstelle",
         "restrictedOnlyOutside_other": "Beschränkt auf {{count}} Unternehmen außerhalb des Bereichs der Schnittstelle",
-        "coverage_one": "{{covered}} von {{count}} Abschnitt",
-        "coverage_other": "{{covered}} von {{count}} Abschnitten",
+        "coverage_one": "{{covered}} von {{count}} Fluss",
+        "coverage_other": "{{covered}} von {{count}} Flüssen",
         "outOfRoute_one": "{{count}} Konfiguration außerhalb der Route",
         "outOfRoute_other": "{{count}} Konfigurationen außerhalb der Route",
         "editTitle": "Instanz {{name}} bearbeiten",
@@ -3296,11 +3296,11 @@
           "duplicatePath": "Zwei Instanzen wären Duplikate: gleiche Bereitstellungen, gleiche Unternehmen. Geben Sie einer davon einen anderen Job oder löschen Sie eine.",
           "duplicatePair": "{{first}} und {{second}} wären Duplikate: gleiche Bereitstellungen, gleiche Unternehmen. Geben Sie einer davon einen anderen Job oder löschen Sie eine.",
           "duplicateTransfer": "Diese Bereitstellungen sind in dieser Instanz bereits verknüpft. Wählen Sie eine andere Bereitstellung oder geben Sie jeder einen eigenen Jobnamen.",
-          "duplicateCell": "Dieser Abschnitt ist in dieser Instanz bereits konfiguriert.",
-          "contradictsStep": "Diese Bereitstellung weicht von der des benachbarten Abschnitts der Instanz ab.",
+          "duplicateCell": "Dieser Fluss ist in dieser Instanz bereits konfiguriert.",
+          "contradictsStep": "Diese Bereitstellung weicht von der des benachbarten Flusses der Instanz ab.",
           "wrongApplication": "Diese Bereitstellung gehört nicht zur Anwendung dieses Endes.",
           "middlewareNotDeclared": "Diese Bereitstellung gehört zu keiner Middleware der Schnittstelle.",
-          "legOutOfRoute": "Dieser Abschnitt passt nicht mehr zur Route der Schnittstelle."
+          "legOutOfRoute": "Dieser Fluss passt nicht mehr zur Route der Schnittstelle."
         },
         "add": "Instanz hinzufügen",
         "path": {
@@ -3397,12 +3397,12 @@
         "bindingOf": "{{instance}}: {{binding}}",
         "connectionsUnlinked_one": "{{count}} Netzwerkverbindung ohne Verknüpfung mit einer Schnittstelle",
         "connectionsUnlinked_other": "{{count}} Netzwerkverbindungen ohne Verknüpfung mit einer Schnittstelle",
-        "legsReplaced": "Die aktuellen Abschnitte werden mit Auslösertyp, Muster, Format und Jobname durch die Abschnitte der neuen Route ersetzt: {{names}}.",
-        "rulesHeading": "Zuordnungsregeln, die auf einen entfernten Abschnitt beschränkt sind",
+        "legsReplaced": "Die aktuellen Flüsse werden mit Auslösertyp, Muster, Format und Jobname durch die Flüsse der neuen Route ersetzt: {{names}}.",
+        "rulesHeading": "Zuordnungsregeln, die auf einen entfernten Fluss beschränkt sind",
         "ruleOfLeg": "{{rule}} ({{leg}})",
         "ruleUnnamed": "Zuordnungsregel {{number}}",
         "ruleRemove": "Regel entfernen",
-        "rulesToPlace": "Wählen Sie für jede Zuordnungsregel einen Abschnitt der neuen Route oder ihre Entfernung.",
+        "rulesToPlace": "Wählen Sie für jede Zuordnungsregel einen Fluss der neuen Route oder ihre Entfernung.",
         "forAllRules": "Für jede Regel ohne Auswahl",
         "forAllApply": "Anwenden",
         "rulesUnreadable": "Die Titel dieser Zuordnungsregeln sind mit Ihren Rechten nicht lesbar und werden nummeriert angezeigt.",
@@ -3418,7 +3418,7 @@
           "middlewareNotDeclared": "{{leg}}: Die Middleware {{deployment}} gehört nicht zu den Middleware-Anwendungen der Schnittstelle.",
           "middlewareNotDeclaredUnnamed": "Eine Middleware dieser Schnittstelle gehört nicht mehr zu ihren Middleware-Anwendungen.",
           "path": "Eine Konfiguration dieser Schnittstelle passt nicht zu dieser Änderung.",
-          "legTypeAbsent": "Die neue Route hat für eine Zuordnungsregel keinen Abschnitt dieses Typs.",
+          "legTypeAbsent": "Die neue Route hat für eine Zuordnungsregel keinen Fluss dieses Typs.",
           "other": "Diese Änderung ist an dieser Schnittstelle nicht möglich."
         }
       },
@@ -3765,7 +3765,7 @@
       "environment": "Umgebung",
       "allEnvironments": "Alle",
       "outside": "Mindestens eine in einer anderen Umgebung",
-      "crossing": "Abschnitt zwischen zwei Umgebungen",
+      "crossing": "Fluss zwischen zwei Umgebungen",
       "counted": "Gezählt über die Instanzen, die die Filter Umgebung und Bereitstellungen behalten",
       "invalid": "Diese Filter können nicht gelesen werden.",
       "linksWithheld": "Die Datei enthält keine Netzwerkverbindung: Ihr Zugriff umfasst die Infrastruktur nicht.",

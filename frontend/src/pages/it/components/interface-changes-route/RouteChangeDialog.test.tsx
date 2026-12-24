@@ -180,7 +180,7 @@ describe('RouteChangeDialog', () => {
     expect(shown).toHaveTextContent('Prod · South: Load · Hub Prod → Warehouse Prod');
     expect(shown).toHaveTextContent('1 link to a network connection removed');
     expect(shown).toHaveTextContent('1 network connection left without any interface link');
-    expect(shown).toHaveTextContent('The current legs, with their trigger type, pattern, format and job name, are replaced by the legs of the new route: Direct.');
+    expect(shown).toHaveTextContent('The current flows, with their trigger type, pattern, format and job name, are replaced by the flows of the new route: Direct.');
     expect(ruleNames()).toEqual(['For every rule without a choice', ...RULES.map(ruleName)]);
     expect(shown.textContent).not.toMatch(UUID);
     // Each rule is read alone, once; the mapping set routes, which write, are never called.
@@ -189,7 +189,7 @@ describe('RouteChangeDialog', () => {
     expect(urls.filter((url) => url.includes('/mapping-rules/')).sort()).toEqual(RULES.map((id) => `/interfaces/mapping-rules/${id}`).sort());
     // No choice is made for the person: the confirmation waits for one on each rule.
     expect(within(shown).getByRole('combobox', { name: ruleName(RULES[0]) })).not.toHaveTextContent(/Direct|Remove the rule/);
-    expect(shown).toHaveTextContent('Choose a leg of the new route, or the removal, for each mapping rule.');
+    expect(shown).toHaveTextContent('Choose a flow of the new route, or the removal, for each mapping rule.');
     expect(confirmButton()).toBeDisabled();
   });
 
@@ -412,7 +412,7 @@ describe('RouteChangeDialog', () => {
     const shown = await screen.findByRole('dialog');
     await within(shown).findByText('Cable North');
     expect(shown).toHaveTextContent('2 instances supprimées');
-    expect(shown).toHaveTextContent('Règles de mappage limitées à un tronçon supprimé');
+    expect(shown).toHaveTextContent('Règles de mappage limitées à un flux supprimé');
     expect(within(shown).getByRole('heading', { name: 'Changer la route' })).toBeInTheDocument();
   });
 });

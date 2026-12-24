@@ -62,15 +62,15 @@ const APPROVAL_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
  */
 const BLOCKER_SENTENCES: Record<string, (deployment: string) => string> = {
   ...Object.fromEntries(Object.entries(ROUTE_REFUSAL_KINDS).map(([code, kind]) => [code, () => interfaceRefusalReasonText('en', kind)])),
-  INTERFACE_PATH_FOREIGN_LEG: () => 'this leg is not a leg of the interface.',
-  INTERFACE_PATH_LEG_OUT_OF_ROUTE: () => 'this leg does not fit the route of the interface.',
+  INTERFACE_PATH_FOREIGN_LEG: () => 'this flow is not a flow of the interface.',
+  INTERFACE_PATH_LEG_OUT_OF_ROUTE: () => 'this flow does not fit the route of the interface.',
   INTERFACE_PATH_WRONG_APPLICATION: (deployment) => `${deployment} is not a deployment of the application of its end.`,
   INTERFACE_PATH_MIDDLEWARE_NOT_DECLARED: (deployment) => `${deployment} is not a deployment of a middleware of the interface.`,
   INTERFACE_INSTANCE_DUPLICATE_PATH: () => 'it would duplicate another instance of this environment: same deployments, same companies. It needs a different job.',
   INTERFACE_INSTANCE_DUPLICATE_BINDING: () => 'this instance already links these deployments. It needs another deployment, or a different job name on each.',
-  INTERFACE_PATH_DUPLICATE_CELL: () => 'this leg is already in this instance.',
+  INTERFACE_PATH_DUPLICATE_CELL: () => 'this flow is already in this instance.',
   INTERFACE_PATH_CONTRADICTS_STEP: (deployment) => `${deployment} does not meet the transformation on the same deployment.`,
-  INTERFACE_BINDING_TAKEN: () => 'this leg already has an instance in this environment.',
+  INTERFACE_BINDING_TAKEN: () => 'this flow already has an instance in this environment.',
   INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE: () => 'the companies of the instance must be among the companies of its interface.',
   INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE: (deployment) => `${deployment} serves none of the companies of this interface: choose a deployment that serves one of them.`,
 };
@@ -321,7 +321,7 @@ export async function resolveInterfaceDeployments(
       const labels = found.map((row) => row.label);
       if (new Set(labels).size < labels.length) {
         throw new BadRequestException(`${found.length} deployments of ${where} are told apart only by the companies they serve, which this person `
-          + 'does not read: nothing was prepared. The leg is added on the Instances tab of the interface.');
+          + 'does not read: nothing was prepared. The flow is added on the Instances tab of the interface.');
       }
       throw new BadRequestException(`${found.length} deployments of ${where}: ${labels.join('; ')}. Ask the person which one, then name it by its `
         + `name or label (deployment)${readsCompanies ? ' or by a company it serves (company)' : ''}; nothing was prepared.`);

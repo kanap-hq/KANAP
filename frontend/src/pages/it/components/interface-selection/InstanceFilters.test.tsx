@@ -39,7 +39,7 @@ describe('InstanceFilters', () => {
     choose('Environment', 'QA');
     choose('Deployments', 'At least one in Prod');
     choose('Deployments', "At least one in another environment");
-    choose('Deployments', 'Leg across two environments');
+    choose('Deployments', 'Flow across two environments');
     choose('Environment', 'All');
     choose('Deployments', 'All');
     expect(changes).toEqual([
@@ -55,10 +55,10 @@ describe('InstanceFilters', () => {
   it('reads the several conditions of an address as one choice, which another choice replaces', () => {
     const changes: InstanceSelection[] = [];
     render(<Harness initial={{ environment: 'qa', used_environment: 'prod', cross_environment: 'true' }} changes={changes} />);
-    expect(filter('Deployments')).toHaveTextContent('Leg across two environments, At least one in Prod');
-    choose('Deployments', 'Leg across two environments');
+    expect(filter('Deployments')).toHaveTextContent('Flow across two environments, At least one in Prod');
+    choose('Deployments', 'Flow across two environments');
     expect(changes).toEqual([{ environment: 'qa', cross_environment: 'true' }]);
-    expect(filter('Deployments')).toHaveTextContent(/^Leg across two environments$/);
+    expect(filter('Deployments')).toHaveTextContent(/^Flow across two environments$/);
   });
 
   it('shows an environment written in capitals as chosen, and a value that is no environment as "All"', () => {
@@ -74,7 +74,7 @@ describe('InstanceFilters', () => {
     expect(filter('Environnement')).toHaveTextContent('Tous');
     fireEvent.mouseDown(filter('Déploiements'));
     expect(within(screen.getByRole('listbox')).getAllByRole('option').map((option) => option.textContent).slice(0, 4)).toEqual(
-      ['Tous', "Au moins un dans un autre environnement", 'Tronçon entre deux environnements', 'Au moins un en Prod']);
+      ['Tous', "Au moins un dans un autre environnement", 'Flux entre deux environnements', 'Au moins un en Prod']);
   });
 });
 

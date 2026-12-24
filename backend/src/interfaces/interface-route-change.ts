@@ -292,7 +292,7 @@ export class InterfaceRouteChangeService {
       );
       fields = await readFieldReferences(mg, tenantId, [id]);
       if (fields.length) {
-        if (!places) throw new ConflictException({ code: 'edit_conflict', message: 'This client cannot replace mapped legs.' });
+        if (!places) throw new ConflictException({ code: 'edit_conflict', message: 'This client cannot replace mapped flows.' });
       }
       general = await mg.query(
         'SELECT * FROM interface_mapping_rules WHERE tenant_id = $1 AND interface_id = $2 AND applies_to_leg_id IS NULL ORDER BY id FOR UPDATE', [tenantId, id],

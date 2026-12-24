@@ -354,7 +354,7 @@ class FileClassifier {
       .map((leg) => ({ handle: leg.id, legType: leg.leg_type })), ...this.newLegs.filter((leg) => leg.iface === iface)];
     const types = legs.map((leg) => leg.legType);
     if (new Set(types).size < types.length) {
-      refuse('INTERFACE_FILE_AMBIGUOUS', 'leg_type', 'The interface has two legs of one type: name this usage on the interface screen.',
+      refuse('INTERFACE_FILE_AMBIGUOUS', 'leg_type', 'The interface has two flows of one type: name this usage on the interface screen.',
         { value: legType, candidates: legs.filter((leg) => types.indexOf(leg.legType) !== types.lastIndexOf(leg.legType)).map((leg) => leg.handle).join(', ') });
     }
     return legs.find((leg) => leg.legType === legType) ?? this.notFound('leg_type', legType);
@@ -417,10 +417,10 @@ class FileClassifier {
   private legRow(): Classified {
     const iface = this.reference('interface', 'interface', this.required('interface'));
     const legType = this.required('leg_type');
-    if (!LEG_TYPES.includes(legType)) refuse('INTERFACE_FILE_VALUE_INVALID', 'leg_type', `"${legType}" is not a leg type.`, { value: legType });
+    if (!LEG_TYPES.includes(legType)) refuse('INTERFACE_FILE_VALUE_INVALID', 'leg_type', `"${legType}" is not a flow type.`, { value: legType });
     const { label, stored: byId } = this.own(this.state.legs);
-    if (label) refuse('INTERFACE_FILE_VALUE_INVALID', 'ref', 'A leg is named by its interface and its type.', { value: label });
-    if (byId && (byId.interface_id !== iface || byId.leg_type !== legType)) refuse('INTERFACE_FILE_REF_MISMATCH', 'ref', 'This leg belongs to another interface or has another type.');
+    if (label) refuse('INTERFACE_FILE_VALUE_INVALID', 'ref', 'A flow is named by its interface and its type.', { value: label });
+    if (byId && (byId.interface_id !== iface || byId.leg_type !== legType)) refuse('INTERFACE_FILE_REF_MISMATCH', 'ref', 'This flow belongs to another interface or has another type.');
     const stored = byId ?? this.pick(this.state.legs.filter((leg) => leg.interface_id === iface && leg.leg_type === legType), 'leg_type', legType, (leg) => leg.id);
     const values = LEG_VALUES.map((column): Field => [column, stored?.[column], this.next(column), column === 'job_name']);
     const ref = this.written('interface', 'leg_type', 'ref');

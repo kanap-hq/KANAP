@@ -17,9 +17,9 @@ import { aiDeploymentCardLabel } from '../ai-deployment-read';
 import { unnamedInstanceText, type AiWriteLanguage } from '../ai-write-texts';
 
 /** The line of the deployments deleted with their last company removed. */
-export const DEPLOYMENTS_DELETED_LABEL = 'Deployments deleted, their only company removed, with their interface legs and server assignments';
+export const DEPLOYMENTS_DELETED_LABEL = 'Deployments deleted, their only company removed, with their interface flows and server assignments';
 /** The line of the deployments whose deletion was asked directly (`deployments_deleted_direct`). */
-export const DEPLOYMENTS_DELETED_DIRECT_LABEL = 'Deployments deleted, with their interface legs and server assignments';
+export const DEPLOYMENTS_DELETED_DIRECT_LABEL = 'Deployments deleted, with their interface flows and server assignments';
 
 /** A step a thread leaves without a binding, in an interface it keeps. */
 export type UnboundStep = CompanyRemovalEffects['unbound_steps'][number] & { interface_instance_unnamed?: number };
@@ -30,9 +30,9 @@ type Titled = { unnamed?: number };
 /** The names an interface line shows before it counts the rest (`+3`). */
 export const REMOVAL_LINE_NAMED = 10;
 
-/** "1 server assignment", "2 bindings": a count of `contents` in English, for the model. */
+/** "1 server assignment", "2 bindings", "2 flows" (`legs`): a count of `contents` in English, for the model. */
 export function contentsCountText(kind: string, total: number): string {
-  const plural = kind.replace(/_/g, ' ');
+  const plural = kind === 'legs' ? 'flows' : kind.replace(/_/g, ' ');
   const singular = plural.endsWith('ies') ? `${plural.slice(0, -3)}y` : plural.replace(/s$/, '');
   return `${total} ${total === 1 ? singular : singular === plural ? `${plural}s` : plural}`;
 }
@@ -87,7 +87,7 @@ export function companyRemovalCardChanges(
   // A deployment deleted with what it carries: its server assignments, its bindings and their links to flows, counted.
   line(directDeletion ? 'deployments_deleted_direct' : 'deployments_deleted', directDeletion ? DEPLOYMENTS_DELETED_DIRECT_LABEL : DEPLOYMENTS_DELETED_LABEL,
     items.filter((item) => item.type === 'deployment' && item.action === 'delete').map((item) => ({ name: deploymentName(item, item.name), contents: contentsOf(item) })));
-  line('bindings_deleted', 'Interface legs removed from their instances: their deployment would serve none of the interface\'s companies',
+  line('bindings_deleted', 'Interface flows removed from their instances: their deployment would serve none of the interface\'s companies',
     items.filter((item) => item.type === 'binding').map((item) => ({ name: `${named(item)} (${deploymentName(item, environmentName(item.binding?.environment ?? ''))})` })));
   const restricted = thread.filter((item) => item.action === 'remove_companies');
   if (restricted.length > 0) {
@@ -136,7 +136,7 @@ export function companyRemovalCardChanges(
     group.legs.add(step.order_index);
     groups.set(key, group);
   }
-  line('unbound_steps', 'Interfaces kept with legs left without an instance',
+  line('unbound_steps', 'Interfaces kept with flows left without an instance',
     [...groups.values()].map((group) => ({ name: group.name, contents: { legs: group.legs.size } })), true);
   return changes;
 }

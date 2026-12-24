@@ -388,14 +388,14 @@ describe('InterfaceFileImportDialog', () => {
       { row: 2, code: 'INTERFACE_SOMETHING_NEW', message: 'Something the server says in English.', params: {} },
       { row: 3, message: 'A refusal without a code.', params: {} },
       { row: 5, column: 'connection', code: 'INTERFACE_FILE_NOT_FOUND', message: `"${LEG}" was not found.`, params: { column: 'connection', value: LEG } },
-      { row: 6, column: 'leg_type', code: 'INTERFACE_FILE_AMBIGUOUS', message: 'The interface has two legs of one type: name this usage on the interface screen.',
+      { row: 6, column: 'leg_type', code: 'INTERFACE_FILE_AMBIGUOUS', message: 'The interface has two flows of one type: name this usage on the interface screen.',
         params: { column: 'leg_type', value: 'load', candidates: `${LEG}, ${LEG}` } },
     ] }));
     open();
     pick();
     expect(await screen.findAllByText(/Cette ligne est refusée par une règle des interfaces\./)).toHaveLength(2);
     expect(screen.getByText(/L'enregistrement de la colonne connection est introuvable : vérifiez sa valeur\./)).toBeInTheDocument();
-    expect(screen.getByText(/L'interface a deux tronçons de ce type : réglez cette ligne sur la fiche de l'interface\./)).toBeInTheDocument();
+    expect(screen.getByText(/L'interface a deux flux de ce type : réglez cette ligne sur la fiche de l'interface\./)).toBeInTheDocument();
     expect(screen.queryByText(/English|without a code|was not found/)).toBeNull();
     noIdNorCode();
   });

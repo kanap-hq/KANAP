@@ -791,7 +791,7 @@
         "dataCategory": "Catégorie de données",
         "containsPii": "Contient des PII",
         "envCoverage": "Couverture env.",
-        "bindings": "Tronçons",
+        "bindings": "Flux",
         "instances": "Instances"
       },
       "duplicated": "Interface dupliquée sous le nom « {{name}} »",
@@ -801,21 +801,21 @@
       "duplicateCompanyNone": "Les mêmes que l'original",
       "duplicateCompaniesNamed": "Les mêmes que l'original ({{names}})",
       "duplicateCompanyOnly": "{{name}} uniquement",
-      "duplicateCopied_one": "Ce tronçon est copié sur les déploiements de la société",
-      "duplicateCopied_other": "Ces tronçons sont copiés sur les déploiements de la société",
-      "duplicateLeftOut_one": "Ce tronçon n'est pas copié",
-      "duplicateLeftOut_other": "Ces tronçons ne sont pas copiés",
+      "duplicateCopied_one": "Ce flux est copié sur les déploiements de la société",
+      "duplicateCopied_other": "Ces flux sont copiés sur les déploiements de la société",
+      "duplicateLeftOut_one": "Ce flux n'est pas copié",
+      "duplicateLeftOut_other": "Ces flux ne sont pas copiés",
       "duplicateReason": {
         "tie": "plusieurs déploiements de {{side}} servent la société",
         "noDeployment": "aucun déploiement de {{side}} ne sert la société"
       },
       "duplicateBindingLeftOut": "non copiée, {{reason}}",
       "duplicateInstances": "Instances à copier",
-      "duplicateInstanceNotCopied": "Aucun de ses tronçons ne peut être copié : cette instance n'est pas créée.",
+      "duplicateInstanceNotCopied": "Aucun de ses flux ne peut être copié : cette instance n'est pas créée.",
       "duplicateInstancesChanged": "Les instances de cette interface ont changé entre-temps. Fermez cette fenêtre et rouvrez-la.",
       "duplicateNotSelected": "Non copié (hors de la sélection)",
-      "duplicateUnassigned_one": "{{count}} tronçon sans instance en {{environment}}",
-      "duplicateUnassigned_other": "{{count}} tronçons sans instance en {{environment}}",
+      "duplicateUnassigned_one": "{{count}} flux sans instance en {{environment}}",
+      "duplicateUnassigned_other": "{{count}} flux sans instance en {{environment}}",
       "exportErrors": {
         "exportTooLarge": "Ces interfaces comptent trop de lignes pour un seul fichier.",
         "exportForbidden": "Votre accès ne permet pas d'exporter ces interfaces.",
@@ -866,7 +866,7 @@
       "topology": "Topologie :",
       "openConnection": "Ouvrir la connexion",
       "noLinked": "Aucune interface associée à cette connexion pour le moment.",
-      "interfaceLeg": "Tronçon d'interface : {{leg}} · Env. : {{env}}",
+      "interfaceLeg": "Flux d'interface : {{leg}} · Env. : {{env}}",
       "patternValue": "Modèle : {{value}}",
       "openInterface": "Ouvrir l'interface",
       "viewInInterfaceMap": "Voir dans la carte des interfaces",
@@ -877,7 +877,7 @@
       },
       "hiddenMembers_one": "{{count}} membre de plus",
       "hiddenMembers_other": "{{count}} membres de plus",
-      "interfaceUsage": "Tronçon : {{leg}} · Instance : {{instance}}",
+      "interfaceUsage": "Flux : {{leg}} · Instance : {{instance}}",
       "allServers": "Tous les serveurs",
       "applicationServers": "Ceux des applications",
       "depthNeedsStart": "Choisissez d'abord une application ou un serveur",
@@ -1168,15 +1168,15 @@
         },
         "interfaceTriggerTypes": {
           "title": "Types de déclenchement d'interface",
-          "usage": "Tronçons d'interface / Déclenchement"
+          "usage": "Flux d'interface / Déclenchement"
         },
         "interfacePatterns": {
           "title": "Modèles d'intégration",
-          "usage": "Tronçons d'interface / Modèle"
+          "usage": "Flux d'interface / Modèle"
         },
         "interfaceFormats": {
           "title": "Formats de données d'interface",
-          "usage": "Tronçons d'interface / Format des données"
+          "usage": "Flux d'interface / Format des données"
         },
         "interfaceAuthModes": {
           "title": "Modes d'authentification d'interface",
@@ -2176,7 +2176,7 @@
           "interfaces": "Source ou cible d’interfaces : {{count}}",
           "middleware": "Middleware d’interfaces : {{count}}",
           "suite_components": "Suite avec des composants : {{count}}",
-          "interface_bindings": "Tronçons d’interface sur ses déploiements : {{count}}",
+          "interface_bindings": "Flux d’interface sur ses déploiements : {{count}}",
           "name_taken": "Une technologie porte déjà ce nom",
           "invalid_fields": "Valeurs qu’une technologie ne peut pas reprendre : {{fields}}",
           "missing_files": "Fichiers absents du stockage : {{files}}"
@@ -2253,10 +2253,10 @@
           "kept": "garde {{companies}}"
         },
         "contents": {
-          "legs_one": "{{count}} tronçon",
-          "legs_other": "{{count}} tronçons",
-          "bindings_one": "{{count}} tronçon d'instance",
-          "bindings_other": "{{count}} tronçons d'instance",
+          "legs_one": "{{count}} flux",
+          "legs_other": "{{count}} flux",
+          "bindings_one": "{{count}} flux dans une instance",
+          "bindings_other": "{{count}} flux dans des instances",
           "mappings_one": "{{count}} correspondance",
           "mappings_other": "{{count}} correspondances",
           "dependencies_one": "{{count}} dépendance",
@@ -2281,12 +2281,12 @@
           "delete_other": "Ces déploiements sont supprimés, cette société était la seule"
         },
         "binding": {
-          "delete_one": "Ce tronçon est retiré de son instance, son déploiement ne servirait plus aucune société de l'interface",
-          "delete_other": "Ces tronçons sont retirés de leur instance, leur déploiement ne servirait plus aucune société de l'interface"
+          "delete_one": "Ce flux est retiré de son instance, son déploiement ne servirait plus aucune société de l'interface",
+          "delete_other": "Ces flux sont retirés de leur instance, leur déploiement ne servirait plus aucune société de l'interface"
         },
         "effects": {
-          "unboundSteps_one": "Ce tronçon reste sans instance",
-          "unboundSteps_other": "Ces tronçons restent sans instance",
+          "unboundSteps_one": "Ce flux reste sans instance",
+          "unboundSteps_other": "Ces flux restent sans instance",
           "unlinkedConnections_one": "Cette connexion perd son interface",
           "unlinkedConnections_other": "Ces connexions perdent leur interface"
         },
@@ -2845,14 +2845,14 @@
         "riskDerivation_other": "Dérivation du risque ({{count}} interfaces)",
         "linkExisting": "Associer une existante",
         "linkedInterfaces": "Interfaces associées ({{count}})",
-        "noLinkedBindings": "Aucun tronçon d'interface n'est encore associé à cette connexion.",
-        "linkBinding": "Associer un tronçon d'interface",
-        "leg": "Tronçon",
+        "noLinkedBindings": "Aucun flux d'interface n'est encore associé à cette connexion.",
+        "linkBinding": "Associer un flux d'interface",
+        "leg": "Flux",
         "pattern": "Modèle",
         "target": "Cible",
-        "unlinkBinding": "Dissocier le tronçon d'interface",
+        "unlinkBinding": "Dissocier le flux d'interface",
         "unlink": "Dissocier",
-        "unlinkFailed": "Échec de la dissociation du tronçon d'interface"
+        "unlinkFailed": "Échec de la dissociation du flux d'interface"
       },
       "layers": {
         "title": "Couches",
@@ -2920,13 +2920,13 @@
       "deleteDialog": {
         "title": "Supprimer la connexion ?",
         "message": "Cette connexion sera définitivement supprimée.",
-        "messageWithBindings_one": "Cette connexion sera définitivement supprimée et détachée de {{count}} tronçon d'interface. Les interfaces elles-mêmes ne sont pas supprimées.",
-        "messageWithBindings_other": "Cette connexion sera définitivement supprimée et détachée de {{count}} tronçons d'interface. Les interfaces elles-mêmes ne sont pas supprimées.",
+        "messageWithBindings_one": "Cette connexion sera définitivement supprimée et détachée de {{count}} flux d'interface. Les interfaces elles-mêmes ne sont pas supprimées.",
+        "messageWithBindings_other": "Cette connexion sera définitivement supprimée et détachée de {{count}} flux d'interface. Les interfaces elles-mêmes ne sont pas supprimées.",
         "hops_one": "son {{count}} saut",
         "hops_other": "ses {{count}} sauts",
         "messageWithHops": "Cette connexion sera définitivement supprimée, ainsi que {{hops}}.",
-        "messageWithBindingsAndHops_one": "Cette connexion sera définitivement supprimée, ainsi que {{hops}}, et détachée de {{count}} tronçon d'interface. Les interfaces elles-mêmes ne sont pas supprimées.",
-        "messageWithBindingsAndHops_other": "Cette connexion sera définitivement supprimée, ainsi que {{hops}}, et détachée de {{count}} tronçons d'interface. Les interfaces elles-mêmes ne sont pas supprimées.",
+        "messageWithBindingsAndHops_one": "Cette connexion sera définitivement supprimée, ainsi que {{hops}}, et détachée de {{count}} flux d'interface. Les interfaces elles-mêmes ne sont pas supprimées.",
+        "messageWithBindingsAndHops_other": "Cette connexion sera définitivement supprimée, ainsi que {{hops}}, et détachée de {{count}} flux d'interface. Les interfaces elles-mêmes ne sont pas supprimées.",
         "messageWithUsages_one": "Cette connexion sera définitivement supprimée et détachée de {{count}} usage d'interface ({{interfaces}}). Les interfaces elles-mêmes ne sont pas supprimées.",
         "messageWithUsages_other": "Cette connexion sera définitivement supprimée et détachée de {{count}} usages d'interface ({{interfaces}}). Les interfaces elles-mêmes ne sont pas supprimées.",
         "messageWithUsagesAndHops_one": "Cette connexion sera définitivement supprimée, ainsi que {{hops}}, et détachée de {{count}} usage d'interface ({{interfaces}}). Les interfaces elles-mêmes ne sont pas supprimées.",
@@ -2965,7 +2965,7 @@
       "properties": {
         "removeHops": "Supprimez tous les sauts pour changer de topologie",
         "derivedFromInterfaces": "Dérivé des interfaces",
-        "linkToDerive": "Associez un tronçon d'interface pour activer le risque dérivé",
+        "linkToDerive": "Associez un flux d'interface pour activer le risque dérivé",
         "created": "Créé le",
         "updated": "Mis à jour le"
       },
@@ -2976,16 +2976,16 @@
         "portPlaceholder": "ex. : 8443"
       },
       "linkInterfaces": {
-        "loadFailed": "Échec du chargement des tronçons d'interface",
-        "linkFailed": "Échec de l'association des tronçons d'interface",
-        "title": "Associer des tronçons d'interface",
+        "loadFailed": "Échec du chargement des flux d'interface",
+        "linkFailed": "Échec de l'association des flux d'interface",
+        "title": "Associer des flux d'interface",
         "linkCount": "Associer {{count}}",
         "searchPlaceholder": "Rechercher par interface, environnement ou point de terminaison…",
-        "noMatch": "Aucun tronçon d'interface ne correspond à votre recherche.",
-        "allLinked": "Tous les tronçons d'interface sont déjà associés à cette connexion.",
-        "selected_one": "{{count}} tronçon sélectionné",
-        "selected_other": "{{count}} tronçons sélectionnés",
-        "selectHint": "Sélectionnez un ou plusieurs tronçons d'interface à associer à cette connexion."
+        "noMatch": "Aucun flux d'interface ne correspond à votre recherche.",
+        "allLinked": "Tous les flux d'interface sont déjà associés à cette connexion.",
+        "selected_one": "{{count}} flux sélectionné",
+        "selected_other": "{{count}} flux sélectionnés",
+        "selectHint": "Sélectionnez un ou plusieurs flux d'interface à associer à cette connexion."
       },
       "path": {
         "title_one": "Chemin réseau ({{count}} saut)",
@@ -3087,9 +3087,9 @@
       },
       "flow": {
         "logicalFlow": "Flux logique",
-        "legTemplate": "Modèle de tronçons",
-        "noLegs": "Aucun tronçon pour le moment. Ils apparaissent une fois les applications source et cible définies.",
-        "leg": "Tronçon",
+        "legTemplate": "Modèle de flux",
+        "noLegs": "Aucun flux pour le moment. Ils apparaissent une fois les applications source et cible définies.",
+        "leg": "Flux",
         "fromTo": "De / vers",
         "triggerType": "Type de déclencheur",
         "pattern": "Modèle",
@@ -3133,7 +3133,7 @@
           "lifecycle": "Cycle de vie",
           "environments": "Environnements",
           "operation": "Opération",
-          "legScope": "Tronçon concerné",
+          "legScope": "Flux concerné",
           "actions": "Actions"
         },
         "allEnvironments": "Tous les environnements",
@@ -3160,7 +3160,7 @@
         },
         "untitled": "Mappage sans titre",
         "ungrouped": "Sans groupe",
-        "allLegs": "Tous les tronçons",
+        "allLegs": "Tous les flux",
         "copyTitle": "{{title}} (copie)",
         "copyFallback": "Mappage",
         "sourceLine": "Source : {{value}}",
@@ -3196,7 +3196,7 @@
         "ruleTitlePlaceholder": "Identifiant client",
         "ruleKey": "Clé de la règle",
         "ruleKeyHint": "Identifiant technique stable et facultatif, utile si un autre système ou un export a besoin d'une clé fixe.",
-        "appliesToLeg": "S'applique au tronçon",
+        "appliesToLeg": "S'applique au flux",
         "noEnvironments": "Aucun environnement déclaré",
         "allDeclaredEnvironments": "Tous les environnements déclarés",
         "otherOperation": "Autre opération",
@@ -3269,8 +3269,8 @@
         "restrictedOutside_other": "Limitée à {{names}} et {{count}} sociétés hors du périmètre de l'interface",
         "restrictedOnlyOutside_one": "Limitée à {{count}} société hors du périmètre de l'interface",
         "restrictedOnlyOutside_other": "Limitée à {{count}} sociétés hors du périmètre de l'interface",
-        "coverage_one": "{{covered}} sur {{count}} tronçon",
-        "coverage_other": "{{covered}} sur {{count}} tronçons",
+        "coverage_one": "{{covered}} sur {{count}} flux",
+        "coverage_other": "{{covered}} sur {{count}} flux",
         "outOfRoute_one": "{{count}} configuration hors de la route",
         "outOfRoute_other": "{{count}} configurations hors de la route",
         "editTitle": "Modifier l'instance {{name}}",
@@ -3296,11 +3296,11 @@
           "duplicatePath": "Deux instances feraient doublon : mêmes déploiements, mêmes sociétés. Donnez un autre job à l'une d'elles, ou supprimez-en une.",
           "duplicatePair": "{{first}} et {{second}} feraient doublon : mêmes déploiements, mêmes sociétés. Donnez un autre job à l'une des deux, ou supprimez-en une.",
           "duplicateTransfer": "Ces déploiements sont déjà reliés dans cette instance. Choisissez un autre déploiement, ou donnez à chacun son propre nom de job.",
-          "duplicateCell": "Ce tronçon est déjà configuré dans cette instance.",
-          "contradictsStep": "Ce déploiement diffère de celui du tronçon voisin de l'instance.",
+          "duplicateCell": "Ce flux est déjà configuré dans cette instance.",
+          "contradictsStep": "Ce déploiement diffère de celui du flux voisin de l'instance.",
           "wrongApplication": "Ce déploiement n'appartient pas à l'application de cette extrémité.",
           "middlewareNotDeclared": "Ce déploiement n'appartient à aucun middleware de l'interface.",
-          "legOutOfRoute": "Ce tronçon ne correspond plus à la route de l'interface."
+          "legOutOfRoute": "Ce flux ne correspond plus à la route de l'interface."
         },
         "add": "Ajouter une instance",
         "path": {
@@ -3397,12 +3397,12 @@
         "bindingOf": "{{instance}} : {{binding}}",
         "connectionsUnlinked_one": "{{count}} connexion réseau n'a plus aucun lien d'interface",
         "connectionsUnlinked_other": "{{count}} connexions réseau n'ont plus aucun lien d'interface",
-        "legsReplaced": "Les tronçons actuels, avec leur type de déclencheur, leur modèle, leur format et leur nom du job, sont remplacés par les tronçons de la nouvelle route : {{names}}.",
-        "rulesHeading": "Règles de mappage limitées à un tronçon supprimé",
+        "legsReplaced": "Les flux actuels, avec leur type de déclencheur, leur modèle, leur format et leur nom du job, sont remplacés par les flux de la nouvelle route : {{names}}.",
+        "rulesHeading": "Règles de mappage limitées à un flux supprimé",
         "ruleOfLeg": "{{rule}} ({{leg}})",
         "ruleUnnamed": "Règle de mappage {{number}}",
         "ruleRemove": "Supprimer la règle",
-        "rulesToPlace": "Choisissez, pour chaque règle de mappage, un tronçon de la nouvelle route ou sa suppression.",
+        "rulesToPlace": "Choisissez, pour chaque règle de mappage, un flux de la nouvelle route ou sa suppression.",
         "forAllRules": "Pour chaque règle sans choix",
         "forAllApply": "Appliquer",
         "rulesUnreadable": "Vos droits ne permettent pas de lire les titres de ces règles de mappage : elles sont numérotées.",
@@ -3418,7 +3418,7 @@
           "middlewareNotDeclared": "{{leg}} : le middleware {{deployment}} ne fait pas partie des applications middleware de l'interface.",
           "middlewareNotDeclaredUnnamed": "Un middleware de cette interface ne fait plus partie de ses applications middleware.",
           "path": "Une configuration de cette interface ne correspond pas à ce changement.",
-          "legTypeAbsent": "La nouvelle route n'a pas de tronçon de ce type pour une règle de mappage.",
+          "legTypeAbsent": "La nouvelle route n'a pas de flux de ce type pour une règle de mappage.",
           "other": "Ce changement ne peut pas être fait sur cette interface."
         }
       },
@@ -3765,7 +3765,7 @@
       "environment": "Environnement",
       "allEnvironments": "Tous",
       "outside": "Au moins un dans un autre environnement",
-      "crossing": "Tronçon entre deux environnements",
+      "crossing": "Flux entre deux environnements",
       "counted": "Compté sur les instances que gardent les filtres Environnement et Déploiements",
       "invalid": "Ces filtres ne peuvent pas être lus.",
       "linksWithheld": "Le fichier ne contient aucun lien réseau, faute d'accès à l'Infrastructure.",
