@@ -47,9 +47,8 @@ vi.mock('../../components/MarkdownEditor', async () => {
   }
   return { default: Editor };
 });
-vi.mock('./components/FolderTreePanel', () => ({ default: () => <div data-testid="folder-tree" /> }));
-vi.mock('./components/KnowledgeSidebar', () => ({
-  default: (props: { isCreate: boolean }) => <div data-testid="document-sidebar">{props.isCreate ? 'new' : 'live'}</div>,
+vi.mock('./components/KnowledgePropertiesPanel', () => ({
+  default: (props: { isCreate: boolean }) => <div data-testid="document-properties">{props.isCreate ? 'new' : 'live'}</div>,
 }));
 
 const mocked = vi.mocked(api);
@@ -160,11 +159,14 @@ describe('Document creation at the title', () => {
     expect(screen.queryByRole('button', { name: 'common:buttons.save' })).toBeNull();
     expect(screen.queryByText('workspace.actions.done')).toBeNull();
 
-    // The editor and the sidebar, out of reach; the folder tree stays live.
+    // The editor and the properties, out of reach; the document's own tabs have nothing to show yet.
     const previews = await screen.findAllByTestId('creation-preview');
     await waitFor(() => expect(previews.some((preview) => within(preview).queryByLabelText('Document body'))).toBe(true));
-    expect(previews.some((preview) => within(preview).queryByTestId('document-sidebar'))).toBe(true);
+    expect(previews.some((preview) => within(preview).queryByTestId('document-properties'))).toBe(true);
     for (const preview of previews) expect(preview).toHaveAttribute('inert');
+    expect(screen.getByRole('tab', { name: 'sidebar.tabs.comments' })).toBeDisabled();
+    expect(screen.queryByRole('tab', { name: 'sidebar.tabs.history' })).toBeNull();
+    expect(screen.queryByText(/^DOC-\d/)).toBeNull();
     // Nothing written for a document that does not exist yet.
     await new Promise((resolve) => setTimeout(resolve, 0));
     const urls = mocked.get.mock.calls.map(([url]) => String(url));
@@ -192,7 +194,7 @@ describe('Document creation at the title', () => {
     expect(mocked.post).toHaveBeenCalledWith('/knowledge/doc-new/locks');
     expect(await screen.findByRole('button', { name: TITLE })).toHaveTextContent('Cheese cellar runbook');
     expect(screen.queryByTestId('creation-preview')).toBeNull();
-    expect(screen.getByTestId('document-sidebar')).toHaveTextContent('live');
+    expect(screen.getByTestId('document-properties')).toHaveTextContent('live');
     expect(screen.getByLabelText('Document body')).toBeTruthy();
     // Create and Cancel; neither Done, Edit, Create version nor Request review.
     expect(screen.getByRole('button', { name: 'common:buttons.cancel' })).toBeTruthy();

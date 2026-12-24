@@ -5,12 +5,15 @@ import { exportDocument, DocumentExportFormat } from '../api/endpoints/export';
 import { downloadBlob } from '../utils/downloadBlob';
 import { useKanapDialogs, WorkingLabel } from './design';
 
-interface ExportButtonProps {
+interface DocumentExportOptions {
   content: string;
   title?: string;
+  getContent?: () => string;
+}
+
+interface ExportButtonProps extends DocumentExportOptions {
   disabled?: boolean;
   size?: 'small' | 'medium' | 'large';
-  getContent?: () => string;
   buttonVariant?: string;
 }
 
@@ -29,20 +32,16 @@ function sanitizeFilename(value: string): string {
   return cleaned || 'document';
 }
 
-export default function ExportButton({
-  content,
-  title,
-  disabled = false,
-  size = 'small',
-  getContent,
-  buttonVariant = 'outlined',
-}: ExportButtonProps) {
+/**
+ * The export of a document: `openFormats` opens the menu of formats under a control, and
+ * `formatMenu` is that menu, drawn by the caller. `ExportButton` is its button; a page's "..." menu
+ * opens the formats from its own.
+ */
+export function useDocumentExport({ content, title, getContent }: DocumentExportOptions) {
   const { t } = useTranslation('common');
   const dialogs = useKanapDialogs();
   const [anchorEl, setAnchorEl] = React.useState<HTMLElement | null>(null);
   const [exporting, setExporting] = React.useState<DocumentExportFormat | null>(null);
-
-  const canExport = !disabled && (getContent ? true : String(content || '').trim().length > 0);
 
   const handleExport = async (format: DocumentExportFormat) => {
     setAnchorEl(null);
@@ -86,34 +85,55 @@ export default function ExportButton({
     }
   };
 
+  const openFormats = (anchor: HTMLElement) => {
+    if (getContent && !String(getContent() || '').trim()) return;
+    setAnchorEl(anchor);
+  };
+
+  const formatMenu = (
+    <Menu
+      anchorEl={anchorEl}
+      open={Boolean(anchorEl)}
+      onClose={() => setAnchorEl(null)}
+    >
+      {FORMATS.map((format) => (
+        <MenuItem
+          key={format.value}
+          onClick={() => void handleExport(format.value)}
+        >
+          {format.label}
+        </MenuItem>
+      ))}
+    </Menu>
+  );
+
+  return { exporting: exporting !== null, openFormats, formatMenu };
+}
+
+export default function ExportButton({
+  content,
+  title,
+  disabled = false,
+  size = 'small',
+  getContent,
+  buttonVariant = 'outlined',
+}: ExportButtonProps) {
+  const { t } = useTranslation('common');
+  const { exporting, openFormats, formatMenu } = useDocumentExport({ content, title, getContent });
+  const canExport = !disabled && (getContent ? true : String(content || '').trim().length > 0);
+
   return (
     <>
       <Button
         size={size}
         variant={buttonVariant as any}
-        disabled={!canExport || exporting !== null}
-        aria-busy={exporting !== null || undefined}
-        onClick={(event) => {
-          if (getContent && !String(getContent() || '').trim()) return;
-          setAnchorEl(event.currentTarget);
-        }}
+        disabled={!canExport || exporting}
+        aria-busy={exporting || undefined}
+        onClick={(event) => openFormats(event.currentTarget)}
       >
-        <WorkingLabel working={exporting !== null}>{t('export.button')}</WorkingLabel>
+        <WorkingLabel working={exporting}>{t('export.button')}</WorkingLabel>
       </Button>
-      <Menu
-        anchorEl={anchorEl}
-        open={Boolean(anchorEl)}
-        onClose={() => setAnchorEl(null)}
-      >
-        {FORMATS.map((format) => (
-          <MenuItem
-            key={format.value}
-            onClick={() => void handleExport(format.value)}
-          >
-            {format.label}
-          </MenuItem>
-        ))}
-      </Menu>
+      {formatMenu}
     </>
   );
 }

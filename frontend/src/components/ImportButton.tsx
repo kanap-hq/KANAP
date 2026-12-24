@@ -11,13 +11,16 @@ import { KanapDialog, useKanapDialogs, WorkingLabel, workingIconSx } from './des
 import { useNotify } from './notify/NotifyProvider';
 import { getApiErrorMessage } from '../utils/apiErrorMessage';
 
-interface ImportButtonProps {
+interface DocumentImportOptions {
   onImportFile: (file: File) => Promise<ImportDocumentResult>;
   onImported: (result: ImportDocumentResult) => void;
   onError?: (error: unknown) => void;
   onDialogStateChange?: (open: boolean) => void;
   hasContent?: boolean;
   disabled?: boolean;
+}
+
+interface ImportButtonProps extends DocumentImportOptions {
   disabledTitle?: string;
   size?: 'small' | 'medium' | 'large';
   buttonVariant?: string;
@@ -40,17 +43,19 @@ function getErrorMessage(error: unknown): string {
   return 'Import failed. Please try again.'; // fallback - not translated as this is a module-level function
 }
 
-export default function ImportButton({
+/**
+ * The import of a Word file into a document: `openPicker` asks for the file, and `importDialog` (the
+ * file input and the question before a text is replaced) is drawn by the caller. `ImportButton` is
+ * its button; a page's "..." menu opens the picker from an item.
+ */
+export function useDocumentImport({
   onImportFile,
   onImported,
   onError,
   onDialogStateChange,
   hasContent = false,
   disabled = false,
-  disabledTitle,
-  size = 'small',
-  buttonVariant = 'outlined',
-}: ImportButtonProps) {
+}: DocumentImportOptions) {
   const { t } = useTranslation('common');
   const notify = useNotify();
   const dialogs = useKanapDialogs();
@@ -145,20 +150,8 @@ export default function ImportButton({
     clearDialogState();
   }, [clearDialogState]);
 
-  return (
+  const importDialog = (
     <>
-      <TextTooltip title={disabled ? (disabledTitle || '') : ''}>
-        <Button
-          size={size}
-          variant={buttonVariant as any}
-          disabled={disabled || importing}
-          aria-busy={importing || undefined}
-          onClick={openPicker}
-          startIcon={<UploadFileOutlinedIcon fontSize="small" sx={importing ? workingIconSx : undefined} />}
-        >
-          <WorkingLabel working={importing}>{t('import.button')}</WorkingLabel>
-        </Button>
-      </TextTooltip>
       <input
         ref={inputRef}
         type="file"
@@ -180,6 +173,37 @@ export default function ImportButton({
           {t('import.replaceDescription')}
         </Typography>
       </KanapDialog>
+    </>
+  );
+
+  return { importing, openPicker, importDialog };
+}
+
+export default function ImportButton({
+  disabled = false,
+  disabledTitle,
+  size = 'small',
+  buttonVariant = 'outlined',
+  ...options
+}: ImportButtonProps) {
+  const { t } = useTranslation('common');
+  const { importing, openPicker, importDialog } = useDocumentImport({ ...options, disabled });
+
+  return (
+    <>
+      <TextTooltip title={disabled ? (disabledTitle || '') : ''}>
+        <Button
+          size={size}
+          variant={buttonVariant as any}
+          disabled={disabled || importing}
+          aria-busy={importing || undefined}
+          onClick={openPicker}
+          startIcon={<UploadFileOutlinedIcon fontSize="small" sx={importing ? workingIconSx : undefined} />}
+        >
+          <WorkingLabel working={importing}>{t('import.button')}</WorkingLabel>
+        </Button>
+      </TextTooltip>
+      {importDialog}
     </>
   );
 }

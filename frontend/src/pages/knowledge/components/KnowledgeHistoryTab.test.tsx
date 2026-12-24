@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../config/ThemeContext';
@@ -7,81 +7,22 @@ import deKnowledge from '../../../locales/de/knowledge.json';
 import enKnowledge from '../../../locales/en/knowledge.json';
 import esKnowledge from '../../../locales/es/knowledge.json';
 import frKnowledge from '../../../locales/fr/knowledge.json';
-import KnowledgeSidebar from './KnowledgeSidebar';
+import KnowledgeHistoryTab from './KnowledgeHistoryTab';
 
+// The history reads the document from the API; the tab only mounts it and hands it the table and
+// the document id, so a stand-in records exactly that.
 vi.mock('../../../components/history/RecordHistory', () => ({
-  default: () => null,
+  default: ({ table, recordId }: { table: string; recordId: string }) => (
+    <div data-testid="record-history" data-table={table} data-record={recordId} />
+  ),
 }));
 
 const theme = createAppTheme('light');
 
-function relationSelections() {
-  return { applications: [], assets: [], projects: [], requests: [], tasks: [], incidents: [] };
-}
-
-function renderSidebar(versions: Array<{ id: string; version_number: number; change_note: string | null }>) {
+function renderHistory(props: Partial<React.ComponentProps<typeof KnowledgeHistoryTab>> = {}) {
   return render(
     <ThemeProvider theme={theme}>
-      <KnowledgeSidebar
-        {...({
-          doc: { id: 'doc-1', item_number: 9, status: 'published', contributors: [], classifications: [] },
-          form: {
-            status: 'published',
-            summary: '',
-            folder_id: null,
-            library_id: 'library-1',
-            document_type_id: null,
-            template_document_id: null,
-            template_document_title: '',
-            revision: 1,
-          },
-          onChange: vi.fn(),
-          isCreate: false,
-          editMode: false,
-          canManage: true,
-          canComment: true,
-          contributorOptions: [],
-          contributorAssignments: {
-            owner_user_id: null,
-            author_user_ids: [],
-            reviewer_user_ids: [],
-            approver_user_ids: [],
-          },
-          onContributorAssignmentsChange: vi.fn(),
-          contributorsError: null,
-          documentTypeOptions: [],
-          folderOptions: [],
-          classificationCategories: [],
-          classificationStreams: [],
-          classificationRows: [],
-          onClassificationRowsChange: vi.fn(),
-          classificationError: null,
-          relationSelections: relationSelections(),
-          relationKeys: [],
-          onRelationSelectionsChange: vi.fn(),
-          relationSearch: { applications: '', assets: '', projects: '', requests: '', tasks: '', incidents: '' },
-          onRelationSearchChange: vi.fn(),
-          relationOptions: relationSelections(),
-          relationsError: null,
-          versions,
-          onRevertVersion: vi.fn(),
-          revertingVersion: false,
-          lockToken: null,
-          workflow: null,
-          latestApprovedWorkflow: null,
-          currentUserId: 'user-1',
-          canApproveWorkflow: false,
-          onApproveWorkflow: vi.fn(async () => undefined),
-          approvingWorkflow: false,
-          onRequestWorkflowChanges: vi.fn(async () => undefined),
-          requestingWorkflowChanges: false,
-          activities: [],
-          commentText: '',
-          onCommentTextChange: vi.fn(),
-          onPostComment: vi.fn(),
-          postingComment: false,
-        } as any)}
-      />
+      <KnowledgeHistoryTab documentId="doc-1" versions={[]} reverting={false} {...props} />
     </ThemeProvider>,
   );
 }
@@ -98,7 +39,7 @@ const STORED_NOTES = [
   { id: 'prj', version_number: 9, change_note: 'Imported from legacy project field' },
 ];
 
-/** The version captions, without the leading dash the sidebar puts before a note. */
+/** The version captions, without the leading dash the tab puts before a note. */
 function versionNotes(): string[] {
   return screen.getAllByText((_, element) => {
     if (!element || element.children.length > 0) return false;
@@ -106,17 +47,17 @@ function versionNotes(): string[] {
   }).map((element) => (element.textContent ?? '').trim().replace(/^- /, ''));
 }
 
-// The server writes these notes in English. The sidebar shows them in the reader's language,
+// The server writes these notes in English. The tab shows them in the reader's language,
 // existing versions included. A note someone typed stays as written, including one that only
 // starts like the revert sentence.
-describe('KnowledgeSidebar version notes', () => {
+describe('KnowledgeHistoryTab version notes', () => {
   afterEach(async () => {
     await i18n.changeLanguage('en');
   });
 
   it('shows the notes the app writes in French and a typed note as written', async () => {
     await i18n.changeLanguage('fr');
-    renderSidebar(STORED_NOTES);
+    renderHistory({ versions: STORED_NOTES });
 
     expect(versionNotes()).toEqual([
       'Restauration de la version 2',
@@ -157,5 +98,25 @@ describe('KnowledgeSidebar version notes', () => {
     expect(notes.fr.initial).not.toBe(notes.en.initial);
     expect(notes.de.initial).not.toBe(notes.en.initial);
     expect(notes.es.initial).not.toBe(notes.en.initial);
+  });
+});
+
+describe('KnowledgeHistoryTab', () => {
+  it('lists the versions, then the changes of the document', async () => {
+    renderHistory({ versions: STORED_NOTES.slice(2, 3) });
+    const history = await screen.findByTestId('record-history');
+    expect(history).toHaveAttribute('data-table', 'documents');
+    expect(history).toHaveAttribute('data-record', 'doc-1');
+    expect(screen.getByText('v1').compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('offers to go back to a version only while the document is being written', () => {
+    const { unmount } = renderHistory({ versions: STORED_NOTES.slice(1, 2) });
+    expect(screen.queryByRole('button', { name: enKnowledge.sidebar.versions.actions.revert })).toBeNull();
+    unmount();
+    const onRevertVersion = vi.fn();
+    renderHistory({ versions: STORED_NOTES.slice(1, 2), onRevertVersion });
+    fireEvent.click(screen.getByRole('button', { name: enKnowledge.sidebar.versions.actions.revert }));
+    expect(onRevertVersion).toHaveBeenCalledWith(2);
   });
 });

@@ -282,8 +282,10 @@
       "search": "Search {{value}}"
     },
     "sections": {
+      "changes": "Changes",
       "classification": "Classification",
       "contributors": "Contributors",
+      "linkedRecords": "Linked records",
       "relations": "Relations",
       "versions": "Versions",
       "workflow": "Workflow"
