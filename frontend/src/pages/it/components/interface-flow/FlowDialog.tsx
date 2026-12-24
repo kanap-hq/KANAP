@@ -81,10 +81,10 @@ export default function FlowDialog({ data, graph, choices, leg, type: opened, ca
   const singleInput = extracts.find(l => l.id === original[0]);
   const source = draft.source !== undefined ? draft.source : leg?.source_application_id ?? singleInput?.source_application_id ?? null;
   const target = draft.target !== undefined ? draft.target : leg?.target_application_id ?? null;
-  // A new direct output takes several sources, a new direct input several targets: one transfer per pair.
   // The input a direct transfer goes through once it is relayed: one of its source, or the one the change adds.
   const sameSource = type === 'direct' ? extracts.filter(l => l.source_application_id === source) : [];
   const newInput = !adding && type === 'direct' && kind === 'load' && !sameSource.length;
+  // A new direct output takes several sources, a new direct input several targets: one transfer per pair.
   const manySide = adding && direct ? (type === 'extract' ? 'target' : 'source') : null;
   const known = new Set(graph.legs.flatMap(l => l.leg_type === 'direct' && l[type === 'extract' ? 'target_application_id' : 'source_application_id'] || []));
   const initialMany = [...known];
