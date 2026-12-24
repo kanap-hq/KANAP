@@ -1,5 +1,5 @@
 import { canNameInterfaceConnections, interfaceChangeReader } from './ai-interface-change';
-import { requireNetworkAccess, usesNetwork } from '../../interface-bindings/interface-treatment-reuse';
+import { requireNetworkAccess, usesNetwork } from '../../interface-bindings/interface-treatments';
 import { createHash } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConnectionsService } from '../../connections/services/connections.service';
@@ -19,8 +19,8 @@ import { RecordInUseException } from '../../common/record-in-use';
 import { AiPolicyService } from '../ai-policy.service';
 import { AiMutationPreview } from '../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager } from '../ai.types';
-import { AiDeleteImpact, AiInterfaceDeleteSharing } from '../ai-write-texts';
-import { environmentRank, readInterfaceInstanceTitles } from './ai-interface-instance-titles';
+import { AiDeleteImpact, AiInterfaceDeleteInstances } from '../ai-write-texts';
+import { readInterfaceInstanceTitles } from './ai-interface-instance-titles';
 import { buildAiMutationAudit } from './ai-mutation-audit.util';
 import { AiBusinessRecordMutationSupportService } from './ai-business-record-mutation-support.service';
 import { AiDocumentMutationSupportService } from './ai-document-mutation-support.service';
@@ -68,46 +68,6 @@ const LABELS: Record<AiDeleteEntityType, string> = {
   documents: 'Document',
 };
 
-/** Between the two environments of a shared configuration that crosses them. */
-export const ENVIRONMENT_ARROW = ' → ';
-
-/**
- * The shared configurations the bindings of an interface, one of its instances, one of its legs or one binding (`scope`) use:
- * kept with the usages left outside it, or left without any. By name, then environment in the screen's
- * order (the source's, then the target's); two that would read the same are told apart by the
- * applications of their deployments. Environments stay codes, worded at the presentation.
- */
-export async function readSharedConfigUsages(
-  context: AiExecutionContextWithManager, scope: 'interface_id' | 'interface_instance_id' | 'interface_leg_id' | 'id', id: string,
-): Promise<Pick<AiInterfaceDeleteSharing, 'configs_kept' | 'configs_unused'>> {
-  const rows: Array<{ name: string; source: string; target: string; usages: number; source_app: string; target_app: string }> = await context.manager.query(
-    `SELECT coalesce(s.name, sa.name || ' → ' || ta.name) AS name, src.environment AS source, dst.environment AS target, sa.name AS source_app, ta.name AS target_app,
-            (SELECT count(*)::int FROM interface_bindings o
-              WHERE o.tenant_id = c.tenant_id AND o.shared_config_id = c.id AND o.${scope} IS DISTINCT FROM $2) AS usages
-       FROM interface_shared_configs c
-       LEFT JOIN interface_shared_legs s ON s.tenant_id = c.tenant_id AND s.id = c.shared_leg_id
-       JOIN app_instances src ON src.tenant_id = c.tenant_id AND src.id = c.source_instance_id
-       JOIN app_instances dst ON dst.tenant_id = c.tenant_id AND dst.id = c.target_instance_id
-       JOIN applications sa ON sa.tenant_id = src.tenant_id AND sa.id = src.application_id
-       JOIN applications ta ON ta.tenant_id = dst.tenant_id AND ta.id = dst.application_id
-      WHERE c.tenant_id = $1 AND c.id IN (SELECT b.shared_config_id FROM interface_bindings b
-                                           WHERE b.tenant_id = $1 AND b.${scope} = $2 AND b.shared_config_id IS NOT NULL)
-      ORDER BY lower(s.name), lower(sa.name), lower(ta.name), c.id`, [context.tenantId, id]);
-  const configs = rows.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
-    || environmentRank(a.source) - environmentRank(b.source) || environmentRank(a.target) - environmentRank(b.target));
-  const label = (config: (typeof configs)[number]) => `${config.name}|${config.source}|${config.target}`;
-  const out: Pick<AiInterfaceDeleteSharing, 'configs_kept' | 'configs_unused'> = { configs_kept: [], configs_unused: [] };
-  for (const config of configs) {
-    // A configuration across environments names both (`ENVIRONMENT_ARROW`), each worded at the presentation.
-    const environment = config.source === config.target ? config.source : `${config.source}${ENVIRONMENT_ARROW}${config.target}`;
-    const twin = configs.filter((other) => label(other) === label(config)).length > 1;
-    const entry = { name: config.name, environment, ...(twin ? { applications: `${config.source_app}${ENVIRONMENT_ARROW}${config.target_app}` } : {}) };
-    if (config.usages > 0) out.configs_kept.push({ ...entry, usages: Number(config.usages) });
-    else out.configs_unused.push(entry);
-  }
-  return out;
-}
-
 /** The object type a task of a line of either nature carries (`spend/item-delete-cleanup.ts`). */
 const TASK_OBJECT_TYPE = 'spend_item';
 
@@ -144,16 +104,10 @@ function isoTimestamp(value: unknown): string | null {
   return Number.isFinite(time) ? new Date(time).toISOString() : null;
 }
 
-/** A stored or fresh `AiInterfaceDeleteSharing` in one comparable form (a stored object's keys may come back reordered). */
-function sharingKey(value: unknown): string {
-  if (!value || typeof value !== 'object') return 'null';
-  const sharing = value as Partial<AiInterfaceDeleteSharing>;
-  return JSON.stringify([
-    (sharing.instances ?? []).map((instance) => [instance.environment, instance.name ?? null, instance.unnamed ?? null]),
-    (sharing.configs_kept ?? []).map((config) => [config.name, config.environment, config.applications ?? null, config.usages]),
-    (sharing.configs_unused ?? []).map((config) => [config.name, config.environment, config.applications ?? null]),
-    sharing.legs_unused ?? [],
-  ]);
+/** The stored or fresh instances of an interface in one comparable form (a stored object's keys may come back reordered). */
+function instancesKey(value: unknown): string {
+  const instances = (value as Partial<AiInterfaceDeleteInstances> | null | undefined)?.instances ?? [];
+  return JSON.stringify(instances.map((instance) => [instance.environment, instance.name ?? null, instance.unnamed ?? null]));
 }
 
 @Injectable()
@@ -291,7 +245,7 @@ export class AiDeleteMutationSupportService {
         if (bindings > 0 && options.deleteRelatedBindings !== true) {
           throw this.interfaceBindingsRefusal(found.label, bindings);
         }
-        const sharing = await this.interfaceSharing(context, found.id);
+        const sharing = await this.deletedInstances(context, found.id);
         if (sharing) impact.sharing = sharing;
         return {
           bindingUsage: await bindingUsageFingerprint(context.manager, context.tenantId, { interfaceId: found.id }),
@@ -671,7 +625,7 @@ export class AiDeleteMutationSupportService {
 
   /**
    * One statement for what a connection's delete takes, all under its tenant. The interfaces
-   * that lose it (by a binding's own link, or by a binding on a shared configuration it links) are
+   * that lose it (by the link of one of their bindings) are
    * counted only for unrestricted Applications readers. Hidden interfaces never contribute to
    * the count of other links. The fingerprint still protects the approval if that count changes.
    */
@@ -684,9 +638,9 @@ export class AiDeleteMutationSupportService {
          (SELECT count(DISTINCT b.interface_id)::int
             FROM interface_connection_links l
             JOIN interface_bindings b ON b.tenant_id = l.tenant_id
-              AND (b.id = l.interface_binding_id OR b.shared_config_id = l.shared_config_id)
+              AND b.id = l.interface_binding_id
            WHERE l.tenant_id = $1 AND l.connection_id = $2) AS interfaces,
-         ARRAY(SELECT json_build_array(l.id, l.interface_binding_id, l.shared_config_id, l.notes)
+         ARRAY(SELECT json_build_array(l.id, l.interface_binding_id, l.notes)
                  FROM interface_connection_links l WHERE l.tenant_id = $1 AND l.connection_id = $2 ORDER BY l.id) AS links,
          (SELECT count(*)::int FROM document_connections WHERE tenant_id = $1 AND connection_id = $2) AS documents`,
       [context.tenantId, connectionId],
@@ -768,33 +722,13 @@ export class AiDeleteMutationSupportService {
   }
 
   /**
-   * What an interface's delete says of its instances and shared pieces, under its tenant (null when it names nothing): its instances, as their tab orders and
-   * titles them (`readInterfaceInstanceTitles`); the shared configurations its bindings use, with the
-   * usages of other interfaces each keeps, two that would read the same told apart by the applications
-   * of their deployments; the half-interfaces of its legs no other interface uses. The delete cascades
-   * to the instances and keeps the shared pieces. The deleter administers the applications, whose
-   * module these pieces belong to: nothing is withheld here. No id reaches the card.
+   * The instances an interface's delete takes with it, as their tab orders and titles them
+   * (`readInterfaceInstanceTitles`), under its tenant; null when it has none. No id reaches the card.
    */
-  private async interfaceSharing(context: AiExecutionContextWithManager, interfaceId: string): Promise<AiInterfaceDeleteSharing | null> {
-    const [row] = await context.manager.query(
-      `SELECT
-         ARRAY(SELECT s.name FROM interface_shared_legs s
-                WHERE s.tenant_id = $1
-                  AND s.id IN (SELECT l.shared_leg_id FROM interface_legs l
-                                WHERE l.tenant_id = $1 AND l.interface_id = $2 AND l.shared_leg_id IS NOT NULL)
-                  AND NOT EXISTS (SELECT 1 FROM interface_legs o
-                                   WHERE o.tenant_id = s.tenant_id AND o.shared_leg_id = s.id AND o.interface_id <> $2)
-                ORDER BY lower(s.name), s.id) AS legs`,
-      [context.tenantId, interfaceId],
-    );
+  private async deletedInstances(context: AiExecutionContextWithManager, interfaceId: string): Promise<AiInterfaceDeleteInstances | null> {
     const titles = await readInterfaceInstanceTitles(context.manager, context.tenantId, [interfaceId]);
-    const sharing: AiInterfaceDeleteSharing = {
-      instances: [...titles.values()].map(({ environment, name, unnamed }) => ({ environment, name, ...(unnamed === undefined ? {} : { unnamed }) })),
-      ...await readSharedConfigUsages(context, 'interface_id', interfaceId),
-      legs_unused: (row?.legs ?? []).map(String),
-    };
-    const empty = !sharing.instances.length && !sharing.configs_kept.length && !sharing.configs_unused.length && !sharing.legs_unused.length;
-    return empty ? null : sharing;
+    if (!titles.size) return null;
+    return { instances: [...titles.values()].map(({ environment, name, unnamed }) => ({ environment, name, ...(unnamed === undefined ? {} : { unnamed }) })) };
   }
 
   /**
@@ -903,10 +837,9 @@ export class AiDeleteMutationSupportService {
         }
         const impact = await this.interfaceImpact(context, found.id);
         this.assertImpactUnchanged(entityType, preview, impact);
-        // What the card named of its instances and shared pieces, read again: another interface
-        // taking or leaving a shared configuration or half-interface since the preview refuses it.
-        const sharing = await this.interfaceSharing(context, found.id);
-        if (sharingKey(preview.current_values?.interface_sharing) !== sharingKey(sharing)) {
+        // The instances the card named, read again: a change since the preview refuses it.
+        const deleted = await this.deletedInstances(context, found.id);
+        if (instancesKey(preview.current_values?.interface_sharing) !== instancesKey(deleted)) {
           throw new ConflictException(`${LABELS[entityType]} changed after the preview was created.`);
         }
         const deleteRelatedBindings = preview.mutation_input?.delete_related_bindings === true;

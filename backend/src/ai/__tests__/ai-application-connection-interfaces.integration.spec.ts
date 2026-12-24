@@ -112,35 +112,22 @@ async function testApplication(h: Harness, runner: QueryRunner, w: Mixed, people
   }
 }
 
-/** A connection with two private links, a shared configuration of two usages and one nobody uses; counts as the route. */
+/** A connection linked to four flows; counts as the route. */
 async function testConnection(h: Harness, runner: QueryRunner, w: Mixed, people: Record<string, any>) {
   const [primary] = w.links.map((l) => l.connection);
-  const unused = randomUUID();
-  await runner.query(`INSERT INTO interface_shared_configs (tenant_id, id, shared_leg_id, source_instance_id, target_instance_id, status)
-    VALUES ($1, $2, $3, $4, $5, 'active')`, [w.tenantId, unused, w.extract, w.sourceQa, w.hubProd]);
-  await runner.query(`INSERT INTO interface_connection_links (tenant_id, connection_id, interface_binding_id, shared_config_id)
-    VALUES ($1, $2, $3, NULL), ($1, $2, $4, NULL), ($1, $2, NULL, $5)`, [w.tenantId, primary, w.labProd.load, w.pharmacyQa.extract, unused]);
+  await runner.query(`INSERT INTO interface_connection_links (tenant_id, connection_id, interface_binding_id) VALUES ($1, $2, $3), ($1, $2, $4)`,
+    [w.tenantId, primary, w.labProd.load, w.pharmacyQa.extract]);
 
   const result = await detail(h, people.full.c, 'connections', primary);
   const priv = (r: any) => [r.interface, r.instance, r.leg_type, r.source_deployment, r.target_deployment];
   assert.deepEqual(result.data.interface_links.map(priv).sort(), [
+    ['INT-31', 'Prod', 'extract', 'Patient records · Prod', 'Hub · Prod'],
     ['INT-31', 'Prod', 'load', 'Hub · Prod', 'Laboratory · Prod'],
+    ['INT-31', 'QA', 'extract', 'Patient records · Prod', 'Hub · Prod'],
     ['INT-32', 'QA', 'extract', 'Patient records · QA', 'Hub · Prod'],
   ]);
-  assert.deepEqual(result.data.interface_links.map((r: any) => r.leg_type_name).sort(), ['Extract', 'Load']);
-  const shared = result.data.shared_configuration_links;
-  assert.deepEqual(shared.map((s: any) => [s.usage_count, s.unused]).sort(), [[0, true], [2, false]]);
-  const used = shared.find((s: any) => !s.unused);
-  assert.deepEqual([used.half_interface, used.source_deployment, used.target_deployment, used.leg_type],
-    ['Movements', 'Patient records · Prod', 'Hub · Prod', 'extract']);
-  const idle = shared.find((s: any) => s.unused);
-  assert.deepEqual([idle.half_interface, idle.leg_type, idle.leg_type_name, idle.source_deployment, idle.target_deployment],
-    ['Movements', 'extract', 'Extract', 'Patient records · QA', 'Hub · Prod'],
-    'a configuration nobody uses, named with its ends');
-  assert.deepEqual(result.data.shared_configuration_usages.map((u: any) => [u.configuration, u.interface, u.instance, u.leg_type]).sort(),
-    [[used.configuration, 'INT-31', 'Prod', 'extract'], [used.configuration, 'INT-31', 'QA', 'extract']]);
-  assert.ok(!UUID.test(JSON.stringify([result.data.interface_links, shared, result.data.shared_configuration_usages])), 'no id');
-  assert.ok(!/not named/.test(result.data.interface_links_note));
+  assert.deepEqual(result.data.interface_links.map((r: any) => r.leg_type_name).sort(), ['Extract', 'Extract', 'Extract', 'Load']);
+  assert.ok(!UUID.test(JSON.stringify(result.data.interface_links)), 'no id');
   assert.equal(result.fields_withheld, undefined);
 
   // The four counts are the route's (`GET /connections/:id` and its interface links, with the same reader).
@@ -155,7 +142,7 @@ async function testConnection(h: Harness, runner: QueryRunner, w: Mixed, people:
 
   // Infrastructure alone: the route withholds the interfaces; Kad says so, never 0 or none.
   const network = await detail(h, people.infrastructure.c, 'connections', primary);
-  assert.deepEqual([network.data.interface_links, network.data.shared_configuration_links, network.data.shared_configuration_usages], [null, null, null]);
+  assert.equal(network.data.interface_links, null);
   assert.deepEqual(COUNTS.map((key) => network.entity.metadata[key]), [null, null, null, null]);
   assert.deepEqual(withheldFields(network), ['derived_interface_count', 'interface_links']);
   assert.deepEqual(await h.connections.listInterfaceLinks(primary, w.tenantId, { manager: runner.manager, usageReader: people.infrastructure.reader }),
@@ -183,8 +170,8 @@ async function testConnection(h: Harness, runner: QueryRunner, w: Mixed, people:
 }
 
 /**
- * Volume, then the worst case of the review: sixty more interfaces through Hub (63 rows), their extraction on the
- * shared configuration of Primary and their loading linked privately to it (64 links); names of 200 characters made of
+ * Volume, then the worst case of the review: sixty more interfaces through Hub (63 rows), their extraction and
+ * their loading linked to Primary (124 links); names of 200 characters made of
  * characters JSON escapes and a pair of surrogates, twelve companies of 80 characters on Hub's Prod deployments, 252
  * countries of data residency named in its detail, a connection description of 20,000 characters. As many queries before and after; the whole answer under 64,000; texts cut on
  * their serialized size; the rest counted with the way to read it.
@@ -196,19 +183,20 @@ async function testVolume(h: Harness, runner: QueryRunner, w: Mixed, people: Rec
   const rows: Record<string, any[]> = { interfaces: [], interface_middleware_applications: [], interface_legs: [], interface_instances: [],
     interface_bindings: [], interface_connection_links: [] };
   for (let n = 1; n <= 60; n += 1) {
-    const id = randomUUID(), extract = randomUUID(), load = randomUUID(), instance = randomUUID(), loading = randomUUID();
+    const id = randomUUID(), extract = randomUUID(), load = randomUUID(), instance = randomUUID(), extraction = randomUUID(), loading = randomUUID();
     rows.interfaces.push({ id, interface_reference: `INT-${100 + n}`, name: `Flow ${n}`, source_application_id: w.records,
       target_application_id: w.lab, integration_route_type: 'via_middleware', business_purpose: 'x', data_category: 'operational', lifecycle: 'active' });
     rows.interface_middleware_applications.push({ interface_id: id, application_id: w.hub });
-    rows.interface_legs.push({ id: extract, interface_id: id, leg_type: 'extract', from_role: 'source', to_role: 'middleware', order_index: 0, shared_leg_id: w.extract },
-      { id: load, interface_id: id, leg_type: 'load', from_role: 'middleware', to_role: 'target', order_index: 1, shared_leg_id: null,
+    rows.interface_legs.push({ id: extract, interface_id: id, leg_type: 'extract', from_role: 'source', to_role: 'middleware', order_index: 0,
+        trigger_type: 'schedule', integration_pattern: 'batch', data_format: 'csv' },
+      { id: load, interface_id: id, leg_type: 'load', from_role: 'middleware', to_role: 'target', order_index: 1,
         trigger_type: 'schedule', integration_pattern: 'batch', data_format: 'json' });
     rows.interface_instances.push({ id: instance, interface_id: id, environment: 'prod', name: `Instance ${n}`, lifecycle: 'active' });
-    rows.interface_bindings.push({ interface_id: id, interface_instance_id: instance, environment: 'prod', interface_leg_id: extract,
-      source_instance_id: w.sourceProd, target_instance_id: w.hubProd, shared_config_id: w.common, shared_leg_id: w.extract, status: null },
+    rows.interface_bindings.push({ id: extraction, interface_id: id, interface_instance_id: instance, environment: 'prod', interface_leg_id: extract,
+      source_instance_id: w.sourceProd, target_instance_id: w.hubProd, status: 'active' },
     { id: loading, interface_id: id, interface_instance_id: instance, environment: 'prod', interface_leg_id: load,
-      source_instance_id: w.hubProd, target_instance_id: lab, shared_config_id: null, shared_leg_id: null, status: 'active' });
-    rows.interface_connection_links.push({ connection_id: primary, interface_binding_id: loading });
+      source_instance_id: w.hubProd, target_instance_id: lab, status: 'active' });
+    rows.interface_connection_links.push(...[extraction, loading].map((interface_binding_id) => ({ connection_id: primary, interface_binding_id })));
   }
   for (const [table, batch] of Object.entries(rows)) {
     const columns = [...new Set(batch.flatMap((row) => Object.keys(row)))];
@@ -224,7 +212,7 @@ async function testVolume(h: Harness, runner: QueryRunner, w: Mixed, people: Rec
 
   // The worst case: every name of 200 characters, quotes and backslashes (two characters each once serialized) and a pair.
   const heavy = `"\\😀${'"\\'.repeat(100)}`;
-  for (const table of ['applications', 'interfaces', 'interface_instances', 'connections', 'interface_shared_legs']) {
+  for (const table of ['applications', 'interfaces', 'interface_instances', 'connections']) {
     await runner.query(`UPDATE ${table} SET name = left(name || $2, 200) WHERE tenant_id = $1`, [w.tenantId, heavy]);
   }
   await runner.query(`UPDATE connections SET description = $3 WHERE tenant_id = $1 AND id = $2`, [w.tenantId, primary, 'd'.repeat(20000)]);
@@ -260,7 +248,6 @@ async function testVolume(h: Harness, runner: QueryRunner, w: Mixed, people: Rec
   const section = app.data.interface_deployments;
   assert.equal(section.length + app.data.interface_deployments_not_shown, 63);
   assert.equal(app.data.interface_count, 62);
-  assert.match(app.data.interface_deployments_next, /interface_shared_legs with inventory_of/, 'Hub is a middleware');
   assert.match(app.data.interface_deployments_next, /not found by these filters/);
   assert.ok(!/\ball\b/.test(app.data.interface_deployments_next.replace('lists every row', '')), 'the filters are not said to find all');
   const appTexts = section.flatMap((r: any) => [r.deployment, r.interface_name, r.instance,
@@ -271,16 +258,14 @@ async function testVolume(h: Harness, runner: QueryRunner, w: Mixed, people: Rec
   assert.ok(section.length > 0, 'the rows still get what the rest leaves');
 
   const connection = await detail(h, people.full.c, 'connections', primary);
-  const shown = connection.data.interface_links.length + connection.data.shared_configuration_links.length;
-  assert.equal(shown + (connection.data.interface_links_not_shown ?? 0) + (connection.data.shared_configuration_links_not_shown ?? 0), 64,
-    'sixty-two private links and two configurations, shown or counted');
+  const shown = connection.data.interface_links.length;
+  assert.equal(shown + (connection.data.interface_links_not_shown ?? 0), 124, 'every link, shown or counted');
   assert.match(connection.data.interface_links_next, /connection page lists every link/);
-  const connectionTexts = [...connection.data.interface_links, ...connection.data.shared_configuration_links, ...connection.data.shared_configuration_usages]
-    .flatMap((r: any) => [r.interface_name, r.instance, r.half_interface, r.source_deployment, r.target_deployment].filter((t) => t !== undefined));
+  const connectionTexts = connection.data.interface_links
+    .flatMap((r: any) => [r.interface_name, r.instance, r.source_deployment, r.target_deployment]);
   assert.ok(connectionTexts.every((text: string | null) => serialized(text) <= 100 && whole(text)));
-  assert.ok(!UUID.test(JSON.stringify([section, connection.data.interface_links, connection.data.shared_configuration_links,
-    connection.data.shared_configuration_usages])), 'no id in the worst case');
-  assert.deepEqual(COUNTS.map((key) => connection.entity.metadata[key]), [62, 63, 124, 64]);
+  assert.ok(!UUID.test(JSON.stringify([section, connection.data.interface_links])), 'no id in the worst case');
+  assert.deepEqual(COUNTS.map((key) => connection.entity.metadata[key]), [62, 63, 124, 124]);
   const connectionSize = JSON.stringify(connection).length;
   console.log(`  worst case: application ${appSize} characters (${section.length} rows), connection ${connectionSize} (${shown} links)`);
   assert.ok(appSize < 64000 && connectionSize < 64000, 'the whole answer under the MCP server\'s 64,000');

@@ -2,7 +2,7 @@ import type { EntityManager } from 'typeorm';
 import { interfaceBadRequest } from './interface-companies';
 
 /**
- * Route and definition writers hold the settings lock (tenant FOR SHARE) until commit.
+ * Route writers hold the settings lock (tenant FOR SHARE) until commit.
  * Both writers of etl_enabled take FOR NO KEY UPDATE on that row before checking usages.
  * After either wait the queries below see the other write. Retained legacy declarations
  * stay readable and can be removed without first qualifying the application.
@@ -24,7 +24,7 @@ export async function assertMiddlewareEligible(
     `Enable Data integration / ETL for ${applications} before using it as middleware.`, { middleware: applications });
 }
 
-/** Include stand-alone definitions and historical middleware deployments without a declaration.
+/** Include historical middleware deployments without a declaration.
  * An integration tool or a business endpoint alone does not make an application middleware. */
 export async function middlewareUseErrors(mg: EntityManager, tenantId: string, ids: readonly string[], showNames: boolean) {
   const errors = new Map<string, { code: string; message: string; params?: { records: string } }>();
@@ -47,9 +47,6 @@ export async function middlewareUseErrors(mg: EntityManager, tenantId: string, i
      ), uses AS (
        SELECT r.app, concat_ws(' · ', i.interface_reference, i.name) AS label FROM routes r
          JOIN interfaces i ON i.tenant_id = $1 AND i.id = r.interface_id
-       UNION
-       SELECT middleware_application_id, name FROM interface_shared_legs
-        WHERE tenant_id = $1 AND middleware_application_id = ANY($2::uuid[])
      )
      SELECT app, string_agg(label, ', ' ORDER BY label) AS records FROM uses GROUP BY app`, [tenantId, ids]);
   for (const { app, records } of rows) {

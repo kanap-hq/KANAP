@@ -8,7 +8,7 @@ import i18n from '../../i18n';
 import { createAppTheme } from '../../config/ThemeContext';
 import { KanapDialogProvider } from '../../components/design';
 import ConnectionWorkspacePage from './ConnectionWorkspacePage';
-import { CONNECTION_ID, LINKS, LINKS_WITH_UNUSED, LINKS_WITHOUT_HALF_INTERFACE, PRIVATE_BINDING_ID, PRIVATE_LINK_ID, UUID, WITHHELD } from './components/connection-interface-links/connectionInterfaceLinks.testData';
+import { CONNECTION_ID, LINKS, PRIVATE_BINDING_ID, LINK_IDS, UUID, WITHHELD } from './components/connection-interface-links/connectionInterfaceLinks.testData';
 
 const hasLevel = vi.hoisted(() => vi.fn());
 const apiGet = vi.hoisted(() => vi.fn());
@@ -136,7 +136,7 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
     await i18n.changeLanguage('en');
   });
 
-  it('lets an Infrastructure member with Applications read access link but not unlink a private binding', async () => {
+  it('lets an Infrastructure member with Applications read access link but not unlink a usage', async () => {
     hasLevel.mockImplementation((module, level) => module !== 'applications' || level === 'reader');
     answer(CONNECTION, async () => LINKS);
     renderPage();
@@ -145,22 +145,19 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
     expect(screen.queryByLabelText('Unlink interface leg')).toBeNull();
   });
 
-  it('lists each link with its usages: a private one to unlink, a shared one read only, QA on Prod marked', async () => {
+  it('lists each link with its usage, each to unlink, QA on Prod marked', async () => {
     answer(CONNECTION, async () => LINKS);
     renderPage();
-    expect(await screen.findByText('Shared configuration · half-interface Orders extract (Extract) · 3 usages')).toBeInTheDocument();
+    expect(await screen.findByText('North')).toBeInTheDocument();
     expect(callsTo(`/connections/${CONNECTION_ID}`)[0][1]).toEqual({ params: { include: 'legs', view: 'usages' } });
     expect(callsTo(`/connections/${CONNECTION_ID}/interface-links`)[0][1]).toEqual({ params: { view: 'usages' }, signal: expect.any(AbortSignal) });
     expect(screen.getByText('Linked interfaces (2)')).toBeInTheDocument();
     // One instance named, the others by their attachment; the QA instance on the EAI's Prod deployment is marked.
-    expect(screen.getByText('North')).toBeInTheDocument();
     expect(screen.getByText('South')).toBeInTheDocument();
     // The QA instance runs on two Prod deployments: each is marked.
     expect(screen.getAllByLabelText('Environment QA, uses this Prod deployment')).toHaveLength(2);
     expect(screen.getAllByText('EAI · Prod')).toHaveLength(1);
-    // Only the private link unlinks; the shared one leads to the Environments tab of its interface.
-    expect(screen.getAllByLabelText('Unlink interface leg')).toHaveLength(1);
-    expect(screen.getAllByLabelText("Change in the interface's Environments tab")).toHaveLength(3);
+    expect(screen.getAllByLabelText('Unlink interface leg')).toHaveLength(4);
     // The risk derivation stays one line per interface.
     const derivation = screen.getByText('Risk derivation (2 interfaces)').parentElement!.parentElement!;
     expect(derivation.querySelectorAll('tbody tr')).toHaveLength(2);
@@ -191,12 +188,12 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
     expect(document.querySelectorAll('table')).toHaveLength(0);
   });
 
-  it('unlinks a private link by its binding and opens a shared usage on its interface Environments tab', async () => {
+  it('unlinks a link by its usage, and opens a usage on its interface Environments tab', async () => {
     answer(CONNECTION, async () => LINKS);
     apiDelete.mockResolvedValue({ data: {} });
     renderPage();
-    fireEvent.click(await screen.findByLabelText('Unlink interface leg'));
-    await waitFor(() => expect(apiDelete).toHaveBeenCalledWith(`/interface-bindings/${PRIVATE_BINDING_ID}/connection-links/${PRIVATE_LINK_ID}`));
+    fireEvent.click((await screen.findAllByLabelText('Unlink interface leg'))[0]);
+    await waitFor(() => expect(apiDelete).toHaveBeenCalledWith(`/interface-bindings/${PRIVATE_BINDING_ID}/connection-links/${LINK_IDS[0]}`));
     // The links are read again by their usages after the unlink, then after a link written in the dialog.
     await waitFor(() => expect(usageReads()).toBe(2));
     fireEvent.click(screen.getByText('Link existing'));
@@ -205,30 +202,14 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
     // The last 'Stock' is in the links table (the risk derivation lists it first).
     const stock = screen.getAllByText('Stock');
     fireEvent.click(stock[stock.length - 1]);
-    expect(await screen.findByText(`interface INT-2 environments?instance=${LINKS.items[1].usages[2].interface_instance_id}`)).toBeInTheDocument();
+    expect(await screen.findByText(`interface INT-2 environments?instance=${LINKS.items[3].usage.interface_instance_id}`)).toBeInTheDocument();
   });
 
-  it('opens the exact instance from a private usage', async () => {
+  it('opens the exact instance from a usage', async () => {
     answer(CONNECTION, async () => LINKS);
     renderPage();
     fireEvent.click(await screen.findByText('North'));
-    expect(await screen.findByText(`interface INT-1 environments?instance=${LINKS.items[0].usages[0].interface_instance_id}`)).toBeInTheDocument();
-  });
-
-  it('names a shared configuration no instance uses, on a line with nothing to do', async () => {
-    answer(CONNECTION, async () => LINKS_WITH_UNUSED);
-    renderPage();
-    expect(await screen.findByText('Shared configuration · half-interface Stock load (Load) · unused')).toBeInTheDocument();
-    expect(screen.getAllByLabelText("Change in the interface's Environments tab")).toHaveLength(3);
-    expect(screen.queryByText(/0 usages/)).toBeNull();
-  });
-
-  it('without the half-interface in the answer, a shared configuration keeps its plain line', async () => {
-    answer(CONNECTION, async () => LINKS_WITHOUT_HALF_INTERFACE);
-    renderPage();
-    expect(await screen.findByText('Shared configuration · 3 usages')).toBeInTheDocument();
-    expect(screen.getByText('Shared configuration · unused')).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/undefined|half-interface|\{\{/);
+    expect(await screen.findByText(`interface INT-1 environments?instance=${LINKS.items[0].usage.interface_instance_id}`)).toBeInTheDocument();
   });
 
   it('without Applications, a write keeps the counts withheld (its answer is read without view)', async () => {
@@ -280,7 +261,7 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
     await i18n.changeLanguage('fr');
     answer(CONNECTION, async () => LINKS);
     renderPage();
-    expect(await screen.findByText('Configuration partagée · demi-interface Orders extract (Extraction) · 3 usages')).toBeInTheDocument();
+    expect(await screen.findByText('North')).toBeInTheDocument();
     const headers = Array.from(document.querySelectorAll('thead th')).map((cell) => cell.textContent);
     expect(headers).toEqual(expect.arrayContaining(['Tronçon', 'Instance', 'Environnement', 'Déploiements']));
     expect(screen.getAllByLabelText('Environnement QA, utilise ce déploiement Prod')).toHaveLength(2);

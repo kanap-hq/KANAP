@@ -1056,10 +1056,7 @@
         "attachment": "Umgebung der Instanz: {{env}}"
       },
       "technical": {
-        "instances_one": "{{count}} Instanz",
-        "instances_other": "{{count}} Instanzen",
         "outside": "außerhalb der Umgebung der Instanz",
-        "moreUsages": "Und {{count}} weitere",
         "roles": "Rollen: {{value}}",
         "internal": "Interne Transformationen",
         "connectionsWithheld": "Ohne Zugriff auf Infrastruktur nicht lesbar.",
@@ -1834,7 +1831,6 @@
         "overview": "Übersicht",
         "servers": "Server",
         "interfaces": "Schnittstellen",
-        "legs": "Abschnitte",
         "technical": "Technik und Support",
         "relations": "Beziehungen",
         "knowledge": "Wissen",
@@ -2296,64 +2292,6 @@
         "blockedInstanceEmptied": "Die Unternehmensbeschränkung einer Schnittstelleninstanz wäre leer. Entfernen Sie zuerst die Beschränkung oder die Instanz.",
         "blockedInstanceScope": "Das Entfernen des Unternehmens ändert die Unternehmen von Schnittstelleninstanzen, was Ihre Berechtigungen nicht erlauben.",
         "blockedOther": "Etwas verhindert diese Entfernung."
-      },
-      "legs": {
-        "search": "Abschnitte durchsuchen",
-        "count_one": "{{count}} Abschnitt",
-        "count_other": "{{count}} Abschnitte",
-        "side": {
-          "label": "Richtung",
-          "all": "Alle Richtungen",
-          "source": "Zur Middleware",
-          "target": "Von der Middleware"
-        },
-        "columns": {
-          "name": "Name",
-          "kind": "Typ",
-          "application": "Fachanwendung",
-          "interfaces": "Schnittstellen",
-          "instances": "Instanzen"
-        },
-        "kind": {
-          "definition": "Halbschnittstelle",
-          "private": "Privater Abschnitt"
-        },
-        "details": "Details zu {{name}}",
-        "configurations": "Gemeinsame Konfigurationen",
-        "use": "Nutzung",
-        "usages_one": "{{count}} Nutzung",
-        "usages_other": "{{count}} Nutzungen",
-        "unused": "Ungenutzt",
-        "bindings": "Instanzen ohne gemeinsame Konfiguration",
-        "interface": "Schnittstelle",
-        "attachedWithoutBinding": "Zugeordnete Schnittstellen ohne Instanz",
-        "nothing": "Keine gemeinsame Konfiguration und keine Instanz.",
-        "noBinding": "Keine Instanz.",
-        "outside": "Umgebung {{environment}}, nutzt eine Bereitstellung {{used}}",
-        "empty": "Noch kein Abschnitt.",
-        "noMatch": "Kein Abschnitt entspricht diesen Filtern.",
-        "withheld": "Abschnitte mit Ihren Rechten nicht lesbar.",
-        "loadFailed": "Die Abschnitte konnten nicht geladen werden.",
-        "gone": "Diese Anwendung existiert nicht mehr.",
-        "invalid": "Diese Filter können nicht gelesen werden.",
-        "range": "{{from}} bis {{to}} von {{total}}",
-        "previousPage": "Vorherige Seite",
-        "nextPage": "Nächste Seite",
-        "export": "Register exportieren",
-        "exportHint": "Die Datei enthält die Schnittstellen dieser Middleware, die die Auswahl der Instanzen behält, unabhängig von Suche und Richtung.",
-        "exportFailed": "Das Register konnte nicht exportiert werden.",
-        "exportTooLarge": "Das Register hat zu viele Zeilen für eine Datei.",
-        "exportGone": "Diese Middleware existiert nicht mehr.",
-        "exportForbidden": "Ihre Rechte erlauben den Export dieses Registers nicht.",
-        "deleteConfiguration": {
-          "title": "Gemeinsame Konfiguration löschen",
-          "deletes": "Die gemeinsame Konfiguration wird gelöscht.",
-          "links_one": "{{count}} Netzwerkverknüpfung wird mit ihr gelöscht.",
-          "links_other": "{{count}} Netzwerkverknüpfungen werden mit ihr gelöscht.",
-          "deleteNamed": "Gemeinsame Konfiguration {{path}} löschen",
-          "inUse": "Diese gemeinsame Konfiguration wird inzwischen verwendet. Machen Sie ihre Verwendungen zuerst unabhängig.",
-          "gone": "Diese gemeinsame Konfiguration existiert nicht mehr."
-        }
       }
     },
     "asset": {
@@ -3046,15 +2984,7 @@
         "selected_other": "{{count}} Abschnitte ausgewählt",
         "selectHint": "Wählen Sie einen oder mehrere Schnittstellenabschnitte aus, die mit dieser Verbindung verknüpft werden sollen."
       },
-      "interfaceLinks": {
-        "sharedConfiguration_one": "Gemeinsame Konfiguration · Halbschnittstelle {{name}} ({{type}}) · {{count}} Nutzung",
-        "sharedConfiguration_other": "Gemeinsame Konfiguration · Halbschnittstelle {{name}} ({{type}}) · {{count}} Nutzungen",
-        "sharedConfiguration_bare_one": "Gemeinsame Konfiguration · {{count}} Nutzung",
-        "sharedConfiguration_bare_other": "Gemeinsame Konfiguration · {{count}} Nutzungen",
-        "sharedConfigurationUnused": "Gemeinsame Konfiguration · Halbschnittstelle {{name}} ({{type}}) · ungenutzt",
-        "sharedConfigurationUnused_bare": "Gemeinsame Konfiguration · ungenutzt",
-        "changeInEnvironments": "Im Tab Umgebungen der Schnittstelle ändern"
-      },
+      "interfaceLinks": {},
       "path": {
         "title_one": "Netzwerkpfad ({{count}} Hop)",
         "title_other": "Netzwerkpfad ({{count}} Hops)",
@@ -3345,8 +3275,6 @@
         "restrictedOnlyOutside_other": "Beschränkt auf {{count}} Unternehmen außerhalb des Bereichs der Schnittstelle",
         "coverage_one": "{{covered}} von {{count}} Abschnitt",
         "coverage_other": "{{covered}} von {{count}} Abschnitten",
-        "halfInterface": "Halbschnittstelle {{name}}",
-        "sharedConfiguration": "Gemeinsame Konfiguration von {{name}}",
         "outOfRoute_one": "{{count}} Konfiguration außerhalb der Route",
         "outOfRoute_other": "{{count}} Konfigurationen außerhalb der Route",
         "editTitle": "Instanz {{name}} bearbeiten",
@@ -3361,7 +3289,6 @@
         "otherBindings_other": "und {{count}} weitere",
         "linksRemoved_one": "{{count}} Verknüpfung mit einer Netzwerkverbindung entfernt",
         "linksRemoved_other": "{{count}} Verknüpfungen mit Netzwerkverbindungen entfernt",
-        "sharedKept": "Gemeinsame Elemente bleiben erhalten: {{names}}",
         "gaps": {
           "created": "Neue Abweichungen",
           "changed": "Geänderte Abweichungen",
@@ -3369,7 +3296,6 @@
         },
         "thisInstance": "Diese Instanz",
         "blockers": {
-          "outputFormat": "Das Ausgabeformat weicht vom erwarteten Format dieses Abschnitts ab.",
           "runnerMoved": "Prüfen Sie vor dem Ersetzen dieser Bereitstellung, wo der Job ausgeführt wird.",
           "companiesOutOfScope": "Die Unternehmen einer Instanz müssen zu den Unternehmen der Schnittstelle gehören.",
           "duplicatePath": "Zwei Instanzen wären Duplikate: gleiche Bereitstellungen, gleiche Unternehmen. Geben Sie einer davon einen anderen Job oder löschen Sie eine.",
@@ -3379,9 +3305,7 @@
           "contradictsStep": "Diese Bereitstellung weicht von der des benachbarten Abschnitts der Instanz ab.",
           "wrongApplication": "Diese Bereitstellung gehört nicht zur Anwendung dieses Endes.",
           "middlewareNotDeclared": "Diese Bereitstellung gehört zu keiner Middleware der Schnittstelle.",
-          "legOutOfRoute": "Dieser Abschnitt passt nicht mehr zur Route der Schnittstelle.",
-          "cellMiddleware": "Eine Konfiguration dieses Abschnitts nutzt eine andere Middleware als seine Halbschnittstelle.",
-          "cellApplication": "Eine Konfiguration dieses Abschnitts nutzt eine andere Fachanwendung als seine Halbschnittstelle."
+          "legOutOfRoute": "Dieser Abschnitt passt nicht mehr zur Route der Schnittstelle."
         },
         "add": "Instanz hinzufügen",
         "path": {
@@ -3391,21 +3315,19 @@
         "choose": "Auswählen",
         "changedMeanwhile": "Dieses Element wurde inzwischen geändert. Die Schnittstelle zeigt jetzt ihren aktuellen Stand.",
         "scopeUnread": "Die Schnittstellen, die diese Änderung betrifft, konnten nicht gelesen werden.",
-        "sharedConfig": {
-          "links": {
-            "title": "Netzwerkverbindungen",
-            "none": "Keine Netzwerkverbindung.",
-            "loadFailed": "Die Netzwerkverbindungen konnten nicht gelesen werden.",
-            "withheld": "Zum Lesen der Netzwerkverbindungen ist Zugriff auf Infrastruktur nötig.",
-            "remove": "{{name}} entfernen",
-            "addTitle": "Netzwerkverbindung hinzufügen",
-            "nearOnly": "Nur Server dieser Bereitstellungen",
-            "connectionGone": "Diese Verbindung existiert nicht mehr. Wählen Sie eine andere.",
-            "refine": "Weitere Verbindungen passen: Suche eingrenzen.",
-            "searchFailed": "Die Verbindungen konnten nicht gelesen werden.",
-            "readRefused": "Ihr Zugriff umfasst diese Netzwerkverbindungen nicht.",
-            "writeRefused": "Ihr Zugriff erlaubt es nicht, diese Netzwerkverbindungen zu ändern."
-          }
+        "links": {
+          "title": "Netzwerkverbindungen",
+          "none": "Keine Netzwerkverbindung.",
+          "loadFailed": "Die Netzwerkverbindungen konnten nicht gelesen werden.",
+          "withheld": "Zum Lesen der Netzwerkverbindungen ist Zugriff auf Infrastruktur nötig.",
+          "remove": "{{name}} entfernen",
+          "addTitle": "Netzwerkverbindung hinzufügen",
+          "nearOnly": "Nur Server dieser Bereitstellungen",
+          "connectionGone": "Diese Verbindung existiert nicht mehr. Wählen Sie eine andere.",
+          "refine": "Weitere Verbindungen passen: Suche eingrenzen.",
+          "searchFailed": "Die Verbindungen konnten nicht gelesen werden.",
+          "readRefused": "Ihr Zugriff umfasst diese Netzwerkverbindungen nicht.",
+          "writeRefused": "Ihr Zugriff erlaubt es nicht, diese Netzwerkverbindungen zu ändern."
         },
         "editor": {
           "all": "Alle Instanzen",
@@ -3421,9 +3343,6 @@
           "exclude": "Für diese Instanz ausschließen",
           "restore": "In diese Instanz aufnehmen",
           "processing": "Verarbeitung",
-          "reuse": "Vorhandene Verarbeitung wiederverwenden?",
-          "reuseAction": "Verarbeitung wiederverwenden",
-          "independent": "Getrennt verarbeiten",
           "job": "Jobname",
           "jobs": "Jobs",
           "addJob": "Job hinzufügen",
@@ -3443,27 +3362,17 @@
           "result": "Ergebnis",
           "format": "Ausgabeformat",
           "details": "Adressen, Format und Netzwerk",
-          "uses_one": "{{count}} Verwendung",
-          "uses_other": "{{count}} Verwendungen",
           "varies": "Mehrere Status",
           "coverage": "Abgedeckte Unternehmen",
           "restrictions": "Einschränkungen",
           "restrict": "Auf diese Unternehmen beschränken",
-          "detach": "Unabhängig machen",
-          "detached": "Diese Verwendung behält ihre Einstellungen und Verknüpfungen zu denselben Verbindungen. Künftige Änderungen gelten nur hier.",
           "review": "Änderungen prüfen",
-          "replaced": "Zu ersetzende Einstellungen und Verknüpfungen",
-          "reused": "Wiederverwendete Verarbeitung",
-          "addLink": "Verbindung für alle Verwendungen verknüpfen",
-          "removeLink": "Verknüpfung für alle Verwendungen aufheben",
-          "reviewLinks": "Prüfen Sie die Netzwerkverknüpfungen nach dem Wechsel der Bereitstellung.",
           "outside": "Bereitstellung in einer anderen Umgebung",
           "pendingCoverage": "Fluss ohne gemeinsames Unternehmen",
           "relayMismatch": "Verschiedene Middleware-Deployments",
           "selectUpstream": "Eingang auswählen",
           "hidden": "Zugriff auf Unternehmen eingeschränkt",
           "noDeployment": "Keine passende Bereitstellung",
-          "statusScope": "Status, Auslöser und Muster gelten für diese Verwendung. Die übrigen Einstellungen sind gemeinsam.",
           "removeInstance": "Dadurch wird auch die Instanz gelöscht."
         }
       },
@@ -3503,7 +3412,6 @@
           "wrongApplicationUnnamed": "Eine Bereitstellung dieser Schnittstelle gehört nicht zur neuen Anwendung.",
           "middlewareNotDeclared": "{{leg}}: Die Middleware {{deployment}} gehört nicht zu den Middleware-Anwendungen der Schnittstelle.",
           "middlewareNotDeclaredUnnamed": "Eine Middleware dieser Schnittstelle gehört nicht mehr zu ihren Middleware-Anwendungen.",
-          "sharing": "Eine Halbschnittstelle dieser Schnittstelle passt nicht zu den neuen Anwendungen.",
           "path": "Eine Konfiguration dieser Schnittstelle passt nicht zu dieser Änderung.",
           "legTypeAbsent": "Die neue Route hat für eine Zuordnungsregel keinen Abschnitt dieses Typs.",
           "other": "Diese Änderung ist an dieser Schnittstelle nicht möglich."
@@ -3521,8 +3429,6 @@
         "targetApplications": "Zielanwendungen",
         "via": "Über {{name}}",
         "label": "Bezeichnung",
-        "shared": "Gemeinsame Spezifikation",
-        "reused": "Gemeinsame Verarbeitung",
         "unknown": "Zu klären",
         "review": "Änderungen prüfen",
         "reset_one": "Richten Sie diese Konfiguration in der folgenden Umgebung erneut ein.",
@@ -3847,61 +3753,6 @@
         "crossEnvironment": "Verbindet zwei verschiedene Umgebungen",
         "outsideInstance": "Nutzt eine andere Umgebung als die der Instanz",
         "productionOutsideProduction": "Produktion außerhalb der Produktion genutzt"
-      }
-    },
-    "interfaceSharing": {
-      "halfInterface": "Halbschnittstelle",
-      "halfInterfaceNamed": "Halbschnittstelle {{name}}",
-      "interfaceLabel": "{{reference}} · {{name}}",
-      "instanceLabel": "{{name}} · {{environment}}",
-      "anotherInterface": "Eine andere Schnittstelle",
-      "change": "{{field}}: {{before}} → {{after}}",
-      "name": "Name",
-      "side": "Seite",
-      "application": "Anwendung",
-      "usages": "Verwendet von",
-      "noUsage": "Keine Schnittstelle verwendet diese Halbschnittstelle.",
-      "gone": "Diese Halbschnittstelle existiert nicht mehr.",
-      "configurationPath": "{{source}} ({{sourceDeployment}}) → {{target}} ({{targetDeployment}})",
-      "actions": {
-        "editForAll": "Für alle bearbeiten",
-        "makeIndependent": "Unabhängig machen"
-      },
-      "edit": {
-        "title": "Für alle bearbeiten",
-        "confirm": "Für alle speichern",
-        "scope": "Betroffene Schnittstellen und Instanzen"
-      },
-      "detach": {
-        "title": "Unabhängig machen",
-        "confirm": "Unabhängig machen",
-        "keeps": "Der Abschnitt behält seine aktuellen Werte als eigene.",
-        "stays": "Die Halbschnittstelle {{name}} bleibt für die anderen Schnittstellen bestehen.",
-        "bindings_one": "{{count}} Konfiguration dieses Abschnitts wird nicht mehr geteilt und behält ihre Werte.",
-        "bindings_other": "{{count}} Konfigurationen dieses Abschnitts werden nicht mehr geteilt und behalten ihre Werte.",
-        "links_one": "{{count}} Verknüpfung mit einer Verbindung wird auf diese Konfigurationen kopiert.",
-        "links_other": "{{count}} Verknüpfungen mit Verbindungen werden auf diese Konfigurationen kopiert.",
-        "staysUnused": "Die Halbschnittstelle {{name}} bleibt verfügbar, ohne Schnittstelle, die sie verwendet."
-      },
-      "delete": {
-        "title": "Halbschnittstelle löschen",
-        "deletes": "Die Halbschnittstelle {{name}} wird gelöscht.",
-        "configurations_one": "Ungenutzte gemeinsame Konfiguration, die mit ihr gelöscht wird",
-        "configurations_other": "{{count}} ungenutzte gemeinsame Konfigurationen, die mit ihr gelöscht werden",
-        "links_one": "{{count}} Verknüpfung dieser Konfigurationen mit einer Verbindung wird gelöscht.",
-        "links_other": "{{count}} Verknüpfungen dieser Konfigurationen mit Verbindungen werden gelöscht."
-      },
-      "blockers": {
-        "INTERFACE_SHARING_LEG_SHARED": "Dieser Abschnitt verwendet bereits eine Halbschnittstelle.",
-        "INTERFACE_SHARING_WRONG_APPLICATION": "Die Anwendung dieser Halbschnittstelle ist nicht die Anwendung an diesem Ende der Schnittstelle.",
-        "INTERFACE_SHARING_MIDDLEWARE_NOT_DECLARED": "Die Middleware dieser Halbschnittstelle ist für diese Schnittstelle nicht angegeben.",
-        "INTERFACE_SHARING_CELL_MIDDLEWARE": "Eine Konfiguration dieses Abschnitts verwendet eine andere Middleware als die Halbschnittstelle.",
-        "INTERFACE_SHARING_CELL_APPLICATION": "Eine Konfiguration dieses Abschnitts verwendet eine andere Anwendung als die Halbschnittstelle.",
-        "INTERFACE_SHARING_MIDDLEWARE_UNKNOWN": "Die Middleware dieses Abschnitts ist nicht bekannt. Geben Sie eine für die Schnittstelle an oder richten Sie, wenn sie mehrere hat, diesen Abschnitt zuerst in einer Instanz ein.",
-        "INTERFACE_SHARED_LEG_IN_USE_one": "{{count}} Schnittstelle verwendet diese Halbschnittstelle noch. Machen Sie zuerst ihren Abschnitt unabhängig.",
-        "INTERFACE_SHARED_LEG_IN_USE_other": "{{count}} Schnittstellen verwenden diese Halbschnittstelle noch. Machen Sie zuerst ihre Abschnitte unabhängig.",
-        "INTERFACE_SHARING_LEG_PRIVATE": "Dieser Abschnitt verwendet keine Halbschnittstelle mehr.",
-        "INTERFACE_SHARING_LEG_TYPE": "Nur eine Extraktion oder ein Laden kann eine Halbschnittstelle verwenden."
       }
     },
     "interfaceSelection": {

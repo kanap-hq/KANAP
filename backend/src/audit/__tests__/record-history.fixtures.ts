@@ -307,17 +307,6 @@ export async function seedHistoryData(runner: QueryRunner, tenantId: string): Pr
   };
 }
 
-/** A shared leg of the tenant, extracting from `application` through itself (no middleware of its own). */
-export async function seedSharedLeg(runner: QueryRunner, tenantId: string, application: string, name = 'Orders extract'): Promise<string> {
-  const [row] = await runner.query(
-    `INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id,
-                                        trigger_type, integration_pattern, data_format)
-     VALUES ($1, $2, 'extract', $3, $3, 'scheduled', 'batch', 'csv') RETURNING id`,
-    [tenantId, name, application],
-  );
-  return row.id as string;
-}
-
 /** One audit row through the real writer (parent resolution included); returns its id. */
 export async function audit(runner: QueryRunner, entry: AuditEntry): Promise<string> {
   const id = await writeAuditLog(runner.manager, entry);

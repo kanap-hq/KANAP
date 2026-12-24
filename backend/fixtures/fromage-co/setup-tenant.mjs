@@ -1731,7 +1731,7 @@ async function instanceIdByAppEnv(appName, environment, { name = '', company = '
 }
 
 // The same SAP prices feed both production deployments of the shop. The interface file
-// matches the business code, definition, pair of deployments and instance names on a rerun.
+// matches the business code, pair of deployments and instance names on a rerun.
 async function ensureShopPrices() {
   const apps = await getAll('/applications?limit=1000&include_inactive=true');
   const reference = (name) => {
@@ -1749,18 +1749,15 @@ async function ensureShopPrices() {
     { row_type: 'interface', ref: '#prices', business_code: 'IF-FROMAGE-014', name: t('Shop prices'),
       business_purpose: t('Publish the SAP price list to both storefronts'), interface_type: 'internal', data_category: 'master_data', lifecycle: 'active',
       source_application: source, target_application: target, route_type: 'via_middleware', middleware_applications: middleware },
-    { row_type: 'definition', ref: '#extract', name: t('SAP price extract'), leg_type: 'extract',
-      business_application: source, middleware_application: middleware, ...technical },
-    { row_type: 'leg', interface: '#prices', leg_type: 'extract', definition: '#extract' },
+    { row_type: 'leg', interface: '#prices', leg_type: 'extract', ...technical },
     { row_type: 'leg', interface: '#prices', leg_type: 'load', ...technical },
-    { row_type: 'configuration', ref: '#shared', definition: '#extract', source_deployment: `${source} prod`,
-      target_deployment: `${middleware} prod`, status: 'active', env_job_name: 'SAP_PRICES' },
   ];
   for (const [index, store] of stores.entries()) {
     const instance = `#shop${index}`;
     rows.push(
       { row_type: 'instance', ref: instance, interface: '#prices', environment: 'prod', name: store.name, lifecycle: 'active' },
-      { row_type: 'usage', instance, leg_type: 'extract', configuration: '#shared' },
+      { row_type: 'usage', instance, leg_type: 'extract', source_deployment: `${source} prod`,
+        target_deployment: `${middleware} prod`, status: 'active', env_job_name: 'SAP_PRICES' },
       { row_type: 'usage', instance, leg_type: 'load', source_deployment: `${middleware} prod`,
         target_deployment: `${target} prod/${store.name}:${store.companies}`, status: 'active' },
     );

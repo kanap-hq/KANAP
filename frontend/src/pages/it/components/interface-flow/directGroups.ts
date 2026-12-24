@@ -30,11 +30,11 @@ export const legCards = (leg: LegEnds) => ({
 /** A transfer of the flow: jobs belong to the instances. */
 export const legTransfer = (leg: LegEnds & { id: string }): Transfer => ({ id: leg.id, ...legCards(leg), job: '', runner: '' });
 
-/** A transfer of an instance. A shared configuration has its own life: it never joins the others. */
+/** A transfer of an instance. */
 export const usageTransfer = (usage: InstanceUsage): Transfer => ({
   id: usage.id,
-  source: (!usage.shared_config_id && usage.source_deployment?.id) || usage.id,
-  target: (!usage.shared_config_id && usage.target_deployment?.id) || usage.id,
+  source: usage.source_deployment?.id || usage.id,
+  target: usage.target_deployment?.id || usage.id,
   job: usage.effective_job_name?.trim() ?? '',
   runner: usage.job_runner_instance_id || usage.job_runner_asset_id || (usage.job_runner_withheld ? 'withheld' : ''),
 });

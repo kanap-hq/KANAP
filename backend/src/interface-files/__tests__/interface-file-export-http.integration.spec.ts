@@ -27,7 +27,6 @@ import { readXlsxGrid } from '../../common/xlsx/read';
 import { writeXlsx } from '../../common/xlsx/write';
 import { InterfaceBinding } from '../../interface-bindings/interface-binding.entity';
 import { InterfaceInstanceCommandsService } from '../../interface-bindings/interface-instance-commands.service';
-import { InterfaceSharingCommandsService } from '../../interface-bindings/interface-sharing-commands.service';
 import { seedRoute, services } from '../../interfaces/__tests__/interface-instance.fixtures';
 import { seedConnection, seedConnectionLink } from '../../interfaces/__tests__/interface-seed-helpers';
 import { InterfaceEntity } from '../../interfaces/interface.entity';
@@ -52,8 +51,8 @@ import { InterfaceFilesController } from '../interface-files.controller';
 import { InterfaceBindingsService } from '../../interface-bindings/interface-bindings.service';
 
 // The interface file export over HTTP, with the real guards, request pipeline and export audit, on the shapes
-// the commands write: two instances of one attachment, a QA instance on production deployments, a leg shared
-// by two interfaces, a definition and a configuration nobody uses. The exact file, each value on its owner,
+// the commands write: two instances of one attachment, a QA instance on production deployments, two
+// interfaces through one middleware. The exact file, 
 // the filters, the rights (Infrastructure, a restricted contributor, another workspace), the
 // audit entry, and as many queries for 1 and 30 interfaces. Then the check of the import: the exported file
 // read back unchanged in each format, nothing written, its refusals, and two instances of one name.
@@ -80,7 +79,6 @@ const interfaces = new InterfacesService(new InterfacesListService(...repos, set
     InterfaceFileExportService,
     InterfaceFileLoadService,
     { provide: InterfaceInstanceCommandsService, useValue: new InterfaceInstanceCommandsService(settings) },
-    { provide: InterfaceSharingCommandsService, useValue: new InterfaceSharingCommandsService(settings) },
     { provide: InterfaceBindingsService, useValue: fixtures.bindings },
     { provide: ItOpsSettingsService, useValue: settings },
     ListContextsService,
@@ -161,33 +159,19 @@ async function setup(tenantId: string) {
 
     const actor = { tenantId, userId: member.id, permissions: { applications: 'member' }, isAdmin: false } as any;
     const instances = new InterfaceInstanceCommandsService(settings);
-    const sharing = new InterfaceSharingCommandsService(settings);
-    const run = async (service: InterfaceInstanceCommandsService | InterfaceSharingCommandsService, body: Record<string, unknown>): Promise<any> => {
+    const run = async (service: InterfaceInstanceCommandsService, body: Record<string, unknown>): Promise<any> => {
       const preview = await service.preview(body, actor, { manager: runner.manager });
-      return (service as any).apply(body, actor, { manager: runner.manager, fingerprint: preview.fingerprint });
+      return service.apply(body, actor, { manager: runner.manager, fingerprint: preview.fingerprint });
     };
     const bindingOf = async (instanceId: string, legId: string) => (await one(runner, `SELECT id FROM interface_bindings
       WHERE tenant_id = $1 AND interface_instance_id = $2 AND interface_leg_id = $3`, [tenantId, instanceId, legId])).id;
     const prodA = await run(instances, { operation: 'create_instance', interface_id: a.id, environment: 'prod', bindings: [a.extract, a.load] });
     const qaA = await run(instances, { operation: 'create_instance', interface_id: a.id, environment: 'qa', name: 'QA on prod', bindings: [a.extract] });
-    await run(sharing, { operation: 'promote_leg', interface_leg_id: a.extract.interface_leg_id, name: 'Orders extract',
-      binding_ids: [await bindingOf(prodA.id, a.extract.interface_leg_id)] });
-    const { definition, config } = await one(runner, `SELECT shared_leg_id AS definition, id AS config FROM interface_shared_configs WHERE tenant_id = $1`, [tenantId]);
-    await run(sharing, { operation: 'attach_binding', shared_config_id: config, interface_binding_id: await bindingOf(qaA.id, a.extract.interface_leg_id) });
-    await run(sharing, { operation: 'attach_leg', interface_leg_id: cLeg('extract'), shared_leg_id: definition });
     const north = await run(instances, { operation: 'create_instance', interface_id: c.id, environment: 'prod', name: 'North',
-      bindings: [{ interface_leg_id: cLeg('extract'), shared_config_id: config }] });
+      bindings: [{ interface_leg_id: cLeg('extract'), source_instance_id: sourceProd, target_instance_id: hubProd }] });
     const south = await run(instances, { operation: 'create_instance', interface_id: c.id, environment: 'prod', name: 'South',
       bindings: [{ interface_leg_id: cLeg('load'), source_instance_id: hubProd, target_instance_id: targetProd }] });
-    const spare = (await run(sharing, { operation: 'create_shared_leg', name: 'Spare load', leg_type: 'load', business_application_id: apps.target,
-      middleware_application_id: apps.hub, trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json' }))
-      .creates.find((row: any) => row.table === 'interface_shared_legs').id;
-    const alone = (await run(sharing, { operation: 'create_shared_config', shared_leg_id: definition, source_instance_id: sourceQa, target_instance_id: hubQa }))
-      .creates.find((row: any) => row.table === 'interface_shared_configs').id;
     // The values a file must keep as they are: separators, a line break, formula triggers, an integration tool.
-    await run(sharing, { operation: 'update_shared_config', shared_config_id: alone, target_endpoint: 'https://hub.example/in',
-      monitoring_url: 'https://monitor.example', env_notes: 'a;b', env_job_name: '=SUM(1)', integration_tool_application_id: apps.source });
-    // A private usage on a leg that uses a definition: its own values, its leg still pointing at the definition.
     const tested = await run(instances, { operation: 'create_instance', interface_id: c.id, environment: 'qa', name: 'Tested',
       bindings: [{ interface_leg_id: cLeg('extract'), source_instance_id: sourceQa, target_instance_id: hubQa, source_endpoint: 'sftp://records;in',
         env_notes: 'First line\nSecond, line', trigger_details: '-', env_job_name: '=cmd', authentication_mode: 'api_key', integration_tool_application_id: apps.hub }] });
@@ -195,7 +179,8 @@ async function setup(tenantId: string) {
     await run(instances, { operation: 'update_instance', interface_instance_id: prodA.id, company_ids: [companies[2].id, companies[0].id] });
     await seedConnectionLink(runner, tenantId, await seedConnection(runner, tenantId, 'Orders link'),
       { interface_binding_id: await bindingOf(prodA.id, a.load.interface_leg_id) }, 'Primary');
-    await seedConnectionLink(runner, tenantId, await seedConnection(runner, tenantId, 'Shared link'), { shared_config_id: config });
+    await seedConnectionLink(runner, tenantId, await seedConnection(runner, tenantId, 'Extract link'),
+      { interface_binding_id: await bindingOf(qaA.id, a.extract.interface_leg_id) });
 
     const refs = await one(runner, `SELECT
         (SELECT interface_reference FROM interfaces WHERE tenant_id = $1 AND id = $2) AS a,
@@ -203,11 +188,11 @@ async function setup(tenantId: string) {
         (SELECT sequential_id FROM applications WHERE tenant_id = $1 AND id = $4) AS source,
         (SELECT sequential_id FROM applications WHERE tenant_id = $1 AND id = $5) AS target,
         (SELECT sequential_id FROM applications WHERE tenant_id = $1 AND id = $6) AS hub,
-        (SELECT connection_reference FROM connections WHERE tenant_id = $1 AND name = 'Orders link') AS private_link,
-        (SELECT connection_reference FROM connections WHERE tenant_id = $1 AND name = 'Shared link') AS shared_link`,
+        (SELECT connection_reference FROM connections WHERE tenant_id = $1 AND name = 'Orders link') AS load_link,
+        (SELECT connection_reference FROM connections WHERE tenant_id = $1 AND name = 'Extract link') AS extract_link`,
     [tenantId, a.id, c.id, apps.source, apps.target, apps.hub]);
     return { tenantId, member, reader, network, restricted, writer, refs, hub: apps.hub, armor: companies[0].item_number,
-      brest: companies[2].item_number, tested: tested.id, prodA: prodA.id, qaA: qaA.id, north: north.id, south: south.id, definition, config, spare, alone };
+      brest: companies[2].item_number, tested: tested.id, prodA: prodA.id, qaA: qaA.id, north: north.id, south: south.id };
   });
 }
 
@@ -222,45 +207,37 @@ function rows() {
   const { refs } = w;
   const hubProd = `${refs.hub} prod:COMP-${w.armor}|Brest\\: North`;
   const prod = { source_environment: 'prod', target_environment: 'prod' };
-  // A shared usage repeats the deployments of its configuration.
-  const shared = { configuration: w.config, source_deployment: `${refs.source} prod`, target_deployment: hubProd, ...prod };
+  const extraction = { source_deployment: `${refs.source} prod`, target_deployment: hubProd, ...prod, status: 'proposed' };
+  const values = { trigger_type: 'schedule', integration_pattern: 'batch', data_format: 'json' };
   const qa = { source_deployment: `${refs.source} qa`, target_deployment: `${refs.hub} qa`, source_environment: 'qa', target_environment: 'qa' };
   return {
     a: line('interface', { ref: refs.a, name: 'Orders', business_purpose: 'Orders', data_category: 'operational', source_application: refs.source, target_application: refs.target,
       route_type: 'via_middleware', middleware_applications: refs.hub, lifecycle: 'active' }),
     c: line('interface', { ref: refs.c, business_code: 'IF-RET', name: 'Returns', business_purpose: 'Goods sent back', data_category: 'operational', source_application: refs.source,
       target_application: refs.target, route_type: 'via_middleware', middleware_applications: refs.hub, lifecycle: 'active' }),
-    aExtract: line('leg', { interface: refs.a, leg_type: 'extract', definition: w.definition }),
+    aExtract: line('leg', { interface: refs.a, leg_type: 'extract', ...values }),
     aLoad: line('leg', { interface: refs.a, leg_type: 'load', trigger_type: 'schedule', integration_pattern: 'batch', data_format: 'json' }),
-    cExtract: line('leg', { interface: refs.c, leg_type: 'extract', definition: w.definition }),
+    cExtract: line('leg', { interface: refs.c, leg_type: 'extract', ...values }),
     cLoad: line('leg', { interface: refs.c, leg_type: 'load', trigger_type: 'schedule', integration_pattern: 'batch', data_format: 'json', job_name: 'returns-job' }),
-    definition: line('definition', { ref: w.definition, name: 'Orders extract', leg_type: 'extract', business_application: refs.source,
-      middleware_application: refs.hub, trigger_type: 'schedule', integration_pattern: 'batch', data_format: 'json' }),
-    spare: line('definition', { ref: w.spare, name: 'Spare load', leg_type: 'load', business_application: refs.target,
-      middleware_application: refs.hub, trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json' }),
-    config: line('configuration', { ref: w.config, definition: w.definition, source_deployment: `${refs.source} prod`, target_deployment: hubProd,
-      ...prod, status: 'proposed' }),
-    // A formula trigger is written behind the apostrophe of the formula guard.
-    alone: line('configuration', { ref: w.alone, definition: w.definition, ...qa, target_endpoint: 'https://hub.example/in', env_job_name: "'=SUM(1)",
-      monitoring_url: 'https://monitor.example', env_notes: 'a;b', status: 'proposed', integration_tool: refs.source }),
     prodA: line('instance', { ref: w.prodA, interface: refs.a, environment: 'prod', lifecycle: 'proposed', companies: `COMP-${w.armor}|COMP-${w.brest}` }),
     qaA: line('instance', { ref: w.qaA, interface: refs.a, name: 'QA on prod', environment: 'qa', lifecycle: 'proposed' }),
     north: line('instance', { ref: w.north, interface: refs.c, name: 'North', environment: 'prod', lifecycle: 'proposed' }),
     south: line('instance', { ref: w.south, interface: refs.c, name: 'South', environment: 'prod', lifecycle: 'proposed' }),
     tested: line('instance', { ref: w.tested, interface: refs.c, name: 'Tested', environment: 'qa', lifecycle: 'proposed' }),
-    prodExtract: line('usage', { interface: refs.a, instance: w.prodA, environment: 'prod', leg_type: 'extract', ...shared }),
+    prodExtract: line('usage', { interface: refs.a, instance: w.prodA, environment: 'prod', leg_type: 'extract', ...extraction }),
     prodLoad: line('usage', { interface: refs.a, instance: w.prodA, environment: 'prod', leg_type: 'load', source_deployment: hubProd,
       target_deployment: `${refs.target} prod`, ...prod, status: 'proposed' }),
     // The QA instance's extraction is the production one: its attachment is QA, its deployments are in production.
-    qaExtract: line('usage', { interface: refs.a, instance: w.qaA, environment: 'qa', leg_type: 'extract', ...shared }),
-    northExtract: line('usage', { interface: refs.c, instance: w.north, environment: 'prod', leg_type: 'extract', ...shared }),
+    qaExtract: line('usage', { interface: refs.a, instance: w.qaA, environment: 'qa', leg_type: 'extract', ...extraction }),
+    northExtract: line('usage', { interface: refs.c, instance: w.north, environment: 'prod', leg_type: 'extract', ...extraction }),
     southLoad: line('usage', { interface: refs.c, instance: w.south, environment: 'prod', leg_type: 'load', source_deployment: hubProd,
       target_deployment: `${refs.target} prod`, ...prod, status: 'proposed' }),
     testedExtract: line('usage', { interface: refs.c, instance: w.tested, environment: 'qa', leg_type: 'extract', ...qa,
+      // A formula trigger is written behind the apostrophe of the formula guard.
       source_endpoint: 'sftp://records;in', trigger_details: "'-", env_job_name: "'=cmd", authentication_mode: 'api_key', env_notes: '"First line\nSecond, line"',
       status: 'proposed', integration_tool: refs.hub }),
-    sharedLink: line('link', { configuration: w.config, connection: refs.shared_link }),
-    privateLink: line('link', { interface: refs.a, instance: w.prodA, leg_type: 'load', connection: refs.private_link, notes: 'Primary' }),
+    extractLink: line('link', { interface: refs.a, instance: w.qaA, leg_type: 'extract', connection: refs.extract_link }),
+    loadLink: line('link', { interface: refs.a, instance: w.prodA, leg_type: 'load', connection: refs.load_link, notes: 'Primary' }),
   };
 }
 
@@ -301,7 +278,7 @@ const check = (total: number, counts: { inserted?: number; updated?: number; unc
     notices: { dates: null, amounts: null }, gaps: [], requires_confirmation: false, fingerprint: FINGERPRINT, ...extra } });
 
 const TABLES = ['interfaces', 'interface_legs', 'interface_middleware_applications', 'interface_instances', 'interface_instance_companies',
-  'interface_bindings', 'interface_shared_legs', 'interface_shared_configs', 'interface_connection_links', 'app_instances'];
+  'interface_bindings', 'interface_connection_links', 'app_instances'];
 /** What a check must leave as it is: the rows of the interface tables, and the audit entries other than the exports (written after their answer). */
 async function stored(tenantId: string) {
   return seed(tenantId, (runner) => one(runner, `SELECT ${TABLES.map((table) => `(SELECT count(*) FROM ${table} WHERE tenant_id = $1) AS ${table}`).join(', ')},
@@ -311,61 +288,53 @@ async function stored(tenantId: string) {
 
 async function contents() {
   const r = rows();
-  const everything = [r.a, r.c, r.aExtract, r.aLoad, r.cExtract, r.cLoad, r.definition, r.spare, r.config, r.alone,
+  const everything = [r.a, r.c, r.aExtract, r.aLoad, r.cExtract, r.cLoad,
     r.prodA, r.qaA, r.north, r.south, r.tested, r.prodExtract, r.prodLoad, r.qaExtract, r.northExtract, r.southLoad, r.testedExtract];
   const all = await file('/interface-files/export?format=csv&language=en', w.member);
-  assert.equal(all.text, csv([...everything, r.sharedLink, r.privateLink]));
+  assert.equal(all.text, csv([...everything, r.loadLink, r.extractLink]));
   assert.equal(all.warnings, null);
   const [entry] = await exportEntries({ format: 'csv', language: 'en' }, 1);
-  assert.deepEqual([entry?.resource, entry?.format, entry?.rows], ['interface-files', 'csv', 23]);
+  assert.deepEqual([entry?.resource, entry?.format, entry?.rows], ['interface-files', 'csv', 19]);
   // French: the language's separator; a value holding it is quoted.
   const french = (await file('/interface-files/export?language=fr', w.member)).text;
-  assert.ok(french.startsWith('row_type;ref;interface;') && french.includes(';"a;b";'));
+  assert.ok(french.startsWith('row_type;ref;interface;') && french.includes(';"sftp://records;in";'));
   // The workbook holds the same cells, the formula triggers behind the same apostrophe.
   const workbook = await file('/interface-files/export?format=xlsx', w.member);
   assert.equal(workbook.type, XLSX_CONTENT_TYPE);
   const [book] = await exportEntries({ format: 'xlsx' }, 1);
-  assert.deepEqual([book?.format, book?.rows], ['xlsx', 23]);
+  assert.deepEqual([book?.format, book?.rows], ['xlsx', 19]);
   const grid = readXlsxGrid(workbook.body).rows.map((row) => INTERFACE_FILE_HEADERS.map((_, i) => {
     const cell = row[i];
     return !cell || cell.kind === 'empty' ? '' : cell.kind === 'text' || cell.kind === 'number' ? cell.value : cell.iso;
   }));
-  assert.deepEqual([grid.length, grid[0]], [24, [...INTERFACE_FILE_HEADERS]]);
+  assert.deepEqual([grid.length, grid[0]], [20, [...INTERFACE_FILE_HEADERS]]);
   const cells = (rowType: string, ref: string) => Object.fromEntries(INTERFACE_FILE_HEADERS.map((column, i) => [column,
     grid.find((row) => row[0] === rowType && (row[1] === ref || row[INTERFACE_FILE_HEADERS.indexOf('instance')] === ref))![i]]).filter(([, value]) => value !== ''));
   assert.deepEqual(cells('usage', w.tested), { row_type: 'usage', interface: w.refs.c, instance: w.tested, environment: 'qa', leg_type: 'extract',
     source_deployment: `${w.refs.source} qa`, target_deployment: `${w.refs.hub} qa`, source_environment: 'qa', target_environment: 'qa',
     source_endpoint: 'sftp://records;in', trigger_details: "'-", env_job_name: "'=cmd", authentication_mode: 'api_key', env_notes: 'First line\nSecond, line',
     status: 'proposed', integration_tool: w.refs.hub });
-  assert.deepEqual(cells('configuration', w.alone).env_job_name, "'=SUM(1)");
 }
 
 async function filters() {
   const r = rows();
-  // The QA attachment: its interfaces, the whole path of each instance, the shared values they read, no unused definition.
+  // The QA attachment: its interfaces, the whole path of each instance.
   assert.equal((await file('/interface-files/export?environment=qa', w.member)).text,
-    csv([r.a, r.c, r.aExtract, r.aLoad, r.cExtract, r.cLoad, r.definition, r.config, r.qaA, r.tested, r.qaExtract, r.testedExtract, r.sharedLink]));
+    csv([r.a, r.c, r.aExtract, r.aLoad, r.cExtract, r.cLoad, r.qaA, r.tested, r.qaExtract, r.testedExtract, r.extractLink]));
   assert.equal((await exportEntries({ environment: 'qa' }, 1)).length, 1, 'the audit entry keeps the filters');
-  // The list's search keeps one interface; the definitions and configurations nobody uses come with their middleware.
+  // The list's search keeps one interface.
   const returns = '/interface-files/export?q=Returns';
-  const searched = csv([r.c, r.cExtract, r.cLoad, r.definition, r.config, r.north, r.south, r.tested, r.northExtract, r.southLoad, r.testedExtract, r.sharedLink]);
+  const searched = csv([r.c, r.cExtract, r.cLoad, r.north, r.south, r.tested, r.northExtract, r.southLoad, r.testedExtract]);
   assert.equal((await file(returns, w.member)).text, searched);
-  assert.equal((await file(`${returns}&middleware_application_id=${w.hub}`, w.member)).text,
-    csv([r.c, r.cExtract, r.cLoad, r.definition, r.spare, r.config, r.alone, r.north, r.south, r.tested, r.northExtract, r.southLoad,
-      r.testedExtract, r.sharedLink]));
   const model = JSON.stringify({ name: { filterType: 'text', type: 'equals', filter: 'Orders' } });
   const filtered = await file(`/interface-files/export?filters=${encodeURIComponent(model)}`, w.member);
   assert.ok(filtered.text.includes(r.a) && !filtered.text.includes(r.c), 'the list filters apply');
   assert.equal((await exportEntries({ filters: model }, 1)).length, 1);
-  // Ids of another workspace: nothing of it. A middleware of another workspace is not found, as an unknown one.
-  const theirs = await call(`${returns}&middleware_application_id=${foreign}`, w.member);
-  const unknown = await call(`${returns}&middleware_application_id=${randomUUID()}`, w.member);
-  assert.deepEqual([theirs.status, theirs.text], [404, unknown.text]);
-  assert.equal(JSON.parse(theirs.text).message, 'Application not found');
+  // Ids of another workspace: nothing of it.
   assert.equal((await file(`/interface-files/export?application_id=${foreign}`, w.member)).text, csv([]));
   const foreignModel = JSON.stringify({ business_process_id: { filterType: 'text', type: 'equals', filter: foreign } });
   assert.equal((await file(`/interface-files/export?filters=${encodeURIComponent(foreignModel)}`, w.member)).text, csv([]));
-  for (const [query, field] of [['middleware_application_id=hub', 'middleware_application_id'], ['environment=staging', 'environment'], ['used_environment=mars', 'used_environment']]) {
+  for (const [query, field] of [['environment=staging', 'environment'], ['used_environment=mars', 'used_environment']]) {
     const answer = await call(`/interface-files/export?${query}`, w.member);
     assert.deepEqual([answer.status, code(answer), JSON.parse(answer.text).params?.field], [400, 'INTERFACE_QUERY_INVALID', field], query);
   }
@@ -379,7 +348,7 @@ async function rights() {
   const r = rows();
   // Without Infrastructure: no link row, and the warning that says so.
   const reader = await file('/interface-files/export', w.reader);
-  assert.equal(reader.text, csv([r.a, r.c, r.aExtract, r.aLoad, r.cExtract, r.cLoad, r.definition, r.spare, r.config, r.alone,
+  assert.equal(reader.text, csv([r.a, r.c, r.aExtract, r.aLoad, r.cExtract, r.cLoad,
     r.prodA, r.qaA, r.north, r.south, r.tested, r.prodExtract, r.prodLoad, r.qaExtract, r.northExtract, r.southLoad, r.testedExtract]));
   assert.equal(reader.warnings, '["INTERFACE_FILE_LINKS_WITHHELD"]');
   for (const person of [w.restricted, w.network]) assert.equal((await call('/interface-files/export?probe=refused', person)).status, 403);
@@ -391,7 +360,7 @@ async function rights() {
 
 /**
  * The ceiling of the file, lowered by the service's own parameter: the 17 rows of interfaces, legs, instances and
- * usages are counted before the shared values, deployments and links are read; the 23rd row comes with the links.
+ * usages are counted before the deployments and links are read; the 19th row comes with the links.
  */
 async function size() {
   const service = new InterfaceFileExportService(interfaces);
@@ -408,10 +377,10 @@ async function size() {
     }
   };
   const early = await counted(16);
-  const late = await counted(22);
-  assert.deepEqual([early.code, early.max, late.code, late.max], ['INTERFACE_FILE_TOO_LARGE', '16', 'INTERFACE_FILE_TOO_LARGE', '22']);
-  assert.ok(early.queries + 4 < late.queries, `refused before the shared values are read: ${early.queries} then ${late.queries} queries`);
-  assert.deepEqual([(await counted(23)).rows, (await counted()).rows], [23, 23]);
+  const late = await counted(18);
+  assert.deepEqual([early.code, early.max, late.code, late.max], ['INTERFACE_FILE_TOO_LARGE', '16', 'INTERFACE_FILE_TOO_LARGE', '18']);
+  assert.ok(early.queries + 2 < late.queries, `refused before the deployments are read: ${early.queries} then ${late.queries} queries`);
+  assert.deepEqual([(await counted(19)).rows, (await counted()).rows], [19, 19]);
 }
 
 /** The exported file read back as it is: each row unchanged, in each format, and nothing written. */
@@ -420,7 +389,7 @@ async function reimport() {
   for (const [query, language, filename] of [['format=csv&language=en', 'en', 'interfaces.csv'], ['format=csv&language=fr', 'fr', 'interfaces.csv'],
     ['format=xlsx&language=fr', 'fr', 'interfaces.xlsx']]) {
     const exported = await file(`/interface-files/export?${query}`, w.member);
-    assert.deepEqual(await upload(`/interface-files/import?language=${language}`, w.member, exported.body, filename), check(23, { unchanged: 23 }), query);
+    assert.deepEqual(await upload(`/interface-files/import?language=${language}`, w.member, exported.body, filename), check(19, { unchanged: 19 }), query);
   }
   assert.deepEqual(await stored(w.tenantId), before, 'a check writes nothing');
 }
@@ -440,6 +409,10 @@ async function refusals() {
   const elsewhere = await upload('/interface-files/import', stranger, csv([line('instance', { ref: w.prodA, interface: w.refs.a, environment: 'prod' })]));
   assert.deepEqual(elsewhere, check(1, {}, [{ row: 2, column: 'ref', code: 'INTERFACE_FILE_NOT_FOUND', message: `"${w.prodA}" was not found.`,
     params: { column: 'ref', value: w.prodA } }]));
+  // A file exported before 26.12.4 carries columns that no longer exist: refused whole, with their names.
+  const old = await upload('/interface-files/import', w.member, `${[...INTERFACE_FILE_HEADERS, 'definition', 'configuration'].join(',')}\n`);
+  assert.deepEqual([old.body.ok, old.body.errors.map((e: any) => [e.code, e.params.extra])],
+    [false, [['CSV_HEADER_UNKNOWN_COLUMNS', 'definition, configuration']]]);
 }
 
 /** The answer: an update with its columns, a record taken over, an instance a usage creates, announced. */
@@ -472,7 +445,7 @@ async function answerShape() {
 /** Without Infrastructure, link rows are refused alike: an existing connection and an absent one, a right note and a wrong one. */
 async function linksWithheld() {
   const r = rows();
-  const lines = [r.privateLink, r.privateLink.replace(w.refs.private_link, 'CONN-99999'), r.privateLink.replace('Primary', 'Guess'), r.sharedLink];
+  const lines = [r.loadLink, r.loadLink.replace(w.refs.load_link, 'CONN-99999'), r.loadLink.replace('Primary', 'Guess'), r.extractLink];
   const writer = await upload('/interface-files/import', w.writer, csv(lines));
   assert.deepEqual(writer.body.errors.map((error: any) => ({ ...error, row: 0 })), lines.map(() => ({ row: 0, code: 'INTERFACE_FILE_LINK_RIGHT_REQUIRED',
     message: 'Network links need the Infrastructure read right.', params: {} })));
@@ -499,8 +472,8 @@ async function middlewareWithoutReference() {
   const row = exported.text.split('\n').find((text) => text.startsWith(`interface,${w.refs.c},`))!.split(',');
   assert.deepEqual([row[INTERFACE_FILE_HEADERS.indexOf('middleware_applications')], row[INTERFACE_FILE_HEADERS.indexOf('route_type')]], ['', 'via_middleware']);
   assert.ok(exported.text.includes(`interface,${w.refs.c},,${w.refs.a},Returns,`), 'the code of the second interface is the reference of the first');
-  // The 23 rows of the reimport, and the instance of the homonyms.
-  assert.deepEqual(await upload('/interface-files/import', w.member, exported.body), check(24, { unchanged: 24 }));
+  // The 19 rows of the reimport, and the instance of the homonyms.
+  assert.deepEqual(await upload('/interface-files/import', w.member, exported.body), check(20, { unchanged: 20 }));
 }
 
 async function compatibleClient() {
@@ -526,13 +499,14 @@ async function compatibleClient() {
     assert.deepEqual([entry?.resource, entry?.format, entry?.rows], ['interface-files', format, preview.body.total]);
     assert.equal((await upload('/interface-files/import', w.member, current.body, filename)).status, 409);
     assert.equal((await upload(checkFile, w.reader, current.body, filename)).status, 403);
-    assert.equal((await upload(checkFile, stranger, current.body, filename)).status, 409);
+    const foreign = await upload(checkFile, stranger, current.body, filename);
+    assert.deepEqual([foreign.status, foreign.body.code], [400, 'INTERFACE_FILE_STRUCTURE'], 'another workspace learns nothing of the records the file names');
     assert.equal((await upload(checkFile, w.writer, current.body, filename)).body.code, 'INTERFACE_FILE_LINK_RIGHT_REQUIRED');
     if (format === 'csv') {
       assert.ok(!current.text.includes('sources_confirmed'));
       const withheld = await file(url + '?file_version=2', w.writer);
       assert.deepEqual(JSON.parse(withheld.warnings!), ['INTERFACE_FILE_LINKS_WITHHELD']);
-      assert.ok(!withheld.text.includes(w.refs.shared_link));
+      assert.ok(!withheld.text.includes(w.refs.extract_link));
       assert.equal((await upload(checkFile, w.writer, withheld.body)).body.ok, true);
       const changed = current.text.replace('First line', 'Updated');
       assert.notEqual(changed, current.text);
@@ -553,41 +527,31 @@ async function homonyms() {
   assert.deepEqual(answer, check(2, {}, answer.body.errors));
 }
 
-/** A tenant of production interfaces through one shared configuration, n more of them, written directly. */
+/** A tenant of production interfaces through one middleware, n more of them, written directly. */
 async function addVolume(tenantId: string, n: number) {
   return seed(tenantId, async (runner) => {
-    let deployments = await runner.query('SELECT application_id, id FROM app_instances WHERE tenant_id = $1', [tenantId]);
-    if (!deployments.length) {
+    if (!(await runner.query('SELECT id FROM app_instances WHERE tenant_id = $1', [tenantId])).length) {
       const apps = await runner.query("INSERT INTO applications (tenant_id, name) VALUES ($1, 'Source'), ($1, 'Hub'), ($1, 'Target') RETURNING id, name", [tenantId]);
       for (const app of apps) await runner.query("INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod')", [tenantId, app.id]);
-      deployments = await runner.query('SELECT application_id, id FROM app_instances WHERE tenant_id = $1', [tenantId]);
-      const of = (name: string) => apps.find((row: any) => row.name === name).id;
-      const at = (name: string) => deployments.find((row: any) => row.application_id === of(name)).id;
-      const leg = await one(runner, `INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id,
-        trigger_type, integration_pattern, data_format) VALUES ($1, 'Volume extract', 'extract', $2, $3, 'schedule', 'batch', 'csv') RETURNING id`, [tenantId, of('Source'), of('Hub')]);
-      const config = await one(runner, `INSERT INTO interface_shared_configs (tenant_id, shared_leg_id, source_instance_id, target_instance_id, status)
-        VALUES ($1, $2, $3, $4, 'active') RETURNING id`, [tenantId, leg.id, at('Source'), at('Hub')]);
-      await seedConnectionLink(runner, tenantId, await seedConnection(runner, tenantId, 'Volume link'), { shared_config_id: config.id });
     }
-    const v = await one(runner, `SELECT sl.business_application_id AS source, sl.middleware_application_id AS hub, sl.id AS leg, c.id AS config,
-        c.source_instance_id AS source_instance, c.target_instance_id AS hub_instance, t.application_id AS target, t.id AS target_instance
-      FROM interface_shared_legs sl JOIN interface_shared_configs c ON c.tenant_id = sl.tenant_id AND c.shared_leg_id = sl.id
-      JOIN app_instances t ON t.tenant_id = sl.tenant_id AND t.application_id NOT IN (sl.business_application_id, sl.middleware_application_id)
-      WHERE sl.tenant_id = $1`, [tenantId]);
+    const at: Record<string, { app: string; deployment: string }> = Object.fromEntries((await runner.query(
+      'SELECT a.name, a.id AS app, s.id AS deployment FROM applications a JOIN app_instances s ON s.tenant_id = a.tenant_id AND s.application_id = a.id WHERE a.tenant_id = $1', [tenantId]))
+      .map((row: any) => [row.name, row]));
     for (let i = 0; i < n; i++) {
       const intf = await one(runner, `INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id,
         data_category, integration_route_type, lifecycle) VALUES ($1, $2, 'Volume', $3, $4, 'operational', 'via_middleware', 'active') RETURNING id`,
-      [tenantId, `Volume ${randomUUID().slice(0, 8)}`, v.source, v.target]);
-      await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)', [tenantId, intf.id, v.hub]);
+      [tenantId, `Volume ${randomUUID().slice(0, 8)}`, at.Source.app, at.Target.app]);
+      await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)', [tenantId, intf.id, at.Hub.app]);
       const legs = await runner.query(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern,
-        data_format, order_index, shared_leg_id) VALUES ($1, $2, 'extract', 'source', 'middleware', NULL, NULL, NULL, 1, $3),
-        ($1, $2, 'load', 'middleware', 'target', 'schedule', 'batch', 'json', 2, NULL) RETURNING id, leg_type`, [tenantId, intf.id, v.leg]);
+        data_format, order_index) VALUES ($1, $2, 'extract', 'source', 'middleware', 'schedule', 'batch', 'csv', 1),
+        ($1, $2, 'load', 'middleware', 'target', 'schedule', 'batch', 'json', 2) RETURNING id, leg_type`, [tenantId, intf.id]);
       const path = await one(runner, `INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle) VALUES ($1, $2, 'prod', 'active') RETURNING id`, [tenantId, intf.id]);
       const legOf = (type: string) => legs.find((row: any) => row.leg_type === type).id;
-      const [load] = await runner.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, environment, interface_leg_id,
-        source_instance_id, target_instance_id, shared_config_id, shared_leg_id, status)
-        VALUES ($1, $2, $3, 'prod', $4, $5, $6, $7, $8, NULL), ($1, $2, $3, 'prod', $9, $6, $10, NULL, NULL, 'active') RETURNING id, shared_config_id`,
-      [tenantId, intf.id, path.id, legOf('extract'), v.source_instance, v.hub_instance, v.config, v.leg, legOf('load'), v.target_instance]).then((rows: any[]) => rows.filter((row) => !row.shared_config_id));
+      const bind = (type: string, source: string, target: string) => one(runner, `INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, environment,
+        interface_leg_id, source_instance_id, target_instance_id, status) VALUES ($1, $2, $3, 'prod', $4, $5, $6, 'active') RETURNING id`,
+      [tenantId, intf.id, path.id, legOf(type), source, target]);
+      await bind('extract', at.Source.deployment, at.Hub.deployment);
+      const load = await bind('load', at.Hub.deployment, at.Target.deployment);
       await seedConnectionLink(runner, tenantId, await seedConnection(runner, tenantId, `Load link ${i}`), { interface_binding_id: load.id });
     }
   });
@@ -622,8 +586,8 @@ async function volume(tenantId: string) {
   });
   const thirtyCheck = await checked();
   const thirty = await counted();
-  // Per interface: its row, two legs, one instance, two usages, one private link; once: a definition, a configuration, its link.
-  assert.deepEqual([single.rows, thirty.rows], [7 + 3, 7 * 30 + 3]);
+  // Per interface: its row, two legs, one instance, two usages, one link.
+  assert.deepEqual([single.rows, thirty.rows], [7, 7 * 30]);
   assert.equal(thirty.queries, single.queries, 'as many queries for 1 and 30 interfaces');
   assert.equal(thirtyCheck, singleCheck, 'as many queries to check 1 and 30 interfaces');
 }
@@ -659,7 +623,7 @@ async function checkThenLoad(person: Person, content: string | Buffer, filename 
   return { checked, loaded, shown };
 }
 
-/** A new interface through the hub, written by hand with labels: its three legs, a definition, a configuration, an instance, two usages, two links. */
+/** A new interface through the hub, written by hand with labels: two of its legs, an instance, two usages, two links. */
 function handWritten(code = 'IF-NEW') {
   const { refs } = w;
   const hubProd = `${refs.hub} prod:COMP-${w.armor}|Brest\\: North`;
@@ -667,15 +631,13 @@ function handWritten(code = 'IF-NEW') {
   return csv([
     line('interface', { ref: '#new', business_code: code, name: `New ${code}`, business_purpose: 'New orders', interface_type: 'supplier',
       source_application: refs.source, target_application: refs.target, route_type: 'via_middleware', middleware_applications: refs.hub }),
-    line('definition', { ref: `#def-${code}`, name: `Extract ${code}`, leg_type: 'extract', business_application: refs.source, middleware_application: refs.hub, ...values }),
-    line('leg', { interface: '#new', leg_type: 'extract', definition: `#def-${code}` }),
+    line('leg', { interface: '#new', leg_type: 'extract', ...values }),
     line('leg', { interface: '#new', leg_type: 'load', ...values, job_name: 'new-job' }),
-    line('configuration', { ref: '#cfg', definition: `#def-${code}`, source_deployment: `${refs.source} prod`, target_deployment: hubProd }),
     line('instance', { ref: '#prod', interface: '#new', environment: 'prod', name: 'Main' }),
-    line('usage', { instance: '#prod', leg_type: 'extract', configuration: '#cfg' }),
+    line('usage', { instance: '#prod', leg_type: 'extract', source_deployment: `${refs.source} prod`, target_deployment: hubProd }),
     line('usage', { instance: '#prod', leg_type: 'load', source_deployment: hubProd, target_deployment: `${refs.target} prod`, status: 'proposed' }),
-    line('link', { configuration: '#cfg', connection: refs.shared_link }),
-    line('link', { instance: '#prod', leg_type: 'load', connection: refs.private_link, notes: 'New' }),
+    line('link', { instance: '#prod', leg_type: 'extract', connection: refs.extract_link }),
+    line('link', { instance: '#prod', leg_type: 'load', connection: refs.load_link, notes: 'New' }),
   ]);
 }
 
@@ -684,15 +646,15 @@ async function loadExported() {
   const before = await stored(w.tenantId);
   const exported = await file('/interface-files/export', w.member);
   const { checked, loaded, shown } = await checkThenLoad(w.member, exported.body);
-  assert.deepEqual(checked, check(23, { unchanged: 23 }));
+  assert.deepEqual(checked, check(19, { unchanged: 19 }));
   await upload(IMPORT, w.member, exported.body);
   assert.equal(fingerprint, shown, 'the fingerprint of an unchanged state is stable');
-  assert.deepEqual(loaded, { status: 201, body: { ...check(23, { unchanged: 23 }).body, dryRun: false } });
+  assert.deepEqual(loaded, { status: 201, body: { ...check(19, { unchanged: 19 }).body, dryRun: false } });
   assert.deepEqual(await stored(w.tenantId), { ...before, audit: String(Number(before.audit) + 1), imports: String(Number(before.imports) + 1) },
     'no command ran: one import entry, nothing else');
   // The import entry: the list, the file, the counts; written for the load alone.
   const entries = await seed(w.tenantId, (runner) => runner.query("SELECT after_json FROM audit_log WHERE tenant_id = $1 AND action = 'import'", [w.tenantId]));
-  assert.deepEqual(entries.map((row: any) => row.after_json), [{ list: 'interface_files', filename: 'interfaces.csv', rows: 23, inserted: 0, updated: 0, unchanged: 23 }]);
+  assert.deepEqual(entries.map((row: any) => row.after_json), [{ list: 'interface_files', filename: 'interfaces.csv', rows: 19, inserted: 0, updated: 0, unchanged: 19 }]);
 }
 
 /** A file written by hand: what the check shows is what the load writes; loaded again, it creates nothing. */
@@ -701,22 +663,22 @@ async function loadHandWritten() {
   const { checked, loaded } = await checkThenLoad(w.member, handWritten());
   assert.deepEqual(checked.body.errors, []);
   assert.deepEqual(loaded, { status: 201, body: { ...checked.body, dryRun: false } }, 'the check is the load');
-  assert.deepEqual([checked.body.inserted, checked.body.gaps], [10, []]);
+  assert.deepEqual([checked.body.inserted, checked.body.gaps], [8, []]);
   const after = await stored(w.tenantId);
-  assert.deepEqual(['interfaces', 'interface_legs', 'interface_instances', 'interface_bindings', 'interface_shared_legs', 'interface_shared_configs',
-    'interface_connection_links', 'imports'].map((table) => Number(after[table]) - Number(before[table])), [1, 3, 1, 2, 1, 1, 2, 1]);
+  assert.deepEqual(['interfaces', 'interface_legs', 'interface_instances', 'interface_bindings',
+    'interface_connection_links', 'imports'].map((table) => Number(after[table]) - Number(before[table])), [1, 3, 1, 2, 2, 1]);
   const made = await seed(w.tenantId, (runner) => one(runner, `SELECT i.interface_type, i.data_category, i.interface_id AS code,
-      (SELECT json_agg(json_build_object('type', l.leg_type, 'shared', l.shared_leg_id IS NOT NULL, 'job', l.job_name, 'pattern', l.integration_pattern) ORDER BY l.order_index)
+      (SELECT json_agg(json_build_object('type', l.leg_type, 'job', l.job_name, 'pattern', l.integration_pattern) ORDER BY l.order_index)
          FROM interface_legs l WHERE l.tenant_id = i.tenant_id AND l.interface_id = i.id) AS legs,
       (SELECT count(*)::int FROM audit_log a WHERE a.tenant_id = i.tenant_id AND a.table_name = 'interfaces' AND a.record_id::text = i.id::text) AS history
     FROM interfaces i WHERE i.tenant_id = $1 AND i.interface_id = 'IF-NEW'`, [w.tenantId]));
   // The transform leg of the route keeps the catalog's values; the other two take the file's.
   assert.deepEqual(made, { interface_type: 'supplier', data_category: null, code: 'IF-NEW', history: 1, legs: [
-    { type: 'extract', shared: true, job: null, pattern: null }, { type: 'transform', shared: false, job: null, pattern: made.legs[1].pattern },
-    { type: 'load', shared: false, job: 'new-job', pattern: 'etl_batch' }] });
+    { type: 'extract', job: null, pattern: 'etl_batch' }, { type: 'transform', job: null, pattern: made.legs[1].pattern },
+    { type: 'load', job: 'new-job', pattern: 'etl_batch' }] });
   // Loaded again: every row finds its record.
   const again = await checkThenLoad(w.member, handWritten());
-  assert.deepEqual([again.checked.body.inserted, again.checked.body.updated, again.checked.body.unchanged, again.loaded.status], [0, 0, 10, 201]);
+  assert.deepEqual([again.checked.body.inserted, again.checked.body.updated, again.checked.body.unchanged, again.loaded.status], [0, 0, 8, 201]);
   assert.deepEqual({ ...await stored(w.tenantId), imports: after.imports, audit: after.audit }, after, 'no duplicate');
 }
 
@@ -809,18 +771,16 @@ async function loadRefusals() {
   assert.deepEqual(await stored(w.tenantId), before);
 }
 
-/** A usage outside its attachment and a change of a stored definition for all: 409 without the fingerprint, written with it. */
+/** A usage outside its attachment: 409 without the fingerprint, written with it. */
 async function loadGaps() {
   const content = csv([
     line('instance', { ref: '#qa', interface: 'IF-NEW', environment: 'qa', name: 'QA on prod' }),
     line('usage', { instance: '#qa', leg_type: 'load', source_deployment: `${w.refs.hub} prod:COMP-${w.armor}|Brest\\: North`, target_deployment: `${w.refs.target} prod` }),
-    line('definition', { ref: w.definition, name: 'Orders extract (all)' }),
   ]);
   const checked = await upload(IMPORT, w.member, content);
   assert.deepEqual([checked.body.ok, checked.body.requires_confirmation, checked.body.gaps.map((gap: any) => [gap.row, gap.code, gap.operation])],
-    [true, true, [[2, 'INTERFACE_FILE_OUTSIDE_ATTACHMENT', 'create_instance'], [4, 'INTERFACE_FILE_SHARED_CHANGE', 'update_shared_leg']]]);
+    [true, true, [[2, 'INTERFACE_FILE_OUTSIDE_ATTACHMENT', 'create_instance']]]);
   assert.deepEqual(checked.body.gaps[0].environments, [{ source_environment: 'prod', target_environment: 'prod', cross_environment: false, outside_interface_instance_environment: true }]);
-  assert.deepEqual(checked.body.gaps[1].scope, { interface_count: 2, interface_instance_count: 5, environment_count: 2 });
   // The gap names the instance it is about.
   assert.deepEqual(checked.body.gaps[0].instance, { name: 'QA on prod', environment: 'qa' });
   const shown = fingerprint;
@@ -832,7 +792,7 @@ async function loadGaps() {
   assert.deepEqual([stale.status, stale.body.code, stale.body.preview], [409, 'INTERFACE_CHANGE_PREVIEW_CHANGED', checked.body]);
   assert.deepEqual(await stored(w.tenantId), before);
   // The state moves after the check: its fingerprint no longer holds.
-  await seed(w.tenantId, (runner) => runner.query("UPDATE interfaces SET name = 'Returns moved' WHERE tenant_id = $1 AND interface_reference = $2", [w.tenantId, w.refs.c]));
+  await seed(w.tenantId, (runner) => runner.query("UPDATE interfaces SET name = 'New moved' WHERE tenant_id = $1 AND interface_id = 'IF-NEW'", [w.tenantId]));
   assert.equal((await upload(LOAD, w.member, content, 'interfaces.csv', { fingerprint: shown })).body.code, 'INTERFACE_CHANGE_PREVIEW_CHANGED');
   const confirmed = await upload(LOAD, w.member, content, 'interfaces.csv', { fingerprint });
   assert.deepEqual([confirmed.status, confirmed.body.ok, confirmed.body.dryRun], [201, true, false]);
@@ -890,7 +850,7 @@ async function loadBound() {
 }
 
 /**
- * The scope of a load: a new interface named as a definition neither waits on the interfaces that use the definition nor is
+ * The scope of a load: a new interface neither waits on the other interfaces of its applications nor is
  * refused when they change. A deployment that appears while a load waits for its locks: 409 without a check to show.
  */
 async function loadScope() {
@@ -948,10 +908,10 @@ async function run() {
     await app.listen(0, '127.0.0.1');
     base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
     const scenarios: Array<[string, () => Promise<void>]> = [
-      ['the exact file, each value on its owner, the audit entry, csv and the workbook read back', contents],
-      ['the filters of the list and of the instances, unused definitions and configurations, ids of another workspace', filters],
+      ['the exact file, the audit entry, csv and the workbook read back', contents],
+      ['the filters of the list and of the instances, ids of another workspace', filters],
       ['Infrastructure withheld, refused profiles, another workspace', rights],
-      ['too many rows refused before the shared values are read, and after the links', size],
+      ['too many rows refused before the deployments are read, and after the links', size],
       ['the exported file checked back unchanged, csv, French and the workbook, nothing written', reimport],
       ['the check refuses the load, the rights and the ids of another workspace', refusals],
       ['the answer of a check, a workbook of two sheets, names compared as SQL does', answerShape],

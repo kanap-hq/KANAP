@@ -3,63 +3,48 @@ import 'dotenv/config';
 import 'reflect-metadata';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { insert, prepareSharing, reject, setTenant } from '../../migrations/__tests__/interface-instances.fixtures';
+import { insert, reject, seed, setTenant } from '../../migrations/__tests__/interface-instances.fixtures';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 import { readInterfaceUsageImpact, type InterfaceImpactAccess, type InterfaceUsageSubject } from '../interface-usage-impact';
 import { seedFork } from './interface-usage-reference';
 
 async function testDirectReferences() {
   await inRolledBackTransaction(async (runner) => {
-    const w = await prepareSharing(runner);
+    const w = await seed(runner);
     const access = { tenantId: w.tenantId, isAdmin: true, userId: randomUUID() };
     const impact = (kind: InterfaceUsageSubject['kind'], id: string) =>
       readInterfaceUsageImpact(runner.manager, w.tenantId, { kind, id }, access);
-    const definition = await impact('definition', w.leg);
-    assert.deepEqual(definition.binding_ids, [w.first], 'a private cell still uses the shared leg');
-    assert.deepEqual(definition.interface_instance_ids, [w.prod]);
-    assert.deepEqual(definition.unused_interface_leg_ids, []);
-    assert.deepEqual(definition.shared_config_ids, [w.parallel, w.shared].sort());
-    assert.deepEqual((await impact('configuration', w.shared)).binding_ids, [], 'same deployments, no explicit usage');
-
     const deployment = await impact('deployment', w.hubDeployment);
     assert.deepEqual(deployment.binding_ids, [w.first, w.last].sort(), 'both ends, no other sites');
-    assert.deepEqual(deployment.shared_config_ids, [w.parallel, w.shared, w.otherConfig].sort());
-    assert.deepEqual(deployment.unused_shared_config_ids, deployment.shared_config_ids);
-    assert.deepEqual(deployment.interface_ids, [w.via]);
-    const link = await insert(runner, `INSERT INTO interface_connection_links (tenant_id, connection_id, shared_config_id)
-      VALUES ($1,$2,$3)`, [w.tenantId, w.network, w.shared]);
+    assert.deepEqual(deployment.interface_leg_ids, [w.extract, w.load].sort());
+    assert.deepEqual(deployment.unused_interface_leg_ids, []);
+    assert.deepEqual([deployment.interface_instance_ids, deployment.interface_ids], [[w.viaPath], [w.via]]);
+    const link = await insert(runner, `INSERT INTO interface_connection_links (tenant_id, connection_id, interface_binding_id)
+      VALUES ($1,$2,$3)`, [w.tenantId, w.network, w.last]);
     const connection = await impact('connection', w.network);
-    assert.deepEqual(connection.binding_ids, [w.first]);
+    assert.deepEqual(connection.binding_ids, [w.first, w.last].sort());
     assert.equal(connection.connection_link_ids.length, 2);
     assert.ok(connection.connection_link_ids.includes(link));
-    assert.deepEqual(connection.shared_config_ids, [w.shared]);
 
     await runner.query('DELETE FROM interface_bindings WHERE tenant_id = $1 AND id = $2', [w.tenantId, w.first]);
-    const withoutCell = await impact('definition', w.leg);
-    assert.deepEqual(withoutCell.binding_ids, []);
-    assert.deepEqual(withoutCell.interface_leg_ids, [w.extract]);
-    assert.deepEqual(withoutCell.unused_interface_leg_ids, [w.extract]);
-    assert.deepEqual(withoutCell.interface_instance_ids, [w.prod], 'the path retains its load only');
     const [rule] = await runner.query('SELECT id FROM interface_mapping_rules WHERE tenant_id = $1 AND interface_id = $2',
       [w.tenantId, w.via]);
     const idle = await impact('mapping_rule', rule.id);
     assert.deepEqual([idle.binding_ids, idle.interface_ids, idle.interface_leg_ids, idle.unused_interface_leg_ids],
       [[], [w.via], [w.extract], [w.extract]], 'a rule without usage keeps its interface and its leg');
     await assert.rejects(impact('mapping_rule', randomUUID()), NotFoundException);
-    const unused = await impact('connection', w.network);
-    assert.deepEqual(unused.connection_link_ids, [link]);
-    assert.deepEqual(unused.interface_ids, []);
+    const left = await impact('connection', w.network);
+    assert.deepEqual([left.connection_link_ids, left.binding_ids], [[link], [w.last]], 'the links of a usage leave with it');
     await runner.query('DELETE FROM interface_bindings WHERE tenant_id = $1 AND id = $2', [w.tenantId, w.last]);
-    const withoutPath = await impact('definition', w.leg);
-    assert.deepEqual(withoutPath.interface_ids, [w.via]);
-    assert.deepEqual(withoutPath.interface_instance_ids, []);
+    const unused = await impact('connection', w.network);
+    assert.deepEqual([unused.connection_link_ids, unused.interface_ids, unused.interface_instance_ids], [[], [], []]);
   });
 }
 
 async function testHistoricalReferences() {
   await inRolledBackTransaction(async (runner) => {
-    const local = await prepareSharing(runner);
-    const other = await prepareSharing(runner);
+    const local = await seed(runner);
+    const other = await seed(runner);
     const { tenantId } = local;
     await setTenant(runner, tenantId);
     const read = (tenant: string, subject: InterfaceUsageSubject) =>
@@ -101,7 +86,9 @@ async function testAccess() {
     const role = await insert(runner, "INSERT INTO roles (tenant_id, role_name) VALUES ($1, 'Business Contributor')", [tenantId]);
     const userId = await insert(runner, `INSERT INTO users (tenant_id, role_id, email, first_name, last_name)
       VALUES ($1,$2,'test@example.invalid','Alex','Dupont')`, [tenantId, role]);
-    const subject = { kind: 'configuration', id: w.common } as const;
+    const [{ source_instance_id: id }] = await runner.query('SELECT source_instance_id FROM interface_bindings WHERE tenant_id = $1 AND id = $2',
+      [tenantId, w.left.extract]);
+    const subject = { kind: 'deployment', id } as const;
     const read = (access: InterfaceImpactAccess, target: InterfaceUsageSubject = subject) =>
       readInterfaceUsageImpact(runner.manager, tenantId, target, access);
     const reader = { userId: randomUUID(), tenantId, permissions: { applications: 'reader' } };
@@ -121,12 +108,11 @@ async function testAccess() {
     const member = { ...reader, permissions: { applications: 'member' }, requiredLevel: 'member' } as const;
     const all = await read(member);
     assert.deepEqual(all.interface_ids, [w.first.id, w.second.id].sort());
-    assert.deepEqual(all.unused_shared_config_ids, []);
   });
 }
 
 void runSpecs('Interface usage impact', [
-  ['a configuration, definition, deployment and connection touch different references', testDirectReferences],
+  ['a deployment, a connection and a rule touch different references', testDirectReferences],
   ['a historical orphan does not create an impact in another tenant', testHistoricalReferences],
   ['preview refuses an incomplete scope and enforces the server permission level', testAccess],
 ]);

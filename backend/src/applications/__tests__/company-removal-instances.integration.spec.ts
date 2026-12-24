@@ -27,9 +27,8 @@ import { ApplicationsOwnersService } from '../services/applications-owners.servi
  * The guided removal of a company and the restrictions of interface instances
  * (`application-company-removal.ts`): a company that leaves an interface's companies leaves the
  * restriction of its instances (never emptied, never widened), rule I3 is measured on what each
- * restriction keeps, an instance goes only when its last binding goes, a binding on a shared
- * configuration is detached as a private one, and the links of the bindings deleted are recorded with
- * their connections' risk mode. Companies Armor (A) and Breizh (B).
+ * restriction keeps, an instance goes only when its last binding goes, and the links of the bindings
+ * deleted are recorded with their connections' risk mode. Companies Armor (A) and Breizh (B).
  */
 
 type World = Awaited<ReturnType<typeof seedWorld>>;
@@ -361,61 +360,6 @@ async function testUnnamedInstancesByTheirRoute() {
 }
 
 /**
- * A binding on a shared configuration that the change of a deployment's companies leaves out of rule
- * is detached like a private one: the configuration, its definition and its link stay. A deployment a
- * configuration names cannot be deleted (unchanged).
- */
-async function testSharedUsageDetached() {
-  await inWorld(async (w) => {
-    const R = await w.app('Records', [w.A, w.B]);
-    const H = await w.app('Hub', []);
-    const L = await w.app('Laboratory', [w.A, w.B]);
-    const rA = await w.deployment(R, [w.A]);
-    const hub = await w.deployment(H, []);
-    const lab = await w.deployment(L, []);
-    const { tenantId } = w;
-    const definition = await w.one(
-      `INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id, trigger_type, integration_pattern, data_format)
-       VALUES ($1, 'Movements', 'extract', $2, $3, 'schedule', 'batch', 'csv') RETURNING id`, [tenantId, R, H]);
-    const config = await w.one(`INSERT INTO interface_shared_configs (tenant_id, shared_leg_id, source_instance_id, target_instance_id, status) VALUES ($1, $2, $3, $4, 'active') RETURNING id`,
-      [tenantId, definition, rA, hub]);
-    const configLink = await w.one(
-      `WITH c AS (INSERT INTO connections (tenant_id, connection_reference, name, topology) VALUES ($1, 'CON-9', 'Extract', 'server_to_server') RETURNING id)
-       INSERT INTO interface_connection_links (tenant_id, shared_config_id, connection_id) SELECT $1, $2, id FROM c RETURNING id`, [tenantId, config]);
-    const intf = await w.one(
-      `INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id, data_category, integration_route_type, lifecycle)
-       VALUES ($1, 'Lab movements', 'Purpose', $2, $3, 'master_data', 'via_middleware', 'active') RETURNING id`, [tenantId, R, L]);
-    await w.runner.query(`INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)`, [tenantId, intf, H]);
-    const extract = await w.one(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, order_index, shared_leg_id)
-      VALUES ($1, $2, 'extract', 'source', 'middleware', 0, $3) RETURNING id`, [tenantId, intf, definition]);
-    const load = await w.one(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
-      VALUES ($1, $2, 'load', 'middleware', 'target', 'schedule', 'batch', 'json', 1) RETURNING id`, [tenantId, intf]);
-    const path = await w.one(`INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle) VALUES ($1, $2, 'prod', 'active') RETURNING id`, [tenantId, intf]);
-    await w.runner.query(`INSERT INTO interface_instance_companies (tenant_id, interface_instance_id, company_id) VALUES ($1, $2, $3)`, [tenantId, path, w.A]);
-    const usage = await w.one(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id, shared_config_id, shared_leg_id, status)
-      VALUES ($1, $2, $3, $4, 'prod', $5, $6, $7, $8, NULL) RETURNING id`, [tenantId, intf, path, extract, rA, hub, config, definition]);
-    const own = await w.one(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id)
-      VALUES ($1, $2, $3, $4, 'prod', $5, $6) RETURNING id`, [tenantId, intf, path, load, hub, lab]);
-
-    const body = { company_ids: [w.B] };
-    const { removal } = await w.instances.previewUpdate(rA, body, w.admin, opts(w));
-    assert.deepEqual(removal.items.map((item) => [item.type, item.action, item.id, item.binding?.side, item.companies.map((c) => c.name)]),
-      [['binding', 'delete', usage, 'source', ['Armor']]], 'the flow restricted to Armor: its use of the configuration is to detach');
-    assert.deepEqual(removal.effects.unbound_steps.map((step) => [step.interface_instance_id, step.leg_type]), [[path, 'extract']]);
-    await refused(w, () => w.instances.update(rA, body, w.admin, opts(w)), 409, 'DEPLOYMENT_COMPANY_REMOVAL_HAS_EFFECTS', 'without the preview');
-    await w.instances.update(rA, { ...body, removal_fingerprint: removal.fingerprint }, w.admin, opts(w));
-    assert.deepEqual(await bindingsOf(w, intf), [own], 'the use is detached, the flow keeps its own binding');
-    assert.deepEqual(await ids(w, `SELECT id::text AS id FROM interface_shared_configs WHERE tenant_id = $1
-      UNION ALL SELECT id::text FROM interface_shared_legs WHERE tenant_id = $1 UNION ALL SELECT id::text FROM interface_connection_links WHERE tenant_id = $1`),
-    [config, definition, configLink].sort(), 'the configuration, its definition and its link stay');
-
-    // Its last company: the deployment would go, and a configuration names it.
-    await assert.rejects(() => underSavepoint(w.runner, () => w.instances.previewUpdate(rA, { company_ids: [] }, w.admin, opts(w))),
-      (error: any) => error?.getStatus?.() === 409 && error.code === 'DEPLOYMENT_IN_USE', 'the configuration it serves is invalidated: refused');
-  });
-}
-
-/**
  * Rights and tenants: the author who may not write an interface instance (a limited Business
  * Contributor) sees the confirmation blocked, nothing named; a second tenant is never read nor written.
  */
@@ -610,7 +554,6 @@ void runSpecs('company-removal-instances', [
   ['steps named by their instance', testStepsNamedByTheirInstance],
   ['a plan of today names no instance', testTodayNamesNothing],
   ['instances without a name told apart by their route', testUnnamedInstancesByTheirRoute],
-  ['a shared usage is detached', testSharedUsageDetached],
   ['rights and two tenants', testRightsAndTwoTenants],
   ['a restriction changed since the preview', testRestrictionChangedSincePreview],
   ['a restriction left outside the interface\'s companies', testRestrictionLeftOutsideTheInterfaceCompanies],

@@ -109,18 +109,6 @@ async function inputOfTwoOutputs(w: World) {
   assert.deepEqual([w.badge, w.course].map((id) => deliveries.find((d: any) => d.output_leg_id === id).input_leg_ids), [[w.accounts], []]);
 }
 
-async function sharedConfiguration(w: World) {
-  await w.insert('interface_connection_links', { shared_config_id: w.config, connection_id: w.connection });
-  const reader = await seedPerson(w.runner, w.tenantId, { first: 'Neil', last: 'Network' }, { applications: 'member' });
-  const actor = { tenantId: w.tenantId, userId: reader.id, isAdmin: false, permissions: { applications: 'member' as const } };
-  // Its last usage: the configuration stays all the same, as when a binding is deleted.
-  await w.q('DELETE FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2', w.other);
-  const { said, changes } = await remove(w, w.course, actor);
-  assert.deepEqual(said, { ...nothing, removed: ['prod'] }, 'the link belongs to the configuration, which stays');
-  assert.deepEqual(changes, { interface_legs: [1, 0], interface_leg_contributions: [1, 0], interface_bindings: [1, 0], interface_instance_exclusions: [1, 0],
-    interface_message_links: [1, 0], interface_mapping_fields: [2, 0], interface_mapping_sets: [1, 1] });
-}
-
 async function emptiedInstances(w: World) {
   const test = await w.insert('interface_instances', { interface_id: w.id, environment: 'test', name: 'Trial', lifecycle: 'active' });
   const bare = await w.insert('interface_instances', { interface_id: w.id, environment: 'dev', lifecycle: 'active' });
@@ -280,8 +268,8 @@ async function twins(w: World) {
   await w.q('DELETE FROM interface_connection_links WHERE tenant_id = $1');
   await w.q('DELETE FROM interface_binding_sources WHERE tenant_id = $1');
   const twin = await w.insert('interface_instances', { interface_id: w.id, environment: 'prod', name: 'Twin', lifecycle: 'active' });
-  await w.q(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, environment, interface_leg_id, source_instance_id, target_instance_id, status, shared_config_id, shared_leg_id)
-    SELECT tenant_id, interface_id, $2, environment, interface_leg_id, source_instance_id, target_instance_id, status, shared_config_id, shared_leg_id
+  await w.q(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, environment, interface_leg_id, source_instance_id, target_instance_id, status)
+    SELECT tenant_id, interface_id, $2, environment, interface_leg_id, source_instance_id, target_instance_id, status
       FROM interface_bindings WHERE tenant_id = $1 AND interface_instance_id = $3 AND interface_leg_id <> $4`, twin, w.instance, w.direct);
   const before = await w.read();
   assert.equal(codeOf(await refused(w, () => preview(w, w.direct))), 'INTERFACE_INSTANCE_DUPLICATE_PATH', 'said in the preview');
@@ -310,7 +298,7 @@ async function rights(w: World) {
   assert.deepEqual(await w.changes(before), {});
   // A server that runs the job is held to the same right, for a removal as for a change of route.
   const [{ id: server }] = await w.q(`INSERT INTO assets (tenant_id, name, kind, environment) VALUES ($1, 'batch-01', 'vm', 'prod') RETURNING id`);
-  const setServer = (id: string | null) => w.q('UPDATE interface_bindings SET job_runner_asset_id = $2 WHERE tenant_id = $1 AND interface_leg_id = ANY($3::uuid[]) AND shared_config_id IS NULL', id, [w.accounts, w.badge]);
+  const setServer = (id: string | null) => w.q('UPDATE interface_bindings SET job_runner_asset_id = $2 WHERE tenant_id = $1 AND interface_leg_id = ANY($3::uuid[])', id, [w.accounts, w.badge]);
   const switched = (actor: object) => w.h.changes.preview({ command: toDirect(w) }, actor, { manager: w.manager });
   await setServer(server);
   assert.deepEqual((await preview(w, w.accounts)).removed, ['prod']);
@@ -390,8 +378,8 @@ async function stepOfAConvertedOutput(w: World) {
   await w.q('INSERT INTO interface_delivery_steps (tenant_id, interface_id, output_leg_id, step_leg_id, position) VALUES ($1, $2, $3, $4, 0)', w.id, w.course, w.step);
   assert.equal(codeOf(await refused(w, () => w.apply(toDirect(w)))), 'INTERFACE_FLOW_INVALID', 'a rule of this output is applied there');
   await w.q("DELETE FROM interface_mapping_fields WHERE tenant_id = $1 AND rule_id = $2 AND side = 'place'", w.card);
-  const shared = await w.h.changes.preview({ command: toDirect(w) }, w.actor, { manager: w.manager });
-  assert.deepEqual([[...shared.removed].sort(), shared.links, shared.rules], [['prod', 'prod', 'qa'], 0, ['Badge']]);
+  const plan = await w.h.changes.preview({ command: toDirect(w) }, w.actor, { manager: w.manager });
+  assert.deepEqual([[...plan.removed].sort(), plan.links, plan.rules], [['prod', 'prod', 'qa'], 0, ['Badge']]);
   await w.apply(toDirect(w));
   assert.deepEqual((await flowOf(w)).deliveries.find((d: any) => d.output_leg_id === w.course).step_leg_ids, [w.step]);
   assert.equal((await w.q('SELECT id FROM interface_bindings WHERE tenant_id = $1 AND id = $2', stepBinding)).length, 1);
@@ -567,7 +555,6 @@ runBranched('Removal of an input or an output', [
   ['a direct transfer among several', directAmongSeveral],
   ['an output with a step of its own', loadWithItsStep], ['an output whose step another one uses', stepUsedElsewhere],
   ['an input of two outputs, the only one of the second', inputOfTwoOutputs],
-  ['an output on a shared configuration another interface uses', sharedConfiguration],
   ['an instance emptied, another kept for what it leaves out', emptiedInstances], ['an instance whose only exclusion goes too', lastExclusion],
   ['the rule of a removed output is read, edited, copied and assigned', rulesAfterAnOutput],
   ['the rules of a removed input are read, edited and assigned', rulesAfterAnInput],

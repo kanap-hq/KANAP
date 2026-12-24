@@ -34,12 +34,11 @@ export async function readInterfaceExchanges(
   const declared = await readDeclaredMiddleware(mg, tenantId, ids, 'a.id');
   const legs = await readEffectiveLegs(mg, tenantId, ids, true);
   const bindings = await readEffectiveBindings(mg, tenantId, ids, new Map(legs.map((l) => [l.id, l])));
-  // One physical link per owner, even across interfaces. Do not query the network at all without access.
+  // Do not query the network at all without access.
   const links: StoredConnectionLink[] | null = access.infrastructure ? await mg.query(
-    `SELECT id, interface_binding_id, shared_config_id, connection_id, notes FROM interface_connection_links
-      WHERE tenant_id = $1 AND (interface_binding_id = ANY($2::uuid[]) OR shared_config_id = ANY($3::uuid[]))`,
-    [tenantId, bindings.filter((b) => !b.shared_config_id).map((b) => b.id),
-      [...new Set(bindings.map((b) => b.shared_config_id).filter(Boolean))]]) : null;
+    `SELECT id, interface_binding_id, connection_id, notes FROM interface_connection_links
+      WHERE tenant_id = $1 AND interface_binding_id = ANY($2::uuid[])`,
+    [tenantId, bindings.map((b) => b.id)]) : null;
   const catalog = await settings.getSettings(tenantId, { manager: mg });
   const companies = await readInterfaceInstanceCompanies(mg, tenantId, ids, { includeEmpty: true });
   const restrictions = [...new Set([...companies.values()].flatMap((p) => p.restriction))];

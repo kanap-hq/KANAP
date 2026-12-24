@@ -17,7 +17,6 @@ import { AnalyticsDimensionAmbiguity } from './ai-analytics-dimensions-context';
 import { entityNotFound, isUuid } from './ai-entity-reference.util';
 import { AiPolicyService, missingRightMessage } from './ai-policy.service';
 import { AiQueryExecutor } from './query/ai-query.executor';
-import { PrivateLegReference, SharedLegNameAmbiguity } from './query/ai-interface-shared-legs.query';
 import { AI_ADDRESS_FIELDS } from './query/ai-interface-treatment';
 import { AI_PERSON_WITHOUT_NAME } from './query/ai-support.query';
 import { AI_CODE_LISTS as L, AiCodeNamer, aiNamesLanguage, type AiCodeList, type AiNamesLanguage } from './ai-code-names';
@@ -304,17 +303,9 @@ function contractTypeNamed(value: unknown, language: AiScreenLanguage): unknown 
   return labels ? { ...(value as object), label: labels[language] } : value;
 }
 
-/** What a leg or a binding did with a shared definition, in plain words. */
-const SHARING_WORDS: Readonly<Record<string, string>> = {
-  promoted: 'became shared, creating the shared definition or configuration',
-  attached: 'attached to an existing shared definition or configuration',
-  detached: 'made independent again, with its own copy of the values',
-};
-
 /**
  * One entry as Plaid and the MCP server read it. An interface instance added or removed is said as
- * an event on the instance (its title alone on the History tab), the sharing of a leg or a binding
- * in plain words, and the reach of an operation over several interfaces. The addresses of a job are not given.
+ * an event on the instance (its title alone on the History tab), with the reach of an operation over several interfaces. The addresses of a job are not given.
  */
 export function aiHistoryEntry(item: RecordHistoryItem, table: string, namer: AiCodeNamer): AiRecordHistoryEntryDto {
   const subject = item.subject as RecordHistorySubject & { environment?: string };
@@ -327,15 +318,14 @@ export function aiHistoryEntry(item: RecordHistoryItem, table: string, namer: Ai
     actor: withoutActorEmail(item.actor),
     subject: withSubjectName(withoutRawIds(item.subject) as RecordHistorySubject, namer),
     changes: [...instanceEvent, ...item.changes].map((change: { field?: unknown; text?: unknown; before?: unknown; after?: unknown }) => {
-      if ((table === 'interfaces' || table === 'interface_shared_legs') && AI_ADDRESS_FIELDS.has(change.field)) {
+      if (table === 'interfaces' && AI_ADDRESS_FIELDS.has(change.field)) {
         return { field: change.field, event: change.before == null ? 'added' : change.after == null ? 'removed' : 'changed', value_withheld: true };
       }
       const labelled = withStateLabels(withoutRawIds(change), table, item.subject, namer) as Record<string, unknown>;
       if (table === 'portfolio_team_member_configs' && change.field === 'employment_type_id') {
         for (const side of ['before', 'after']) if (side in labelled) labelled[side] = contractTypeNamed(labelled[side], namer.language);
       }
-      const words = change.field === 'sharing' && typeof change.text === 'string' ? SHARING_WORDS[change.text] : undefined;
-      return words ? { ...labelled, text_label: words } : labelled;
+      return labelled;
     }),
     ...(item.scope ? { scope: item.scope } : {}),
   };
@@ -393,7 +383,7 @@ export class AiRecordHistoryService {
       }
       return await this.queryExecutor.resolveDetailEntityId(context, entityType as AiQueryEntityType, value);
     } catch (error) {
-      if (error instanceof AnalyticsDimensionAmbiguity || error instanceof SharedLegNameAmbiguity || error instanceof PrivateLegReference) throw error;
+      if (error instanceof AnalyticsDimensionAmbiguity) throw error;
       // A malformed or unknown reference reads as every other read's "not found".
       if (error instanceof NotFoundException || error instanceof BadRequestException) throw entityNotFound(entityType, value);
       throw error;

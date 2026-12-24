@@ -23,8 +23,7 @@ const intf = { id: 'flow', tenant_id: 'tenant', lifecycle: 'retired', route: 'vi
 function leg(id: string, leg_type: 'extract' | 'load'): EffectiveLeg {
   const [from_role, to_role] = interfaceLegRoles[leg_type];
   return { ...dates, id, tenant_id: intf.tenant_id, interface_id: intf.id, leg_type, from_role, to_role,
-    order_index: leg_type === 'extract' ? 1 : 2, provenance: 'private', shared_leg_id: null, shared_leg_name: null,
-    business_application_id: null, middleware_application_id: null, job_name: 'Default', trigger_type: 'schedule',
+    order_index: leg_type === 'extract' ? 1 : 2, job_name: 'Default', trigger_type: 'schedule',
     integration_pattern: 'batch', data_format: 'csv' };
 }
 const input = leg('in', 'extract'), output = leg('out', 'load');
@@ -34,8 +33,7 @@ function usage(id: string, step: EffectiveLeg, target: string, status = 'propose
   return { ...dates, id, interface_id: intf.id, interface_instance_id: parent.id, interface_leg_id: step.id,
     interface_instance_name: null, interface_instance_lifecycle: parent.lifecycle, interface_lifecycle: intf.lifecycle,
     leg_type: step.leg_type, from_role: step.from_role, to_role: step.to_role, order_index: step.order_index,
-    leg_shared_leg_id: null, shared_leg_name: null, shared_config_id: null, shared_leg_id: null,
-    provenance: 'private', configuration_key: `private:${id}`, status, environment: 'prod',
+    status, environment: 'prod',
     source_instance_id: extraction ? 'origin-1' : 'hub-1', target_instance_id: target,
     source_application_id: extraction ? 'origin' : 'hub', target_application_id: extraction ? 'hub' : 'destination',
     source_application_name: null, target_application_name: null, source_deployment: null, target_deployment: null,
@@ -54,19 +52,17 @@ const extraction = usage('a', input, 'hub-1', 'active');
 const loads = [1, 2, 3, 4].map((n) => usage('l' + n, output, 'destination-' + n, n === 1 ? 'active' : 'proposed'));
 
 const second = { ...parent, id: 'other' };
-const common = { ...extraction, shared_config_id: 'config', configuration_key: 'shared:config', provenance: 'shared' } as const;
-const link = { id: 'link', connection_id: 'network', shared_config_id: 'config', interface_binding_id: null, notes: null };
-const shared: ExchangeRows = {
-  ...rows, instances: [parent, second], links: [link], companies: new Map([...rows.companies, [second.id, rows.companies.get(parent.id)!]]),
-  bindings: [common, loads[0], { ...common, id: 'b', interface_instance_id: second.id }, { ...loads[1], interface_instance_id: second.id }],
+const common = usage('b', input, 'hub-1', 'active');
+const links = ['a', 'b'].map((id) => ({ id: `link-${id}`, connection_id: 'network', interface_binding_id: id, notes: null }));
+const pair: ExchangeRows = {
+  ...rows, instances: [parent, second], links, companies: new Map([...rows.companies, [second.id, rows.companies.get(parent.id)!]]),
+  bindings: [extraction, loads[0], { ...common, interface_instance_id: second.id }, { ...loads[1], interface_instance_id: second.id }],
 };
-const [reused] = assembleInterfaceExchanges(shared);
-assert.deepEqual(assembleInterfaceExchanges({ ...shared, instances: [second, parent], bindings: [...shared.bindings].reverse() }), [reused]);
-assert.equal(reused.usages_by_id.size, 4);
-assert.equal(new Set([...reused.usages_by_id.values()].map((u) => u.configuration_key)).size, 3);
-assert.equal(reused.usages_by_id.get('a')!.links, reused.usages_by_id.get('b')!.links);
-assert.deepEqual(reused.usages_by_id.get('a')!.links, [link]);
-assert.equal(reused.contributions.length, 1);
+const [twice] = assembleInterfaceExchanges(pair);
+assert.deepEqual(assembleInterfaceExchanges({ ...pair, instances: [second, parent], bindings: [...pair.bindings].reverse() }), [twice]);
+assert.equal(twice.usages_by_id.size, 4);
+for (const link of links) assert.deepEqual(twice.usages_by_id.get(link.interface_binding_id)!.links, [link]);
+assert.equal(twice.contributions.length, 1);
 
 // C02 and C09 cannot be inserted under the historical unique constraint.
 for (const bindings of [[extraction, ...loads], [extraction, usage('b', input, 'hub-1', 'active'), ...loads.slice(0, 2)]]) {
@@ -77,7 +73,6 @@ for (const bindings of [[extraction, ...loads], [extraction, usage('b', input, '
   assert.equal(flow.usages_by_id.size, bindings.length);
   const [instance] = flow.instances;
   assert.equal(instance.computed_lifecycle, 'active');
-  assert.equal(new Set(instance.usages.map((u) => u.configuration_key)).size, bindings.length);
   for (const step of [input, output]) {
     const ids = bindings.filter((b) => b.interface_leg_id === step.id).map((b) => b.id);
     assert.deepEqual(instance.usages_by_leg.get(step.id)?.map((u) => u.id), ids);
@@ -102,12 +97,12 @@ const [titles] = assembleInterfaceExchanges({
 });
 assert.equal(titles.instances.find((p) => p.id === parent.id)!.flow_number, 2);
 const [broken] = assembleInterfaceExchanges({ ...rows, bindings: [
-  { ...extraction, shared_config_id: 'lost', anomalies: ['missing_shared_config'], configuration_key: 'shared:lost', provenance: 'shared', status: null },
+  { ...extraction, status: null as unknown as string },
   { ...loads[0], interface_instance_id: 'unknown' },
 ] });
-assert.deepEqual(broken.anomalies, [{ code: 'missing_shared_config', id: 'a' }, { code: 'missing_instance', id: 'l1' }]);
+assert.deepEqual(broken.anomalies, [{ code: 'missing_status', id: 'a' }, { code: 'missing_instance', id: 'l1' }]);
 assert.equal(broken.instances[0].computed_lifecycle, null);
-assert.equal(broken.instances[0].usages[0].effective_job_name, null);
+assert.equal(broken.instances[0].usages[0].effective_job_name, 'Default');
 assert.equal(broken.unassigned[0].id, 'l1');
 
 // Four extractions of the same application can have independent results. Their identical

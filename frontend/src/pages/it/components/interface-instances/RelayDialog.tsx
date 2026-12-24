@@ -188,7 +188,7 @@ export default function RelayDialog({ data, instance, outputs, readOnly, onWrite
     return (
       <JobRow key={u.id} label={numbered(i, [t(form + 'job'), u.leg_type === 'extract' ? u.source_application_name : u.target_application_name].filter(Boolean).join(' · '))}
         name={name} value={runner} own={own} placeholder={u.effective_job_name ?? ''} environment={instance.environment}
-        disabled={readOnly || !!u.shared_config_id} withheld={!runner && !!u.job_runner_withheld}
+        disabled={readOnly} withheld={!runner && !!u.job_runner_withheld}
         onChange={(change) => setNotes((was) => new Map(was).set(u.id, { ...was.get(u.id), ...change }))}
         onOpen={() => live.leave(() => onOpen([u]))} />
     );
@@ -221,13 +221,11 @@ export default function RelayDialog({ data, instance, outputs, readOnly, onWrite
           const leg = legOf(usages[0]?.interface_leg_id ?? free());
           const { name, runner } = show(i);
           const label = scope.length > 1 ? t(form + 'jobShared', { count: scope.length }) : t(form + 'job');
-          // What several interfaces share is changed in the window that says so.
-          const locked = readOnly || !relay || usages.some((u) => u.shared_config_id);
           const removable = !readOnly && !(alone && usages.some(servesOthers));
           return (
             <JobRow key={i} label={numbered(first.length + i, label)} name={name} value={runner} own={own}
               placeholder={usages.map((u) => u.effective_job_name).find(Boolean) ?? leg?.flow_label ?? leg?.job_name ?? ''}
-              environment={instance.environment} disabled={locked} added={i >= stored.length && wanted !== undefined}
+              environment={instance.environment} disabled={readOnly || !relay} added={i >= stored.length && wanted !== undefined}
               withheld={!runner && usages.some((u) => u.job_runner_withheld)}
               onChange={(change) => edit(i, change)}
               onRemove={usages.length && removable ? () => remove(usages, () => reset(rows.length > 1 ? rows.length - 1 : undefined)) : undefined}

@@ -15,13 +15,13 @@ const deployment = (id: string, environment: string, name: string | null) => ({
   id, application_id: '7b3c4d5e-6f70-4b8c-9d0e-1f2a3b4c5d01', environment, name, companies: [], shared: true, alone: true,
 });
 
-/** An option of `GET /connections/:id/interface-link-options?view=usages` (`linkOption` + `OptionOwner`). */
+/** An option of `GET /connections/:id/interface-link-options?view=usages` (`linkOption`). */
 function option(bindingId: string, instanceId: string, instanceName: string | null, source = deployment('d1a2b3c4-d5e6-4f70-8192-a3b4c5d6e701', 'prod', null)) {
   return {
     binding_id: bindingId, interface_id: ORDERS_ID, interface_reference: 'INT-1', interface_code: 'ORDERS', interface_name: 'Orders',
     environment: 'prod', leg_type: 'extract', source_endpoint: null, target_endpoint: null, pattern: '', binding_status: 'enabled',
     source_deployment: source, target_deployment: deployment('d1a2b3c4-d5e6-4f70-8192-a3b4c5d6e702', 'prod', null),
-    interface_instance_id: instanceId, interface_instance_name: instanceName, owner: 'binding', shared_config_id: null,
+    interface_instance_id: instanceId, interface_instance_name: instanceName,
   };
 }
 

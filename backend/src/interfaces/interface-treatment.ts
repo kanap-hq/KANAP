@@ -8,9 +8,9 @@ export const formatsAgree = (a?: string | null, b?: string | null) => !a || !b |
 
 export const treatmentFields = ['produced_format', 'result_name', 'job_runner_instance_id', 'job_runner_asset_id'] as const;
 
-// A private usage can still inherit defaults. A snapshot owns even an explicitly absent job.
+// A usage inherits the defaults of its leg until it has a format of its own: from then on, even an absent job is its own.
 export function treatmentOutput(owner: Record<string, unknown>, leg?: { job_name?: string | null; data_format?: string | null }) {
-  const snapshot = owner.shared_config_id != null || owner.produced_format != null;
+  const snapshot = owner.produced_format != null;
   return {
     effective_job_name: (owner.env_job_name as string | null) ?? (snapshot ? null : leg?.job_name ?? null),
     data_format: (owner.produced_format as string | null) ?? (snapshot ? null : leg?.data_format ?? null),
@@ -24,14 +24,11 @@ export function treatmentOutput(owner: Record<string, unknown>, leg?: { job_name
  */
 export async function interfacesWithJob(mg: EntityManager, pattern: string): Promise<string[]> {
   const ids = async (sql: string, ...params: unknown[]) => (await mg.query<Array<{ id: string }>>(sql, params)).map((row) => row.id);
-  const definitions = await ids('SELECT id FROM interface_shared_legs WHERE tenant_id = app_current_tenant() AND job_name ILIKE $1', pattern);
-  const configs = await ids('SELECT id FROM interface_shared_configs WHERE tenant_id = app_current_tenant() AND env_job_name ILIKE $1', pattern);
   const legs = await mg.query<Array<{ id: string; interface_id: string }>>(`SELECT id, interface_id FROM interface_legs
-    WHERE tenant_id = app_current_tenant() AND ((shared_leg_id IS NULL AND job_name ILIKE $1) OR shared_leg_id = ANY($2::uuid[]))`, [pattern, definitions]);
+    WHERE tenant_id = app_current_tenant() AND job_name ILIKE $1`, [pattern]);
   const legIds = legs.map((leg) => leg.id);
   const owners = await ids(`SELECT DISTINCT interface_id AS id FROM interface_bindings WHERE tenant_id = app_current_tenant() AND (
-      shared_config_id = ANY($2::uuid[]) OR (shared_config_id IS NULL AND (env_job_name ILIKE $1
-        OR (env_job_name IS NULL AND produced_format IS NULL AND interface_leg_id = ANY($3::uuid[])))))`, pattern, configs, legIds);
+      env_job_name ILIKE $1 OR (env_job_name IS NULL AND produced_format IS NULL AND interface_leg_id = ANY($2::uuid[])))`, pattern, legIds);
   if (!legs.length) return owners;
   const used = new Set(await ids(`SELECT DISTINCT interface_leg_id AS id FROM interface_bindings
     WHERE tenant_id = app_current_tenant() AND interface_leg_id = ANY($1::uuid[])`, legIds));

@@ -50,8 +50,7 @@ export const AI_INTERFACE_DETAIL_NOTE = 'A binding is one leg set up in one inst
   + 'interface_instance_bindings their bindings, including repeated uses of a leg, each with the title of its instance; the deployments are named as on the tab. '
   + 'Binding trigger_type and integration_pattern override leg settings when present. '
   + 'A binding\'s environments are those of its deployments: outside_interface_instance_environment is true when a deployment is not in the '
-  + 'instance\'s attachment, cross_environment when the binding goes from one environment to another (null: unknown). half_interface names '
-  + 'the half-interface its leg uses; shared_configuration identifies shared processing, independent of the specification. '
+  + 'instance\'s attachment, cross_environment when the binding goes from one environment to another (null: unknown). '
   + 'discontinuous_path is true when the instance\'s bindings do not chain from source to target; covered_legs of total_legs have a binding. '
   + 'runs_on is the deployment or the server that runs the binding\'s job (absent: not said). '
   + AI_JOB_FIELDS_NOTE
@@ -126,7 +125,6 @@ function deliveryDetail(graph: FunctionalFlow) {
     return {
       label: leg.flow_label, source: leg.source_name, target: leg.target_name,
       from_middleware: relay(leg.from_relay_id), to_middleware: relay(leg.to_relay_id),
-      shared_specification: leg.shared_leg_name, shared_processing: leg.reused,
     };
   };
   return graph.deliveries.map(d => ({
@@ -228,10 +226,9 @@ export async function aiInterfaceInstancesDetail(
   const linksOf = new Map<string, string[]>();
   for (const link of links.items) {
     const name = [link.connection.connection_reference, link.connection.name].filter(Boolean).join(' ');
-    for (const usage of link.usages) {
-      const names = linksOf.get(usage.interface_binding_id) ?? linksOf.set(usage.interface_binding_id, []).get(usage.interface_binding_id)!;
-      if (!names.includes(name)) names.push(name);
-    }
+    const binding = link.usage.interface_binding_id;
+    const names = linksOf.get(binding) ?? linksOf.set(binding, []).get(binding)!;
+    if (!names.includes(name)) names.push(name);
   }
   const environmentName = (code: string) => ENVIRONMENT_LABELS[language][code] ?? code;
   const title = (instance: { id: string; environment: string; name: string | null }) => {
@@ -307,8 +304,6 @@ export async function aiInterfaceInstancesDetail(
       target_deployment: deployment(usage.target_deployment),
       outside_interface_instance_environment: usage.outside_interface_instance_environment,
       cross_environment: usage.cross_environment,
-      half_interface: usage.shared_leg_name ?? null,
-      shared_configuration: !!usage.shared_config_id,
       status: usage.status == null ? null : normalizeBindingLifecycle(usage.status),
       ...runsOn(usage, runners),
       ...aiJobFields(usage),
@@ -317,7 +312,7 @@ export async function aiInterfaceInstancesDetail(
     };
   })).slice(0, AI_INTERFACE_DETAIL_BINDINGS);
   const bindingTotal = all.reduce((sum, instance) => sum + instance.usages.length, 0);
-  const { instances: _instances, environment_coverage: _coverage, configuration_count: _configurations, ...rest } = row;
+  const { instances: _instances, environment_coverage: _coverage, ...rest } = row;
   const routes = deliveryDetail(graph);
   let shownRoutes: typeof routes = [];
   const mappings = await mappingDetail(context, row.id, graph.legs);

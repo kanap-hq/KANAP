@@ -145,8 +145,6 @@ export const TENANT_SCOPED_TABLES = [
   'interface_mapping_sets',
   'interface_middleware_applications',
   'interface_owners',
-  'interface_shared_configs',
-  'interface_shared_legs',
   'interfaces',
   'item_sequences',
   'list_contexts',

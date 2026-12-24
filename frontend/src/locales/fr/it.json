@@ -1056,10 +1056,7 @@
         "attachment": "Environnement de l'instance : {{env}}"
       },
       "technical": {
-        "instances_one": "{{count}} instance",
-        "instances_other": "{{count}} instances",
         "outside": "hors environnement",
-        "moreUsages": "Et {{count}} de plus",
         "roles": "Rôles : {{value}}",
         "internal": "Transformations internes",
         "connectionsWithheld": "Non lisible sans accès à l'infrastructure.",
@@ -1834,7 +1831,6 @@
         "overview": "Vue d'ensemble",
         "servers": "Serveurs",
         "interfaces": "Interfaces",
-        "legs": "Tronçons",
         "technical": "Technique et support",
         "relations": "Relations",
         "knowledge": "Connaissances",
@@ -2296,64 +2292,6 @@
         "blockedInstanceEmptied": "La restriction de sociétés d'une instance d'interface serait vidée. Retirez d'abord la restriction ou l'instance.",
         "blockedInstanceScope": "Retirer la société change les sociétés d'instances d'interface, ce que votre accès ne permet pas.",
         "blockedOther": "Un élément empêche ce retrait."
-      },
-      "legs": {
-        "search": "Rechercher dans les tronçons",
-        "count_one": "{{count}} tronçon",
-        "count_other": "{{count}} tronçons",
-        "side": {
-          "label": "Sens",
-          "all": "Tous les sens",
-          "source": "Vers le middleware",
-          "target": "Depuis le middleware"
-        },
-        "columns": {
-          "name": "Nom",
-          "kind": "Type",
-          "application": "Application métier",
-          "interfaces": "Interfaces",
-          "instances": "Instances"
-        },
-        "kind": {
-          "definition": "Demi-interface",
-          "private": "Tronçon privé"
-        },
-        "details": "Détail de {{name}}",
-        "configurations": "Configurations partagées",
-        "use": "Usage",
-        "usages_one": "{{count}} usage",
-        "usages_other": "{{count}} usages",
-        "unused": "Inutilisée",
-        "bindings": "Instances sans configuration partagée",
-        "interface": "Interface",
-        "attachedWithoutBinding": "Interfaces rattachées sans instance",
-        "nothing": "Aucune configuration partagée ni instance.",
-        "noBinding": "Aucune instance.",
-        "outside": "Environnement {{environment}}, utilise un déploiement {{used}}",
-        "empty": "Aucun tronçon pour le moment.",
-        "noMatch": "Aucun tronçon ne correspond à ces filtres.",
-        "withheld": "Tronçons non lisibles avec vos droits.",
-        "loadFailed": "Les tronçons n'ont pas pu être chargés.",
-        "gone": "Cette application n'existe plus.",
-        "invalid": "Ces filtres ne peuvent pas être lus.",
-        "range": "{{from}} à {{to}} sur {{total}}",
-        "previousPage": "Page précédente",
-        "nextPage": "Page suivante",
-        "export": "Exporter le registre",
-        "exportHint": "Le fichier contient les interfaces de ce middleware que retient la sélection d'instances, sans tenir compte de la recherche ni du sens.",
-        "exportFailed": "Le registre n'a pas pu être exporté.",
-        "exportTooLarge": "Le registre compte trop de lignes pour un seul fichier.",
-        "exportGone": "Ce middleware n'existe plus.",
-        "exportForbidden": "Vos droits ne permettent pas d'exporter ce registre.",
-        "deleteConfiguration": {
-          "title": "Supprimer la configuration partagée",
-          "deletes": "La configuration partagée est supprimée.",
-          "links_one": "{{count}} lien réseau est supprimé avec elle.",
-          "links_other": "{{count}} liens réseau sont supprimés avec elle.",
-          "deleteNamed": "Supprimer la configuration partagée {{path}}",
-          "inUse": "Cette configuration partagée est désormais employée. Rendez d'abord ses usages indépendants.",
-          "gone": "Cette configuration partagée n'existe plus."
-        }
       }
     },
     "asset": {
@@ -3046,15 +2984,7 @@
         "selected_other": "{{count}} tronçons sélectionnés",
         "selectHint": "Sélectionnez un ou plusieurs tronçons d'interface à associer à cette connexion."
       },
-      "interfaceLinks": {
-        "sharedConfiguration_one": "Configuration partagée · demi-interface {{name}} ({{type}}) · {{count}} usage",
-        "sharedConfiguration_other": "Configuration partagée · demi-interface {{name}} ({{type}}) · {{count}} usages",
-        "sharedConfiguration_bare_one": "Configuration partagée · {{count}} usage",
-        "sharedConfiguration_bare_other": "Configuration partagée · {{count}} usages",
-        "sharedConfigurationUnused": "Configuration partagée · demi-interface {{name}} ({{type}}) · inutilisée",
-        "sharedConfigurationUnused_bare": "Configuration partagée · inutilisée",
-        "changeInEnvironments": "Se modifie dans l'onglet Environnements de l'interface"
-      },
+      "interfaceLinks": {},
       "path": {
         "title_one": "Chemin réseau ({{count}} saut)",
         "title_other": "Chemin réseau ({{count}} sauts)",
@@ -3345,8 +3275,6 @@
         "restrictedOnlyOutside_other": "Limitée à {{count}} sociétés hors du périmètre de l'interface",
         "coverage_one": "{{covered}} sur {{count}} tronçon",
         "coverage_other": "{{covered}} sur {{count}} tronçons",
-        "halfInterface": "Demi-interface {{name}}",
-        "sharedConfiguration": "Configuration partagée de {{name}}",
         "outOfRoute_one": "{{count}} configuration hors de la route",
         "outOfRoute_other": "{{count}} configurations hors de la route",
         "editTitle": "Modifier l'instance {{name}}",
@@ -3361,7 +3289,6 @@
         "otherBindings_other": "et {{count}} autres",
         "linksRemoved_one": "{{count}} lien vers une connexion réseau supprimé",
         "linksRemoved_other": "{{count}} liens vers des connexions réseau supprimés",
-        "sharedKept": "Éléments partagés conservés : {{names}}",
         "gaps": {
           "created": "Nouveaux écarts",
           "changed": "Écarts modifiés",
@@ -3369,7 +3296,6 @@
         },
         "thisInstance": "Cette instance",
         "blockers": {
-          "outputFormat": "Le format produit diffère du format attendu par ce tronçon.",
           "runnerMoved": "Vérifiez où le job s’exécute avant de remplacer ce déploiement.",
           "companiesOutOfScope": "Les sociétés d'une instance doivent faire partie des sociétés de l'interface.",
           "duplicatePath": "Deux instances feraient doublon : mêmes déploiements, mêmes sociétés. Donnez un autre job à l'une d'elles, ou supprimez-en une.",
@@ -3379,9 +3305,7 @@
           "contradictsStep": "Ce déploiement diffère de celui du tronçon voisin de l'instance.",
           "wrongApplication": "Ce déploiement n'appartient pas à l'application de cette extrémité.",
           "middlewareNotDeclared": "Ce déploiement n'appartient à aucun middleware de l'interface.",
-          "legOutOfRoute": "Ce tronçon ne correspond plus à la route de l'interface.",
-          "cellMiddleware": "Une configuration de ce tronçon utilise un autre middleware que sa demi-interface.",
-          "cellApplication": "Une configuration de ce tronçon utilise une autre application métier que sa demi-interface."
+          "legOutOfRoute": "Ce tronçon ne correspond plus à la route de l'interface."
         },
         "add": "Ajouter une instance",
         "path": {
@@ -3391,21 +3315,19 @@
         "choose": "Choisir",
         "changedMeanwhile": "Cet élément a changé entre-temps. L'interface affiche maintenant son état actuel.",
         "scopeUnread": "Les interfaces que touche ce changement n'ont pas pu être lues.",
-        "sharedConfig": {
-          "links": {
-            "title": "Connexions réseau",
-            "none": "Aucune connexion réseau.",
-            "loadFailed": "Les connexions réseau n'ont pas pu être lues.",
-            "withheld": "La lecture des connexions réseau demande l'accès Infrastructure.",
-            "remove": "Retirer {{name}}",
-            "addTitle": "Ajouter une connexion réseau",
-            "nearOnly": "Serveurs de ces déploiements uniquement",
-            "connectionGone": "Cette connexion n'existe plus. Choisissez-en une autre.",
-            "refine": "D'autres connexions correspondent : affinez la recherche.",
-            "searchFailed": "Les connexions n'ont pas pu être lues.",
-            "readRefused": "Votre accès ne couvre pas ces connexions réseau.",
-            "writeRefused": "Votre accès ne permet pas de modifier ces connexions réseau."
-          }
+        "links": {
+          "title": "Connexions réseau",
+          "none": "Aucune connexion réseau.",
+          "loadFailed": "Les connexions réseau n'ont pas pu être lues.",
+          "withheld": "La lecture des connexions réseau demande l'accès Infrastructure.",
+          "remove": "Retirer {{name}}",
+          "addTitle": "Ajouter une connexion réseau",
+          "nearOnly": "Serveurs de ces déploiements uniquement",
+          "connectionGone": "Cette connexion n'existe plus. Choisissez-en une autre.",
+          "refine": "D'autres connexions correspondent : affinez la recherche.",
+          "searchFailed": "Les connexions n'ont pas pu être lues.",
+          "readRefused": "Votre accès ne couvre pas ces connexions réseau.",
+          "writeRefused": "Votre accès ne permet pas de modifier ces connexions réseau."
         },
         "editor": {
           "all": "Toutes les instances",
@@ -3421,9 +3343,6 @@
           "exclude": "Exclure de cette instance",
           "restore": "Réintégrer dans cette instance",
           "processing": "Traitement",
-          "reuse": "Réutiliser un traitement existant ?",
-          "reuseAction": "Réutiliser un traitement",
-          "independent": "Garder un traitement indépendant",
           "job": "Nom du job",
           "jobs": "Jobs",
           "addJob": "Ajouter un job",
@@ -3443,27 +3362,17 @@
           "result": "Résultat",
           "format": "Format produit",
           "details": "Adresses, format et réseau",
-          "uses_one": "{{count}} usage",
-          "uses_other": "{{count}} usages",
           "varies": "Statuts différents",
           "coverage": "Sociétés desservies",
           "restrictions": "Restrictions",
           "restrict": "Limiter à ces sociétés",
-          "detach": "Rendre indépendant",
-          "detached": "Cet usage conserve ses paramètres et ses liens vers les mêmes connexions. Les modifications futures restent locales.",
           "review": "Vérifier les modifications",
-          "replaced": "Paramètres et liens remplacés",
-          "reused": "Traitement repris",
-          "addLink": "Lier cette connexion pour tous les usages",
-          "removeLink": "Retirer ce lien pour tous les usages",
-          "reviewLinks": "Vérifiez les liens réseau après le changement de déploiement.",
           "outside": "Déploiement dans un autre environnement",
           "pendingCoverage": "Flux sans société commune",
           "relayMismatch": "Déploiements du middleware différents",
           "selectUpstream": "Entrée à choisir",
           "hidden": "Accès aux sociétés restreint",
           "noDeployment": "Aucun déploiement compatible",
-          "statusScope": "Le statut, le déclencheur et le modèle concernent cet usage. Les autres paramètres sont partagés.",
           "removeInstance": "Cette action supprime aussi l’instance."
         }
       },
@@ -3503,7 +3412,6 @@
           "wrongApplicationUnnamed": "Un déploiement de cette interface n'appartient pas à la nouvelle application.",
           "middlewareNotDeclared": "{{leg}} : le middleware {{deployment}} ne fait pas partie des applications middleware de l'interface.",
           "middlewareNotDeclaredUnnamed": "Un middleware de cette interface ne fait plus partie de ses applications middleware.",
-          "sharing": "Une demi-interface de cette interface ne correspond pas aux nouvelles applications.",
           "path": "Une configuration de cette interface ne correspond pas à ce changement.",
           "legTypeAbsent": "La nouvelle route n'a pas de tronçon de ce type pour une règle de mappage.",
           "other": "Ce changement ne peut pas être fait sur cette interface."
@@ -3521,8 +3429,6 @@
         "targetApplications": "Applications cibles",
         "via": "Via {{name}}",
         "label": "Libellé",
-        "shared": "Spécification commune",
-        "reused": "Traitement partagé",
         "unknown": "À préciser",
         "review": "Vérifier les modifications",
         "reset_one": "Cette configuration sera à refaire dans cet environnement.",
@@ -3847,61 +3753,6 @@
         "crossEnvironment": "Relie deux environnements différents",
         "outsideInstance": "Utilise un autre environnement que celui de l'instance",
         "productionOutsideProduction": "Production utilisée hors production"
-      }
-    },
-    "interfaceSharing": {
-      "halfInterface": "Demi-interface",
-      "halfInterfaceNamed": "Demi-interface {{name}}",
-      "interfaceLabel": "{{reference}} · {{name}}",
-      "instanceLabel": "{{name}} · {{environment}}",
-      "anotherInterface": "Une autre interface",
-      "change": "{{field}} : {{before}} → {{after}}",
-      "name": "Nom",
-      "side": "Côté",
-      "application": "Application",
-      "usages": "Utilisée par",
-      "noUsage": "Aucune interface n'utilise cette demi-interface.",
-      "gone": "Cette demi-interface n'existe plus.",
-      "configurationPath": "{{source}} ({{sourceDeployment}}) → {{target}} ({{targetDeployment}})",
-      "actions": {
-        "editForAll": "Modifier pour tous",
-        "makeIndependent": "Rendre indépendant"
-      },
-      "edit": {
-        "title": "Modifier pour tous",
-        "confirm": "Enregistrer pour tous",
-        "scope": "Interfaces et instances modifiées"
-      },
-      "detach": {
-        "title": "Rendre indépendant",
-        "confirm": "Rendre indépendant",
-        "keeps": "Le tronçon garde ses valeurs actuelles, en propre.",
-        "stays": "La demi-interface {{name}} reste pour les autres interfaces.",
-        "bindings_one": "{{count}} configuration de ce tronçon n'est plus partagée et garde ses valeurs.",
-        "bindings_other": "{{count}} configurations de ce tronçon ne sont plus partagées et gardent leurs valeurs.",
-        "links_one": "{{count}} lien vers une connexion est copié sur ces configurations.",
-        "links_other": "{{count}} liens vers des connexions sont copiés sur ces configurations.",
-        "staysUnused": "La demi-interface {{name}} reste disponible, sans interface qui l'utilise."
-      },
-      "delete": {
-        "title": "Supprimer la demi-interface",
-        "deletes": "La demi-interface {{name}} est supprimée.",
-        "configurations_one": "Configuration partagée inutilisée supprimée avec elle",
-        "configurations_other": "{{count}} configurations partagées inutilisées supprimées avec elle",
-        "links_one": "{{count}} lien vers une connexion de ces configurations est supprimé.",
-        "links_other": "{{count}} liens vers des connexions de ces configurations sont supprimés."
-      },
-      "blockers": {
-        "INTERFACE_SHARING_LEG_SHARED": "Ce tronçon utilise déjà une demi-interface.",
-        "INTERFACE_SHARING_WRONG_APPLICATION": "L'application de cette demi-interface n'est pas celle de cette extrémité de l'interface.",
-        "INTERFACE_SHARING_MIDDLEWARE_NOT_DECLARED": "Le middleware de cette demi-interface n'est pas déclaré sur cette interface.",
-        "INTERFACE_SHARING_CELL_MIDDLEWARE": "Une configuration de ce tronçon utilise un autre middleware que la demi-interface.",
-        "INTERFACE_SHARING_CELL_APPLICATION": "Une configuration de ce tronçon utilise une autre application que la demi-interface.",
-        "INTERFACE_SHARING_MIDDLEWARE_UNKNOWN": "Le middleware de ce tronçon n'est pas connu. Déclarez-en un sur l'interface ou, s'il y en a plusieurs, configurez d'abord ce tronçon dans une instance.",
-        "INTERFACE_SHARED_LEG_IN_USE_one": "{{count}} interface utilise encore cette demi-interface. Rendez d'abord son tronçon indépendant.",
-        "INTERFACE_SHARED_LEG_IN_USE_other": "{{count}} interfaces utilisent encore cette demi-interface. Rendez d'abord leurs tronçons indépendants.",
-        "INTERFACE_SHARING_LEG_PRIVATE": "Ce tronçon n'utilise plus de demi-interface.",
-        "INTERFACE_SHARING_LEG_TYPE": "Seule une extraction ou un chargement peut utiliser une demi-interface."
       }
     },
     "interfaceSelection": {

@@ -16,7 +16,7 @@ import { copyModel } from './interface-copy.fixtures';
 async function copies(runner: QueryRunner) {
   const manager = runner.manager;
   const fixture = await copyModel(runner);
-  const { tenantId, id, other, owner, rule } = fixture;
+  const { tenantId, id, other, rule } = fixture;
   const permissions = { applications: 'member' as const, infrastructure: 'reader' as const };
   const person = await seedPerson(runner,tenantId,{ first: 'Ada', last: 'Example' },permissions);
   const actor = { tenantId, userId: person.id, permissions, isAdmin: false };
@@ -39,11 +39,10 @@ async function copies(runner: QueryRunner) {
     const placed = rows.find(r => r.leg_type === 'direct')!;
     assert.equal(placed.job_runner_instance_id,placed.target_instance_id);
     assert.equal(rows.find(r => r.leg_type === 'transform')?.job_runner_asset_id,fixture.server);
-    const held = rows.find(r => r.shared_config_id)!;
-    assert.notEqual(held.shared_config_id,owner);
+    const held = rows.find(r => r.result_name === 'People')!;
     assert.deepEqual([held.status,held.result_name,held.source_endpoint,held.target_endpoint],[status,'People','/people','/in']);
-    const links = await manager.query('SELECT id FROM interface_connection_links WHERE tenant_id=$1 AND (shared_config_id=$2 OR interface_binding_id=$3)',
-      [tenantId,held.shared_config_id,placed.id]);
+    const links = await manager.query('SELECT id FROM interface_connection_links WHERE tenant_id=$1 AND interface_binding_id=ANY($2::uuid[])',
+      [tenantId,[held.id,placed.id]]);
     assert.equal(links.length,2);
     const history = await manager.query(`SELECT record_id FROM audit_log WHERE tenant_id=$1 AND table_name='interface_connection_links'
       AND action='create' AND record_id=ANY($2::uuid[])`, [tenantId,links.map((l: { id: string }) => l.id)]);

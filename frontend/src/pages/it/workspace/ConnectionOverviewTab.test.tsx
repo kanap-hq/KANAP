@@ -28,14 +28,14 @@ import ConnectionOverviewTab from './ConnectionOverviewTab';
 
 const binding = (id: string, ref: string, name: string, environment: string) => ({
   id,
-  owner: 'binding' as const, shared_config_id: null, notes: null, usage_count: 1,
-  usages: [{
+  notes: null,
+  usage: {
     interface_binding_id: `b-${id}`, interface_instance_id: `i-${id}`, interface_instance_name: null,
     interface_id: `if-${ref}`, interface_reference: ref, interface_name: name, environment,
     interface_code: null, interface_lifecycle: 'active', source_application_id: null, target_application_id: null,
     source_deployment: null, target_deployment: null, leg_type: 'direct', binding_status: 'enabled',
     interface_criticality: 'high', interface_data_class: 'internal', interface_contains_pii: false,
-  }],
+  },
 });
 
 describe('ConnectionOverviewTab risk derivation', () => {

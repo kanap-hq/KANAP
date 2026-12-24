@@ -977,7 +977,6 @@
       "cross_target_environment": "Übergang nach",
       "app_instance_role": "Rolle der Bereitstellung",
       "application_role": "Rolle der Anwendung",
-      "shared_leg_id": "Halbschnittstelle",
       "applicationCategories": "Anwendungskategorien",
       "applies_to_leg_id": "Gilt für Abschnitt",
       "areas_of_expertise": "Fachgebiete",
@@ -1612,10 +1611,6 @@
         "covered_member": {
           "added": "Deckt {{label}} ab",
           "removed": "Deckt {{label}} nicht mehr ab"
-        },
-        "shared_link": {
-          "added": "Verknüpfung aus ihrem Abschnitt übernommen: {{label}}",
-          "removed": "Verknüpfung in die gemeinsame Konfiguration verschoben: {{label}}"
         }
       },
       "unnamed": {
@@ -1684,8 +1679,7 @@
         "portfolio_employment_type": "eine Vertragsart",
         "role": "eine Rolle",
         "task_type": "ein Aufgabentyp",
-        "deployment": "eine Bereitstellung",
-        "interface_shared_leg": "eine Halbschnittstelle"
+        "deployment": "eine Bereitstellung"
       },
       "deleted": {
         "record": "ein gelöschter Datensatz",
@@ -1749,8 +1743,7 @@
         "role": "eine gelöschte Rolle",
         "portfolio_team": "ein gelöschtes Team",
         "portfolio_employment_type": "eine gelöschte Vertragsart",
-        "deployment": "eine gelöschte Bereitstellung",
-        "interface_shared_leg": "eine gelöschte Halbschnittstelle"
+        "deployment": "eine gelöschte Bereitstellung"
       },
       "title": "Verlauf",
       "metricsYear": "Kennzahlen {{year}}",
@@ -1775,26 +1768,9 @@
       "bindingCreated": "Abschnitt {{environment}} hinzugefügt",
       "bindingDeleted": "Abschnitt {{environment}} entfernt",
       "interfaceInstance": "Instanz {{name}}",
-      "sharedConfig": "Gemeinsame Konfiguration {{deployments}}",
-      "sharedConfigCreated": "Gemeinsame Konfiguration hinzugefügt: {{deployments}}",
-      "sharedConfigDeleted": "Gemeinsame Konfiguration entfernt: {{deployments}}",
       "attachment": "Umgebung",
       "scopeOthers_one": "Vorgang an {{count}} weiteren Schnittstelle",
       "scopeOthers_other": "Vorgang an {{count}} weiteren Schnittstellen",
-      "scopeInterfaces_one": "Vorgang an {{count}} Schnittstelle",
-      "scopeInterfaces_other": "Vorgang an {{count}} Schnittstellen",
-      "sharing": {
-        "leg": {
-          "promoted": "Wird gemeinsam genutzt ({{name}})",
-          "attached": "Der Halbschnittstelle {{name}} zugeordnet",
-          "detached": "Eigenständig gemacht"
-        },
-        "binding": {
-          "promoted": "Wird gemeinsam genutzt ({{name}})",
-          "attached": "Der gemeinsamen Konfiguration von {{name}} zugeordnet",
-          "detached": "Eigenständig gemacht"
-        }
-      },
       "renewalDecided": "Verlängerung entschieden: {{decision}}",
       "renewalUndone": "Verlängerungsentscheidung zurückgenommen",
       "outsideAccess": {

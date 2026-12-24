@@ -110,7 +110,7 @@ type ScopeOptions = {
   deploymentIds?: string[];
   applicationIds?: (string | null | undefined)[];
   copyForCompany?: boolean;
-  copyShared?: boolean;
+  copyRunners?: boolean;
 };
 
 /** Include the actual applications of old deployments, even an undeclared middleware. */
@@ -124,28 +124,24 @@ export async function readInterfaceWriteScope(
        UNION SELECT unnest(ARRAY[source_application_id, target_application_id]) FROM interface_legs
          WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])
      ), bindings AS (
-       SELECT source_instance_id, target_instance_id, job_runner_instance_id, integration_tool_application_id, shared_config_id
+       SELECT source_instance_id, target_instance_id, job_runner_instance_id, integration_tool_application_id
          FROM interface_bindings WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])
            AND ($3::boolean OR id = $4)
      ), deployments AS (
        SELECT id, application_id FROM app_instances
         WHERE tenant_id = $1 AND (id = ANY($5::uuid[])
           OR id IN (SELECT unnest(ARRAY[source_instance_id, target_instance_id]) FROM bindings)
-          OR ($7::boolean AND (id IN (SELECT job_runner_instance_id FROM bindings)
-            OR id IN (SELECT job_runner_instance_id FROM interface_shared_configs
-              WHERE tenant_id=$1 AND id IN (SELECT shared_config_id FROM bindings))))
+          OR ($7::boolean AND id IN (SELECT job_runner_instance_id FROM bindings))
           OR ($6::boolean AND application_id IN (SELECT id FROM endpoints)))
      ), apps AS (
        SELECT id FROM endpoints
        UNION SELECT application_id FROM interface_middleware_applications WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])
        UNION SELECT integration_tool_application_id FROM bindings
-       UNION SELECT integration_tool_application_id FROM interface_shared_configs
-          WHERE $7::boolean AND tenant_id = $1 AND id IN (SELECT shared_config_id FROM bindings)
        UNION SELECT application_id FROM deployments
      )
      SELECT ARRAY(SELECT id FROM apps WHERE id IS NOT NULL ORDER BY id) AS "applicationIds",
             ARRAY(SELECT id FROM deployments ORDER BY id) AS "deploymentIds"`,
-    [tenantId, interfaceIds, opts.bindingId === undefined, opts.bindingId ?? null, opts.deploymentIds ?? [], !!opts.copyForCompany, !!opts.copyShared],
+    [tenantId, interfaceIds, opts.bindingId === undefined, opts.bindingId ?? null, opts.deploymentIds ?? [], !!opts.copyForCompany, !!opts.copyRunners],
   );
   return scope;
 }

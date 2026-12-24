@@ -1,25 +1,11 @@
 import { APPLICATION_ENVIRONMENTS } from '../../../../utils/applicationEnvironments';
-import type { BindingEnd, DiagramData, InstanceUsage, InterfaceInstanceRow, Place, SourceChoice, Stage, Treatment } from './types';
+import type { BindingEnd, DiagramData, InstanceUsage, InterfaceInstanceRow, Place, SourceChoice, Stage } from './types';
 
 export const ui = 'it:workspace.interface.instances.';
 export const form = ui + 'editor.';
 export const binding = 'it:workspace.interface.bindings.';
-export const ownerKey = (o: Treatment) => o.shared_config_id ?? o.source_binding_id!;
-export const ownerOf = (data: DiagramData, u: InstanceUsage) =>
-  data.treatments.find((o) => ownerKey(o) === (u.shared_config_id ?? u.id));
-
-export function candidates(data: DiagramData, leg: Stage, source: string, target: string, instance?: string) {
-  if (leg.leg_type === 'direct') return [];
-  return data.treatments.filter(
-    (o) =>
-      o.leg_type === leg.leg_type &&
-      (!o.produced_format || !leg.data_format || o.produced_format === leg.data_format) &&
-      o.source_instance_id === source &&
-      o.target_instance_id === target &&
-      o.usages.length &&
-      !o.usages.some((u) => u.interface_instance_id === instance),
-  );
-}
+/** The processing of a usage, as the server reads it. */
+export const treatmentOf = (data: DiagramData, u: InstanceUsage) => data.treatments.find((o) => o.source_binding_id === u.id);
 
 export function ends(data: DiagramData, leg: Stage, side: 'source' | 'target', environment: string, companies: string[] = []) {
   const business = leg[side === 'source' ? 'from_role' : 'to_role'] !== 'middleware';
@@ -182,23 +168,16 @@ export function connected(row: InterfaceInstanceRow, outputs: InstanceUsage[]): 
   ])].flatMap((id) => id ?? []);
 }
 
-// Group only actual shared inputs. The dialog chooses the local usage to edit.
 // Direct transfers bring no input here: `directJobs` draws their cards.
 export function diagramGroups(rows: InterfaceInstanceRow[]) {
-  const inputs = new Map<string, InstanceUsage[]>(),
+  const inputs: InstanceUsage[] = [],
     outputs: InstanceUsage[] = [];
-  const keyOf = new Map<string, string>();
   for (const row of rows)
     for (const u of row.usages) {
-      if (u.leg_type === 'extract') {
-        const key = u.shared_config_id ?? u.id;
-        const group = inputs.get(key) ?? [];
-        group.push(u);
-        inputs.set(key, group);
-        keyOf.set(u.id, key);
-      }
+      if (u.leg_type === 'extract') inputs.push(u);
       if (u.leg_type === 'direct' || u.leg_type === 'load') outputs.push(u);
     }
+  const fed = new Set(inputs.map((u) => u.id));
   const parents = new Map(rows.map((r) => [r.id, r]));
   const known = new Set<string>();
   const deliveries = outputs.map((usage) => {
@@ -217,7 +196,7 @@ export function diagramGroups(rows: InterfaceInstanceRow[]) {
       gap: branches.some(b => b.continuity === 'discontinuous') ? 'relayMismatch' : undecided ? 'selectUpstream' : null,
       inputs: [
         ...new Set(
-          branches.flatMap((b) => (b.input_binding_id && keyOf.has(b.input_binding_id) ? [keyOf.get(b.input_binding_id)!] : [])),
+          branches.flatMap((b) => (b.input_binding_id && fed.has(b.input_binding_id) ? [b.input_binding_id] : [])),
         ),
       ],
     };

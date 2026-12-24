@@ -3,8 +3,8 @@ import * as assert from 'node:assert/strict';
 import { codeOf, GRAPH, refused, runBranched, type Graph, type World } from './interface-branched.fixtures';
 
 // The everyday operations on an interface with several inputs, several outputs and a direct transfer,
-// one leg deployed twice in one instance, legs left out of another, a chosen upstream, a shared
-// configuration another interface uses, a private network link, an instance restricted to a company, a
+// one leg deployed twice in one instance, legs left out of another, a chosen upstream,
+// a network link, an instance restricted to a company, a
 // message and its rules. Each one runs in its own rolled back
 // transaction, on the services of the application, and is checked on what it writes AND on the rows of
 // the whole interface model it must leave alone (`changes`).
@@ -19,8 +19,7 @@ async function assertGone(w: World, before: Graph) {
     assert.deepEqual(after[table], before[table].filter((row) => !own.some((id) => row.includes(id))), `${table}: only the rows of the interface go`);
   }
   assert.deepEqual(await w.q('SELECT id, risk_mode FROM connections WHERE tenant_id = $1'), [{ id: w.connection, risk_mode: 'manual' }], 'the network flow stays, no longer derived from an interface');
-  assert.equal(after.interface_shared_configs.length, 1, 'the shared configuration stays');
-  assert.equal(after.interface_bindings.filter((row) => row.includes(w.config)).length, 1, 'the other interface still runs it');
+  assert.equal(after.interface_bindings.filter((row) => row.includes(w.other)).length, 2, 'the other interface keeps its usages');
 }
 
 const deleteOptions = (w: World) => ({ manager: w.manager, usageReader: w.actor, deleteRelatedBindings: true });
@@ -81,7 +80,6 @@ async function applicationLosesCompany(w: World, only: boolean) {
   if (only) {
     const after = await w.read();
     assert.deepEqual(after.interfaces, before.interfaces.filter((row) => !row.includes(w.id)));
-    assert.equal(after.interface_shared_configs.length, 1);
     assert.equal(after.interface_bindings.length, 2, 'the other interface keeps its bindings');
   } else {
     assert.deepEqual(await w.changes(before), { interface_companies: [1, 0], app_instances: [1, 1], app_instance_companies: [1, 0], application_companies: [1, 0] });
@@ -171,15 +169,15 @@ async function emptiedInstanceStays(w: World) {
   assert.deepEqual(await w.q('SELECT count(*)::int AS n FROM interface_bindings WHERE tenant_id = $1 AND interface_instance_id = $2', w.qaInstance), [{ n: 0 }]);
 }
 
-/** The deployment that goes with its last company only runs the job of a usage that stays, or of a shared one. */
+/** The deployment that goes with its last company only runs the job of a usage that stays. */
 async function jobRunnerInUse(w: World) {
   await w.q('DELETE FROM interface_bindings WHERE tenant_id = $1 AND id = $2', w.secondPeople);
   await w.q('DELETE FROM app_instance_companies WHERE tenant_id = $1 AND app_instance_id = $2 AND company_id = $3', w.secondHr, w.north);
-  for (const [table, id] of [['interface_bindings', w.badgeBinding], ['interface_shared_configs', w.config]]) {
-    await w.q(`UPDATE ${table} SET job_runner_instance_id = $3 WHERE tenant_id = $1 AND id = $2`, id, w.secondHr);
-    assert.equal(codeOf(await refused(w, () => companyRemoval(w, w.hr, [w.north]))), 'DEPLOYMENT_IN_USE', `${table}: said before anything is removed`);
-    await w.q(`UPDATE ${table} SET job_runner_instance_id = NULL WHERE tenant_id = $1 AND id = $2`, id);
-  }
+  const runBy = (deployment: string | null) =>
+    w.q('UPDATE interface_bindings SET job_runner_instance_id = $3 WHERE tenant_id = $1 AND id = $2', w.badgeBinding, deployment);
+  await runBy(w.secondHr);
+  assert.equal(codeOf(await refused(w, () => companyRemoval(w, w.hr, [w.north]))), 'DEPLOYMENT_IN_USE', 'said before anything is removed');
+  await runBy(null);
   const removal = await companyRemoval(w, w.hr, [w.north]);
   assert.deepEqual(itemsOf(removal), [['deployment', 'delete', w.secondHr]]);
   await removeCompany(w, w.hr, [w.north], removal);
@@ -209,8 +207,8 @@ async function oneBindingPerCell(w: World) {
 /** Without its second input the instance would be the one next to it: the preview says it, before anything is confirmed. */
 async function twinsAfterRemoval(w: World) {
   const twin = await w.insert('interface_instances', { interface_id: w.id, environment: 'prod', name: 'Twin', lifecycle: 'active' });
-  await w.q(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, environment, interface_leg_id, source_instance_id, target_instance_id, status, shared_config_id, shared_leg_id)
-    SELECT tenant_id, interface_id, $2, environment, interface_leg_id, source_instance_id, target_instance_id, status, shared_config_id, shared_leg_id
+  await w.q(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, environment, interface_leg_id, source_instance_id, target_instance_id, status)
+    SELECT tenant_id, interface_id, $2, environment, interface_leg_id, source_instance_id, target_instance_id, status
       FROM interface_bindings WHERE tenant_id = $1 AND interface_instance_id = $3 AND id <> $4`, twin, w.instance, w.secondPeople);
   const before = await w.read();
   const { removal } = await w.h.deployments.previewUpdate(w.secondHr, { company_ids: [w.south] }, w.actor.userId, { manager: w.manager });
@@ -345,27 +343,7 @@ async function assistantRestriction(w: World) {
   assert.deepEqual(await w.changes(before), { interface_companies: [0, 2] });
 }
 
-/** The shared resources both interfaces use, changed from the simple one or on their own. */
-async function shared(w: World) {
-  let before = await w.read();
-  await w.apply({ operation: 'update_shared_leg', shared_leg_id: w.definition, job_name: 'Nightly' });
-  assert.deepEqual(await w.changes(before), { interface_shared_legs: [1, 1] });
-  for (const [operation, key, id, code] of [['delete_shared_config', 'shared_config_id', w.config, 'INTERFACE_SHARED_CONFIG_IN_USE'],
-    ['delete_shared_leg', 'shared_leg_id', w.definition, 'INTERFACE_SHARED_LEG_IN_USE']]) {
-    const preview = await w.h.changes.preview({ command: { operation, [key]: id } }, w.actor, { manager: w.manager });
-    assert.deepEqual(preview.blockers.map((row: any) => [row.code, row.params.interfaces]), [[code, 2]], 'refused for the reason it is');
-  }
-  // Another deployment for both: each usage follows, the choices of the branched interface stay.
-  const second = (await w.q("INSERT INTO app_instances (tenant_id, application_id, environment, name) VALUES ($1, $2, 'prod', 'Second') RETURNING id", w.training))[0].id;
-  before = await w.read();
-  await w.apply({ operation: 'update_shared_config', shared_config_id: w.config, target_instance_id: second });
-  assert.deepEqual(await w.changes(before), { interface_shared_configs: [1, 1], interface_bindings: [2, 2] });
-  before = await w.read();
-  await w.apply({ operation: 'detach_leg', interface_leg_id: w.course });
-  assert.deepEqual(await w.changes(before), { interface_legs: [1, 1], interface_bindings: [1, 1] }, 'the leg alone is independent again');
-}
-
-/** A simple interface is not held back by the branched one it shares a leg with. */
+/** A simple interface is not held back by the branched one that loads the same application. */
 async function neighbour(w: World) {
   const before = await w.read();
   await w.apply({ operation: 'change_interface_route', interface_id: w.other, integration_route_type: 'direct' });
@@ -382,15 +360,12 @@ async function refusals(w: World) {
   const route = await refused(w, () => w.h.changes.preview({ command: { operation: 'change_interface_route', interface_id: w.id, integration_route_type: 'direct' } }, w.actor, { manager: w.manager }));
   const header = await refused(w, () => w.h.interfaces.update(w.id, { source_application_id: w.hr }, w.tenantId, w.actor.userId, { manager: w.manager }));
   const legs = await refused(w, () => w.h.interfaces.updateLegs(w.id, { items: [{ id: w.people, job_name: 'Nightly' }] }, w.tenantId, w.actor.userId, { manager: w.manager }));
-  const share = await refused(w, () => w.h.changes.preview({ command: { operation: 'promote_leg', interface_leg_id: w.people } }, w.actor, { manager: w.manager }));
-  const attachLeg = await refused(w, () => w.h.changes.preview({ command: { operation: 'attach_leg', interface_leg_id: w.badge, shared_leg_id: w.definition } }, w.actor, { manager: w.manager }));
-  const attachBinding = await refused(w, () => w.h.changes.preview({ command: { operation: 'attach_binding', shared_config_id: w.config, interface_binding_id: w.badgeBinding } }, w.actor, { manager: w.manager }));
   const cell = await refused(w, () => w.h.bindings.create(w.id, { interface_leg_id: w.accounts, source_instance_id: w.prod.directory, target_instance_id: w.prod.hub },
     w.tenantId, w.actor.userId, { manager: w.manager, usageReader: w.actor }));
   const ends = await refused(w, () => w.h.bindings.update(w.secondPeople, { source_instance_id: w.prod.hr }, w.tenantId, w.actor.userId, { manager: w.manager, usageReader: w.actor }));
   const [{ id: rule }] = await w.q('SELECT id FROM interface_mapping_rules WHERE tenant_id = $1 AND interface_id = $2 LIMIT 1', w.id);
   const mapping = await refused(w, () => w.h.mappings.updateRule(rule, { title: 'Renamed' }, w.actor.userId, { manager: w.manager }));
-  assert.deepEqual([route, header, legs, share, attachLeg, attachBinding, cell, ends, mapping].map(codeOf), Array(9).fill('edit_conflict'));
+  assert.deepEqual([route, header, legs, cell, ends, mapping].map(codeOf), Array(6).fill('edit_conflict'));
   // A file written when the interface had one source and one target: the file's own refusal, which says to export it again.
   const file = await refused(w, () => w.h.fileLoad.importFile(w.manager, w.actor, { buffer: Buffer.from('row_type,ref,name\ninterface,INT-49,Renamed\n') }, 'en',
     { dryRun: true, version: 'auto', fingerprint: null }));
@@ -417,8 +392,7 @@ runBranched('Operations of an interface with several inputs and outputs', [
   ['rename it and change its lifecycle', rename], ['create, rename and delete a mapping group', groups],
   ['the assistant deletes it', assistantDelete], ['the assistant changes its instances', assistantInstances],
   ['the assistant restricts it', assistantRestriction],
-  ['a shared leg and a shared configuration it uses change', shared],
-  ['a simple interface that shares a leg with it', neighbour],
+  ['a simple interface that loads the same application', neighbour],
   ['what stays refused', refusals],
 ]).then(() => process.exit(0), (error) => {
   console.error(error);

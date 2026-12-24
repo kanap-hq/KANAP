@@ -237,8 +237,6 @@ export type InterfaceChangeParts = {
   company_ids: readonly string[];
   /** The network links a removal takes with its bindings. */
   link_ids?: readonly string[];
-  /** The shared definitions and configurations a sharing command concerns, with their versions. */
-  shared?: ReadonlyArray<{ id: string; updated_at: Date | string }>;
 };
 
 /** sha256 of a sorted, stable shape (the `fingerprintOf` method of the guided company removal). */
@@ -253,8 +251,6 @@ export function interfaceChangeFingerprint(parts: InterfaceChangeParts): string 
     deployments: sorted(parts.deployments.map((deployment) => `${deployment.id}|${deployment.environment}`)),
     companies: sorted([...parts.company_ids]),
     links: sorted([...(parts.link_ids ?? [])]),
-    // Absent without sharing, so that the fingerprints of the other commands stay as they were.
-    ...(parts.shared?.length ? { shared: sorted(parts.shared.map((row) => `${row.id}|${version(row.updated_at)}`)) } : {}),
   };
   return createHash('sha256').update(JSON.stringify(shape)).digest('hex').slice(0, 32);
 }

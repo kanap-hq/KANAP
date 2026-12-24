@@ -87,8 +87,6 @@ export type MapViewProps = {
 export type MapSelectionProps = {
   selectedNodeId?: string | null;
   selectedLinkId?: string | null;
-  /** The routes to highlight, when they are not every route of the selected link. */
-  selectedPaths?: string[];
   onSelectNode?: (nodeId: string | null) => void;
   onSelectLink?: (linkId: string | null) => void;
   onClearSelection?: () => void;
@@ -193,10 +191,10 @@ function measureLabel(this: SVGTextElement, d: any) {
   this.setAttribute('aria-label', d.label);
 }
 
-/** The links of a selection: the chosen one, and those that share its paths, or the paths asked for. */
-function routeLinks(links: any[], linkId: string | null | undefined, paths?: string[]) {
+/** The links of a selection: the chosen one, and those that share its paths. */
+function routeLinks(links: any[], linkId: string | null | undefined) {
   if (!linkId) return [];
-  const route = new Set(paths ?? links.find((d) => d.id === linkId)?.paths);
+  const route = new Set<string>(links.find((d) => d.id === linkId)?.paths);
   return links.filter((d) => d.id === linkId || d.paths?.some((path: string) => route.has(path)));
 }
 
@@ -268,7 +266,6 @@ export default function MapGraph<N extends MapNode, L extends MapLink<N>>({
   labelOf,
   selectedNodeId,
   selectedLinkId,
-  selectedPaths,
   frozen = false,
   autoCenter = true,
   onSelectNode,
@@ -291,7 +288,7 @@ export default function MapGraph<N extends MapNode, L extends MapLink<N>>({
   const palette = useMemo(() => resolveMapPalette(theme), [theme]);
   const paletteRef = useRef(palette);
   const themeRef = useRef(theme);
-  const selectedRef = useRef({ nodeId: selectedNodeId, linkId: selectedLinkId, paths: selectedPaths });
+  const selectedRef = useRef({ nodeId: selectedNodeId, linkId: selectedLinkId });
   const paintRef = useRef<(() => void) | null>(null);
 
   // Freeze / unfreeze simulation without rebuilding it
@@ -671,8 +668,8 @@ export default function MapGraph<N extends MapNode, L extends MapLink<N>>({
     // of a selected node or link was lost when the data refreshed under the person.
     const applyPaint = () => {
       const p = paletteRef.current;
-      const { nodeId, linkId, paths } = selectedRef.current;
-      const route = new Set(routeLinks(linksData, linkId, paths));
+      const { nodeId, linkId } = selectedRef.current;
+      const route = new Set(routeLinks(linksData, linkId));
       const isOnRoute = (d: any) => route.has(d);
       const isNodeSelected = (d: any) => d.id === nodeId;
       const isLinkSelected = (d: any) =>
@@ -865,9 +862,9 @@ export default function MapGraph<N extends MapNode, L extends MapLink<N>>({
   useEffect(() => {
     paletteRef.current = palette;
     themeRef.current = theme;
-    selectedRef.current = { nodeId: selectedNodeId, linkId: selectedLinkId, paths: selectedPaths };
+    selectedRef.current = { nodeId: selectedNodeId, linkId: selectedLinkId };
     paintRef.current?.();
-  }, [selectedNodeId, selectedLinkId, selectedPaths, palette, theme]);
+  }, [selectedNodeId, selectedLinkId, palette, theme]);
 
   useEffect(() => {
     const svgEl = svgRef.current;
@@ -901,7 +898,7 @@ export default function MapGraph<N extends MapNode, L extends MapLink<N>>({
         focusX = chosen.__geom.labelX;
         focusY = chosen.__geom.labelY;
       }
-      const route = routeLinks(drawn, selectedLinkId, selectedPaths);
+      const route = routeLinks(drawn, selectedLinkId);
       if (route.length > 1 && (frameRef.current?.fitted.k ?? 1) < 0.5) {
         // Show the route from end to end, as close as the map allows.
         const boxes = route.flatMap(({ source, target }) => [source, target]);
@@ -933,7 +930,7 @@ export default function MapGraph<N extends MapNode, L extends MapLink<N>>({
       }
     }
     if (focusX != null && focusY != null) svg.transition().duration(200).call(zoom.translateTo, focusX, focusY);
-  }, [selectedNodeId, selectedLinkId, selectedPaths, autoCenter, nodes, links]);
+  }, [selectedNodeId, selectedLinkId, autoCenter, nodes, links]);
 
   const handleBgClick = () => {
     if (onClearSelection) {

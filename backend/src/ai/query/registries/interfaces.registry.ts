@@ -323,25 +323,6 @@ const INTERFACE_INSTANCE_FIELDS: Record<string, AiFilterFieldDef> = {
   },
 };
 
-/**
- * The half-interface filter of the list (`SharedLegFilter`), by name: the executors pass it to the list as its
- * `sharedLeg`, never as a column. Its values are the names its group reads, null for an interface without one.
- */
-export const HALF_INTERFACE_FIELD = 'half_interface';
-const HALF_INTERFACE: AiFilterFieldDef = {
-  ai: HALF_INTERFACE_FIELD,
-  grid: HALF_INTERFACE_FIELD,
-  type: 'set',
-  description: 'A half-interface (a leg shared through a middleware) one of the interface\'s legs uses, by its whole name, case ignored (values from get_filter_values). '
-    + 'A name several half-interfaces carry keeps the interfaces of each, and the answer says so. [null] keeps the interfaces none of whose legs '
-    + 'uses one. One value.',
-  dynamic: true,
-  discoverable: true,
-  sortable: false,
-  groupable: false,
-  aliases: ['half_interfaces', 'shared_leg'],
-};
-
 /** The filters that select interface instances (`interfaceInstanceSelection`), by the server's names. */
 export const INTERFACE_INSTANCE_SELECTION_FIELDS = Object.keys(INTERFACE_INSTANCE_FIELDS);
 
@@ -362,26 +343,11 @@ export const interfacesRegistry: AiEntityFilterRegistry = {
         + 'With a condition on an instance (its environment for example), use interface_instance_companies.',
     },
     ...INTERFACE_INSTANCE_FIELDS,
-    [HALF_INTERFACE_FIELD]: HALF_INTERFACE,
-  },
-  // The values of the half-interface filter are the names of the definitions the legs use (get_filter_values); no group
-  // (two half-interfaces may share a name).
-  aggregate: {
-    ...baseRegistry.aggregate,
-    groupFields: {
-      ...baseRegistry.aggregate.groupFields,
-      [HALF_INTERFACE_FIELD]: {
-        expression: 'sl_g.name',
-        joins: ['LEFT JOIN interface_legs l_g ON l_g.tenant_id = i.tenant_id AND l_g.interface_id = i.id AND l_g.shared_leg_id IS NOT NULL',
-          'LEFT JOIN interface_shared_legs sl_g ON sl_g.tenant_id = l_g.tenant_id AND sl_g.id = l_g.shared_leg_id'],
-      },
-    },
   },
   sortFields: {
     ...baseRegistry.sortFields,
     interface_instance_count: 'interface_instance_count',
     environment_count: 'environment_count',
     usage_count: 'usage_count',
-    shared_leg_count: 'shared_leg_count',
   },
 };

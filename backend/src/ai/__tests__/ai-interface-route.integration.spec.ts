@@ -8,12 +8,12 @@ import { DataSource, QueryRunner } from 'typeorm';
 // Kad changes the route of an interface (`change_interface_route`): its route type, source, target or middleware
 // applications, through the route command of the interface page, under the person's approval.
 //
-// - A new route type end to end: the card says what goes (instances, bindings, private links, connections left
-//   unlinked), what stays (the half-interface), the legs created and the mapping rules moved or removed, and the
+// - A new route type end to end: the card says what goes (instances, bindings, links, connections left
+//   unlinked), the legs created and the mapping rules moved or removed, and the
 //   database after the approval holds exactly that; the history is written with the assistant as its source.
 // - The mapping rules: without a choice for each, nothing is prepared and the rules are listed; a choice the new
 //   route cannot take, an unknown or ambiguous title.
-// - The applications alone: nothing removed; each blocker named (binding, half-interface, company with the right
+// - The applications alone: nothing removed; each blocker named (binding, company with the right
 //   on companies only) with the way out; nothing to change.
 // - Every change between the card and its approval refuses without writing or auditing, some caught by the tool's
 //   own reading only (an application, a deployment, the interface or a connection renamed, a deployment's companies, a
@@ -42,7 +42,7 @@ const READ_RIGHT = 'You no longer have the right to read the companies or the co
 const UNDO = 'Kad cannot undo this change.';
 const RECORD_ROUTE = 'The route of an interface now has its own card, so nothing was changed. '
   + 'Ask Kad to change the route of the interface: its card shows what the change removes.';
-const WAY = 'Change or remove what blocks first (a leg of an instance with change_interface_instances, a half-interface with change_interface_sharing, '
+const WAY = 'Change or remove what blocks first (a leg of an instance with change_interface_instances, '
   + 'the companies of the interface on its page), or keep the current applications; nothing was prepared.';
 
 type Role = 'member' | 'reader' | 'contributor' | 'admin' | 'bare';
@@ -50,7 +50,7 @@ type Harness = { app: any; dataSource: DataSource; tools: any; previews: any; op
 type Intf = { id: string; ref: string; name: string; label: string };
 type Seed = {
   tenantId: string; t: string; a: Intf; b: Intf; c: Intf; users: Record<Role, string>; roles: Record<Role, string>; apps: Record<'erp' | 'hub' | 'wh' | 'store', string>;
-  appIds: Record<'erp' | 'hub' | 'wh' | 'store', string>; deployments: Record<string, string>; definition: string; bus: string; rules: Record<'codes' | 'dates' | 'general', string>;
+  appIds: Record<'erp' | 'hub' | 'wh' | 'store', string>; deployments: Record<string, string>; bus: string; rules: Record<'codes' | 'dates' | 'general', string>;
   prod: string; north: string; other: string; elsewhere: Intf;
 };
 
@@ -96,7 +96,7 @@ async function seedIntf(runner: QueryRunner, tenantId: string, apps: string[], n
 }
 
 /**
- * Interfaces A, B, C: ERP → Warehouse through Hub. A's extract and B's use the half-interface "ERP feed". A has a Prod
+ * Interfaces A, B, C: ERP → Warehouse through Hub. A has a Prod
  * instance (extract and load, the load linked to the connection "Bus" of derived risk) and a QA instance "North"
  * (extract), and three mapping rules: "Codes" on its extract, "Dates" on its load, "General" on every leg. C has nothing.
  */
@@ -132,10 +132,6 @@ async function seedGraph(harness: Harness, runner: QueryRunner): Promise<Seed> {
   }
   const ids = [appIds.erp, appIds.hub, appIds.wh];
   const [a, b, c] = [await seedIntf(runner, tenantId, ids, `Movements ${t}`), await seedIntf(runner, tenantId, ids, `Orders ${t}`), await seedIntf(runner, tenantId, ids, `Results ${t}`)];
-  const ctx = context({ tenantId }, runner, users.admin);
-  const definition = (await screenWrite(harness, ctx, { operation: 'create_shared_leg', name: 'ERP feed', leg_type: 'extract', business_application_id: appIds.erp,
-    middleware_application_id: appIds.hub, trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json' })).creates[0].id as string;
-  for (const intf of [a, b]) await screenWrite(harness, ctx, { operation: 'attach_leg', interface_leg_id: await legOf(runner, tenantId, intf, 'extract'), shared_leg_id: definition });
   const instance = (environment: string, name: string | null) => one(runner, `INSERT INTO interface_instances (tenant_id, interface_id, environment, name, lifecycle)
     VALUES ($1, $2, $3, $4, 'active') RETURNING id`, [tenantId, a.id, environment, name]);
   const binding = async (instanceId: string, environment: string, leg: string, source: string, target: string) => one(runner,
@@ -151,7 +147,7 @@ async function seedGraph(harness: Harness, runner: QueryRunner): Promise<Seed> {
   const rule = async (title: string, leg: string | null) => one(runner, `INSERT INTO interface_mapping_rules (tenant_id, interface_id, mapping_set_id, title, applies_to_leg_id)
     VALUES ($1, $2, $3, $4, $5) RETURNING id`, [tenantId, a.id, set, title, leg ? await legOf(runner, tenantId, a, leg) : null]);
   const rules = { codes: await rule('Codes', 'extract'), dates: await rule('Dates', 'load'), general: await rule('General', null) };
-  return { tenantId, t, a, b, c, users, roles, apps, appIds, deployments, definition, bus, rules, prod, north, other: otherTenant, elsewhere };
+  return { tenantId, t, a, b, c, users, roles, apps, appIds, deployments, bus, rules, prod, north, other: otherTenant, elsewhere };
 }
 
 const legOf = async (runner: QueryRunner, tenantId: string, intf: Intf, type: string) =>
@@ -213,7 +209,7 @@ const storedPreview = async (runner: QueryRunner, id: string) => runner.manager.
 const state = async (runner: QueryRunner, seed: Seed) => (await runner.query(
   `SELECT (SELECT json_agg(json_build_array(id, name, integration_route_type, source_application_id, target_application_id, updated_at) ORDER BY id) FROM interfaces WHERE tenant_id = $1) AS interfaces,
           (SELECT json_agg(json_build_array(id, interface_id, application_id) ORDER BY interface_id, application_id) FROM interface_middleware_applications WHERE tenant_id = $1) AS middleware,
-          (SELECT json_agg(json_build_array(id, leg_type, shared_leg_id) ORDER BY id) FROM interface_legs WHERE tenant_id = $1) AS legs,
+          (SELECT json_agg(json_build_array(id, leg_type, updated_at) ORDER BY id) FROM interface_legs WHERE tenant_id = $1) AS legs,
           (SELECT json_agg(json_build_array(id, name, environment) ORDER BY id) FROM interface_instances WHERE tenant_id = $1) AS instances,
           (SELECT json_agg(json_build_array(id, source_instance_id, target_instance_id) ORDER BY id) FROM interface_bindings WHERE tenant_id = $1) AS bindings,
           (SELECT json_agg(json_build_array(id, applies_to_leg_id) ORDER BY id) FROM interface_mapping_rules WHERE tenant_id = $1) AS rules,
@@ -236,7 +232,7 @@ async function screenWrite(harness: Harness, ctx: any, command: Record<string, u
 const direct = (seed: Seed) => ({ interface: seed.a.ref, route_type: 'direct', mapping_rules: [{ rule: 'codes', to: 'direct' }, { rule: 'Dates', to: 'remove' }] });
 const deployment = (seed: Seed, app: 'erp' | 'hub' | 'wh', environment = 'Prod') => `APP-${['erp', 'hub', 'wh'].indexOf(app) + 1} - ${seed.apps[app]} · ${environment}`;
 
-/** A new route type end to end: the card says what goes, what stays and where the rules go; the database then holds exactly that. */
+/** A new route type end to end: the card says what goes and where the rules go; the database then holds exactly that. */
 async function testRouteType(harness: Harness) {
   await withSeed(harness, async (runner, seed) => {
     const ctx = context(seed, runner, seed.users.member);
@@ -264,9 +260,9 @@ async function testRouteType(harness: Harness) {
     assert.equal(textOf(preview), `Route type: Via middleware → Direct.\nMiddleware applications: APP-2 - ${seed.apps.hub} → none.\n\n`
       + 'Instances removed: 2\n- Prod\n- QA "North"\n\nConfigurations removed: 3\n'
       + `- Prod: Extract: ${deployment(seed, 'erp')} → ${deployment(seed, 'hub')}\n- Prod: Load: ${deployment(seed, 'hub')} → ${deployment(seed, 'wh')}\n`
-      + `- QA "North": Extract: ${deployment(seed, 'erp', 'QA')} → ${deployment(seed, 'hub', 'QA')}\n\nPrivate network links of these configurations removed: 1.\n\n`
+      + `- QA "North": Extract: ${deployment(seed, 'erp', 'QA')} → ${deployment(seed, 'hub', 'QA')}\n\nNetwork links of these configurations removed: 1.\n\n`
       + 'Network connections left without any interface link: 1 (CON-1 - Bus).\n\nConnections left without a link to an interface, back to manual risk: 1.\n\n'
-      + 'Shared items kept: half-interface "ERP feed".\n\nThe current legs, with their trigger type, pattern, format and job name, '
+      + 'The current legs, with their trigger type, pattern, format and job name, '
       + 'are replaced by the legs of the new route: Direct.\n\nMapping rules moved to a leg of the new route: 1\n- "Codes" (Extract) → Direct\n\n'
       + `Mapping rules removed: 1\n- "Dates" (Load)\n\nApproving confirms the changes above.\n\n${UNDO}`);
     assert.match(harness.operation.presentPreview(await storedPreview(runner, preview.preview_id), 'fr').changes.interface_route.to,
@@ -283,11 +279,10 @@ async function testRouteType(harness: Harness) {
         (SELECT risk_mode FROM connections WHERE tenant_id = i.tenant_id AND id = $3) AS risk,
         (SELECT json_agg(json_build_array(r.title, l.leg_type) ORDER BY r.title) FROM interface_mapping_rules r
            LEFT JOIN interface_legs l ON l.tenant_id = r.tenant_id AND l.id = r.applies_to_leg_id WHERE r.tenant_id = i.tenant_id AND r.interface_id = i.id) AS rules,
-        (SELECT count(*)::int FROM interface_shared_legs WHERE tenant_id = i.tenant_id AND id = $4) AS definition,
         (SELECT count(*)::int FROM interface_middleware_applications WHERE tenant_id = i.tenant_id AND interface_id = i.id) AS middleware
-      FROM interfaces i WHERE i.tenant_id = $1 AND i.id = $2`, [seed.tenantId, seed.a.id, seed.bus, seed.definition]);
+      FROM interfaces i WHERE i.tenant_id = $1 AND i.id = $2`, [seed.tenantId, seed.a.id, seed.bus]);
     assert.deepEqual(row, { route: 'direct', legs: ['direct'], instances: 0, bindings: 0, links: 0, risk: 'manual',
-      rules: [['Codes', 'direct'], ['General', null]], definition: 1, middleware: 0 });
+      rules: [['Codes', 'direct'], ['General', null]], middleware: 0 });
     assert.deepEqual(await audited(runner, seed, preview.preview_id), [['connections', 'update'], ['interface_bindings', 'delete'], ['interface_bindings', 'delete'],
       ['interface_bindings', 'delete'], ['interface_connection_links', 'delete'], ['interface_instances', 'delete'], ['interface_instances', 'delete'],
       ['interface_mapping_rules', 'delete'], ['interface_mapping_rules', 'update'], ['interfaces', 'update']]);
@@ -311,9 +306,8 @@ async function testApplications(harness: Harness) {
     // A binding the new target no longer fits, named with its instance and deployments, and the way out.
     await rejects(() => execute({ interface: seed.a.ref, target: seed.apps.store }), `This change cannot be made. load leg of the instance Prod: `
       + `The target deployment "${deployment(seed, 'wh')}" is not a deployment of the application of its end. ${WAY}`);
-    // The middleware removed: the bindings and the half-interface of the extract, named.
+    // The middleware removed: the bindings, named.
     const message = await rejects(() => execute({ interface: seed.a.ref, middleware: [] }), /^This change cannot be made\. /);
-    assert.match(message, /extract leg \(half-interface "ERP feed"\): The middleware of the half-interface is not declared on this interface\./);
     assert.match(message, new RegExp(`extract leg of the instance QA "North": The target deployment "APP-2 - ${seed.apps.hub} · QA" is not a deployment of a middleware`));
     // An interface without instances: the source changes, nothing removed.
     const preview = await card(harness, ctx, { interface: seed.c.name, source: 'APP-4', middleware: [seed.apps.hub, 'APP-2'] });
@@ -353,7 +347,6 @@ async function testDriftBetweenCardAndApproval(harness: Harness) {
       interface_binding_id: await binding(runner, seed, seed.prod, 'load'), target_instance_id: seed.deployments['wh:qa'] })],
     ['a binding added by the screen', async (runner, seed, ctx) => screenWrite(harness, ctx, { operation: 'create_binding', interface_instance_id: seed.north,
       interface_leg_id: await legOf(runner, seed.tenantId, seed.a, 'load'), source_instance_id: seed.deployments['hub:qa'], target_instance_id: seed.deployments['wh:qa'] })],
-    ['a leg detached by the screen', async (runner, seed, ctx) => screenWrite(harness, ctx, { operation: 'detach_leg', interface_leg_id: await legOf(runner, seed.tenantId, seed.a, 'extract') })],
     ['a mapping rule added', sql(`INSERT INTO interface_mapping_rules (tenant_id, interface_id, mapping_set_id, title, applies_to_leg_id)
       SELECT tenant_id, interface_id, mapping_set_id, 'Units', applies_to_leg_id FROM interface_mapping_rules WHERE tenant_id = $1 AND id = $2`, (seed) => [seed.tenantId, seed.rules.dates])],
     ['a mapping rule moved', sql(`UPDATE interface_mapping_rules SET applies_to_leg_id = (SELECT applies_to_leg_id FROM interface_mapping_rules WHERE id = $3)

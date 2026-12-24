@@ -29,9 +29,9 @@ async function localPatches() {
     const actor = await seedPerson(runner, tenantId, { first: 'Eve', last: 'Lee' }, { applications: 'member' });
     const opts = { manager, audit: { source: 'ai_chat', sourceRef: randomUUID() } };
     const extract = await bindings.create(route.id, {
-      ...route.extract, status: 'proposed', interface_instance_id: randomUUID(), shared_leg_id: randomUUID(), shared_config_id: randomUUID(),
+      ...route.extract, status: 'proposed', interface_instance_id: randomUUID(),
     }, tenantId, actor.id, opts);
-    assert.ok(!('interface_instance_id' in extract || 'shared_config_id' in extract));
+    assert.ok(!('interface_instance_id' in extract));
     const [prod] = await groups(manager, tenantId, route.id);
     assert.deepEqual(prod, { id: prod.id, environment: 'prod', lifecycle: 'deprecated', n: 1 });
     const load = await bindings.create(route.id, route.load, tenantId, actor.id, opts);
@@ -120,15 +120,10 @@ async function copiesAndCascades() {
     const [connection] = await runner.query(
       "INSERT INTO connections (tenant_id, name, topology) VALUES ($1, 'Cable', 'server_to_server') RETURNING id", [tenantId],
     );
-    const link = () => bindings.createConnectionLink(first.id, {
-      connection_id: connection.id, shared_config_id: randomUUID(),
-    }, tenantId, null, opts);
+    const link = () => bindings.createConnectionLink(first.id, { connection_id: connection.id }, tenantId, null, opts);
     const created = await link();
     const reused = await link();
     assert.equal(created.id, reused.id);
-    for (const result of [created, reused]) {
-      assert.ok(!('shared_config_id' in result || 'private_binding' in result));
-    }
     assert.equal((await bindings.listConnectionLinks(first.id, tenantId, opts)).items.length, 1);
     await bindings.deleteConnectionLink(first.id, created.id, null, opts);
     assert.deepEqual((await bindings.listConnectionLinks(first.id, tenantId, opts)).items, []);

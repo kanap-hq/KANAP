@@ -56,7 +56,6 @@ import {
   listAiContributors,
   readsCompanyLookup,
 } from './ai-contributors.query';
-import { AI_SHARED_LEG_NOTE, aggregateSharedLegRows, aiSharedLegOpts, listAiSharedLegs } from './ai-interface-shared-legs.query';
 import { aiBudgetListAccess } from './ai-budget-list-access.util';
 import { normalizeAgFilterModel, assertSetFilterModes, escapeLikePattern } from '../../common/ag-grid-filtering';
 import { applicationParticipantCondition, projectParticipantCondition } from '../../auth/business-contributor-scope';
@@ -747,7 +746,7 @@ export class AiAggregateExecutor {
     q: string | undefined,
     adaptedFilters: Record<string, any>,
     scope?: AiQueryScope,
-  ): Promise<{ ids: string[]; total: number; scope: ResolvedAiScope | null; distinct_total?: number; half_interface_note?: string }> {
+  ): Promise<{ ids: string[]; total: number; scope: ResolvedAiScope | null; distinct_total?: number }> {
     if (entityType === 'tasks') {
       const accessScope = await resolveAiParticipationAccessScope(context, entityType);
       const scoped = await applyScopeToAiQuery(
@@ -1116,8 +1115,6 @@ export class AiAggregateExecutor {
         ids: result.ids || [],
         total: typeof result.total === 'number' ? result.total : (result.ids || []).length,
         scope: null,
-        // What the half-interface's name found, as query_entities says it.
-        ...(target.half_interface_note ? { half_interface_note: target.half_interface_note } : {}),
       };
     }
 
@@ -2289,29 +2286,6 @@ export class AiAggregateExecutor {
         returned: groups.length,
       };
     }
-    if (input.entity_type === 'interface_shared_legs') {
-      if (input.scope) throw new BadRequestException(`scope "${input.scope}" is not supported for interface_shared_legs.`);
-      if (adapted.filters?.inventory_of) {
-        throw new BadRequestException('A middleware\'s inventory (inventory_of) is not grouped: query_entities lists it with its total.');
-      }
-      const result = await listAiSharedLegs(await aiSharedLegOpts(context, this.policy), { q: input.q?.trim(), filters: adapted.filters }, true);
-      const groups = aggregateSharedLegRows(result.items, input.group_by as 'leg_type' | 'middleware' | 'business_application');
-      return {
-        shared_leg_note: AI_SHARED_LEG_NOTE,
-        ...(result.unmatched_note ? { unmatched_note: result.unmatched_note } : {}),
-        group_by: input.group_by,
-        metric: null,
-        function: 'count',
-        groups,
-        total: result.items.length,
-        returned: groups.length,
-        truncated: false,
-        complete: true,
-        filters_applied: adapted.applied,
-        filters_ignored: adapted.ignored,
-        scope: null,
-      };
-    }
     if (input.entity_type === 'contributors') {
       // Read with the right of their page, as the screen: checked again here, the database not guarding it.
       if (!this.policy || !this.teamMembers || !this.portfolioSkills || !this.portfolioClassification) {
@@ -2723,7 +2697,6 @@ export class AiAggregateExecutor {
         function: fn,
         groups: [],
         total: scoped.total,
-        ...(scoped.half_interface_note ? { half_interface_note: scoped.half_interface_note } : {}),
         ...this.distinctRecordTotal(registry, scoped),
         ...(await this.familyFeeds(context, input.entity_type)),
         returned: 0,
@@ -2768,7 +2741,6 @@ export class AiAggregateExecutor {
       function: fn,
       groups,
       total: scoped.total,
-      ...(scoped.half_interface_note ? { half_interface_note: scoped.half_interface_note } : {}),
       ...this.distinctRecordTotal(registry, scoped),
       ...(await this.familyFeeds(context, input.entity_type)),
       returned: groups.length,

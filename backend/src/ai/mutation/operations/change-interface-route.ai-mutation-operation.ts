@@ -34,7 +34,7 @@ const FIELDS: Array<[InterfaceRouteField, string]> = [['route', 'integration_rou
   ['target', 'target_application_id'], ['middleware', 'middleware_application_ids']];
 /** Rows a card or a refusal names; the rest are counted. */
 const NAMED = 20;
-const WAY_OUT = 'Change or remove what blocks first (a leg of an instance with change_interface_instances, a half-interface with change_interface_sharing, '
+const WAY_OUT = 'Change or remove what blocks first (a leg of an instance with change_interface_instances, '
   + 'the companies of the interface on its page), or keep the current applications; nothing was prepared.';
 
 const RULE = z.object({
@@ -45,7 +45,7 @@ const RULE = z.object({
 
 export const ChangeInterfaceRouteInputSchema = z.object({
   interface: z.string().trim().min(1).describe('The interface: its INT-n reference or its exact name.'),
-  route_type: z.enum(ROUTE_TYPES).optional().describe('The new route type. A new type replaces the legs and removes every instance, binding and private network link.'),
+  route_type: z.enum(ROUTE_TYPES).optional().describe('The new route type. A new type replaces the legs and removes every instance, binding and network link.'),
   source: z.string().trim().min(1).optional().describe('The new source application: its APP-n reference or exact name.'),
   target: z.string().trim().min(1).optional().describe('The new target application: its APP-n reference or exact name.'),
   middleware: z.array(z.string().trim().min(1)).max(20).optional()
@@ -68,7 +68,7 @@ type Facts = {
   fields: Array<{ field: InterfaceRouteField; before: string[]; after: string[] }>;
   changed: boolean; instances: Capped<Title>;
   bindings: Capped<{ instance: Title | null; leg: string; source: ResolvedDeployment; target: ResolvedDeployment }>;
-  links: number; unlinked: { count: number; names: string[] | null }; manual: number; kept: { definitions: string[]; configs: string[] }; legs: string[];
+  links: number; unlinked: { count: number; names: string[] | null }; manual: number; legs: string[];
   /** Mapping rules by title ('' for a rule without one) and leg today. */
   moved: Capped<{ title: string; from: string; to: string }>; removed: Capped<{ title: string; from: string }>; confirm: boolean;
 };
@@ -99,7 +99,7 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
     prompt_hint: 'Use `change_interface_route` to change the route type, the source, the target or the middleware applications of an interface ("passe '
       + 'INT-4 en direct", "la cible de INT-4 devient APP-7", "ajoute Hub comme middleware de INT-4"): the interface by its INT-n reference, each '
       + 'application by its APP-n reference or exact name, the middleware as the whole new list. A new route type replaces the legs and removes every '
-      + 'instance, binding and private network link of the interface: the card says so. Each mapping rule limited to a removed leg then needs the '
+      + 'instance, binding and network link of the interface: the card says so. Each mapping rule limited to a removed leg then needs the '
       + 'person\'s choice, a leg of the new route or its removal (mapping_rules); without it the tool lists the rules to ask about. Never choose for '
       + 'the person, never ask for an id. The preview cannot be undone.',
   };
@@ -185,7 +185,7 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
       const instance = typeof params.interface_instance === 'string' ? title(params.interface_instance) : null;
       if (instance) return interfaceBlockerSentence(blocker, { step: `Instance ${instance}`, source: '', target: '' });
       const leg = typeof params.leg === 'string' && !params.binding ? legs.get(params.leg) : undefined;
-      if (leg) return interfaceBlockerSentence(blocker, { step: `${leg.leg_type} leg (half-interface "${leg.shared_leg_name ?? '?'}")`, source: '', target: '' });
+      if (leg) return interfaceBlockerSentence(blocker, { step: `${leg.leg_type} leg`, source: '', target: '' });
       return null;
     };
     const words = { say, way: WAY_OUT };
@@ -225,8 +225,7 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
   /**
    * What the card shows besides its command, from the database and the server's preview: the fields before and after
    * (application labels), and for a new route type what goes (instances by their tab's titles, bindings with their
-   * deployments, private links, connections left unlinked, named with the right on Infrastructure), what stays for the
-   * other interfaces (half-interfaces, shared configurations), the legs created and the mapping rules moved or removed.
+   * deployments, links, connections left unlinked, named with the right on Infrastructure), the legs created and the mapping rules moved or removed.
    */
   private async facts(context: AiExecutionContextWithManager, card: Omit<Card, 'facts'>, preview: InterfaceRouteChangePreview): Promise<Facts> {
     const { manager, tenantId } = context;
@@ -243,7 +242,7 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
     const legs = await readEffectiveLegs(manager, tenantId, [interfaceId]);
     const facts: Facts = {
       interface: now.label, fields, changed: preview.route_changed, instances: { total: 0, rows: [] }, bindings: { total: 0, rows: [] }, links: 0,
-      unlinked: { count: 0, names: null }, manual: 0, kept: { definitions: [], configs: [] }, legs: [], moved: { total: 0, rows: [] }, removed: { total: 0, rows: [] }, confirm: preview.requires_confirmation,
+      unlinked: { count: 0, names: null }, manual: 0, legs: [], moved: { total: 0, rows: [] }, removed: { total: 0, rows: [] }, confirm: preview.requires_confirmation,
     };
     if (!preview.route_changed) return facts;
     const removed = (table: string) => new Set(preview.removes.filter((item) => item.table === table).map((item) => item.id));
@@ -260,7 +259,6 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
       `SELECT concat_ws(' - ', connection_reference, name) AS label FROM connections WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY 1 LIMIT ${NAMED}`,
       [tenantId, unlinked])).map((row: { label: string }) => row.label) : [];
     const rules = await this.readRules(context, preview, new Map(legs.map((leg) => [leg.id, leg])));
-    const unique = (values: Array<string | null>) => [...new Set(values.filter((value): value is string => !!value))].sort((a, b) => a.localeCompare(b));
     const moves = new Map(preview.updates.filter((item) => item.table === 'interface_mapping_rules').map((item) => [item.id, String(item.leg_type)]));
     const drops = removed('interface_mapping_rules');
     const moved = rules.filter((rule) => moves.has(rule.id)).map((rule) => ({ title: rule.title, from: rule.leg, to: moves.get(rule.id)! }));
@@ -271,7 +269,6 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
         source: row.source, target: row.target })) },
       links: removed('interface_connection_links').size, unlinked: { count, names: card.rights.connections && unlinked ? names : null },
       manual: await readRiskModeReturns(context, bindings.map((row) => row.id)),
-      kept: { definitions: unique(legs.map((leg) => (leg.shared_leg_id ? leg.shared_leg_name : null))), configs: unique(bindings.map((row) => row.config_of)) },
       legs: ROUTE_LEGS[preview.command.integration_route_type ?? 'direct'],
       moved: { total: moves.size, rows: moved.slice(0, NAMED) }, removed: { total: drops.size, rows: dropped.slice(0, NAMED) },
     };
@@ -298,7 +295,7 @@ export class ChangeInterfaceRouteAiMutationOperation implements AiMutationOperat
         const value = (values: string[]) => (row.field === 'route' ? values.map((code) => ROUTE_TYPE_LABELS[language][code] ?? code) : values).join(', ') || none;
         return { field: row.field, before: value(row.before), after: value(row.after) };
       }),
-      changed: facts.changed, links: facts.links, unlinked: facts.unlinked, manual: facts.manual, kept: facts.kept, legs: facts.legs.map(leg), confirm: facts.confirm,
+      changed: facts.changed, links: facts.links, unlinked: facts.unlinked, manual: facts.manual, legs: facts.legs.map(leg), confirm: facts.confirm,
       instances: { total: facts.instances.total, rows: facts.instances.rows.map(title) },
       bindings: { total: facts.bindings.total, rows: facts.bindings.rows.map((row) => `${row.instance ? `${title(row.instance)}${colon} ` : ''}${leg(row.leg)}${colon} `
         + `${deployment(row.source)} → ${deployment(row.target)}`) },
@@ -366,17 +363,15 @@ async function readRoute(context: AiExecutionContextWithManager, interfaceId: st
 }
 
 /**
- * The bindings of an interface as a card names them: their instance, leg, deployments (companies with the right only) and the
- * half-interface of a shared configuration they use; and the instances' titles, in the tab's order. One statement per kind.
+ * The bindings of an interface as a card names them: their instance, leg, deployments (companies with the right only);
+ * and the instances' titles, in the tab's order. One statement per kind.
  */
 async function readBindings(context: AiExecutionContextWithManager, interfaceId: string, rights: Rights) {
   const { manager, tenantId } = context;
-  const rows: Array<{ id: string; instance: string | null; leg_id: string; leg: string; source: string; target: string; config_of: string | null }> = await manager.query(
+  const rows: Array<{ id: string; instance: string | null; leg_id: string; leg: string; source: string; target: string }> = await manager.query(
     `SELECT b.id::text AS id, b.interface_instance_id::text AS instance, b.interface_leg_id::text AS leg_id, l.leg_type AS leg,
-            b.source_instance_id::text AS source, b.target_instance_id::text AS target, s.name AS config_of
+            b.source_instance_id::text AS source, b.target_instance_id::text AS target
        FROM interface_bindings b JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id
-       LEFT JOIN interface_shared_configs c ON c.tenant_id = b.tenant_id AND c.id = b.shared_config_id
-       LEFT JOIN interface_shared_legs s ON s.tenant_id = c.tenant_id AND s.id = c.shared_leg_id
       WHERE b.tenant_id = $1 AND b.interface_id = $2 ORDER BY b.id`, [tenantId, interfaceId]);
   const ends = await readCardDeployments(context, rows.flatMap((row) => [row.source, row.target]), rights.companies);
   const missing = (id: string): ResolvedDeployment => ({ id, application: '?', environment: '?', name: null, companies: null, shared: false, alone: true });

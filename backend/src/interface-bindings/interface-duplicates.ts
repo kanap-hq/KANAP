@@ -2,7 +2,7 @@ import { treatmentFields, treatmentOutput } from '../interfaces/interface-treatm
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { groupBy } from '../interfaces/interface-deliveries';
-import { effectiveBindingValue, effectiveLegValue, sharedConfigJoin, sharedLegJoin } from '../interfaces/interface-usage-read';
+import { effectiveBindingValue, effectiveLegValue } from '../interfaces/interface-usage-read';
 import { keyOf, reaching, readBindingSources, sourceKey, type BindingSource } from './interface-delivery-paths';
 import { interfaceInstanceRestrictionSql } from './interface-instance-companies';
 
@@ -25,15 +25,15 @@ type Usage = Record<string, unknown> & {
   id: string; interface_instance_id: string; interface_leg_id: string; source_instance_id: string; target_instance_id: string;
 };
 type Leg = { id: string; leg_type?: string; trigger_type?: string | null; integration_pattern?: string | null; job_name: string | null; data_format: string | null };
-type Link = { id: string; interface_binding_id: string | null; shared_config_id: string | null; connection_id: string };
+type Link = { id: string; interface_binding_id: string; connection_id: string };
 type State = { parents: Parent[]; usages: Usage[]; legs: Leg[]; links: Link[]; choices: BindingSource[] };
 const otherFields = ['source_endpoint', 'target_endpoint', 'trigger_details',
   'authentication_mode', 'integration_tool_application_id'] as const;
 const fields = ['env_job_name', ...treatmentFields, ...otherFields] as const;
 
 /** The caller holds the interface locks. Read even peers outside the current filter, in batches.
- * Values on the technical owner and the definition are kept separate for edits to inherited jobs. */
-export async function readDuplicateState(mg: EntityManager, tenant: string, ids: string[], namedConfigs: string[] = []): Promise<State> {
+ * The values of the usage and of its leg are kept separate for edits to inherited jobs. */
+export async function readDuplicateState(mg: EntityManager, tenant: string, ids: string[]): Promise<State> {
   const read = <T>(sql: string) => mg.query<T[]>(sql, [tenant, ids]);
   const parents = await read<Parent>(`SELECT p.id, p.interface_id, p.environment, ${interfaceInstanceRestrictionSql('p')} AS company_ids,
       ARRAY(SELECT x.interface_leg_id FROM interface_instance_exclusions x
@@ -42,13 +42,12 @@ export async function readDuplicateState(mg: EntityManager, tenant: string, ids:
     FROM interface_instances p WHERE p.tenant_id = $1 AND p.interface_id = ANY($2::uuid[]) ORDER BY p.id`);
   const legs = await read<Leg>(`SELECT l.id, l.leg_type, ${effectiveLegValue('trigger_type')} AS trigger_type,
       ${effectiveLegValue('integration_pattern')} AS integration_pattern, ${effectiveLegValue('job_name')} AS job_name, ${effectiveLegValue('data_format')} AS data_format
-    FROM interface_legs l ${sharedLegJoin} WHERE l.tenant_id = $1 AND l.interface_id = ANY($2::uuid[]) ORDER BY l.id`);
+    FROM interface_legs l WHERE l.tenant_id = $1 AND l.interface_id = ANY($2::uuid[]) ORDER BY l.id`);
   const usages = await read<Usage>(`SELECT b.id, b.interface_instance_id, b.interface_leg_id, b.source_instance_id, b.target_instance_id,
-      b.shared_config_id, b.trigger_type, b.integration_pattern, ${fields.map((f) => effectiveBindingValue(f) + ' AS ' + f).join(', ')}
-    FROM interface_bindings b ${sharedConfigJoin} WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[]) ORDER BY b.id`);
-  const links = await mg.query<Link[]>(`SELECT id, interface_binding_id, shared_config_id, connection_id FROM interface_connection_links
-    WHERE tenant_id = $1 AND (interface_binding_id = ANY($2::uuid[]) OR shared_config_id = ANY($3::uuid[])) ORDER BY id`,
-  [tenant, usages.map((b) => b.id), [...namedConfigs, ...usages.map((b) => b.shared_config_id).filter(Boolean)]]);
+      b.trigger_type, b.integration_pattern, ${fields.map((f) => effectiveBindingValue(f) + ' AS ' + f).join(', ')}
+    FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[]) ORDER BY b.id`);
+  const links = await mg.query<Link[]>(`SELECT id, interface_binding_id, connection_id FROM interface_connection_links
+    WHERE tenant_id = $1 AND interface_binding_id = ANY($2::uuid[]) ORDER BY id`, [tenant, usages.map((b) => b.id)]);
   return { parents, legs, usages, links, choices: await readBindingSources(mg, tenant, ids) };
 }
 
@@ -57,7 +56,7 @@ function identities(state: State, previous?: State | null) {
   const old = new Map(previous?.usages.map((b) => [b.id, b]));
   const legs = new Map(state.legs.map((l) => [l.id, l]));
   const usages = groupBy(state.usages, (b) => b.interface_instance_id);
-  const links = groupBy(state.links, (l) => l.shared_config_id ?? l.interface_binding_id!);
+  const links = groupBy(state.links, (l) => l.interface_binding_id);
   const choices = groupBy(state.choices, keyOf);
   return state.parents.map((p) => {
     const rows = usages.get(p.id) ?? [];
@@ -65,13 +64,12 @@ function identities(state: State, previous?: State | null) {
       .filter(([leg]) => ['extract', 'transform'].includes(legs.get(leg)?.leg_type ?? '')).sort(([a], [b]) => a.localeCompare(b));
     const cells = rows.map((b) => {
       const leg = legs.get(b.interface_leg_id);
-      const connections = links.get(value(b.shared_config_id) || b.id) ?? [];
+      const connections = links.get(b.id) ?? [];
       const output = treatmentOutput(b, leg);
-      // A new or cleared private override cannot distinguish itself by omission.
-      // Selecting a configuration explicitly selects that owner's output.
+      // A new or cleared override cannot distinguish itself by omission.
       const prior = old.get(b.id);
       const omitted = ['env_job_name', 'produced_format'].map((field) =>
-        !b.shared_config_id && !value(b[field]) && (!prior || !!value(prior[field])));
+        !value(b[field]) && (!prior || !!value(prior[field])));
       const job = value(output.effective_job_name);
       const runner = b.job_runner_instance_id ? 'deployment:' + b.job_runner_instance_id : value(b.job_runner_asset_id) && 'server:' + b.job_runner_asset_id;
       return {
@@ -188,8 +186,8 @@ export async function assertDistinctInstances(mg: EntityManager, tenant: string,
   if (ids.length && duplicateAfter(before, await readDuplicateState(mg, tenant, ids))) throw new BadRequestException(duplicatePath);
 }
 
-/** Private network edits also change the technical path. Lock the parents before the
- * bindings and connections, in the same order as instance and sharing commands. */
+/** Network edits also change the technical path. Lock the parents before the
+ * bindings and connections, in the same order as the instance commands. */
 export async function lockLinkPaths(mg: EntityManager, tenant: string, bindings: string[]) {
   const rows = await mg.query<Array<{ id: string }>>(`
     SELECT id FROM interfaces WHERE tenant_id = $1 AND id IN (
@@ -208,7 +206,7 @@ export async function lockConnectionPaths(mg: EntityManager, connections: string
       SELECT b.interface_id FROM interface_bindings b
        WHERE b.tenant_id = app_current_tenant() AND EXISTS (
          SELECT 1 FROM interface_connection_links l WHERE l.tenant_id = b.tenant_id AND l.connection_id = ANY($1::uuid[])
-           AND (l.interface_binding_id = b.id OR l.shared_config_id = b.shared_config_id))
+           AND l.interface_binding_id = b.id)
     ) ORDER BY id ${lock ? 'FOR UPDATE' : ''}`, [connections]);
   const ids = new Set((await scope(true)).map((r) => r.id));
   return async () => {

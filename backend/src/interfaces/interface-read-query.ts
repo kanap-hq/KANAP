@@ -52,9 +52,6 @@ export function wholeNumber(query: Query, field: string, fallback: number, min: 
   return value;
 }
 
-/** The half-interfaces Kad and MCP keep a list to: the interfaces a leg of which uses one of these, or (`none`) those no leg of which uses any. */
-export type SharedLegFilter = string[] | 'none';
-
 const USAGE_INCLUDES = ['instances', 'legs', 'environment_coverage'];
 
 /**

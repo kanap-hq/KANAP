@@ -11,7 +11,7 @@ import dataSource from '../../data-source';
 import { InterfaceExchange1856690000000 } from '../1856690000000-interface-exchange';
 import { InterfaceInstances1856600000000 } from '../1856600000000-interface-instances';
 import { InterfaceInstancesRequired1856610000000 } from '../1856610000000-interface-instances-required';
-import { insert, PRIVATE_LINK, reject, seed, setTenant, type World } from './interface-instances.fixtures';
+import { insert, PRIVATE_LINK, reject, restoreSharedDefinitions, seed, setTenant, type World } from './interface-instances.fixtures';
 
 const migration = new InterfaceInstances1856600000000();
 const cutover = new InterfaceInstancesRequired1856610000000();
@@ -453,6 +453,7 @@ async function main() {
     // A previous spec may already have populated parallel paths or shared cells.
     await runner.query('DROP TABLE interface_message_links');
     await runner.query('TRUNCATE interface_instance_exclusions, interface_mapping_fields, interface_binding_sources, interface_connection_links, interface_bindings, interface_mapping_rules, interface_leg_contributions, interface_delivery_steps, interface_legs');
+    await restoreSharedDefinitions(runner);
     await testUpgrade(runner);
     await orphanedRestrictionsAndMappings(runner);
     await testCutover(runner);

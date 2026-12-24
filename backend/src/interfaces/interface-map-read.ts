@@ -26,7 +26,7 @@ export type InterfaceMapUsage = Pick<EffectiveBinding,
   'id' | 'interface_id' | 'interface_instance_id' | 'interface_instance_name' | 'leg_type'
   | 'environment' | 'source_environment' | 'target_environment' | 'cross_environment'
   | 'outside_interface_instance_environment' | 'anomalies'
-  // Its effective technical values (a shared configuration's for a shared usage), as the historical map gave them.
+  // Its technical values, as the historical map gave them.
   | 'source_endpoint' | 'target_endpoint' | 'env_job_name' | 'status'> & InterfaceMapFlow & {
   branch_indices: number[];
   /** Null when its leg no longer resolves. */
@@ -85,21 +85,17 @@ export type InterfaceMapDeployment = {
   internal_usages: InterfaceMapUsage[];
 };
 
-/** One shared configuration, or one private usage, between two different deployments. */
+/** One usage between two different deployments. */
 export type InterfaceMapEdge = {
-  id: `shared:${string}` | `private:${string}`;
-  provenance: 'shared' | 'private';
-  shared_config_id: string | null;
-  /** Name of the half-interface, for a shared configuration. */
-  shared_leg_name: string | null;
+  /** The usage's id. */
+  id: string;
   source_deployment_id: string;
   target_deployment_id: string;
   source_environment: string | null;
   target_environment: string | null;
   cross_environment: boolean | null;
   outside_interface_instance_environment: boolean | null;
-  usage_count: number;
-  usages: InterfaceMapUsage[];
+  usage: InterfaceMapUsage;
 };
 
 export type InterfaceMap = {
@@ -157,12 +153,10 @@ function mapUsage(row: EffectiveBinding, branch_indices: number[], flow: Interfa
   };
 }
 
-const anyTrue = (flags: (boolean | null)[]) => (flags.includes(true) ? true : flags.includes(null) ? null : false);
-
-/** The map by instance: nodes are deployments, edges the visible configurations between two of them. */
+/** The map by instance: nodes are deployments, edges the visible usages between two of them. */
 function technicalView(paths: InterfacePath[], flowOf: Awaited<ReturnType<typeof readMapFlows>>['flowOf']) {
   const nodes = new Map<string, InterfaceMapDeployment>();
-  const edges = new Map<string, InterfaceMapEdge>();
+  const edges: InterfaceMapEdge[] = [];
   const node = (deployment: NonNullable<ReturnType<typeof usageResponse>['source_deployment']>,
     applicationName: string | null, role: InterfaceEndRole | null) => {
     let found = nodes.get(deployment.id);
@@ -200,27 +194,16 @@ function technicalView(paths: InterfacePath[], flowOf: Awaited<ReturnType<typeof
         source.internal_usages.push(usage);
         continue;
       }
-      let edge = edges.get(row.configuration_key);
-      if (!edge) {
-        edge = { id: row.configuration_key, provenance: row.provenance,
-          shared_config_id: row.provenance === 'shared' ? row.shared_config_id : null,
-          shared_leg_name: row.provenance === 'shared' ? row.shared_leg_name : null,
-          source_deployment_id: safe.source_deployment.id, target_deployment_id: safe.target_deployment.id,
-          source_environment: row.source_environment, target_environment: row.target_environment,
-          cross_environment: row.cross_environment, outside_interface_instance_environment: false,
-          usage_count: 0, usages: [] };
-        edges.set(row.configuration_key, edge);
-      }
-      if (edge.shared_leg_name !== row.shared_leg_name) edge.shared_leg_name = null;
-      edge.usages.push(usage);
-      edge.usage_count = edge.usages.length;
-      edge.outside_interface_instance_environment = anyTrue(edge.usages.map((u) => u.outside_interface_instance_environment));
+      edges.push({ id: row.id, source_deployment_id: safe.source_deployment.id, target_deployment_id: safe.target_deployment.id,
+        source_environment: row.source_environment, target_environment: row.target_environment,
+        cross_environment: row.cross_environment, outside_interface_instance_environment: row.outside_interface_instance_environment,
+        usage });
     }
   }
   const byApplication = (a: InterfaceMapDeployment, b: InterfaceMapDeployment) =>
     (a.application_name ?? '').localeCompare(b.application_name ?? '', undefined, { sensitivity: 'base' })
     || a.environment.localeCompare(b.environment) || (a.name ?? '').localeCompare(b.name ?? '') || a.id.localeCompare(b.id);
-  return { nodes: [...nodes.values()].sort(byApplication), edges: [...edges.values()] };
+  return { nodes: [...nodes.values()].sort(byApplication), edges };
 }
 
 /**

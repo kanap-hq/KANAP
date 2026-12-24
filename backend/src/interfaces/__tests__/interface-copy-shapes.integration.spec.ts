@@ -6,7 +6,6 @@ import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { AuditLog } from '../../audit/audit.entity';
 import { AuditService } from '../../audit/audit.service';
 import { InterfaceInstanceCommandsService } from '../../interface-bindings/interface-instance-commands.service';
-import { InterfaceSharingCommandsService } from '../../interface-bindings/interface-sharing-commands.service';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { Location } from '../../locations/location.entity';
 import { assert, inRolledBackTransaction, runSpecs, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
@@ -17,16 +16,15 @@ import { seedRoute, services } from './interface-instance.fixtures';
 import { seedTenant, setCurrentTenant } from './interface-seed-helpers';
 
 /**
- * Duplicating an interface, with or without a company, on the shapes the flow and sharing commands
- * write: a shared leg and binding, two flows of one attachment, a flow restricted to a company, a
- * binding across environments. The copy is complete and independent: it owns a copy of what the source shares.
+ * Duplicating an interface, with or without a company, on the shapes the flow commands
+ * write: a leg and its binding with their values, two flows of one attachment, a flow restricted to a company, a
+ * binding across environments. The copy is complete and independent.
  */
 
 async function setup(runner: QueryRunner, tag: string) {
   const tenantId = await seedTenant(runner, tag);
   const manager = runner.manager;
   const settings = new ItOpsSettingsService(manager.getRepository(Tenant), manager.getRepository(Location), new AuditService(manager.getRepository(AuditLog)));
-  const sharing = new InterfaceSharingCommandsService(settings);
   const instances = new InterfaceInstanceCommandsService(settings);
   const { crud } = services(manager);
   const person = await seedPerson(runner, tenantId, { first: 'Ada', last: tag }, { applications: 'member', infrastructure: 'reader', companies: 'reader' });
@@ -73,7 +71,6 @@ async function setup(runner: QueryRunner, tag: string) {
     const path = await instances.apply(command, actor, { ...opts, fingerprint: (await instances.preview(command, actor, opts)).fingerprint });
     return { id: path!.id, bindings: path!.usages.map((usage) => usage.id) };
   };
-  const share = async (command: object) => sharing.apply(command, actor, { ...opts, fingerprint: (await sharing.preview(command, actor, opts)).fingerprint });
   /** The flows of an interface: name, attachment, lifecycle, restriction, and their bindings `[leg type, source, target, environment]`. */
   const flowsOf = async (interfaceId: string) => runner.query(
     `SELECT p.name, p.environment, p.lifecycle,
@@ -95,76 +92,55 @@ async function setup(runner: QueryRunner, tag: string) {
       : await crud.previewCopy(id, usage);
     return crud.duplicate(id, tenantId, null, { ...usage, ...extra, fingerprint: preview.fingerprint });
   };
-  return { tenantId, manager, crud, actor, opts, usage, duplicate, A, B, app, deploy, serve, intf, flow, share, flowsOf, bindingRows, one };
+  return { tenantId, manager, crud, actor, opts, usage, duplicate, A, B, app, deploy, serve, intf, flow, flowsOf, bindingRows, one };
 }
 
 const cell = (leg: string, source: string, target: string, environment: string) => [leg, source, target, environment].join('|');
 
-/** A shared leg and binding are copied with their values: the copy owns a new definition and configuration, the source keeps its own. */
-async function sharedIsCopied() {
+/** A leg and its binding are copied with their values, the source keeps its own; another workspace neither reads nor receives anything. */
+async function valuesAreCopied() {
   await inRolledBackTransaction(async (runner) => {
-    const s = await setup(runner, 'copy-shared');
+    const s = await setup(runner, 'copy-values');
     const records = await s.app('Records'), lab = await s.app('Laboratory'), hub = await s.app('Hub'), broker = await s.app('Broker');
     const a = await s.intf('Movements', records, lab, hub);
     const source = await s.deploy(records), relay = await s.deploy(hub), target = await s.deploy(lab);
-    const prod = await s.flow(a.id, 'prod', [[a.extract, source, relay, { integration_tool_application_id: broker, source_endpoint: 'sftp://north' }], [a.load, relay, target]]);
-    const promoted = await s.share({ operation: 'promote_leg', interface_leg_id: a.extract, binding_ids: [prod.bindings[0]] });
-    const definition = promoted.creates.find((item) => item.table === 'interface_shared_legs')!.id;
-    await s.share({ operation: 'update_shared_leg', shared_leg_id: definition, job_name: 'Nightly' });
-    const shared = `SELECT (SELECT count(*) FROM interface_shared_legs WHERE tenant_id = $1)::int AS definitions,
-      (SELECT count(*) FROM interface_shared_configs WHERE tenant_id = $1)::int AS configurations,
-      (SELECT count(*) FROM interface_legs WHERE tenant_id = $1 AND shared_leg_id IS NOT NULL)::int AS legs,
-      (SELECT count(*) FROM interface_bindings WHERE tenant_id = $1 AND shared_config_id IS NOT NULL)::int AS bindings`;
-    const [sharedBefore] = await runner.query(shared, [s.tenantId]);
-    assert.deepEqual(sharedBefore, { definitions: 1, configurations: 1, legs: 1, bindings: 1 });
+    await s.flow(a.id, 'prod', [[a.extract, source, relay, { integration_tool_application_id: broker, source_endpoint: 'sftp://north' }], [a.load, relay, target]]);
+    await runner.query("UPDATE interface_legs SET job_name = 'Nightly' WHERE tenant_id = $1 AND id = $2", [s.tenantId, a.extract]);
     const sourceBefore = await s.bindingRows(a.id);
     const historyBefore = await runner.query('SELECT id FROM audit_log WHERE tenant_id = $1', [s.tenantId]);
 
     const copy = await s.duplicate(a.id, { copyBindings: true });
     assert.deepEqual(await runner.query(
-      `SELECT l.leg_type, l.shared_leg_id IS NOT NULL AS shared, l.shared_leg_id = $3 AS source_definition,
-              coalesce(d.trigger_type, l.trigger_type) AS trigger_type, coalesce(d.integration_pattern, l.integration_pattern) AS integration_pattern,
-              coalesce(d.data_format, l.data_format) AS data_format, coalesce(d.job_name, l.job_name) AS job_name
-         FROM interface_legs l LEFT JOIN interface_shared_legs d ON d.tenant_id = l.tenant_id AND d.id = l.shared_leg_id
-        WHERE l.tenant_id = $1 AND l.interface_id = $2 ORDER BY l.order_index`, [s.tenantId, copy.id, definition],
+      `SELECT leg_type, trigger_type, integration_pattern, data_format, job_name FROM interface_legs
+        WHERE tenant_id = $1 AND interface_id = $2 ORDER BY order_index`, [s.tenantId, copy.id],
     ), [
-      { leg_type: 'extract', shared: true, source_definition: false, trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json', job_name: 'Nightly' },
-      { leg_type: 'load', shared: false, source_definition: null, trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json', job_name: null },
-    ], 'the definition\'s values, in a definition of the copy');
+      { leg_type: 'extract', trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json', job_name: 'Nightly' },
+      { leg_type: 'load', trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json', job_name: null },
+    ], 'the values of each leg');
     assert.deepEqual(await runner.query(
-      `SELECT l.leg_type, b.shared_config_id IS NOT NULL AS shared, b.is_private, b.status,
-              coalesce(c.source_endpoint, b.source_endpoint) AS source_endpoint,
-              coalesce(c.integration_tool_application_id, b.integration_tool_application_id)::text AS tool
+      `SELECT l.leg_type, b.status, b.source_endpoint, b.integration_tool_application_id::text AS tool
          FROM interface_bindings b JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id
-         LEFT JOIN interface_shared_configs c ON c.tenant_id = b.tenant_id AND c.id = b.shared_config_id
         WHERE b.tenant_id = $1 AND b.interface_id = $2 ORDER BY l.order_index`, [s.tenantId, copy.id],
     ), [
-      { leg_type: 'extract', shared: true, is_private: false, status: 'active', source_endpoint: 'sftp://north', tool: broker },
-      { leg_type: 'load', shared: false, is_private: true, status: 'active', source_endpoint: null, tool: null },
+      { leg_type: 'extract', status: 'active', source_endpoint: 'sftp://north', tool: broker },
+      { leg_type: 'load', status: 'active', source_endpoint: null, tool: null },
     ], 'statuses, settings and the tool are kept');
     assert.deepEqual(await s.flowsOf(copy.id), [{ name: null, environment: 'prod', lifecycle: 'active', companies: [],
       bindings: [cell('extract', source, relay, 'prod'), cell('load', relay, target, 'prod')] }]);
-    assert.deepEqual((await runner.query(shared, [s.tenantId]))[0], { definitions: 2, configurations: 2, legs: 2, bindings: 2 },
-      'one definition and one configuration of the copy, the source\'s left as they were');
     assert.deepEqual(await s.bindingRows(a.id), sourceBefore, 'the source keeps its usages');
     const history = await runner.query(
       'SELECT table_name, action, record_id::text AS record_id FROM audit_log WHERE tenant_id = $1 AND NOT (id = ANY($2::uuid[]))',
       [s.tenantId, historyBefore.map((row: { id: string }) => row.id)],
     );
-    const [owned] = await runner.query(
-      `SELECT b.shared_leg_id::text AS definition, b.shared_config_id::text AS config FROM interface_bindings b
-        WHERE b.tenant_id = $1 AND b.interface_id = $2 AND b.shared_config_id IS NOT NULL`, [s.tenantId, copy.id]);
     assert.deepEqual(history.sort((x: any, y: any) => (x.table_name < y.table_name ? -1 : 1)), [
       { table_name: 'interface_legs', action: 'create', record_id: copy.id },
-      { table_name: 'interface_shared_configs', action: 'create', record_id: owned.config },
-      { table_name: 'interface_shared_legs', action: 'create', record_id: owned.definition },
       { table_name: 'interfaces', action: 'create', record_id: copy.id },
-    ], 'the copy, its route and the definition and configuration it owns');
+    ], 'the copy and its route');
 
     // Another workspace neither reads nor receives anything.
     const interfaces = (tenantId: string) => runner.query('SELECT id FROM interfaces WHERE tenant_id = $1 ORDER BY id', [tenantId]);
     const held = await interfaces(s.tenantId);
-    const other = await seedTenant(runner, 'copy-shared-other');
+    const other = await seedTenant(runner, 'copy-values-other');
     await assert.rejects(() => s.crud.duplicate(a.id, other, null, { manager: s.manager, copyBindings: true }), (error: any) => error.getStatus() === 404);
     assert.deepEqual(await runner.query('SELECT id FROM interfaces WHERE tenant_id = $1', [other]), []);
     // Its context alone hides the source, even to a call that names the source's workspace.
@@ -316,7 +292,7 @@ async function todayRoute(runner: QueryRunner, s: Awaited<ReturnType<typeof setu
   return { route, hub: apps.hub as string, legacy, holdA };
 }
 
-/** Today's shape (one flow per attachment, nothing shared): the legs, flows and bindings of the copy, column by column, with or without a company. */
+/** Today's shape (one flow per attachment): the legs, flows and bindings of the copy, column by column, with or without a company. */
 async function todayShape() {
   await inRolledBackTransaction(async (runner) => {
     const s = await setup(runner, 'copy-today');
@@ -326,7 +302,7 @@ async function todayShape() {
     await legacy(route.qaLoad);
     await holdA();
     const legs = (id: string) => runner.query(
-      `SELECT leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, job_name, order_index, shared_leg_id
+      `SELECT leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, job_name, order_index
          FROM interface_legs WHERE tenant_id = $1 AND interface_id = $2 ORDER BY order_index`, [s.tenantId, id]);
     const rows = async (id: string) => (await runner.query(
       `SELECT b.*, l.leg_type, p.name AS flow_name, p.environment AS flow_environment, p.lifecycle AS flow_lifecycle,
@@ -408,7 +384,7 @@ async function routeSelection() {
 }
 
 void runSpecs('interface-copy-shapes', [
-  ['a shared leg and binding are copied, owned by the copy', sharedIsCopied],
+  ['the values of a leg and of its binding are copied', valuesAreCopied],
   ['two flows of one attachment', twoFlowsOfOneAttachment],
   ['a binding across environments', acrossEnvironments],
   ['statements per flow', statementsPerFlow],

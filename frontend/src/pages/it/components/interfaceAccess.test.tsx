@@ -11,7 +11,7 @@ import TargetLinkConnections from './interface-map-target/TargetLinkConnections'
 import ConnectionMapInterfaceLinks from './connection-interface-links/ConnectionMapInterfaceLinks';
 import { CONNECTION_ID, LINKS, ORDERS_ID, PRIVATE_BINDING_ID, WITHHELD } from './connection-interface-links/connectionInterfaceLinks.testData';
 import { LinksLine, useInterfaceLinks } from './interface-instances/UsageLinks';
-import SharedConfigLinks from './interface-instances/SharedConfigLinks';
+import { BindingLinkList } from './interface-instances/BindingLinks';
 
 const get = vi.hoisted(() => vi.fn());
 vi.mock('../../../api', () => ({ default: { get } }));
@@ -20,9 +20,9 @@ vi.mock('../../../components/history/useCatalogLabel', () => ({ historyCatalogs:
 
 const name = 'Restricted connection';
 const network = { withheld: null, items: [{
-  id: 'link', owner: 'binding', shared_config_id: null, usage_count: 1,
+  id: 'link',
   connection: { id: CONNECTION_ID, connection_reference: 'CONN-1', name, source_server_name: 'Hub-prod' },
-  usages: [{ interface_binding_id: PRIVATE_BINDING_ID, environment: 'qa', interface_instance_name: 'QA', leg_type: 'extract' }],
+  usage: { interface_binding_id: PRIVATE_BINDING_ID, environment: 'qa', interface_instance_name: 'QA', leg_type: 'extract' },
 }] };
 const hidden = { items: [], withheld: 'infrastructure' };
 const history = (hide: boolean) => ({
@@ -40,7 +40,7 @@ const panel = (environment = 'qa') => <TargetLinkConnections interfaceId={ORDERS
 const cases = [
   ['interface map', panel(), network, hidden, name],
   ['instance cell', <Cell />, network, hidden, name],
-  ['binding details', <SharedConfigLinks bindingId={PRIVATE_BINDING_ID} owner="binding" />, network, hidden, name],
+  ['binding details', <BindingLinkList bindingId={PRIVATE_BINDING_ID} />, network, hidden, name],
   ['connection map', <ConnectionMapInterfaceLinks connectionId={CONNECTION_ID} />, LINKS, WITHHELD, 'Orders'],
   ['history', <RecordHistory table="interfaces" recordId={ORDERS_ID} />, history(false), history(true), name],
 ] as const;

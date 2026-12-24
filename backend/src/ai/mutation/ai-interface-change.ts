@@ -16,11 +16,10 @@ import type { AiPolicyService } from '../ai-policy.service';
 import {
   DEPLOYMENT_ENVIRONMENT_KAD_MESSAGE, INTERFACE_CHANGE_READ_RIGHT_MESSAGE, INTERFACE_CHANGE_REFUSED_MESSAGE, INTERFACE_CHANGE_RIGHT_MESSAGE,
   INTERFACE_CHANGE_STALE_MESSAGE, INTERFACE_ROUTE_SCREEN_MESSAGE, interfaceRefusalReasonText, PREVIEW_DATA_BUSY_MESSAGE, unnamedInstanceText,
-  type AiInterfaceDeleteSharing, type InterfaceRefusalKind,
+  type InterfaceRefusalKind,
 } from '../ai-write-texts';
 import type { AiExecutionContextWithManager } from '../ai.types';
 import type { AiBusinessRecordMutationSupportService } from './ai-business-record-mutation-support.service';
-import { readSharedConfigUsages } from './ai-delete-mutation-support.service';
 import { readInterfaceInstanceTitles } from './ai-interface-instance-titles';
 import { buildAiMutationAudit } from './ai-mutation-audit.util';
 import { AiPreviewExecutionRefusal, AiPreviewExecutionRetry } from './ai-mutation-operation.types';
@@ -44,29 +43,11 @@ export type StoredInterfaceUsage = { key: string; source_environment: string | n
 /** A binding of the card as the person may read it: its leg, and its two deployments labelled with the person's right on companies. */
 export type InterfaceBlockerEnd = { step: string; source: string; target: string };
 
-/**
- * The codes of the sharing commands (`InterfaceSharingCommandsService`, `interface-sharing-rule.ts`) the
- * gestures of `change_interface_sharing` can meet, as a blocker of the preview or a refusal: each has its
- * reason in the four languages (`ai-write-texts`), in English for the model at the card.
- */
-const SHARING_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
-  INTERFACE_SHARING_LEG_SHARED: 'leg_shared', INTERFACE_SHARING_LEG_PRIVATE: 'leg_private', INTERFACE_SHARING_LEG_TYPE: 'leg_type',
-  INTERFACE_SHARING_WRONG_APPLICATION: 'sharing_application', INTERFACE_SHARING_MIDDLEWARE_NOT_DECLARED: 'sharing_middleware',
-  INTERFACE_MIDDLEWARE_ETL_REQUIRED: 'middleware_etl',
-  INTERFACE_SHARING_MIDDLEWARE_UNKNOWN: 'middleware_unknown', INTERFACE_SHARING_CELL_MIDDLEWARE: 'cell_middleware',
-  INTERFACE_SHARING_CELL_APPLICATION: 'cell_application', INTERFACE_SHARING_BINDING_SHARED: 'binding_shared', INTERFACE_SHARING_BINDING_PRIVATE: 'binding_private',
-  INTERFACE_SHARING_OTHER_DEFINITION: 'other_definition', INTERFACE_SHARING_CONFIGURATION_APPLICATION: 'configuration_application',
-  INTERFACE_LEG_NOT_FOUND: 'leg_gone', INTERFACE_SHARED_LEG_NOT_FOUND: 'shared_leg_gone', INTERFACE_SHARED_CONFIG_NOT_FOUND: 'shared_config_gone',
-  // A half-interface created, changed or deleted for all (`change_interface_shared_definition`).
-  INTERFACE_SHARED_LEG_IN_USE: 'shared_leg_in_use', INTERFACE_APPLICATION_NOT_FOUND: 'application_gone',
-  // A shared configuration and its network links, created, changed or deleted for all.
-  INTERFACE_SHARED_CONFIG_IN_USE: 'shared_config_in_use', INTERFACE_SHARED_LINK_TAKEN: 'shared_link_taken', INTERFACE_SHARING_LINK_PRIVATE: 'link_private',
-  INTERFACE_CONNECTION_NOT_FOUND: 'connection_gone', INTERFACE_CONNECTION_LINK_NOT_FOUND: 'link_gone', INTERFACE_INTEGRATION_TOOL_NOT_FOUND: 'application_gone',
-};
-/** The codes of a route change (`InterfaceRouteChangeService`) besides those of the path and sharing rules, with their reasons. */
+/** The codes of a route change (`InterfaceRouteChangeService`) besides those of the path rule, with their reasons. */
 const ROUTE_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
   INTERFACE_COMPANY_OUTSIDE_APPLICATIONS: 'company_outside', INTERFACE_ROUTE_CHANGE_LEG_TYPE_ABSENT: 'route_leg_absent',
-  INTERFACE_MAPPING_RULE_NOT_FOUND: 'mapping_rule_gone',
+  INTERFACE_MAPPING_RULE_NOT_FOUND: 'mapping_rule_gone', INTERFACE_MIDDLEWARE_ETL_REQUIRED: 'middleware_etl',
+  INTERFACE_LEG_NOT_FOUND: 'leg_gone', INTERFACE_APPLICATION_NOT_FOUND: 'application_gone', INTERFACE_INTEGRATION_TOOL_NOT_FOUND: 'application_gone',
 };
 /** Refusals said at the approval only: a value the card resolved is no longer offered (at a card, it is the person's value that is refused). */
 const APPROVAL_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
@@ -81,12 +62,12 @@ export function interfaceReferenceOrder(alias = ''): string {
 
 /**
  * The blockers `create_instance` can meet (`InterfaceInstanceCommandsService.run`): the path rule
- * (`PATH_MESSAGES`), the cell rule of a shared leg (`definitionCellBlockers`), the older unique key
+ * (`PATH_MESSAGES`), the older unique key
  * (`legacyTaken`) and rules I2 and I3 (`ruleBlockers`). Worded here from the code, never from the
  * server's message, which names deployments and companies without the reader's rights.
  */
 const BLOCKER_SENTENCES: Record<string, (deployment: string) => string> = {
-  ...Object.fromEntries(Object.entries({ ...SHARING_REFUSAL_KINDS, ...ROUTE_REFUSAL_KINDS }).map(([code, kind]) => [code, () => interfaceRefusalReasonText('en', kind)])),
+  ...Object.fromEntries(Object.entries(ROUTE_REFUSAL_KINDS).map(([code, kind]) => [code, () => interfaceRefusalReasonText('en', kind)])),
   INTERFACE_PATH_FOREIGN_LEG: () => 'this leg is not a leg of the interface.',
   INTERFACE_PATH_LEG_OUT_OF_ROUTE: () => 'this leg does not fit the route of the interface.',
   INTERFACE_PATH_WRONG_APPLICATION: (deployment) => `${deployment} is not a deployment of the application of its end.`,
@@ -95,8 +76,6 @@ const BLOCKER_SENTENCES: Record<string, (deployment: string) => string> = {
   INTERFACE_INSTANCE_DUPLICATE_BINDING: () => 'this instance already links these deployments. It needs another deployment, or a different job name on each.',
   INTERFACE_PATH_DUPLICATE_CELL: () => 'this leg is already in this instance.',
   INTERFACE_PATH_CONTRADICTS_STEP: (deployment) => `${deployment} does not meet the transformation on the same deployment.`,
-  INTERFACE_SHARING_CELL_MIDDLEWARE: (deployment) => `${deployment} is not a deployment of the middleware of the shared half-interface of this leg.`,
-  INTERFACE_SHARING_CELL_APPLICATION: (deployment) => `${deployment} is not a deployment of the business application of the shared half-interface of this leg.`,
   INTERFACE_BINDING_TAKEN: () => 'this leg already has an instance in this environment.',
   INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE: () => 'the companies of the instance must be among the companies of its interface.',
   INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE: (deployment) => `${deployment} serves none of the companies of this interface: choose a deployment that serves one of them.`,
@@ -158,14 +137,12 @@ const REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
   INTERFACE_INSTANCE_DUPLICATE_PATH: 'duplicate_path',
   INTERFACE_INSTANCE_DUPLICATE_BINDING: 'taken', INTERFACE_PATH_DUPLICATE_CELL: 'taken', INTERFACE_BINDING_TAKEN: 'taken',
   INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE: 'companies', INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE: 'companies',
-  INTERFACE_BINDING_SHARED: 'shared', INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS: 'moved',
-  ...SHARING_REFUSAL_KINDS, ...ROUTE_REFUSAL_KINDS,
+  INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS: 'moved',
+  ...ROUTE_REFUSAL_KINDS,
 };
 
 /** The card no longer holds (`assertCardHolds` of an operation): nothing is written, the card says the data changed. */
 export const staleInterfaceCard = () => new AiPreviewExecutionRefusal(INTERFACE_CHANGE_STALE_MESSAGE, { interface_change_refusal: { kind: 'stale' } });
-/** The leg of the card's binding became shared since the card: it is changed on the Instances tab. */
-export const sharedInterfaceCard = () => new AiPreviewExecutionRefusal(INTERFACE_CHANGE_REFUSED_MESSAGE, { interface_change_refusal: { kind: 'shared' } });
 /** The right to read the companies or connections the card writes or names, lost since the card. */
 export const readRightInterfaceCard = () => new AiPreviewExecutionRefusal(INTERFACE_CHANGE_READ_RIGHT_MESSAGE, { interface_change_refusal: { kind: 'read_right' } });
 
@@ -376,17 +353,15 @@ const cardDeployment = (row: DeploymentDesignation, application: string, readsCo
 /** What a card names of an instance, with the person's rights on companies and on connections (Infrastructure). */
 export type InstanceReadRights = { companies: boolean; connections: boolean };
 export type InstanceFactsBinding = {
-  id: string; leg: string; leg_id: string; status: string | null; shared: boolean; source: ResolvedDeployment; target: ResolvedDeployment; links: number; connections: string[] | null;
+  id: string; leg: string; leg_id: string; status: string | null; source: ResolvedDeployment; target: ResolvedDeployment; links: number; connections: string[] | null;
 };
 /**
  * An instance and its bindings as a card says them and its approval reads them again: lifecycle, the
- * companies of its restriction (null without the right), each binding with its leg, its deployments,
- * whether it is shared (a shared configuration or leg) and its private network links (connections
- * named with the right on Infrastructure only), and, for a delete (`deletes`), the shared configurations
- * its bindings use. Null when the instance is gone. One statement per kind of row, never one per binding.
+ * companies of its restriction (null without the right), each binding with its leg, its deployments
+ * and its network links (connections named with the right on Infrastructure only). Null when the instance is gone. One statement per kind of row, never one per binding.
  */
 export async function readInstanceFacts(
-  context: AiExecutionContextWithManager, interfaceId: string, instanceId: string, rights: InstanceReadRights, deletes = false,
+  context: AiExecutionContextWithManager, interfaceId: string, instanceId: string, rights: InstanceReadRights,
 ) {
   const { manager, tenantId } = context;
   const [row] = await manager.query(
@@ -395,14 +370,14 @@ export async function readInstanceFacts(
             ARRAY(SELECT c.name FROM interface_instance_companies r JOIN companies c ON c.tenant_id = r.tenant_id AND c.id = r.company_id
                    WHERE r.tenant_id = p.tenant_id AND r.interface_instance_id = p.id ORDER BY lower(c.name), c.id) AS companies,
             COALESCE((SELECT json_agg(json_build_object('id', b.id, 'leg', b.interface_leg_id, 'source', b.source_instance_id,
-                        'target', b.target_instance_id, 'status', b.status, 'shared', b.shared_config_id IS NOT NULL OR b.shared_leg_id IS NOT NULL,
+                        'target', b.target_instance_id, 'status', b.status,
                         'connections', ARRAY(SELECT k.connection_id FROM interface_connection_links k
                                               WHERE k.tenant_id = b.tenant_id AND k.interface_binding_id = b.id ORDER BY k.connection_id, k.id))
                         ORDER BY b.created_at, b.id)
                         FROM interface_bindings b WHERE b.tenant_id = p.tenant_id AND b.interface_instance_id = p.id), '[]') AS bindings
        FROM interface_instances p WHERE p.tenant_id = $1 AND p.id = $2 AND p.interface_id = $3`, [tenantId, instanceId, interfaceId]);
   if (!row) return null;
-  const bindings = row.bindings as Array<{ id: string; leg: string; source: string; target: string; status: string | null; shared: boolean; connections: string[] }>;
+  const bindings = row.bindings as Array<{ id: string; leg: string; source: string; target: string; status: string | null; connections: string[] }>;
   const legs = new Map((await readEffectiveLegs(manager, tenantId, [interfaceId])).map((leg) => [leg.id, leg]));
   const designations = await readDeploymentDesignations(manager, tenantId, bindings.flatMap((binding) => [binding.source, binding.target]));
   const applicationIds = [...new Set([...designations.values()].map((item) => item.application_id))];
@@ -416,16 +391,14 @@ export async function readInstanceFacts(
     return designation ? cardDeployment(designation, labels.get(designation.application_id) ?? '?', rights.companies)
       : { id, application: '?', environment: '?', name: null, companies: null, shared: false, alone: true };
   };
-  const sharing: Pick<AiInterfaceDeleteSharing, 'configs_kept' | 'configs_unused'> = deletes
-    ? await readSharedConfigUsages(context, 'interface_instance_id', instanceId) : { configs_kept: [], configs_unused: [] };
   return {
     lifecycle: (await instanceLifecycles(manager, tenantId, bindings.map(({ status }) =>
       ({ interface_instance_id: instanceId, status })))).get(instanceId) ?? null,
-    company_ids: row.company_ids as string[], companies: rights.companies ? (row.companies as string[]) : null, ...sharing,
+    company_ids: row.company_ids as string[], companies: rights.companies ? (row.companies as string[]) : null,
     // In the order of the route, as the tab shows them.
     bindings: bindings.sort((a, b) => Number(legs.get(a.leg)?.order_index ?? 0) - Number(legs.get(b.leg)?.order_index ?? 0)).map((binding): InstanceFactsBinding => {
       const leg = legs.get(binding.leg);
-      return { id: binding.id, status: binding.status, leg: leg?.leg_type ?? '?', leg_id: binding.leg, shared: binding.shared || !!leg?.shared_leg_id, source: end(binding.source), target: end(binding.target),
+      return { id: binding.id, status: binding.status, leg: leg?.leg_type ?? '?', leg_id: binding.leg, source: end(binding.source), target: end(binding.target),
         links: binding.connections.length, connections: rights.connections ? binding.connections.map((id) => labels.get(id) ?? '?') : null };
     }),
   };
@@ -447,18 +420,16 @@ export async function readOrphanInstances(context: AiExecutionContextWithManager
 }
 
 /**
- * How many connections go back to manual risk once these bindings, or these shared configurations (`owner`), and their
+ * How many connections go back to manual risk once these bindings and their
  * links are removed (`followConnectionRiskModes`).
  */
-export async function readRiskModeReturns(
-  context: AiExecutionContextWithManager, ids: string[], owner: 'interface_binding_id' | 'shared_config_id' = 'interface_binding_id',
-): Promise<number> {
+export async function readRiskModeReturns(context: AiExecutionContextWithManager, ids: string[]): Promise<number> {
   if (!ids.length) return 0;
   const [row] = await context.manager.query(
     `SELECT count(*)::int AS n FROM connections c WHERE c.tenant_id = $1 AND c.risk_mode = 'derived'
-        AND EXISTS (SELECT 1 FROM interface_connection_links l WHERE l.tenant_id = $1 AND l.connection_id = c.id AND l.${owner} = ANY($2::uuid[]))
+        AND EXISTS (SELECT 1 FROM interface_connection_links l WHERE l.tenant_id = $1 AND l.connection_id = c.id AND l.interface_binding_id = ANY($2::uuid[]))
         AND NOT EXISTS (SELECT 1 FROM interface_connection_links l WHERE l.tenant_id = $1 AND l.connection_id = c.id
-                         AND (l.${owner} IS NULL OR l.${owner} <> ALL($2::uuid[])))`, [context.tenantId, ids]);
+                         AND l.interface_binding_id <> ALL($2::uuid[]))`, [context.tenantId, ids]);
   return Number(row?.n ?? 0);
 }
 

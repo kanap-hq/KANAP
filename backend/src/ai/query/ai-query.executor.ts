@@ -179,10 +179,6 @@ import {
   type AiContributorRow,
 } from './ai-contributors.query';
 import {
-  AI_SHARED_LEG_NOTE, aiSharedLegDetail, aiSharedLegIdByName, aiSharedLegOpts, listAiSharedLegs, searchAiSharedLegs, type AiSharedLegRow,
-} from './ai-interface-shared-legs.query';
-import { listAiMiddlewareLegInventory } from './ai-middleware-leg-inventory.query';
-import {
   AI_AXIS_VALUES_NOTE,
   aiAxisLinks,
   listAiAnalyticsAxes,
@@ -1816,7 +1812,7 @@ export class AiQueryExecutor {
   }
 
   /**
-   * The cost centers, working-day calendars, analytics dimensions or half-interfaces (by name) that match a search, for
+   * The cost centers, working-day calendars or analytics dimensions that match a search, for
    * `search_all`: the family's own read, every row, the right of its page checked as for
    * query_entities. The words that name the family are taken out of the search ("centre de coûts
    * Group IT" searches `group` and `it`), then a row matches when its code or its name holds every
@@ -1828,7 +1824,7 @@ export class AiQueryExecutor {
    */
   async searchReferenceData(
     context: AiExecutionContextWithManager,
-    entityType: AiSearchReferenceEntityType | 'interface_shared_legs',
+    entityType: AiSearchReferenceEntityType,
     query: string,
     limit = 5,
     checked?: ReferenceSearchChecked,
@@ -1849,9 +1845,6 @@ export class AiQueryExecutor {
       const { services, opts } = await this.workingDayCalendarServices(context, null, checked);
       const found = await listAiWorkingDayCalendars(services, {}, opts, true);
       rows = found.items.map((row) => ({ code: row.code, name: row.name, item: this.mapWorkingDayCalendar(row) }));
-    } else if (entityType === 'interface_shared_legs') {
-      // A half-interface by its name (`AiEntityService.searchAll`): one bounded statement, no count.
-      return { ...await searchAiSharedLegs(await aiSharedLegOpts(context, this.policy), words, rest, limit), named };
     } else if (entityType === 'contributors') {
       const { services, opts } = await this.contributorServices(context, checked);
       const found = await readContributors(services, opts);
@@ -2066,7 +2059,6 @@ export class AiQueryExecutor {
       environment_count: numericScalar(row.environment_count),
       interface_instance_environments: scalar((environments.get(row.id) ?? []).join(', ')),
       usage_count: numericScalar(row.usage_count),
-      shared_leg_count: numericScalar(row.shared_leg_count),
     };
     const names = (field: string) => ((registry && !registry.fields[field]) || !Array.isArray(row[field])
       ? null
@@ -3111,46 +3103,6 @@ export class AiQueryExecutor {
       };
     }
 
-    if (input.entity_type === 'interface_shared_legs' && scoped.query.filters?.inventory_of) {
-      // A middleware's inventory, as the Legs tab of its page: in the tab's order, its business application first.
-      const { items, page: at, limit: size, ...rest } = await listAiMiddlewareLegInventory(
-        await aiSharedLegOpts(context, this.policy), scoped.query, !!input.sort?.field);
-      const truncated = rest.total > ((at - 1) * size + items.length);
-      return {
-        ...rest,
-        items,
-        page: at,
-        limit: size,
-        returned: items.length,
-        truncated,
-        complete: isCompleteQueryResult(at, truncated),
-        filters_applied: filtersApplied,
-        filters_ignored: filtersIgnored,
-        sort: { field: 'business_application', direction: 'asc' },
-        scope: null,
-      };
-    }
-
-    if (input.entity_type === 'interface_shared_legs') {
-      const result = await listAiSharedLegs(await aiSharedLegOpts(context, this.policy), scoped.query);
-      const returned = result.items.length;
-      const truncated = result.total > ((result.page - 1) * result.limit + returned);
-      return {
-        shared_leg_note: AI_SHARED_LEG_NOTE,
-        ...(result.unmatched_note ? { unmatched_note: result.unmatched_note } : {}),
-        items: result.items.map((row) => this.mapSharedLeg(row)),
-        total: result.total,
-        page: result.page,
-        limit: result.limit,
-        returned,
-        truncated,
-        complete: isCompleteQueryResult(result.page, truncated),
-        filters_applied: filtersApplied,
-        filters_ignored: filtersIgnored,
-        scope: null,
-      };
-    }
-
     if (input.entity_type === 'contributors') {
       const { services, opts, withheld } = await this.contributorServices(context);
       const result = await listAiContributors(services, scoped.query, opts);
@@ -3252,7 +3204,6 @@ export class AiQueryExecutor {
         (result.items || []).map((row: any) => row.id));
       return {
         interface_instance_note: AI_INTERFACE_LIST_NOTE,
-        ...(target.half_interface_note ? { half_interface_note: target.half_interface_note } : {}),
         items: (result.items || []).map((row: any) => this.mapInterface(row, registry, environments)),
         total: result.total ?? 0,
         page: resultPage,
@@ -3336,8 +3287,6 @@ export class AiQueryExecutor {
     }
     const resolved = await resolveAiEntityReference(context.manager, context.tenantId, entityType, value);
     if (resolved) return resolved;
-    // Two half-interfaces may share a name: refused with their middlewares rather than one picked.
-    if (entityType === 'interface_shared_legs') return aiSharedLegIdByName(await aiSharedLegOpts(context, this.policy), value);
 
     // A dimension's code can be another one's name, and a value name is unique only
     // within a dimension. Check every exact match before the paged quick search.
@@ -4116,7 +4065,6 @@ export class AiQueryExecutor {
     if (entityType === 'working_day_calendars') return this.workingDayCalendarDetail(context, entityId, input.year);
     if (entityType === 'analytics_axes') return this.analyticsAxisDetail(context, entityId);
     if (entityType === 'contributors') return this.contributorDetail(context, entityId);
-    if (entityType === 'interface_shared_legs') return this.sharedLegDetail(context, entityId);
     const accessScope = await resolveAiParticipationAccessScope(context, entityType);
 
     if (entityType === 'tasks') {
@@ -4738,35 +4686,6 @@ export class AiQueryExecutor {
       ...this.toDetailResult(this.mapContributor(row), { ...await contributorDetail(services, opts, row), contributor_note: AI_CONTRIBUTOR_NOTE }),
       ...(withheld.length ? { fields_withheld: withheld } : {}),
     };
-  }
-
-  /** A half-interface as its routes read it: the definition, its configurations, its usages; the companies with their right. */
-  private async sharedLegDetail(context: AiExecutionContextWithManager, id: string): Promise<AiEntityDetailDto> {
-    const opts = await aiSharedLegOpts(context, this.policy);
-    const { row, data, withheld, cut } = await aiSharedLegDetail(opts, id, await this.readProbe(context)('companies'));
-    return { ...this.toDetailResult(this.mapSharedLeg(row), data, !cut), truncated: cut, ...(withheld.length ? { fields_withheld: withheld } : {}) };
-  }
-
-  private mapSharedLeg(row: AiSharedLegRow): AiEntitySummaryDto {
-    return toEntitySummary('interface_shared_legs', {
-      id: row.id,
-      label: row.name,
-      status: null,
-      created_at: row.created_at,
-      metadata: {
-        leg_type: row.leg_type,
-        middleware: row.middleware,
-        middleware_reference: row.middleware_reference,
-        business_application: row.business_application,
-        business_application_reference: row.business_application_reference,
-        integration_pattern: row.integration_pattern,
-        data_format: row.data_format,
-        interface_count: row.interface_count,
-        interface_instance_count: row.interface_instance_count,
-        usage_count: row.usage_count,
-        configuration_count: row.configuration_count,
-      },
-    });
   }
 
   /**

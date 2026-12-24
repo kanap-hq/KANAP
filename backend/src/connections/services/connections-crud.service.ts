@@ -555,7 +555,7 @@ export class ConnectionsCrudService extends ConnectionsBaseService {
     await check();
     const tenant_id = existing[0].tenant_id;
     const deleted = existing.map((row) => row.id);
-    // Their network links go by cascade, those of shared configurations too: one entry each, under its interface or definition.
+    // Their network links go by cascade: one entry each, under its interface.
     const links = await readConnectionLinks(manager, tenant_id, { connectionIds: deleted });
     await this.getLegRepo(manager).delete({ tenant_id, connection_id: In(deleted) });
     await repo.delete({ tenant_id, id: In(deleted) });

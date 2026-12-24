@@ -41,7 +41,7 @@ export type InterfaceFlowMap = {
 /** The middleware of an output, as the Flow tab names it: its steps', then its own, else the only one its interface declares. */
 function relaysOf(output: LocalLeg, steps: LocalLeg[], declared: string[]): string[] {
   if (output.leg_type === 'direct') return [];
-  const path = [...steps.flatMap((step) => [step.from_relay_id, step.to_relay_id]), output.from_relay_id ?? output.middleware_application_id];
+  const path = [...steps.flatMap((step) => [step.from_relay_id, step.to_relay_id]), output.from_relay_id];
   const relays = [...new Set(path.filter((id): id is string => !!id))];
   return relays.length || declared.length !== 1 ? relays : declared;
 }

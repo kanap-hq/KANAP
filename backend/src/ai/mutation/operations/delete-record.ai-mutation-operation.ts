@@ -6,7 +6,7 @@ import { AiExecutionContextWithManager } from '../../ai.types';
 import { ENVIRONMENT_LABELS } from '../../ai-code-names';
 import {
   AiDeleteImpact,
-  AiInterfaceDeleteSharing,
+  AiInterfaceDeleteInstances,
   AiWriteLanguage,
   deletionImpactText,
   documentDeleteNoticeText,
@@ -15,7 +15,7 @@ import {
   writeActionText,
 } from '../../ai-write-texts';
 import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationPreview } from '../ai-mutation-operation.types';
-import { AI_DELETE_ENTITY_TYPES, AiDeleteEntityType, AiDeleteMutationSupportService, ENVIRONMENT_ARROW } from '../ai-delete-mutation-support.service';
+import { AI_DELETE_ENTITY_TYPES, AiDeleteEntityType, AiDeleteMutationSupportService } from '../ai-delete-mutation-support.service';
 import { aiDeleteBusinessResource } from '../ai-write-levels';
 
 type DeleteRecordInput = {
@@ -50,7 +50,7 @@ function impactOf(current: Record<string, unknown>, language: AiWriteLanguage): 
   const counts = current.counts && typeof current.counts === 'object' && !Array.isArray(current.counts)
     ? current.counts as Record<string, unknown>
     : {};
-  const sharing = sharingOf(current.interface_sharing, language);
+  const sharing = instancesOf(current.interface_sharing, language);
   return {
     counts: Object.fromEntries(Object.entries(counts).map(([key, value]) => [key, Number(value) || 0])),
     ...(Number(current.hidden) > 0 ? { hidden: Number(current.hidden) } : {}),
@@ -58,22 +58,11 @@ function impactOf(current: Record<string, unknown>, language: AiWriteLanguage): 
   };
 }
 
-/** An interface's stored instances and shared pieces, their environments named in the person's language. */
-function sharingOf(value: unknown, language: AiWriteLanguage): AiInterfaceDeleteSharing | null {
-  if (!value || typeof value !== 'object') return null;
-  const stored = value as Partial<AiInterfaceDeleteSharing>;
-  const named = (code: string) => String(code).split(ENVIRONMENT_ARROW)
-    .map((part) => ENVIRONMENT_LABELS[language][part] ?? part).join(ENVIRONMENT_ARROW);
-  const list = <T>(raw: unknown): T[] => (Array.isArray(raw) ? raw as T[] : []);
-  return {
-    instances: list<AiInterfaceDeleteSharing['instances'][number]>(stored.instances)
-      .map((instance) => ({ ...instance, environment: named(instance.environment) })),
-    configs_kept: list<AiInterfaceDeleteSharing['configs_kept'][number]>(stored.configs_kept)
-      .map((config) => ({ ...config, environment: named(config.environment) })),
-    configs_unused: list<AiInterfaceDeleteSharing['configs_unused'][number]>(stored.configs_unused)
-      .map((config) => ({ ...config, environment: named(config.environment) })),
-    legs_unused: list<string>(stored.legs_unused).map(String),
-  };
+/** An interface's stored instances, their environments named in the person's language. */
+function instancesOf(value: unknown, language: AiWriteLanguage): AiInterfaceDeleteInstances | null {
+  const stored = (value as Partial<AiInterfaceDeleteInstances> | null | undefined)?.instances;
+  if (!Array.isArray(stored)) return null;
+  return { instances: stored.map((instance) => ({ ...instance, environment: ENVIRONMENT_LABELS[language][instance.environment] ?? instance.environment })) };
 }
 
 function buildTarget(preview: AiMutationPreview): AiMutationPreviewPresentation['target'] {

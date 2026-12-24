@@ -3,7 +3,7 @@ import { environmentLabel } from '../../../../utils/applicationEnvironments';
 import { deploymentLabelFull } from '../../../../utils/deploymentLabel';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import type { InterfacePathStop } from '../../../../components/interface-changes/InterfacePath';
-import { form, ownerOf } from './model';
+import { form, treatmentOf } from './model';
 import type { BindingEnd, BindingEnds, DiagramData, InstanceUsage, InterfaceInstanceRow, Place, Runner, UsageDeployment } from './types';
 
 const base = 'it:workspace.interface.instances';
@@ -74,7 +74,7 @@ export function placeOf(t: TFunction, data: DiagramData, usage: InstanceUsage): 
   const id = usage.job_runner_instance_id || usage.job_runner_asset_id;
   if (!id) return null;
   const own = data.deployments.find((d) => d.id === id);
-  const runner = ownerOf(data, usage)?.runner;
+  const runner = treatmentOf(data, usage)?.runner;
   return { id, kind: usage.job_runner_instance_id ? 'deployment' : 'server',
     name: own ? deploymentText(t, own.application_name, own) : runner ? runnerText(t, runner) : '' };
 }

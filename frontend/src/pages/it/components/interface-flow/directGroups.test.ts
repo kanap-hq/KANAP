@@ -63,13 +63,11 @@ describe('direct transfers drawn together', () => {
     expect(legCards({ source_application_id: null })).toEqual(legCards({}));
   });
 
-  it('reads the job and the place of a usage, and never consolidates a shared configuration', () => {
+  it('reads the job and the place of a usage', () => {
     const usage = (id: string, extra: object = {}) => usageTransfer({
-      id, shared_config_id: null, source_deployment: { id: 'sap' }, target_deployment: { id: 'crm ' + id },
+      id, source_deployment: { id: 'sap' }, target_deployment: { id: 'crm ' + id },
       effective_job_name: null, job_runner_instance_id: null, job_runner_asset_id: null, ...extra,
     } as unknown as InstanceUsage);
     expect(usage('a', { effective_job_name: ' Night ', job_runner_asset_id: 'host' })).toMatchObject({ job: 'Night', runner: 'host' });
-    const jobs = directJobs([usage('a'), usage('b', { shared_config_id: 'config' }), usage('c')]);
-    expect(jobs.map(job => job.ids)).toEqual([['a', 'c'], ['b']]);
   });
 });

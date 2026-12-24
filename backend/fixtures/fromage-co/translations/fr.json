@@ -996,7 +996,6 @@
   "SAP external support — Distribution": "Support externe SAP — Distribution",
   "SAP maintenance renewal negotiation": "Négociation du renouvellement de la maintenance SAP",
   "SAP month-end close slowed down by host memory contention": "Clôture mensuelle SAP ralentie par une contention mémoire sur l'hôte",
-  "SAP price extract": "Extraction des tarifs SAP",
   "SAP production instance": "Instance de production SAP",
   "SAP role matrix, approvers, SLAs and the expedited month-end close path.": "Matrice des rôles SAP, approbateurs, SLA et circuit accéléré pour la clôture mensuelle.",
   "SAP to Salesforce QA routed via Paris-Gouda WAN": "SAP vers Salesforce QA acheminé via le WAN Paris-Gouda",

@@ -71,10 +71,10 @@ let summaryReference: string | undefined;
 
 const CONNECTION_LINK = {
   id: 'link-1',
-  owner: 'binding', usages: [{
+  usage: {
     interface_binding_id: 'bind-1', interface_instance_id: 'inst-1', interface_instance_name: 'Orders Dev',
     environment: 'dev', leg_type: 'direct', binding_status: 'active',
-  }],
+  },
   connection: {
     id: 'conn-1',
     connection_reference: 'CN-1',
@@ -142,10 +142,10 @@ function technical(middleware: string[] = [], named = false) {
   }));
   const edges = nodes.slice(1).map((target, index) => ({
     id: 'edge-' + index, source_deployment_id: nodes[index].id, target_deployment_id: target.id,
-    usage_count: 1, usages: [{
+    usage: {
       id: 'bind-' + (index + 1), interface_id: 'if-1', interface_instance_id: 'inst-1',
       environment: 'dev', leg_type: middleware.length ? ['extract', 'transform', 'load'][index] : 'direct',
-    }],
+    },
   }));
   return { nodes, edges };
 }

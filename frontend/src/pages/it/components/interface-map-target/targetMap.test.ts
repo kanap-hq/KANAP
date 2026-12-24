@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import { applicationFlows, buildFlowGraph, flowId, flowsWithinDepth, linkFlows, type FlowMapResponse } from './flowMap';
-import { buildTargetTechnicalGraph, deploymentFlows, mergeFlows, technicalWithinDepth, type TargetMapEdge, type TargetMapResponse } from './targetMap';
+import { buildTargetTechnicalGraph, deploymentFlows, mergeFlows, technicalWithinDepth, usagePaths, type TargetMapEdge, type TargetMapResponse } from './targetMap';
 
 const t = ((key: string, options?: Record<string, unknown>) => (options ? `${key} ${JSON.stringify(options)}` : key)) as unknown as TFunction;
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -12,21 +12,21 @@ const NAMES: Record<string, string> = { [A]: 'A', [T]: 'T', [B]: 'B', [C]: 'C', 
 const [X1, X2] = [id(1001), id(1002)];
 
 let next = 100;
-/** A private edge of one usage of `instance` on a leg, as the server writes it. */
-function edge(from: string, to: string, instance: string, legType: string, extra: Partial<TargetMapEdge['usages'][number]> = {}): TargetMapEdge {
+/** The edge of a usage of `instance` on a leg, as the server writes it. */
+function edge(from: string, to: string, instance: string, legType: string, extra: Partial<TargetMapEdge['usage']> = {}): TargetMapEdge {
   const usageId = id(next += 1);
   return {
-    id: `private:${usageId}`, provenance: 'private', shared_config_id: null, shared_leg_name: null,
+    id: usageId,
     source_deployment_id: from, target_deployment_id: to, source_environment: 'prod', target_environment: 'prod',
-    cross_environment: false, outside_interface_instance_environment: false, usage_count: 1,
-    usages: [{ id: usageId, interface_id: id(900), interface_instance_id: instance, interface_instance_name: null, interface_leg_id: id(800),
+    cross_environment: false, outside_interface_instance_environment: false,
+    usage: { id: usageId, interface_id: id(900), interface_instance_id: instance, interface_instance_name: null, interface_leg_id: id(800),
       leg_type: legType, environment: 'prod', source_environment: 'prod', target_environment: 'prod', cross_environment: false,
-      outside_interface_instance_environment: false, source_endpoint: null, target_endpoint: null, env_job_name: null, ...extra }],
+      outside_interface_instance_environment: false, source_endpoint: null, target_endpoint: null, env_job_name: null, ...extra },
   };
 }
 const graph = (edges: TargetMapEdge[]) => ({
   nodes: Object.keys(NAMES).map((nodeId) => ({ id: nodeId, name: NAMES[nodeId] })),
-  links: edges.map((e) => ({ id: e.id })),
+  links: edges.map((e) => ({ id: e.id, paths: usagePaths(e.usage) })),
 }) as unknown as Parameters<typeof technicalWithinDepth>[0];
 const drawn = (edges: TargetMapEdge[], roots: string[], limit: number) => {
   const part = technicalWithinDepth(graph(edges), edges, roots, limit);
@@ -127,7 +127,7 @@ describe('technicalWithinDepth', () => {
       edge(T, D, instance, 'load', { branch_indices: [1] }), edge(D, E, other, 'direct', { branch_indices: [] })];
     const technical = { nodes: [], edges };
     const built = buildTargetTechnicalGraph(t, { nodes: [], interfaces: [], technical } as unknown as TargetMapResponse);
-    expect(built.links.map((link) => link.paths)).toEqual([[`${instance}:0`, `${instance}:1`], [`${instance}:0`], [`${instance}:1`], [edges[3].usages[0].id]]);
+    expect(built.links.map((link) => link.paths)).toEqual([[`${instance}:0`, `${instance}:1`], [`${instance}:0`], [`${instance}:1`], [edges[3].usage.id]]);
     const near = technicalWithinDepth({ ...graph(edges), links: built.links }, edges, [B], 1);
     expect(near.links.map((link) => link.paths)).toEqual([[`${instance}:0`], [`${instance}:0`]]);
   });
@@ -164,7 +164,7 @@ describe('buildTargetTechnicalGraph', () => {
       .toEqual(['it:enums.legType.direct {"defaultValue":"direct"}']);
   });
 
-  it('names the instance of two links of one usage between the same deployments, and only then', () => {
+  it('names the instance of two alike links between the same deployments, and only then', () => {
     const north = edge(A, B, id(11), 'direct', { interface_instance_name: 'North' });
     const unnamed = edge(A, B, id(12), 'direct');
     const alone = edge(A, C, id(13), 'direct', { interface_instance_name: 'South' });

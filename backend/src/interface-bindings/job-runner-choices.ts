@@ -4,7 +4,7 @@ import { escapeLikePattern } from '../common/ag-grid-filtering';
 import { hasLevel } from '../common/relations/relations-access';
 import { interfaceQueryInvalid } from '../interfaces/interface-read-query';
 import { ENVIRONMENTS, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
-import { treatmentAccess } from './interface-treatment-reuse';
+import { treatmentAccess } from './interface-treatments';
 
 const LIMIT = 50;
 /** In service, as the application and asset pickers offer them. */

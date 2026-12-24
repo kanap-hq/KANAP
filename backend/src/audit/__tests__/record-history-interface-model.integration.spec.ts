@@ -6,12 +6,9 @@ import type { QueryRunner } from 'typeorm';
 import { AuditLogsService } from '../audit-logs.service';
 import { AuditLog } from '../audit.entity';
 import { AuditService } from '../audit.service';
-import { loadAuditHistoryItem, loadAuditReferences } from '../audit-references';
-import { readableFamilies, type ReferenceReader } from '../record-history/families';
 import { RecordHistoryService, type RecordHistoryItem, type RecordHistoryPage } from '../record-history.service';
 import { seedPerson } from './record-history.fixtures';
 import { InterfaceInstanceCommandsService } from '../../interface-bindings/interface-instance-commands.service';
-import { InterfaceSharingCommandsService } from '../../interface-bindings/interface-sharing-commands.service';
 import { seedRoute, services } from '../../interfaces/__tests__/interface-instance.fixtures';
 import { seedConnection, seedTenant } from '../../interfaces/__tests__/interface-seed-helpers';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
@@ -19,11 +16,11 @@ import { Location } from '../../locations/location.entity';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
 import { Tenant } from '../../tenants/tenant.entity';
 
-// The history of an interface in the model of instances and shared legs, written by the interface
-// commands and read by the common record history: an instance by its name and attachment, a leg or
-// a binding becoming shared, attached or independent, a deployment replaced, a network link by what
-// carries it, and the other interfaces one operation changed. An interface of today (one instance
-// per attachment, everything private, written by the public routes) reads as before, its instance
+// The history of an interface in the model of instances, written by the interface commands and read by
+// the common record history: an instance by its name and attachment, a deployment replaced, a network
+// link by the binding that carries it, the other interfaces one operation changed, and the entries
+// written while configurations could be shared. An interface of today (one instance
+// per attachment, written by the public routes) reads as before, its instance
 // removal and its links named the new way.
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
 
@@ -33,11 +30,9 @@ async function setup(runner: QueryRunner, tag: string) {
   const tenantId = await seedTenant(runner, tag);
   const manager = runner.manager;
   const settings = new ItOpsSettingsService(manager.getRepository(Tenant), manager.getRepository(Location), new AuditService(manager.getRepository(AuditLog)));
-  const sharing = new InterfaceSharingCommandsService(settings);
   const instances = new InterfaceInstanceCommandsService(settings);
   const person = await seedPerson(runner, tenantId, { first: 'Ada', last: tag }, { applications: 'admin', infrastructure: 'reader' });
   const actor = { tenantId, userId: person.id, permissions: { applications: 'member' as const, infrastructure: 'reader' as const }, isAdmin: false };
-  const admin = { ...actor, permissions: { ...actor.permissions, applications: 'admin' as const } };
   const one = async (text: string, params: unknown[]) => String((await runner.query(text, params))[0].id);
   const app = (name: string) => one('INSERT INTO applications (tenant_id, name, etl_enabled) VALUES ($1, $2, $3) RETURNING id', [tenantId, name, name === 'Hub' || name === 'EAI']);
   const deploy = (application: string, environment = 'prod', name: string | null = null) =>
@@ -57,14 +52,10 @@ async function setup(runner: QueryRunner, tag: string) {
     const fingerprint = confirm ? (await instances.preview(command, actor, { manager })).fingerprint : undefined;
     return instances.apply(command, actor, { manager, fingerprint, audit: { sourceRef: randomUUID() } });
   };
-  const share = async (command: object, confirm = false, who: typeof actor | typeof admin = actor, audit = { sourceRef: randomUUID() }): Promise<any> => {
-    const fingerprint = confirm ? (await sharing.preview(command, who, { manager })).fingerprint : undefined;
-    return sharing.apply(command, who, { manager, fingerprint, audit });
-  };
   const history = (table: string, id: string, permissions: Record<string, string> = READER): Promise<RecordHistoryPage> => new RecordHistoryService().list({
     tenantId, manager, userId: person.id, isAdmin: false, permissions,
   }, table, id, { limit: 100 });
-  return { tenantId, manager, person, admin, one, app, deploy, intf, instance, share, history };
+  return { tenantId, manager, person, one, app, deploy, intf, instance, history };
 }
 
 /** The entries of `kind` whose changes or subject match, newest first. */
@@ -74,55 +65,34 @@ function entries(page: RecordHistoryPage, kind: string, match: (item: RecordHist
 const field = (name: string, text?: string) => (item: RecordHistoryItem) => item.changes.some((change) => change.field === name && (text === undefined || change.text === text));
 const label = (value: unknown) => (value as { label?: string } | null)?.label;
 
-/** The commands of the new model, read on both interfaces and on the shared leg. */
+/** The commands of the new model. */
 async function newModel() {
   await inRolledBackTransaction(async (runner) => {
     const s = await setup(runner, 'model');
-    const records = await s.app('Records'), hub = await s.app('Hub'), lab = await s.app('Laboratory'), pharmacy = await s.app('Pharmacy');
-    const a = await s.intf('Movements', records, lab, hub), b = await s.intf('Orders', records, pharmacy, hub);
+    const records = await s.app('Records'), hub = await s.app('Hub'), lab = await s.app('Laboratory');
+    const a = await s.intf('Movements', records, lab, hub);
     const company = await s.one(`INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Nord SA', 'FR', 'Brest') RETURNING id`, [s.tenantId]);
     await runner.query('INSERT INTO interface_companies (tenant_id, interface_id, company_id) VALUES ($1, $2, $3)', [s.tenantId, a.id, company]);
     {
-      const recordsProd = await s.deploy(records, 'prod', 'Origin'), hubProd = await s.deploy(hub), labProd = await s.deploy(lab), pharmacyProd = await s.deploy(pharmacy);
+      const recordsProd = await s.deploy(records, 'prod', 'Origin'), hubProd = await s.deploy(hub), labProd = await s.deploy(lab);
       const takeover = await s.deploy(records, 'prod', 'Takeover');
       const bindings = (legs: { extract: string; load: string }, source: string, relay: string, target: string) => [
         { interface_leg_id: legs.extract, source_instance_id: source, target_instance_id: relay, status: 'active' },
         { interface_leg_id: legs.load, source_instance_id: relay, target_instance_id: target, status: 'active' },
       ];
       const north = (await s.instance({ operation: 'create_instance', interface_id: a.id, environment: 'prod', name: 'Nord', bindings: bindings(a, recordsProd, hubProd, labProd) }))!;
-      const south = (await s.instance({ operation: 'create_instance', interface_id: b.id, environment: 'prod', bindings: bindings(b, recordsProd, hubProd, pharmacyProd) }))!;
       await s.instance({ operation: 'update_instance', interface_instance_id: north.id, name: 'North' });
       await s.instance({ operation: 'update_instance', interface_instance_id: north.id, company_ids: [company] });
       const qa = (await s.instance({ operation: 'create_instance', interface_id: a.id, environment: 'qa',
         bindings: bindings(a, await s.deploy(records, 'qa'), await s.deploy(hub, 'qa'), await s.deploy(lab, 'qa')) }))!;
       await s.instance({ operation: 'reclassify_instance', interface_instance_id: qa.id, environment: 'test' }, true);
       await s.instance({ operation: 'delete_instance', interface_instance_id: qa.id }, true);
-      const extractOf = (path: typeof north, leg: string) => path.usages.find((usage: any) => usage.interface_leg_id === leg)!.id as string;
-      const northExtract = extractOf(north, a.extract), southExtract = extractOf(south, b.extract);
+      const northExtract = north.usages.find((usage: any) => usage.interface_leg_id === a.extract)!.id as string;
       const core = await seedConnection(runner, s.tenantId, 'Core');
       await services(s.manager).bindings.createConnectionLink(northExtract, { connection_id: core }, s.tenantId, s.person.id, { manager: s.manager });
-      const promoted = await s.share({ operation: 'promote_leg', interface_leg_id: a.extract, binding_ids: [northExtract] });
-      const definition = promoted.creates.find((item: any) => item.table === 'interface_shared_legs').id;
-      const config = promoted.creates.find((item: any) => item.table === 'interface_shared_configs').id;
-      await s.share({ operation: 'attach_leg', interface_leg_id: b.extract, shared_leg_id: definition }, true);
-      await s.share({ operation: 'attach_binding', interface_binding_id: southExtract, shared_config_id: config }, true);
-      await s.share({ operation: 'update_shared_config', shared_config_id: config, status: 'proposed' }, true);
-      await s.share({ operation: 'update_shared_config', shared_config_id: config, source_instance_id: takeover }, true);
-      const spare = await seedConnection(runner, s.tenantId, 'Spare');
-      const shared = await s.share({ operation: 'create_shared_link', shared_config_id: config, connection_id: spare }, true);
-      await s.share({ operation: 'delete_shared_link', interface_connection_link_id: shared.creates[0].id }, true);
-      await s.share({ operation: 'detach_binding', interface_binding_id: southExtract }, true);
-      await s.share({ operation: 'detach_leg', interface_leg_id: b.extract }, true);
-      // A binding born shared: a second instance of A whose extract uses the configuration.
-      await s.instance({ operation: 'create_instance', interface_id: a.id, environment: 'prod', name: 'South', bindings: [
-        { interface_leg_id: a.extract, shared_config_id: config }, { interface_leg_id: a.load, source_instance_id: hubProd, target_instance_id: labProd, status: 'active' }] }, true);
-      // A configuration added then removed; B's load shared, made independent, its definition removed.
-      const relay = await s.deploy(hub, 'prod', 'Relay');
-      const spare2 = (await s.share({ operation: 'create_shared_config', shared_leg_id: definition, source_instance_id: takeover, target_instance_id: relay }, true)).creates[0].id;
-      await s.share({ operation: 'delete_shared_config', shared_config_id: spare2 }, true, s.admin);
-      const loadDefinition = (await s.share({ operation: 'promote_leg', interface_leg_id: b.load }, true)).creates.find((item: any) => item.table === 'interface_shared_legs').id;
-      await s.share({ operation: 'detach_leg', interface_leg_id: b.load }, true);
-      await s.share({ operation: 'delete_shared_leg', shared_leg_id: loadDefinition }, true, s.admin);
+      await s.instance({ operation: 'update_binding', interface_binding_id: northExtract, status: 'proposed' });
+      await s.instance({ operation: 'update_binding', interface_binding_id: northExtract, source_instance_id: takeover }, true);
+      const south = (await s.instance({ operation: 'create_instance', interface_id: a.id, environment: 'prod', name: 'South', bindings: bindings(a, takeover, hubProd, labProd) }))!;
       // The deployment replaced, deleted since, with its removal in the journal.
       await runner.query('DELETE FROM app_instances WHERE tenant_id = $1 AND id = $2', [s.tenantId, recordsProd]);
       await new AuditService(s.manager.getRepository(AuditLog)).log({ table: 'app_instances', recordId: recordsProd, action: 'delete', userId: s.person.id,
@@ -143,55 +113,25 @@ async function newModel() {
         [], [], [['attachment_environment', null, 'test', 'qa']], [],
         [['company', 'added', 'Nord SA', null]], [['name', null, 'North', 'Nord']], [],
       ]);
-      // Sharing: the leg and the binding become shared, the binding's network link goes with it.
-      const promotion = entries(pageA, 'binding', field('sharing', 'promoted'));
-      assert.equal(promotion.length, 1);
-      assert.deepEqual(promotion[0].changes.map((change) => [change.field, change.text ?? change.event, label(change.after ?? change.before)]),
-        [['sharing', 'promoted', 'Records → Hub · Movements'], ['shared_link', 'removed', 'Core']]);
-      assert.equal(promotion[0].subject.instance, 'North', 'a binding names its instance');
-      assert.deepEqual(entries(pageA, 'set', field('sharing', 'promoted')).map((item) => item.subject.label), ['1'], 'the leg becomes shared');
-      // The change for all: each interface reads it, with the other interface it reached.
-      const statusA = entries(pageA, 'binding', field('status'))[0];
-      assert.deepEqual([statusA.changes, statusA.scope], [[{ field: 'status', before: 'active', after: 'proposed' }], { interfaces: 1 }]);
+      const status = entries(pageA, 'binding', field('status'))[0];
+      assert.deepEqual([status.changes, status.scope ?? null], [[{ field: 'status', before: 'active', after: 'proposed' }], null]);
+      assert.equal(status.subject.instance, 'North', 'a binding names its instance');
       const replaced = entries(pageA, 'binding', field('source_deployment'))[0];
       assert.deepEqual(replaced.changes, [{ field: 'source_deployment', before: { environment: 'prod', name: 'Origin', companies: [], shared: false },
         after: { environment: 'prod', name: 'Takeover', companies: null, shared: false } }], 'a deployment deleted since is named by its removal');
-      assert.deepEqual(replaced.scope, { interfaces: 1 });
-      // A binding born shared says it; a web link changed is a link, never a leg.
-      const born = entries(pageA, 'binding', (item) => item.action === 'create' && item.subject.instance === 'South' && item.subject.leg === 'extract');
-      assert.deepEqual(born.map((item) => item.changes.map((change) => [change.text, label(change.after)])), [[['attached', 'Records → Hub · Movements']]]);
-      assert.deepEqual(entries(pageA, 'link', (item) => !item.subject.carrier).map((item) => [item.action, item.subject.label ?? null]), [['update', 'Runbook'], ['create', null]]);
+      // A web link changed is a link, never a leg.
+      const network = (item: RecordHistoryItem) => item.subject.instance === 'North';
+      assert.deepEqual(entries(pageA, 'link', (item) => !network(item)).map((item) => [item.action, item.subject.label ?? null]), [['update', 'Runbook'], ['create', null]]);
       // A network link names its connection and the binding that carries it.
-      const linkA = entries(pageA, 'link', (item) => item.subject.carrier === 'binding')[0];
-      assert.deepEqual([linkA.subject.carrier, linkA.subject.label, linkA.subject.leg, linkA.subject.instance, label(linkA.changes[0].after)],
-        ['binding', 'prod', 'extract', 'North', 'Core']);
-
-      const pageB = await s.history('interfaces', b.id);
-      assert.deepEqual(entries(pageB, 'set').map((item) => item.changes.map((change) => [change.text, label(change.after) ?? null])),
-        [[['detached', null]], [['promoted', 'Hub → Pharmacy · Orders']], [['detached', null]], [['attached', 'Records → Hub · Movements']]],
-        'the extract attached then independent; the load shared, its definition named after its removal');
-      const attached = entries(pageB, 'binding', field('sharing', 'attached'))[0];
-      assert.deepEqual(attached.changes.map((change) => change.field), ['sharing'], 'an attachment without difference still reads');
-      assert.equal(label(attached.changes[0].after), 'Records → Hub · Movements');
-      assert.equal(entries(pageB, 'binding', field('sharing', 'detached')).length, 1, 'the binding made independent');
-      assert.deepEqual(entries(pageB, 'binding', field('status'))[0].scope, { interfaces: 1 });
-
-      const pageD = await s.history('interface_shared_legs', definition);
-      const side = (value: unknown) => (value as { name?: string | null } | null)?.name ?? null;
-      const configs = entries(pageD, 'shared_config');
-      assert.deepEqual(configs.map((item) => [item.action, side(item.subject.bindingDeployments?.source), side(item.subject.bindingDeployments?.target)]), [
-        ['delete', 'Takeover', 'Relay'], ['create', 'Takeover', 'Relay'], ['update', 'Takeover', null], ['update', 'Origin', null], ['create', 'Origin', null],
-      ], 'a configuration reads as its two deployments, a deployment deleted since by its removal');
-      assert.deepEqual(configs[3].scope, { interfaces: 2 }, 'a change for all names how many interfaces it reached');
-      const moved = entries(pageD, 'link', field('shared_link'))[0];
-      assert.deepEqual([moved.subject.carrier, label(moved.changes[0].after)], ['shared_config', 'Core'], 'the promoted link joins the configuration');
-      assert.equal(entries(pageD, 'link').filter((item) => item.subject.carrier === 'shared_config').length, 3);
+      const linkA = entries(pageA, 'link', network)[0];
+      assert.deepEqual([linkA.subject.label, linkA.subject.leg, linkA.subject.instance, label(linkA.changes[0].after)],
+        ['prod', 'extract', 'North', 'Core']);
 
       // A reader without Infrastructure nor companies: no link counts or names, company reference withheld.
       const narrow = await s.history('interfaces', a.id, { applications: 'reader' });
-      assert.equal(entries(narrow, 'link', item => !!item.subject.carrier).length, 0);
+      assert.equal(entries(narrow, 'link', network).length, 0);
       assert.equal(entries(narrow, 'link').length, 2, 'the web links remain readable');
-      assert.doesNotMatch(JSON.stringify(narrow), /shared_link|Core|Spare/);
+      assert.doesNotMatch(JSON.stringify(narrow), /Core/);
       assert.deepEqual(entries(narrow, 'interface_instance', field('company'))[0].changes[0].after, { hidden: true, kind: 'company' });
       const logs = new AuditLogsService(s.manager.getRepository(AuditLog));
       const [link] = await runner.query("SELECT id FROM audit_log WHERE tenant_id=$1 AND table_name='interface_connection_links' LIMIT 1", [s.tenantId]);
@@ -201,18 +141,9 @@ async function newModel() {
         assert.equal((await logs.list({ q: 'interface_connection_links' }, opts)).total, 0);
         await assert.rejects(logs.getById(link.id, opts), { status: 404 });
       }
-      // The audit log detail of the promotion reads it as the History tab does.
-      const [promotionRow] = await runner.query(`SELECT * FROM audit_log WHERE tenant_id = $1 AND table_name = 'interface_legs' AND record_id = $2`, [s.tenantId, a.id]);
-      const rights = { tenantId: s.tenantId, isAdmin: false, permissions: READER };
-      const reader: ReferenceReader = { manager: s.manager, tenantId: s.tenantId, userId: s.person.id, isAdmin: false, viewer: { userId: s.person.id, isAdmin: false } };
-      const detail = await loadAuditHistoryItem(reader, rights, promotionRow, await loadAuditReferences(reader, promotionRow, readableFamilies(rights)));
-      assert.deepEqual(detail?.item.changes.map((change) => change.text), ['promoted'], 'the audit log detail reads the promotion');
-
-      for (const page of [pageA, pageB, pageD]) {
-        assert.ok(page.items.every((item) => item.action !== 'update' || item.changes.length > 0), 'no empty entry');
-        const text = JSON.stringify(page);
-        for (const id of [north.id, south.id, qa.id, northExtract, southExtract, config, a.extract, b.extract, takeover]) assert.ok(!text.includes(id), 'no internal id');
-      }
+      assert.ok(pageA.items.every((item) => item.action !== 'update' || item.changes.length > 0), 'no empty entry');
+      const text = JSON.stringify(pageA);
+      for (const id of [north.id, south.id, qa.id, northExtract, a.extract, takeover]) assert.ok(!text.includes(id), 'no internal id');
     }
   });
 }
@@ -233,16 +164,16 @@ async function today() {
     await bindings.deleteConnectionLink(extract.id, link.id, s.person.id, opts);
     await bindings.delete(qaExtract.id, s.person.id, opts);
     const page = await s.history('interfaces', route.id);
-    assert.deepEqual(page.items.map((item) => [item.action, item.subject.kind, item.subject.label ?? item.subject.environment, item.subject.carrier ?? null,
+    assert.deepEqual(page.items.map((item) => [item.action, item.subject.kind, item.subject.label ?? item.subject.environment,
       item.changes.map((change) => [change.field, change.event ?? null, label(change.after ?? change.before) ?? change.after ?? null])]), [
-      ['delete', 'interface_instance', 'qa', null, []],
-      ['delete', 'binding', 'qa', null, []],
-      ['delete', 'link', 'prod', 'binding', [['link', 'removed', 'Core']]],
-      ['create', 'link', 'prod', 'binding', [['link', 'added', 'Core']]],
-      ['update', 'binding', 'prod', null, [['status', null, 'proposed']]],
-      ['create', 'binding', 'qa', null, []],
-      ['create', 'binding', 'prod', null, []],
-      ['create', 'binding', 'prod', null, []],
+      ['delete', 'interface_instance', 'qa', []],
+      ['delete', 'binding', 'qa', []],
+      ['delete', 'link', 'prod', [['link', 'removed', 'Core']]],
+      ['create', 'link', 'prod', [['link', 'added', 'Core']]],
+      ['update', 'binding', 'prod', [['status', null, 'proposed']]],
+      ['create', 'binding', 'qa', []],
+      ['create', 'binding', 'prod', []],
+      ['create', 'binding', 'prod', []],
     ]);
     assert.ok(page.items.every((item) => !item.scope && !item.subject.instance), 'no operation scope, no instance name on data of today');
   });
@@ -284,22 +215,22 @@ async function oneOperationTwoInterfaces() {
 }
 
 /**
- * One operation that makes a leg shared, then attaches the legs of two other interfaces (one reference,
- * as an interface file writes them): the first leg reads as made shared, the others as attached.
+ * The entries written on columns the binding no longer has: one that only changed them is no entry any more, a value
+ * changed since then stays.
  */
-async function oneOperationShares() {
+async function entriesOfRemovedColumns() {
   await inRolledBackTransaction(async (runner) => {
-    const s = await setup(runner, 'shares');
-    const [records, hub] = [await s.app('Records'), await s.app('Hub')];
-    const [first, second, third] = [await s.intf('Movements', records, await s.app('Laboratory'), hub),
-      await s.intf('Orders', records, await s.app('Pharmacy'), hub), await s.intf('Images', records, await s.app('Radiology'), hub)];
-    const audit = { sourceRef: randomUUID() };
-    const promoted = await s.share({ operation: 'promote_leg', interface_leg_id: first.extract }, true, s.admin, audit);
-    const shared_leg_id = promoted.creates.find((item: any) => item.table === 'interface_shared_legs').id;
-    for (const other of [second, third]) await s.share({ operation: 'attach_leg', interface_leg_id: other.extract, shared_leg_id }, true, s.admin, audit);
-    const legsOf = (page: RecordHistoryPage) => entries(page, 'set', field('sharing')).map((item) => item.changes.filter((change) => change.field === 'sharing').map((change) => change.text));
-    assert.deepEqual(legsOf(await s.history('interfaces', first.id)), [['promoted']], 'the first leg made the definition');
-    for (const other of [second, third]) assert.deepEqual(legsOf(await s.history('interfaces', other.id)), [['attached']], 'the others joined it');
+    const s = await setup(runner, 'before');
+    const route = await seedRoute(runner, s.tenantId);
+    const binding = await services(s.manager).bindings.create(route.id, route.extract, s.tenantId, s.person.id, { manager: s.manager });
+    const [{ row }] = await runner.query('SELECT to_jsonb(t) AS row FROM interface_bindings t WHERE t.id = $1', [binding.id]);
+    const own = { ...row, owner_id: null, is_private: true };
+    const held = { ...own, owner_id: randomUUID(), is_private: false };
+    const entry = (before: object, after: object) => ({ table: 'interface_bindings', recordId: binding.id, action: 'update' as const, before, after, userId: s.person.id });
+    await new AuditService(s.manager.getRepository(AuditLog)).logMany([entry(own, held), entry(held, { ...held, env_job_name: 'Nightly' })], { manager: s.manager });
+    const page = await s.history('interfaces', route.id);
+    assert.deepEqual(page.items.map((item) => [item.action, item.changes]),
+      [['update', [{ field: 'env_job_name', before: null, after: 'Nightly' }]], ['create', []]]);
   });
 }
 
@@ -307,5 +238,5 @@ void runSpecs('record-history-interface-model.integration.spec', [
   ['the new model', newModel],
   ['an interface of today', today],
   ['one operation on two interfaces', oneOperationTwoInterfaces],
-  ['one operation shares and attaches', oneOperationShares],
+  ['the entries written on columns that are gone', entriesOfRemovedColumns],
 ]);

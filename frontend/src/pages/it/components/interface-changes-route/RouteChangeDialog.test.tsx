@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../../i18n';
 import { createAppTheme } from '../../../../config/ThemeContext';
 import type { InterfaceRouteChangeCommand, InterfaceRouteChangePreview } from '../../../../api/endpoints/interfaceChanges';
-import { SHARED_LEGS_KEY } from '../interface-sharing/sharedLegs';
+import { INTERFACE_LINKS_KEY } from '../interface-instances/UsageLinks';
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(), preview: vi.fn(), apply: vi.fn(),
@@ -40,9 +40,6 @@ const CABLE = '6f708192-6666-4555-d666-000000000001';
 const RULES = ['708192a3-7777-4777-e888-000000000001', '708192a3-7777-4777-e888-000000000002', '708192a3-7777-4777-e888-000000000003', '708192a3-7777-4777-e888-000000000004'];
 const LATE_RULE = '708192a3-7777-4777-e888-000000000005';
 const TITLES: Record<string, string> = { [RULES[0]]: 'Order lines', [RULES[1]]: 'Prices', [RULES[2]]: 'Units', [RULES[3]]: 'Dates', [LATE_RULE]: 'Taxes' };
-const CONFIG = '92a3b4c5-9999-4aaa-8111-000000000001';
-const DEF_EXTRACT = 'b4c5d6e7-bbbb-4ccc-9333-000000000001';
-const DEF_LOAD = 'b4c5d6e7-bbbb-4ccc-9333-000000000002';
 const DEPLOYMENTS = { erp: 'a3b4c5d6-aaaa-4bbb-9222-000000000001', hub: 'a3b4c5d6-aaaa-4bbb-9222-000000000002', warehouse: 'a3b4c5d6-aaaa-4bbb-9222-000000000003' };
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
@@ -52,11 +49,11 @@ const end = (app: 'erp' | 'hub' | 'warehouse') => ({
   deployment: deployment(DEPLOYMENTS[app], { erp: ERP, hub: HUB, warehouse: WAREHOUSE }[app]),
 });
 // A usage of `GET /interfaces/:id?include=instances`: an extraction ERP → Hub, or a loading Hub → Warehouse.
-const usage = (id: string, instance: string, leg: 'extract' | 'load', config: boolean) => {
+const usage = (id: string, instance: string, leg: 'extract' | 'load') => {
   const [source, target] = leg === 'extract' ? [end('erp'), end('hub')] : [end('hub'), end('warehouse')];
   return {
     id, interface_instance_id: instance, interface_leg_id: leg === 'extract' ? EXTRACT : LOAD, environment: 'prod', status: null,
-    shared_config_id: config ? CONFIG : null, shared_leg_name: leg === 'extract' ? 'ERP → Hub · Orders' : 'Hub → Warehouse · Orders', leg_type: leg,
+    leg_type: leg,
     source_application_name: source.name, target_application_name: target.name, source_environment: 'prod', target_environment: 'prod',
     source_deployment: source.deployment, target_deployment: target.deployment, cross_environment: false, outside_interface_instance_environment: false,
   };
@@ -64,20 +61,19 @@ const usage = (id: string, instance: string, leg: 'extract' | 'load', config: bo
 const instance = (id: string, name: string, usages: unknown[]) => ({
   id, name, environment: 'prod', lifecycle: 'active', usages, covered_legs: 2, total_legs: 3, continuity: 'continuous', restriction: [], effective_companies: [],
 });
-const leg = (id: string, leg_type: string, definition: string | null, name: string | null) => ({
-  id, leg_type, shared_leg_id: definition, shared_leg_name: name, provenance: definition ? 'shared' : 'private',
-  trigger_type: 'batch', integration_pattern: 'file', data_format: 'csv', job_name: null,
+const leg = (id: string, leg_type: string) => ({
+  id, leg_type, trigger_type: 'batch', integration_pattern: 'file', data_format: 'csv', job_name: null,
 });
-// The interface via its middleware, as `GET /interfaces/:id?include=instances,legs,middleware_applications` answers it:
-// half-interfaces on its extraction and its loading, the mapping rules on its transformation.
+// The interface via its middleware, as `GET /interfaces/:id?include=instances,legs,middleware_applications` answers it,
+// the mapping rules on its transformation.
 const READ = {
   id: INT, interface_reference: 'INT-12', name: 'Orders sync', integration_route_type: 'via_middleware',
   source_application_id: ERP, target_application_id: WAREHOUSE, source_application_name: 'ERP', target_application_name: 'Warehouse',
   middleware_application_ids: [HUB], middleware: [{ name: 'Hub', reference: 'APP-3' }],
-  legs: [leg(EXTRACT, 'extract', DEF_EXTRACT, 'ERP → Hub · Orders'), leg(TRANSFORM, 'transform', null, null), leg(LOAD, 'load', DEF_LOAD, 'Hub → Warehouse · Orders')],
+  legs: [leg(EXTRACT, 'extract'), leg(TRANSFORM, 'transform'), leg(LOAD, 'load')],
   instances: [
-    instance(NORTH, 'North', [usage(B_NORTH_EXTRACT, NORTH, 'extract', true), usage(B_NORTH_LOAD, NORTH, 'load', false)]),
-    instance(SOUTH, 'South', [usage(B_SOUTH_EXTRACT, SOUTH, 'extract', false), usage(B_SOUTH_LOAD, SOUTH, 'load', false)]),
+    instance(NORTH, 'North', [usage(B_NORTH_EXTRACT, NORTH, 'extract'), usage(B_NORTH_LOAD, NORTH, 'load')]),
+    instance(SOUTH, 'South', [usage(B_SOUTH_EXTRACT, SOUTH, 'extract'), usage(B_SOUTH_LOAD, SOUTH, 'load')]),
   ],
 };
 
@@ -90,7 +86,7 @@ const routePreview = (rules: readonly string[] = RULES, extra: Partial<Interface
   route_changed: true,
   removes: [
     { table: 'interface_instances', id: NORTH }, { table: 'interface_instances', id: SOUTH },
-    { table: 'interface_bindings', id: B_NORTH_EXTRACT, shared: true }, { table: 'interface_bindings', id: B_NORTH_LOAD },
+    { table: 'interface_bindings', id: B_NORTH_EXTRACT }, { table: 'interface_bindings', id: B_NORTH_LOAD },
     { table: 'interface_bindings', id: B_SOUTH_EXTRACT }, { table: 'interface_bindings', id: B_SOUTH_LOAD },
     { table: 'interface_connection_links', id: LINK },
     ...ruleItems(rules),
@@ -116,7 +112,7 @@ function serve(url: string) {
   if (rule) return reads.rules ? Promise.resolve({ data: { id: rule, title: TITLES[rule], applies_to_leg_id: TRANSFORM } }) : refused(403);
   if (url === `/interfaces/${INT}/connection-links`) {
     return reads.connections ? Promise.resolve({ data: { withheld: null, items: [{
-      id: LINK, owner: 'binding', usages: [{ interface_binding_id: B_NORTH_EXTRACT }], connection: { id: CABLE, name: 'Cable North' },
+      id: LINK, usage: { interface_binding_id: B_NORTH_EXTRACT }, connection: { id: CABLE, name: 'Cable North' },
     }] } }) : refused(403);
   }
   if (url === `/applications/${LAB}`) return Promise.resolve({ data: { id: LAB, name: 'Lab' } });
@@ -184,7 +180,6 @@ describe('RouteChangeDialog', () => {
     expect(shown).toHaveTextContent('Prod · South: Load · Hub Prod → Warehouse Prod');
     expect(shown).toHaveTextContent('1 link to a network connection removed');
     expect(shown).toHaveTextContent('1 network connection left without any interface link');
-    expect(shown).toHaveTextContent('Shared items kept: Half-interface ERP → Hub · Orders, Half-interface Hub → Warehouse · Orders, Shared configuration of ERP → Hub · Orders');
     expect(shown).toHaveTextContent('The current legs, with their trigger type, pattern, format and job name, are replaced by the legs of the new route: Direct.');
     expect(ruleNames()).toEqual(['For every rule without a choice', ...RULES.map(ruleName)]);
     expect(shown.textContent).not.toMatch(UUID);
@@ -223,7 +218,7 @@ describe('RouteChangeDialog', () => {
     fireEvent.click(confirmButton());
     await waitFor(() => expect(mocks.apply).toHaveBeenCalledWith({ ...TO_DIRECT, mapping_rule_legs: legs }, 'fp-2'));
     await waitFor(() => expect(onApplied).toHaveBeenCalledTimes(1));
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: [SHARED_LEGS_KEY] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: INTERFACE_LINKS_KEY });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['interface-instances', INT] });
   });
 

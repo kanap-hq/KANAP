@@ -233,8 +233,6 @@ TENANT_TABLES=(
   interface_message_links
   interface_middleware_applications
   interface_owners
-  interface_shared_configs
-  interface_shared_legs
   interfaces
   item_sequences
   location_contacts

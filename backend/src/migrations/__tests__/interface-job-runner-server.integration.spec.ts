@@ -5,6 +5,7 @@ import { underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
 import dataSource from '../../data-source';
 import { seedApps, seedInterface, seedTenant, setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
 import { InterfaceJobRunnerServer1856730000000 as Migration } from '../1856730000000-interface-job-runner-server';
+import { restoreSharedDefinitions } from './interface-instances.fixtures';
 
 // Migration 1856730000000 (a job runs on a deployment or on a server), against a real database, in a
 // transaction that is rolled back: the label gives way to the server on both tables and is counted,
@@ -43,6 +44,7 @@ async function run() {
   await runner.startTransaction();
   const log = console.log;
   try {
+    await restoreSharedDefinitions(runner);
     const seeded: Array<{ tenantId: string; id: string; deployment: string; server: string }> = [];
     for (const slug of ['runner-a', 'runner-b']) {
       const tenantId = await seedTenant(runner, slug);

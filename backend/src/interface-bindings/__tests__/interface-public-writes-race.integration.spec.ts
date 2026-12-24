@@ -111,12 +111,10 @@ const linksOf = async (race: Race, connection: string) => (await race.read<{ int
 const modeOf = async (race: Race, connection: string) =>
   (await race.readOne<{ risk_mode: string }>('SELECT risk_mode FROM connections WHERE tenant_id = $1 AND id = $2', [race.tenantId, connection]))!.risk_mode;
 
-/** No link without its owner, no record written twice by one person, no history entry for a link that never was. */
+/** No record written twice by one person, no history entry for a link that never was. */
 async function assertConsistent(race: Race) {
   const [row] = await race.read(
-    `SELECT (SELECT count(*)::int FROM interface_connection_links l WHERE l.tenant_id = $1
-               AND (l.interface_binding_id IS NULL) = (l.shared_config_id IS NULL)) AS ownerless_links,
-            (SELECT count(*)::int FROM (SELECT 1 FROM audit_log WHERE tenant_id = $1
+    `SELECT (SELECT count(*)::int FROM (SELECT 1 FROM audit_log WHERE tenant_id = $1
                GROUP BY user_id, table_name, record_id, action HAVING count(*) > 1) d) AS duplicate_history,
             (SELECT count(*)::int FROM interface_connection_links l WHERE l.tenant_id = $1 AND NOT EXISTS (
                SELECT 1 FROM audit_log a WHERE a.tenant_id = l.tenant_id AND a.table_name = 'interface_connection_links'
@@ -148,7 +146,7 @@ async function seriesAgainstLastLinkRemoval() {
         : [[{ entry: 'connections:update:derived', n: 1 }, { entry: 'interface_connection_links:create', n: 2 }],
           [{ entry: 'connections:update:manual', n: 1 }, { entry: 'interface_connection_links:delete', n: 1 }]], `${round}: one entry per link and per connection changed`);
     }
-    assert.deepEqual(await assertConsistent(race), { ownerless_links: 0, duplicate_history: 0, unrecorded_links: 0 },
+    assert.deepEqual(await assertConsistent(race), { duplicate_history: 0, unrecorded_links: 0 },
       'the seeded links are gone, every other one recorded');
   });
 }
@@ -189,12 +187,12 @@ async function seriesAgainstBindingRemoval() {
       const [{ n }] = await race.read<{ n: number }>('SELECT count(*)::int AS n FROM interface_bindings WHERE tenant_id = $1 AND id = $2', [race.tenantId, w.b1]);
       assert.equal(n, 0, `${round}: the binding is gone`);
     }
-    assert.deepEqual(await assertConsistent(race), { ownerless_links: 0, duplicate_history: 0, unrecorded_links: 0 });
+    assert.deepEqual(await assertConsistent(race), { duplicate_history: 0, unrecorded_links: 0 });
   });
 }
 
 /** 3. Two series links on two connections that name the same bindings, in opposite selection orders: no deadlock. */
-async function twoSeriesOnSharedBindings() {
+async function twoSeriesOnSameBindings() {
   await withRace('if04a-two-series', async (race) => {
     const w = await world(race);
     const [left, right] = await race.seedWith(async (r) => [
@@ -208,12 +206,12 @@ async function twoSeriesOnSharedBindings() {
     for (const person of [w.ada, w.bob]) {
       assert.deepEqual(await historyOf(race, person), [{ entry: 'connections:update:derived', n: 1 }, { entry: 'interface_connection_links:create', n: 2 }]);
     }
-    assert.deepEqual(await assertConsistent(race), { ownerless_links: 0, duplicate_history: 0, unrecorded_links: 0 });
+    assert.deepEqual(await assertConsistent(race), { duplicate_history: 0, unrecorded_links: 0 });
   });
 }
 
 void runRaceSpecs('interface-public-writes-race', [
   ['1. a series link against the removal of the last link of the same connection, in both orders', seriesAgainstLastLinkRemoval],
   ['2. a series link against the removal of one of its bindings, in both orders', seriesAgainstBindingRemoval],
-  ['3. two series links on two connections that name the same bindings: no deadlock', twoSeriesOnSharedBindings],
+  ['3. two series links on two connections that name the same bindings: no deadlock', twoSeriesOnSameBindings],
 ]);

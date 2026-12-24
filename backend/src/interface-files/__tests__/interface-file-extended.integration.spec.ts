@@ -8,7 +8,6 @@ import { readMasterDataFile } from '../../common/csv-sheet/master-data';
 import { writeXlsx } from '../../common/xlsx/write';
 import { writeCsv } from '../../common/csv-sheet/write';
 import { InterfaceInstanceCommandsService } from '../../interface-bindings/interface-instance-commands.service';
-import { InterfaceSharingCommandsService } from '../../interface-bindings/interface-sharing-commands.service';
 import { copyModel } from '../../interfaces/__tests__/interface-copy.fixtures';
 import { seedRoute, services } from '../../interfaces/__tests__/interface-instance.fixtures';
 import { InterfacesService } from '../../interfaces/services/interfaces.service';
@@ -18,7 +17,7 @@ import { InterfaceFileLoadService } from '../interface-file-load';
 import { EXTENDED_HEADERS } from '../interface-file-version';
 
 async function roundTrip(runner: QueryRunner) {
-  const { tenantId, server, owner, shared, extra, qa, direct, id } = await copyModel(runner);
+  const { tenantId, server, people, extra, qa, direct, id } = await copyModel(runner);
   const mg = runner.manager;
   const permissions = { applications: 'member', infrastructure: 'reader' } as const;
   const user = await seedPerson(runner, tenantId, { first: 'Ada', last: 'Example' }, permissions);
@@ -27,7 +26,7 @@ async function roundTrip(runner: QueryRunner) {
   const interfaces = new InterfacesService(list, crud, management, {} as any);
   const exporter = new InterfaceFileExportService(interfaces);
   const isolated = new InterfaceFileLoadService(interfaces,
-    new InterfaceInstanceCommandsService(settings), new InterfaceSharingCommandsService(settings), bindings, settings);
+    new InterfaceInstanceCommandsService(settings), bindings, settings);
   const read = (content: Buffer | string, fingerprint?: string, loader = isolated, version = 'auto') =>
     loader.importFile(mg, actor, { buffer: Buffer.from(content) } as Express.Multer.File, 'en',
       { dryRun: !fingerprint, fingerprint, version });
@@ -58,13 +57,11 @@ async function roundTrip(runner: QueryRunner) {
   assert.equal(type('exclusion')[0].leg, direct);
   assert.equal(type('exclusion')[0].instance, qa);
   assert.equal(type('source')[0].upstream_usage, extra);
-  const common = type('configuration')[0];
-  assert.deepEqual([common.ref, common.definition, common.result_name, common.status, common.source_endpoint, common.target_endpoint],
-    [owner, '', 'People', 'proposed', '/people', '/in']);
-  assert.equal(common.job_runner_instance_id, common.target_deployment_id);
-  assert.equal(type('usage').find(c => c.ref === shared)?.status, 'active');
+  const first = type('usage').find(c => c.ref === people)!;
+  assert.deepEqual([first.result_name, first.status, first.source_endpoint, first.target_endpoint], ['People', 'active', '/people', '/in']);
+  assert.equal(first.job_runner_instance_id, first.target_deployment_id);
   assert.ok(type('usage').some(c => c.job_runner_asset_id === server));
-  assert.ok(type('link').some(c => c.configuration === owner));
+  assert.ok(type('link').some(c => c.usage === people));
   assert.ok(type('link').some(c => c.usage === type('usage').find(u => u.leg === direct)?.ref));
   assert.ok(!(await data('csv', { environment: 'prod' })).some(c => c.row_type === 'exclusion'));
   const encode = (rows: typeof csv) => writeCsv({ headers, language: 'en', rows: rows.map(c => headers.map(k => c[k])) });
@@ -91,10 +88,10 @@ async function roundTrip(runner: QueryRunner) {
     (error: any) => error.getResponse().code === 'INTERFACE_FILE_LINK_RIGHT_REQUIRED');
   // A stale calculated cell is not an instruction to rewrite any usage.
   assert.equal((await read(change('instance', { lifecycle: 'retired' }))).unchanged, csv.length);
-  const sourceOnly = await read(change('source', { upstream_usage: shared }));
+  const sourceOnly = await read(change('source', { upstream_usage: people }));
   assert.deepEqual([sourceOnly.updated, sourceOnly.errors], [1, []]);
-  const changed = encode(csv.map(c => c.ref === shared ? { ...c, status: 'retired' }
-    : c.row_type === 'source' ? { ...c, upstream_usage: shared } : c));
+  const changed = encode(csv.map(c => c.ref === people ? { ...c, status: 'retired' }
+    : c.row_type === 'source' ? { ...c, upstream_usage: people } : c));
   const preview = await read(changed);
   assert.deepEqual([preview.updated, preview.errors], [2, []]);
   await assert.rejects(read(changed, 'stale'), { status: 409 });
@@ -108,11 +105,10 @@ async function roundTrip(runner: QueryRunner) {
   assert.deepEqual(await state(), initial);
   assert.equal((await read(changed, preview.fingerprint!)).updated, 2);
   const after = await state();
-  assert.equal(after.usages.find((u: any) => u.id === shared).status, 'retired');
-  assert.equal(after.choices[0].upstream_binding_id, shared);
+  assert.equal(after.usages.find((u: any) => u.id === people).status, 'retired');
+  assert.equal(after.choices[0].upstream_binding_id, people);
   assert.ok(Number(after.events) > Number(initial.events));
   assert.equal((await read(changed)).updated, 0);
-  assert.equal((await mg.query('SELECT status FROM interface_shared_configs WHERE tenant_id=$1 AND id=$2', [tenantId, owner]))[0].status, 'proposed');
   assert.equal((await mg.query('SELECT count(*) FROM interface_legs WHERE tenant_id=$1 AND interface_id=$2', [tenantId, id]))[0].count, '4');
 
   // Two parallel instances currently differ by their private job. Applying
@@ -137,19 +133,19 @@ async function roundTrip(runner: QueryRunner) {
 
   // An output that names two usages out of three has one row for each. Changing one keeps the other.
   const [{ id: third }] = await mg.query(`INSERT INTO interface_bindings(tenant_id,interface_id,interface_instance_id,environment,interface_leg_id,
-      shared_leg_id,source_instance_id,target_instance_id,env_job_name,status)
-    SELECT tenant_id,interface_id,interface_instance_id,environment,interface_leg_id,shared_leg_id,source_instance_id,target_instance_id,'Third','active'
+      source_instance_id,target_instance_id,env_job_name,status)
+    SELECT tenant_id,interface_id,interface_instance_id,environment,interface_leg_id,source_instance_id,target_instance_id,'Third','active'
       FROM interface_bindings WHERE tenant_id=$1 AND id=$2 RETURNING id`, [tenantId, extra]);
   await mg.query(`INSERT INTO interface_binding_sources(tenant_id,interface_id,interface_instance_id,output_leg_id,output_binding_id,upstream_leg_id,upstream_binding_id)
     SELECT tenant_id,interface_id,interface_instance_id,output_leg_id,output_binding_id,upstream_leg_id,$2
       FROM interface_binding_sources WHERE tenant_id=$1`, [tenantId, third]);
   const named = async () => (await state()).choices.map((c: any) => c.upstream_binding_id).sort();
   const two = await data('csv');
-  assert.deepEqual(two.filter(c => c.row_type === 'source').map(c => c.upstream_usage).sort(), [shared, third].sort());
-  const swapped = encode(two.map(c => c.row_type === 'source' && c.upstream_usage === shared ? { ...c, upstream_usage: extra } : c));
+  assert.deepEqual(two.filter(c => c.row_type === 'source').map(c => c.upstream_usage).sort(), [people, third].sort());
+  const swapped = encode(two.map(c => c.row_type === 'source' && c.upstream_usage === people ? { ...c, upstream_usage: extra } : c));
   const swap = await read(swapped);
   assert.deepEqual([swap.updated, swap.errors], [1, []]);
-  assert.deepEqual(await named(), [shared, third].sort());
+  assert.deepEqual(await named(), [people, third].sort());
   assert.equal((await read(swapped, swap.fingerprint!)).updated, 1);
   assert.deepEqual(await named(), [extra, third].sort());
 

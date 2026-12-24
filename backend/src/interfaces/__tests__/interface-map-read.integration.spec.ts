@@ -46,7 +46,7 @@ const drawnFlows = (m: InterfaceFlowMap) => m.interfaces.flatMap((i) => i.flows.
 
 const edges = (m: InterfaceMap) => m.technical.edges;
 const edge = (m: InterfaceMap, id: string) => edges(m).find((e) => e.id === id)!;
-const usages = (m: InterfaceMap) => edges(m).flatMap((e) => e.usages);
+const usages = (m: InterfaceMap) => edges(m).map((e) => e.usage);
 const instances = (m: InterfaceMap) => m.interfaces.map((i) => [i.id, i.instances.map((p) => p.interface_instance_id).sort()]);
 
 /** Run `fn`, then undo what it wrote. */
@@ -65,34 +65,32 @@ async function insertOne(runner: QueryRunner, sql: string, params: unknown[]): P
   return row.id;
 }
 
-/** § 2.4: one physical extraction serves two attachments. */
+/** § 2.4: the same two deployments serve two attachments. */
 async function mixedEnvironments(runner: QueryRunner) {
   const w = await seedMixedEnvironments(runner);
   const all = await map(runner, w.tenantId, { environment: 'all' });
-  const common = edge(all, `shared:${w.common}`);
-  assert.deepEqual([common.usage_count, common.shared_leg_name, common.usages.map((u) => u.environment).sort()],
-    [2, 'Movements', ['prod', 'qa']]);
-  assert.deepEqual([common.source_environment, common.target_environment, common.cross_environment,
-    common.outside_interface_instance_environment], ['prod', 'prod', false, true]);
-  assert.deepEqual([edges(all).length, usages(all).length], [6, 7]);
+  assert.deepEqual([w.labProd, w.labQa].map((p) => edge(all, p.extract)).map((e) => [e.usage.environment, e.source_environment,
+    e.target_environment, e.cross_environment, e.outside_interface_instance_environment]),
+  [['prod', 'prod', 'prod', false, false], ['qa', 'prod', 'prod', false, true]]);
+  assert.equal(edges(all).length, 7);
   assert.equal(usages(all).filter((u) => u.cross_environment).length, 4);
   assert.equal(usages(all).filter((u) => u.outside_interface_instance_environment).length, 5);
   assert.deepEqual(instances(all), [[w.direct, [w.dev]], [w.labRoute.id, [w.labProd.id, w.labQa.id].sort()],
     [w.pharmacyRoute.id, [w.pharmacyQa.id]]]);
 
   const qa = await map(runner, w.tenantId, { environment: 'qa' });
-  assert.deepEqual(edge(qa, `shared:${w.common}`).usages.map((u) => u.interface_instance_id), [w.labQa.id]);
-  assert.equal(edge(qa, `shared:${w.common}`).usage_count, 1);
+  assert.equal(edge(qa, w.labQa.extract).usage.interface_instance_id, w.labQa.id);
+  assert.equal(edge(qa, w.labProd.extract), undefined);
   const used = await map(runner, w.tenantId, { environment: 'qa', used_environment: 'prod' });
   assert.deepEqual(instances(used), [[w.labRoute.id, [w.labQa.id]], [w.pharmacyRoute.id, [w.pharmacyQa.id]]]);
-  assert.deepEqual([edges(used).length, usages(used).length], [4, 4]);
+  assert.equal(edges(used).length, 4);
   const prod = await map(runner, w.tenantId, { environment: 'prod' });
   assert.deepEqual(instances(prod), [[w.labRoute.id, [w.labProd.id]]]);
   assert.deepEqual(prod.interfaces[0].instances[0].used_environments, ['prod']);
 
-  // Each usage carries its effective endpoints and job name: a shared usage its configuration's, a private one its own.
-  await runner.query(`UPDATE interface_shared_configs SET source_endpoint = 'sftp://records/out', target_endpoint = 'mq://hub/in',
-    env_job_name = 'MOVE_01' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.common]);
+  // Each usage carries its own endpoints and job name.
+  await runner.query(`UPDATE interface_bindings SET source_endpoint = 'sftp://records/out', target_endpoint = 'mq://hub/in',
+    env_job_name = 'MOVE_01' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.labProd.extract]);
   await runner.query(`UPDATE interface_bindings SET target_endpoint = 'https://warehouse/stock' WHERE tenant_id = $1 AND id = $2`,
     [w.tenantId, w.inventory]);
   const valued = await map(runner, w.tenantId, { environment: 'all' });
@@ -100,7 +98,8 @@ async function mixedEnvironments(runner: QueryRunner) {
     const u = usages(valued).find((row) => row.id === id)!;
     return [u.source_endpoint, u.target_endpoint, u.env_job_name];
   };
-  for (const id of [w.labProd.extract, w.labQa.extract]) assert.deepEqual(values(id), ['sftp://records/out', 'mq://hub/in', 'MOVE_01']);
+  assert.deepEqual(values(w.labProd.extract), ['sftp://records/out', 'mq://hub/in', 'MOVE_01']);
+  assert.deepEqual(values(w.labQa.extract), [null, null, null]);
   assert.deepEqual(values(w.inventory), [null, 'https://warehouse/stock', null]);
   assert.deepEqual(values(w.labProd.load), [null, null, null]);
   // Nothing more than these three values of the usage's technical fields.
@@ -185,7 +184,7 @@ async function parallelRelays(runner: QueryRunner) {
   const documented = await map(runner, transfer.tenantId, { environment: 'prod' });
   const passages = edges(documented).filter((e) => [transfer.relayA, transfer.relayB, transfer.relayC].includes(e.source_deployment_id)
     && [transfer.relayA, transfer.relayB, transfer.relayC].includes(e.target_deployment_id));
-  assert.deepEqual(passages.map((e) => [e.source_deployment_id, e.target_deployment_id, e.usages[0].leg_type]),
+  assert.deepEqual(passages.map((e) => [e.source_deployment_id, e.target_deployment_id, e.usage.leg_type]),
     [[transfer.relayA, transfer.relayB, 'transform']]);
 }
 
@@ -196,7 +195,7 @@ async function twoSites(runner: QueryRunner) {
     await w.addSouth();
     const m = await map(runner, w.tenantId, { environment: 'prod' });
     assert.equal(m.technical.nodes.filter((n) => n.application_id === w.records).length, 2);
-    assert.deepEqual([edges(m).length, usages(m).length], [5, 8]);
+    assert.equal(edges(m).length, 8);
     assert.deepEqual(instances(m), [[w.labRoute.id, [w.labNorth.id, w.labSouth.id].sort()],
       [w.pharmacyRoute.id, [w.pharmacyNorth.id, w.pharmacySouth.id].sort()]]);
     const applications = [w.records, w.lab, w.pharmacy, w.hub].sort();
@@ -239,7 +238,7 @@ async function types(runner: QueryRunner, w: Awaited<ReturnType<typeof seedTwoSi
   const partner = await typed(['partner']);
   assert.deepEqual(shown(partner), [w.labRoute.id]);
   assert.deepEqual(partner.nodes.map((n) => n.id).sort(), [w.records, w.hub, w.lab].sort(), 'the applications of the other type leave');
-  assert.ok(usages(partner).length > 0 && usages(partner).every((u) => u.interface_id === w.labRoute.id), 'a shared configuration keeps the usages shown');
+  assert.ok(usages(partner).length > 0 && usages(partner).every((u) => u.interface_id === w.labRoute.id));
   assert.deepEqual(shown(await typed([NO_INTERFACE_TYPE])), [w.pharmacyRoute.id]);
   assert.deepEqual(shown(await typed(['partner', NO_INTERFACE_TYPE])), both);
   assert.deepEqual(shown(await typed(['regulatory'])), []);
@@ -309,15 +308,13 @@ async function flows(runner: QueryRunner, w: Awaited<ReturnType<typeof seedTwoSi
   });
 }
 
-/** § 2.3: the Y both ways, three configurations, the shared side once. */
+/** § 2.3: the Y both ways, each usage drawn. */
 async function forks(runner: QueryRunner) {
   for (const side of ['extract', 'load'] as const) {
     const w = await seedFork(runner, side);
     const m = await map(runner, w.tenantId, { environment: 'prod' });
     assert.equal(m.interfaces.length, 2);
-    assert.deepEqual(edges(m).map((e) => [e.provenance, e.usage_count]).sort(),
-      [['private', 1], ['private', 1], ['shared', 2]], side);
-    assert.equal(edge(m, `shared:${w.common}`).shared_leg_name, 'Movements');
+    assert.deepEqual(edges(m).map((e) => e.id).sort(), [w.left.extract, w.left.load, w.right.extract, w.right.load].sort(), side);
   }
 }
 
@@ -333,10 +330,10 @@ async function access(runner: QueryRunner) {
     await assert.rejects(readInterfaceFlowMap(runner.manager, a.tenantId, refused, { lifecycles: ['active'] }), ForbiddenException);
   }
   const instanceMap = JSON.stringify(await readInterfaceMap(runner.manager, a.tenantId, own, options({ environment: 'all' })));
-  assert.ok(instanceMap.includes(a.common) && instanceMap.includes(a.hubProd));
+  assert.ok(instanceMap.includes(a.labQa.extract) && instanceMap.includes(a.hubProd));
   const byFlow = JSON.stringify(await readInterfaceFlowMap(runner.manager, a.tenantId, own, { lifecycles: ['active'] }));
   assert.ok(byFlow.includes(a.records) && !byFlow.includes(a.hubProd), 'no deployment in the map by flow');
-  for (const json of [instanceMap, byFlow]) for (const foreign of [b.tenantId, b.common, b.hubProd, b.sourceQa, b.records, b.hub, b.labRoute.id, b.labQa.id, b.dev]) {
+  for (const json of [instanceMap, byFlow]) for (const foreign of [b.tenantId, b.labQa.extract, b.hubProd, b.sourceQa, b.records, b.hub, b.labRoute.id, b.labQa.id, b.dev]) {
     assert.ok(!json.includes(foreign), foreign);
   }
 }
@@ -372,7 +369,7 @@ async function plan(runner: QueryRunner) {
       return runner.manager.query(sql, parameters);
     }) as EntityManager['query'];
     const m = await readInterfaceMap(counted, tenantId, reader(tenantId), options({ environment: 'prod' }));
-    assert.deepEqual([m.interfaces.length, edges(m).length, usages(m).length], [n, n, n]);
+    assert.deepEqual([m.interfaces.length, edges(m).length], [n, n]);
     const total = queries;
     queries = 0;
     await assertInterfaceUsageReader(counted, reader(tenantId));
@@ -433,7 +430,7 @@ async function service(runner: QueryRunner) {
 }
 
 void runSpecs('interface-map-read', [
-  ['§ 2.4 one extraction serves two attachments', () => inRolledBackTransaction(mixedEnvironments)],
+  ['§ 2.4 the same deployments serve two attachments', () => inRolledBackTransaction(mixedEnvironments)],
   ['§ 2.5 parallel relays and documented passages', () => inRolledBackTransaction(parallelRelays)],
   ['§ 2.1 deployments, interfaces, companies and lifecycle', () => inRolledBackTransaction(twoSites)],
   ['§ 2.3 the Y both ways', () => inRolledBackTransaction(forks)],

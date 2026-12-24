@@ -28,7 +28,7 @@ async function exercise(runner: QueryRunner) {
   const manager = runner.manager;
   const { settings, crud } = services(manager);
   const commands = new InterfaceInstanceCommandsService(settings);
-  const editor = new InterfaceChangesService(commands, null!, null!, null!, new IsolatedInterfaceEditor(settings));
+  const editor = new InterfaceChangesService(commands, null!, null!, new IsolatedInterfaceEditor(settings));
   const read = async () => (await readInterfaceExchanges(manager, actor, [interface_id], settings))[0];
   const [prod] = (await read()).instances;
   const fields = prod.usages.filter(u => u.interface_leg_id !== course).map(u => ({
