@@ -14,6 +14,7 @@ import { KanapDialog, PropertyRow } from '../../../components/design';
 import { drawerMenuItemSx, drawerSelectSx } from '../../../theme/formSx';
 import { knowledgeLibraryName, localizeKnowledgeFolderTree } from '../../../utils/knowledgeNames';
 import { flattenFolders, type FolderNode } from './folderTree';
+import { MANAGED_DOCS_LIBRARY_SLUG } from './knowledgePlace';
 
 type DocumentLibrary = {
   id: string;
@@ -51,6 +52,7 @@ interface KnowledgeMoveDialogProps {
   activeLibraryId: string | null;
   canChangeLibrary: boolean;
   initialTargetLibraryId?: string | null;
+  initialTargetFolderId?: string | null;
   templateLibraryId?: string | null;
   error?: string | null;
 }
@@ -72,6 +74,7 @@ export default function KnowledgeMoveDialog({
   activeLibraryId,
   canChangeLibrary,
   initialTargetLibraryId = null,
+  initialTargetFolderId = null,
   templateLibraryId = null,
   error = null,
 }: KnowledgeMoveDialogProps) {
@@ -92,7 +95,7 @@ export default function KnowledgeMoveDialog({
   const selectableLibraries = React.useMemo(
     () => libraries.filter((library) => {
       if (library.id === commonLibraryId) return true;
-      if (library.id === templateLibraryId) return false;
+      if (library.id === templateLibraryId || library.slug === MANAGED_DOCS_LIBRARY_SLUG) return false;
       return library.can_write !== false;
     }),
     [commonLibraryId, libraries, templateLibraryId],
@@ -122,9 +125,9 @@ export default function KnowledgeMoveDialog({
     setTargetFolderId(
       !selectionIsMixedLibraries && nextLibraryId && nextLibraryId === commonLibraryId
         ? getSharedFolderId(selectedRows)
-        : null,
+        : nextLibraryId === initialTargetLibraryId ? initialTargetFolderId : null,
     );
-  }, [open, canChangeLibraryForSelection, commonLibraryId, preferredLibraryId, selectedRows, selectionIsMixedLibraries]);
+  }, [open, canChangeLibraryForSelection, commonLibraryId, preferredLibraryId, selectedRows, initialTargetFolderId, initialTargetLibraryId, selectionIsMixedLibraries]);
 
   const { data: folderTree } = useQuery({
     queryKey: ['knowledge-folders-tree', targetLibraryId],

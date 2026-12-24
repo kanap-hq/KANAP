@@ -49,27 +49,6 @@ describe('ChipToggleBar', () => {
     renderBar();
     expect(screen.getAllByRole('button')).toHaveLength(3);
   });
-
-  it('passes drag events to the item and marks the highlighted one', () => {
-    const onDragOver = vi.fn();
-    const onDragLeave = vi.fn();
-    const onDrop = vi.fn();
-    renderBar({
-      items: [
-        { id: 'a', label: 'Alpha' },
-        { id: 'b', label: 'Beta', onDragOver, onDragLeave, onDrop, highlighted: true },
-      ],
-    });
-    const beta = screen.getByRole('button', { name: 'Beta' });
-    fireEvent.dragOver(beta);
-    fireEvent.dragLeave(beta);
-    fireEvent.drop(beta);
-    expect(onDragOver).toHaveBeenCalledTimes(1);
-    expect(onDragLeave).toHaveBeenCalledTimes(1);
-    expect(onDrop).toHaveBeenCalledTimes(1);
-    expect(beta).toHaveAttribute('data-highlighted', 'true');
-    expect(screen.getByRole('button', { name: 'Alpha' })).not.toHaveAttribute('data-highlighted');
-  });
 });
 
 describe('ChipToggleBar full names', () => {

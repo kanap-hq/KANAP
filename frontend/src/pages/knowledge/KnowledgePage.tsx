@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useNavigationType, useLocation } from 'react-router-dom';
 import {
   Alert,
   Autocomplete,
@@ -16,7 +16,6 @@ import {
   Radio,
   RadioGroup,
   Stack,
-  Switch,
   TextField,
   Tooltip,
   Typography,
@@ -25,8 +24,8 @@ import { alpha, useTheme } from '@mui/material/styles';
 import AddIcon from '@mui/icons-material/Add';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
-import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
-import SettingsIcon from '@mui/icons-material/Settings';
+import CategoryOutlinedIcon from '@mui/icons-material/CategoryOutlined';
+import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import type { ICellRendererParams } from 'ag-grid-community';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -37,19 +36,19 @@ import DeleteIconButton from '../../components/workspace/DeleteIconButton';
 import { SettingsHistoryButton } from '../../components/history/SettingsHistoryButton';
 import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import { recordsInUseCheck } from '../../utils/deleteCheck';
-import ChipToggleBar, { ChipToggleContextLine } from '../../components/ChipToggleBar';
+import { ChipToggleContextLine } from '../../components/ChipToggleBar';
 import { KanapDialog, PropertyRow, StatusDot, useKanapDialogs } from '../../components/design';
-import ServerDataGrid from '../../components/ServerDataGrid';
+import ServerDataGrid, { withoutColumnFilters } from '../../components/ServerDataGrid';
 import type { EnhancedColDef } from '../../components/ServerDataGrid';
 import { LinkCellRenderer } from '../../components/grid/renderers';
 import CheckboxSetFilter from '../../components/CheckboxSetFilter';
 import CheckboxSetFloatingFilter from '../../components/CheckboxSetFloatingFilter';
 import { useAuth } from '../../auth/AuthContext';
 import { useGridScopePreference } from '../../hooks/useGridScopePreference';
-import FolderTreePanel, {
-  ROOT_FOLDER_DROP_TARGET,
-  type DraggedFolderState as FolderTreeDraggedFolderState,
-} from './components/FolderTreePanel';
+import FolderTreePanel, { type DraggedFolder } from './components/FolderTreePanel';
+import { folderPath } from './components/folderTree';
+import { useKnowledgeFolderTree } from './components/knowledgeChoices';
+import { CHOSEN_IN_SEARCH, MANAGED_DOCS_LIBRARY_SLUG, placeAddress, readPlace, UNFILED, type KnowledgePlace } from './components/knowledgePlace';
 import KnowledgeFolderMoveDialog from './components/KnowledgeFolderMoveDialog';
 import KnowledgeMoveDialog from './components/KnowledgeMoveDialog';
 import ValidatedBadge from './components/ValidatedBadge';
@@ -73,11 +72,9 @@ function knowledgeStatusLabel(t: TFunction, status: string): string {
 }
 
 const TEMPLATE_LIBRARY_SLUG = 'templates';
-const MANAGED_DOCS_LIBRARY_SLUG = 'managed-docs';
 
-/** A search covers every library and folder the person reads: the place open in the list narrows nothing. */
-const SEARCH_EVERYWHERE = { library_id: undefined, folder_id: undefined, root_folder: undefined };
-const searchEverywhere = () => SEARCH_EVERYWHERE;
+/** The columns that say what the tree says: a place chosen there takes over their filters. */
+const PLACE_COLUMNS = ['library_key', 'folder_key'];
 
 type DocumentRow = {
   id: string;
@@ -150,17 +147,15 @@ type TemplateListItem = {
   document_type_name: string | null;
 };
 
-type DraggedDocumentState = {
-  ids: string[];
-  rows: DocumentRow[];
-  libraryId: string;
-  librarySlug: string;
-  count: number;
-};
+/** What is dragged over the tree: rows of the list, or a folder of the tree itself. */
+type Dragged = { rows: DocumentRow[] } | { folder: DraggedFolder };
 
-type DraggedFolderState = FolderTreeDraggedFolderState & {
-  librarySlug: string;
-  libraryName: string | null;
+/** What a move window opens on: the documents or the folder, and where they were dropped, if they were. */
+type AskedMove = {
+  rows?: DocumentRow[];
+  folder?: DraggedFolder;
+  libraryId?: string;
+  folderId?: string | null;
 };
 
 function StatusCellRenderer(props: any) {
@@ -210,15 +205,6 @@ export default function KnowledgePage() {
 
   const [docScope, setDocScope] = useGridScopePreference('knowledge', urlScope);
 
-  // The place open in the list, kept in the address during a search: the emptied field gives it back.
-  const allLibrariesOpen = queryParams.get('allLibraries') === '1';
-  const openFolderId = allLibrariesOpen ? null : (queryParams.get('folder_id') || null);
-  const librarySlugFromUrl = queryParams.get('library') || '';
-  // What the page shows: a search (the grid keeps its text in the address) reads every library.
-  const searching = !!queryParams.get('q');
-  const searchAllLibraries = allLibrariesOpen || searching;
-  const selectedFolderId = searching ? null : openFolderId;
-
   const updateQuery = useCallback((patch: Record<string, string | null>, replace = false) => {
     const sp = new URLSearchParams(location.search);
     Object.entries(patch).forEach(([key, value]) => {
@@ -226,6 +212,7 @@ export default function KnowledgePage() {
       else sp.set(key, value);
     });
     const next = sp.toString();
+    if (next === new URLSearchParams(location.search).toString()) return;
     navigate({ pathname: location.pathname, search: next ? `?${next}` : '' }, { replace });
   }, [location.pathname, location.search, navigate]);
 
@@ -242,7 +229,7 @@ export default function KnowledgePage() {
   const [accessResetConfirmOpen, setAccessResetConfirmOpen] = useState(false);
   const [deleteLibraryConfirmOpen, setDeleteLibraryConfirmOpen] = useState(false);
 
-  const { data: storedLibraries = [] } = useQuery({
+  const { data: storedLibraries = [], isPending: librariesPending } = useQuery({
     queryKey: ['knowledge-libraries'],
     queryFn: async () => (await api.get('/knowledge-libraries')).data as DocumentLibrary[],
   });
@@ -282,25 +269,46 @@ export default function KnowledgePage() {
     ];
   }, [libraries]);
 
-  const activeLibrary = useMemo(() => {
-    if (!libraries.length) return null;
-    if (librarySlugFromUrl) {
-      const match = libraries.find((row) => row.slug === librarySlugFromUrl);
-      if (match) return match;
-    }
-    return libraries.find((row) => !row.is_system) || libraries[0];
-  }, [libraries, librarySlugFromUrl]);
+  // The library the address names, else the first one: open in the tree, beside "every library" too.
+  const addressLibrary = sortedLibraries.find((row) => row.slug === queryParams.get('library')) ?? sortedLibraries[0] ?? null;
+  const askedPlace = useMemo(() => readPlace(queryParams, sortedLibraries), [queryParams, sortedLibraries]);
+  const askedFolderId = askedPlace.folder === UNFILED ? null : askedPlace.folder;
+  const { data: folderTree } = useKnowledgeFolderTree(addressLibrary?.id ?? null, !!askedFolderId);
+  const placeFolder = askedFolderId ? folderPath(folderTree?.items ?? [], askedFolderId).pop() : undefined;
+  // The place of the list, which everything on the page follows. A folder that is gone gives its library.
+  const folderGone = !!askedFolderId && !!folderTree && !placeFolder;
+  const place = useMemo<KnowledgePlace>(
+    () => ({ library: askedPlace.library, folder: folderGone ? null : askedPlace.folder }),
+    [askedPlace.folder, askedPlace.library, folderGone],
+  );
+  const library = place.library ? addressLibrary : null;
 
+  // A search starts on every library, and the emptied field gives back the place left in the address.
+  // A place chosen meanwhile takes over that one.
+  const searching = !!queryParams.get('q');
+  /** A place was just chosen and takes filters away, until the grid has dropped them. */
+  const placeChosen = useRef(false);
+  const choosePlace = (next: KnowledgePlace) => {
+    const filters = new URLSearchParams();
+    const otherFilters = withoutColumnFilters(lastQueryRef.current?.filters, PLACE_COLUMNS);
+    placeChosen.current = !!otherFilters;
+    if (otherFilters) setListFiltersParam(filters, '/knowledge', otherFilters);
+    updateQuery({
+      ...placeAddress(next),
+      [CHOSEN_IN_SEARCH]: searching ? '1' : null,
+      ...(otherFilters && { filters: filters.get('filters'), ctx: filters.get('ctx') }),
+    });
+  };
   React.useEffect(() => {
-    if (!activeLibrary) return;
-    const currentSlug = queryParams.get('library');
-    if (currentSlug === activeLibrary.slug) return;
+    if (!searching) updateQuery({ [CHOSEN_IN_SEARCH]: null }, true);
+  }, [searching, updateQuery]);
 
-    const sp = new URLSearchParams(location.search);
-    sp.set('library', activeLibrary.slug);
-    const next = sp.toString();
-    navigate({ pathname: location.pathname, search: next ? `?${next}` : '' }, { replace: true });
-  }, [activeLibrary, location.pathname, location.search, navigate, queryParams]);
+  // Back and Forward open the list again on the whole address: its search, sort and filters too.
+  const navigationType = useNavigationType();
+  const reopened = useRef({ at: location.key, times: 0 });
+  if (reopened.current.at !== location.key) {
+    reopened.current = { at: location.key, times: reopened.current.times + (navigationType === 'POP' ? 1 : 0) };
+  }
 
   const { data: myTeamConfig, isFetched: isTeamConfigFetched } = useQuery({
     queryKey: ['my-team-config', profile?.id],
@@ -323,13 +331,11 @@ export default function KnowledgePage() {
     const params: Record<string, any> = {};
     if (docScope === 'my') params.ownerUserId = profile?.id;
     else if (docScope === 'team' && hasTeam) params.teamId = myTeamConfig?.team_id;
-    if (!allLibrariesOpen && activeLibrary?.id) params.library_id = activeLibrary.id;
-    if (!allLibrariesOpen) {
-      if (openFolderId) params.folder_id = openFolderId;
-      else params.root_folder = '1';
-    }
+    if (library?.id) params.library_id = library.id;
+    if (place.folder === UNFILED) params.root_folder = '1';
+    else if (place.folder) Object.assign(params, { folder_id: place.folder, include_subfolders: '1' });
     return params;
-  }, [docScope, profile?.id, hasTeam, myTeamConfig?.team_id, allLibrariesOpen, activeLibrary?.id, openFolderId]);
+  }, [docScope, profile?.id, hasTeam, myTeamConfig?.team_id, library?.id, place.folder]);
 
   const lastQueryRef = useRef<{ sort: string; q: string; filters: any } | null>(null);
   const gridApiRef = useRef<any>(null);
@@ -337,17 +343,23 @@ export default function KnowledgePage() {
   const [selectedRows, setSelectedRows] = useState<DocumentRow[]>([]);
   /** The grid's row count (its filters apply), once a page has loaded. */
   const [documentTotal, setDocumentTotal] = useState<number | null>(null);
-  const [draggedDocuments, setDraggedDocuments] = useState<DraggedDocumentState | null>(null);
-  const [draggedFolder, setDraggedFolder] = useState<DraggedFolderState | null>(null);
-  const [dragHoveredFolderId, setDragHoveredFolderId] = useState<string | null>(null);
-  const [dragHoveredLibraryId, setDragHoveredLibraryId] = useState<string | null>(null);
-  const [moveDialogOpen, setMoveDialogOpen] = useState(false);
-  const [moveDialogRowsOverride, setMoveDialogRowsOverride] = useState<DocumentRow[] | null>(null);
-  const [moveDialogTargetLibraryId, setMoveDialogTargetLibraryId] = useState<string | null>(null);
-  const [folderMoveDialogOpen, setFolderMoveDialogOpen] = useState(false);
-  const [folderMoveDialogFolder, setFolderMoveDialogFolder] = useState<DraggedFolderState | null>(null);
-  const [folderMoveDialogTargetLibraryId, setFolderMoveDialogTargetLibraryId] = useState<string | null>(null);
+  const [dragged, setDragged] = useState<Dragged | null>(null);
+  const [askedMove, setAskedMove] = useState<AskedMove | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
+
+  // The grid drops the filters `choosePlace` took out of the address, once the page is on the new one:
+  // it writes its filters in the address it is on. The emptied search that goes back to a library drops
+  // the library filter too, as its column is hidden there. Back opens another grid on its own filters.
+  const listedEverywhere = useRef(!place.library);
+  React.useEffect(() => {
+    const columnLeft = listedEverywhere.current && !!place.library && navigationType !== 'POP';
+    const dropped = placeChosen.current ? PLACE_COLUMNS : columnLeft ? ['library_key'] : [];
+    placeChosen.current = false;
+    listedEverywhere.current = !place.library;
+    const otherFilters = withoutColumnFilters(lastQueryRef.current?.filters, dropped);
+    if (otherFilters && !gridApiRef.current?.isDestroyed?.()) gridApiRef.current?.setFilterModel?.(otherFilters);
+  }, [location.search, navigationType, place.library]);
+
   const buildWorkspaceSearch = useCallback(() => {
     const sp = new URLSearchParams();
     const sort = lastQueryRef.current?.sort || 'updated_at:DESC';
@@ -357,48 +369,27 @@ export default function KnowledgePage() {
     if (q) sp.set('q', q);
     setListFiltersParam(sp, '/knowledge', filters);
     sp.set('docScope', docScope);
-    if (activeLibrary?.slug) sp.set('library', activeLibrary.slug);
-    sp.set('allLibraries', allLibrariesOpen ? '1' : '0');
-    if (openFolderId) sp.set('folder_id', openFolderId);
+    // The place as the address holds it, with the one the emptied search gives back.
+    if (addressLibrary) sp.set('library', addressLibrary.slug);
+    for (const key of ['folder_id', 'allLibraries', CHOSEN_IN_SEARCH]) {
+      const value = queryParams.get(key);
+      if (value) sp.set(key, value);
+    }
     if (docScope === 'my' && profile?.id) {
       sp.set('ownerUserId', profile.id);
     } else if (docScope === 'team' && myTeamConfig?.team_id) {
       sp.set('teamId', myTeamConfig.team_id);
     }
     return sp;
-  }, [docScope, activeLibrary?.slug, allLibrariesOpen, openFolderId, profile?.id, myTeamConfig?.team_id]);
+  }, [docScope, addressLibrary, queryParams, profile?.id, myTeamConfig?.team_id]);
 
   const clearSelection = useCallback(() => {
     setSelectedRows([]);
-    try {
-      gridApiRef.current?.deselectAll?.();
-    } catch {
-      // Ignore grid deselection errors during dataset changes.
-    }
+    // Back and Forward open another grid: the former one is gone.
+    if (!gridApiRef.current?.isDestroyed?.()) gridApiRef.current?.deselectAll?.();
   }, []);
 
-  const clearDocumentDragState = useCallback(() => {
-    setDraggedDocuments(null);
-    setDragHoveredFolderId(null);
-    setDragHoveredLibraryId(null);
-  }, []);
-
-  const clearFolderDragState = useCallback(() => {
-    setDraggedFolder(null);
-    setDragHoveredLibraryId(null);
-  }, []);
-
-  const resetMoveDialogState = useCallback(() => {
-    setMoveDialogRowsOverride(null);
-    setMoveDialogTargetLibraryId(null);
-  }, []);
-
-  const resetFolderMoveDialogState = useCallback(() => {
-    setFolderMoveDialogFolder(null);
-    setFolderMoveDialogTargetLibraryId(null);
-  }, []);
-
-  const dragToFolderEnabled = canManageDocuments && !searchAllLibraries && !!activeLibrary?.id && !!activeLibrary?.can_write;
+  const canDragDocuments = canManageDocuments && (!library || !!library.can_write);
 
   const getDocFilterValues = useCallback((field: string, opts?: {
     labelMap?: Record<string, string>;
@@ -418,7 +409,7 @@ export default function KnowledgePage() {
         fields: field,
         ...(queryState.extraParams || {}),
       };
-      if (queryState.q) Object.assign(params, SEARCH_EVERYWHERE, { q: queryState.q });
+      if (queryState.q) params.q = queryState.q;
       if (Object.keys(filters).length > 0) {
         params.filters = JSON.stringify(filters);
       }
@@ -463,8 +454,7 @@ export default function KnowledgePage() {
 
   const DragHandleCell: React.FC<ICellRendererParams<DocumentRow, any>> = (params) => {
     const row = params.data;
-    const disabled = !dragToFolderEnabled
-      || !row?.id
+    const disabled = !row?.id
       || row?.can_write === false
       || !!row?.is_managed_integrated_document
       || moveDocumentsMutation.isPending;
@@ -472,7 +462,7 @@ export default function KnowledgePage() {
       ? t('messages.managedDocsCannotMove')
       : row?.can_write === false
         ? t('messages.noPermissionMoveSelectedDocuments')
-      : t('messages.dragSingleLibraryOnly');
+        : '';
     return (
       <Tooltip title={disabled ? disabledReason : t('messages.dragToFolderOrLibrary')}>
         <Box
@@ -489,7 +479,7 @@ export default function KnowledgePage() {
           draggable={!disabled}
           onClick={(event) => event.stopPropagation()}
           onDragStart={(event: React.DragEvent<HTMLSpanElement>) => handleDocumentDragStart(event, row)}
-          onDragEnd={handleDocumentDragEnd}
+          onDragEnd={() => setDragged(null)}
         >
           <DragIndicatorIcon fontSize="small" />
         </Box>
@@ -500,7 +490,7 @@ export default function KnowledgePage() {
   const columns: EnhancedColDef<DocumentRow>[] = useMemo(() => {
     const nextColumns: EnhancedColDef<DocumentRow>[] = [];
 
-    if (dragToFolderEnabled) {
+    if (canDragDocuments) {
       nextColumns.push({
         colId: '__drag__',
         headerName: '',
@@ -631,7 +621,7 @@ export default function KnowledgePage() {
       },
       cellRenderer: ClickableCell,
       valueFormatter: (p: any) => knowledgeLibraryName(t, { slug: p.data?.library_slug, name: p.data?.library_name }),
-      hide: !searchAllLibraries,
+      hide: !!place.library,
     });
     nextColumns.push({
       field: 'updated_at',
@@ -643,7 +633,7 @@ export default function KnowledgePage() {
     });
 
     return nextColumns;
-  }, [ClickableCell, DragHandleCell, dragToFolderEnabled, getDocFilterValues, locale, searchAllLibraries, storedLibraries, t]);
+  }, [ClickableCell, DragHandleCell, canDragDocuments, getDocFilterValues, locale, place.library, storedLibraries, t]);
 
   const createLibraryMutation = useMutation({
     mutationFn: async () => {
@@ -653,7 +643,7 @@ export default function KnowledgePage() {
       setCreateLibraryOpen(false);
       setNewLibraryName('');
       await qc.invalidateQueries({ queryKey: ['knowledge-libraries'] });
-      updateQuery({ library: created.slug, allLibraries: '0', folder_id: null });
+      choosePlace({ library: created.slug, folder: null });
     },
   });
 
@@ -678,9 +668,7 @@ export default function KnowledgePage() {
       setLibrarySettingsWriterIds([]);
       await qc.invalidateQueries({ queryKey: ['knowledge-libraries'] });
       await qc.invalidateQueries({ queryKey: ['knowledge-library', updated.id] });
-      if (activeLibrary?.id === updated.id) {
-        updateQuery({ library: updated.slug });
-      }
+      if (addressLibrary?.id === updated.id) updateQuery({ library: updated.slug }, true);
     },
   });
 
@@ -697,7 +685,7 @@ export default function KnowledgePage() {
       setLibrarySettingsReaderIds([]);
       setLibrarySettingsWriterIds([]);
       await qc.invalidateQueries({ queryKey: ['knowledge-libraries'] });
-      updateQuery({ folder_id: null, allLibraries: '0' });
+      setRefreshKey((prev) => prev + 1);
     },
   });
 
@@ -837,37 +825,26 @@ export default function KnowledgePage() {
   React.useEffect(() => {
     clearSelection();
     setDocumentTotal(null);
-    clearDocumentDragState();
-    clearFolderDragState();
-    resetMoveDialogState();
-    resetFolderMoveDialogState();
-  }, [
-    activeLibrary?.id,
-    clearDocumentDragState,
-    clearFolderDragState,
-    clearSelection,
-    docScope,
-    resetFolderMoveDialogState,
-    resetMoveDialogState,
-    searchAllLibraries,
-    selectedFolderId,
-  ]);
+    setDragged(null);
+    setAskedMove(null);
+  }, [clearSelection, docScope, place]);
 
   const templatesLibrary = useMemo(
     () => libraries.find((row) => row.slug === TEMPLATE_LIBRARY_SLUG) || null,
     [libraries],
   );
 
-  const moveDialogRows = moveDialogRowsOverride ?? selectedRows;
   const templateLibraryId = templatesLibrary?.id || null;
-  const folderMoveTarget = folderMoveDialogFolder
+  const moveDialogRows = askedMove?.rows ?? selectedRows;
+  // One object while the window is open: it takes a new one for another folder.
+  const folderMoveTarget = useMemo(() => (askedMove?.folder
     ? {
-      id: folderMoveDialogFolder.id,
-      name: folderMoveDialogFolder.name,
-      library_id: folderMoveDialogFolder.libraryId,
-      library_name: folderMoveDialogFolder.libraryName,
+      id: askedMove.folder.id,
+      name: askedMove.folder.name,
+      library_id: askedMove.folder.libraryId,
+      library_name: libraries.find((row) => row.id === askedMove.folder?.libraryId)?.name ?? null,
     }
-    : null;
+    : null), [askedMove, libraries]);
 
   const { data: templatesData } = useQuery({
     queryKey: ['knowledge', 'templates-library', templatesLibrary?.id],
@@ -907,11 +884,15 @@ export default function KnowledgePage() {
     return groups;
   }, [templatesData?.items]);
 
-  const goToBlankDocument = () => {
-    if (!activeLibrary?.can_write) return;
+  // A new document goes where the list stands; on every library, in the first one the person writes.
+  const creationLibrary = library ?? sortedLibraries.find((row) => row.can_write) ?? null;
+  const canCreateDocument = canManageDocuments && !!creationLibrary?.can_write;
+  const openNewDocument = (templateId?: string) => {
+    if (!creationLibrary?.can_write) return;
     const sp = new URLSearchParams();
-    sp.set('library', activeLibrary.slug);
-    if (!searchAllLibraries && selectedFolderId) sp.set('folder_id', selectedFolderId);
+    sp.set('library', creationLibrary.slug);
+    if (templateId) sp.set('template_document_id', templateId);
+    if (place.folder && place.folder !== UNFILED) sp.set('folder_id', place.folder);
     navigate(`/knowledge/new?${sp.toString()}`);
   };
 
@@ -954,11 +935,8 @@ export default function KnowledgePage() {
     selectionLibraryIds.length,
     t,
   ]);
-  const deleteDisabledReason = useMemo(() => {
-    if (selectedRows.length === 0) return t('messages.selectAtLeastOneDocument');
-    if (selectionIncludesManagedIntegratedDocs) return t('messages.managedDocsCannotDelete');
-    return '';
-  }, [selectedRows.length, selectionIncludesManagedIntegratedDocs, t]);
+  // Managed documents stay selectable for Delete: its window names the documents kept, and why.
+  const deleteDisabledReason = selectedRows.length === 0 ? t('messages.selectAtLeastOneDocument') : '';
 
   const moveDocumentsMutation = useMutation({
     mutationFn: async ({
@@ -978,10 +956,9 @@ export default function KnowledgePage() {
     },
     onSuccess: (_data, variables) => {
       const movedCount = variables.ids.length;
-      setMoveDialogOpen(false);
+      setAskedMove(null);
+      setDragged(null);
       clearSelection();
-      clearDocumentDragState();
-      resetMoveDialogState();
       setRefreshKey((prev) => prev + 1);
       setMoveError(null);
       notify({
@@ -990,7 +967,7 @@ export default function KnowledgePage() {
     },
     onError: (error: any) => {
       setMoveError(getApiErrorMessage(error, t, t('messages.moveDocumentsFailed')));
-      clearDocumentDragState();
+      setDragged(null);
     },
   });
 
@@ -1003,6 +980,8 @@ export default function KnowledgePage() {
       id: string;
       target_library_id: string;
       target_folder_id: string | null;
+      /** Dropped inside its library: the move shows in the tree, and the list stays where it is. */
+      inPlace?: boolean;
     }) => {
       const res = await api.post(`/knowledge-folders/${id}/move`, {
         target_library_id,
@@ -1011,160 +990,70 @@ export default function KnowledgePage() {
       return res.data as { ok: true; id: string; library_id: string; parent_id: string | null };
     },
     onSuccess: async (_data, variables) => {
-      const targetLibrary = libraries.find((library) => library.id === variables.target_library_id) || null;
-      setFolderMoveDialogOpen(false);
-      resetFolderMoveDialogState();
-      clearFolderDragState();
-      setRefreshKey((prev) => prev + 1);
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ['knowledge-folders-tree', activeLibrary?.id] }),
-        qc.invalidateQueries({ queryKey: ['knowledge-folders-tree', variables.target_library_id] }),
-      ]);
-      if (targetLibrary) {
-        updateQuery({
-          library: targetLibrary.slug,
-          allLibraries: '0',
-          folder_id: variables.id,
-        });
-      }
+      const targetLibrary = libraries.find((row) => row.id === variables.target_library_id);
+      setAskedMove(null);
+      setDragged(null);
       setMoveError(null);
+      setRefreshKey((prev) => prev + 1);
+      await qc.invalidateQueries({ queryKey: ['knowledge-folders-tree'], refetchType: 'all' });
+      if (variables.inPlace) return;
+      if (targetLibrary) choosePlace({ library: targetLibrary.slug, folder: variables.id });
       notify({ message: t('messages.folderMoved') });
     },
     onError: (error: any) => {
       setMoveError(getApiErrorMessage(error, t, t('messages.moveFolderFailed')));
-      clearFolderDragState();
+      setDragged(null);
     },
   });
 
-  const handleDocumentDragStart = useCallback((event: React.DragEvent<HTMLSpanElement>, row: DocumentRow | undefined) => {
-    if (!dragToFolderEnabled || !row?.id || row.can_write === false || !activeLibrary?.id || moveDocumentsMutation.isPending) {
+  const handleDocumentDragStart = (event: React.DragEvent<HTMLSpanElement>, row: DocumentRow | undefined) => {
+    const rows = row && selectedRows.some((selected) => selected.id === row.id) ? selectedRows : row ? [row] : [];
+    if (!rows.length || rows.some((dragRow) => !!dragRow.is_managed_integrated_document || dragRow.can_write === false)) {
       event.preventDefault();
       return;
     }
-
-    const selectedIds = new Set(selectedRows.map((selectedRow) => selectedRow.id));
-    const dragRows = selectedIds.has(row.id) && selectedRows.length > 0 ? selectedRows : [row];
-    if (dragRows.some((dragRow) => !!dragRow.is_managed_integrated_document || dragRow.can_write === false)) {
-      event.preventDefault();
-      return;
-    }
-
-    const payload: DraggedDocumentState = {
-      ids: dragRows.map((dragRow) => dragRow.id),
-      rows: dragRows,
-      libraryId: activeLibrary.id,
-      librarySlug: activeLibrary.slug,
-      count: dragRows.length,
-    };
-
-    setDraggedDocuments(payload);
-    setDragHoveredFolderId(null);
-    setDragHoveredLibraryId(null);
+    setDragged({ rows });
     event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData('text/plain', JSON.stringify({
-      type: 'knowledge-documents',
-      ids: payload.ids,
-      count: payload.count,
-    }));
-  }, [activeLibrary?.id, dragToFolderEnabled, moveDocumentsMutation.isPending, selectedRows]);
+    event.dataTransfer.setData('text/plain', rows.map((dragRow) => dragRow.item_ref).join(', '));
+  };
 
-  const handleDocumentDragEnd = useCallback(() => {
-    clearDocumentDragState();
-  }, [clearDocumentDragState]);
-
-  const handleFolderExternalDragStart = useCallback((folder: FolderTreeDraggedFolderState) => {
-    if (!activeLibrary) return;
-    setDraggedFolder({
-      ...folder,
-      librarySlug: activeLibrary.slug,
-      libraryName: activeLibrary.name,
-    });
-    setDragHoveredLibraryId(null);
-  }, [activeLibrary]);
-
-  const handleFolderExternalDragEnd = useCallback(() => {
-    clearFolderDragState();
-  }, [clearFolderDragState]);
-
-  const canDropDraggedDocumentsOnFolder = useCallback((folderId: string | null) => {
-    if (!draggedDocuments || !activeLibrary?.id) return false;
-    if (draggedDocuments.libraryId !== activeLibrary.id) return false;
-    if (draggedDocuments.rows.some((row) => !!row.is_managed_integrated_document)) return false;
-    return draggedDocuments.rows.some((row) => (row.folder_id || null) !== folderId);
-  }, [activeLibrary?.id, draggedDocuments]);
-
-  const handleFolderDragOver = useCallback((folderId: string | null, event: React.DragEvent<HTMLDivElement>) => {
-    if (!canDropDraggedDocumentsOnFolder(folderId)) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'move';
-    if (dragHoveredLibraryId !== null) {
-      setDragHoveredLibraryId(null);
+  /**
+   * What a drop does on a row of the tree. Inside one library it moves at once; to another one the
+   * move window asks, as it takes the right on both libraries, never touches the templates and never
+   * files anything among the managed documents.
+   */
+  const dropEffect = (target: DocumentLibrary, folder: string | null): 'move' | 'ask' | null => {
+    if (!dragged || !target.can_write || moveDocumentsMutation.isPending || moveFolderMutation.isPending) return null;
+    const folderId = folder === UNFILED ? null : folder;
+    const sources = 'folder' in dragged ? [dragged.folder.libraryId] : dragged.rows.map((row) => row.library_id);
+    if (sources.every((id) => id === target.id)) {
+      const stays = 'folder' in dragged
+        ? folderId === dragged.folder.parentId || (!!folderId && dragged.folder.subtreeIds.includes(folderId))
+        : folder === null || dragged.rows.every((row) => (row.folder_id || null) === folderId);
+      return stays ? null : 'move';
     }
-    const hoverId = folderId ?? ROOT_FOLDER_DROP_TARGET;
-    if (dragHoveredFolderId !== hoverId) {
-      setDragHoveredFolderId(hoverId);
+    return canMoveAcrossLibraries && target.slug !== MANAGED_DOCS_LIBRARY_SLUG && ![target.id, ...sources].includes(templateLibraryId) ? 'ask' : null;
+  };
+
+  const handleDrop = (target: DocumentLibrary, folder: string | null) => {
+    const effect = dropEffect(target, folder);
+    if (!dragged || !effect) return;
+    const folderId = folder === UNFILED ? null : folder;
+    if (effect === 'ask') {
+      setMoveError(null);
+      setAskedMove({ ...dragged, libraryId: target.id, folderId });
+    } else if ('folder' in dragged) {
+      moveFolderMutation.mutate({ id: dragged.folder.id, target_library_id: target.id, target_folder_id: folderId, inPlace: true });
+    } else {
+      moveDocumentsMutation.mutate({ ids: dragged.rows.map((row) => row.id), target_library_id: target.id, target_folder_id: folderId });
     }
-  }, [canDropDraggedDocumentsOnFolder, dragHoveredFolderId, dragHoveredLibraryId]);
+    setDragged(null);
+  };
 
-  const handleFolderDrop = useCallback((folderId: string | null, event: React.DragEvent<HTMLDivElement>) => {
-    if (!draggedDocuments || !activeLibrary?.id || !canDropDraggedDocumentsOnFolder(folderId)) return;
-    event.preventDefault();
-    setDragHoveredFolderId(null);
-    moveDocumentsMutation.mutate({
-      ids: draggedDocuments.ids,
-      target_library_id: activeLibrary.id,
-      target_folder_id: folderId,
-    });
-  }, [activeLibrary?.id, canDropDraggedDocumentsOnFolder, draggedDocuments, moveDocumentsMutation]);
-
-  const canDropDraggedDocumentsOnLibrary = useCallback((library: DocumentLibrary) => {
-    if (!draggedDocuments || !canMoveAcrossLibraries || moveDocumentsMutation.isPending) return false;
-    if (!library.id || library.id === draggedDocuments.libraryId) return false;
-    if (!library.can_write) return false;
-    if (draggedDocuments.librarySlug === TEMPLATE_LIBRARY_SLUG) return false;
-    if (draggedDocuments.rows.some((row) => !!row.is_managed_integrated_document)) return false;
-    if (library.slug === TEMPLATE_LIBRARY_SLUG) return false;
-    return true;
-  }, [canMoveAcrossLibraries, draggedDocuments, moveDocumentsMutation.isPending]);
-
-  const canDropDraggedFolderOnLibrary = useCallback((library: DocumentLibrary) => {
-    if (!draggedFolder || !canMoveAcrossLibraries || moveFolderMutation.isPending) return false;
-    if (!library.id || library.id === draggedFolder.libraryId) return false;
-    if (!library.can_write) return false;
-    if (draggedFolder.librarySlug === TEMPLATE_LIBRARY_SLUG) return false;
-    if (library.slug === TEMPLATE_LIBRARY_SLUG) return false;
-    return true;
-  }, [canMoveAcrossLibraries, draggedFolder, moveFolderMutation.isPending]);
-
-  const handleLibraryTabDragOver = useCallback((library: DocumentLibrary, event: React.DragEvent<HTMLElement>) => {
-    const canDropDocument = canDropDraggedDocumentsOnLibrary(library);
-    const canDropFolder = canDropDraggedFolderOnLibrary(library);
-    if (!canDropDocument && !canDropFolder) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'move';
-    if (dragHoveredFolderId !== null) {
-      setDragHoveredFolderId(null);
-    }
-    setDragHoveredLibraryId(library.id);
-  }, [canDropDraggedDocumentsOnLibrary, canDropDraggedFolderOnLibrary, dragHoveredFolderId]);
-
-  const handleLibraryTabDrop = useCallback((library: DocumentLibrary, event: React.DragEvent<HTMLElement>) => {
-    if (draggedDocuments && canDropDraggedDocumentsOnLibrary(library)) {
-      event.preventDefault();
-      setDragHoveredLibraryId(null);
-      setMoveDialogRowsOverride(draggedDocuments.rows);
-      setMoveDialogTargetLibraryId(library.id);
-      setMoveDialogOpen(true);
-      return;
-    }
-    if (draggedFolder && canDropDraggedFolderOnLibrary(library)) {
-      event.preventDefault();
-      setDragHoveredLibraryId(null);
-      setFolderMoveDialogFolder(draggedFolder);
-      setFolderMoveDialogTargetLibraryId(library.id);
-      setFolderMoveDialogOpen(true);
-    }
-  }, [canDropDraggedDocumentsOnLibrary, canDropDraggedFolderOnLibrary, draggedDocuments, draggedFolder]);
+  const closeMoveDialog = () => {
+    setAskedMove(null);
+    setMoveError(null);
+  };
 
   const openTemplatePicker = () => {
     setTemplatePickerOpen(true);
@@ -1172,57 +1061,34 @@ export default function KnowledgePage() {
   };
 
   const createFromTemplate = () => {
-    if (!activeLibrary || !selectedTemplateId) return;
-    const sp = new URLSearchParams();
-    sp.set('library', activeLibrary.slug);
-    sp.set('template_document_id', selectedTemplateId);
-    if (!searchAllLibraries && selectedFolderId) sp.set('folder_id', selectedFolderId);
-    navigate(`/knowledge/new?${sp.toString()}`);
+    if (!selectedTemplateId) return;
+    openNewDocument(selectedTemplateId);
     setTemplatePickerOpen(false);
     setSelectedTemplateId('');
   };
 
   const scopeToolbar = (
-    <Stack direction="row" spacing={2} alignItems="center" sx={{ flexWrap: 'wrap' }}>
-      <Stack direction="row" spacing={0.5} alignItems="center">
-        <Typography variant="body2">{t('scope.show')}</Typography>
-        <RadioGroup
-          row
-          value={docScope}
-          onChange={(e) => setDocScope(e.target.value as 'my' | 'team' | 'all')}
-          sx={{ '& .MuiFormControlLabel-root': { mr: 1 } }}
-        >
-          <FormControlLabel value="my" control={<Radio size="small" />} label={t('scope.myDocs')} />
-          <Tooltip title={hasTeam ? '' : t('scope.noTeamAssigned')}>
-            <span>
-              <FormControlLabel
-                value="team"
-                control={<Radio size="small" />}
-                label={t('scope.myTeamsDocs')}
-                disabled={!hasTeam}
-              />
-            </span>
-          </Tooltip>
-          <FormControlLabel value="all" control={<Radio size="small" />} label={t('scope.allDocs')} />
-        </RadioGroup>
-      </Stack>
-      <FormControlLabel
-        control={(
-          <Switch
-            size="small"
-            checked={searchAllLibraries}
-            disabled={searching}
-            onChange={(_, checked) => {
-              if (checked) {
-                updateQuery({ allLibraries: '1', folder_id: null });
-              } else {
-                updateQuery({ allLibraries: '0' });
-              }
-            }}
-          />
-        )}
-        label={<Typography variant="body2">{t('scope.allLibraries')}</Typography>}
-      />
+    <Stack direction="row" spacing={0.5} alignItems="center">
+      <Typography variant="body2">{t('scope.show')}</Typography>
+      <RadioGroup
+        row
+        value={docScope}
+        onChange={(e) => setDocScope(e.target.value as 'my' | 'team' | 'all')}
+        sx={{ '& .MuiFormControlLabel-root': { mr: 1 } }}
+      >
+        <FormControlLabel value="my" control={<Radio size="small" />} label={t('scope.myDocs')} />
+        <Tooltip title={hasTeam ? '' : t('scope.noTeamAssigned')}>
+          <span>
+            <FormControlLabel
+              value="team"
+              control={<Radio size="small" />}
+              label={t('scope.myTeamsDocs')}
+              disabled={!hasTeam}
+            />
+          </span>
+        </Tooltip>
+        <FormControlLabel value="all" control={<Radio size="small" />} label={t('scope.allDocs')} />
+      </RadioGroup>
     </Stack>
   );
 
@@ -1232,15 +1098,15 @@ export default function KnowledgePage() {
       <ButtonGroup variant="action-primary" disableElevation>
         <Button
           startIcon={<AddIcon sx={{ fontSize: '14px !important' }} />}
-          onClick={goToBlankDocument}
-          disabled={!canManageDocuments || !activeLibrary?.can_write}
+          onClick={() => openNewDocument()}
+          disabled={!canCreateDocument}
         >
           {t('actions.newDocument')}
         </Button>
         <Button
           aria-label={t('actions.newDocumentOptions')}
           onClick={(e) => setNewDocAnchorEl(e.currentTarget)}
-          disabled={!canManageDocuments || !activeLibrary?.can_write}
+          disabled={!canCreateDocument}
           sx={(theme) => ({
             px: 0.25,
             minWidth: 'auto',
@@ -1254,10 +1120,7 @@ export default function KnowledgePage() {
         <span>
           <Button
             variant="action"
-            onClick={() => {
-              resetMoveDialogState();
-              setMoveDialogOpen(true);
-            }}
+            onClick={() => setAskedMove({})}
             disabled={!!moveDisabledReason || moveDocumentsMutation.isPending}
           >
             {t('actions.moveCount', { count: selectedRows.length })}
@@ -1292,122 +1155,56 @@ export default function KnowledgePage() {
     </>
   );
 
-  const libraryActions = (
-    <>
-      {canCreateLibraries && (
-        <Button
-          variant="action"
-          startIcon={<AddIcon sx={{ fontSize: '14px !important' }} />}
-          aria-label={t('libraries.newLibrary')}
-          onClick={() => setCreateLibraryOpen(true)}
-        >
-          {t('libraries.newChip')}
-        </Button>
-      )}
-      {activeLibrary && !activeLibrary.is_system && activeLibrary.can_manage && (
-        <Button
-          variant="action"
-          startIcon={<SettingsIcon sx={{ fontSize: '14px !important' }} />}
-          onClick={() => openLibraryEdit(activeLibrary)}
-        >
-          {t('libraries.manage')}
-        </Button>
-      )}
-      {activeLibrary?.slug === TEMPLATE_LIBRARY_SLUG && canAdminLibraries && (
-        <Button
-          variant="action"
-          onClick={() => setTypesManagerOpen(true)}
-        >
-          {t('actions.manageTypes')}
-        </Button>
-      )}
-    </>
-  );
-  const hasLibraryActions = canCreateLibraries
-    || (!!activeLibrary && !activeLibrary.is_system && !!activeLibrary.can_manage)
-    || (activeLibrary?.slug === TEMPLATE_LIBRARY_SLUG && canAdminLibraries);
+  const libraryActions = (target: DocumentLibrary) => [
+    ...(!target.is_system && target.can_manage
+      ? [{ label: t('libraries.manage'), icon: <SettingsOutlinedIcon />, onClick: () => openLibraryEdit(target) }]
+      : []),
+    ...(target.slug === TEMPLATE_LIBRARY_SLUG && canAdminLibraries
+      ? [{ label: t('actions.manageTypes'), icon: <CategoryOutlinedIcon />, onClick: () => setTypesManagerOpen(true) }]
+      : []),
+  ];
 
-  const canCreateDocument = canManageDocuments && !!activeLibrary?.can_write;
-  // The sentence names the open folder, this library, or every library.
-  const emptyDocumentsKey = searchAllLibraries
+  const emptyDocumentsKey = !library
     ? 'empty.all'
-    : selectedFolderId
-      ? 'empty.folder'
-      : 'empty.library';
-  const contextName = searchAllLibraries ? t('scope.allLibraries') : activeLibrary?.name;
-  const contextTitle = contextName
-    ? [contextName, documentTotal != null ? t('libraries.documentCount', { count: documentTotal }) : null]
+    : place.folder === UNFILED ? 'empty.unfiled' : place.folder ? 'empty.folder' : 'empty.library';
+  const placeName = !library
+    ? t('scope.allLibraries')
+    : [library.name, place.folder === UNFILED ? t('shared.unfiled') : placeFolder && knowledgeFolderName(t, placeFolder)]
       .filter(Boolean)
-      .join(' · ')
-    : null;
+      .join(' / ');
+
+  // The place comes with the libraries: nothing is listed before it is known.
+  if (librariesPending) return null;
 
   return (
     <>
-      <ChipToggleBar
-        ariaLabel={t('libraries.label')}
-        selectedId={activeLibrary?.slug ?? null}
-        onSelect={(slug) => updateQuery({ library: slug, folder_id: null })}
-        sx={{ mb: 2 }}
-        items={sortedLibraries.map((library) => ({
-          id: library.slug,
-          label: (
-            <>
-              {library.name}
-              {library.is_restricted && <LockOutlinedIcon sx={{ ml: 0.5, fontSize: 14, opacity: 0.8 }} />}
-            </>
-          ),
-          onDragOver: (event) => handleLibraryTabDragOver(library, event),
-          onDragLeave: () => {
-            if (dragHoveredLibraryId === library.id) {
-              setDragHoveredLibraryId(null);
-            }
-          },
-          onDrop: (event) => handleLibraryTabDrop(library, event),
-          highlighted: dragHoveredLibraryId === library.id,
-        }))}
-        actions={hasLibraryActions && libraryActions}
-      />
-      {contextTitle && (
-        <ChipToggleContextLine
-          testId="knowledge-context"
-          title={contextTitle}
-          actions={documentActions}
-          sx={{ mb: 2 }}
-        >
-          {!searchAllLibraries && activeLibrary?.is_restricted && (
-            <Typography variant="body2" color="text.secondary">{t('libraries.restrictedAccess')}</Typography>
-          )}
-        </ChipToggleContextLine>
-      )}
-      {moveError && !moveDialogOpen && !folderMoveDialogOpen && (
-        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setMoveError(null)}>{moveError}</Alert>
-      )}
-
-      <Stack direction="row" spacing={2} sx={{ alignItems: 'flex-start' }}>
-        {!searchAllLibraries && !!activeLibrary?.id && (
-          <FolderTreePanel
-            libraryId={activeLibrary.id}
-            selectedFolderId={selectedFolderId}
-            onSelectFolder={(folderId) => {
-              updateQuery({ folder_id: folderId || null, allLibraries: '0' });
-            }}
-            canManage={canManageDocuments && !!activeLibrary?.can_write}
-            folderExternalDragAndDrop={{
-              onDragStart: handleFolderExternalDragStart,
-              onDragEnd: handleFolderExternalDragEnd,
-            }}
-            documentDragAndDrop={{
-              active: !!draggedDocuments,
-              hoverFolderId: dragHoveredFolderId,
-              canDropOnFolder: canDropDraggedDocumentsOnFolder,
-              onFolderDragOver: handleFolderDragOver,
-              onFolderDrop: handleFolderDrop,
-            }}
-          />
-        )}
+      <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ alignItems: { xs: 'stretch', md: 'flex-start' } }}>
+        <FolderTreePanel
+          libraries={sortedLibraries}
+          place={place}
+          onChoose={choosePlace}
+          addressLibraryId={addressLibrary?.id ?? null}
+          canManage={canManageDocuments}
+          onNewLibrary={canCreateLibraries ? () => setCreateLibraryOpen(true) : undefined}
+          libraryActions={libraryActions}
+          onFoldersChanged={() => setRefreshKey((prev) => prev + 1)}
+          onFolderDrag={(folder) => setDragged(folder && { folder })}
+          canDrop={(target, folder) => dropEffect(target, folder) !== null}
+          onDrop={handleDrop}
+        />
 
         <Box sx={{ flex: 1, minWidth: 0 }}>
+          <ChipToggleContextLine
+            testId="knowledge-context"
+            title={documentTotal != null ? `${placeName} · ${t('libraries.documentCount', { count: documentTotal })}` : placeName}
+            actions={documentActions}
+            sx={{ mb: 2 }}
+          />
+          {moveError && !askedMove && (
+            <Alert severity="error" sx={{ mb: 2 }} onClose={() => setMoveError(null)}>{moveError}</Alert>
+          )}
           <ServerDataGrid<DocumentRow>
+            key={reopened.current.times}
             columns={columns}
             endpoint="/knowledge"
             queryKey="knowledge"
@@ -1416,7 +1213,6 @@ export default function KnowledgePage() {
             defaultSort={{ field: 'updated_at', direction: 'DESC' }}
             columnPreferencesKey="knowledge"
             extraParams={extraParams}
-            searchParams={searchEverywhere}
             refreshKey={refreshKey}
             enableRowSelection={canManageDocuments}
             onSelectionChanged={(rows) => setSelectedRows(rows)}
@@ -1431,7 +1227,7 @@ export default function KnowledgePage() {
               <Stack direction="row" spacing={1.5} alignItems="center" justifyContent="center" data-testid="knowledge-empty">
                 <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t(emptyDocumentsKey)}</Typography>
                 {canCreateDocument && (
-                  <Button variant="contained" size="small" onClick={goToBlankDocument}>
+                  <Button variant="contained" size="small" onClick={() => openNewDocument()}>
                     {t('actions.newDocument')}
                   </Button>
                 )}
@@ -1446,7 +1242,7 @@ export default function KnowledgePage() {
         open={Boolean(newDocAnchorEl)}
         onClose={() => setNewDocAnchorEl(null)}
       >
-        <MenuItem onClick={() => { setNewDocAnchorEl(null); goToBlankDocument(); }}>
+        <MenuItem onClick={() => { setNewDocAnchorEl(null); openNewDocument(); }}>
           {t('menus.blankDocument')}
         </MenuItem>
         <MenuItem onClick={() => { setNewDocAnchorEl(null); openTemplatePicker(); }} disabled={!templatesLibrary}>
@@ -1636,7 +1432,7 @@ export default function KnowledgePage() {
         onClose={() => setTemplatePickerOpen(false)}
         onSave={createFromTemplate}
         saveLabel={t('dialogs.selectTemplate.actions.useTemplate')}
-        saveDisabled={!selectedTemplateId || !activeLibrary}
+        saveDisabled={!selectedTemplateId || !canCreateDocument}
       >
         <Stack spacing={1.5}>
           <PropertyRow label={t('dialogs.selectTemplate.fields.template')}>
@@ -1698,45 +1494,34 @@ export default function KnowledgePage() {
       </KanapDialog>
 
       <KnowledgeMoveDialog
-        open={moveDialogOpen}
+        open={!!askedMove && !askedMove.folder}
         selectedRows={moveDialogRows}
         libraries={sortedLibraries}
-        activeLibraryId={activeLibrary?.id || null}
+        activeLibraryId={library?.id ?? null}
         canChangeLibrary={canMoveAcrossLibraries}
-        initialTargetLibraryId={moveDialogTargetLibraryId}
+        initialTargetLibraryId={askedMove?.libraryId}
+        initialTargetFolderId={askedMove?.folderId}
         templateLibraryId={templateLibraryId}
         pending={moveDocumentsMutation.isPending}
-        error={moveDialogOpen ? moveError : null}
-        onClose={() => {
-          if (!moveDocumentsMutation.isPending) {
-            setMoveDialogOpen(false);
-            resetMoveDialogState();
-            setMoveError(null);
-          }
-        }}
+        error={moveError}
+        onClose={closeMoveDialog}
         onConfirm={(value) => moveDocumentsMutation.mutate({ ids: moveDialogRows.map((row) => row.id), ...value })}
       />
 
       <KnowledgeFolderMoveDialog
-        open={folderMoveDialogOpen}
+        open={!!folderMoveTarget}
         folder={folderMoveTarget}
         libraries={sortedLibraries}
-        activeLibraryId={activeLibrary?.id || null}
+        activeLibraryId={library?.id ?? null}
         canChangeLibrary={canMoveAcrossLibraries}
-        initialTargetLibraryId={folderMoveDialogTargetLibraryId}
+        initialTargetLibraryId={askedMove?.libraryId}
+        initialTargetFolderId={askedMove?.folderId}
         templateLibraryId={templateLibraryId}
         pending={moveFolderMutation.isPending}
-        error={folderMoveDialogOpen ? moveError : null}
-        onClose={() => {
-          if (!moveFolderMutation.isPending) {
-            setFolderMoveDialogOpen(false);
-            resetFolderMoveDialogState();
-            setMoveError(null);
-          }
-        }}
+        error={moveError}
+        onClose={closeMoveDialog}
         onConfirm={(value) => {
-          if (!folderMoveTarget) return;
-          moveFolderMutation.mutate({ id: folderMoveTarget.id, ...value });
+          if (folderMoveTarget) moveFolderMutation.mutate({ id: folderMoveTarget.id, ...value });
         }}
       />
     </>

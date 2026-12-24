@@ -28,16 +28,18 @@ Patrones típicos:
 - Use la biblioteca **Documentos gestionados** para documentos que se originan en otro espacio de trabajo y siguen estando parcialmente controlados allí.
 
 Consecuencias de la elección de la biblioteca:
-- La biblioteca activa determina qué árbol de carpetas ve y dónde se crean los nuevos documentos en blanco.
+- La biblioteca o la carpeta elegida en el árbol de la izquierda determina qué documentos ve y dónde se crean los documentos nuevos.
 - En una biblioteca normal, los documentos se comportan como artículos de conocimiento estándar.
 - En **Plantillas**, los documentos publicados se convierten en puntos de partida reutilizables para nuevos artículos y se agrupan por tipo de documento en el selector de plantillas.
 - En **Documentos gestionados**, los artículos pueden seguir siendo legibles y editables, pero algunos metadatos están controlados por el espacio de trabajo de origen en lugar de desde el propio módulo Conocimiento.
 
-La administración de bibliotecas es intencionadamente más estricta que la edición de documentos. Crear, renombrar, eliminar o reorganizar bibliotecas es responsabilidad del administrador porque esos cambios afectan a la navegación y la propiedad para todos. La biblioteca predeterminada (la primera de la barra, donde se crean los documentos nuevos) no se puede eliminar. Tampoco una biblioteca integrada, ni la última biblioteca que usted puede usar: cree antes otra.
+Cualquier persona con `knowledge:member` puede crear una biblioteca con **Nueva biblioteca**, el icono + situado encima del árbol, y pasa a ser su responsable. **Gestionar biblioteca**, el icono en la fila de la biblioteca, abre su configuración: nombre, responsable, acceso y eliminación. Está disponible para el responsable de la biblioteca y para los administradores. Las bibliotecas integradas no lo tienen.
+
+La biblioteca predeterminada (la primera del árbol) no se puede eliminar. Tampoco una biblioteca integrada, ni la última biblioteca que usted puede usar: cree antes otra.
 
 ### Bibliotecas restringidas
 
-Por defecto, cada biblioteca está abierta a cualquier persona con el permiso `knowledge`. Un administrador de biblioteca puede cambiar una biblioteca a acceso **Restringido** desde el diálogo de configuración de la biblioteca. Las bibliotecas restringidas se marcan con un pequeño icono de candado en la pestaña de la biblioteca.
+Por defecto, cada biblioteca está abierta a cualquier persona con el permiso `knowledge`. Un administrador de biblioteca puede cambiar una biblioteca a acceso **Restringido** desde el diálogo de configuración de la biblioteca. Las bibliotecas restringidas se marcan con un pequeño icono de candado junto a su nombre en el árbol.
 
 En una biblioteca restringida:
 
@@ -57,9 +59,10 @@ Las carpetas organizan documentos dentro de una biblioteca. No son cosméticas: 
 
 Comportamiento importante:
 - Las carpetas existen dentro de una biblioteca. No se comparten entre bibliotecas.
-- En una vista de biblioteca única, los documentos pueden arrastrarse a carpetas para una reorganización rápida.
+- Al elegir una carpeta, se muestran sus documentos y los de sus subcarpetas.
+- Los iconos de la fila de una carpeta del árbol permiten crear una subcarpeta, renombrar la carpeta o eliminarla. El de la fila de una biblioteca crea una carpeta en su nivel superior. Aparecen en la fila elegida y en la fila que señala con el ratón, en las bibliotecas donde usted puede escribir.
 - Las carpetas pueden anidarse para crear una estructura de navegación.
-- Eliminar una carpeta no elimina sus documentos. En su lugar, los documentos vuelven a **Sin archivar**.
+- Eliminar una carpeta no elimina sus documentos. En su lugar, los documentos vuelven a **Sin clasificar**.
 - Una carpeta con subcarpetas no se puede eliminar: Kadratis lo indica antes de pedirle confirmación. Mueva o elimine primero sus subcarpetas.
 
 Use carpetas para áreas temáticas estables, no para estados de flujo de trabajo temporales. El estado y el flujo de trabajo ya existen para eso.
@@ -85,7 +88,7 @@ Los tipos de documento importan porque:
 
 Un comportamiento sutil pero importante: si un documento se creó a partir de una plantilla y luego cambia su tipo de documento a otro distinto, el vínculo a la plantilla se borra. Eso evita que el artículo finja seguir una plantilla que ya no coincide con él.
 
-Al navegar por la biblioteca **Plantillas**, los administradores abren **Gestionar tipos** para cambiar los tipos de documento. Cada cambio se guarda solo, y la parte inferior del diálogo indica cuándo está guardado.
+Los administradores abren **Gestionar tipos**, el icono en la fila de la biblioteca **Plantillas** del árbol, para cambiar los tipos de documento. Cada cambio se guarda solo, y la parte inferior del diálogo indica cuándo está guardado.
 
 - **Añadir un tipo** añade una fila al final, con el cursor en su nombre. El tipo se crea en cuanto se guarda su nombre; una fila que se deja vacía nunca se crea. Se rechaza un nombre que ya tiene otro tipo.
 - El nombre, la descripción y el orden se guardan cuando sale del campo, o un momento después de que deje de escribir. **Dejar de proponer** se guarda al instante: el tipo se mantiene en los documentos que lo tienen y ya no se propone para los nuevos.
@@ -130,45 +133,49 @@ La cuadrícula predeterminada se centra en la identidad y la gobernanza del docu
 
 **Columnas adicionales** (ocultas por defecto, disponibles mediante el selector de columnas):
 - **Plantilla**: muestra la plantilla a partir de la cual se creó el documento, si la hay
-- **Biblioteca**: aparece automáticamente durante una búsqueda o cuando **Todas las bibliotecas** está activado, y puede mostrarse manualmente en otros casos
+- **Biblioteca**: aparece automáticamente cuando **Todas las bibliotecas** está elegido en el árbol, y puede mostrarse manualmente en otros casos
 
 ### Búsqueda, filtros y navegación
 
-Hay dos formas de encontrar un documento:
+El árbol de la izquierda indica dónde está usted. Sigue visible durante una búsqueda, y una de sus filas está elegida:
 
-- Navegar por una biblioteca con su árbol de carpetas cuando ya conoce el área temática.
-- Buscar cuando le importa más el artículo que su ubicación.
+- **Todas las bibliotecas** muestra todos los documentos que usted puede leer.
+- Una biblioteca muestra todos sus documentos, incluidos los de sus carpetas. Al elegir una biblioteca, se abre, y solo hay una abierta a la vez. Su flecha la abre o la cierra sin elegirla.
+- **Sin clasificar**, bajo la biblioteca abierta, muestra sus documentos sin carpeta.
+- Una carpeta muestra sus documentos y los de sus subcarpetas.
 
-El conmutador **Todas las bibliotecas** reúne los documentos de todas las bibliotecas en una sola lista. El árbol de carpetas se oculta y aparece la columna **Biblioteca**.
+Cuando abre Conocimiento desde el menú, está elegida la primera biblioteca. El título situado encima de la lista indica el lugar elegido y el número de documentos mostrados. En un teléfono, el árbol está encima de la lista: la flecha junto a **Bibliotecas** lo abre y lo cierra.
 
-El campo de búsqueda situado encima de la lista abarca todas las bibliotecas y todas las carpetas que usted puede leer, sea cual sea la que esté abierta:
+El campo de búsqueda situado encima de la lista abarca todas las bibliotecas que usted puede leer. En cuanto busca, el árbol pasa a **Todas las bibliotecas**:
 - Escriba palabras del título, del resumen o del texto, o una referencia como `DOC-12`. El número solo también funciona. La búsqueda lee el texto publicado: las palabras escritas en cambios sin publicar se encuentran una vez publicadas.
-- Durante una búsqueda, el árbol de carpetas se oculta y el conmutador **Todas las bibliotecas** permanece activado. Las columnas **Biblioteca** y **Carpeta** indican dónde está archivado cada resultado.
+- Elija una biblioteca, **Sin clasificar** o una carpeta en el árbol para conservar solo los resultados que están allí. Su texto permanece en el campo, y al cambiarlo se mantiene su elección.
+- Las columnas **Biblioteca** y **Carpeta** indican dónde está archivado cada resultado.
 - **Mis documentos**, **Documentos de mi equipo** y los filtros de columna se siguen aplicando.
-- Vacíe el campo para volver a la biblioteca y la carpeta que tenía abiertas.
+- Vacíe el campo para volver al lugar donde estaba antes de la búsqueda. Si eligió un lugar durante la búsqueda, permanece en él.
 
-Las columnas **Estado**, **Tipo**, **Responsable**, **Carpeta**, **Plantilla** y **Biblioteca** tienen un filtro con casillas.
+Las columnas **Estado**, **Tipo**, **Responsable**, **Carpeta**, **Plantilla** y **Biblioteca** tienen un filtro con casillas. Al elegir un lugar en el árbol se quitan los filtros de las columnas **Biblioteca** y **Carpeta** y se conservan los demás.
 
 ### Mover documentos y carpetas
 
-En una vista de biblioteca única, los documentos pueden arrastrarse a las carpetas. Aparece un controlador de arrastre en cada fila cuando el arrastre está disponible. Esta es la forma más rápida de ordenar una biblioteca sin abrir cada artículo. El arrastre no está disponible durante una búsqueda.
+Para mover un documento, arrástrelo por el controlador situado al principio de su fila y suéltelo en el árbol, sobre una carpeta o sobre **Sin clasificar**. Si hay varios documentos seleccionados, se mueven juntos. También funciona durante una búsqueda y en **Todas las bibliotecas**. El controlador aparece atenuado en un documento que usted no puede mover.
 
-Los movimientos entre bibliotecas son más controlados:
-- requieren un permiso superior (`knowledge:admin`)
-- no están disponibles para documentos gestionados
-- los documentos plantilla están intencionadamente restringidos porque las plantillas están destinadas a permanecer en el sistema de plantillas, no a perderse en cualquier sitio
-- no funcionarán hacia o desde una biblioteca restringida si el escritor carece de acceso
+Para mover una carpeta, arrástrela en el árbol sobre otra carpeta. Suéltela sobre **Sin clasificar** o sobre el nombre de su biblioteca para colocarla en el nivel superior.
 
-Las carpetas también pueden arrastrarse entre bibliotecas soltándolas en la pestaña de la biblioteca de destino. Se abre un diálogo de confirmación que le permite elegir una carpeta de destino antes de que se ejecute el movimiento.
+Para mover a otra biblioteca, suelte el documento o la carpeta sobre el nombre de esa biblioteca, o sobre una de sus carpetas si está abierta. Se abre una ventana para elegir la carpeta de destino y confirmar. Estos movimientos tienen condiciones:
+- requieren el permiso `knowledge:admin`
+- usted debe poder escribir en ambas bibliotecas
+- los documentos gestionados no se pueden mover
+- no se puede arrastrar nada hacia la biblioteca **Plantillas** ni fuera de ella
+- no se puede mover nada a la biblioteca **Documentos gestionados**
 
-Los movimientos de carpetas siguen la misma idea que los movimientos de documentos. Reorganizar una carpeta cambia la estructura de navegación para todos los que usan esa biblioteca, así que trátelo como un cambio de arquitectura de información, no solo como limpieza personal.
+Mover una carpeta cambia el árbol para todas las personas que usan la biblioteca.
 
 ### Acciones de la lista
 
-- **Nuevo** (botón dividido): crea un documento en blanco en la biblioteca activa, o abre el selector de plantillas para crear desde una plantilla publicada
+- **Nuevo documento**: crea un documento en blanco en la biblioteca o la carpeta elegida en el árbol. En **Todas las bibliotecas**, va a la primera biblioteca donde usted puede escribir, sin carpeta. La flecha situada al lado también ofrece partir de una plantilla publicada
 - **Mover**: mueve los documentos seleccionados a una carpeta o biblioteca diferente
 - **Eliminar**: elimina permanentemente los documentos seleccionados (solo administradores; no disponible para documentos gestionados). Antes de eliminar nada, la confirmación enumera los documentos que se conservan, con el motivo
-- **Gestionar tipos**: visible solo dentro de la biblioteca **Plantillas** para administradores; abre la lista de tipos de documento
+- **Gestionar tipos**: el icono en la fila de la biblioteca **Plantillas** del árbol, para administradores; abre la lista de tipos de documento
 
 ## Crear y dar forma a un documento
 

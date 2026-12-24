@@ -28,16 +28,18 @@ Schémas typiques :
 - Utilisez la bibliothèque **Documents managés** pour les documents qui proviennent d'un autre espace de travail et restent en partie contrôlés depuis là.
 
 Conséquences du choix de bibliothèque :
-- La bibliothèque active détermine quelle arborescence de dossiers vous voyez et où les nouveaux documents vierges sont créés.
+- La bibliothèque ou le dossier choisi dans l'arbre de gauche détermine quels documents vous voyez et où les nouveaux documents sont créés.
 - Dans une bibliothèque normale, les documents se comportent comme des articles de connaissances standard.
 - Dans **Modèles**, les documents publiés deviennent des points de départ réutilisables pour de nouveaux articles et sont regroupés par type de document dans le sélecteur de modèles.
 - Dans **Documents managés**, les articles peuvent rester lisibles et modifiables, mais certaines métadonnées sont contrôlées par l'espace de travail source plutôt que depuis le module Connaissances lui-même.
 
-L'administration des bibliothèques est intentionnellement plus stricte que l'édition des documents. La création, le renommage, la suppression ou la réorganisation des bibliothèques est une responsabilité d'administrateur car ces changements affectent la navigation et la responsabilité pour tout le monde. La bibliothèque par défaut (la première de la barre, où sont créés les nouveaux documents) ne peut pas être supprimée. Une bibliothèque intégrée ne peut pas non plus être supprimée, ni la dernière bibliothèque que vous pouvez utiliser : créez-en d'abord une autre.
+Toute personne disposant de `knowledge:member` peut créer une bibliothèque avec **Nouvelle bibliothèque**, l'icône + au-dessus de l'arbre, et en devient responsable. **Gérer la bibliothèque**, l'icône sur la ligne de la bibliothèque, ouvre ses paramètres : nom, responsable, accès et suppression. Elle est proposée au responsable de la bibliothèque et aux administrateurs. Les bibliothèques intégrées ne l'ont pas.
+
+La bibliothèque par défaut (la première de l'arbre) ne peut pas être supprimée. Une bibliothèque intégrée ne peut pas non plus être supprimée, ni la dernière bibliothèque que vous pouvez utiliser : créez-en d'abord une autre.
 
 ### Bibliothèques restreintes
 
-Par défaut, chaque bibliothèque est ouverte à toute personne disposant de l'autorisation `knowledge`. Un administrateur de bibliothèque peut basculer une bibliothèque en accès **Restreint** depuis la boîte de dialogue des paramètres de la bibliothèque. Les bibliothèques restreintes sont marquées d'une petite icône cadenas sur l'onglet de la bibliothèque.
+Par défaut, chaque bibliothèque est ouverte à toute personne disposant de l'autorisation `knowledge`. Un administrateur de bibliothèque peut basculer une bibliothèque en accès **Restreint** depuis la boîte de dialogue des paramètres de la bibliothèque. Les bibliothèques restreintes sont marquées d'une petite icône cadenas à côté de leur nom dans l'arbre.
 
 Dans une bibliothèque restreinte :
 
@@ -57,9 +59,10 @@ Les dossiers organisent les documents au sein d'une bibliothèque. Ils ne sont p
 
 Comportement important :
 - Les dossiers existent à l'intérieur d'une bibliothèque. Ils ne sont pas partagés entre bibliothèques.
-- Dans une vue de bibliothèque unique, les documents peuvent être glissés-déposés dans des dossiers pour une réorganisation rapide.
+- Choisir un dossier affiche ses documents et ceux de ses sous-dossiers.
+- Sur la ligne d'un dossier de l'arbre, des icônes permettent de créer un sous-dossier, de renommer le dossier ou de le supprimer. Sur celle d'une bibliothèque, une icône crée un dossier au premier niveau. Elles apparaissent sur la ligne choisie et sur celle que vous survolez, dans les bibliothèques où vous pouvez écrire.
 - Les dossiers peuvent être imbriqués pour créer une structure de navigation.
-- Supprimer un dossier ne supprime pas ses documents. Les documents reviennent à **Non classés** à la place.
+- Supprimer un dossier ne supprime pas ses documents. Les documents reviennent à **Non classé** à la place.
 - Un dossier avec des sous-dossiers ne peut pas être supprimé : Kadratis l'indique avant de vous demander de confirmer. Déplacez ou supprimez d'abord ses sous-dossiers.
 
 Utilisez les dossiers pour des thématiques stables, pas pour des états de workflow temporaires. Le statut et le workflow existent déjà pour cela.
@@ -85,7 +88,7 @@ Les types de documents sont importants car ils :
 
 Un comportement subtil mais important : si un document a été créé à partir d'un modèle et que vous changez ensuite son type de document pour un type différent, le lien vers le modèle est effacé. Cela empêche l'article de prétendre suivre encore un modèle qu'il ne respecte plus.
 
-Lors de la navigation dans la bibliothèque **Modèles**, les administrateurs ouvrent **Gérer les types** pour modifier les types de documents. Chaque modification s'enregistre seule, et le bas de la fenêtre indique quand elle est enregistrée.
+Les administrateurs ouvrent **Gérer les types**, l'icône sur la ligne de la bibliothèque **Modèles** dans l'arbre, pour modifier les types de documents. Chaque modification s'enregistre seule, et le bas de la fenêtre indique quand elle est enregistrée.
 
 - **Ajouter un type** ajoute une ligne en bas, avec le curseur dans son nom. Le type est créé une fois son nom enregistré ; une ligne laissée vide n'est jamais créée. Un nom déjà porté par un autre type est refusé.
 - Le nom, la description et l'ordre s'enregistrent quand vous quittez le champ, ou un instant après que vous avez cessé de taper. **Ne plus proposer** s'enregistre aussitôt : le type reste sur les documents qui l'ont et n'est plus proposé pour les nouveaux.
@@ -130,45 +133,49 @@ La grille par défaut se concentre sur l'identité et la gouvernance des documen
 
 **Colonnes supplémentaires** (masquées par défaut, disponibles via le sélecteur de colonnes) :
 - **Modèle** : affiche le modèle à partir duquel le document a été créé, le cas échéant
-- **Bibliothèque** : apparaît automatiquement pendant une recherche ou lorsque **Toutes les bibliothèques** est activé, et peut être affichée manuellement sinon
+- **Bibliothèque** : apparaît automatiquement lorsque **Toutes les bibliothèques** est choisi dans l'arbre, et peut être affichée manuellement sinon
 
 ### Recherche, filtres et navigation
 
-Il y a deux façons de trouver un document :
+L'arbre de gauche indique où vous êtes. Il reste affiché pendant une recherche, et une de ses lignes est choisie :
 
-- Parcourir une bibliothèque avec son arborescence de dossiers lorsque vous connaissez déjà la thématique.
-- Lancer une recherche lorsque l'article compte plus que son emplacement.
+- **Toutes les bibliothèques** affiche tous les documents que vous pouvez lire.
+- Une bibliothèque affiche tous ses documents, y compris ceux de ses dossiers. Choisir une bibliothèque l'ouvre, et une seule est ouverte à la fois. Sa flèche l'ouvre ou la ferme sans la choisir.
+- **Non classé**, sous la bibliothèque ouverte, affiche ses documents sans dossier.
+- Un dossier affiche ses documents et ceux de ses sous-dossiers.
 
-Le commutateur **Toutes les bibliothèques** réunit les documents de toutes les bibliothèques dans une seule liste. L'arborescence de dossiers est masquée et la colonne **Bibliothèque** apparaît.
+Quand vous ouvrez Connaissances depuis le menu, la première bibliothèque est choisie. Le titre au-dessus de la liste donne l'endroit choisi et le nombre de documents affichés. Sur un téléphone, l'arbre est au-dessus de la liste : la flèche à côté de **Bibliothèques** l'ouvre et le ferme.
 
-Le champ de recherche en haut de la liste couvre toutes les bibliothèques et tous les dossiers que vous pouvez lire, quel que soit celui qui est ouvert :
+Le champ de recherche en haut de la liste couvre toutes les bibliothèques que vous pouvez lire. Dès que vous cherchez, l'arbre passe sur **Toutes les bibliothèques** :
 - Saisissez des mots du titre, du résumé ou du texte, ou une référence comme `DOC-12`. Le numéro seul fonctionne aussi. La recherche porte sur le texte publié : les mots écrits dans des modifications non publiées se trouvent une fois publiés.
-- Pendant une recherche, l'arborescence de dossiers est masquée et le commutateur **Toutes les bibliothèques** reste activé. Les colonnes **Bibliothèque** et **Dossier** indiquent où chaque résultat est rangé.
+- Choisissez une bibliothèque, **Non classé** ou un dossier dans l'arbre pour ne garder que les résultats qui s'y trouvent. Votre texte reste dans le champ, et le modifier conserve votre choix.
+- Les colonnes **Bibliothèque** et **Dossier** indiquent où chaque résultat est rangé.
 - **Mes documents**, **Documents de mon équipe** et les filtres de colonne continuent de s'appliquer.
-- Videz le champ pour revenir à la bibliothèque et au dossier que vous aviez ouverts.
+- Videz le champ pour revenir à l'endroit où vous étiez avant la recherche. Si vous avez choisi un endroit pendant la recherche, vous y restez.
 
-Les colonnes **Statut**, **Type**, **Responsable**, **Dossier**, **Modèle** et **Bibliothèque** ont un filtre à cases à cocher.
+Les colonnes **Statut**, **Type**, **Responsable**, **Dossier**, **Modèle** et **Bibliothèque** ont un filtre à cases à cocher. Choisir un endroit dans l'arbre retire les filtres des colonnes **Bibliothèque** et **Dossier** et garde les autres.
 
 ### Déplacer des documents et des dossiers
 
-Dans une vue de bibliothèque unique, les documents peuvent être glissés-déposés dans des dossiers. Une poignée de glissement apparaît sur chaque ligne lorsque le glissement est disponible. C'est le moyen le plus rapide de ranger une bibliothèque sans ouvrir chaque article. Le glissement n'est pas disponible pendant une recherche.
+Pour déplacer un document, faites-le glisser par la poignée au début de sa ligne et déposez-le dans l'arbre, sur un dossier ou sur **Non classé**. Si plusieurs documents sont sélectionnés, ils se déplacent ensemble. Cela fonctionne aussi pendant une recherche et dans **Toutes les bibliothèques**. La poignée est grisée sur un document que vous ne pouvez pas déplacer.
 
-Les déplacements entre bibliothèques sont plus contrôlés :
-- ils nécessitent une autorisation supérieure (`knowledge:admin`)
-- ils ne sont pas disponibles pour les documents managés
-- les documents modèles sont intentionnellement restreints car les modèles doivent rester dans le système de modèles, pas s'égarer dans la nature
-- ils ne fonctionneront pas vers ou depuis une bibliothèque restreinte si le rédacteur n'a pas accès
+Pour déplacer un dossier, faites-le glisser dans l'arbre sur un autre dossier. Déposez-le sur **Non classé** ou sur le nom de sa bibliothèque pour le placer au premier niveau.
 
-Les dossiers peuvent également être glissés entre bibliothèques en les déposant sur l'onglet de la bibliothèque cible. Une boîte de dialogue de confirmation s'ouvre pour vous permettre de choisir un dossier de destination avant l'exécution du déplacement.
+Pour changer de bibliothèque, déposez le document ou le dossier sur le nom de l'autre bibliothèque, ou sur l'un de ses dossiers si elle est ouverte. Une fenêtre s'ouvre pour choisir le dossier de destination et confirmer. Ces déplacements ont des conditions :
+- ils nécessitent l'autorisation `knowledge:admin`
+- vous devez pouvoir écrire dans les deux bibliothèques
+- les documents managés ne se déplacent pas
+- rien ne peut être glissé vers la bibliothèque **Modèles** ni hors de celle-ci
+- rien ne peut être déplacé vers la bibliothèque **Documents managés**
 
-Les déplacements de dossiers suivent la même idée que les déplacements de documents. Réorganiser un dossier change la structure de navigation pour tous ceux qui utilisent cette bibliothèque, alors traitez cela comme un changement d'architecture de l'information, pas comme un simple rangement personnel.
+Déplacer un dossier change l'arbre pour toutes les personnes qui utilisent la bibliothèque.
 
 ### Actions de la liste
 
-- **Nouveau** (bouton à options) : crée un document vierge dans la bibliothèque active, ou ouvre le sélecteur de modèles pour créer à partir d'un modèle publié
+- **Nouveau document** : crée un document vierge dans la bibliothèque ou le dossier choisi dans l'arbre. Dans **Toutes les bibliothèques**, il va dans la première bibliothèque où vous pouvez écrire, sans dossier. La flèche à côté propose aussi de partir d'un modèle publié
 - **Déplacer** : déplace les documents sélectionnés vers un autre dossier ou bibliothèque
 - **Supprimer** : supprime définitivement les documents sélectionnés (admin uniquement ; indisponible pour les documents managés). Avant toute suppression, la confirmation liste les documents conservés, avec la raison
-- **Gérer les types** : visible uniquement à l'intérieur de la bibliothèque **Modèles** pour les administrateurs ; ouvre la liste des types de documents
+- **Gérer les types** : l'icône sur la ligne de la bibliothèque **Modèles** dans l'arbre, pour les administrateurs ; ouvre la liste des types de documents
 
 ## Créer et façonner un document
 

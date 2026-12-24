@@ -18,7 +18,7 @@
     "version": "Version"
   },
   "confirmations": {
-    "deleteLibrary": "Diese Bibliothek löschen? Ihre Dokumente und Ordner werden in die erste Bibliothek der Leiste verschoben, auf die Sie Zugriff haben, normalerweise die Standardbibliothek.",
+    "deleteLibrary": "Diese Bibliothek löschen? Ihre Dokumente und Ordner werden in die erste Bibliothek im Baum verschoben, auf die Sie Zugriff haben, normalerweise die Standardbibliothek.",
     "resetLibraryAccess": "Diese Bibliothek wieder für alle freigeben und die benutzerdefinierten Leser- und Bearbeiterlisten löschen?"
   },
   "dialogs": {
@@ -86,7 +86,8 @@
   "empty": {
     "all": "Noch keine Dokumente in diesen Bibliotheken.",
     "folder": "Noch keine Dokumente in diesem Ordner.",
-    "library": "Noch keine Dokumente in dieser Bibliothek."
+    "library": "Noch keine Dokumente in dieser Bibliothek.",
+    "unfiled": "Noch keine nicht abgelegten Dokumente in dieser Bibliothek."
   },
   "folderMoveDialog": {
     "actions": {
@@ -107,14 +108,9 @@
   },
   "folderTree": {
     "actions": {
-      "dragFolder": "Ordner ziehen",
       "newSubfolder": "Neuer Unterordner",
       "newTopLevelFolder": "Neuer Ordner auf oberster Ebene",
       "rename": "Umbenennen"
-    },
-    "aria": {
-      "folderActions": "Ordneraktionen für {{name}}",
-      "rootActions": "Ordneraktionen"
     },
     "confirmations": {
       "deleteFolder": "Dokumente in „{{name}}“ werden nach Nicht abgelegt verschoben. Dies kann nicht rückgängig gemacht werden."
@@ -128,13 +124,8 @@
       "parentFolder": "Übergeordneter Ordner"
     },
     "messages": {
-      "folderMoved": "Ordner verschoben.",
-      "moveFailed": "Ordner konnte nicht verschoben werden.",
-      "moveInProgress": "Ordner wird verschoben",
       "deleteFailed": "Der Ordner konnte nicht gelöscht werden."
     },
-    "libraryRoot": "Stammverzeichnis",
-    "title": "Ordner",
     "values": {
       "root": "Stammverzeichnis"
     }
@@ -144,7 +135,6 @@
     "documentCount_other": "{{count}} Dokumente",
     "label": "Bibliotheken",
     "manage": "Bibliothek verwalten",
-    "newChip": "Neu",
     "newLibrary": "Neue Bibliothek",
     "restrictedAccess": "Eingeschränkter Zugriff"
   },
@@ -155,10 +145,8 @@
   "messages": {
     "documentMoved": "Dokument verschoben.",
     "documentsMoved": "{{count}} Dokumente verschoben.",
-    "dragSingleLibraryOnly": "Ziehen ist nur in der Einzelbibliotheksansicht verfügbar.",
     "dragToFolderOrLibrary": "In einen Ordner oder eine andere Bibliothek ziehen",
     "folderMoved": "Ordner verschoben.",
-    "managedDocsCannotDelete": "Verwaltete Dokumente können nicht aus der Wissensdatenbank gelöscht werden.",
     "managedDocsCannotMove": "Verwaltete Dokumente können nicht aus der Wissensdatenbank verschoben werden.",
     "moveDocumentsFailed": "Dokumente konnten nicht verschoben werden.",
     "moveFolderFailed": "Ordner konnte nicht verschoben werden.",
