@@ -1,9 +1,9 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../../api';
 import { KanapDialogProvider } from '../../components/design';
 import { NotifyProvider } from '../../components/notify/NotifyProvider';
@@ -13,7 +13,10 @@ import KnowledgeWorkspacePage from './KnowledgeWorkspacePage';
 // The page of a document: its bar, its panel and its tabs, and the ways out of it.
 
 const translation = {
-  t: (key: string, opts?: Record<string, unknown>) => (opts?.date ? `${key}(${opts.date})` : key),
+  t: (key: string, opts?: Record<string, unknown>) => {
+    if (opts?.reason) return `${key}(${opts.document}: ${opts.reason})`;
+    return opts?.date ? `${key}(${opts.date})` : key;
+  },
   i18n: { language: 'en', resolvedLanguage: 'en' },
 };
 vi.mock('react-i18next', () => ({ useTranslation: () => translation, initReactI18next: { type: '3rdParty', init: () => undefined } }));
@@ -24,6 +27,8 @@ vi.mock('../workspace/hooks/useRecentlyViewed', () => ({ useRecentlyViewed: () =
 vi.mock('../../components/history/RecordHistory', () => ({
   default: ({ table, recordId }: { table: string; recordId: string }) => <div data-testid="record-history">{`${table}:${recordId}`}</div>,
 }));
+const importDocument = vi.hoisted(() => vi.fn());
+vi.mock('../../api/endpoints/import', () => ({ importDocument }));
 // As the editor: it keeps its own text, so a remount shows.
 vi.mock('../../components/MarkdownEditor', () => ({
   default: function Editor(props: { value: string; onChange: (value: string) => void; disabled?: boolean }) {
@@ -49,6 +54,8 @@ const PEOPLE = [
   { id: 'user-1', email: 'ava@acme.test', label: 'Ava Reader' },
   { id: 'user-2', email: 'paul@acme.test', label: 'Paul Martin' },
 ];
+
+const HOLDER = { holder_user_id: 'user-2', holder_name: 'Paul Martin', expires_at: '2099-01-01T00:00:00Z' };
 
 let stored: Record<string, unknown>;
 
@@ -88,6 +95,7 @@ async function openDocument(overrides: Record<string, unknown> = {}, search = ''
               <Routes>
                 <Route path="/knowledge" element={<div data-testid="document-list" />} />
                 <Route path="/knowledge/:id" element={<KnowledgeWorkspacePage />} />
+                <Route path="/knowledge/:id/:tab" element={<KnowledgeWorkspacePage />} />
               </Routes>
             </MemoryRouter>
           </KanapDialogProvider>
@@ -100,11 +108,6 @@ async function openDocument(overrides: Record<string, unknown> = {}, search = ''
   await act(async () => undefined);
 }
 
-async function write() {
-  fireEvent.click(screen.getByRole('button', { name: 'workspace.actions.edit' }));
-  await screen.findByRole('button', { name: 'workspace.actions.done' });
-}
-
 const type = (text: string) => fireEvent.change(screen.getByLabelText('Document body'), { target: { value: text } });
 /** Holds the next save on its way until `answer` is called. */
 function holdSave() {
@@ -115,10 +118,18 @@ function holdSave() {
   return held;
 }
 const saves = () => mocked.patch.mock.calls.map(([, body]) => body as Record<string, unknown>);
+const locks = () => mocked.post.mock.calls.filter(([url]) => String(url).endsWith('/locks')).map(([url]) => url);
+const releases = () => mocked.delete.mock.calls.filter(([url]) => String(url).endsWith('/locks'));
 const sending = (count: number) => waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(count), { timeout: 4000 });
 const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
 const openRelations = () => fireEvent.click(screen.getByRole('tab', { name: 'portfolio:labels.relations' }));
 const barActions = () => Array.from(screen.getByRole('button', { name: 'share.share' }).parentElement!.querySelectorAll('button')).map((button) => button.textContent);
+
+// The page saves and gives its lock back as it goes: not in the next test.
+afterEach(async () => {
+  cleanup();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -181,7 +192,7 @@ describe('Document page, reading', () => {
     window.localStorage.setItem('kanap.knowledge.drawerOpen', 'false');
     await openDocument();
     expect(screen.getByText('Ava Reader')).toBeInTheDocument();
-    await write();
+    type('Heat');
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(requested().filter((url) => /options|knowledge-types|folders/.test(url))).toEqual([]);
   });
@@ -190,13 +201,14 @@ describe('Document page, reading', () => {
     await openDocument({ can_write: false, is_managed_integrated_document: true });
     expect(screen.getByText('workspace.messages.managedReadOnly')).toBeInTheDocument();
     expect(screen.queryByText('common:labels.readOnly')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'workspace.actions.edit' })).toBeNull();
+    expect(screen.getByLabelText('Document body')).toHaveAttribute('readonly');
   });
 
   it('marks the document read only for a person who cannot write it', async () => {
     await openDocument({ can_write: false });
     expect(screen.getByText('common:labels.readOnly')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'workspace.actions.edit' })).toBeNull();
+    expect(screen.getByLabelText('Document body')).toHaveAttribute('readonly');
+    expect(screen.queryByRole('button', { name: 'common:buttons.editTitle' })).toBeNull();
   });
 
   it('reads the history when its tab opens, and comments without writing the document', async () => {
@@ -215,16 +227,77 @@ describe('Document page, reading', () => {
 });
 
 describe('Document page, writing', () => {
-  it('shows every action as a button', async () => {
+  it('shows every action as a button, the same before and while writing', async () => {
     await openDocument();
-    expect(barActions()).toEqual(['share.share', 'export.button', 'workspace.actions.requestReview', 'workspace.actions.edit']);
-    await write();
-    expect(barActions()).toEqual(['share.share', 'import.button', 'export.button', 'workspace.actions.requestReview', 'workspace.actions.done']);
+    const actions = ['share.share', 'import.button', 'export.button', 'workspace.actions.requestReview'];
+    expect(barActions()).toEqual(actions);
+    type('Heat');
+    await sending(1);
+    expect(barActions()).toEqual(actions);
   });
+
+  it('takes the lock at the first change, once, and says what becomes of the text', async () => {
+    await openDocument();
+    const state = () => document.querySelector('[data-save-status]')!.firstChild!.textContent;
+    fireEvent.focus(screen.getByLabelText('Document body'));
+    fireEvent.click(screen.getByLabelText('Document body'));
+    await settle();
+    expect(locks()).toEqual([]);
+    const held = holdSave();
+    type('Heat');
+    type('Heat the sugar');
+    await settle();
+    expect(locks()).toEqual([`${DOC_URL}/locks`]);
+    await sending(1);
+    expect(state()).toBe('common:status.saving');
+    await act(async () => { held.answer(); });
+    await waitFor(() => expect(state()).toBe('common:status.saved'));
+    expect(saves()[0]).toMatchObject({ content_markdown: 'Heat the sugar', revision: 14 });
+  });
+
+  it('saves at once on Ctrl+S, the title being typed included', async () => {
+    await openDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.editTitle' }));
+    const title = screen.getByRole('textbox', { name: 'common:buttons.editTitle' });
+    fireEvent.change(title, { target: { value: 'Caramel' } });
+    fireEvent.keyDown(title, { key: 's', ctrlKey: true });
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    expect(saves()[0]).toMatchObject({ title: 'Caramel' });
+  });
+
+  it('sends nothing for a change undone before its save', async () => {
+    await openDocument();
+    type('Heat');
+    type('Body');
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true });
+    await settle();
+    expect(saves()).toEqual([]);
+  });
+
+  it('gives the lock back after two minutes without a change, and takes it again for the next one', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await openDocument();
+      type('Heat');
+      await act(async () => { await vi.advanceTimersByTimeAsync(100_000); });
+      expect(saves()).toHaveLength(1);
+      stored = { ...stored, ...saves()[0], revision: 15 };
+      expect(releases()).toEqual([]);
+      await act(async () => { await vi.advanceTimersByTimeAsync(21_000); });
+      expect(releases()).toEqual([[`${DOC_URL}/locks`, LOCK]]);
+      type('Heat the sugar');
+      await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+      expect(locks()).toHaveLength(2);
+      expect(saves()[1]).toMatchObject({ content_markdown: 'Heat the sugar', revision: 15 });
+      // Neither the release nor the new lock touched the text.
+      expect(screen.getByLabelText('Document body')).toHaveAttribute('data-typed', '2');
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 10000);
 
   it('publishes once what was typed during a save is saved too', async () => {
     await openDocument({ status: 'draft' });
-    await write();
     const held = holdSave();
     type('Heat');
     await sending(1);
@@ -244,7 +317,6 @@ describe('Document page, writing', () => {
 
   it('keeps the editor and its text behind the other tabs', async () => {
     await openDocument();
-    await write();
     type('Heat the sugar');
     fireEvent.click(screen.getByRole('tab', { name: 'sidebar.tabs.comments' }));
     expect(screen.getByLabelText('Document body')).not.toBeVisible();
@@ -254,9 +326,18 @@ describe('Document page, writing', () => {
     expect(screen.getByLabelText('Document body')).toHaveAttribute('data-typed', '1');
   });
 
-  it('saves the people of the document', async () => {
+  it('keeps the tab in the address: the way back from a linked record leads to it', async () => {
+    await openDocument({ relations: { applications: [{ id: 'app-1', name: 'CheeseTrack' }] } });
+    openRelations();
+    expect(location()).toBe(`${DOC_URL}/relations`);
+    fireEvent.click(screen.getByRole('link', { name: 'CheeseTrack' }));
+    await waitFor(() => expect(location()).toBe('/it/applications/app-1/overview'));
+    fireEvent.click(screen.getByText('browser back'));
+    expect(await screen.findByRole('link', { name: 'CheeseTrack' })).toBeInTheDocument();
+  });
+
+  it('saves the people of the document, without its lock', async () => {
     await openDocument();
-    await write();
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'sidebar.contributors.fields.reviewers' }));
     fireEvent.click(await screen.findByRole('option', { name: /Paul Martin/ }));
     await waitFor(() => expect(mocked.post).toHaveBeenCalledWith(`${DOC_URL}/contributors/bulk-replace`, {
@@ -265,17 +346,29 @@ describe('Document page, writing', () => {
         { user_id: 'user-2', role: 'reviewer', is_primary: false },
       ],
     }));
+    expect(locks()).toEqual([]);
   });
 
   it('goes back to a version under the lock', async () => {
     await openDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'sidebar.tabs.history' }));
     await screen.findByText('sidebar.sections.versions');
-    expect(screen.queryByRole('button', { name: 'sidebar.versions.actions.revert' })).toBeNull();
-    await write();
+    expect(locks()).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: 'sidebar.versions.actions.revert' }));
     await waitFor(() => expect(mocked.post).toHaveBeenCalledWith(`${DOC_URL}/revert/1`, null, LOCK));
   });
+
+  it('imports a file under the lock, in place of the text', async () => {
+    await openDocument();
+    importDocument.mockResolvedValue({ markdown: 'Imported', warnings: [] });
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(['x'], 'runbook.docx')] } });
+    fireEvent.click(await screen.findByRole('button', { name: 'buttons.continue' }));
+    await waitFor(() => expect(screen.getByLabelText('Document body')).toHaveValue('Imported'));
+    expect(locks()).toHaveLength(1);
+    expect(importDocument).toHaveBeenCalledWith(`${DOC_URL}/import`, expect.any(File), LOCK);
+    await sending(1);
+    expect(saves()[0]).toMatchObject({ content_markdown: 'Imported', revision: 14 });
+  }, 10000);
 });
 
 describe('Document page, relations', () => {
@@ -300,26 +393,49 @@ describe('Document page, relations', () => {
     expect(screen.getByRole('link', { name: 'Cellar sensors' })).toHaveAttribute('href', '/portfolio/projects/PRJ-3');
     expect(screen.getByText('PRJ-3')).toBeInTheDocument();
     expect(screen.getByText('it:workspace.technology.relations.empty.incidents')).toBeInTheDocument();
-    expect(screen.queryByRole('combobox', { name: /relations.labels/ })).toBeNull();
   });
 
-  it('gives a selector by family while writing, whose options load once it opens', async () => {
+  const add = (family: string) => within(screen.getByRole('region', { name: `sidebar.relations.labels.${family}` })).getByRole('button', { name: /relations\.add/ });
+  const unlink = (family: string) => within(screen.getByRole('region', { name: `sidebar.relations.labels.${family}` })).getByRole('button', { name: /relations\.remove/ });
+
+  it('links and unlinks one record at a time, whose choices are read once the picker opens', async () => {
     await openDocument({ relations });
-    await write();
+    const get = mocked.get.getMockImplementation()!;
+    mocked.get.mockImplementation((async (url: string) => (url.includes('relation-options')
+      ? { data: { items: [{ id: 'prj-1', label: 'PRJ-3 - Cellar sensors' }, { id: 'prj-2', label: 'PRJ-8 - Labels' }] } }
+      : get(url))) as never);
     openRelations();
-    const optionReads = () => requested().filter((url) => url.includes('relation-options'));
-    expect(screen.getAllByRole('combobox', { name: /relations.labels/ })).toHaveLength(3);
-    expect(optionReads()).toEqual([]);
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'sidebar.relations.labels.applications' }));
-    await waitFor(() => expect(optionReads()).toEqual(['/knowledge/relation-options/applications']));
+    expect(requested().filter((url) => url.includes('relation-options'))).toEqual([]);
+    fireEvent.click(add('projects'));
+    // A record already linked is not offered.
+    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual(['PRJ-8 - Labels']);
+    fireEvent.click(screen.getByRole('option'));
+    await waitFor(() => expect(mocked.post).toHaveBeenCalledWith(`${DOC_URL}/relations/projects/items/prj-2`));
+    expect(await screen.findByRole('link', { name: 'Labels', hidden: true })).toHaveAttribute('href', '/portfolio/projects/PRJ-8');
+    fireEvent.click(unlink('applications'));
+    await waitFor(() => expect(mocked.delete).toHaveBeenCalledWith(`${DOC_URL}/relations/applications/items/app-1`));
+    await settle();
+    expect(screen.queryByText('CheeseTrack')).toBeNull();
+    expect(screen.getByText('Labels')).toBeInTheDocument();
+    expect(location()).toBe(`${DOC_URL}/relations`);
+    expect(locks()).toEqual([]);
+  });
+
+  it('puts a link back when another person writes the document, and says who', async () => {
+    await openDocument({ relations });
+    openRelations();
+    mocked.delete.mockRejectedValue({ response: { status: 423, data: { lock: { holder_user_id: 'user-2', holder_name: 'Paul Martin', expires_at: '2099-01-01T00:00:00Z' } } } });
+    fireEvent.click(unlink('applications'));
+    expect(await screen.findByText('workspace.messages.lockedByUser')).toBeInTheDocument();
+    expect(screen.getByText('CheeseTrack')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /relations\.(add|remove)/ })).toBeNull();
   });
 
   it.each(['CheeseTrack', 'sidebar.relations.labels.applications'])('keeps the links of a managed document read only, and saves before one opens: %s', async (target) => {
     await openDocument({ relations, is_managed_integrated_document: true });
-    await write();
     type('Heat the sugar');
     openRelations();
-    expect(screen.queryByRole('combobox', { name: /relations.labels/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /relations\.(add|remove)/ })).toBeNull();
     expect(screen.getAllByRole('img', { name: 'sidebar.tooltips.managedRelations' })).toHaveLength(3);
     // The name, then the rest of its row.
     fireEvent.click(target === 'CheeseTrack' ? screen.getByRole('link', { name: target }) : within(screen.getByRole('table', { name: target })).getAllByRole('cell')[0]);
@@ -329,24 +445,20 @@ describe('Document page, relations', () => {
 });
 
 describe('Document page, leaving while writing', () => {
-  const releases = () => mocked.delete.mock.calls.filter(([url]) => url === `${DOC_URL}/locks`);
-
   it.each([
     ['Escape', () => { fireEvent.keyDown(document.body, { key: 'Escape' }); }, LIST],
     ['the breadcrumb', () => { fireEvent.click(screen.getByRole('link', { name: 'Runbooks' })); }, LIST],
   ])('saves, releases the lock, then leaves by %s', async (_name, leave, destination) => {
     await openDocument();
-    await write();
     type('Heat the sugar');
     leave();
     await waitFor(() => expect(location()).toBe(destination));
     expect(mocked.patch).toHaveBeenCalledWith(DOC_URL, expect.objectContaining({ content_markdown: 'Heat the sugar' }), LOCK);
-    expect(releases()).toEqual([[`${DOC_URL}/locks`, LOCK]]);
+    await waitFor(() => expect(releases()).toEqual([[`${DOC_URL}/locks`, LOCK]]));
   });
 
   it('stays on the page with the message when the save is refused', async () => {
     await openDocument();
-    await write();
     type('Heat the sugar');
     mocked.patch.mockRejectedValue({ response: { status: 409, data: { code: 'document_revision_conflict' } } });
     fireEvent.keyDown(document.body, { key: 'Escape' });
@@ -356,23 +468,12 @@ describe('Document page, leaving while writing', () => {
     expect(screen.getByLabelText('Document body')).toHaveValue('Heat the sugar');
   });
 
-  it('says the lock expired when that is why the save is refused', async () => {
-    await openDocument();
-    await write();
-    type('Heat the sugar');
-    mocked.patch.mockRejectedValue({ response: { status: 410, data: {} } });
-    fireEvent.keyDown(document.body, { key: 'Escape' });
-    expect(await screen.findByText('workspace.messages.lockExpired')).toBeInTheDocument();
-    expect(location()).toBe(DOC_URL);
-  });
-
   it.each([
     ['typed during a save already answered', 'Heat the sugar', true, ['Heat', 'Heat the sugar']],
     ['typed during a save still on its way', 'Heat the sugar', false, ['Heat', 'Heat the sugar']],
     ['nothing more than the save on its way', 'Heat', false, ['Heat']],
   ])('leaves with everything saved: %s', async (_name, last, answered, sent) => {
     await openDocument();
-    await write();
     const held = holdSave();
     type('Heat');
     await sending(1);
@@ -386,7 +487,7 @@ describe('Document page, leaving while writing', () => {
     }
     await waitFor(() => expect(location()).toBe(LIST));
     expect(saves().map((body) => body.content_markdown)).toEqual(sent);
-    expect(releases()).toHaveLength(1);
+    await waitFor(() => expect(releases()).toHaveLength(1));
   }, 10000);
 
   it('goes back to the list as it was left, its search included', async () => {
@@ -396,95 +497,188 @@ describe('Document page, leaving while writing', () => {
     await waitFor(() => expect(location()).toBe(`/knowledge${search}`));
   });
 
-  it('stays on the page once the lock has expired, with the text not saved', async () => {
+  it('takes an expired lock again without a word, and saves', async () => {
     await openDocument();
-    await write();
     type('Heat the sugar');
     mocked.patch.mockRejectedValueOnce({ response: { status: 410, data: {} } });
-    await screen.findByText('workspace.messages.lockExpired', undefined, { timeout: 4000 });
-    // The server refuses a save without a lock, and names nobody.
-    mocked.patch.mockRejectedValue({ response: { status: 423, data: { message: 'Missing lock token' } } });
     fireEvent.keyDown(document.body, { key: 'Escape' });
-    await sending(2);
-    await settle();
+    await waitFor(() => expect(location()).toBe(LIST));
+    expect(locks()).toHaveLength(2);
+    expect(saves().map((body) => body.content_markdown)).toEqual(['Heat the sugar', 'Heat the sugar']);
+  });
+
+  it('stays on the page with the text when its lock is refused again', async () => {
+    await openDocument();
+    type('Heat the sugar');
+    mocked.patch.mockRejectedValue({ response: { status: 423, data: { message: 'Invalid lock token' } } });
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(await screen.findByText('workspace.messages.saveFailed')).toBeInTheDocument();
     expect(location()).toBe(DOC_URL);
-    expect(screen.getByText('workspace.messages.lockExpired')).toBeInTheDocument();
+    expect(saves()).toHaveLength(2);
     expect(screen.getByLabelText('Document body')).toHaveValue('Heat the sugar');
-  }, 10000);
-
-  it('says the lock expired when the document was last read with the lock of the person', async () => {
-    await openDocument();
-    await write();
-    type('Heat the sugar');
-    const edit_lock = { holder_user_id: 'user-1', holder_name: 'Me', expires_at: '2099-01-01T00:00:00Z' };
-    mocked.patch.mockImplementationOnce(async (_url: string, body: any) => ({ data: { ...stored, ...body, revision: 15, edit_lock } }) as never);
-    await waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(1), { timeout: 4000 });
-    await settle();
-    type('Pour');
-    mocked.patch.mockRejectedValue({ response: { status: 410, data: {} } });
-    fireEvent.keyDown(document.body, { key: 'Escape' });
-    expect(await screen.findByText('workspace.messages.lockExpired')).toBeInTheDocument();
-  }, 10000);
-
-  it('saves the text kept from an expired lock once the document is edited again', async () => {
-    await openDocument();
-    await write();
-    type('Heat the sugar');
-    mocked.patch.mockRejectedValueOnce({ response: { status: 410, data: {} } });
-    await screen.findByText('workspace.messages.lockExpired', undefined, { timeout: 4000 });
-    await write();
-    await sending(2);
-    expect(saves()[1].content_markdown).toBe('Heat the sugar');
-    expect(screen.getByLabelText('Document body')).toHaveValue('Heat the sugar');
-  }, 10000);
+  });
 
   it.each([
-    ['the lock has expired', {}, 'workspace.messages.lockExpired'],
-    ['another person holds it', { lock: { holder_user_id: 'user-2', holder_name: 'Paul Martin', expires_at: '2099-01-01T00:00:00Z' } }, 'workspace.messages.lockedByUser'],
-  ])('says why the document is no longer edited when its lock is refused: %s', async (_name, data, message) => {
+    ['expired', {}, false],
+    ['is held by another person', { lock: HOLDER }, true],
+  ])('says nothing of a lock that %s during a rest, unless somebody writes', async (_name, data, read) => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       await openDocument();
-      await write();
-      mocked.post.mockRejectedValue({ response: { status: 423, data } });
+      type('Heat');
+      await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
+      const post = mocked.post.getMockImplementation()!;
+      mocked.post.mockImplementation((async (url: string) => {
+        if (url.endsWith('/heartbeat')) throw { response: { status: 423, data } };
+        return post(url);
+      }) as never);
       await act(async () => { await vi.advanceTimersByTimeAsync(46_000); });
-      expect(screen.getByRole('alert')).toHaveTextContent(message);
-      expect(screen.queryByRole('button', { name: 'workspace.actions.done' })).toBeNull();
+      expect(!!screen.queryByText('workspace.messages.lockedByUser')).toBe(read);
+      expect(screen.queryAllByRole('alert')).toHaveLength(read ? 1 : 0);
+      expect((screen.getByLabelText('Document body') as HTMLTextAreaElement).readOnly).toBe(read);
     } finally {
       vi.useRealTimers();
     }
   }, 10000);
 
-  it('names the person who holds the lock when a save is refused for it', async () => {
+  it('keeps a text another person stopped, then saves it by itself once the document is free', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await openDocument();
+      type('Heat the sugar');
+      await settle();
+      const post = mocked.post.getMockImplementation()!;
+      const refusal = { response: { status: 423, data: { lock: HOLDER } } };
+      mocked.patch.mockRejectedValueOnce(refusal);
+      mocked.post.mockRejectedValue(refusal);
+      stored = { ...stored, edit_lock: HOLDER };
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      expect(await screen.findByText('workspace.messages.lockedByUser')).toBeInTheDocument();
+      expect(location()).toBe(DOC_URL);
+      expect(screen.getByLabelText('Document body')).toHaveValue('Heat the sugar');
+      expect(screen.getByLabelText('Document body')).toHaveAttribute('readonly');
+
+      stored = { ...stored, edit_lock: null };
+      mocked.post.mockImplementation(post);
+      await act(async () => { await vi.advanceTimersByTimeAsync(16_000); });
+      expect(screen.queryByText('workspace.messages.lockedByUser')).toBeNull();
+      expect(screen.getByLabelText('Document body')).not.toHaveAttribute('readonly');
+      expect(saves().map((body) => body.content_markdown)).toEqual(['Heat the sugar', 'Heat the sugar']);
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 10000);
+
+  it('takes back the first word typed when another person writes, and says who', async () => {
     await openDocument();
-    await write();
-    type('Heat the sugar');
-    mocked.patch.mockRejectedValue({ response: { status: 423, data: { lock: { holder_user_id: 'user-2', holder_name: 'Paul Martin', expires_at: '2099-01-01T00:00:00Z' } } } });
-    fireEvent.keyDown(document.body, { key: 'Escape' });
+    mocked.post.mockRejectedValue({ response: { status: 423, data: { lock: HOLDER } } });
+    type('Heat');
     expect(await screen.findByText('workspace.messages.lockedByUser')).toBeInTheDocument();
-    expect(screen.queryByText('workspace.messages.lockExpired')).toBeNull();
-
-    // Leaving tries the save again, without a lock: the server names nobody, the page still does.
-    mocked.patch.mockClear();
-    mocked.patch.mockRejectedValue({ response: { status: 423, data: { message: 'Missing lock token' } } });
+    expect(screen.getByLabelText('Document body')).toHaveValue('Body');
+    expect(screen.getByLabelText('Document body')).toHaveAttribute('readonly');
     fireEvent.keyDown(document.body, { key: 'Escape' });
-    await waitFor(() => expect(mocked.patch).toHaveBeenCalled());
-    await waitFor(() => expect(screen.getByText('workspace.messages.lockedByUser')).toBeInTheDocument());
-    expect(screen.queryByText('workspace.messages.lockExpired')).toBeNull();
-    expect(location()).toBe(DOC_URL);
+    await waitFor(() => expect(location()).toBe(LIST));
+    expect(saves()).toEqual([]);
+  });
 
-    // Free again: the text is saved, and nobody is named any more.
-    mocked.patch.mockImplementation(async (_url: string, body: any) => ({ data: { ...stored, ...body, revision: 15 } }) as never);
-    fireEvent.click(screen.getAllByRole('button', { name: 'workspace.actions.retryLock' })[0]);
-    fireEvent.click(await screen.findByRole('button', { name: 'workspace.actions.done' }));
-    await screen.findByRole('button', { name: 'workspace.actions.edit' });
-    expect(saves()[1].content_markdown).toBe('Heat the sugar');
-    expect(screen.queryByText('workspace.messages.lockedByUser')).toBeNull();
+  it('does not go back to a reading from before the lock of another person', async () => {
+    await openDocument();
+    const get = mocked.get.getMockImplementation()!;
+    let release: () => void = () => undefined;
+    mocked.get.mockImplementation((async (url: string) => {
+      if (url === DOC_URL) await new Promise<void>((resolve) => { release = resolve; });
+      return get(url);
+    }) as never);
+    fireEvent.focus(screen.getByLabelText('Document body'));
+    mocked.post.mockRejectedValue({ response: { status: 423, data: { lock: HOLDER } } });
+    type('Heat');
+    await screen.findByText('workspace.messages.lockedByUser');
+    await act(async () => { release(); });
+    await settle();
+    expect(screen.getByText('workspace.messages.lockedByUser')).toBeInTheDocument();
+    expect(screen.getByLabelText('Document body')).toHaveAttribute('readonly');
+  });
+
+  it('shows the review asked for meanwhile in place of the first word typed', async () => {
+    await openDocument();
+    mocked.post.mockRejectedValue({ response: { status: 409, data: { message: 'Document is currently in review.' } } });
+    stored = { ...stored, workflow: { id: 'wf-1', is_active: true, current_stage: 'reviewer', participants: [] } };
+    type('Heat');
+    expect(await screen.findByText('workspace.messages.inReview')).toBeInTheDocument();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getByLabelText('Document body')).toHaveValue('Body');
+  });
+
+  it('keeps what was typed when the server gives no answer, and saves it later', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await openDocument();
+      mocked.post.mockRejectedValueOnce({ isAxiosError: true }).mockRejectedValueOnce({ isAxiosError: true });
+      type('Heat');
+      await act(async () => { await vi.advanceTimersByTimeAsync(1_900); });
+      expect(screen.getByText('workspace.messages.saveFailed')).toBeInTheDocument();
+      await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+      expect(saves().map((body) => body.content_markdown)).toEqual(['Heat']);
+      expect(screen.queryByText('workspace.messages.saveFailed')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 10000);
+
+  it('saves, then gives the lock back, on a way out the page does not hold', async () => {
+    await openDocument();
+    type('Heat the sugar');
+    fireEvent.click(screen.getByText('browser back'));
+    expect(await screen.findByText('Runbook template')).toBeInTheDocument();
+    await waitFor(() => expect(releases()).toHaveLength(1));
+    expect(saves().map((body) => body.content_markdown)).toEqual(['Heat the sugar']);
+    expect(mocked.delete.mock.invocationCallOrder[0]).toBeGreaterThan(mocked.patch.mock.invocationCallOrder[0]);
+  });
+
+  it('names the document whose save was refused once it is left', async () => {
+    await openDocument();
+    mocked.patch.mockRejectedValue({ response: { status: 409, data: { code: 'document_revision_conflict' } } });
+    type('Heat the sugar');
+    fireEvent.click(screen.getByText('browser back'));
+    expect(await screen.findByText('workspace.messages.leftUnsaved(DOC-9: errors:document_revision_conflict)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Document body')).toHaveValue('Body');
+    expect(releases()).toHaveLength(1);
+  });
+
+  it('writes nothing over a document that changed before the lock of a person already gone', async () => {
+    await openDocument();
+    stored = { ...stored, content_markdown: 'Written by Paul', revision: 20 };
+    mocked.patch.mockImplementation((async (_url: string, body: any) => {
+      if (body.revision !== stored.revision) throw { response: { status: 409, data: { code: 'document_revision_conflict' } } };
+      return { data: stored };
+    }) as never);
+    type('Heat');
+    fireEvent.click(screen.getByText('browser back'));
+    expect(await screen.findByText(/leftUnsaved\(DOC-9/)).toBeInTheDocument();
+    expect(saves().map((body) => body.revision)).toEqual([14]);
+  });
+
+  it('saves at once when the window is hidden, and asks before it closes on a text not saved', async () => {
+    await openDocument();
+    const closes = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return !event.defaultPrevented;
+    };
+    expect(closes()).toBe(true);
+    const held = holdSave();
+    type('Heat');
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    await waitFor(() => expect(saves()).toHaveLength(1), { timeout: 500 });
+    expect(closes()).toBe(false);
+    await act(async () => { held.answer(); });
+    vi.restoreAllMocks();
+    expect(closes()).toBe(true);
   });
 
   it('sends the people once when the page is left while they are being saved', async () => {
     await openDocument();
-    await write();
     const answers: Array<() => void> = [];
     const post = mocked.post.getMockImplementation()!;
     mocked.post.mockImplementation(((url: string) => (url.includes('/contributors/')
@@ -503,7 +697,6 @@ describe('Document page, leaving while writing', () => {
 
   it('says what the closed panel could not save', async () => {
     await openDocument();
-    await write();
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'sidebar.contributors.fields.reviewers' }));
     fireEvent.click(await screen.findByRole('option', { name: /Paul Martin/ }));
     fireEvent.click(screen.getByRole('button', { name: 'workspace.closeProperties', hidden: true }));
@@ -513,31 +706,27 @@ describe('Document page, leaving while writing', () => {
     expect(location()).toBe(DOC_URL);
   });
 
-  it('opens the template read only, the document it was opened from saved and released', async () => {
+  it('opens the template, the document it was opened from saved and released', async () => {
     await openDocument({ template_document_id: 'doc-4', template_document_item_number: 4, template_document_title: 'Runbook template' });
-    await write();
     type('Heat the sugar');
     fireEvent.click(screen.getByRole('link', { name: 'Runbook template' }));
     await waitFor(() => expect(location()).toBe('/knowledge/DOC-4'));
-    expect(await screen.findByRole('button', { name: 'workspace.actions.edit' })).toBeInTheDocument();
+    await waitFor(() => expect(releases()).toHaveLength(1));
     expect(mocked.patch).toHaveBeenCalledTimes(1);
-    expect(releases()).toHaveLength(1);
   });
 });
 
 describe('Document page, an answer that comes once another document is shown', () => {
-  /** The browser's Back, to DOC-4, which is then edited. */
-  async function goBackAndWrite() {
+  /** The browser's Back, to DOC-4. */
+  async function goBack() {
     fireEvent.click(screen.getByText('browser back'));
     await screen.findByText('Runbook template');
     await act(async () => undefined);
-    await write();
   }
   const shownReference = () => screen.getByRole('navigation', { name: 'common:labels.breadcrumb' }).textContent;
 
   it.each(['saved', 'refused'])('leaves the document on screen as it is: the text of the other was %s', async (outcome) => {
     await openDocument();
-    await write();
     let answer: () => void = () => undefined;
     mocked.patch.mockImplementationOnce(((_url: string, body: any) => new Promise((resolve, reject) => {
       answer = () => (outcome === 'saved'
@@ -546,22 +735,21 @@ describe('Document page, an answer that comes once another document is shown', (
     })) as never);
     type('Heat');
     await sending(1);
-    await goBackAndWrite();
+    await goBack();
     await act(async () => { answer(); });
     await settle();
     expect(shownReference()).toMatch(/DOC-4$/);
     expect(screen.getByText('Runbook template')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByRole('button', { name: 'workspace.actions.done' })).toBeInTheDocument();
+    mocked.patch.mockClear();
     type('Cool');
-    await sending(2);
-    expect(mocked.patch.mock.calls[1][0]).toBe('/knowledge/DOC-4');
-    expect(saves()[1]).toMatchObject({ title: 'Runbook template', content_markdown: 'Cool', revision: 14 });
+    await sending(1);
+    expect(mocked.patch.mock.calls[0][0]).toBe('/knowledge/DOC-4');
+    expect(saves()[0]).toMatchObject({ title: 'Runbook template', content_markdown: 'Cool', revision: 14 });
   }, 10000);
 
   it.each(['saved', 'refused'])('leaves the document on screen as it is: the people of the other were %s', async (outcome) => {
     await openDocument();
-    await write();
     let answer: (() => void) | undefined;
     const post = mocked.post.getMockImplementation()!;
     mocked.post.mockImplementation(((url: string) => (url.includes('/contributors/')
@@ -574,7 +762,7 @@ describe('Document page, an answer that comes once another document is shown', (
     await waitFor(() => expect(answer).toBeDefined());
     fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
-    await goBackAndWrite();
+    await goBack();
     expect(screen.queryByText('Paul Martin')).toBeNull();
     await act(async () => { answer!(); });
     await settle();
@@ -620,8 +808,9 @@ describe('Document page, review', () => {
       if (url.endsWith('/workflow/cancel')) stored = documentRow({ status: 'draft' });
       return post(url);
     }) as never);
+    expect(screen.getByLabelText('Document body')).toHaveAttribute('readonly');
     fireEvent.click(screen.getByRole('button', { name: 'workspace.actions.cancelReviewAndEdit' }));
-    await screen.findByRole('button', { name: 'workspace.actions.done' });
+    await waitFor(() => expect(screen.getByLabelText('Document body')).not.toHaveAttribute('readonly'));
     expect(screen.queryAllByText('statuses.in_review')).toEqual([]);
     expect(screen.getAllByText('statuses.draft').length).toBeGreaterThan(0);
   });

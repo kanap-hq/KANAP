@@ -18,7 +18,7 @@ type Props = {
   versions: any[];
   /** The name of who wrote an automatic version, when it is known. */
   authorName?: (userId: string) => string | undefined;
-  /** Goes back to a version, by its number or the id of an automatic one; absent, the person is not writing the document. */
+  /** Goes back to a version, by its number or the id of an automatic one; absent, the person may not write the document. */
   onRevertVersion?: (version: number | string) => void;
   reverting: boolean;
 };

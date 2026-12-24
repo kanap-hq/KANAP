@@ -1,8 +1,8 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../../api';
 import { KanapDialogProvider } from '../../components/design';
 import { NotifyProvider } from '../../components/notify/NotifyProvider';
@@ -27,10 +27,13 @@ vi.mock('../../components/ExportButton', () => ({
     <button type="button" onClick={(event) => { event.currentTarget.dataset.file = `${title}: ${getContent()}`; }}>export</button>
   ),
 }));
+// What the editor on screen reports its text to, at each render.
+const reports = vi.hoisted(() => [] as Array<(value: string) => void>);
 vi.mock('../../components/MarkdownEditor', () => ({
-  default: (props: { value: string; onChange: (value: string) => void; disabled?: boolean }) => (
-    <textarea aria-label="Document body" readOnly={props.disabled} value={props.value} onChange={(event) => props.onChange(event.target.value)} />
-  ),
+  default: (props: { value: string; onChange: (value: string) => void; disabled?: boolean }) => {
+    reports.push(props.onChange);
+    return <textarea aria-label="Document body" readOnly={props.disabled} value={props.value} onChange={(event) => props.onChange(event.target.value)} />;
+  },
 }));
 
 const mocked = vi.mocked(api);
@@ -106,6 +109,7 @@ async function open(overrides: Row = {}) {
               <Routes>
                 <Route path="/knowledge" element={<div data-testid="document-list" />} />
                 <Route path="/knowledge/:id" element={<KnowledgeWorkspacePage />} />
+                <Route path="/knowledge/:id/:tab" element={<KnowledgeWorkspacePage />} />
               </Routes>
             </MemoryRouter>
           </KanapDialogProvider>
@@ -131,10 +135,6 @@ let writes: Array<[string, Row]>;
 const sent = (kind: string) => writes.filter(([name]) => name === kind).map(([, row]) => row);
 const order = () => writes.map(([name]) => name);
 
-async function write() {
-  fireEvent.click(button('workspace.actions.edit'));
-  await screen.findByRole('button', { name: 'workspace.actions.done' });
-}
 const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
 /** Holds the next answer of a post on `path`: what the server does is done, its answer waits. */
 function holdPost(path: string) {
@@ -147,6 +147,12 @@ function holdPost(path: string) {
   }) as never);
   return held;
 }
+
+// The page saves and gives its lock back as it goes: not in the next test.
+afterEach(async () => {
+  cleanup();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -219,13 +225,12 @@ describe('Document page, the text of a published document', () => {
   it('gives who can write the draft to read, to export and to save, and leaves the published text alone', async () => {
     await open({ draft: DRAFT });
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Runbook, revised');
-    expect(screen.getByText('New summary')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('New summary')).toBeInTheDocument();
     expect(body()).toHaveValue('Draft body');
     expect(screen.getByText(UNPUBLISHED)).toBeInTheDocument();
     fireEvent.click(button('export'));
     expect(button('export')).toHaveAttribute('data-file', 'Runbook, revised: Draft body');
 
-    await write();
     type('Heat the sugar');
     await waitFor(() => expect(sent('patch')).toHaveLength(1), { timeout: 4000 });
     await settle();
@@ -241,19 +246,16 @@ describe('Document page, the text of a published document', () => {
   it('opens a draft with the first text written, saying that none was read, and offers to publish it', async () => {
     await open();
     expect(queryButton(PUBLISH)).toBeNull();
-    await write();
-    expect(barActions()).toEqual(['share.share', 'import.button', 'export', REQUEST, 'workspace.actions.done']);
+    expect(barActions()).toEqual(['share.share', 'import.button', 'export', REQUEST]);
     type('Heat the sugar');
     expect(await screen.findByText(UNPUBLISHED, undefined, { timeout: 4000 })).toBeInTheDocument();
     expect(sent('patch')[0]).toMatchObject({ revision: 14, draft_revision: null });
-    // Done keeps its place: the first save does not put Publish under the pointer.
-    expect(barActions()).toEqual(['share.share', 'import.button', 'export', REQUEST, PUBLISH, 'workspace.actions.done']);
+    expect(barActions()).toEqual(['share.share', 'import.button', 'export', REQUEST, PUBLISH]);
   }, 10000);
 
   it('opens no draft for a property, whose save carries neither the text nor the status', async () => {
     // Stored with a line the server would trim: sent back, it would read as a change.
     await open({ content_markdown: 'Body\n' });
-    await write();
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'sidebar.fields.status' }));
     fireEvent.click(await screen.findByRole('option', { name: 'statuses.archived' }));
     await waitFor(() => expect(sent('patch')).toHaveLength(1), { timeout: 4000 });
@@ -263,43 +265,77 @@ describe('Document page, the text of a published document', () => {
     expect(server.draft).toBeNull();
   }, 10000);
 
-  it('reads the document again once it holds the lock, before the first save', async () => {
+  it('shows the last text in place of the first word typed when the document changed since it was opened, and says so', async () => {
     await open({ draft: DRAFT });
     server.draft = { ...DRAFT, content_markdown: 'Written by Paul', revision: 705 };
-    await write();
+    type('Draft body, by Ava');
+    expect(await screen.findByText('workspace.messages.textReplaced')).toBeInTheDocument();
     expect(body()).toHaveValue('Written by Paul');
+    expect(sent('patch')).toEqual([]);
     type('Written by Paul, then Ava');
+    expect(screen.queryByText('workspace.messages.textReplaced')).toBeNull();
     await waitFor(() => expect(sent('patch')).toHaveLength(1), { timeout: 4000 });
     expect(sent('patch')[0]).toMatchObject({ content_markdown: 'Written by Paul, then Ava', draft_revision: 705 });
-    expect(server.draft.content_markdown).toBe('Written by Paul, then Ava');
   }, 10000);
+
+  it('writes nothing over a text just read again with what the editor of the former one still reports', async () => {
+    await open({ draft: DRAFT });
+    const report = reports[reports.length - 1];
+    server.draft = { ...DRAFT, content_markdown: 'Written by Paul', revision: 705 };
+    fireEvent.focus(body());
+    await waitFor(() => expect(body()).toHaveValue('Written by Paul'));
+    // A key pressed as the text was being replaced.
+    act(() => { report('Draft body, by Ava'); });
+    await settle();
+    expect(body()).toHaveValue('Written by Paul');
+    expect(mocked.post).not.toHaveBeenCalled();
+  });
+
+  it('goes on writing when only a property changed since it was opened', async () => {
+    await open({ draft: DRAFT });
+    server = { ...server, folder_id: 'f-1', revision: 15 };
+    type('Heat the sugar');
+    await waitFor(() => expect(sent('patch')).toHaveLength(1), { timeout: 4000 });
+    expect(sent('patch')[0]).toMatchObject({ content_markdown: 'Heat the sugar', folder_id: 'f-1', revision: 15, draft_revision: 700 });
+    expect(screen.queryByRole('alert')).toBeNull();
+  }, 10000);
+
+  it('reads the document again as the cursor enters its text, or as the person comes back', async () => {
+    await open({ draft: DRAFT });
+    server.draft = { ...DRAFT, content_markdown: 'Written by Paul', revision: 705 };
+    fireEvent.focus(body());
+    await waitFor(() => expect(body()).toHaveValue('Written by Paul'));
+    server.draft = { ...DRAFT, content_markdown: 'Written by Zoe', revision: 706 };
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    await waitFor(() => expect(body()).toHaveValue('Written by Zoe'));
+    expect(mocked.post).not.toHaveBeenCalled();
+  });
 
   it('keeps a text whose lock was lost, and refuses to write it over the draft of another person', async () => {
     await open({ draft: DRAFT });
-    await write();
-    mocked.patch.mockRejectedValueOnce({ response: { status: 410, data: {} } });
+    mocked.patch.mockImplementationOnce((async () => {
+      server.draft = { ...DRAFT, content_markdown: 'Written by Paul', revision: 705 };
+      throw { response: { status: 410, data: {} } };
+    }) as never);
     type('Heat the sugar');
-    await screen.findByText('workspace.messages.lockExpired', undefined, { timeout: 4000 });
-    server.draft = { ...DRAFT, content_markdown: 'Written by Paul', revision: 705 };
-    await write();
-    expect(body()).toHaveValue('Heat the sugar');
     expect(await screen.findByText('errors:document_revision_conflict', undefined, { timeout: 4000 })).toBeInTheDocument();
     expect(server.draft.content_markdown).toBe('Written by Paul');
     expect(body()).toHaveValue('Heat the sugar');
+    expect(document.querySelector('[data-save-status]')).toHaveTextContent('common:status.notSaved');
   }, 15000);
 
-  it('gives the lock back when the document cannot be read again', async () => {
+  it('gives the lock back, and keeps what was typed, when the document cannot be read again', async () => {
     await open();
     const get = mocked.get.getMockImplementation()!;
     mocked.get.mockImplementation((async (url: string) => {
       if (url === DOC_URL) throw { response: { status: 500, data: {} } };
       return get(url);
     }) as never);
-    fireEvent.click(button('workspace.actions.edit'));
-    expect(await screen.findByText('workspace.messages.acquireLockFailed')).toBeInTheDocument();
-    expect(mocked.delete).toHaveBeenCalledWith(`${DOC_URL}/locks`, LOCK);
-    expect(body()).toHaveAttribute('readonly');
-  });
+    type('Heat the sugar');
+    await waitFor(() => expect(mocked.delete).toHaveBeenCalledWith(`${DOC_URL}/locks`, LOCK));
+    expect(await screen.findByText('workspace.messages.saveFailed', undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(body()).toHaveValue('Heat the sugar');
+  }, 10000);
 });
 
 describe('Document page, publishing', () => {
@@ -316,15 +352,11 @@ describe('Document page, publishing', () => {
   ])('offers it for %s: %#', async (_name, overrides, offered) => {
     await open(overrides);
     expect(!!queryButton(PUBLISH)).toBe(offered);
-    if (offered) {
-      expect(button(PUBLISH)).toHaveClass('MuiButton-action-primary');
-      expect(button('workspace.actions.edit')).not.toHaveClass('MuiButton-action-primary');
-    }
+    if (offered) expect(button(PUBLISH)).toHaveClass('MuiButton-action-primary');
   });
 
   it('saves what was just typed, then publishes it, and the person goes on writing', async () => {
     await open({ draft: DRAFT });
-    await write();
     type('Heat the sugar');
     fireEvent.click(button(PUBLISH));
     expect(await screen.findByText('v3')).toBeInTheDocument();
@@ -333,13 +365,12 @@ describe('Document page, publishing', () => {
     expect(server).toMatchObject({ content_markdown: 'Heat the sugar', draft: null, status: 'published' });
     await waitFor(() => expect(queryButton(PUBLISH)).toBeNull());
     expect(screen.queryByText(UNPUBLISHED)).toBeNull();
-    expect(button('workspace.actions.done')).toBeInTheDocument();
+    expect(body()).not.toHaveAttribute('readonly');
     expect(body()).toHaveValue('Heat the sugar');
   });
 
   it.each(['the next autosave', 'leaving the page'])('keeps what is typed while it publishes for the next draft, saved by %s', async (by) => {
     await open({ status: 'draft' });
-    await write();
     const held = holdPost('publish');
     fireEvent.click(button(PUBLISH));
     await waitFor(() => expect(sent('publish')).toHaveLength(1));
@@ -358,7 +389,7 @@ describe('Document page, publishing', () => {
     expect(server).toMatchObject({ status: 'published', content_markdown: 'Body', draft: { content_markdown: 'Heat the sugar' } });
     if (by === 'leaving the page') {
       await waitFor(() => expect(location()).toBe(LIST));
-      expect(order()).toEqual(['publish', 'patch', 'locks']);
+      await waitFor(() => expect(order()).toEqual(['publish', 'patch', 'locks']));
     } else {
       expect(body()).toHaveValue('Heat the sugar');
       expect(await screen.findByText(UNPUBLISHED)).toBeInTheDocument();
@@ -390,7 +421,6 @@ describe('Document page, publishing', () => {
 
   it('publishes nothing when the last save is refused, and says why', async () => {
     await open({ draft: DRAFT });
-    await write();
     type('Heat the sugar');
     mocked.patch.mockRejectedValue(CONFLICT);
     fireEvent.click(button(PUBLISH));
@@ -414,7 +444,6 @@ describe('Document page, publishing', () => {
 
   it('publishes a document never published by its status, as the button does', async () => {
     await open({ status: 'draft' });
-    await write();
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'sidebar.fields.status' }));
     fireEvent.click(await screen.findByRole('option', { name: 'statuses.published' }));
     await waitFor(() => expect(sent('publish')).toEqual([{ revision: 14, draft_revision: null }]));
@@ -437,7 +466,6 @@ describe('Document page, back to the published text', () => {
 
   it('saves what was just typed, which the history keeps, then shows the published text and says so', async () => {
     await open({ draft: DRAFT });
-    await write();
     type('Heat the sugar');
     fireEvent.click(button(BACK));
     await confirm();
@@ -489,7 +517,6 @@ describe('Document page, asking for a review', () => {
 
   it('starts from the people of the document; one is taken off, one is added and joins the document', async () => {
     await open({ draft: DRAFT, contributors: [OWNER, REVIEWER] });
-    await write();
     type('Heat the sugar');
     await openWindow();
     await waitFor(() => expect(field('reviewers')).toHaveTextContent('Paul Martin'));
@@ -502,7 +529,7 @@ describe('Document page, asking for a review', () => {
     expect(order()).toEqual(['patch', 'workflow/request']);
     expect(sent('workflow/request')).toEqual([{ revision: 14, draft_revision: 701, reviewer_ids: [], approver_ids: ['user-3'] }]);
     expect(await screen.findByText('workspace.messages.inReview')).toBeInTheDocument();
-    expect(queryButton('workspace.actions.done')).toBeNull();
+    expect(body()).toHaveAttribute('readonly');
     // The person taken off the window stays on the document.
     expect(screen.getByText('sidebar.contributors.fields.approvers').parentElement).toHaveTextContent('Zoe Blanc');
     expect(screen.getByText('sidebar.contributors.fields.reviewers').parentElement).toHaveTextContent('Paul Martin');
@@ -519,7 +546,6 @@ describe('Document page, asking for a review', () => {
 
   it('says in the window why the request is refused, the choices still there and the lock kept', async () => {
     await open({ contributors: [OWNER, REVIEWER] });
-    await write();
     await openWindow();
     await waitFor(() => expect(ask()).toBeEnabled());
     mocked.post.mockRejectedValue({ response: { status: 500 } });
@@ -527,12 +553,11 @@ describe('Document page, asking for a review', () => {
     expect(await within(screen.getByRole('dialog')).findByText('workspace.messages.requestReviewFailed')).toBeInTheDocument();
     expect(field('reviewers')).toHaveTextContent('Paul Martin');
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'buttons.cancel' }));
-    expect(await screen.findByRole('button', { name: 'workspace.actions.done' })).toBeInTheDocument();
+    await waitFor(() => expect(body()).not.toHaveAttribute('readonly'));
   });
 
   it('asks for nothing when the last save is refused', async () => {
     await open({ contributors: [OWNER, REVIEWER] });
-    await write();
     type('Heat the sugar');
     mocked.patch.mockRejectedValue(CONFLICT);
     await openWindow();
@@ -589,7 +614,6 @@ describe('Document page, what is kept automatically', () => {
       ...versions,
     ];
     await open({ draft: DRAFT });
-    await write();
     // The panel names the numbered versions only.
     expect(screen.getByText('columns.version').parentElement).not.toHaveTextContent('beforeEditing');
     type('Heat the sugar');

@@ -1,9 +1,9 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../../api';
 import { setAccessToken } from '../../auth/accessTokenStore';
 import { KanapDialogProvider } from '../../components/design';
@@ -74,6 +74,7 @@ function workspaceTree(queryClient: QueryClient, path = '/knowledge/DOC-9') {
                 cache-drop effect has to get right. */}
             <Routes location={path}>
               <Route path="/knowledge/:id" element={<KnowledgeWorkspacePage />} />
+              <Route path="/knowledge/:id/:tab" element={<KnowledgeWorkspacePage />} />
             </Routes>
           </MemoryRouter>
         </KanapDialogProvider>
@@ -95,6 +96,12 @@ async function commitTitle(value: string) {
   fireEvent.change(input, { target: { value } });
   fireEvent.keyDown(input, { key: 'Enter' });
 }
+
+// The page saves and gives its lock back as it goes: not in the next test.
+afterEach(async () => {
+  cleanup();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+});
 
 describe('classifyKnowledgeLoadError', () => {
   it('separates a lost/absent document from a transient failure', () => {
@@ -268,21 +275,26 @@ describe('KnowledgeWorkspacePage — edit lock', () => {
     vi.mocked(api.delete).mockResolvedValue({ data: {} } as any);
   });
 
-  it('releases the lock once when leaving edit mode with Done', async () => {
+  /** The person changes the title: the page takes the lock. */
+  async function takeLock(title: string) {
+    await commitTitle(title);
+    const taken = () => vi.mocked(api.post).mock.calls.filter(([url]) => url === LOCKS_URL).length;
+    const before = taken();
+    await waitFor(() => expect(taken()).toBeGreaterThanOrEqual(before || 1));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+  }
+  const releaseCalls = () => vi.mocked(api.delete).mock.calls.filter(([url]) => url === LOCKS_URL);
+
+  it('takes no lock to read, and releases once the one a change took', async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
     const view = renderWorkspace(queryClient);
-    const releaseCalls = () => vi.mocked(api.delete).mock.calls.filter(([url]) => url === LOCKS_URL);
-
-    fireEvent.click(await screen.findByText('workspace.actions.edit'));
-    fireEvent.click(await screen.findByText('workspace.actions.done'));
-
-    await screen.findByText('workspace.actions.edit');
+    await screen.findByRole('button', { name: EDIT_TITLE });
+    expect(api.post).not.toHaveBeenCalled();
+    await takeLock('Runbook v2');
+    view.unmount();
     await waitFor(() => expect(releaseCalls()).toHaveLength(1));
     expect(releaseCalls()[0][1]).toEqual({ headers: { 'X-Lock-Token': 'tok-1' } });
-
-    // Leaving the page afterwards has no lock left to release.
-    view.unmount();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(releaseCalls()).toHaveLength(1);
   });
 
@@ -294,8 +306,7 @@ describe('KnowledgeWorkspacePage — edit lock', () => {
       const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
       const view = renderWorkspace(queryClient);
 
-      fireEvent.click(await screen.findByText('workspace.actions.edit'));
-      await screen.findByText('workspace.actions.done');
+      await takeLock('Runbook v2');
       expect(api.delete).not.toHaveBeenCalled();
 
       await act(async () => {
@@ -314,19 +325,17 @@ describe('KnowledgeWorkspacePage — edit lock', () => {
           Authorization: 'Bearer access-1',
         },
       });
-      // The page is no longer editing, and the spent token is not released again.
-      await screen.findByText('workspace.actions.edit');
+      // The spent token is not released again.
       expect(api.delete).not.toHaveBeenCalled();
 
       window.dispatchEvent(new Event('pagehide'));
       expect(fetchMock).toHaveBeenCalledTimes(1);
 
       // The same user comes back and takes a fresh lock. Leaving then releases that one.
-      fireEvent.click(screen.getByText('workspace.actions.edit'));
-      await screen.findByText('workspace.actions.done');
-      expect(vi.mocked(api.post).mock.calls.filter(([url]) => url === LOCKS_URL)).toHaveLength(2);
+      await takeLock('Runbook v3');
+      await waitFor(() => expect(vi.mocked(api.post).mock.calls.filter(([url]) => url === LOCKS_URL)).toHaveLength(2), { timeout: 4000 });
       view.unmount();
-      await waitFor(() => expect(vi.mocked(api.delete).mock.calls.filter(([url]) => url === LOCKS_URL)).toHaveLength(1));
+      await waitFor(() => expect(releaseCalls()).toHaveLength(1));
     } finally {
       setAccessToken(null);
       vi.unstubAllGlobals();
@@ -339,7 +348,7 @@ describe('KnowledgeWorkspacePage — edit lock', () => {
     try {
       const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
       renderWorkspace(queryClient);
-      await screen.findByText('workspace.actions.edit');
+      await screen.findByRole('button', { name: EDIT_TITLE });
 
       window.dispatchEvent(new Event('pagehide'));
 
@@ -356,10 +365,9 @@ describe('KnowledgeWorkspacePage — edit lock', () => {
     vi.stubGlobal('fetch', fetchMock);
     try {
       const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
-      renderWorkspace(queryClient);
-
-      fireEvent.click(await screen.findByText('workspace.actions.edit'));
-      fireEvent.click(await screen.findByText('workspace.actions.done'));
+      const view = renderWorkspace(queryClient);
+      await takeLock('Runbook v2');
+      view.unmount();
       await waitFor(() => expect(api.delete).toHaveBeenCalledWith(
         LOCKS_URL,
         { headers: { 'X-Lock-Token': 'tok-1' } },
@@ -411,8 +419,6 @@ describe('KnowledgeWorkspacePage — autosave', () => {
     try {
       const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
       renderWorkspace(queryClient);
-      fireEvent.click(await screen.findByText('workspace.actions.edit'));
-      await screen.findByText('workspace.actions.done');
       const saves = () => vi.mocked(api.patch).mock.calls.filter(([url]) => url === DOC_URL);
       vi.mocked(api.patch).mockRejectedValueOnce(Object.assign(new Error('Request failed'), {
         response: { status: 400, data: { code: 'MARKDOWN_TOO_COMPLEX', message: 'content_markdown is too complex.' } },
@@ -444,21 +450,16 @@ describe('KnowledgeWorkspacePage — autosave', () => {
   it('says the document changed elsewhere when an autosave meets a newer revision, and keeps what was typed', async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
     renderWorkspace(queryClient);
-    fireEvent.click(await screen.findByText('workspace.actions.edit'));
-    await screen.findByText('workspace.actions.done');
     vi.mocked(api.patch).mockRejectedValue(Object.assign(new Error('Request failed'), {
       response: { status: 409, data: { code: 'document_revision_conflict', message: 'Document revision conflict' } },
     }));
 
-    const readsBefore = vi.mocked(api.get).mock.calls.filter(([url]) => url === DOC_URL).length;
     await commitTitle('Runbook, typed during an import');
 
     expect(await screen.findByText('errors:document_revision_conflict', {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByText('Document revision conflict')).not.toBeInTheDocument();
     expect(vi.mocked(api.patch).mock.calls.filter(([url]) => url === DOC_URL)).toHaveLength(1);
-    // The page stays in edit mode, its document not read again: what was typed is kept.
-    expect(screen.getByText('workspace.actions.done')).toBeInTheDocument();
-    expect(vi.mocked(api.get).mock.calls.filter(([url]) => url === DOC_URL).length).toBe(readsBefore);
+    expect(screen.getByRole('button', { name: EDIT_TITLE })).toHaveTextContent('Runbook, typed during an import');
   });
 });
 
@@ -485,17 +486,12 @@ describe('KnowledgeWorkspacePage — title', () => {
     vi.mocked(api.patch).mockImplementation(async (_url: string, body: any) => ({ data: documentRow({ title: body.title, revision: 2 }) }) as any);
   });
 
-  it('saves a committed title with the lock, in edit mode', async () => {
+  it('saves a committed title under the lock it takes', async () => {
     vi.mocked(api.get).mockImplementation(async (url: string) => (
       url === DOC_URL ? { data: documentRow() } as any : { data: [] } as any
     ));
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
     renderWorkspace(queryClient);
-    // Not editing: the title is shown, not offered for edit.
-    expect(await screen.findByText('Runbook')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: EDIT_TITLE })).toBeNull();
-
-    fireEvent.click(await screen.findByText('workspace.actions.edit'));
     await commitTitle('Runbook v2');
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith(
       DOC_URL,
@@ -511,7 +507,6 @@ describe('KnowledgeWorkspacePage — title', () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
     renderWorkspace(queryClient);
     expect(await screen.findByText('Runbook')).toBeTruthy();
-    expect(screen.queryByText('workspace.actions.edit')).toBeNull();
     expect(screen.queryByRole('button', { name: EDIT_TITLE })).toBeNull();
     expect(screen.queryByRole('textbox', { name: TITLE_FIELD })).toBeNull();
   });
@@ -584,18 +579,14 @@ describe('KnowledgeWorkspacePage — linked records the person cannot read', () 
 
   it('shows only the families the document came with, and writes no other', async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
-    renderWorkspace(queryClient);
-    fireEvent.click(await screen.findByRole('tab', { name: 'portfolio:labels.relations' }));
+    render(workspaceTree(queryClient, '/knowledge/DOC-9/relations'));
     expect(await screen.findByText('Visible task')).toBeInTheDocument();
-    fireEvent.click(screen.getByText('workspace.actions.edit'));
-    const tasks = await screen.findByRole('combobox', { name: 'sidebar.relations.labels.tasks' });
     for (const family of ['applications', 'assets', 'projects', 'requests', 'incidents']) {
       expect(screen.queryByText(`sidebar.relations.labels.${family}`)).not.toBeInTheDocument();
     }
 
-    fireEvent.mouseDown(tasks);
-    fireEvent.click(await screen.findByRole('option', { name: /Visible task/ }));
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/knowledge/DOC-9/relations/tasks/bulk-replace', { task_ids: [] }));
-    expect(vi.mocked(api.post).mock.calls.filter(([url]) => String(url).includes('/relations/'))).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: /relations\.remove/ }));
+    await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/knowledge/DOC-9/relations/tasks/items/task-1'));
+    expect(vi.mocked(api.post).mock.calls.filter(([url]) => String(url).includes('/relations/'))).toEqual([]);
   });
 });

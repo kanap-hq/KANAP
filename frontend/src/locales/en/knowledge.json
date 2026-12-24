@@ -474,7 +474,9 @@
       "backToPublishedDone": "The document is back to its published text.",
       "backToPublishedFailed": "Failed to go back to the published text.",
       "publishFailed": "Failed to publish the document.",
-      "textChangedBeforeDecision": "The text has changed since you opened it. Read it again before you decide."
+      "textChangedBeforeDecision": "The text has changed since you opened it. Read it again before you decide.",
+      "textReplaced": "This document has changed since you opened it. The page shows its latest text, without what you just typed.",
+      "leftUnsaved": "The last changes to {{document}} were not saved. {{reason}}"
     },
     "values": {
       "anotherUser": "another user",

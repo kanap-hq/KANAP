@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import api from '../../../api';
 import type { FolderNode } from './folderTree';
 
-/** The families of records a document's selectors link. */
+/** The families of records a document is linked to. */
 export type RelationKey = 'applications' | 'assets' | 'projects' | 'requests' | 'tasks' | 'incidents';
 export type RelationOption = { id: string; label: string };
 export type RelationSelections = Record<RelationKey, RelationOption[]>;
@@ -37,7 +37,6 @@ export type ClassificationResponse = {
 };
 
 const EMPTY_CONTRIBUTOR_OPTIONS: KnowledgeContributorOption[] = [];
-const EMPTY_RELATION_OPTIONS: RelationOption[] = [];
 
 /** The order of a family's options; the server's own for a family without one. */
 const RELATION_SORTS: Partial<Record<RelationKey, string>> = {
@@ -92,17 +91,11 @@ export function useKnowledgeClassificationOptions(enabled: boolean) {
   });
 }
 
-export function useKnowledgeRelationOptions(family: RelationKey, search: string, enabled: boolean): RelationOption[] {
-  const { data } = useQuery({
-    queryKey: ['knowledge-relation-options', family, search],
-    queryFn: async () => {
-      const res = await api.get<{ items: RelationOption[] }>(`/knowledge/relation-options/${family}`, {
-        params: { q: search || undefined, limit: 50, sort: RELATION_SORTS[family] },
-      });
-      return (res.data.items || []).map((row) => ({ id: row.id, label: row.label || row.id }));
-    },
-    enabled,
-    staleTime: 60_000,
+/** The records of a family a document may be linked to, by name or reference. */
+export async function searchKnowledgeRelationOptions(family: RelationKey, search: string, signal?: AbortSignal): Promise<RelationOption[]> {
+  const res = await api.get<{ items: RelationOption[] }>(`/knowledge/relation-options/${family}`, {
+    params: { q: search || undefined, limit: 50, sort: RELATION_SORTS[family] },
+    signal,
   });
-  return data ?? EMPTY_RELATION_OPTIONS;
+  return (res.data.items || []).map((row) => ({ id: row.id, label: row.label || row.id }));
 }

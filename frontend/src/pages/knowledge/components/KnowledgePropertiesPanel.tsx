@@ -50,7 +50,7 @@ type Props = {
   form: PropertiesForm;
   onChange: (field: string, value: any) => void;
   isCreate: boolean;
-  /** The fields may be changed: the person holds the document's lock. Otherwise they read as values. */
+  /** The person may write the document as it stands. Otherwise its properties read as values. */
   canEdit: boolean;
   libraryId: string | null;
   currentUserId: string | null;
@@ -64,7 +64,7 @@ type Props = {
   onOpenHistory: () => void;
   activities: any[];
   decision: ReviewDecision;
-  /** A link of the panel leaves the page: the page saves first when the document is being written. */
+  /** A link of the panel leaves the page: the page saves what is pending first. */
   onFollowLink: (event: React.MouseEvent, to: string) => void;
 };
 
