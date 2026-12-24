@@ -1,6 +1,6 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18next from 'i18next';
@@ -51,17 +51,18 @@ vi.mock('../../auth/AuthContext', () => ({
 }));
 vi.mock('../../i18n/useLocale', () => ({ useLocale: () => 'fr' }));
 vi.mock('../../hooks/useGridScopePreference', () => ({ useGridScopePreference: () => [scope.value, scope.set] }));
-vi.mock('./components/FolderTreePanel', () => ({ default: () => null, ROOT_FOLDER_DROP_TARGET: '__root__' }));
+vi.mock('./components/FolderTreePanel', () => ({ default: () => <div data-testid="folder-tree" />, ROOT_FOLDER_DROP_TARGET: '__root__' }));
 vi.mock('./components/KnowledgeMoveDialog', () => ({ default: () => null }));
 vi.mock('./components/KnowledgeFolderMoveDialog', () => ({ default: () => null }));
 vi.mock('./components/KnowledgeTypesManager', () => ({ default: () => null }));
 vi.mock('../../components/DeleteSelectedButton', () => ({ default: () => null }));
-const grid = vi.hoisted(() => ({ columns: [] as any[], props: null as null | Record<string, any> }));
+const grid = vi.hoisted(() => ({ columns: [] as any[], props: null as null | Record<string, any>, navigate: null as null | ((to: string) => void) }));
 vi.mock('../../components/ServerDataGrid', () => ({
   default: (props: any) => {
     grid.columns = props.columns;
     grid.props = props;
-    return null;
+    grid.navigate = useNavigate();
+    return props.toolbarExtras;
   },
 }));
 
@@ -282,6 +283,34 @@ describe('KnowledgePage library and folder names', () => {
     renderPage('/knowledge?library=documents');
     await screen.findByTestId('knowledge-context');
     expect(grid.props?.extraNarrows).toBe(true);
+  });
+
+  it('searches every library and folder, then gives back the folder that was open', async () => {
+    scope.value = 'my';
+    const folder = '/knowledge?library=documents&allLibraries=0&folder_id=fld-1';
+    // As the grid sends them: the page's parameters, then those of a search.
+    const sent = (q: string) => JSON.parse(JSON.stringify({ ...grid.props!.extraParams, ...(q ? grid.props!.searchParams(q) : {}) }));
+    const allLibraries = () => screen.getByRole('checkbox', { name: frKnowledge.scope.allLibraries });
+    const open = { ownerUserId: 'user-1', library_id: 'lib-docs', folder_id: 'fld-1' };
+    renderPage(folder);
+    await screen.findByTestId('folder-tree');
+    expect(sent('')).toEqual(open);
+
+    act(() => grid.navigate!(`${folder}&q=DOC-110`));
+    expect(sent('DOC-110')).toEqual({ ownerUserId: 'user-1' });
+    expect(screen.queryByTestId('folder-tree')).toBeNull();
+    expect(allLibraries()).toBeChecked();
+    expect(allLibraries()).toBeDisabled();
+    expect(column('library_key').hide).toBe(false);
+    expect(column('folder_key').hide).toBeUndefined();
+    await column('status').filterParams.getValues({ context: { getQueryState: () => ({ q: 'DOC-110', extraParams: grid.props!.extraParams }) } });
+    expect(JSON.parse(JSON.stringify(get.mock.lastCall))).toEqual(['/knowledge/filter-values', { params: { fields: 'status', ownerUserId: 'user-1', q: 'DOC-110' } }]);
+
+    act(() => grid.navigate!(folder));
+    expect(sent('')).toEqual(open);
+    expect(screen.getByTestId('folder-tree')).toBeInTheDocument();
+    expect(allLibraries()).not.toBeChecked();
+    expect(allLibraries()).toBeEnabled();
   });
 
   it('leaves the creation out for a reader', async () => {
