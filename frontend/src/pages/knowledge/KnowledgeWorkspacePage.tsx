@@ -332,6 +332,8 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
     }
     updateForm(() => next);
   }, [typing, updateForm]);
+  // An imported text is not saved yet.
+  const replacesTextRef = React.useRef(false);
   const trackedRecentDocumentIdRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
@@ -633,6 +635,7 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
           document_type_id,
           template_document_id,
           save_mode: 'autosave',
+          ...(textChanged && replacesTextRef.current ? { replaces_text: true } : {}),
         },
         text,
       };
@@ -653,6 +656,7 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
     onSafe: typing.clear,
     beforeReplaced: typing.composed,
     onReplaced: (next, changed, before) => {
+      replacesTextRef.current = false;
       const read = session.lastRead();
       const shown = formOf(read);
       const typed = formRef.current;
@@ -684,6 +688,7 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
     },
     onWritten: () => {
       setError(null);
+      replacesTextRef.current = false;
       void refreshTrails();
     },
     onSaveFailed: (e: any) => setError(getApiErrorCode(e) === 'document_revision_conflict'
@@ -891,13 +896,23 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
     return `/knowledge?${sp.toString()}`;
   };
 
-  const handleDocumentImport = (file: File): Promise<ImportDocumentResult> => (
-    session.underLock((headers) => importMarkdownDocument(`/knowledge/${id}/import`, file, { headers }))
-  );
+  // What is pending is saved first, and nothing is typed until the new text is there: the server
+  // keeps the text it replaces.
+  const handleDocumentImport = async (file: File): Promise<ImportDocumentResult> => {
+    setWriting('replace');
+    try {
+      await flushAll();
+      return await session.underLock((headers) => importMarkdownDocument(`/knowledge/${id}/import`, file, { headers }));
+    } finally {
+      setWriting(null);
+    }
+  };
   const handleDocumentImported = (result: ImportDocumentResult) => {
     setError(null);
+    replacesTextRef.current = true;
     replaceForm({ ...formRef.current, content_markdown: result.markdown });
     modifyForm((prev) => prev);
+    void flushAll().catch(() => undefined);
     window.setTimeout(() => setContentFocusNonce((prev) => prev + 1), 0);
   };
 
@@ -1160,9 +1175,26 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
 
   // The status of a document never published publishes it, as the button does.
   const isUnpublished = doc?.status === 'draft' && !doc?.is_managed_integrated_document;
+  /** To draft, or back to published, a document takes the text of its unpublished changes: its readers see it from then on. */
+  const changeStatus = async (value: string) => {
+    giveNestedText();
+    const { status, ...text } = formRef.current;
+    if ((value === 'draft' || value === 'published') && value !== status && (doc?.draft || !sameText(text, session.lastRead().typed))) {
+      const confirmed = await dialogs.confirm({
+        title: t('workspace.messages.showChangesTitle'),
+        message: t('workspace.messages.showChangesConfirm'),
+        confirmLabel: t('workspace.messages.showChangesAction'),
+      });
+      if (!confirmed || session.isLeft()) return;
+    }
+    handleFormChange('status', value);
+  };
+  const changeStatusRef = React.useRef(changeStatus);
+  changeStatusRef.current = changeStatus;
   const handlePropertyChange = React.useCallback((field: string, value: any) => {
-    if (field === 'status' && value === 'published' && isUnpublished) void publishRef.current();
-    else handleFormChange(field, value);
+    if (field !== 'status') handleFormChange(field, value);
+    else if (value === 'published' && isUnpublished) void publishRef.current();
+    else void changeStatusRef.current(value);
   }, [handleFormChange, isUnpublished]);
 
   const isManagedIntegratedDocument = !isCreate && !!doc?.is_managed_integrated_document;

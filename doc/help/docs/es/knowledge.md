@@ -263,6 +263,8 @@ Si cambia el estado cuando hay cambios sin publicar:
 - **Borrador**: los cambios sin publicar pasan a ser el texto del documento, y todas las personas que pueden abrirlo los leen. Lo que escriba después se lee enseguida, hasta la siguiente publicación.
 - **Archivado** u **Obsoleto**: los lectores conservan el texto publicado y sus cambios siguen sin publicar. Para publicarlos, elija el estado **Publicado**.
 
+Kadratis le pide que confirme antes de un estado que muestra estos cambios a todos los lectores.
+
 Un documento gestionado no tiene cambios sin publicar: lo que escribe se lee enseguida.
 
 ## Importar un documento Word
@@ -274,6 +276,7 @@ Cómo funciona:
 - Elija **Importar** y seleccione un archivo `.docx` de su ordenador.
 - Si el artículo ya tiene contenido, un diálogo de confirmación pregunta si desea reemplazarlo. Elegir **Continuar** sobrescribe el markdown actual con el contenido importado.
 - El contenido de Word se convierte a markdown y se carga en el editor. Las imágenes incrustadas en el archivo Word se extraen y se almacenan como adjuntos en línea, de modo que no tiene que volver a subirlas manualmente.
+- Lo que acaba de escribir se guarda primero, y el texto que la importación sustituye se conserva como guardado automático.
 - El contenido importado se guarda automáticamente, como cualquier otro cambio.
 
 Si otra persona está escribiendo en el documento, la importación se rechaza y un mensaje bajo el título indica quién. Importe el archivo de nuevo cuando el documento esté libre.
@@ -424,6 +427,7 @@ Kadratis hace un guardado automático:
 
 - antes del primer cambio del texto, cada vez que alguien empieza a escribir en el documento. Cuando vuelve a su propio texto menos de diez minutos después de un guardado automático, ese guardado basta
 - antes de restaurar una versión o un guardado automático
+- antes de importar un documento Word
 - cuando se solicita una revisión
 - cuando vuelve al texto publicado
 - cuando una publicación sustituye un texto que ninguna versión contiene

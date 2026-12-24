@@ -263,6 +263,8 @@ Si vous changez le statut alors qu'il y a des modifications non publiées :
 - **Brouillon** : les modifications non publiées deviennent le texte du document, et toute personne qui peut l'ouvrir les lit. Ce que vous écrivez ensuite se lit tout de suite, jusqu'à la publication suivante.
 - **Archivé** ou **Obsolète** : les lecteurs gardent le texte publié, et vos modifications restent non publiées. Pour les publier, choisissez le statut **Publié**.
 
+Kadratis vous demande de confirmer avant un statut qui montre ces modifications à tous les lecteurs.
+
 Un document managé n'a pas de modifications non publiées : ce que vous écrivez se lit tout de suite.
 
 ## Importer un document Word
@@ -274,6 +276,7 @@ Comment ça fonctionne :
 - Choisissez **Importer** et sélectionnez un fichier `.docx` depuis votre ordinateur.
 - Si l'article a déjà du contenu, une boîte de dialogue de confirmation demande si vous souhaitez le remplacer. Choisir **Continuer** écrase le markdown actuel avec le contenu importé.
 - Le contenu Word est converti en markdown et chargé dans l'éditeur. Les images intégrées dans le fichier Word sont extraites et stockées comme pièces jointes en ligne, vous n'avez donc pas à les téléverser à nouveau manuellement.
+- Ce que vous venez de saisir est enregistré d'abord, et le texte que l'import remplace est gardé en sauvegarde automatique.
 - Le contenu importé est enregistré automatiquement, comme toute autre modification.
 
 Si une autre personne écrit dans le document, l'import est refusé et un message sous le titre indique qui. Importez de nouveau le fichier une fois le document libre.
@@ -424,6 +427,7 @@ Kadratis fait une sauvegarde automatique :
 
 - avant le premier changement du texte, chaque fois qu'une personne commence à écrire dans le document. Quand vous revenez à votre propre texte moins de dix minutes après une sauvegarde automatique, celle-ci suffit
 - avant la restauration d'une version ou d'une sauvegarde automatique
+- avant l'import d'un document Word
 - quand une revue est demandée
 - quand vous revenez au texte publié
 - quand une publication remplace un texte qu'aucune version ne contient

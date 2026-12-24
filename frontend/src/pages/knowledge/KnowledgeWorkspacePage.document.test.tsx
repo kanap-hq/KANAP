@@ -426,6 +426,25 @@ describe('Document page, writing', () => {
     await waitFor(() => expect(mocked.post).toHaveBeenCalledWith(`${DOC_URL}/revert/1`, null, LOCK));
   });
 
+  it('saves what was typed before an import, which says that it replaces a text', async () => {
+    await openDocument();
+    type('Heat the sugar');
+    importDocument.mockImplementation(async () => {
+      expect(saves().map((body) => body.content_markdown)).toEqual(['Heat the sugar']);
+      return { markdown: 'Imported', warnings: [] };
+    });
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(['x'], 'a.docx')] } });
+    fireEvent.click(await screen.findByRole('button', { name: 'buttons.continue' }));
+    await waitFor(() => expect(saves()).toHaveLength(2), { timeout: 1500 });
+    expect(saves()[0]).not.toHaveProperty('replaces_text');
+    expect(saves()[1]).toMatchObject({ content_markdown: 'Imported', replaces_text: true, save_mode: 'autosave' });
+    // What is typed next goes on the imported text.
+    await settle();
+    type('Imported, then more');
+    await sending(3);
+    expect(saves()[2]).not.toHaveProperty('replaces_text');
+  }, 10000);
+
   it('imports a file under the lock, in place of the text', async () => {
     await openDocument();
     importDocument.mockResolvedValue({ markdown: 'Imported', warnings: [] });

@@ -285,6 +285,7 @@
       "automatic": {
         "title": "Automatic saves",
         "beforeEditing": "Before editing",
+        "beforeImport": "Before an import",
         "beforeRestore": "Before a restore",
         "draftDiscarded": "Unpublished changes removed",
         "replacedByDraft": "Published text replaced",
@@ -453,6 +454,9 @@
       "backToPublishedFailed": "Failed to go back to the published text.",
       "publishFailed": "Failed to publish the document.",
       "textChangedBeforeDecision": "The text has changed since you opened it. Read it again before you decide.",
+      "showChangesTitle": "Show the unpublished changes?",
+      "showChangesConfirm": "With this status, everyone who can read the document will see its unpublished changes.",
+      "showChangesAction": "Change status",
       "changedWhileWriting": "This document has changed elsewhere, and your last changes are not saved. Copy them, reload the page, then add them again.",
       "textRefreshed": "This document has changed since you opened it. The page now shows its latest text.",
       "textMerged": "This document has changed since you opened it. The page shows its latest text, with what you just typed.",

@@ -263,6 +263,8 @@ Wenn Sie den Status ändern, während es nicht veröffentlichte Änderungen gibt
 - **Entwurf**: Die nicht veröffentlichten Änderungen werden zum Text des Dokuments, und alle, die es öffnen können, lesen sie. Was Sie danach schreiben, ist bis zur nächsten Veröffentlichung sofort lesbar.
 - **Archiviert** oder **Veraltet**: Leser behalten den veröffentlichten Text, und Ihre Änderungen bleiben unveröffentlicht. Um sie zu veröffentlichen, wählen Sie den Status **Veröffentlicht**.
 
+Kadratis bittet Sie um eine Bestätigung vor einem Status, der diese Änderungen allen Lesern zeigt.
+
 Ein verwaltetes Dokument hat keine nicht veröffentlichten Änderungen: Was Sie schreiben, ist sofort lesbar.
 
 ## Ein Word-Dokument importieren
@@ -274,6 +276,7 @@ So funktioniert es:
 - Wählen Sie **Importieren** und dann eine `.docx`-Datei von Ihrem Computer.
 - Wenn der Artikel bereits Inhalt hat, fragt ein Bestätigungsdialog, ob Sie ihn ersetzen möchten. Die Auswahl von **Fortfahren** überschreibt das aktuelle Markdown mit dem importierten Inhalt.
 - Der Word-Inhalt wird in Markdown konvertiert und in den Editor geladen. In der Word-Datei eingebettete Bilder werden extrahiert und als Inline-Anhänge gespeichert, sodass Sie sie nicht manuell erneut hochladen müssen.
+- Was Sie gerade eingegeben haben, wird zuerst gespeichert, und der durch den Import ersetzte Text bleibt als automatische Sicherung erhalten.
 - Der importierte Inhalt wird automatisch gespeichert, wie jede andere Änderung.
 
 Wenn jemand anderes im Dokument schreibt, wird der Import abgelehnt, und eine Meldung unter dem Titel nennt die Person. Importieren Sie die Datei erneut, sobald das Dokument frei ist.
@@ -424,6 +427,7 @@ Kadratis legt eine automatische Sicherung an:
 
 - vor der ersten Änderung des Textes, jedes Mal, wenn jemand im Dokument zu schreiben beginnt. Kehren Sie innerhalb von zehn Minuten nach einer automatischen Sicherung zu Ihrem eigenen Text zurück, genügt diese
 - bevor eine Version oder eine automatische Sicherung wiederhergestellt wird
+- bevor ein Word-Dokument importiert wird
 - wenn ein Review angefordert wird
 - wenn Sie zum veröffentlichten Text zurückkehren
 - wenn eine Veröffentlichung einen Text ersetzt, den keine Version enthält

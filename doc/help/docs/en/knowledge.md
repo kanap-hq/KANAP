@@ -263,6 +263,8 @@ If you change the status while there are unpublished changes:
 - **Draft**: the unpublished changes become the text of the document, and everyone who can open it reads them. What you write next is read at once, until you publish again.
 - **Archived** or **Obsolete**: readers keep the published text, and your changes stay unpublished. To publish them, choose the status **Published**.
 
+Kadratis asks you to confirm before a status that shows these changes to every reader.
+
 A managed document has no unpublished changes: what you write is read at once.
 
 ## Importing a Word document
@@ -274,6 +276,7 @@ How it works:
 - Choose **Import** and select a `.docx` file from your computer.
 - If the article already has content, a confirmation dialog asks whether you want to replace it. Choosing **Continue** overwrites the current markdown with the imported content.
 - The Word content is converted to markdown and loaded into the editor. Images embedded in the Word file are extracted and stored as inline attachments, so you do not have to re-upload them manually.
+- What you typed just before is saved first, and the text the import replaces is kept as an automatic save.
 - The imported content is saved automatically, like any other change.
 
 If someone else is writing in the document, the import is refused and a message under the title says who. Import the file again once the document is free.
@@ -424,6 +427,7 @@ Kadratis makes an automatic save:
 
 - before the first change of the text each time someone starts writing in the document. When you come back to your own text within ten minutes of an automatic save, that save is enough
 - before a version or an automatic save is restored
+- before a Word document is imported
 - when a review is requested
 - when you go back to the published text
 - when a publication replaces a text that no version holds

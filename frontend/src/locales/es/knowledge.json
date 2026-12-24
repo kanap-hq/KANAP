@@ -285,6 +285,7 @@
       "automatic": {
         "title": "Guardados automáticos",
         "beforeEditing": "Antes de la edición",
+        "beforeImport": "Antes de una importación",
         "beforeRestore": "Antes de una restauración",
         "draftDiscarded": "Cambios sin publicar retirados",
         "replacedByDraft": "Texto publicado sustituido",
@@ -453,6 +454,9 @@
       "backToPublishedFailed": "No se pudo volver al texto publicado.",
       "publishFailed": "No se pudo publicar el documento.",
       "textChangedBeforeDecision": "El texto ha cambiado desde que lo abrió. Vuelva a leerlo antes de decidir.",
+      "showChangesTitle": "¿Mostrar los cambios sin publicar?",
+      "showChangesConfirm": "Con este estado, todas las personas que pueden leer el documento verán sus cambios sin publicar.",
+      "showChangesAction": "Cambiar el estado",
       "changedWhileWriting": "Este documento ha cambiado en otro lugar y sus últimos cambios no están guardados. Cópielos, vuelva a cargar la página y añádalos de nuevo.",
       "textRefreshed": "Este documento ha cambiado desde que lo abrió. La página muestra ahora su último texto.",
       "textMerged": "Este documento ha cambiado desde que lo abrió. La página muestra su último texto, con lo que acaba de escribir.",

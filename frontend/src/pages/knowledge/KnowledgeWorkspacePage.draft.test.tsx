@@ -297,6 +297,44 @@ describe('Document page, the text of a published document', () => {
     expect(body()).toHaveValue('Heat the sugar');
   }, 10000);
 
+  it.each([
+    ['published', 'draft'],
+    ['archived', 'published'],
+    ['obsolete', 'published'],
+    ['archived', 'draft'],
+  ])('asks before a status that shows the unpublished changes to every reader, from "%s" to "%s"', async (from, to) => {
+    await open({ draft: DRAFT, status: from });
+    const choose = async () => {
+      fireEvent.mouseDown(screen.getByRole('combobox', { name: 'sidebar.fields.status' }));
+      fireEvent.click(await screen.findByRole('option', { name: `statuses.${to}` }));
+      return within(await screen.findByRole('dialog'));
+    };
+    const refused = await choose();
+    expect(refused.getByText('workspace.messages.showChangesConfirm')).toBeInTheDocument();
+    fireEvent.click(refused.getByRole('button', { name: 'buttons.cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('combobox', { name: 'sidebar.fields.status' })).toHaveTextContent(`statuses.${from}`);
+    expect(mocked.post).not.toHaveBeenCalled();
+    fireEvent.click((await choose()).getByRole('button', { name: 'workspace.messages.showChangesAction' }));
+    await waitFor(() => expect(sent('patch')).toHaveLength(1), { timeout: 4000 });
+    expect(sent('patch')[0]).toMatchObject({ status: to, draft_revision: 700 });
+  }, 15000);
+
+  it('asks it for a text typed just before, and not for a status that keeps the changes apart', async () => {
+    await open();
+    const choose = async (status: string) => {
+      fireEvent.mouseDown(screen.getByRole('combobox', { name: 'sidebar.fields.status' }));
+      fireEvent.click(await screen.findByRole('option', { name: `statuses.${status}` }));
+    };
+    type('Heat the sugar');
+    await choose('draft');
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'buttons.cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await choose('archived');
+    await act(async () => undefined);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  }, 10000);
+
   it('writes nothing over a text just read again with what the editor of the former one still reports', async () => {
     await open({ draft: DRAFT });
     const report = reports[reports.length - 1];
