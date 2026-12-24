@@ -111,6 +111,7 @@ const DOCUMENT_WRITE_TOOLS: AiToolName[] = [
   'update_document_content',
   'update_document_metadata',
   'update_document_relations',
+  'publish_document',
   'delete_record',
   'undo_preview',
 ];
@@ -188,6 +189,7 @@ const RELATION_WRITE_TOOLS: AiToolName[] = [
   'prepare_mutation_plan',
   'update_entity_relations',
   'update_document_relations',
+  'publish_document',
   'update_incident_links',
   'update_technology_links',
   'update_technology_web_links',

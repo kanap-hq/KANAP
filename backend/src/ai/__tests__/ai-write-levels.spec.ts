@@ -193,6 +193,7 @@ const TABLE: Record<AiMutationWriteToolName, Record<string, Row>> = {
   update_document_content: one('knowledge', [KnowledgeController, 'update']),
   update_document_metadata: one('knowledge', [KnowledgeController, 'update']),
   update_document_relations: one('knowledge', [KnowledgeController, 'bulkReplaceRelationSets']),
+  publish_document: one('knowledge', [KnowledgeController, 'publish']),
   create_task: {
     ...one('tasks', [TasksController, 'createStandalone']),
     // The screen's follow-up task on an incident (`POST /incidents/:id/tasks`, tasks:member).

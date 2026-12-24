@@ -4433,7 +4433,9 @@ export class AiQueryExecutor {
     if (entityType === 'documents') {
       const document = await this.knowledge.get(entityId, { manager: context.manager, userId: context.userId });
       if (!document) throw new NotFoundException('Document not found.');
-      return this.toDetailResult(this.mapDocument(document), document);
+      // The published document: `get_document` alone gives the draft, named as such.
+      const { draft: _draft, last_changes_request: _note, ...published } = document;
+      return this.toDetailResult(this.mapDocument(document), published);
     }
 
     if (entityType === 'incidents') {

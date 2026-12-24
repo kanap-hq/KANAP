@@ -2249,6 +2249,7 @@ function buildToolIsolationCases(
     case 'update_document_content':
     case 'update_document_metadata':
     case 'update_document_relations':
+    case 'publish_document':
     case 'prepare_mutation_plan':
     case 'undo_preview':
     case 'prepare_import_mapping':
