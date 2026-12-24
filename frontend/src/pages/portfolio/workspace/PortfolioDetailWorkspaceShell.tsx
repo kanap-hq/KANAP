@@ -43,8 +43,9 @@ type PortfolioDetailWorkspaceShellProps = {
   /**
    * The document page: this breadcrumb takes the place of the way back in the top bar, the actions
    * sit at its right, and that bar alone stays in place. The title, metadata, notices and tabs
-   * scroll with the content, centred on `PAGE_MAX_WIDTH`, and the panel starts under the bar.
-   * `--page-sticky-top` is the `top` of what stays in place under that bar in the content.
+   * scroll with the content, centred on `PAGE_MAX_WIDTH`, and the panel starts under the bar. On a
+   * phone the bar scrolls too, as the header of the other records.
+   * `--page-sticky-top` is the `top` of what stays in place in the content.
    */
   breadcrumb?: React.ReactNode;
   canEditTitle?: boolean;
@@ -318,21 +319,6 @@ export default function PortfolioDetailWorkspaceShell({
     ? panel.width + DRAWER_HANDLE_WIDTH - parseInt(taskDetailTokens.titleBlock.px, 10) + 8
     : 0;
   const rootRef = React.useRef<HTMLDivElement>(null);
-  const pageBarRef = React.useRef<HTMLDivElement>(null);
-  // Below md the bar stays over the page, as high as its actions make it.
-  React.useLayoutEffect(() => {
-    const bar = pageBarRef.current;
-    if (!isPage || !isMobile || !bar) return undefined;
-    // Under the bar by a pixel: at a fractional scale no text shows between the two.
-    const note = () => rootRef.current?.style.setProperty('--page-sticky-top', `${bar.getBoundingClientRect().height - PAGE_SCROLLER_PADDING - 1}px`);
-    note();
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(note);
-    observer?.observe(bar);
-    return () => {
-      observer?.disconnect();
-      rootRef.current?.style.removeProperty('--page-sticky-top');
-    };
-  }, [isMobile, isPage]);
   // The new record is being written: the page will open it, so the way back (the arrow, Escape)
   // waits as Cancel does.
   const back = React.useCallback(() => {
@@ -585,18 +571,16 @@ export default function PortfolioDetailWorkspaceShell({
       ref={rootRef}
       data-workspace-shell=""
       sx={{
-        // Below md the page itself scrolls: the root grows with it, so the bar stays in view to its end.
-        ...(isPage && isMobile ? { minHeight: '100%' } : { height: '100%' }),
-        ...(isPage ? { '--page-sticky-top': `-${CONTENT_PADDING_TOP}px` } : {}),
+        height: '100%',
+        // A sticky box stops at the padding of its scroller, the page itself below md: it is taken back.
+        ...(isPage ? { '--page-sticky-top': `-${isMobile ? PAGE_SCROLLER_PADDING : CONTENT_PADDING_TOP}px` } : {}),
         minWidth: 0,
         display: 'flex',
         flexDirection: 'column',
       }}
       onKeyDownCapture={(event) => followCreationFields(event, titleOnTab)}
     >
-      {/* A sticky box stops at the scroller's padding: it is taken back, so nothing scrolls in view
-          above the bar. */}
-      <Box ref={pageBarRef} sx={{ flexShrink: 0, minWidth: 0, ...(isPage && isMobile ? { position: 'sticky', top: -PAGE_SCROLLER_PADDING, zIndex: 3, bgcolor: 'background.default' } : {}) }}>
+      <Box sx={{ flexShrink: 0, minWidth: 0 }}>
         <Box
           component="header"
           sx={(theme) => ({
