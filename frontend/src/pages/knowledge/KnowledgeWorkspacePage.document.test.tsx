@@ -58,7 +58,7 @@ function documentRow(overrides: Record<string, unknown> = {}) {
     can_write: true, edit_lock: null, library_id: 'lib-1', library_slug: 'runbooks', library_name: 'Runbooks',
     current_version_number: 2, updated_at: '2026-11-12T10:00:00Z', classifications: [],
     contributors: [{ id: 'c-1', user_id: 'user-1', role: 'owner', is_primary: true, user_name: 'Ava Reader' }],
-    relations: {}, workflow: null, latest_approved_workflow: null,
+    relations: { applications: [] }, workflow: null, latest_approved_workflow: null,
     ...overrides,
   };
 }
@@ -117,10 +117,8 @@ function holdSave() {
 const saves = () => mocked.patch.mock.calls.map(([, body]) => body as Record<string, unknown>);
 const sending = (count: number) => waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(count), { timeout: 4000 });
 const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
-const openMenu = () => {
-  fireEvent.click(screen.getByRole('button', { name: 'common:buttons.moreActions' }));
-  return screen.getAllByRole('menuitem').map((item) => item.textContent);
-};
+const openRelations = () => fireEvent.click(screen.getByRole('tab', { name: 'portfolio:labels.relations' }));
+const barActions = () => Array.from(screen.getByRole('button', { name: 'share.share' }).parentElement!.querySelectorAll('button')).map((button) => button.textContent);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -175,7 +173,8 @@ describe('Document page, reading', () => {
 
   it('shows no version number before the first version', async () => {
     await openDocument({ current_version_number: 0 });
-    expect(screen.queryByText(/^v\d/)).toBeNull();
+    const header = screen.getByRole('heading', { level: 1 }).parentElement as HTMLElement;
+    expect(within(header).queryByText(/^v\d/)).toBeNull();
   });
 
   it('asks for none of the choices while the panel is closed, and still names the owner', async () => {
@@ -202,7 +201,7 @@ describe('Document page, reading', () => {
 
   it('reads the history when its tab opens, and comments without writing the document', async () => {
     await openDocument();
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['shared.document', 'sidebar.tabs.comments', 'sidebar.tabs.history']);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['shared.document', 'portfolio:labels.relations', 'sidebar.tabs.comments', 'sidebar.tabs.history']);
     expect(screen.queryByTestId('record-history')).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'sidebar.tabs.history' }));
     expect(await screen.findByTestId('record-history')).toHaveTextContent('documents:doc-9');
@@ -216,12 +215,14 @@ describe('Document page, reading', () => {
 });
 
 describe('Document page, writing', () => {
-  it('gathers the other actions behind the menu, and says a version was created', async () => {
-    await openDocument();
+  it('shows every action as a button, and says a version was created', async () => {
+    await openDocument({ contributors: [{ user_id: 'user-1', role: 'owner', is_primary: true }, { user_id: 'user-2', role: 'reviewer' }] });
+    expect(barActions()).toEqual(['share.share', 'export.button', 'workspace.actions.requestReview', 'workspace.actions.edit']);
     await write();
-    expect(screen.queryByRole('button', { name: 'common:share.share' })).toBeNull();
-    expect(openMenu()).toEqual(['workspace.actions.createVersion', 'common:import.button', 'common:export.button', 'common:share.share']);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'workspace.actions.createVersion' }));
+    expect(barActions()).toEqual([
+      'share.share', 'import.button', 'export.button', 'workspace.actions.requestReview', 'workspace.actions.createVersion', 'workspace.actions.done',
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'workspace.actions.createVersion' }));
     expect(await screen.findByText('workspace.actions.versionCreated')).toBeInTheDocument();
     expect(mocked.post).toHaveBeenCalledWith(`${DOC_URL}/versions`, {}, LOCK);
   });
@@ -233,8 +234,7 @@ describe('Document page, writing', () => {
     mocked.post.mockImplementation((async (url: string) => (url.endsWith('/versions')
       ? { data: { created: true, document: { ...stored, current_version_number: 3 } } }
       : post(url))) as never);
-    openMenu();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'workspace.actions.createVersion' }));
+    fireEvent.click(screen.getByRole('button', { name: 'workspace.actions.createVersion' }));
     expect(await screen.findByText('v3')).toBeInTheDocument();
   });
 
@@ -246,8 +246,7 @@ describe('Document page, writing', () => {
     await sending(1);
     type('Heat the sugar');
     await act(async () => { held.answer(); });
-    openMenu();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'workspace.actions.createVersion' }));
+    fireEvent.click(screen.getByRole('button', { name: 'workspace.actions.createVersion' }));
     expect(await screen.findByText('workspace.actions.versionCreated')).toBeInTheDocument();
     expect(saves().map((body) => [body.content_markdown, body.revision])).toEqual([['Heat', 14], ['Heat the sugar', 15]]);
     const version = mocked.post.mock.calls.findIndex(([url]) => url === `${DOC_URL}/versions`);
@@ -282,11 +281,61 @@ describe('Document page, writing', () => {
   it('goes back to a version under the lock', async () => {
     await openDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'sidebar.tabs.history' }));
-    await screen.findByText('v1');
+    await screen.findByText('sidebar.sections.versions');
     expect(screen.queryByRole('button', { name: 'sidebar.versions.actions.revert' })).toBeNull();
     await write();
     fireEvent.click(screen.getByRole('button', { name: 'sidebar.versions.actions.revert' }));
     await waitFor(() => expect(mocked.post).toHaveBeenCalledWith(`${DOC_URL}/revert/1`, null, LOCK));
+  });
+});
+
+describe('Document page, relations', () => {
+  const relations = {
+    applications: [{ id: 'app-1', name: 'CheeseTrack' }],
+    projects: [{ id: 'prj-1', name: 'PRJ-3 - Cellar sensors' }],
+    incidents: [],
+  };
+
+  it('has no such tab for a person who reads none of the families', async () => {
+    await openDocument({ relations: {} });
+    expect(screen.queryByRole('tab', { name: 'portfolio:labels.relations' })).toBeNull();
+  });
+
+  it('lists the linked records by family, each a link to its page, without the families the person cannot read', async () => {
+    await openDocument({ relations });
+    openRelations();
+    expect(screen.getAllByRole('region').map((family) => family.getAttribute('aria-label'))).toEqual([
+      'sidebar.relations.labels.applications', 'sidebar.relations.labels.projects', 'sidebar.relations.labels.incidents',
+    ]);
+    expect(screen.getByRole('link', { name: 'CheeseTrack' })).toHaveAttribute('href', '/it/applications/app-1/overview');
+    expect(screen.getByRole('link', { name: 'Cellar sensors' })).toHaveAttribute('href', '/portfolio/projects/PRJ-3');
+    expect(screen.getByText('PRJ-3')).toBeInTheDocument();
+    expect(screen.getByText('it:workspace.technology.relations.empty.incidents')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: /relations.labels/ })).toBeNull();
+  });
+
+  it('gives a selector by family while writing, whose options load once it opens', async () => {
+    await openDocument({ relations });
+    await write();
+    openRelations();
+    const optionReads = () => requested().filter((url) => url.includes('relation-options'));
+    expect(screen.getAllByRole('combobox', { name: /relations.labels/ })).toHaveLength(3);
+    expect(optionReads()).toEqual([]);
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'sidebar.relations.labels.applications' }));
+    await waitFor(() => expect(optionReads()).toEqual(['/knowledge/relation-options/applications']));
+  });
+
+  it.each(['CheeseTrack', 'sidebar.relations.labels.applications'])('keeps the links of a managed document read only, and saves before one opens: %s', async (target) => {
+    await openDocument({ relations, is_managed_integrated_document: true });
+    await write();
+    type('Heat the sugar');
+    openRelations();
+    expect(screen.queryByRole('combobox', { name: /relations.labels/ })).toBeNull();
+    expect(screen.getAllByRole('img', { name: 'sidebar.tooltips.managedRelations' })).toHaveLength(3);
+    // The name, then the rest of its row.
+    fireEvent.click(target === 'CheeseTrack' ? screen.getByRole('link', { name: target }) : within(screen.getByRole('table', { name: target })).getAllByRole('cell')[0]);
+    await waitFor(() => expect(location()).toBe('/it/applications/app-1/overview'));
+    expect(saves().map((body) => body.content_markdown)).toEqual(['Heat the sugar']);
   });
 });
 
@@ -548,6 +597,17 @@ describe('Document page, review', () => {
     },
   };
   const note = () => within(screen.getByText('sidebar.workflow.fields.decisionNote').parentElement!).getByRole('textbox');
+
+  it('shows the changes a review asked for, and leads from the versions to the history', async () => {
+    const get = mocked.get.getMockImplementation()!;
+    mocked.get.mockImplementation((async (url: string) => (url === `${DOC_URL}/activities`
+      ? { data: [{ id: 'a-1', type: 'decision', content: 'Changes requested by reviewer: Add the contacts', author_name: 'Paul Martin' }] }
+      : get(url))) as never);
+    await openDocument({ status: 'draft' });
+    expect(await screen.findByText('Add the contacts')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'sidebar.tabs.history' }));
+    expect(await screen.findByTestId('record-history')).toBeInTheDocument();
+  });
 
   it('asks for a review of the revision on screen', async () => {
     const owner = (documentRow().contributors as unknown[])[0];

@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import api from '../../api';
 import ExportButton from '../../components/ExportButton';
+import ImportButton from '../../components/ImportButton';
 import SendLinkButton from '../../components/workspace/SendLinkButton';
 import { importDocument as importMarkdownDocument, type ImportDocumentResult } from '../../api/endpoints/import';
 import { useAuth } from '../../auth/AuthContext';
@@ -26,8 +27,8 @@ import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
 import { AUTOSAVE_RETRY_DELAYS_MS, autosaveRetryDelayMs, isRetriableAutosaveFailure } from '../../hooks/useAutosave';
 import KnowledgeCommentsTab from './components/KnowledgeCommentsTab';
 import KnowledgeHistoryTab from './components/KnowledgeHistoryTab';
-import KnowledgeMoreMenu from './components/KnowledgeMoreMenu';
 import KnowledgePropertiesPanel from './components/KnowledgePropertiesPanel';
+import KnowledgeRelationsTab from './components/KnowledgeRelationsTab';
 import DotLabel from './components/DotLabel';
 import ValidatedBadge from './components/ValidatedBadge';
 import { folderPath } from './components/folderTree';
@@ -1534,6 +1535,8 @@ export default function KnowledgeWorkspacePage() {
     leaveToRef.current(to);
   }, []);
 
+  const openHistory = React.useCallback(() => setActiveTab(RECORD_HISTORY_TAB_KEY), []);
+
   const libraryListUrl = listUrl();
 
   // Creation at the title: the new page creates the document when its title is committed, then the
@@ -1710,22 +1713,14 @@ export default function KnowledgeWorkspacePage() {
   const workspaceReadOnly = !isCreate && (isLockedByAnotherUser || !canWriteLibrary);
   const canEditContent = canManageDocument && !doneEditingPending && (isCreate || (!workflowActive && editMode && !!lockToken));
   const lockHolderLabel = activeLockInfo?.holder_name || t('workspace.values.anotherUser');
-  const canRequestReview = !isCreate
+  const offersReview = !isCreate
     && !creation.beingCreated
     && canManageDocument
     && !isManagedIntegratedDocument
     && !workflowActive
     && !isLockedByAnotherUser
-    && !hasPendingWorkflowChanges
     && hasWorkflowAssignments
     && !['archived', 'obsolete'].includes(String(form.status || '').toLowerCase());
-  const canCreateVersion = !isCreate
-    && !creation.beingCreated
-    && canEditContent
-    && !isManagedIntegratedDocument
-    && !workflowActive
-    && !workspaceReadOnly
-    && !!lockToken;
   const workspaceSavePending = saveMutation.isPending
     || saveRelationsMutation.isPending
     || saveClassificationsMutation.isPending
@@ -1741,7 +1736,8 @@ export default function KnowledgeWorkspacePage() {
 
   const exportTitle = String(form.title || (!isCreate ? doc?.item_ref : '') || 'knowledge-document');
   const beingWritten = !isCreate && !workflowActive && editMode && canManageDocument;
-  const requestReview = canRequestReview && !requestReviewMutation.isPending ? () => requestReviewMutation.mutate() : undefined;
+  // A document being created shows Edit once its lock is lost, never while Done closes it.
+  const offersEdit = !isCreate && !beingWritten && !(creation.beingCreated && doneEditingPending);
 
   const notices = [
     // What the properties could not save is said here too: their panel may be closed.
@@ -1787,7 +1783,17 @@ export default function KnowledgeWorkspacePage() {
   return (
     <PortfolioDetailWorkspaceShell
       breadcrumb={(
-        <Breadcrumbs aria-label={t('common:labels.breadcrumb')} sx={{ fontSize: 13, color: 'kanap.text.tertiary' }}>
+        <Breadcrumbs
+          aria-label={t('common:labels.breadcrumb')}
+          sx={{
+            fontSize: 13,
+            color: 'kanap.text.tertiary',
+            // One line: the names are cut before the actions of the bar go to a second one.
+            '& .MuiBreadcrumbs-ol': { flexWrap: 'nowrap' },
+            '& .MuiBreadcrumbs-li': { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+            '& .MuiBreadcrumbs-li:last-of-type': { flexShrink: 0 },
+          }}
+        >
           {crumb('knowledge', '/knowledge', t('workspace.breadcrumbs.knowledge'))}
           {libraryName && crumb('library', libraryListUrl, libraryName)}
           {folders.map((folder) => crumb(folder.id, listUrl(folder.id), knowledgeFolderName(t, folder)))}
@@ -1800,75 +1806,71 @@ export default function KnowledgeWorkspacePage() {
       )}
       actions={(
         <>
-          {/* A document being created shows Edit once its lock is lost, never while Done closes it. */}
-          {isCreate || beingWritten || (creation.beingCreated && doneEditingPending) ? (
-            // A new document has nothing to offer there until its template gives it a text.
-            (!isCreate || contentHasText) && (
-              <KnowledgeMoreMenu
-                onCreateVersion={canCreateVersion ? () => { void handleCreateVersion(); } : undefined}
-                creatingVersion={createVersionMutation.isPending}
-                importOptions={{
-                  available: !isCreate && canEditContent,
-                  onImportFile: handleDocumentImport,
-                  onImported: handleDocumentImported,
-                  onError: handleDocumentImportError,
-                  hasContent: contentHasText,
-                }}
-                exportOptions={{
-                  disabled: !contentHasText,
-                  content: form.content_markdown || '',
-                  title: exportTitle,
-                  getContent: getCurrentContentMarkdown,
-                }}
-                share={doc?.id ? {
-                  id: doc.id,
-                  name: String(form.title || doc.title || doc.item_ref || ''),
-                  number: doc.item_number ?? null,
-                  ref: doc.item_ref ?? null,
-                } : undefined}
-                onRequestReview={requestReview}
-              />
-            )
-          ) : (
-            <>
-              {!!doc?.id && (
-                <SendLinkButton
-                  size="small"
-                  itemType="document"
-                  itemId={doc.id}
-                  itemName={String(form.title || doc.title || doc.item_ref || '')}
-                  itemNumber={doc.item_number ?? null}
-                  itemRef={doc.item_ref ?? null}
-                />
-              )}
-              <ExportButton
-                buttonVariant="action"
-                content={form.content_markdown || ''}
-                title={exportTitle}
-                disabled={!contentHasText}
-                getContent={getCurrentContentMarkdown}
-              />
-              {canRequestReview && (
-                <Button variant="action" size="small" disabled={!requestReview} onClick={requestReview}>
-                  {t('workspace.actions.requestReview')}
-                </Button>
-              )}
-              {!workflowActive && canManageDocument && (
-                <Button variant="action-primary" size="small" onClick={() => { void startEdit(); }}>
-                  {isLockedByAnotherUser ? t('workspace.actions.retryLock') : t('workspace.actions.edit')}
-                </Button>
-              )}
-              {workflowActive && canManageDocument && (
-                <Button
-                  variant="action-primary"
-                  size="small"
-                  onClick={() => cancelWorkflowMutation.mutate()}
-                  disabled={cancelWorkflowMutation.isPending}
-                >
-                  {t('workspace.actions.cancelReviewAndEdit')}
-                </Button>
-              )}
-            </>
+          {!!doc?.id && (
+            <SendLinkButton
+              size="small"
+              itemType="document"
+              itemId={doc.id}
+              itemName={String(form.title || doc.title || doc.item_ref || '')}
+              itemNumber={doc.item_number ?? null}
+              itemRef={doc.item_ref ?? null}
+            />
+          )}
+          {beingWritten && (
+            <ImportButton
+              buttonVariant="action"
+              onImportFile={handleDocumentImport}
+              onImported={handleDocumentImported}
+              onError={handleDocumentImportError}
+              hasContent={contentHasText}
+              disabled={!canEditContent}
+            />
+          )}
+          {/* A new document has nothing to export until its template gives it a text. */}
+          {(!isCreate || contentHasText) && (
+            <ExportButton
+              buttonVariant="action"
+              content={form.content_markdown || ''}
+              title={exportTitle}
+              disabled={!contentHasText}
+              getContent={getCurrentContentMarkdown}
+            />
+          )}
+          {/* Disabled, not removed, while something is still to save: the bar does not move as one types. */}
+          {offersReview && (
+            <Button
+              variant="action"
+              size="small"
+              disabled={hasPendingWorkflowChanges || requestReviewMutation.isPending}
+              onClick={() => requestReviewMutation.mutate()}
+            >
+              {t('workspace.actions.requestReview')}
+            </Button>
+          )}
+          {beingWritten && !creation.beingCreated && !isManagedIntegratedDocument && (
+            <Button
+              variant="action"
+              size="small"
+              disabled={!canEditContent || workspaceReadOnly || createVersionMutation.isPending}
+              onClick={() => { void handleCreateVersion(); }}
+            >
+              {t('workspace.actions.createVersion')}
+            </Button>
+          )}
+          {offersEdit && !workflowActive && canManageDocument && (
+            <Button variant="action-primary" size="small" onClick={() => { void startEdit(); }}>
+              {isLockedByAnotherUser ? t('workspace.actions.retryLock') : t('workspace.actions.edit')}
+            </Button>
+          )}
+          {offersEdit && workflowActive && canManageDocument && (
+            <Button
+              variant="action-primary"
+              size="small"
+              onClick={() => cancelWorkflowMutation.mutate()}
+              disabled={cancelWorkflowMutation.isPending}
+            >
+              {t('workspace.actions.cancelReviewAndEdit')}
+            </Button>
           )}
           {(isCreate ? canManageDocumentGlobal : creation.beingCreated) && (
             <CreationActions
@@ -1943,6 +1945,8 @@ export default function KnowledgeWorkspacePage() {
       notices={notices.length > 0 ? notices : undefined}
       tabs={[
         { key: 'document', label: t('shared.document') },
+        // Without a family the person reads, there is nothing to say about the links.
+        ...(readableRelationKeys.length > 0 ? [{ key: 'relations', label: t('portfolio:labels.relations'), disabled: isCreate }] : []),
         { key: 'comments', label: t('sidebar.tabs.comments'), disabled: isCreate },
         ...(isCreate ? [] : [{ key: RECORD_HISTORY_TAB_KEY, label: t('sidebar.tabs.history') }]),
       ]}
@@ -1963,9 +1967,8 @@ export default function KnowledgeWorkspacePage() {
             onContributorAssignmentsChange={handleContributorAssignmentsChange}
             classificationRows={classificationRows}
             onClassificationRowsChange={handleClassificationRowsChange}
-            relationSelections={relationSelections}
-            relationKeys={readableRelationKeys}
-            onRelationSelectionsChange={handleRelationSelectionsChange}
+            versions={versionList}
+            onOpenHistory={openHistory}
             activities={activityList}
             decision={decision}
             onFollowLink={followLink}
@@ -2001,6 +2004,16 @@ export default function KnowledgeWorkspacePage() {
           </React.Suspense>
         </CreationFrame>
       </Box>
+      {activeTab === 'relations' && (
+        <KnowledgeRelationsTab
+          relationKeys={readableRelationKeys}
+          relationSelections={relationSelections}
+          onRelationSelectionsChange={handleRelationSelectionsChange}
+          canEdit={canEditContent && !workspaceReadOnly && !isManagedIntegratedDocument}
+          hint={isManagedIntegratedDocument ? t('sidebar.tooltips.managedRelations') : undefined}
+          onFollowLink={followLink}
+        />
+      )}
       {activeTab === 'comments' && (
         <KnowledgeCommentsTab
           activities={activityList}

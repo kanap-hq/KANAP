@@ -22,10 +22,6 @@ const CLASSIFICATIONS_URL = '/knowledge/classification-options';
 /** What the API answers, by address. A promise holds its list back. */
 let choices: Record<string, unknown>;
 
-function noRelations() {
-  return { applications: [], assets: [], projects: [], requests: [], tasks: [], incidents: [] };
-}
-
 function noDecision() {
   return { canDecide: false, pending: false, note: '', onNoteChange: vi.fn(), onApprove: vi.fn(), onRequestChanges: vi.fn() };
 }
@@ -54,9 +50,8 @@ function renderPanel(overrides: Record<string, unknown> = {}) {
     onContributorAssignmentsChange: vi.fn(),
     classificationRows: [],
     onClassificationRowsChange: vi.fn(),
-    relationSelections: noRelations(),
-    relationKeys: [],
-    onRelationSelectionsChange: vi.fn(),
+    versions: [],
+    onOpenHistory: vi.fn(),
     activities: [],
     decision: noDecision(),
     onFollowLink: vi.fn(),
@@ -95,7 +90,7 @@ function openOptions(field: HTMLElement) {
 beforeEach(() => {
   vi.clearAllMocks();
   choices = {};
-  vi.mocked(api.get).mockImplementation(async (url: string) => ({ data: (await choices[url]) ?? (url.includes('relation-options') || url === FOLDERS_URL ? { items: [] } : url === CLASSIFICATIONS_URL ? { categories: [], streams: [] } : []) }) as any);
+  vi.mocked(api.get).mockImplementation(async (url: string) => ({ data: (await choices[url]) ?? (url === FOLDERS_URL ? { items: [] } : url === CLASSIFICATIONS_URL ? { categories: [], streams: [] } : []) }) as any);
 });
 
 describe('KnowledgePropertiesPanel read only', () => {
@@ -129,10 +124,10 @@ describe('KnowledgePropertiesPanel read only', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByText('sidebar.contributors.fields.authors')).toBeNull();
     expect(screen.queryByText('sidebar.contributors.fields.approvers')).toBeNull();
-    // No template, no review, no linked record: nothing says so.
+    // No template, no review, no version: nothing says so.
     expect(screen.queryByText('sidebar.fields.basedOnTemplate')).toBeNull();
     expect(screen.queryByText('sidebar.workflow.lastApprovedVersion')).toBeNull();
-    expect(screen.queryByText('sidebar.sections.linkedRecords')).toBeNull();
+    expect(screen.queryByText('columns.version')).toBeNull();
   });
 
   it('opens the template through the page, at its reference', () => {
@@ -149,53 +144,36 @@ describe('KnowledgePropertiesPanel read only', () => {
     expect(onFollowLink).toHaveBeenCalledWith(expect.anything(), '/knowledge/DOC-4');
   });
 
-  it('lists the linked records of every family together, the reference beside the name', () => {
+  it('gives the current version with its date, the two before it, and the way to all of them', () => {
+    const onOpenHistory = vi.fn();
     renderPanel({
       canEdit: false,
-      relationKeys: ['applications', 'projects', 'incidents'],
-      relationSelections: {
-        ...noRelations(),
-        applications: [{ id: 'app-1', label: 'CheeseTrack' }],
-        projects: [{ id: 'prj-1', label: 'PRJ-3 - Cellar sensors' }],
-        incidents: [{ id: 'inc-1', label: 'INC-1 · Humidity lost - cellar B' }],
-      },
+      onOpenHistory,
+      versions: [
+        { id: 'v-4', version_number: 4, created_at: '2026-11-12T10:00:00Z', change_note: 'Contacts added' },
+        { id: 'v-3', version_number: 3, created_at: '2026-11-08T10:00:00Z', change_note: 'Revert to version 1' },
+        { id: 'v-2', version_number: 2, created_at: '2026-11-04T10:00:00Z', change_note: null },
+        { id: 'v-1', version_number: 1, created_at: '2026-11-01T10:00:00Z', change_note: 'Initial version' },
+      ],
     });
-    const list = within(fieldRow('sidebar.sections.linkedRecords')).getByRole('list');
-    expect(within(list).getAllByRole('listitem').map((item) => Array.from(item.children).map((part) => part.textContent))).toEqual([
-      ['CheeseTrack'],
-      ['PRJ-3', 'Cellar sensors'],
-      ['INC-1', 'Humidity lost - cellar B'],
-    ]);
+    const versions = fieldRow('columns.version');
+    expect(versions).toHaveTextContent(/v4.*12 Nov 26.*Contacts added.*v3.*sidebar\.versions\.notes\.revert.*v2/);
+    expect(versions).not.toHaveTextContent('v1');
+    fireEvent.click(within(versions).getByRole('button', { name: 'sidebar.tabs.history' }));
+    expect(onOpenHistory).toHaveBeenCalled();
   });
 });
 
 describe('KnowledgePropertiesPanel of a document another record manages', () => {
   it('keeps what that record decides read only, with the reason, and the rest editable', () => {
-    renderPanel({
-      doc: { ...DOC, is_managed_integrated_document: true },
-      relationKeys: ['projects'],
-      relationSelections: { ...noRelations(), projects: [{ id: 'prj-1', label: 'PRJ-3 - Cellar sensors' }] },
-    });
+    renderPanel({ doc: { ...DOC, is_managed_integrated_document: true } });
     for (const label of ['sidebar.fields.status', 'sidebar.fields.type', 'sidebar.fields.folder']) {
       expect(within(screen.getByText(label).parentElement!.parentElement!).queryByRole('combobox')).toBeNull();
     }
-    for (const hint of ['managedStatus', 'managedType', 'managedFolder', 'managedRelations']) {
+    for (const hint of ['managedStatus', 'managedType', 'managedFolder']) {
       expect(screen.getByRole('img', { name: `sidebar.tooltips.${hint}` })).toBeInTheDocument();
     }
-    expect(screen.getByText('Cellar sensors')).toBeInTheDocument();
-    expect(screen.queryByRole('combobox', { name: 'sidebar.relations.labels.projects' })).toBeNull();
     expect(within(fieldRow('sidebar.fields.summary')).getByRole('textbox')).toBeEnabled();
-  });
-});
-
-describe('KnowledgePropertiesPanel relations', () => {
-  it('loads the options of a family when its selector opens', async () => {
-    renderPanel({ relationKeys: ['applications', 'projects'] });
-    await waitFor(() => expect(requested()).toContain('/knowledge/contributor-options'));
-    expect(requested().filter((url) => url.includes('relation-options'))).toEqual([]);
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'sidebar.relations.labels.applications' }));
-    await waitFor(() => expect(requested()).toContain('/knowledge/relation-options/applications'));
-    expect(requested()).not.toContain('/knowledge/relation-options/projects');
   });
 });
 
@@ -323,10 +301,28 @@ describe('KnowledgePropertiesPanel review', () => {
     expect(fieldRow('sidebar.workflow.lastApprovedVersion')).toHaveTextContent('12 Nov 26');
     const recent = fieldRow('sidebar.workflow.recentActivity');
     expect(recent).toHaveTextContent('sidebar.workflow.activity.reviewRequested • Marie Dupont');
-    expect(recent).toHaveTextContent('add the contacts');
+    // The changes a former review asked for left with it: the comments keep them.
+    expect(recent).toHaveTextContent('sidebar.workflow.activity.changesRequested • Paul Martin');
+    expect(screen.queryByText('add the contacts')).toBeNull();
     expect(recent).not.toHaveTextContent('A plain comment');
     // The save counter shows nowhere, and nobody is asked for a decision here.
     expect(screen.queryByText(/revision/i)).toBeNull();
     expect(screen.queryByRole('button', { name: 'sidebar.workflow.actions.approve' })).toBeNull();
+  });
+
+  const CHANGES = { id: 'a-1', type: 'decision', content: 'Changes requested by reviewer: Add the contacts\nand the dates', author_name: 'Paul Martin', created_at: '2026-11-12T10:00:00Z' };
+  const review = () => screen.queryByText('sidebar.sections.workflow')?.parentElement ?? null;
+
+  it('keeps the changes asked for, who asked and when, until the next review', () => {
+    // A comment does not take their place, whatever it says.
+    renderPanel({ activities: [{ id: 'a-2', type: 'comment', content: 'Review requested' }, CHANGES] });
+    expect(review()).toHaveTextContent('Add the contacts and the dates');
+    expect(review()).toHaveTextContent('Paul Martin • 12 Nov 26');
+  });
+
+  it.each(['Review requested', 'Review cancelled'])('has no review to show once: %s', (content) => {
+    renderPanel({ activities: [{ id: 'a-2', type: 'change', content }, CHANGES] });
+    expect(review()).toBeNull();
+    expect(screen.queryByText(/Add the contacts/)).toBeNull();
   });
 });

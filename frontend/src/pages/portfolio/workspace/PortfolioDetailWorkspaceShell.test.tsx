@@ -413,7 +413,7 @@ describe('PortfolioDetailWorkspaceShell document page', () => {
       screen.getByRole('tab', { name: 'History' }),
     ]) expect(scroller).toContainElement(part);
     expect(scroller).not.toContainElement(screen.getByRole('banner'));
-    expect(screen.getByText('content').parentElement).toHaveStyle({ maxWidth: '780px' });
+    expect(screen.getByText('content').parentElement).toHaveStyle({ maxWidth: '1100px' });
   });
 
   it('starts the panel and its tab under the bar, and leaves the tab row its full width', () => {

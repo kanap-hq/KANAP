@@ -138,7 +138,7 @@ const TOPBAR_LINE_HEIGHT = 30;
 /** The top bar of the document page (`breadcrumb`), on one line. */
 const PAGE_TOPBAR_HEIGHT = 48;
 /** The widest the document page (`breadcrumb`) draws its title, tabs and content. */
-const PAGE_MAX_WIDTH = 780;
+const PAGE_MAX_WIDTH = 1100;
 
 /** The width of the "Properties" handle on the drawer's left edge. */
 const DRAWER_HANDLE_WIDTH = 26;
@@ -586,7 +586,8 @@ export default function PortfolioDetailWorkspaceShell({
           })}
         >
           {isPage ? (
-            <Box sx={{ flex: '1 1 240px', minWidth: 0 }}>{breadcrumb}</Box>
+            // It gives up its room before the actions go to a second line.
+            <Box sx={{ flex: `1 1 ${isMobile ? 240 : 120}px`, minWidth: 0 }}>{breadcrumb}</Box>
           ) : (
             <Box component="nav" sx={{ display: 'flex', alignItems: 'center', gap: taskDetailTokens.breadcrumb.gap, fontSize: '12px', minWidth: 0, overflow: 'hidden' }}>
               <Box

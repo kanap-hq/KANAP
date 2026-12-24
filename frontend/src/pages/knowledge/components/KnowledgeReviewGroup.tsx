@@ -38,11 +38,12 @@ const WORKFLOW_ACTIVITIES: Record<string, string> = {
   'Workflow approved and document published': 'approvedPublished',
   'Review cancelled': 'reviewCancelled',
 };
-const CHANGES_REQUESTED = /^Changes requested by [^:]+:\s*(.+)$/i;
+const CHANGES_REQUESTED = /^Changes requested by [^:]+:\s*([\s\S]+)$/i;
 
-/** The last three steps of the reviews among the document's activities. */
+/** The last three steps of the reviews among the document's activities, the latest first. */
 function recentWorkflowActivity(activities: any[]) {
   return activities.flatMap((activity) => {
+    if (activity?.type === 'comment') return [];
     const content = String(activity?.content || '').trim();
     const changes = CHANGES_REQUESTED.exec(content);
     const kind = changes ? 'changesRequested' : WORKFLOW_ACTIVITIES[content];
@@ -50,9 +51,15 @@ function recentWorkflowActivity(activities: any[]) {
   }).slice(0, 3);
 }
 
+/** The changes the last review asked for, until the next review: nothing happened to a review since. */
+export function standingChangesRequest(activities: any[]) {
+  const [last] = recentWorkflowActivity(activities);
+  return last?.kind === 'changesRequested' ? last : null;
+}
+
 const secondarySx = { fontSize: 12, color: 'kanap.text.tertiary' } as const;
 
-/** The review of a document: its stages and decisions while it runs, and the last approved version. */
+/** The review of a document: its stages and decisions while it runs, the changes it asked for, and the last approved version. */
 export default function KnowledgeReviewGroup({ workflow, latestApprovedWorkflow, activities, currentUserId, decision, hint }: Props) {
   const { t } = useTranslation(['knowledge']);
   const locale = useLocale();
@@ -62,6 +69,7 @@ export default function KnowledgeReviewGroup({ workflow, latestApprovedWorkflow,
   const reviewers = participants.filter((row) => row.stage === 'reviewer');
   const approvers = participants.filter((row) => row.stage === 'approver');
   const recent = React.useMemo(() => recentWorkflowActivity(activities), [activities]);
+  const changesRequest = active ? null : standingChangesRequest(activities);
 
   let explanation: string | null = null;
   if (currentStage === 'reviewer') {
@@ -116,6 +124,13 @@ export default function KnowledgeReviewGroup({ workflow, latestApprovedWorkflow,
           {explanation && <Box sx={{ ...secondarySx, mt: 0.5 }}>{explanation}</Box>}
         </PropertyRow>
       )}
+      {changesRequest && (
+        <PropertyRow label={t('sidebar.sections.workflow')} hint={hint}>
+          <DotLabel color="error" label={t('sidebar.workflow.activity.changesRequested')} />
+          <Box sx={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{changesRequest.detail}</Box>
+          <Box sx={secondarySx}>{[changesRequest.actor, changesRequest.at && formatShortDateTime(changesRequest.at, locale)].filter(Boolean).join(' • ')}</Box>
+        </PropertyRow>
+      )}
       {renderStage('reviewer', reviewers)}
       {renderStage('approver', approvers)}
       {active && decision.canDecide && (
@@ -141,7 +156,7 @@ export default function KnowledgeReviewGroup({ workflow, latestApprovedWorkflow,
           </Stack>
         </>
       )}
-      <PropertyRow label={t('sidebar.workflow.lastApprovedVersion')} hint={active ? undefined : hint}>
+      <PropertyRow label={t('sidebar.workflow.lastApprovedVersion')} hint={active || changesRequest ? undefined : hint}>
         {latestApprovedWorkflow
           ? formatShortDateTime(latestApprovedWorkflow.approved_at || latestApprovedWorkflow.requested_at, locale)
           : <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{t('sidebar.workflow.values.neverApproved')}</Box>}
@@ -155,7 +170,6 @@ export default function KnowledgeReviewGroup({ workflow, latestApprovedWorkflow,
               <Box key={entry.id}>
                 <Box>{t(`sidebar.workflow.activity.${entry.kind}`)}{entry.actor ? ` • ${entry.actor}` : ''}</Box>
                 {entry.at && <Box sx={secondarySx}>{formatShortDateTime(entry.at, locale)}</Box>}
-                {entry.detail && <Box sx={secondarySx}>{entry.detail}</Box>}
               </Box>
             ))}
           </Stack>

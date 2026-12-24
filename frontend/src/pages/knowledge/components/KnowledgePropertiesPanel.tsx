@@ -7,28 +7,25 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../../auth/AuthContext';
 import { PropertyGroup, PropertyRow } from '../../../components/design';
 import MultiChoiceField from '../../../components/fields/MultiChoiceField';
-import TextTooltip from '../../../components/workspace/TextTooltip';
-import { MONO_FONT_FAMILY } from '../../../config/ThemeContext';
+import { useLocale } from '../../../i18n/useLocale';
+import { formatShortDateTime } from '../../../lib/dateFormat';
 import { drawerAutocompleteListboxSx, drawerMenuItemSx, drawerSelectSx, longFormSurfaceFieldSx } from '../../../theme/formSx';
 import { knowledgeFolderName, localizeKnowledgeFolderTree } from '../../../utils/knowledgeNames';
 import { KNOWLEDGE_STATUS_COLORS } from '../../../utils/statusColors';
 import DotLabel from './DotLabel';
 import { flattenFolders } from './folderTree';
-import KnowledgeReviewGroup, { type ReviewDecision } from './KnowledgeReviewGroup';
+import KnowledgeReviewGroup, { standingChangesRequest, type ReviewDecision } from './KnowledgeReviewGroup';
 import {
   contributorLabel,
   useKnowledgeClassificationOptions,
   useKnowledgeContributorOptions,
   useKnowledgeDocumentTypes,
   useKnowledgeFolderTree,
-  useKnowledgeRelationOptions,
   type ClassificationRow,
   type ContributorAssignments,
   type KnowledgeContributorOption,
-  type RelationKey,
-  type RelationOption,
-  type RelationSelections,
 } from './knowledgeChoices';
+import { versionChangeNote } from './versionChangeNote';
 
 // The long-form surface of the page, at the size of the panel's fields.
 const summaryFieldSx = {
@@ -39,9 +36,6 @@ const summaryFieldSx = {
 const STATUS_OPTIONS = ['draft', 'published', 'archived', 'obsolete'];
 
 const EMPTY_CLASSIFICATION_ROW: ClassificationRow = { category_id: '', stream_id: null };
-
-/** The reference the server puts before the name of a linked record ("PRJ-3 - ...", "INC-1 · ..."). */
-const REFERENCED_NAME = /^((?:PRJ|REQ|T|INC)-\d+) [-·] (.+)$/;
 
 type PropertiesForm = {
   summary: string;
@@ -65,10 +59,10 @@ type Props = {
   onContributorAssignmentsChange: (next: ContributorAssignments) => void;
   classificationRows: ClassificationRow[];
   onClassificationRowsChange: (rows: ClassificationRow[]) => void;
-  relationSelections: RelationSelections;
-  /** The families the person reads, as the document returned them: only these show. */
-  relationKeys: RelationKey[];
-  onRelationSelectionsChange: (key: RelationKey, values: RelationOption[]) => void;
+  /** The versions of the document, the last one first. */
+  versions: any[];
+  /** Shows the whole list of versions, in the History tab. */
+  onOpenHistory: () => void;
   activities: any[];
   decision: ReviewDecision;
   /** A link of the panel leaves the page: the page saves first when the document is being written. */
@@ -82,59 +76,6 @@ function PropertyValue({ children }: { children?: React.ReactNode }) {
   return (
     <Box sx={{ overflowWrap: 'anywhere', whiteSpace: 'pre-line', color: empty ? 'kanap.text.tertiary' : 'kanap.text.primary' }}>
       {empty ? t('shared.none') : children}
-    </Box>
-  );
-}
-
-/** The selector of one family of linked records. Its options load once it opens. */
-function RelationField({ family, value, onChange }: {
-  family: RelationKey;
-  value: RelationOption[];
-  onChange: (key: RelationKey, values: RelationOption[]) => void;
-}) {
-  const { t } = useTranslation(['knowledge']);
-  const [opened, setOpened] = React.useState(false);
-  const [search, setSearch] = React.useState('');
-  const options = useKnowledgeRelationOptions(family, search, opened);
-  const label = t(`sidebar.relations.labels.${family}`);
-  const searchLabel = t('sidebar.relations.search', { value: label });
-  return (
-    <PropertyRow label={label}>
-      <MultiChoiceField
-        size="small"
-        options={[...options, ...value.filter((entry) => !options.some((option) => option.id === entry.id))]}
-        value={value.map((entry) => options.find((option) => option.id === entry.id) ?? entry)}
-        onChange={(values) => onChange(family, values)}
-        onInputChange={(_, text) => setSearch(text)}
-        onOpen={() => setOpened(true)}
-        isOptionEqualToValue={(option, entry) => option.id === entry.id}
-        getOptionLabel={(option) => option.label}
-        placeholder={searchLabel}
-        searchPlaceholder={searchLabel}
-        ariaLabel={label}
-      />
-    </PropertyRow>
-  );
-}
-
-/** The linked records as they read: one line each, all families together. */
-function LinkedRecords({ relationKeys, relationSelections }: Pick<Props, 'relationKeys' | 'relationSelections'>) {
-  return (
-    <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, display: 'flex', flexDirection: 'column', gap: '5px' }}>
-      {relationKeys.flatMap((key) => relationSelections[key].map((entry) => {
-        const [, reference, referencedName] = REFERENCED_NAME.exec(entry.label) ?? [];
-        const name = referencedName ?? entry.label;
-        return (
-          <Box component="li" key={`${key}:${entry.id}`} sx={{ display: 'flex', alignItems: 'baseline', gap: '8px', minWidth: 0 }}>
-            {reference && (
-              <Box component="span" sx={{ flexShrink: 0, fontFamily: MONO_FONT_FAMILY, fontSize: 11, color: 'kanap.text.tertiary' }}>{reference}</Box>
-            )}
-            <TextTooltip cutOnly title={name} sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {name}
-            </TextTooltip>
-          </Box>
-        );
-      }))}
     </Box>
   );
 }
@@ -155,14 +96,14 @@ const KnowledgePropertiesPanel = React.memo(function KnowledgePropertiesPanel({
   onContributorAssignmentsChange,
   classificationRows,
   onClassificationRowsChange,
-  relationSelections,
-  relationKeys,
-  onRelationSelectionsChange,
+  versions,
+  onOpenHistory,
   activities,
   decision,
   onFollowLink,
 }: Props) {
   const { t } = useTranslation(['knowledge', 'common']);
+  const locale = useLocale();
   const { hasLevel } = useAuth();
   const mayManage = !isCreate && hasLevel('knowledge', 'member');
   const { data: folderTree } = useKnowledgeFolderTree(libraryId, canEdit);
@@ -228,9 +169,7 @@ const KnowledgePropertiesPanel = React.memo(function KnowledgePropertiesPanel({
     return stream ? `${category} / ${stream}` : category;
   };
 
-  // A family the person cannot read is absent from `relationKeys`: an empty list never says "none".
-  const hasLinkedRecords = relationKeys.some((key) => relationSelections[key].length > 0);
-  const showsReview = !!doc?.workflow?.is_active || !!doc?.latest_approved_workflow;
+  const showsReview = !!doc?.workflow?.is_active || !!doc?.latest_approved_workflow || !!standingChangesRequest(activities);
 
   return (
     <>
@@ -326,6 +265,31 @@ const KnowledgePropertiesPanel = React.memo(function KnowledgePropertiesPanel({
           </PropertyRow>
         )}
       </PropertyGroup>
+
+      {versions.length > 0 && (
+        <PropertyGroup>
+          <PropertyRow label={t('columns.version')}>
+            <Stack spacing={0.75}>
+              {versions.slice(0, 3).map((version, index) => (
+                <Box key={version.id}>
+                  <Box sx={{ display: 'flex', alignItems: 'baseline', gap: '8px', color: index === 0 ? 'kanap.text.primary' : 'kanap.text.secondary' }}>
+                    <span>v{version.version_number}</span>
+                    <Box component="span" sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{formatShortDateTime(version.created_at, locale)}</Box>
+                  </Box>
+                  {version.change_note && (
+                    <Box sx={{ fontSize: 12, color: 'kanap.text.tertiary', overflowWrap: 'anywhere' }}>
+                      {versionChangeNote(String(version.change_note), (key, options) => t(key, options))}
+                    </Box>
+                  )}
+                </Box>
+              ))}
+              <MLink component="button" type="button" underline="hover" onClick={onOpenHistory} sx={{ alignSelf: 'flex-start', fontSize: 12 }}>
+                {t('sidebar.tabs.history')}
+              </MLink>
+            </Stack>
+          </PropertyRow>
+        </PropertyGroup>
+      )}
 
       <PropertyGroup>
         {!isCreate && (
@@ -488,21 +452,6 @@ const KnowledgePropertiesPanel = React.memo(function KnowledgePropertiesPanel({
               <PropertyValue>{classificationRows.map(classificationLabel).join('\n')}</PropertyValue>
             </PropertyRow>
           )}
-        </PropertyGroup>
-      )}
-
-      {!isCreate && canEditFiling && relationKeys.length > 0 && (
-        <PropertyGroup>
-          {relationKeys.map((key) => (
-            <RelationField key={key} family={key} value={relationSelections[key]} onChange={onRelationSelectionsChange} />
-          ))}
-        </PropertyGroup>
-      )}
-      {!isCreate && !canEditFiling && hasLinkedRecords && (
-        <PropertyGroup>
-          <PropertyRow label={t('sidebar.sections.linkedRecords')} hint={managedHint('managedRelations')}>
-            <LinkedRecords relationKeys={relationKeys} relationSelections={relationSelections} />
-          </PropertyRow>
         </PropertyGroup>
       )}
 

@@ -585,6 +585,7 @@ describe('KnowledgeWorkspacePage — linked records the person cannot read', () 
   it('shows only the families the document came with, and writes no other', async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
     renderWorkspace(queryClient);
+    fireEvent.click(await screen.findByRole('tab', { name: 'portfolio:labels.relations' }));
     expect(await screen.findByText('Visible task')).toBeInTheDocument();
     fireEvent.click(screen.getByText('workspace.actions.edit'));
     const tasks = await screen.findByRole('combobox', { name: 'sidebar.relations.labels.tasks' });

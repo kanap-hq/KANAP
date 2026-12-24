@@ -5,36 +5,12 @@ import { RECORD_HISTORY_TAB_KEY } from '../../../components/history/recordHistor
 import { WorkspaceTabBoundary, retryableLazy } from '../../../components/workspace/WorkspaceTabBoundary';
 import { useLocale } from '../../../i18n/useLocale';
 import { formatShortDateTime } from '../../../lib/dateFormat';
+import { versionChangeNote } from './versionChangeNote';
 
 const recordHistoryTab = retryableLazy(() => import('../../../components/history/RecordHistoryTab'));
 const RecordHistoryTab = recordHistoryTab.Component;
 
 const sectionLabelSx = { fontSize: 12, fontWeight: 500, color: 'kanap.text.secondary' } as const;
-
-// The server stores these version notes in English. They are shown in the reader's language,
-// existing versions included. A note someone typed is shown as written.
-const SYSTEM_VERSION_NOTES: Record<string, string> = {
-  'Initial version': 'sidebar.versions.notes.initial',
-  'Imported from legacy request field': 'sidebar.versions.notes.importedRequest',
-  'Imported from legacy interface fields': 'sidebar.versions.notes.importedInterfaces',
-  'Imported from legacy application description': 'sidebar.versions.notes.importedApplication',
-  'Imported from legacy incident fields': 'sidebar.versions.notes.importedIncident',
-  'Imported from legacy project field': 'sidebar.versions.notes.importedProject',
-};
-
-const REVERT_VERSION_NOTE = /^Revert to version (\d+)$/;
-
-function versionChangeNote(
-  note: string,
-  translate: (key: string, options?: { version: string }) => string,
-): string {
-  if (Object.prototype.hasOwnProperty.call(SYSTEM_VERSION_NOTES, note)) {
-    return translate(SYSTEM_VERSION_NOTES[note]);
-  }
-  const revert = REVERT_VERSION_NOTE.exec(note);
-  if (revert) return translate('sidebar.versions.notes.revert', { version: revert[1] });
-  return note;
-}
 
 type Props = {
   documentId: string;
