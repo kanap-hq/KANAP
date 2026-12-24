@@ -22,7 +22,7 @@ import { effectiveAssignmentsSql } from '../app-asset-assignments/effective-assi
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomUUID } from 'crypto';
 import * as path from 'path';
-import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Raw, Repository } from 'typeorm';
 import { parentReadLock } from '../common/record-membership';
 import { codedForbidden, moduleRightRequired, outsideParticipation, requestContextMissing } from '../auth/module-right-required';
 import { AuditService, writeAuditLog } from '../audit/audit.service';
@@ -85,6 +85,7 @@ import { DocumentAsset } from './document-asset.entity';
 import { DocumentAttachment } from './document-attachment.entity';
 import { DocumentClassification } from './document-classification.entity';
 import { DocumentContributor } from './document-contributor.entity';
+import { DocumentDraft } from './document-draft.entity';
 import { DocumentEditLock } from './document-edit-lock.entity';
 import { DocumentFolder } from './document-folder.entity';
 import { IntegratedDocumentBinding } from './integrated-document-binding.entity';
@@ -320,6 +321,10 @@ function documentBodyLead(body: string): string[] {
 }
 
 const LOCK_TTL_SECONDS = 5 * 60;
+/** The automatic versions kept per document: the oldest ones go. */
+const AUTOMATIC_VERSIONS_KEPT = 20;
+/** The flag, in `changed_fields`, of an activity about the draft of a published document. */
+const DRAFT_ACTIVITY_FLAG = 'draft_review';
 const DEFAULT_DOCUMENT_TYPE_NAME = 'Document';
 const TEMPLATE_LIBRARY_SLUG = 'templates';
 const DOCUMENT_CONTRIBUTOR_ROLES = new Set(['owner', 'author', 'reviewer', 'validator']);
@@ -336,7 +341,7 @@ const WORKFLOW_STAGE_TO_ROLE: Record<'reviewer' | 'approver', 'reviewer' | 'vali
 };
 
 type DocumentWorkflowStage = 'reviewer' | 'approver';
-type DocumentWorkflowStatus = 'pending_review' | 'pending_approval' | 'changes_requested' | 'approved' | 'cancelled';
+type DocumentWorkflowStatus = 'pending_review' | 'pending_approval' | 'changes_requested' | 'approved' | 'reviewed' | 'cancelled';
 type DocumentWorkflowDecision = 'pending' | 'approved' | 'changes_requested';
 type DocumentLinkedEntityField =
   | 'linked_application'
@@ -656,6 +661,13 @@ type WorkflowView = {
   participants: WorkflowParticipantView[];
 };
 
+type ChangesRequestView = {
+  note: string | null;
+  author_id: string;
+  author_name: string;
+  requested_at: Date | string | null;
+};
+
 type ApprovedWorkflowSummary = {
   id: string;
   requested_revision: number;
@@ -679,6 +691,24 @@ type ValidationInfo = {
   validated_at: Date | string | null;
   is_validated_current_revision: boolean;
 };
+
+/** What a person writes in a document: the part a draft holds. */
+type DocumentText = { title: string; summary: string | null; content_markdown: string };
+
+function documentTextOf(source: DocumentText): DocumentText {
+  return { title: source.title, summary: source.summary ?? null, content_markdown: source.content_markdown };
+}
+
+function sameDocumentText(left: DocumentText, right: DocumentText): boolean {
+  return left.title === right.title
+    && (left.summary || null) === (right.summary || null)
+    && left.content_markdown === right.content_markdown;
+}
+
+/** The properties of a document that are written directly, whatever its text's destination. */
+const DOCUMENT_PROPERTY_FIELDS = [
+  'folder_id', 'document_type_id', 'template_document_id', 'status', 'review_due_at', 'last_reviewed_at',
+] as const;
 
 type DocumentChangeField =
   | 'title'
@@ -936,7 +966,7 @@ export class KnowledgeService {
    * another, and the second one compares against the revision the first one saved. A writer that
    * holds the record (application, project, incident...) locks it before the document.
    */
-  private async lockDocumentRow(id: string, manager: EntityManager): Promise<void> {
+  async lockDocumentRow(id: string, manager: EntityManager): Promise<void> {
     await manager.query('SELECT id FROM documents WHERE id = $1 FOR UPDATE', [id]);
   }
 
@@ -2117,6 +2147,8 @@ export class KnowledgeService {
     const latestVersion = await versionsRepo
       .createQueryBuilder('v')
       .where('v.document_id = :documentId', { documentId: document.id })
+      // The automatic versions have no number, and take no part in the numbering.
+      .andWhere('v.version_number IS NOT NULL')
       .orderBy('v.version_number', 'DESC')
       .getOne();
 
@@ -2167,6 +2199,167 @@ export class KnowledgeService {
     manager: EntityManager,
   ): Promise<VersionSnapshotResult> {
     return this.ensureVersionSnapshot(document, changeNote, userId, manager);
+  }
+
+  /** The draft of a document (`document_drafts`), or null. Read it under `lockDocumentRow` before a write. */
+  async getDraft(documentId: string, manager: EntityManager): Promise<DocumentDraft | null> {
+    return manager.getRepository(DocumentDraft).findOne({
+      where: { tenant_id: Raw((column) => `${column} = app_current_tenant()`), document_id: documentId },
+    });
+  }
+
+  /**
+   * Where the text of a document (not a managed one, which has no draft) is written: true for its
+   * draft, false for the document itself. A published document, or one that already has a draft,
+   * keeps its text until it is published; a change of status to `published` or `draft` brings the
+   * draft into the document.
+   */
+  private textGoesToDraft(status: string, nextStatus: string, draft: DocumentDraft | null): boolean {
+    if (nextStatus !== status && (nextStatus === 'published' || nextStatus === 'draft')) return false;
+    return status === 'published' || !!draft;
+  }
+
+  /** The 409 of a write that did not read the draft as it is: another revision, none given, or a draft gone since. */
+  assertDraftRevision(draft: DocumentDraft | null, incoming: unknown): void {
+    const read = incoming == null ? null : Number(incoming);
+    if (read !== (draft ? Number(draft.revision) : null)) throw documentRevisionConflict();
+  }
+
+  private async saveDraft(
+    document: Document,
+    draft: DocumentDraft | null,
+    text: DocumentText,
+    userId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    const repo = manager.getRepository(DocumentDraft);
+    if (draft) {
+      await repo.update(
+        { id: draft.id, tenant_id: document.tenant_id },
+        { ...text, revision: Number(draft.revision) + 1, updated_by: userId, updated_at: () => 'now()' },
+      );
+    } else {
+      await repo.insert({ tenant_id: document.tenant_id, document_id: document.id, ...text, updated_by: userId });
+    }
+  }
+
+  private async deleteDraft(draft: DocumentDraft, manager: EntityManager): Promise<void> {
+    await manager.getRepository(DocumentDraft).delete({ id: draft.id, tenant_id: draft.tenant_id });
+  }
+
+  /**
+   * Keeps the text being written (the draft, or the document without one) as an automatic version:
+   * no number, shown to those who can write the document. Nothing when the last version, numbered
+   * or automatic, already holds that text.
+   */
+  async keepAutomaticVersion(
+    document: Document,
+    draft: DocumentDraft | null,
+    changeNote: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    const text = documentTextOf(draft ?? document);
+    const last = (condition: string, order: string) => `(SELECT title, summary, content_markdown FROM document_versions
+       WHERE tenant_id = $1 AND document_id = $2 AND version_number IS ${condition} ORDER BY ${order} LIMIT 1)`;
+    const kept = await manager.query(
+      `SELECT 1 FROM (${last('NOT NULL', 'version_number DESC')} UNION ALL ${last('NULL', 'created_at DESC, id DESC')}) v
+        WHERE v.title = $3 AND coalesce(v.summary, '') = coalesce($4, '') AND v.content_markdown = $5`,
+      [document.tenant_id, document.id, text.title, text.summary, text.content_markdown],
+    );
+    if (kept.length > 0) return;
+
+    await manager.getRepository(DocumentVersion).insert({
+      tenant_id: document.tenant_id,
+      document_id: document.id,
+      version_number: null,
+      ...text,
+      content_plain: draft ? await this.stripMarkdown(text.content_markdown, { storedContent: true }) : document.content_plain,
+      change_note: changeNote,
+      created_by: draft ? draft.updated_by : document.updated_by,
+    });
+    await manager.query(
+      `DELETE FROM document_versions
+        WHERE tenant_id = $1 AND document_id = $2 AND version_number IS NULL
+          AND id NOT IN (SELECT id FROM document_versions
+                          WHERE tenant_id = $1 AND document_id = $2 AND version_number IS NULL
+                          ORDER BY created_at DESC, id DESC LIMIT ${AUTOMATIC_VERSIONS_KEPT})`,
+      [document.tenant_id, document.id],
+    );
+  }
+
+  /**
+   * Before a write of the text under `lock`: the first one of the session (`text_written_at` still
+   * null) keeps the text as it was, unless an automatic version is less than ten minutes old.
+   */
+  private async keepTextBeforeSession(
+    document: Document,
+    draft: DocumentDraft | null,
+    lock: DocumentEditLock,
+    manager: EntityManager,
+  ): Promise<void> {
+    if (lock.text_written_at) return;
+    await this.markTextWritten(lock, manager);
+    const recent = await manager.query(
+      `SELECT 1 FROM document_versions
+        WHERE tenant_id = $1 AND document_id = $2 AND version_number IS NULL
+          AND created_at > now() - interval '10 minutes' LIMIT 1`,
+      [document.tenant_id, document.id],
+    );
+    if (recent.length === 0) await this.keepAutomaticVersion(document, draft, 'Before editing', manager);
+  }
+
+  private async markTextWritten(lock: DocumentEditLock, manager: EntityManager): Promise<void> {
+    await manager.query(
+      'UPDATE document_edit_locks SET text_written_at = now() WHERE tenant_id = $1 AND id = $2 AND text_written_at IS NULL',
+      [lock.tenant_id, lock.id],
+    );
+  }
+
+  /**
+   * Publishes a document, its row locked by the caller: the draft becomes its text, with a new
+   * revision, a numbered version, its references, an activity and a history row. False, and
+   * nothing written, for a published document with nothing new to publish.
+   */
+  async publishDocument(
+    document: Document,
+    draft: DocumentDraft | null,
+    userId: string,
+    manager: EntityManager,
+    opts?: { approval?: boolean; audit?: KnowledgeAuditOptions },
+  ): Promise<boolean> {
+    if (draft && sameDocumentText(draft, document)) {
+      await this.deleteDraft(draft, manager);
+      draft = null;
+    }
+    if (!draft && document.status === 'published') return false;
+
+    const before = { ...document };
+    if (draft) {
+      await this.keepAutomaticVersion(document, null, 'Replaced by the draft', manager);
+      Object.assign(document, documentTextOf(draft));
+      document.content_plain = await this.stripMarkdown(draft.content_markdown, { storedContent: true });
+      await this.deleteDraft(draft, manager);
+    }
+    document.status = 'published';
+    document.published_at = new Date();
+    if (opts?.approval) document.last_reviewed_at = new Date();
+    document.revision = Number(document.revision) + 1;
+    document.updated_by = userId;
+    const saved = await manager.getRepository(Document).save(document);
+
+    await this.ensureVersionSnapshot(saved, opts?.approval ? 'Workflow approved' : null, userId, manager);
+    await this.syncReferences(saved.id, saved.content_markdown, manager);
+    await this.createSystemActivity(
+      saved.id,
+      userId,
+      opts?.approval ? 'decision' : 'change',
+      opts?.approval ? 'Workflow approved and document published' : 'Document published',
+      manager,
+      this.buildDocumentChanges(before, saved, ['title', 'summary', 'status', 'content_markdown']),
+    );
+    await this.auditDocumentChange('update', saved.id, before, saved, userId, manager, opts?.audit);
+    await this.cleanupOrphanedInlineAttachments(saved.id, before.content_markdown, saved.content_markdown, manager);
+    return true;
   }
 
   private parseDocReferences(markdown: string): number[] {
@@ -2294,6 +2487,34 @@ export class KnowledgeService {
     };
   }
 
+  /** The note of the last review when it asked for changes; null once another review was requested. */
+  private async getLastChangesRequest(documentId: string, manager: EntityManager): Promise<ChangesRequestView | null> {
+    const rows = await manager.query(
+      `SELECT p.comment AS note,
+              p.user_id AS author_id,
+              COALESCE(NULLIF(trim(concat_ws(' ', u.first_name, u.last_name)), ''), u.email, p.user_id::text) AS author_name,
+              p.acted_at AS requested_at
+       FROM (SELECT id, status FROM document_workflows
+              WHERE tenant_id = app_current_tenant() AND document_id = $1
+              ORDER BY requested_at DESC, id DESC LIMIT 1) w
+       JOIN document_workflow_participants p
+         ON p.tenant_id = app_current_tenant() AND p.workflow_id = w.id AND p.decision = 'changes_requested'
+       LEFT JOIN users u ON u.id = p.user_id AND u.tenant_id = p.tenant_id
+       WHERE w.status = 'changes_requested'
+       LIMIT 1`,
+      [documentId],
+    );
+    return rows[0] ?? null;
+  }
+
+  /**
+   * Who reads a draft and what is said of it: those who can write the document, and the
+   * participants of its review in progress (a reviewer may only be a reader).
+   */
+  private readsDraft(canWrite: boolean, workflow: WorkflowView | null, userId: string | null | undefined): boolean {
+    return canWrite || (!!userId && !!workflow?.participants.some((participant) => participant.user_id === userId));
+  }
+
   async assertWorkflowAllowsEditing(documentId: string, manager: EntityManager): Promise<void> {
     const activeWorkflow = await this.getActiveWorkflow(documentId, manager);
     if (!activeWorkflow) return;
@@ -2316,6 +2537,20 @@ export class KnowledgeService {
       changed_fields: changedFields ?? null,
     });
     return manager.getRepository(DocumentActivity).save(activity);
+  }
+
+  /**
+   * An activity of the review of a published document, about a draft its readers do not see: shown
+   * only to those who read the draft (`listActivities`).
+   */
+  async createDraftReviewActivity(
+    documentId: string,
+    userId: string | null,
+    type: 'change' | 'decision',
+    content: string,
+    manager: EntityManager,
+  ) {
+    return this.createSystemActivity(documentId, userId, type, content, manager, { [DRAFT_ACTIVITY_FLAG]: [null, true] });
   }
 
   /**
@@ -2425,6 +2660,20 @@ export class KnowledgeService {
         locale: row.locale ?? null,
       }))
       .filter((row: { email: string }) => !!row.email);
+  }
+
+  /** The person who asked for a review, to be told of its end. */
+  async getWorkflowRequesterEmail(
+    manager: EntityManager,
+    userId: string | null,
+  ): Promise<Array<{ email: string; locale: string | null }>> {
+    if (!userId) return [];
+    return manager.query(
+      `SELECT email, locale FROM users
+        WHERE tenant_id = app_current_tenant() AND id = $1
+          AND coalesce(status, '') = 'enabled' AND coalesce(email, '') <> ''`,
+      [userId],
+    );
   }
 
   async getDocumentNotificationRecipients(
@@ -4311,6 +4560,11 @@ export class KnowledgeService {
     };
 
     const validationInfo = this.getValidationInfo(document, latestApprovedWorkflow);
+    // Someone who does not read the draft is told nothing of it: neither the draft, nor the review
+    // of a published document, nor its last note.
+    const readsDraft = this.readsDraft(libraryAccess.can_write, workflow, opts?.userId);
+    const draft = readsDraft && !integratedBinding ? await this.getDraft(id, manager) : null;
+    const showsReview = readsDraft || document.status !== 'published';
 
     return {
       ...document,
@@ -4341,8 +4595,16 @@ export class KnowledgeService {
       incoming_references: incomingReferences,
       attachments,
       edit_lock: editLock,
-      workflow,
+      workflow: showsReview ? workflow : null,
       latest_approved_workflow: latestApprovedWorkflow,
+      last_changes_request: showsReview ? await this.getLastChangesRequest(id, manager) : null,
+      draft: draft && {
+        ...documentTextOf(draft),
+        revision: Number(draft.revision),
+        updated_at: draft.updated_at,
+        updated_by: draft.updated_by,
+        updated_by_name: draft.updated_by ? await this.getUserDisplayName(draft.updated_by, manager) : null,
+      },
       integrated_binding: integratedBinding,
       is_managed_integrated_document: !!integratedBinding,
       effective_library_access_level: libraryAccess.effective_access_level,
@@ -5007,9 +5269,10 @@ export class KnowledgeService {
       body?.review_due_at !== undefined ||
       body?.last_reviewed_at !== undefined;
 
+    let lock: DocumentEditLock | null = null;
     if (shouldCheckLock) {
       await this.assertWorkflowAllowsEditing(existing.id, manager);
-      await this.ensureValidLock(existing.id, userId, lockToken, manager);
+      lock = await this.ensureValidLock(existing.id, userId, lockToken, manager);
     }
 
     const incomingRevision = Number(body?.revision);
@@ -5025,24 +5288,28 @@ export class KnowledgeService {
     await this.assertRelationWriteAllowed(relationWritesOf(body?.relations), manager, userId);
 
     const before = { ...existing };
+    const draft = integratedBinding ? null : await this.getDraft(existing.id, manager);
+    // The text as the person reads it: the draft when there is one.
+    const text = documentTextOf(draft ?? existing);
+    let searchText: string | null = draft ? null : existing.content_plain;
 
     if (body?.title !== undefined) {
       const title = String(body.title || '').trim();
       if (!title) throw new BadRequestException('title cannot be empty');
-      existing.title = title;
+      text.title = title;
     }
 
     if (body?.summary !== undefined) {
-      existing.summary = body.summary == null ? null : String(body.summary).trim() || null;
+      text.summary = body.summary == null ? null : String(body.summary).trim() || null;
     }
 
     if (body?.content_markdown !== undefined) {
       const next = await normalizeMarkdownWithSearchText(body.content_markdown, {
         fieldName: 'content_markdown',
-        storedValue: existing.content_markdown,
+        storedValue: text.content_markdown,
       });
-      existing.content_markdown = next.content || '';
-      existing.content_plain = next.searchText;
+      text.content_markdown = next.content || '';
+      searchText = next.searchText;
     }
 
     if (body?.folder_id !== undefined) {
@@ -5103,13 +5370,37 @@ export class KnowledgeService {
       existing.last_reviewed_at = body.last_reviewed_at ? new Date(body.last_reviewed_at) : null;
     }
 
+    const toDraft = !integratedBinding && this.textGoesToDraft(before.status, existing.status, draft);
+    const writesText = body?.title !== undefined || body?.summary !== undefined || body?.content_markdown !== undefined;
+    if (!integratedBinding && (writesText || (draft && !toDraft))) {
+      this.assertDraftRevision(draft, body?.draft_revision);
+    }
+    const textChanged = !sameDocumentText(draft ?? before, text);
+    if (textChanged && lock && !integratedBinding) {
+      await this.keepTextBeforeSession(before, draft, lock, manager);
+    }
+    let childrenChanged: Record<string, true> | null = null;
+    if (toDraft) {
+      if (textChanged) await this.saveDraft(before, draft, text, userId, manager);
+      // The document itself is written only when one of its properties changes.
+      childrenChanged = await this.writeDocumentChildren(existing, body, userId, manager);
+      const propertyChanged = DOCUMENT_PROPERTY_FIELDS.some((field) => (
+        body?.[field] !== undefined && JSON.stringify(before[field] ?? null) !== JSON.stringify(existing[field] ?? null)
+      ));
+      if (!propertyChanged && Object.keys(childrenChanged).length === 0) {
+        return this.get(existing.id, { manager, userId, ...(opts ?? {}) });
+      }
+    } else {
+      if (draft) {
+        await this.keepAutomaticVersion(before, null, 'Replaced by the draft', manager);
+        await this.deleteDraft(draft, manager);
+      }
+      Object.assign(existing, text);
+      existing.content_plain = searchText ?? await this.stripMarkdown(text.content_markdown, { storedContent: true });
+    }
+
     existing.revision = Number(existing.revision) + 1;
     existing.updated_by = userId;
-    // The contributors, classifications and links are rows of their own, which the trigger of the
-    // document does not see: their change dates the document, after they are written (migration 1856270000000).
-    const childrenBefore = body?.contributors !== undefined || body?.classifications !== undefined || body?.relations !== undefined
-      ? await this.documentChildrenState(existing.id, existing.tenant_id, manager)
-      : null;
 
     const saved = await repo.save(existing);
 
@@ -5124,25 +5415,10 @@ export class KnowledgeService {
       await this.ensureVersionSnapshot(saved, body?.change_note ? String(body.change_note) : null, userId, manager);
     }
 
-    if (body?.contributors && Array.isArray(body.contributors)) {
-      await this.bulkReplaceContributors(saved.id, body.contributors, { manager });
-    }
-
-    if (body?.classifications && Array.isArray(body.classifications)) {
-      await this.bulkReplaceClassifications(saved.id, body.classifications, { manager });
-    }
-
-    await this.applyDocumentRelations(saved.id, body?.relations, manager, userId);
-    // A change of these lists alone is named in the document's history row, so that the row records
-    // it (an update row whose sides are equal is not written, `audit.service.ts`).
-    const childrenChanged: Record<string, true> = {};
-    if (childrenBefore !== null) {
-      const childrenAfter = await this.documentChildrenState(saved.id, existing.tenant_id, manager);
-      for (const list of DOCUMENT_CHILD_LISTS) {
-        if (childrenBefore[list] !== childrenAfter[list]) childrenChanged[`${list}_changed`] = true;
-      }
-      if (Object.keys(childrenChanged).length > 0) await touchUpdatedAt(manager, 'documents', saved.id);
-    }
+    // The contributors, classifications and links are rows of their own, which the trigger of the
+    // document does not see: their change dates the document, after they are written (migration 1856270000000).
+    childrenChanged ??= await this.writeDocumentChildren(saved, body, userId, manager);
+    if (Object.keys(childrenChanged).length > 0) await touchUpdatedAt(manager, 'documents', saved.id);
 
     await this.syncReferences(saved.id, saved.content_markdown, manager);
 
@@ -5161,11 +5437,97 @@ export class KnowledgeService {
 
     await this.auditDocumentChange('update', saved.id, before, { ...saved, ...childrenChanged }, userId, manager, opts?.audit);
 
-    if (body?.content_markdown !== undefined && before.content_markdown !== saved.content_markdown) {
+    if (before.content_markdown !== saved.content_markdown) {
       await this.cleanupOrphanedInlineAttachments(saved.id, before.content_markdown, saved.content_markdown, manager);
     }
 
     return this.get(saved.id, { manager, userId, ...(opts ?? {}) });
+  }
+
+  /**
+   * Replaces the lists the body gives (contributors, classifications, links) and returns a flag for
+   * each one that changed. The document's history row carries the flags, so that a change of these
+   * lists alone is recorded (an update row whose sides are equal is not written, `audit.service.ts`).
+   */
+  private async writeDocumentChildren(
+    document: Pick<Document, 'id' | 'tenant_id'>,
+    body: any,
+    userId: string,
+    manager: EntityManager,
+  ): Promise<Record<string, true>> {
+    const changed: Record<string, true> = {};
+    if (body?.contributors === undefined && body?.classifications === undefined && body?.relations === undefined) return changed;
+    const before = await this.documentChildrenState(document.id, document.tenant_id, manager);
+    if (Array.isArray(body.contributors)) await this.bulkReplaceContributors(document.id, body.contributors, { manager });
+    if (Array.isArray(body.classifications)) await this.bulkReplaceClassifications(document.id, body.classifications, { manager });
+    await this.applyDocumentRelations(document.id, body.relations, manager, userId);
+    const after = await this.documentChildrenState(document.id, document.tenant_id, manager);
+    for (const list of DOCUMENT_CHILD_LISTS) {
+      if (before[list] !== after[list]) changed[`${list}_changed`] = true;
+    }
+    return changed;
+  }
+
+  /**
+   * "Publish" (`POST /knowledge/:idOrRef/publish`): the draft becomes the text everyone reads. The
+   * rights of `update`, without a lock token: only another person's lock refuses it.
+   */
+  async publish(
+    idOrRef: string,
+    body: { revision?: unknown; draft_revision?: unknown } | null | undefined,
+    userId: string,
+    opts?: { manager?: EntityManager; audit?: KnowledgeAuditOptions },
+  ) {
+    const manager = this.getManager(opts);
+    const id = await this.resolveDocumentId(idOrRef, manager);
+    const { document, draft } = await this.loadDraftForWrite(id, userId, manager);
+
+    const revision = Number(body?.revision ?? NaN);
+    if (!Number.isFinite(revision)) throw new BadRequestException('revision is required');
+    if (revision !== Number(document.revision)) throw documentRevisionConflict();
+    this.assertDraftRevision(draft, body?.draft_revision);
+
+    await this.publishDocument(document, draft, userId, manager, { audit: opts?.audit });
+    return this.get(id, { manager, userId });
+  }
+
+  /**
+   * Discards the draft of a document (`DELETE /knowledge/:idOrRef/draft`): the published text stays,
+   * and the discarded text is kept as an automatic version.
+   */
+  async discardDraft(
+    idOrRef: string,
+    body: { draft_revision?: unknown } | null | undefined,
+    userId: string,
+    opts?: { manager?: EntityManager },
+  ) {
+    const manager = this.getManager(opts);
+    const id = await this.resolveDocumentId(idOrRef, manager);
+    const { document, draft } = await this.loadDraftForWrite(id, userId, manager);
+    if (draft) {
+      this.assertDraftRevision(draft, body?.draft_revision);
+      await this.keepAutomaticVersion(document, draft, 'Draft discarded', manager);
+      await this.deleteDraft(draft, manager);
+    }
+    return this.get(id, { manager, userId });
+  }
+
+  /** The document and its draft, locked, for "Publish" and "Discard": writable, in no review, held by nobody else. */
+  private async loadDraftForWrite(
+    documentId: string,
+    userId: string,
+    manager: EntityManager,
+  ): Promise<{ document: Document; draft: DocumentDraft | null }> {
+    await this.lockDocumentRow(documentId, manager);
+    const document = await manager.getRepository(Document).findOne({ where: { id: documentId } });
+    if (!document) throw new NotFoundException('Document not found');
+    await this.assertDocumentWritable(documentId, manager, userId);
+    if (await this.getIntegratedBinding(documentId, manager)) {
+      throw new BadRequestException('Managed integrated documents have no draft to publish');
+    }
+    await this.assertWorkflowAllowsEditing(documentId, manager);
+    await this.assertDocumentUnlockedForUser(documentId, userId, manager);
+    return { document, draft: await this.getDraft(documentId, manager) };
   }
 
   async remove(
@@ -5705,7 +6067,8 @@ export class KnowledgeService {
              lock_token_hash = EXCLUDED.lock_token_hash,
              acquired_at = EXCLUDED.acquired_at,
              heartbeat_at = EXCLUDED.heartbeat_at,
-             expires_at = EXCLUDED.expires_at
+             expires_at = EXCLUDED.expires_at,
+             text_written_at = NULL
          WHERE document_edit_locks.holder_user_id = EXCLUDED.holder_user_id
             OR document_edit_locks.expires_at <= EXCLUDED.acquired_at
          RETURNING holder_user_id`,
@@ -5752,11 +6115,12 @@ export class KnowledgeService {
 
     const lock = await this.ensureValidLock(documentId, userId, lockToken, manager);
 
-    lock.heartbeat_at = new Date();
-    lock.expires_at = new Date(Date.now() + LOCK_TTL_SECONDS * 1000);
-    await repo.save(lock);
+    // These two columns alone: a save of the whole row would put back a `text_written_at` read before
+    // an autosave running at the same time set it.
+    const expiresAt = new Date(Date.now() + LOCK_TTL_SECONDS * 1000);
+    await repo.update({ id: lock.id, tenant_id: lock.tenant_id }, { heartbeat_at: new Date(), expires_at: expiresAt });
 
-    return { ok: true, expires_at: lock.expires_at };
+    return { ok: true, expires_at: expiresAt };
   }
 
   async releaseLock(
@@ -5805,13 +6169,14 @@ export class KnowledgeService {
   async listVersions(idOrRef: string, opts?: { manager?: EntityManager; userId?: string | null } & DocumentAccessOptions) {
     const manager = this.getManager(opts);
     const documentId = await this.resolveDocumentId(idOrRef, manager);
-    await this.assertDocumentReadable(documentId, manager, opts?.userId || null, opts);
-    return manager
+    const access = await this.assertDocumentReadable(documentId, manager, opts?.userId || null, opts);
+    const versions = manager
       .getRepository(DocumentVersion)
       .createQueryBuilder('v')
-      .where('v.document_id = :documentId', { documentId })
-      .orderBy('v.version_number', 'DESC')
-      .getMany();
+      .where('v.document_id = :documentId', { documentId });
+    // The automatic versions hold unpublished text: those who can write the document see them, at their date.
+    if (!access.can_write) return versions.andWhere('v.version_number IS NOT NULL').orderBy('v.version_number', 'DESC').getMany();
+    return versions.orderBy('v.created_at', 'DESC').addOrderBy('v.version_number', 'DESC', 'NULLS LAST').getMany();
   }
 
   async createVersion(
@@ -5854,25 +6219,35 @@ export class KnowledgeService {
     };
   }
 
+  /** A version by its number, or by its id for an automatic one, which only those who can write the document read. */
+  private async findVersion(
+    documentId: string,
+    ref: number | string,
+    canWrite: boolean,
+    manager: EntityManager,
+  ): Promise<DocumentVersion> {
+    const key = String(ref ?? '').trim();
+    const where = /^\d{1,9}$/.test(key) ? { version_number: Number(key) } : ACCESS_CHECK_UUID.test(key) ? { id: key } : null;
+    const version = where && await manager.getRepository(DocumentVersion).findOne({ where: { document_id: documentId, ...where } });
+    if (!version || (version.version_number === null && !canWrite)) throw new NotFoundException('Version not found');
+    return version;
+  }
+
   async getVersion(
     idOrRef: string,
-    versionNumber: number,
+    versionRef: number | string,
     opts?: { manager?: EntityManager; userId?: string | null } & DocumentAccessOptions,
   ) {
     const manager = this.getManager(opts);
     const documentId = await this.resolveDocumentId(idOrRef, manager);
-    await this.assertDocumentReadable(documentId, manager, opts?.userId || null, opts);
-    const version = await manager
-      .getRepository(DocumentVersion)
-      .findOne({ where: { document_id: documentId, version_number: versionNumber } as any });
-    if (!version) throw new NotFoundException('Version not found');
-    return version;
+    const access = await this.assertDocumentReadable(documentId, manager, opts?.userId || null, opts);
+    return this.findVersion(documentId, versionRef, access.can_write, manager);
   }
 
   async compareVersions(
     idOrRef: string,
-    fromVersion: number,
-    toVersion: number,
+    fromVersion: number | string,
+    toVersion: number | string,
     opts?: { manager?: EntityManager; userId?: string | null } & DocumentAccessOptions,
   ) {
     const manager = this.getManager(opts);
@@ -5891,9 +6266,13 @@ export class KnowledgeService {
     };
   }
 
+  /**
+   * Restores a version, numbered or automatic: its text goes where the text of the document goes
+   * (its draft, or the document), and the text it replaces is kept as an automatic version.
+   */
   async revert(
     idOrRef: string,
-    versionNumber: number,
+    versionRef: number | string,
     userId: string,
     lockToken: string | null | undefined,
     opts?: { manager?: EntityManager } & DocumentAccessOptions,
@@ -5907,12 +6286,19 @@ export class KnowledgeService {
     const doc = await manager.getRepository(Document).findOne({ where: { id: documentId } });
     if (!doc) throw new NotFoundException('Document not found');
 
-    await this.ensureValidLock(documentId, userId, lockToken, manager);
+    const lock = await this.ensureValidLock(documentId, userId, lockToken, manager);
+    const version = await this.findVersion(documentId, versionRef, true, manager);
+    const versionName = version.version_number === null ? 'an automatic version' : `version ${version.version_number}`;
 
-    const version = await manager
-      .getRepository(DocumentVersion)
-      .findOne({ where: { document_id: documentId, version_number: versionNumber } as any });
-    if (!version) throw new NotFoundException('Version not found');
+    if (!(await this.getIntegratedBinding(documentId, manager))) {
+      const draft = await this.getDraft(documentId, manager);
+      await this.keepAutomaticVersion(doc, draft, 'Before restore', manager);
+      await this.markTextWritten(lock, manager);
+      if (this.textGoesToDraft(doc.status, doc.status, draft)) {
+        if (!sameDocumentText(draft ?? doc, version)) await this.saveDraft(doc, draft, documentTextOf(version), userId, manager);
+        return this.get(documentId, { manager, userId, ...(opts ?? {}) });
+      }
+    }
 
     doc.title = version.title;
     doc.summary = version.summary;
@@ -5923,7 +6309,7 @@ export class KnowledgeService {
 
     const saved = await manager.getRepository(Document).save(doc);
 
-    await this.ensureVersionSnapshot(saved, `Revert to version ${versionNumber}`, userId, manager);
+    await this.ensureVersionSnapshot(saved, `Revert to ${versionName}`, userId, manager);
     await this.syncReferences(saved.id, saved.content_markdown, manager);
 
     await manager.getRepository(DocumentActivity).save(
@@ -5931,7 +6317,7 @@ export class KnowledgeService {
         document_id: saved.id,
         author_id: userId,
         type: 'change',
-        content: `Reverted to version ${versionNumber}`,
+        content: `Reverted to ${versionName}`,
         changed_fields: {
           revision: [saved.revision - 1, saved.revision],
         },
@@ -6278,7 +6664,9 @@ export class KnowledgeService {
   async listActivities(idOrRef: string, opts?: { manager?: EntityManager; userId?: string | null } & DocumentAccessOptions) {
     const manager = this.getManager(opts);
     const documentId = await this.resolveDocumentId(idOrRef, manager);
-    await this.assertDocumentReadable(documentId, manager, opts?.userId || null, opts);
+    const access = await this.assertDocumentReadable(documentId, manager, opts?.userId || null, opts);
+    const readsDraft = access.can_write
+      || this.readsDraft(false, await this.getActiveWorkflow(documentId, manager), opts?.userId);
 
     return manager.query(
       `SELECT a.*,
@@ -6286,8 +6674,9 @@ export class KnowledgeService {
        FROM document_activities a
        LEFT JOIN users u ON u.id = a.author_id AND u.tenant_id = a.tenant_id
        WHERE a.document_id = $1
+         AND ($2::boolean OR NOT coalesce(a.changed_fields ? '${DRAFT_ACTIVITY_FLAG}', false))
        ORDER BY a.created_at DESC`,
-      [documentId],
+      [documentId, readsDraft],
     );
   }
 
@@ -7055,11 +7444,11 @@ export class KnowledgeService {
   }
 
   /**
-   * Is this inline attachment still referenced by any stored version of the
-   * document? One indexed-by-document_id lookup that stops at the first hit,
+   * Is this inline attachment still referenced by the draft or any stored version of
+   * the document? One indexed-by-document_id lookup that stops at the first hit,
    * instead of reading every version body back into the process.
    */
-  private async isInlineAttachmentUsedByVersion(
+  private async isInlineAttachmentUsedByVersionOrDraft(
     manager: EntityManager,
     documentId: string,
     attachmentId: string,
@@ -7067,6 +7456,12 @@ export class KnowledgeService {
     const rows = await manager.query<Array<{ exists: number }>>(
       `SELECT 1 AS exists
        FROM document_versions
+       WHERE tenant_id = app_current_tenant()
+         AND document_id = $1
+         AND content_markdown LIKE $2
+       UNION ALL
+       SELECT 1 AS exists
+       FROM document_drafts
        WHERE tenant_id = app_current_tenant()
          AND document_id = $1
          AND content_markdown LIKE $2
@@ -7115,7 +7510,7 @@ export class KnowledgeService {
       // incident review after a closure would show broken images. Asked per
       // candidate and bounded by `LIMIT 1`, so a document with a long history
       // never has every version body pulled into memory.
-      if (await this.isInlineAttachmentUsedByVersion(manager, documentId, attachment.id)) {
+      if (await this.isInlineAttachmentUsedByVersionOrDraft(manager, documentId, attachment.id)) {
         continue;
       }
 
