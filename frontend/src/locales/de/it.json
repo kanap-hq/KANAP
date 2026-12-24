@@ -307,7 +307,9 @@
         "manualLink": "Eine Technologie erfassen, die nicht im Katalog steht",
         "backToCatalog": "Zurück zum Katalog",
         "completes": "Ergänzt {{reference}}"
-      }
+      },
+      "outOfSupport": "{{version}}: ohne Support seit {{date}}",
+      "otherVersions": "Andere Versionen: {{label}} am {{date}}"
     },
     "connections": {
       "title": "Verbindungen",

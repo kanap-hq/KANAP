@@ -16,6 +16,8 @@ import {
   type CsvLanguage,
   type ImportReportError,
   listedUpdates,
+  rowChanges,
+  type ImportFieldChange,
   type ImportUpdate,
 } from '../common/csv-sheet';
 import { linkProvenance, SOURCE_REF_MAX, type LinkProvenance, type LinkSource } from '../common/link-provenance';
@@ -172,6 +174,8 @@ type PlannedLink = {
   /** The row's line, and the technology of the link, which the check names when the row updates the link (Q1 of 26.11.9). */
   line: number;
   technology: { ref: string; name: string };
+  /** What the row changes on a stored link. */
+  changes: ImportFieldChange[];
   /** The version the label finds (as written or by a prefix rule); null: created as written. */
   versionId: string | null;
 };
@@ -397,7 +401,7 @@ export class TechnologyLinksCsvService {
     }
     if (!dryRun) await this.write(spec.side, planned.rows, importProvenance(fixMulterFilename(file.originalname)), ctx);
     // The links a row updates, named by their technology (Q1 of 26.11.9).
-    const updates = planned.rows.flatMap((row): ImportUpdate[] => (row.outcome === 'updated' ? [{ row: row.line, ...row.technology }] : []));
+    const updates = planned.rows.flatMap((row): ImportUpdate[] => (row.outcome === 'updated' ? [{ row: row.line, ...row.technology, changes: row.changes }] : []));
     return report([], planned.warnings, counts, updates);
   }
 
@@ -529,6 +533,10 @@ export class TechnologyLinksCsvService {
         outcome: !link ? 'inserted' : notesChange || markOperatingSystem ? 'updated' : 'unchanged',
         line,
         technology: { ref: `TEC-${tech.item_number}`, name: tech.name },
+        changes: link ? [
+          ...rowChanges(row, { notes: link.notes }, notesChange ? { notes: clearNotes ? null : notes } : {}, 'en'),
+          ...(markOperatingSystem ? [{ column: 'operating_system', after: cellOf(row, 'operating_system') }] : []),
+        ] : [],
         versionId,
       });
       if (autoCandidate) autoMark.set(subject.id, { index: planned.length - 1, line });

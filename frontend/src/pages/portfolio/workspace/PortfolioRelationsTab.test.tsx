@@ -292,7 +292,7 @@ describe('PortfolioRelationsTab', () => {
         url === '/budget-lines/summary' ? { data: { items: [] } } as never : answer(url, ...rest)));
       fireEvent.click(within(budget).getByText('workspace.application.relations.add'));
       expect(await screen.findByText('portfolio:workspace.costs.lines.noneAvailable')).toBeTruthy();
-      expect(screen.getByRole('link', { name: 'ops:budget.opex' })).toHaveAttribute('href', '/ops/budget/new?nature=opex');
+      expect(screen.getByRole('link', { name: 'ops:budget.opex' })).toHaveAttribute('href', '/ops/budget/new?nature=opex&link=projects%3Ap-1');
     } finally {
       delete rights.budget;
     }

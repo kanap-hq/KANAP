@@ -1868,7 +1868,7 @@
         },
         "own_project_budget": {
           "title": "El presupuesto del proyecto",
-          "hint": "En la pestaña Relaciones, vincule una o varias líneas presupuestarias a su proyecto para ver sus costes. «Añadir» también permite crear una línea nueva."
+          "hint": "En la pestaña Relaciones, vincule una o varias líneas presupuestarias a su proyecto para ver sus costes. Si aún no hay ninguna línea, «Añadir» permite crear una."
         },
         "map_applications": {
           "title": "La lista de aplicaciones",

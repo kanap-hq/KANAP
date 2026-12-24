@@ -399,6 +399,8 @@
       }
     },
     "importRun": {
+      "changedField": "{{field}}:",
+      "emptyValue": "leer",
       "check": "Prüfung des Imports",
       "result": "Import",
       "download": "Datei herunterladen (.xlsx)",

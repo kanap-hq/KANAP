@@ -1868,7 +1868,7 @@
         },
         "own_project_budget": {
           "title": "The project's budget",
-          "hint": "In the Relations tab, link one or more budget lines to your project to see its costs. Add also creates a new line."
+          "hint": "In the Relations tab, link one or more budget lines to your project to see its costs. When there is no line yet, Add creates one."
         },
         "map_applications": {
           "title": "The application list",

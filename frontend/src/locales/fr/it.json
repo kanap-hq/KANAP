@@ -307,7 +307,9 @@
         "manualLink": "Saisir une technologie absente du catalogue",
         "backToCatalog": "Revenir au catalogue",
         "completes": "Complète {{reference}}"
-      }
+      },
+      "outOfSupport": "{{version}} : hors support depuis le {{date}}",
+      "otherVersions": "Autres versions : {{label}} le {{date}}"
     },
     "connections": {
       "title": "Connexions",

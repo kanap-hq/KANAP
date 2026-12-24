@@ -232,8 +232,10 @@ function JobName({ label, value, listed, near, environment, disabled, autoFocus,
         slotProps={{ popper: { placement: 'bottom-start', style: { width: 'max-content', minWidth: 240, maxWidth: 'min(480px, 90vw)' } }, paper: { sx: { border: '1px solid', borderColor: 'kanap.border.default' } } }}
         renderOption={(props, job) => <OptionWithHint key={job.id} optionProps={props} label={job.name} trailing={jobContext(t, job)} />}
         renderInput={(params) => (
-          <TextField {...params} variant="standard" autoFocus={autoFocus} inputProps={{ ...params.inputProps, 'aria-label': label, maxLength: 200 }}
-            placeholder={value || disabled ? undefined : t(form + 'jobSearch')} />
+          <TextTooltip cutOnly title={open ? null : text} sx={{ display: 'block', width: '100%' }}>
+            <TextField {...params} variant="standard" autoFocus={autoFocus} inputProps={{ ...params.inputProps, 'aria-label': label, maxLength: 200 }}
+              placeholder={value || disabled ? undefined : t(form + 'jobSearch')} />
+          </TextTooltip>
         )}
       />
     </PropertyRow>

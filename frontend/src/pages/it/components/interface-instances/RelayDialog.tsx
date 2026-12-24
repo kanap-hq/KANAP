@@ -37,7 +37,7 @@ type Props = {
 /** The middleware of an instance: the jobs it runs one after the other, and the messages it sends. The fields save themselves. */
 export default function RelayDialog({ data, instance, outputs, readOnly, onWrite, onFlow, onClose, onMapping, onOpen, refresh }: Props) {
   const { t } = useTranslation(['it', 'common']);
-  const labelOf = useJobLabel();
+  const labelOf = useJobLabel(data);
   const client = useQueryClient();
   const [selected, select] = React.useState(outputs[0].id);
   const output = outputs.find((o) => o.id === selected) ?? outputs[0];
@@ -106,7 +106,7 @@ export default function RelayDialog({ data, instance, outputs, readOnly, onWrite
     .filter((held) => through.includes(keyOf(held)) || met.includes(keyOf(held)));
   const guestLine = (held: (typeof guests)[number]): JobLine => ({
     key: keyOf(held), jobs: [held.job], listed: held.usage.job_ids!, own,
-    label: [labelOf(1), held.usage.leg_type === 'extract' ? held.usage.source_application_name : held.usage.target_application_name].filter(Boolean).join(' · '),
+    label: [labelOf(1, held.job.id), held.usage.leg_type === 'extract' ? held.usage.source_application_name : held.usage.target_application_name].filter(Boolean).join(' · '),
     put: (job) => onWrite(listEdit(instance, [held.usage], swapped(new Set([held.job.id]), job))),
   });
   const stored: JobLine[] = ranks.flatMap((usages, rank) => {
@@ -117,7 +117,7 @@ export default function RelayDialog({ data, instance, outputs, readOnly, onWrite
       const having = usages.filter((u) => !held.size || u.job_ids?.some((id) => held.has(id)));
       const others = alone && usages.some(servesOthers);
       return {
-        key: `step:${rank}:${i}`, jobs, listed: steps.flatMap((u) => u.job_ids ?? []), own, label: labelOf(scope.length), apart: others,
+        key: `step:${rank}:${i}`, jobs, listed: steps.flatMap((u) => u.job_ids ?? []), own, label: labelOf(scope.length, others ? undefined : jobs[0]?.id), apart: others,
         put: async (job) => {
           if (others) return place(swapped(held, job)(usages[0].job_ids ?? []), usages);
           const last = !job && lists.every((l) => l.length <= 1);

@@ -86,4 +86,5 @@ export type {
 export type { AmountConventionDecision, DecimalMark } from './amount';
 export type { CsvWriteRequest } from './write';
 export type { CsvProfile } from './language';
+export { rowChanges, type ImportFieldChange } from './import-changes';
 export type { ImportReportError, ImportUpdate, MasterDataFileRead, MasterDataImportResult, MasterDataFileRequest, ReferenceFamily, ReferenceParent } from './master-data';

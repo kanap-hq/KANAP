@@ -135,7 +135,8 @@ export async function editJob(mg: EntityManager, actor: InterfaceImpactAccess, s
   if (!taken) {
     const job = [...(await insertJobs(mg, tenant, [{ ...next, id: 'new:job:0' }])).values()][0];
     taken = job.id;
-    entries.push(...jobEntries(base, 'create', job.id, null, job, [id]), ...await copyJobMessages(mg, tenant, base, id, jobId, job));
+    // In this interface, the job is the same one changed: its history says what, before and after.
+    entries.push(...jobEntries(base, 'update', job.id, held, job, [id]), ...await copyJobMessages(mg, tenant, base, id, jobId, job));
   }
   const after = new Map(flows.map(([key, jobs]) => [key, jobs.map((job) => (job.id === jobId ? { ...next, id: taken! } : job))]));
   await writeFlowJobs(mg, tenant, [...after].map(([key, jobs]) => ({ id: key, interface_id: id, jobs: jobs.map((job) => job.id) })));

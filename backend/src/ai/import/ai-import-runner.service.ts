@@ -534,16 +534,20 @@ const APPROVAL_FACT_UPDATES = 10;
 /**
  * The records a row import's check updates, as the card lists them (Q1 of 26.11.9): each by the line of
  * the person's file and the record's reference, then its name, linked to its page when it has one
- * (`page_url`, the card's link). Empty when the check lists none.
+ * (`page_url`, the card's link), and the values it changes, before and after. Empty when the check lists none.
  */
-function rowsUpdateFacts(report: AiImportRunDto['report'] | undefined, updated: number): string {
+function rowsUpdateFacts(report: AiImportRunDto['report'] | undefined, updated: number, titles: ReadonlyMap<string, string>): string {
   const updates = report?.kind === 'rows' ? report.updates ?? [] : [];
   if (updates.length === 0) return '';
   const total = Math.max(report?.kind === 'rows' ? report.updatesTotal ?? 0 : 0, updated, updates.length);
   const shown = updates.slice(0, APPROVAL_FACT_UPDATES)
     .map((entry) => {
       const name = entry.page_url ? `[${entry.name.replace(/[\\[\]]/g, '\\$&')}](${entry.page_url})` : entry.name;
-      return `file line ${entry.row}: ${entry.ref ? `${entry.ref} ${name}` : name}`;
+      const changes = (entry.changes ?? []).map(({ column, before, after }) => (
+        `${titles.get(column) ?? column}: ${before === undefined ? '' : `${JSON.stringify(before ?? '')} → `}${JSON.stringify(after ?? '')}`));
+      const rest = (entry.changesTotal ?? 0) - changes.length;
+      const told = changes.length > 0 ? ` [${changes.join(', ')}${rest > 0 ? `, and ${rest} more` : ''}]` : '';
+      return `file line ${entry.row}: ${entry.ref ? `${entry.ref} ${name}` : name}${told}`;
     });
   const more = total - shown.length;
   return ` (${shown.join(', ')}${more > 0 ? `, and ${more} more` : ''})`;
@@ -606,7 +610,7 @@ export function rowsApprovalFacts(
         : 'The card cannot be approved.');
   }
   const matches = rowsMatchFacts(run.report, card.titles ?? new Map(), card.language ?? 'en');
-  const updates = rowsUpdateFacts(run.report, run.updated);
+  const updates = rowsUpdateFacts(run.report, run.updated, card.titles ?? new Map());
   return `On approval: ${run.inserted} records created, ${run.updated} updated${updates}, ${run.unchanged} unchanged${clearedNote(run.cleared ?? 0)}${matches}${lookalikes}.`;
 }
 

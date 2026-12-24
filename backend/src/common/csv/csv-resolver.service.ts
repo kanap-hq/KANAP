@@ -263,7 +263,7 @@ export class CsvResolverService {
     if (!entityCache) return { kind: 'none' };
     const config = this.entityConfigs[entityType as FkEntityType];
     const normalizedValue = this.normalizeValue(lookupValue);
-    const sameName = config?.parent ? this.sameNames.get(entityCache)?.get(normalizedValue) ?? [] : [];
+    const sameName = this.sameNames.get(entityCache)?.get(normalizedValue) ?? [];
     if (sameName.length > 1) return this.ambiguous(config, sameName, 'case');
     const found = entityCache.get(normalizedValue);
     if (found) {
@@ -292,6 +292,11 @@ export class CsvResolverService {
     if (!readers || !access) return false;
     if (access.isAdmin) return true;
     return readers.some((module) => (LEVEL_RANK[access.permissions?.[module] ?? ''] ?? 0) >= LEVEL_RANK.reader);
+  }
+
+  /** Whether the names of `entityType` belong to modules the person reads none of. */
+  hidesNames(entityType: string, access: CsvCallerAccess | null | undefined): boolean {
+    return !!access && !!this.entityConfigs[entityType as FkEntityType]?.byName?.readers && !this.matchesBeyondCase(entityType, access);
   }
 
   private found(config: FkEntityConfig | undefined, entry: FkCacheEntry, how: MatchHow): FkNameLookup {
@@ -476,7 +481,7 @@ export class CsvResolverService {
     }
 
     if (entityType === 'portfolio_task_types') this.addShippedTaskTypeNames(cache);
-    if (entityType === 'locations') this.addSiteNames(cache, read.map(([, entry]) => entry));
+    if (entityType === 'locations') this.sameNames.set(cache, this.addSiteNames(cache, read.map(([, entry]) => entry)));
     if (config.byName) this.accentIndexes.set(cache, this.accentIndex([...read, ...cache]));
     if (config.parent) {
       const sameNames = new Map<string, FkCacheEntry[]>();
@@ -505,8 +510,9 @@ export class CsvResolverService {
   /**
    * A site is found by its reference (`LOC-1`), and by its name when one site alone has it and no
    * reference reads the same. The export still writes the reference (`_originalLookupValue`).
+   * Answers the sites of each name several of them share: such a name is ambiguous, never unknown.
    */
-  private addSiteNames(cache: Map<string, FkCacheEntry>, entries: FkCacheEntry[]): void {
+  private addSiteNames(cache: Map<string, FkCacheEntry>, entries: FkCacheEntry[]): Map<string, FkCacheEntry[]> {
     const named = new Map<string, FkCacheEntry[]>();
     for (const entry of entries) {
       const key = this.normalizeValue(String(entry.name ?? ''));
@@ -515,6 +521,7 @@ export class CsvResolverService {
     for (const [key, [entry, ...others]] of named) {
       if (others.length === 0 && !cache.has(key)) cache.set(key, entry);
     }
+    return new Map([...named].filter(([key, sites]) => sites.length > 1 && !cache.has(key)));
   }
 
   /**

@@ -55,6 +55,7 @@ import {
   storedRecordValues,
   listedUpdates,
   numberedReference,
+  rowChanges,
   type ImportUpdate,
 } from '../common/csv-sheet';
 import { uploadedBytes } from '../common/upload';
@@ -853,7 +854,8 @@ export class DepartmentsService {
         continue;
       } else {
         updated += 1;
-        updates.push({ row: row.line, ref: numberedReference('DEPT', existing.item_number), name: existing.name });
+        updates.push({ row: row.line, ref: numberedReference('DEPT', existing.item_number), name: existing.name,
+          changes: rowChanges(row, existing, { ...values, ...lifecycle }, readLanguage, { columnOf: { company_id: 'company_name' }, untold: ['company_id', 'status'] }) });
       }
       if (existing && existing.company_id.toLowerCase() !== companyId.toLowerCase()) {
         moves.push({ id: existing.id, parentId: companyId, line, name: existing.name });

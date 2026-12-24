@@ -1868,7 +1868,7 @@
         },
         "own_project_budget": {
           "title": "Das Budget des Projekts",
-          "hint": "Verknüpfen Sie im Tab Beziehungen eine oder mehrere Budgetzeilen mit Ihrem Projekt, um seine Kosten zu sehen. Mit „Hinzufügen“ legen Sie auch eine neue Zeile an."
+          "hint": "Verknüpfen Sie im Tab Beziehungen eine oder mehrere Budgetzeilen mit Ihrem Projekt, um seine Kosten zu sehen. Gibt es noch keine Zeile, legen Sie mit „Hinzufügen“ eine an."
         },
         "map_applications": {
           "title": "Die Anwendungsliste",

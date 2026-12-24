@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Box, Button, IconButton, Stack, TextField, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import { useTranslation } from 'react-i18next';
+import { OWNER_PARAM, ownerLinkPath } from '../../components/workspace/relations/budgetLineOwner';
 import api from '../../api';
 import { evaluateLinkedValues, linkedPatch } from './linkedValues';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
@@ -953,6 +954,7 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
     const sp = buildListContextParams();
     sp.delete('list');
     sp.delete('nature');
+    sp.delete(OWNER_PARAM);
     const qs = sp.toString();
     return `/ops/budget${qs ? `?${qs}` : ''}`;
   }, [buildListContextParams]);
@@ -1174,8 +1176,15 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
     } catch (e) {
       setSaveError(getApiErrorMessage(e, t, t('opex.editor.failedToSave')));
     }
+    // Opened from a record's "Add": the line is linked to it.
+    const linkPath = ownerLinkPath(searchParams.get(OWNER_PARAM));
+    if (linkPath) {
+      await api.post(linkPath, { id: line.id })
+        .catch((e) => setSaveError(getApiErrorMessage(e, t, t('it:messages.saveRelationsFailed'))));
+    }
     const sp = buildListContextParams();
     sp.delete('nature');
+    sp.delete(OWNER_PARAM);
     return { id: line.id as string, token: token as string, path: `/ops/budget/${lineReference}/overview?${sp.toString()}`, reference: lineReference };
   }
   // Each change of the draft may complete it; a draft the server refused is not sent again as it is.

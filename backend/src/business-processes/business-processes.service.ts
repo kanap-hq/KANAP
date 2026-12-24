@@ -30,6 +30,7 @@ import {
   rowProblemErrors,
   storedRecordValues,
   listedUpdates,
+  rowChanges,
   type ImportUpdate,
 } from '../common/csv-sheet';
 import { sameStoredValues } from '../common/csv-sheet/unchanged';
@@ -736,7 +737,8 @@ export class BusinessProcessesService {
         continue;
       } else {
         updated += 1;
-        updates.push({ row: item.line, ref: null, name: existing.name });
+        updates.push({ row: item.line, ref: null, name: existing.name,
+          changes: rowChanges(item.row, existing, item.body, language ?? 'en', { columnOf: { parent_id: 'parent_name' }, untold: ['parent_id', 'process_type', 'status'] }) });
       }
       toWrite.push({ item, existing });
     }

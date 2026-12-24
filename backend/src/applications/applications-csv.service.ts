@@ -2,16 +2,16 @@ import { type CsvLanguage } from '../common/csv-sheet';
 import { APPLICATION_FIXED_LABELS } from './application-fixed-labels';
 import { ApplicationsListService } from './services/applications-list.service';
 import { classificationReadState } from './services/application-classification';
-import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
+import { ItOpsSettingsService, type ItOpsSettings } from '../it-ops-settings/it-ops-settings.service';
 import { exportCatalogLabelsIn } from '../it-ops-settings/catalog-resolve';
 import { lockApplicationNames } from './application-rules';
 import { requireImportCatalogs } from '../it-ops-settings/catalog-resolve';
-import { noteNameMatch, proposalFor, undoneMatch } from '../common/name-matching';
+import { foldKey, noteNameMatch, proposalFor, undoneMatch } from '../common/name-matching';
 import type { CsvImportContext, CsvImportRow, CsvSettledRow, ImportLookalikeChoice } from '../common/csv';
-import { importCell, noteCleared, refuseClear } from '../common/csv/csv-import-cells';
+import { importCell, noteChange, noteCleared, refuseClear } from '../common/csv/csv-import-cells';
 import { codedErrorOf } from './application-rules';
 import { ApplicationsOwnersService, type ApplicationAudienceInput } from './services/applications-owners.service';
-import { audienceNamesOf, audienceRowInput, loadAudienceDirectory, loadStoredAudiences } from './application-audience-csv';
+import { audienceNamesOf, companiesCell, departmentsCell, audienceRowInput, loadAudienceDirectory, loadStoredAudiences } from './application-audience-csv';
 import { deploymentCellsOf, deploymentRowPlan, loadStoredDeployments, type DeploymentWrite } from './application-deployments-csv';
 import { AppInstancesService } from '../app-instances/app-instances.service';
 import { AppInstance } from '../app-instances/app-instance.entity';
@@ -82,6 +82,17 @@ export function exportFixedLabelsIn(row: Record<string, any>, language: ExportLa
     if (label) row[field] = label;
   }
 }
+
+/** The columns of an application that hold the code of a catalog. */
+const catalogsOf = (settings: ItOpsSettings) => ({
+  category: { list: 'applicationCategories', options: settings.applicationCategories },
+  lifecycle: { list: 'lifecycleStates', options: settings.lifecycleStates },
+  criticality: { list: 'businessCriticalityLevels', options: settings.businessCriticalityLevels },
+  cyber_criticality: { list: 'cyberCriticalityLevels', options: settings.cyberCriticalityLevels },
+  recovery_wave: { list: 'recoveryWaves', options: settings.recoveryWaves },
+  data_class: { list: 'dataClasses', options: settings.dataClasses },
+  access_methods: { list: 'accessMethods', options: settings.accessMethods },
+});
 
 /**
  * What one import learns of the rows that look like an application (lot I3 of 26.11.9): the decisions,
@@ -214,15 +225,7 @@ export class ApplicationsCsvService {
     for (const app of applications) {
       Object.assign(app, classificationReadState(app));
       exportFixedLabelsIn(app, opts.language);
-      exportCatalogLabelsIn(app, {
-        category: { list: 'applicationCategories', options: settings.applicationCategories },
-        lifecycle: { list: 'lifecycleStates', options: settings.lifecycleStates },
-        criticality: { list: 'businessCriticalityLevels', options: settings.businessCriticalityLevels },
-        cyber_criticality: { list: 'cyberCriticalityLevels', options: settings.cyberCriticalityLevels },
-        recovery_wave: { list: 'recoveryWaves', options: settings.recoveryWaves },
-        data_class: { list: 'dataClasses', options: settings.dataClasses },
-        access_methods: { list: 'accessMethods', options: settings.accessMethods },
-      }, opts.language);
+      exportCatalogLabelsIn(app, catalogsOf(settings), opts.language);
     }
 
     // Load related data for export
@@ -340,10 +343,15 @@ export class ApplicationsCsvService {
         }
         await this.checkDeployments(rows, context, audiences, deployments);
       },
+      labelsIn: async (copy: any, context: CsvImportContext) => {
+        exportFixedLabelsIn(copy, context.language ?? 'en');
+        exportCatalogLabelsIn(copy, catalogsOf(await requireImportCatalogs(context)), context.language ?? 'en');
+      },
       sameAsStored: async (rows: CsvImportRow[], context: CsvImportContext) => {
         // A row whose companies, departments or deployments change is written, its other columns aside.
         const same = (await applicationCsvConfig.sameAsStored!(rows, context))
           .map((value, i) => value && !audiences.has(rows[i].raw) && !deployments.has(rows[i].raw));
+        await this.tellAudienceChanges(rows, context, audiences, deployments);
         const updates = rows.map((row, i) => [row, i] as const).filter(([row]) => look.decisions.get(row.rowNumber)?.action === 'update');
         if (updates.length > 0) {
           const settings = await requireImportCatalogs(context);
@@ -676,6 +684,25 @@ export class ApplicationsCsvService {
       }
       if (appId) noteCleared(row, input.removed);
       audiences.set(row.raw, input.body);
+    }
+  }
+
+  /** The companies, departments and deployments the rows change, before and after, for the changes the result lists. */
+  private async tellAudienceChanges(rows: CsvImportRow[], context: CsvImportContext, audiences: AudienceWrites, deployments: DeploymentWrites): Promise<void> {
+    const changing = rows.filter((row) => row.existingEntity?.id && (audiences.has(row.raw) || deployments.has(row.raw)));
+    if (changing.length === 0) return;
+    const ids = changing.map((row) => String(row.existingEntity.id));
+    const stored = await audienceNamesOf(context.manager, context.tenantId, ids);
+    const cells = await deploymentCellsOf(context.manager, context.tenantId, ids, undefined);
+    for (const row of changing) {
+      const id = String(row.existingEntity.id);
+      if (audiences.has(row.raw)) {
+        for (const [column, before] of [['companies', companiesCell(stored.get(id))], ['departments', departmentsCell(stored.get(id))]] as const) {
+          const cell = importCell(row.raw, column);
+          if (cell.kind !== 'blank' && foldKey(before) !== foldKey(cell.kind === 'value' ? cell.text : '')) noteChange(row, column, before);
+        }
+      }
+      if (deployments.has(row.raw)) noteChange(row, 'deployments', cells.get(id) ?? null);
     }
   }
 

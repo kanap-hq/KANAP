@@ -234,6 +234,8 @@ export type TechnologyCounts = {
   next_support_end_kind: 'standard' | 'extended' | null;
   /** Versions in use whose standard support has ended. */
   ended_versions: number;
+  /** Versions in use without any support left, the extended one included, by the day it ended. */
+  out_of_support: Array<{ version: string; ended_on: string }>;
 };
 
 /**
@@ -529,7 +531,10 @@ export class TechnologyReachService {
                 count(*)::int AS versions_in_use,
                 min(v.standard_support_end) FILTER (WHERE v.standard_support_end >= CURRENT_DATE) AS next_standard_end,
                 min(v.extended_support_end) FILTER (WHERE v.extended_support_end >= CURRENT_DATE) AS next_extended_end,
-                count(*) FILTER (WHERE v.standard_support_end < CURRENT_DATE)::int AS ended
+                count(*) FILTER (WHERE v.standard_support_end < CURRENT_DATE)::int AS ended,
+                json_agg(json_build_object('version', v.label, 'ended_on', ${DAY('GREATEST(v.standard_support_end, v.extended_support_end)')})
+                         ORDER BY GREATEST(v.standard_support_end, v.extended_support_end), v.label)
+                  FILTER (WHERE GREATEST(v.standard_support_end, v.extended_support_end) < CURRENT_DATE) AS out_of_support
            FROM used u
            JOIN technology_versions v ON v.tenant_id = $1 AND v.technology_id = u.technology_id AND v.id = u.technology_version_id
           GROUP BY u.technology_id
@@ -541,7 +546,8 @@ export class TechnologyReachService {
               ${DAY('LEAST(v.next_standard_end, v.next_extended_end)')} AS next_support_end,
               (CASE WHEN v.next_standard_end IS NOT NULL AND (v.next_extended_end IS NULL OR v.next_standard_end <= v.next_extended_end) THEN 'standard'
                     WHEN v.next_extended_end IS NOT NULL THEN 'extended' END) AS next_support_end_kind,
-              COALESCE(v.ended, 0) AS ended_versions
+              COALESCE(v.ended, 0) AS ended_versions,
+              COALESCE(v.out_of_support, '[]') AS out_of_support
          FROM technologies t
          LEFT JOIN servers s ON s.technology_id = t.id
          LEFT JOIN apps a ON a.technology_id = t.id
@@ -558,6 +564,7 @@ export class TechnologyReachService {
         next_support_end: row.next_support_end ?? null,
         next_support_end_kind: row.next_support_end_kind ?? null,
         ended_versions: Number(row.ended_versions) || 0,
+        out_of_support: row.out_of_support ?? [],
       });
     }
     return out;

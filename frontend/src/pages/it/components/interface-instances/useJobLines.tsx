@@ -6,7 +6,7 @@ import { jobInput, NO_JOB, runnerFields, type JobDraft } from './jobWrites';
 import { placeOf } from './labels';
 import { form } from './model';
 import { JobRow } from './TreatmentFields';
-import type { Edit, Job, Place } from './types';
+import type { DiagramData, Edit, Job, Place } from './types';
 
 /** One row of a list of jobs. */
 export type JobLine = {
@@ -91,8 +91,15 @@ export function useJobLines({ lines, environment, readOnly, onWrite }: {
   };
 }
 
-/** The label of a row: how many flows have the job, when it is more than one. */
-export const useJobLabel = () => {
+/**
+ * The label of a row: how many flows have the job, when it is more than one. `job`: a new name or place reaches every flow of
+ * the interface that has it, those of the other instances too.
+ */
+export const useJobLabel = (data: DiagramData) => {
   const { t } = useTranslation('it');
-  return (count: number) => (count > 1 ? t(form + 'jobShared', { count }) : t(form + 'job'));
+  return (count: number, job?: string) => {
+    const having = job ? data.instances.flatMap((row) => row.usages).filter((usage) => usage.job_ids?.includes(job)).length : 0;
+    const flows = Math.max(count, having);
+    return flows > 1 ? t(form + 'jobShared', { count: flows }) : t(form + 'job');
+  };
 };

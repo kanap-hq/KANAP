@@ -113,7 +113,7 @@ export function useCostLinesActions({ kind, id, data, columnLabel, typeName, onE
           search={searchBudgetLines(t)}
           readError={(error) => (error as { response?: { status?: number } })?.response?.status === 403
             ? t('portfolio:workspace.costs.lines.denied') : t('portfolio:workspace.costs.loadError')}
-          emptyList={<NoBudgetLines />}
+          emptyList={<NoBudgetLines owner={{ kind: kind === 'projects' ? 'project-costs' : 'request-costs', id }} />}
           excludeIds={new Set(data.lines.map((line) => line.id))}
           placeholder={t('common:selects.searchBudgetLines')}
           ariaLabel={t('portfolio:workspace.costs.lines.link')}
