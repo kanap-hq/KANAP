@@ -1,8 +1,13 @@
 # Carte des interfaces
 
-La Carte des interfaces montre comment les données circulent entre vos systèmes. Sur cette carte interactive, les nœuds représentent les applications et les liens représentent les interfaces. Vous choisissez les [instances](interfaces.md#instances) d'interface à afficher. Par défaut, la carte montre celles de l’environnement Prod.
+La Carte des interfaces est une représentation interactive des échanges entre vos applications. Elle propose deux vues :
 
-Quand vous ouvrez la carte depuis une interface, elle indique si celle-ci n'a pas encore d'instance ou si les filtres actuels la masquent. Le bouton **Instances** ouvre alors l'onglet Instances de l'interface.
+- **Flux** montre les flux que vous décrivez entre vos applications, déployés ou non.
+- **Instances** montre les [instances](interfaces.md#instances) de ces flux, entre les déploiements réellement utilisés.
+
+Vous pouvez commencer par les flux seuls, puis documenter les instances des interfaces qui en ont besoin.
+
+Quand vous ouvrez la carte depuis une interface, elle s'ouvre sur les flux. Si elle ne peut pas dessiner l'interface, elle dit pourquoi : elle n'a pas encore de flux complet, ou les filtres actuels la masquent. Le bouton **Flux** ouvre alors l'onglet Flux de l'interface. Depuis une connexion réseau, la carte s'ouvre sur l'instance concernée.
 
 ## Où la trouver
 
@@ -14,28 +19,30 @@ Rendez-vous dans **Cartographie > Carte des interfaces** pour ouvrir la visualis
 
 ## Comprendre la visualisation
 
-La carte cadre toutes les applications à l'ouverture et lorsqu'un filtre modifie les résultats. En vue métier, chaque rectangle indique le nom de l'application et son nombre d'interfaces. Les flèches indiquent le sens des échanges.
+La carte cadre toutes les applications à l'ouverture et lorsqu'un filtre modifie les résultats. Dans la vue Flux, chaque rectangle indique le nom de l'application et son nombre d'interfaces. Les flèches indiquent le sens des échanges.
 
 Dans **Libellé des liens**, choisissez **Code d'interface** (par défaut), **Référence** ou **Nom**. Si une interface n’a pas de code, sa référence s’affiche à la place, par exemple `INT-8`. Vous conservez le zoom et la sélection en changeant de libellé.
 
-### Vue Métier vs Technique
+### Flux et Instances
 
-Basculez entre les deux modes de vue avec le commutateur **Afficher les middlewares** dans la barre d'outils.
+Choisissez la vue au début de la barre située au-dessus de la carte.
 
-**Vue métier** (par défaut, commutateur désactivé) :
+**Flux** (par défaut) :
 
-- Masque les applications middleware
-- Dessine les flux déployés dans au moins une des instances affichées
-- Indique quelles sources alimentent chaque destination. Si un lien enregistré couvre plusieurs trajets, choisissez-en un pour voir ses instances et ses connexions réseau. Le seul partage d’un middleware ne crée aucun lien entre deux applications.
-- Idéale pour comprendre les flux de données métier
+- Affiche un rectangle par application, et un lien par flux, de sa source à sa cible
+- Dessine tous les flux complets des interfaces affichées, même sans instance documentée
+- Avec **Afficher les middlewares**, fait passer chaque flux par ses applications middleware, représentées par des losanges. Un flux qui passe par un middleware sans le nommer porte la mention **Via middleware** sur son lien
+- Idéale pour comprendre et présenter les flux de données métier
 
-**Vue technique** (commutateur activé) :
+**Instances** :
 
 - Affiche un nœud par déploiement, avec le nom de l'application et le [libellé](applications.md#deployments) du déploiement. Un déploiement qui sert uniquement de relais apparaît sous la forme d'un losange, symbole du middleware
 - Trace un lien entre les deux déploiements de chaque configuration partagée, et un lien par tronçon d’une instance qui ne partage rien
 - Sur un lien utilisé par une seule instance, indique le libellé de l'interface et son tronçon. Pour une configuration partagée par plusieurs instances, indique le nom de la demi-interface et le nombre de ces instances
 - Signale sur le lien si les déploiements se trouvent dans deux environnements différents (`QA → Production`) ou si le lien passe hors de l'environnement de son instance
-- Idéale pour comprendre l'architecture technique
+- Idéale pour vérifier ce qui tourne dans chaque environnement et pour diagnostiquer un incident
+
+Les applications choisies et les autres filtres vous suivent d'une vue à l'autre.
 
 Votre choix de libellé s'applique aux deux vues et aux exports SVG et PNG.
 
@@ -43,7 +50,7 @@ Votre choix de libellé s'applique aux deux vues et aux exports SVG et PNG.
 
 ## Filtres
 
-Toutes les options se trouvent dans une seule barre au-dessus de la carte.
+Toutes les options se trouvent dans une seule barre au-dessus de la carte. **Environnement** et **Déploiements** apparaissent uniquement dans la vue Instances : un flux est décrit une fois pour tous les environnements.
 
 ### Environnement
 
@@ -69,7 +76,7 @@ Cochez les statuts de cycle de vie des interfaces à afficher (Actif, Planifié,
 
 ### Société
 
-Choisissez une ou plusieurs sociétés pour n'afficher que les interfaces qui servent l'une d'elles, avec leurs applications. La carte examine les instances : une interface qui a une instance pour la société A et une autre pour la société B apparaît pour les deux, chaque fois avec son propre trajet. Quand une société est choisie, les panneaux de la carte nomment les sociétés desservies. Par défaut : **Toutes les sociétés**.
+Choisissez une ou plusieurs sociétés pour n'afficher que les interfaces qui servent l'une d'elles, avec leurs applications. Dans la vue Flux, une interface apparaît quand elle sert la société, comme dans la [liste des interfaces](interfaces.md#travailler-avec-la-liste). Dans la vue Instances, la carte examine chaque instance : une interface qui a une instance pour la société A et une autre pour la société B apparaît pour les deux, chaque fois avec son propre trajet. Quand une société est choisie, les panneaux de la carte nomment les sociétés desservies. Par défaut : **Toutes les sociétés**.
 
 ### Applications
 
@@ -78,6 +85,8 @@ Concentrer la carte sur des applications ou services spécifiques :
 1. Cliquez sur le menu déroulant **Applications**
 2. Choisissez une ou plusieurs options (regroupées sous **Applications** et **Services d'infrastructure**)
 3. La carte filtre pour afficher uniquement les interfaces connectées à votre sélection
+
+Dans la vue Instances, la liste propose les déploiements de chaque application.
 
 Lorsque vous choisissez au moins une application ici, le filtre **Profondeur** bascule automatiquement de **Tout** à **1** afin que vous ne voyiez que le voisinage immédiat.
 
@@ -136,6 +145,8 @@ La carte prend en charge les paramètres URL pour partager des vues spécifiques
 
 | Paramètre | Description | Exemple |
 |-----------|-------------|---------|
+| `view` | Choisir la vue : `flows` (Flux) ou `instances` | `instances` |
+| `middleware` | Activer **Afficher les middlewares** dans la vue Flux | `1` |
 | `environment` | Présélectionner **Environnement** (`all` pour tous les environnements) | `prod`, `dev`, `all` |
 | `used_environment` | Présélectionner **Au moins un en** pour un environnement, dans **Déploiements** | `prod` |
 | `outside_interface_instance_environment` | Présélectionner **Au moins un dans un autre environnement** | `true` |
@@ -146,7 +157,9 @@ La carte prend en charge les paramètres URL pour partager des vues spécifiques
 | `rootIds` | Pré-sélectionner les applications à mettre en avant (séparés par virgules) | UUIDs |
 | `depth` | Définir la limite de profondeur | `1`, `2`, `all` |
 
-**Exemple** : `/it/interface-map?environment=prod&rootIds=abc123&depth=2`
+**Exemple** : `/it/interface-map?rootIds=abc123&depth=2`
+
+Sans `view`, une adresse qui vise une instance, un déploiement ou un environnement autre que Prod ouvre la vue Instances. Les liens que vous avez déjà partagés restent valables.
 
 ---
 
@@ -165,22 +178,19 @@ Lorsque vous sélectionnez un nœud ou une arête, un panneau latéral s'ouvre s
 - **Messages** : ce que l’application reçoit, envoie et, pour un middleware, relaie. Cliquez sur un message pour ouvrir son mappage. Quand une société est choisie dans le filtre, le panneau nomme aussi les sociétés desservies
 - **Ouvrir l'application** : Ouvre l'espace de travail de l'application
 
-En vue technique, chaque nœud représente un déploiement. Son panneau affiche uniquement les serveurs de ce déploiement, ses **Rôles** dans les interfaces affichées (source, middleware, cible) et ses **Transformations internes**. Il s'agit des tronçons qui partent et aboutissent au même déploiement et que la carte ne trace pas.
+Dans la vue Instances, chaque nœud représente un déploiement. Son panneau affiche uniquement les serveurs de ce déploiement, ses **Rôles** dans les interfaces affichées (source, middleware, cible) et ses **Transformations internes**. Il s'agit des tronçons qui partent et aboutissent au même déploiement et que la carte ne trace pas.
 
 ### Panneau Interface
 
-En vue métier, chaque lien représente une interface. Son panneau présente les informations suivantes.
+Dans la vue Flux, chaque lien représente un flux d'une interface. Son panneau présente les informations suivantes.
 
-- **Criticité**, **Route**, nombre de **Tronçons**, **Via middleware** (oui/non)
+- Les applications source et cible, la **Criticité**, la **Route** et le **Middleware** quand le flux le nomme
 - **Messages** : les messages qui transitent sur ce lien. Cliquez sur l’un d’eux pour ouvrir son mappage
 - **Sociétés** : les sociétés desservies, quand une société est choisie dans le filtre
-- Les instances retenues par les filtres. Chacune apparaît sous son nom ou celui de son environnement. Le panneau précise son environnement, son cycle de vie, les environnements qu'elle utilise (**Utilise**) et les écarts éventuels, par exemple **Production utilisée hors production**. Cliquez sur une instance pour l'ouvrir dans l'onglet Instances de son interface.
-- **Connexions d'infrastructure** regroupe les connexions réseau associées à ces instances. Chaque carte indique la source, la destination, les protocoles ainsi que les instances et les tronçons desservis. La carte propose deux actions.
-  - Cliquer sur **Ouvrir la connexion** pour ouvrir l'espace de travail de la connexion
-  - Cliquer sur **Voir dans la carte des connexions** pour sauter à la topologie d'infrastructure, pré-focalisée sur la connexion
-- **Ouvrir l'interface** : Ouvre l'espace de travail de l'interface
+- **Ouvrir l'interface** : ouvre l'espace de travail de l'interface
+- **Voir les instances** : ouvre la vue Instances sur cette interface, si elle en a. Si aucune ne tourne dans l'environnement choisi, la carte affiche tous les environnements
 
-En vue technique, sélectionnez un lien pour voir ses déploiements, ses points de terminaison et le nom du job, s'il est renseigné. Le panneau affiche les valeurs partagées une seule fois. Il présente jusqu'à dix usages, chacun avec son interface, son instance, son environnement, son tronçon et ses éventuels écarts entre environnements. Il indique le nombre d'usages restants. Sélectionnez un usage pour ouvrir son instance. Les messages et les connexions réseau figurent dans le même panneau.
+Dans la vue Instances, sélectionnez un lien pour voir ses déploiements, ses points de terminaison et le nom du job, s'il est renseigné. Le panneau affiche les valeurs partagées une seule fois. Il présente jusqu'à dix usages, chacun avec son interface, son instance, son environnement, son tronçon et ses éventuels écarts entre environnements. Il indique le nombre d'usages restants. Sélectionnez un usage pour ouvrir son instance. Les messages et les connexions réseau figurent dans le même panneau. Chaque carte de connexion indique la source, la destination, les protocoles ainsi que les instances et les tronçons desservis. **Ouvrir la connexion** ouvre l'espace de travail de la connexion. **Voir dans la carte des connexions** ouvre la topologie d'infrastructure, centrée sur la connexion.
 
 Sans accès en lecture à l'infrastructure, les panneaux indiquent que les connexions réseau et les serveurs ne sont pas lisibles.
 
@@ -188,9 +198,9 @@ Sans accès en lecture à l'infrastructure, les panneaux indiquent que les conne
 
 ## Conseils
 
-- **Commencez par la production** pour voir vos intégrations les plus critiques. La carte s'ouvre sur les instances de l’environnement Prod.
+- **Commencez par les flux** : la vue Flux suffit pour partager la circulation des données entre applications. Documentez les instances là où le détail technique compte.
 - **Concentrez-vous sur des apps spécifiques** : Choisissez quelques apps dans le filtre Applications et utilisez la profondeur 1 ou 2 pour explorer le voisinage d'une application sans le paysage complet.
-- **Basculez en vue Technique** : Lors du dépannage, activez **Afficher les middlewares** pour voir le chemin de données réel à travers les plateformes d'intégration.
+- **Passez à la vue Instances** : lors d'un dépannage, elle montre les déploiements, les jobs et les connexions réseau d'un flux.
 - **Exportez pour la documentation** : Utilisez SVG pour créer des diagrammes d'architecture vectoriels, ou PNG lorsque vous avez besoin d'une image matricielle.
 - **Alignez pour la clarté** : Après avoir glissé les nœuds en position, utilisez **Aligner sur la grille** pour créer des dispositions plus propres et mieux alignées.
 - **Liens directs pour le partage** : Copiez l'URL après avoir défini les filtres pour partager des vues spécifiques avec des collègues.

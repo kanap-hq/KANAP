@@ -1,8 +1,13 @@
 # Interface Map
 
-The Interface Map is an interactive visualization of your application integration landscape. Applications appear as nodes and interfaces as connecting edges, giving you a bird's-eye view of how data flows across your systems. It shows the interface [instances](interfaces.md#instances) you choose, those of the Prod environment by default.
+The Interface Map is an interactive visualization of your application integration landscape. It has two views:
 
-When you open the map from a specific interface, it tells you whether that interface has no instance yet or the current filters hide it. **Instances** then opens the Instances tab of the interface.
+- **Flow** shows the flows you describe between your applications, deployed or not.
+- **Instances** shows the [instances](interfaces.md#instances) of these flows, between the deployments they really use.
+
+You can start with the flows alone, and document instances later for the interfaces that need them.
+
+When you open the map from an interface, it opens on the flows. If it cannot draw the interface, it says why: no complete flow yet, or hidden by the current filters. **Flow** then opens the Flow tab of the interface. From a network connection, the map opens on the instance concerned.
 
 ## Where to find it
 
@@ -14,36 +19,38 @@ Navigate to **IT Landscape > Interface Map** to open the visualization.
 
 ## Understanding the visualization
 
-The map fits all applications on screen when it opens and when a filter changes the results. In the business view, each rectangle shows an application and its interface count. Arrows show the direction of data flow.
+The map fits all applications on screen when it opens and when a filter changes the results. In the Flow view, each rectangle shows an application and its interface count. Arrows show the direction of data flow.
 
 Use **Link label** to choose **Interface code** (the default), **Reference** or **Name**. If an interface has no code, its reference appears instead, for example `INT-8`. Changing labels preserves your zoom and selection.
 
-### Business vs Technical view
+### Flow and Instances
 
-Toggle between the two view modes with the **Show middleware** switch in the toolbar.
+Choose the view at the start of the bar above the map.
 
-**Business view** (default, switch off):
+**Flow** (default):
 
-- Hides middleware applications
-- Draws the flows deployed in at least one of the instances shown
-- Shows which sources supply each destination. If a saved link covers several routes, choose one to see its instances and network connections. Sharing a middleware application alone does not connect two applications.
-- Best for understanding business data flows
+- Shows one box per application, and one link per flow from its source to its target
+- Draws every complete flow of the interfaces shown, even when no instance is documented
+- With **Show middleware**, draws each flow through its middleware applications, shown as diamonds. A flow that goes through middleware without naming it carries **Via middleware** on its link
+- Best for understanding and presenting business data flows
 
-**Technical view** (switch on):
+**Instances**:
 
 - Shows one node per deployment, named by its application and its [label](applications.md#deployments). A deployment that only relays data is drawn as a middleware node (a diamond)
 - Draws one link per shared configuration, and one per leg of an instance that shares nothing, between its two deployments
 - A link used by one instance carries the label of its interface and its leg. A shared configuration used by several carries the name of its half-interface and the number of these instances
 - A link also says when its two deployments sit in different environments (`QA → Production`), or when it runs outside the environment of its instance
-- Best for understanding the technical architecture
+- Best for checking what runs in each environment, and for troubleshooting
 
-Your choice carries over between views and into SVG and PNG exports.
+The applications you chose and the other filters follow you from one view to the other.
+
+Your link label carries over between views and into SVG and PNG exports.
 
 ---
 
 ## Filters
 
-All settings are in one bar above the map.
+All settings are in one bar above the map. **Environment** and **Deployments** appear in the Instances view only: a flow is described once for all environments.
 
 ### Environment
 
@@ -69,7 +76,7 @@ Tick the lifecycle statuses of the interfaces to show (Active, Planned, Deprecat
 
 ### Company
 
-Pick one or more companies to show only the interfaces that serve one of them, with their applications. The map looks at the instances: an interface with one instance for Company A and another for Company B appears for both, each time with its own route. When a company is chosen, the panels of the map name the companies served. Defaults to **All companies**.
+Pick one or more companies to show only the interfaces that serve one of them, with their applications. In the Flow view, an interface appears when it serves the company, as on the [Interfaces list](interfaces.md#working-with-the-list). In the Instances view, the map looks at each instance: an interface with one instance for Company A and another for Company B appears for both, each time with its own route. When a company is chosen, the panels of the map name the companies served. Defaults to **All companies**.
 
 ### Applications
 
@@ -78,6 +85,8 @@ Focus the map on specific applications or services:
 1. Click the **Applications** dropdown
 2. Pick one or more options (grouped under **Applications** and **Infrastructure services**)
 3. The map filters to show only interfaces connected to your selection
+
+In the Instances view, the list gives the deployments of each application.
 
 When you pick at least one application here, the **Depth** filter automatically switches from **All** to **1** so you see only the immediate neighborhood.
 
@@ -136,6 +145,8 @@ The map supports URL parameters for sharing specific views:
 
 | Parameter | Description | Example |
 |-----------|-------------|---------|
+| `view` | Choose the view: `flows` or `instances` | `instances` |
+| `middleware` | Turn on **Show middleware** in the Flow view | `1` |
 | `environment` | Pre-select **Environment** (`all` for every one) | `prod`, `dev`, `all` |
 | `used_environment` | Pre-select **At least one in** an environment under **Deployments** | `prod` |
 | `outside_interface_instance_environment` | Pre-select **At least one in another environment** | `true` |
@@ -146,7 +157,9 @@ The map supports URL parameters for sharing specific views:
 | `rootIds` | Pre-select applications to focus on (comma-separated) | UUIDs |
 | `depth` | Set the depth limit | `1`, `2`, `all` |
 
-**Example**: `/it/interface-map?environment=prod&rootIds=abc123&depth=2`
+**Example**: `/it/interface-map?rootIds=abc123&depth=2`
+
+Without `view`, an address that targets an instance, a deployment or an environment other than Prod opens the Instances view. Links you shared earlier keep working.
 
 ---
 
@@ -165,22 +178,19 @@ When you select a node or edge, a side panel opens on the right with details.
 - **Messages**: What the application receives, sends and, for a middleware, relays. Click a message to open its mapping. When a company is chosen in the filter, the panel also names the companies served
 - **Open application**: Opens the application workspace
 
-In the technical view, a node is one deployment. Its panel shows the servers of that deployment only, its **Roles** in the interfaces drawn (source, middleware, target), and its **Internal transformations**: the legs that run from this deployment to itself, which the map does not draw.
+In the Instances view, a node is one deployment. Its panel shows the servers of that deployment only, its **Roles** in the interfaces drawn (source, middleware, target), and its **Internal transformations**: the legs that run from this deployment to itself, which the map does not draw.
 
 ### Interface panel
 
-In the business view, a link is one interface. Its panel shows:
+In the Flow view, a link is one flow of an interface. Its panel shows:
 
-- **Criticality**, **Route**, the number of **Legs**, **Via middleware** (yes/no)
+- The source and target applications, **Criticality**, **Route** and **Middleware** when the flow names it
 - **Messages**: The messages that travel on this link. Click one to open its mapping
 - **Companies**: The companies served, when a company is chosen in the filter
-- The instances the filters keep: each by its name or its environment, with its environment, its lifecycle, the environments it uses (**Uses**) and its environment gaps, such as **Production used outside production**. Click an instance to open it in the Instances tab of its interface
-- **Infra connections**: the network connections linked to these instances. Each card shows source, destination, protocols, and the instances and legs it serves. From the card you can:
-  - Click **Open connection** to open the connection workspace
-  - Click **View in Connection Map** to jump to the infrastructure topology, pre-focused on the connection
 - **Open interface**: Opens the interface workspace
+- **View the instances**: Opens the Instances view on this interface, when it has any. If none runs in the environment chosen, the map shows all environments
 
-In the technical view, select a link to see its deployments, endpoints and job name when available. The panel shows shared values once. It lists up to ten uses with the interface, instance, environment, leg and any environment gaps. It counts the remaining uses. Select a use to open its instance. The messages and the network connections appear in the same panel.
+In the Instances view, select a link to see its deployments, endpoints and job name when available. The panel shows shared values once. It lists up to ten uses with the interface, instance, environment, leg and any environment gaps. It counts the remaining uses. Select a use to open its instance. The messages and the network connections appear in the same panel. Each connection card shows source, destination, protocols, and the instances and legs it serves. **Open connection** opens the connection workspace. **View in Connection Map** opens the infrastructure topology, focused on the connection.
 
 Without read access to Infrastructure, the panels say the network connections and servers are not readable.
 
@@ -188,9 +198,9 @@ Without read access to Infrastructure, the panels say the network connections an
 
 ## Tips
 
-- **Start with Production**: The map opens on the Prod instances, your most critical integrations.
+- **Start with the flows**: The Flow view is enough to share how data moves between applications. Document instances where the technical detail matters.
 - **Focus on specific apps**: Pick a few apps in the Applications filter and use depth 1 or 2 to explore one application's neighbourhood without the full landscape.
-- **Switch to Technical view**: When troubleshooting, enable **Show middleware** to see the actual data path through integration platforms.
+- **Switch to Instances**: When troubleshooting, open the Instances view to see the deployments, jobs and network connections behind a flow.
 - **Export for documentation**: Use SVG to create vector architecture diagrams, or PNG when you need a raster image.
 - **Snap for clarity**: After dragging nodes into position, use **Snap to grid** to create cleaner, more aligned layouts.
 - **Deep link for sharing**: Copy the URL after setting filters to share specific views with colleagues.

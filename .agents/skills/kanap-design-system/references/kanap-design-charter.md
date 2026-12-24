@@ -384,6 +384,8 @@ MuiTab: {
 
 Active tab is distinguished by color and weight: active = `kanap.teal` weight 500, inactive = `kanap.text.tertiary` weight 400 (decision 2026-08-04: teal active tab text is the sanctioned convention for workspace content tabs). No underline indicator. No background highlight.
 
+The views of a page, chosen in its settings bar among other fields (the Flow and Instances views of the interface map), use `viewTabsSx` (`theme/formSx.ts`): `Tabs` in one frame of the size of the fields beside it, under a field label, the current view filled in teal.
+
 ### Forms — PropertyRow pattern
 
 All form fields use the label-above-value pattern via `PropertyRow`. No MUI `FormControl` or `InputLabel` anywhere.

@@ -1011,6 +1011,7 @@
       "bindingFiltered": "Les filtres actuels masquent cette instance de {{ref}}.",
       "bindingMissing": "Cette instance n’est plus disponible sur {{ref}}.",
       "noBindings": "{{ref}} n’a pas encore d’instance.",
+      "noFlow": "{{ref}} n’a pas encore de flux complet.",
       "title": "Carte des interfaces",
       "company": "Société",
       "allCompanies": "Toutes les sociétés",
@@ -1034,8 +1035,7 @@
       "openApplication": "Ouvrir l'application",
       "criticalityValue": "Criticité : {{value}}",
       "route": "Route : {{value}}",
-      "bindings": "Tronçons : {{count}}",
-      "viaMiddleware": "Via middleware : {{value}}",
+      "middlewareValue": "Middleware : {{value}}",
       "endpointsEnv": "Points de terminaison (environnement : {{env}})",
       "job": "Job : {{value}}",
       "infraConnections": "Connexions d'infrastructure (environnement : {{env}})",
@@ -1048,10 +1048,12 @@
       "viewInConnectionMap": "Voir dans la carte des connexions",
       "openConnection": "Ouvrir la connexion",
       "openInterface": "Ouvrir l'interface",
+      "seeInstances_one": "Voir l’instance",
+      "seeInstances_other": "Voir les {{count}} instances",
       "buildingAll": "Construction de la carte des interfaces pour tous les environnements…",
+      "buildingFlows": "Construction de la carte des flux…",
       "instances": {
-        "attachment": "Environnement de l'instance : {{env}}",
-        "used": "Utilise : {{envs}}"
+        "attachment": "Environnement de l'instance : {{env}}"
       },
       "technical": {
         "instances_one": "{{count}} instance",
@@ -1666,7 +1668,8 @@
       "interfaceCount_one": "{{count}} interface",
       "interfaceCount_other": "{{count}} interfaces",
       "allApplications": "Toutes les applications",
-      "filtered": "Les filtres actuels masquent {{ref}}."
+      "filtered": "Les filtres actuels masquent {{ref}}.",
+      "view": "Vue"
     }
   },
   "workspace": {
@@ -3342,7 +3345,6 @@
         "restrictedOnlyOutside_other": "Limitée à {{count}} sociétés hors du périmètre de l'interface",
         "coverage_one": "{{covered}} sur {{count}} tronçon",
         "coverage_other": "{{covered}} sur {{count}} tronçons",
-        "discontinuous": "Chemin discontinu",
         "halfInterface": "Demi-interface {{name}}",
         "sharedConfiguration": "Configuration partagée de {{name}}",
         "outOfRoute_one": "{{count}} configuration hors de la route",

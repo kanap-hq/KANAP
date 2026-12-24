@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
-import { applicationFlows, buildTargetBusinessGraph, buildTargetTechnicalGraph, linkFlows, mergeFlows, technicalWithinDepth, type TargetMapEdge, type TargetMapResponse } from './targetMap';
+import { applicationFlows, buildFlowGraph, flowId, flowsWithinDepth, linkFlows, type FlowMapResponse } from './flowMap';
+import { buildTargetTechnicalGraph, deploymentFlows, mergeFlows, technicalWithinDepth, type TargetMapEdge, type TargetMapResponse } from './targetMap';
 
 const t = ((key: string, options?: Record<string, unknown>) => (options ? `${key} ${JSON.stringify(options)}` : key)) as unknown as TFunction;
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -33,39 +34,71 @@ const drawn = (edges: TargetMapEdge[], roots: string[], limit: number) => {
   return { nodes: part.nodes.map((node) => node.name).sort(), links: part.links.map((link) => named.get(link.id)).sort() };
 };
 
-describe('business contributions', () => {
-  it('keeps only explicit pairs, including two paths with the same applications', () => {
-    const data = { nodes: [A, B, C].map(id => ({ id, is_business: true })), interfaces: [
-      { id: 'one', source_application_id: A, target_application_id: C, business_pairs: [] },
-      { id: 'two', business_pairs: ['direct', 'via_middleware'].map((route, i) => ({
-        route, source_application_id: A, target_application_id: B, input_leg_id: id(i), output_leg_id: id(3),
-        instance_ids: [id(80)], binding_ids: [id(90 + i)],
-      })) },
-    ] } as unknown as TargetMapResponse;
-    const { links } = buildTargetBusinessGraph(data);
-    expect(new Set(links.map(l => l.id)).size).toBe(2);
-    expect(links.map(l => [l.source, l.target, l.hasMiddleware, l.bindingIds])).toEqual([
-      [A, B, false, [id(90)]], [A, B, true, [id(91)]],
-    ]);
+describe('the map by flow', () => {
+  const flow = (input: number, output: number, source: string, target: string, relays: string[] = [], route = relays.length ? 'via_middleware' : 'direct') => ({
+    input_leg_id: id(input), output_leg_id: id(output), source_application_id: source, target_application_id: target,
+    relay_application_ids: relays, route, messages: [], companies: [],
+  });
+  const flows = (...interfaces: Array<[string, ReturnType<typeof flow>[]]>): FlowMapResponse => ({
+    lifecycles: ['active'], companies: [],
+    nodes: Object.entries(NAMES).map(([nodeId, name]) => ({ id: nodeId, name, lifecycle: 'active', criticality: null, external_facing: false })),
+    interfaces: interfaces.map(([key, list]) => ({
+      id: key, interface_id: null, interface_reference: key, name: key, lifecycle: 'active', criticality: null, contains_pii: false,
+      source_application_ids: [...new Set(list.map((f) => f.source_application_id))], target_application_ids: [...new Set(list.map((f) => f.target_application_id))],
+      flows: list, instance_count: 0, instance_environments: [],
+    })),
+  });
+  const shown = (part: { nodes: Array<{ name: string }>; links: Array<{ source: unknown; target: unknown }> }) => [
+    part.nodes.map((node) => node.name).sort().join(''), part.links.map((link) => `${NAMES[String(link.source)]}>${NAMES[String(link.target)]}`).sort().join(' ')];
+
+  it('draws one link per flow between its applications, two flows of the same pair apart', () => {
+    const built = buildFlowGraph(t, flows(['one', [flow(1, 1, A, B), flow(2, 3, A, B, [T])]], ['two', []]), false);
+    expect(shown(built)).toEqual(['AB', 'A>B A>B']);
+    expect(new Set(built.links.map((link) => link.id)).size).toBe(2);
+    expect(built.links.map((link) => link.labelDetail)).toEqual([null, null]);
+    expect(built.nodes.map((node) => node.totalInterfaces)).toEqual([1, 1]);
+  });
+
+  it('goes through the middleware when shown, the common part of an interface once, and marks a flow that does not name it', () => {
+    const data = flows(['one', [flow(1, 2, A, B, [T]), flow(1, 3, A, C, [T])]], ['two', [flow(4, 5, D, E, [], 'via_middleware')]]);
+    const built = buildFlowGraph(t, data, true);
+    expect(shown(built)).toEqual(['ABCDET', 'A>T D>E T>B T>C']);
+    expect(built.nodes.filter((node) => node.isMiddleware).map((node) => node.name)).toEqual(['T']);
+    const entry = built.links.find((link) => link.target === T)!;
+    expect(entry.paths).toEqual(data.interfaces[0].flows.map((f) => flowId({ id: 'one' }, f)));
+    expect(linkFlows(data.interfaces[0], entry)).toHaveLength(2);
+    expect(built.links.map((link) => link.labelDetail).filter(Boolean)).toEqual(['it:enums.routeType.viaMiddleware']);
+  });
+
+  it('keeps an application that also relays, and goes through several middleware in order', () => {
+    const built = buildFlowGraph(t, flows(['one', [flow(1, 2, A, C, [T, B])]], ['two', [flow(3, 3, B, D)]]), true);
+    expect(shown(built)).toEqual(['ABCDT', 'A>T B>C B>D T>B']);
+    expect(built.nodes.find((node) => node.name === 'B')).toMatchObject({ isMiddleware: false, totalInterfaces: 2 });
+  });
+
+  it('counts no step for a middleware, and does not cross from one flow to another through it', () => {
+    const built = buildFlowGraph(t, flows(['one', [flow(1, 2, A, B, [T])]], ['two', [flow(3, 4, C, D, [T])]], ['three', [flow(5, 5, B, E)]]), true);
+    expect(shown(flowsWithinDepth(built, [A], 1))).toEqual(['ABT', 'A>T T>B']);
+    expect(shown(flowsWithinDepth(built, [A], 2))).toEqual(['ABET', 'A>T B>E T>B']);
+    expect(shown(flowsWithinDepth(built, [T], 1))).toEqual(['ABCDT', 'A>T C>T T>B T>D']);
+  });
+
+  it('says what an application receives, sends and relays', () => {
+    const data = flows(['one', [flow(1, 2, A, B, [T])]], ['two', [flow(3, 3, B, A)]]);
+    const sides = (node: string) => applicationFlows(data, node).map(({ side, rows }) => [side, rows.map(({ intf }) => intf.id)]);
+    expect(sides(A)).toEqual([['received', ['two']], ['sent', ['one']]]);
+    expect(sides(T)).toEqual([['relayed', ['one']]]);
   });
 });
 
 describe('what travels', () => {
   const [orders, bills] = [{ id: id(700), name: 'Orders' }, { id: id(701), name: 'Bills' }];
   const [north, south] = [{ id: id(710), name: 'North' }, { id: id(711), name: 'South' }];
-  const sides = (data: TargetMapResponse, node: string) => applicationFlows(data, node)
+  const sides = (data: TargetMapResponse, node: string) => deploymentFlows(data, node)
     .map(({ side, rows }) => [side, rows.map(({ intf, flow }) => [intf.id, flow.messages.map((m) => m.name), flow.companies?.map((c) => c.name)])]);
 
-  it('joins the flows of an application by interface, and names companies when every flow is limited', () => {
-    const pair = (n: number, source: string, target: string, flows: object[]) => ({ source_application_id: source, target_application_id: target,
-      input_leg_id: id(n), output_leg_id: id(n), route: 'direct', instance_ids: [], binding_ids: [], flows });
-    const data = { nodes: [], interfaces: [
-      { id: 'one', business_pairs: [pair(1, A, B, [{ interface_instance_id: X1, messages: [orders], companies: [north] },
-        { interface_instance_id: X2, messages: [orders, bills], companies: [south] }])] },
-      { id: 'two', business_pairs: [pair(2, B, A, [{ interface_instance_id: X1, messages: [], companies: [] }])] },
-    ] } as unknown as TargetMapResponse;
-    expect(sides(data, A)).toEqual([['received', [['two', [], []]]], ['sent', [['one', ['Orders', 'Bills'], ['North', 'South']]]]]);
-    expect(linkFlows(data.interfaces[0], `one:${id(1)}:${id(1)}`)).toHaveLength(2);
+  it('joins flows, and names companies when every one is limited', () => {
+    expect(mergeFlows([{ messages: [orders], companies: [north] }, { messages: [orders, bills], companies: [south] }])).toEqual({ messages: [orders, bills], companies: [north, south] });
     expect(mergeFlows([{ messages: [orders], companies: [north] }, { messages: [orders], companies: [] }])).toEqual({ messages: [orders], companies: [] });
   });
 
@@ -119,9 +152,8 @@ describe('technicalWithinDepth', () => {
 describe('buildTargetTechnicalGraph', () => {
   const data = (edges: TargetMapEdge[]): TargetMapResponse => ({
     environment: 'prod', lifecycles: ['active'], companies: [], nodes: [],
-    interfaces: [{ id: id(900), interface_id: 'MOV-1', interface_reference: 'INT-1', name: 'Movements', source_application_id: null,
-      target_application_id: null, lifecycle: 'active', criticality: 'high', contains_pii: false, integration_route_type: 'direct',
-      bindings_count: 1, has_middleware: false, middleware_application_ids: [], instances: [] }],
+    interfaces: [{ id: id(900), interface_id: 'MOV-1', interface_reference: 'INT-1', name: 'Movements', lifecycle: 'active', criticality: 'high', contains_pii: false, integration_route_type: 'direct',
+      bindings_count: 1, instances: [] }],
     technical: { nodes: [], edges },
   });
   const labels = (edges: TargetMapEdge[]) => buildTargetTechnicalGraph(t, data(edges)).links.map((link) => link.labelDetail);

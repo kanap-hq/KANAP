@@ -36,19 +36,6 @@ export function businessPairs(ends: ReturnType<typeof businessEnds>, deliveries:
   });
 }
 
-/**
- * The flows an instance deploys: a flow described and deployed nowhere is not drawn. One whose other end is still to
- * complete is, unless that end already belongs to a flow deployed on both sides. `legs`: those a drawn end comes from.
- */
-export function deployedPairs(all: BusinessPair[], usages: { interface_leg_id: string }[]) {
-  const used = new Set(usages.map((usage) => usage.interface_leg_id));
-  const whole = all.filter((pair) => used.has(pair.input_leg_id) && used.has(pair.output_leg_id));
-  const settled = new Set(whole.flatMap((pair) => [pair.input_leg_id, pair.output_leg_id]));
-  const pairs = all.filter((pair) => whole.includes(pair)
-    || [pair.input_leg_id, pair.output_leg_id].some((leg) => used.has(leg) && !settled.has(leg)));
-  return { pairs, legs: new Set([...used, ...pairs.flatMap((pair) => [pair.input_leg_id, pair.output_leg_id])]) };
-}
-
 /** Resolve each occurrence separately, including unresolved upstream choices. */
 export function businessBranches(
   ends: ReturnType<typeof businessEnds>, path: Pick<import('./interface-usage-read').InterfacePath, 'deliveries' | 'branches'>,

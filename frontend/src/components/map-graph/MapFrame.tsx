@@ -39,21 +39,24 @@ export function addressDepth(params: URLSearchParams, choices: readonly MapDepth
   return choices.find((choice) => String(choice) === raw) ?? 'all';
 }
 
-/** The settings of a map: what it keeps on the left, how it draws it on the right. */
+/** The settings of a map: what it keeps, then how it draws it. They fill each row from the left, whatever the width. */
 export function MapSettingsBar({ filters, drawing }: { filters: React.ReactNode; drawing: React.ReactNode }) {
-  const group = { flexWrap: 'wrap', rowGap: 1.5 } as const;
   return (
     <Stack
       direction="row"
       useFlexGap
       alignItems="flex-end"
-      sx={{ ...group, columnGap: 1.5, mb: 2, px: 2, py: 1.5, bgcolor: 'kanap.bg.drawer', border: '1px solid', borderColor: 'kanap.border.soft', borderRadius: '8px' }}
+      sx={{ flexWrap: 'wrap', rowGap: 1.5, columnGap: 1.5, mb: 2, px: 2, py: 1.5, bgcolor: 'kanap.bg.drawer', border: '1px solid', borderColor: 'kanap.border.soft', borderRadius: '8px' }}
     >
-      {/* The filters wrap one by one, so that on a small screen the drawing settings share their last row. */}
       {filters}
-      <Stack direction="row" useFlexGap alignItems="flex-end" sx={{ ...group, columnGap: 2, ml: 'auto', pl: 1.5 }}>{drawing}</Stack>
+      {drawing}
     </Stack>
   );
+}
+
+/** Settings that go to the next row together: the starts of a map, and the depth counted from them. */
+export function MapSettingsGroup({ children }: { children: React.ReactNode }) {
+  return <Stack direction="row" useFlexGap alignItems="flex-end" columnGap={1.5}>{children}</Stack>;
 }
 
 /** One choice among a few. */
