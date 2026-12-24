@@ -46,6 +46,7 @@ interface KnowledgeFolderMoveDialogProps {
   activeLibraryId: string | null;
   canChangeLibrary: boolean;
   initialTargetLibraryId?: string | null;
+  initialTargetFolderId?: string | null;
   templateLibraryId?: string | null;
   error?: string | null;
 }
@@ -75,6 +76,7 @@ export default function KnowledgeFolderMoveDialog({
   activeLibraryId,
   canChangeLibrary,
   initialTargetLibraryId = null,
+  initialTargetFolderId = null,
   templateLibraryId = null,
   error = null,
 }: KnowledgeFolderMoveDialogProps) {
@@ -114,8 +116,8 @@ export default function KnowledgeFolderMoveDialog({
   React.useEffect(() => {
     if (!open) return;
     setTargetLibraryId(defaultLibraryId);
-    setTargetFolderId(null);
-  }, [defaultLibraryId, open]);
+    setTargetFolderId(defaultLibraryId === initialTargetLibraryId ? initialTargetFolderId : null);
+  }, [defaultLibraryId, initialTargetFolderId, initialTargetLibraryId, open]);
 
   const { data: folderTree } = useQuery({
     queryKey: ['knowledge-folders-tree', targetLibraryId],

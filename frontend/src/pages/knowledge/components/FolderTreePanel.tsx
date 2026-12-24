@@ -3,22 +3,25 @@ import {
   Alert,
   Box,
   IconButton,
-  Menu,
   MenuItem,
   Stack,
   TextField,
   Tooltip,
   Typography,
 } from '@mui/material';
-import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
+import AddIcon from '@mui/icons-material/Add';
+import CheckIcon from '@mui/icons-material/Check';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import CloseIcon from '@mui/icons-material/Close';
+import CreateNewFolderOutlinedIcon from '@mui/icons-material/CreateNewFolderOutlined';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import FolderIcon from '@mui/icons-material/Folder';
 import FolderOpenIcon from '@mui/icons-material/FolderOpen';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import CheckIcon from '@mui/icons-material/Check';
-import CloseIcon from '@mui/icons-material/Close';
-import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import InsertDriveFileOutlinedIcon from '@mui/icons-material/InsertDriveFileOutlined';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import api from '../../../api';
 import { useAuth } from '../../../auth/AuthContext';
@@ -28,430 +31,246 @@ import { localizeKnowledgeFolderTree } from '../../../utils/knowledgeNames';
 import { recordRefusal } from '../../../utils/deleteCheck';
 import { deleteFailureReason } from '../../../utils/deleteRefusal';
 import { KanapDialog, PropertyRow, useKanapDialogs } from '../../../components/design';
+import TextTooltip from '../../../components/workspace/TextTooltip';
 import { drawerMenuItemSx, drawerSelectSx } from '../../../theme/formSx';
 import { STEP_LINE_HEIGHT } from '../../../components/onboarding/stepLineHeight';
-import { flattenFolders, type FolderNode } from './folderTree';
+import { flattenFolders, folderPath, type FolderNode } from './folderTree';
+import { useKnowledgeFolderTree } from './knowledgeChoices';
+import { EVERY_LIBRARY, samePlace, UNFILED, type KnowledgePlace } from './knowledgePlace';
 
-interface FolderTreePanelProps {
-  libraryId: string;
-  selectedFolderId: string | null;
-  onSelectFolder: (folderId: string | null) => void;
-  canManage: boolean;
-  folderExternalDragAndDrop?: {
-    onDragStart: (folder: DraggedFolderState) => void;
-    onDragEnd: () => void;
-  };
-  documentDragAndDrop?: {
-    active: boolean;
-    hoverFolderId: string | null;
-    canDropOnFolder: (folderId: string | null) => boolean;
-    onFolderDragOver: (folderId: string | null, event: React.DragEvent<HTMLDivElement>) => void;
-    onFolderDrop: (folderId: string | null, event: React.DragEvent<HTMLDivElement>) => void;
-  };
-}
+type TreeLibrary = { id: string; name: string; slug: string; is_restricted?: boolean; can_write?: boolean };
+export type TreeAction = { label: string; icon: React.ReactElement; onClick: () => void };
 
-const FOLDER_TREE_STORAGE_PREFIX = 'kanap-knowledge-folder-tree';
-export const ROOT_FOLDER_DROP_TARGET = '__root__';
-
-export type DraggedFolderState = {
+export type DraggedFolder = {
   id: string;
   name: string;
   parentId: string | null;
   libraryId: string;
+  /** The folder and those under it, where it cannot go. */
+  subtreeIds: string[];
 };
 
-function collectFolderMetadata(
-  nodes: FolderNode[],
-  parentId: string | null = null,
-  folderIds: Set<string> = new Set<string>(),
-  parentById: Map<string, string | null> = new Map<string, string | null>(),
-): { folderIds: Set<string>; parentById: Map<string, string | null> } {
-  nodes.forEach((node) => {
-    folderIds.add(node.id);
-    parentById.set(node.id, parentId);
-    if (Array.isArray(node.children) && node.children.length > 0) {
-      collectFolderMetadata(node.children, node.id, folderIds, parentById);
-    }
-  });
-  return { folderIds, parentById };
-}
-
-function getExpandedFolderStorageKey(tenantSlug: string | null, userId: string | null, libraryId: string): string {
-  return `${FOLDER_TREE_STORAGE_PREFIX}:${tenantSlug ?? 'unknown'}:${userId ?? 'anon'}:${libraryId}`;
-}
-
-function readStoredExpandedFolderIds(storageKey: string): string[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(storageKey);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((value): value is string => typeof value === 'string');
-  } catch {
-    return [];
-  }
-}
-
-function writeStoredExpandedFolderIds(storageKey: string, ids: string[]): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(storageKey, JSON.stringify(ids));
-  } catch {
-    // ignore storage errors
-  }
-}
-
-function isFolderDescendant(
-  candidateId: string,
-  ancestorId: string,
-  parentById: Map<string, string | null>,
-): boolean {
-  let currentId: string | null = candidateId;
-  while (currentId) {
-    if (currentId === ancestorId) return true;
-    currentId = parentById.get(currentId) ?? null;
-  }
-  return false;
-}
-
-function FolderTreeNode({
-  node,
-  depth,
-  selectedFolderId,
-  onSelectFolder,
-  expandedIds,
-  onToggle,
-  canManage,
-  onRename,
-  onDelete,
-  onCreateChild,
-  folderDragAndDrop,
-  documentDragAndDrop,
-}: {
-  node: FolderNode;
-  depth: number;
-  selectedFolderId: string | null;
-  onSelectFolder: (id: string) => void;
-  expandedIds: Set<string>;
-  onToggle: (id: string) => void;
+interface FolderTreePanelProps<L extends TreeLibrary> {
+  libraries: L[];
+  place: KnowledgePlace;
+  onChoose: (place: KnowledgePlace) => void;
+  /** The library the address names, open when the page opens and whenever it changes. */
+  addressLibraryId: string | null;
+  /** The person files documents: folders of the libraries they write are theirs to change. */
   canManage: boolean;
-  onRename: (id: string, name: string) => void;
-  onDelete: (id: string) => void;
-  onCreateChild: (parentId: string) => void;
-  folderDragAndDrop?: {
-    active: boolean;
-    hoverTargetId: string | null;
-    onDragStart: (node: FolderNode, event: React.DragEvent<HTMLSpanElement>) => void;
-    onDragEnd: () => void;
-    canDropOnFolder: (folderId: string) => boolean;
-    onFolderDragOver: (folderId: string, event: React.DragEvent<HTMLDivElement>) => void;
-    onFolderDrop: (folderId: string, event: React.DragEvent<HTMLDivElement>) => void;
-    movePending: boolean;
-  };
-  documentDragAndDrop?: FolderTreePanelProps['documentDragAndDrop'];
-}) {
-  const hasChildren = Array.isArray(node.children) && node.children.length > 0;
-  const isExpanded = expandedIds.has(node.id);
-  const isSelected = selectedFolderId === node.id;
-  const canDropDraggedFolderHere = !!folderDragAndDrop?.active && folderDragAndDrop.canDropOnFolder(node.id);
-  const isHoveredFolderDropTarget = canDropDraggedFolderHere && folderDragAndDrop?.hoverTargetId === node.id;
-  const canDropHere = !!documentDragAndDrop?.active && documentDragAndDrop.canDropOnFolder(node.id);
-  const isHoveredDropTarget = canDropHere && documentDragAndDrop?.hoverFolderId === node.id;
-  const isAnyDropTargetHovered = isHoveredFolderDropTarget || isHoveredDropTarget;
-  const [editing, setEditing] = React.useState(false);
-  const [editName, setEditName] = React.useState(node.name);
-  const editInputRef = React.useRef<HTMLInputElement | null>(null);
-  const [menuAnchorEl, setMenuAnchorEl] = React.useState<HTMLElement | null>(null);
-  const menuOpen = !!menuAnchorEl;
-  const { t } = useTranslation(['knowledge', 'common']);
+  onNewLibrary?: () => void;
+  libraryActions: (library: L) => TreeAction[];
+  /** A folder was renamed or deleted: the documents listed name it. */
+  onFoldersChanged: () => void;
+  onFolderDrag: (folder: DraggedFolder | null) => void;
+  /** Whether what is dragged goes on this row: `folder` as in `KnowledgePlace`. */
+  canDrop: (library: L, folder: string | null) => boolean;
+  onDrop: (library: L, folder: string | null) => void;
+}
 
-  React.useEffect(() => {
-    if (!editing) return;
-    editInputRef.current?.focus();
-    editInputRef.current?.select();
-  }, [editing]);
+type TreeRow<L> = {
+  id: string;
+  place: KnowledgePlace;
+  name: string;
+  depth: number;
+  library?: L;
+  folder?: FolderNode;
+  parentId?: string;
+  /** Undefined for a row with nothing to open. */
+  open?: boolean;
+};
 
+const EVERYWHERE_ROW = 'every-library';
+const FOLDER_DRAG_TYPE = 'application/x-kanap-folder';
+
+function readOpenFolders(storageKey: string): Set<string> {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(storageKey) || '[]');
+    return new Set(Array.isArray(stored) ? stored.filter((id) => typeof id === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function RowActions({ actions, tabIndex }: { actions: TreeAction[]; tabIndex: number }) {
   return (
     <>
-      <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          pl: depth * 2,
-          pr: 0.5,
-          py: 0.25,
-          borderRadius: 1,
-          cursor: 'pointer',
-          border: '1px solid',
-          borderColor: isAnyDropTargetHovered ? 'primary.main' : 'transparent',
-          bgcolor: isAnyDropTargetHovered ? 'action.focus' : (isSelected ? 'action.selected' : 'transparent'),
-          '&:hover': { bgcolor: isSelected ? 'action.selected' : 'action.hover' },
-        }}
-        onClick={() => onSelectFolder(node.id)}
-        onDragOver={(event) => {
-          if (folderDragAndDrop && canDropDraggedFolderHere) {
-            folderDragAndDrop.onFolderDragOver(node.id, event);
-            return;
-          }
-          if (!documentDragAndDrop || !canDropHere) return;
-          documentDragAndDrop.onFolderDragOver(node.id, event);
-        }}
-        onDrop={(event) => {
-          if (folderDragAndDrop && canDropDraggedFolderHere) {
-            folderDragAndDrop.onFolderDrop(node.id, event);
-            return;
-          }
-          if (!documentDragAndDrop || !canDropHere) return;
-          documentDragAndDrop.onFolderDrop(node.id, event);
-        }}
-      >
-        {hasChildren ? (
+      {actions.map(({ label, icon, onClick }) => (
+        <Tooltip key={label} title={label}>
           <IconButton
             size="small"
-            sx={{ p: 0.25, mr: 0.25 }}
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggle(node.id);
+            aria-label={label}
+            tabIndex={tabIndex}
+            sx={{ p: 0.375, '& svg': { fontSize: 16 } }}
+            onClick={(event) => {
+              event.stopPropagation();
+              onClick();
             }}
           >
-            {isExpanded ? <ExpandMoreIcon sx={{ fontSize: 16 }} /> : <ChevronRightIcon sx={{ fontSize: 16 }} />}
+            {icon}
           </IconButton>
-        ) : (
-          <Box sx={{ width: 24 }} />
-        )}
-        {canManage && !editing && folderDragAndDrop ? (
-          <Tooltip title={folderDragAndDrop.movePending ? t('folderTree.messages.moveInProgress') : t('folderTree.actions.dragFolder')}>
-            <Box
-              component="span"
-              sx={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: 16,
-                mr: 0.25,
-                color: folderDragAndDrop.movePending ? 'text.disabled' : 'text.secondary',
-                cursor: folderDragAndDrop.movePending ? 'not-allowed' : 'grab',
-              }}
-              draggable={!folderDragAndDrop.movePending}
-              onClick={(event) => event.stopPropagation()}
-              onDragStart={(event: React.DragEvent<HTMLSpanElement>) => folderDragAndDrop.onDragStart(node, event)}
-              onDragEnd={folderDragAndDrop.onDragEnd}
-            >
-              <DragIndicatorIcon sx={{ fontSize: 14 }} />
-            </Box>
-          </Tooltip>
-        ) : (
-          <Box sx={{ width: 16, mr: 0.25 }} />
-        )}
-        {isExpanded && hasChildren ? (
-          <FolderOpenIcon sx={{ fontSize: 18, mr: 0.75, color: 'text.secondary' }} />
-        ) : (
-          <FolderIcon sx={{ fontSize: 18, mr: 0.75, color: 'text.secondary' }} />
-        )}
-        {editing ? (
-          <Stack direction="row" spacing={0.5} alignItems="center" sx={{ flex: 1 }} onClick={(e) => e.stopPropagation()}>
-            <TextField
-              size="small"
-              value={editName}
-              inputRef={editInputRef}
-              onChange={(e) => setEditName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && editName.trim()) {
-                  onRename(node.id, editName.trim());
-                  setEditing(false);
-                }
-                if (e.key === 'Escape') {
-                  setEditName(node.name);
-                  setEditing(false);
-                }
-              }}
-              sx={{ '& .MuiInputBase-input': { py: 0.25, px: 0.5, fontSize: '0.8rem' } }}
-            />
-            <IconButton size="small" onClick={() => { if (editName.trim()) { onRename(node.id, editName.trim()); setEditing(false); } }}>
-              <CheckIcon sx={{ fontSize: 14 }} />
-            </IconButton>
-            <IconButton size="small" onClick={() => { setEditName(node.name); setEditing(false); }}>
-              <CloseIcon sx={{ fontSize: 14 }} />
-            </IconButton>
-          </Stack>
-        ) : (
-          <Typography
-            variant="body2"
-            sx={{
-              flex: 1,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              fontWeight: isSelected ? 500 : 400,
-            }}
-          >
-            {node.name}
-          </Typography>
-        )}
-        {canManage && !editing && (
-          <>
-            <IconButton
-              size="small"
-              aria-label={t('folderTree.aria.folderActions', { name: node.name })}
-              onClick={(e) => {
-                e.stopPropagation();
-                setMenuAnchorEl(e.currentTarget);
-              }}
-            >
-              <MoreHorizIcon sx={{ fontSize: 16 }} />
-            </IconButton>
-            <Menu
-              anchorEl={menuAnchorEl}
-              open={menuOpen}
-              onClose={() => setMenuAnchorEl(null)}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <MenuItem onClick={() => { setMenuAnchorEl(null); onCreateChild(node.id); }}>
-                {t('folderTree.actions.newSubfolder')}
-              </MenuItem>
-              <MenuItem onClick={() => { setMenuAnchorEl(null); setEditName(node.name); setEditing(true); }}>
-                {t('folderTree.actions.rename')}
-              </MenuItem>
-              <MenuItem
-                sx={{ color: 'error.main' }}
-                onClick={() => { setMenuAnchorEl(null); onDelete(node.id); }}
-              >
-                {t('common:buttons.delete')}
-              </MenuItem>
-            </Menu>
-          </>
-        )}
-      </Box>
-      {hasChildren && isExpanded && node.children!.map((child) => (
-        <FolderTreeNode
-          key={child.id}
-          node={child}
-          depth={depth + 1}
-          selectedFolderId={selectedFolderId}
-          onSelectFolder={onSelectFolder}
-          expandedIds={expandedIds}
-          onToggle={onToggle}
-          canManage={canManage}
-          onRename={onRename}
-          onDelete={onDelete}
-          onCreateChild={onCreateChild}
-          folderDragAndDrop={folderDragAndDrop}
-          documentDragAndDrop={documentDragAndDrop}
-        />
+        </Tooltip>
       ))}
     </>
   );
 }
 
-const FolderTreePanel = React.memo(function FolderTreePanel({
-  libraryId,
-  selectedFolderId,
-  onSelectFolder,
+function RenameField({ name, onRename, onClose }: { name: string; onRename: (name: string) => void; onClose: () => void }) {
+  const { t } = useTranslation(['knowledge', 'common']);
+  const [value, setValue] = React.useState(name);
+  const save = () => {
+    if (!value.trim()) return;
+    onRename(value.trim());
+    onClose();
+  };
+  return (
+    <Stack direction="row" spacing={0.5} alignItems="center" sx={{ flex: 1, minWidth: 0 }} onClick={(event) => event.stopPropagation()}>
+      <TextField
+        size="small"
+        fullWidth
+        autoFocus
+        value={value}
+        inputProps={{ 'aria-label': t('folderTree.fields.folderName') }}
+        onFocus={(event) => event.target.select()}
+        onChange={(event) => setValue(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') save();
+          if (event.key === 'Escape') onClose();
+        }}
+        sx={{ '& .MuiInputBase-input': { py: 0.25, px: 0.5, fontSize: '0.8rem' } }}
+      />
+      <RowActions
+        tabIndex={0}
+        actions={[
+          { label: t('common:buttons.save'), icon: <CheckIcon />, onClick: save },
+          { label: t('common:buttons.cancel'), icon: <CloseIcon />, onClick: onClose },
+        ]}
+      />
+    </Stack>
+  );
+}
+
+/**
+ * The tree on the left of the knowledge list. It says where the list stands: every library, a library,
+ * its unfiled documents or a folder, one row chosen. One library is open at a time.
+ */
+export default function FolderTreePanel<L extends TreeLibrary>({
+  libraries,
+  place,
+  onChoose,
+  addressLibraryId,
   canManage,
-  folderExternalDragAndDrop,
-  documentDragAndDrop,
-}: FolderTreePanelProps) {
+  onNewLibrary,
+  libraryActions,
+  onFoldersChanged,
+  onFolderDrag,
+  canDrop,
+  onDrop,
+}: FolderTreePanelProps<L>) {
   const { t, i18n } = useTranslation(['knowledge', 'common']);
   const dialogs = useKanapDialogs();
   const { profile } = useAuth();
   const { tenantSlug } = useTenant();
   const qc = useQueryClient();
-  const storageKey = React.useMemo(
-    () => getExpandedFolderStorageKey(tenantSlug, profile?.id ?? null, libraryId),
-    [tenantSlug, profile?.id, libraryId],
-  );
-  const [expandedIds, setExpandedIds] = React.useState<Set<string>>(
-    () => new Set(readStoredExpandedFolderIds(storageKey)),
-  );
-  const [folderDialogOpen, setFolderDialogOpen] = React.useState(false);
-  const [newFolderName, setNewFolderName] = React.useState('');
-  const [newFolderParentId, setNewFolderParentId] = React.useState('');
-  const [deleteFolderId, setDeleteFolderId] = React.useState<string | null>(null);
-  const [rootMenuAnchorEl, setRootMenuAnchorEl] = React.useState<HTMLElement | null>(null);
-  const [draggedFolder, setDraggedFolder] = React.useState<DraggedFolderState | null>(null);
-  const [folderHoverTargetId, setFolderHoverTargetId] = React.useState<string | null>(null);
+  const storageKey = `kanap-knowledge-folder-tree:${tenantSlug ?? 'unknown'}:${profile?.id ?? 'anon'}`;
+  const [openFolders, setOpenFolders] = React.useState(() => readOpenFolders(storageKey));
+  const [openLibraryId, setOpenLibraryId] = React.useState(addressLibraryId);
+  const [shownOnPhone, setShownOnPhone] = React.useState(false);
+  const [focusedId, setFocusedId] = React.useState<string | null>(null);
+  const [hoveredId, setHoveredId] = React.useState<string | null>(null);
+  const [renamedId, setRenamedId] = React.useState<string | null>(null);
+  const [newFolder, setNewFolder] = React.useState<{ name: string; parentId: string } | null>(null);
+  const [deletedFolder, setDeletedFolder] = React.useState<{ id: string; name: string } | null>(null);
   const [treeError, setTreeError] = React.useState<string | null>(null);
+  const treeRef = React.useRef<HTMLDivElement | null>(null);
 
-  const { data: folderTree } = useQuery({
-    queryKey: ['knowledge-folders-tree', libraryId],
-    queryFn: async () => (await api.get('/knowledge-folders/tree', { params: { library_id: libraryId } })).data as { items: FolderNode[] },
-    enabled: !!libraryId,
-  });
-
+  const { data: folderTree } = useKnowledgeFolderTree(openLibraryId);
   // The Managed Docs folders in the reader's language.
-  const folderItems = React.useMemo(
-    () => localizeKnowledgeFolderTree(t, folderTree?.items),
-    [folderTree?.items, t],
-  );
-  const flatFolders = React.useMemo(
-    () => flattenFolders(folderItems),
-    [folderItems],
-  );
-  const folderMetadata = React.useMemo(
-    () => collectFolderMetadata(folderItems),
-    [folderItems],
-  );
-  const selectedFolderAncestorIds = React.useMemo(() => {
-    if (!selectedFolderId) return [] as string[];
-    if (!folderMetadata.parentById.has(selectedFolderId)) return [] as string[];
-    const ancestors: string[] = [];
-    let parentId = folderMetadata.parentById.get(selectedFolderId) ?? null;
-    while (parentId) {
-      ancestors.push(parentId);
-      parentId = folderMetadata.parentById.get(parentId) ?? null;
-    }
-    return ancestors;
-  }, [folderMetadata.parentById, selectedFolderId]);
+  const folders = React.useMemo(() => localizeKnowledgeFolderTree(t, folderTree?.items), [folderTree?.items, t]);
+  const flatFolders = React.useMemo(() => flattenFolders(folders), [folders]);
 
-  React.useEffect(() => {
-    setExpandedIds(new Set(readStoredExpandedFolderIds(storageKey)));
+  const openFolder = React.useCallback((ids: string[], open: boolean) => {
+    setOpenFolders((prev) => {
+      if (ids.every((id) => prev.has(id) === open)) return prev;
+      const next = new Set(prev);
+      ids.forEach((id) => (open ? next.add(id) : next.delete(id)));
+      try {
+        window.localStorage.setItem(storageKey, JSON.stringify([...next]));
+      } catch {
+        // Not kept for the next visit.
+      }
+      return next;
+    });
   }, [storageKey]);
 
+  React.useEffect(() => setOpenLibraryId(addressLibraryId), [addressLibraryId]);
+  // The chosen folder is in sight: the ones above it are open.
   React.useEffect(() => {
-    setExpandedIds((prev) => {
-      const next = new Set<string>();
-      prev.forEach((id) => {
-        if (folderMetadata.folderIds.has(id)) next.add(id);
-      });
-      selectedFolderAncestorIds.forEach((id) => next.add(id));
-      if (next.size === prev.size && Array.from(next).every((id) => prev.has(id))) {
-        return prev;
-      }
-      return next;
-    });
-  }, [folderMetadata.folderIds, selectedFolderAncestorIds]);
+    openFolder(folderPath(folders, place.folder).slice(0, -1).map((folder) => folder.id), true);
+  }, [folders, openFolder, place.folder]);
 
+  const rows: TreeRow<L>[] = [{ id: EVERYWHERE_ROW, place: EVERY_LIBRARY, name: t('scope.allLibraries'), depth: 0 }];
+  libraries.forEach((library) => {
+    const open = library.id === openLibraryId;
+    const at = (folder: string | null): KnowledgePlace => ({ library: library.slug, folder });
+    rows.push({ id: library.id, place: at(null), name: library.name, depth: 0, library, open });
+    if (!open) return;
+    rows.push({ id: UNFILED, place: at(UNFILED), name: t('shared.unfiled'), depth: 1, library, parentId: library.id });
+    const addFolders = (nodes: FolderNode[], depth: number, parentId: string) => nodes.forEach((folder) => {
+      const below = folder.children ?? [];
+      const folderOpen = below.length > 0 ? openFolders.has(folder.id) : undefined;
+      rows.push({ id: folder.id, place: at(folder.id), name: folder.name, depth, library, folder, parentId, open: folderOpen });
+      if (folderOpen) addFolders(below, depth + 1, folder.id);
+    });
+    addFolders(folders, 1, library.id);
+  });
+  const chosen = rows.find((row) => samePlace(row.place, place));
+  // One row takes the Tab key: the last one the arrows reached, else the chosen one.
+  const tabRowId = (rows.find((row) => row.id === focusedId) ?? chosen ?? rows[0]).id;
+
+  const rowElement = (id: string) => treeRef.current?.querySelector<HTMLElement>(`[data-row="${id}"]`);
   React.useEffect(() => {
-    writeStoredExpandedFolderIds(storageKey, Array.from(expandedIds));
-  }, [expandedIds, storageKey]);
+    if (chosen) rowElement(chosen.id)?.scrollIntoView?.({ block: 'nearest' });
+  }, [chosen?.id]);
 
-  const onToggle = React.useCallback((id: string) => {
-    setExpandedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
+  const choose = (row: TreeRow<L>) => {
+    if (row.library) setOpenLibraryId(row.library.id);
+    onChoose(row.place);
+  };
+  const toggle = (row: TreeRow<L>) => {
+    if (row.folder) openFolder([row.id], !row.open);
+    else setOpenLibraryId(row.open ? null : row.id);
+  };
+  const handleKeyDown = (event: React.KeyboardEvent, row: TreeRow<L>) => {
+    // A key pressed in the row's buttons or its name field is theirs.
+    if (event.target !== event.currentTarget) return;
+    const index = rows.indexOf(row);
+    const steps: Record<string, () => TreeRow<L> | undefined | void> = {
+      ArrowDown: () => rows[index + 1],
+      ArrowUp: () => rows[index - 1],
+      Home: () => rows[0],
+      End: () => rows[rows.length - 1],
+      ArrowRight: () => (row.open === false ? toggle(row) : row.open ? rows[index + 1] : undefined),
+      ArrowLeft: () => (row.open ? toggle(row) : rows.find((candidate) => candidate.id === row.parentId)),
+      Enter: () => choose(row),
+      ' ': () => choose(row),
+    };
+    if (!steps[event.key]) return;
+    event.preventDefault();
+    const next = steps[event.key]();
+    if (next) rowElement(next.id)?.focus();
+  };
+
+  const refreshTree = () => qc.invalidateQueries({ queryKey: ['knowledge-folders-tree', openLibraryId] });
 
   const createFolderMutation = useMutation({
-    mutationFn: async ({ name, parentId }: { name: string; parentId: string | null }) => {
-      await api.post('/knowledge-folders', {
-        name,
-        parent_id: parentId,
-        library_id: libraryId,
-      });
+    mutationFn: async ({ name, parentId }: { name: string; parentId: string }) => {
+      await api.post('/knowledge-folders', { name: name.trim(), parent_id: parentId || null, library_id: openLibraryId });
     },
-    onSuccess: async (_data, variables) => {
-      const parentId = variables.parentId;
-      if (parentId) {
-        setExpandedIds((prev) => new Set(prev).add(parentId));
-      }
-      setFolderDialogOpen(false);
-      setNewFolderName('');
-      setNewFolderParentId('');
-      await qc.invalidateQueries({ queryKey: ['knowledge-folders-tree', libraryId] });
+    onSuccess: async (_data, { parentId }) => {
+      if (parentId) openFolder([parentId], true);
+      setNewFolder(null);
+      await refreshTree();
     },
   });
 
@@ -460,7 +279,8 @@ const FolderTreePanel = React.memo(function FolderTreePanel({
       await api.patch(`/knowledge-folders/${id}`, { name });
     },
     onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ['knowledge-folders-tree', libraryId] });
+      onFoldersChanged();
+      await refreshTree();
     },
   });
 
@@ -470,248 +290,226 @@ const FolderTreePanel = React.memo(function FolderTreePanel({
     },
     onSuccess: async () => {
       setTreeError(null);
-      await qc.invalidateQueries({ queryKey: ['knowledge-folders-tree', libraryId] });
-      if (selectedFolderId) onSelectFolder(null);
+      onFoldersChanged();
+      await refreshTree();
     },
     // A refused delete (a folder with subfolders) says why, in the interface language.
-    onError: (error: any) => {
-      setTreeError(getApiErrorMessage(error, t, t('folderTree.messages.deleteFailed')));
-    },
+    onError: (error: any) => setTreeError(getApiErrorMessage(error, t, t('folderTree.messages.deleteFailed'))),
   });
-
-  const handleRename = React.useCallback((id: string, name: string) => {
-    renameFolderMutation.mutate({ id, name });
-  }, [renameFolderMutation]);
 
   // Asked first: a folder the delete would refuse (one with subfolders) gets the refusal and why, with Close only.
-  const handleDelete = React.useCallback(async (id: string) => {
+  const askDelete = async ({ id, name }: FolderNode) => {
     const refusal = await recordRefusal('/knowledge-folders', id);
-    if (refusal) {
-      const name = flatFolders.find((folder) => folder.id === id)?.name || refusal.name || '';
-      await dialogs.alert({
-        title: t('common:delete.recordTitle', { name }),
-        message: deleteFailureReason(refusal, t, i18n?.resolvedLanguage || i18n?.language || 'en'),
-      });
+    if (!refusal) {
+      setDeletedFolder({ id, name });
       return;
     }
-    setDeleteFolderId(id);
-  }, [dialogs, flatFolders, i18n, t]);
-
-  const moveFolderMutation = useMutation({
-    mutationFn: async ({ id, parentId }: { id: string; parentId: string | null }) => {
-      await api.post(`/knowledge-folders/${id}/move`, {
-        parent_id: parentId,
-      });
-    },
-    onSuccess: async (_data, variables) => {
-      const parentId = variables.parentId;
-      if (parentId) {
-        setExpandedIds((prev) => new Set(prev).add(parentId));
-      }
-      setDraggedFolder(null);
-      setFolderHoverTargetId(null);
-      folderExternalDragAndDrop?.onDragEnd();
-      setTreeError(null);
-      await qc.invalidateQueries({ queryKey: ['knowledge-folders-tree', libraryId] });
-    },
-    onError: (error: any) => {
-      setDraggedFolder(null);
-      setFolderHoverTargetId(null);
-      folderExternalDragAndDrop?.onDragEnd();
-      setTreeError(getApiErrorMessage(error, t, t('folderTree.messages.moveFailed')));
-    },
-  });
-
-  const openCreateDialog = React.useCallback((parentId: string | null) => {
-    setNewFolderName('');
-    setNewFolderParentId(parentId || '');
-    setFolderDialogOpen(true);
-  }, []);
-
-  const canDropDraggedFolderOnParent = React.useCallback((parentId: string | null) => {
-    if (!draggedFolder || moveFolderMutation.isPending) return false;
-    if (draggedFolder.libraryId !== libraryId) return false;
-    if (parentId === draggedFolder.id) return false;
-    if ((draggedFolder.parentId || null) === parentId) return false;
-    if (parentId && isFolderDescendant(parentId, draggedFolder.id, folderMetadata.parentById)) return false;
-    return true;
-  }, [draggedFolder, folderMetadata.parentById, libraryId, moveFolderMutation.isPending]);
-
-  const handleFolderMoveDragStart = React.useCallback((node: FolderNode, event: React.DragEvent<HTMLSpanElement>) => {
-    const payload: DraggedFolderState = {
-      id: node.id,
-      name: node.name,
-      parentId: folderMetadata.parentById.get(node.id) ?? null,
-      libraryId,
-    };
-    setDraggedFolder(payload);
-    setFolderHoverTargetId(null);
-    folderExternalDragAndDrop?.onDragStart(payload);
-    event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData('application/x-kanap-folder', JSON.stringify(payload));
-    event.dataTransfer.setData('text/plain', node.name);
-  }, [folderExternalDragAndDrop, folderMetadata.parentById, libraryId]);
-
-  const clearDraggedFolderState = React.useCallback(() => {
-    setDraggedFolder(null);
-    setFolderHoverTargetId(null);
-    folderExternalDragAndDrop?.onDragEnd();
-  }, [folderExternalDragAndDrop]);
-
-  const handleFolderMoveDragOver = React.useCallback((parentId: string | null, event: React.DragEvent<HTMLDivElement>) => {
-    if (!canDropDraggedFolderOnParent(parentId)) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'move';
-    setFolderHoverTargetId(parentId ?? ROOT_FOLDER_DROP_TARGET);
-  }, [canDropDraggedFolderOnParent]);
-
-  const handleFolderMoveDrop = React.useCallback((parentId: string | null, event: React.DragEvent<HTMLDivElement>) => {
-    if (!draggedFolder || !canDropDraggedFolderOnParent(parentId)) return;
-    event.preventDefault();
-    setFolderHoverTargetId(null);
-    moveFolderMutation.mutate({
-      id: draggedFolder.id,
-      parentId,
+    await dialogs.alert({
+      title: t('common:delete.recordTitle', { name }),
+      message: deleteFailureReason(refusal, t, i18n?.resolvedLanguage || i18n?.language || 'en'),
     });
-  }, [canDropDraggedFolderOnParent, draggedFolder, moveFolderMutation]);
+  };
 
-  const canDropDocumentsOnRoot = !!documentDragAndDrop?.active && documentDragAndDrop.canDropOnFolder(null);
-  const isRootDocumentDropTarget = canDropDocumentsOnRoot && documentDragAndDrop?.hoverFolderId === ROOT_FOLDER_DROP_TARGET;
-  const isRootFolderDropTarget = folderHoverTargetId === ROOT_FOLDER_DROP_TARGET && canDropDraggedFolderOnParent(null);
-  const isRootDropTarget = isRootFolderDropTarget || isRootDocumentDropTarget;
-  const deleteFolderName = deleteFolderId
-    ? flatFolders.find((folder) => folder.id === deleteFolderId)?.name || ''
-    : '';
+  const rowActions = (row: TreeRow<L>): TreeAction[] => {
+    const { library, folder } = row;
+    if (!library || row.place.folder === UNFILED) return [];
+    const canEdit = canManage && !!library.can_write;
+    if (!folder) {
+      return [
+        ...(canEdit ? [{
+          label: t('folderTree.actions.newTopLevelFolder'),
+          icon: <CreateNewFolderOutlinedIcon />,
+          onClick: () => {
+            setOpenLibraryId(library.id);
+            setNewFolder({ name: '', parentId: '' });
+          },
+        }] : []),
+        ...libraryActions(library),
+      ];
+    }
+    return !canEdit ? [] : [
+      { label: t('folderTree.actions.newSubfolder'), icon: <CreateNewFolderOutlinedIcon />, onClick: () => setNewFolder({ name: '', parentId: folder.id }) },
+      { label: t('folderTree.actions.rename'), icon: <EditOutlinedIcon />, onClick: () => setRenamedId(folder.id) },
+      { label: t('common:buttons.delete'), icon: <DeleteOutlineIcon />, onClick: () => void askDelete(folder) },
+    ];
+  };
+
+  const renderRow = (row: TreeRow<L>) => {
+    const { library, folder } = row;
+    const isChosen = row === chosen;
+    const isHovered = hoveredId === row.id;
+    const renaming = renamedId === row.id;
+    const actions = rowActions(row);
+    const draggable = !!folder && canManage && !!library?.can_write && !renaming;
+    const Glyph = folder ? (row.open ? FolderOpenIcon : FolderIcon) : InsertDriveFileOutlinedIcon;
+    return (
+      <Box
+        key={row.id}
+        role="treeitem"
+        aria-label={library?.is_restricted && !row.parentId ? `${row.name}, ${t('libraries.restrictedAccess')}` : row.name}
+        aria-level={row.depth + 1}
+        aria-selected={isChosen}
+        aria-expanded={row.open}
+        data-row={row.id}
+        tabIndex={row.id === tabRowId ? 0 : -1}
+        draggable={draggable}
+        onFocus={() => setFocusedId(row.id)}
+        onClick={() => choose(row)}
+        onKeyDown={(event) => handleKeyDown(event, row)}
+        onDragStart={(event) => {
+          if (!folder || !library) return;
+          event.dataTransfer.effectAllowed = 'move';
+          event.dataTransfer.setData(FOLDER_DRAG_TYPE, folder.id);
+          event.dataTransfer.setData('text/plain', folder.name);
+          onFolderDrag({
+            id: folder.id,
+            name: folder.name,
+            parentId: row.parentId === library.id ? null : (row.parentId ?? null),
+            libraryId: library.id,
+            subtreeIds: flattenFolders([folder]).map((below) => below.id),
+          });
+        }}
+        onDragEnd={() => onFolderDrag(null)}
+        onDragOver={(event) => {
+          if (!library || !canDrop(library, row.place.folder)) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'move';
+          setHoveredId(row.id);
+        }}
+        onDragLeave={() => setHoveredId(null)}
+        onDrop={(event) => {
+          setHoveredId(null);
+          if (!library || !canDrop(library, row.place.folder)) return;
+          event.preventDefault();
+          if (folder && event.dataTransfer.types.includes(FOLDER_DRAG_TYPE)) openFolder([folder.id], true);
+          onDrop(library, row.place.folder);
+        }}
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          minHeight: 28,
+          pl: row.depth * 2,
+          pr: 0.5,
+          borderRadius: 1,
+          cursor: 'pointer',
+          border: '1px solid',
+          borderColor: isHovered ? 'primary.main' : 'transparent',
+          bgcolor: isHovered ? 'action.focus' : (isChosen ? 'action.selected' : 'transparent'),
+          '&:hover': { bgcolor: isChosen ? 'action.selected' : 'action.hover' },
+          '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: '-2px' },
+          // Out of the way until the row is chosen, pointed at or reached by keyboard. Still in the
+          // layout: a tooltip on its way out stays where its button is.
+          '& .tree-row-actions': { display: 'inline-flex', ...(isChosen ? {} : { width: 0, visibility: 'hidden' }) },
+          '&:hover .tree-row-actions, &:focus-within .tree-row-actions': { width: 'auto', visibility: 'visible' },
+        }}
+      >
+        <Box
+          component="span"
+          aria-hidden
+          data-toggle={row.open === undefined ? undefined : row.id}
+          sx={{ width: 22, flexShrink: 0, display: 'inline-flex', justifyContent: 'center', color: 'text.secondary', '& svg': { fontSize: 16 } }}
+          onClick={row.open === undefined ? undefined : (event) => {
+            event.stopPropagation();
+            toggle(row);
+          }}
+        >
+          {row.open !== undefined && (row.open ? <ExpandMoreIcon /> : <ChevronRightIcon />)}
+        </Box>
+        {row.parentId && <Glyph sx={{ fontSize: 16, mr: 0.75, color: 'text.secondary' }} />}
+        {renaming && folder ? (
+          <RenameField
+            name={folder.name}
+            onRename={(name) => renameFolderMutation.mutate({ id: folder.id, name })}
+            onClose={() => {
+              setRenamedId(null);
+              rowElement(row.id)?.focus();
+            }}
+          />
+        ) : (
+          <>
+            <TextTooltip
+              title={row.name}
+              cutOnly
+              sx={{
+                flex: 1,
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                fontSize: 13,
+                // The library of the place stays marked while it is closed over the chosen folder.
+                fontWeight: isChosen || (!row.parentId && !!library && library.slug === place.library) ? 500 : 400,
+              }}
+            >
+              {row.name}
+            </TextTooltip>
+            {library?.is_restricted && !row.parentId && (
+              <Tooltip title={t('libraries.restrictedAccess')}>
+                <LockOutlinedIcon sx={{ mx: 0.5, fontSize: 14, color: 'text.secondary' }} />
+              </Tooltip>
+            )}
+            {actions.length > 0 && (
+              <Box component="span" className="tree-row-actions" sx={{ flexShrink: 0 }}>
+                <RowActions actions={actions} tabIndex={row.id === tabRowId ? 0 : -1} />
+              </Box>
+            )}
+          </>
+        )}
+      </Box>
+    );
+  };
 
   return (
     <Box
       sx={{
-        width: 240,
-        minWidth: 240,
-        alignSelf: 'flex-start',
-        overflow: 'auto',
-        maxHeight: `calc(100vh - 180px - ${STEP_LINE_HEIGHT})`,
+        width: { xs: '100%', md: 280 },
+        flexShrink: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        maxHeight: { xs: '50vh', md: `calc(100vh - 120px - ${STEP_LINE_HEIGHT})` },
         border: 1,
         borderColor: 'kanap.border.default',
         borderRadius: '8px',
         bgcolor: 'kanap.bg.primary',
       }}
     >
-      <Box sx={{ p: 1.5 }}>
-        <Typography variant="subtitle2" sx={{ mb: 1 }}>{t('folderTree.title')}</Typography>
+      <Stack direction="row" alignItems="center" sx={{ minHeight: 36, pl: 1.25, pr: 0.75 }}>
+        <Typography variant="subtitle2" sx={{ flex: 1 }}>{t('libraries.label')}</Typography>
+        {onNewLibrary && (
+          <RowActions tabIndex={0} actions={[{ label: t('libraries.newLibrary'), icon: <AddIcon />, onClick: onNewLibrary }]} />
+        )}
+        <IconButton
+          size="small"
+          aria-label={t('libraries.label')}
+          aria-expanded={shownOnPhone}
+          onClick={() => setShownOnPhone((shown) => !shown)}
+          sx={{ display: { xs: 'inline-flex', md: 'none' }, p: 0.375, '& svg': { fontSize: 18 } }}
+        >
+          {shownOnPhone ? <ExpandMoreIcon /> : <ChevronRightIcon />}
+        </IconButton>
+      </Stack>
+      <Box sx={{ display: { xs: shownOnPhone ? 'block' : 'none', md: 'block' }, overflow: 'auto', px: 0.75, pb: 0.75 }}>
         {treeError && (
           <Alert severity="error" sx={{ mb: 1 }} onClose={() => setTreeError(null)}>{treeError}</Alert>
         )}
-
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            py: 0.5,
-            px: 0.5,
-            borderRadius: 1,
-            cursor: 'pointer',
-            border: '1px solid',
-            borderColor: isRootDropTarget ? 'primary.main' : 'transparent',
-            bgcolor: isRootDropTarget ? 'action.focus' : (selectedFolderId === null ? 'action.selected' : 'transparent'),
-            '&:hover': { bgcolor: selectedFolderId === null ? 'action.selected' : 'action.hover' },
-            mb: 0.5,
-          }}
-          onClick={() => onSelectFolder(null)}
-          onDragOver={(event) => {
-            if (canDropDraggedFolderOnParent(null)) {
-              handleFolderMoveDragOver(null, event);
-              return;
-            }
-            if (!documentDragAndDrop || !canDropDocumentsOnRoot) return;
-            documentDragAndDrop.onFolderDragOver(null, event);
-          }}
-          onDrop={(event) => {
-            if (draggedFolder && canDropDraggedFolderOnParent(null)) {
-              handleFolderMoveDrop(null, event);
-              return;
-            }
-            if (!documentDragAndDrop || !canDropDocumentsOnRoot) return;
-            documentDragAndDrop.onFolderDrop(null, event);
-          }}
-        >
-          <Box sx={{ width: 16, mr: 0.25 }} />
-          <FolderOpenIcon sx={{ fontSize: 18, mr: 0.75, color: 'text.secondary' }} />
-          <Typography variant="body2" sx={{ flex: 1, fontWeight: selectedFolderId === null ? 500 : 400 }}>
-            {t('folderTree.libraryRoot')}
-          </Typography>
-          {canManage && (
-            <>
-              <IconButton
-                size="small"
-                aria-label={t('folderTree.aria.rootActions')}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setRootMenuAnchorEl(e.currentTarget);
-                }}
-              >
-                <MoreHorizIcon sx={{ fontSize: 16 }} />
-              </IconButton>
-              <Menu
-                anchorEl={rootMenuAnchorEl}
-                open={!!rootMenuAnchorEl}
-                onClose={() => setRootMenuAnchorEl(null)}
-                onClick={(e) => e.stopPropagation()}
-              >
-                <MenuItem onClick={() => { setRootMenuAnchorEl(null); openCreateDialog(null); }}>
-                  {t('folderTree.actions.newTopLevelFolder')}
-                </MenuItem>
-              </Menu>
-            </>
-          )}
-        </Box>
-
-        {folderItems.map((node) => (
-          <FolderTreeNode
-            key={node.id}
-            node={node}
-            depth={0}
-            selectedFolderId={selectedFolderId}
-            onSelectFolder={onSelectFolder}
-            expandedIds={expandedIds}
-            onToggle={onToggle}
-            canManage={canManage}
-            onRename={handleRename}
-            onDelete={handleDelete}
-            onCreateChild={(parentId) => openCreateDialog(parentId)}
-            folderDragAndDrop={canManage ? {
-              active: !!draggedFolder,
-              hoverTargetId: folderHoverTargetId,
-              onDragStart: handleFolderMoveDragStart,
-              onDragEnd: clearDraggedFolderState,
-              canDropOnFolder: canDropDraggedFolderOnParent,
-              onFolderDragOver: (folderId, event) => handleFolderMoveDragOver(folderId, event),
-              onFolderDrop: (folderId, event) => handleFolderMoveDrop(folderId, event),
-              movePending: moveFolderMutation.isPending,
-            } : undefined}
-            documentDragAndDrop={documentDragAndDrop}
-          />
-        ))}
+        <Box ref={treeRef} role="tree" aria-label={t('libraries.label')}>{rows.map(renderRow)}</Box>
       </Box>
 
       <KanapDialog
-        open={folderDialogOpen}
-        onClose={() => setFolderDialogOpen(false)}
-        title={newFolderParentId ? t('folderTree.dialogs.createSubfolderTitle') : t('folderTree.dialogs.createFolderTitle')}
-        onSave={() => createFolderMutation.mutate({
-          name: newFolderName.trim(),
-          parentId: newFolderParentId || null,
-        })}
+        open={!!newFolder}
+        onClose={() => setNewFolder(null)}
+        title={newFolder?.parentId ? t('folderTree.dialogs.createSubfolderTitle') : t('folderTree.dialogs.createFolderTitle')}
+        onSave={() => { if (newFolder) createFolderMutation.mutate(newFolder); }}
         saveLabel={t('common:buttons.create')}
-        saveDisabled={!newFolderName.trim() || createFolderMutation.isPending}
+        saveDisabled={!newFolder?.name.trim() || createFolderMutation.isPending}
         saveLoading={createFolderMutation.isPending}
       >
         <Stack spacing={1.5}>
           <PropertyRow label={t('folderTree.fields.folderName')} required>
             <TextField
               variant="standard"
-              value={newFolderName}
-              onChange={(e) => setNewFolderName(e.target.value)}
+              value={newFolder?.name ?? ''}
+              onChange={(event) => setNewFolder((prev) => prev && { ...prev, name: event.target.value })}
               placeholder={t('folderTree.fields.folderName')}
               fullWidth
             />
@@ -720,8 +518,8 @@ const FolderTreePanel = React.memo(function FolderTreePanel({
             <TextField
               select
               variant="standard"
-              value={newFolderParentId}
-              onChange={(e) => setNewFolderParentId(e.target.value)}
+              value={newFolder?.parentId ?? ''}
+              onChange={(event) => setNewFolder((prev) => prev && { ...prev, parentId: event.target.value })}
               fullWidth
               sx={drawerSelectSx}
             >
@@ -737,27 +535,25 @@ const FolderTreePanel = React.memo(function FolderTreePanel({
       </KanapDialog>
 
       <KanapDialog
-        open={!!deleteFolderId}
-        onClose={() => setDeleteFolderId(null)}
-        title={t('common:delete.recordTitle', { name: deleteFolderName })}
+        open={!!deletedFolder}
+        onClose={() => setDeletedFolder(null)}
+        title={t('common:delete.recordTitle', { name: deletedFolder?.name ?? '' })}
         onSave={() => {
-          if (!deleteFolderId) return;
-          deleteFolderMutation.mutate(deleteFolderId);
-          setDeleteFolderId(null);
+          if (!deletedFolder) return;
+          deleteFolderMutation.mutate(deletedFolder.id);
+          setDeletedFolder(null);
         }}
         saveLabel={t('common:buttons.delete')}
         saveVariant="action-danger"
-        saveDisabled={!deleteFolderId || deleteFolderMutation.isPending}
+        saveDisabled={!deletedFolder || deleteFolderMutation.isPending}
         saveLoading={deleteFolderMutation.isPending}
       >
         <Stack spacing={1}>
           <Typography variant="body2" color="text.secondary">
-            {t('folderTree.confirmations.deleteFolder', { name: deleteFolderName })}
+            {t('folderTree.confirmations.deleteFolder', { name: deletedFolder?.name ?? '' })}
           </Typography>
         </Stack>
       </KanapDialog>
     </Box>
   );
-});
-
-export default FolderTreePanel;
+}
