@@ -2,6 +2,7 @@
 // @throwaway-db-spec
 import 'dotenv/config';
 import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
 import type { QueryRunner } from 'typeorm';
 import { assertThrowawayDatabase, assertThrowawayConnection } from '../../common/__tests__/throwaway-database';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
@@ -195,8 +196,20 @@ async function shared(runner: QueryRunner) {
   await setTenant(runner, other.tenantId);
   await other.set(other.first, { env_job_name: 'EXPORT', job_runner_instance_id: other.hubDeployment, env_notes: 'Other workspace' });
 
+  await setTenant(runner, w.tenantId);
+  // Names with a blank at an end, as an old rename could store, and flows whose two deployments are gone.
+  await w.run("UPDATE applications SET name = ' ' || name WHERE tenant_id = $1");
+  const nowhere = await w.flow(w.load, { target_endpoint: '/nowhere' });
+  await runner.query('ALTER TABLE interface_bindings DROP CONSTRAINT fk_interface_bindings_source, DROP CONSTRAINT fk_interface_bindings_target');
+  const gone = [randomUUID(), randomUUID()];
+  await w.run('UPDATE interface_bindings SET source_instance_id = $3, target_instance_id = $4 WHERE tenant_id = $1 AND id = $2', nowhere, ...gone);
+  const blank = await w.flow(w.load, { target_endpoint: '/blank' });
+
   const lines = await run(runner);
   const now = await read(runner, w);
+  assert.equal(now.of(blank)[0].name, 'Hub →  Target');
+  const [{ name: owner }] = await w.run('SELECT i.name FROM interfaces i WHERE i.tenant_id = $1 AND i.id = $2', w.via);
+  assert.equal(now.of(nowhere)[0].name, owner, 'the interface, for a flow that names nothing');
   const ids = [w.first, none, late].map((id) => now.of(id)[0]?.id);
   assert.equal(new Set(ids).size, 1, 'one job for the three flows');
   const [one] = now.of(w.first);

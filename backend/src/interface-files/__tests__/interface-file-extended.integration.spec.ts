@@ -89,6 +89,15 @@ async function roundTrip(runner: QueryRunner) {
   const noLinks = encode(kept.map(c => c.row_count ? { ...c, row_count: String(kept.length) } : c));
   await assert.rejects(isolated.importFile(mg, blind, { buffer: Buffer.from(noLinks) } as Express.Multer.File, 'en', { dryRun: true, version: 'auto' }),
     (error: any) => error.getResponse().code === 'INTERFACE_FILE_LINK_RIGHT_REQUIRED');
+  // A flow leaves a job that holds settings: the report says so, and the load follows once it is confirmed. So does one that takes another's.
+  for (const jobs of ['-', type('usage').find(c => c.ref === extra)!.jobs]) {
+    const left = encode(csv.map(c => c.ref === people ? { ...c, jobs } : c)).toString().replaceAll("'-", '-');
+    const asked = await read(left);
+    assert.deepEqual([asked.errors, asked.gaps?.map(gap => [gap.code, gap.jobs])], [[], [['INTERFACE_FILE_JOBS_LOST', ['Read']]]]);
+    await mg.query('SAVEPOINT leaving');
+    assert.equal((await read(left, asked.fingerprint!)).updated, 1);
+    await mg.query('ROLLBACK TO SAVEPOINT leaving');
+  }
   // A stale calculated cell is not an instruction to rewrite any usage.
   assert.equal((await read(change('instance', { lifecycle: 'retired' }))).unchanged, csv.length);
   const sourceOnly = await read(change('source', { upstream_usage: people }));

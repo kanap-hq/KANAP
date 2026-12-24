@@ -451,7 +451,7 @@ class FileClassifier {
       register: (handle) => this.newInstances.push({ handle, iface: iface!, env: env! }) };
   }
 
-  /** A name and a place already taken are that job, as on the screen; a name without a place is a new one. */
+  /** A name and a place already taken are that job, as on the screen; a name without a place is a new one, whatever the other rows say. */
   private jobRow(): Classified {
     const { label, stored: byId } = this.own(this.state.jobs);
     const [name, place] = [this.value('name'), this.place()];
@@ -466,7 +466,7 @@ class FileClassifier {
       ...JOB_VALUES.map((column): Field => [column, stored?.[column],
         column.endsWith('_addresses') ? this.resolved(column, (text) => addressLines(text).join('\n') || null) : this.next(column), true])];
     if (stored) return { id: stored.id, name: stored.name, matched: !byId, key: stored.id, fields: this.changes(all), given: givenOf(all) };
-    return { id: null, ref: label, name: this.required('name'), key: `${place ?? ''}:${key(name)}`, given: givenOf(all) };
+    return { id: null, ref: label, name: this.required('name'), key: place ? `${place}:${key(name)}` : `line:${this.row.line}`, given: givenOf(all) };
   }
 
   private usageRow(): Classified {

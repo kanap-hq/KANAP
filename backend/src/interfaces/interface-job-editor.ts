@@ -5,7 +5,7 @@ import { type AuditEntry, type AuditSourceOptions, writeAuditLogs } from '../aud
 import { touchUpdatedAt } from '../common/updated-at-trigger';
 import { invalid, interfaceNotFound, stable } from '../interface-bindings/interface-instance-commands.service';
 import {
-  assertJobPlaces, cellOf, findJobTwins, insertJobs, jobEntries, jobGone, jobRefs, jobsLost, jobTaken, jobTwice, lockJobs, messageEntry,
+  assertJobPlaces, cellOf, copyJobMessages, findJobTwins, insertJobs, jobEntries, jobGone, jobRefs, jobsLost, jobTaken, jobTwice, lockJobs, messageEntry,
   normalizeJobFields, resolveJobCodes, watchJobs, writeFlowJobs, type JobFields,
 } from '../interface-bindings/interface-job-writes';
 import { nameJobs, requireNetworkAccess, treatmentAccess, treatmentChanged } from '../interface-bindings/interface-treatments';
@@ -13,7 +13,7 @@ import type { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.se
 import { lockInterfaceWriteScope } from './interface-companies';
 import type { JobEdit } from './interface-editor-command';
 import { lockInterfaceInstances } from './interface-instance-write';
-import { JOB_VALUES, jobPlace, readFlowJobs, type InterfaceJob } from './interface-jobs';
+import { JOB_VALUES, jobPlace, readFlowJobs, readJobs, type InterfaceJob } from './interface-jobs';
 import { messageCatalog } from './interface-messages';
 import type { InterfaceImpactAccess } from './interface-usage-impact';
 import { readEffectiveLegs } from './interface-usage-read';
@@ -51,15 +51,23 @@ export async function editJob(mg: EntityManager, actor: InterfaceImpactAccess, s
   // Before the server is looked for: without the right, an unknown one is not told from a known one.
   requireNetworkAccess(network, !!fields.runner_asset_id);
   await assertJobPlaces(mg, tenant, [fields]);
-  const [held] = [...(await lockJobs(mg, tenant, [jobId])).values()];
+  // The job and the one that already has the name asked for are locked together: two crossed renames wait, neither for the other.
+  const [seen] = (await readJobs(mg, tenant, [jobId])).values();
+  if (!seen) throw jobGone();
+  const target = { ...seen, ...fields };
+  const twin = cellOf(target) === cellOf(seen) ? undefined : (await findJobTwins(mg, tenant, [target])).get(cellOf(target));
+  const locked = await lockJobs(mg, tenant, [jobId, ...(twin ? [twin] : [])]);
+  const held = locked.get(jobId);
   if (!held) throw jobGone();
-  if (stable(await readUsers(mg, tenant, jobId)) !== stable(users)) {
-    throw new ConflictException({ code: 'retry', message: 'Another interface took or left this job meanwhile. Try again.' });
+  if (cellOf(held) !== cellOf(seen) || (twin && (!locked.has(twin) || cellOf(locked.get(twin)!) !== cellOf(target))) || stable(await readUsers(mg, tenant, jobId)) !== stable(users)) {
+    throw new ConflictException({ code: 'retry', message: 'This job changed meanwhile. Try again.' });
   }
   const placed = 'runner_instance_id' in fields || 'runner_asset_id' in fields;
   const next: InterfaceJob = { ...held, ...resolveJobCodes(fields, settings, held) };
   // One place at a time: a server given replaces the deployment, and the other way round (`normalizeJobFields`).
   requireNetworkAccess(network, placed && jobPlace(next) !== jobPlace(held) && !!(next.runner_asset_id || held.runner_asset_id));
+  // What a server already runs is not told to a person who does not read it.
+  requireNetworkAccess(network, !!twin && !!next.runner_asset_id);
   const others = users.filter((user) => user !== id);
   const base = { userId, ...opts.audit, sourceRef: opts.audit?.sourceRef ?? randomUUID() };
   const hash = (state: unknown) => createHash('sha256').update(stable({ tenant, userId, command, held, users, state })).digest('hex');
@@ -95,7 +103,6 @@ export async function editJob(mg: EntityManager, actor: InterfaceImpactAccess, s
     ).catch((error) => { throw error?.code === '23505' ? jobTaken(next.name) : error; });
     await finish(reached, jobEntries(base, 'update', jobId, held, row, reached));
   };
-  const twin = cellOf(next) === cellOf(held) ? undefined : (await findJobTwins(mg, tenant, [next])).get(cellOf(next));
   // The name only changes case at a place other interfaces share: it is the same job, and its name is theirs too.
   const unchanged = same(held, next) || (change.action === 'rename' && others.length > 0 && !!jobPlace(next) && cellOf(next) === cellOf(held));
   if (change.action === 'update' || unchanged || (!twin && !others.length)) {
@@ -110,11 +117,7 @@ export async function editJob(mg: EntityManager, actor: InterfaceImpactAccess, s
   // The flows of this interface leave the job, for the one that has the name and place asked for or for one of their own.
   const lists = await readFlowJobs(mg, tenant, [id]);
   const flows = [...lists].filter(([, jobs]) => jobs.some((job) => job.id === jobId));
-  if (twin) {
-    const locked = await lockJobs(mg, tenant, [twin]);
-    if (!locked.has(twin)) throw treatmentChanged();
-    if (flows.some(([, jobs]) => jobs.some((job) => job.id === twin))) throw jobTwice(next.name);
-  }
+  if (twin && flows.some(([, jobs]) => jobs.some((job) => job.id === twin))) throw jobTwice(next.name);
   const bindings = await mg.query<Array<{ id: string; interface_leg_id: string }>>(
     'SELECT * FROM interface_bindings WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id', [tenant, flows.map(([key]) => key)]);
   const legs = new Map((await readEffectiveLegs(mg, tenant, [id], true)).map((leg) => [leg.id, leg]));
@@ -132,17 +135,9 @@ export async function editJob(mg: EntityManager, actor: InterfaceImpactAccess, s
   if (!taken) {
     const job = [...(await insertJobs(mg, tenant, [{ ...next, id: 'new:job:0' }])).values()][0];
     taken = job.id;
-    entries.push(...jobEntries(base, 'create', job.id, null, job, [id]));
+    entries.push(...jobEntries(base, 'create', job.id, null, job, [id]), ...await copyJobMessages(mg, tenant, base, id, jobId, job));
   }
   const after = new Map(flows.map(([key, jobs]) => [key, jobs.map((job) => (job.id === jobId ? { ...next, id: taken! } : job))]));
-  const messages: Array<{ mapping_set_id: string; name: string }> = twin ? [] : await mg.query(
-    `SELECT m.mapping_set_id, s.name FROM interface_job_messages m JOIN interface_mapping_sets s ON s.tenant_id = m.tenant_id AND s.id = m.mapping_set_id
-      WHERE m.tenant_id = $1 AND m.interface_id = $2 AND m.job_id = $3 ORDER BY s.name, s.id`, [tenant, id, jobId]);
-  if (messages.length) {
-    await mg.query('INSERT INTO interface_job_messages (tenant_id, interface_id, job_id, mapping_set_id) SELECT $1, $2, $3, unnest($4::uuid[])',
-      [tenant, id, taken, messages.map((row) => row.mapping_set_id)]);
-    entries.push(...messages.map((row) => messageEntry(base, 'create', { id: taken!, name: next.name }, { ...row, interface_id: id })));
-  }
   await writeFlowJobs(mg, tenant, [...after].map(([key, jobs]) => ({ id: key, interface_id: id, jobs: jobs.map((job) => job.id) })));
   const rows = await mg.query<Array<{ id: string }>>(`WITH changed AS (UPDATE interface_bindings SET updated_at = now()
       WHERE tenant_id = $1 AND id = ANY($2::uuid[]) RETURNING *) SELECT * FROM changed ORDER BY id`, [tenant, [...after.keys()]]);

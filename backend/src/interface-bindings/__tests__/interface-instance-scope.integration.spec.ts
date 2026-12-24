@@ -35,7 +35,7 @@ async function exercise(runner: QueryRunner) {
   }));
   const create = (name: string) => ({
     operation: 'create_instance', interface_id, name, environment: 'prod', lifecycle: 'active',
-    bindings: fields.map(row => ({ ...row, jobs: [{ name }] })),
+    bindings: fields.map(row => ({ ...row, jobs: [{ name, key: 'one' }] })),
   });
   const scope = [{ leg_id: course, excluded: true }];
   const cmd = (change: object, choices = scope) => ({ command: { operation: 'edit_instance', change, scope: choices } });

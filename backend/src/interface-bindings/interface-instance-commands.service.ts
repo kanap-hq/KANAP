@@ -4,7 +4,7 @@ import {
   requireNetworkAccess, treatmentAccess, treatmentChanged, treatmentScope,
 } from './interface-treatments';
 import {
-  insertJobs, jobEntries, jobRefs, jobsLost, normalizeJobList, onServer, planFlowJobs, watchJobs, writeFlowJobs, type JobInput, type PlannedJob,
+  copyJobMessages, insertJobs, jobEntries, jobRefs, jobsLost, normalizeJobList, onServer, planFlowJobs, serverJobsGone, watchJobs, writeFlowJobs, type JobInput, type PlannedJob,
 } from './interface-job-writes';
 import { readFlowJobs, type InterfaceJob } from '../interfaces/interface-jobs';
 import { duplicateAfter, duplicateOf, duplicateTransfer, readDuplicateState, repeatsTransfer } from './interface-duplicates';
@@ -508,16 +508,15 @@ export class InterfaceInstanceCommandsService {
     // Before the server is looked for: without the right, an unknown one is not told from a known one.
     requireNetworkAccess(network, onServer([...plan.wanted.values()].flat()));
     await this.planJobs(mg, tenantId, plan, state, settings);
-    // A server set, or taken from a flow, needs the right to read the infrastructure. Recalling a job that runs on one does not.
-    requireNetworkAccess(network, onServer(plan.removed.flatMap((row) => row.jobs ?? []))
-      || plan.updated.some(({ before, after }) => onServer((before.jobs ?? []).filter((job) => !after.jobs!.some((kept) => kept.id === job.id)))));
     const dropped = [
       ...plan.updated.map(({ before, after }) => ({ row: before, jobs: (before.jobs ?? []).filter((job) => !after.jobs!.some((kept) => kept.id === job.id)) })),
       ...plan.removed.map((row) => ({ row, jobs: row.jobs ?? [] })),
     ];
-    const lost = await jobsLost(mg, tenantId, dropped.map(({ row, jobs }) => ({
-      id: row.id, leg: state.legs.find((leg) => leg.id === row.interface_leg_id), dropped: jobs as InterfaceJob[] })),
-    new Set([...plan.created, ...plan.updated.map(({ after }) => after)].flatMap((row) => (row.jobs ?? []).map((job) => job.id))));
+    const leaving = dropped.map(({ row, jobs }) => ({
+      id: row.id, leg: state.legs.find((leg) => leg.id === row.interface_leg_id), dropped: jobs as InterfaceJob[] }));
+    const kept = new Set([...plan.created, ...plan.updated.map(({ after }) => after)].flatMap((row) => (row.jobs ?? []).flatMap((job) => [job.id, (job as PlannedJob).from ?? job.id])));
+    requireNetworkAccess(network, await serverJobsGone(mg, tenantId, leaving, kept));
+    const lost = await jobsLost(mg, tenantId, leaving, kept);
 
     // An end the command sets must exist; a stored end whose deployment is gone is unknown (application and environment).
     const storedEnds = new Map(state.bindings.map((row) => [row.id, [row.source_instance_id, row.target_instance_id]]));
@@ -744,7 +743,11 @@ export class InterfaceInstanceCommandsService {
     const released = await watchJobs(mg, tenantId, { bindingIds: [...flows.map((flow) => flow.id), ...plan.removed.map((row) => row.id)] });
     const written = await insertJobs(mg, tenantId, plan.newJobs);
     const kept = (jobs: readonly PlannedJob[] = []) => jobs.map((job) => written.get(job.id) ?? job);
-    for (const job of written.values()) entries.push(...jobEntries({ userId, ...audit }, 'create', job.id, null, job, [plan.interfaceId]));
+    for (const { id, from } of plan.newJobs) {
+      const job = written.get(id)!;
+      entries.push(...jobEntries({ userId, ...audit }, 'create', job.id, null, job, [plan.interfaceId]),
+        ...(from ? await copyJobMessages(mg, tenantId, { userId, ...audit }, plan.interfaceId, from, job) : []));
+    }
     if (plan.created.length) {
       const rows: BindingRow[] = await mg.query(
         `INSERT INTO interface_bindings (id, tenant_id, interface_id, interface_instance_id, environment,

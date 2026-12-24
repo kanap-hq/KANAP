@@ -8,7 +8,7 @@ import { readExclusions } from './interface-instance-scope';
 import { readMappingRuleScopes } from '../interfaces/interface-mapping-scope';
 import { readFlowJobs, withholdServer, type InterfaceJob } from '../interfaces/interface-jobs';
 import { assertInterfaceUsageReader, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
-import { readJobMessages } from './interface-job-writes';
+import { readJobMessages, serverJobsGone } from './interface-job-writes';
 import { readBindingSources } from './interface-delivery-paths';
 
 export const treatmentChanged = () => new ConflictException({
@@ -98,14 +98,14 @@ export async function requireLinkScope(
   if (!network) requireNetworkAccess(false, await usesNetwork(mg, reader.tenantId, ids, scope));
 }
 
-/** Whether these flows have a network link, or a job that runs on a server. */
+/** Whether deleting these flows deletes a network link, or a job that runs on a server. */
 export async function usesNetwork(mg: EntityManager, tenant: string, ids: string[], scope: 'interface_id' | 'id'): Promise<boolean> {
   const rows = await mg.query(`SELECT 1 FROM interface_bindings b
     WHERE b.tenant_id=$1 AND b.${scope}=ANY($2::uuid[]) AND EXISTS (SELECT 1 FROM interface_connection_links l
       WHERE l.tenant_id=b.tenant_id AND l.interface_binding_id=b.id) LIMIT 1`, [tenant, ids]);
   if (rows.length) return true;
   const jobs = await readFlowJobs(mg, tenant, ids, scope === 'id' ? 'binding_id' : 'interface_id');
-  return [...jobs.values()].some((list) => list.some((job) => !!job.runner_asset_id));
+  return serverJobsGone(mg, tenant, [...jobs].map(([id, dropped]) => ({ id, dropped })));
 }
 
 export async function treatmentScope(mg: EntityManager, tenant: string, ids: string[]) {

@@ -10,7 +10,7 @@ import { assertInstancesFollowFlow } from '../interface-bindings/interface-insta
 import { duplicateAfter, duplicatePath, readDuplicateState } from '../interface-bindings/interface-duplicates';
 import { stable } from '../interface-bindings/interface-instance-commands.service';
 import { requireNetworkAccess, treatmentAccess, treatmentScope } from '../interface-bindings/interface-treatments';
-import { jobRefs, onServer, watchJobs } from '../interface-bindings/interface-job-writes';
+import { jobRefs, serverJobsGone, watchJobs } from '../interface-bindings/interface-job-writes';
 import { readFlowJobs, type InterfaceJob } from './interface-jobs';
 import type { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { assertRestrictionFollowsApplications, lockInterfaceWriteScope } from './interface-companies';
@@ -302,7 +302,7 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
     }, { bindings: new Set(removed.map(b => b.id)), instances: new Set() });
   }
   const links = await readConnectionLinks(mg, tenant, { bindingIds: removed.map(b => b.id) });
-  requireNetworkAccess(network, links.length > 0 || onServer(removed.flatMap(b => b.jobs)));
+  requireNetworkAccess(network, links.length > 0 || await serverJobsGone(mg, tenant, removed.map(b => ({ id: b.id, dropped: b.jobs }))));
   const limited = (r: MappingRuleScope) => !!r.applies_to_leg_id && gone.has(r.applies_to_leg_id);
   const moved = changedRoute ? scope.rules.filter(r => affected.has(r.id) || limited(r) || fields.some(f => f.rule_id === r.id && gone.has(f.leg_id))) : [];
   const movedIds = new Set(moved.map(r => r.id));
@@ -430,7 +430,7 @@ export async function removeLeg(mg: EntityManager, actor: InterfaceUsageReader, 
   const removed = bindings.filter(b => gone.has(b.interface_leg_id));
   const removedIds = new Set(removed.map(b => b.id));
   const links = await readConnectionLinks(mg, tenant, { bindingIds: [...removedIds] });
-  requireNetworkAccess(network, links.length > 0 || onServer(removed.flatMap(b => b.jobs)));
+  requireNetworkAccess(network, links.length > 0 || await serverJobsGone(mg, tenant, removed.map(b => ({ id: b.id, dropped: b.jobs }))));
   const state = await readDuplicateState(mg, tenant, [id]);
   if (duplicateAfter(state, {
     ...state,

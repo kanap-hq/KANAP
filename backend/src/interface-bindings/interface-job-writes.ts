@@ -12,9 +12,10 @@ import {
 /** A job as a command names it: an existing one by its id, or a name and a place, with the values of a new one. */
 export type JobFields = { name?: string; runner_instance_id?: string | null; runner_asset_id?: string | null; roles?: JobRole[] }
   & Partial<Record<JobValue, string | null>>;
-export type JobInput = JobFields & { id?: string };
+/** `from`: a new job that starts as a copy of that one, message links of the interface included, under another name or place. */
+export type JobInput = JobFields & { id?: string; from?: string; key?: string };
 /** `new:job:<index>` until it is written. */
-export type PlannedJob = Omit<InterfaceJob, 'updated_at'> & { updated_at?: Date };
+export type PlannedJob = Omit<InterfaceJob, 'updated_at'> & { updated_at?: Date; from?: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CODES = {
@@ -65,7 +66,8 @@ export function normalizeJobFields(raw: unknown, at: string): JobFields {
   return out as JobFields;
 }
 
-/** The whole list of jobs of a flow, in order: `{ id }` for an existing one, else a name with its place and values. */
+/** The whole list of jobs of a flow, in order: `{ id }` for an existing one, `{ from }` for a copy with what differs, else a name with its place and values.
+ * `key`: the same new job, given to several flows by one command. */
 export function normalizeJobList(raw: unknown, at: string): JobInput[] {
   if (!Array.isArray(raw)) throw invalid(at);
   return raw.map((item, i) => {
@@ -75,9 +77,16 @@ export function normalizeJobList(raw: unknown, at: string): JobInput[] {
       if (typeof id !== 'string' || !UUID.test(id) || Object.keys(rest).length) throw invalid(`${key}.id`);
       return { id: id.toLowerCase() };
     }
-    const job = normalizeJobFields(item, key);
+    if (item && typeof item === 'object' && Object.hasOwn(item, 'from')) {
+      const { from, ...rest } = item as { from: unknown };
+      if (typeof from !== 'string' || !UUID.test(from)) throw invalid(`${key}.from`);
+      return { ...normalizeJobFields(rest, key), from: from.toLowerCase() };
+    }
+    const { key: mark, ...rest } = (item && typeof item === 'object' ? item : {}) as { key?: unknown };
+    if (mark !== undefined && (typeof mark !== 'string' || !mark || mark.length > 64)) throw invalid(`${key}.key`);
+    const job = normalizeJobFields(rest, key);
     if (!job.name) throw invalid(`${key}.name`);
-    return job;
+    return mark === undefined ? job : { ...job, key: mark };
   });
 }
 
@@ -138,22 +147,31 @@ export type FlowJobList = {
 
 /**
  * The jobs each flow will have. A name and a place already taken are that job; a name without a place is a new job, unless
- * the flow already has it. The same new name at the same place is one job for the whole command. A job created on a source
+ * the flow already has it. The same new name at the same place is one job for the whole command; without a place, only what
+ * the command says is the same (`key`, or the same model) is. A job created on a source
  * extracts, on a destination it loads; the first job of a flow takes the trigger, the pattern and the format of its leg.
  * `released`: the jobs of the flows the command removes, locked with the others in one order.
  */
 export async function planFlowJobs(mg: EntityManager, tenantId: string, settings: ItOpsSettings, flows: readonly FlowJobList[],
   released: readonly string[] = []) {
   const inputs = flows.flatMap((flow) => flow.wanted);
-  const named = inputs.filter((input) => !input.id);
-  await assertJobPlaces(mg, tenantId, named);
-  const twins = await findJobTwins(mg, tenantId, named);
-  const locked = await lockJobs(mg, tenantId, [...inputs.flatMap((input) => input.id ?? []), ...twins.values(), ...flows.flatMap((flow) => flow.held.map((job) => job.id)), ...released]);
+  await assertJobPlaces(mg, tenantId, inputs);
+  const models = await readJobs(mg, tenantId, inputs.flatMap((input) => input.from ?? []));
+  /** The name and the place asked for: those of the job it copies, unless said otherwise. */
+  const cell = (input: JobInput, from = models) => {
+    if (!input.from) return input;
+    const model = from.get(input.from);
+    if (!model) throw jobGone();
+    return { name: model.name, runner_instance_id: model.runner_instance_id, runner_asset_id: model.runner_asset_id, ...input };
+  };
+  const twins = await findJobTwins(mg, tenantId, inputs.filter((input) => !input.id).map((input) => cell(input)));
+  const locked = await lockJobs(mg, tenantId, [...inputs.flatMap((input) => input.id ?? input.from ?? []), ...twins.values(), ...flows.flatMap((flow) => flow.held.map((job) => job.id)), ...released]);
   const created = new Map<string, PlannedJob>();
   const lists = new Map<string, PlannedJob[]>();
   for (const flow of flows) {
     const list: PlannedJob[] = [];
-    flow.wanted.forEach((input, i) => {
+    flow.wanted.forEach((asked, i) => {
+      const input = cell(asked, locked);
       let job: PlannedJob | undefined;
       if (input.id) {
         job = locked.get(input.id);
@@ -164,19 +182,21 @@ export async function planFlowJobs(mg: EntityManager, tenantId: string, settings
         // Another person may have renamed it while this command waited for its lock.
         job = found && cellOf(found) === key ? found
           : jobPlace(input) ? undefined : flow.held.find((held) => !jobPlace(held) && nameKey(held.name) === nameKey(input.name!));
-        const said = resolveJobCodes(input, settings, job as InterfaceJob | undefined);
-        job ??= created.get(key);
+        const said = resolveJobCodes(input, settings, job as InterfaceJob | undefined ?? locked.get(input.from ?? ''));
+        const own = jobPlace(input) ? key : input.key ? `key:${input.key}` : input.from ? `from:${input.from}|${key}` : `flow:${flow.key}|${key}`;
+        job ??= created.get(own);
         if (job) {
           if (!agrees(said, job)) throw jobTaken(job.name);
         } else {
           const first = !flow.held.length && i === 0;
-          job = {
+          const model = locked.get(input.from ?? '');
+          job = model ? { ...model, ...said, id: `new:job:${created.size}`, from: model.id } as PlannedJob : {
             id: `new:job:${created.size}`, name: input.name!, runner_instance_id: input.runner_instance_id ?? null, runner_asset_id: input.runner_asset_id ?? null,
             roles: said.roles ?? (flow.leg?.leg_type === 'extract' || flow.leg?.leg_type === 'load' ? [flow.leg.leg_type] : []),
             ...Object.fromEntries(JOB_VALUES.map((field) => [field, said[field] !== undefined ? said[field]
               : (first && LEG_JOB_VALUES.includes(field as typeof LEG_JOB_VALUES[number]) && flow.leg?.[field as typeof LEG_JOB_VALUES[number]]) || null])) as Record<JobValue, string | null>,
           };
-          created.set(key, job);
+          created.set(own, job);
         }
       }
       if (list.some((other) => other.id === job!.id)) throw jobTwice(job.name);
@@ -245,6 +265,16 @@ export const messageEntry = (base: AuditBase, action: 'create' | 'delete', job: 
     before: action === 'delete' ? row : null, after: action === 'create' ? row : null };
 };
 
+/** Links the copy of a job to the messages of the interface that the first one handles there; answers their history. */
+export async function copyJobMessages(mg: EntityManager, tenantId: string, base: AuditBase, interfaceId: string, from: string, job: { id: string; name: string }): Promise<AuditEntry[]> {
+  const rows: Array<{ mapping_set_id: string; name: string }> = await mg.query(
+    `WITH copied AS (INSERT INTO interface_job_messages (tenant_id, interface_id, job_id, mapping_set_id)
+       SELECT tenant_id, interface_id, $4, mapping_set_id FROM interface_job_messages WHERE tenant_id = $1 AND interface_id = $2 AND job_id = $3 RETURNING mapping_set_id)
+     SELECT c.mapping_set_id, s.name FROM copied c JOIN interface_mapping_sets s ON s.tenant_id = $1 AND s.id = c.mapping_set_id ORDER BY s.name, s.id`,
+    [tenantId, interfaceId, from, job.id]);
+  return rows.map((row) => messageEntry(base, 'create', job, { ...row, interface_id: interfaceId }));
+}
+
 /**
  * What goes with the flows a write removes, or takes jobs from: the jobs no flow has any more, and the message links of an
  * interface that no longer uses the job. The database deletes them; called after the write, the answer is their history.
@@ -269,9 +299,34 @@ export async function watchJobs(mg: EntityManager, tenantId: string, scope: { in
   };
 }
 
+type Dropped = ReadonlyArray<{ id: string; dropped: ReadonlyArray<{ id: string; runner_asset_id?: string | null }> }>;
+/** Where these jobs still are once the flows have dropped them. */
+async function usesLeft(mg: EntityManager, tenantId: string, flows: Dropped, ids: readonly string[]) {
+  const gone = new Map(flows.map((flow) => [flow.id, new Set(flow.dropped.map((job) => job.id))]));
+  const uses: Array<{ binding_id: string; job_id: string; interface_id: string }> = await mg.query(
+    'SELECT binding_id, job_id, interface_id FROM interface_binding_jobs WHERE tenant_id = $1 AND job_id = ANY($2::uuid[])', [tenantId, [...ids]]);
+  return uses.filter((use) => !gone.get(use.binding_id)?.has(use.job_id));
+}
+
+/** Whether a job that runs on a server goes for good with these flows: that needs the right to read the infrastructure. Leaving it to others does not, as recalling it. */
+export async function serverJobsGone(mg: EntityManager, tenantId: string, flows: Dropped, kept: ReadonlySet<string> = new Set()): Promise<boolean> {
+  const ids = [...new Set(flows.flatMap((flow) => flow.dropped).filter((job) => job.runner_asset_id && !kept.has(job.id)).map((job) => job.id))];
+  if (!ids.length) return false;
+  const used = new Set((await usesLeft(mg, tenantId, flows, ids)).map((use) => use.job_id));
+  return ids.some((id) => !used.has(id));
+}
+
+/** Deletes the links of a message to the jobs of its interface; answers their history. */
+export async function dropMessageJobs(mg: EntityManager, tenantId: string, base: AuditBase, message: { id: string; interface_id: string; name: string }): Promise<AuditEntry[]> {
+  const jobs: Array<{ id: string; name: string }> = await mg.query(
+    `WITH gone AS (DELETE FROM interface_job_messages WHERE tenant_id = $1 AND interface_id = $2 AND mapping_set_id = $3 RETURNING job_id)
+     SELECT j.id, j.name FROM gone JOIN interface_jobs j ON j.tenant_id = $1 AND j.id = gone.job_id ORDER BY lower(j.name), j.id`, [tenantId, message.interface_id, message.id]);
+  return jobs.map((job) => messageEntry(base, 'delete', job, { interface_id: message.interface_id, mapping_set_id: message.id, name: message.name }));
+}
+
 /**
  * Among the jobs these flows lose, those whose removal deletes something nobody could guess: the job itself, no other flow
- * having it, with a value other than what a leg lends its first job; or the messages an interface linked to it, once none of
+ * having it, with a value or a role other than what a leg lends its first job; or the messages an interface linked to it, once none of
  * its flows has the job. Removing them asks for a confirmation.
  */
 export async function jobsLost(
@@ -281,17 +336,14 @@ export async function jobsLost(
 ): Promise<InterfaceJob[]> {
   const dropped = new Map(flows.flatMap((flow) => flow.dropped.filter((job) => !kept.has(job.id)).map((job) => [job.id, { job, leg: flow.leg }] as const)));
   if (!dropped.size) return [];
-  const gone = new Map(flows.map((flow) => [flow.id, new Set(flow.dropped.map((job) => job.id))]));
-  const uses: Array<{ binding_id: string; job_id: string; interface_id: string }> = await mg.query(
-    'SELECT binding_id, job_id, interface_id FROM interface_binding_jobs WHERE tenant_id = $1 AND job_id = ANY($2::uuid[])', [tenantId, [...dropped.keys()]]);
-  const left = uses.filter((use) => !gone.get(use.binding_id)?.has(use.job_id));
+  const left = await usesLeft(mg, tenantId, flows, [...dropped.keys()]);
   const used = new Set(left.map((use) => use.job_id));
   const usedBy = new Set(left.map((use) => `${use.job_id}|${use.interface_id}`));
   const messages: Array<{ job_id: string; interface_id: string }> = await mg.query(
     'SELECT DISTINCT job_id, interface_id FROM interface_job_messages WHERE tenant_id = $1 AND job_id = ANY($2::uuid[])', [tenantId, [...dropped.keys()]]);
   const unlinked = new Set(messages.filter((link) => !usedBy.has(`${link.job_id}|${link.interface_id}`)).map((link) => link.job_id));
-  return [...dropped.values()].filter(({ job, leg }) => unlinked.has(job.id) || (!used.has(job.id) && JOB_VALUES.some((field) => job[field]
-    && job[field] !== leg?.[field as typeof LEG_JOB_VALUES[number]]))).map(({ job }) => job);
+  return [...dropped.values()].filter(({ job, leg }) => unlinked.has(job.id) || (!used.has(job.id) && (job.roles.some((role) => role !== leg?.leg_type)
+    || JOB_VALUES.some((field) => job[field] && job[field] !== leg?.[field as typeof LEG_JOB_VALUES[number]])))).map(({ job }) => job);
 }
 
 /** Whether any of these jobs runs on a server. */

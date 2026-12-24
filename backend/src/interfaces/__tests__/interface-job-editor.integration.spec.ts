@@ -7,6 +7,7 @@ import { InterfaceInstanceCommandsService } from '../../interface-bindings/inter
 import { assert, inRolledBackTransaction, runSpecs, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
 import { editJob } from '../interface-job-editor';
 import { InterfaceRouteChangeService } from '../interface-route-change';
+import { editMessage } from '../interface-message-change';
 import { readInstanceEditor } from '../interface-instance-editor';
 import { seedRoute, services } from './interface-instance.fixtures';
 import { seedTenant, setCurrentTenant } from './interface-seed-helpers';
@@ -223,6 +224,30 @@ async function renames(w: World) {
   assert.equal((await w.change(w.second.id, other, { action: 'rename', fields: { name: 'Before' } })).effect, 'update');
 }
 
+async function copyForOneFlow(w: World) {
+  const north = await w.flow(w.first.id, 'North', w.first.extract, [{ name: 'Before' }, { name: 'Nightly', runner_instance_id: w.place, notes: 'Two sites', roles: ['load'] }]);
+  const [before, { id: job }] = await w.of(north);
+  const load = await w.flow(w.first.id, 'Load', w.first.load, [{ id: job }]);
+  const mine = await w.message(w.first.id, 'Orders');
+  await w.change(w.first.id, job, { action: 'link', message_id: mine });
+  // One flow of the interface parts from the others: its own job, same rank, settings and messages. The other flow keeps the first one.
+  const command = w.jobs(north, [{ id: before.id }, { from: job, name: 'Evening' }]);
+  assert.equal((await w.preview(command)).lost_jobs, undefined);
+  await w.save(command);
+  const [, evening] = await w.of(north);
+  assert.deepEqual([evening.name, evening.runner_instance_id, evening.notes, evening.roles], ['Evening', w.place, 'Two sites', ['load']]);
+  assert.deepEqual([evening.id !== job, (await w.of(load)).map((one) => one.id)], [true, [job]]);
+  assert.deepEqual((await w.runner.query('SELECT job_id FROM interface_job_messages WHERE tenant_id = $1 AND mapping_set_id = $2', [w.tenantId, mine])).map((row: any) => row.job_id).sort(), [job, evening.id].sort());
+  assert.equal((await w.history(w.first.id)).filter((row) => row.table_name === 'interface_job_messages' && row.action === 'create').length, 2);
+  // The only flow that has it: the copy keeps all it held, nothing is lost.
+  assert.equal((await w.preview(w.jobs(north, [{ id: before.id }, { from: evening.id, name: 'Night' }]))).lost_jobs, undefined);
+  // A name and a place taken: that job, as anywhere.
+  await w.save(w.jobs(north, [{ from: evening.id, name: 'nightly' }]));
+  assert.deepEqual((await w.of(north)).map((one) => one.id), [job]);
+  await w.refused(() => w.preview(w.jobs(north, [{ from: evening.id, name: 'Gone' }])), 'INTERFACE_JOB_NOT_FOUND');
+  await w.refused(() => w.preview(w.jobs(north, [{ from: 'x', name: 'Bad' }])), 'INTERFACE_COMMAND_INVALID', 'jobs.0.from');
+}
+
 async function messages(w: World) {
   const north = await w.flow(w.first.id, 'North', w.first.extract, [{ name: 'Nightly' }]);
   const [{ id: job }] = await w.of(north);
@@ -253,12 +278,77 @@ async function otherWorkspace(w: World) {
   assert.deepEqual((await w.of(north)).map((one) => [one.id, one.notes]), [[job, null]]);
 }
 
+/** Without a place, a name says nothing: only what the command says is the same job is one. */
+async function newOnSeveralFlows(w: World) {
+  const create = (extract: object, load: object) => ({ operation: 'create_instance', interface_id: w.first.id, environment: 'prod', name: 'New',
+    bindings: [{ ...w.first.extract, status: 'active', jobs: [extract] }, { ...w.first.load, status: 'active', jobs: [load] }] });
+  const made = async (extract: object, load: object) => underSavepoint(w.runner, async () => {
+    const { usages } = (await w.save(create(extract, load)))!;
+    return Promise.all([w.first.extract, w.first.load].map(async (cell) => (await w.of(usages.find((usage) => usage.interface_leg_id === cell.interface_leg_id)!.id))[0]));
+  });
+  const [read, write] = await made({ name: 'Import', source_addresses: '/a' }, { name: 'Import', source_addresses: '/b' });
+  assert.deepEqual([read.id === write.id, read.source_addresses, write.source_addresses, read.roles, write.roles], [false, '/a', '/b', ['extract'], ['load']]);
+  const south = await made({ name: 'Export', key: 'a' }, { name: 'Export', key: 'a' });
+  assert.equal(south[0].id, south[1].id, 'said to be the same');
+  const placed = { name: 'Placed', runner_instance_id: w.place };
+  const west = await made(placed, placed);
+  assert.equal(west[0].id, west[1].id, 'a name and a place are one job');
+  await w.refused(() => w.preview(create({ name: 'X', key: 1 }, { name: 'X' })), 'INTERFACE_COMMAND_INVALID', 'bindings.0.jobs.0.key');
+}
+
+/** A role chosen by hand is a setting: it does not go in silence. A message deleted says which jobs it leaves. */
+async function rolesAndMessages(w: World) {
+  const flow = await w.flow(w.first.id, 'North', w.first.extract, [{ name: 'Plain' }, { name: 'Chosen', roles: ['transform'] }]);
+  assert.deepEqual((await w.preview(w.jobs(flow, []))).lost_jobs?.map((job) => job.name), ['Chosen']);
+  const [plain] = await w.of(flow);
+  const { mappings } = services(w.manager);
+  const drop = async (name: string, run: (id: string) => Promise<unknown>) => {
+    const id = await w.message(w.first.id, name);
+    await w.change(w.first.id, plain.id, { action: 'link', message_id: id });
+    await run(id);
+    assert.ok((await w.history(w.first.id)).some((entry) => entry.table_name === 'interface_job_messages' && entry.action === 'delete' && entry.record_id === id), name);
+  };
+  await drop('Orders', async (message_id) => {
+    const command = { operation: 'edit_message', interface_id: w.first.id, change: { action: 'delete', message_id } } as any;
+    const { fingerprint } = await editMessage(w.manager, w.actor, mappings, command);
+    await editMessage(w.manager, w.actor, mappings, command, fingerprint);
+  });
+  await drop('Returns', (id) => mappings.deleteSet(id, w.actor.userId, { manager: w.manager }));
+}
+
+/** A server the person may not read: its jobs are recalled and left freely, but none goes for good nor is told by its name. */
+async function hiddenServer(w: World) {
+  const [server] = await w.runner.query("INSERT INTO assets (tenant_id, name, kind, environment) VALUES ($1, 'SRV-HIDDEN', 'vm', 'prod') RETURNING id", [w.tenantId]);
+  const north = await w.flow(w.first.id, 'North', w.first.extract, [{ name: 'Nightly', runner_asset_id: server.id }, { name: 'Peer', runner_asset_id: server.id }]);
+  const south = await w.flow(w.second.id, 'South', w.second.extract);
+  const [{ id: job }] = await w.of(north);
+  const person = await seedPerson(w.runner, w.tenantId, { first: 'Bo', last: 'Blind' }, { applications: 'member' });
+  const blind = { tenantId: w.tenantId, userId: person.id, permissions: { applications: 'member' as const }, isAdmin: false };
+  const instances = new InterfaceInstanceCommandsService(w.settings);
+  const opts = { manager: w.manager, treatments: true };
+  const save = async (command: object) => instances.apply(command, blind, { ...opts, fingerprint: (await instances.preview(command, blind, opts)).fingerprint });
+  await save(w.jobs(south, [{ id: job }]));
+  await save(w.jobs(south, []));
+  const forbidden = (run: () => Promise<unknown>) => assert.rejects(underSavepoint(w.runner, run), (error: any) => {
+    assert.equal(error.getStatus(), 403);
+    assert.ok(!JSON.stringify(error.getResponse()).match(/Peer|SRV-HIDDEN/));
+    return true;
+  });
+  await forbidden(() => save(w.jobs(north, [])));
+  await forbidden(() => editJob(w.manager, blind, w.settings, { operation: 'edit_job', interface_id: w.first.id, job_id: job, change: { action: 'update', fields: { name: 'peer' } } } as any));
+  await editJob(w.manager, blind, w.settings, { operation: 'edit_job', interface_id: w.first.id, job_id: job, change: { action: 'update', fields: { notes: 'Seen' } } } as any);
+}
+
 void runSpecs('interface jobs', [
   ['the list of a flow: created, recalled, ordered, twice, taken, without limit', inWorld('jobs-lists', lists)],
   ['a job goes with the last flow that has it, and what is lost is asked', inWorld('jobs-gone', deletion)],
   ['a new route type: the jobs that go are named', inWorld('jobs-route', routeChange)],
   ['a setting changes for every interface that has the job', inWorld('jobs-update', updates)],
   ['a name or a place changes for one interface', inWorld('jobs-rename', renames)],
+  ['one flow of an interface parts from the others with a copy', inWorld('jobs-copy', copyForOneFlow)],
+  ['the same new name on several flows', inWorld('jobs-new', newOnSeveralFlows)],
+  ['a role chosen by hand, a message deleted', inWorld('jobs-roles', rolesAndMessages)],
+  ['a server the person may not read', inWorld('jobs-hidden', hiddenServer)],
   ['messages are linked by hand, in one interface', inWorld('jobs-messages', messages)],
   ['the jobs of another workspace', inWorld('jobs-tenant', otherWorkspace)],
 ]);

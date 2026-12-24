@@ -8,7 +8,9 @@ import { BadRequestException, ConflictException, HttpStatus, Injectable, NotFoun
 import { takenRefusal } from '../../common/duplicate-name';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Raw, Repository } from 'typeorm';
-import { AuditService } from '../../audit/audit.service';
+import { randomUUID } from 'node:crypto';
+import { AuditService, writeAuditLogs } from '../../audit/audit.service';
+import { dropMessageJobs } from '../../interface-bindings/interface-job-writes';
 import { InterfaceEntity } from '../interface.entity';
 import { InterfaceLeg } from '../interface-leg.entity';
 import { InterfaceMappingGroup } from '../interface-mapping-group.entity';
@@ -552,6 +554,7 @@ export class InterfaceMappingsService {
     if ((await mg.query('SELECT 1 FROM interface_message_links WHERE tenant_id=$1 AND mapping_set_id=$2 LIMIT 1',
       [existing.tenant_id, existing.id])).length) throw new ConflictException({ code: 'edit_conflict' });
     await guardMappingWrite(mg, existing.tenant_id, existing.interface_id, undefined, existing.id);
+    await writeAuditLogs(mg, await dropMessageJobs(mg, existing.tenant_id, { userId, sourceRef: randomUUID() }, existing));
     await repo.delete({ id: mappingSetId, tenant_id: existing.tenant_id });
     await this.audit.log(
       {

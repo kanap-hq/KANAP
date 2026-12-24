@@ -27,7 +27,7 @@ const lines = (value: string) => `ARRAY(SELECT x.line FROM (SELECT btrim(p.line,
 /**
  * What the screens show of each flow before the upgrade. A flow without a format of its own shows the job and
  * the format of its leg; one without a trigger or a pattern of its own shows its leg's. `flow_name`: its
- * label, else its two applications. `tool`: an integration tool that is at neither end of the flow.
+ * label, else its two applications, else its interface. `tool`: an integration tool that is at neither end of the flow.
  */
 const BEFORE = `
   CREATE TEMP TABLE interface_flows_before ON COMMIT DROP AS
@@ -38,7 +38,7 @@ const BEFORE = `
       SELECT b.tenant_id, b.id, b.interface_id, i.interface_reference, b.created_at, b.updated_at, l.leg_type,
         jsonb_build_object('interface', b.interface_id, 'instance', b.interface_instance_id, 'leg', b.interface_leg_id, 'environment', b.environment,
           'source', b.source_instance_id, 'target', b.target_instance_id, 'status', b.status, 'created', b.created_at, 'updated', b.updated_at) AS flow,
-        coalesce(${given('l.flow_label')}, concat_ws(' → ', sa.name, ta.name)) AS flow_name,
+        coalesce(${given('l.flow_label')}, ${given("concat_ws(' → ', sa.name, ta.name)")}, ${given('i.name')}, i.interface_reference, 'Job') AS flow_name,
         coalesce(${given('b.env_job_name')}, CASE WHEN b.produced_format IS NULL THEN ${given('l.job_name')} END) AS job_name,
         b.job_runner_instance_id AS runner_instance_id, b.job_runner_asset_id AS runner_asset_id,
         coalesce(${given('b.trigger_type')}, ${given('l.trigger_type')}) AS trigger_type, ${given('b.trigger_details')} AS trigger_details,
@@ -213,6 +213,9 @@ export class InterfaceJobs1856770000000 implements MigrationInterface {
 
   private async copy(runner: QueryRunner): Promise<void> {
     await runner.query('ALTER TABLE interface_flow_jobs ADD COLUMN job_id uuid');
+    // Each job reads its flows below: without them, the time grows with the square of the flows.
+    await runner.query('CREATE INDEX ON interface_flow_jobs (tenant_id, job_key)');
+    await runner.query('ANALYZE interface_flow_jobs');
     // The id is drawn once per job, then each of its flows takes it.
     await runner.query(`WITH drawn AS MATERIALIZED (SELECT tenant_id, job_key, gen_random_uuid() AS id FROM interface_flow_jobs GROUP BY tenant_id, job_key)
       UPDATE interface_flow_jobs w SET job_id = d.id FROM drawn d WHERE d.tenant_id = w.tenant_id AND d.job_key = w.job_key`);

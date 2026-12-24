@@ -8,7 +8,7 @@ import { EntityManager } from 'typeorm';
  * query per source, whatever the number of values, holding the codes `countCatalogUsage` counts.
  */
 
-export type UsageRecordType = 'applications' | 'assets' | 'interfaces' | 'connections' | 'app_instances' | 'interface_bindings' | 'interface_jobs' | 'locations' | 'incidents' | 'server_assignments' | 'subnets' | 'technologies' | 'netbox_role_matches';
+export type UsageRecordType = 'applications' | 'assets' | 'interfaces' | 'connections' | 'app_instances' | 'interface_bindings' | 'jobs' | 'locations' | 'incidents' | 'server_assignments' | 'subnets' | 'technologies' | 'netbox_role_matches';
 
 /** A predicate on `t` (the record table) or on a table joined to it; `$1` = tenant id, `$2` = the value. */
 type UsagePredicate =
@@ -38,7 +38,7 @@ const connections = (...columns: string[]): UsageSource => ({ record: 'connectio
 const connectionLegs = (column: string, kind: 'scalar' | 'array' = 'scalar'): UsageSource => ({ record: 'connections', table: 'connections', predicates: [{ kind, table: 'connection_legs', column, recordId: 'connection_id' }] });
 const interfaceLegs = (column: string): UsageSource => ({ record: 'interfaces', table: 'interfaces', predicates: [{ kind: 'scalar', table: 'interface_legs', column, recordId: 'interface_id' }] });
 /** A job counts as itself, once, however many flows it has. */
-const jobs = (column: string): UsageSource => ({ record: 'interface_jobs', table: 'interface_jobs', predicates: [{ kind: 'scalar', table: 'interface_jobs', column }] });
+const jobs = (column: string): UsageSource => ({ record: 'jobs', table: 'interface_jobs', predicates: [{ kind: 'scalar', table: 'interface_jobs', column }] });
 
 export const CATALOG_USAGE: Record<string, UsageSource[]> = {
   applicationCategories: [applications('category')],

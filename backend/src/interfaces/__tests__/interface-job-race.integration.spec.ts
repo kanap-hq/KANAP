@@ -118,10 +118,24 @@ async function changedWhileRecalled() {
   });
 }
 
+async function crossedRenames() {
+  await withRace('job-crossed', async (run) => {
+    const w = await world(run, { first: [{ name: 'Alpha' }], second: [{ name: 'Beta' }] });
+    const place = (side: Side, name: string) => run.seedWith((runner) => change(w, side, side.jobs[0].id, { action: 'update', fields: { name, runner_instance_id: w.place } })(runner.manager));
+    await place(w.first, 'Alpha');
+    await place(w.second, 'Beta');
+    // Each takes the name of the other: the second one waits, then starts again. Neither is stopped by a deadlock.
+    assert.deepEqual(await race(run, sql.insertInto('interface_binding_jobs'), change(w, w.first, w.first.jobs[0].id, { action: 'rename', fields: { name: 'Beta' } }),
+      change(w, w.second, w.second.jobs[0].id, { action: 'rename', fields: { name: 'Alpha' } })), [null, 'retry']);
+    assert.deepEqual((await stored(run)).map((row: any) => [row.name, row.flows]), [['Beta', 2]]);
+  });
+}
+
 void runRaceSpecs('interface jobs written at once', [
   ['one name and place: one job, the second write is asked to check again', sameNew],
   ['the last flow leaves the job while another interface takes it', lastFlowLeaves],
   ['another interface takes the job before the last flow leaves it', recalledFirst],
   ['two settings of one job, from two interfaces', twoSettings],
+  ['two interfaces take the name of each other', crossedRenames],
   ['a setting changes while another interface takes the job', changedWhileRecalled],
 ]);

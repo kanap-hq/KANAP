@@ -52,8 +52,9 @@ export async function readJobChoices(mg: EntityManager, actor: InterfaceUsageRea
        LEFT JOIN app_instances d ON d.tenant_id = j.tenant_id AND d.id = j.runner_instance_id
        LEFT JOIN assets s ON s.tenant_id = j.tenant_id AND s.id = j.runner_asset_id
       WHERE j.tenant_id = $1 AND j.name ILIKE $2
-      ORDER BY (lower(j.name) = lower($3)) DESC, (coalesce(d.environment, s.environment) = $4) IS TRUE DESC, lower(j.name), j.id LIMIT $5`,
-    [actor.tenantId, `%${escapeLikePattern(text)}%`, text, environment, LIMIT]);
+      ORDER BY (lower(j.name) = lower($3)) DESC, (coalesce(d.environment, CASE WHEN $6 THEN s.environment END) = $4) IS TRUE DESC, lower(j.name), j.id LIMIT $5`,
+    [actor.tenantId, `%${escapeLikePattern(text)}%`, text, environment, LIMIT, network]);
   // Only what tells them apart: their settings are read in their own window.
-  return { items: (await nameJobs(mg, actor.tenantId, jobs, network)).map(({ id, name, roles, runner, used_by }) => ({ id, name, roles, runner, used_by })) };
+  return { items: (await nameJobs(mg, actor.tenantId, jobs, network)).map(({ id, name, roles, runner_instance_id, runner_asset_id, runner_withheld, runner, used_by }) =>
+    ({ id, name, roles, runner_instance_id, runner_asset_id, runner_withheld, runner, used_by })) };
 }

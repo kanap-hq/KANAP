@@ -139,6 +139,13 @@ function updates() {
   assert.equal(one(edit('u2', { jobs: '' })), 'unchanged');
 }
 
+function newJobs() {
+  const row = (ref: string, extra = {}) => ({ row_type: 'job', ref, name: 'Import', ...extra });
+  assert.deepEqual(classify(row('#a'), row('#b')).map((r) => r.outcome), ['create', 'create'], 'a name without a place says nothing');
+  assert.deepEqual(classify(row('#a', { runs_on: 'APP-2 prod' }), row('#b', { runs_on: 'APP-2 prod' })).map((r) => r.error?.code),
+    ['INTERFACE_FILE_DUPLICATE_ROW', 'INTERFACE_FILE_DUPLICATE_ROW']);
+}
+
 function creations() {
   const results = classify(
     { row_type: 'interface', ref: '#new', name: 'Returns', business_purpose: 'Returns', source_application: 'APP-3', target_application: 'APP-1',
@@ -350,7 +357,7 @@ function manyDuplicates() {
 }
 
 for (const [name, test] of [['interface codes', interfaceCodes], ['usages without instance', usagesWithoutInstance], ['answer', answer],
-  ['links withheld', linksWithheld], ['many duplicates', manyDuplicates], ['unchanged', unchanged], ['updates', updates], ['creations', creations], ['takeovers', takeovers],
+  ['links withheld', linksWithheld], ['many duplicates', manyDuplicates], ['unchanged', unchanged], ['updates', updates], ['creations', creations], ['new jobs', newJobs], ['takeovers', takeovers],
   ['jobs', jobs], ['ambiguities', ambiguities], ['errors', errors], ['labels and duplicates', labelsAndDuplicates], ['instance left out', instanceLeftOut],
   ['never changed by the file', neverChanged]] as const) {
   test();

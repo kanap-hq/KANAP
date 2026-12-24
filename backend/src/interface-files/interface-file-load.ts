@@ -10,7 +10,7 @@ import { uploadedBytes } from '../common/upload';
 import { watchJobs } from '../interface-bindings/interface-job-writes';
 import { InterfaceBindingsService } from '../interface-bindings/interface-bindings.service';
 import {
-  InterfaceInstanceCommandsService, assertInterfaceWriter, stable, type InterfaceInstanceChangePreview,
+  InterfaceInstanceCommandsService, type InterfaceInstanceApplyOptions, assertInterfaceWriter, stable, type InterfaceInstanceChangePreview,
 } from '../interface-bindings/interface-instance-commands.service';
 import { interfaceChangeFingerprint } from '../interface-bindings/interface-path-rule';
 import { catalogRefusalDetailOf } from '../it-ops-settings/catalog-resolve';
@@ -239,9 +239,10 @@ export class InterfaceFileLoadService {
       }
     };
     /** An instance command; one that leaves a usage outside its attachment asks for a confirmation: a gap, then applied on its preview. */
-    const flow = (r: InterfaceFileRowResult, command: Record<string, unknown>, blamed?: (params: Record<string, unknown>) => InterfaceFileRowResult | undefined) => run(r, async () => {
+    const flow = (r: InterfaceFileRowResult, command: Record<string, unknown>, blamed?: (params: Record<string, unknown>) => InterfaceFileRowResult | undefined,
+      extra: Pick<InterfaceInstanceApplyOptions, 'treatments' | 'occurrences'> = {}) => run(r, async () => {
       try {
-        return await this.instances.apply(command, actor, opts);
+        return await this.instances.apply(command, actor, { ...opts, ...extra });
       } catch (error) {
         const answer = error instanceof HttpException && error.getStatus() === 409 ? error.getResponse() as { code?: string; preview?: InterfaceInstanceChangePreview } : null;
         if (answer?.code !== 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED' || !answer.preview) throw error;
@@ -258,7 +259,7 @@ export class InterfaceFileLoadService {
           found.push(gap);
           left.push(...lost.map((job) => ({ job, gap })));
         }
-        const path = await this.instances.apply(command, actor, { ...opts, fingerprint: answer.preview.fingerprint });
+        const path = await this.instances.apply(command, actor, { ...opts, ...extra, fingerprint: answer.preview.fingerprint });
         // Two instances of one attachment: the gap names the one it is about.
         if (path) for (const gap of found) gap.instance = { name: path.name?.trim() || null, environment: path.environment };
         return path;
@@ -310,7 +311,7 @@ export class InterfaceFileLoadService {
       for (const handle of listOf(r)) {
         const row = jobRows.find((one) => one.handle === handle);
         if (row?.error) { fail(r, { code: 'INTERFACE_FILE_REF_REFUSED', message: 'This row names a refused job.', column: 'jobs', params: { value: row.name ?? '' } }); return null; }
-        list.push(isNew(handle) && !ids.has(handle) ? jobBody(row!.values) : { id: ids.get(handle) ?? handle });
+        list.push(isNew(handle) && !ids.has(handle) ? { ...jobBody(row!.values), key: handle } : { id: ids.get(handle) ?? handle });
       }
       return { ...body(values), jobs: list };
     };
@@ -362,14 +363,9 @@ export class InterfaceFileLoadService {
       const command = bindings.length ? { operation: 'update_bindings', interface_instance_id: instance, bindings }
         : { operation: 'update_instance', interface_instance_id: instance };
       const blamed = (params: Record<string, unknown>) => rows.find(r => r.handle === params.binding);
-      if (!extended) {
-        const path = await flow(rows[0], command, blamed);
-        for (const [r] of own) tookJobs(r, path?.usages.find((usage) => usage.id === r.handle));
-      }
-      else {
-        const sources = rows.flatMap(r => (r.sources ?? []).map(usage => ({ output_binding_id: r.of!.source!, upstream_binding_id: usage })));
-        await run(rows[0], () => this.instances.apply(command, actor, { ...opts, treatments: true, occurrences: { sources } }), blamed);
-      }
+      const sources = rows.flatMap(r => (r.sources ?? []).map(usage => ({ output_binding_id: r.of!.source!, upstream_binding_id: usage })));
+      const path = await flow(rows[0], command, blamed, extended ? { treatments: true, occurrences: { sources } } : {});
+      for (const [r] of own) tookJobs(r, path?.usages.find((usage) => usage.id === r.handle));
     }
     // A job exists by the flows that have it: a new one that no usage names would be written nowhere.
     const cited = new Set(usages.flatMap(listOf));

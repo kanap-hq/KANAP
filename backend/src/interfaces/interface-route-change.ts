@@ -2,7 +2,7 @@ import { assertMiddlewareEligible } from './middleware-eligibility';
 import { insertMessageLinks, readMessageLinks } from './interface-messages';
 import { fieldLegs, insertFieldReferences, readFieldReferences, type FieldReference } from './interface-mapping-fields';
 import { requireNetworkAccess, treatmentAccess } from '../interface-bindings/interface-treatments';
-import { jobRefs, jobsLost, onServer, watchJobs } from '../interface-bindings/interface-job-writes';
+import { jobRefs, jobsLost, serverJobsGone, watchJobs } from '../interface-bindings/interface-job-writes';
 import { readFlowJobs } from './interface-jobs';
 import { groupBy } from './interface-deliveries';
 import { randomUUID } from 'node:crypto';
@@ -281,7 +281,7 @@ export class InterfaceRouteChangeService {
     let fields: FieldReference[] = [];
     if (routeChanged) {
       links = bindings.length ? await readConnectionLinks(mg, tenantId, { bindingIds: bindings.map((row) => row.id) }) : [];
-      requireNetworkAccess(network, links.length > 0 || onServer([...jobs.values()].flat()));
+      requireNetworkAccess(network, links.length > 0 || await serverJobsGone(mg, tenantId, [...jobs].map(([key, dropped]) => ({ id: key, dropped }))));
       unlinked = links.length ? (await mg.query(
         `SELECT c.id FROM connections c WHERE c.tenant_id = $1 AND c.id = ANY($2::uuid[]) AND NOT EXISTS (
            SELECT 1 FROM interface_connection_links l WHERE l.tenant_id = $1 AND l.connection_id = c.id AND l.id <> ALL($3::uuid[])) ORDER BY c.id`,
