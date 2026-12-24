@@ -56,9 +56,10 @@ const moves = vi.hoisted(() => ({ documents: null as null | Record<string, any>,
 vi.mock('./components/KnowledgeMoveDialog', () => ({ default: (props: any) => { moves.documents = props; return null; } }));
 vi.mock('./components/KnowledgeFolderMoveDialog', () => ({ default: (props: any) => { moves.folder = props; return null; } }));
 vi.mock('./components/KnowledgeTypesManager', () => ({ default: () => null }));
-vi.mock('../../components/DeleteSelectedButton', () => ({ default: () => null }));
+vi.mock('../../components/DeleteSelectedButton', () => ({ default: (props: any) => <button data-testid="delete-selected" disabled={props.disabled} /> }));
 const grid = vi.hoisted(() => ({ columns: [] as any[], props: null as null | Record<string, any>, navigate: null as null | ((to: string | number) => void), search: '', mounts: 0 }));
-vi.mock('../../components/ServerDataGrid', () => ({
+vi.mock('../../components/ServerDataGrid', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../components/ServerDataGrid')>()),
   default: (props: any) => {
     grid.columns = props.columns;
     grid.props = props;
@@ -570,6 +571,61 @@ describe('KnowledgePage place in the tree', () => {
     expect(grid.mounts).toBe(2);
   });
 
+  /** The grid as it stands with these column filters, also written in the address. */
+  const filterBy = (filterModel: Record<string, unknown>) => {
+    const setFilterModel = vi.fn();
+    act(() => {
+      grid.props!.onGridApiReady({ setFilterModel });
+      grid.props!.onQueryStateChange({ sort: 'updated_at:DESC', q: new URLSearchParams(grid.search).get('q') ?? '', filterModel });
+      const sp = new URLSearchParams(grid.search);
+      sp.set('filters', JSON.stringify(filterModel));
+      (grid.navigate as any)({ search: sp.toString() }, { replace: true });
+    });
+    return setFilterModel;
+  };
+  const addressFilters = () => JSON.parse(new URLSearchParams(grid.search).get('filters') ?? 'null');
+  const status = { filterType: 'set', values: ['draft'] };
+  const library_key = { filterType: 'set', values: ['service-desk-docs'] };
+  const folder_key = { filterType: 'set', values: ['Consignes'] };
+
+  it('drops the library and folder filters when a place is chosen, keeps the others, and Back gives them again', async () => {
+    await list('/knowledge?library=documents&allLibraries=1');
+    const setFilterModel = filterBy({ status, library_key, folder_key });
+    expect(setFilterModel).not.toHaveBeenCalled();
+    // The grid writes its filters in the address it is on: they change once the place has.
+    let placeThen: string | null = null;
+    setFilterModel.mockImplementation(() => { placeThen = new URLSearchParams(grid.search).get('allLibraries'); });
+    await choose('Documents');
+    expect(chosen()).toBe('Documents');
+    expect(addressFilters()).toEqual({ status });
+    expect(setFilterModel.mock.calls).toEqual([[{ status }]]);
+    expect(placeThen).toBe('0');
+    act(() => grid.navigate!(-1));
+    expect(chosen()).toBe(ALL);
+    expect(addressFilters()).toEqual({ status, library_key, folder_key });
+    expect(setFilterModel).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a filter set after a click on the place already chosen', async () => {
+    await list('/knowledge?library=documents&allLibraries=0');
+    await choose('Documents');
+    const setFilterModel = filterBy({ folder_key });
+    expect(addressFilters()).toEqual({ folder_key });
+    expect(setFilterModel).not.toHaveBeenCalled();
+    await choose('Documents');
+    expect(addressFilters()).toBeNull();
+    expect(setFilterModel.mock.calls).toEqual([[{}]]);
+  });
+
+  it('drops the library filter of a search when the emptied field goes back to a library, whose column is hidden', async () => {
+    await list('/knowledge?library=documents');
+    search('s');
+    const setFilterModel = filterBy({ status, library_key, folder_key });
+    search('');
+    expect(chosen()).toBe('Documents');
+    expect(setFilterModel.mock.calls).toEqual([[{ status, folder_key }]]);
+  });
+
   it('creates in the chosen folder, and from every library in the first one the person writes', async () => {
     get.mockImplementation(async (url: string, config?: any) => {
       if (url === '/knowledge-libraries') return { data: LIBRARIES.map((lib) => ({ ...lib, can_write: lib.id !== 'lib-docs' })) } as any;
@@ -628,6 +684,29 @@ describe('KnowledgePage place in the tree', () => {
     expect(moves.documents).toMatchObject({ open: true, initialTargetLibraryId: 'lib-sd', initialTargetFolderId: 'fld-kb' });
     expect(await drag(DOC, 'Modèles')).toBe(false);
     expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it('takes nothing dragged into the managed documents, and lets a document out of them', async () => {
+    await list('/knowledge');
+    expect(await drag(DOC, 'Documents managés')).toBe(false);
+    expect(await drag('Réseau', 'Documents managés')).toBe(false);
+    expect(await drag({ ...DOC, library_id: 'lib-managed' }, 'Documents')).toBe(true);
+  });
+
+  it('grays out the handle and Move for a managed document, which Delete still explains', async () => {
+    await list('/knowledge');
+    const managed = { ...DOC, is_managed_integrated_document: true };
+    const handle = render(
+      <ThemeProvider theme={createAppTheme('light')}>{React.createElement(grid.columns[0].cellRenderer, { data: managed })}</ThemeProvider>,
+    );
+    expect(handle.container.querySelector('[draggable="true"]')).toBeNull();
+    const move = () => screen.getByRole('button', { name: instance.t('actions.moveCount', { count: 1 }) });
+    act(() => grid.props!.onSelectionChanged([DOC]));
+    expect(move()).toBeEnabled();
+    act(() => grid.props!.onSelectionChanged([managed]));
+    expect(move()).toBeDisabled();
+    // The delete window names the documents kept, and why.
+    expect(screen.getByTestId('delete-selected')).toBeEnabled();
   });
 
   it('moves a folder inside its library, never under itself, and asks for another library', async () => {

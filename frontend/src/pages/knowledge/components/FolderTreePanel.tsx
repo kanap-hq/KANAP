@@ -398,9 +398,10 @@ export default function FolderTreePanel<L extends TreeLibrary>({
           '&:hover': { bgcolor: isChosen ? 'action.selected' : 'action.hover' },
           '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: '-2px' },
           // Out of the way until the row is chosen, pointed at or reached by keyboard. Still in the
-          // layout: a tooltip on its way out stays where its button is.
-          '& .tree-row-actions': { display: 'inline-flex', ...(isChosen ? {} : { width: 0, visibility: 'hidden' }) },
-          '&:hover .tree-row-actions, &:focus-within .tree-row-actions': { width: 'auto', visibility: 'visible' },
+          // layout: a tooltip on its way out stays where its button is. Cut only while hidden, or the
+          // icons would widen the tree; shown, their focus ring is whole.
+          '& .tree-row-actions': { display: 'inline-flex', ...(isChosen ? {} : { width: 0, visibility: 'hidden', overflow: 'hidden' }) },
+          '&:hover .tree-row-actions, &:focus-within .tree-row-actions': { width: 'auto', visibility: 'visible', overflow: 'visible' },
         }}
       >
         <Box
@@ -488,7 +489,7 @@ export default function FolderTreePanel<L extends TreeLibrary>({
           {shownOnPhone ? <ExpandMoreIcon /> : <ChevronRightIcon />}
         </IconButton>
       </Stack>
-      <Box sx={{ display: { xs: shownOnPhone ? 'block' : 'none', md: 'block' }, overflow: 'auto', px: 0.75, pb: 0.75 }}>
+      <Box sx={{ display: { xs: shownOnPhone ? 'block' : 'none', md: 'block' }, overflowX: 'hidden', overflowY: 'auto', px: 0.75, pb: 0.75 }}>
         {treeError && (
           <Alert severity="error" sx={{ mb: 1 }} onClose={() => setTreeError(null)}>{treeError}</Alert>
         )}

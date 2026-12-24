@@ -18,7 +18,7 @@
     "version": "Versión"
   },
   "confirmations": {
-    "deleteLibrary": "¿Eliminar esta biblioteca? Sus documentos y carpetas pasarán a la primera biblioteca de la barra a la que tenga acceso, normalmente la biblioteca predeterminada.",
+    "deleteLibrary": "¿Eliminar esta biblioteca? Sus documentos y carpetas pasarán a la primera biblioteca del árbol a la que tenga acceso, normalmente la biblioteca predeterminada.",
     "resetLibraryAccess": "¿Volver a dejar esta biblioteca abierta a todos y borrar las listas personalizadas de lectores y editores?"
   },
   "dialogs": {
@@ -147,7 +147,6 @@
     "documentsMoved": "{{count}} documentos movidos.",
     "dragToFolderOrLibrary": "Arrastrar a una carpeta u otra biblioteca",
     "folderMoved": "Carpeta movida.",
-    "managedDocsCannotDelete": "Los documentos gestionados no se pueden eliminar desde la base de conocimiento.",
     "managedDocsCannotMove": "Los documentos gestionados no se pueden mover desde la base de conocimiento.",
     "moveDocumentsFailed": "No se pudieron mover los documentos.",
     "moveFolderFailed": "No se pudo mover la carpeta.",

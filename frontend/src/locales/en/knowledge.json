@@ -18,7 +18,7 @@
     "version": "Version"
   },
   "confirmations": {
-    "deleteLibrary": "Delete this library? Its documents and folders move to the first library you can open in the bar, normally the default library.",
+    "deleteLibrary": "Delete this library? Its documents and folders move to the first library in the tree that you can open, normally the default library.",
     "resetLibraryAccess": "Switch this library back to open access and clear the custom reader and writer lists?"
   },
   "dialogs": {
@@ -147,7 +147,6 @@
     "documentsMoved": "Moved {{count}} documents.",
     "dragToFolderOrLibrary": "Drag to a folder or another library",
     "folderMoved": "Folder moved.",
-    "managedDocsCannotDelete": "Managed docs cannot be deleted from knowledge.",
     "managedDocsCannotMove": "Managed docs cannot be moved from knowledge.",
     "moveDocumentsFailed": "Unable to move documents.",
     "moveFolderFailed": "Unable to move folder.",

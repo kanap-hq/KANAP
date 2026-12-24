@@ -153,7 +153,7 @@ Le champ de recherche en haut de la liste couvre toutes les bibliothèques que v
 - **Mes documents**, **Documents de mon équipe** et les filtres de colonne continuent de s'appliquer.
 - Videz le champ pour revenir à l'endroit où vous étiez avant la recherche. Si vous avez choisi un endroit pendant la recherche, vous y restez.
 
-Les colonnes **Statut**, **Type**, **Responsable**, **Dossier**, **Modèle** et **Bibliothèque** ont un filtre à cases à cocher.
+Les colonnes **Statut**, **Type**, **Responsable**, **Dossier**, **Modèle** et **Bibliothèque** ont un filtre à cases à cocher. Choisir un endroit dans l'arbre retire les filtres des colonnes **Bibliothèque** et **Dossier** et garde les autres.
 
 ### Déplacer des documents et des dossiers
 
@@ -166,6 +166,7 @@ Pour changer de bibliothèque, déposez le document ou le dossier sur le nom de 
 - vous devez pouvoir écrire dans les deux bibliothèques
 - les documents managés ne se déplacent pas
 - rien ne peut être glissé vers la bibliothèque **Modèles** ni hors de celle-ci
+- rien ne peut être déplacé vers la bibliothèque **Documents managés**
 
 Déplacer un dossier change l'arbre pour toutes les personnes qui utilisent la bibliothèque.
 

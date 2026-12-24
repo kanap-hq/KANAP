@@ -153,7 +153,7 @@ Das Suchfeld über der Liste durchsucht alle Bibliotheken, die Sie lesen dürfen
 - **Meine Dokumente**, **Dokumente meines Teams** und die Spaltenfilter gelten weiterhin.
 - Leeren Sie das Feld, um dorthin zurückzukehren, wo Sie vor der Suche waren. Wenn Sie während der Suche einen Ort ausgewählt haben, bleiben Sie dort.
 
-Die Spalten **Status**, **Typ**, **Verantwortlicher**, **Ordner**, **Vorlage** und **Bibliothek** haben einen Filter mit Kontrollkästchen.
+Die Spalten **Status**, **Typ**, **Verantwortlicher**, **Ordner**, **Vorlage** und **Bibliothek** haben einen Filter mit Kontrollkästchen. Wenn Sie im Baum einen Ort wählen, werden die Filter der Spalten **Bibliothek** und **Ordner** entfernt. Die anderen bleiben erhalten.
 
 ### Dokumente und Ordner verschieben
 
@@ -166,6 +166,7 @@ Um in eine andere Bibliothek zu verschieben, legen Sie das Dokument oder den Ord
 - Sie müssen in beiden Bibliotheken schreiben dürfen
 - verwaltete Dokumente lassen sich nicht verschieben
 - in die Bibliothek **Vorlagen** und aus ihr heraus lässt sich nichts ziehen
+- in die Bibliothek **Verwaltete Dokumente** lässt sich nichts verschieben
 
 Das Verschieben eines Ordners ändert den Baum für alle, die die Bibliothek verwenden.
 

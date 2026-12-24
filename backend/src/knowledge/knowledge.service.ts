@@ -3284,6 +3284,10 @@ export class KnowledgeService {
           AND w.status = 'approved'
         ORDER BY coalesce(w.completed_at, w.requested_at) DESC
         LIMIT 1) AS validated_at`,
+      // Managed by a record's page: neither moved nor deleted here (`assertDocumentMoveDeleteAllowed`).
+      `EXISTS (SELECT 1
+        FROM integrated_document_bindings b
+        WHERE b.document_id = d.id AND b.tenant_id = d.tenant_id) AS is_managed_integrated_document`,
     `(SELECT COALESCE(NULLIF(trim(concat_ws(' ', u.first_name, u.last_name)), ''), u.email, c.user_id::text)
         FROM document_contributors c
         LEFT JOIN users u ON u.id = c.user_id AND u.tenant_id = d.tenant_id

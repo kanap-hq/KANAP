@@ -14,6 +14,7 @@ import { KanapDialog, PropertyRow } from '../../../components/design';
 import { drawerMenuItemSx, drawerSelectSx } from '../../../theme/formSx';
 import { knowledgeLibraryName, localizeKnowledgeFolderTree } from '../../../utils/knowledgeNames';
 import { flattenFolders, type FolderNode } from './folderTree';
+import { MANAGED_DOCS_LIBRARY_SLUG } from './knowledgePlace';
 
 type DocumentLibrary = {
   id: string;
@@ -94,7 +95,7 @@ export default function KnowledgeMoveDialog({
   const selectableLibraries = React.useMemo(
     () => libraries.filter((library) => {
       if (library.id === commonLibraryId) return true;
-      if (library.id === templateLibraryId) return false;
+      if (library.id === templateLibraryId || library.slug === MANAGED_DOCS_LIBRARY_SLUG) return false;
       return library.can_write !== false;
     }),
     [commonLibraryId, libraries, templateLibraryId],

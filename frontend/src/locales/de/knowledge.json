@@ -18,7 +18,7 @@
     "version": "Version"
   },
   "confirmations": {
-    "deleteLibrary": "Diese Bibliothek löschen? Ihre Dokumente und Ordner werden in die erste Bibliothek der Leiste verschoben, auf die Sie Zugriff haben, normalerweise die Standardbibliothek.",
+    "deleteLibrary": "Diese Bibliothek löschen? Ihre Dokumente und Ordner werden in die erste Bibliothek im Baum verschoben, auf die Sie Zugriff haben, normalerweise die Standardbibliothek.",
     "resetLibraryAccess": "Diese Bibliothek wieder für alle freigeben und die benutzerdefinierten Leser- und Bearbeiterlisten löschen?"
   },
   "dialogs": {
@@ -147,7 +147,6 @@
     "documentsMoved": "{{count}} Dokumente verschoben.",
     "dragToFolderOrLibrary": "In einen Ordner oder eine andere Bibliothek ziehen",
     "folderMoved": "Ordner verschoben.",
-    "managedDocsCannotDelete": "Verwaltete Dokumente können nicht aus der Wissensdatenbank gelöscht werden.",
     "managedDocsCannotMove": "Verwaltete Dokumente können nicht aus der Wissensdatenbank verschoben werden.",
     "moveDocumentsFailed": "Dokumente konnten nicht verschoben werden.",
     "moveFolderFailed": "Ordner konnte nicht verschoben werden.",

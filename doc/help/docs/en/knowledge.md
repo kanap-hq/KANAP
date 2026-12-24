@@ -153,7 +153,7 @@ The search field at the top of the list covers every library you can read. As so
 - **My docs**, **My team's docs** and the column filters still apply.
 - Clear the field to return to the place you had before the search. If you chose a place during the search, you stay there.
 
-The columns **Status**, **Type**, **Owner**, **Folder**, **Template** and **Library** have a filter with checkboxes.
+The columns **Status**, **Type**, **Owner**, **Folder**, **Template** and **Library** have a filter with checkboxes. Choosing a place in the tree clears the filters of the **Library** and **Folder** columns and keeps the others.
 
 ### Moving documents and folders
 
@@ -166,6 +166,7 @@ To move to another library, drop the document or the folder on the name of that 
 - you need the right to write in both libraries
 - managed documents cannot be moved
 - nothing can be dragged into or out of the **Templates** library
+- nothing can be moved into the **Managed Docs** library
 
 Moving a folder changes the tree for everyone who uses the library.
 

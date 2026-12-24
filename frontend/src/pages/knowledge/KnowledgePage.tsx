@@ -38,7 +38,7 @@ import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import { recordsInUseCheck } from '../../utils/deleteCheck';
 import { ChipToggleContextLine } from '../../components/ChipToggleBar';
 import { KanapDialog, PropertyRow, StatusDot, useKanapDialogs } from '../../components/design';
-import ServerDataGrid from '../../components/ServerDataGrid';
+import ServerDataGrid, { withoutColumnFilters } from '../../components/ServerDataGrid';
 import type { EnhancedColDef } from '../../components/ServerDataGrid';
 import { LinkCellRenderer } from '../../components/grid/renderers';
 import CheckboxSetFilter from '../../components/CheckboxSetFilter';
@@ -48,7 +48,7 @@ import { useGridScopePreference } from '../../hooks/useGridScopePreference';
 import FolderTreePanel, { type DraggedFolder } from './components/FolderTreePanel';
 import { folderPath } from './components/folderTree';
 import { useKnowledgeFolderTree } from './components/knowledgeChoices';
-import { CHOSEN_IN_SEARCH, placeAddress, readPlace, UNFILED, type KnowledgePlace } from './components/knowledgePlace';
+import { CHOSEN_IN_SEARCH, MANAGED_DOCS_LIBRARY_SLUG, placeAddress, readPlace, UNFILED, type KnowledgePlace } from './components/knowledgePlace';
 import KnowledgeFolderMoveDialog from './components/KnowledgeFolderMoveDialog';
 import KnowledgeMoveDialog from './components/KnowledgeMoveDialog';
 import ValidatedBadge from './components/ValidatedBadge';
@@ -72,7 +72,9 @@ function knowledgeStatusLabel(t: TFunction, status: string): string {
 }
 
 const TEMPLATE_LIBRARY_SLUG = 'templates';
-const MANAGED_DOCS_LIBRARY_SLUG = 'managed-docs';
+
+/** The columns that say what the tree says: a place chosen there takes over their filters. */
+const PLACE_COLUMNS = ['library_key', 'folder_key'];
 
 type DocumentRow = {
   id: string;
@@ -284,10 +286,19 @@ export default function KnowledgePage() {
   // A search starts on every library, and the emptied field gives back the place left in the address.
   // A place chosen meanwhile takes over that one.
   const searching = !!queryParams.get('q');
-  const choosePlace = (next: KnowledgePlace) => updateQuery({
-    ...placeAddress(next),
-    [CHOSEN_IN_SEARCH]: searching ? '1' : null,
-  });
+  /** A place was just chosen and takes filters away, until the grid has dropped them. */
+  const placeChosen = useRef(false);
+  const choosePlace = (next: KnowledgePlace) => {
+    const filters = new URLSearchParams();
+    const otherFilters = withoutColumnFilters(lastQueryRef.current?.filters, PLACE_COLUMNS);
+    placeChosen.current = !!otherFilters;
+    if (otherFilters) setListFiltersParam(filters, '/knowledge', otherFilters);
+    updateQuery({
+      ...placeAddress(next),
+      [CHOSEN_IN_SEARCH]: searching ? '1' : null,
+      ...(otherFilters && { filters: filters.get('filters'), ctx: filters.get('ctx') }),
+    });
+  };
   React.useEffect(() => {
     if (!searching) updateQuery({ [CHOSEN_IN_SEARCH]: null }, true);
   }, [searching, updateQuery]);
@@ -335,6 +346,20 @@ export default function KnowledgePage() {
   const [dragged, setDragged] = useState<Dragged | null>(null);
   const [askedMove, setAskedMove] = useState<AskedMove | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
+
+  // The grid drops the filters `choosePlace` took out of the address, once the page is on the new one:
+  // it writes its filters in the address it is on. The emptied search that goes back to a library drops
+  // the library filter too, as its column is hidden there. Back opens another grid on its own filters.
+  const listedEverywhere = useRef(!place.library);
+  React.useEffect(() => {
+    const columnLeft = listedEverywhere.current && !!place.library && navigationType !== 'POP';
+    const dropped = placeChosen.current ? PLACE_COLUMNS : columnLeft ? ['library_key'] : [];
+    placeChosen.current = false;
+    listedEverywhere.current = !place.library;
+    const otherFilters = withoutColumnFilters(lastQueryRef.current?.filters, dropped);
+    if (otherFilters && !gridApiRef.current?.isDestroyed?.()) gridApiRef.current?.setFilterModel?.(otherFilters);
+  }, [location.search, navigationType, place.library]);
+
   const buildWorkspaceSearch = useCallback(() => {
     const sp = new URLSearchParams();
     const sort = lastQueryRef.current?.sort || 'updated_at:DESC';
@@ -910,11 +935,8 @@ export default function KnowledgePage() {
     selectionLibraryIds.length,
     t,
   ]);
-  const deleteDisabledReason = useMemo(() => {
-    if (selectedRows.length === 0) return t('messages.selectAtLeastOneDocument');
-    if (selectionIncludesManagedIntegratedDocs) return t('messages.managedDocsCannotDelete');
-    return '';
-  }, [selectedRows.length, selectionIncludesManagedIntegratedDocs, t]);
+  // Managed documents stay selectable for Delete: its window names the documents kept, and why.
+  const deleteDisabledReason = selectedRows.length === 0 ? t('messages.selectAtLeastOneDocument') : '';
 
   const moveDocumentsMutation = useMutation({
     mutationFn: async ({
@@ -997,7 +1019,8 @@ export default function KnowledgePage() {
 
   /**
    * What a drop does on a row of the tree. Inside one library it moves at once; to another one the
-   * move window asks, as it takes the right on both libraries and never touches the templates.
+   * move window asks, as it takes the right on both libraries, never touches the templates and never
+   * files anything among the managed documents.
    */
   const dropEffect = (target: DocumentLibrary, folder: string | null): 'move' | 'ask' | null => {
     if (!dragged || !target.can_write || moveDocumentsMutation.isPending || moveFolderMutation.isPending) return null;
@@ -1009,7 +1032,7 @@ export default function KnowledgePage() {
         : folder === null || dragged.rows.every((row) => (row.folder_id || null) === folderId);
       return stays ? null : 'move';
     }
-    return canMoveAcrossLibraries && ![target.id, ...sources].includes(templateLibraryId) ? 'ask' : null;
+    return canMoveAcrossLibraries && target.slug !== MANAGED_DOCS_LIBRARY_SLUG && ![target.id, ...sources].includes(templateLibraryId) ? 'ask' : null;
   };
 
   const handleDrop = (target: DocumentLibrary, folder: string | null) => {

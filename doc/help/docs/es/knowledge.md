@@ -153,7 +153,7 @@ El campo de búsqueda situado encima de la lista abarca todas las bibliotecas qu
 - **Mis documentos**, **Documentos de mi equipo** y los filtros de columna se siguen aplicando.
 - Vacíe el campo para volver al lugar donde estaba antes de la búsqueda. Si eligió un lugar durante la búsqueda, permanece en él.
 
-Las columnas **Estado**, **Tipo**, **Responsable**, **Carpeta**, **Plantilla** y **Biblioteca** tienen un filtro con casillas.
+Las columnas **Estado**, **Tipo**, **Responsable**, **Carpeta**, **Plantilla** y **Biblioteca** tienen un filtro con casillas. Al elegir un lugar en el árbol se quitan los filtros de las columnas **Biblioteca** y **Carpeta** y se conservan los demás.
 
 ### Mover documentos y carpetas
 
@@ -166,6 +166,7 @@ Para mover a otra biblioteca, suelte el documento o la carpeta sobre el nombre d
 - usted debe poder escribir en ambas bibliotecas
 - los documentos gestionados no se pueden mover
 - no se puede arrastrar nada hacia la biblioteca **Plantillas** ni fuera de ella
+- no se puede mover nada a la biblioteca **Documentos gestionados**
 
 Mover una carpeta cambia el árbol para todas las personas que usan la biblioteca.
 

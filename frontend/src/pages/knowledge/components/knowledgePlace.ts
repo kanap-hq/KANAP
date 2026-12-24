@@ -8,6 +8,9 @@ export type KnowledgePlace = {
   folder: string | null;
 };
 
+/** The library that files what the records manage: nothing is moved into it by hand. */
+export const MANAGED_DOCS_LIBRARY_SLUG = 'managed-docs';
+
 export const UNFILED = 'unfiled';
 export const EVERY_LIBRARY: KnowledgePlace = { library: null, folder: null };
 
