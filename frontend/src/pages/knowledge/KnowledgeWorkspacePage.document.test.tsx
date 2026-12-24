@@ -1,0 +1,349 @@
+import React from 'react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ThemeProvider } from '@mui/material/styles';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import api from '../../api';
+import { KanapDialogProvider } from '../../components/design';
+import { NotifyProvider } from '../../components/notify/NotifyProvider';
+import { createAppTheme } from '../../config/ThemeContext';
+import KnowledgeWorkspacePage from './KnowledgeWorkspacePage';
+
+// The page of a document: its bar, its panel and its tabs, and the ways out of it.
+
+const translation = {
+  t: (key: string, opts?: Record<string, unknown>) => (opts?.date ? `${key}(${opts.date})` : key),
+  i18n: { language: 'en', resolvedLanguage: 'en' },
+};
+vi.mock('react-i18next', () => ({ useTranslation: () => translation, initReactI18next: { type: '3rdParty', init: () => undefined } }));
+vi.mock('../../api', () => ({ default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true, profile: { id: 'user-1' } }) }));
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
+vi.mock('../workspace/hooks/useRecentlyViewed', () => ({ useRecentlyViewed: () => ({ addToRecent: () => undefined }) }));
+vi.mock('../../components/history/RecordHistory', () => ({
+  default: ({ table, recordId }: { table: string; recordId: string }) => <div data-testid="record-history">{`${table}:${recordId}`}</div>,
+}));
+// As the editor: it keeps its own text, so a remount shows.
+vi.mock('../../components/MarkdownEditor', () => ({
+  default: function Editor(props: { value: string; onChange: (value: string) => void; disabled?: boolean }) {
+    const [text, setText] = React.useState(props.value);
+    const [typed, setTyped] = React.useState(0);
+    return (
+      <textarea
+        aria-label="Document body"
+        data-typed={typed}
+        readOnly={props.disabled}
+        value={text}
+        onChange={(event) => { setText(event.target.value); setTyped((n) => n + 1); props.onChange(event.target.value); }}
+      />
+    );
+  },
+}));
+
+const mocked = vi.mocked(api);
+const DOC_URL = '/knowledge/DOC-9';
+const LOCK = { headers: { 'X-Lock-Token': 'tok-1' } };
+const LIST = '/knowledge?library=runbooks&allLibraries=0';
+const PEOPLE = [
+  { id: 'user-1', email: 'ava@acme.test', label: 'Ava Reader' },
+  { id: 'user-2', email: 'paul@acme.test', label: 'Paul Martin' },
+];
+
+let stored: Record<string, unknown>;
+
+function documentRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'doc-9', item_number: 9, item_ref: 'DOC-9', title: 'Runbook', content_markdown: 'Body', revision: 14, status: 'published',
+    can_write: true, edit_lock: null, library_id: 'lib-1', library_slug: 'runbooks', library_name: 'Runbooks',
+    current_version_number: 2, updated_at: '2026-11-12T10:00:00Z', classifications: [],
+    contributors: [{ id: 'c-1', user_id: 'user-1', role: 'owner', is_primary: true, user_name: 'Ava Reader' }],
+    relations: {}, workflow: null, latest_approved_workflow: null,
+    ...overrides,
+  };
+}
+
+function Location() {
+  const location = useLocation();
+  return <div data-testid="location">{`${location.pathname}${location.search}`}</div>;
+}
+const location = () => screen.getByTestId('location').textContent;
+const requested = () => mocked.get.mock.calls.map(([url]) => String(url));
+
+async function openDocument(overrides: Record<string, unknown> = {}) {
+  stored = documentRow(overrides);
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <ThemeProvider theme={createAppTheme('light')}>
+        <NotifyProvider>
+          <KanapDialogProvider>
+            <MemoryRouter initialEntries={[DOC_URL]}>
+              <Location />
+              <Routes>
+                <Route path="/knowledge" element={<div data-testid="document-list" />} />
+                <Route path="/knowledge/:id" element={<KnowledgeWorkspacePage />} />
+              </Routes>
+            </MemoryRouter>
+          </KanapDialogProvider>
+        </NotifyProvider>
+      </ThemeProvider>
+    </QueryClientProvider>,
+  );
+  await screen.findByLabelText('Document body');
+  // The page has taken the document in: its actions carry it.
+  await act(async () => undefined);
+}
+
+async function write() {
+  fireEvent.click(screen.getByRole('button', { name: 'workspace.actions.edit' }));
+  await screen.findByRole('button', { name: 'workspace.actions.done' });
+}
+
+const type = (text: string) => fireEvent.change(screen.getByLabelText('Document body'), { target: { value: text } });
+const openMenu = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'common:buttons.moreActions' }));
+  return screen.getAllByRole('menuitem').map((item) => item.textContent);
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  const storage = new Map<string, string>();
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => { storage.set(key, String(value)); },
+      removeItem: (key: string) => { storage.delete(key); },
+      clear: () => storage.clear(),
+    },
+  });
+  mocked.get.mockImplementation(async (url: string) => {
+    if (url === DOC_URL) return { data: stored } as never;
+    if (url === '/knowledge/DOC-4') return { data: documentRow({ id: 'doc-4', item_number: 4, item_ref: 'DOC-4', title: 'Runbook template' }) } as never;
+    if (url === `${DOC_URL}/versions`) return { data: [{ id: 'v-1', version_number: 1, created_at: '2026-11-01T10:00:00Z' }] } as never;
+    if (url === '/knowledge/contributor-options') return { data: PEOPLE } as never;
+    if (url === '/knowledge-folders/tree') {
+      return { data: { items: [{ id: 'f-1', name: 'Cellars', children: [{ id: 'f-2', name: 'Sensors' }] }] } } as never;
+    }
+    return { data: [] } as never;
+  });
+  mocked.post.mockImplementation(async (url: string) => (
+    { data: url.endsWith('/locks') ? { lock_token: 'tok-1', expires_at: '2099-01-01T00:00:00Z' } : {} }
+  ) as never);
+  mocked.patch.mockImplementation(async (_url: string, body: any) => ({ data: { ...stored, ...body, revision: 15 } }) as never);
+  mocked.delete.mockResolvedValue({ data: undefined } as never);
+});
+
+describe('Document page, reading', () => {
+  it('leads back to the library and each folder, filtered on them', async () => {
+    await openDocument({ folder_id: 'f-2', folder_name: 'Sensors' });
+    const breadcrumb = screen.getByRole('navigation', { name: 'common:labels.breadcrumb' });
+    await within(breadcrumb).findByText('Cellars');
+    expect(within(breadcrumb).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['workspace.breadcrumbs.knowledge', '/knowledge'],
+      ['Runbooks', LIST],
+      ['Cellars', `${LIST}&folder_id=f-1`],
+      ['Sensors', `${LIST}&folder_id=f-2`],
+    ]);
+    expect(breadcrumb).toHaveTextContent(/DOC-9$/);
+  });
+
+  it('says once the reference, the state, the last version, the owner and the last change, not the save count', async () => {
+    await openDocument({ is_validated_current_revision: true });
+    const header = screen.getByRole('heading', { level: 1 }).parentElement as HTMLElement;
+    expect(Array.from(header.children[1].firstElementChild!.children).map((part) => part.textContent)).toEqual([
+      'DOC-9', 'validatedBadge.label', 'statuses.published', 'v2', 'Ava Reader', 'common:dashboard.tiles.updated(12 Nov 26)',
+    ]);
+  });
+
+  it('shows no version number before the first version', async () => {
+    await openDocument({ current_version_number: 0 });
+    expect(screen.queryByText(/^v\d/)).toBeNull();
+  });
+
+  it('asks for none of the choices while the panel is closed, and still names the owner', async () => {
+    window.localStorage.setItem('kanap.knowledge.drawerOpen', 'false');
+    await openDocument();
+    expect(screen.getByText('Ava Reader')).toBeInTheDocument();
+    await write();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(requested().filter((url) => /options|knowledge-types|folders/.test(url))).toEqual([]);
+  });
+
+  it('says a reader may only read, and the reason on a document its own record manages', async () => {
+    await openDocument({ can_write: false, is_managed_integrated_document: true });
+    expect(screen.getByText('workspace.messages.managedReadOnly')).toBeInTheDocument();
+    expect(screen.queryByText('common:labels.readOnly')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'workspace.actions.edit' })).toBeNull();
+  });
+
+  it('marks the document read only for a person who cannot write it', async () => {
+    await openDocument({ can_write: false });
+    expect(screen.getByText('common:labels.readOnly')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'workspace.actions.edit' })).toBeNull();
+  });
+
+  it('reads the history when its tab opens, and comments without writing the document', async () => {
+    await openDocument();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['shared.document', 'sidebar.tabs.comments', 'sidebar.tabs.history']);
+    expect(screen.queryByTestId('record-history')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'sidebar.tabs.history' }));
+    expect(await screen.findByTestId('record-history')).toHaveTextContent('documents:doc-9');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'sidebar.tabs.comments' }));
+    expect(screen.queryByTestId('record-history')).toBeNull();
+    fireEvent.change(screen.getByRole('textbox', { name: 'sidebar.comments.fields.addComment' }), { target: { value: 'Clear' } });
+    fireEvent.click(screen.getByRole('button', { name: 'sidebar.comments.actions.post' }));
+    await waitFor(() => expect(mocked.post).toHaveBeenCalledWith(`${DOC_URL}/activities`, { type: 'comment', content: 'Clear' }));
+  });
+});
+
+describe('Document page, writing', () => {
+  it('gathers the other actions behind the menu, and says a version was created', async () => {
+    await openDocument();
+    await write();
+    expect(screen.queryByRole('button', { name: 'common:share.share' })).toBeNull();
+    expect(openMenu()).toEqual(['workspace.actions.createVersion', 'common:import.button', 'common:export.button', 'common:share.share']);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'workspace.actions.createVersion' }));
+    expect(await screen.findByText('workspace.actions.versionCreated')).toBeInTheDocument();
+    expect(mocked.post).toHaveBeenCalledWith(`${DOC_URL}/versions`, {}, LOCK);
+  });
+
+  it('keeps the editor and its text behind the other tabs', async () => {
+    await openDocument();
+    await write();
+    type('Heat the sugar');
+    fireEvent.click(screen.getByRole('tab', { name: 'sidebar.tabs.comments' }));
+    expect(screen.getByLabelText('Document body')).not.toBeVisible();
+    fireEvent.click(screen.getByRole('tab', { name: 'shared.document' }));
+    expect(screen.getByLabelText('Document body')).toBeVisible();
+    expect(screen.getByLabelText('Document body')).toHaveValue('Heat the sugar');
+    expect(screen.getByLabelText('Document body')).toHaveAttribute('data-typed', '1');
+  });
+
+  it('saves the people of the document', async () => {
+    await openDocument();
+    await write();
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'sidebar.contributors.fields.reviewers' }));
+    fireEvent.click(await screen.findByRole('option', { name: /Paul Martin/ }));
+    await waitFor(() => expect(mocked.post).toHaveBeenCalledWith(`${DOC_URL}/contributors/bulk-replace`, {
+      contributors: [
+        { user_id: 'user-1', role: 'owner', is_primary: true },
+        { user_id: 'user-2', role: 'reviewer', is_primary: false },
+      ],
+    }));
+  });
+
+  it('goes back to a version under the lock', async () => {
+    await openDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'sidebar.tabs.history' }));
+    await screen.findByText('v1');
+    expect(screen.queryByRole('button', { name: 'sidebar.versions.actions.revert' })).toBeNull();
+    await write();
+    fireEvent.click(screen.getByRole('button', { name: 'sidebar.versions.actions.revert' }));
+    await waitFor(() => expect(mocked.post).toHaveBeenCalledWith(`${DOC_URL}/revert/1`, null, LOCK));
+  });
+});
+
+describe('Document page, leaving while writing', () => {
+  const releases = () => mocked.delete.mock.calls.filter(([url]) => url === `${DOC_URL}/locks`);
+
+  it.each([
+    ['Escape', () => { fireEvent.keyDown(document.body, { key: 'Escape' }); }, LIST],
+    ['the breadcrumb', () => { fireEvent.click(screen.getByRole('link', { name: 'Runbooks' })); }, LIST],
+  ])('saves, releases the lock, then leaves by %s', async (_name, leave, destination) => {
+    await openDocument();
+    await write();
+    type('Heat the sugar');
+    leave();
+    await waitFor(() => expect(location()).toBe(destination));
+    expect(mocked.patch).toHaveBeenCalledWith(DOC_URL, expect.objectContaining({ content_markdown: 'Heat the sugar' }), LOCK);
+    expect(releases()).toEqual([[`${DOC_URL}/locks`, LOCK]]);
+  });
+
+  it('stays on the page with the message when the save is refused', async () => {
+    await openDocument();
+    await write();
+    type('Heat the sugar');
+    mocked.patch.mockRejectedValue({ response: { status: 409, data: { code: 'document_revision_conflict' } } });
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(await screen.findByText('errors:document_revision_conflict')).toBeInTheDocument();
+    expect(location()).toBe(DOC_URL);
+    expect(releases()).toEqual([]);
+    expect(screen.getByLabelText('Document body')).toHaveValue('Heat the sugar');
+  });
+
+  it('says the lock expired when that is why the save is refused', async () => {
+    await openDocument();
+    await write();
+    type('Heat the sugar');
+    mocked.patch.mockRejectedValue({ response: { status: 410, data: {} } });
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(await screen.findByText('workspace.messages.lockExpired')).toBeInTheDocument();
+    expect(location()).toBe(DOC_URL);
+  });
+
+  it('says what the closed panel could not save', async () => {
+    await openDocument();
+    await write();
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'sidebar.contributors.fields.reviewers' }));
+    fireEvent.click(await screen.findByRole('option', { name: /Paul Martin/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'workspace.closeProperties', hidden: true }));
+    mocked.post.mockRejectedValue({ response: { status: 500, data: {} } });
+    fireEvent.click(screen.getByRole('link', { name: 'Runbooks', hidden: true }));
+    expect(await screen.findByText('workspace.messages.saveContributorsFailed')).toBeInTheDocument();
+    expect(location()).toBe(DOC_URL);
+  });
+
+  it('opens the template read only, the document it was opened from saved and released', async () => {
+    await openDocument({ template_document_id: 'doc-4', template_document_item_number: 4, template_document_title: 'Runbook template' });
+    await write();
+    type('Heat the sugar');
+    fireEvent.click(screen.getByRole('link', { name: 'Runbook template' }));
+    await waitFor(() => expect(location()).toBe('/knowledge/DOC-4'));
+    expect(await screen.findByRole('button', { name: 'workspace.actions.edit' })).toBeInTheDocument();
+    expect(mocked.patch).toHaveBeenCalledTimes(1);
+    expect(releases()).toHaveLength(1);
+  });
+});
+
+describe('Document page, review', () => {
+  const REVIEWER = { id: 'c-2', user_id: 'user-2', role: 'reviewer', is_primary: false, user_name: 'Paul Martin' };
+  const underReview = {
+    status: 'in_review',
+    workflow: {
+      id: 'wf-1', is_active: true, current_stage: 'reviewer', requested_by_name: 'Paul Martin',
+      participants: [{ id: 'p-1', user_id: 'user-1', user_name: 'Ava Reader', stage: 'reviewer', decision: 'pending' }],
+    },
+  };
+  const note = () => within(screen.getByText('sidebar.workflow.fields.decisionNote').parentElement!).getByRole('textbox');
+
+  it('asks for a review of the revision on screen', async () => {
+    const owner = (documentRow().contributors as unknown[])[0];
+    await openDocument({ contributors: [owner, REVIEWER] });
+    fireEvent.click(screen.getByRole('button', { name: 'workspace.actions.requestReview' }));
+    await waitFor(() => expect(mocked.post).toHaveBeenCalledWith(`${DOC_URL}/workflow/request`, { revision: 14 }));
+  });
+
+  it('approves with the note, which a closed panel does not lose', async () => {
+    await openDocument(underReview);
+    expect(screen.getByText('workspace.messages.inReview')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'workspace.actions.cancelReviewAndEdit' })).toBeInTheDocument();
+    fireEvent.change(note(), { target: { value: 'Clear' } });
+    fireEvent.click(screen.getByRole('button', { name: 'workspace.closeProperties' }));
+    fireEvent.click(screen.getByRole('button', { name: 'workspace.openProperties' }));
+    expect(note()).toHaveValue('Clear');
+    fireEvent.click(screen.getByRole('button', { name: 'sidebar.workflow.actions.approve' }));
+    await waitFor(() => expect(mocked.post).toHaveBeenCalledWith(`${DOC_URL}/workflow/approve`, { comment: 'Clear' }));
+    await waitFor(() => expect(note()).toHaveValue(''));
+  });
+
+  it('asks for changes once a note says which', async () => {
+    await openDocument(underReview);
+    const request = screen.getByRole('button', { name: 'sidebar.workflow.actions.requestChanges' });
+    expect(request).toBeDisabled();
+    fireEvent.change(note(), { target: { value: 'Add the contacts' } });
+    fireEvent.click(request);
+    await waitFor(() => expect(mocked.post).toHaveBeenCalledWith(`${DOC_URL}/workflow/request-changes`, { comment: 'Add the contacts' }));
+  });
+});
