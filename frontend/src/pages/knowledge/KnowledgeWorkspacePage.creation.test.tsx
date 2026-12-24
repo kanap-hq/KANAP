@@ -97,7 +97,7 @@ function renderPage(
   });
   mocked.post.mockImplementation(async (url: string) => {
     if (url === '/knowledge') return { data: created } as never;
-    if (url === '/knowledge/doc-new/locks') return { data: { lock_token: 'lock-1', expires_at: '2099-01-01T00:00:00Z' } } as never;
+    if (url === '/knowledge/doc-new/locks' || url === '/knowledge/DOC-9/locks') return { data: { lock_token: 'lock-1', expires_at: '2099-01-01T00:00:00Z' } } as never;
     return { data: {} } as never;
   });
   mocked.patch.mockImplementation(async (_url: string, body: any) => ({ data: { ...detail, ...body, revision: 2 } }) as never);
@@ -283,6 +283,21 @@ describe('Document creation at the title', () => {
     expect(location()).toBe('/knowledge/DOC-9?library=runbooks&allLibraries=0');
     expect(mocked.post.mock.calls.filter(([url]) => url === '/knowledge')).toHaveLength(1);
   });
+
+  it('offers to write the new document again once its lock has expired', async () => {
+    renderPage(['/start']);
+    fireEvent.click(await screen.findByRole('button', { name: 'new document' }));
+    await createRunbook();
+    fireEvent.change(await screen.findByLabelText('Document body'), { target: { value: 'Heat the sugar' } });
+    mocked.patch.mockRejectedValueOnce({ response: { status: 410, data: {} } });
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.done' }));
+    expect(await screen.findByText('workspace.messages.lockExpired')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'workspace.actions.edit' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'workspace.actions.edit' })).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.done' }));
+    await waitFor(() => expect(location()).toBe('/start'));
+    expect(mocked.patch.mock.calls[1][1]).toEqual(expect.objectContaining({ content_markdown: 'Heat the sugar' }));
+  }, 10000);
 
   it('waits for the autosave on its way before the save of Done, with the revision it answered', async () => {
     renderPage(['/start']);

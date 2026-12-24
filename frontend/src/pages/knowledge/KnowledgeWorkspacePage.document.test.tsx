@@ -100,6 +100,17 @@ async function write() {
 }
 
 const type = (text: string) => fireEvent.change(screen.getByLabelText('Document body'), { target: { value: text } });
+/** Holds the next save on its way until `answer` is called. */
+function holdSave() {
+  const held = { answer: () => undefined as void };
+  mocked.patch.mockImplementationOnce(((_url: string, body: any) => new Promise((resolve) => {
+    held.answer = () => resolve({ data: { ...stored, ...body, revision: 15 } });
+  })) as never);
+  return held;
+}
+const saves = () => mocked.patch.mock.calls.map(([, body]) => body as Record<string, unknown>);
+const sending = (count: number) => waitFor(() => expect(mocked.patch).toHaveBeenCalledTimes(count), { timeout: 4000 });
+const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
 const openMenu = () => {
   fireEvent.click(screen.getByRole('button', { name: 'common:buttons.moreActions' }));
   return screen.getAllByRole('menuitem').map((item) => item.textContent);
@@ -209,6 +220,34 @@ describe('Document page, writing', () => {
     expect(mocked.post).toHaveBeenCalledWith(`${DOC_URL}/versions`, {}, LOCK);
   });
 
+  it('shows the number of the version just created', async () => {
+    await openDocument();
+    await write();
+    const post = mocked.post.getMockImplementation()!;
+    mocked.post.mockImplementation((async (url: string) => (url.endsWith('/versions')
+      ? { data: { created: true, document: { ...stored, current_version_number: 3 } } }
+      : post(url))) as never);
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'workspace.actions.createVersion' }));
+    expect(await screen.findByText('v3')).toBeInTheDocument();
+  });
+
+  it('creates the version once what was typed during a save is saved too', async () => {
+    await openDocument();
+    await write();
+    const held = holdSave();
+    type('Heat');
+    await sending(1);
+    type('Heat the sugar');
+    await act(async () => { held.answer(); });
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'workspace.actions.createVersion' }));
+    expect(await screen.findByText('workspace.actions.versionCreated')).toBeInTheDocument();
+    expect(saves().map((body) => [body.content_markdown, body.revision])).toEqual([['Heat', 14], ['Heat the sugar', 15]]);
+    const version = mocked.post.mock.calls.findIndex(([url]) => url === `${DOC_URL}/versions`);
+    expect(mocked.post.mock.invocationCallOrder[version]).toBeGreaterThan(mocked.patch.mock.invocationCallOrder[1]);
+  }, 10000);
+
   it('keeps the editor and its text behind the other tabs', async () => {
     await openDocument();
     await write();
@@ -281,6 +320,112 @@ describe('Document page, leaving while writing', () => {
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(await screen.findByText('workspace.messages.lockExpired')).toBeInTheDocument();
     expect(location()).toBe(DOC_URL);
+  });
+
+  it.each([
+    ['typed during a save already answered', 'Heat the sugar', true, ['Heat', 'Heat the sugar']],
+    ['typed during a save still on its way', 'Heat the sugar', false, ['Heat', 'Heat the sugar']],
+    ['nothing more than the save on its way', 'Heat', false, ['Heat']],
+  ])('leaves with everything saved: %s', async (_name, last, answered, sent) => {
+    await openDocument();
+    await write();
+    const held = holdSave();
+    type('Heat');
+    await sending(1);
+    type(last);
+    if (answered) await act(async () => { held.answer(); });
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    if (!answered) {
+      await settle();
+      expect(location()).toBe(DOC_URL);
+      await act(async () => { held.answer(); });
+    }
+    await waitFor(() => expect(location()).toBe(LIST));
+    expect(saves().map((body) => body.content_markdown)).toEqual(sent);
+    expect(releases()).toHaveLength(1);
+  }, 10000);
+
+  it('stays on the page once the lock has expired, with the text not saved', async () => {
+    await openDocument();
+    await write();
+    type('Heat the sugar');
+    mocked.patch.mockRejectedValueOnce({ response: { status: 410, data: {} } });
+    await screen.findByText('workspace.messages.lockExpired', undefined, { timeout: 4000 });
+    // The server refuses a save without a lock, and names nobody.
+    mocked.patch.mockRejectedValue({ response: { status: 423, data: { message: 'Missing lock token' } } });
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await sending(2);
+    await settle();
+    expect(location()).toBe(DOC_URL);
+    expect(screen.getByText('workspace.messages.lockExpired')).toBeInTheDocument();
+    expect(screen.getByLabelText('Document body')).toHaveValue('Heat the sugar');
+  }, 10000);
+
+  it('saves the text kept from an expired lock once the document is edited again', async () => {
+    await openDocument();
+    await write();
+    type('Heat the sugar');
+    mocked.patch.mockRejectedValueOnce({ response: { status: 410, data: {} } });
+    await screen.findByText('workspace.messages.lockExpired', undefined, { timeout: 4000 });
+    await write();
+    await sending(2);
+    expect(saves()[1].content_markdown).toBe('Heat the sugar');
+    expect(screen.getByLabelText('Document body')).toHaveValue('Heat the sugar');
+  }, 10000);
+
+  it.each([
+    ['the lock has expired', {}, 'workspace.messages.lockExpired'],
+    ['another person holds it', { lock: { holder_user_id: 'user-2', holder_name: 'Paul Martin', expires_at: '2099-01-01T00:00:00Z' } }, 'workspace.messages.lockedByUser'],
+  ])('says why the document is no longer edited when its lock is refused: %s', async (_name, data, message) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await openDocument();
+      await write();
+      mocked.post.mockRejectedValue({ response: { status: 423, data } });
+      await act(async () => { await vi.advanceTimersByTimeAsync(46_000); });
+      expect(screen.getByRole('alert')).toHaveTextContent(message);
+      expect(screen.queryByRole('button', { name: 'workspace.actions.done' })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 10000);
+
+  it('names the person who holds the lock when a save is refused for it', async () => {
+    await openDocument();
+    await write();
+    type('Heat the sugar');
+    mocked.patch.mockRejectedValue({ response: { status: 423, data: { lock: { holder_user_id: 'user-2', holder_name: 'Paul Martin', expires_at: '2099-01-01T00:00:00Z' } } } });
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(await screen.findByText('workspace.messages.lockedByUser')).toBeInTheDocument();
+    expect(screen.queryByText('workspace.messages.lockExpired')).toBeNull();
+    expect(location()).toBe(DOC_URL);
+
+    // Free again: the text is saved, and nobody is named any more.
+    mocked.patch.mockImplementation(async (_url: string, body: any) => ({ data: { ...stored, ...body, revision: 15 } }) as never);
+    fireEvent.click(screen.getAllByRole('button', { name: 'workspace.actions.retryLock' })[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'workspace.actions.done' }));
+    await screen.findByRole('button', { name: 'workspace.actions.edit' });
+    expect(saves()[1].content_markdown).toBe('Heat the sugar');
+    expect(screen.queryByText('workspace.messages.lockedByUser')).toBeNull();
+  });
+
+  it('sends the people once when the page is left while they are being saved', async () => {
+    await openDocument();
+    await write();
+    const answers: Array<() => void> = [];
+    const post = mocked.post.getMockImplementation()!;
+    mocked.post.mockImplementation(((url: string) => (url.includes('/contributors/')
+      ? new Promise((resolve) => { answers.push(() => resolve({ data: {} })); })
+      : post(url))) as never);
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'sidebar.contributors.fields.reviewers' }));
+    fireEvent.click(await screen.findByRole('option', { name: /Paul Martin/ }));
+    await waitFor(() => expect(answers).toHaveLength(1));
+    fireEvent.click(screen.getByRole('link', { name: 'Runbooks', hidden: true }));
+    await settle();
+    expect(location()).toBe(DOC_URL);
+    answers[0]();
+    await waitFor(() => expect(location()).toBe(LIST));
+    expect(answers).toHaveLength(1);
   });
 
   it('says what the closed panel could not save', async () => {

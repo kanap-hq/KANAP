@@ -255,6 +255,10 @@ export default function KnowledgeWorkspacePage() {
   const hydratedDocumentIdRef = React.useRef<string | null>(null);
   const hasLocalWorkspaceChangesRef = React.useRef(false);
   const trackedRecentDocumentIdRef = React.useRef<string | null>(null);
+  // The form's modifications, counted, and the count the last save carried: what is typed while a
+  // save is on its way is still to be saved once it answers.
+  const formVersionRef = React.useRef(0);
+  const savedFormVersionRef = React.useRef(0);
   const relationsSaveVersionRef = React.useRef(0);
   const classificationsSaveVersionRef = React.useRef(0);
   const contributorsSaveVersionRef = React.useRef(0);
@@ -573,6 +577,7 @@ export default function KnowledgeWorkspacePage() {
     setClassificationsDirty(false);
     setContributorAssignments(nextContributorAssignments);
     setContributorsDirty(false);
+    savedFormVersionRef.current = formVersionRef.current;
     setDirty(false);
   }, []);
 
@@ -663,7 +668,7 @@ export default function KnowledgeWorkspacePage() {
       applyDocumentState(doc);
       return;
     }
-    if (!hasLocalWorkspaceChangesRef.current) {
+    if (!hasLocalWorkspaceChangesRef.current && formVersionRef.current === savedFormVersionRef.current) {
       applyDocumentState(doc);
     }
   }, [applyDocumentState, doc, id, isCreate]);
@@ -686,7 +691,9 @@ export default function KnowledgeWorkspacePage() {
     setLockToken(res.data?.lock_token || null);
     setLockExpiresAt(res.data?.expires_at || null);
     setActiveLockInfo(null);
-  }, [id, isCreate, lockToken]);
+    // The holder the document was read with is gone, or this lock would have been refused.
+    updateDocumentCache((current) => (current.edit_lock ? { ...current, edit_lock: null } : current));
+  }, [id, isCreate, lockToken, setLockToken, updateDocumentCache]);
 
   const releaseLock = React.useCallback(async () => {
     // Claim the token first: a second caller (the unmount cleanup after Done)
@@ -716,6 +723,17 @@ export default function KnowledgeWorkspacePage() {
     setActiveLockInfo(parseLockInfo(doc?.edit_lock));
   }, [doc?.edit_lock, isCreate, lockToken, parseLockInfo]);
 
+  // The lock is gone: the page is read again, what was not saved kept on it. It names the holder
+  // when the server does (the notice reads the lock of the document), else says the lock expired.
+  const leaveLostLock = React.useCallback((e: any) => {
+    const holder = parseLockInfoFromError(e);
+    setEditMode(false);
+    setLockToken(null);
+    setLockExpiresAt(null);
+    if (holder) updateDocumentCache((current) => ({ ...current, edit_lock: holder }));
+    setError(holder ? null : t('workspace.messages.lockExpired'));
+  }, [parseLockInfoFromError, setLockToken, t, updateDocumentCache]);
+
   // Lock heartbeat
   React.useEffect(() => {
     if (!editMode || isCreate || !lockToken) return;
@@ -726,15 +744,11 @@ export default function KnowledgeWorkspacePage() {
         });
         setLockExpiresAt(res.data?.expires_at || null);
       } catch (e: any) {
-        setEditMode(false);
-        setLockToken(null);
-        setLockExpiresAt(null);
-        const lockInfo = parseLockInfoFromError(e);
-        if (lockInfo) setActiveLockInfo(lockInfo);
+        leaveLostLock(e);
       }
     }, 45_000);
     return () => window.clearInterval(timer);
-  }, [editMode, id, isCreate, lockToken, parseLockInfoFromError]);
+  }, [editMode, id, isCreate, leaveLostLock, lockToken]);
 
   // Release lock on unmount
   React.useEffect(() => {
@@ -780,6 +794,7 @@ export default function KnowledgeWorkspacePage() {
   const saveMutation = useMutation({
     mutationFn: (mode: 'manual' | 'autosave') => {
       sentFormRef.current = form;
+      const version = formVersionRef.current;
       const contentMarkdown = normalizeMarkdownForRichTextEditor(contentDraftRef.current);
       const payload = {
         title: form.title,
@@ -799,7 +814,8 @@ export default function KnowledgeWorkspacePage() {
           headers: lockToken ? { 'X-Lock-Token': lockToken } : undefined,
         });
         if (res.data?.revision != null) savedRevisionRef.current = { id, revision: Number(res.data.revision) };
-        return { mode, data: res.data };
+        savedFormVersionRef.current = Math.max(savedFormVersionRef.current, version);
+        return { mode, data: res.data, version };
       });
       saveQueueRef.current = save;
       return save;
@@ -809,22 +825,21 @@ export default function KnowledgeWorkspacePage() {
       autosaveRetryNotBeforeRef.current = 0;
       refusedFormRef.current = null;
       setError(null);
-      setDirty(false);
-      const savedContentMarkdown = String(result.data?.content_markdown ?? contentDraftRef.current ?? '');
-      contentDraftRef.current = savedContentMarkdown;
-      setContentHasText(!!savedContentMarkdown.trim());
-      setForm((prev: any) => ({
-        ...prev,
-        content_markdown: savedContentMarkdown,
-        revision: Number(result.data?.revision || prev.revision + 1),
-      }));
+      setForm((prev: any) => ({ ...prev, revision: Number(result.data?.revision || prev.revision + 1) }));
+      // Modified since it was sent: the form keeps what it has, still to be saved.
+      if (result.version === formVersionRef.current) {
+        setDirty(false);
+        const savedContentMarkdown = String(result.data?.content_markdown ?? contentDraftRef.current ?? '');
+        contentDraftRef.current = savedContentMarkdown;
+        setContentHasText(!!savedContentMarkdown.trim());
+        setForm((prev: any) => ({ ...prev, content_markdown: savedContentMarkdown }));
+      }
       updateDocumentCache((current) => result.data || current);
       await qc.invalidateQueries({ queryKey: ['knowledge-versions', id] });
       await qc.invalidateQueries({ queryKey: ['knowledge-activities', id] });
     },
     onError: (e: any, mode: 'manual' | 'autosave') => {
       const status = Number(e?.response?.status || 0);
-      const lockInfo = parseLockInfoFromError(e);
       if (!isRetriableAutosaveFailure(e)) {
         // Refused for its content (too large, too complex, ...) or otherwise for good: sending
         // the same document again would fail the same way. The autosave waits for a new modification.
@@ -839,19 +854,8 @@ export default function KnowledgeWorkspacePage() {
           refusedFormRef.current = sentFormRef.current;
         }
       }
-      if (status === 423) {
-        setEditMode(false);
-        setLockToken(null);
-        setLockExpiresAt(null);
-        setActiveLockInfo(lockInfo || parseLockInfo(doc?.edit_lock));
-        setError(null);
-        return;
-      }
-      if (status === 410) {
-        setEditMode(false);
-        setLockToken(null);
-        setLockExpiresAt(null);
-        setError(t('workspace.messages.lockExpired'));
+      if (status === 423 || status === 410) {
+        leaveLostLock(e);
         return;
       }
       setError(getDocumentSaveErrorMessage(e, t, t('workspace.messages.saveFailed')));
@@ -939,11 +943,11 @@ export default function KnowledgeWorkspacePage() {
       notify(result?.created === false
         ? { message: t('workspace.actions.versionAlreadyCurrent'), tone: 'info' }
         : { message: t('workspace.actions.versionCreated') });
+      // A version changes the document by its number alone: what is typed meanwhile stays.
       if (result?.document) {
-        applyDocumentState(result.document);
+        updateDocumentCache((current) => ({ ...current, current_version_number: result.document.current_version_number }));
       } else {
-        const refreshed = await refetch();
-        applyDocumentState(refreshed.data || doc);
+        await refetch();
       }
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['knowledge-versions', id] }),
@@ -953,20 +957,8 @@ export default function KnowledgeWorkspacePage() {
     },
     onError: (e: any) => {
       const status = Number(e?.response?.status || 0);
-      const lockInfo = parseLockInfoFromError(e);
-      if (status === 423) {
-        setEditMode(false);
-        setLockToken(null);
-        setLockExpiresAt(null);
-        setActiveLockInfo(lockInfo || parseLockInfo(doc?.edit_lock));
-        setError(null);
-        return;
-      }
-      if (status === 410) {
-        setEditMode(false);
-        setLockToken(null);
-        setLockExpiresAt(null);
-        setError(t('workspace.messages.lockExpired'));
+      if (status === 423 || status === 410) {
+        leaveLostLock(e);
         return;
       }
       setError(getApiErrorMessage(e, t, t('workspace.messages.createVersionFailed')));
@@ -990,11 +982,13 @@ export default function KnowledgeWorkspacePage() {
   // Edit mode transitions
   const startEdit = React.useCallback(async (opts?: { silentConflict?: boolean }) => {
     try {
-      if (!isCreate && doc) {
+      if (!isCreate && doc && !hasLocalWorkspaceChangesRef.current) {
         hydratedDocumentIdRef.current = String(doc.id || id);
         applyDocumentState(doc);
       }
       setError(null);
+      // A text kept from a lost lock is saved again, refused before or not.
+      refusedFormRef.current = null;
       await acquireLock();
       setActiveLockInfo(null);
       setEditMode(true);
@@ -1033,10 +1027,8 @@ export default function KnowledgeWorkspacePage() {
     [doc, id, isCreate],
   );
 
-  const isPendingCurrentDocumentHydration = React.useMemo(
-    () => !isCreate && !!doc && hydratedDocumentIdRef.current !== activeEditorDocumentId,
-    [activeEditorDocumentId, doc, isCreate],
-  );
+  // Read at each render: the document is taken in by an effect, which only a ref tells.
+  const isPendingCurrentDocumentHydration = !isCreate && !!doc && hydratedDocumentIdRef.current !== activeEditorDocumentId;
 
   const displayTitle = isPendingCurrentDocumentHydration
     ? String(doc?.title || '')
@@ -1069,6 +1061,7 @@ export default function KnowledgeWorkspacePage() {
   const activityList = React.useMemo(() => activities || EMPTY_ACTIVITY_LIST, [activities]);
 
   const handleFormChange = React.useCallback((field: string, value: any) => {
+    formVersionRef.current += 1;
     setForm((prev: any) => {
       const next = { ...prev, [field]: value };
       if (
@@ -1096,6 +1089,7 @@ export default function KnowledgeWorkspacePage() {
 
   const handleContentMarkdownChange = React.useCallback(
     (value: string) => {
+      formVersionRef.current += 1;
       contentDraftRef.current = value;
       setForm((prev: any) => ({ ...prev, content_markdown: value }));
       setDirty(true);
@@ -1144,24 +1138,12 @@ export default function KnowledgeWorkspacePage() {
 
   const handleDocumentImportError = React.useCallback((e: unknown) => {
     const status = Number((e as any)?.response?.status || 0);
-    const lockInfo = parseLockInfoFromError(e) || parseLockInfo(doc?.edit_lock);
-    if (status === 423) {
-      setEditMode(false);
-      setLockToken(null);
-      setLockExpiresAt(null);
-      setActiveLockInfo(lockInfo);
-      setError(null);
-      return;
-    }
-    if (status === 410) {
-      setEditMode(false);
-      setLockToken(null);
-      setLockExpiresAt(null);
-      setError(t('workspace.messages.lockExpired'));
+    if (status === 423 || status === 410) {
+      leaveLostLock(e);
       return;
     }
     setError(getApiErrorMessage(e, t, t('workspace.messages.importFailed')));
-  }, [doc?.edit_lock, parseLockInfo, parseLockInfoFromError, t]);
+  }, [leaveLostLock, t]);
 
   const handleDocumentImport = React.useCallback(async (selectedFile: File): Promise<ImportDocumentResult> => {
     if (isCreate) {
@@ -1177,6 +1159,7 @@ export default function KnowledgeWorkspacePage() {
 
   const handleDocumentImported = React.useCallback((result: ImportDocumentResult) => {
     setError(null);
+    formVersionRef.current += 1;
     contentDraftRef.current = result.markdown;
     setContentHasText(!!String(result.markdown || '').trim());
     setForm((prev: any) => ({ ...prev, content_markdown: result.markdown }));
@@ -1278,6 +1261,20 @@ export default function KnowledgeWorkspacePage() {
     },
   });
 
+  // The properties go one at a time too, by family: leaving waits for the save on its way, and sends
+  // again only what changed since or was refused.
+  const propertySavesRef = React.useRef<Record<string, { version: number; save: Promise<unknown> }>>({});
+  const saveProperty = React.useCallback((family: string, version: number, send: () => Promise<unknown>) => {
+    const last = propertySavesRef.current[family];
+    if (last?.version === version) return last.save;
+    const save = last ? last.save.catch(() => undefined).then(send) : send();
+    propertySavesRef.current[family] = { version, save };
+    save.catch(() => {
+      if (propertySavesRef.current[family]?.save === save) delete propertySavesRef.current[family];
+    });
+    return save;
+  }, []);
+
   React.useEffect(() => {
     if (isCreate || !relationsDirty || saveRelationsMutation.isPending) return;
     const version = relationsSaveVersionRef.current;
@@ -1285,7 +1282,7 @@ export default function KnowledgeWorkspacePage() {
     const selections = cloneRelationSelections(relationSelections);
     const timer = window.setTimeout(() => {
       relationsAutosaveAttemptedVersionRef.current = version;
-      saveRelationsMutation.mutate({ selections, version });
+      saveProperty('relations', version, () => saveRelationsMutation.mutateAsync({ selections, version })).catch(() => undefined);
     }, 350);
     return () => window.clearTimeout(timer);
   }, [
@@ -1294,7 +1291,8 @@ export default function KnowledgeWorkspacePage() {
     relationSelections,
     relationsDirty,
     saveRelationsMutation.isPending,
-    saveRelationsMutation.mutate,
+    saveRelationsMutation.mutateAsync,
+    saveProperty,
   ]);
 
   React.useEffect(() => {
@@ -1305,7 +1303,7 @@ export default function KnowledgeWorkspacePage() {
     const rows = classificationRows.map((row) => ({ ...row }));
     const timer = window.setTimeout(() => {
       classificationsAutosaveAttemptedVersionRef.current = version;
-      saveClassificationsMutation.mutate({ rows, version });
+      saveProperty('classifications', version, () => saveClassificationsMutation.mutateAsync({ rows, version })).catch(() => undefined);
     }, 350);
     return () => window.clearTimeout(timer);
   }, [
@@ -1313,7 +1311,8 @@ export default function KnowledgeWorkspacePage() {
     classificationsDirty,
     isCreate,
     saveClassificationsMutation.isPending,
-    saveClassificationsMutation.mutate,
+    saveClassificationsMutation.mutateAsync,
+    saveProperty,
   ]);
 
   React.useEffect(() => {
@@ -1323,7 +1322,7 @@ export default function KnowledgeWorkspacePage() {
     const assignments = cloneContributorAssignments(contributorAssignments);
     const timer = window.setTimeout(() => {
       contributorsAutosaveAttemptedVersionRef.current = version;
-      saveContributorsMutation.mutate({ assignments, version });
+      saveProperty('contributors', version, () => saveContributorsMutation.mutateAsync({ assignments, version })).catch(() => undefined);
     }, 350);
     return () => window.clearTimeout(timer);
   }, [
@@ -1332,7 +1331,8 @@ export default function KnowledgeWorkspacePage() {
     contributorsDirty,
     isCreate,
     saveContributorsMutation.isPending,
-    saveContributorsMutation.mutate,
+    saveContributorsMutation.mutateAsync,
+    saveProperty,
   ]);
 
   const requestReviewMutation = useMutation({
@@ -1409,37 +1409,42 @@ export default function KnowledgeWorkspacePage() {
     },
   });
 
+  // What the form still has to save, what was typed during the save on its way included.
+  const { mutateAsync: saveForm } = saveMutation;
+  const flushForm = React.useCallback(async () => {
+    await saveQueueRef.current.catch(() => undefined);
+    while (formVersionRef.current !== savedFormVersionRef.current) await saveForm('autosave');
+  }, [saveForm]);
+
   // What is still pending on the document: its form, relations, classifications and contributors.
   const flushWorkspace = React.useCallback(async () => {
-    if (dirty) {
-      await saveMutation.mutateAsync('autosave');
-    }
+    await flushForm();
 
     if (relationsDirty) {
       const version = relationsSaveVersionRef.current;
       relationsAutosaveAttemptedVersionRef.current = version;
-      await saveRelationsMutation.mutateAsync({
+      await saveProperty('relations', version, () => saveRelationsMutation.mutateAsync({
         selections: cloneRelationSelections(relationSelections),
         version,
-      });
+      }));
     }
 
     if (classificationsDirty) {
       const version = classificationsSaveVersionRef.current;
       classificationsAutosaveAttemptedVersionRef.current = version;
-      await saveClassificationsMutation.mutateAsync({
+      await saveProperty('classifications', version, () => saveClassificationsMutation.mutateAsync({
         rows: classificationRows.map((row) => ({ ...row })),
         version,
-      });
+      }));
     }
 
     if (contributorsDirty) {
       const version = contributorsSaveVersionRef.current;
       contributorsAutosaveAttemptedVersionRef.current = version;
-      await saveContributorsMutation.mutateAsync({
+      await saveProperty('contributors', version, () => saveContributorsMutation.mutateAsync({
         assignments: cloneContributorAssignments(contributorAssignments),
         version,
-      });
+      }));
     }
   }, [
     classificationRows,
@@ -1448,12 +1453,12 @@ export default function KnowledgeWorkspacePage() {
     cloneRelationSelections,
     contributorAssignments,
     contributorsDirty,
-    dirty,
+    flushForm,
     relationSelections,
     relationsDirty,
     saveClassificationsMutation,
     saveContributorsMutation,
-    saveMutation,
+    saveProperty,
     saveRelationsMutation,
   ]);
 
@@ -1477,19 +1482,17 @@ export default function KnowledgeWorkspacePage() {
 
   const handleCreateVersion = React.useCallback(async () => {
     try {
-      if (dirty) {
-        await saveMutation.mutateAsync('autosave');
-      }
+      await flushForm();
       await createVersionMutation.mutateAsync();
     } catch {
       // Individual mutations surface errors.
     }
-  }, [createVersionMutation, dirty, saveMutation]);
+  }, [createVersionMutation, flushForm]);
 
   // Leaving for another page: a document being written is saved and its lock released first, and a
-  // save refused keeps the page open with its message.
+  // save refused keeps the page open with its message. So does a text left unsaved by a lost lock.
   const leaveTo = (to: string) => {
-    if (editMode && !isCreate) void handleDoneEditing(() => navigate(to));
+    if (!isCreate && (editMode || hasLocalWorkspaceChangesRef.current)) void handleDoneEditing(() => navigate(to));
     else navigate(to);
   };
   const leaveToRef = React.useRef(leaveTo);
@@ -1767,7 +1770,8 @@ export default function KnowledgeWorkspacePage() {
       )}
       actions={(
         <>
-          {isCreate || creation.beingCreated || beingWritten ? (
+          {/* A document being created shows Edit once its lock is lost, never while Done closes it. */}
+          {isCreate || beingWritten || (creation.beingCreated && doneEditingPending) ? (
             // A new document has nothing to offer there until its template gives it a text.
             (!isCreate || contentHasText) && (
               <KnowledgeMoreMenu
