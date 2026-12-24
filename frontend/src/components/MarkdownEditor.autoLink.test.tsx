@@ -73,6 +73,15 @@ describe('MarkdownEditor: addresses typed in the text become links', () => {
     });
   }
 
+  it('reports no change for the links it makes of the addresses of a text just opened', async () => {
+    const editor = await mountEditor('voir https://exemple.fr/chemin');
+    await editor.placeCaret(2);
+
+    expect(linksOf(editor.content())).toHaveLength(1);
+    expect(editor.onChange).not.toHaveBeenCalled();
+    editor.unmount();
+  });
+
   it('links an address typed after the text', async () => {
     const editor = await mountEditor('début');
     await editor.appendParagraph('https://exemple.fr/chemin');

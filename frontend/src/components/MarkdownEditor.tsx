@@ -324,7 +324,12 @@ function insertTypedText(editor: LexicalEditor, text: string): void {
   });
 }
 
-const captureRootEditorPlugin = realmPlugin<{ editorRef: React.MutableRefObject<LexicalEditor | null> }>({
+/** What a person does in the editor: from then on, a change is theirs. */
+const PERSON_EVENTS = ['pointerdown', 'keydown', 'beforeinput', 'paste', 'drop'] as const;
+/** An editor just opened writes its text its own way (an address becomes a link) well within this time. */
+const SETTLE_MS = 30;
+
+const captureRootEditorPlugin = realmPlugin<{ editorRef: React.MutableRefObject<LexicalEditor | null>; onTypedText: () => void }>({
   init(realm, params) {
     if (!params?.editorRef) return;
 
@@ -334,7 +339,10 @@ const captureRootEditorPlugin = realmPlugin<{ editorRef: React.MutableRefObject<
       let release = () => undefined as void;
       const stopRoot = rootEditor.registerRootListener((root) => {
         release();
-        release = root ? registerTypedTextInsertion(root, (text) => insertTypedText(rootEditor, text)) : () => undefined;
+        release = root ? registerTypedTextInsertion(root, (text) => {
+          params.onTypedText();
+          insertTypedText(rootEditor, text);
+        }) : () => undefined;
       });
       return () => {
         stopRoot();
@@ -404,6 +412,9 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
   // The editor reads a stored text in its display form (`toEditorDisplayMarkdown`), which only
   // the editor sees: `onChange` reports a text once a person has changed it.
   const editorMarkdownRef = React.useRef('');
+  // The text the editor was given, and the same text as it writes it (a table realigned, another
+  // bullet), which it may do once it is `settled` too: that is not a person's change.
+  const givenRef = React.useRef({ text: '', rewritten: '', settled: false });
   // Set when the editor could not read the display form of the current text: it is then given
   // the plain form, where the accepted tags are text too.
   const plainDisplayRef = React.useRef(false);
@@ -509,11 +520,17 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
 
   const handleChange = React.useCallback(
     (markdown: string, initialMarkdownNormalize: boolean) => {
-      if (initialMarkdownNormalize) return;
       const normalized = normalizeMarkdownForRichTextEditor(markdown);
-      currentMarkdownRef.current = normalized;
+      const given = givenRef.current;
+      if (initialMarkdownNormalize || !given.settled) {
+        given.rewritten = normalized;
+        return;
+      }
+      const next = normalized === given.rewritten ? given.text : normalized;
+      if (next === currentMarkdownRef.current) return;
+      currentMarkdownRef.current = next;
       internalChangeRef.current = true;
-      onChangeRef.current(normalized);
+      onChangeRef.current(next);
     },
     [],
   );
@@ -521,6 +538,7 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
   const readForEditor = React.useCallback((markdown: string) => {
     const display = toEditorDisplayMarkdown(markdown, { plain: plainDisplayRef.current });
     editorMarkdownRef.current = display;
+    givenRef.current = { text: markdown, rewritten: display.trim(), settled: false };
     return display;
   }, []);
   // The editor reads its `markdown` prop when it mounts only: once per editor instance.
@@ -528,6 +546,17 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
     () => readForEditor(currentMarkdownRef.current),
     [mdxEditorKey, readForEditor], // eslint-disable-line react-hooks/exhaustive-deps
   );
+
+  React.useEffect(() => {
+    const container = containerRef.current;
+    const settle = () => { givenRef.current.settled = true; };
+    const timer = window.setTimeout(settle, SETTLE_MS);
+    PERSON_EVENTS.forEach((name) => container?.addEventListener(name, settle, true));
+    return () => {
+      window.clearTimeout(timer);
+      PERSON_EVENTS.forEach((name) => container?.removeEventListener(name, settle, true));
+    };
+  }, [mdxEditorKey]);
 
   const handleError = React.useCallback(
     ({ source }: { error: string; source: string }) => {
@@ -604,6 +633,7 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
     currentMarkdownRef.current = incoming;
     plainDisplayRef.current = false;
     mdxRef.current?.setMarkdown(readForEditor(incoming));
+    givenRef.current.settled = true;
   }, [readForEditor, refreshNonce, value]);
 
   React.useEffect(() => {
@@ -696,7 +726,7 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
   const plugins = React.useMemo(() => {
     const toolbarConfig = getMarkdownEditorToolbarConfig(fullToolbar);
     const basePlugins = [
-      captureRootEditorPlugin({ editorRef: lexicalEditorRef }),
+      captureRootEditorPlugin({ editorRef: lexicalEditorRef, onTypedText: () => { givenRef.current.settled = true; } }),
       htmlAsTextPlugin(),
       headingsPlugin({ allowedHeadingLevels: toolbarConfig.allowedHeadingLevels }),
       listsPlugin(),
