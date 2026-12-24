@@ -591,23 +591,23 @@ export class InterfacesCrudService extends InterfacesBaseService {
     }
     await assertSpecificationSourceTexts(existing, before);
 
-    let middlewareChanged = false;
+    let middleware: { before: string[]; after: string[] } | null = null;
     if (Array.isArray(body.middleware_application_ids)) {
       // The middleware applications are rows of their own, which the trigger of the interface does
       // not see: their change dates the interface, after the save (migration 1856270000000).
       const stored = (await this.getMiddlewareRepo(opts?.manager).find({ where: { tenant_id: tenantId, interface_id: existing.id } })).map((row) => row.application_id);
       const next = Array.from(new Set((body.middleware_application_ids as unknown[]).map((value) => String(value).trim()).filter(Boolean)));
       const ids = (values: string[]) => values.map((value) => value.toLowerCase()).sort().join(',');
-      middlewareChanged = ids(stored) !== ids(next);
-      if (middlewareChanged) {
+      if (ids(stored) !== ids(next)) {
         await assertMiddlewareEligible(mg, tenantId, next, stored);
         await this.syncMiddlewareApplications(existing, next, opts?.manager);
+        middleware = { before: stored, after: next };
       }
     }
 
     const saved = await repo.save(existing);
     if (before.integration_route_type !== saved.integration_route_type) await initializeInterfaceRoutes(mg, tenantId, [saved.id]);
-    if (middlewareChanged) await touchUpdatedAt(repo.manager, 'interfaces', saved.id);
+    if (middleware) await touchUpdatedAt(repo.manager, 'interfaces', saved.id);
     const titleFieldsChanged = before.name !== saved.name
       || before.interface_reference !== saved.interface_reference
       || before.interface_id !== saved.interface_id;
@@ -623,8 +623,9 @@ export class InterfacesCrudService extends InterfacesBaseService {
       {
         // A change of the middleware applications alone is named, so that the row records it
         // (an update row whose sides are equal is not written, `audit.service.ts`).
-        table: 'interfaces', recordId: saved.id, action: 'update', before,
-        after: middlewareChanged ? { ...saved, middleware_applications_changed: true } : saved,
+        table: 'interfaces', recordId: saved.id, action: 'update',
+        before: middleware ? { ...before, middleware_application_ids: middleware.before } : before,
+        after: middleware ? { ...saved, middleware_application_ids: middleware.after } : saved,
         userId,
         ...(opts?.audit ? { source: opts.audit.source, sourceRef: opts.audit.sourceRef ?? null } : {}),
       },

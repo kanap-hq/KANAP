@@ -53,7 +53,8 @@ type Props = {
   /** Interfaces to applications restored in a later wave; shown under the wave, never blocking. */
   recoveryDependencies?: RecoveryDependency[];
   error?: string | null;
-  saving?: boolean;
+  /** A review is being recorded. A field being saved leaves the button active: the review waits for it. */
+  reviewing?: boolean;
 };
 
 const hintSx = (theme: any) => ({ fontSize: 12, color: theme.palette.kanap.text.tertiary });
@@ -98,7 +99,7 @@ export function LevelSelect({ value, options, placeholder, ariaLabel, disabled, 
   </Select>;
 }
 
-export default function ApplicationClassificationPanel({ app, canManage, onPatch, onReview, children, recoveryLinks, recoveryDependencies, error, saving }: Props) {
+export default function ApplicationClassificationPanel({ app, canManage, onPatch, onReview, children, recoveryLinks, recoveryDependencies, error, reviewing }: Props) {
   const { t, i18n } = useTranslation('it');
   const { data: catalog } = useApplicationClassificationCatalog();
   const [durationDraftsBlocking, setDurationDraftsBlocking] = React.useState({ rto: false, rpo: false });
@@ -184,7 +185,10 @@ export default function ApplicationClassificationPanel({ app, canManage, onPatch
         <Typography component="h2" sx={sectionTitleSx}>{classificationText('Review')}</Typography>
         <Stack spacing={1.25}>
           <PropertyRow label={classificationText('Justification')} sx={rowSx} valueSx={valueSx}>
-            <TextField defaultValue={app.classification_justification || ''} key={`${app.id}:justification`} onBlur={(event) => patch({ classification_justification: event.target.value.trim() || null })} disabled={!canManage} multiline minRows={3} placeholder={classificationText('Why these levels were chosen and what the recovery plan relies on')} variant="standard" fullWidth sx={(theme) => ({ ...drawerFieldValueSx, p: 1, border: `1px solid ${theme.palette.kanap.border.default}`, borderRadius: '8px', bgcolor: theme.palette.kanap.bg.composer })} />
+            <TextField defaultValue={app.classification_justification || ''} key={`${app.id}:justification`} onBlur={(event) => {
+              const next = event.target.value.trim() || null;
+              if (next !== (app.classification_justification || null)) patch({ classification_justification: next });
+            }} disabled={!canManage} multiline minRows={3} placeholder={classificationText('Why these levels were chosen and what the recovery plan relies on')} variant="standard" fullWidth sx={(theme) => ({ ...drawerFieldValueSx, p: 1, border: `1px solid ${theme.palette.kanap.border.default}`, borderRadius: '8px', bgcolor: theme.palette.kanap.bg.composer })} />
           </PropertyRow>
           <Stack direction="row" spacing={2} alignItems="center">
             <Box>
@@ -194,7 +198,7 @@ export default function ApplicationClassificationPanel({ app, canManage, onPatch
               {changedSinceReview && <Typography sx={(theme) => ({ fontSize: 11, color: theme.palette.kanap.text.tertiary })}>{classificationText('Changed since review')}</Typography>}
               {missingFields.length > 0 && <Typography sx={(theme) => ({ fontSize: 12, color: theme.palette.kanap.text.secondary })}>{t('classification.complete_before_review', { fields: missingFields.join(', ') })}</Typography>}
             </Box>
-            {canManage && <Button variant="contained" size="small" disabled={!complete || hasBlockingDurationDraft || saving || !!error || app.classification_review_state === 'reviewed'} onClick={() => void onReview().catch(() => {})}>{classificationText('Mark as reviewed')}</Button>}
+            {canManage && <Button variant="contained" size="small" disabled={!complete || hasBlockingDurationDraft || reviewing || !!error || app.classification_review_state === 'reviewed'} onClick={() => void onReview().catch(() => {})}>{classificationText('Mark as reviewed')}</Button>}
           </Stack>
         </Stack>
       </Box>
