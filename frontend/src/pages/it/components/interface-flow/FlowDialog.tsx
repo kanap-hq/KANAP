@@ -223,7 +223,7 @@ export default function FlowDialog({ data, graph, choices, leg, type: opened, ca
           ? t(editor + 'via', { name: relayOptions.find(o => o.id === relay)?.name })
           : t('it:enums.routeType.viaMiddleware')}</Box>
         {!!review.check.removed.length && <Box>{t(editor + 'reset', { count: review.check.removed.length })} {review.check.removed.map(e => environmentLabel(t, e)).join(', ')}</Box>}
-        <LostJobs jobs={review.check.lost_jobs} />
+        <LostJobs jobs={review.check.lost_jobs} fontSize="inherit" />
         {!!review.check.links && <Box>{t(editor + 'links', { count: review.check.links })}</Box>}
         {!!review.check.rules.length && <Box>{t(editor + 'remap')} <RuleTitles titles={review.check.rules} /></Box>}
       </Stack> : <Stack spacing={1.5} {...live.fields}>
@@ -320,7 +320,7 @@ function RemovalEffects({ removal, legs }: { removal: Removal; legs: FlowLeg[] }
   });
   return <Stack spacing={1}>
     {!!removed.length && <Box>{t('workspace.interface.instances.bindingsRemoved', { count: removed.length })} {environments.join(', ')}</Box>}
-    <LostJobs jobs={lost_jobs} />
+    <LostJobs jobs={lost_jobs} fontSize="inherit" />
     {!!links && <Box>{t(editor + 'links', { count: links })}</Box>}
     {!!emptied.length && <Box>{t(editor + 'emptied', { count: emptied.length,
       names: emptied.map(i => [environmentLabel(t, i.environment), i.name].filter(Boolean).join(' · ')).join(', ') })}</Box>}

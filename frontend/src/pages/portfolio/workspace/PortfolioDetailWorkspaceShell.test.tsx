@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Dialog } from '@mui/material';
 import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../config/ThemeContext';
@@ -332,13 +333,10 @@ describe('PortfolioDetailWorkspaceShell panel width', () => {
     renderShell({
       nav: { currentIndex: 1, totalCount: 3, hasPrev: true, hasNext: true, onPrev: vi.fn(), onNext, previousLabel: 'Previous', nextLabel: 'Next' },
     });
-    const dialog = document.createElement('div');
-    dialog.setAttribute('role', 'dialog');
-    dialog.setAttribute('aria-modal', 'true');
-    document.body.appendChild(dialog);
+    const dialog = render(<Dialog open><button type="button">In the window</button></Dialog>);
     fireEvent.keyDown(document.body, { key: 'k' });
     expect(onNext).not.toHaveBeenCalled();
-    dialog.remove();
+    dialog.unmount();
     fireEvent.keyDown(document.body, { key: 'k' });
     expect(onNext).toHaveBeenCalledTimes(1);
   });
