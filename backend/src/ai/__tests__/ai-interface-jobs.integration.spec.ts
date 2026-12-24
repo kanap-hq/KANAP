@@ -160,7 +160,7 @@ async function testAdd(harness: Harness, runner: QueryRunner, seed: Seed) {
   const { card, done, refused } = await person(harness, runner, seed, 'member');
   const extract = 'Flows (Prod):\n- Extract: APP-1 - ERP · Prod → APP-2 - Hub · Prod';
   await refused({ action: 'add', job: 'X' }, /^add names the environment/);
-  await refused({ action: 'add', job: 'X', environment: 'prod' }, /several types of leg \(extract, load\)/);
+  await refused({ action: 'add', job: 'X', environment: 'prod' }, /several types of flow \(extract, load\)/);
   await refused({ action: 'add', job: 'X', environment: 'prod', leg: 'transform' }, /^This instance has no such flow; its flows: 1\. extract, 2\. load\.$/);
   await refused({ action: 'add', job: 'X', environment: 'prod', leg: 'load', message: 'Stocks' }, /^add does not take message\.$/);
   await refused({ action: 'add', job: 'X', environment: 'prod', leg: 'load', trigger_type: 'whenever' }, /trigger type/i);

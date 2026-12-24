@@ -17,6 +17,7 @@ import { businessProcessOptionLabel, businessProcessPathTitle } from '../../fiel
 import type { RelationOption } from '../RelationAddPicker';
 import { RelationRef, type RelationsColumn } from '../RelationsTable';
 import NoBudgetLines from './NoBudgetLines';
+import type { BudgetLineOwner } from './budgetLineOwner';
 import { DASH, PAGE, pathOf, refOf, relationDate } from './helpers';
 import type {
   ApplicationRelationRow,
@@ -97,10 +98,13 @@ export function budgetLinesSection({
   columnLabel,
   currency,
   lang,
+  owner,
   hidden = 0,
 }: {
   t: TFunction;
   rows: BudgetLineRow[] | null;
+  /** The record of the tab: a line created from its picker is linked to it. */
+  owner: BudgetLineOwner;
   year: number;
   columnLabel: string;
   currency: string | null;
@@ -138,7 +142,7 @@ export function budgetLinesSection({
       },
     ],
     search: searchBudgetLines(t),
-    emptyList: <NoBudgetLines />,
+    emptyList: <NoBudgetLines owner={owner} />,
     // A disabled line stays listed, muted, and is left out of the total, which says so below it.
     // No total when no line has an amount, counted or left out: a "0" would add nothing.
     totals: (lines) => {

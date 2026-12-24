@@ -214,7 +214,7 @@ async function testTwoBindings(harness: Harness) {
       [seed.deployments['erp:prod'], seed.deployments['hub:prod']]);
     assert.equal(preview.summary, `Create the Prod instance of ${seed.ref}.`);
     const text = preview.changes.interface_instance.to as string;
-    assert.match(text, /^New Prod instance\nLifecycle: .+\.\n\nLegs:\n- Extract: .*ERP.* · Prod → .*Hub.* · Prod\n- Load: .*Hub.* · Prod → .*Warehouse.* · Prod$/);
+    assert.match(text, /^New Prod instance\nLifecycle: .+\.\n\nFlows:\n- Extract: .*ERP.* · Prod → .*Hub.* · Prod\n- Load: .*Hub.* · Prod → .*Warehouse.* · Prod$/);
     assert.ok(!/[0-9a-f]{8}-[0-9a-f]{4}-/.test(JSON.stringify(preview.changes)), 'no raw id on the card');
 
     const executed = await harness.previews.executePreview(ctx, preview.preview_id) as any;
@@ -308,7 +308,7 @@ async function testBlockerAndCodedRefusal(harness: Harness) {
     await ensureConversation(ctx);
     const wrong = { leg: 'extract', source: end(seed.apps.warehouse), target: end(seed.apps.hub) };
     await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'create_instance', interface: seed.ref, environment: 'prod', bindings: [wrong] }),
-      /^This change cannot be made\. extract leg: The source deployment "APP-\d+ - Warehouse .* · Prod" is not a deployment of the application of its end\.$/);
+      /^This change cannot be made\. extract flow: The source deployment "APP-\d+ - Warehouse .* · Prod" is not a deployment of the application of its end\.$/);
 
     // A blocker of a code the assistant does not know (fabricated in the service's answer: every code
     // `create_instance` meets is worded): said without the server's message.
@@ -319,12 +319,12 @@ async function testBlockerAndCodedRefusal(harness: Harness) {
     };
     try {
       await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'create_instance', interface: seed.ref, environment: 'prod', bindings: [path(seed)[0]] }),
-        'This change cannot be made. extract leg: A rule of the interface refuses it; the Instances tab of the interface shows why.');
+        'This change cannot be made. extract flow: A rule of the interface refuses it; the Instances tab of the interface shows why.');
     } finally {
       harness.changes.preview = original;
     }
     await rejects(() => harness.tools.execute(ctx, TOOL, { action: 'create_instance', interface: seed.ref, environment: 'prod' }),
-      'An instance is created with at least one leg: give its type and its two deployments (source and target).');
+      'An instance is created with at least one flow: give its type and its two deployments (source and target).');
     assert.equal((await runner.query('SELECT count(*)::int AS n FROM ai_mutation_previews WHERE tenant_id = $1', [seed.tenantId]))[0].n, 0);
 
     // A 409 `retry` of the commands (fabricated in their answer: a concurrent change of the locked scope): the card stays to approve.
@@ -426,7 +426,7 @@ async function testDeploymentCompanies(harness: Harness) {
     await runner.query('INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)', [seed.tenantId, erp, beta]);
     await runner.query('INSERT INTO interface_companies (tenant_id, interface_id, company_id) VALUES ($1, $2, $3)', [seed.tenantId, seed.interfaceId, beta]);
     await runner.query(`UPDATE app_instances SET name = 'Europe' WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, second]);
-    const outOfRule = /^This change cannot be made\. extract leg: The source deployment "APP-\d+ - ERP .* · Prod · Europe.*" serves none of the companies of this interface: choose a deployment that serves one of them\.$/;
+    const outOfRule = /^This change cannot be made\. extract flow: The source deployment "APP-\d+ - ERP .* · Prod · Europe.*" serves none of the companies of this interface: choose a deployment that serves one of them\.$/;
     const without = await rejects(() => harness.tools.execute(ctx, TOOL, extract({ deployment: 'Europe' })), outOfRule);
     assert.ok(!without.includes(acmeName) && !without.includes(betaName), without);
     const withRight = await rejects(() => harness.tools.execute(context(seed, runner, seed.users.companies), TOOL, extract({ deployment: 'Europe' })), outOfRule);

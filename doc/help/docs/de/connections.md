@@ -14,7 +14,7 @@ Navigieren Sie zu **IT-Landschaft > Verbindungen**, um Ihr Verbindungsverzeichni
 
 Sie können sie in beliebiger Reihenfolge ausfüllen. Nichts wird gespeichert, solange Name, Endpunkte und ein Protokoll nicht angegeben sind. Sobald sie es sind, erstellt Kadratis die Verbindung mit allem, was Sie eingegeben haben, und vergibt ihre Referenz (`CONN-12`). Der Rest der Seite öffnet sich, mit den Reitern **Pfad** und **Verlauf**.
 
-**Tipp**: Verbindungen können mit Schnittstellenabschnitten verknüpft werden, um zu zeigen, welche Infrastruktur jede Anwendungsintegration unterstützt.
+**Tipp**: Verbindungen können mit Schnittstellenflüssen verknüpft werden, um zu zeigen, welche Infrastruktur jede Anwendungsintegration unterstützt.
 
 ### Erstellen oder abbrechen { #cancelling-a-creation }
 
@@ -24,7 +24,7 @@ Solange die Verbindung erstellt wird, zeigt ihre Kopfzeile **Erstellen** und **A
 - Lehnt Kadratis die Verbindung ab, zum Beispiel mit demselben Asset auf beiden Seiten, erscheint die Meldung unter dem betroffenen Feld. Der Entwurf bleibt unverändert
 - Sobald die Verbindung erstellt ist, wird **Erstellen** zu **Fertig**. **Fertig** speichert, was Sie gerade eingeben, und bringt Sie dorthin zurück, wo Sie begonnen haben
 - **Abbrechen** löscht die Verbindung. Wenn Sie sie nach der Erstellung geändert haben, nennt eine Bestätigung, was gelöscht wird. Sie können Ihre eigene Erstellung auch ohne das Recht zum Löschen von Verbindungen abbrechen
-- Sobald eine andere Person die Verbindung geändert hat oder ein Schnittstellenabschnitt oder ein Dokument mit ihr verknüpft ist, wird **Abbrechen** abgelehnt: Löschen Sie die Verbindung stattdessen
+- Sobald eine andere Person die Verbindung geändert hat oder ein Schnittstellenfluss oder ein Dokument mit ihr verknüpft ist, wird **Abbrechen** abgelehnt: Löschen Sie die Verbindung stattdessen
 
 Verlassen Sie die Verbindung auf andere Weise (über das Menü oder den Zurück-Pfeil), bleibt sie erhalten: Sie ist vollständig.
 
@@ -102,7 +102,7 @@ Klicken Sie auf eine Zeile, um den Arbeitsbereich zu öffnen. Er hat drei Reiter
 
 **Nicht mehr angebotene Werte**: Lebenszyklus, Protokolle, die Entität an jedem Ende sowie Funktion, Protokolle und Entität eines Hops bieten die Werte an, die in den [IT-Landschaft-Einstellungen](it-ops-settings.md) noch angeboten werden. Ein Wert, bei dem **Nicht mehr anbieten** angekreuzt ist, bleibt bei den Verbindungen und Hops, die ihn bereits haben, und sie behalten ihn beim Speichern. Andere können ihn nicht übernehmen, weder auf dieser Seite noch über Kad. Ein neuer Hop übernimmt die Protokolle der Verbindung, die noch angeboten werden.
 
-Mit **Löschen** (Papierkorbsymbol in der Kopfzeile) löschen Sie die Verbindung nach einer Bestätigung (`infrastructure:member`). Das Fenster zeigt, wie viele Hops mit der Verbindung gelöscht werden und von wie vielen Abschnitten und Schnittstellen sie gelöst wird. Die Schnittstellen selbst bleiben erhalten.
+Mit **Löschen** (Papierkorbsymbol in der Kopfzeile) löschen Sie die Verbindung nach einer Bestätigung (`infrastructure:member`). Das Fenster zeigt, wie viele Hops mit der Verbindung gelöscht werden und von wie vielen Flüssen und Schnittstellen sie gelöst wird. Die Schnittstellen selbst bleiben erhalten.
 
 ### Übersicht
 
@@ -110,7 +110,7 @@ Mit **Löschen** (Papierkorbsymbol in der Kopfzeile) löschen Sie die Verbindung
 - **Endpunkte**: Quelle und Ziel oder die Server einer Multi-Server-Verbindung. Siehe [Verbindungstypen](#connection-types)
 - **Protokolle**: Ein oder mehrere Netzwerkprotokolle aus Ihren Verbindungstyp-Einstellungen, mit ihren typischen Ports
 - **Risikoableitung**: Im abgeleiteten Risikomodus die Schnittstellen, aus denen das Risiko stammt, mit ihrer Kritikalität, Datenklasse und PII
-- **Verknüpfte Schnittstellen** zeigt für jeden verknüpften Abschnitt die Schnittstelle, die Instanz, die Umgebung und beide Bereitstellungen. Bereitstellungen außerhalb der Instanzumgebung sind gekennzeichnet. Mit der Stufe Mitglied für Infrastruktur fügen Sie über **Vorhandene verknüpfen** einen Abschnitt nach Instanz und Umgebung hinzu. Zum Lösen eines Abschnitts benötigen Sie hier zusätzlich die Stufe Mitglied für Anwendungen. Für diese Details benötigen Sie Leserechte für Anwendungen.
+- **Verknüpfte Schnittstellen** zeigt für jeden verknüpften Fluss die Schnittstelle, die Instanz, die Umgebung und beide Bereitstellungen. Bereitstellungen außerhalb der Instanzumgebung sind gekennzeichnet. Mit der Stufe Mitglied für Infrastruktur fügen Sie über **Vorhandene verknüpfen** einen Fluss nach Instanz und Umgebung hinzu. Zum Lösen eines Flusses benötigen Sie hier zusätzlich die Stufe Mitglied für Anwendungen. Für diese Details benötigen Sie Leserechte für Anwendungen.
 
 ### Pfad
 
@@ -130,7 +130,7 @@ Jeder Hop hat:
 **Risikomodus**, im Eigenschaftenbereich:
 
   - **Manuell**: Sie legen Kritikalität, Datenklasse und PII direkt fest
-  - **Abgeleitet**: Die Werte stammen aus den verknüpften Schnittstellenabschnitten. Die Felder sind schreibgeschützt und zeigen die höchsten Werte der verknüpften Schnittstellen
+  - **Abgeleitet**: Die Werte stammen aus den verknüpften Schnittstellenflüssen. Die Felder sind schreibgeschützt und zeigen die höchsten Werte der verknüpften Schnittstellen
 
 **Kritikalität** verwendet die Stufen aus [Einstufungen und Kontinuität](it-ops-settings.md#einstufungen-und-kontinuitat). Die Standardstufen sind Kritisch, Hoch, Mittel und Niedrig. **Datenklasse** stammt aus Ihren Einstellungen zur Datenklassifizierung.
 
@@ -140,5 +140,5 @@ Jeder Hop hat:
 
   - **Beginnen Sie mit kritischen Pfaden**: Dokumentieren Sie zuerst Verbindungen für Ihre wichtigsten Anwendungen, dann arbeiten Sie sich nach außen vor.
   - **Verwenden Sie den abgeleiteten Risikomodus**: Lassen Sie das System die Kritikalität aus den Schnittstellen berechnen, die jede Verbindung nutzen: das spart Aufwand und bleibt aktuell, wenn sich Schnittstellen ändern.
-  - **Mit Schnittstellen verknüpfen**: Das Verbinden Ihrer Infrastruktur mit Schnittstellenabschnitten gibt Ihnen durchgängige Nachverfolgbarkeit von Anwendungsdatenflüssen bis zu Netzwerkrouten.
+  - **Mit Schnittstellen verknüpfen**: Das Verbinden Ihrer Infrastruktur mit Schnittstellenflüssen gibt Ihnen durchgängige Nachverfolgbarkeit von Anwendungsdaten bis zu Netzwerkrouten.
   - **Protokolle genau dokumentieren**: Gute Protokolldaten machen Firewall-Regelprüfungen und Sicherheitsaudits erheblich einfacher.

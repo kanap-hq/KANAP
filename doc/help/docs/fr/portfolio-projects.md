@@ -350,7 +350,7 @@ Le budget est figé au premier passage du projet à **En cours**, en même temps
 
 Un projet sans budget le fige à son prochain passage à **En cours**, quel que soit son statut d'avant. Un projet qui a un budget le garde à chaque changement de statut suivant. Si vous avez accès aux coûts, la confirmation indique quand l’estimation actuelle deviendra le budget et signale les jours estimés qui compteront pour zéro.
 
-Dans la vue détaillée, dépliez **Jours non valorisés** pour en connaître les raisons et accéder, selon vos droits, à la fiche concernée ou à la répartition de la charge. Si votre périmètre ne contient aucune ligne budgétaire active, vous pouvez en créer une dans un nouvel onglet si vos droits le permettent.
+Dans la vue détaillée, dépliez **Jours non valorisés** pour en connaître les raisons et accéder, selon vos droits, à la fiche concernée ou à la répartition de la charge. Si votre périmètre ne contient aucune ligne budgétaire active, vous pouvez en créer une dans un nouvel onglet si vos droits le permettent. Elle est liée au projet.
 
 Tant que le budget n'est pas figé, le bandeau montre l'estimation du jour suivie de **(non figé)**, et aucun écart. L'icône d'information à côté dit pourquoi : le projet n'est pas encore passé **En cours**, il était déjà lancé avant que le budget puisse être figé (par exemple un projet importé en cours), ou il s'est terminé sans budget. Avec le niveau **Membre** sur Coûts du portefeuille, **Figer le budget** fige l'estimation du jour. Rien n'est perdu, donc aucune confirmation n'est demandée. Le bouton s'affiche sur un projet en cours, en test ou suspendu.
 

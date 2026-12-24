@@ -243,8 +243,8 @@
       "sub_teams_other": "{{count}} subequipos",
       "contributors_one": "{{count}} colaborador",
       "contributors_other": "{{count}} colaboradores",
-      "interface_bindings_one": "{{count}} tramo de interfaz",
-      "interface_bindings_other": "{{count}} tramos de interfaz",
+      "interface_bindings_one": "{{count}} flujo de interfaz",
+      "interface_bindings_other": "{{count}} flujos de interfaz",
       "interface_jobs_one": "{{count}} interfaz con un trabajo que se ejecuta en él",
       "interface_jobs_other": "{{count}} interfaces con trabajos que se ejecutan en él",
       "jobs_one": "{{count}} trabajo",
@@ -1258,8 +1258,8 @@
       "documents_other": "{{count}} documentos",
       "app_instances_one": "{{count}} despliegue",
       "app_instances_other": "{{count}} despliegues",
-      "interface_bindings_one": "{{count}} tramo de interfaz",
-      "interface_bindings_other": "{{count}} tramos de interfaz",
+      "interface_bindings_one": "{{count}} flujo de interfaz",
+      "interface_bindings_other": "{{count}} flujos de interfaz",
       "locations_one": "{{count}} sede",
       "locations_other": "{{count}} sedes",
       "incidents_one": "{{count}} incidente",
@@ -1868,7 +1868,7 @@
         },
         "own_project_budget": {
           "title": "El presupuesto del proyecto",
-          "hint": "En la pestaña Relaciones, vincule una o varias líneas presupuestarias a su proyecto para ver sus costes. «Añadir» también permite crear una línea nueva."
+          "hint": "En la pestaña Relaciones, vincule una o varias líneas presupuestarias a su proyecto para ver sus costes. Si aún no hay ninguna línea, «Añadir» permite crear una."
         },
         "map_applications": {
           "title": "La lista de aplicaciones",

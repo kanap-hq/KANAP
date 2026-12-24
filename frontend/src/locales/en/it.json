@@ -307,7 +307,9 @@
         "manualLink": "Enter a technology missing from the catalog",
         "backToCatalog": "Back to the catalog",
         "completes": "Completes {{reference}}"
-      }
+      },
+      "outOfSupport": "{{version}}: out of support since {{date}}",
+      "otherVersions": "Other versions: {{label}} on {{date}}"
     },
     "connections": {
       "title": "Connections",
@@ -791,7 +793,7 @@
         "dataCategory": "Data category",
         "containsPii": "Contains PII",
         "envCoverage": "Env coverage",
-        "bindings": "Legs",
+        "bindings": "Flows",
         "instances": "Instances"
       },
       "duplicated": "Interface duplicated as \"{{name}}\"",
@@ -801,21 +803,21 @@
       "duplicateCompanyNone": "The same as the original",
       "duplicateCompaniesNamed": "The same as the original ({{names}})",
       "duplicateCompanyOnly": "{{name}} only",
-      "duplicateCopied_one": "This leg is copied onto the company's deployments",
-      "duplicateCopied_other": "These legs are copied onto the company's deployments",
-      "duplicateLeftOut_one": "This leg is not copied",
-      "duplicateLeftOut_other": "These legs are not copied",
+      "duplicateCopied_one": "This flow is copied onto the company's deployments",
+      "duplicateCopied_other": "These flows are copied onto the company's deployments",
+      "duplicateLeftOut_one": "This flow is not copied",
+      "duplicateLeftOut_other": "These flows are not copied",
       "duplicateReason": {
         "tie": "several deployments of {{side}} serve the company",
         "noDeployment": "no deployment of {{side}} serves the company"
       },
       "duplicateBindingLeftOut": "not copied, {{reason}}",
       "duplicateInstances": "Instances to copy",
-      "duplicateInstanceNotCopied": "None of its legs can be copied: this instance is not created.",
+      "duplicateInstanceNotCopied": "None of its flows can be copied: this instance is not created.",
       "duplicateInstancesChanged": "The instances of this interface changed meanwhile. Close this window and open it again.",
       "duplicateNotSelected": "Not copied (left out of the selection)",
-      "duplicateUnassigned_one": "{{count}} leg without an instance in {{environment}}",
-      "duplicateUnassigned_other": "{{count}} legs without an instance in {{environment}}",
+      "duplicateUnassigned_one": "{{count}} flow without an instance in {{environment}}",
+      "duplicateUnassigned_other": "{{count}} flows without an instance in {{environment}}",
       "exportErrors": {
         "exportTooLarge": "These interfaces hold too many rows for one file.",
         "exportForbidden": "Your access does not allow exporting these interfaces.",
@@ -866,7 +868,7 @@
       "topology": "Topology:",
       "openConnection": "Open connection",
       "noLinked": "No interfaces linked to this connection yet.",
-      "interfaceLeg": "Interface leg: {{leg}} · Env: {{env}}",
+      "interfaceLeg": "Interface flow: {{leg}} · Env: {{env}}",
       "patternValue": "Pattern: {{value}}",
       "openInterface": "Open interface",
       "viewInInterfaceMap": "View in interface map",
@@ -877,7 +879,7 @@
       },
       "hiddenMembers_one": "{{count}} more member",
       "hiddenMembers_other": "{{count}} more members",
-      "interfaceUsage": "Leg: {{leg}} · Instance: {{instance}}",
+      "interfaceUsage": "Flow: {{leg}} · Instance: {{instance}}",
       "allServers": "All servers",
       "applicationServers": "Those of the applications",
       "depthNeedsStart": "Choose an application or a server first",
@@ -1168,15 +1170,15 @@
         },
         "interfaceTriggerTypes": {
           "title": "Interface trigger types",
-          "usage": "Interface legs / Trigger"
+          "usage": "Interface flows / Trigger"
         },
         "interfacePatterns": {
           "title": "Integration patterns",
-          "usage": "Interface legs / Pattern"
+          "usage": "Interface flows / Pattern"
         },
         "interfaceFormats": {
           "title": "Interface data formats",
-          "usage": "Interface legs / Payload format"
+          "usage": "Interface flows / Payload format"
         },
         "interfaceAuthModes": {
           "title": "Interface authentication modes",
@@ -2176,7 +2178,7 @@
           "interfaces": "Source or target of interfaces: {{count}}",
           "middleware": "Middleware of interfaces: {{count}}",
           "suite_components": "Suite with components: {{count}}",
-          "interface_bindings": "Interface legs on its deployments: {{count}}",
+          "interface_bindings": "Interface flows on its deployments: {{count}}",
           "name_taken": "A technology with this name already exists",
           "invalid_fields": "Values a technology cannot take: {{fields}}",
           "missing_files": "Files missing from storage: {{files}}"
@@ -2253,10 +2255,10 @@
           "kept": "keeps {{companies}}"
         },
         "contents": {
-          "legs_one": "{{count}} leg",
-          "legs_other": "{{count}} legs",
-          "bindings_one": "{{count}} instance leg",
-          "bindings_other": "{{count}} instance legs",
+          "legs_one": "{{count}} flow",
+          "legs_other": "{{count}} flows",
+          "bindings_one": "{{count}} flow in an instance",
+          "bindings_other": "{{count}} flows in instances",
           "mappings_one": "{{count}} mapping",
           "mappings_other": "{{count}} mappings",
           "dependencies_one": "{{count}} dependency",
@@ -2281,12 +2283,12 @@
           "delete_other": "These deployments are deleted, the company was their only one"
         },
         "binding": {
-          "delete_one": "This leg is removed from its instance, its deployment would serve none of the interface's companies",
-          "delete_other": "These legs are removed from their instance, their deployment would serve none of the interface's companies"
+          "delete_one": "This flow is removed from its instance, its deployment would serve none of the interface's companies",
+          "delete_other": "These flows are removed from their instance, their deployment would serve none of the interface's companies"
         },
         "effects": {
-          "unboundSteps_one": "This leg is left without an instance",
-          "unboundSteps_other": "These legs are left without an instance",
+          "unboundSteps_one": "This flow is left without an instance",
+          "unboundSteps_other": "These flows are left without an instance",
           "unlinkedConnections_one": "This connection loses its interface",
           "unlinkedConnections_other": "These connections lose their interface"
         },
@@ -2845,14 +2847,14 @@
         "riskDerivation_other": "Risk derivation ({{count}} interfaces)",
         "linkExisting": "Link existing",
         "linkedInterfaces": "Linked interfaces ({{count}})",
-        "noLinkedBindings": "No interface leg links to this connection yet.",
-        "linkBinding": "Link an interface leg",
-        "leg": "Leg",
+        "noLinkedBindings": "No interface flow links to this connection yet.",
+        "linkBinding": "Link an interface flow",
+        "leg": "Flow",
         "pattern": "Pattern",
         "target": "Target",
-        "unlinkBinding": "Unlink interface leg",
+        "unlinkBinding": "Unlink interface flow",
         "unlink": "Unlink",
-        "unlinkFailed": "Failed to unlink interface leg"
+        "unlinkFailed": "Failed to unlink interface flow"
       },
       "layers": {
         "title": "Layers",
@@ -2920,13 +2922,13 @@
       "deleteDialog": {
         "title": "Delete connection?",
         "message": "This will permanently delete this connection.",
-        "messageWithBindings_one": "This will permanently delete this connection and unlink it from {{count}} interface leg. The interfaces themselves are not deleted.",
-        "messageWithBindings_other": "This will permanently delete this connection and unlink it from {{count}} interface legs. The interfaces themselves are not deleted.",
+        "messageWithBindings_one": "This will permanently delete this connection and unlink it from {{count}} interface flow. The interfaces themselves are not deleted.",
+        "messageWithBindings_other": "This will permanently delete this connection and unlink it from {{count}} interface flows. The interfaces themselves are not deleted.",
         "hops_one": "its {{count}} hop",
         "hops_other": "its {{count}} hops",
         "messageWithHops": "This will permanently delete this connection and {{hops}}.",
-        "messageWithBindingsAndHops_one": "This will permanently delete this connection and {{hops}}, and unlink it from {{count}} interface leg. The interfaces themselves are not deleted.",
-        "messageWithBindingsAndHops_other": "This will permanently delete this connection and {{hops}}, and unlink it from {{count}} interface legs. The interfaces themselves are not deleted.",
+        "messageWithBindingsAndHops_one": "This will permanently delete this connection and {{hops}}, and unlink it from {{count}} interface flow. The interfaces themselves are not deleted.",
+        "messageWithBindingsAndHops_other": "This will permanently delete this connection and {{hops}}, and unlink it from {{count}} interface flows. The interfaces themselves are not deleted.",
         "messageWithUsages_one": "This will permanently delete this connection and unlink it from {{count}} interface usage ({{interfaces}}). The interfaces themselves are not deleted.",
         "messageWithUsages_other": "This will permanently delete this connection and unlink it from {{count}} interface usages ({{interfaces}}). The interfaces themselves are not deleted.",
         "messageWithUsagesAndHops_one": "This will permanently delete this connection and {{hops}}, and unlink it from {{count}} interface usage ({{interfaces}}). The interfaces themselves are not deleted.",
@@ -2965,7 +2967,7 @@
       "properties": {
         "removeHops": "Remove all hops to change topology",
         "derivedFromInterfaces": "Derived from interfaces",
-        "linkToDerive": "Link an interface leg to enable derived risk",
+        "linkToDerive": "Link an interface flow to enable derived risk",
         "created": "Created on",
         "updated": "Updated on"
       },
@@ -2976,16 +2978,16 @@
         "portPlaceholder": "e.g., 8443"
       },
       "linkInterfaces": {
-        "loadFailed": "Failed to load interface legs",
-        "linkFailed": "Failed to link interface legs",
-        "title": "Link interface legs",
+        "loadFailed": "Failed to load interface flows",
+        "linkFailed": "Failed to link interface flows",
+        "title": "Link interface flows",
         "linkCount": "Link {{count}}",
         "searchPlaceholder": "Search by interface, environment or endpoint…",
-        "noMatch": "No interface leg matches your search.",
-        "allLinked": "All interface legs are already linked to this connection.",
-        "selected_one": "{{count}} leg selected",
-        "selected_other": "{{count}} legs selected",
-        "selectHint": "Select one or more interface legs to link to this connection."
+        "noMatch": "No interface flow matches your search.",
+        "allLinked": "All interface flows are already linked to this connection.",
+        "selected_one": "{{count}} flow selected",
+        "selected_other": "{{count}} flows selected",
+        "selectHint": "Select one or more interface flows to link to this connection."
       },
       "path": {
         "title_one": "Network path ({{count}} hop)",
@@ -3087,9 +3089,9 @@
       },
       "flow": {
         "logicalFlow": "Logical flow",
-        "legTemplate": "Leg template",
-        "noLegs": "No legs yet. They appear once the source and target applications are set.",
-        "leg": "Leg",
+        "legTemplate": "Flow template",
+        "noLegs": "No flows yet. They appear once the source and target applications are set.",
+        "leg": "Flow",
         "fromTo": "From / to",
         "triggerType": "Trigger type",
         "pattern": "Pattern",
@@ -3133,7 +3135,7 @@
           "lifecycle": "Lifecycle",
           "environments": "Environments",
           "operation": "Operation",
-          "legScope": "Leg scope",
+          "legScope": "Flow scope",
           "actions": "Actions"
         },
         "allEnvironments": "All environments",
@@ -3160,7 +3162,7 @@
         },
         "untitled": "Untitled mapping",
         "ungrouped": "Ungrouped",
-        "allLegs": "All legs",
+        "allLegs": "All flows",
         "copyTitle": "{{title}} (copy)",
         "copyFallback": "Mapping",
         "sourceLine": "Source: {{value}}",
@@ -3196,7 +3198,7 @@
         "ruleTitlePlaceholder": "Customer identifier",
         "ruleKey": "Rule key",
         "ruleKeyHint": "Optional stable technical identifier if another system or export process needs a fixed key.",
-        "appliesToLeg": "Applies to leg",
+        "appliesToLeg": "Applies to flow",
         "noEnvironments": "No environments declared",
         "allDeclaredEnvironments": "All declared environments",
         "otherOperation": "Other operation",
@@ -3263,24 +3265,26 @@
         "instance": "Instance",
         "deployments": "Deployments",
         "allCompanies": "All companies",
-        "noMatch": "No configuration matches these filters.",
+        "noMatch": "No flow matches these filters.",
         "restrictedTo": "Restricted to {{names}}",
         "restrictedOutside_one": "Restricted to {{names}} and {{count}} company outside the interface's scope",
         "restrictedOutside_other": "Restricted to {{names}} and {{count}} companies outside the interface's scope",
         "restrictedOnlyOutside_one": "Restricted to {{count}} company outside the interface's scope",
         "restrictedOnlyOutside_other": "Restricted to {{count}} companies outside the interface's scope",
-        "coverage_one": "{{covered}} of {{count}} leg",
-        "coverage_other": "{{covered}} of {{count}} legs",
-        "outOfRoute_one": "{{count}} configuration outside the route",
-        "outOfRoute_other": "{{count}} configurations outside the route",
+        "coverage_one": "{{covered}} of {{count}} flow",
+        "coverage_other": "{{covered}} of {{count}} flows",
+        "outOfRoute_one": "{{count}} flow outside the route",
+        "outOfRoute_other": "{{count}} flows outside the route",
         "editTitle": "Edit the instance {{name}}",
         "deleteTitle": "Delete the instance {{name}}?",
         "namePlaceholder": "e.g., North site",
         "environmentChange": "Environment: {{from}} → {{to}}",
         "rulesApplicable": "Mapping rules that now apply: {{names}}",
         "rulesInapplicable": "Mapping rules that no longer apply: {{names}}",
-        "bindingsRemoved_one": "{{count}} configuration removed:",
-        "bindingsRemoved_other": "{{count}} configurations removed:",
+        "bindingsRemoved_one": "{{count}} flow removed from the instances",
+        "bindingsRemoved_other": "{{count}} flows removed from the instances",
+        "bindingsRemovedIn_one": "{{count}} flow removed from the instances: {{names}}",
+        "bindingsRemovedIn_other": "{{count}} flows removed from the instances: {{names}}",
         "otherBindings_one": "and {{count}} other",
         "otherBindings_other": "and {{count}} others",
         "linksRemoved_one": "{{count}} link to a network connection removed",
@@ -3296,11 +3300,11 @@
           "duplicatePath": "Two instances would be duplicates: same deployments, same companies. Give one of them a different job, or delete one.",
           "duplicatePair": "{{first}} and {{second}} would be duplicates: same deployments, same companies. Give one of them a different job, or delete one.",
           "duplicateTransfer": "These deployments are already linked in this instance. Choose another deployment, or give each one its own job name.",
-          "duplicateCell": "This leg is already configured in this instance.",
-          "contradictsStep": "This deployment differs from the one the adjacent leg of the instance uses.",
+          "duplicateCell": "This flow is already configured in this instance.",
+          "contradictsStep": "This deployment differs from the one the adjacent flow of the instance uses.",
           "wrongApplication": "This deployment does not belong to the application of this end.",
           "middlewareNotDeclared": "This deployment does not belong to a middleware of the interface.",
-          "legOutOfRoute": "This leg no longer fits the route of the interface."
+          "legOutOfRoute": "This flow no longer fits the route of the interface."
         },
         "add": "Add an instance",
         "path": {
@@ -3389,20 +3393,20 @@
           "applicationsAndMiddleware": "Change the applications and middleware"
         },
         "fieldChange": "{{field}}: {{from}} → {{to}}",
-        "nothingRemoved": "Nothing is removed. The instances and their configurations stay.",
+        "nothingRemoved": "Nothing is removed. The instances and their flows stay.",
         "instancesRemoved_one": "{{count}} instance removed",
         "instancesRemoved_other": "{{count}} instances removed",
-        "bindingsRemoved_one": "{{count}} configuration removed",
-        "bindingsRemoved_other": "{{count}} configurations removed",
+        "bindingsRemoved_one": "{{count}} flow removed from the instances",
+        "bindingsRemoved_other": "{{count}} flows removed from the instances",
         "bindingOf": "{{instance}}: {{binding}}",
         "connectionsUnlinked_one": "{{count}} network connection left without any interface link",
         "connectionsUnlinked_other": "{{count}} network connections left without any interface link",
-        "legsReplaced": "The current legs, with their trigger type, pattern, format and job name, are replaced by the legs of the new route: {{names}}.",
-        "rulesHeading": "Mapping rules limited to a removed leg",
+        "legsReplaced": "The current flows, with their trigger type, pattern, format and job name, are replaced by the flows of the new route: {{names}}.",
+        "rulesHeading": "Mapping rules limited to a removed flow",
         "ruleOfLeg": "{{rule}} ({{leg}})",
         "ruleUnnamed": "Mapping rule {{number}}",
         "ruleRemove": "Remove the rule",
-        "rulesToPlace": "Choose a leg of the new route, or the removal, for each mapping rule.",
+        "rulesToPlace": "Choose a flow of the new route, or the removal, for each mapping rule.",
         "forAllRules": "For every rule without a choice",
         "forAllApply": "Apply",
         "rulesUnreadable": "The titles of these mapping rules cannot be read with your access: they are numbered.",
@@ -3417,8 +3421,8 @@
           "wrongApplicationUnnamed": "A deployment of this interface does not belong to the new application.",
           "middlewareNotDeclared": "{{leg}}: the middleware {{deployment}} is not among the middleware applications of the interface.",
           "middlewareNotDeclaredUnnamed": "A middleware of this interface is no longer among its middleware applications.",
-          "path": "A configuration of this interface does not fit this change.",
-          "legTypeAbsent": "The new route has no leg of this type for a mapping rule.",
+          "path": "A flow of this interface does not fit this change.",
+          "legTypeAbsent": "The new route has no flow of this type for a mapping rule.",
           "other": "This change cannot be made on this interface."
         }
       },
@@ -3436,8 +3440,8 @@
         "label": "Label",
         "unknown": "To clarify",
         "review": "Review changes",
-        "reset_one": "Set up this configuration again in the following environment.",
-        "reset_other": "Set up these {{count}} configurations again.",
+        "reset_one": "Set up this flow again in the following environment.",
+        "reset_other": "Set up these {{count}} flows again.",
         "links_one": "One network link will be removed.",
         "links_other": "{{count}} network links will be removed.",
         "remap": "Fields will follow the new flow.",
@@ -3765,7 +3769,7 @@
       "environment": "Environment",
       "allEnvironments": "All",
       "outside": "At least one in another environment",
-      "crossing": "Leg across two environments",
+      "crossing": "Flow across two environments",
       "counted": "Counted on the instances the Environment and Deployments filters keep",
       "invalid": "These filters cannot be read.",
       "linksWithheld": "The file holds no network link: your access does not include Infrastructure.",

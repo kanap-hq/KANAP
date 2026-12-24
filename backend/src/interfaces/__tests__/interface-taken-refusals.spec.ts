@@ -25,7 +25,7 @@ async function testBindingTaken() {
   const query = manager.query;
   manager.query = (sql: string) => sql.includes('interface_instance_id AS id') ? [{ id: 'held' }] : query(sql);
   await expectCodedRefusal({
-    status: 400, code: 'INTERFACE_BINDING_TAKEN', message: 'Binding already exists for this leg and environment',
+    status: 400, code: 'INTERFACE_BINDING_TAKEN', message: 'Binding already exists for this flow and environment',
     params: { environment: 'prod' },
   }, () => svc.create('interface-1', { interface_leg_id: 'leg-1', source_instance_id: 'src', target_instance_id: 'tgt' }, 'tenant-1', null, { manager }));
 }

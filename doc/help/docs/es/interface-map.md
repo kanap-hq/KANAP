@@ -37,8 +37,8 @@ Elija la vista al principio de la barra situada encima del mapa.
 **Instancias**:
 
 - Muestra un nodo por despliegue, con el nombre de la aplicación y la [etiqueta](applications.md#deployments) del despliegue. Si el despliegue solo retransmite datos, aparece como un nodo de middleware (un rombo)
-- Dibuja una arista por cada tramo configurado en una instancia, entre sus dos despliegues
-- La etiqueta de una arista indica la interfaz y el tramo. Si varias instancias utilizan el mismo tramo entre los mismos despliegues, cada arista indica también su instancia
+- Dibuja una arista por cada flujo configurado en una instancia, entre sus dos despliegues
+- La etiqueta de una arista indica la interfaz y el flujo. Si varias instancias utilizan el mismo flujo entre los mismos despliegues, cada arista indica también su instancia
 - La arista también indica si sus dos despliegues están en entornos distintos (`QA → Production`) o si usa un entorno distinto del de su instancia
 - Mejor para comprobar lo que funciona en cada entorno y para diagnosticar problemas
 
@@ -61,7 +61,7 @@ Elija el entorno de las instancias de interfaz que se muestran en el mapa. El va
 Acote las instancias según dónde están sus despliegues, como en la [lista de interfaces](interfaces.md#working-with-the-list):
 
 - **Al menos uno en otro entorno**: las instancias con un despliegue fuera de su entorno
-- **Tramo entre dos entornos**: las instancias con un tramo que va de un entorno a otro
+- **Flujo entre dos entornos**: las instancias con un flujo que va de un entorno a otro
 - **Al menos uno en Prod**, y lo mismo para cada entorno: las instancias que usan allí un despliegue
 
 El panel lateral y las conexiones de infraestructura asociadas reflejan la misma selección.
@@ -150,7 +150,7 @@ El mapa admite parámetros de URL para compartir vistas específicas:
 | `environment` | Preseleccionar **Entorno** (`all` para todos) | `prod`, `dev`, `all` |
 | `used_environment` | Preseleccionar **Al menos uno en** para un entorno, en **Despliegues** | `prod` |
 | `outside_interface_instance_environment` | Preseleccionar **Al menos uno en otro entorno** | `true` |
-| `cross_environment` | Preseleccionar **Tramo entre dos entornos** | `true` |
+| `cross_environment` | Preseleccionar **Flujo entre dos entornos** | `true` |
 | `lifecycles` | Preseleccionar filtros de ciclo de vida (separados por comas) | `active,planned` |
 | `focusInterfaceId` | Resaltar una interfaz concreta. Al seleccionar una interfaz, el mapa añade este parámetro para volver a abrirla al recargar la página o al seguir un enlace compartido | `INT-1` |
 | `companies` | Preseleccionar empresas (separadas por comas) | UUIDs |
@@ -178,7 +178,7 @@ Cuando selecciona un nodo o una arista, se abre un panel lateral a la derecha co
 - **Mensajes**: lo que la aplicación recibe, envía y, en el caso de un middleware, retransmite. Haga clic en un mensaje para abrir su mapeo en una pestaña nueva. Cuando se elige una empresa en el filtro, el panel nombra también las empresas atendidas
 - **Abrir aplicación**: Abre el espacio de trabajo de la aplicación
 
-En la vista Instancias, cada nodo representa un despliegue. Su panel muestra únicamente los servidores de ese despliegue, sus **Roles** en las interfaces del mapa (origen, middleware, destino) y sus **Transformaciones internas**. Estas últimas son tramos que comienzan y terminan en el mismo despliegue y que el mapa no dibuja.
+En la vista Instancias, cada nodo representa un despliegue. Su panel muestra únicamente los servidores de ese despliegue, sus **Roles** en las interfaces del mapa (origen, middleware, destino) y sus **Transformaciones internas**. Estas últimas son flujos que comienzan y terminan en el mismo despliegue y que el mapa no dibuja.
 
 ### Panel de interfaz
 
@@ -191,7 +191,7 @@ En la vista Flujo, el panel describe toda la interfaz. Muestra los datos siguien
 - **Abrir interfaz**: abre el espacio de trabajo de la interfaz
 - **Ver las instancias**: abre la vista Instancias en esta interfaz, si tiene alguna. Si ninguna funciona en el entorno elegido, el mapa muestra todos los entornos
 
-En la vista Instancias, seleccione una arista para ver sus despliegues y sus trabajos, cada uno con sus direcciones si están disponibles. Haga clic en un trabajo para abrir su ventana sobre el mapa. El panel indica la interfaz, la instancia, el entorno, el tramo y el estado de la arista, así como las posibles diferencias entre entornos. Haga clic en la interfaz para abrir su instancia. Los mensajes y las conexiones de red aparecen en el mismo panel. Cada tarjeta de conexión indica el origen, el destino, los protocolos, y la instancia y el tramo que la utilizan. **Abrir conexión** abre el espacio de trabajo de la conexión. **Ver en el mapa de conexiones** abre la topología de infraestructura centrada en la conexión.
+En la vista Instancias, seleccione una arista para ver sus despliegues y sus trabajos, cada uno con sus direcciones si están disponibles. Haga clic en un trabajo para abrir su ventana sobre el mapa. El panel indica la interfaz, la instancia, el entorno, el flujo y el estado de la arista, así como las posibles diferencias entre entornos. Haga clic en la interfaz para abrir su instancia. Los mensajes y las conexiones de red aparecen en el mismo panel. Cada tarjeta de conexión indica el origen, el destino, los protocolos, y la instancia y el flujo que la utilizan. **Abrir conexión** abre el espacio de trabajo de la conexión. **Ver en el mapa de conexiones** abre la topología de infraestructura centrada en la conexión.
 
 Si no tiene acceso de lectura a Infraestructura, los paneles indican que no puede consultar las conexiones de red ni los servidores.
 

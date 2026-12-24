@@ -17,8 +17,10 @@ const line = (id: string, amount: number | null, status = 'enabled'): BudgetLine
   id, item_number: 1, nature: 'opex', product_name: id, supplier_name: null, amount, currency: 'EUR', status,
 });
 
+const owner = { kind: 'projects', id: 'p1' } as const;
+
 function totalsOf(lines: BudgetLineRow[]) {
-  const section = budgetLinesSection({ t, rows: lines, year: 2026, columnLabel: 'Budget', currency: 'EUR', lang: LANG });
+  const section = budgetLinesSection({ t, owner, rows: lines, year: 2026, columnLabel: 'Budget', currency: 'EUR', lang: LANG });
   return section.totals!(lines);
 }
 
@@ -136,7 +138,7 @@ describe('business process picker', () => {
 });
 
 describe('budget lines outside the data access', () => {
-  const args = { t, year: 2026, columnLabel: 'Budget', currency: 'EUR', lang: LANG };
+  const args = { t, owner, year: 2026, columnLabel: 'Budget', currency: 'EUR', lang: LANG };
   it('says "and N lines" under visible lines, "N lines" alone, and "N budget lines" without the budget right', () => {
     expect(budgetLinesSection({ ...args, rows: [line('a', 1)], hidden: 3 }).outside)
       .toEqual({ count: 3, text: 'workspace.application.relations.outside.and(count=3)' });

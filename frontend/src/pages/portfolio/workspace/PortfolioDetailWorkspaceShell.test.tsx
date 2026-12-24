@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Dialog } from '@mui/material';
 import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../config/ThemeContext';
@@ -323,6 +324,21 @@ describe('PortfolioDetailWorkspaceShell panel width', () => {
     fireEvent.doubleClick(panelEdge());
     expect(panel()).toHaveStyle({ width: '280px' });
     expect(store.get('kanap.test.drawerWidth')).toBe('280');
+  });
+
+  it('leaves the record in place while a window is open over it', () => {
+    stubMatchMedia(false);
+    stubLocalStorage();
+    const onNext = vi.fn();
+    renderShell({
+      nav: { currentIndex: 1, totalCount: 3, hasPrev: true, hasNext: true, onPrev: vi.fn(), onNext, previousLabel: 'Previous', nextLabel: 'Next' },
+    });
+    const dialog = render(<Dialog open><button type="button">In the window</button></Dialog>);
+    fireEvent.keyDown(document.body, { key: 'k' });
+    expect(onNext).not.toHaveBeenCalled();
+    dialog.unmount();
+    fireEvent.keyDown(document.body, { key: 'k' });
+    expect(onNext).toHaveBeenCalledTimes(1);
   });
 
   it('moves with the arrow keys and comes back with Enter, without leaving the record', () => {

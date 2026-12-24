@@ -41,6 +41,8 @@ export type TechnologyRow = {
   next_support_end: string | null;
   /** Which end `next_support_end` is. */
   next_support_end_kind?: 'standard' | 'extended' | null;
+  /** The versions in use without any support left, by the day it ended. */
+  out_of_support?: Array<{ version: string; ended_on: string }>;
   /** CVE still to review, and those critical or high (null while the vulnerability feed is off). */
   vulnerabilities_to_review?: number | null;
   vulnerabilities_severe?: number | null;
@@ -145,10 +147,28 @@ export default function TechnologiesPage() {
   const SupportEndCell = useMemo(() => {
     const Cell: React.FC<ICellRendererParams<TechnologyRow, any>> = (params) => {
       const value = params.value as string | null;
-      if (!value) return null;
-      // The next end of support of the versions in use: coloured when it calls for attention.
-      const state = supportStateOf(value, null);
       const kind = params.data?.next_support_end_kind;
+      const kindLabel = t(kind === 'extended' ? 'workspace.technology.versions.extendedEnd' : 'workspace.technology.versions.standardEnd');
+      // A version in use without support comes first: the end to come is of the others.
+      const ended = params.data?.out_of_support ?? [];
+      if (ended.length > 0) {
+        return (
+          <TextTooltip
+            asChild
+            title={[
+              ...ended.map(({ version, ended_on }) => t('pages.technologies.outOfSupport', { version, date: formatSupportDate(ended_on, locale) })),
+              ...(value ? [t('pages.technologies.otherVersions', { label: kindLabel, date: formatSupportDate(value, locale) })] : []),
+            ].join('\n')}
+          >
+            <Box component="span" data-testid="support-end" data-state="ended" sx={(theme) => ({ color: supportStateColor('ended', theme) })}>
+              {formatSupportDate(ended[0].ended_on, locale)}
+            </Box>
+          </TextTooltip>
+        );
+      }
+      if (!value) return null;
+      // The next end of support of the versions in use: coloured when it calls for attention, the extended one always (its standard end has passed).
+      const state = kind === 'extended' ? 'extended' : supportStateOf(value, null);
       const date = (
         <Box
           component="span"
@@ -160,7 +180,7 @@ export default function TechnologiesPage() {
         </Box>
       );
       // The tooltip says which end the date is: the standard one, or the extended one once the standard ends have passed.
-      return kind ? <Tooltip title={t(kind === 'extended' ? 'workspace.technology.versions.extendedEnd' : 'workspace.technology.versions.standardEnd')}>{date}</Tooltip> : date;
+      return kind ? <Tooltip title={kindLabel}>{date}</Tooltip> : date;
     };
     return Cell;
   }, [locale, t]);

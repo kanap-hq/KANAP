@@ -10,7 +10,7 @@ import { assertInstancesFollowFlow } from '../interface-bindings/interface-insta
 import { duplicateAfter, duplicatePath, readDuplicateState } from '../interface-bindings/interface-duplicates';
 import { stable } from '../interface-bindings/interface-instance-commands.service';
 import { requireNetworkAccess, treatmentAccess, treatmentScope } from '../interface-bindings/interface-treatments';
-import { jobRefs, serverJobsGone, watchJobs } from '../interface-bindings/interface-job-writes';
+import { jobRefs, jobsLost, serverJobsGone, watchJobs } from '../interface-bindings/interface-job-writes';
 import { readFlowJobs, type InterfaceJob } from './interface-jobs';
 import type { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { assertRestrictionFollowsApplications, lockInterfaceWriteScope } from './interface-companies';
@@ -302,13 +302,15 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
     }, { bindings: new Set(removed.map(b => b.id)), instances: new Set() });
   }
   const links = await readConnectionLinks(mg, tenant, { bindingIds: removed.map(b => b.id) });
-  requireNetworkAccess(network, links.length > 0 || await serverJobsGone(mg, tenant, removed.map(b => ({ id: b.id, dropped: b.jobs }))));
+  requireNetworkAccess(network, links.length > 0 || await serverJobsGone(mg, tenant, droppedJobs(removed)));
   const limited = (r: MappingRuleScope) => !!r.applies_to_leg_id && gone.has(r.applies_to_leg_id);
   const moved = changedRoute ? scope.rules.filter(r => affected.has(r.id) || limited(r) || fields.some(f => f.rule_id === r.id && gone.has(f.leg_id))) : [];
   const movedIds = new Set(moved.map(r => r.id));
+  const lost = await jobsLost(mg, tenant, droppedJobs(removed, graph.legs), new Set());
   const preview = {
-    fingerprint: createHash('sha256').update(stable({ tenant, user: actor.userId, edit, before, graph, scope, fields, bindings, links })).digest('hex'),
+    fingerprint: createHash('sha256').update(stable({ tenant, user: actor.userId, edit, before, graph, scope, fields, bindings, links, lost })).digest('hex'),
     removed: removed.map(b => b.environment), links: links.length, rules: moved.map(r => r.title),
+    ...(lost.length ? { lost_jobs: lost } : {}),
   };
   if (fingerprint === undefined) return preview;
   if (!fingerprint) throw invalid();
@@ -406,6 +408,10 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
   return { ...preview, leg_id: legId };
 }
 
+/** The jobs that the flows removed leave, with the leg of each flow. */
+const droppedJobs = (removed: Binding[], legs: Flow['legs'] = []) =>
+  removed.map(b => ({ id: b.id, leg: legs.find(l => l.id === b.interface_leg_id), dropped: b.jobs }));
+
 /** An input or an output the interface no longer has, with what only it used. Everything else stays: the
  * inputs it consumed, the outputs it fed, the messages and their rules, a shared definition and its
  * configurations. A rule is no longer assigned to anything, unless its output has another input. */
@@ -430,7 +436,7 @@ export async function removeLeg(mg: EntityManager, actor: InterfaceUsageReader, 
   const removed = bindings.filter(b => gone.has(b.interface_leg_id));
   const removedIds = new Set(removed.map(b => b.id));
   const links = await readConnectionLinks(mg, tenant, { bindingIds: [...removedIds] });
-  requireNetworkAccess(network, links.length > 0 || await serverJobsGone(mg, tenant, removed.map(b => ({ id: b.id, dropped: b.jobs }))));
+  requireNetworkAccess(network, links.length > 0 || await serverJobsGone(mg, tenant, droppedJobs(removed)));
   const state = await readDuplicateState(mg, tenant, [id]);
   if (duplicateAfter(state, {
     ...state,
@@ -465,10 +471,12 @@ export async function removeLeg(mg: EntityManager, actor: InterfaceUsageReader, 
   const via = graph.deliveries.filter(d => d.route !== 'direct');
   const others = via.filter(d => d.output_leg_id !== held.id);
   const was = new Set(via.flatMap(d => d.input_leg_ids)), now = new Set(others.flatMap(d => d.input_leg_ids));
+  const lost = await jobsLost(mg, tenant, droppedJobs(removed, graph.legs), new Set());
   const preview = {
     fingerprint: createHash('sha256').update(stable({ tenant, user: actor.userId, command, before, graph, scope, fields, bindings, links,
-      state, instances })).digest('hex'),
+      state, instances, lost })).digest('hex'),
     removed: removed.map(b => b.environment), links: links.length,
+    ...(lost.length ? { lost_jobs: lost } : {}),
     // The rules of a removed output are not listed: their message says it.
     rules: rules.filter(r => limited(r) || (named(r, 'source') && !named(r, 'target'))).map(r => r.title),
     messages: graph.messages.items.filter(m => carriedBefore.has(m.id) && !carriedAfter.has(m.id)).map(m => m.name),

@@ -51,7 +51,7 @@ export default function TreatmentDialog({
   onOpen: (job: string) => void;
 }) {
   const { t } = useTranslation(['it', 'common']);
-  const labelOf = useJobLabel();
+  const labelOf = useJobLabel(data);
   const { instance } = cell;
   const [selected, select] = React.useState(cell.usage?.id);
   const usage = cell.job?.find((u) => u.id === selected) ?? cell.usage;
@@ -138,9 +138,9 @@ export default function TreatmentDialog({
   const own = placesOf(t, data, around);
   const mine: JobLine[] = usage ? jobsIn(data, usage).map((held, i) => {
     const having = flows.filter((u) => u.job_ids?.includes(held.id));
+    const apart = alone && data.instances.some((row) => row.usages.some((u) => u.id !== usage.id && u.job_ids?.includes(held.id)));
     return {
-      key: `own:${usage.id}:${i}`, jobs: [held], listed: usage.job_ids!, own, label: labelOf(having.length),
-      apart: alone && data.instances.some((row) => row.usages.some((u) => u.id !== usage.id && u.job_ids?.includes(held.id))),
+      key: `own:${usage.id}:${i}`, jobs: [held], listed: usage.job_ids!, own, label: labelOf(having.length, apart ? undefined : held.id), apart,
       put: (job) => onWrite(listEdit(instance, having, swapped(new Set([held.id]), job))),
     };
   }) : [];
@@ -150,7 +150,7 @@ export default function TreatmentDialog({
   const shown = new Set([...met, ...hosted.map(({ usage: u, job }) => keyOf(u, job.id))]);
   const here = !usage || transfers ? [] : instance.usages.filter((u) => u.leg_type === 'transform' && u !== usage).flatMap((u) =>
     jobsIn(data, u).filter((job) => shown.has(keyOf(u, job.id))).map((held): JobLine => ({
-      key: keyOf(u, held.id), jobs: [held], listed: u.job_ids!, own: placesOf(t, data, connected(instance, servedBy(instance, u.id))), label: labelOf(servedBy(instance, u.id).length),
+      key: keyOf(u, held.id), jobs: [held], listed: u.job_ids!, own: placesOf(t, data, connected(instance, servedBy(instance, u.id))), label: labelOf(servedBy(instance, u.id).length, held.id),
       // The last job of a step takes the step with it.
       put: (job) => onWrite(!job && u.job_ids!.length === 1 ? { operation: 'delete_binding', interface_binding_id: u.id }
         : listEdit(instance, [u], swapped(new Set([held.id]), job))),

@@ -307,7 +307,9 @@
         "manualLink": "Introducir una tecnología que no está en el catálogo",
         "backToCatalog": "Volver al catálogo",
         "completes": "Completa {{reference}}"
-      }
+      },
+      "outOfSupport": "{{version}}: sin soporte desde el {{date}}",
+      "otherVersions": "Otras versiones: {{label}} el {{date}}"
     },
     "connections": {
       "title": "Conexiones",
@@ -791,7 +793,7 @@
         "dataCategory": "Categoría de datos",
         "containsPii": "Contiene PII",
         "envCoverage": "Cobertura de entorno",
-        "bindings": "Tramos",
+        "bindings": "Flujos",
         "instances": "Instancias"
       },
       "duplicated": "Interfaz duplicada como «{{name}}»",
@@ -801,21 +803,21 @@
       "duplicateCompanyNone": "Las mismas que el original",
       "duplicateCompaniesNamed": "Las mismas que el original ({{names}})",
       "duplicateCompanyOnly": "Solo {{name}}",
-      "duplicateCopied_one": "Este tramo se copia en los despliegues de la empresa",
-      "duplicateCopied_other": "Estos tramos se copian en los despliegues de la empresa",
-      "duplicateLeftOut_one": "Este tramo no se copia",
-      "duplicateLeftOut_other": "Estos tramos no se copian",
+      "duplicateCopied_one": "Este flujo se copia en los despliegues de la empresa",
+      "duplicateCopied_other": "Estos flujos se copian en los despliegues de la empresa",
+      "duplicateLeftOut_one": "Este flujo no se copia",
+      "duplicateLeftOut_other": "Estos flujos no se copian",
       "duplicateReason": {
         "tie": "varios despliegues de {{side}} sirven a la empresa",
         "noDeployment": "ningún despliegue de {{side}} sirve a la empresa"
       },
       "duplicateBindingLeftOut": "no copiado, {{reason}}",
       "duplicateInstances": "Instancias que copiar",
-      "duplicateInstanceNotCopied": "Ninguno de sus tramos se puede copiar: esta instancia no se crea.",
+      "duplicateInstanceNotCopied": "Ninguno de sus flujos se puede copiar: esta instancia no se crea.",
       "duplicateInstancesChanged": "Las instancias de esta interfaz han cambiado mientras tanto. Cierre esta ventana y vuelva a abrirla.",
       "duplicateNotSelected": "No copiado (fuera de la selección)",
-      "duplicateUnassigned_one": "{{count}} tramo sin instancia en {{environment}}",
-      "duplicateUnassigned_other": "{{count}} tramos sin instancia en {{environment}}",
+      "duplicateUnassigned_one": "{{count}} flujo sin instancia en {{environment}}",
+      "duplicateUnassigned_other": "{{count}} flujos sin instancia en {{environment}}",
       "exportErrors": {
         "exportTooLarge": "Estas interfaces tienen demasiadas filas para un solo archivo.",
         "exportForbidden": "Su acceso no permite exportar estas interfaces.",
@@ -866,7 +868,7 @@
       "topology": "Topología:",
       "openConnection": "Abrir conexión",
       "noLinked": "Aún no hay interfaces asociadas a esta conexión.",
-      "interfaceLeg": "Tramo de interfaz: {{leg}} · Entorno: {{env}}",
+      "interfaceLeg": "Flujo de interfaz: {{leg}} · Entorno: {{env}}",
       "patternValue": "Patrón: {{value}}",
       "openInterface": "Abrir interfaz",
       "viewInInterfaceMap": "Ver en el mapa de interfaces",
@@ -877,7 +879,7 @@
       },
       "hiddenMembers_one": "{{count}} miembro más",
       "hiddenMembers_other": "{{count}} miembros más",
-      "interfaceUsage": "Tramo: {{leg}} · Instancia: {{instance}}",
+      "interfaceUsage": "Flujo: {{leg}} · Instancia: {{instance}}",
       "allServers": "Todos los servidores",
       "applicationServers": "Los de las aplicaciones",
       "depthNeedsStart": "Elija primero una aplicación o un servidor",
@@ -1168,15 +1170,15 @@
         },
         "interfaceTriggerTypes": {
           "title": "Tipos de disparador de interfaz",
-          "usage": "Tramos de interfaz / Disparador"
+          "usage": "Flujos de interfaz / Disparador"
         },
         "interfacePatterns": {
           "title": "Patrones de integración",
-          "usage": "Tramos de interfaz / Patrón"
+          "usage": "Flujos de interfaz / Patrón"
         },
         "interfaceFormats": {
           "title": "Formatos de datos de interfaz",
-          "usage": "Tramos de interfaz / Formato de datos"
+          "usage": "Flujos de interfaz / Formato de datos"
         },
         "interfaceAuthModes": {
           "title": "Modos de autenticación de interfaz",
@@ -2176,7 +2178,7 @@
           "interfaces": "Origen o destino de interfaces: {{count}}",
           "middleware": "Middleware de interfaces: {{count}}",
           "suite_components": "Suite con componentes: {{count}}",
-          "interface_bindings": "Tramos de interfaz en sus despliegues: {{count}}",
+          "interface_bindings": "Flujos de interfaz en sus despliegues: {{count}}",
           "name_taken": "Ya existe una tecnología con este nombre",
           "invalid_fields": "Valores que una tecnología no puede aceptar: {{fields}}",
           "missing_files": "Archivos que faltan en el almacenamiento: {{files}}"
@@ -2253,10 +2255,10 @@
           "kept": "conserva {{companies}}"
         },
         "contents": {
-          "legs_one": "{{count}} tramo",
-          "legs_other": "{{count}} tramos",
-          "bindings_one": "{{count}} tramo de instancia",
-          "bindings_other": "{{count}} tramos de instancia",
+          "legs_one": "{{count}} flujo",
+          "legs_other": "{{count}} flujos",
+          "bindings_one": "{{count}} flujo en una instancia",
+          "bindings_other": "{{count}} flujos en instancias",
           "mappings_one": "{{count}} correspondencia",
           "mappings_other": "{{count}} correspondencias",
           "dependencies_one": "{{count}} dependencia",
@@ -2281,12 +2283,12 @@
           "delete_other": "Estos despliegues se eliminan, la empresa era la única"
         },
         "binding": {
-          "delete_one": "Este tramo se retira de su instancia, su despliegue ya no daría servicio a ninguna empresa de la interfaz",
-          "delete_other": "Estos tramos se retiran de su instancia, su despliegue ya no daría servicio a ninguna empresa de la interfaz"
+          "delete_one": "Este flujo se retira de su instancia, su despliegue ya no daría servicio a ninguna empresa de la interfaz",
+          "delete_other": "Estos flujos se retiran de su instancia, su despliegue ya no daría servicio a ninguna empresa de la interfaz"
         },
         "effects": {
-          "unboundSteps_one": "Este tramo queda sin instancia",
-          "unboundSteps_other": "Estos tramos quedan sin instancia",
+          "unboundSteps_one": "Este flujo queda sin instancia",
+          "unboundSteps_other": "Estos flujos quedan sin instancia",
           "unlinkedConnections_one": "Esta conexión pierde su interfaz",
           "unlinkedConnections_other": "Estas conexiones pierden su interfaz"
         },
@@ -2845,14 +2847,14 @@
         "riskDerivation_other": "Derivación del riesgo ({{count}} interfaces)",
         "linkExisting": "Asociar existente",
         "linkedInterfaces": "Interfaces asociadas ({{count}})",
-        "noLinkedBindings": "Aún no hay ningún tramo de interfaz asociado a esta conexión.",
-        "linkBinding": "Asociar un tramo de interfaz",
-        "leg": "Tramo",
+        "noLinkedBindings": "Aún no hay ningún flujo de interfaz asociado a esta conexión.",
+        "linkBinding": "Asociar un flujo de interfaz",
+        "leg": "Flujo",
         "pattern": "Patrón",
         "target": "Destino",
-        "unlinkBinding": "Desasociar el tramo de interfaz",
+        "unlinkBinding": "Desasociar el flujo de interfaz",
         "unlink": "Desasociar",
-        "unlinkFailed": "No se pudo desasociar el tramo de interfaz"
+        "unlinkFailed": "No se pudo desasociar el flujo de interfaz"
       },
       "layers": {
         "title": "Capas",
@@ -2920,13 +2922,13 @@
       "deleteDialog": {
         "title": "¿Eliminar la conexión?",
         "message": "Esta conexión se eliminará de forma permanente.",
-        "messageWithBindings_one": "Esta conexión se eliminará de forma permanente y se desvinculará de {{count}} tramo de interfaz. Las interfaces en sí no se eliminan.",
-        "messageWithBindings_other": "Esta conexión se eliminará de forma permanente y se desvinculará de {{count}} tramos de interfaz. Las interfaces en sí no se eliminan.",
+        "messageWithBindings_one": "Esta conexión se eliminará de forma permanente y se desvinculará de {{count}} flujo de interfaz. Las interfaces en sí no se eliminan.",
+        "messageWithBindings_other": "Esta conexión se eliminará de forma permanente y se desvinculará de {{count}} flujos de interfaz. Las interfaces en sí no se eliminan.",
         "hops_one": "su {{count}} salto",
         "hops_other": "sus {{count}} saltos",
         "messageWithHops": "Esta conexión se eliminará de forma permanente, junto con {{hops}}.",
-        "messageWithBindingsAndHops_one": "Esta conexión se eliminará de forma permanente, junto con {{hops}}, y se desvinculará de {{count}} tramo de interfaz. Las interfaces en sí no se eliminan.",
-        "messageWithBindingsAndHops_other": "Esta conexión se eliminará de forma permanente, junto con {{hops}}, y se desvinculará de {{count}} tramos de interfaz. Las interfaces en sí no se eliminan.",
+        "messageWithBindingsAndHops_one": "Esta conexión se eliminará de forma permanente, junto con {{hops}}, y se desvinculará de {{count}} flujo de interfaz. Las interfaces en sí no se eliminan.",
+        "messageWithBindingsAndHops_other": "Esta conexión se eliminará de forma permanente, junto con {{hops}}, y se desvinculará de {{count}} flujos de interfaz. Las interfaces en sí no se eliminan.",
         "messageWithUsages_one": "Esta conexión se eliminará de forma permanente y se desvinculará de {{count}} uso de interfaz ({{interfaces}}). Las interfaces en sí no se eliminan.",
         "messageWithUsages_other": "Esta conexión se eliminará de forma permanente y se desvinculará de {{count}} usos de interfaz ({{interfaces}}). Las interfaces en sí no se eliminan.",
         "messageWithUsagesAndHops_one": "Esta conexión se eliminará de forma permanente, junto con {{hops}}, y se desvinculará de {{count}} uso de interfaz ({{interfaces}}). Las interfaces en sí no se eliminan.",
@@ -2965,7 +2967,7 @@
       "properties": {
         "removeHops": "Elimine todos los saltos para cambiar la topología",
         "derivedFromInterfaces": "Derivado de las interfaces",
-        "linkToDerive": "Asocie un tramo de interfaz para activar el riesgo derivado",
+        "linkToDerive": "Asocie un flujo de interfaz para activar el riesgo derivado",
         "created": "Creado el",
         "updated": "Actualizado el"
       },
@@ -2976,16 +2978,16 @@
         "portPlaceholder": "p. ej., 8443"
       },
       "linkInterfaces": {
-        "loadFailed": "No se pudieron cargar los tramos de interfaz",
-        "linkFailed": "No se pudieron asociar los tramos de interfaz",
-        "title": "Asociar tramos de interfaz",
+        "loadFailed": "No se pudieron cargar los flujos de interfaz",
+        "linkFailed": "No se pudieron asociar los flujos de interfaz",
+        "title": "Asociar flujos de interfaz",
         "linkCount": "Asociar {{count}}",
         "searchPlaceholder": "Buscar por interfaz, entorno o punto de conexión…",
-        "noMatch": "Ningún tramo de interfaz coincide con su búsqueda.",
-        "allLinked": "Todos los tramos de interfaz ya están asociados a esta conexión.",
-        "selected_one": "{{count}} tramo seleccionado",
-        "selected_other": "{{count}} tramos seleccionados",
-        "selectHint": "Seleccione uno o varios tramos de interfaz para asociarlos a esta conexión."
+        "noMatch": "Ningún flujo de interfaz coincide con su búsqueda.",
+        "allLinked": "Todos los flujos de interfaz ya están asociados a esta conexión.",
+        "selected_one": "{{count}} flujo seleccionado",
+        "selected_other": "{{count}} flujos seleccionados",
+        "selectHint": "Seleccione uno o varios flujos de interfaz para asociarlos a esta conexión."
       },
       "path": {
         "title_one": "Ruta de red ({{count}} salto)",
@@ -3087,9 +3089,9 @@
       },
       "flow": {
         "logicalFlow": "Flujo lógico",
-        "legTemplate": "Plantilla de tramos",
-        "noLegs": "Aún no hay tramos. Aparecen en cuanto se definen las aplicaciones de origen y destino.",
-        "leg": "Tramo",
+        "legTemplate": "Plantilla de flujos",
+        "noLegs": "Aún no hay flujos. Aparecen en cuanto se definen las aplicaciones de origen y destino.",
+        "leg": "Flujo",
         "fromTo": "De / a",
         "triggerType": "Tipo de disparador",
         "pattern": "Patrón",
@@ -3133,7 +3135,7 @@
           "lifecycle": "Ciclo de vida",
           "environments": "Entornos",
           "operation": "Operación",
-          "legScope": "Tramo afectado",
+          "legScope": "Flujo afectado",
           "actions": "Acciones"
         },
         "allEnvironments": "Todos los entornos",
@@ -3160,7 +3162,7 @@
         },
         "untitled": "Mapeo sin título",
         "ungrouped": "Sin grupo",
-        "allLegs": "Todos los tramos",
+        "allLegs": "Todos los flujos",
         "copyTitle": "{{title}} (copia)",
         "copyFallback": "Mapeo",
         "sourceLine": "Origen: {{value}}",
@@ -3196,7 +3198,7 @@
         "ruleTitlePlaceholder": "Identificador de cliente",
         "ruleKey": "Clave de la regla",
         "ruleKeyHint": "Identificador técnico estable y opcional, útil si otro sistema o una exportación necesita una clave fija.",
-        "appliesToLeg": "Se aplica al tramo",
+        "appliesToLeg": "Se aplica al flujo",
         "noEnvironments": "No hay entornos declarados",
         "allDeclaredEnvironments": "Todos los entornos declarados",
         "otherOperation": "Otra operación",
@@ -3263,24 +3265,26 @@
         "instance": "Instancia",
         "deployments": "Despliegues",
         "allCompanies": "Todas las empresas",
-        "noMatch": "Ninguna configuración coincide con estos filtros.",
+        "noMatch": "Ningún flujo coincide con estos filtros.",
         "restrictedTo": "Limitada a {{names}}",
         "restrictedOutside_one": "Limitada a {{names}} y {{count}} empresa fuera del ámbito de la interfaz",
         "restrictedOutside_other": "Limitada a {{names}} y {{count}} empresas fuera del ámbito de la interfaz",
         "restrictedOnlyOutside_one": "Limitada a {{count}} empresa fuera del ámbito de la interfaz",
         "restrictedOnlyOutside_other": "Limitada a {{count}} empresas fuera del ámbito de la interfaz",
-        "coverage_one": "{{covered}} de {{count}} tramo",
-        "coverage_other": "{{covered}} de {{count}} tramos",
-        "outOfRoute_one": "{{count}} configuración fuera de la ruta",
-        "outOfRoute_other": "{{count}} configuraciones fuera de la ruta",
+        "coverage_one": "{{covered}} de {{count}} flujo",
+        "coverage_other": "{{covered}} de {{count}} flujos",
+        "outOfRoute_one": "{{count}} flujo fuera de la ruta",
+        "outOfRoute_other": "{{count}} flujos fuera de la ruta",
         "editTitle": "Editar la instancia {{name}}",
         "deleteTitle": "¿Eliminar la instancia {{name}}?",
         "namePlaceholder": "p. ej., sitio Norte",
         "environmentChange": "Entorno: {{from}} → {{to}}",
         "rulesApplicable": "Reglas de mapeo que ahora se aplican: {{names}}",
         "rulesInapplicable": "Reglas de mapeo que dejan de aplicarse: {{names}}",
-        "bindingsRemoved_one": "{{count}} configuración eliminada:",
-        "bindingsRemoved_other": "{{count}} configuraciones eliminadas:",
+        "bindingsRemoved_one": "{{count}} flujo eliminado de las instancias",
+        "bindingsRemoved_other": "{{count}} flujos eliminados de las instancias",
+        "bindingsRemovedIn_one": "{{count}} flujo eliminado de las instancias: {{names}}",
+        "bindingsRemovedIn_other": "{{count}} flujos eliminados de las instancias: {{names}}",
         "otherBindings_one": "y {{count}} más",
         "otherBindings_other": "y {{count}} más",
         "linksRemoved_one": "{{count}} vínculo con una conexión de red eliminado",
@@ -3296,11 +3300,11 @@
           "duplicatePath": "Dos instancias quedarían duplicadas: mismos despliegues, mismas empresas. Asigne otro trabajo a una de ellas o elimine una.",
           "duplicatePair": "{{first}} y {{second}} quedarían duplicadas: mismos despliegues, mismas empresas. Asigne otro trabajo a una de las dos o elimine una.",
           "duplicateTransfer": "Estos despliegues ya están enlazados en esta instancia. Elija otro despliegue o dé a cada uno su propio nombre de trabajo.",
-          "duplicateCell": "Este tramo ya está configurado en esta instancia.",
-          "contradictsStep": "Este despliegue difiere del que usa el tramo contiguo de la instancia.",
+          "duplicateCell": "Este flujo ya está configurado en esta instancia.",
+          "contradictsStep": "Este despliegue difiere del que usa el flujo contiguo de la instancia.",
           "wrongApplication": "Este despliegue no pertenece a la aplicación de este extremo.",
           "middlewareNotDeclared": "Este despliegue no pertenece a ningún middleware de la interfaz.",
-          "legOutOfRoute": "Este tramo ya no corresponde a la ruta de la interfaz."
+          "legOutOfRoute": "Este flujo ya no corresponde a la ruta de la interfaz."
         },
         "add": "Añadir una instancia",
         "path": {
@@ -3389,20 +3393,20 @@
           "applicationsAndMiddleware": "Cambiar las aplicaciones y el middleware"
         },
         "fieldChange": "{{field}}: {{from}} → {{to}}",
-        "nothingRemoved": "No se elimina nada. Las instancias y sus configuraciones se conservan.",
+        "nothingRemoved": "No se elimina nada. Las instancias y sus flujos se conservan.",
         "instancesRemoved_one": "{{count}} instancia eliminada",
         "instancesRemoved_other": "{{count}} instancias eliminadas",
-        "bindingsRemoved_one": "{{count}} configuración eliminada",
-        "bindingsRemoved_other": "{{count}} configuraciones eliminadas",
+        "bindingsRemoved_one": "{{count}} flujo eliminado de las instancias",
+        "bindingsRemoved_other": "{{count}} flujos eliminados de las instancias",
         "bindingOf": "{{instance}}: {{binding}}",
         "connectionsUnlinked_one": "{{count}} conexión de red queda sin ningún vínculo de interfaz",
         "connectionsUnlinked_other": "{{count}} conexiones de red quedan sin ningún vínculo de interfaz",
-        "legsReplaced": "Los tramos actuales, con su tipo de disparador, patrón, formato y nombre del trabajo, se sustituyen por los tramos de la nueva ruta: {{names}}.",
-        "rulesHeading": "Reglas de mapeo limitadas a un tramo eliminado",
+        "legsReplaced": "Los flujos actuales, con su tipo de disparador, patrón, formato y nombre del trabajo, se sustituyen por los flujos de la nueva ruta: {{names}}.",
+        "rulesHeading": "Reglas de mapeo limitadas a un flujo eliminado",
         "ruleOfLeg": "{{rule}} ({{leg}})",
         "ruleUnnamed": "Regla de mapeo {{number}}",
         "ruleRemove": "Eliminar la regla",
-        "rulesToPlace": "Elija, para cada regla de mapeo, un tramo de la nueva ruta o su eliminación.",
+        "rulesToPlace": "Elija, para cada regla de mapeo, un flujo de la nueva ruta o su eliminación.",
         "forAllRules": "Para cada regla sin elección",
         "forAllApply": "Aplicar",
         "rulesUnreadable": "Sus permisos no permiten leer los títulos de estas reglas de mapeo: aparecen numeradas.",
@@ -3417,8 +3421,8 @@
           "wrongApplicationUnnamed": "Un despliegue de esta interfaz no pertenece a la nueva aplicación.",
           "middlewareNotDeclared": "{{leg}}: el middleware {{deployment}} no está entre las aplicaciones middleware de la interfaz.",
           "middlewareNotDeclaredUnnamed": "Un middleware de esta interfaz ya no está entre sus aplicaciones middleware.",
-          "path": "Una configuración de esta interfaz no corresponde a este cambio.",
-          "legTypeAbsent": "La nueva ruta no tiene ningún tramo de este tipo para una regla de mapeo.",
+          "path": "Un flujo de esta interfaz no corresponde a este cambio.",
+          "legTypeAbsent": "La nueva ruta no tiene ningún flujo de este tipo para una regla de mapeo.",
           "other": "Este cambio no se puede hacer en esta interfaz."
         }
       },
@@ -3436,8 +3440,8 @@
         "label": "Etiqueta",
         "unknown": "Por definir",
         "review": "Revisar cambios",
-        "reset_one": "Vuelva a hacer esta configuración en el entorno siguiente.",
-        "reset_other": "Vuelva a hacer estas {{count}} configuraciones.",
+        "reset_one": "Vuelva a configurar este flujo en el entorno siguiente.",
+        "reset_other": "Vuelva a configurar estos {{count}} flujos.",
         "links_one": "Se eliminará un enlace de red.",
         "links_other": "Se eliminarán {{count}} enlaces de red.",
         "remap": "Los campos seguirán el nuevo flujo.",
@@ -3765,7 +3769,7 @@
       "environment": "Entorno",
       "allEnvironments": "Todos",
       "outside": "Al menos uno en otro entorno",
-      "crossing": "Tramo entre dos entornos",
+      "crossing": "Flujo entre dos entornos",
       "counted": "Contado sobre las instancias que conservan los filtros Entorno y Despliegues",
       "invalid": "Estos filtros no se pueden leer.",
       "linksWithheld": "El archivo no contiene enlaces de red: su acceso no incluye Infraestructura.",

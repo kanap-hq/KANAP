@@ -14,7 +14,7 @@ Navegue a **Panorama IT > Conexiones** para ver su registro de conexiones. Para 
 
 Puede rellenarlos en cualquier orden. No se guarda nada hasta que se indiquen el nombre, los puntos de conexión y un protocolo. En cuanto se indican, Kadratis crea la conexión con todo lo que ha introducido y le asigna su referencia (`CONN-12`). El resto de la página se abre, con las pestañas **Ruta** e **Historial**.
 
-**Consejo**: Las conexiones pueden vincularse a tramos de interfaz para mostrar qué infraestructura soporta cada integración de aplicaciones.
+**Consejo**: Las conexiones pueden vincularse a flujos de interfaz para mostrar qué infraestructura soporta cada integración de aplicaciones.
 
 ### Crear o cancelar { #cancelling-a-creation }
 
@@ -24,7 +24,7 @@ Mientras la conexión se está creando, su encabezado muestra **Crear** y **Canc
 - Cuando Kadratis rechaza la conexión, por ejemplo con el mismo activo en ambos lados, el mensaje aparece bajo el campo afectado. El borrador se queda como está
 - Una vez creada la conexión, **Crear** pasa a ser **Listo**. **Listo** guarda lo que está escribiendo y le devuelve al punto de partida
 - **Cancelar** elimina la conexión. Si la modificó después de crearla, una confirmación enumera lo que se eliminará. Puede cancelar su propia creación sin el derecho a eliminar conexiones
-- En cuanto otra persona ha modificado la conexión, o un tramo de interfaz o un documento está vinculado a ella, **Cancelar** se rechaza: elimine la conexión en su lugar
+- En cuanto otra persona ha modificado la conexión, o un flujo de interfaz o un documento está vinculado a ella, **Cancelar** se rechaza: elimine la conexión en su lugar
 
 Si sale de la conexión de otra forma (el menú, la flecha de retroceso), se conserva: está completa.
 
@@ -102,7 +102,7 @@ Haga clic en una fila para abrir el espacio de trabajo. Tiene tres pestañas: **
 
 **Valores que ya no se proponen**: el ciclo de vida, los protocolos, la entidad de cada extremo, y la función, los protocolos y la entidad de un salto ofrecen los valores que siguen disponibles en [Configuración del Panorama IT](it-ops-settings.md). Un valor con **Dejar de proponer** marcado permanece en las conexiones y los saltos que ya lo tienen, que lo conservan al guardarse. Los demás no pueden tomarlo, ni en esta página ni a través de Kad. Un salto nuevo toma los protocolos de la conexión que siguen disponibles.
 
-El icono de papelera **Eliminar** del encabezado elimina la conexión tras una confirmación (`infrastructure:member`). La confirmación indica cuántos saltos se eliminan con la conexión y de cuántos tramos e interfaces se desvincula. Las interfaces se conservan.
+El icono de papelera **Eliminar** del encabezado elimina la conexión tras una confirmación (`infrastructure:member`). La confirmación indica cuántos saltos se eliminan con la conexión y de cuántos flujos e interfaces se desvincula. Las interfaces se conservan.
 
 ### Vista general
 
@@ -110,7 +110,7 @@ El icono de papelera **Eliminar** del encabezado elimina la conexión tras una c
 - **Puntos de conexión**: El origen y el destino, o los servidores de una conexión multi-servidor. Consulte [Tipos de conexión](#connection-types)
 - **Protocolos**: Uno o varios protocolos de red, de su configuración de tipos de conexión, con sus puertos habituales
 - **Derivación del riesgo**: En modo de riesgo derivado, las interfaces de las que viene el riesgo, con su criticidad, su clasificación de datos y su PII
-- **Interfaces asociadas** muestra la interfaz, la instancia, el entorno y los dos despliegues de cada tramo asociado. Señala los despliegues que están fuera del entorno de la instancia. Con el nivel Miembro en Infraestructura, use **Asociar existente** para añadir un tramo por instancia y entorno. Para desvincular aquí un tramo, también necesita el nivel Miembro en Aplicaciones. Para ver estos datos necesita acceso de lectura a Aplicaciones.
+- **Interfaces asociadas** muestra la interfaz, la instancia, el entorno y los dos despliegues de cada flujo asociado. Señala los despliegues que están fuera del entorno de la instancia. Con el nivel Miembro en Infraestructura, use **Asociar existente** para añadir un flujo por instancia y entorno. Para desvincular aquí un flujo, también necesita el nivel Miembro en Aplicaciones. Para ver estos datos necesita acceso de lectura a Aplicaciones.
 
 ### Ruta
 
@@ -130,7 +130,7 @@ Cada salto tiene:
 **Modo de riesgo**, en el panel de propiedades:
 
   - **Manual**: Usted fija directamente la criticidad, la clasificación de datos y la PII
-  - **Derivado**: Los valores vienen de los tramos de interfaz vinculados. Los campos son de solo lectura y muestran los valores más altos entre las interfaces vinculadas
+  - **Derivado**: Los valores vienen de los flujos de interfaz vinculados. Los campos son de solo lectura y muestran los valores más altos entre las interfaces vinculadas
 
 **Criticidad** usa los niveles de [Clasificaciones y continuidad](it-ops-settings.md#clasificaciones-y-continuidad). Los niveles por defecto son Crítica, Alta, Moderada y Baja. **Clasificación de datos** viene de su configuración de clasificación de datos.
 
@@ -140,5 +140,5 @@ Cada salto tiene:
 
   - **Empiece por las rutas críticas**: Documente las conexiones de sus aplicaciones más importantes primero, luego trabaje hacia afuera.
   - **Use el modo de riesgo Derivado**: Deje que el sistema calcule la criticidad desde las interfaces que usan cada conexión. Ahorra esfuerzo y se mantiene actualizado a medida que las interfaces cambian.
-  - **Vincule a interfaces**: Conectar su infraestructura a los tramos de interfaz le da trazabilidad de extremo a extremo desde flujos de datos de aplicaciones hasta rutas de red.
+  - **Vincule a interfaces**: Conectar su infraestructura a los flujos de interfaz le da trazabilidad de extremo a extremo desde los datos de aplicaciones hasta rutas de red.
   - **Documente protocolos con precisión**: Datos de protocolos precisos facilitan significativamente las revisiones de reglas de firewall y las auditorías de seguridad.

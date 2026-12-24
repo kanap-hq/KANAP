@@ -15,7 +15,7 @@ import { formatCsvDateTime, instantInTimeZone, type CsvLanguage } from '../commo
 import { allocateItemNumbers } from '../common/item-number.service';
 import { parseItemNumber } from '../common/parse-item-number';
 import { normalizeMarkdownRichText } from '../common/markdown-worker';
-import { findCatalogOption, offeredCatalogList, requireImportCatalogs, type CatalogOptionLike } from '../it-ops-settings/catalog-resolve';
+import { exportCatalogLabelsIn, findCatalogOption, offeredCatalogList, requireImportCatalogs, type CatalogOptionLike } from '../it-ops-settings/catalog-resolve';
 import { keepStoredSlotBodies, sameAsStoredWithDocuments } from '../knowledge/integrated-document-bodies';
 import { INCIDENT_SEVERITIES, INCIDENT_STATUSES, isReservedIncidentStatusMove } from './incident.entity';
 import { incidentVisibleToViewer, type IncidentViewer, type IncidentVisibilityRow } from './incident-visibility';
@@ -774,6 +774,10 @@ export const incidentCsvConfig: CsvEntityConfig = {
    * The category is resolved to its code and the review compared with its document (a blank
    * review cell leaves it as it is); the other columns as stored.
    */
+  labelsIn: async (copy, context) => {
+    exportCatalogLabelsIn(copy, { category: { list: 'incidentCategories', options: (await requireImportCatalogs(context)).incidentCategories } }, context.language ?? 'en');
+  },
+
   sameAsStored: async (rows, context) => {
     const categories = (await requireImportCatalogs(context)).incidentCategories;
     return sameAsStoredWithDocuments(rows, context, 'incidents', { [REVIEW_ENTITY_PROPERTY]: 'review' }, (next, stored) => {

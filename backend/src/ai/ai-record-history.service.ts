@@ -84,8 +84,8 @@ export function noRecordHistoryMessage(entityType: string): string {
 export const AI_RECORD_HISTORY_NOTE = 'These are the entries of the record\'s History tab, newest first, and nothing more: '
   + 'an update with no visible change is left out, and a reference the person may not read is given as hidden '
   + '(deleted when the record no longer exists). A value of a fixed list (a status, a priority...) comes with before_label '
-  + 'and after_label, the words of the History tab in the person\'s language: quote them. On an interface or a shared leg, '
-  + 'scope.interfaces counts the other interfaces one operation changed (on a shared leg, all of them), on its first entry; '
+  + 'and after_label, the words of the History tab in the person\'s language: quote them. On an interface or a shared flow, '
+  + 'scope.interfaces counts the other interfaces one operation changed (on a shared flow, all of them), on its first entry; '
   + 'an address of a job (source_addresses, target_addresses, monitoring_url; source_endpoint and target_endpoint in older entries) says only that it was added, changed or removed: its values are read on the History tab. '
   + 'next_cursor reads the older entries.';
 

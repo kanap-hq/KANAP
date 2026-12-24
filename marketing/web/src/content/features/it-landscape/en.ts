@@ -26,15 +26,15 @@ const content: FeatureContent = {
     },
     {
       title: 'Interface documentation',
-      body: 'Document integrations between applications with business and technical definitions. Support for direct connections and 3-leg middleware patterns (Extract / Transform / Load). Configure per-environment bindings with endpoints and authentication.',
+      body: 'Document integrations between applications with business and technical definitions. Each data flow is direct or goes through a middleware. For each environment, record the deployments involved and the jobs that run, with their addresses and authentication.',
       bullets: [
         'Business purpose, data category, process linking',
         'Direct or via-middleware route types',
-        '3-leg support: Extract, Transform, Load',
-        'Per-environment, per-leg binding configuration',
+        'Several sources and destinations in one interface',
+        'Instances per environment, with their jobs and network connections',
         'Functional definition: business objects, use cases, identifiers',
       ],
-      shotAlt: 'Interface detail with 3-leg middleware',
+      shotAlt: 'Interface detail with a middleware',
     },
     {
       title: 'Infrastructure registry',

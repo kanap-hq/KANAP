@@ -26,15 +26,15 @@ const content: FeatureContent = {
     },
     {
       title: 'Documentation des interfaces',
-      body: 'Documentez les intégrations entre applications avec des définitions métier et techniques. Support des connexions directes et des patterns middleware 3 segments (Extract / Transform / Load). Bindings par environnement avec endpoints et authentification.',
+      body: 'Documentez les intégrations entre applications avec des définitions métier et techniques. Chaque flux de données est direct ou passe par un middleware. Pour chaque environnement, notez les déploiements concernés et les jobs exécutés, avec leurs adresses et leur authentification.',
       bullets: [
         'Objectif métier, catégorie de données, processus lié',
         'Routes directes ou via middleware',
-        'Support 3 segments : Extract, Transform, Load',
-        'Configuration des bindings par environnement et par segment',
+        'Plusieurs sources et destinations dans une même interface',
+        'Instances par environnement, avec leurs jobs et leurs connexions réseau',
         'Définition fonctionnelle : objets métier, cas d\'usage, identifiants',
       ],
-      shotAlt: 'Détail d\'interface avec middleware 3 segments',
+      shotAlt: 'Détail d\'interface avec un middleware',
     },
     {
       title: 'Registre d\'infrastructure',

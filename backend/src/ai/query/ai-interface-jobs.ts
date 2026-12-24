@@ -34,7 +34,7 @@ export const AI_ADDRESS_FIELDS: ReadonlySet<unknown> = new Set(['source_addresse
 export const AI_JOBS_NOTE = 'interface_jobs lists the jobs of the interface, each once, in its number: a job is a name and a place (runs_on, the deployment or the server that '
   + 'runs it; absent: not said), with roles, trigger_type, trigger_details (its schedule), integration_pattern, data_format, authentication_mode and notes. '
   + 'A field that is absent is empty on the screen, and texts_cut names the texts shortened here. jobs of a binding names its jobs in order, by these numbers; '
-  + 'none: the binding has no job, and its leg gives the trigger, the pattern and the format. messages are the messages linked to the job in this interface; no link is ever assumed. '
+  + 'none: the binding has no job, and its flow gives the trigger, the pattern and the format. messages are the messages linked to the job in this interface; no link is ever assumed. '
   + 'also_used_by names the other interfaces with the same job: a change of the job changes it for them too. '
   + 'The addresses of a job (source addresses, target addresses, monitoring URL) are never given here and may be filled: '
   + 'say they are read on the screen, and never that there is none. ';

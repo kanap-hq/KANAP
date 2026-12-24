@@ -45,11 +45,11 @@ function testRelationCards() {
     es: 'Proyectos: no se ha encontrado el registro.',
   });
   // A shared deployment still used, refused at the approval (`deploymentInUseRefusal`): its uses and what to remove first.
-  expectTranslated('This shared deployment is still used by 2 interface legs and 1 server assignment. '
-    + 'Remove its servers (relation asset_assignments) and its interface legs (the Instances tab of each interface) first, then delete it. Nothing was deleted.', {
-    fr: "Ce déploiement partagé est encore utilisé par 2 tronçons d'interface et 1 serveur. Retirez d'abord ses serveurs (onglet Déploiements de l'application) et ses tronçons (onglet Instances de chaque interface), puis supprimez-le. Rien n'a été supprimé.",
-    de: 'Diese gemeinsame Bereitstellung wird noch verwendet: 2 Schnittstellenabschnitte und 1 Server. Entfernen Sie zuerst ihre Server (Registerkarte Bereitstellungen der Anwendung) und ihre Abschnitte (Registerkarte Instanzen jeder Schnittstelle) und löschen Sie sie dann. Es wurde nichts gelöscht.',
-    es: 'Este despliegue compartido todavía se usa: 2 tramos de interfaz y 1 servidor. Retire primero sus servidores (pestaña Despliegues de la aplicación) y sus tramos (pestaña Instancias de cada interfaz) y luego elimínelo. No se ha eliminado nada.',
+  expectTranslated('This shared deployment is still used by 2 interface flows and 1 server assignment. '
+    + 'Remove its servers (relation asset_assignments) and its interface flows (the Instances tab of each interface) first, then delete it. Nothing was deleted.', {
+    fr: "Ce déploiement partagé est encore utilisé par 2 flux d'interface et 1 serveur. Retirez d'abord ses serveurs (onglet Déploiements de l'application) et ses flux (onglet Instances de chaque interface), puis supprimez-le. Rien n'a été supprimé.",
+    de: 'Diese gemeinsame Bereitstellung wird noch verwendet: 2 Schnittstellenflüsse und 1 Server. Entfernen Sie zuerst ihre Server (Registerkarte Bereitstellungen der Anwendung) und ihre Flüsse (Registerkarte Instanzen jeder Schnittstelle) und löschen Sie sie dann. Es wurde nichts gelöscht.',
+    es: 'Este despliegue compartido todavía se usa: 2 flujos de interfaz y 1 servidor. Retire primero sus servidores (pestaña Despliegues de la aplicación) y sus flujos (pestaña Instancias de cada interfaz) y luego elimínelo. No se ha eliminado nada.',
   });
   console.log('  relation cards: OK');
 }

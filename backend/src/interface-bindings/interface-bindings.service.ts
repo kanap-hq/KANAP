@@ -118,7 +118,7 @@ const previewRequired = () =>
 
 /** No instance of this attachment has a free cell on the leg. */
 function bindingTaken(environment: string) {
-  return takenRefusal(HttpStatus.BAD_REQUEST, 'Binding already exists for this leg and environment', {
+  return takenRefusal(HttpStatus.BAD_REQUEST, 'Binding already exists for this flow and environment', {
     code: 'INTERFACE_BINDING_TAKEN', params: { environment },
   });
 }
@@ -227,7 +227,7 @@ export class InterfaceBindingsService {
   private async ensureLeg(id: string, interfaceId: string, tenantId: string, manager: EntityManager) {
     const repo = this.getLegRepo(manager);
     const leg = await repo.findOne({ where: { id, tenant_id: tenantId, interface_id: interfaceId } });
-    if (!leg) throw new BadRequestException('Interface leg not found');
+    if (!leg) throw new BadRequestException('Interface flow not found');
     return leg;
   }
 
@@ -663,10 +663,10 @@ export class InterfaceBindingsService {
     };
 
     if (!matchesRole(leg.from_role, source.application_id)) {
-      throw new BadRequestException('Source instance does not match leg source role');
+      throw new BadRequestException('Source instance does not match flow source role');
     }
     if (!matchesRole(leg.to_role, target.application_id)) {
-      throw new BadRequestException('Target instance does not match leg target role');
+      throw new BadRequestException('Target instance does not match flow target role');
     }
   }
 }

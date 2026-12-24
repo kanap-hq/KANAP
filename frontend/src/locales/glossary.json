@@ -93,7 +93,8 @@
     "hosting model": { "fr": "hébergement", "de": "Hosting-Modell", "es": "modelo de alojamiento", "note": "Deployment model" },
     "instance": { "fr": "instance", "de": "Instanz", "es": "instancia", "note": "Application deployment instance" },
     "cluster": { "fr": "cluster", "de": "Cluster", "es": "clúster", "note": "Server cluster" },
-    "leg": { "fr": "tronçon", "de": "Abschnitt", "es": "tramo", "note": "Part of an interface between two applications; the API calls it a binding once set up in an instance" },
+    "flow": { "fr": "flux", "de": "Fluss", "es": "flujo", "note": "Part of an interface between two applications; the API calls it a leg, and a binding once set up in an instance. The piece of a connection between two servers is a hop" },
+    "hop": { "fr": "saut", "de": "Hop", "es": "salto", "note": "Part of a connection between two servers" },
     "compliance": { "fr": "conformité", "de": "Compliance", "es": "conformidad", "note": "Data compliance classification" },
     "version": { "fr": "version", "de": "Version", "es": "versión", "note": "Application version" }
   },

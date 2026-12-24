@@ -204,6 +204,7 @@ function PortfolioRelationsTabView({
   const request = entity === 'request' ? data as RequestRelationsData | undefined : undefined;
   const budget = budgetLinesSection({
     t,
+    owner: { kind: entity === 'project' ? 'projects' : 'requests', id },
     rows: data ? data.budget_lines : null,
     year,
     columnLabel,

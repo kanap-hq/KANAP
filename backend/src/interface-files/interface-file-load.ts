@@ -282,7 +282,7 @@ export class InterfaceFileLoadService {
       if (!iface) continue;
       const leg = r.outcome === 'create' ? createdLegs.find((one) => one.interface_id === iface && one.leg_type === r.of?.leg_type)?.id : r.handle!;
       if (!leg) {
-        fail(r, { code: 'INTERFACE_LEG_NOT_FOUND', message: 'The route of this interface has no leg of this type.', column: 'leg_type', params: { leg_type: r.of?.leg_type ?? '' } });
+        fail(r, { code: 'INTERFACE_LEG_NOT_FOUND', message: 'The route of this interface has no flow of this type.', column: 'leg_type', params: { leg_type: r.of?.leg_type ?? '' } });
         continue;
       }
       ids.set(r.handle!, leg);

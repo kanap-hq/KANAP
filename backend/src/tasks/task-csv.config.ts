@@ -7,13 +7,14 @@ import {
   CsvImportContext,
   CsvImportRow,
   importCell,
+  noteChange,
   noteCleared,
   numberedColumns,
   removedEntries,
 } from '../common/csv';
 import { allocateItemNumbers } from '../common/item-number.service';
 import { richTextCell } from '../common/csv/rich-text-cell';
-import { sameStoredValues } from '../common/csv-sheet/unchanged';
+import { sameStoredValue, sameStoredValues } from '../common/csv-sheet/unchanged';
 import { incidentViewerForSql, incidentVisibilitySql, taskIncidentVisibilitySql, type IncidentViewer } from '../incidents/incident-visibility';
 import { contractReference, contractReferenceNumber } from '../contracts/contract-reference';
 import type { CsvLanguage } from '../common/csv-sheet';
@@ -711,10 +712,13 @@ async function importPeople(rows: CsvImportRow[], context: CsvImportContext): Pr
   const cells = checked.flatMap((row) => PEOPLE_LISTS.flatMap(({ prefix }) => numberedColumns(row.raw, prefix)
     .map((column) => ({ row, column, value: cellText(row, column) }))
     .filter((cell) => cell.value)));
-  const known: Array<{ id: string; email: string }> = cells.length === 0 ? [] : await context.manager.query(
-    `SELECT id::text AS id, lower(email) AS email FROM users WHERE tenant_id = $1 AND lower(email) = ANY($2::text[])`,
-    [context.tenantId, [...new Set(cells.map((cell) => cell.value.toLowerCase()))]],
+  // The people the updated tasks have, to say what the row changes.
+  const storedPeople = [...new Set(checked.flatMap((row) => PEOPLE_LISTS.flatMap(({ prefix, key }): string[] => (row.isInsert || !hasColumns(row.raw, prefix) ? [] : row.existingEntity?.[key] ?? [])).filter(Boolean)))];
+  const known: Array<{ id: string; email: string }> = cells.length + storedPeople.length === 0 ? [] : await context.manager.query(
+    `SELECT id::text AS id, lower(email) AS email FROM users WHERE tenant_id = $1 AND (lower(email) = ANY($2::text[]) OR id = ANY($3::uuid[]))`,
+    [context.tenantId, [...new Set(cells.map((cell) => cell.value.toLowerCase()))], storedPeople],
   );
+  const emailOf = new Map(known.map((user) => [user.id, user.email]));
   const userByEmail = new Map(known.map((user) => [user.email, user.id]));
   for (const { row, column, value } of cells) {
     if (userByEmail.has(value.toLowerCase())) continue;
@@ -738,7 +742,11 @@ async function importPeople(rows: CsvImportRow[], context: CsvImportContext): Pr
       });
       if (!row.isInsert && samePeople(row.existingEntity?.[key], ids)) continue;
       row.parsed[key] = ids;
-      if (!row.isInsert) noteCleared(row, removedEntries(row.existingEntity?.[key], ids));
+      if (!row.isInsert) {
+        noteCleared(row, removedEntries(row.existingEntity?.[key], ids));
+        const held: string[] = row.existingEntity?.[key] ?? [];
+        noteChange(row, `${prefix}_1`, held.flatMap((id) => emailOf.get(id) ?? []).join(', '), emails.join(', '));
+      }
     }
   }
 }
@@ -1189,6 +1197,9 @@ export const taskCsvConfig: CsvEntityConfig = {
 
       delete next._viewer_emails;
       delete next._owner_emails;
+      row.compared = next;
+      // The object is named, never by its id.
+      if (next.related_object_id !== undefined && !sameStoredValue(stored.related_object_id, next.related_object_id)) noteChange(row, 'related_object_name');
       return sameStoredValues(stored, next);
     });
   },

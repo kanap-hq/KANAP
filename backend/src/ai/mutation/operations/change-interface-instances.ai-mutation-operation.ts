@@ -32,7 +32,7 @@ import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationP
 const TOOL = 'change_interface_instances';
 const MAX_BINDINGS = 10;
 const LEG_TYPES = ['extract', 'transform', 'load', 'direct'] as const;
-const NO_BINDING = 'An instance is created with at least one leg: give its type and its two deployments (source and target).';
+const NO_BINDING = 'An instance is created with at least one flow: give its type and its two deployments (source and target).';
 const ACTIONS = ['create_instance', 'update_instance', 'delete_instance', 'create_binding', 'update_binding', 'delete_binding'] as const;
 /** The fields of each action besides `action`, `interface` and `environment`: any other is refused, so the card is the whole request. */
 const FIELDS: Record<typeof ACTIONS[number], string[]> = {
@@ -52,14 +52,14 @@ export const END = z.object({
 }).strict();
 
 const BINDING = z.object({
-  leg: z.enum(LEG_TYPES).describe('The leg of the interface, by its type.'),
-  source: END.describe('The deployment the leg starts from.'),
-  target: END.describe('The deployment the leg ends at.'),
+  leg: z.enum(LEG_TYPES).describe('The flow of the interface, by its type.'),
+  source: END.describe('The deployment the flow starts from.'),
+  target: END.describe('The deployment the flow ends at.'),
 }).strict();
 
 export const ChangeInterfaceInstancesInputSchema = z.object({
   action: z.enum(ACTIONS).describe('create_instance: a new instance with its bindings. update_instance: its name or companies, or a separate change of attachment. '
-    + 'delete_instance: the instance and its bindings. create_binding, update_binding, delete_binding: one binding of an existing instance, by its leg.'),
+    + 'delete_instance: the instance and its bindings. create_binding, update_binding, delete_binding: one binding of an existing instance, by its flow.'),
   interface: z.string().trim().min(1).describe('The interface: its INT-n reference or its exact name.'),
   environment: z.enum(ENVIRONMENTS).describe('The environment the instance belongs to (its attachment).'),
   new_environment: z.enum(ENVIRONMENTS).optional()
@@ -72,12 +72,12 @@ export const ChangeInterfaceInstancesInputSchema = z.object({
   companies: z.array(z.string().trim().min(1)).max(50).optional()
     .describe('Only when the person restricts the instance to some companies of the interface: their COMP-n references or names. '
       + 'update_instance: replaces the restriction; an empty list removes it.'),
-  bindings: z.array(BINDING).max(MAX_BINDINGS).optional().describe(`create_instance: at least one, at most ${MAX_BINDINGS}: a leg and its two deployments each.`),
+  bindings: z.array(BINDING).max(MAX_BINDINGS).optional().describe(`create_instance: at least one, at most ${MAX_BINDINGS}: a flow and its two deployments each.`),
   status: z.string().trim().min(1).optional().describe('update_binding alone: new status of this usage.'),
   usage_number: z.int().positive().optional().describe('For status changes, usage_number within the selected instance as returned by the interface detail.'),
-  leg: z.enum(LEG_TYPES).optional().describe('create_binding, update_binding, delete_binding: the leg of the binding, by its type.'),
-  source: END.optional().describe('create_binding: the deployment the leg starts from. update_binding: the new one, only when it changes.'),
-  target: END.optional().describe('create_binding: the deployment the leg ends at. update_binding: the new one, only when it changes.'),
+  leg: z.enum(LEG_TYPES).optional().describe('create_binding, update_binding, delete_binding: the flow of the binding, by its type.'),
+  source: END.optional().describe('create_binding: the deployment the flow starts from. update_binding: the new one, only when it changes.'),
+  target: END.optional().describe('create_binding: the deployment the flow ends at. update_binding: the new one, only when it changes.'),
 }).strict();
 
 type ChangeInterfaceInstancesInput = z.infer<typeof ChangeInterfaceInstancesInputSchema>;
@@ -120,10 +120,10 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     name: 'create_instance: required when the environment already has an instance. update_instance: the new name, null removes it.',
     lifecycle: 'Initial usage status on creation only. Defaults to the status of the interface.',
     companies: 'Only to restrict the instance to some companies of the interface.',
-    bindings: `1 to ${MAX_BINDINGS}: leg (extract, transform, load, direct), source and target (application, optional environment, optional deployment name or label, or company).`,
-    leg: 'The leg of a binding action, by its type.',
+    bindings: `1 to ${MAX_BINDINGS}: leg (the type of the flow: extract, transform, load, direct), source and target (application, optional environment, optional deployment name or label, or company).`,
+    leg: 'The flow of a binding action, by its type.',
     status: 'update_binding only. Change the status of one usage without changing deployments or any other usage.',
-    usage_number: 'For a status change on a repeated leg, the number from the current instance detail.',
+    usage_number: 'For a status change on a repeated flow, the number from the current instance detail.',
     source: 'create_binding, update_binding: a deployment as in bindings.',
     target: 'create_binding, update_binding: a deployment as in bindings.',
   };
@@ -133,14 +133,14 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     fields: ['interface_instance'],
     reversible: false,
     prompt_hint: 'Use `change_interface_instances` with `action` `create_instance` to add an instance to an interface ("ajoute une instance QA à INT-31"): '
-      + 'the interface (INT-n or name), the environment of the instance, and at least one binding, a leg by its type and its two deployments, '
+      + 'the interface (INT-n or name), the environment of the instance, and at least one binding, a flow by its type and its two deployments, '
       + 'each by its application (APP-n or name), its environment only when it differs from the instance\'s (a QA instance using Prod deployments), '
       + 'and its deployment name or label, or a company it serves, only when the application has several there. Never ask the person for an id. '
       + 'A name is required when the environment already has an instance. The card shows the environment gaps its approval confirms. '
       + 'To move an instance, use `update_instance` with its current `environment` and a different `new_environment`, without other changes. '
       + 'Only the attachment changes. Never use this to change a deployment environment. '
       + '`update_instance` renames an instance, changes its companies; `delete_instance` deletes it with its bindings; '
-      + '`create_binding`, `update_binding` and `delete_binding` add, change or remove the binding of one leg of an existing instance: to the person, say leg (tronçon), never binding or liaison. '
+      + '`create_binding`, `update_binding` and `delete_binding` add, change or remove the binding of one flow of an existing instance: to the person, say flow (flux), never leg, binding or liaison. '
       + 'An instance is named by its environment, and by its name or title ("No name 2") only when the environment has several. '
       + 'For a status change, use update_binding with status and the usage_number from the instance detail. '
       + 'The preview cannot be undone.',
@@ -178,8 +178,8 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
       const found = legs.filter((row) => row.leg_type === leg);
       if (found.length === 1) return found[0].id;
       throw new BadRequestException(found.length
-        ? `${intf.label} has ${found.length} ${leg} legs: add this one on the Instances tab of the interface.`
-        : `${intf.label} has no ${leg} leg; its legs: ${legs.map((row) => row.leg_type).join(', ') || 'none'}.`);
+        ? `${intf.label} has ${found.length} ${leg} flows: add this one on the Instances tab of the interface.`
+        : `${intf.label} has no ${leg} flow; its flows: ${legs.map((row) => row.leg_type).join(', ') || 'none'}.`);
     });
     const ends = await resolveInterfaceDeployments(context, this.records, readsCompanies, bindings.flatMap((row) => [row.source, row.target]), input.environment);
     const peers = await readAttachmentInstances(context, intf.id, input.environment);
@@ -204,7 +204,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     const label = (end: ResolvedDeployment) => `${end.application} · ${aiDeploymentCardLabel(end, ENVIRONMENT_LABELS.en[end.environment] ?? end.environment, 'en')}`;
     const endOf = (key: string) => {
       const i = Number(key.split(':')[1]);
-      return bindings[i] ? { step: `${bindings[i].leg} leg`, source: label(ends[2 * i]), target: label(ends[2 * i + 1]) } : null;
+      return bindings[i] ? { step: `${bindings[i].leg} flow`, source: label(ends[2 * i]), target: label(ends[2 * i + 1]) } : null;
     };
     const preview = await previewInterfaceChange(this.changes, reader, context, command, endOf);
     const usages = new Map(preview.usages.map((row) => [row.id, row]));
@@ -245,7 +245,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     if (action === 'update_instance' && !input.new_environment && !edit) {
       throw new BadRequestException('Say what changes on the instance: its name or its companies.');
     }
-    if (action !== 'update_instance' && action !== 'delete_instance' && !input.leg) throw new BadRequestException(`${action} names the leg (leg).`);
+    if (action !== 'update_instance' && action !== 'delete_instance' && !input.leg) throw new BadRequestException(`${action} names the flow (leg).`);
     // The restriction is said before and after: any change of it, even its removal, needs the right on companies.
     if (input.companies !== undefined) await this.policy.assertEntityTypeReadAccess(context, 'companies', context.manager);
     const rights: InstanceReadRights = {
@@ -258,7 +258,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     const facts = await readInstanceFacts(context, intf.id, instance.id, rights);
     if (!facts) throw interfaceNotFound();
     if (action === 'update_instance' && !facts.bindings.length) {
-      throw new BadRequestException('This instance has no leg: it is removed at the next write of the interface. Give it one first, '
+      throw new BadRequestException('This instance has no flow: it is removed at the next write of the interface. Give it one first, '
         + 'or delete it; nothing was prepared.');
     }
     const settings = await this.settings.getSettingsForWrite(context.tenantId, context.manager);
@@ -292,11 +292,11 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     } else if (action === 'delete_instance') {
       command = { operation: action, interface_instance_id: instance.id };
     } else if (action === 'create_binding') {
-      if (!input.source || !input.target) throw new BadRequestException('create_binding names the two deployments of the leg (source and target).');
+      if (!input.source || !input.target) throw new BadRequestException('create_binding names the two deployments of the flow (source and target).');
       const legs = (await readEffectiveLegs(context.manager, context.tenantId, [intf.id])).filter((row) => row.leg_type === input.leg);
       if (legs.length !== 1) {
-        throw new BadRequestException(legs.length ? `${intf.label} has ${legs.length} ${input.leg} legs: add this one on the Instances tab of the interface.`
-          : `${intf.label} has no ${input.leg} leg.`);
+        throw new BadRequestException(legs.length ? `${intf.label} has ${legs.length} ${input.leg} flows: add this one on the Instances tab of the interface.`
+          : `${intf.label} has no ${input.leg} flow.`);
       }
       ends = await resolveInterfaceDeployments(context, this.records, rights.companies, [input.source, input.target], input.environment);
       command = { ...command, interface_leg_id: legs[0].id, source_instance_id: ends[0].id, target_instance_id: ends[1].id };
@@ -307,8 +307,8 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
       if (input.usage_number && !input.status) throw new BadRequestException('usage_number requires a status change.');
       const own = facts.bindings.filter((row, i) => row.leg === input.leg && (!input.usage_number || i + 1 === input.usage_number));
       if (own.length !== 1) {
-        throw new BadRequestException(own.length ? `This instance has ${own.length} ${input.leg} legs: change them on the Instances tab of the interface.`
-          : `This instance has no ${input.leg} leg; its legs: ${facts.bindings.map((row) => row.leg).join(', ') || 'none'}.`);
+        throw new BadRequestException(own.length ? `This instance has ${own.length} ${input.leg} flows: change them on the Instances tab of the interface.`
+          : `This instance has no ${input.leg} flow; its flows: ${facts.bindings.map((row) => row.leg).join(', ') || 'none'}.`);
       }
       binding = own[0];
       command = { operation: action, interface_binding_id: binding.id };
@@ -323,7 +323,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
         const resolved = await resolveInterfaceDeployments(context, this.records, rights.companies,
           [input.source, input.target].filter((end) => !!end) as Array<NonNullable<typeof input.source>>, input.environment);
         ends = [input.source ? resolved[0] : binding.source, input.target ? resolved[resolved.length - 1] : binding.target];
-        if (ends[0].id === binding.source.id && ends[1].id === binding.target.id) throw new BadRequestException('The leg already uses these deployments: nothing to change.');
+        if (ends[0].id === binding.source.id && ends[1].id === binding.target.id) throw new BadRequestException('The flow already uses these deployments: nothing to change.');
         command = { ...command, environment: input.environment,
           ...(input.source ? { source_instance_id: ends[0].id } : {}), ...(input.target ? { target_instance_id: ends[1].id } : {}) };
       }
@@ -333,7 +333,7 @@ export class ChangeInterfaceInstancesAiMutationOperation implements AiMutationOp
     const endOf = (at: string) => {
       const stored = facts.bindings.find((row) => row.id === at);
       const pair = at === key && ends.length ? ends : stored ? [stored.source, stored.target] : null;
-      return pair ? { step: `${stored?.leg ?? input.leg} leg`, source: label(pair[0]), target: label(pair[1]) } : null;
+      return pair ? { step: `${stored?.leg ?? input.leg} flow`, source: label(pair[0]), target: label(pair[1]) } : null;
     };
     const preview = await previewInterfaceChange(this.changes, reader, context, command, endOf);
     const usage = preview.usages.find((row) => row.id === key);

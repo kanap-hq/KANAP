@@ -177,6 +177,20 @@ describe('TechnologiesPage', () => {
     expect(screen.getByTestId('support-end').getAttribute('data-state')).toBe('supported');
   });
 
+  it('shows a version in use without support before the end to come of the others', async () => {
+    renderPage();
+    const Cell = column('next_support_end').cellRenderer;
+    const theme = createAppTheme('light');
+    render(<ThemeProvider theme={theme}><Cell value="2099-01-01" data={{ next_support_end_kind: 'extended', out_of_support: [{ version: '2012 R2', ended_on: '2023-10-10' }] }} /></ThemeProvider>);
+    const cell = screen.getByTestId('support-end');
+    expect(cell.getAttribute('data-state')).toBe('ended');
+    expect(cell.textContent).toContain('23');
+    fireEvent.mouseOver(cell);
+    const tip = await screen.findByRole('tooltip');
+    expect(tip).toHaveTextContent('pages.technologies.outOfSupport');
+    expect(tip).toHaveTextContent('pages.technologies.otherVersions');
+  });
+
   it('names which end of support the date is, standard or extended', () => {
     renderPage();
     const Cell = column('next_support_end').cellRenderer;

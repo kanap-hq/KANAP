@@ -26,6 +26,21 @@ describe('TextTooltip', () => {
     expect(clicked).toHaveBeenCalledOnce();
   });
 
+  it('shows whole the text a field cuts, and nothing on a text that fits', async () => {
+    render(<TextTooltip cutOnly title="Nightly orders export"><input aria-label="Job" defaultValue="Nightly orders export" /></TextTooltip>);
+    const field = screen.getByRole('textbox');
+    Object.defineProperty(field, 'clientWidth', { configurable: true, value: 90 });
+    Object.defineProperty(field, 'scrollWidth', { configurable: true, value: 90 });
+    fireEvent.mouseEnter(field.parentElement!);
+    fireEvent.mouseOver(field.parentElement!);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    Object.defineProperty(field, 'scrollWidth', { configurable: true, value: 140 });
+    fireEvent.mouseLeave(field.parentElement!);
+    fireEvent.mouseEnter(field.parentElement!);
+    fireEvent.mouseOver(field.parentElement!);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Nightly orders export');
+  });
+
   it('leaves a full-width field its width', () => {
     render(<TextTooltip asChild title="Sales > Orders"><TextField fullWidth disabled={false} inputProps={{ 'aria-label': 'Process' }} /></TextTooltip>);
     expect(screen.getByRole('textbox').closest('span')).toHaveStyle({ display: 'flex' });

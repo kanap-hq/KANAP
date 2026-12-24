@@ -12,7 +12,7 @@ import { setCurrentTenant } from './interface-seed-helpers';
 // Remove an input or an output of an interface. Each case checks what the preview announces, what the
 // apply writes, and that no other row of the interface model moves (`changes`).
 
-type Preview = { fingerprint: string; removed: string[]; links: number; rules: string[]; messages: string[]; unfed: string[]; unused: string[];
+type Preview = { fingerprint: string; removed: string[]; links: number; lost_jobs?: Array<{ id: string; name: string }>; rules: string[]; messages: string[]; unfed: string[]; unused: string[];
   emptied: Array<{ id: string; environment: string; name: string | null }> };
 const nothing = { removed: [], links: 0, rules: [], messages: [], unfed: [], unused: [], emptied: [] };
 
@@ -314,13 +314,26 @@ async function rights(w: World) {
     assert.ok(![server, 'batch-01'].some((text) => JSON.stringify(error.getResponse()).includes(text)));
   };
   await refusedByServer(() => preview(w, w.accounts, member));
+  // Both confirmations name the jobs that go with settings of their own; the preview alone deletes nothing.
+  await w.runner.query('SAVEPOINT lost');
+  await w.q(`UPDATE interface_jobs SET source_addresses = '/out/orders' WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, jobs);
+  const named = (plan: Partial<Preview>) => (plan.lost_jobs ?? []).map((job) => job.id);
+  const gone = await w.q(`SELECT c.job_id AS id FROM interface_binding_jobs c JOIN interface_bindings b ON b.tenant_id = c.tenant_id AND b.id = c.binding_id
+    WHERE c.tenant_id = $1 AND b.interface_leg_id = $2 AND c.job_id = ANY($3::uuid[])`, w.accounts, jobs);
+  assert.ok(gone.length);
+  assert.deepEqual(named(await preview(w, w.accounts)).sort(), gone.map((row: { id: string }) => row.id).sort());
+  await remove(w, w.people);
+  const rerouted = named(await switched(w.actor) as Partial<Preview>);
+  assert.ok(rerouted.length && rerouted.every((id) => jobs.includes(id)), 'a change of route names them too');
+  await w.runner.query('ROLLBACK TO SAVEPOINT lost');
   // A job that another flow keeps loses nothing: no right on its server is asked.
   await w.runner.query('SAVEPOINT shared');
   for (const job of jobs) for (const row of flows) {
     await w.q(`INSERT INTO interface_binding_jobs (tenant_id, interface_id, binding_id, job_id, position)
       SELECT $1, interface_id, id, $3, 1 FROM interface_bindings WHERE tenant_id = $1 AND id = $2 ON CONFLICT DO NOTHING`, row.id, job);
   }
-  assert.deepEqual((await preview(w, w.accounts, member)).removed, ['prod']);
+  await w.q(`UPDATE interface_jobs SET source_addresses = '/out/orders' WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, jobs);
+  assert.deepEqual((({ removed, lost_jobs }) => ({ removed, lost_jobs }))(await preview(w, w.accounts, member)), { removed: ['prod'], lost_jobs: undefined });
   await w.runner.query('ROLLBACK TO SAVEPOINT shared');
   await w.runner.query('SAVEPOINT route');
   await remove(w, w.people);

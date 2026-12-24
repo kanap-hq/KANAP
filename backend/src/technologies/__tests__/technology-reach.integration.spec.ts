@@ -156,13 +156,18 @@ async function testCounts() {
     const counts = await reach.countsOfTechnologies(runner.manager, g.tenantId, [g.tech.vsphere, g.tech.sql]);
     assert.deepEqual(counts.get(g.tech.vsphere), {
       // The two hosts it is installed on, not their VMs nor the cluster (decision of 2026-10-24).
-      technology_id: g.tech.vsphere, servers: 2, applications: 1, versions_in_use: 1, next_support_end: '2027-10-11', next_support_end_kind: 'standard', ended_versions: 0,
+      technology_id: g.tech.vsphere, servers: 2, applications: 1, versions_in_use: 1, next_support_end: '2027-10-11', next_support_end_kind: 'standard', ended_versions: 0, out_of_support: [],
     });
     const sql = counts.get(g.tech.sql)!;
     assert.equal(sql.servers, 2, 'the two nodes, not the SQL cluster');
     assert.equal(sql.applications, 2);
     assert.equal(sql.versions_in_use, 2);
     assert.equal(sql.ended_versions, 2, 'SQL Server 2016 and 2019 are past their standard support');
+    // The versions without any support left, the oldest end first; an extended support that runs is one.
+    assert.deepEqual(sql.out_of_support.map((entry) => entry.version), ['2016', '2019']);
+    await runner.query(`UPDATE technology_versions SET extended_support_end = '2099-01-09' WHERE tenant_id = $1 AND id = $2`, [g.tenantId, g.versions.sql2019]);
+    const extended = (await reach.countsOfTechnologies(runner.manager, g.tenantId, [g.tech.sql])).get(g.tech.sql)!;
+    assert.deepEqual([extended.out_of_support.map((entry) => entry.version), extended.next_support_end], [['2016'], '2099-01-09'], 'the version out of support is said beside the end to come');
   });
 }
 

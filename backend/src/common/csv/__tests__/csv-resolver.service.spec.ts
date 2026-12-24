@@ -265,6 +265,24 @@ async function testNamesBeyondAccents() {
   console.log('  names beyond accents, case first, ambiguity named: OK');
 }
 
+// A site is read by its reference or by its name: a name two sites share is said as such, with their references.
+async function testANameTwoSitesShare() {
+  const service = new CsvResolverService();
+  const cache = await service.preloadResolvers('t1', [
+    { csvColumn: 'location_reference', entityProperty: 'location_id', type: CsvFieldType.FK_BY_CODE, fkEntity: 'locations' },
+  ], createMockManager({ locations: [
+    { id: 'l1', location_reference: 'LOC-1', name: 'Paris', tenant_id: 't1' },
+    { id: 'l2', location_reference: 'LOC-2', name: 'Paris', tenant_id: 't1' },
+    { id: 'l3', location_reference: 'LOC-3', name: 'Lyon', tenant_id: 't1' },
+  ] }));
+  assert.deepEqual(service.resolveName('locations', 'paris', cache, { beyondCase: true }), { kind: 'many', names: ['LOC-1', 'LOC-2'] });
+  for (const [cell, id] of [['Lyon', 'l3'], ['LOC-2', 'l2']]) {
+    const found = service.resolveName('locations', cell, cache, { beyondCase: true });
+    assert.equal(found.kind === 'one' && found.entry.id, id, cell);
+  }
+  console.log('  a name two sites share: OK');
+}
+
 // Lot N2: a run of inner spaces is one space, as the common rule of the imports folds it: a cell
 // written `Acme  Corp` (a copy-paste, a spreadsheet concatenation) finds the supplier `Acme Corp`,
 // and the ranking stays `exact`, `case` or `translation`: a name that differs only by its spaces is
@@ -438,6 +456,7 @@ async function testListOfReferencesPreloadsItsFamily() {
   await testGetLookupColumn();
   await testTaskTypesAcceptTheirShownNames();
   await testNamesBeyondAccents();
+  await testANameTwoSitesShare();
   await testNamesWithDoubledInnerSpaces();
   await testSameNameOfSeveralRecordsBeyondAccents();
   await testTranslationsAndCodesBeyondCase();

@@ -147,6 +147,9 @@ export interface CsvImportUpdate {
   row: number;
   ref: string | null;
   name: string;
+  /** The values it changes, the first ones (`changesTotal` when cut): null is empty; no `before` when the check does not know it. */
+  changes?: Array<{ column: string; before?: string | null; after: string | null }>;
+  changesTotal?: number;
 }
 
 /**

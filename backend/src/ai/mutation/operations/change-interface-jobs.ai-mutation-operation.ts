@@ -64,7 +64,7 @@ export const ChangeInterfaceJobsInputSchema = z.object({
   job_runs_on: z.string().trim().min(1).optional().describe('Its runs_on as the interface detail gives it, only when several jobs of the interface have this name.'),
   environment: z.enum(ENVIRONMENTS).optional().describe('add, remove: the environment of the instance whose flows change (required).'),
   instance: z.string().trim().min(1).optional().describe('add, remove: the instance by its name or title ("No name 2"), only when its environment has several.'),
-  leg: z.enum(LEG_TYPES).optional().describe('add, remove: only the flows of this leg type. add requires it when the instance has several types.'),
+  leg: z.enum(LEG_TYPES).optional().describe('add, remove: only the flows of this type. add requires it when the instance has several types.'),
   usage_number: z.int().positive().optional().describe('add, remove: one flow only, by its usage_number in the interface detail.'),
   from_interface: z.string().trim().min(1).optional()
     .describe('add: take the job of that name that this interface (INT-n, possibly the same one) already uses, with its settings. Without it, a name and a place already taken are that job; '
@@ -110,7 +110,7 @@ export class ChangeInterfaceJobsAiMutationOperation implements AiMutationOperati
     interface: 'INT-n reference or exact name.',
     job: 'The exact name of the job.',
     job_runs_on: 'Its runs_on, only when several jobs of the interface have this name.',
-    environment: 'add, remove: the environment of the instance. With instance (name or title), leg (type) and usage_number to tell its flows apart.',
+    environment: 'add, remove: the environment of the instance. With instance (name or title), leg (type of flow) and usage_number to tell its flows apart.',
     from_interface: 'add: the interface whose job of that name is taken with its settings.',
     new_name: 'change: the new name.',
     runs_on: 'add, change: application with optional environment, deployment or company; or server. null removes the place.',
@@ -125,8 +125,8 @@ export class ChangeInterfaceJobsAiMutationOperation implements AiMutationOperati
     reversible: false,
     prompt_hint: 'Use `change_interface_jobs` for the jobs of an interface ("ajoute le job EXPORT_STOCK à INT-31", "le job EXPORT_STOCK tourne toutes les heures", '
       + '"lie le message Stocks à ce job"). A job is a name and a place where it runs, with its technical settings. Several interfaces can share it: `change` applies to all of '
-      + 'them, and the card names them. `add` puts it at the end of the jobs of the flows of one instance, named by its environment, then its leg when the instance has several '
-      + 'types of leg. Never guess a place, a setting or a message link: leave out what the person did not say. Addresses and the monitoring URL are never readable: write them '
+      + 'them, and the card names them. `add` puts it at the end of the jobs of the flows of one instance, named by its environment, then the type of flow (leg) when the instance has several '
+      + 'types of flow. Never guess a place, a setting or a message link: leave out what the person did not say. Addresses and the monitoring URL are never readable: write them '
       + 'only as the person gives them, never into the notes. Read the interface detail first for the names of its jobs. The preview cannot be undone.',
   };
 
@@ -271,7 +271,7 @@ export class ChangeInterfaceJobsAiMutationOperation implements AiMutationOperati
       next = (flow) => ids(flow).filter((one) => one.id !== job.id);
     } else {
       if (new Set(flows.map((row) => row.leg)).size > 1) {
-        throw new BadRequestException(`This instance has several types of leg (${[...new Set(flows.map((row) => row.leg))].join(', ')}): ask the person which one, then name it (leg).`);
+        throw new BadRequestException(`This instance has several types of flow (${[...new Set(flows.map((row) => row.leg))].join(', ')}): ask the person which one, then name it (leg).`);
       }
       const added = await this.addedJob(context, input, rights);
       next = (flow) => [...ids(flow), added];

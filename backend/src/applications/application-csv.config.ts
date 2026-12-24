@@ -13,7 +13,7 @@ import {
   CsvImportContext,
   CsvImportRow,
 } from '../common/csv';
-import { importCell, noteCleared, refuseClear, removedEntries } from '../common/csv/csv-import-cells';
+import { importCell, noteChange, noteCleared, refuseClear, removedEntries } from '../common/csv/csv-import-cells';
 import { numberedColumns } from '../common/csv/csv-numbered-lists';
 import { VULNERABILITY_CSV_HEADERS, vulnerabilityCsvFields } from '../vulnerabilities/vulnerability-list-column';
 import { richTextCell } from '../common/csv/rich-text-cell';
@@ -927,6 +927,7 @@ export const applicationCsvConfig: CsvEntityConfig = {
     );
     const users = ids.length === 0 ? [] : await usersByEmail(context.manager, context.tenantId);
     const userByEmail = users as unknown as Map<string, string>;
+    const emailOf = new Map([...userByEmail].map(([email, id]) => [id, email]));
     const ownersById = groupKeys(owners, (o: any) => o.application_id, (o: any) => `${o.owner_type}:${o.user_id}`);
     const residencyById = groupKeys(residency, (r: any) => r.application_id, (r: any) => String(r.country_iso).trim().toUpperCase());
 
@@ -939,14 +940,27 @@ export const applicationCsvConfig: CsvEntityConfig = {
       const storedCountries = residencyById.get(stored.id) ?? [];
       const countries = csvResidencyCodes(row.raw);
       noteCleared(row, removedEntries(storedOwners, owners) + (countries ? removedEntries(storedCountries, countries) : 0));
-      if (!sameKeys(storedOwners, owners)) return false;
-      if (countries && !sameKeys(storedCountries, countries)) return false;
+      let same = true;
+      for (const type of OWNER_TYPES) {
+        const ofType = (keys: string[]) => keys.filter((key) => key.startsWith(`${type}:`));
+        if (sameKeys(ofType(storedOwners), ofType(owners))) continue;
+        const emails = (keys: string[]) => ofType(keys).map((key) => emailOf.get(key.slice(type.length + 1)) ?? '').filter(Boolean).join(', ');
+        noteChange(row, `${type}_owner_email_1`, emails(storedOwners), emails(owners));
+        same = false;
+      }
+      if (countries && !sameKeys(storedCountries, countries)) {
+        noteChange(row, 'data_residency', storedCountries.join(', '));
+        same = false;
+      }
 
       const next = { ...row.parsed };
       delete next._owners;
       // The description is its document's text (`settleDescriptions`), compared as a write normalizes it.
       if (next.description !== undefined) {
-        if (!(await sameApplicationDescription(stored.description, next.description))) return false;
+        if (!(await sameApplicationDescription(stored.description, next.description))) {
+          noteChange(row, 'description', stored.description ?? null);
+          same = false;
+        }
         delete next.description;
       }
       try {
@@ -954,7 +968,8 @@ export const applicationCsvConfig: CsvEntityConfig = {
       } catch {
         return false;
       }
-      return sameStoredValues(stored, next);
+      row.compared = next;
+      return sameStoredValues(stored, next) && same;
     };
     // One row after the other: a description is compared in the Markdown workers, which keep two calls
     // of a person waiting at most (`markdown-worker.ts`); rows compared at once were refused past three.

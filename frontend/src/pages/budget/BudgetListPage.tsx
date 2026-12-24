@@ -45,7 +45,7 @@ import { compactListSearchCached, filtersNeedContext, listFiltersOf, getWithList
 import { isReportView, markReportView, snapshotFilters, useSettledListSearch, writeListSnapshot } from '../../hooks/useListContextSearch';
 import { useBudgetColumns } from '../../hooks/useBudgetColumns';
 import { analyticsListColumns, useAnalyticsAxes } from '../../hooks/useAnalyticsAxes';
-import { readStoredBudgetListContext, writeStoredBudgetListContext } from './listContextStorage';
+import { BUDGET_LIST_RESET, readStoredBudgetListContext, writeStoredBudgetListContext } from './listContextStorage';
 import { statusScopeParams } from '../../utils/statusScopeParams';
 import { useLocale } from '../../i18n/useLocale';
 import { formatShortDate, formatShortInstantDate } from '../../lib/dateFormat';
@@ -205,12 +205,26 @@ function LineChecksCell({ checks, label, hrefOf, onNavigate }: {
 /**
  * The list, mounted afresh when the address enters or leaves a one-off view opened from a report
  * (`?from=report`): the menu's link to the list, followed from that view, then opens on the tab's own
- * list state instead of keeping the report's filters and Show scope on screen.
+ * list state instead of keeping the report's filters and Show scope on screen. Mounted afresh too,
+ * without its search, when the example it shows is erased.
  */
 export default function BudgetListPage() {
   const location = useLocation();
   const { profile } = useAuth();
   const { tenantSlug } = useTenant();
+  const navigate = useNavigate();
+  // Out of the page until its address is clean: a list still open would store its search again.
+  const [resetting, setResetting] = useState(false);
+  useEffect(() => {
+    const reset = () => {
+      setResetting(true);
+      navigate({ search: '' }, { replace: true });
+    };
+    window.addEventListener(BUDGET_LIST_RESET, reset);
+    return () => window.removeEventListener(BUDGET_LIST_RESET, reset);
+  }, [navigate]);
+  useEffect(() => { if (resetting && !location.search) setResetting(false); }, [resetting, location.search]);
+  if (resetting) return null;
   return <BudgetListPageView key={`${tenantSlug}:${profile?.id}:${isReportView(location.search) ? 'report' : 'list'}`} />;
 }
 

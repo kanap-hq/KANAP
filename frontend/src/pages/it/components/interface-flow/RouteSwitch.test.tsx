@@ -89,11 +89,12 @@ describe('switching a flow between direct and a middleware', () => {
   });
 
   it('asks when the settings of an instance would go', async () => {
-    open(graphOf([direct]), undefined, { removed: ['prod'] });
+    open(graphOf([direct]), undefined, { removed: ['prod'], lost_jobs: [{ id: 'j', name: 'EXPORT_ORDERS' }] });
     const window = await from('Phonebook');
     fireEvent.click(route('Via middleware'));
     fireEvent.click(window.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText(/Set up this configuration again/)).toBeInTheDocument();
+    expect(await screen.findByText(/Set up this flow again/)).toBeInTheDocument();
+    expect(screen.getByText(/EXPORT_ORDERS/)).toBeInTheDocument();
     expect(applied()).toEqual([]);
   });
 

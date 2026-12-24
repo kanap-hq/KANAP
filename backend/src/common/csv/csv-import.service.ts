@@ -1,4 +1,5 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
+import { UUID_RE } from '../relations/relation-target';
 import { EntityManager, In } from 'typeorm';
 import { parseString } from '@fast-csv/parse';
 import type { CsvLanguage } from '../csv-sheet/types';
@@ -17,6 +18,7 @@ import {
   ArrayStrategy,
   CsvCallerAccess,
   CsvEntityConfig,
+  CsvExportContext,
   CsvFieldDefinition,
   CsvFieldType,
   CsvImportContext,
@@ -30,12 +32,23 @@ import {
 import { CsvResolverService, type FkNameLookup } from './csv-resolver.service';
 import { checkImportMembership, settlePendingNames } from './csv-membership';
 import { foldKey, listedMatches, listedRefusedProposals, noteNameMatch, noteRefusedProposal, proposalFor, undoneMatch } from '../name-matching';
-import { denormalizeCsvFormulaValue } from './csv-export.service';
+import { CsvExportService, denormalizeCsvFormulaValue } from './csv-export.service';
 import { CsvJsonValidators } from './csv-json-validators';
 import { isRichTextContentRefusal } from '../markdown-limits';
 import { markdownWorkBudget } from '../markdown-worker';
 import { uploadedBytes } from '../upload';
-import { listedUpdates, type ImportUpdate } from '../csv-sheet/master-data';
+import { UPDATE_LIST_LIMIT, listedUpdates, type ImportUpdate } from '../csv-sheet/master-data';
+import { changeText, type ImportFieldChange } from '../csv-sheet/import-changes';
+
+/** The fields by the zone their date-times are written in: the one the file's header names. */
+function groupByZone(fields: CsvFieldDefinition[], context: CsvImportContext): Map<string, CsvFieldDefinition[]> {
+  const zones = new Map<string, CsvFieldDefinition[]>();
+  for (const field of fields) {
+    const zone = context.timeZones?.[field.csvColumn] ?? 'UTC';
+    zones.set(zone, [...(zones.get(zone) ?? []), field]);
+  }
+  return zones;
+}
 
 /** A stored record as the result names it (`CsvEntityConfig.recordLabel`): by default its name or title, no reference. */
 function recordLabelOf(config: CsvEntityConfig, entity: any): { ref: string | null; name: string } {
@@ -140,10 +153,14 @@ export class CsvImportService {
     'assets',
   ]);
 
+  private readonly exporter: CsvExportService;
+
   constructor(
     private readonly resolver: CsvResolverService,
     private readonly jsonValidators: CsvJsonValidators,
-  ) {}
+  ) {
+    this.exporter = new CsvExportService(resolver);
+  }
 
   /**
    * Import entities from CSV file.
@@ -296,7 +313,8 @@ export class CsvImportService {
           unchangedCount++;
         } else {
           updateCount++;
-          updates.push({ row: row.rowNumber, ...recordLabelOf(config, row.existingEntity) });
+          const changes = updates.length < UPDATE_LIST_LIMIT ? await this.changesOf(config, row, importFields, context) : [];
+          updates.push({ row: row.rowNumber, ...recordLabelOf(config, row.existingEntity), changes });
         }
       }
     }
@@ -1585,6 +1603,46 @@ export class CsvImportService {
     const fresh = new Map(locked.map((entity) => [String(entity.id), entity]));
     for (const [key, entity] of entities) entities.set(key, fresh.get(String(entity.id)) ?? entity);
     return new Set(ids.filter((id) => !fresh.has(id)));
+  }
+
+  /**
+   * The values a row changes on its record, in the order of the columns: the stored one and the new one, as the export
+   * writes them. What is stored elsewhere (owners, documents) is told by the config (`noteChange`).
+   */
+  private async changesOf(config: CsvEntityConfig, row: CsvImportRow, fields: CsvFieldDefinition[], context: CsvImportContext): Promise<ImportFieldChange[]> {
+    const stored = row.existingEntity;
+    const next = row.compared ?? row.parsed;
+    const noted = new Set(row.changes?.map((change) => change.column));
+    const changed = fields.filter((field) => {
+      const property = field.entityProperty;
+      return !property.startsWith('_') && !field.isIdentityColumn && next[property] !== undefined && property in stored
+        && !noted.has(field.csvColumn) && !sameStoredValue(stored[property], next[property]);
+    });
+    if (changed.length === 0) return row.changes ?? [];
+    const written: CsvExportContext = {
+      tenantId: context.tenantId, manager: context.manager, resolverCache: context.resolverCache,
+      language: context.language ?? 'en', timeZone: 'UTC',
+    };
+    const textsOf = async (entity: any) => {
+      await config.labelsIn?.(entity, context);
+      const texts: Record<string, string> = {};
+      for (const [zone, list] of groupByZone(changed, context)) Object.assign(texts, this.exporter.textsOf(entity, list, { ...written, timeZone: zone }));
+      return texts;
+    };
+    const before = await textsOf({ ...stored });
+    const after = await textsOf({ ...stored, ...next });
+    const columns = [...new Set(changed.flatMap((field) => (this.isNumbered(field)
+      ? Object.keys(before).filter((column) => column.replace(/_\d+$/, '') === field.csvColumn.replace(/_\d+$/, ''))
+      : [field.csvColumn])))];
+    const fieldOf = new Map(changed.map((field) => [field.csvColumn, field]));
+    const nameOf = (column: string, text: string | undefined) => labelsForEnum(fieldOf.get(column)?.enumValues)?.[written.language][text ?? ''] ?? text;
+    const told = columns.map((column): ImportFieldChange => {
+      const family = fieldOf.get(column)?.fkEntity;
+      const name = changeText(nameOf(column, after[column]));
+      return family && this.resolver.hidesNames(family, context.access) ? { column, after: name } : { column, before: changeText(nameOf(column, before[column])), after: name };
+    });
+    // An id is no value to read: the record it names is told by its name's column.
+    return [...told.filter((change) => (change.before !== change.after || change.before?.endsWith('…')) && !UUID_RE.test(change.after ?? change.before ?? '')), ...(row.changes ?? [])];
   }
 
   /**

@@ -65,7 +65,7 @@ export async function readJobChoices(mg: EntityManager, actor: InterfaceUsageRea
       CROSS JOIN LATERAL (SELECT coalesce(j.runner_instance_id = ANY($7::uuid[]), false) OR EXISTS (
         SELECT 1 FROM interface_binding_jobs c JOIN interface_bindings b ON b.tenant_id = c.tenant_id AND b.id = c.binding_id
          WHERE c.tenant_id = j.tenant_id AND c.job_id = j.id AND (b.source_instance_id = ANY($7::uuid[]) OR b.target_instance_id = ANY($7::uuid[]))) AS related) near
-      WHERE j.tenant_id = $1 AND (j.name ILIKE $2 OR a.name ILIKE $2 OR ($6 AND s.name ILIKE $2) OR ${used('i.interface_reference ILIKE $2')})
+      WHERE j.tenant_id = $1 AND (j.name ILIKE $2 OR a.name ILIKE $2 OR d.name ILIKE $2 OR ($6 AND s.name ILIKE $2) OR ${used('i.interface_reference ILIKE $2')})
       ORDER BY (lower(j.name) = lower($3) OR ${used('lower(i.interface_reference) = lower($3)')}) DESC, near.related DESC,
         (coalesce(d.environment, CASE WHEN $6 THEN s.environment END) = $4) IS TRUE DESC, lower(j.name), j.id LIMIT $5`,
     [actor.tenantId, `%${escapeLikePattern(text)}%`, text, environment, LIMIT, network, around]);

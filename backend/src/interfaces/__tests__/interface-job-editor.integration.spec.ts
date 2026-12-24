@@ -204,6 +204,10 @@ async function renames(w: World) {
   assert.equal((await w.look(w.first.id, job, { action: 'rename', fields: { name: 'NIGHTLY RUN' } })).effect, 'none');
   const own = await w.change(w.first.id, job, { action: 'rename', fields: { name: 'Evening', runner_instance_id: w.hub } });
   assert.equal(own.effect, 'own');
+  // Its history says what changed, before and after, as on a job of its own.
+  const [entry] = await w.runner.query("SELECT action, before_json, after_json FROM audit_log WHERE tenant_id = $1 AND table_name = 'interface_jobs' AND record_id = $2", [w.tenantId, own.job_id]);
+  assert.deepEqual([entry.action, entry.before_json.name, entry.after_json.name, entry.before_json.runner_instance_id, entry.after_json.runner_instance_id],
+    ['update', 'Nightly run', 'Evening', w.place, w.hub]);
   const [before, evening] = await w.of(north);
   assert.deepEqual([before.name, evening.id, evening.name, evening.runner_instance_id, evening.notes, evening.position], ['Before', own.job_id, 'Evening', w.hub, 'Two sites', 1]);
   assert.deepEqual([(await w.of(loadFlow)).map((one) => one.id), (await w.of(south)).map((one) => [one.id, one.name])], [[own.job_id], [[job, 'Nightly run']]]);
