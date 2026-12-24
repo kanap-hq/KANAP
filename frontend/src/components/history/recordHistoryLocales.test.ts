@@ -252,6 +252,14 @@ describe('record history locales', () => {
     }), frCtx);
     expect(namedLegFr[0].text).toBe('Flux retiré\u00a0: Hub (APP-7) → une application supprimée');
 
+    const app = (label: string) => ({ kind: 'application', id: ID, label, reference: null });
+    const flow = (from: string) => ({ kind: 'leg', id: ID, label: '1', ends: [app(from), app('Hub')] });
+    const inputsFr = historyLines(item({
+      subject: { kind: 'set' },
+      changes: [{ field: 'flow_inputs', before: [], after: [flow('Shop'), flow('CRM')] }],
+    }), frCtx);
+    expect(inputsFr[0]).toMatchObject({ label: 'Entrées contributrices', before: '—', after: 'Shop, CRM' });
+
     const personEn = historyLines(item({
       subject: { kind: 'person' },
       action: 'create',
