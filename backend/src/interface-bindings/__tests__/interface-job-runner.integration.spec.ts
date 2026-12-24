@@ -298,7 +298,7 @@ async function history() {
       const page = await new RecordHistoryService().list({ tenantId: w.tenantId, manager: w.manager, userId: w.actor.userId, isAdmin: false, permissions }, 'interfaces', w.route.id, { limit: 100 });
       return page.items.filter((item) => item.subject.kind === 'binding').map((item) => item.changes.filter((change) => change.field.startsWith('job_runner')));
     };
-    const night = { environment: 'prod', name: 'Night', companies: null, shared: true, application: 'Scheduler' };
+    const night = { environment: 'prod', name: 'Night', companies: null, shared: false, application: 'Scheduler' };
     const batch = { kind: 'asset', id: w.batch, label: 'batch-01', reference: 'AST-907' };
     const byField = (list: any[]) => Object.fromEntries(list.map(({ field, ...change }) => [field, change]));
     const seen = await changes({ applications: 'reader', infrastructure: 'reader' });

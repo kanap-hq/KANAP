@@ -260,7 +260,7 @@ Geben Sie den **Jobnamen** ein und unter **Ausgeführt auf** die Anwendung oder 
 - **Middleware**: Ein einziges Feld zeigt die Middleware und die Ziele, die sie versorgt. Ihr Fenster listet die Jobs auf, die sie ausführt. **Ausgeführt auf** bietet zuerst die Middleware, die Quellen, die sie versorgen, und die Ziele, die sie versorgt. **Job hinzufügen** fügt danach einen weiteren hinzu: Die Jobs laufen nacheinander in der angezeigten Reihenfolge. Beschreiben Sie die Berechnung unter **Datenzuordnung**.
 - **Quelle oder Ziel hinter einer Middleware**: Das Fenster zeigt den eigenen Job und die Jobs der Middleware, die auf dieser Bereitstellung laufen. **Job hinzufügen** fügt einen Job der Middleware hinzu, der dort ausgeführt wird.
 
-Versorgt ein Feld mehrere Ziele, legt **Gilt für** fest, ob der Job für alle gilt oder **Nur dieser Fluss**. Die Auswahl ist verfügbar, sobald ein Jobname eingegeben ist. Um ein Ziel abzutrennen, öffnen Sie es, wählen **Nur dieser Fluss** und geben einen anderen Jobnamen ein. Der Pfeil am Ende eines Jobs öffnet seine Details. Das Kreuz entfernt ihn.
+Versorgt ein Feld mehrere Ziele, legt **Gilt für** fest, ob der Job für alle gilt oder **Nur dieser Fluss**. Die Auswahl ist verfügbar, sobald ein Jobname eingegeben ist. Ein Fluss ohne Job zeigt einen leeren Namen, auch wenn die anderen Flüsse seines Feldes einen haben. Um ein Ziel abzutrennen, öffnen Sie es, wählen **Nur dieser Fluss** und geben einen anderen Jobnamen ein: Die anderen Flüsse behalten ihren. Der Pfeil am Ende eines Jobs öffnet seine Details. Das Kreuz entfernt ihn.
 
 Ein kleines Terminalsymbol kennzeichnet die Anwendung oder die Middleware, auf der Jobs laufen. Läuft ein direkter Job außerhalb der dargestellten Anwendungen oder ist sein Ort nicht angegeben, steht das Symbol im mittleren Feld. Zeigen Sie darauf, um die Jobnamen zu sehen, und den Ort, wenn er außerhalb des Diagramms liegt. Klicken Sie darauf, um das Fenster mit den Jobs zu öffnen.
 
@@ -268,7 +268,7 @@ Zwei Instanzen derselben Umgebung können dieselben Bereitstellungen für diesel
 
 ##### Nachrichten einer Instanz { #instance-messages }
 
-Die Middleware und der direkte Fluss übernehmen die Nachrichten aus **Fluss**. Sobald Sie hier eine Nachricht hinzufügen oder entfernen, hat diese Instanz eine eigene Liste für dieses Ziel. Wenn Sie die letzte Nachricht entfernen, bleibt die Liste leer. Mit **Zur Liste des Flusses zurückkehren** folgen Sie wieder den Änderungen im Fluss. Das Nachrichtensymbol im mittleren Feld listet die Nachrichten dieser Instanz auf. Änderungen an den Regeln gelten für alle Wege, die diese Nachricht verwenden.
+Die Middleware und der direkte Fluss übernehmen die Nachrichten aus **Fluss**. Sobald Sie hier eine Nachricht hinzufügen oder entfernen, hat diese Instanz eine eigene Liste für dieses Ziel. Wenn Sie die letzte Nachricht entfernen, bleibt die Liste leer. Mit **Zur Liste des Flusses zurückkehren** folgen Sie wieder den Änderungen im Fluss. Das Nachrichtensymbol im mittleren Feld listet die Nachrichten dieser Instanz auf. Änderungen an den Regeln gelten für alle Flüsse, die diese Nachricht verwenden.
 
 #### Halbschnittstellen { #half-interfaces }
 
@@ -290,7 +290,7 @@ Mit `applications:member` wählen Sie **Instanz hinzufügen** und füllen das Fe
 1. **Umgebung**: Die Liste bietet die Umgebungen an, in denen die Anwendungen der Schnittstelle bereitgestellt sind.
 2. **Status**: Er gilt für die Instanz und alle ihre Abschnitte. Danach können Sie jeden Abschnitt in seinem eigenen Fenster ändern.
 3. **Name** und die Beschränkung auf bestimmte Unternehmen sind optional.
-4. Wählen Sie die Bereitstellungen von Quelle und Ziel und, falls vorhanden, die der Middleware. Gibt es in dieser Umgebung genau eine passende Bereitstellung, ist sie vorausgewählt. Bereitstellungen anderer Umgebungen wählen Sie ausdrücklich aus. Bei direkten Flüssen wählen Sie eine Bereitstellung pro Quellanwendung und eine pro Ziel. Fehlende Abschnitte können Sie später ergänzen.
+4. Wählen Sie die Bereitstellungen von Quelle und Ziel und, falls vorhanden, die der Middleware. Gibt es in dieser Umgebung genau eine passende Bereitstellung, ist sie vorausgewählt. Bereitstellungen anderer Umgebungen wählen Sie ausdrücklich aus. Hat eine Anwendung in dieser Umgebung keine Bereitstellung, fügt **+ Bereitstellung … anlegen** sie aus der Liste hinzu. Bei direkten Flüssen wählen Sie eine Bereitstellung pro Quellanwendung und eine pro Ziel. Fehlende Abschnitte können Sie später ergänzen.
 5. **Jobname** und **Ausgeführt auf**: Suchen Sie den Ort, an dem der Job läuft. Die Liste beginnt mit den Bereitstellungen, die der Job liest oder versorgt. Danach folgen die anderen bereitgestellten Anwendungen (zum Beispiel ein Scheduler) und dann die Server (zum Beispiel für eine geplante Aufgabe). Um einen Server auszuwählen oder zu sehen, benötigen Sie Zugriff auf Infrastruktur. Ohne diesen Zugriff meldet das Feld, dass der Server ausgeblendet ist, und Sie können es nicht ändern. Ein Server kann nicht gelöscht werden, solange ein Job darauf läuft. Hat die Instanz mehrere Jobs, öffnen Sie **Jobs** und füllen jeden einzeln aus.
 
 Für einen gemeinsamen Start wählen Sie neben dem ersten Ziel **Ziel hinzufügen** und dann jede weitere Bereitstellung. Für getrennte Starts legen Sie eine Instanz pro Standort an.
@@ -315,7 +315,7 @@ Eine Änderung der gemeinsamen Adresse betrifft alle Nutzungen in der Vorschau, 
 
 ### Datenzuordnung { #data-mapping }
 
-Eine Nachricht steht für eine Art des Datenaustauschs, etwa eine Bestellung oder eine Stornierung. Jede Nachricht hat eigene Gruppen und Regeln. Wählen Sie eine Nachricht im Band über den Regeln oder klicken Sie auf **Nachricht erstellen**. Sie können das Ziel sofort wählen oder die Nachricht später unter **Fluss** verknüpfen. Eine Nachricht kann mehrere Ziele haben. Die Zeile unter dem Band nennt die geöffnete Nachricht und ihre Ziele. Mit dem Stift benennen Sie sie um, mit dem Papierkorb löschen Sie sie. Eine Nachricht, die noch Regeln enthält, bleibt bestehen: Löschen Sie zuerst ihre Regeln. Wenn Sie eine Nachricht löschen, wird sie aus allen Routen entfernt, mit denen sie verknüpft war.
+Eine Nachricht steht für eine Art des Datenaustauschs, etwa eine Bestellung oder eine Stornierung. Jede Nachricht hat eigene Gruppen und Regeln. Wählen Sie eine Nachricht im Band über den Regeln oder klicken Sie auf **Nachricht erstellen**. Sie können das Ziel sofort wählen oder die Nachricht später unter **Fluss** verknüpfen. Eine Nachricht kann mehrere Ziele haben. Die Zeile unter dem Band nennt die geöffnete Nachricht und ihre Ziele. Mit dem Stift benennen Sie sie um, mit dem Papierkorb löschen Sie sie. Eine Nachricht, die noch Regeln enthält, bleibt bestehen: Löschen Sie zuerst ihre Regeln. Wenn Sie eine Nachricht löschen, wird sie aus allen Flüssen entfernt, mit denen sie verknüpft war.
 
 Lesen Sie jede Regel vom Quellfeld über den Vorgang bis zum Zielfeld. Sie können die Gruppen einzeln auf- und zuklappen. Mit den Pfeilen im Gruppenkopf blättern Sie durch die Regeln.
 

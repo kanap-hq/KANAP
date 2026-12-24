@@ -239,13 +239,16 @@ export default function AiWorkspacePage() {
     [chat.sendMessage, queryClient],
   );
 
-  // An import refused elsewhere gave its file: attached here, with the request to send.
+  const awaitsConsent = chatAwaitsIncludedModelConfirmation(aiCapabilities.data);
+  // An import refused elsewhere gave its file: attached here, with the request to send, once the
+  // composer is on screen (the included model may have to be accepted first).
   useEffect(() => {
+    if (awaitsConsent) return;
     const handed = takeHandedFile();
     if (!handed) return;
     chat.addPendingFiles([handed.file]);
     inputRef.current?.setText(handed.text);
-  }, [chat.addPendingFiles]);
+  }, [awaitsConsent, chat.addPendingFiles]);
 
   const handleSuggestion = useCallback(
     (text: string) => {
@@ -310,7 +313,6 @@ export default function AiWorkspacePage() {
   // The included model waits for its acceptance (a new trial, Plaid off too): the page opens as
   // usual, the acceptance box in place of the composer; ticking it also turns Plaid on. Turned off
   // by an administrator once the model is accepted: the page says so.
-  const awaitsConsent = chatAwaitsIncludedModelConfirmation(aiCapabilities.data);
   const chatOff = !awaitsConsent && chatTurnedOffByAdmin(aiCapabilities.data);
   if (!config.features.aiChat || chatOff) {
     const administersAssistant = aiCapabilities.data?.surfaces.settings.available === true;

@@ -859,7 +859,7 @@
       "interface_reference": "Référence de l'interface",
       "interface_id": "Identifiant d'interface",
       "business_process_id": "Processus métier",
-      "business_purpose": "Objectif métier",
+      "business_purpose": "Objet métier",
       "source_application_id": "Application source",
       "target_application_id": "Application cible",
       "interface_type": "Type d'interface",

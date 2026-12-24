@@ -134,6 +134,7 @@ export default function InterfaceMetadataBar({
         disabled={disabled}
       />
       <PortfolioStatusMetadata
+        name={t('it:workspace.connection.compliance.criticality')}
         value={criticality || ''}
         label={`${classificationCatalog?.businessCriticalityLevels.find((item) => item.code === criticality)?.label || criticality || classificationText('Not set')}${classificationIncomplete ? ` (${classificationText('Incomplete inheritance')})` : ''}`}
         color={getDotColor(CRITICALITY_COLORS[criticality] || 'default', theme.palette.mode)}

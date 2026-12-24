@@ -147,7 +147,11 @@ export default function InterfaceInstancesTab({ interfaceId, canManage, openInst
           </TextTooltip>
           <Stack direction="row" alignItems="center" gap={0.5} sx={{ mr: marked.length ? 7.5 : 4, overflow: 'hidden' }}>
             {common ? status(u.status) : t(form + 'varies')}
-            {warning && <Warning sx={{ fontSize: 15, color: 'kanap.orange' }} aria-label={tip} />}
+            {warning && (
+              <TextTooltip asChild title={tip}>
+                <Warning sx={{ fontSize: 15, color: 'kanap.orange' }} aria-label={tip} />
+              </TextTooltip>
+            )}
             {count > 1 && (
               <TextTooltip title={tip} sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 · {t(form + 'uses', { count })}

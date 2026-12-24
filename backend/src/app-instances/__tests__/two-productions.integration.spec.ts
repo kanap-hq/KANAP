@@ -170,7 +170,7 @@ async function testHistoryDeploymentEntries() {
   });
 }
 
-/** An interface's binding names its source and target deployments when their environment holds several. */
+/** An interface's binding names its two ends: the application, and the deployment as its environment needs. */
 async function testHistoryBindings() {
   await inRolledBackTransaction(async (runner) => {
     const w = await seed(runner, 'two-prod-history-bindings');
@@ -198,10 +198,11 @@ async function testHistoryBindings() {
     )).items.filter((item) => item.subject.kind === 'binding');
     const prod = items.find((item) => item.subject.label === 'prod');
     assert.deepEqual(prod?.subject.bindingDeployments, {
-      source: { environment: 'prod', name: null, companies: [{ id: w.A, name: 'Armor SA' }], shared: false },
-      target: { environment: 'prod', name: 'Group', companies: [], shared: true },
+      source: { environment: 'prod', name: null, companies: [{ id: w.A, name: 'Armor SA' }], shared: false, application: 'Ledger' },
+      target: { environment: 'prod', name: 'Group', companies: [], shared: true, application: 'Ledger' },
     }, 'both productions named whole');
-    assert.equal(items.find((item) => item.subject.label === 'qa')?.subject.bindingDeployments, undefined, 'the only QA: its environment suffices');
+    const onlyQa = { environment: 'qa', name: null, companies: null, shared: false, application: 'Ledger' };
+    assert.deepEqual(items.find((item) => item.subject.label === 'qa')?.subject.bindingDeployments, { source: onlyQa, target: onlyQa }, 'the only QA: its environment suffices');
     assert.ok(items.every((item) => item.subject.leg === undefined), 'a direct route: its single leg is not named');
 
     // The audit log detail of the binding names each deployment by its label.

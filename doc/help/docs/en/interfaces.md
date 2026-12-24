@@ -256,7 +256,7 @@ Enter the **Job name** and, in **Runs on**, the application or the server that r
 - **Middleware**: one box shows the middleware and the destinations it feeds. Its window lists the jobs it runs. **Runs on** first offers the middleware, the sources that feed it and the destinations it feeds. **Add a job** adds another one after it: the jobs run one after the other, in the order shown. Describe the calculation in **Data mapping**.
 - **Source or destination behind a middleware**: its window shows its own job and the jobs of the middleware that run on its deployment. **Add a job** adds a job of the middleware that runs there.
 
-When a box serves several destinations, **Applies to** says whether the job serves them all or **This flow only**. The field is available once a job name is given. To separate one destination, open it, choose **This flow only** and enter another job name. The arrow at the end of a job opens its details. The cross removes it.
+When a box serves several destinations, **Applies to** says whether the job serves them all or **This flow only**. The field is available once a job name is given. A flow without a job shows an empty name, even when the others in its box have one. To separate one destination, open it, choose **This flow only** and enter another job name: the other flows keep theirs. The arrow at the end of a job opens its details. The cross removes it.
 
 A small terminal icon marks the application or the middleware where jobs run. When a direct job runs outside the applications drawn, or when its place is not specified, the icon is in the middle box. Hover over it to see the job names, and the place if it is outside the diagram. Click it to open the window that lists them.
 
@@ -264,7 +264,7 @@ Two instances of one environment can use the same deployments for the same compa
 
 ##### Messages of an instance { #instance-messages }
 
-The middleware and the direct flow use the messages defined in **Flow**. Adding or removing a message here gives this instance its own list for this destination. Removing the last one leaves the list empty. Select **Return to the flow's list** to follow changes in **Flow** again. The message icon in the middle box lists the messages of this instance. Editing the rules of a message affects every route that uses it.
+The middleware and the direct flow use the messages defined in **Flow**. Adding or removing a message here gives this instance its own list for this destination. Removing the last one leaves the list empty. Select **Return to the flow's list** to follow changes in **Flow** again. The message icon in the middle box lists the messages of this instance. Editing the rules of a message affects every flow that uses it.
 
 #### Half-interfaces { #half-interfaces }
 
@@ -286,7 +286,7 @@ With `applications:member`, choose **Add an instance** and fill in the window.
 1. **Environment**: the list offers the environments where the applications of the interface are deployed.
 2. **Status**: it applies to the instance and all its legs. You can then change each one in its own window.
 3. **Name** and the restriction to some companies are optional.
-4. Choose the source and destination deployments, and that of the middleware if there is one. A unique compatible deployment in that environment is preselected. Choose deployments in other environments explicitly. For direct flows, choose one deployment per source application and one per destination. You can complete a missing leg later.
+4. Choose the source and destination deployments, and that of the middleware if there is one. A unique compatible deployment in that environment is preselected. Choose deployments in other environments explicitly. When an application has no deployment in this environment, **+ Create the … deployment** adds it from the list. For direct flows, choose one deployment per source application and one per destination. You can complete a missing leg later.
 5. **Job name** and **Runs on**: search for the place where the job runs. The list starts with the deployments the job reads or feeds. The other deployed applications follow (a scheduler, for example), then the servers (for a scheduled task, for example). Choosing or seeing a server requires access to Infrastructure. Without it, the field says that the server is hidden and you cannot change it. A server cannot be deleted while a job runs on it. When the instance has several jobs, open **Jobs** to fill in each one.
 
 For a joint start, use **Add a destination** beside the first destination and choose each additional deployment. For separate launches, create one instance per site.
@@ -311,7 +311,7 @@ Changing a shared address affects every usage in the preview, including those ou
 
 ### Data mapping { #data-mapping }
 
-A message represents one type of exchange, such as an order or a cancellation. Each message has its own groups and rules. Choose a message in the band above the rules or click **Create a message**. You can select a destination now or link the message in **Flow** later. You can link the same message to several destinations. The line under the band names the open message and its destinations. Use the pencil to rename it and the bin to delete it. A message that still holds rules stays: delete its rules first. Deleting a message removes it from every route it was linked to.
+A message represents one type of exchange, such as an order or a cancellation. Each message has its own groups and rules. Choose a message in the band above the rules or click **Create a message**. You can select a destination now or link the message in **Flow** later. You can link the same message to several destinations. The line under the band names the open message and its destinations. Use the pencil to rename it and the bin to delete it. A message that still holds rules stays: delete its rules first. Deleting a message removes it from every flow it was linked to.
 
 Read each rule from the source field through the operation to the target field. Expand or collapse each group separately. Use the arrows in its header to see more rules.
 

@@ -550,7 +550,7 @@ Some fields are computed and cannot be imported:
 ### Limitations
 
 - **Maximum 4 IP addresses**: Assets support up to 4 IP address entries in a file
-- **Location required**: Every asset must have the reference of an existing location. **Preflight** reports an error on a row with an empty `location_reference` cell and refuses a file without that column
+- **Location required**: Every asset must have the reference of an existing location, or its name when no other location has it. **Preflight** reports an error on a row with an empty `location_reference` cell and refuses a file without that column
 - **Relations not included**: Application assignments, connections, financial links, projects, tasks, and attachments must be managed in the workspace
 
 ### Troubleshooting

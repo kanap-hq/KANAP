@@ -550,7 +550,7 @@ Algunos campos se calculan y no pueden importarse:
 ### Limitaciones
 
 - **Máximo 4 direcciones IP**: Los activos admiten hasta 4 entradas de direcciones IP en un archivo
-- **Ubicación obligatoria**: Cada activo debe tener la referencia de una ubicación existente. La **Verificación previa** señala un error en una fila con la celda `location_reference` vacía y rechaza un archivo sin esa columna
+- **Ubicación obligatoria**: Cada activo debe tener la referencia de una ubicación existente, o su nombre si ninguna otra lo tiene. La **Verificación previa** señala un error en una fila con la celda `location_reference` vacía y rechaza un archivo sin esa columna
 - **Relaciones no incluidas**: Las asignaciones de aplicaciones, conexiones, vínculos financieros, proyectos, tareas y adjuntos deben gestionarse en el espacio de trabajo
 
 ### Solución de problemas

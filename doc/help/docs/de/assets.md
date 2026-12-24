@@ -550,7 +550,7 @@ Einige Felder werden berechnet und können nicht importiert werden:
 ### Einschränkungen
 
 - **Maximal 4 IP-Adressen**: Assets unterstützen bis zu 4 IP-Adresseinträge in einer Datei
-- **Standort erforderlich**: Jedes Asset muss die Referenz eines vorhandenen Standorts haben. **Preflight** meldet einen Fehler in einer Zeile mit leerer `location_reference`-Zelle und lehnt eine Datei ohne diese Spalte ab
+- **Standort erforderlich**: Jedes Asset muss die Referenz eines vorhandenen Standorts haben oder seinen Namen, wenn kein anderer Standort so heißt. **Preflight** meldet einen Fehler in einer Zeile mit leerer `location_reference`-Zelle und lehnt eine Datei ohne diese Spalte ab
 - **Verknüpfungen nicht enthalten**: Anwendungszuweisungen, Verbindungen, Finanzverknüpfungen, Projekte, Aufgaben und Anhänge müssen im Arbeitsbereich verwaltet werden
 
 ### Fehlerbehebung

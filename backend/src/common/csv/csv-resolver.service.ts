@@ -476,6 +476,7 @@ export class CsvResolverService {
     }
 
     if (entityType === 'portfolio_task_types') this.addShippedTaskTypeNames(cache);
+    if (entityType === 'locations') this.addSiteNames(cache, read.map(([, entry]) => entry));
     if (config.byName) this.accentIndexes.set(cache, this.accentIndex([...read, ...cache]));
     if (config.parent) {
       const sameNames = new Map<string, FkCacheEntry[]>();
@@ -499,6 +500,21 @@ export class CsvResolverService {
       else if (!entries.some((other) => other.id === entry.id)) entries.push(entry);
     }
     return index;
+  }
+
+  /**
+   * A site is found by its reference (`LOC-1`), and by its name when one site alone has it and no
+   * reference reads the same. The export still writes the reference (`_originalLookupValue`).
+   */
+  private addSiteNames(cache: Map<string, FkCacheEntry>, entries: FkCacheEntry[]): void {
+    const named = new Map<string, FkCacheEntry[]>();
+    for (const entry of entries) {
+      const key = this.normalizeValue(String(entry.name ?? ''));
+      if (key) named.set(key, [...(named.get(key) ?? []), entry]);
+    }
+    for (const [key, [entry, ...others]] of named) {
+      if (others.length === 0 && !cache.has(key)) cache.set(key, entry);
+    }
   }
 
   /**

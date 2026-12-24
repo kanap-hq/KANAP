@@ -109,7 +109,7 @@ describe('Delivery messages', () => {
     expect(screen.queryByRole('button', { name: "Return to the flow's list" })).toBeNull();
   });
 
-  it('deletes a message without rules after saying its routes, and keeps one that holds rules', async () => {
+  it('deletes a message without rules after saying its flows, and keeps one that holds rules', async () => {
     const show = (message: Messages['items'][number]) => {
       const onApplied = vi.fn();
       render(<QueryClientProvider client={new QueryClient()}><ThemeProvider theme={createAppTheme('light')}>
@@ -122,7 +122,7 @@ describe('Delivery messages', () => {
     vi.mocked(api.post).mockResolvedValueOnce({ data: { fingerprint: 'review' } }).mockResolvedValueOnce({ data: { message_id: null } });
     const onApplied = show(items[0]);
     const dialog = within(await screen.findByRole('dialog', { name: 'Delete Order?' }));
-    expect(dialog.getByText('This message is linked to 1 route. It leaves it.')).toBeVisible();
+    expect(dialog.getByText('This message is linked to 1 flow. It leaves it.')).toBeVisible();
     fireEvent.click(dialog.getByRole('button', { name: 'Delete anyway' }));
     const command = { operation: 'edit_message', interface_id: 'int', change: { action: 'delete', message_id: 'Order' } };
     await waitFor(() => expect(api.post).toHaveBeenNthCalledWith(2, '/interfaces/changes/apply', { command, fingerprint: 'review' }));

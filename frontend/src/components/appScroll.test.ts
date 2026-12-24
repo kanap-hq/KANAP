@@ -30,6 +30,9 @@ describe('canTakeFocus', () => {
   it('never takes it from a field, a dialog, or once the page has had a chance to focus something', () => {
     const scroller = setup();
     expect(canTakeFocus(scroller, el('page-input'), true)).toBe(false);
+    // A list of the properties panel, while the record being created is written.
+    scroller.insertAdjacentHTML('beforeend', '<div id="page-list" role="combobox" tabindex="0">Yes</div>');
+    expect(canTakeFocus(scroller, el('page-list'), true)).toBe(false);
     expect(canTakeFocus(scroller, el('dialog-button'), true)).toBe(false);
     expect(canTakeFocus(scroller, el('nav-link'), false)).toBe(false);
     expect(canTakeFocus(scroller, el('page-button'), false)).toBe(false);

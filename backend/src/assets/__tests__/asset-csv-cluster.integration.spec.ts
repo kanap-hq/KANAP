@@ -128,7 +128,8 @@ async function testImport() {
 
     // A filled cell is the whole list: node-1 leaves cl-a, said at the check (one link cleared). An
     // empty cell keeps; the names ignore case and spaces.
-    const named = ['node-1;LOC-1;vm;prod;no; CL-B ', 'node-2;LOC-1;vm;prod;no;'];
+    // The site by its reference, or by its name.
+    const named = ['node-1;Paris;vm;prod;no; CL-B ', 'node-2;LOC-1;vm;prod;no;'];
     let result = await importCsv(runner, tenantId, named, { dryRun: true });
     assert.equal(result.ok, true, JSON.stringify(result.errors));
     assert.deepEqual([result.updated, result.unchanged, result.cleared], [1, 1, 1]);

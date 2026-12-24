@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
+import { PropertyRow } from '../design';
+import { drawerFieldValueSx } from '../../theme/formSx';
 import RelatedObjectSelect from './RelatedObjectSelect';
 import api from '../../api';
 
@@ -92,11 +94,14 @@ describe('the record field', () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <ThemeProvider theme={createAppTheme('light')}>
-          <RelatedObjectSelect relationType="project" relationId={null} onChangeId={() => undefined} onChangeType={() => undefined} hideLabel />
+          {/* The row of the task panel: it hides the titles of the fields it holds. */}
+          <PropertyRow label="Related to" valueSx={drawerFieldValueSx}>
+            <RelatedObjectSelect relationType="project" relationId={null} onChangeId={() => undefined} onChangeType={() => undefined} hideLabel />
+          </PropertyRow>
         </ThemeProvider>
       </QueryClientProvider>,
     );
-    expect(screen.getByText('relatedObject.types.project')).toBeTruthy();
+    expect(screen.getByText('relatedObject.types.project')).toBeVisible();
     expect(screen.queryByText('labels.relatedTo')).toBeNull();
     expect(screen.getByRole('combobox', { name: 'relatedObject.types.project' })).toBeTruthy();
   });

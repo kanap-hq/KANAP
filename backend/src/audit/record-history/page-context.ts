@@ -622,12 +622,14 @@ export async function loadPageContext(
     }
   }
 
-  const runnerApplications = new Map<string, string>();
-  const runnerOwners = Array.from(collected.runners).flatMap((instanceId) => instanceLabels.get(instanceId)?.application_id ?? []);
-  if (runnerOwners.length > 0) {
+  // The application of each deployment an interface names: the ends of its flows and the places of its jobs.
+  const deploymentApplications = new Map<string, string>();
+  const placed = ['interfaces', 'interface_shared_legs'].includes(entry.table) ? Array.from(instanceLabels.keys()) : Array.from(collected.runners);
+  const owners = [...new Set(placed.flatMap((instanceId) => instanceLabels.get(instanceId)?.application_id ?? []))];
+  if (owners.length > 0) {
     const rows: Array<{ id: string; name: string }> = await reader.manager.query(
-      `SELECT id::text AS id, name FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, runnerOwners]);
-    for (const row of rows) runnerApplications.set(row.id, row.name);
+      `SELECT id::text AS id, name FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, owners]);
+    for (const row of rows) deploymentApplications.set(row.id, row.name);
   }
 
   // The leg of each binding, by its type: the current legs of the interface, else, for a leg removed
@@ -704,7 +706,7 @@ export async function loadPageContext(
 
   return {
     entry, recordId: id, users, versions, references, deleted, readable, dimensions, categories, entityLabels, instances, instanceLabels,
-    ...(runnerApplications.size > 0 ? { runnerApplications } : {}),
+    ...(deploymentApplications.size > 0 ? { deploymentApplications } : {}),
     ...(bindingLegs.size > 0 ? { bindingLegs } : {}),
     ...(interfaceRows.size > 0 ? { interfaceRows } : {}),
     ...(operations.size > 0 ? { operations } : {}),

@@ -258,7 +258,7 @@ Saisissez le **Nom du job** et, dans **Exécuté sur**, l’application ou le se
 - **Middleware** : une seule boîte montre le middleware et les destinations qu’il alimente. Sa fenêtre liste les jobs qu’il exécute. **Exécuté sur** propose d’abord le middleware, les sources qui l’alimentent et les destinations qu’il alimente. **Ajouter un job** en ajoute un à la suite : les jobs s’enchaînent dans l’ordre affiché. Décrivez le calcul dans **Mappage des données**.
 - **Source ou destination derrière un middleware** : sa fenêtre montre son propre job et les jobs du middleware qui s’exécutent sur son déploiement. **Ajouter un job** ajoute un job du middleware exécuté à cet endroit.
 
-Quand une boîte alimente plusieurs destinations, **S’applique à** indique si le job les sert toutes ou **Ce flux uniquement**. Le champ devient disponible dès qu’un nom de job est saisi. Pour séparer une destination, ouvrez-la, choisissez **Ce flux uniquement** et saisissez un autre nom de job. La flèche au bout d’un job ouvre ses détails. La croix le retire.
+Quand une boîte alimente plusieurs destinations, **S’applique à** indique si le job les sert toutes ou **Ce flux uniquement**. Le champ devient disponible dès qu’un nom de job est saisi. Un flux sans job affiche un nom vide, même si les autres flux de sa boîte en ont un. Pour séparer une destination, ouvrez-la, choisissez **Ce flux uniquement** et saisissez un autre nom de job : les autres flux gardent le leur. La flèche au bout d’un job ouvre ses détails. La croix le retire.
 
 Une petite icône de terminal signale l’application ou le middleware où des jobs s’exécutent. Quand un job direct s’exécute en dehors des applications dessinées, ou quand l’endroit n’est pas précisé, l’icône est dans la boîte centrale. Survolez-la pour voir le nom des jobs, et l’endroit s’il est hors du dessin. Cliquez dessus pour ouvrir la fenêtre qui les liste.
 
@@ -266,7 +266,7 @@ Deux instances d’un même environnement peuvent utiliser les mêmes déploieme
 
 ##### Messages d’une instance { #instance-messages }
 
-Par défaut, le middleware et le flux direct reprennent les messages définis dans **Flux**. Dès que vous ajoutez ou retirez un message ici, cette instance a sa propre liste pour cette destination. Si vous retirez le dernier message, la liste reste vide. Choisissez **Revenir à celle du flux** pour suivre à nouveau les changements du flux. L’icône de message de la boîte centrale liste les messages de cette instance. Toute modification des règles d’un message s’applique à tous les trajets qui l’utilisent.
+Par défaut, le middleware et le flux direct reprennent les messages définis dans **Flux**. Dès que vous ajoutez ou retirez un message ici, cette instance a sa propre liste pour cette destination. Si vous retirez le dernier message, la liste reste vide. Choisissez **Revenir à celle du flux** pour suivre à nouveau les changements du flux. L’icône de message de la boîte centrale liste les messages de cette instance. Toute modification des règles d’un message s’applique à tous les flux qui l’utilisent.
 
 #### Demi-interfaces { #half-interfaces }
 
@@ -288,7 +288,7 @@ Avec le droit `applications:member`, choisissez **Ajouter une instance** et remp
 1. **Environnement** : la liste propose les environnements où les applications de l’interface sont déployées.
 2. **Statut** : il s’applique à l’instance et à tous ses tronçons. Vous pouvez ensuite modifier chacun dans sa propre fenêtre.
 3. **Nom** et la restriction à certaines sociétés sont facultatifs.
-4. Choisissez les déploiements source et destination, et celui du middleware s’il y en a un. Lorsqu’un seul déploiement est compatible dans cet environnement, il est présélectionné. Choisissez explicitement les déploiements des autres environnements. En direct, choisissez un déploiement par application source et un par destination. Vous pouvez compléter un tronçon manquant plus tard.
+4. Choisissez les déploiements source et destination, et celui du middleware s’il y en a un. Lorsqu’un seul déploiement est compatible dans cet environnement, il est présélectionné. Choisissez explicitement les déploiements des autres environnements. Quand une application n’a pas de déploiement dans cet environnement, **+ Créer le déploiement …** l’ajoute depuis la liste. En direct, choisissez un déploiement par application source et un par destination. Vous pouvez compléter un tronçon manquant plus tard.
 5. **Nom du job** et **Exécuté sur** : recherchez l’endroit où le job s’exécute. La liste commence par les déploiements que le job lit ou alimente. Viennent ensuite les autres applications déployées (un ordonnanceur, par exemple), puis les serveurs (pour une tâche planifiée, par exemple). Pour choisir ou voir un serveur, il faut avoir accès à Infrastructure. Sans cet accès, le champ indique que le serveur est masqué et vous ne pouvez pas le modifier. Un serveur ne peut pas être supprimé tant qu’un job s’y exécute. Quand l’instance a plusieurs jobs, ouvrez **Jobs** pour renseigner chacun d’eux.
 
 Pour un démarrage commun, cliquez sur **Ajouter une destination** à côté de la première destination et choisissez chaque déploiement supplémentaire. Pour des démarrages séparés, créez une instance par site.
@@ -313,7 +313,7 @@ La modification d’une adresse partagée concerne tous les usages de l’aperç
 
 ### Mappage des données { #data-mapping }
 
-Un message représente un type d’échange, par exemple une commande ou une annulation. Chaque message a ses propres groupes et règles. Sélectionnez un message dans le bandeau au-dessus des règles ou cliquez sur **Créer un message**. Vous pouvez choisir une destination dès maintenant ou lier le message plus tard dans **Flux**. Un même message peut desservir plusieurs destinations. La ligne sous le bandeau indique le message ouvert et ses destinations. Utilisez le crayon pour le renommer et la corbeille pour le supprimer. Un message qui contient encore des règles est conservé : supprimez d’abord ses règles. La suppression d’un message le retire de tous les trajets auxquels il était lié.
+Un message représente un type d’échange, par exemple une commande ou une annulation. Chaque message a ses propres groupes et règles. Sélectionnez un message dans le bandeau au-dessus des règles ou cliquez sur **Créer un message**. Vous pouvez choisir une destination dès maintenant ou lier le message plus tard dans **Flux**. Un même message peut desservir plusieurs destinations. La ligne sous le bandeau indique le message ouvert et ses destinations. Utilisez le crayon pour le renommer et la corbeille pour le supprimer. Un message qui contient encore des règles est conservé : supprimez d’abord ses règles. La suppression d’un message le retire de tous les flux auxquels il était lié.
 
 Lisez chaque règle du champ source au champ cible en passant par l’opération. Dépliez ou repliez chaque groupe séparément. Utilisez les flèches de son en-tête pour voir les règles suivantes.
 

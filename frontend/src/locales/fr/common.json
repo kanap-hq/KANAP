@@ -1866,7 +1866,7 @@
         },
         "own_project_budget": {
           "title": "Le budget du projet",
-          "hint": "Dans l'onglet Relations, liez une ou plusieurs lignes budgétaires à votre projet pour en voir les coûts. Une ligne qui n'existe pas encore se crée dans Budget > Lignes budgétaires, avec Nouvelle ligne."
+          "hint": "Dans l'onglet Relations, liez une ou plusieurs lignes budgétaires à votre projet pour en voir les coûts. « Ajouter » permet aussi de créer une nouvelle ligne."
         },
         "map_applications": {
           "title": "La liste des applications",

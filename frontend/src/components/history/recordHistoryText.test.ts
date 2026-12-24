@@ -466,6 +466,10 @@ describe('application history entries', () => {
     };
     expect(historyChildTitle(added, en)).toBe('Leg QA · Takeover · Kaas BV → QA added');
     expect(historySubjectText({ kind: 'binding', label: 'pre_prod' }, en)).toBe('Leg Pre-prod');
+    const alone = { environment: 'prod', name: null, companies: null, shared: false };
+    const ends = { source: { ...alone, application: 'Shop' }, target: { ...alone, application: 'ERP' } };
+    expect(historySubjectText({ kind: 'binding', label: 'prod', bindingDeployments: ends }, fr)).toBe('Tronçon Shop · Prod → ERP · Prod');
+    expect(historySubjectText({ kind: 'link', carrier: 'binding', label: 'prod', leg: 'extract', bindingDeployments: ends }, en)).toBe('Leg Extract · Shop · Prod → ERP · Prod');
   });
 
   it('names the leg of a binding on a route with several legs, in each language', () => {

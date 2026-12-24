@@ -4,7 +4,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   Box,
-  Button,
   Divider,
   Stack,
   Typography,
@@ -24,6 +23,7 @@ import TaskDetailHeader from './components/TaskDetailHeader';
 import TaskPropertiesDrawer from './components/TaskPropertiesDrawer';
 import { taskDetailTokens, type PriorityLevel } from './theme/taskDetailTokens';
 import { RelatedObjectType } from '../../components/fields/RelatedObjectSelect';
+import RecordNotFound from '../../components/workspace/RecordNotFound';
 import type { ForbiddenState } from '../../components/ProtectedRoute';
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
 import { useDoneRequiresTime } from './hooks/useDoneRequiresTime';
@@ -1556,10 +1556,7 @@ export default function TaskWorkspacePage() {
 
   if (!isCreate && !task) {
     return (
-      <Box sx={{ p: 3 }}>
-        <Alert severity="error">{t('portfolio:workspace.task.messages.notFound')}</Alert>
-        <Button onClick={handleBack} sx={{ mt: 2 }}>{taskCrumbs[0]?.label || t('portfolio:workspace.task.navigation.tasks')}</Button>
-      </Box>
+      <RecordNotFound message={t('portfolio:workspace.task.messages.notFound')} listPath={originPath} />
     );
   }
 

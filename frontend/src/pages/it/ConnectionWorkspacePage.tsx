@@ -736,6 +736,7 @@ export default function ConnectionWorkspacePage() {
       effectiveDataClass={shown.effective_data_class}
       effectiveContainsPii={shown.effective_contains_pii}
       derivedInterfaceCount={shownDerivedCount}
+      derivedWithheld={!!links?.withheld}
       classificationIncomplete={!!shown.classification_incomplete}
       derivedAvailable={links?.withheld === null && links.usage_count > 0}
       createdAt={shown.created_at}

@@ -91,6 +91,8 @@ type PortfolioStatusMetadataProps = {
   color: string;
   disabled?: boolean;
   label: string;
+  /** The name of the field, for a value that does not tell it by itself ("Not set"). */
+  name?: string;
   onChange: (value: string) => void;
   options: StatusOption[];
   value: string;
@@ -100,6 +102,7 @@ export function PortfolioStatusMetadata({
   color,
   disabled = false,
   label,
+  name,
   onChange,
   options,
   value,
@@ -122,6 +125,9 @@ export function PortfolioStatusMetadata({
           cursor: disabled ? 'default' : 'pointer',
         })}
       >
+        {name && (
+          <Box component="span" sx={(theme) => ({ ...taskDetailTypography.metaLabel, color: theme.palette.kanap.text.tertiary })}>{name}</Box>
+        )}
         <StatusDot color={color} size={8} />
         <span>{label}</span>
       </Box>

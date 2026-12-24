@@ -172,8 +172,9 @@ export default function RelatedObjectSelect({
 
       {relationType && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: '2px', width: '100%' }}>
-          {/* Its own title, also where the caller already titles the pair ("Related to"). */}
-          <FieldLabel>{itemLabel}</FieldLabel>
+          {/* Its own title, also where the caller already titles the pair ("Related to"): a drawer row
+              hides the titles of the fields it holds, this one says which record is meant. */}
+          <FieldLabel sx={{ '&&&': { display: 'block' } }}>{itemLabel}</FieldLabel>
           <Autocomplete
           options={options}
           value={selectedItem}
