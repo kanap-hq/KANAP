@@ -440,7 +440,10 @@ describe('PortfolioDetailWorkspaceShell document page', () => {
     stubMatchMedia(true);
     renderShell(page);
     // Up to the scroller's edge, over its 16px padding.
-    expect(screen.getByRole('banner').parentElement).toHaveStyle({ position: 'sticky', top: '-16px' });
+    const bar = screen.getByRole('banner').parentElement!;
+    expect(bar).toHaveStyle({ position: 'sticky', top: '-16px' });
+    // What stays in place under it knows its height (none in jsdom), less that padding and one pixel.
+    expect(bar.parentElement!.style.getPropertyValue('--page-sticky-top')).toBe('-17px');
     expect(screen.getByRole('complementary')).toHaveTextContent('drawer fields');
   });
 });
