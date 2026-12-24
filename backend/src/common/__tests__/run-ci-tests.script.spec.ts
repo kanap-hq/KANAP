@@ -101,6 +101,8 @@ function testThrowawayOnly() {
     'src/interface-bindings/__tests__/interface-instance-scope.integration.spec.ts',
     'src/interface-bindings/__tests__/interface-occurrences.integration.spec.ts',
     'src/interface-files/__tests__/interface-tenant-transfer.integration.spec.ts',
+    'src/ai/__tests__/ai-document-draft.integration.spec.ts',
+    'src/knowledge/__tests__/document-draft-publish.integration.spec.ts',
   ];
   for (const file of expectedMarked) {
     assert.equal(runner.throwawayOnly(file), true, `marked: ${file}`);
