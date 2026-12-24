@@ -28,16 +28,18 @@ Typical patterns:
 - Use the **Managed Docs** library for documents that originate from another workspace and remain partly controlled there.
 
 Consequences of the library choice:
-- The active library determines which folder tree you see and where new blank documents are created.
+- The library or folder chosen in the tree on the left sets which documents you see and where new documents are created.
 - In a normal library, documents behave like standard knowledge articles.
 - In **Templates**, published documents become reusable starting points for new articles and are grouped by document type in the template picker.
 - In **Managed Docs**, articles may still be readable and editable, but some metadata is controlled by the source workspace rather than from Knowledge itself.
 
-Library administration is intentionally stricter than document editing. Creating, renaming, deleting, or reorganizing libraries is an admin responsibility because those changes affect navigation and ownership for everyone. The default library (the first one in the bar, where new documents go) cannot be deleted. A built-in library cannot be deleted either, nor the last library you can use: create another one first.
+Anyone with `knowledge:member` can create a library with **New library**, the + icon above the tree, and becomes its owner. **Manage library**, the icon on the library's row, opens its settings: name, owner, access and deletion. It is there for the library's owner and for administrators. Built-in libraries do not have it.
+
+The default library (the first one in the tree) cannot be deleted. A built-in library cannot be deleted either, nor the last library you can use: create another one first.
 
 ### Restricted libraries
 
-By default, every library is open to anyone with the `knowledge` permission. A library administrator can switch a library to **Restricted** access from the library settings dialog. Restricted libraries are marked with a small lock icon on the library tab.
+By default, every library is open to anyone with the `knowledge` permission. A library administrator can switch a library to **Restricted** access from the library settings dialog. Restricted libraries are marked with a small lock icon next to their name in the tree.
 
 In a restricted library:
 
@@ -57,7 +59,8 @@ Folders organize documents inside a library. They are not cosmetic: they shape h
 
 Important behavior:
 - Folders exist inside one library. They are not shared across libraries.
-- In a single-library view, documents can be dragged into folders for quick reorganization.
+- Choosing a folder lists its documents and those of its subfolders.
+- The icons on a folder's row in the tree create a subfolder, rename the folder or delete it. The one on a library's row creates a folder at its top level. They show on the chosen row and on the row you point at, in the libraries you can write in.
 - Folders can be nested to create a browsing structure.
 - Deleting a folder does not delete its documents. Documents move back to **Unfiled** instead.
 - A folder with subfolders cannot be deleted: Kadratis says so before asking you to confirm. Move or delete its subfolders first.
@@ -85,7 +88,7 @@ Document types matter because they:
 
 One subtle but important behavior: if a document was created from a template and you later change its document type to a different type, the template link is cleared. That prevents the article from pretending it still follows a template it no longer matches.
 
-When browsing the **Templates** library, administrators open **Manage types** to change the document types. Each change saves by itself, and the bottom of the dialog says when it is saved.
+Administrators open **Manage types**, the icon on the row of the **Templates** library in the tree, to change the document types. Each change saves by itself, and the bottom of the dialog says when it is saved.
 
 - **Add a type** adds a row at the bottom, with the cursor in its name. The type is created once its name is saved; a row left empty is never created. A name another type already has is refused.
 - Name, description and order save when you leave the field, or a moment after you stop typing. **Stop offering** saves at once: the type stays on the documents that have it and is no longer proposed for new ones.
@@ -130,45 +133,49 @@ The default grid focuses on document identity and governance:
 
 **Additional columns** (hidden by default, available via the column chooser):
 - **Template**: shows the template the document was created from, if any
-- **Library**: appears automatically during a search or when **All libraries** is on, and can be shown manually otherwise
+- **Library**: appears automatically when **All libraries** is chosen in the tree, and can be shown manually otherwise
 
 ### Search, filters, and browsing
 
-There are two ways to find a document:
+The tree on the left says where you are. It stays there during a search, and one of its rows is chosen:
 
-- Browse one library with its folder tree when you already know the subject area.
-- Search when you care more about the article than its storage location.
+- **All libraries** lists every document you can read.
+- A library lists all its documents, including those in its folders. Choosing a library opens it, and one library is open at a time. Its arrow opens or closes it without choosing it.
+- **Unfiled**, under the open library, lists its documents that have no folder.
+- A folder lists its documents and those of its subfolders.
 
-The **All libraries** switch lists the documents of every library together. The folder tree is hidden and the **Library** column appears.
+When you open Knowledge from the menu, the first library is chosen. The title above the list gives the chosen place and the number of documents listed. On a phone, the tree is above the list: the arrow next to **Libraries** opens and closes it.
 
-The search field at the top of the list covers every library and every folder you can read, whichever one is open:
+The search field at the top of the list covers every library you can read. As soon as you search, the tree moves to **All libraries**:
 - Type words from the title, the summary or the text, or a reference such as `DOC-12`. The number alone works too. The search reads the published text: words written in unpublished changes are found once they are published.
-- During a search, the folder tree is hidden and the **All libraries** switch stays on. The **Library** and **Folder** columns show where each result is filed.
+- Choose a library, **Unfiled** or a folder in the tree to keep only the results found there. Your text stays in the field, and changing it keeps your choice.
+- The **Library** and **Folder** columns show where each result is filed.
 - **My docs**, **My team's docs** and the column filters still apply.
-- Clear the field to return to the library and folder you had open.
+- Clear the field to return to the place you had before the search. If you chose a place during the search, you stay there.
 
-The columns **Status**, **Type**, **Owner**, **Folder**, **Template** and **Library** have a filter with checkboxes.
+The columns **Status**, **Type**, **Owner**, **Folder**, **Template** and **Library** have a filter with checkboxes. Choosing a place in the tree clears the filters of the **Library** and **Folder** columns and keeps the others.
 
 ### Moving documents and folders
 
-In a single-library view, documents can be dragged into folders. A drag handle appears on each row when dragging is available. This is the fastest way to tidy a library without opening every article. Dragging is not available during a search.
+To move a document, drag it by the handle at the start of its row and drop it in the tree, on a folder or on **Unfiled**. If several documents are selected, they move together. This also works during a search and in **All libraries**. The handle is grayed out on a document you cannot move.
 
-Cross-library moves are more controlled:
-- they require higher permission (`knowledge:admin`)
-- they are not available for managed documents
-- template documents are intentionally restricted because templates are meant to stay in the template system, not wander off into the wild
-- they will not work into or out of a restricted library if the writer lacks access
+To move a folder, drag it in the tree onto another folder. Drop it on **Unfiled** or on the name of its library to put it at the top level.
 
-Folders can also be dragged between libraries by dropping them on the target library tab. A confirmation dialog opens to let you choose a destination folder before the move runs.
+To move to another library, drop the document or the folder on the name of that library, or on one of its folders when the library is open. A window opens so that you can choose the destination folder and confirm. These moves have conditions:
+- they require the `knowledge:admin` permission
+- you need the right to write in both libraries
+- managed documents cannot be moved
+- nothing can be dragged into or out of the **Templates** library
+- nothing can be moved into the **Managed Docs** library
 
-Folder moves follow the same idea as document moves. Reorganizing a folder changes the browsing structure for everyone using that library, so treat it as an information architecture change, not just personal housekeeping.
+Moving a folder changes the tree for everyone who uses the library.
 
 ### List actions
 
-- **New** (split button): creates a blank document in the active library, or opens the template picker to create from a published template
+- **New document**: creates a blank document in the library or folder chosen in the tree. In **All libraries**, it goes to the first library you can write in, with no folder. The arrow next to it also offers to start from a published template
 - **Move**: moves selected documents to a different folder or library
 - **Delete**: permanently removes selected documents (admin only; unavailable for managed documents). Before anything is deleted, the confirmation lists the documents kept, with the reason
-- **Manage types**: visible only inside the **Templates** library to administrators; opens the list of document types
+- **Manage types**: the icon on the row of the **Templates** library in the tree, for administrators; opens the list of document types
 
 ## Creating and shaping a document
 

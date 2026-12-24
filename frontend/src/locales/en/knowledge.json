@@ -18,7 +18,7 @@
     "version": "Version"
   },
   "confirmations": {
-    "deleteLibrary": "Delete this library? Its documents and folders move to the first library you can open in the bar, normally the default library.",
+    "deleteLibrary": "Delete this library? Its documents and folders move to the first library in the tree that you can open, normally the default library.",
     "resetLibraryAccess": "Switch this library back to open access and clear the custom reader and writer lists?"
   },
   "dialogs": {
@@ -86,7 +86,8 @@
   "empty": {
     "all": "No documents in these libraries yet.",
     "folder": "No documents in this folder yet.",
-    "library": "No documents in this library yet."
+    "library": "No documents in this library yet.",
+    "unfiled": "No unfiled documents in this library yet."
   },
   "folderMoveDialog": {
     "actions": {
@@ -107,14 +108,9 @@
   },
   "folderTree": {
     "actions": {
-      "dragFolder": "Drag folder",
       "newSubfolder": "New subfolder",
       "newTopLevelFolder": "New top-level folder",
       "rename": "Rename"
-    },
-    "aria": {
-      "folderActions": "Folder actions for {{name}}",
-      "rootActions": "Folder actions"
     },
     "confirmations": {
       "deleteFolder": "Documents in \"{{name}}\" will be moved to Unfiled. This cannot be undone."
@@ -128,13 +124,8 @@
       "parentFolder": "Parent folder"
     },
     "messages": {
-      "folderMoved": "Folder moved.",
-      "moveFailed": "Unable to move folder.",
-      "moveInProgress": "Folder move in progress",
       "deleteFailed": "Unable to delete the folder."
     },
-    "libraryRoot": "Library root",
-    "title": "Folders",
     "values": {
       "root": "Root"
     }
@@ -144,7 +135,6 @@
     "documentCount_other": "{{count}} documents",
     "label": "Libraries",
     "manage": "Manage library",
-    "newChip": "New",
     "newLibrary": "New library",
     "restrictedAccess": "Restricted access"
   },
@@ -155,10 +145,8 @@
   "messages": {
     "documentMoved": "Document moved.",
     "documentsMoved": "Moved {{count}} documents.",
-    "dragSingleLibraryOnly": "Drag is available only in a single-library view.",
     "dragToFolderOrLibrary": "Drag to a folder or another library",
     "folderMoved": "Folder moved.",
-    "managedDocsCannotDelete": "Managed docs cannot be deleted from knowledge.",
     "managedDocsCannotMove": "Managed docs cannot be moved from knowledge.",
     "moveDocumentsFailed": "Unable to move documents.",
     "moveFolderFailed": "Unable to move folder.",

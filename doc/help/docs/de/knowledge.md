@@ -28,16 +28,18 @@ Typische Muster:
 - Verwenden Sie die Bibliothek **Verwaltete Dokumente** für Dokumente, die aus einem anderen Arbeitsbereich stammen und teilweise dort gesteuert werden.
 
 Konsequenzen der Bibliothekswahl:
-- Die aktive Bibliothek bestimmt, welchen Ordnerbaum Sie sehen und wo neue leere Dokumente erstellt werden.
+- Die Bibliothek oder der Ordner, den Sie im Baum links auswählen, bestimmt, welche Dokumente Sie sehen und wo neue Dokumente angelegt werden.
 - In einer normalen Bibliothek verhalten sich Dokumente wie Standard-Wissensartikel.
 - In **Vorlagen** werden veröffentlichte Dokumente zu wiederverwendbaren Ausgangspunkten für neue Artikel und werden im Vorlagen-Picker nach Dokumenttyp gruppiert.
 - In **Verwaltete Dokumente** sind Artikel möglicherweise immer noch lesbar und bearbeitbar, aber einige Metadaten werden vom Quell-Arbeitsbereich gesteuert anstatt vom Modul Wissen selbst.
 
-Die Bibliotheksverwaltung ist absichtlich strenger als die Dokumentbearbeitung. Das Erstellen, Umbenennen, Löschen oder Reorganisieren von Bibliotheken ist eine Admin-Verantwortung, weil diese Änderungen die Navigation und Verantwortlichkeit für alle beeinflussen. Die Standardbibliothek (die erste in der Leiste, in der neue Dokumente angelegt werden) kann nicht gelöscht werden. Ebenso wenig eine integrierte Bibliothek oder die letzte Bibliothek, die Sie verwenden können: Legen Sie zuerst eine andere an.
+Jede Person mit `knowledge:member` kann mit **Neue Bibliothek**, dem Plus-Symbol über dem Baum, eine Bibliothek anlegen und wird deren Verantwortlicher. **Bibliothek verwalten**, das Symbol in der Zeile der Bibliothek, öffnet ihre Einstellungen: Name, Verantwortlicher, Zugriff und Löschen. Es steht dem Verantwortlichen der Bibliothek und Administratoren zur Verfügung. Integrierte Bibliotheken haben es nicht.
+
+Die Standardbibliothek (die erste im Baum) kann nicht gelöscht werden. Ebenso wenig eine integrierte Bibliothek oder die letzte Bibliothek, die Sie verwenden können: Legen Sie zuerst eine andere an.
 
 ### Eingeschränkte Bibliotheken
 
-Standardmäßig ist jede Bibliothek für jeden mit der `knowledge`-Berechtigung offen. Ein Bibliotheks-Administrator kann eine Bibliothek im Einstellungs-Dialog der Bibliothek auf **Eingeschränkten** Zugriff umschalten. Eingeschränkte Bibliotheken sind mit einem kleinen Schloss-Symbol auf der Bibliotheksregisterkarte gekennzeichnet.
+Standardmäßig ist jede Bibliothek für jeden mit der `knowledge`-Berechtigung offen. Ein Bibliotheks-Administrator kann eine Bibliothek im Einstellungs-Dialog der Bibliothek auf **Eingeschränkten** Zugriff umschalten. Eingeschränkte Bibliotheken sind mit einem kleinen Schloss-Symbol neben ihrem Namen im Baum gekennzeichnet.
 
 In einer eingeschränkten Bibliothek:
 
@@ -57,9 +59,10 @@ Ordner organisieren Dokumente innerhalb einer Bibliothek. Sie sind nicht kosmeti
 
 Wichtiges Verhalten:
 - Ordner existieren innerhalb einer Bibliothek. Sie werden nicht zwischen Bibliotheken geteilt.
-- In einer Einzelbibliotheks-Ansicht können Dokumente per Drag-and-Drop in Ordner gezogen werden, um sie schnell zu reorganisieren.
+- Wenn Sie einen Ordner auswählen, sehen Sie seine Dokumente und die seiner Unterordner.
+- Mit den Symbolen in der Zeile eines Ordners im Baum legen Sie einen Unterordner an, benennen den Ordner um oder löschen ihn. Das Symbol in der Zeile einer Bibliothek legt einen Ordner auf oberster Ebene an. Die Symbole erscheinen in der ausgewählten Zeile und in der Zeile unter dem Mauszeiger, in den Bibliotheken, in denen Sie schreiben dürfen.
 - Ordner können verschachtelt werden, um eine Browsing-Struktur zu erstellen.
-- Das Löschen eines Ordners löscht nicht seine Dokumente. Dokumente werden stattdessen zurück nach **Nicht eingeordnet** verschoben.
+- Das Löschen eines Ordners löscht nicht seine Dokumente. Dokumente werden stattdessen zurück nach **Nicht abgelegt** verschoben.
 - Ein Ordner mit Unterordnern kann nicht gelöscht werden: Kadratis sagt es, bevor Sie bestätigen. Verschieben oder löschen Sie zuerst seine Unterordner.
 
 Verwenden Sie Ordner für stabile Themenbereiche, nicht für temporäre Workflow-Status. Status und Workflow existieren bereits dafür.
@@ -85,7 +88,7 @@ Dokumenttypen sind wichtig, weil sie:
 
 Ein subtiles, aber wichtiges Verhalten: Wenn ein Dokument aus einer Vorlage erstellt wurde und Sie später seinen Dokumenttyp in einen anderen Typ ändern, wird die Vorlagenverknüpfung gelöscht. Das verhindert, dass der Artikel vorgibt, einer Vorlage zu folgen, der er nicht mehr entspricht.
 
-Beim Durchsuchen der Bibliothek **Vorlagen** öffnen Administratoren **Typen verwalten**, um die Dokumenttypen zu ändern. Jede Änderung wird von selbst gespeichert, und unten im Dialog steht, wann sie gespeichert ist.
+Administratoren öffnen **Typen verwalten**, das Symbol in der Zeile der Bibliothek **Vorlagen** im Baum, um die Dokumenttypen zu ändern. Jede Änderung wird von selbst gespeichert, und unten im Dialog steht, wann sie gespeichert ist.
 
 - **Typ hinzufügen** fügt unten eine Zeile hinzu, mit dem Cursor in ihrem Namen. Der Typ wird angelegt, sobald sein Name gespeichert ist; eine leer gelassene Zeile wird nie angelegt. Ein Name, den bereits ein anderer Typ trägt, wird abgelehnt.
 - Name, Beschreibung und Reihenfolge werden gespeichert, wenn Sie das Feld verlassen oder kurz nachdem Sie aufgehört haben zu tippen. **Nicht mehr anbieten** wird sofort gespeichert: Der Typ bleibt an den Dokumenten, die ihn haben, und wird für neue nicht mehr angeboten.
@@ -130,45 +133,49 @@ Das Standardraster konzentriert sich auf Dokumentidentität und Governance:
 
 **Zusätzliche Spalten** (standardmäßig ausgeblendet, über die Spaltenauswahl verfügbar):
 - **Vorlage**: zeigt die Vorlage, aus der das Dokument erstellt wurde, falls vorhanden
-- **Bibliothek**: erscheint automatisch während einer Suche oder wenn **Alle Bibliotheken** aktiviert ist, und kann ansonsten manuell angezeigt werden
+- **Bibliothek**: erscheint automatisch, wenn im Baum **Alle Bibliotheken** ausgewählt ist, und kann ansonsten manuell angezeigt werden
 
 ### Suche, Filter und Browsing
 
-Es gibt zwei Wege, ein Dokument zu finden:
+Der Baum links zeigt, wo Sie sich befinden. Er bleibt auch während einer Suche sichtbar, und eine seiner Zeilen ist ausgewählt:
 
-- Eine Bibliothek mit ihrem Ordnerbaum durchsehen, wenn Sie den Themenbereich bereits kennen.
-- Suchen, wenn Ihnen der Artikel wichtiger ist als sein Speicherort.
+- **Alle Bibliotheken** zeigt alle Dokumente, die Sie lesen dürfen.
+- Eine Bibliothek zeigt alle ihre Dokumente, auch die in ihren Ordnern. Wenn Sie eine Bibliothek auswählen, öffnet sie sich, und es ist immer nur eine geöffnet. Der Pfeil öffnet oder schließt sie, ohne sie auszuwählen.
+- **Nicht abgelegt**, unter der geöffneten Bibliothek, zeigt ihre Dokumente ohne Ordner.
+- Ein Ordner zeigt seine Dokumente und die seiner Unterordner.
 
-Der Schalter **Alle Bibliotheken** zeigt die Dokumente aller Bibliotheken in einer Liste. Der Ordnerbaum wird ausgeblendet und die Spalte **Bibliothek** erscheint.
+Wenn Sie Wissen über das Menü öffnen, ist die erste Bibliothek ausgewählt. Der Titel über der Liste nennt den ausgewählten Ort und die Zahl der angezeigten Dokumente. Auf dem Telefon steht der Baum über der Liste: Der Pfeil neben **Bibliotheken** öffnet und schließt ihn.
 
-Das Suchfeld über der Liste durchsucht alle Bibliotheken und alle Ordner, die Sie lesen dürfen, unabhängig davon, was gerade geöffnet ist:
+Das Suchfeld über der Liste durchsucht alle Bibliotheken, die Sie lesen dürfen. Sobald Sie suchen, wechselt der Baum zu **Alle Bibliotheken**:
 - Geben Sie Wörter aus Titel, Zusammenfassung oder Text ein, oder eine Referenz wie `DOC-12`. Die Nummer allein genügt ebenfalls. Die Suche liest den veröffentlichten Text: Wörter aus nicht veröffentlichten Änderungen werden gefunden, sobald sie veröffentlicht sind.
-- Während einer Suche ist der Ordnerbaum ausgeblendet und der Schalter **Alle Bibliotheken** bleibt aktiviert. Die Spalten **Bibliothek** und **Ordner** zeigen, wo jedes Ergebnis abgelegt ist.
+- Wählen Sie im Baum eine Bibliothek, **Nicht abgelegt** oder einen Ordner aus, um nur die Ergebnisse von dort zu behalten. Ihr Text bleibt im Feld, und wenn Sie ihn ändern, bleibt Ihre Auswahl bestehen.
+- Die Spalten **Bibliothek** und **Ordner** zeigen, wo jedes Ergebnis abgelegt ist.
 - **Meine Dokumente**, **Dokumente meines Teams** und die Spaltenfilter gelten weiterhin.
-- Leeren Sie das Feld, um zu der Bibliothek und dem Ordner zurückzukehren, die Sie geöffnet hatten.
+- Leeren Sie das Feld, um dorthin zurückzukehren, wo Sie vor der Suche waren. Wenn Sie während der Suche einen Ort ausgewählt haben, bleiben Sie dort.
 
-Die Spalten **Status**, **Typ**, **Verantwortlicher**, **Ordner**, **Vorlage** und **Bibliothek** haben einen Filter mit Kontrollkästchen.
+Die Spalten **Status**, **Typ**, **Verantwortlicher**, **Ordner**, **Vorlage** und **Bibliothek** haben einen Filter mit Kontrollkästchen. Wenn Sie im Baum einen Ort wählen, werden die Filter der Spalten **Bibliothek** und **Ordner** entfernt. Die anderen bleiben erhalten.
 
 ### Dokumente und Ordner verschieben
 
-In einer Einzelbibliotheks-Ansicht können Dokumente in Ordner gezogen werden. Beim Ziehen erscheint ein Ziehgriff in jeder Zeile, wenn das Ziehen verfügbar ist. Dies ist der schnellste Weg, eine Bibliothek zu organisieren, ohne jeden Artikel zu öffnen. Während einer Suche ist das Ziehen nicht verfügbar.
+Um ein Dokument zu verschieben, ziehen Sie es am Ziehgriff am Anfang seiner Zeile und legen es im Baum auf einem Ordner oder auf **Nicht abgelegt** ab. Sind mehrere Dokumente ausgewählt, werden sie zusammen verschoben. Das geht auch während einer Suche und in **Alle Bibliotheken**. Bei einem Dokument, das Sie nicht verschieben können, ist der Ziehgriff ausgegraut.
 
-Bibliotheksübergreifende Verschiebungen sind kontrollierter:
-- sie erfordern eine höhere Berechtigung (`knowledge:admin`)
-- sie sind für verwaltete Dokumente nicht verfügbar
-- Vorlagendokumente sind absichtlich eingeschränkt, weil Vorlagen im Vorlagensystem bleiben sollen, nicht in die Wildnis abwandern
-- sie funktionieren nicht in oder aus einer eingeschränkten Bibliothek, wenn dem Schreiber der Zugriff fehlt
+Um einen Ordner zu verschieben, ziehen Sie ihn im Baum auf einen anderen Ordner. Legen Sie ihn auf **Nicht abgelegt** oder auf dem Namen seiner Bibliothek ab, um ihn auf die oberste Ebene zu setzen.
 
-Ordner können auch zwischen Bibliotheken gezogen werden, indem sie auf die Ziel-Bibliotheksregisterkarte abgelegt werden. Ein Bestätigungsdialog wird geöffnet, damit Sie vor der Verschiebung einen Zielordner auswählen können.
+Um in eine andere Bibliothek zu verschieben, legen Sie das Dokument oder den Ordner auf dem Namen dieser Bibliothek ab, oder auf einem ihrer Ordner, wenn sie geöffnet ist. Ein Fenster öffnet sich, in dem Sie den Zielordner auswählen und bestätigen. Für diese Verschiebungen gelten Bedingungen:
+- sie erfordern die Berechtigung `knowledge:admin`
+- Sie müssen in beiden Bibliotheken schreiben dürfen
+- verwaltete Dokumente lassen sich nicht verschieben
+- in die Bibliothek **Vorlagen** und aus ihr heraus lässt sich nichts ziehen
+- in die Bibliothek **Verwaltete Dokumente** lässt sich nichts verschieben
 
-Ordnerverschiebungen folgen der gleichen Idee wie Dokumentverschiebungen. Das Reorganisieren eines Ordners ändert die Browsing-Struktur für alle, die diese Bibliothek verwenden, also behandeln Sie es als Informationsarchitektur-Änderung, nicht nur als persönliche Hausarbeit.
+Das Verschieben eines Ordners ändert den Baum für alle, die die Bibliothek verwenden.
 
 ### Listenaktionen
 
-- **Neu** (Split-Schaltfläche): erstellt ein leeres Dokument in der aktiven Bibliothek oder öffnet den Vorlagen-Picker, um aus einer veröffentlichten Vorlage zu erstellen
+- **Neues Dokument**: erstellt ein leeres Dokument in der Bibliothek oder dem Ordner, der im Baum ausgewählt ist. In **Alle Bibliotheken** kommt es ohne Ordner in die erste Bibliothek, in der Sie schreiben dürfen. Der Pfeil daneben bietet auch an, mit einer veröffentlichten Vorlage zu beginnen
 - **Verschieben**: verschiebt ausgewählte Dokumente in einen anderen Ordner oder eine andere Bibliothek
 - **Löschen**: entfernt ausgewählte Dokumente dauerhaft (nur Admin; nicht verfügbar für verwaltete Dokumente). Vor dem Löschen nennt die Bestätigung die behaltenen Dokumente mit dem Grund
-- **Typen verwalten**: nur innerhalb der Bibliothek **Vorlagen** für Administratoren sichtbar; öffnet die Liste der Dokumenttypen
+- **Typen verwalten**: das Symbol in der Zeile der Bibliothek **Vorlagen** im Baum, für Administratoren; öffnet die Liste der Dokumenttypen
 
 ## Ein Dokument erstellen und gestalten
 
