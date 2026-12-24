@@ -572,7 +572,9 @@ export default function PortfolioDetailWorkspaceShell({
       }}
       onKeyDownCapture={(event) => followCreationFields(event, titleOnTab)}
     >
-      <Box sx={{ flexShrink: 0, minWidth: 0, ...(isPage && isMobile ? { position: 'sticky', top: 0, zIndex: 3, bgcolor: 'background.default' } : {}) }}>
+      {/* A sticky box stops at the scroller's padding (`p: 2` in Layout): it is taken back, so nothing
+          scrolls in view above the bar. */}
+      <Box sx={{ flexShrink: 0, minWidth: 0, ...(isPage && isMobile ? { position: 'sticky', top: theme.spacing(-2), zIndex: 3, bgcolor: 'background.default' } : {}) }}>
         <Box
           component="header"
           sx={(theme) => ({

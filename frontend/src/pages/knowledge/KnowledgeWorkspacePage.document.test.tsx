@@ -2,7 +2,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../../api';
 import { KanapDialogProvider } from '../../components/design';
@@ -65,7 +65,13 @@ function documentRow(overrides: Record<string, unknown> = {}) {
 
 function Location() {
   const location = useLocation();
-  return <div data-testid="location">{`${location.pathname}${location.search}`}</div>;
+  const navigate = useNavigate();
+  return (
+    <>
+      <div data-testid="location">{`${location.pathname}${location.search}`}</div>
+      <button type="button" onClick={() => navigate(-1)}>browser back</button>
+    </>
+  );
 }
 const location = () => screen.getByTestId('location').textContent;
 const requested = () => mocked.get.mock.calls.map(([url]) => String(url));
@@ -77,7 +83,7 @@ async function openDocument(overrides: Record<string, unknown> = {}) {
       <ThemeProvider theme={createAppTheme('light')}>
         <NotifyProvider>
           <KanapDialogProvider>
-            <MemoryRouter initialEntries={[DOC_URL]}>
+            <MemoryRouter initialEntries={['/knowledge/DOC-4', DOC_URL]} initialIndex={1}>
               <Location />
               <Routes>
                 <Route path="/knowledge" element={<div data-testid="document-list" />} />
@@ -452,6 +458,64 @@ describe('Document page, leaving while writing', () => {
   });
 });
 
+describe('Document page, an answer that comes once another document is shown', () => {
+  /** The browser's Back, to DOC-4, which is then edited. */
+  async function goBackAndWrite() {
+    fireEvent.click(screen.getByText('browser back'));
+    await screen.findByText('Runbook template');
+    await act(async () => undefined);
+    await write();
+  }
+  const shownReference = () => screen.getByRole('navigation', { name: 'common:labels.breadcrumb' }).textContent;
+
+  it.each(['saved', 'refused'])('leaves the document on screen as it is: the text of the other was %s', async (outcome) => {
+    await openDocument();
+    await write();
+    let answer: () => void = () => undefined;
+    mocked.patch.mockImplementationOnce(((_url: string, body: any) => new Promise((resolve, reject) => {
+      answer = () => (outcome === 'saved'
+        ? resolve({ data: { ...stored, ...body, revision: 40 } })
+        : reject({ response: { status: 410, data: {} } }));
+    })) as never);
+    type('Heat');
+    await sending(1);
+    await goBackAndWrite();
+    await act(async () => { answer(); });
+    await settle();
+    expect(shownReference()).toMatch(/DOC-4$/);
+    expect(screen.getByText('Runbook template')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: 'workspace.actions.done' })).toBeInTheDocument();
+    type('Cool');
+    await sending(2);
+    expect(mocked.patch.mock.calls[1][0]).toBe('/knowledge/DOC-4');
+    expect(saves()[1]).toMatchObject({ title: 'Runbook template', content_markdown: 'Cool', revision: 14 });
+  }, 10000);
+
+  it.each(['saved', 'refused'])('leaves the document on screen as it is: the people of the other were %s', async (outcome) => {
+    await openDocument();
+    await write();
+    let answer: (() => void) | undefined;
+    const post = mocked.post.getMockImplementation()!;
+    mocked.post.mockImplementation(((url: string) => (url.includes('/contributors/')
+      ? new Promise((resolve, reject) => {
+        answer = () => (outcome === 'saved' ? resolve({ data: {} }) : reject({ response: { status: 500, data: {} } }));
+      })
+      : post(url))) as never);
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'sidebar.contributors.fields.reviewers' }));
+    fireEvent.click(await screen.findByRole('option', { name: /Paul Martin/ }));
+    await waitFor(() => expect(answer).toBeDefined());
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    await goBackAndWrite();
+    expect(screen.queryByText('Paul Martin')).toBeNull();
+    await act(async () => { answer!(); });
+    await settle();
+    expect(screen.queryByText('Paul Martin')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
 describe('Document page, review', () => {
   const REVIEWER = { id: 'c-2', user_id: 'user-2', role: 'reviewer', is_primary: false, user_name: 'Paul Martin' };
   const underReview = {
@@ -481,6 +545,19 @@ describe('Document page, review', () => {
     fireEvent.click(screen.getByRole('button', { name: 'sidebar.workflow.actions.approve' }));
     await waitFor(() => expect(mocked.post).toHaveBeenCalledWith(`${DOC_URL}/workflow/approve`, { comment: 'Clear' }));
     await waitFor(() => expect(note()).toHaveValue(''));
+  });
+
+  it('shows the draft the server made of it once the review is cancelled to edit', async () => {
+    await openDocument(underReview);
+    const post = mocked.post.getMockImplementation()!;
+    mocked.post.mockImplementation((async (url: string) => {
+      if (url.endsWith('/workflow/cancel')) stored = documentRow({ status: 'draft' });
+      return post(url);
+    }) as never);
+    fireEvent.click(screen.getByRole('button', { name: 'workspace.actions.cancelReviewAndEdit' }));
+    await screen.findByRole('button', { name: 'workspace.actions.done' });
+    expect(screen.queryAllByText('statuses.in_review')).toEqual([]);
+    expect(screen.getAllByText('statuses.draft').length).toBeGreaterThan(0);
   });
 
   it('asks for changes once a note says which', async () => {

@@ -439,7 +439,8 @@ describe('PortfolioDetailWorkspaceShell document page', () => {
   it('keeps the bar in view on a phone, where the whole page scrolls', () => {
     stubMatchMedia(true);
     renderShell(page);
-    expect(screen.getByRole('banner').parentElement).toHaveStyle({ position: 'sticky', top: '0px' });
+    // Up to the scroller's edge, over its 16px padding.
+    expect(screen.getByRole('banner').parentElement).toHaveStyle({ position: 'sticky', top: '-16px' });
     expect(screen.getByRole('complementary')).toHaveTextContent('drawer fields');
   });
 });

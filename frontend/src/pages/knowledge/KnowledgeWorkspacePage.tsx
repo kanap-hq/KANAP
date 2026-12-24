@@ -113,14 +113,17 @@ const EMPTY_CONTRIBUTOR_ASSIGNMENTS: ContributorAssignments = {
 };
 
 type RelationSaveRequest = {
+  documentId: string;
   selections: Record<RelationKey, RelationOption[]>;
   version: number;
 };
 type ClassificationSaveRequest = {
+  documentId: string;
   rows: ClassificationRow[];
   version: number;
 };
 type ContributorSaveRequest = {
+  documentId: string;
   assignments: ContributorAssignments;
   version: number;
 };
@@ -190,6 +193,9 @@ export default function KnowledgeWorkspacePage() {
   const inlineImageTenantSlug = resolveInlineImageTenantSlug(tenantSlug, window.location.hostname);
   const isCreate = location.pathname === '/knowledge/new' || location.pathname.startsWith('/knowledge/new/');
   const id = isCreate ? 'new' : String(params.id || '');
+  // The document on screen, for a save that answers once another one is shown.
+  const shownIdRef = React.useRef(id);
+  shownIdRef.current = id;
   const searchParams = React.useMemo(() => new URLSearchParams(location.search), [location.search]);
   const requestedLibrarySlug = searchParams.get('library') || '';
   const templateDocumentIdParam = searchParams.get('template_document_id') || null;
@@ -581,9 +587,9 @@ export default function KnowledgeWorkspacePage() {
     setDirty(false);
   }, []);
 
-  const updateDocumentCache = React.useCallback((updater: (current: any) => any) => {
+  const updateDocumentCache = React.useCallback((updater: (current: any) => any, documentId = id) => {
     if (isCreate) return;
-    qc.setQueryData(['knowledge', id], (current: any) => {
+    qc.setQueryData(['knowledge', documentId], (current: any) => {
       if (!current) return current;
       return updater(current);
     });
@@ -792,6 +798,8 @@ export default function KnowledgeWorkspacePage() {
 
   // Save mutation
   const saveMutation = useMutation({
+    // The document the save is for: `id` is the one on screen when the answer comes.
+    onMutate: () => id,
     mutationFn: (mode: 'manual' | 'autosave') => {
       sentFormRef.current = form;
       const version = formVersionRef.current;
@@ -820,7 +828,13 @@ export default function KnowledgeWorkspacePage() {
       saveQueueRef.current = save;
       return save;
     },
-    onSuccess: async (result) => {
+    onSuccess: async (result, _mode, documentId) => {
+      if (documentId !== shownIdRef.current) {
+        updateDocumentCache((current) => result.data || current, documentId);
+        await qc.invalidateQueries({ queryKey: ['knowledge-versions', documentId] });
+        await qc.invalidateQueries({ queryKey: ['knowledge-activities', documentId] });
+        return;
+      }
       transientAutosaveFailuresRef.current = 0;
       autosaveRetryNotBeforeRef.current = 0;
       refusedFormRef.current = null;
@@ -834,11 +848,12 @@ export default function KnowledgeWorkspacePage() {
         setContentHasText(!!savedContentMarkdown.trim());
         setForm((prev: any) => ({ ...prev, content_markdown: savedContentMarkdown }));
       }
-      updateDocumentCache((current) => result.data || current);
+      updateDocumentCache((current) => result.data || current, documentId);
       await qc.invalidateQueries({ queryKey: ['knowledge-versions', id] });
       await qc.invalidateQueries({ queryKey: ['knowledge-activities', id] });
     },
-    onError: (e: any, mode: 'manual' | 'autosave') => {
+    onError: (e: any, mode: 'manual' | 'autosave', documentId) => {
+      if (documentId !== shownIdRef.current) return;
       const status = Number(e?.response?.status || 0);
       if (!isRetriableAutosaveFailure(e)) {
         // Refused for its content (too large, too complex, ...) or otherwise for good: sending
@@ -981,10 +996,12 @@ export default function KnowledgeWorkspacePage() {
 
   // Edit mode transitions
   const startEdit = React.useCallback(async (opts?: { silentConflict?: boolean }) => {
+    // The document as last read: the caller may have read it again since this render.
+    const latest = qc.getQueryData<any>(['knowledge', id]);
     try {
-      if (!isCreate && doc && !hasLocalWorkspaceChangesRef.current) {
-        hydratedDocumentIdRef.current = String(doc.id || id);
-        applyDocumentState(doc);
+      if (!isCreate && latest && !hasLocalWorkspaceChangesRef.current) {
+        hydratedDocumentIdRef.current = String(latest.id || id);
+        applyDocumentState(latest);
       }
       setError(null);
       // A text kept from a lost lock is saved again, refused before or not.
@@ -994,7 +1011,7 @@ export default function KnowledgeWorkspacePage() {
       setEditMode(true);
     } catch (e: any) {
       const status = Number(e?.response?.status || 0);
-      const lockInfo = parseLockInfoFromError(e) || parseLockInfo(doc?.edit_lock);
+      const lockInfo = parseLockInfoFromError(e) || parseLockInfo(latest?.edit_lock);
       if (status === 423 && lockInfo) {
         setEditMode(false);
         setActiveLockInfo(lockInfo);
@@ -1005,7 +1022,7 @@ export default function KnowledgeWorkspacePage() {
         setError(getApiErrorMessage(e, t, t('workspace.messages.acquireLockFailed')));
       }
     }
-  }, [acquireLock, applyDocumentState, doc, doc?.edit_lock, id, isCreate, parseLockInfo, parseLockInfoFromError, t]);
+  }, [acquireLock, applyDocumentState, id, isCreate, parseLockInfo, parseLockInfoFromError, qc, t]);
 
   // Derived data
   const ownerContributor = React.useMemo(() => {
@@ -1172,14 +1189,14 @@ export default function KnowledgeWorkspacePage() {
 
   // Save relations
   const saveRelationsMutation = useMutation({
-    mutationFn: async ({ selections }: RelationSaveRequest) => {
+    mutationFn: async ({ documentId, selections }: RelationSaveRequest) => {
       if (isCreate) return;
       const nextSelections = cloneRelationSelections(selections);
       const payload = buildRelationPayload(nextSelections);
       const readableKeys = readableRelationKeysRef.current;
       await Promise.all(
         (Object.keys(payload) as RelationKey[]).filter((key) => readableKeys.includes(key)).map((key) => api.post(
-          `/knowledge/${id}/relations/${key}/bulk-replace`,
+          `/knowledge/${documentId}/relations/${key}/bulk-replace`,
           { [RELATION_BODY_KEYS[key]]: payload[key] },
         )),
       );
@@ -1188,46 +1205,50 @@ export default function KnowledgeWorkspacePage() {
     },
     onSuccess: async (nextRelations, variables) => {
       if (variables.version !== relationsSaveVersionRef.current) return;
-      setRelationsError(null);
-      setRelationsDirty(false);
       updateDocumentCache((current) => ({
         ...current,
         relations: nextRelations || current?.relations || {},
-      }));
+      }), variables.documentId);
+      if (variables.documentId !== shownIdRef.current) return;
+      setRelationsError(null);
+      setRelationsDirty(false);
     },
     onError: (e: any, variables) => {
       if (variables.version !== relationsSaveVersionRef.current) return;
+      if (variables.documentId !== shownIdRef.current) return;
       setRelationsError(getApiErrorMessage(e, t, t('workspace.messages.saveRelationsFailed')));
     },
   });
 
   // Save classifications
   const saveClassificationsMutation = useMutation({
-    mutationFn: async ({ rows: rowsToSave }: ClassificationSaveRequest) => {
+    mutationFn: async ({ documentId, rows: rowsToSave }: ClassificationSaveRequest) => {
       if (isCreate) return;
       const rows = rowsToSave
         .filter((row) => !!row.category_id)
         .map((row) => ({ category_id: row.category_id, stream_id: row.stream_id || null }));
-      await api.post(`/knowledge/${id}/classifications/bulk-replace`, { classifications: rows });
+      await api.post(`/knowledge/${documentId}/classifications/bulk-replace`, { classifications: rows });
       return rows;
     },
     onSuccess: async (rows, variables) => {
       if (variables.version !== classificationsSaveVersionRef.current) return;
-      setClassificationError(null);
-      setClassificationsDirty(false);
       updateDocumentCache((current) => ({
         ...current,
         classifications: rows || [],
-      }));
+      }), variables.documentId);
+      if (variables.documentId !== shownIdRef.current) return;
+      setClassificationError(null);
+      setClassificationsDirty(false);
     },
     onError: (e: any, variables) => {
       if (variables.version !== classificationsSaveVersionRef.current) return;
+      if (variables.documentId !== shownIdRef.current) return;
       setClassificationError(getApiErrorMessage(e, t, t('workspace.messages.saveClassificationsFailed')));
     },
   });
 
   const saveContributorsMutation = useMutation({
-    mutationFn: async ({ assignments }: ContributorSaveRequest) => {
+    mutationFn: async ({ documentId, assignments }: ContributorSaveRequest) => {
       if (isCreate) return;
       const ownerUserId = assignments.owner_user_id || profile?.id || null;
       if (!ownerUserId) {
@@ -1243,26 +1264,29 @@ export default function KnowledgeWorkspacePage() {
           .map((user_id) => ({ user_id, role: 'validator', is_primary: false })),
       ];
       const nextContributors = buildContributorCacheValue(assignments);
-      await api.post(`/knowledge/${id}/contributors/bulk-replace`, { contributors: rows });
+      await api.post(`/knowledge/${documentId}/contributors/bulk-replace`, { contributors: rows });
       return nextContributors;
     },
     onSuccess: async (nextContributors, variables) => {
       if (variables.version !== contributorsSaveVersionRef.current) return;
-      setContributorsError(null);
-      setContributorsDirty(false);
       updateDocumentCache((current) => ({
         ...current,
         contributors: nextContributors || current?.contributors || [],
-      }));
+      }), variables.documentId);
+      if (variables.documentId !== shownIdRef.current) return;
+      setContributorsError(null);
+      setContributorsDirty(false);
     },
     onError: (e: any, variables) => {
       if (variables.version !== contributorsSaveVersionRef.current) return;
+      if (variables.documentId !== shownIdRef.current) return;
       setContributorsError(getApiErrorMessage(e, t, t('workspace.messages.saveContributorsFailed')));
     },
   });
 
   // The properties go one at a time too, by family: leaving waits for the save on its way, and sends
-  // again only what changed since or was refused.
+  // again only what changed since or was refused. Each save names its document, and none starts
+  // while another one loads (`doc`): the choices held are still those of the document left.
   const propertySavesRef = React.useRef<Record<string, { version: number; save: Promise<unknown> }>>({});
   const saveProperty = React.useCallback((family: string, version: number, send: () => Promise<unknown>) => {
     const last = propertySavesRef.current[family];
@@ -1276,13 +1300,13 @@ export default function KnowledgeWorkspacePage() {
   }, []);
 
   React.useEffect(() => {
-    if (isCreate || !relationsDirty || saveRelationsMutation.isPending) return;
+    if (isCreate || !doc || !relationsDirty || saveRelationsMutation.isPending) return;
     const version = relationsSaveVersionRef.current;
     if (relationsAutosaveAttemptedVersionRef.current === version) return;
     const selections = cloneRelationSelections(relationSelections);
     const timer = window.setTimeout(() => {
       relationsAutosaveAttemptedVersionRef.current = version;
-      saveProperty('relations', version, () => saveRelationsMutation.mutateAsync({ selections, version })).catch(() => undefined);
+      saveProperty('relations', version, () => saveRelationsMutation.mutateAsync({ documentId: id, selections, version })).catch(() => undefined);
     }, 350);
     return () => window.clearTimeout(timer);
   }, [
@@ -1296,14 +1320,14 @@ export default function KnowledgeWorkspacePage() {
   ]);
 
   React.useEffect(() => {
-    if (isCreate || !classificationsDirty || saveClassificationsMutation.isPending) return;
+    if (isCreate || !doc || !classificationsDirty || saveClassificationsMutation.isPending) return;
     if (classificationRows.some((row) => !row.category_id)) return;
     const version = classificationsSaveVersionRef.current;
     if (classificationsAutosaveAttemptedVersionRef.current === version) return;
     const rows = classificationRows.map((row) => ({ ...row }));
     const timer = window.setTimeout(() => {
       classificationsAutosaveAttemptedVersionRef.current = version;
-      saveProperty('classifications', version, () => saveClassificationsMutation.mutateAsync({ rows, version })).catch(() => undefined);
+      saveProperty('classifications', version, () => saveClassificationsMutation.mutateAsync({ documentId: id, rows, version })).catch(() => undefined);
     }, 350);
     return () => window.clearTimeout(timer);
   }, [
@@ -1316,13 +1340,13 @@ export default function KnowledgeWorkspacePage() {
   ]);
 
   React.useEffect(() => {
-    if (isCreate || !contributorsDirty || saveContributorsMutation.isPending) return;
+    if (isCreate || !doc || !contributorsDirty || saveContributorsMutation.isPending) return;
     const version = contributorsSaveVersionRef.current;
     if (contributorsAutosaveAttemptedVersionRef.current === version) return;
     const assignments = cloneContributorAssignments(contributorAssignments);
     const timer = window.setTimeout(() => {
       contributorsAutosaveAttemptedVersionRef.current = version;
-      saveProperty('contributors', version, () => saveContributorsMutation.mutateAsync({ assignments, version })).catch(() => undefined);
+      saveProperty('contributors', version, () => saveContributorsMutation.mutateAsync({ documentId: id, assignments, version })).catch(() => undefined);
     }, 350);
     return () => window.clearTimeout(timer);
   }, [
@@ -1424,6 +1448,7 @@ export default function KnowledgeWorkspacePage() {
       const version = relationsSaveVersionRef.current;
       relationsAutosaveAttemptedVersionRef.current = version;
       await saveProperty('relations', version, () => saveRelationsMutation.mutateAsync({
+        documentId: id,
         selections: cloneRelationSelections(relationSelections),
         version,
       }));
@@ -1433,6 +1458,7 @@ export default function KnowledgeWorkspacePage() {
       const version = classificationsSaveVersionRef.current;
       classificationsAutosaveAttemptedVersionRef.current = version;
       await saveProperty('classifications', version, () => saveClassificationsMutation.mutateAsync({
+        documentId: id,
         rows: classificationRows.map((row) => ({ ...row })),
         version,
       }));
@@ -1442,6 +1468,7 @@ export default function KnowledgeWorkspacePage() {
       const version = contributorsSaveVersionRef.current;
       contributorsAutosaveAttemptedVersionRef.current = version;
       await saveProperty('contributors', version, () => saveContributorsMutation.mutateAsync({
+        documentId: id,
         assignments: cloneContributorAssignments(contributorAssignments),
         version,
       }));
@@ -1454,6 +1481,7 @@ export default function KnowledgeWorkspacePage() {
     contributorAssignments,
     contributorsDirty,
     flushForm,
+    id,
     relationSelections,
     relationsDirty,
     saveClassificationsMutation,
