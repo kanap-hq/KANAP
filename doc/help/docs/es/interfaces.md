@@ -256,7 +256,7 @@ Introduzca el **Nombre del trabajo** y, en **Se ejecuta en**, la aplicación o e
 - **Middleware**: un único cuadro muestra el middleware y los destinos que alimenta. Su ventana muestra los trabajos que ejecuta. **Se ejecuta en** ofrece primero el middleware, los orígenes que lo alimentan y los destinos que alimenta. **Añadir un trabajo** agrega otro a continuación: los trabajos se ejecutan en el orden mostrado. Describa el cálculo en **Mapeo de datos**.
 - **Origen o destino detrás de un middleware**: su ventana muestra su propio trabajo y los trabajos del middleware que se ejecutan en su despliegue. **Añadir un trabajo** agrega un trabajo del middleware que se ejecuta allí.
 
-Cuando un cuadro alimenta varios destinos, **Se aplica a** indica si el trabajo sirve a todos o **Solo este flujo**. El campo está disponible en cuanto se introduce un nombre de trabajo. Para separar un destino, ábralo, elija **Solo este flujo** e introduzca otro nombre de trabajo. La flecha al final de un trabajo abre sus detalles. La cruz lo quita.
+Cuando un cuadro alimenta varios destinos, **Se aplica a** indica si el trabajo sirve a todos o **Solo este flujo**. El campo está disponible en cuanto se introduce un nombre de trabajo. Un flujo sin trabajo muestra un nombre vacío, aunque los demás flujos de su cuadro tengan uno. Para separar un destino, ábralo, elija **Solo este flujo** e introduzca otro nombre de trabajo: los demás flujos conservan el suyo. La flecha al final de un trabajo abre sus detalles. La cruz lo quita.
 
 Un pequeño icono de terminal señala la aplicación o el middleware donde se ejecutan trabajos. Cuando un trabajo directo se ejecuta fuera de las aplicaciones dibujadas, o cuando no se ha indicado el lugar, el icono está en el cuadro central. Sitúe el puntero sobre él para ver los nombres de los trabajos, y el lugar si está fuera del diagrama. Púlselo para abrir la ventana que los muestra.
 
@@ -264,7 +264,7 @@ Dos instancias de un mismo entorno pueden usar los mismos despliegues para las m
 
 ##### Mensajes de una instancia { #instance-messages }
 
-El middleware y el flujo directo usan los mensajes de **Flujo**. En cuanto añada o quite un mensaje aquí, esta instancia tendrá su propia lista para ese destino. Si quita el último mensaje, la lista permanecerá vacía. Elija **Volver a la del flujo** para volver a seguir los cambios del flujo. El icono de mensaje del cuadro central muestra la lista de mensajes de esta instancia. Los cambios en las reglas afectan a todas las rutas que usan el mensaje.
+El middleware y el flujo directo usan los mensajes de **Flujo**. En cuanto añada o quite un mensaje aquí, esta instancia tendrá su propia lista para ese destino. Si quita el último mensaje, la lista permanecerá vacía. Elija **Volver a la del flujo** para volver a seguir los cambios del flujo. El icono de mensaje del cuadro central muestra la lista de mensajes de esta instancia. Los cambios en las reglas afectan a todos los flujos que usan el mensaje.
 
 #### Medias interfaces { #half-interfaces }
 
@@ -286,7 +286,7 @@ Con el permiso `applications:member`, elija **Añadir una instancia** y rellene 
 1. **Entorno**: la lista ofrece los entornos donde están desplegadas las aplicaciones de la interfaz.
 2. **Estado**: se aplica a la instancia y a todos sus tramos. Después puede modificar cada tramo en su propia ventana.
 3. **Nombre** y la restricción a determinadas empresas son opcionales.
-4. Elija los despliegues de origen y de destino, y el del middleware si lo hay. Si solo hay un despliegue compatible en ese entorno, aparece preseleccionado. Elija expresamente los despliegues de otros entornos. En los flujos directos, elija un despliegue por aplicación de origen y uno por destino. Puede completar más tarde los tramos pendientes.
+4. Elija los despliegues de origen y de destino, y el del middleware si lo hay. Si solo hay un despliegue compatible en ese entorno, aparece preseleccionado. Elija expresamente los despliegues de otros entornos. Cuando una aplicación no tiene despliegue en ese entorno, **+ Crear el despliegue …** lo añade desde la lista. En los flujos directos, elija un despliegue por aplicación de origen y uno por destino. Puede completar más tarde los tramos pendientes.
 5. **Nombre del trabajo** y **Se ejecuta en**: busque el lugar donde se ejecuta el trabajo. La lista empieza por los despliegues que el trabajo lee o alimenta. Siguen las demás aplicaciones desplegadas (un planificador, por ejemplo) y después los servidores (para una tarea programada, por ejemplo). Para elegir o ver un servidor necesita acceso a Infraestructura. Sin ese acceso, el campo indica que el servidor está oculto y no puede modificarlo. Un servidor no se puede eliminar mientras se ejecute un trabajo en él. Si la instancia tiene varios trabajos, abra **Trabajos** para rellenar cada uno.
 
 Para una puesta en marcha conjunta, pulse **Añadir un destino** junto al primer destino y elija cada despliegue adicional. Para iniciar cada centro por separado, cree una instancia por centro.
@@ -311,7 +311,7 @@ El cambio de una dirección compartida afecta a todos los usos de la vista previ
 
 ### Mapeo de datos { #data-mapping }
 
-Un mensaje representa un tipo de intercambio, por ejemplo, un pedido o una cancelación. Cada mensaje tiene sus propios grupos y reglas. Seleccione un mensaje en la banda situada encima de las reglas o pulse **Crear un mensaje**. Puede elegir el destino ahora o vincular el mensaje más adelante en **Flujo**. Un mismo mensaje puede tener varios destinos. La línea bajo la banda indica el mensaje abierto y sus destinos. Use el lápiz para cambiarle el nombre y la papelera para eliminarlo. Un mensaje que todavía contiene reglas se conserva: elimine primero sus reglas. Al eliminar un mensaje, se quita de todas las rutas a las que estaba vinculado.
+Un mensaje representa un tipo de intercambio, por ejemplo, un pedido o una cancelación. Cada mensaje tiene sus propios grupos y reglas. Seleccione un mensaje en la banda situada encima de las reglas o pulse **Crear un mensaje**. Puede elegir el destino ahora o vincular el mensaje más adelante en **Flujo**. Un mismo mensaje puede tener varios destinos. La línea bajo la banda indica el mensaje abierto y sus destinos. Use el lápiz para cambiarle el nombre y la papelera para eliminarlo. Un mensaje que todavía contiene reglas se conserva: elimine primero sus reglas. Al eliminar un mensaje, se quita de todos los flujos a los que estaba vinculado.
 
 Lea cada regla desde el campo de origen hasta el de destino, pasando por la operación. Puede desplegar o contraer cada grupo por separado. Utilice las flechas de la cabecera para ver más reglas.
 

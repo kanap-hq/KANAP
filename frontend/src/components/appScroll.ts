@@ -16,6 +16,8 @@ const OVERLAY_SELECTOR = '[role="dialog"], [role="presentation"], [role="menu"],
 
 function isEditable(el: Element): boolean {
   if (el instanceof HTMLElement && el.isContentEditable) return true;
+  // A list (MUI draws it as a `div`) holds its place among the fields as an input does.
+  if (el.getAttribute('role') === 'combobox') return true;
   const tag = el.tagName;
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 }

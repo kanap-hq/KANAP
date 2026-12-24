@@ -420,6 +420,31 @@ describe('Direct transfers of a new instance', () => {
     expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual(['Prod', 'QA']);
   });
 
+  it('creates the deployment an application lacks in the environment, and chooses it', async () => {
+    const lacking = reading([], [{ ...leg(1, 0, 1), target: [] }]);
+    const without = { ...lacking, deployments: lacking.deployments.filter((d) => d.id !== id(301)) };
+    await open(without);
+    fireEvent.click(screen.getByRole('button', { name: 'Add an instance' }));
+    const form = await dialog();
+    expect(field(form, 'Destination')).toHaveTextContent('No compatible deployment');
+    expect(form.getByRole('button', { name: 'Add' })).toBeDisabled();
+    // SAP has its own there: nothing to create.
+    fireEvent.mouseDown(field(form, 'Source'));
+    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).not.toContain('+ Create the Prod deployment');
+    fireEvent.click(screen.getByRole('option', { name: 'SAP Prod' }));
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    post.mockRejectedValueOnce(new Error('offline'));
+    await pick(form, 'Destination', '+ Create the Prod deployment');
+    expect(await form.findByRole('alert')).toBeVisible();
+    post.mockResolvedValueOnce({ data: { id: id(301) } });
+    get.mockImplementation(served(reading([], [leg(1, 0, 1)])));
+    await pick(form, 'Destination', '+ Create the Prod deployment');
+    await waitFor(() => expect(field(form, 'Destination')).toHaveTextContent('Salesforce Prod'));
+    expect(post).toHaveBeenLastCalledWith(`/applications/${id(401)}/deployments`, { environment: 'prod' });
+    expect(form.queryByRole('alert')).toBeNull();
+    expect(form.getByRole('button', { name: 'Add' })).toBeEnabled();
+  });
+
   it('offers the deployments of the interface, then the other applications and the servers, and searches them', async () => {
     const form = await add([leg(1, 0, 1)]);
     act(() => field(form, 'Runs on').focus());

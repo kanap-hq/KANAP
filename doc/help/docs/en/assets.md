@@ -477,7 +477,7 @@ For an existing asset, the host name and the IP addresses are checked again only
 |------------|-------------|----------|-------|
 | `id` | Asset UUID | No | For updates; leave blank for new assets |
 | `name` | Asset name | Yes | Used as unique identifier for matching |
-| `location_reference` | Location reference | Yes | The **Reference** of an existing location (for example `LOC-4`) |
+| `location_reference` | Location reference | Yes | The **Reference** of an existing location (for example `LOC-4`), or its name when no other location has it |
 | `kind` | Asset type | Yes | Accepts code or label (e.g., `vm` or `Virtual Machine`) |
 | `environment` | Environment | Yes | `prod`, `pre_prod`, `qa`, `test`, `dev`, `sandbox` |
 | `status` | Lifecycle status | No | Accepts code or label (e.g., `active` or `Active`) |
@@ -550,7 +550,7 @@ Some fields are computed and cannot be imported:
 ### Limitations
 
 - **Maximum 4 IP addresses**: Assets support up to 4 IP address entries in a file
-- **Location required**: Every asset must have the reference of an existing location. **Preflight** reports an error on a row with an empty `location_reference` cell and refuses a file without that column
+- **Location required**: Every asset must have the reference or the name of an existing location. **Preflight** reports an error on a row with an empty `location_reference` cell and refuses a file without that column
 - **Relations not included**: Application assignments, connections, financial links, projects, tasks, and attachments must be managed in the workspace
 
 ### Troubleshooting

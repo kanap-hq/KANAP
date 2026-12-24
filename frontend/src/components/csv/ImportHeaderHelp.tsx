@@ -3,6 +3,7 @@ import DownloadIcon from '@mui/icons-material/Download';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { handFileToAgent } from '../../ai/fileHandoff';
+import { chatAwaitsIncludedModelConfirmation } from '../../ai/includedModel';
 import { useAiCapabilities } from '../../ai/useAiCapabilities';
 
 /** The refusals about the column titles: a title missing, a title the import does not know. */
@@ -44,7 +45,8 @@ export default function ImportHeaderHelp({
   const navigate = useNavigate();
   const capabilities = useAiCapabilities();
   const agentTakesIt = !!file && AGENT_IMPORTS.has(entity)
-    && capabilities.data?.surfaces.chat.available === true;
+    // Its page opens too while the included model waits for its acceptance, and keeps the file.
+    && (capabilities.data?.surfaces.chat.available === true || chatAwaitsIncludedModelConfirmation(capabilities.data));
 
   const giveToAgent = () => {
     if (!file) return;

@@ -51,6 +51,8 @@ export function Choice({
   );
 }
 
+const NEW = 'new';
+
 export function Deployment({
   label,
   value,
@@ -58,12 +60,15 @@ export function Deployment({
   onChange,
   optional,
   allowExclusion,
+  creation,
   disabled,
 }: {
   label: string;
   value: string;
   options: BindingEnd[];
   onChange: (value: string) => void;
+  /** The deployment the application lacks in this environment, created from the list. */
+  creation?: { environment: string; run: () => void };
   optional?: boolean;
   allowExclusion?: boolean;
   disabled?: boolean;
@@ -71,10 +76,12 @@ export function Deployment({
   const { t } = useTranslation('it');
   return (
     <Choice
-      {...{ label, value, onChange, disabled }}
+      {...{ label, value, disabled }}
+      onChange={(next) => (creation && next === NEW ? creation.run() : onChange(next))}
       empty={t(!options.length ? form + 'noDeployment' : optional ? form + 'later' : ui + 'path.choose')}
       options={[
         ...options.map((o) => ({ id: o.id, name: deploymentText(t, o.application_name, o) })),
+        ...(creation ? [{ id: NEW, name: t('workspace.asset.assignments.createDeployment', { environment: environmentLabel(t, creation.environment) }) }] : []),
         ...(allowExclusion ? [{ id: outside, name: t(form + 'outOfScope') }] : []),
       ]}
     />

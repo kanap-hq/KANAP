@@ -29,6 +29,7 @@ import TechnologyComplianceTab from './workspace/TechnologyComplianceTab';
 import TechnologyOperationsTab from './workspace/TechnologyOperationsTab';
 import TechnologyRelationsTab, { fetchTechnologyRelations, technologyRelationsCount, technologyRelationsKey } from './workspace/TechnologyRelationsTab';
 import DeleteIconButton from '../../components/workspace/DeleteIconButton';
+import RecordNotFound, { isNotFound } from '../../components/workspace/RecordNotFound';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
@@ -224,7 +225,12 @@ export default function TechnologyWorkspacePage() {
   }
 
   if (technologyQuery.error || !technology) {
-    return <Box sx={{ p: 2 }}><Alert severity="error">{t('workspace.technology.notFound')}</Alert></Box>;
+    return (
+      <RecordNotFound
+        message={!technologyQuery.error || isNotFound(technologyQuery.error) ? t('workspace.technology.notFound') : t('common:messages.loadFailed')}
+        listPath={`/it/technologies${listSearch ? `?${listSearch}` : ''}`}
+      />
+    );
   }
 
   const tabs = TAB_KEYS.map((key) => ({

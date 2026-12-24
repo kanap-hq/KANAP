@@ -98,6 +98,16 @@ describe('Application workspace, recette C1a', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
+  it.each([
+    [404, 'workspace.application.notFound'],
+    [500, 'messages.loadApplicationFailed'],
+  ])('leads back to the list when the application does not open (%i)', async (status, message) => {
+    renderPage(undefined, () => { throw { response: { status, data: {} } }; });
+    expect(await screen.findByText(message)).toBeVisible();
+    fireEvent.click(screen.getByRole('link'));
+    expect(await screen.findByTestId('application-list')).toBeVisible();
+  });
+
   it('shows a reader no new version button, no menu chips and no support notes hint', async () => {
     auth.rank = 1;
     renderPage();

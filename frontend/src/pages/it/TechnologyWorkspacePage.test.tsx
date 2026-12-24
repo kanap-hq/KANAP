@@ -163,6 +163,17 @@ describe('TechnologyWorkspacePage', () => {
     patch.mockImplementation(async (_url: string, body: any) => ({ data: { ...DETAIL, ...body } }));
   });
 
+  it.each([
+    [404, 'workspace.technology.notFound'],
+    [500, 'common:messages.loadFailed'],
+  ])('leads back to the list it came from when the technology does not open (%i)', async (status, message) => {
+    get.mockRejectedValue({ response: { status, data: {} } });
+    renderPage('/it/technologies/TEC-404/overview?sort=name%3AASC');
+    expect(await screen.findByText(message)).toBeVisible();
+    fireEvent.click(screen.getByRole('link'));
+    expect(await screen.findByText('list page')).toBeVisible();
+  });
+
   it('shows the position in the list and opens the next technology on the same tab, with the list sort and filters', async () => {
     const base = get.getMockImplementation()!;
     get.mockImplementation(async (url: string, config?: any) => {

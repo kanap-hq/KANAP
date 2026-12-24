@@ -384,6 +384,19 @@ describe('AiWorkspacePage', () => {
     expect(takeHandedFile()).toBeNull();
   });
 
+  it('keeps the file an import gave until the included model is accepted', () => {
+    const file = new File(['Application'], 'Applications.csv', { type: 'text/csv' });
+    capabilitiesState = { data: chatCapabilities(['tenant_disabled', 'builtin_not_accepted']) };
+    handFileToAgent({ file, text: 'Import applications' });
+    const { unmount } = renderPage(new QueryClient());
+    expect(chatState.addPendingFiles).not.toHaveBeenCalled();
+    unmount();
+    capabilitiesState = { data: chatCapabilities([]) };
+    renderPage(new QueryClient());
+    expect(chatState.addPendingFiles).toHaveBeenCalledWith([file]);
+    expect(setInputText).toHaveBeenCalledWith('Import applications');
+  });
+
   it('forwards conversation selection and sends messages from the page controls', () => {
     const client = new QueryClient({
       defaultOptions: {

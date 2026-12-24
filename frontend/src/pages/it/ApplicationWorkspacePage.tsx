@@ -1,4 +1,5 @@
 import TextTooltip from '../../components/workspace/TextTooltip';
+import RecordNotFound, { isNotFound } from '../../components/workspace/RecordNotFound';
 import { useTranslation } from 'react-i18next';
 import { classificationText } from '../../utils/applicationClassification';
 import { useInterfaceQuery } from '../../auth/useInterfaceQuery';
@@ -1340,9 +1341,10 @@ export default function ApplicationWorkspacePage() {
 
   if (!isCreate && (appQuery.error || !app)) {
     return (
-      <Box sx={{ p: 2 }}>
-        <Alert severity="error">{t('workspace.application.notFound')}</Alert>
-      </Box>
+      <RecordNotFound
+        message={!appQuery.error || isNotFound(appQuery.error) ? t('workspace.application.notFound') : t('messages.loadApplicationFailed')}
+        listPath={listPath}
+      />
     );
   }
 

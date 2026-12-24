@@ -1,19 +1,22 @@
 import React from 'react';
-import { Box, IconButton, Stack } from '@mui/material';
+import { Alert, Box, IconButton, Stack } from '@mui/material';
 import Add from '@mui/icons-material/Add';
 import TextTooltip from '../../../../components/workspace/TextTooltip';
 import Close from '@mui/icons-material/Close';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import api from '../../../../api';
 import { KanapDialog } from '../../../../components/design';
 import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { offeredCatalogOptions } from '../../../../utils/catalogOffered';
+import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import { directJobs, legCards } from '../interface-flow/directGroups';
 import ConfigurationChoice, { type Suggestion } from './ConfigurationChoice';
 import { CompanyScope } from './InstanceEditDialog';
 import { binding, candidates, ends, form, initialDraft, instanceEnvironments, outside, suggest, ui, type Draft } from './model';
 import { Choice, Deployment, JobFields, StatusField, TextValue } from './TreatmentFields';
-import type { DiagramData, Submit, Treatment } from './types';
+import type { DiagramData, Stage, Submit, Treatment } from './types';
 import { deploymentText, legText, placesOf, stepLabel } from './labels';
 
 export default function AddInstanceDialog({
@@ -28,6 +31,7 @@ export default function AddInstanceDialog({
   saving: boolean;
 }) {
   const { t } = useTranslation(['it', 'common']);
+  const client = useQueryClient();
   const { byField } = useItOpsEnumOptions();
   const statuses = offeredCatalogOptions(byField.lifecycleStatus ?? []);
   const environments = instanceEnvironments(data);
@@ -37,7 +41,9 @@ export default function AddInstanceDialog({
   const [expanded, expand] = React.useState(false);
   const [name, setName] = React.useState('');
   const [companies, setCompanies] = React.useState<string[]>([]);
-  const [draft, setDraft] = React.useState(() => initialDraft(data, environment, []));
+  const [rows, setDraft] = React.useState(() => initialDraft(data, environment, []));
+  // A deployment created from here is among those its flow may use.
+  const draft = rows.map((r) => ({ ...r, leg: data.legs.find((leg) => leg.id === r.leg.id) ?? r.leg }));
   const [suggestions, setSuggestions] = React.useState<Suggestion[]>([]);
   const scope = draft.filter((r) => r.excluded).map((r) => ({ leg_id: r.leg.id, excluded: true }));
   const available = draft.filter((r) => {
@@ -92,6 +98,29 @@ export default function AddInstanceDialog({
       runner: held && data.deployments.some((d) => d.id === held.id) && !ends.includes(held.id) ? null : held,
     };
   });
+  const [refused, refuse] = React.useState('');
+  const [creating, setCreating] = React.useState(false);
+  /** An application without a deployment in the environment of the instance (just imported, for one): the list creates it. */
+  const creation = (leg: Stage, side: 'source' | 'target', choose: (id: string) => void) => {
+    const application = leg[`${side}_application_id`];
+    if (!application || ends(data, leg, side, environment).some((d) => d.environment === environment)) return undefined;
+    return {
+      environment,
+      run: async () => {
+        setCreating(true);
+        refuse('');
+        try {
+          const { data: created } = await api.post<{ id: string }>(`/applications/${application}/deployments`, { environment });
+          await client.refetchQueries({ queryKey: ['interface-instances', data.id] });
+          choose(created.id);
+        } catch (e) {
+          refuse(getApiErrorMessage(e, t, t('components.interfaceChanges.failed')));
+        } finally {
+          setCreating(false);
+        }
+      },
+    };
+  };
   const change = (r: Draft, side: 'source' | 'target', v: string) => {
     const rows = sharing(r, side);
     if (v === outside) return setDraft(draft.map((d) => (rows.includes(d) ? { ...d, excluded: true } : d)));
@@ -184,6 +213,8 @@ export default function AddInstanceDialog({
               value={excluded ? outside : r[side]}
               allowExclusion={single && (multiple || r.leg.leg_type !== 'direct')}
               onChange={(v) => change(r, side, v)}
+              creation={creation(r.leg, side, (id) => change(r, side, id))}
+              disabled={creating}
               optional={r.leg.leg_type !== 'direct' || multiple}
             />
           </Box>
@@ -234,7 +265,8 @@ export default function AddInstanceDialog({
         onSave={proceed}
         saveLabel={t(relays.size ? 'common:buttons.continue' : 'common:buttons.add')}
         saveLoading={saving}
-        saveDisabled={!applied.length || !status || incompleteDirect}
+        saveDisabled={!applied.length || !status || incompleteDirect || creating}
+        notice={refused && <Alert severity="error">{refused}</Alert>}
       >
         <Stack spacing={1.5}>
           <Stack direction="row" spacing={1.5} sx={{ '& > *': { flex: 1, minWidth: 0 } }}>
@@ -287,20 +319,18 @@ export default function AddInstanceDialog({
           {[...relays].map(([key, group]) => {
             const { row, side } = group[0];
             const same = group.every((g) => g.row[g.side] === row[side]);
+            const choose = (v: string) => setDraft(
+              draft.map((r) => ({ ...r, ...Object.fromEntries(group.filter((g) => g.row === r).map((g) => [g.side, v])) })),
+            );
             return (
               <Deployment
                 key={key}
                 label={t(form + 'relay')}
                 options={ends(data, row.leg, side, environment)}
                 value={same ? row[side] : ''}
-                onChange={(v) =>
-                  setDraft(
-                    draft.map((r) => ({
-                      ...r,
-                      ...Object.fromEntries(group.filter((g) => g.row === r).map((g) => [g.side, v])),
-                    })),
-                  )
-                }
+                onChange={choose}
+                creation={creation(row.leg, side, choose)}
+                disabled={creating}
               />
             );
           })}

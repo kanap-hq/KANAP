@@ -192,6 +192,18 @@ describe('FirstStepsTile', () => {
     expect(done('own_contract')).toBeTruthy();
   });
 
+  it('forgets the filter of the budget list once the example is erased', async () => {
+    sessionStorage.setItem('budget-list-context', JSON.stringify({ sort: 'x:ASC', q: 'azure', filters: '' }));
+    env.server = createFakeOnboardingServer({ angle: 'budget', mode: 'example', sampleData: { status: 'resetting', step: null } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderAt('/', <FirstStepsTile />, client);
+    await waitFor(() => expect(client.getQueryData(ONBOARDING_QUERY_KEY)).toBeTruthy());
+    expect(sessionStorage.getItem('budget-list-context')).not.toBeNull();
+    env.server.db.sampleData = { status: 'idle', step: null };
+    await act(() => client.refetchQueries({ queryKey: ONBOARDING_QUERY_KEY }));
+    await waitFor(() => expect(sessionStorage.getItem('budget-list-context')).toBeNull());
+  });
+
   it('hides itself for this user', async () => {
     env.server = createFakeOnboardingServer({ angle: 'budget', mode: 'example' });
     renderAt('/', <FirstStepsTile />);

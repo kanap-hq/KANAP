@@ -12,9 +12,9 @@ vi.mock('react-i18next', () => {
 });
 vi.mock('../../api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features: { importXlsx: true } }, isLoading: false }) }));
-const agent = vi.hoisted(() => ({ available: true }));
+const agent = vi.hoisted(() => ({ available: true, reasons: [] as string[] }));
 vi.mock('../../ai/useAiCapabilities', () => ({
-  useAiCapabilities: () => ({ data: { surfaces: { chat: { available: agent.available } } } }),
+  useAiCapabilities: () => ({ data: { surfaces: { chat: { available: agent.available, reasons: agent.reasons } } } }),
 }));
 
 import api from '../../api';
@@ -47,6 +47,7 @@ describe('ImportHeaderHelp', () => {
     get.mockReset();
     post.mockReset();
     agent.available = true;
+    agent.reasons = [];
     takeHandedFile();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
@@ -72,6 +73,13 @@ describe('ImportHeaderHelp', () => {
   it('offers both in the simple dialog too', async () => {
     await refuse(<CsvImportDialog open onClose={() => undefined} endpoint="/contacts" />, 'csv.preflightCheck');
     expect(screen.getByText('csv.headerHelpAgent')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'csv.giveFileToAgent' })).toBeInTheDocument();
+  });
+
+  it('offers the assistant while its included model waits for its acceptance', async () => {
+    agent.available = false;
+    agent.reasons = ['tenant_disabled', 'builtin_not_accepted'];
+    await refuse(<CsvImportDialogV2 open onClose={() => undefined} endpoint="/applications" />, 'buttons.validate');
     expect(screen.getByRole('button', { name: 'csv.giveFileToAgent' })).toBeInTheDocument();
   });
 
