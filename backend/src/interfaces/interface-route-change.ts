@@ -2,6 +2,8 @@ import { assertMiddlewareEligible } from './middleware-eligibility';
 import { insertMessageLinks, readMessageLinks } from './interface-messages';
 import { fieldLegs, insertFieldReferences, readFieldReferences, type FieldReference } from './interface-mapping-fields';
 import { requireNetworkAccess, treatmentAccess } from '../interface-bindings/interface-treatments';
+import { jobRefs, jobsLost, serverJobsGone, watchJobs, type LostJob } from '../interface-bindings/interface-job-writes';
+import { readFlowJobs } from './interface-jobs';
 import { groupBy } from './interface-deliveries';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
@@ -21,7 +23,7 @@ import { assertRestrictionFollowsApplications, interfaceBadRequest, lockInterfac
 import { lockInterfaceInstances } from './interface-instance-write';
 import { InterfaceLeg } from './interface-leg.entity';
 import { initializeInterfaceRoutes } from '../common/interface-route-backfill';
-import { assertSimpleRoutes } from './interface-legacy-route';
+import { assertLegacyStructure } from './interface-legacy-route';
 import { readEffectiveLegs, type EffectiveLeg } from './interface-usage-read';
 import type { InterfaceEntity } from './interface.entity';
 import { ROUTE_TYPES, replaceDefaultLegs, type InterfaceUsageReader, type RouteType } from './services/interfaces-base.service';
@@ -62,6 +64,8 @@ export type InterfaceRouteChangePreview = {
   updates: InterfaceRouteChangeItem[];
   /** The connections left without any network link (`manual` again when `derived`): their ids for an Infrastructure reader only. */
   connections_unlinked: { ids: string[] | null; count: number };
+  /** The jobs that go with their last flow and lose something nobody could guess. */
+  lost_jobs?: LostJob[];
   blockers: InterfaceChangeBlocker[];
   requires_confirmation: boolean;
   fingerprint: string;
@@ -128,7 +132,7 @@ type RuleRow = Record<string, unknown> & { id: string; mapping_set_id: string; u
 type Run = {
   messageLinks: Awaited<ReturnType<typeof readMessageLinks>>;
   tenantId: string; intf: InterfaceRow; next: PathInterface; routeChanged: boolean; middlewareChanged: boolean;
-  bindings: BindingRow[]; links: ConnectionLinkRecord[]; dropped: RuleRow[]; moved: Array<[RuleRow, string]>; preview: InterfaceRouteChangePreview;
+  bindings: BindingRow[]; jobs: Awaited<ReturnType<typeof readFlowJobs>>; links: ConnectionLinkRecord[]; dropped: RuleRow[]; moved: Array<[RuleRow, string]>; preview: InterfaceRouteChangePreview;
   /** The INT's mapping rules that apply to every leg, as read under the locks (`id|updated_at`). */
   general: Set<string>; fields: FieldReference[]; assigned: RuleRow[];
 };
@@ -225,7 +229,7 @@ export class InterfaceRouteChangeService {
          FROM interfaces i WHERE i.tenant_id = $1 AND i.id = $2`, [tenantId, id],
     );
     if (!intf) throw interfaceNotFound();
-    await assertSimpleRoutes(mg, tenantId, [id]);
+    await assertLegacyStructure(mg, tenantId, [id]);
     const legs = await readEffectiveLegs(mg, tenantId, [id]);
     const instances: InstanceRow[] = await mg.query(
       `SELECT p.*, ${interfaceInstanceRestrictionSql('p')}::text[] AS company_ids
@@ -269,6 +273,7 @@ export class InterfaceRouteChangeService {
     if (!routeChanged && appsChanged) blockers.push(...companyBlockers(await readRuleWorld(mg, tenantId, [id], [next.source_application_id, next.target_application_id]
       .filter((app): app is string => !!app)), next));
 
+    const jobs = await readFlowJobs(mg, tenantId, routeChanged ? [id] : []);
     let links: ConnectionLinkRecord[] = [];
     let rules: RuleRow[] = [];
     let unlinked: string[] = [];
@@ -276,7 +281,7 @@ export class InterfaceRouteChangeService {
     let fields: FieldReference[] = [];
     if (routeChanged) {
       links = bindings.length ? await readConnectionLinks(mg, tenantId, { bindingIds: bindings.map((row) => row.id) }) : [];
-      requireNetworkAccess(network, links.length > 0);
+      requireNetworkAccess(network, links.length > 0 || await serverJobsGone(mg, tenantId, [...jobs].map(([key, dropped]) => ({ id: key, dropped }))));
       unlinked = links.length ? (await mg.query(
         `SELECT c.id FROM connections c WHERE c.tenant_id = $1 AND c.id = ANY($2::uuid[]) AND NOT EXISTS (
            SELECT 1 FROM interface_connection_links l WHERE l.tenant_id = $1 AND l.connection_id = c.id AND l.id <> ALL($3::uuid[])) ORDER BY c.id`,
@@ -324,21 +329,24 @@ export class InterfaceRouteChangeService {
     const access = unlinked.length ? await readCrossReadAccess(mg, actor) : null;
     const version = (row: { id: string; updated_at: Date }) => ({ id: row.id, updated_at: row.updated_at });
     const messageLinks = await readMessageLinks(mg, tenantId, [id]);
+    const legOf = new Map(legs.map((leg) => [leg.id, leg]));
+    const lost = await jobsLost(mg, tenantId, bindings.map((row) => ({ id: row.id, leg: legOf.get(row.interface_leg_id), dropped: jobs.get(row.id) ?? [] })), new Set());
     const preview: InterfaceRouteChangePreview = {
       command, route_changed: routeChanged, removes, updates,
       connections_unlinked: { ids: access?.infrastructure ? unlinked : null, count: unlinked.length },
+      ...(lost.length ? { lost_jobs: lost } : {}),
       blockers,
       requires_confirmation: removes.length > 0 || updates.length > 0,
       fingerprint: interfaceChangeFingerprint({
         tenant_id: tenantId, user_id: actor.userId, operation: `change_route:${stable({ command, fields, assigned, updates, messageLinks })}`,
-        usages: [intf, ...legs, ...instances, ...bindings, ...rules].map(version),
+        usages: [intf, ...legs, ...instances, ...bindings, ...rules, ...[...jobs.values()].flat()].map(version),
         deployments: bindings.flatMap((row) => [row.source_instance_id, row.target_instance_id]).map((ref) => ({ id: ref, environment: deployments.get(ref)?.environment ?? null })),
         company_ids: instances.flatMap((row) => row.company_ids.map((company) => `${row.id}:${company}`)),
         // The connections left without links, as the preview counts them, even for an author who may not read them.
         link_ids: [...links.map((link) => link.id), ...unlinked.map((connection) => `connection:${connection}`)],
       }),
     };
-    return { tenantId, intf, next, routeChanged, middlewareChanged, bindings, links, dropped, moved, preview, fields, assigned, messageLinks, general: new Set(general.map(ruleVersion)) };
+    return { tenantId, intf, next, routeChanged, middlewareChanged, bindings, jobs, links, dropped, moved, preview, fields, assigned, messageLinks, general: new Set(general.map(ruleVersion)) };
   }
 
   private static async deployments(mg: EntityManager, tenantId: string, bindings: BindingRow[]): Promise<Map<string, PathDeployment>> {
@@ -410,6 +418,7 @@ export class InterfaceRouteChangeService {
       const beforeFields = groupBy(run.fields, f => f.rule_id);
       if (run.fields.length) await mg.query('DELETE FROM interface_mapping_fields WHERE tenant_id = $1 AND interface_id = $2', [tenantId, intf.id]);
       if (run.moved.length) await mg.query('SET CONSTRAINTS fk_interface_mapping_rules_leg DEFERRED');
+      const released = await watchJobs(mg, tenantId, { interfaceIds: [intf.id] });
       legs = await replaceDefaultLegs(mg.getRepository(InterfaceLeg), { id: intf.id, tenant_id: tenantId, integration_route_type: next.route as RouteType });
       const instances: Array<{ id: string }> = await mg.query(
         `WITH removed AS (DELETE FROM interface_instances WHERE tenant_id = $1 AND interface_id = $2 RETURNING *) SELECT * FROM removed ORDER BY id`,
@@ -444,8 +453,9 @@ export class InterfaceRouteChangeService {
         'SELECT id, updated_at FROM interface_mapping_rules WHERE tenant_id = $1 AND interface_id = $2 AND applies_to_leg_id IS NULL', [tenantId, intf.id],
       );
       if (general.some((rule) => !run.general.has(ruleVersion(rule)))) throw retry();
+      entries.push(...await released({ userId, ...audit }));
       for (const row of instances) log('interface_instances', row.id, 'delete', { ...row, cause: 'route_changed' }, null);
-      for (const row of run.bindings) log('interface_bindings', row.id, 'delete', row, null);
+      for (const row of run.bindings) log('interface_bindings', row.id, 'delete', { ...row, jobs: jobRefs(run.jobs.get(row.id)) }, null);
       for (const rule of run.dropped) log('interface_mapping_rules', rule.id, 'delete', withFields(rule, beforeFields), null);
       const held = new Map(run.moved.map(([rule]) => [rule.id, rule]));
       for (const rule of [...moved, ...run.assigned]) log('interface_mapping_rules', rule.id, 'update',

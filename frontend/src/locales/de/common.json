@@ -247,6 +247,8 @@
       "interface_bindings_other": "{{count}} Schnittstellenabschnitte",
       "interface_jobs_one": "{{count}} Schnittstelle mit einem darauf ausgeführten Job",
       "interface_jobs_other": "{{count}} Schnittstellen mit darauf ausgeführten Jobs",
+      "jobs_one": "{{count}} Job",
+      "jobs_other": "{{count}} Jobs",
       "server_assignments_one": "{{count}} Server",
       "server_assignments_other": "{{count}} Server",
       "business_processes_one": "{{count}} Geschäftsprozess",

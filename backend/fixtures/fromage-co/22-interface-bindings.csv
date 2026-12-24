@@ -1,4 +1,4 @@
-interface_id;environment;leg_order;source_application_name;target_application_name;status;source_endpoint;target_endpoint;trigger_details;env_job_name;authentication_mode;monitoring_url;env_notes;integration_tool_application_name;source_company;target_company
+interface_id;environment;leg_order;source_application_name;target_application_name;status;source_addresses;target_addresses;trigger_details;job_name;authentication_mode;monitoring_url;notes;job_application_name;source_company;target_company
 IF-FROMAGE-001;prod;1;SAP S/4HANA;Talend Data Integration;active;/api/customers;/jobs/sap_extract;Real-time customer updates;sap_salesforce_extract_prod;;;Prod extract leg;Talend Data Integration;;
 IF-FROMAGE-001;prod;2;Talend Data Integration;Talend Data Integration;active;/jobs/sap_extract;/jobs/sap_transform;Transformation pipeline;sap_salesforce_transform_prod;;;Prod transform leg;Talend Data Integration;;
 IF-FROMAGE-001;prod;3;Talend Data Integration;Salesforce Sales Cloud;active;/jobs/sap_load;/services/data/v60.0;Near real-time load;sap_salesforce_load_prod;;;Prod load leg;Talend Data Integration;;

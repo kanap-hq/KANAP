@@ -1,4 +1,5 @@
 // @database-spec
+import { giveJob } from './interface-jobs.fixtures';
 import * as assert from 'node:assert/strict';
 import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { RecordHistoryService } from '../../audit/record-history.service';
@@ -275,8 +276,10 @@ async function twins(w: World) {
   assert.equal(codeOf(await refused(w, () => preview(w, w.direct))), 'INTERFACE_INSTANCE_DUPLICATE_PATH', 'said in the preview');
   assert.equal(codeOf(await refused(w, () => confirm(w, w.direct, 'x'))), 'INTERFACE_INSTANCE_DUPLICATE_PATH');
   assert.deepEqual(await w.changes(before), {});
-  await w.q(`UPDATE interface_bindings SET env_job_name = CASE WHEN interface_instance_id = $2 THEN 'B' ELSE 'A' END
-    WHERE tenant_id = $1 AND interface_leg_id = $3 AND environment = 'prod'`, twin, w.badge);
+  for (const instance of [twin, w.instance]) {
+    const rows = await w.q(`SELECT id FROM interface_bindings WHERE tenant_id = $1 AND interface_instance_id = $2 AND interface_leg_id = $3`, instance, w.badge);
+    await giveJob(w.runner, w.tenantId, rows.map((row: any) => row.id), { name: instance === twin ? 'B' : 'A' });
+  }
   assert.deepEqual((await remove(w, w.direct)).said, { ...nothing, removed: ['prod'] });
 }
 
@@ -298,7 +301,10 @@ async function rights(w: World) {
   assert.deepEqual(await w.changes(before), {});
   // A server that runs the job is held to the same right, for a removal as for a change of route.
   const [{ id: server }] = await w.q(`INSERT INTO assets (tenant_id, name, kind, environment) VALUES ($1, 'batch-01', 'vm', 'prod') RETURNING id`);
-  const setServer = (id: string | null) => w.q('UPDATE interface_bindings SET job_runner_asset_id = $2 WHERE tenant_id = $1 AND interface_leg_id = ANY($3::uuid[])', id, [w.accounts, w.badge]);
+  const flows = await w.q('SELECT id FROM interface_bindings WHERE tenant_id = $1 AND interface_leg_id = ANY($2::uuid[])', [w.accounts, w.badge]);
+  const jobs: string[] = [];
+  for (const [i, row] of flows.entries()) jobs.push(await giveJob(w.runner, w.tenantId, row.id, { name: `Batch ${i}` }));
+  const setServer = (id: string | null) => w.q('UPDATE interface_jobs SET runner_asset_id = $2 WHERE tenant_id = $1 AND id = ANY($3::uuid[])', id, jobs);
   const switched = (actor: object) => w.h.changes.preview({ command: toDirect(w) }, actor, { manager: w.manager });
   await setServer(server);
   assert.deepEqual((await preview(w, w.accounts)).removed, ['prod']);
@@ -308,6 +314,14 @@ async function rights(w: World) {
     assert.ok(![server, 'batch-01'].some((text) => JSON.stringify(error.getResponse()).includes(text)));
   };
   await refusedByServer(() => preview(w, w.accounts, member));
+  // A job that another flow keeps loses nothing: no right on its server is asked.
+  await w.runner.query('SAVEPOINT shared');
+  for (const job of jobs) for (const row of flows) {
+    await w.q(`INSERT INTO interface_binding_jobs (tenant_id, interface_id, binding_id, job_id, position)
+      SELECT $1, interface_id, id, $3, 1 FROM interface_bindings WHERE tenant_id = $1 AND id = $2 ON CONFLICT DO NOTHING`, row.id, job);
+  }
+  assert.deepEqual((await preview(w, w.accounts, member)).removed, ['prod']);
+  await w.runner.query('ROLLBACK TO SAVEPOINT shared');
   await w.runner.query('SAVEPOINT route');
   await remove(w, w.people);
   await refusedByServer(() => switched(member));
@@ -438,7 +452,7 @@ async function instanceRestriction(w: World) {
 
 async function staleFingerprint(w: World) {
   const changesMeanwhile: Array<[string, () => Promise<unknown>]> = [
-    ['a binding', () => w.q("UPDATE interface_bindings SET env_notes = 'Seen' WHERE tenant_id = $1 AND id = $2", w.badgeBinding)],
+    ['a binding', () => w.q("UPDATE interface_bindings SET status = 'deprecated' WHERE tenant_id = $1 AND id = $2", w.badgeBinding)],
     ['a rule', () => w.q("UPDATE interface_mapping_rules SET title = 'Card' WHERE tenant_id = $1 AND id = $2", w.card)],
     ['an instance', () => w.q("UPDATE interface_instances SET name = 'Main' WHERE tenant_id = $1 AND id = $2", w.instance)],
     ['an exclusion', () => w.q('DELETE FROM interface_instance_exclusions WHERE tenant_id = $1 AND interface_leg_id = $2', w.accounts)],

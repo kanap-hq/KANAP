@@ -129,7 +129,7 @@ Click an application node to highlight its connections and open a detail panel o
 
 ### Selecting edges
 
-Click an interface edge to see interface details in the side panel. When the link goes through middleware, the map highlights the whole path, from the source to the targets it serves. Edges have a wider invisible hit area, so you don't need to click the line precisely.
+Click an interface edge to highlight all the links of the interface and see its details in the side panel. The link you clicked is drawn thicker. Edges have a wider invisible hit area, so you don't need to click the line precisely.
 
 ### Dragging nodes
 
@@ -175,22 +175,23 @@ When you select a node or edge, a side panel opens on the right with details.
 - **Servers**: Servers hosting this app, grouped by deployment, each group titled by the deployment's [label](applications.md#deployments). A cluster comes first, with a cluster icon and its members under it. Click a server name to open its workspace.
 - **Business owners** and **IT owners**: Responsible contacts
 - **Support information**: Support contacts with their roles. Click a contact name to navigate to the application's Technical tab.
-- **Messages**: What the application receives, sends and, for a middleware, relays. Click a message to open its mapping. When a company is chosen in the filter, the panel also names the companies served
+- **Messages**: What the application receives, sends and, for a middleware, relays. Click a message to open its mapping in a new tab. When a company is chosen in the filter, the panel also names the companies served
 - **Open application**: Opens the application workspace
 
 In the Instances view, a node is one deployment. Its panel shows the servers of that deployment only, its **Roles** in the interfaces drawn (source, middleware, target), and its **Internal transformations**: the legs that run from this deployment to itself, which the map does not draw.
 
 ### Interface panel
 
-In the Flow view, a link is one flow of an interface. Its panel shows:
+In the Flow view, the panel describes the whole interface. It shows:
 
-- The source and target applications, **Criticality**, **Route** and **Middleware** when the flow names it
-- **Messages**: The messages that travel on this link. Click one to open its mapping
+- The source and target applications, **Criticality**, **Route** and **Middleware** when the flows name it
+- **Messages**: The messages of the interface. Click one to open its mapping in a new tab
+- **Jobs**: The jobs of the interface, each with the place where it runs. Click one to open its window over the map
 - **Companies**: The companies served, when a company is chosen in the filter
 - **Open interface**: Opens the interface workspace
 - **View the instances**: Opens the Instances view on this interface, when it has any. If none runs in the environment chosen, the map shows all environments
 
-In the Instances view, select a link to see its deployments, endpoints and job name when available. The panel names the interface, instance, environment, leg and status of the link, with any environment gaps. Click the interface to open its instance. The messages and the network connections appear in the same panel. Each connection card shows source, destination, protocols, and the instance and leg it serves. **Open connection** opens the connection workspace. **View in Connection Map** opens the infrastructure topology, focused on the connection.
+In the Instances view, select a link to see its deployments and its jobs, each with its addresses when available. Click a job to open its window over the map. The panel names the interface, instance, environment, leg and status of the link, with any environment gaps. Click the interface to open its instance. The messages and the network connections appear in the same panel. Each connection card shows source, destination, protocols, and the instance and leg it serves. **Open connection** opens the connection workspace. **View in Connection Map** opens the infrastructure topology, focused on the connection.
 
 Without read access to Infrastructure, the panels say the network connections and servers are not readable.
 

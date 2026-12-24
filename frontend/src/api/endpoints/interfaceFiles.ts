@@ -13,7 +13,9 @@ export const INTERFACE_FILE_MAX_MB = 10;
 export type InterfaceFileGap = {
   row: number;
   operation: string;
-  code: 'INTERFACE_FILE_OUTSIDE_ATTACHMENT';
+  code: 'INTERFACE_FILE_OUTSIDE_ATTACHMENT' | 'INTERFACE_FILE_JOBS_LOST';
+  /** The jobs that go with their settings. */
+  jobs?: string[];
   /** Outside the attachment: the environments of each binding it places. */
   environments?: Array<{ source_environment: string | null; target_environment: string | null;
     cross_environment: boolean | null; outside_interface_instance_environment: boolean | null }>;
@@ -29,6 +31,8 @@ export type InterfaceFileReport = Omit<CsvImportResult, 'skipped'> & {
   warnings: CsvReportMessage[];
   notices?: { firstSheetOnly?: string };
   gaps: InterfaceFileGap[];
+  /** The jobs the file changes for other interfaces than its own rows name; absent from an older server. */
+  shared_jobs?: Array<{ row: number; job: string; interfaces: string[] }>;
   requires_confirmation: boolean;
   /** The state the check was composed on, sent back by the load; null when the file could not be read. */
   fingerprint: string | null;

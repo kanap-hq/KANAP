@@ -350,21 +350,21 @@ Die Liste **Datenvertraulichkeit** enthält die Datenklassen, die Anwendungen un
 
 ### Integrationsmuster
 
-Integrationsmuster, die von Schnittstellenabschnitten verwendet werden (z. B. REST API, Datei-Batch, Queue, DB-Staging).
+Integrationsmuster, die von Schnittstellenjobs verwendet werden (z. B. REST API, Datei-Batch, Queue, DB-Staging).
 
 **Spalten**: Name, Nicht mehr anbieten
 
 **Verwendung**:
-- Schnittstellenabschnitte → Feld **Muster**
+- Schnittstellenjobs → Feld **Muster**
 
 ### Authentifizierungsmodi für Schnittstellen
 
-Authentifizierungsmodi für die Abschnitte der Schnittstelleninstanzen (z. B. Dienstkonto, OAuth2, API-Schlüssel, Zertifikat).
+Authentifizierungsmodi für Schnittstellenjobs (z. B. Dienstkonto, OAuth2, API-Schlüssel, Zertifikat).
 
 **Spalten**: Name, Nicht mehr anbieten
 
 **Verwendung**:
-- Schnittstelleninstanzen → Feld **Authentifizierungsmodus**
+- Schnittstellenjobs → Feld **Authentifizierungsmodus**
 
 ### Datenkategorien für Schnittstellen
 
@@ -377,12 +377,12 @@ Geschäftsdatenkategorien für Schnittstellen (z. B. Stammdaten, Transaktional, 
 
 ### Datenformate für Schnittstellen
 
-Datenformate für Schnittstellenabschnitte (z. B. CSV, JSON, XML, IDoc, Binär).
+Datenformate für Schnittstellenjobs (z. B. CSV, JSON, XML, IDoc, Binär).
 
 **Spalten**: Name, Nicht mehr anbieten
 
 **Verwendung**:
-- Schnittstellenabschnitte → Feld **Format**
+- Schnittstellenjobs → Feld **Ausgabeformat**
 
 ### Schnittstellenprotokolle
 
@@ -395,12 +395,12 @@ Dieser Katalog enthält Protokollnamen wie HTTP/REST, gRPC und SFTP.
 
 ### Auslösertypen für Schnittstellen
 
-Auslösertypen für Schnittstellenabschnitte (z. B. Ereignisbasiert, Geplant, Echtzeit, Manuell).
+Auslösertypen für Schnittstellenjobs (z. B. Ereignisbasiert, Geplant, Echtzeit, Manuell).
 
 **Spalten**: Name, Nicht mehr anbieten
 
 **Verwendung**:
-- Schnittstellenabschnitte → Feld **Auslösertyp**
+- Schnittstellenjobs → Feld **Auslösertyp**
 
 ### Schnittstellentypen { #interface-types }
 
@@ -466,12 +466,12 @@ So können Sie Ihre Taxonomie im Laufe der Zeit weiterentwickeln, ohne bestehend
 | **Domänen** | Assets (Reiter Netzwerk → Domäne, FQDN), Seite Administrationszonen |
 | **Entitäten** | Verbindungen (Quell-/Zielentität), Verbindungskarte (Platzierung nach Graph-Ebene) |
 | **Hosting-Typen** | Standorte (Übersicht), Technologien (Hosting-Typ) |
-| **Integrationsmuster** | Schnittstellenabschnitte (Muster) |
-| **Authentifizierungsmodi für Schnittstellen** | Schnittstelleninstanzen (Authentifizierungsmodus) |
+| **Integrationsmuster** | Schnittstellenjobs (Muster) |
+| **Authentifizierungsmodi für Schnittstellen** | Schnittstellenjobs (Authentifizierungsmodus) |
 | **Datenkategorien für Schnittstellen** | Schnittstellen (Datenkategorie) |
-| **Datenformate für Schnittstellen** | Schnittstellenabschnitte (Format) |
+| **Datenformate für Schnittstellen** | Schnittstellenjobs (Ausgabeformat) |
 | **Schnittstellenprotokolle** | Nur Einstellungen |
-| **Auslösertypen für Schnittstellen** | Schnittstellenabschnitte (Auslösertyp) |
+| **Auslösertypen für Schnittstellen** | Schnittstellenjobs (Auslösertyp) |
 | **Schnittstellentypen** | Schnittstellen (Schnittstellentyp) |
 | **Vorfallkategorien** | Vorfälle (Kategorie) |
 | **IP-Adresstypen** | Assets (Reiter Netzwerk → IP-Adressen → Typ) |

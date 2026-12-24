@@ -153,7 +153,11 @@ export default function InterfaceFileImportDialog({ open, onClose, onImported }:
   };
 
   const done = !!report && !report.dryRun && report.ok;
-  const gaps = report?.dryRun ? report.gaps ?? [] : [];
+  // What the person confirms, in the order of the file: what a row goes beyond or deletes, and the other interfaces a job changes for.
+  const gaps = report?.dryRun ? [
+    ...(report.gaps ?? []).map((gap) => ({ row: gap.row, text: gapSentence(gap, t) })),
+    ...(report.shared_jobs ?? []).map(({ row, job, interfaces }) => ({ row, text: t(`${BASE}.sharedJob`, { job, interfaces: interfaces.join(', ') }) })),
+  ].sort((a, b) => a.row - b.row) : [];
   // A load's report says what was written: the check's warnings (an instance "will be created") are not its words.
   const shown = report ? readableReport(report.dryRun ? report : { ...report, warnings: [] }, t) : null;
   const sheet = report?.notices?.firstSheetOnly;
@@ -224,7 +228,7 @@ export default function InterfaceFileImportDialog({ open, onClose, onImported }:
               {gaps.map((gap, index) => (
                 <Typography component="li" variant="body2" key={`${gap.row}-${index}`}>
                   <Box component="span" sx={{ fontWeight: 500 }}>{t('common:csv.rowPrefix', { row: gap.row })}</Box>{' '}
-                  {gapSentence(gap, t)}
+                  {gap.text}
                 </Typography>
               ))}
             </Box>

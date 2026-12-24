@@ -151,6 +151,9 @@ const TABLE: Record<AiMutationWriteToolName, Record<string, Row>> = {
   change_interface_instances: {
     interfaces: { resource: 'applications', level: 'member', route: [InterfaceChangesController, 'apply'] },
   },
+  change_interface_jobs: {
+    interfaces: { resource: 'applications', level: 'member', route: [InterfaceChangesController, 'apply'] },
+  },
   change_interface_route: {
     interfaces: { resource: 'applications', level: 'member', route: [InterfaceChangesController, 'apply'] },
   },

@@ -1,10 +1,10 @@
 import type { TFunction } from 'i18next';
-import { environmentLabel } from '../../../../utils/applicationEnvironments';
+import { compareEnvironments, environmentLabel } from '../../../../utils/applicationEnvironments';
 import { deploymentLabelFull } from '../../../../utils/deploymentLabel';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import type { InterfacePathStop } from '../../../../components/interface-changes/InterfacePath';
-import { form, treatmentOf } from './model';
-import type { BindingEnd, BindingEnds, DiagramData, InstanceUsage, InterfaceInstanceRow, Place, Runner, UsageDeployment } from './types';
+import { form } from './model';
+import type { BindingEnd, BindingEnds, DiagramData, InstanceUsage, InterfaceInstanceRow, JobChoice, Place, Runner, UsageDeployment } from './types';
 
 const base = 'it:workspace.interface.instances';
 export function stepLabel(leg: { leg_type: string; flow_label?: string | null; job_name: string | null }) {
@@ -69,15 +69,19 @@ export const runnerText = (t: TFunction, runner: Runner) => runner.kind === 'ser
   ? runner.name ?? t(form + 'runnerHidden')
   : [runner.application_name, [environmentLabel(t, runner.environment), runner.name].filter(Boolean).join(' · ')].join(' ');
 
-/** Where the job of a usage runs. Null when it is not said, or on a server the person may not read. */
-export function placeOf(t: TFunction, data: DiagramData, usage: InstanceUsage): Place | null {
-  const id = usage.job_runner_instance_id || usage.job_runner_asset_id;
-  if (!id) return null;
-  const own = data.deployments.find((d) => d.id === id);
-  const runner = treatmentOf(data, usage)?.runner;
-  return { id, kind: usage.job_runner_instance_id ? 'deployment' : 'server',
-    name: own ? deploymentText(t, own.application_name, own) : runner ? runnerText(t, runner) : '' };
+/** Where a job runs. Null when it is not said, or on a server the person may not read. */
+export function placeOf(t: TFunction, job: JobChoice | undefined): Place | null {
+  const id = job?.runner_instance_id || job?.runner_asset_id;
+  return id && job.runner ? { id, kind: job.runner_instance_id ? 'deployment' : 'server', name: runnerText(t, job.runner) } : null;
 }
+
+/** Where a job runs, in words. Without a place, the environments of its flows tell it from the others of the same name. */
+export const jobWhere = (t: TFunction, job: Pick<JobChoice, 'runner'>, environments: readonly string[] = []) =>
+  (job.runner ? runnerText(t, job.runner) : [...environments].sort(compareEnvironments).map((code) => environmentLabel(t, code)).join(', '));
+
+/** What tells a job from the others of the same name: its place, then the interfaces that use it. */
+export const jobContext = (t: TFunction, job: JobChoice) =>
+  [jobWhere(t, job, job.environments), job.used_by.map((use) => use.interface_reference || use.name).join(', ')].filter(Boolean).join(' · ');
 
 /** These deployments of the interface, as places to run a job. */
 export const placesOf = (t: TFunction, data: DiagramData, ids: string[]): Place[] =>

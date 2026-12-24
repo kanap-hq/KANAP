@@ -98,20 +98,22 @@ Both filters must apply to the same instance. For example, choose **QA** under *
 
 ## The interface file { #the-interface-file }
 
-The interface file is a CSV file or a single-sheet Excel workbook. Each row describes an interface, a leg, an instance, a leg set up in an instance or a link to a network connection. The `row_type` column identifies the type. The column names stay in English in all languages. The file uses codes for values from your settings lists. For an interface, `interface_type` and `data_category` are optional.
+The interface file is a CSV file or a single-sheet Excel workbook. Each row describes an interface, a leg, an instance, a job, a leg set up in an instance or a link to a network connection. The `row_type` column identifies the type. The column names stay in English in all languages. The file uses codes for values from your settings lists. For an interface, `interface_type` and `data_category` are optional.
 
-Use **Export** with Reader access to Applications to download the results in CSV or Excel. The export respects the search, the column filters, **Environment** and **Deployments**. It includes the legs and the instances with their configurations. Network links and the servers that run jobs require read access to Infrastructure. A message tells you if they were omitted.
+Each job has one row (`job`), however many flows use it. The row holds its name, its place (`runs_on`) and its settings. On the row of a leg set up in an instance (`usage`), the `jobs` column names its jobs in order: write the `ref` of their rows, separated by `|`. The file leaves out the links between jobs and messages, and an import keeps those that exist.
 
-Simple exchanges keep the original file format. If the same leg runs several times in one instance, for example, Kadratis adds rows for the connections between steps and marks the file with `file_version` 2. You can check this file in the same workspace. Keep all rows, columns and references together on one sheet. With the extended editor, you can change a usage status, processing settings or the choice of an existing input. Review the report before loading. Kadratis calculates instance status from the usages.
+Use **Export** with Reader access to Applications to download the results in CSV or Excel. The export respects the search, the column filters, **Environment** and **Deployments**. It includes the legs and the instances with their jobs. Network links and the servers that run jobs require read access to Infrastructure. A message tells you if they were omitted.
+
+Simple exchanges keep the original file format. If the same leg runs several times in one instance, for example, Kadratis adds rows for the connections between steps and marks the file with `file_version` 2. You can check this file in the same workspace. Keep all rows, columns and references together on one sheet. With the extended editor, you can change a usage status, the settings of a job, the jobs of a usage or the choice of an existing input. Review the report before loading. Kadratis calculates instance status from the usages.
 
 To move an entire workspace with its field mappings, ask your administrator for a tenant transfer. Request the audit history as part of the transfer.
 
 With Member access to Applications, click **Import** and choose a file or drop it in **Import the interface file**. Files with network links or servers that run jobs also require read access to Infrastructure.
 
-1. Review the report. It lists records to create or update and explains any rejected rows. **To confirm** flags the rows that use a deployment outside the environment of their instance.
+1. Review the report. It lists records to create or update and explains any rejected rows. **To confirm** flags the rows that use a deployment outside the environment of their instance, the jobs whose settings or message links would be deleted, and the other interfaces that a changed job affects.
 2. Click **Load** or, if the report lists changes to confirm, **Confirm and load**.
 
-Import up to 100 interfaces per file. One rejected row prevents the entire import. Loading the same data twice creates no duplicates. Records omitted from the file stay in place. If the data changes after the check, review the updated report before loading again.
+Import up to 100 interfaces per file. One rejected row prevents the entire import. Loading the same data twice creates no duplicates. Records omitted from the file stay in place. If the data changes after the check, review the updated report before loading again. A file exported before jobs had their own rows is refused: export the interfaces again.
 
 To create a template, export a few simple interfaces.
 
@@ -122,12 +124,12 @@ To create a template, export a few simple interfaces.
 Click any row to open the workspace. Edit the name in the header and the interface properties in the right panel. Three of its six tabs describe the exchange, from the idea to the detail:
 
 - **Flow** draws the logical flows: the inputs, the outputs and what carries the data between them
-- **Instances** documents how these flows run in each environment: deployments, jobs, addresses and network connections
+- **Instances** documents how these flows run in each environment: deployments, jobs and network connections
 - **Data mapping** specifies the messages that travel and the fields they hold
 
 **Overview** holds the specification, **Relations** the links with other records, and **History** the [record changes](record-history.md).
 
-**Values no longer offered**: The interface type, the data category, the lifecycle, the criticality, the data class, and the status and the authentication mode of an instance list the values still offered in [IT Landscape Settings](it-ops-settings.md). A value with **Stop offering** ticked stays on the interfaces and instances that already have it, which keep it when they are saved. The others cannot take it, on this page or through Kad. On the **Flow** tab, a trigger, a pattern or a format no longer offered stays available while a leg of the interface has it.
+**Values no longer offered**: The interface type, the data category, the lifecycle, the criticality, the data class, the status of an instance, and the trigger type, the pattern, the output format and the authentication mode of a job list the values still offered in [IT Landscape Settings](it-ops-settings.md). A value with **Stop offering** ticked stays on the interfaces, instances and jobs that already have it, which keep it when they are saved. The others cannot take it, on this page or through Kad.
 
 The header carries **View in map** and **Delete**, a trash icon with its name in a tooltip (`applications:admin`). The confirmation uses the same check as **Delete**. It says this cannot be undone. When the interface has instances, it says so and offers **Also delete the instances**: the delete is available once that option is checked, the instances go with the interface, and the connections stay. The list opens again afterwards.
 
@@ -234,9 +236,9 @@ If a preview opens, nothing is saved until you confirm. Changes that need no pre
 
 ### Instances { #instances }
 
-An instance is one way the interface runs: in one environment, with its own deployments, jobs and addresses. Each instance has its own diagram. Click its name to collapse or expand it. A link from the [Interface Map](interface-map.md) takes you to the relevant instance. The heading gives its environment. A QA instance can read a production deployment.
+An instance is one way the interface runs: in one environment, with its deployments and jobs. Each instance has its own diagram. Click its name to collapse or expand it. A link from the [Interface Map](interface-map.md) takes you to the relevant instance. The heading gives its environment. A QA instance can read a production deployment.
 
-Open the source or the destination you want to configure. In a direct flow, the source, the box and the destination open the same window. Under **Addresses, format and network**, set the trigger, pattern and format of this leg in this instance. For example, receive CSV and send XML. A value nobody has chosen reads **Not set**. Your browser remembers whether you left this section open.
+Open the source or the destination you want to configure. In a direct flow, the source, the box and the destination open the same window. It holds the deployments, the status, the [jobs](#jobs) and the network connections of this leg in this instance.
 
 The window of an existing leg saves each field by itself, as in [Flow](#flow), and closes with **Close**. A change with wider effects, for example a deployment of another environment, asks for confirmation first.
 
@@ -250,17 +252,38 @@ Through a middleware, a destination reads every deployment of each of its source
 
 ##### Jobs { #jobs }
 
-Enter the **Job name** and, in **Runs on**, the application or the server that runs it. A job is optional.
+A job is a name and the place where it runs: a deployment or a server. It carries its own technical settings, and several flows and interfaces can share it. A job is optional.
 
-- **Direct**: enter the job once for all the flows of the box. Each flow keeps its own deployments, status, messages, addresses and network connections. Flows with different job names are drawn separately, each with its own source and destinations. The same applies to one job name that runs in different places. Flows without a job name stay grouped with the others while only one job name is known.
-- **Middleware**: one box shows the middleware and the destinations it feeds. Its window lists the jobs it runs. **Runs on** first offers the middleware, the sources that feed it and the destinations it feeds. **Add a job** adds another one after it: the jobs run one after the other, in the order shown. Describe the calculation in **Data mapping**.
-- **Source or destination behind a middleware**: its window shows its own job and the jobs of the middleware that run on its deployment. **Add a job** adds a job of the middleware that runs there.
+Enter the **Job name** and, in **Runs on**, the application or the server that runs it. While you type the name, Kadratis suggests the existing jobs, each with its place and the interfaces that use it. The jobs linked to the deployments of the box come first, under their own heading. Type a name, a place or an interface reference (`INT-33`) to find one. Choose one to link it with its settings. If you type the name and the place of an existing job, Kadratis links that job. A name without a place creates a new job, unless you choose one in the list.
 
-When a box serves several destinations, **Applies to** says whether the job serves them all or **This flow only**. The field is available once a job name is given. A flow without a job shows an empty name, even when the others in its box have one. To separate one destination, open it, choose **This flow only** and enter another job name: the other flows keep theirs. The arrow at the end of a job opens its details. The cross removes it.
+**Add a job** adds another one, in every window. The jobs run one after the other, in the order shown.
+
+- **Source or destination**: a job added here belongs to this flow. A new job gets the role **Extract** on a source and **Load** on a destination. Behind a middleware, the window also shows the jobs of the middleware that run on this deployment.
+- **Direct**: enter the jobs once for all the flows of the box. Each flow keeps its own deployments, status, messages and network connections. Flows that have no job in common are drawn separately, each with its own source and destinations. Flows without a job stay grouped with the others until the box splits.
+- **Middleware**: one box shows the middleware and the destinations it feeds. Its window lists the jobs it runs, and the jobs of its sources and destinations that run elsewhere than on their own deployment. **Runs on** first offers the middleware, the sources that feed it and the destinations it feeds. Describe the calculation in **Data mapping**.
+
+When a box serves several destinations, **Applies to** says whether the jobs serve them all or **This flow only**. The field is available once a job is given. A flow without a job shows an empty name, even when the others in its box have one. To separate one destination, open it, choose **This flow only** and enter another job: the other flows keep theirs.
+
+You can change the name or the place of a job in these windows. If another interface uses the job, the open interface gets its own job, with the same settings and message links, and the other interfaces keep theirs. Otherwise the job itself changes. To rename a job for all its interfaces, use [its window](#job-window).
+
+The cross removes a job from the flow. Removing or replacing a job asks for confirmation when settings or message links would be lost. A job that no flow uses any more is deleted.
 
 A small terminal icon marks the application or the middleware where jobs run. When a direct job runs outside the applications drawn, or when its place is not specified, the icon is in the middle box. Hover over it to see the job names, and the place if it is outside the diagram. Click it to open the window that lists them.
 
-Two instances of one environment can use the same deployments for the same companies, as long as something sets them apart, usually the job name. If a change would make them duplicates, for example clearing a job name, Kadratis refuses it and names both instances. Give one of them a different job, or delete one.
+Two instances of one environment can use the same deployments for the same companies, as long as something sets them apart, usually the job. If a change would make them duplicates, for example removing a job, Kadratis refuses it and names both instances. Give one of them a different job, or delete one.
+
+##### The window of a job { #job-window }
+
+The arrow at the end of a job opens its window. Under the title, **Used by** names the interfaces that use the job. Each field saves by itself and applies to all of them.
+
+- **Job name** and **Runs on**: a name and a place that another job already has are refused
+- **Role**: **Extract**, **Transform**, **Load**, one or several
+- **Trigger type**, **Trigger details**, **Pattern** and **Output format**. The first job of a flow starts with the trigger type, the pattern and the format of its leg, when it has any
+- **Authentication mode** and **Monitoring URL**
+- **Source addresses** and **Target addresses**: one address per line
+- **Notes**
+
+**Messages in INT-4** lists the messages of the open interface that this job handles. Use **Link a message** to add one, **Unlink** to remove it and **View mapping** to open its rules. You choose every link yourself.
 
 ##### Messages of an instance { #instance-messages }
 
@@ -274,7 +297,7 @@ With `applications:member`, choose **Add an instance** and fill in the window.
 2. **Status**: it applies to the instance and all its legs. You can then change each one in its own window.
 3. **Name** and the restriction to some companies are optional.
 4. Choose the source and destination deployments, and that of the middleware if there is one. A unique compatible deployment in that environment is preselected. Choose deployments in other environments explicitly. When an application has no deployment in this environment, **+ Create the … deployment** adds it from the list. For direct flows, choose one deployment per source application and one per destination. You can complete a missing leg later.
-5. **Job name** and **Runs on**: search for the place where the job runs. The list starts with the deployments the job reads or feeds. The other deployed applications follow (a scheduler, for example), then the servers (for a scheduled task, for example). Choosing or seeing a server requires access to Infrastructure. Without it, the field says that the server is hidden and you cannot change it. A server cannot be deleted while a job runs on it. When the instance has several jobs, open **Jobs** to fill in each one.
+5. **Job name** and **Runs on**: choose an existing job, or type a new name and search for the place where the job runs (see [Jobs](#jobs)). The list of places starts with the deployments the job reads or feeds. The other deployed applications follow (a scheduler, for example), then the servers (for a scheduled task, for example). Choosing or seeing a server requires access to Infrastructure. Without it, the field says that the server is hidden and you cannot change it. A server cannot be deleted while a job runs on it. When the instance has several jobs, open **Jobs** to fill in each one.
 
 For a joint start, use **Add a destination** beside the first destination and choose each additional deployment. For separate launches, create one instance per site.
 
@@ -284,7 +307,7 @@ At the right of an instance header, two icons edit the instance or delete it. **
 
 #### Deployments and network connections
 
-Open a source or a destination to check its deployments, job, authentication, endpoints, trigger, monitoring and notes. An orange warning identifies a deployment outside the expected environment or company scope. An orange broken link marks an active leg without a network connection. Open the link icon to inspect the connections. This requires access to Infrastructure. Removing a link keeps the [connection](connections.md) in the registry.
+Open a source or a destination to check its deployments, status, jobs and network connections. An orange warning identifies a deployment outside the expected environment or company scope. An orange broken link marks an active leg without a network connection. Open the link icon to inspect the connections. This requires access to Infrastructure. Removing a link keeps the [connection](connections.md) in the registry.
 
 To link a connection, click **Add** in the network connections of its window. The list first offers the connections that involve a server of the source or destination deployment. Clear **Servers of these deployments only** to see them all. When these servers have no connection to offer, the list shows all connections from the start.
 
@@ -340,13 +363,13 @@ Use this when you want an independent copy of an interface, typically to create 
 3. Choose whether to copy the instances (**Copy the instances**):
    - **Without the instances**: A clean copy: just the interface definition, legs, owners, and metadata
    - **With the instances**: The copy also has the instances and everything set up in them. Check the description of the copy before confirming.
-4. Optionally, choose a company in **For one company** (see below). **No, keep its companies** is the default
+4. In **Companies of the copy**, keep **The same as the original**, or reserve the copy for one company (see below)
 
 Mapping groups and rules keep their order. Field assignments, conditions and processing locations point to the corresponding steps in the copy. Choosing a company requires permission to read companies. If the interface changes before you confirm, review the updated copy options.
 
-A copy with the instances keeps their deployments, processing settings, statuses, exclusions and network links. The copy is independent of the original.
+A copy with the instances keeps their deployments, statuses, exclusions and network links. It uses the same jobs as the original: a change to a shared job applies to both. When the copy replaces the deployment where a job runs, it uses the job of the same name on the new deployment, or creates it with the same settings. The message links of the jobs go to the messages of the copy.
 
-**For one company**: use it when the same two applications exchange the same data for another company, on other deployments. The field offers the companies of the source and of the target, and shows when they have some. The copy is restricted to the company chosen. Each leg copied moves, side by side, to the deployment that serves the company in its environment: among those that serve it, the one with the fewest companies. It stays on a deployment shared by the whole group when no other serves the company more closely. A side whose application does not use the company keeps its deployment, and so do the middleware's.
+**A copy for one company**: use it when the same two applications exchange the same data for another company, on other deployments. The field offers the companies of the source and of the target, and shows when they have some. The copy is restricted to the company chosen. Each leg copied moves, side by side, to the deployment that serves the company in its environment: among those that serve it, the one with the fewest companies. It stays on a deployment shared by the whole group when no other serves the company more closely. A side whose application does not use the company keeps its deployment, and so do the middleware's.
 
 With **Copy the instances** ticked and a company chosen, **Instances to copy** lists the instances of the interface, all ticked. Untick those you leave out. The dialog then shows the legs before you confirm, instance by instance:
 
@@ -397,9 +420,11 @@ Use this when upgrading an application to a new version and you need to migrate 
 
 Ask Kad which instances an interface has, in which environments, and which deployments they use, leg by leg.
 
-Kad also reads the jobs: their name, schedule, authentication mode and notes, and the application or server that runs them. It reads the content of the mapping rules too. Ask, for example: "Which interface runs the Nightly orders job?" or "Which rules of INT-12 have a condition?"
+Kad also reads the jobs: their name, the application or server that runs them, their settings, the messages linked to them and the other interfaces that use them. It reads the content of the mapping rules too. Ask, for example: "Which interface runs the Nightly orders job?" or "Which rules of INT-12 have a condition?"
 
-When Kad reads an interface or its history, it does not receive the source and target addresses or the monitoring URL. It tells you to read them on the **Instances** tab.
+When Kad reads an interface or its history, it does not receive the source and target addresses or the monitoring URL. It tells you to read them in the window of the job, on the **Instances** tab.
+
+Kad prepares changes to the jobs as previews that you approve: add a job, new or already used by an interface, change it, remove it, and link or unlink a message. A change applies to every interface that uses the job, and the preview names them. You can also ask for another name or place for one interface only. Kad cannot undo these changes: ask for a new one.
 
 [Kad](ai-assistant.md) reads the type of each interface and can find interfaces by type. It also reads their companies, computed or restricted. It can restrict an interface to some companies, or clears the restriction, as a preview that you approve. When the change removes legs from instances, the preview lists them, and approving it checks them again. Such a change cannot be undone: change the companies again with a new preview.
 

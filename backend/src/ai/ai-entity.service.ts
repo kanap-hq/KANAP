@@ -1,5 +1,5 @@
 import { endNamesSql } from '../interfaces/interface-business';
-import { interfacesWithJob } from '../interfaces/interface-treatment';
+import { interfacesWithJob } from '../interfaces/interface-jobs';
 import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { effectiveAssignmentsSql } from '../app-asset-assignments/effective-assignments';
 import { deploymentRefs, readDeploymentDesignations } from '../app-instances/deployment-designation';

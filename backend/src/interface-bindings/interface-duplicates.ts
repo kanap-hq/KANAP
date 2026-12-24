@@ -1,8 +1,8 @@
-import { treatmentFields, treatmentOutput } from '../interfaces/interface-treatment';
+import { flowAddresses, flowValues, jobPlace, readFlowJobs, type InterfaceJob } from '../interfaces/interface-jobs';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { groupBy } from '../interfaces/interface-deliveries';
-import { effectiveBindingValue, effectiveLegValue } from '../interfaces/interface-usage-read';
+import { effectiveLegValue } from '../interfaces/interface-usage-read';
 import { keyOf, reaching, readBindingSources, sourceKey, type BindingSource } from './interface-delivery-paths';
 import { interfaceInstanceRestrictionSql } from './interface-instance-companies';
 
@@ -23,16 +23,16 @@ export const duplicateTransfer = {
 type Parent = { id: string; interface_id: string; environment: string; company_ids: string[]; excluded_leg_ids: string[] };
 type Usage = Record<string, unknown> & {
   id: string; interface_instance_id: string; interface_leg_id: string; source_instance_id: string; target_instance_id: string;
+  jobs?: ReadonlyArray<Omit<InterfaceJob, 'updated_at'>>;
 };
-type Leg = { id: string; leg_type?: string; trigger_type?: string | null; integration_pattern?: string | null; job_name: string | null; data_format: string | null };
+type Leg = { id: string; leg_type?: string; trigger_type?: string | null; integration_pattern?: string | null; data_format: string | null };
 type Link = { id: string; interface_binding_id: string; connection_id: string };
 type State = { parents: Parent[]; usages: Usage[]; legs: Leg[]; links: Link[]; choices: BindingSource[] };
-const otherFields = ['source_endpoint', 'target_endpoint', 'trigger_details',
-  'authentication_mode', 'integration_tool_application_id'] as const;
-const fields = ['env_job_name', ...treatmentFields, ...otherFields] as const;
+/** One value for a list of jobs, in order; blank when none of them says anything. */
+const listed = (values: Array<string | null | undefined>) => (values.some((v) => v?.trim()) ? values.map((v) => v?.trim() ?? '').join('\n') : '');
 
 /** The caller holds the interface locks. Read even peers outside the current filter, in batches.
- * The values of the usage and of its leg are kept separate for edits to inherited jobs. */
+ * A flow without a job runs with the values of its leg, kept apart from those of its jobs. */
 export async function readDuplicateState(mg: EntityManager, tenant: string, ids: string[]): Promise<State> {
   const read = <T>(sql: string) => mg.query<T[]>(sql, [tenant, ids]);
   const parents = await read<Parent>(`SELECT p.id, p.interface_id, p.environment, ${interfaceInstanceRestrictionSql('p')} AS company_ids,
@@ -41,17 +41,17 @@ export async function readDuplicateState(mg: EntityManager, tenant: string, ids:
              ORDER BY x.interface_leg_id) AS excluded_leg_ids
     FROM interface_instances p WHERE p.tenant_id = $1 AND p.interface_id = ANY($2::uuid[]) ORDER BY p.id`);
   const legs = await read<Leg>(`SELECT l.id, l.leg_type, ${effectiveLegValue('trigger_type')} AS trigger_type,
-      ${effectiveLegValue('integration_pattern')} AS integration_pattern, ${effectiveLegValue('job_name')} AS job_name, ${effectiveLegValue('data_format')} AS data_format
+      ${effectiveLegValue('integration_pattern')} AS integration_pattern, ${effectiveLegValue('data_format')} AS data_format
     FROM interface_legs l WHERE l.tenant_id = $1 AND l.interface_id = ANY($2::uuid[]) ORDER BY l.id`);
-  const usages = await read<Usage>(`SELECT b.id, b.interface_instance_id, b.interface_leg_id, b.source_instance_id, b.target_instance_id,
-      b.trigger_type, b.integration_pattern, ${fields.map((f) => effectiveBindingValue(f) + ' AS ' + f).join(', ')}
+  const usages = await read<Usage>(`SELECT b.id, b.interface_instance_id, b.interface_leg_id, b.source_instance_id, b.target_instance_id
     FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[]) ORDER BY b.id`);
+  const jobs = await readFlowJobs(mg, tenant, ids);
+  for (const usage of usages) usage.jobs = jobs.get(usage.id) ?? [];
   const links = await mg.query<Link[]>(`SELECT id, interface_binding_id, connection_id FROM interface_connection_links
     WHERE tenant_id = $1 AND interface_binding_id = ANY($2::uuid[]) ORDER BY id`, [tenant, usages.map((b) => b.id)]);
   return { parents, legs, usages, links, choices: await readBindingSources(mg, tenant, ids) };
 }
 
-const value = (field: unknown) => typeof field === 'string' ? field.trim() : '';
 function identities(state: State, previous?: State | null) {
   const old = new Map(previous?.usages.map((b) => [b.id, b]));
   const legs = new Map(state.legs.map((l) => [l.id, l]));
@@ -65,20 +65,21 @@ function identities(state: State, previous?: State | null) {
     const cells = rows.map((b) => {
       const leg = legs.get(b.interface_leg_id);
       const connections = links.get(b.id) ?? [];
-      const output = treatmentOutput(b, leg);
-      // A new or cleared override cannot distinguish itself by omission.
+      const jobs = (b.jobs ?? []) as InterfaceJob[];
+      // A flow that comes without a job, or loses its last one, cannot distinguish itself by omission.
       const prior = old.get(b.id);
-      const omitted = ['env_job_name', 'produced_format'].map((field) =>
-        !value(b[field]) && (!prior || !!value(prior[field])));
-      const job = value(output.effective_job_name);
-      const runner = b.job_runner_instance_id ? 'deployment:' + b.job_runner_instance_id : value(b.job_runner_asset_id) && 'server:' + b.job_runner_asset_id;
+      const omitted = !jobs.length && (!prior || !!prior.jobs?.length);
+      const names = listed(jobs.map((job) => job.name));
+      const places = listed(jobs.map(jobPlace));
+      const shown = (field: 'trigger_type' | 'integration_pattern' | 'data_format') => (jobs.length ? listed(jobs.map((job) => job[field])) : flowValues(field, [], leg).join());
       return {
         id: b.id, key: [b.interface_leg_id, b.source_instance_id, b.target_instance_id].join('/'),
-        // A direct transfer is drawn with the others of its job: only the job and its place part them.
-        apart: leg?.leg_type === 'direct' ? [job, runner] : null,
-        omitted, values: [job, value(output.data_format), value(b.result_name),
-          value(b.trigger_type ?? leg?.trigger_type), value(b.integration_pattern ?? leg?.integration_pattern), runner,
-          ...otherFields.map((f) => value(b[f])), connections.map((c) => c.connection_id).sort().join(',')],
+        // A direct transfer is drawn with the others of its jobs: only the jobs and their places part them.
+        apart: leg?.leg_type === 'direct' ? [names, places] : null,
+        omitted: [omitted, omitted], values: [names, shown('data_format'), shown('trigger_type'), shown('integration_pattern'), places,
+          listed(jobs.map((job) => job.trigger_details)), listed(jobs.map((job) => job.authentication_mode)),
+          flowAddresses(jobs, 'source_addresses') ?? '', flowAddresses(jobs, 'target_addresses') ?? '',
+          connections.map((c) => c.connection_id).sort().join(',')],
         // What feeds an output, named or by default. Null: nobody knows, the chosen input is gone or two jobs could serve it.
         sources: leg?.leg_type !== 'load' ? [] : upstreams.map(([leg, own]) => {
           const said = choices.get(sourceKey(b.id, leg));

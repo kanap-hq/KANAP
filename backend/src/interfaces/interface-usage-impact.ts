@@ -29,7 +29,9 @@ const impactQuery: Record<InterfaceUsageSubject['kind'], string> = {
   deployment: `
     SELECT b.id, b.interface_instance_id, b.interface_id, b.interface_leg_id, NULL::uuid
       FROM interface_bindings b
-     WHERE b.tenant_id = $1 AND $2 IN (b.source_instance_id, b.target_instance_id, b.job_runner_instance_id)`,
+     WHERE b.tenant_id = $1 AND ($2 IN (b.source_instance_id, b.target_instance_id) OR b.id IN (
+       SELECT c.binding_id FROM interface_jobs j JOIN interface_binding_jobs c ON c.tenant_id = j.tenant_id AND c.job_id = j.id
+        WHERE j.tenant_id = $1 AND j.runner_instance_id = $2))`,
   connection: `
     SELECT b.id, b.interface_instance_id, b.interface_id, b.interface_leg_id, x.id
       FROM connections c

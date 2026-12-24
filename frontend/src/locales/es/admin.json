@@ -1319,7 +1319,13 @@
       "flow_inputs": "Entradas que contribuyen",
       "flow_steps": "Pasos de transformación",
       "from_relay_id": "Middleware emisor",
-      "to_relay_id": "Middleware receptor"
+      "to_relay_id": "Middleware receptor",
+      "runner_instance_id": "Se ejecuta en",
+      "runner_asset_id": "Se ejecuta en",
+      "source_addresses": "Direcciones de origen",
+      "target_addresses": "Direcciones de destino",
+      "jobs": "Trabajos",
+      "message_name": "Mensaje"
     },
     "history": {
       "empty": "Todavía no hay historial",
@@ -1611,6 +1617,10 @@
         "covered_member": {
           "added": "Cubre a {{label}}",
           "removed": "Ya no cubre a {{label}}"
+        },
+        "job_message": {
+          "added": "Mensaje vinculado: {{label}}",
+          "removed": "Mensaje desvinculado: {{label}}"
         }
       },
       "unnamed": {
@@ -1816,7 +1826,10 @@
         "manual": "Presupuesto congelado manualmente",
         "redone": "Presupuesto congelado de nuevo"
       },
-      "deployment": "Despliegue {{deployment}}"
+      "deployment": "Despliegue {{deployment}}",
+      "interfaceJob": "Trabajo {{name}}",
+      "interfaceJobCreated": "Trabajo {{name}} añadido",
+      "interfaceJobDeleted": "Trabajo {{name}} eliminado"
     },
     "messages": {
       "loadDetailsFailed": "No se pudieron cargar los detalles de la entrada de auditoría."
@@ -2144,7 +2157,10 @@
       "portfolio_cost_items": "Costes introducidos",
       "portfolio_project_cost_baselines": "Presupuestos de proyectos",
       "portfolio_roadmap_versions": "Versiones de la hoja de ruta",
-      "portfolio_roadmap_version_projects": "Proyectos de una versión de la hoja de ruta"
+      "portfolio_roadmap_version_projects": "Proyectos de una versión de la hoja de ruta",
+      "interface_jobs": "Trabajos de las interfaces",
+      "interface_job_messages": "Mensajes de los trabajos de las interfaces",
+      "interface_binding_jobs": "Trabajos de los flujos de las interfaces"
     },
     "title": "Registro de auditoría",
     "values": {

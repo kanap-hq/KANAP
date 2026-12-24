@@ -1,3 +1,4 @@
+import type { InterfaceJob } from '../interface-jobs';
 import * as assert from 'node:assert/strict';
 import { assembleInterfaceExchanges, computedLifecycle, type ExchangeRows } from '../interface-exchange';
 import { interfaceLegRoles, type EffectiveBinding, type EffectiveLeg } from '../interface-usage-read';
@@ -38,9 +39,7 @@ function usage(id: string, step: EffectiveLeg, target: string, status = 'propose
     source_application_id: extraction ? 'origin' : 'hub', target_application_id: extraction ? 'hub' : 'destination',
     source_application_name: null, target_application_name: null, source_deployment: null, target_deployment: null,
     source_environment: 'prod', target_environment: 'prod', cross_environment: false, outside_interface_instance_environment: false,
-    integration_tool_application_id: null, integration_tool_application_name: null, monitoring_url: null, authentication_mode: null,
-    produced_format: null, result_name: null, job_runner_instance_id: null, job_runner_asset_id: null,
-    trigger_details: null, env_notes: null, env_job_name: null, source_endpoint: null, target_endpoint: null,
+    jobs: [],
     out_of_rule: false, out_of_rule_sides: [], anomalies: [] };
 }
 const rows: ExchangeRows = {
@@ -93,7 +92,7 @@ assert.deepEqual(foreign.anomalies, [{ code: 'missing_leg', id: 'l1' }]);
 assert.equal(foreign.instances[0].continuity, 'incomplete');
 const [titles] = assembleInterfaceExchanges({
   ...rows, instances: [parent, { ...parent, id: 'named', name: 'Flux 1' }],
-  bindings: [{ ...extraction, env_job_name: '/private/path', source_endpoint: 'private' }],
+  bindings: [{ ...extraction, jobs: [{ id: 'job', name: '/private/path', source_addresses: 'private' } as InterfaceJob] }],
 });
 assert.equal(titles.instances.find((p) => p.id === parent.id)!.flow_number, 2);
 const [broken] = assembleInterfaceExchanges({ ...rows, bindings: [
@@ -102,7 +101,6 @@ const [broken] = assembleInterfaceExchanges({ ...rows, bindings: [
 ] });
 assert.deepEqual(broken.anomalies, [{ code: 'missing_status', id: 'a' }, { code: 'missing_instance', id: 'l1' }]);
 assert.equal(broken.instances[0].computed_lifecycle, null);
-assert.equal(broken.instances[0].usages[0].effective_job_name, 'Default');
 assert.equal(broken.unassigned[0].id, 'l1');
 
 // Four extractions of the same application can have independent results. Their identical

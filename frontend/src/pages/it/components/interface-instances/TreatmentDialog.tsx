@@ -1,36 +1,29 @@
 import React from 'react';
 import { Alert, Box, Button, Stack } from '@mui/material';
 import Add from '@mui/icons-material/Add';
-import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { KanapDialog, PropertyRow, SaveStatus } from '../../../../components/design';
 import MultiChoiceField from '../../../../components/fields/MultiChoiceField';
-import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
-import { getApiErrorMessage } from '../../../../utils/apiErrorMessage';
-import { catalogOptionLabel, offeredCatalogOptions } from '../../../../utils/catalogOffered';
 import { legTypeLabel } from '../../../../utils/interfaceLegType';
 import { companyLabels } from '../servedCompanies';
 import MessagePanel from '../interface-flow/MessagePanel';
 import { editor } from '../interface-flow/flow';
 import { useLiveSave, type Outcome } from '../interface-flow/useLiveSave';
-import TechnicalDetails from './TechnicalDetails';
-import BindingValuesFields from './BindingValuesFields';
-import { addJobPlace, freeJobPlace } from './jobPlaces';
-import { deploymentText, endsText, instanceLabel, placeOf, placesOf, stepLabel } from './labels';
-import { binding, connected, ends, fedByAdded, form, jobsHere, servedBy, suggest, supply } from './model';
+import { firstJob, listEdit, NO_JOB, swapped, type JobDraft } from './jobWrites';
+import { deploymentText, endsText, instanceLabel, placesOf, stepLabel } from './labels';
+import { binding, connected, ends, fedByAdded, form, jobKey, jobsHere, jobsIn, servedBy, suggest, supply } from './model';
 import { BindingLinkList, BindingLinks } from './BindingLinks';
-import { Choice, Deployment, JobFields, JobRow, StatusField, TextValue } from './TreatmentFields';
-import type { Cell, DiagramData, Edit, InstanceUsage, Place, SourceChoice, Submit } from './types';
+import { Choice, Deployment, JobFields, StatusField } from './TreatmentFields';
+import type { Cell, DiagramData, Edit, InstanceUsage, SourceChoice, Submit } from './types';
+import { useJobLabel, useJobLines, type JobLine, type LineCommand } from './useJobLines';
 
-type Patch = Record<string, string | null>;
 /** What the window shows for one transfer: what the server holds, under what the person changed since. */
-type Values = { source: string; target: string; status: string; patch: Patch;
+type Values = { source: string; target: string; status: string;
   /** What feeds an output, by input. */
   choices: Record<string, string[]> };
-const RUNNER = ['job_runner_instance_id', 'job_runner_asset_id'] as const;
 
 /**
- * A binding, or the direct transfers of one job. The fields of an existing binding save themselves and
+ * A binding, or the direct transfers drawn together. The fields of an existing binding save themselves and
  * lock nothing; a binding still to create is saved by its button, once its two deployments are chosen.
  */
 export default function TreatmentDialog({
@@ -42,10 +35,8 @@ export default function TreatmentDialog({
   saving,
   readOnly,
   onMapping,
-  network,
   refresh,
   onOpen,
-  onFlow,
 }: {
   data: DiagramData;
   cell: Cell;
@@ -55,16 +46,12 @@ export default function TreatmentDialog({
   saving: boolean;
   readOnly: boolean;
   onMapping?: (messageId: string) => void;
-  network: boolean;
   refresh: () => void;
-  /** The window of a job of the middleware that runs here. */
-  onOpen: (job: InstanceUsage) => void;
-  /** The flow has one more place for a job. */
-  onFlow?: () => void;
+  /** The window of a job. */
+  onOpen: (job: string) => void;
 }) {
   const { t } = useTranslation(['it', 'common']);
-  const client = useQueryClient();
-  const { byField } = useItOpsEnumOptions();
+  const labelOf = useJobLabel();
   const { instance } = cell;
   const [selected, select] = React.useState(cell.usage?.id);
   const usage = cell.job?.find((u) => u.id === selected) ?? cell.usage;
@@ -87,63 +74,32 @@ export default function TreatmentDialog({
     source: u?.source_deployment?.id ?? (transfers ? '' : suggest(options('source'), instance.environment)),
     target: u?.target_deployment?.id ?? (transfers ? '' : suggest(options('target'), instance.environment)),
     status: u ? (u.status ?? '') : 'active',
-    patch: {},
     choices: {},
   });
   const [drafts, setDrafts] = React.useState<ReadonlyMap<string | undefined, Partial<Values>>>(new Map());
   const valuesOf = (u: InstanceUsage | null): Values => ({ ...start(u), ...drafts.get(u?.id) });
-  const { source, target, status, patch, choices } = valuesOf(usage);
+  const { source, target, status, choices } = valuesOf(usage);
   const edit = (rows: Array<InstanceUsage | null>, change: (values: Values) => Partial<Values>) =>
     setDrafts((was) => new Map([...was, ...rows.map((u): [string | undefined, Partial<Values>] => {
       const held = was.get(u?.id);
       return [u?.id, { ...held, ...change({ ...start(u), ...held }) }];
     })]));
-  const read = (u: InstanceUsage | null, key: string) => {
-    const typed = valuesOf(u).patch;
-    return key in typed ? (typed[key] ?? '') : ((u?.[key as keyof InstanceUsage] as string | null | undefined) ?? '');
-  };
-  const value = (key: string) => read(usage, key);
-  // A value nobody chose can be left or put back so; one the leg gives has nothing to go back to.
-  const unset = (given?: string | null) => given ? undefined : t('common:selects.notSet');
-  const update = (key: string, next: string) => edit([usage], (v) => ({ patch: { ...v.patch, [key]: next || null } }));
 
-  const nameOf = (u: InstanceUsage) =>
-    (!('env_job_name' in valuesOf(u).patch) ? u.effective_job_name
-      : read(u, 'env_job_name') || (read(u, 'produced_format') ? '' : legOf(u).job_name))?.trim() ?? '';
-  /** The name a job runs under once its field is left as it is: a name just cleared is gone, only its flow's remains. */
-  const jobName = (u: InstanceUsage | null) => (u ? nameOf(u) : read(u, 'env_job_name') || leg.job_name || '');
-  // The name of the job and its place belong to the job: they are read and written on all the transfers that hold
-  // the same ones. A transfer drawn with them without a job of its own shows none, and nothing is written on it.
-  const jobOf = (u: InstanceUsage) => [nameOf(u), ...RUNNER.map((key) => read(u, key))].join('\n');
-  const without = (u: InstanceUsage) => !jobOf(u).trim();
+  // The jobs of a direct transfer are its own. Those that have the same ones are written together, until one parts.
+  const listOf = (u: InstanceUsage) => (u.job_ids ?? []).join();
   const sharing = (id?: string) => {
     const one = transfers?.find((u) => u.id === id);
-    return one ? transfers!.filter((u) => jobOf(u) === jobOf(one)).map((u) => u.id) : [];
+    return one ? transfers!.filter((u) => listOf(u) === listOf(one)).map((u) => u.id) : [];
   };
-  // Chosen with the transfer, then kept: a name half typed never takes in the transfers that hold it.
+  // Chosen with the transfer, then kept.
   const [scope, setScope] = React.useState(() => sharing(selected));
-  const job = transfers ? transfers.filter((u) => u === usage || scope.includes(u.id)) : [usage];
-  const alone = !!transfers && job.length === 1;
-  const jobValue = (key: string) => job.map((u) => read(u, key)).find(Boolean) ?? '';
-  /** All of them: this transfer and those without a job take the one of the others, else its own. */
-  const given = transfers?.find((u) => u !== usage && !without(u)) ?? usage;
-  const team = alone ? transfers!.filter((u) => u === usage || without(u) || jobOf(u) === jobOf(given!)) : job;
-  const setAlone = (yes: boolean) => {
-    setScope(yes ? [usage!.id] : team.map((u) => u!.id));
-    if (!yes)
-      edit(team, (v) => ({
-        patch: { ...v.patch, env_job_name: nameOf(given!) || null, ...Object.fromEntries(RUNNER.map((key) => [key, read(given!, key) || null])) },
-      }));
-  };
+  const flows = !usage ? [] : transfers ? transfers.filter((u) => u === usage || scope.includes(u.id)) : [usage];
+  const alone = !!transfers && flows.length === 1;
+  /** All of them: this transfer, those without a job and those with jobs of the same names and places take the ones of the others, else its own. */
+  const given = transfers?.find((u) => u !== usage && !!listOf(u)) ?? usage;
+  const names = (u: InstanceUsage) => jobsIn(data, u).map(jobKey).join('\n\n');
+  const team = alone ? transfers!.filter((u) => u === usage || !listOf(u) || names(u) === names(given!)) : flows;
 
-  // Sources first, as they are drawn. A job of the middleware also takes the places its box offers.
-  const own = placesOf(t, data, [...new Set([...job.map((u) => valuesOf(u).source), ...job.map((u) => valuesOf(u).target),
-    ...(local && usage ? connected(instance, servedBy(instance, usage.id)) : [])])]);
-  // The place just chosen is named here until the next read names it.
-  const [place, setPlace] = React.useState<Place>();
-  const runnerId = RUNNER.map(jobValue).find(Boolean);
-  const runner = !runnerId ? null
-    : [place, ...own, ...job.map((u) => u && placeOf(t, data, u))].find((p) => p?.id === runnerId) ?? null;
   const inputs = usage && leg.leg_type === 'load' ? (instance.deliveries?.find((d) => d.output_leg_id === leg.id)?.input_leg_ids ?? [])
     .map((id) => ({ id, ...supply(instance, usage, id) })) : [];
   const sources: SourceChoice[] = !usage ? fedByAdded(instance, leg.leg_type === 'extract'
@@ -154,41 +110,14 @@ export default function TreatmentDialog({
   });
   const changesOf = (u: InstanceUsage | null) => {
     const v = valuesOf(u);
-    const { patch } = v;
-    const differs = (key: string) => key in patch && (patch[key] || null) !== ((u?.[key as keyof InstanceUsage] as string | null | undefined) || null);
-    // The two kinds of place exclude each other: the server wants both as soon as one changes.
-    const runner = RUNNER.some(differs) ? Object.fromEntries(RUNNER.map((key) => [key, (key in patch ? patch[key] : u?.[key]) || null])) : {};
-    const fields: Patch = {
-      ...Object.fromEntries(Object.entries(patch).filter(([key]) => !(RUNNER as readonly string[]).includes(key) && differs(key))),
-      ...runner,
-      ...(v.source && u?.source_deployment?.id !== v.source && { source_instance_id: v.source }),
-      ...(v.target && u?.target_deployment?.id !== v.target && { target_instance_id: v.target }),
+    return {
+      fields: {
+        ...(v.source && u?.source_deployment?.id !== v.source && { source_instance_id: v.source }),
+        ...(v.target && u?.target_deployment?.id !== v.target && { target_instance_id: v.target }),
+      },
+      restated: !!u && (u.status ?? '') !== v.status,
     };
-    return { fields, restated: !!u && (u.status ?? '') !== v.status };
   };
-  // The jobs of the middleware that this source or destination runs. One given another place stays until the window closes.
-  const hosted = usage && !transfers ? jobsHere(instance, usage).map((u) => u.id) : [];
-  const [met, meet] = React.useState(hosted);
-  const here = [...new Set([...met, ...hosted])].flatMap((id) => instance.usages.find((u) => u.id === id) ?? []);
-  const runnerHere = (u: InstanceUsage) => {
-    const id = RUNNER.map((key) => read(u, key)).find(Boolean);
-    return !id ? null : [place, ...placesOf(t, data, connected(instance, servedBy(instance, u.id))), placeOf(t, data, u)].find((p) => p?.id === id) ?? null;
-  };
-  const [adding, setAdding] = React.useState(false);
-  // One more job run here: a job of the middleware for what this card sends or receives, whose own exchange keeps a single one.
-  const [extra, setExtra] = React.useState<string>();
-  const [card, relay] = leg.leg_type === 'extract' ? [usage?.source_deployment, usage?.target_deployment] : [usage?.target_deployment, usage?.source_deployment];
-  const fed = !usage || transfers ? [] : leg.leg_type === 'load' ? [usage] : leg.leg_type !== 'extract' ? []
-    : instance.usages.filter((o) => instance.branches?.some((b) => b.input_binding_id === usage.id && b.output_binding_id === o.id));
-  const canAdd = !readOnly && !!card && !!relay && card.id !== relay.id && fed.length > 0;
-  const fresh = hosted.filter((id) => !met.includes(id));
-  if (fresh.length) {
-    meet([...met, ...fresh]);
-    // Just written, it takes what is still being typed.
-    const made = instance.usages.find((u) => u.id === fresh[0])!;
-    if (extra !== undefined && extra.trim() !== made.env_job_name) edit([made], (v) => ({ patch: { ...v.patch, env_job_name: extra || null } }));
-    setExtra(undefined);
-  }
   const { fields, restated } = changesOf(usage);
   const bindings = (transfers ?? []).flatMap((u) => {
     const change = changesOf(u);
@@ -197,44 +126,57 @@ export default function TreatmentDialog({
   });
   const dirty = Object.keys(fields).length > 0 || (!!usage && (restated || sources.length > 0)) || bindings.length > 0;
   const incomplete = !source || !target;
-  const ownChange: Edit | null = !usage || !dirty || readOnly ? null
+  const change: Edit | null = !usage || !dirty || readOnly ? null
     : transfers ? (bindings.length === 1 ? { operation: 'update_binding', ...bindings[0] }
       : { operation: 'update_bindings', interface_instance_id: instance.id, bindings })
       : { operation: 'update_binding', interface_binding_id: usage.id, ...fields, ...(status && { status }) };
-  const [hostedChange] = readOnly ? [] : here.flatMap((u): Edit[] => {
-    const { fields } = changesOf(u);
-    return Object.keys(fields).length ? [{ operation: 'update_binding', interface_binding_id: u.id, ...fields }] : [];
-  });
-  const change = ownChange ?? hostedChange ?? null;
-  const writeExtra = async (name: string): Promise<Outcome> => {
-    try {
-      let place = freeJobPlace(data, instance, fed);
-      if (!place) {
-        place = await addJobPlace(client, data, relay!);
-        onFlow?.();
-      }
-      return await onWrite({
-        operation: 'create_binding', interface_instance_id: instance.id, interface_leg_id: place, status: usage!.status ?? 'active',
-        source_instance_id: relay!.id, target_instance_id: relay!.id, env_job_name: name, job_runner_instance_id: card!.id, job_runner_asset_id: null,
-      }, fed.map((o) => ({ output_binding_id: o.id, upstream_binding_id: 'new:0' })));
-    } catch (e) {
-      return { error: getApiErrorMessage(e, t, t('components.interfaceChanges.failed')) };
-    }
-  };
-  const live = useLiveSave<{ change: Edit; sources: SourceChoice[] } | { job: string }>({
-    command: change ? { change, sources: !ownChange || transfers ? [] : sources }
-      : canAdd && extra?.trim() ? { job: extra.trim() } : null,
+
+  // Its own jobs, then those of the middleware that this source or destination runs; the other way round where the flow ends.
+  // One given another place stays until the window closes.
+  const around = [...new Set([...flows.map((u) => valuesOf(u).source), ...flows.map((u) => valuesOf(u).target), ...(!usage ? [source, target] : []),
+    ...(local && usage ? connected(instance, servedBy(instance, usage.id)) : [])])];
+  const own = placesOf(t, data, around);
+  const mine: JobLine[] = usage ? jobsIn(data, usage).map((held, i) => {
+    const having = flows.filter((u) => u.job_ids?.includes(held.id));
+    return {
+      key: `own:${usage.id}:${i}`, jobs: [held], listed: usage.job_ids!, own, label: labelOf(having.length),
+      apart: alone && data.instances.some((row) => row.usages.some((u) => u.id !== usage.id && u.job_ids?.includes(held.id))),
+      put: (job) => onWrite(listEdit(instance, having, swapped(new Set([held.id]), job))),
+    };
+  }) : [];
+  const keyOf = (u: InstanceUsage, job: string) => `here:${u.id}:${u.job_ids!.indexOf(job)}`;
+  const hosted = usage && !transfers ? jobsHere(data, instance, usage) : [];
+  const [met, meet] = React.useState(() => hosted.map(({ usage: u, job }) => keyOf(u, job.id)));
+  const shown = new Set([...met, ...hosted.map(({ usage: u, job }) => keyOf(u, job.id))]);
+  const here = !usage || transfers ? [] : instance.usages.filter((u) => u.leg_type === 'transform' && u !== usage).flatMap((u) =>
+    jobsIn(data, u).filter((job) => shown.has(keyOf(u, job.id))).map((held): JobLine => ({
+      key: keyOf(u, held.id), jobs: [held], listed: u.job_ids!, own: placesOf(t, data, connected(instance, servedBy(instance, u.id))), label: labelOf(servedBy(instance, u.id).length),
+      // The last job of a step takes the step with it.
+      put: (job) => onWrite(!job && u.job_ids!.length === 1 ? { operation: 'delete_binding', interface_binding_id: u.id }
+        : listEdit(instance, [u], swapped(new Set([held.id]), job))),
+    })));
+  const [adding, setAdding] = React.useState<number>();
+  const fresh: JobLine = { key: `own:${usage?.id}:${mine.length}`, jobs: [], listed: mine.flatMap(({ jobs }) => jobs.map((job) => job.id)), own, label: labelOf(flows.length),
+    put: (job) => (job ? onWrite(listEdit(instance, flows, swapped(new Set(), job))) : Promise.resolve('saved')) };
+  // The row to fill is there until its job is written: that one then takes its place.
+  const empty = !mine.length && !here.length;
+  const blank = !readOnly && (adding === mine.length || empty);
+  const held = blank || empty ? [...mine, fresh] : mine;
+  const lines = !usage ? [] : leg.leg_type === 'extract' ? [...held, ...here] : [...here, ...held];
+  const jobs = useJobLines({ lines, environment: instance.environment, readOnly, onWrite });
+  const reset = () => { setAdding(undefined); meet([]); jobs.reset(); };
+  // The job of a binding still to create, written with it.
+  const [first, setFirst] = React.useState<JobDraft>(NO_JOB);
+
+  const live = useLiveSave<{ change: Edit; sources: SourceChoice[] } | LineCommand>({
+    command: change ? { change, sources: transfers ? [] : sources } : jobs.command,
     send: async (command) => {
-      if ('job' in command) {
-        const outcome = await writeExtra(command.job);
-        if (outcome === 'dropped') setExtra(undefined);
-        return outcome;
-      }
+      if ('line' in command) return jobs.send(command);
       const before = drafts;
       const outcome = await onWrite(command.change, command.sources);
       if (outcome === 'dropped') setDrafts(new Map());
       // What still waits to be written stays.
-      if (outcome === 'saved' && !(ownChange && hostedChange)) setDrafts((now) => (now === before ? new Map() : now));
+      if (outcome === 'saved') setDrafts((now) => (now === before ? new Map() : now));
       return outcome;
     },
     onClose,
@@ -242,14 +184,24 @@ export default function TreatmentDialog({
   // The other commands of the window start once its last field is written.
   const act: Submit = (...command) => void live.after(async () => onSave(...command));
   const [refused, refuse] = React.useState('');
-  const removeJob = (u: InstanceUsage) => void live.after(async () => {
+  /** Another write of the window, then what follows it. */
+  const run = (write: () => Promise<Outcome>, then: () => void) => void live.after(async () => {
     refuse('');
-    const outcome = await onWrite({ operation: 'delete_binding', interface_binding_id: u.id });
+    const outcome = await write();
     if (typeof outcome === 'object') refuse(outcome.error);
+    if (outcome === 'saved') then();
   });
+  const setAlone = (yes: boolean) => {
+    if (yes) return setScope([usage!.id]);
+    const wanted = listOf(given!);
+    const late = team.filter((u) => listOf(u) !== wanted);
+    const then = () => { setScope(team.map((u) => u.id)); reset(); };
+    if (!late.length) then();
+    else run(() => onWrite(listEdit(instance, late, () => (given!.job_ids ?? []).map((id) => ({ id })))), then);
+  };
   const save = () =>
     onSave(
-      { operation: 'create_binding', interface_instance_id: instance.id, interface_leg_id: leg.id, ...fields, status },
+      { operation: 'create_binding', interface_instance_id: instance.id, interface_leg_id: leg.id, ...fields, status, ...firstJob(first) },
       sources,
     );
   const coverage = instance.coverage?.find((c) => c.output_binding_id === usage?.id);
@@ -265,60 +217,10 @@ export default function TreatmentDialog({
     ),
   );
   const disable = readOnly || saving;
-  const jobChange = (rows: Array<InstanceUsage | null>) => ({ name, runner: next }: { name?: string; runner?: Place | null }) => {
-    if (next) setPlace(next);
-    edit(rows, (was) => ({
-      patch: {
-        ...was.patch,
-        ...(name !== undefined && { env_job_name: name || null }),
-        ...(next !== undefined && {
-          job_runner_instance_id: next?.kind === 'deployment' ? next.id : null,
-          job_runner_asset_id: next?.kind === 'server' ? next.id : null,
-        }),
-      },
-    }));
-  };
-  const ownFields = {
-    name: jobValue('env_job_name'),
-    placeholder: job.map(jobName).find(Boolean) ?? '',
-    value: runner,
-    own,
-    environment: instance.environment,
-    withheld: !runner && job.some((u) => u?.job_runner_withheld),
-    disabled: disable,
-    onChange: jobChange(job),
-  };
-  // With jobs of the middleware beside it, the one of this exchange shows once it exists or is asked for.
-  const heldJob = job.some((u) => u && (u.effective_job_name?.trim() || RUNNER.some((key) => u[key]) || u.job_runner_withheld));
-  const filled = heldJob || !!(ownFields.name || runner);
-  const more: 'more'[] = extra === undefined ? [] : ['more'];
-  const mine: 'own'[] = adding || filled || (!here.length && !more.length) ? ['own'] : [];
-  const listed = leg.leg_type === 'extract' ? [...mine, ...here, ...more] : [...here, ...more, ...mine];
-  const canAddHere = canAdd || here.length > 0;
-  // Where more jobs may come, the first one leaves the room of their buttons at once.
-  const Row = canAddHere ? JobRow : JobFields;
-  const jobRows = listed.map((u, i) => {
-    const number = listed.length > 1 ? `${i + 1}. ` : '';
-    if (u === 'own') return <Row key="own" {...ownFields} added={adding} label={number + (job.length > 1 ? t(form + 'jobShared', { count: job.length }) : t(form + 'job'))}
-      {...(!disable && (here.length > 0 || more.length > 0) && { onRemove: () => { setAdding(false); ownFields.onChange({ name: '', runner: null }); } })} />;
-    // By place among the jobs of the middleware: the one just written keeps the cursor.
-    const key = leg.leg_type === 'extract' ? i - mine.length : i;
-    if (u === 'more') return <JobRow key={key} label={number + (fed.length > 1 ? t(form + 'jobShared', { count: fed.length }) : t(form + 'job'))}
-      name={extra!} value={{ kind: 'deployment', id: card!.id, name: deploymentText(t, leg.leg_type === 'extract' ? usage!.source_application_name : usage!.target_application_name, card!) }}
-      own={[]} environment={instance.environment} fixed added onChange={({ name }) => setExtra(name ?? '')} onRemove={() => setExtra(undefined)} />;
-    const count = servedBy(instance, u.id).length;
-    const value = runnerHere(u);
-    return <JobRow key={key} label={number + (count > 1 ? t(form + 'jobShared', { count }) : t(form + 'job'))}
-      name={read(u, 'env_job_name')} placeholder={u.effective_job_name || legOf(u).flow_label || ''} value={value}
-      own={placesOf(t, data, connected(instance, servedBy(instance, u.id)))} environment={instance.environment}
-      withheld={!value && !!u.job_runner_withheld} disabled={disable} onChange={jobChange([u])}
-      onRemove={disable ? undefined : () => removeJob(u)} onOpen={() => live.leave(() => onOpen(u))} />;
-  });
   return (
     <KanapDialog
       open
       title={title}
-      subtitle={usage?.result_name || undefined}
       onClose={() => !saving && live.close()}
       onSave={save}
       cancelLabel={usage ? t('common:buttons.close') : undefined}
@@ -374,12 +276,13 @@ export default function TreatmentDialog({
               const text = (row: InstanceUsage) => [endsText(t, row), legOf(row).flow_label].filter(Boolean).join(' · ');
               // Two alike, stored before they were refused: the job and the order tell which one is removed.
               const twin = transfers.some((other) => other.id !== u.id && text(other) === text(u));
-              return { id: u.id, name: [text(u), twin && u.effective_job_name, twin && i + 1].filter(Boolean).join(' · ') };
+              return { id: u.id, name: [text(u), twin && jobsIn(data, u).map((job) => job.name).join(', '), twin && i + 1].filter(Boolean).join(' · ') };
             })}
-            onChange={(key) => {
+            onChange={(key) => live.leave(() => {
               select(key);
               setScope(sharing(key));
-            }}
+              reset();
+            })}
           />
         )}
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ '& > *': { flex: 1, minWidth: 0 } }}>
@@ -421,7 +324,7 @@ export default function TreatmentDialog({
                 allLabel={open && !chosen.length ? undefined : t(form + 'fedByAll')}
                 placeholder={t(form + 'later')}
                 getOptionLabel={(u) => [text(u), options.some((o) => o !== u && text(o) === text(u))
-                  && (u.effective_job_name || options.indexOf(u) + 1)].filter(Boolean).join(' · ')}
+                  && (jobsIn(data, u).map((job) => job.name).join(', ') || options.indexOf(u) + 1)].filter(Boolean).join(' · ')}
                 getOptionKey={(u) => u.id}
                 isOptionEqualToValue={(a, b) => a.id === b.id}
                 disabled={disable}
@@ -442,74 +345,36 @@ export default function TreatmentDialog({
             {t(form + 'coverage')} · {companyLabels(t, coverage.companies, data.group_company_ids).join(', ')}
           </Box>
         )}
-        {jobRows}
+        {!usage && <JobFields name={first.name} value={first.runner} own={own} environment={instance.environment} disabled={disable}
+          onChange={(next) => setFirst((was) => ({ ...was, id: undefined, ...next }))} />}
+        {lines.map((line, i) => jobs.row(line, i, {
+          added: line === fresh && adding !== undefined,
+          onRemove: line !== fresh ? () => run(() => line.put(null), reset) : adding === undefined ? undefined : reset,
+          onOpen: (job) => live.leave(() => onOpen(job)),
+        }))}
         {/* What waits for a job stays in its place, off: nothing moves when the job is written. */}
-        {!readOnly && canAddHere && <Box>
-          <Button variant="action" startIcon={<Add />} disabled={more.length > 0 || (filled ? !canAdd : mine.length > 0)}
-            onClick={() => (filled ? setExtra('') : setAdding(true))}>{t(form + 'addJob')}</Button>
+        {!readOnly && usage && <Box>
+          <Button variant="action" startIcon={<Add />} disabled={blank && !jobs.named(fresh)} onClick={() => live.leave(() => setAdding(mine.length + Number(blank)))}>{t(form + 'addJob')}</Button>
         </Box>}
         {/* While none has a job, the name typed goes to all. */}
         {transfers && !readOnly && (
           <Choice
             label={t(form + 'appliesTo')}
             value={alone ? 'one' : 'all'}
-            disabled={disable || (!alone && !transfers.some((u) => u.effective_job_name?.trim()))}
+            disabled={disable || (!alone && !transfers.some(listOf))}
             options={[
               { id: 'all', name: t(form + 'appliesAll', { count: team.length }) },
               { id: 'one', name: t(form + 'appliesOne') },
             ]}
-            onChange={(v) => setAlone(v === 'one')}
+            onChange={(v) => live.leave(() => setAlone(v === 'one'))}
           />
         )}
         {usage && leg.leg_type === 'direct' && data.messages &&
           <MessagePanel key={leg.id} catalog={data.messages} interfaceId={data.id} outputId={leg.id} instanceId={instance.id}
             canManage={!readOnly} after={live.after}
             onOpen={onMapping && (id => live.leave(() => { onClose(); onMapping(id); }))} />}
-        <TechnicalDetails network={network}>
-          <Stack spacing={1} sx={{ pt: 1 }}>
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(150px,100%),1fr))', gap: 1 }}>
-              <Choice label={t('workspace.interface.flow.triggerType')}
-                disabled={disable}
-                value={value('trigger_type') || leg.trigger_type || ''} empty={unset(leg.trigger_type)}
-                options={offeredCatalogOptions(byField.interfaceTriggerType ?? [], usage?.trigger_type || leg.trigger_type)
-                  .map(o => ({ id: o.code, name: catalogOptionLabel(o, t) }))}
-                onChange={v => update('trigger_type', v)} />
-              {(!local || source !== target) && <>
-                <Choice label={t('workspace.interface.flow.pattern')}
-                  disabled={disable}
-                  value={value('integration_pattern') || leg.integration_pattern || ''} empty={unset(leg.integration_pattern)}
-                  options={offeredCatalogOptions(byField.interfacePattern ?? [], usage?.integration_pattern || leg.integration_pattern)
-                    .map(o => ({ id: o.code, name: catalogOptionLabel(o, t) }))}
-                  onChange={v => update('integration_pattern', v)} />
-                <Choice label={t(form + 'format')}
-                  disabled={disable}
-                  value={value('produced_format') || leg.data_format || ''} empty={unset(leg.data_format)}
-                  options={offeredCatalogOptions(byField.interfaceFormat, usage?.data_format || leg.data_format)
-                    .map(o => ({ id: o.code, name: catalogOptionLabel(o, t) }))}
-                  onChange={v => edit([usage], () => ({ patch: {
-                    ...patch, produced_format: v || null,
-                    env_job_name: jobName(usage) || null,
-                  } }))} />
-              </>}
-            </Box>
-            <BindingValuesFields
-              held={usage ?? {}}
-              readOnly={disable}
-              detailOnly
-              hideAddresses={local && source === target}
-              value={value}
-              onChange={update}
-              jobName={leg.job_name}
-              tools={data.middleware}
-            />
-            {usage &&
-              (readOnly ? (
-                <BindingLinkList bindingId={usage.id} />
-              ) : (
-                <BindingLinks key={usage.id} bindingId={usage.id} deployments={[source, target]} after={live.after} onGone={refresh} />
-              ))}
-          </Stack>
-        </TechnicalDetails>
+        {usage && (readOnly ? <BindingLinkList bindingId={usage.id} />
+          : <BindingLinks key={usage.id} bindingId={usage.id} deployments={[source, target]} after={live.after} onGone={refresh} />)}
       </Stack>
     </KanapDialog>
   );

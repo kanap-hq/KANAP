@@ -22,12 +22,20 @@ export type InterfaceChangePreviewBase = {
 
 // ---- Instances and their bindings
 
-type BindingValueField = 'status' | 'source_endpoint' | 'target_endpoint' | 'trigger_details' | 'env_job_name'
-  | 'authentication_mode' | 'monitoring_url' | 'env_notes' | 'integration_tool_application_id';
-export type InterfaceBindingValues = Partial<Record<BindingValueField, string | null>>;
-/** A binding names its two deployments and its values. */
-export type InterfaceBindingInput = InterfaceBindingValues & { interface_leg_id: string; source_instance_id: string; target_instance_id: string };
-export type InterfaceBindingEdit = InterfaceBindingValues & { interface_binding_id: string; source_instance_id?: string; target_instance_id?: string };
+export type JobRole = 'extract' | 'transform' | 'load';
+type JobValue = 'trigger_type' | 'trigger_details' | 'integration_pattern' | 'data_format' | 'authentication_mode' | 'monitoring_url'
+  | 'source_addresses' | 'target_addresses' | 'notes';
+/** A job: its name, its place (a deployment or a server), its roles and its technical values. Addresses are one per line. */
+export type JobFields = { name?: string; runner_instance_id?: string | null; runner_asset_id?: string | null; roles?: JobRole[] }
+  & Partial<Record<JobValue, string | null>>;
+/** A job a change takes something from for good. `stays`: another interface has it, only the messages linked to it here go. */
+export type LostJob = { id: string; name: string; stays?: boolean };
+/** A job in the list of a flow: an existing one, a copy of one under another name or place, or a new one (`key`: the same one for several flows). */
+export type JobInput = { id: string } | ({ from: string } & JobFields) | (JobFields & { name: string; key?: string });
+/** A binding names its two deployments, its status and the whole list of its jobs, in order. */
+type FlowFields = { status?: string | null; jobs?: JobInput[] };
+export type InterfaceBindingInput = FlowFields & { interface_leg_id: string; source_instance_id: string; target_instance_id: string };
+export type InterfaceBindingEdit = FlowFields & { interface_binding_id: string; source_instance_id?: string; target_instance_id?: string };
 
 export type InterfaceInstanceCommand =
   | { operation: 'create_instance'; interface_id: string; environment: string; name?: string | null; lifecycle?: string;
@@ -76,6 +84,8 @@ export type InterfaceChangeItem = { table: 'interface_instances' | 'interface_bi
 
 export type InterfaceInstanceChangePreview = InterfaceChangePreviewBase & {
   command: InterfaceInstanceCommand;
+  /** The jobs that go with their settings: no other flow has them. */
+  lost_jobs?: LostJob[];
   creates: InterfaceChangeItem[];
   removes: InterfaceChangeItem[];
   usages: PathBindingEnvironments[];
@@ -111,6 +121,8 @@ export type InterfaceRouteChangePreview = InterfaceChangePreviewBase & {
   /** The server's copy of the command, without `operation`. */
   command: Omit<InterfaceRouteChangeCommand, 'operation'>;
   route_changed: boolean;
+  /** The jobs that go with their settings: no other flow has them. */
+  lost_jobs?: LostJob[];
   removes: InterfaceRouteChangeItem[];
   updates: InterfaceRouteChangeItem[];
   /** `ids` only for an Infrastructure reader. */

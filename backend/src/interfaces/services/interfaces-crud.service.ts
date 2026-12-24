@@ -6,8 +6,9 @@ import { copyUsages } from '../interface-copy-usages';
 import { readDeliveryRoutes } from '../interface-deliveries';
 import { treatmentAccess } from '../../interface-bindings/interface-treatments';
 import { readCrossReadAccess } from '../../interface-connection-links/connection-link-usages';
-import { treatmentOutput, withholdServer } from '../interface-treatment';
+import { withholdServer } from '../interface-jobs';
 import { requireLinkScope } from '../../interface-bindings/interface-treatments';
+import { watchJobs } from '../../interface-bindings/interface-job-writes';
 import { businessEndSql, endNamesSql, only, routeTypesSql } from '../interface-business';
 import { assertMiddlewareEligible } from '../middleware-eligibility';
 import { assertDistinctInstances } from '../../interface-bindings/interface-duplicates';
@@ -21,7 +22,7 @@ import { readEffectiveLegs, readInterfaceUsage, type EffectiveBinding } from '..
 import { InterfaceEntity } from '../interface.entity';
 import { InterfaceLeg } from '../interface-leg.entity';
 import { initializeInterfaceRoutes } from '../../common/interface-route-backfill';
-import { assertSimpleRoutes, assertSingleOccurrences } from '../interface-legacy-route';
+import { assertLegacyStructure, assertSingleOccurrences } from '../interface-legacy-route';
 import { InterfaceMiddlewareApplication } from '../interface-middleware-application.entity';
 import { InterfaceOwner } from '../interface-owner.entity';
 import { InterfaceCompany } from '../interface-company.entity';
@@ -232,16 +233,10 @@ export class InterfacesCrudService extends InterfacesBaseService {
         if (r.empty_instances) data.instances_without_usage = r.empty_instances;
         if (missing.length) data.unassigned_usage_count = missing.length;
         const { infrastructure } = await readCrossReadAccess(mg, opts!.usageReader!);
-        const runner = (row: EffectiveBinding) => {
-          const { job_runner_instance_id, job_runner_asset_id, job_runner_withheld } = withholdServer(row, infrastructure);
-          return { job_runner_instance_id, ...(job_runner_withheld ? { job_runner_withheld } : { job_runner_asset_id }) };
-        };
-        const legOf = new Map(legs.map((leg) => [leg.id, leg]));
-        // The job as the Instances tab names it, inherited from its leg when the usage has none of its own.
-        const job = (row: EffectiveBinding) => ({ ...treatmentOutput(row, legOf.get(row.interface_leg_id)), result_name: row.result_name });
+        const jobs = (row: EffectiveBinding) => row.jobs.map((job) => withholdServer(job, infrastructure));
         data.instances = paths.map((path) => ({
           computed_lifecycle: path.lifecycle,
-          ...path, usages: path.usages.map((u) => ({ ...usageResponse(u), ...runner(u), ...job(u) })),
+          ...path, usages: path.usages.map((u) => ({ ...usageResponse(u), jobs: jobs(u) })),
           effective_companies: path.effective_company_ids.filter((id) => names.has(id)).map((id) => ({ id, name: names.get(id)! })),
         }));
       }
@@ -511,7 +506,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
       where: { tenant_id: tenantId, id: interfaceDbId }, lock: { mode: 'pessimistic_write' },
     });
     if (!existing) throw new NotFoundException('Interface not found');
-    if (routing) await assertSimpleRoutes(mg, tenantId, [interfaceDbId]);
+    if (routing) await assertLegacyStructure(mg, tenantId, [interfaceDbId]);
     if (routing && await InterfaceRouteChangeService.needsPreview(mg, tenantId, existing, body)) {
       throw applicationConflict('INTERFACE_ROUTE_CHANGE_PREVIEW_REQUIRED', 'Preview this route change before applying it.');
     }
@@ -706,6 +701,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
          JOIN interface_bindings b ON b.tenant_id = l.tenant_id AND b.id = l.interface_binding_id
         WHERE l.tenant_id = $1 AND b.interface_id = $2`, [existing.tenant_id, interfaceDbId],
     ) : [];
+    const released = await watchJobs(mg, existing.tenant_id, { interfaceIds: count ? [interfaceDbId] : [] });
     // A whole interface has one delete entry. Its own foreign keys remove the
     // environments, bindings and private connection links together.
     await this.getRepo(mg).delete({ tenant_id: existing.tenant_id, id: interfaceDbId });
@@ -722,6 +718,9 @@ export class InterfacesCrudService extends InterfacesBaseService {
       },
       { manager: mg },
     );
+    // A job goes with its last flow: its settings stay in the history.
+    const jobs = await released({ userId, ...source });
+    if (jobs.length) await this.audit.logMany(jobs, { manager: mg });
     if (linked.length) {
       const modes = await followConnectionRiskModes(mg, existing.tenant_id, [], linked.map((row) => row.connection_id));
       await writeAuditLogs(mg, modes.map((row) => ({ table: 'connections', recordId: row.id, action: 'update', before: row.before, after: row.after, userId, ...source })));

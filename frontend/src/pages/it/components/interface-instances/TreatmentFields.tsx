@@ -1,18 +1,25 @@
 import React from 'react';
-import { Box, IconButton, MenuItem, Select, Stack, TextField } from '@mui/material';
+import { Autocomplete, Box, IconButton, MenuItem, Select, Stack, TextField } from '@mui/material';
 import ChevronRight from '@mui/icons-material/ChevronRight';
 import Close from '@mui/icons-material/Close';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import api from '../../../../api';
+import { interfaceAccessMeta } from '../../../../auth/useInterfaceQuery';
 import { PropertyRow } from '../../../../components/design';
+import OptionWithHint from '../../../../components/fields/OptionWithHint';
 import TextTooltip from '../../../../components/workspace/TextTooltip';
+import useDebouncedValue from '../../../../hooks/useDebouncedValue';
+import { LOOKUP_DEBOUNCE_MS, narrowToText } from '../../../../hooks/useLookupPicker';
 import useItOpsEnumOptions from '../../../../hooks/useItOpsEnumOptions';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../../utils/catalogOffered';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
-import { instanceLabel, deploymentText, runnerText } from './labels';
-import { form, outside, ui, binding } from './model';
+import type { JobDraft } from './jobWrites';
+import { deploymentText, jobContext, placeOf } from './labels';
+import { form, outside, ui } from './model';
 import RunnerSelect from './RunnerSelect';
-import type { BindingEnd, DiagramData, Place, Treatment } from './types';
-import { drawerMenuItemSx } from '../../../../theme/formSx';
+import type { BindingEnd, JobChoice } from './types';
+import { drawerAutocompleteListboxSx, drawerMenuItemSx } from '../../../../theme/formSx';
 
 export function Choice({
   label,
@@ -128,11 +135,7 @@ export function TextValue({
   autoFocus?: boolean;
 }) {
   return (
-    // On one line: a job named after a long application stays level with its place.
-    <PropertyRow
-      label={<TextTooltip cutOnly title={label} sx={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</TextTooltip>}
-      labelSx={{ minWidth: 0, maxWidth: '100%' }}
-    >
+    <PropertyRow label={label}>
       <TextField
         variant="standard"
         fullWidth
@@ -147,21 +150,114 @@ export function TextValue({
   );
 }
 
-/** A job: its name and the place that runs it. */
-export function JobFields({ label, name, placeholder, disabled, fixed, added, onChange, ...runner }: {
-  label?: string; name: string; placeholder?: string; disabled?: boolean;
-  /** The place is that of the window until the job is written. */
-  fixed?: boolean;
+/** The reference of an interface, or its beginning: a search, never the name of a job. */
+const REFERENCE = /^INT-\d*$/i;
+
+/**
+ * The name of a job, with the existing ones offered while it is typed, each with its place and its interfaces: those of
+ * the deployments of the box first, then the others. They are found by all that the list shows of them.
+ * Choosing one takes that job; a name typed is given when the field is left, or by Enter.
+ */
+function JobName({ label, value, listed, near, environment, disabled, autoFocus, onTyped, onName, onPick }: {
+  label: string; value: string; environment: string; disabled?: boolean; autoFocus?: boolean;
+  /** Already in the list: not offered again. */
+  listed: string[];
+  /** The deployments of the box. */
+  near: string[];
+  onTyped: (typed: boolean) => void;
+  onName: (name: string) => void;
+  onPick: (job: JobChoice) => void;
+}) {
+  const { t } = useTranslation(['it', 'common']);
+  const [text, setText] = React.useState(value);
+  const [open, setOpen] = React.useState(false);
+  React.useEffect(() => { setText(value); }, [value]);
+  const typed = text.trim();
+  const q = useDebouncedValue(typed, LOOKUP_DEBOUNCE_MS);
+  const deployments = [...near].sort().join(',');
+  const { data, isPlaceholderData } = useQuery({
+    queryKey: ['interface-jobs', environment, deployments, q],
+    queryFn: async ({ signal }) => (await api.get<{ items: JobChoice[] }>('/interfaces/jobs', { params: { environment, q: q || undefined, deployments: deployments || undefined }, signal })).data,
+    enabled: open, meta: interfaceAccessMeta, placeholderData: keepPreviousData, staleTime: 0,
+  });
+  const found = (data?.items ?? []).filter((job) => !listed.includes(job.id));
+  const matching = isPlaceholderData || q !== typed ? narrowToText(found, text, (job) => job.name + ' ' + jobContext(t, job)) : found;
+  // Two groups, each in the order of the server.
+  const options = [...matching.filter((job) => job.related), ...matching.filter((job) => !job.related)];
+  const grouped = options.some((job) => job.related);
+  const give = () => {
+    if (REFERENCE.test(typed) && typed !== value) {
+      setText(value);
+      onTyped(false);
+      return;
+    }
+    // A job keeps a name: a field left empty shows it again.
+    if (!typed && value) setText(value);
+    else if (typed !== value) onName(typed);
+  };
+  return (
+    // On one line: a job named after a long application stays level with its place.
+    <PropertyRow
+      label={<TextTooltip cutOnly title={label} sx={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</TextTooltip>}
+      labelSx={{ minWidth: 0, maxWidth: '100%' }}
+    >
+      <Autocomplete<JobChoice, false, true, true>
+        fullWidth
+        freeSolo
+        disableClearable
+        open={open && options.length > 0}
+        onOpen={() => setOpen(true)}
+        onClose={() => setOpen(false)}
+        options={options}
+        // The text is the value: a job chosen goes to the row at once.
+        value={null as unknown as undefined}
+        inputValue={text}
+        disabled={disabled}
+        filterOptions={(rows) => rows}
+        groupBy={grouped ? (job) => t(form + (job.related ? 'jobsNear' : 'jobsElsewhere')) : undefined}
+        getOptionLabel={(job) => (typeof job === 'string' ? job : job.name)}
+        getOptionKey={(job) => (typeof job === 'string' ? job : job.id)}
+        onInputChange={(_, next, reason) => {
+          if (reason !== 'input') return;
+          setText(next);
+          onTyped(!!next.trim());
+        }}
+        onChange={(_, job) => {
+          if (typeof job === 'string') return give();
+          setText(job.name);
+          onPick(job);
+        }}
+        onBlur={give}
+        ListboxProps={{ sx: drawerAutocompleteListboxSx }}
+        slotProps={{ popper: { placement: 'bottom-start', style: { width: 'max-content', minWidth: 240, maxWidth: 'min(480px, 90vw)' } }, paper: { sx: { border: '1px solid', borderColor: 'kanap.border.default' } } }}
+        renderOption={(props, job) => <OptionWithHint key={job.id} optionProps={props} label={job.name} trailing={jobContext(t, job)} />}
+        renderInput={(params) => (
+          <TextField {...params} variant="standard" autoFocus={autoFocus} inputProps={{ ...params.inputProps, 'aria-label': label, maxLength: 200 }}
+            placeholder={value || disabled ? undefined : t(form + 'jobSearch')} />
+        )}
+      />
+    </PropertyRow>
+  );
+}
+
+/** A job: its name and the place that runs it, which waits for a name. */
+export function JobFields({ label, name, listed = [], disabled, added, onTyped, onChange, ...runner }: {
+  label?: string; name: string; listed?: string[]; disabled?: boolean;
   /** Just added: its name takes the cursor. */
   added?: boolean;
-  onChange: (change: { name?: string; runner?: Place | null }) => void;
+  /** A name is being typed, or no more. */
+  onTyped?: (typed: boolean) => void;
+  onChange: (change: Partial<JobDraft>) => void;
 } & Omit<React.ComponentProps<typeof RunnerSelect>, 'onChange'>) {
   const { t } = useTranslation('it');
+  const [typed, setTyped] = React.useState(false);
+  React.useEffect(() => setTyped(false), [name]);
   return (
     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ '& > *': { flex: 1, minWidth: 0 } }}>
-      <TextValue label={label ?? t(form + 'job')} value={name} placeholder={placeholder} disabled={disabled} autoFocus={added}
-        onChange={(v) => onChange({ name: v })} />
-      <RunnerSelect {...runner} disabled={disabled || fixed} onChange={(place) => onChange({ runner: place })} />
+      <JobName label={label ?? t(form + 'job')} value={name} listed={listed} near={runner.own.map((place) => place.id)} environment={runner.environment} disabled={disabled} autoFocus={added}
+        onTyped={(yes) => { setTyped(yes); onTyped?.(yes); }} onName={(next) => onChange({ name: next })}
+        onPick={(job) => onChange({ id: job.id, name: job.name, runner: placeOf(t, job) })} />
+      <RunnerSelect {...runner} disabled={disabled || (!name && !typed)} onChange={(place) => onChange({ runner: place })} />
     </Stack>
   );
 }
@@ -180,74 +276,8 @@ export function JobRow({ onRemove, onOpen, ...job }: React.ComponentProps<typeof
       {/* Each button has its place, there or not: a job just written gains the second one. */}
       <Box sx={{ display: 'grid', gridTemplateColumns: '30px 30px', pb: '5px' }}>
         <Box>{onRemove && action(t('common:buttons.remove'), <Close fontSize="small" />, onRemove)}</Box>
-        <Box>{onOpen && action(t(form + 'details'), <ChevronRight fontSize="small" />, onOpen)}</Box>
+        <Box>{onOpen && action(t(form + 'openJob'), <ChevronRight fontSize="small" />, onOpen)}</Box>
       </Box>
     </Stack>
-  );
-}
-
-export function TreatmentDetails({ owner, data }: { owner: Treatment; data: DiagramData }) {
-  const { t } = useTranslation('it');
-  const { labelFor } = useItOpsEnumOptions();
-  const runner = owner.runner;
-  const pair = [owner.source_instance_id, owner.target_instance_id].map((id) => {
-    const d = data.deployments.find((d) => d.id === id);
-    return d && deploymentText(t, d.application_name, d);
-  });
-  const job = owner.env_job_name || owner.usages[0]?.leg_label || t(form + 'processing');
-  const place = runner && runnerText(t, runner);
-  return (
-    <Box sx={{ fontSize: 13, overflowWrap: 'anywhere' }}>
-      <Box sx={{ fontWeight: 500 }}>
-        {[job, owner.result_name, labelFor('interfaceFormat', owner.produced_format) || owner.produced_format]
-          .filter(Boolean)
-          .join(' · ')}
-      </Box>
-      <Stack spacing={0.25} sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>
-        {pair.every(Boolean) && <span>{pair.join(' → ')}</span>}
-        {place && (
-          <span>
-            {t(form + 'runner')} · {place}
-          </span>
-        )}
-        {owner.usages.map((u) => {
-          const p = data.instances.find((i) => i.id === u.interface_instance_id);
-          return (
-            <span key={u.id}>
-              {[
-                u.interface_reference,
-                u.interface_name,
-                p
-                  ? instanceLabel(t, p, data.instances)
-                  : [environmentLabel(t, u.environment), u.instance_name].filter(Boolean).join(' · '),
-                u.status && labelFor('lifecycleStatus', u.status),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </span>
-          );
-        })}
-        {owner.source_endpoint && (
-          <span>
-            {t(binding + 'sourceEndpoint')} · {owner.source_endpoint}
-          </span>
-        )}
-        {owner.target_endpoint && (
-          <span>
-            {t(binding + 'targetEndpoint')} · {owner.target_endpoint}
-          </span>
-        )}
-        {owner.env_notes && <span>{owner.env_notes}</span>}
-        {owner.connections === null ? (
-          <span>{t(ui + 'links.withheld')}</span>
-        ) : (
-          owner.connections.map((link) => (
-            <span key={link.connection_reference + link.name}>
-              {[link.connection_reference, link.name, link.notes].filter(Boolean).join(' · ')}
-            </span>
-          ))
-        )}
-      </Stack>
-    </Box>
   );
 }

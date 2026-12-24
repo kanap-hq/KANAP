@@ -27,14 +27,39 @@ export function usage(n: number, instance: number, leg: number, ends: [string, s
     id: id(n), interface_instance_id: id(instance), interface_leg_id: LEGS[leg].id, environment: ends[0], status: 'active',
     leg_type: LEGS[leg].leg_type,
     source_application_name: sourceName, target_application_name: targetName, source_environment: ends[0], target_environment: ends[1],
-    source_deployment: source, target_deployment: target, cross_environment: ends[0] !== ends[1], outside_interface_instance_environment: false,
-    source_endpoint: null, target_endpoint: null, env_notes: 'Kept', ...extra,
+    source_deployment: source, target_deployment: target, cross_environment: ends[0] !== ends[1], outside_interface_instance_environment: false, ...extra,
   };
 }
 export const instance = (n: number, name: string | null, environment: string, usages: Usage[]) => ({
   id: id(n), name, environment, lifecycle: 'active', usages, covered_legs: usages.length, total_legs: 3,
   continuity: 'continuous', restriction: [], effective_companies: [{ id: id(91), name: 'Fromage Nord' }],
 });
+/** A job as a test says it, on the flow that runs it (`runs`). */
+export type Run = { name: string; runner_instance_id?: string | null; runner_asset_id?: string | null; runner_withheld?: boolean; [field: string]: unknown };
+/** The id of a job of these tests: its name, and the end of the id of its place. */
+export const jobId = (name: string, place?: string | null) => 'job ' + name + (place ? '@' + place.slice(-3) : '');
+/** The read with the jobs its flows say they run: one per name and place, as the server gives them. */
+export function withJobs<T extends { instances: Array<{ usages: Array<{ id: string }> }> }>(read: T, extra: Record<string, object> = {}) {
+  const jobs = new Map<string, { id: string; used_by: Array<{ id: string; interface_reference: string; name: string; flows: number }> }>();
+  /** Its place in words, from the deployments of the read. */
+  const runnerOf = (place?: string | null) => {
+    const at = (read as { deployments?: Array<{ id: string; application_name: string; environment: string }> }).deployments?.find((d) => d.id === place);
+    return at ? { kind: 'deployment', application_name: at.application_name, environment: at.environment, name: null } : null;
+  };
+  const instances = read.instances.map((row) => ({ ...row, usages: row.usages.map((flow) => {
+    const { runs = [], ...rest } = flow as { id: string; runs?: Run[] };
+    return { ...rest, job_ids: runs.map((run) => {
+      const key = jobId(run.name, run.runner_instance_id ?? run.runner_asset_id);
+      const held = jobs.get(key) ?? { id: key, roles: [], runner_instance_id: null, runner: runnerOf(run.runner_instance_id), trigger_type: null, trigger_details: null, integration_pattern: null,
+        data_format: null, authentication_mode: null, monitoring_url: null, source_addresses: null, target_addresses: null, notes: null, message_ids: [],
+        used_by: [{ id: id(99), interface_reference: 'INT-38', name: 'Orders', flows: 0 }], ...run, ...extra[key] };
+      held.used_by[0].flows += 1;
+      jobs.set(key, held);
+      return key;
+    }) };
+  }) }));
+  return { network_links: [], ...read, instances, jobs: [...jobs.values()] };
+}
 const PROD: [string, string] = ['prod', 'prod'];
 export const NORD = instance(1, 'Nord', 'prod', [
   usage(21, 1, 0, PROD), usage(22, 1, 1, PROD), usage(23, 1, 2, PROD),

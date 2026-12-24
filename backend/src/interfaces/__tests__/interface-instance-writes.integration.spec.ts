@@ -113,7 +113,7 @@ async function copiesAndCascades() {
     const manager = runner.manager;
     const { bindings, crud } = services(manager);
     const opts = { manager };
-    const first = await bindings.create(route.id, { ...route.extract, env_notes: 'Production only' }, tenantId, null, opts);
+    const first = await bindings.create(route.id, { ...route.extract, status: 'active' }, tenantId, null, opts);
     await bindings.create(route.id, route.load, tenantId, null, opts);
     await bindings.create(route.id, route.qaLoad, tenantId, null, opts);
     const original = await groups(manager, tenantId, route.id);
@@ -156,7 +156,7 @@ async function copiesAndCascades() {
         WHERE m.tenant_id = $1 AND m.interface_id = $2`, [tenantId, copy.id],
     );
     assert.deepEqual(selected, [{ leg_type: 'extract' }]);
-    const details = async (id: string) => (await bindings.list(id, opts)).items.map((row: any) => [row.environment, row.status, row.env_notes]).sort();
+    const details = async (id: string) => (await bindings.list(id, opts)).items.map((row: any) => [row.environment, row.status]).sort();
     assert.deepEqual(await details(copy.id), await details(route.id), 'statuses and environment details are kept');
     const deleted = await crud.bulkDelete([copy.id, blank.id], null, { manager, deleteRelatedBindings: true });
     assert.deepEqual(deleted, { deleted: [copy.id, blank.id], failed: [] });

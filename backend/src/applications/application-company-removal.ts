@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { ConflictException, ForbiddenException, HttpStatus } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
+import { watchJobs } from '../interface-bindings/interface-job-writes';
 import type { AuditEntry, AuditService, AuditSourceOptions } from '../audit/audit.service';
 import type { AuditParent } from '../audit/audit-parent-rules';
 import { countEditedDocumentsByEntity } from '../common/creation/creation-changes';
@@ -287,8 +288,10 @@ async function completeThread(
   if (deleted.length) {
     // A usage that stays and only runs its job there.
     const [used] = await mg.query(
-      `SELECT d.environment, count(*)::int AS total FROM app_instances d
-         JOIN interface_bindings b ON b.tenant_id = d.tenant_id AND b.job_runner_instance_id = d.id
+      `SELECT d.environment, count(DISTINCT b.id)::int AS total FROM app_instances d
+         JOIN interface_jobs j ON j.tenant_id = d.tenant_id AND j.runner_instance_id = d.id
+         JOIN interface_binding_jobs c ON c.tenant_id = j.tenant_id AND c.job_id = j.id
+         JOIN interface_bindings b ON b.tenant_id = c.tenant_id AND b.id = c.binding_id
           AND NOT b.source_instance_id = ANY($2::uuid[]) AND NOT b.target_instance_id = ANY($2::uuid[])
           AND NOT b.interface_id = ANY($3::uuid[]) AND NOT b.id = ANY($4::uuid[])
         WHERE d.tenant_id = $1 AND d.id = ANY($2::uuid[]) GROUP BY d.id, d.environment ORDER BY d.id LIMIT 1`,
@@ -783,8 +786,9 @@ export async function bindingUsageFingerprint(
        UNION SELECT interface_id, $5::text FROM touched WHERE $5::text IS NOT NULL
      )
      SELECT b.id, b.interface_id, b.environment, b.interface_leg_id,
-            b.source_endpoint, b.target_endpoint, b.trigger_details, b.env_job_name, b.authentication_mode,
-            b.monitoring_url, b.env_notes, b.status, b.integration_tool_application_id,
+            b.status, ARRAY(SELECT json_build_array(j.id, j.updated_at) FROM interface_binding_jobs c
+                   JOIN interface_jobs j ON j.tenant_id = c.tenant_id AND j.id = c.job_id
+                   WHERE c.tenant_id = b.tenant_id AND c.binding_id = b.id ORDER BY c.position, j.id) AS jobs,
             b.source_instance_id, s.environment AS source_environment, b.target_instance_id, t.environment AS target_environment,
             p.name, p.lifecycle,
             ARRAY(SELECT r.company_id FROM interface_instance_companies r
@@ -980,6 +984,7 @@ export async function runCompanyRemoval(
     );
     const doomedIds = doomed.map((row) => row.id);
     const links = doomed.length ? await readConnectionLinks(mg, tenantId, { bindingIds: doomedIds }) : [];
+    const released = await watchJobs(mg, tenantId, { bindingIds: doomedIds });
     entries.push(...await releaseUpstreams(mg, tenantId, doomedIds));
     const bindings = await mg.query(
       `WITH removed AS (
@@ -992,6 +997,7 @@ export async function runCompanyRemoval(
     for (const before of bindings) {
       entries.push({ table: 'interface_bindings', recordId: before.id, action: 'delete', before, parent: { table: 'interfaces', id: before.interface_id } });
     }
+    entries.push(...await released({}));
     if (bindings.length) await dropUnboundMessageLists(mg, tenantId, [...new Set<string>(bindings.map((row: { interface_id: string }) => row.interface_id))]);
     if (links.length) await writeConnectionLinkEffects(mg, tenantId, { removed: links }, deps.userId, deps.source);
   }

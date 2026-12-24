@@ -350,21 +350,21 @@ La liste **Confidentialité des données** contient les classes de données util
 
 ### Modèles d'intégration
 
-Modèles d'intégration utilisés par les tronçons d'interface (ex. : API REST, Batch fichier, File d'attente, Staging BDD).
+Modèles d'intégration utilisés par les jobs d'interface (ex. : API REST, Batch fichier, File d'attente, Staging BDD).
 
 **Colonnes** : Nom, Ne plus proposer
 
 **Où c'est utilisé** :
-- Tronçons d'interface > Champ **Modèle**
+- Jobs d'interface > Champ **Modèle**
 
 ### Modes d'authentification d'interface
 
-Modes d'authentification des tronçons des instances d'interface (ex. : Compte de service, OAuth2, Clé API, Certificat).
+Modes d'authentification des jobs d'interface (ex. : Compte de service, OAuth2, Clé API, Certificat).
 
 **Colonnes** : Nom, Ne plus proposer
 
 **Où c'est utilisé** :
-- Instances d'interface > Champ **Mode d'authentification**
+- Jobs d'interface > Champ **Mode d'authentification**
 
 ### Catégories de données d'interface
 
@@ -377,12 +377,12 @@ Catégories de données métier des interfaces (ex. : Master Data, Transactionne
 
 ### Formats de données d'interface
 
-Formats de données des tronçons d'interface (ex. : CSV, JSON, XML, IDoc, Binaire).
+Formats de données des jobs d'interface (ex. : CSV, JSON, XML, IDoc, Binaire).
 
 **Colonnes** : Nom, Ne plus proposer
 
 **Où c'est utilisé** :
-- Tronçons d'interface > Champ **Format**
+- Jobs d'interface > Champ **Format produit**
 
 ### Protocoles d'interface
 
@@ -395,12 +395,12 @@ Ce catalogue contient les noms de protocoles tels que HTTP/REST, gRPC et SFTP.
 
 ### Types de déclenchement d'interface
 
-Types de déclenchement des tronçons d'interface (ex. : Événementiel, Planifié, Temps réel, Manuel).
+Types de déclenchement des jobs d'interface (ex. : Événementiel, Planifié, Temps réel, Manuel).
 
 **Colonnes** : Nom, Ne plus proposer
 
 **Où c'est utilisé** :
-- Tronçons d'interface > Champ **Type de déclencheur**
+- Jobs d'interface > Champ **Type de déclencheur**
 
 ### Types d'interface { #interface-types }
 
@@ -466,12 +466,12 @@ Cette approche vous permet de faire évoluer votre taxonomie au fil du temps san
 | **Domaines** | Actifs (Onglet Réseau > Domaine, FQDN), page Zones d'administration |
 | **Entités** | Connexions (Entité source/cible), Carte des connexions (placement par niveau du graphe) |
 | **Types d'hébergement** | Sites (Vue d'ensemble), Technologies (Type d'hébergement) |
-| **Modèles d'intégration** | Tronçons d'interface (Modèle) |
-| **Modes d'authentification d'interface** | Instances d'interface (Mode d'authentification) |
+| **Modèles d'intégration** | Jobs d'interface (Modèle) |
+| **Modes d'authentification d'interface** | Jobs d'interface (Mode d'authentification) |
 | **Catégories de données d'interface** | Interfaces (Catégorie de données) |
-| **Formats de données d'interface** | Tronçons d'interface (Format) |
+| **Formats de données d'interface** | Jobs d'interface (Format produit) |
 | **Protocoles d'interface** | Paramètres uniquement |
-| **Types de déclenchement d'interface** | Tronçons d'interface (Type de déclencheur) |
+| **Types de déclenchement d'interface** | Jobs d'interface (Type de déclencheur) |
 | **Types d'interface** | Interfaces (Type d'interface) |
 | **Catégories d'incident** | Incidents (Catégorie) |
 | **Types d'adresse IP** | Actifs (Onglet Réseau > Adresses IP > Type) |

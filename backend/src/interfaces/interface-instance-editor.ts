@@ -3,8 +3,10 @@ import type { EntityManager } from 'typeorm';
 import { hasLevel } from '../common/relations/relations-access';
 import { UUID_RE } from '../common/relations/relation-target';
 import { deploymentOption, readRuleWorld, servesInterface, worldInterfaceCompanies } from '../interface-bindings/binding-rule';
-import { readTreatments, treatmentAccess } from '../interface-bindings/interface-treatments';
+import { nameJobs, readNetworkLinks, treatmentAccess } from '../interface-bindings/interface-treatments';
+import { readJobMessages } from '../interface-bindings/interface-job-writes';
 import type { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
+import type { InterfaceJob } from './interface-jobs';
 import { readGroupCompanyIds } from './interface-companies';
 import { messageCatalog } from './interface-messages';
 import { readInterfaceExchanges } from './interface-exchange-read';
@@ -46,7 +48,8 @@ export async function readInstanceEditor(mg: EntityManager, actor: InterfaceImpa
     ...visible(deploymentOption(world, d)), application_name: names.get(d.application_id),
   }));
   const usages = [...graph.usages_by_id.values()];
-  const treatments = await readTreatments(mg, tenant, usages.map(b => b.id), network);
+  const jobs = await nameJobs(mg, tenant, [...new Map(usages.flatMap(u => u.jobs).map(job => [job.id, job as InterfaceJob])).values()], network);
+  const jobMessages = await readJobMessages(mg, tenant, [graph.id]);
   const instances = graph.instances.map(p => ({
     id: p.id, name: p.name, environment: p.environment, auto_name: p.auto_name, flow_number: p.flow_number,
     excluded_leg_ids: p.excluded_leg_ids ?? [],
@@ -55,14 +58,17 @@ export async function readInstanceEditor(mg: EntityManager, actor: InterfaceImpa
     provisional: companies && p.provisional, out_of_rule: companies && p.out_of_rule,
     coverage: companies ? p.delivery_coverage?.map(c => ({ output_binding_id: c.output_binding_id,
       companies: companyList(c.effective_company_ids), provisional: c.provisional })) : undefined,
-    usages: p.usages.map(({ links, interface_instance_lifecycle, ...u }) => ({
-      ...u, status: u.effective_status, source_deployment: visible(u.source_deployment), target_deployment: visible(u.target_deployment),
+    usages: p.usages.map(({ links, interface_instance_lifecycle, jobs: own, ...u }) => ({
+      ...u, job_ids: own.map(job => job.id), status: u.effective_status, source_deployment: visible(u.source_deployment), target_deployment: visible(u.target_deployment),
       out_of_rule: companies && u.out_of_rule, out_of_rule_sides: companies ? u.out_of_rule_sides : [],
     })),
   }));
   return {
     messages: await messageCatalog(mg, tenant, id),
-    id: graph.id, instances, legs, deliveries: graph.deliveries, treatments, deployments,
+    id: graph.id, instances, legs, deliveries: graph.deliveries, deployments,
+    // Each job once, with its place in words, its other interfaces, and the messages of this interface linked to it.
+    jobs: jobs.map(job => ({ ...job, message_ids: jobMessages.filter(m => m.job_id === job.id).map(m => m.mapping_set_id) })),
+    network_links: network ? await readNetworkLinks(mg, tenant, usages.map(b => b.id)) : null,
     source_application_name: names.get(graph.source_application_id ?? ''), target_application_name: names.get(graph.target_application_id ?? ''),
     middleware: graph.middleware_application_ids.map(key => ({ id: key, name: names.get(key) })),
     effective_companies: companyList(worldInterfaceCompanies(world, intf)), companies_withheld: !companies,

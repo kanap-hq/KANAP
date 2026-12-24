@@ -1,4 +1,5 @@
 // @database-spec
+import { giveJob } from './interface-jobs.fixtures';
 import 'dotenv/config';
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
@@ -88,24 +89,24 @@ async function mixedEnvironments(runner: QueryRunner) {
   assert.deepEqual(instances(prod), [[w.labRoute.id, [w.labProd.id]]]);
   assert.deepEqual(prod.interfaces[0].instances[0].used_environments, ['prod']);
 
-  // Each usage carries its own endpoints and job name.
-  await runner.query(`UPDATE interface_bindings SET source_endpoint = 'sftp://records/out', target_endpoint = 'mq://hub/in',
-    env_job_name = 'MOVE_01' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.labProd.extract]);
-  await runner.query(`UPDATE interface_bindings SET target_endpoint = 'https://warehouse/stock' WHERE tenant_id = $1 AND id = $2`,
-    [w.tenantId, w.inventory]);
+  // Each usage carries its jobs, with their addresses.
+  await giveJob(runner, w.tenantId, w.labProd.extract, { name: 'MOVE_01', source_addresses: 'sftp://records/out', target_addresses: 'mq://hub/in' });
+  await giveJob(runner, w.tenantId, w.labProd.extract, { name: 'MOVE_02', runner_instance_id: w.hubProd, notes: 'Private' });
+  await giveJob(runner, w.tenantId, w.inventory, { name: 'STOCK', target_addresses: 'https://warehouse/stock' });
   const valued = await map(runner, w.tenantId, { environment: 'all' });
   const values = (id: string) => {
     const u = usages(valued).find((row) => row.id === id)!;
-    return [u.source_endpoint, u.target_endpoint, u.env_job_name];
+    return u.jobs.map((job) => [job.name, job.source_addresses, job.target_addresses]);
   };
-  assert.deepEqual(values(w.labProd.extract), ['sftp://records/out', 'mq://hub/in', 'MOVE_01']);
-  assert.deepEqual(values(w.labQa.extract), [null, null, null]);
-  assert.deepEqual(values(w.inventory), [null, 'https://warehouse/stock', null]);
-  assert.deepEqual(values(w.labProd.load), [null, null, null]);
-  // Nothing more than these three values of the usage's technical fields.
-  assert.deepEqual(Object.keys(usages(valued)[0]).sort(), ['anomalies', 'branch_indices', 'companies', 'cross_environment', 'env_job_name', 'environment', 'id',
-    'interface_id', 'interface_instance_id', 'interface_instance_name', 'interface_leg_id', 'leg_type', 'messages', 'outside_interface_instance_environment',
-    'source_endpoint', 'source_environment', 'status', 'target_endpoint', 'target_environment']);
+  assert.deepEqual(values(w.labProd.extract), [['MOVE_01', 'sftp://records/out', 'mq://hub/in'], ['MOVE_02', null, null]], 'two jobs, one usage');
+  assert.deepEqual(values(w.labQa.extract), []);
+  assert.deepEqual(values(w.inventory), [['STOCK', null, 'https://warehouse/stock']]);
+  assert.deepEqual(values(w.labProd.load), []);
+  // Nothing more of a job.
+  assert.deepEqual(Object.keys(usages(valued).find((row) => row.id === w.inventory)!.jobs[0]).sort(), ['id', 'name', 'source_addresses', 'target_addresses']);
+  assert.deepEqual(Object.keys(usages(valued)[0]).sort(), ['anomalies', 'branch_indices', 'companies', 'cross_environment', 'environment', 'id',
+    'interface_id', 'interface_instance_id', 'interface_instance_name', 'interface_leg_id', 'jobs', 'leg_type', 'messages', 'outside_interface_instance_environment',
+    'source_environment', 'status', 'target_environment']);
 }
 
 /** § 2.5: three relays, a passage between two of them only when a usage documents it. */

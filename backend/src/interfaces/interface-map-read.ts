@@ -1,4 +1,5 @@
 import { only } from './interface-business';
+import type { InterfaceJob } from './interface-jobs';
 import type { EntityManager } from 'typeorm';
 import { moduleRightRequired } from '../auth/module-right-required';
 import { readKeptInterfaceInstances, type InterfaceEndRole, type InterfaceInstanceSelection } from './interface-instance-selection';
@@ -26,8 +27,9 @@ export type InterfaceMapUsage = Pick<EffectiveBinding,
   'id' | 'interface_id' | 'interface_instance_id' | 'interface_instance_name' | 'leg_type'
   | 'environment' | 'source_environment' | 'target_environment' | 'cross_environment'
   | 'outside_interface_instance_environment' | 'anomalies'
-  // Its technical values, as the historical map gave them.
-  | 'source_endpoint' | 'target_endpoint' | 'env_job_name' | 'status'> & InterfaceMapFlow & {
+  | 'status'> & InterfaceMapFlow & {
+  /** Its jobs in order, with their addresses (one per line). */
+  jobs: Array<Pick<InterfaceJob, 'id' | 'name' | 'source_addresses' | 'target_addresses'>>;
   branch_indices: number[];
   /** Null when its leg no longer resolves. */
   interface_leg_id: string | null;
@@ -149,7 +151,7 @@ function mapUsage(row: EffectiveBinding, branch_indices: number[], flow: Interfa
     environment: safe.environment, source_environment: safe.source_environment, target_environment: safe.target_environment,
     cross_environment: safe.cross_environment, outside_interface_instance_environment: safe.outside_interface_instance_environment,
     anomalies: safe.anomalies, branch_indices, ...flow,
-    status: safe.status, source_endpoint: safe.source_endpoint, target_endpoint: safe.target_endpoint, env_job_name: safe.env_job_name,
+    status: safe.status, jobs: safe.jobs.map(({ id, name, source_addresses, target_addresses }) => ({ id, name, source_addresses, target_addresses })),
   };
 }
 

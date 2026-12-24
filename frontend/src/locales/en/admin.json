@@ -1319,7 +1319,13 @@
       "flow_inputs": "Contributing inputs",
       "flow_steps": "Transformation steps",
       "from_relay_id": "Sending middleware",
-      "to_relay_id": "Receiving middleware"
+      "to_relay_id": "Receiving middleware",
+      "runner_instance_id": "Runs on",
+      "runner_asset_id": "Runs on",
+      "source_addresses": "Source addresses",
+      "target_addresses": "Target addresses",
+      "jobs": "Jobs",
+      "message_name": "Message"
     },
     "history": {
       "empty": "No history yet",
@@ -1611,6 +1617,10 @@
         "covered_member": {
           "added": "Covers {{label}}",
           "removed": "No longer covers {{label}}"
+        },
+        "job_message": {
+          "added": "Message linked: {{label}}",
+          "removed": "Message unlinked: {{label}}"
         }
       },
       "unnamed": {
@@ -1816,7 +1826,10 @@
         "manual": "Budget frozen by hand",
         "redone": "Budget frozen again"
       },
-      "deployment": "{{deployment}} deployment"
+      "deployment": "{{deployment}} deployment",
+      "interfaceJob": "Job {{name}}",
+      "interfaceJobCreated": "Job {{name}} added",
+      "interfaceJobDeleted": "Job {{name}} deleted"
     },
     "messages": {
       "loadDetailsFailed": "Failed to load audit entry details."
@@ -2144,7 +2157,10 @@
       "portfolio_cost_items": "Entered costs",
       "portfolio_project_cost_baselines": "Budgets of projects",
       "portfolio_roadmap_versions": "Roadmap versions",
-      "portfolio_roadmap_version_projects": "Projects of a roadmap version"
+      "portfolio_roadmap_version_projects": "Projects of a roadmap version",
+      "interface_jobs": "Jobs of interfaces",
+      "interface_job_messages": "Messages of the jobs of interfaces",
+      "interface_binding_jobs": "Jobs of interface flows"
     },
     "title": "Audit log",
     "values": {

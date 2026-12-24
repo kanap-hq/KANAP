@@ -16,7 +16,10 @@ import { unnamedInstanceText } from '../ai-write-texts';
 import { computedLifecycle } from '../../interfaces/interface-exchange';
 import { readInterfaceInstanceTitles } from '../mutation/ai-interface-instance-titles';
 import type { AiWithheldField } from './ai-filter.types';
-import { AI_JOB_FIELDS_NOTE, aiJobFields, cutText, filledTexts, runnerNames, runsOn } from './ai-interface-treatment';
+import { readJobMessages } from '../../interface-bindings/interface-job-writes';
+import { nameJobs, treatmentAccess } from '../../interface-bindings/interface-treatments';
+import type { InterfaceJob } from '../../interfaces/interface-jobs';
+import { AI_JOBS_NOTE, aiJob, cutText, filledTexts } from './ai-interface-jobs';
 
 /** What an interface's detail gives at most: instances, bindings and network links of a binding by number, all by size. */
 export const AI_INTERFACE_DETAIL_INSTANCES = 25;
@@ -30,9 +33,9 @@ export const AI_INTERFACE_DETAIL_LINKS = 5;
  */
 export const AI_INTERFACE_DETAIL_CHARS = 58_000;
 const ROW_NAMES = 100;
-/** The codes a binding names on top of those of every row, when it has them. */
+/** The codes a job names on top of those of every row, when it has them. */
 const JOB_CODES = ['trigger_type', 'integration_pattern', 'data_format', 'authentication_mode'];
-const bindingNames = (row: Record<string, unknown>) => ROW_NAMES + 50 * JOB_CODES.filter((key) => row[key]).length;
+const jobNames = (row: Record<string, unknown>) => ROW_NAMES + 50 * JOB_CODES.filter((key) => row[key]).length;
 const REST_NAMES = 1_500;
 /** The characters a text of a mapping rule keeps, and the fields listed on each side: a rule always fits in an answer. */
 const RULE_TEXT = 1_000;
@@ -48,12 +51,10 @@ const AI_INTERFACE_MAPPING_NOTE = 'A mapping set is a message. '
 export const AI_INTERFACE_DETAIL_NOTE = 'A binding is one leg set up in one instance: to the person, say leg (tronçon, Abschnitt, tramo), never binding or liaison. '
   + 'instances_without_usage counts additional instances with no binding. unassigned_usage_count counts bindings without an instance. interface_instances lists the bound instances with the attachment and the name or sequence number. computed_lifecycle is calculated from local usage statuses as on the Instances tab. lifecycle has the same calculated value, '
   + 'interface_instance_bindings their bindings, including repeated uses of a leg, each with the title of its instance; the deployments are named as on the tab. '
-  + 'Binding trigger_type and integration_pattern override leg settings when present. '
   + 'A binding\'s environments are those of its deployments: outside_interface_instance_environment is true when a deployment is not in the '
   + 'instance\'s attachment, cross_environment when the binding goes from one environment to another (null: unknown). '
   + 'discontinuous_path is true when the instance\'s bindings do not chain from source to target; covered_legs of total_legs have a binding. '
-  + 'runs_on is the deployment or the server that runs the binding\'s job (absent: not said). '
-  + AI_JOB_FIELDS_NOTE
+  + AI_JOBS_NOTE
   + 'out_of_scope names explicitly excluded legs. They are outside total_legs and need no binding. '
   + 'companies are those the interface serves: the ones its instances run for, every environment together. companies_in_scope are those it could '
   + 'serve, as the Companies field of its page shows them: a company named there alone is served by no instance yet. '
@@ -65,7 +66,7 @@ export const AI_INTERFACE_DETAIL_NOTE = 'A binding is one leg set up in one inst
   + 'message_overrides replaces flow messages per output (empty means none). '
   + AI_INTERFACE_MAPPING_NOTE
   + 'The lists are bounded by the size '
-  + 'of the answer: interface_instances_not_shown, interface_instance_bindings_not_shown and each instance\'s bindings_not_shown count what '
+  + 'of the answer: interface_instances_not_shown, interface_jobs_not_shown, interface_instance_bindings_not_shown and each instance\'s bindings_not_shown count what '
   + 'they leave out and are the reference. Say the answer is partial, and point to the Instances tab of the interface page, which shows them all.';
 
 export const AI_INTERFACE_INSTANCE_COMPANIES_WITHHELD: AiWithheldField = {
@@ -82,7 +83,7 @@ export const AI_INTERFACE_NETWORK_LINKS_WITHHELD: AiWithheldField = {
 };
 
 export const AI_INTERFACE_JOB_SERVER_WITHHELD: AiWithheldField = {
-  field: 'interface_instance_bindings.runs_on',
+  field: 'interface_jobs.runs_on',
   reason: 'Where runs_on is null, the job runs on a server: servers are read with the right on infrastructure (reader level), and this person does not have it. '
     + 'Tell them the job runs on a server that is not available to them, and never say that where it runs is not recorded.',
 };
@@ -247,7 +248,13 @@ export async function aiInterfaceInstancesDetail(
   const all: any[] = row.instances ?? [];
   const legNames = new Map(graph.legs.map(l => [l.id, l.flow_label || l.leg_type]));
   const numberOf = new Map(all.flatMap(p => p.usages.map((u: any, i: number) => [u.id, i + 1] as const)));
-  const runners = await runnerNames(context.manager, context.tenantId, all.slice(0, AI_INTERFACE_DETAIL_INSTANCES).flatMap((instance) => instance.usages), environmentName);
+  // Each job once, in the order the flows first name it; the flows cite it by its number.
+  const used = [...new Map(all.flatMap((instance) => instance.usages.flatMap((usage: { jobs: InterfaceJob[] }) => usage.jobs))
+    .map((job: InterfaceJob): [string, InterfaceJob] => [job.id, job])).values()];
+  const jobNumber = new Map(used.map((job, i) => [job.id, i + 1]));
+  const jobMessages = used.length ? await readJobMessages(context.manager, context.tenantId, [row.id]) : [];
+  const jobs = (used.length ? await nameJobs(context.manager, context.tenantId, used, await treatmentAccess(context.manager, usageReader, false)) : [])
+    .map((job): Record<string, unknown> => ({ number: jobNumber.get(job.id), ...aiJob(job, row.id, jobMessages.filter((link) => link.job_id === job.id).map((link) => link.name), environmentName) }));
   const instances = all.slice(0, AI_INTERFACE_DETAIL_INSTANCES).map((instance) => {
     const lifecycle = instance.computed_lifecycle === undefined
       ? computedLifecycle(instance.usages.map((usage: any) => usage.status), codes) : instance.computed_lifecycle;
@@ -294,8 +301,6 @@ export async function aiInterfaceInstancesDetail(
       instance: title(instance),
       usage_number: numberOf.get(usage.id), leg: legNames.get(usage.interface_leg_id) ?? null,
       leg_type: usage.leg_type,
-      ...(usage.trigger_type && { trigger_type: usage.trigger_type }),
-      ...(usage.integration_pattern && { integration_pattern: usage.integration_pattern }),
       source_application: usage.source_application_name,
       source_environment: usage.source_environment,
       source_deployment: deployment(usage.source_deployment),
@@ -305,8 +310,7 @@ export async function aiInterfaceInstancesDetail(
       outside_interface_instance_environment: usage.outside_interface_instance_environment,
       cross_environment: usage.cross_environment,
       status: usage.status == null ? null : normalizeBindingLifecycle(usage.status),
-      ...runsOn(usage, runners),
-      ...aiJobFields(usage),
+      ...(usage.jobs.length && { jobs: usage.jobs.map((job: InterfaceJob) => `${jobNumber.get(job.id)}. ${cutText(job.name).text}`) }),
       network_links: links.withheld ? null : named.slice(0, AI_INTERFACE_DETAIL_LINKS),
       ...(!links.withheld && named.length > AI_INTERFACE_DETAIL_LINKS ? { network_links_not_shown: named.length - AI_INTERFACE_DETAIL_LINKS } : {}),
     };
@@ -317,6 +321,7 @@ export async function aiInterfaceInstancesDetail(
   let shownRoutes: typeof routes = [];
   const mappings = await mappingDetail(context, row.id, graph.legs);
   let shownRules: typeof mappings = [];
+  let shownJobs: typeof jobs = [];
   const detail = (shownInstances: unknown[], shownBindings: unknown[]): Record<string, unknown> => ({
     ...rest,
     ...(Array.isArray(row.legs) ? { legs: row.legs.map(publicLeg) } : {}),
@@ -324,6 +329,8 @@ export async function aiInterfaceInstancesDetail(
     ...(routes.length > shownRoutes.length ? { flow_deliveries_not_shown: routes.length - shownRoutes.length } : {}),
     ...mappingPage(mappings.length, 1, shownRules),
     interface_instances: shownInstances,
+    interface_jobs: shownJobs,
+    ...(jobs.length > shownJobs.length ? { interface_jobs_not_shown: jobs.length - shownJobs.length } : {}),
     interface_instance_bindings: shownBindings,
     ...(all.length > shownInstances.length ? { interface_instances_not_shown: all.length - shownInstances.length } : {}),
     ...(bindingTotal > shownBindings.length ? { interface_instance_bindings_not_shown: bindingTotal - shownBindings.length } : {}),
@@ -333,17 +340,18 @@ export async function aiInterfaceInstancesDetail(
   // ones, which come first in their order. Past the budget, the counts alone say what is left out.
   shownRoutes = fitting(routes, Math.max(0, AI_INTERFACE_DETAIL_CHARS - measure(detail([], [])) - REST_NAMES) / 5, ROW_NAMES);
   shownRules = fitting(mappings, Math.max(0, AI_INTERFACE_DETAIL_CHARS - measure(detail([], [])) - REST_NAMES) / 4, ROW_NAMES);
+  shownJobs = fitting(jobs, Math.max(0, AI_INTERFACE_DETAIL_CHARS - measure(detail([], [])) - REST_NAMES) / 3, jobNames);
   const budget = Math.max(0, AI_INTERFACE_DETAIL_CHARS - measure(detail([], [])) - REST_NAMES);
   const keptInstances = fitting(instances, budget / 4, ROW_NAMES);
   const reachable = all.slice(0, keptInstances.length).reduce((sum, instance) => sum + instance.usages.length, 0);
   const keptBindings = fitting(bindings.slice(0, reachable),
-    budget - keptInstances.reduce((sum, instance) => sum + JSON.stringify(instance).length + 1 + ROW_NAMES, 0), bindingNames);
+    budget - keptInstances.reduce((sum, instance) => sum + JSON.stringify(instance).length + 1 + ROW_NAMES, 0), ROW_NAMES);
   const shownOf = owners.slice(0, keptBindings.length).reduce((counts, owner) => counts.set(owner, (counts.get(owner) ?? 0) + 1), new Map<number, number>());
   const shown = keptInstances.map((instance, owner) => (instance.binding_count > (shownOf.get(owner) ?? 0)
     ? { ...instance, bindings_not_shown: instance.binding_count - (shownOf.get(owner) ?? 0) } : instance));
   const withheld: AiWithheldField[] = [];
   if (!readsCompanies && all.length) withheld.push(AI_INTERFACE_INSTANCE_COMPANIES_WITHHELD, AI_DEPLOYMENT_COMPANIES_WITHHELD);
   if (links.withheld) withheld.push(AI_INTERFACE_NETWORK_LINKS_WITHHELD);
-  if (keptBindings.some((binding) => binding.runs_on === null)) withheld.push(AI_INTERFACE_JOB_SERVER_WITHHELD);
+  if (shownJobs.some((job) => job.runs_on === null)) withheld.push(AI_INTERFACE_JOB_SERVER_WITHHELD);
   return { detail: detail(shown, keptBindings), fields_withheld: withheld };
 }

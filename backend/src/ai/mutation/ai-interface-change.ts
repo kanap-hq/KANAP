@@ -47,7 +47,7 @@ export type InterfaceBlockerEnd = { step: string; source: string; target: string
 const ROUTE_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
   INTERFACE_COMPANY_OUTSIDE_APPLICATIONS: 'company_outside', INTERFACE_ROUTE_CHANGE_LEG_TYPE_ABSENT: 'route_leg_absent',
   INTERFACE_MAPPING_RULE_NOT_FOUND: 'mapping_rule_gone', INTERFACE_MIDDLEWARE_ETL_REQUIRED: 'middleware_etl',
-  INTERFACE_LEG_NOT_FOUND: 'leg_gone', INTERFACE_APPLICATION_NOT_FOUND: 'application_gone', INTERFACE_INTEGRATION_TOOL_NOT_FOUND: 'application_gone',
+  INTERFACE_LEG_NOT_FOUND: 'leg_gone', INTERFACE_APPLICATION_NOT_FOUND: 'application_gone',
 };
 /** Refusals said at the approval only: a value the card resolved is no longer offered (at a card, it is the person's value that is refused). */
 const APPROVAL_REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
@@ -93,9 +93,9 @@ export type InterfaceBlockerWords = { say?: (blocker: InterfaceChangeBlocker) =>
  * The server's preview of `command`, for a card. A preview that blocks refuses the card with its
  * reasons, each one after the leg it is about (`endOf` a binding key such as `new:0`); a refusal of
  * the preview itself is said by its kind. No message of the commands reaches the model. Any
- * command's preview (`P`), as long as it lists its blockers.
+ * command's preview (`P`); a change of a job has no blockers.
  */
-export async function previewInterfaceChange<P extends { blockers: InterfaceChangeBlocker[] } = InterfaceInstanceChangePreview>(
+export async function previewInterfaceChange<P extends { blockers?: InterfaceChangeBlocker[] } = InterfaceInstanceChangePreview>(
   changes: InterfaceChangesService, reader: InterfaceUsageReader, context: AiExecutionContextWithManager,
   command: Record<string, unknown>, endOf: (key: string) => InterfaceBlockerEnd | null, words: InterfaceBlockerWords = {},
 ): Promise<P> {
@@ -110,7 +110,7 @@ export async function previewInterfaceChange<P extends { blockers: InterfaceChan
     const kind = code ? REFUSAL_KINDS[code] : undefined;
     throw new BadRequestException(`This change cannot be made.${kind ? ` ${interfaceRefusalReasonText('en', kind)}` : ''}`);
   }
-  if (preview.blockers.length) {
+  if (preview.blockers?.length) {
     const reasons = preview.blockers.map((blocker) => words.say?.(blocker) ?? interfaceBlockerSentence(blocker,
       typeof blocker.params?.binding === 'string' ? endOf(blocker.params.binding) : null));
     throw new BadRequestException(`This change cannot be made. ${reasons.join(' ')}${words.way ? ` ${words.way}` : ''}`);
@@ -132,6 +132,7 @@ const REFUSAL_KINDS: Record<string, InterfaceRefusalKind> = {
   INTERFACE_INSTANCE_DUPLICATE_BINDING: 'taken', INTERFACE_PATH_DUPLICATE_CELL: 'taken', INTERFACE_BINDING_TAKEN: 'taken',
   INTERFACE_BINDING_DEPLOYMENT_OUT_OF_RULE: 'companies', INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE: 'companies',
   INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS: 'moved',
+  INTERFACE_JOB_TAKEN: 'job_taken', INTERFACE_JOB_TWICE: 'job_twice', INTERFACE_JOB_NOT_FOUND: 'job_gone',
   ...ROUTE_REFUSAL_KINDS,
 };
 

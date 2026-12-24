@@ -216,7 +216,7 @@ async function sameCell() {
     const [north, duplicate] = await race2(race, apply(actor, create), apply(actor, { ...create, name: 'South' }));
     refused(duplicate, 400, 'INTERFACE_INSTANCE_DUPLICATE_PATH', 'same path under another name');
     assert.deepEqual(await history(race), [{ entry: 'interface_bindings:create', n: 1 }, { entry: 'interface_instances:create', n: 1 }]);
-    const south = await settle(committed(race, apply(actor, { ...create, bindings: [{ ...route.extract, env_job_name: 'South' }] })));
+    const south = await settle(committed(race, apply(actor, { ...create, bindings: [{ ...route.extract, jobs: [{ name: 'South' }] }] })));
     assertSucceeded(north, 'the first flow');
     assertSucceeded(south, 'the second flow on the same leg and attachment');
     const flow = (north as { value: { id: string } }).value;
@@ -293,19 +293,19 @@ async function oppositeOrders() {
       [race.tenantId, [outBinding, outBinding, backBinding, backBinding], [ids[0], ids[1], ids[1], ids[0]]]);
       return { erpProd, whProd, outBinding, backBinding };
     });
-    const edit = (id: string, env_notes: string, source: string, target: string) => apply(actor,
-      { operation: 'update_binding', interface_binding_id: id, env_notes, source_instance_id: source, target_instance_id: target });
-    const out = (notes: string) => edit(seeded.outBinding, notes, seeded.erpProd, seeded.whProd);
-    const back = (notes: string) => edit(seeded.backBinding, notes, seeded.whProd, seeded.erpProd);
+    const edit = (id: string, status: string, source: string, target: string) => apply(actor,
+      { operation: 'update_binding', interface_binding_id: id, status, source_instance_id: source, target_instance_id: target });
+    const out = (status: string) => edit(seeded.outBinding, status, seeded.erpProd, seeded.whProd);
+    const back = (status: string) => edit(seeded.backBinding, status, seeded.whProd, seeded.erpProd);
     const connectionsHeld: GateRule = { label: 'connections locked', when: 'after', match: sql.lockOn('connections') };
-    for (const [first, second, notes] of [[out, back, 'one'], [back, out, 'two']] as const) {
-      const outcomes = await race2(race, first(`${notes} first`), second(`${notes} second`), connectionsHeld);
-      outcomes.forEach((outcome, i) => assertSucceeded(outcome, `party ${i + 1} of round ${notes}`));
-      const rows = await race.read('SELECT id, env_notes FROM interface_bindings WHERE tenant_id = $1 AND id = ANY($2::uuid[])',
+    for (const [first, second, statuses] of [[out, back, ['active', 'deprecated']], [back, out, ['retired', 'deprecated']]] as const) {
+      const outcomes = await race2(race, first(statuses[0]), second(statuses[1]), connectionsHeld);
+      outcomes.forEach((outcome, i) => assertSucceeded(outcome, `party ${i + 1} of round ${statuses[0]}`));
+      const rows = await race.read('SELECT id, status FROM interface_bindings WHERE tenant_id = $1 AND id = ANY($2::uuid[])',
         [race.tenantId, [seeded.outBinding, seeded.backBinding]]);
       const firstId = first === out ? seeded.outBinding : seeded.backBinding;
-      assert.deepEqual(Object.fromEntries(rows.map((row) => [row.id === firstId ? 'first' : 'second', row.env_notes])),
-        { first: `${notes} first`, second: `${notes} second` });
+      assert.deepEqual(Object.fromEntries(rows.map((row) => [row.id === firstId ? 'first' : 'second', row.status])),
+        { first: statuses[0], second: statuses[1] });
     }
     assert.equal((await race.readOne('SELECT count(*)::int AS n FROM interface_connection_links WHERE tenant_id = $1', [race.tenantId]))!.n, 4);
     assert.deepEqual(await history(race), [{ entry: 'interface_bindings:create', n: 2 }, { entry: 'interface_bindings:update', n: 4 },

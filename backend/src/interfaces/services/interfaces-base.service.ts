@@ -13,7 +13,10 @@ import { isScopeUserId, resolveBusinessContributorScopeForUser } from '../../aut
 import { moduleRightRequired } from '../../auth/module-right-required';
 import type { TenantRequest } from '../../common/decorators/tenant.decorator';
 import { hasLevel } from '../../common/relations/relations-access';
-import { LEG_VALUE_NOT_SET } from '../interface-treatment';
+import { withholdServer } from '../interface-jobs';
+
+/** The trigger, the pattern or the format nobody chose on a leg: these columns refuse null there. */
+export const LEG_VALUE_NOT_SET = '';
 
 /** The leg as the API answers it. A value nobody chose is null. */
 export function publicLeg(leg: InterfaceLeg) {
@@ -27,17 +30,14 @@ export function publicLeg(leg: InterfaceLeg) {
 export function usageResponse(row: EffectiveBinding) {
   const source = row.source_application_name == null ? null : row.source_deployment;
   const target = row.target_application_name == null ? null : row.target_deployment;
-  // The runner and output are internal until clients can display independent treatments.
-  const { produced_format, result_name, job_runner_instance_id, job_runner_asset_id, trigger_type, integration_pattern, ...legacy } = row;
   return {
-    ...legacy,
-    ...(trigger_type && { trigger_type }),
-    ...(integration_pattern && { integration_pattern }),
+    ...row,
+    // This answer does not know the reader's right on the infrastructure: a server stays unnamed.
+    jobs: row.jobs.map((job) => withholdServer(job, false)),
     interface_leg_id: row.leg_type ? row.interface_leg_id : null,
     source_instance_id: source?.id ?? null, target_instance_id: target?.id ?? null,
     source_application_id: source?.application_id ?? null, target_application_id: target?.application_id ?? null,
     source_deployment: source, target_deployment: target,
-    integration_tool_application_id: row.integration_tool_application_name == null ? null : row.integration_tool_application_id,
   };
 }
 

@@ -763,7 +763,8 @@ export class AppInstancesService {
     const bindingCount = await bindingsRepo
       .createQueryBuilder('b')
       .where('b.tenant_id = :tenantId', { tenantId })
-      .andWhere('(b.source_instance_id = :id OR b.target_instance_id = :id OR b.job_runner_instance_id = :id)', { id: instanceId })
+      .andWhere(`(b.source_instance_id = :id OR b.target_instance_id = :id OR b.id IN (SELECT c.binding_id FROM interface_jobs j
+        JOIN interface_binding_jobs c ON c.tenant_id = j.tenant_id AND c.job_id = j.id WHERE j.tenant_id = :tenantId AND j.runner_instance_id = :id))`, { id: instanceId })
       .getCount();
     const assignmentsRepo = this.getAssignmentsRepo(mg);
     const assignmentCount = await assignmentsRepo.count({ where: { tenant_id: tenantId, app_instance_id: instanceId } as any });

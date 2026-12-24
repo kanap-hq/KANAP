@@ -2,6 +2,7 @@ import React from 'react';
 import { Stack } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { KanapDialog, PropertyRow } from '../../../../components/design';
+import { firstJob, NO_JOB } from './jobWrites';
 import { deploymentText, instanceLabel, stepLabel } from './labels';
 import { additions, binding, fedByAdded, form, ui, type Side } from './model';
 import { Choice, JobFields, StatusField } from './TreatmentFields';
@@ -18,8 +19,7 @@ export default function AddDeploymentDialog({ data, instance, side, saving, onSa
     return here.length === 1 ? here[0].id : '';
   });
   const [status, setStatus] = React.useState('active');
-  const [job, setJob] = React.useState('');
-  const [runner, setRunner] = React.useState<Place | null>(null);
+  const [job, setJob] = React.useState(NO_JOB);
   const row = offers.find((o) => o.id === chosen);
   const peer = side === 'source' ? 'target' : 'source';
   const nameOf = (id: string) => {
@@ -34,9 +34,7 @@ export default function AddDeploymentDialog({ data, instance, side, saving, onSa
   const save = () => row && onSave({
     operation: 'create_bindings', interface_instance_id: instance.id,
     bindings: row.bindings.map((b) => ({
-      ...b, status,
-      ...(job.trim() && { env_job_name: job.trim() }),
-      ...(runner && { [runner.kind === 'server' ? 'job_runner_asset_id' : 'job_runner_instance_id']: runner.id }),
+      ...b, status, ...firstJob(job),
     })),
   }, fedByAdded(instance, row.bindings));
   return (
@@ -47,19 +45,15 @@ export default function AddDeploymentDialog({ data, instance, side, saving, onSa
           options={offers.map((o) => ({ id: o.id, name: name(o) }))}
           onChange={(next) => {
             choose(next);
-            // A deployment the job no longer reads nor feeds does not run it.
-            if (runner && data.deployments.some((d) => d.id === runner.id)) setRunner(null);
+            // A deployment the job no longer reads nor feeds does not run it. One chosen in the list runs where it runs.
+            setJob((was) => (!was.id && data.deployments.some((d) => d.id === was.runner?.id) ? { ...was, runner: null } : was));
           }} />
         {/* One choice may serve several ends: they are named before it is added. */}
         {(row?.bindings.length ?? 0) > 1 && <PropertyRow label={t(`it:workspace.interface.exchange.${peer}Applications`)}>
           {[...new Set(row!.bindings.map((b) => nameOf(b[`${peer}_instance_id`])))].join(', ')}
         </PropertyRow>}
         <StatusField label={t(binding + 'status')} value={status} onChange={setStatus} />
-        <JobFields name={job} placeholder={row?.leg.job_name ?? ''} value={runner} own={own} environment={instance.environment}
-          onChange={(next) => {
-            if (next.name !== undefined) setJob(next.name);
-            if (next.runner !== undefined) setRunner(next.runner);
-          }} />
+        <JobFields name={job.name} value={job.runner} own={own} environment={instance.environment} onChange={(next) => setJob((was) => ({ ...was, id: undefined, ...next }))} />
       </Stack>
     </KanapDialog>
   );

@@ -49,7 +49,7 @@ const QA = instance(3, null, 'qa', [usage(27, 3, 0, 'qa', ['prod', 'prod']), usa
   continuity: 'discontinuous', restriction: [id(92), id(93)], effective_companies: [{ id: id(91), name: 'Fromage Nord' }],
 });
 const READ = {
-  treatments: [], deployments: [], deliveries: [], middleware: [], id: id(99), name: 'Orders', source_application_name: 'DPI', target_application_name: 'Lab', legs: LEGS,
+  jobs: [], network_links: [], deployments: [], deliveries: [], middleware: [], id: id(99), name: 'Orders', source_application_name: 'DPI', target_application_name: 'Lab', legs: LEGS,
   effective_companies: [{ id: id(91), name: 'Fromage Nord' }, { id: id(92), name: 'Fromage Sud' }],
   instances: [NORD, SUD, QA],
 };

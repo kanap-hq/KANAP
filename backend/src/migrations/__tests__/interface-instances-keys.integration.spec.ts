@@ -46,7 +46,6 @@ async function testKeys(runner: QueryRunner) {
   await update('interface_leg_id = $3', a.directLeg);
   await update('source_instance_id = $3', b.sourceDeployment);
   await update('target_instance_id = $3', b.hubDeployment);
-  await update('integration_tool_application_id = $3', b.target);
   await fail('UPDATE interface_instance_companies SET company_id = $2 WHERE tenant_id = $1', b.company);
   for (const [table, column, local, foreign] of [
     ['application_companies', 'application_id', a.source, b.source],

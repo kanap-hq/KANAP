@@ -247,6 +247,8 @@
       "interface_bindings_other": "{{count}} tronçons d'interface",
       "interface_jobs_one": "{{count}} interface dont un job s'exécute dessus",
       "interface_jobs_other": "{{count}} interfaces dont des jobs s'exécutent dessus",
+      "jobs_one": "{{count}} job",
+      "jobs_other": "{{count}} jobs",
       "server_assignments_one": "{{count}} serveur",
       "server_assignments_other": "{{count}} serveurs",
       "business_processes_one": "{{count}} processus métier",
