@@ -2242,6 +2242,11 @@ export class KnowledgeService {
     userId: string,
     manager: EntityManager,
   ): Promise<void> {
+    if (sameDocumentText(text, document)) {
+      // Back to the published text: nothing is left to publish.
+      if (draft) await this.deleteDraft(draft, manager);
+      return;
+    }
     const repo = manager.getRepository(DocumentDraft);
     if (draft) {
       await repo.update(

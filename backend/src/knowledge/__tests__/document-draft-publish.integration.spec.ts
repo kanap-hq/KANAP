@@ -75,6 +75,10 @@ async function testTextGoesToTheDraft(t: DraftTenant) {
   const contributors = await session(t, doc.id, 'writer', { contributors: [{ user_id: t.people.writer, role: 'owner', is_primary: true }] });
   assert.equal(contributors.revision, due.revision, 'the same contributors write nothing');
 
+  // Back to the published text: nothing is left to publish.
+  const back = await session(t, doc.id, 'writer', { title: 'Procedure', summary: before.summary, content_markdown: 'Published body' });
+  assert.equal(back.draft, null, 'a draft that says what is published goes');
+
   // A document never published is written as before, by a client that knows nothing of drafts.
   const unpublished = await createDocument(t, { status: 'draft' });
   const direct = await session(t, unpublished.id, 'writer', { content_markdown: 'Direct', save_mode: 'manual' });

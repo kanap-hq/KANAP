@@ -423,14 +423,11 @@ export default function KnowledgeWorkspacePage() {
       setActiveTab('document');
       setReviewDialogOpen(false);
       setCommentText('');
+      setDecisionNote('');
       setEditMode(false);
       setError(null);
     };
   }, [id, isCreate]);
-
-  React.useEffect(() => {
-    setDecisionNote('');
-  }, [doc?.workflow?.id]);
 
   React.useEffect(() => {
     if (isCreate || !doc?.id) return;

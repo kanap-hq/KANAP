@@ -196,11 +196,11 @@ describe('Document creation at the title', () => {
     expect(screen.queryByTestId('creation-preview')).toBeNull();
     expect(screen.getByTestId('document-properties')).toHaveTextContent('live');
     expect(screen.getByLabelText('Document body')).toBeTruthy();
-    // Create and Cancel; neither Done, Edit, Create version nor Request review.
+    // Create and Cancel; neither Done, Edit, Publish nor Request review.
     expect(screen.getByRole('button', { name: 'common:buttons.cancel' })).toBeTruthy();
     expect(screen.queryByText('workspace.actions.done')).toBeNull();
     expect(screen.queryByText('workspace.actions.edit')).toBeNull();
-    expect(screen.queryByText('workspace.actions.createVersion')).toBeNull();
+    expect(screen.queryByText('workspace.actions.publish')).toBeNull();
     expect(screen.queryByText('workspace.actions.requestReview')).toBeNull();
   });
 

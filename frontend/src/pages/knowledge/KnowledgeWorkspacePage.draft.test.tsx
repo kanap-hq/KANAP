@@ -569,7 +569,9 @@ describe('Document page, the review of a published document', () => {
   it('shows the text again before a decision on another one, the note kept', async () => {
     await open({ can_write: false, draft: DRAFT, workflow: IN_REVIEW });
     fireEvent.change(note(), { target: { value: 'Add the contacts' } });
+    // The review was cancelled, the text changed, and another review asked for.
     server.draft = { ...DRAFT, content_markdown: 'Changed since', revision: 701 };
+    server.workflow = { ...IN_REVIEW, id: 'wf-2' };
     fireEvent.click(button('sidebar.workflow.actions.requestChanges'));
     expect(await screen.findByText('workspace.messages.textChangedBeforeDecision')).toBeInTheDocument();
     await waitFor(() => expect(body()).toHaveValue('Changed since'));
