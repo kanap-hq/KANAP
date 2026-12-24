@@ -14,6 +14,7 @@ import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import { drawerMenuItemSx, longFormSurfaceFieldSx } from '../../theme/formSx';
 import { useKanapDialogs } from '../../components/design';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
+import RecordNotFound, { isNotFound } from '../../components/workspace/RecordNotFound';
 import { taskDetailTypography } from '../tasks/theme/taskDetailTokens';
 import PortfolioDetailWorkspaceShell, {
   type PortfolioDetailWorkspaceTab,
@@ -227,7 +228,7 @@ export default function ContributorWorkspacePage() {
   // ---- Data -----------------------------------------------------------------
 
   const queryKey = useMemo(() => ['portfolio-contributor', contributorRouteId] as const, [contributorRouteId]);
-  const { data: member, isLoading, isError } = useQuery({
+  const { data: member, isLoading, error: loadError } = useQuery({
     queryKey,
     queryFn: async () => {
       try {
@@ -516,12 +517,13 @@ export default function ContributorWorkspacePage() {
 
   const contributorTitle = (
     member?.user_display_name
-    || [profile?.first_name, profile?.last_name].filter(Boolean).join(' ').trim()
+    || (isSelfRoute && [profile?.first_name, profile?.last_name].filter(Boolean).join(' ').trim())
     || member?.user_email
-    || profile?.email
+    || (isSelfRoute && profile?.email)
     || ''
   );
-  const notFound = !isLoading && !isError && !member && !isSelfRoute;
+  // Another person's record that did not load: never one's own profile in its place.
+  const unavailable = !isLoading && !member && !isSelfRoute;
   // A rate save must never hide a conflict or signal success while another change is pending.
   const saveStatus: AutosaveStatus = autosaveStatus === 'conflict' ? 'conflict'
     : autosaveStatus === 'error' || rateSaveStatus === 'error' ? 'error'
@@ -629,7 +631,7 @@ export default function ContributorWorkspacePage() {
   // A person's load on the roadmap is read with the planning, the projects and the portfolio reports.
   const canSeeRoadmap = !!reference && hasLevel('portfolio_planning', 'reader') && hasLevel('portfolio_projects', 'reader')
     && hasLevel('portfolio_reports', 'reader');
-  const showActions = !isLoading && !notFound && (canEdit || canDelete || canSeeRoadmap);
+  const showActions = !isLoading && !unavailable && (canEdit || canDelete || canSeeRoadmap);
   const actions = showActions ? (
     <>
       {canSeeRoadmap && reference && <RoadmapLinkButton kind="contributor" reference={reference} />}
@@ -644,10 +646,20 @@ export default function ContributorWorkspacePage() {
     </>
   ) : undefined;
 
+  if (unavailable && isNotFound(loadError)) {
+    return (
+      <RecordNotFound
+        message={t('portfolio:workspace.contributor.states.notFound')}
+        listPath="/portfolio/contributors"
+      />
+    );
+  }
+
   return (
     <Box sx={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       <PortfolioDetailWorkspaceShell
-        notices={error ? <Alert severity="error" onClose={() => setError(null)}>{error}</Alert> : undefined}
+        notices={error ? <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>
+          : unavailable && loadError ? <Alert severity="error">{getApiErrorMessage(loadError, t, t('common:messages.loadFailed'))}</Alert> : undefined}
         activeTab={activeTab}
         tabs={tabs}
         onTabChange={(next) => { void handleTabChange(next); }}
@@ -660,10 +672,10 @@ export default function ContributorWorkspacePage() {
         itemReference={reference}
         onCopyReference={reference ? () => { void navigator.clipboard?.writeText(reference); } : undefined}
         nav={nav}
-        metadata={isLoading || notFound ? undefined : metadata}
-        saveStatus={isLoading || notFound ? undefined : saveStatus}
+        metadata={isLoading || unavailable ? undefined : metadata}
+        saveStatus={isLoading || unavailable ? undefined : saveStatus}
         actions={actions}
-        properties={isLoading || notFound ? null : (
+        properties={isLoading || unavailable ? null : (
           <ContributorPropertiesDrawer
             values={drawerValues}
             teams={teams}
@@ -694,13 +706,7 @@ export default function ContributorWorkspacePage() {
           />
         )}
       >
-        {notFound && (
-          <Box sx={(theme) => ({ fontSize: 13, color: theme.palette.kanap.text.tertiary })}>
-            {t('portfolio:workspace.contributor.states.notFound')}
-          </Box>
-        )}
-
-        {!isLoading && !notFound && activeTab === 'general' && (
+        {!isLoading && !unavailable && activeTab === 'general' && (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: '24px', maxWidth: 900 }}>
             <Box>
               <Box sx={(theme) => ({ ...taskDetailTypography.sectionLabel, color: theme.palette.kanap.text.tertiary, mb: '6px' })}>
@@ -763,7 +769,7 @@ export default function ContributorWorkspacePage() {
           </Box>
         )}
 
-        {!isLoading && !notFound && activeTab === 'skills' && (
+        {!isLoading && !unavailable && activeTab === 'skills' && (
           <ContributorSkillsTab
             allSkills={skillsData?.items ?? []}
             selectedSkills={skills}

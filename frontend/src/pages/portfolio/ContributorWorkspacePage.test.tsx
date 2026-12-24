@@ -183,6 +183,33 @@ beforeEach(() => {
   mockGets();
 });
 
+describe('a contributor that does not load', () => {
+  const refuse = (status: number) => {
+    const usual = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (url: string, config?: any) => {
+      if (url !== '/portfolio/team-members/MEM-999') return usual(url, config);
+      throw Object.assign(new Error('refused'), { response: { status } });
+    });
+  };
+
+  it('opens the not found page for an address without a contributor, never my own record', async () => {
+    refuse(404);
+    renderAt('/portfolio/contributors/MEM-999');
+    expect(await screen.findByText('portfolio:workspace.contributor.states.notFound')).toBeVisible();
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/portfolio/contributors');
+    expect(screen.queryByText('Ada Lovelace')).toBeNull();
+    expect(screen.queryByRole('button', { name: /delete/i })).toBeNull();
+  });
+
+  it('says why another failure leaves the page empty', async () => {
+    refuse(500);
+    renderAt('/portfolio/contributors/MEM-999');
+    expect(await screen.findByRole('alert')).toHaveTextContent('common:messages.loadFailed');
+    expect(screen.queryByText('Ada Lovelace')).toBeNull();
+    expect(screen.queryByPlaceholderText('portfolio:workspace.contributor.placeholders.notes')).toBeNull();
+  });
+});
+
 describe('ContributorWorkspacePage autosave', () => {
 
   it('keeps a zero availability instead of falling back to the default', async () => {
