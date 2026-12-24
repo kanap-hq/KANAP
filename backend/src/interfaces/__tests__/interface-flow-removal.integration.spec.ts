@@ -302,8 +302,9 @@ async function rights(w: World) {
   // A server that runs the job is held to the same right, for a removal as for a change of route.
   const [{ id: server }] = await w.q(`INSERT INTO assets (tenant_id, name, kind, environment) VALUES ($1, 'batch-01', 'vm', 'prod') RETURNING id`);
   const flows = await w.q('SELECT id FROM interface_bindings WHERE tenant_id = $1 AND interface_leg_id = ANY($2::uuid[])', [w.accounts, w.badge]);
-  const job = await giveJob(w.runner, w.tenantId, flows.map((row: any) => row.id), { name: 'Batch' });
-  const setServer = (id: string | null) => w.q('UPDATE interface_jobs SET runner_asset_id = $2 WHERE tenant_id = $1 AND id = $3', id, job);
+  const jobs: string[] = [];
+  for (const [i, row] of flows.entries()) jobs.push(await giveJob(w.runner, w.tenantId, row.id, { name: `Batch ${i}` }));
+  const setServer = (id: string | null) => w.q('UPDATE interface_jobs SET runner_asset_id = $2 WHERE tenant_id = $1 AND id = ANY($3::uuid[])', id, jobs);
   const switched = (actor: object) => w.h.changes.preview({ command: toDirect(w) }, actor, { manager: w.manager });
   await setServer(server);
   assert.deepEqual((await preview(w, w.accounts)).removed, ['prod']);
@@ -313,6 +314,14 @@ async function rights(w: World) {
     assert.ok(![server, 'batch-01'].some((text) => JSON.stringify(error.getResponse()).includes(text)));
   };
   await refusedByServer(() => preview(w, w.accounts, member));
+  // A job that another flow keeps loses nothing: no right on its server is asked.
+  await w.runner.query('SAVEPOINT shared');
+  for (const job of jobs) for (const row of flows) {
+    await w.q(`INSERT INTO interface_binding_jobs (tenant_id, interface_id, binding_id, job_id, position)
+      SELECT $1, interface_id, id, $3, 1 FROM interface_bindings WHERE tenant_id = $1 AND id = $2 ON CONFLICT DO NOTHING`, row.id, job);
+  }
+  assert.deepEqual((await preview(w, w.accounts, member)).removed, ['prod']);
+  await w.runner.query('ROLLBACK TO SAVEPOINT shared');
   await w.runner.query('SAVEPOINT route');
   await remove(w, w.people);
   await refusedByServer(() => switched(member));
