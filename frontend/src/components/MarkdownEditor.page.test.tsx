@@ -345,3 +345,57 @@ describe('MarkdownEditor on a page: the keyboard', () => {
     expect(onLeaveText).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('MarkdownEditor on a page: Left and Right beside a block', () => {
+  /** The key pressed at one end of the block `from` of the text; whether the editor held it, and where the caret is. */
+  async function pressAt(text: string, from: number, end: 'selectStart' | 'selectEnd', key: string) {
+    const editor = await mountEditor(text, { page: true });
+    const content = await caretAfter(editor.content());
+    await act(async () => {
+      lexicalOf(content).update(() => {
+        const block = $getRoot().getChildAtIndex(from);
+        if ($isElementNode(block)) block[end]();
+      }, { tag: SKIP_SCROLL_INTO_VIEW_TAG });
+    });
+    const held = await press(content, key);
+    const caret = lexicalOf(content).getEditorState().read(() => {
+      const selection = $getSelection();
+      return $isRangeSelection(selection)
+        ? { block: selection.focus.getNode().getTopLevelElementOrThrow().getIndexWithinParent(), offset: selection.focus.offset }
+        : null;
+    });
+    return { held, caret };
+  }
+
+  it.each([
+    ['a table', '| a | b |\n| - | - |\n| 1 | 2 |'],
+    ['a note', ':::note\nmot\n:::'],
+    ['a code block', '```bash\nls\n```'],
+  ])('leaves it to the browser to go into %s', async (_name, block) => {
+    const text = `Avant\n\n${block}\n\nSuite`;
+    expect(await pressAt(text, 0, 'selectEnd', 'ArrowRight')).toEqual({ held: false, caret: { block: 0, offset: 5 } });
+    cleanup();
+    expect(await pressAt(text, 2, 'selectStart', 'ArrowLeft')).toEqual({ held: false, caret: { block: 2, offset: 0 } });
+  });
+
+  it('goes past a rule, and past an image', async () => {
+    expect((await pressAt('Avant\n\n***\n\nSuite', 0, 'selectEnd', 'ArrowRight')).caret).toEqual({ block: 2, offset: 0 });
+    cleanup();
+    expect((await pressAt('Avant\n\n***\n\nSuite', 2, 'selectStart', 'ArrowLeft')).caret?.block).toBe(0);
+    cleanup();
+    expect((await pressAt('Avant\n\n![](/a.png)\n\nSuite', 1, 'selectStart', 'ArrowRight')).caret).toEqual({ block: 1, offset: 1 });
+    cleanup();
+    expect((await pressAt('Avant\n\n![](/a.png)\n\nSuite', 1, 'selectEnd', 'ArrowLeft')).caret).toEqual({ block: 1, offset: 0 });
+  });
+
+  it.each([
+    ['the text', 'Avant![](/a.png)suite'],
+    ['a note', ':::note\nAvant![](/a.png)suite\n:::'],
+  ])('goes past an image in a line of %s, no further', async (_name, text) => {
+    const editor = await mountEditor(text, { page: true });
+    const editable = await caretAfter(editor.content(), 'Avant');
+    await press(editable, 'ArrowRight');
+    await type(editable, 'x');
+    expect(editable.querySelector('p')?.textContent).toBe('Avantxsuite');
+  });
+});

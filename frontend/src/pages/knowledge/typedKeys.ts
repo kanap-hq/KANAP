@@ -1,4 +1,4 @@
-import { codeViewOf, focusCode, insertTypedText, readTypedCaret } from '../../components/markdownEditorTypedText';
+import { addParagraph, codeViewOf, focusCode, insertTypedText, readTypedCaret } from '../../components/markdownEditorTypedText';
 import {
   domPointAt,
   findPoint,
@@ -7,6 +7,7 @@ import {
   textPointAt,
   textUnitsOf,
   type FoundPoint,
+  type TextBlock,
   type TextPlace,
   type TextUnit,
 } from './textUnits';
@@ -38,7 +39,9 @@ export const nextFrame = () => new Promise<void>((resolve) => {
 /** The blocks of the text on screen, or the lines of its source. */
 function unitsIn(box: HTMLElement): TextUnit[] {
   const source = box.querySelector('.mdxeditor-source-editor .cm-content');
-  if (source) return Array.from(source.querySelectorAll<HTMLElement>('.cm-line')).map((element) => ({ element, text: element.textContent ?? '' }));
+  if (source) return Array.from(source.querySelectorAll<HTMLElement>('.cm-line')).map((element) => (
+    { element, text: element.textContent ?? '', kind: 'text', box: null }
+  ));
   const content = contentOf(box);
   return content ? textUnitsOf(content) : [];
 }
@@ -52,17 +55,17 @@ function placeOf(box: HTMLElement): TextPlace | null {
   const start = textPointAt(units, startContainer, startOffset);
   if (!start) return null;
   const end = collapsed ? null : textPointAt(units, endContainer, endOffset);
-  const texts = units.map(({ text }) => text);
+  const blocks: TextBlock[] = units.map(({ text, kind, box: around }) => ({ text, kind, box: around }));
   const code = codeViewOf(units[start.unit].element);
   if (code) {
     // A long code is only partly on screen.
     const { from, to } = code.state.selection.main;
     const text = code.state.doc.toString();
-    texts[start.unit] = text;
+    blocks[start.unit].text = text;
     const point = (offset: number) => ({ unit: start.unit, before: text.slice(0, offset), after: text.slice(offset) });
-    return { texts, start: point(from), end: from === to ? null : point(to) };
+    return { blocks, start: point(from), end: from === to ? null : point(to) };
   }
-  return { texts, start, end };
+  return { blocks, start, end };
 }
 
 /** Without its last character, or its last word. */
@@ -209,16 +212,23 @@ export function createTyping() {
   /** Puts the caret at the place of a run; a cell and a code block take it a few frames later. */
   const goTo = async (place: TextPlace | null): Promise<FoundPoint & { range: boolean }> => {
     let found: FoundPoint = { unit: 0, offset: 0, same: false, before: false, after: false };
+    let added: Element | null = null;
     for (let frames = 0; frames < MAX_FRAMES && box; frames += 1) {
       const units = unitsIn(box);
-      const texts = units.map(({ text }) => text);
-      const last = units.length - 1;
-      if (last < 0) {
-        contentOf(box)?.focus({ preventScroll: true });
+      const content = contentOf(box);
+      if (units.length === 0) {
+        content?.focus({ preventScroll: true });
         return { ...found, range: false };
       }
-      const start: FoundPoint = (place && findPoint(place.texts, place.start, texts))
-        ?? { unit: last, offset: texts[last].length, same: false, before: false, after: false };
+      const start = findPoint(place?.blocks ?? [], place?.start ?? null, units);
+      if (start.missing) {
+        if (content && !added) {
+          added = addParagraph(content, units[start.unit]?.element ?? null);
+          await nextFrame();
+          continue;
+        }
+        start.unit = Math.max(0, units.findIndex((unit) => unit.element === added));
+      }
       found = start;
       const { element } = units[start.unit];
       const editable = element.closest<HTMLElement>(EDITABLE);
@@ -235,7 +245,7 @@ export function createTyping() {
           view.dispatch({ selection: { anchor: found.offset, head: to ?? found.offset } });
         } else focusCode(element);
       } else {
-        const end = place?.end && start.same ? findPoint(place.texts, place.end, texts) : null;
+        const end = place?.end && start.same ? findPoint(place.blocks, place.end, units) : null;
         const to = end?.same ? end : null;
         const selection = document.getSelection()!;
         const now = selection.rangeCount && editable?.contains(selection.anchorNode) ? selection.getRangeAt(0) : null;

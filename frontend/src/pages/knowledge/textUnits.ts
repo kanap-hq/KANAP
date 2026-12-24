@@ -1,14 +1,21 @@
-/** A block of the text a person types in: a paragraph, a title, an item, the text of a cell or of a note, a code block. */
-export type TextUnit = { element: HTMLElement; text: string };
+/**
+ * What a block of the text a person types in holds; `box`: the table, the note or the code block it
+ * is in, null for the running text (a paragraph, a title, an item).
+ */
+export type TextBlock = { text: string; kind: 'text' | 'cell' | 'note' | 'code'; box: Element | null };
+export type TextUnit = TextBlock & { element: HTMLElement };
 
 /** Where a caret is: its block among those of the text, and what this block holds before and after it. */
 export type TextPoint = { unit: number; before: string; after: string };
 
 /** The blocks of a text as they were, and the caret or the selection in them. */
-export type TextPlace = { texts: string[]; start: TextPoint; end: TextPoint | null };
+export type TextPlace = { blocks: TextBlock[]; start: TextPoint; end: TextPoint | null };
 
-/** The place of a point in another text; `same`: in the same block; `before`, `after`: with the same words on that side. */
-export type FoundPoint = { unit: number; offset: number; same: boolean; before: boolean; after: boolean };
+/**
+ * The place of a point in another text; `same`: in the same block; `before`, `after`: with the same
+ * words on that side; `missing`: in a paragraph to come after the block `unit` (-1: before them all).
+ */
+export type FoundPoint = { unit: number; offset: number; same: boolean; before: boolean; after: boolean; missing?: boolean };
 
 const UNITS = 'p, h1, h2, h3, h4, h5, h6, li, blockquote, .cm-content';
 /** An image or another object in a line counts for one character. */
@@ -46,7 +53,11 @@ export function unitTextOf(element: HTMLElement): string {
 export function textUnitsOf(content: HTMLElement): TextUnit[] {
   return Array.from(content.querySelectorAll<HTMLElement>(UNITS))
     .filter((element) => !element.querySelector(UNITS))
-    .map((element) => ({ element, text: unitTextOf(element) }));
+    .map((element) => {
+      const box = element.closest('[data-lexical-decorator]');
+      const kind = !box ? 'text' : isCode(element) ? 'code' : element.closest('td, th') ? 'cell' : 'note';
+      return { element, text: unitTextOf(element), kind, box };
+    });
 }
 
 /** The point of the page in a block of `units`. */
@@ -100,15 +111,16 @@ export function domPointAt(element: HTMLElement, offset: number): { node: Node; 
 const MAX_PAIRS = 4_000_000;
 
 /** The block of `next` that each block of `former` still is, -1 for one changed or gone: what is the same in both, in the same order. */
-export function sameUnits(former: string[], next: string[]): number[] {
+export function sameUnits(former: TextBlock[], next: TextBlock[]): number[] {
+  const isSame = (a: TextBlock, b: TextBlock) => a.text === b.text && a.kind === b.kind;
   const matches = former.map(() => -1);
   let start = 0;
-  while (start < former.length && start < next.length && former[start] === next[start]) {
+  while (start < former.length && start < next.length && isSame(former[start], next[start])) {
     matches[start] = start;
     start += 1;
   }
   let end = 0;
-  while (end < former.length - start && end < next.length - start && former[former.length - 1 - end] === next[next.length - 1 - end]) {
+  while (end < former.length - start && end < next.length - start && isSame(former[former.length - 1 - end], next[next.length - 1 - end])) {
     end += 1;
     matches[former.length - end] = next.length - end;
   }
@@ -120,14 +132,13 @@ export function sameUnits(former: string[], next: string[]): number[] {
   const best = new Uint32Array((rows + 1) * width);
   for (let i = rows - 1; i >= 0; i -= 1) {
     for (let j = columns - 1; j >= 0; j -= 1) {
-      const text = former[start + i];
-      best[i * width + j] = text === next[start + j]
-        ? best[(i + 1) * width + j + 1] + text.length + 1
+      best[i * width + j] = isSame(former[start + i], next[start + j])
+        ? best[(i + 1) * width + j + 1] + former[start + i].text.length + 1
         : Math.max(best[(i + 1) * width + j], best[i * width + j + 1]);
     }
   }
   for (let i = 0, j = 0; i < rows && j < columns;) {
-    if (former[start + i] === next[start + j] && best[i * width + j] === best[(i + 1) * width + j + 1] + former[start + i].length + 1) {
+    if (isSame(former[start + i], next[start + j]) && best[i * width + j] === best[(i + 1) * width + j + 1] + former[start + i].text.length + 1) {
       matches[start + i] = start + j;
       i += 1;
       j += 1;
@@ -147,14 +158,20 @@ function likeness(a: string, b: string): number {
   return start + end > 2 ? start + end : 0;
 }
 
-/** The block of `next` a person was in, or the nearest one when theirs is gone. */
-function findUnit(former: string[], next: string[], unit: number): { unit: number; found: 'same' | 'changed' | 'gone' } {
+/** A paragraph, a title or an item: the empty line the editor keeps after a last table is none. */
+const isRunningText = ({ text, kind }: TextBlock) => kind === 'text' && text !== '';
+
+/**
+ * The block of `next` a person was in. When theirs is gone, the nearest one in what is left of their
+ * note, else in the running text; without any left, the block theirs came after (`missing`).
+ */
+function findUnit(former: TextBlock[], next: TextBlock[], unit: number): { unit: number; found: 'same' | 'changed' | 'gone' | 'missing' } {
   const matches = sameUnits(former, next);
   if (matches[unit] >= 0) return { unit: matches[unit], found: 'same' };
   const nearest = (units: number[], to: number) => units.reduce((best, candidate) => (Math.abs(candidate - to) < Math.abs(best - to) ? candidate : best));
   // Moved elsewhere.
-  const text = former[unit];
-  const moved = text ? next.flatMap((candidate, index) => (candidate === text && !matches.includes(index) ? [index] : [])) : [];
+  const { text, kind, box } = former[unit];
+  const moved = text ? next.flatMap((candidate, index) => (candidate.text === text && candidate.kind === kind && !matches.includes(index) ? [index] : [])) : [];
   if (moved.length > 0) return { unit: nearest(moved, unit), found: 'same' };
   // Between the same neighbours.
   let previous = unit - 1;
@@ -164,26 +181,43 @@ function findUnit(former: string[], next: string[], unit: number): { unit: numbe
   const from = previous < 0 ? 0 : matches[previous] + 1;
   const to = following < former.length ? matches[following] : next.length;
   const between = Array.from({ length: to - from }, (_, index) => from + index);
-  if (between.length === 0) return { unit: previous < 0 ? from : from - 1, found: 'gone' };
-  const alike = between.map((index) => likeness(next[index], text));
-  const most = Math.max(...alike);
-  const candidates = most > 0 ? between.filter((_, index) => alike[index] === most) : between;
-  return { unit: nearest(candidates, from + unit - previous - 1), found: 'changed' };
+  const own = kind === 'text' ? [] : between.filter((index) => next[index].kind === kind);
+  const changed = own.length > 0 ? own : between.filter((index) => isRunningText(next[index]));
+  if (changed.length > 0) {
+    const alike = changed.map((index) => likeness(next[index].text, text));
+    const most = Math.max(...alike);
+    const candidates = most > 0 ? changed.filter((_, index) => alike[index] === most) : changed;
+    return { unit: nearest(candidates, from + unit - previous - 1), found: 'changed' };
+  }
+  const left = kind === 'note' ? matches.find((match, index) => match >= 0 && former[index].box === box) : undefined;
+  return nearestTo(next, from, to, left === undefined ? isRunningText : (block) => block.box === next[left].box);
+}
+
+/** The block nearest to a place between two blocks, the one before it first; a table counts for one, whatever its cells. */
+function nearestTo(blocks: TextBlock[], from: number, to: number, isWanted: (block: TextBlock) => boolean): { unit: number; found: 'gone' | 'missing' } {
+  let before = from - 1;
+  while (before >= 0 && !isWanted(blocks[before])) before -= 1;
+  let after = to;
+  while (after < blocks.length && !isWanted(blocks[after])) after += 1;
+  if (before < 0 && after === blocks.length) return { unit: from - 1, found: 'missing' };
+  const boxes = (start: number, end: number) => new Set(blocks.slice(start, end).map((block) => block.box)).size;
+  const isBefore = after === blocks.length || (before >= 0 && boxes(before + 1, from) <= boxes(to, after));
+  return { unit: isBefore ? before : after, found: 'gone' };
 }
 
 /**
  * The place of a caret in a text that changed: the same one when its block is the same; else after
- * the same words, or before them, or at the end of the block; at the end of the nearest block when
- * its own is gone.
+ * the same words, or before them, or at the end of the block. When its block is gone, or when it was
+ * in none (`point` null), at the end of the nearest block of running text.
  */
-export function findPoint(former: string[], point: TextPoint, next: string[]): FoundPoint | null {
-  if (next.length === 0) return null;
-  const { unit, found } = findUnit(former, next, point.unit);
-  return { unit, ...offsetIn(next[unit], point, found) };
+export function findPoint(former: TextBlock[], point: TextPoint | null, next: TextBlock[]): FoundPoint {
+  const { unit, found } = point ? findUnit(former, next, point.unit) : nearestTo(next, next.length, next.length, isRunningText);
+  if (found === 'missing') return { unit, offset: 0, same: false, before: false, after: false, missing: true };
+  return { unit, ...offsetIn(next[unit].text, point ?? { before: '', after: '' }, found) };
 }
 
 /** Where `point` is in `text`, the text of its block now. */
-export function offsetIn(text: string, { before, after }: TextPoint, found: 'same' | 'changed' | 'gone'): Omit<FoundPoint, 'unit'> {
+export function offsetIn(text: string, { before, after }: Omit<TextPoint, 'unit'>, found: 'same' | 'changed' | 'gone'): Omit<FoundPoint, 'unit'> {
   if (found === 'same' && text === before + after) return { offset: before.length, same: true, before: true, after: true };
   if (found !== 'gone') {
     if ((before || after) && text.startsWith(before)) return { offset: before.length, same: false, before: true, after: false };
@@ -193,18 +227,18 @@ export function offsetIn(text: string, { before, after }: TextPoint, found: 'sam
 }
 
 /** The place an arrow, Home or End leads to in the text `place` was read in; the keys that follow the lines on screen lead nowhere. */
-export function movePlace({ texts, start: { unit, before, after } }: TextPlace, key: string, byWord: boolean): TextPlace {
+export function movePlace({ blocks, start: { unit, before, after } }: TextPlace, key: string, byWord: boolean): TextPlace {
   const at = (to: number, offset: number): TextPlace => (
-    { texts, start: { unit: to, before: texts[to].slice(0, offset), after: texts[to].slice(offset) }, end: null }
+    { blocks, start: { unit: to, before: blocks[to].text.slice(0, offset), after: blocks[to].text.slice(offset) }, end: null }
   );
   const offset = before.length;
   if (key === 'ArrowLeft') {
     if (offset > 0) return at(unit, byWord ? before.replace(/\S*\s*$/, '').length : offset - 1);
-    return unit > 0 ? at(unit - 1, texts[unit - 1].length) : at(unit, 0);
+    return unit > 0 ? at(unit - 1, blocks[unit - 1].text.length) : at(unit, 0);
   }
   if (key === 'ArrowRight') {
     if (after) return at(unit, byWord ? offset + /^\s*\S*/.exec(after)![0].length : offset + 1);
-    return unit < texts.length - 1 ? at(unit + 1, 0) : at(unit, offset);
+    return unit < blocks.length - 1 ? at(unit + 1, 0) : at(unit, offset);
   }
   if (key === 'Home') return at(unit, before.lastIndexOf('\n') + 1);
   if (key === 'End') return at(unit, offset + (after.includes('\n') ? after.indexOf('\n') : after.length));

@@ -8,19 +8,21 @@ import {
   addTableCellEditorChild$,
   $isTableNode,
   ChangeCodeMirrorLanguage,
-  createRootEditorSubscription$,
   editorInFocus$,
   NESTED_EDITOR_UPDATED_COMMAND,
   realmPlugin,
   useCellValue,
 } from '@mdxeditor/editor';
 import {
+  $createParagraphNode,
   $createRangeSelectionFromDom,
   $getNearestNodeFromDOMNode,
   $getNodeByKey,
   $getRoot,
   $getSelection,
   $isDecoratorNode,
+  $isNodeSelection,
+  $isParagraphNode,
   $isRangeSelection,
   $onUpdate,
   $setSelection,
@@ -28,11 +30,14 @@ import {
   COMMAND_PRIORITY_LOW,
   CONTROLLED_TEXT_INSERTION_COMMAND,
   KEY_ARROW_DOWN_COMMAND,
+  KEY_ARROW_LEFT_COMMAND,
+  KEY_ARROW_RIGHT_COMMAND,
   KEY_ARROW_UP_COMMAND,
   KEY_ESCAPE_COMMAND,
   getNearestEditorFromDOMNode,
   type LexicalEditor,
 } from 'lexical';
+import { $shouldOverrideDefaultCharacterSelection } from '@lexical/selection';
 import { pageScrollerOf } from './appScroll';
 import { forgetNestedTyping, noteNestedTyping } from './markdownEditorNestedText';
 import { registerCodeBlocks, registerTypedText, type CodeView } from './markdownEditorTypedText';
@@ -141,34 +146,55 @@ export const leaveTextPlugin = realmPlugin<{ onLeaveTextRef: React.RefObject<(()
 });
 
 /**
- * Up and Down from the line next to a table, a note or a code block go into it, and past a rule: the
- * editor only selects the block, which shows nowhere, and the caret seems to go to the first line.
+ * An arrow from the line or the character next to a table, a note or a code block goes into it, and
+ * past a rule or an image: the editor only selects it, which shows no caret, and what is typed next
+ * goes to the first line.
  */
 export const arrowIntoBlockPlugin = realmPlugin({
   init(realm) {
-    realm.pub(createRootEditorSubscription$, (editor) => {
-      const enter = (key: string, up: boolean) => editor.update(() => {
-        const block = $getNodeByKey(key);
-        // The caret went to another line of its own block.
-        if (!$isDecoratorNode(block) || $isRangeSelection($getSelection())) return;
-        const lastRow = $isTableNode(block) && up ? block.getRowCount() - 1 : 0;
-        if ('select' in block) {
-          $setSelection(null);
-          // Its own editor takes the focus once this one has let it go.
-          $onUpdate(() => (block.select as (cell: [number, number]) => void)([0, lastRow]));
-        } else if (up) block.selectPrevious();
-        else block.selectNext();
-      });
-      const stops = [KEY_ARROW_UP_COMMAND, KEY_ARROW_DOWN_COMMAND].map((command) => editor.registerCommand(command, () => {
-        const up = command === KEY_ARROW_UP_COMMAND;
-        const selection = $getSelection();
-        const line = $isRangeSelection(selection) ? selection.focus.getNode().getTopLevelElement() : null;
-        const block = up ? line?.getPreviousSibling() : line?.getNextSibling();
-        // Once the editor has answered the key.
-        if ($isDecoratorNode(block)) queueMicrotask(() => enter(block.getKey(), up));
-        return false;
-      }, COMMAND_PRIORITY_LOW));
-      return () => stops.forEach((stop) => stop());
+    function ArrowIntoBlock() {
+      const [editor] = useLexicalComposerContext();
+      React.useEffect(() => {
+        const enter = (key: string, back: boolean) => editor.update(() => {
+          const selection = $getSelection();
+          // The caret went to another place of the text.
+          if ($isRangeSelection(selection)) return;
+          const block = $isNodeSelection(selection) ? selection.getNodes()[0] : $getNodeByKey(key);
+          if (!$isDecoratorNode(block)) return;
+          const lastRow = $isTableNode(block) && back ? block.getRowCount() - 1 : 0;
+          if ('select' in block) {
+            $setSelection(null);
+            // Its own editor takes the focus once this one has let it go.
+            $onUpdate(() => (block.select as (cell: [number, number]) => void)([0, lastRow]));
+          } else if (block.isInline()) {
+            const beside = block.getIndexWithinParent() + (back ? 0 : 1);
+            block.getParentOrThrow().select(beside, beside);
+          } else if (back) block.selectPrevious();
+          else block.selectNext();
+        });
+        const arrows = [KEY_ARROW_UP_COMMAND, KEY_ARROW_DOWN_COMMAND, KEY_ARROW_LEFT_COMMAND, KEY_ARROW_RIGHT_COMMAND];
+        const stops = arrows.map((command) => editor.registerCommand(command, (event) => {
+          const back = command === KEY_ARROW_UP_COMMAND || command === KEY_ARROW_LEFT_COMMAND;
+          const byCharacter = command === KEY_ARROW_LEFT_COMMAND || command === KEY_ARROW_RIGHT_COMMAND;
+          const selection = $getSelection();
+          if (!$isRangeSelection(selection)) return false;
+          const line = selection.focus.getNode().getTopLevelElement();
+          const block = back ? line?.getPreviousSibling() : line?.getNextSibling();
+          // The browser goes into a block by itself, on the side the caret comes from.
+          if (byCharacter && !event.shiftKey && selection.isCollapsed() && $isDecoratorNode(block) && 'select' in block
+            && $shouldOverrideDefaultCharacterSelection(selection, back)) return true;
+          // Once the editor has answered the key.
+          queueMicrotask(() => enter(block?.getKey() ?? '', back));
+          return false;
+        }, COMMAND_PRIORITY_LOW));
+        return () => stops.forEach((stop) => stop());
+      }, [editor]);
+      return null;
+    }
+    realm.pubIn({
+      [addComposerChild$]: ArrowIntoBlock,
+      [addNestedEditorChild$]: ArrowIntoBlock,
+      [addTableCellEditorChild$]: ArrowIntoBlock,
     });
   },
 });
@@ -225,6 +251,18 @@ export const typedTextPlugin = realmPlugin<{ onTypedText: () => void }>({
               if (!$getSelection()) $getRoot().selectEnd();
               editor.dispatchCommand(CONTROLLED_TEXT_INSERTION_COMMAND, text);
             }, { discrete: true });
+          },
+          addParagraph: (after) => {
+            let key = '';
+            editor.update(() => {
+              const block = after && $getNearestNodeFromDOMNode(after)?.getTopLevelElement();
+              const next = block ? block.getNextSibling() : $getRoot().getFirstChild();
+              const empty = [block, next].find((node) => $isParagraphNode(node) && node.isEmpty());
+              const paragraph = empty ?? $createParagraphNode();
+              if (!empty) $getRoot().splice(block ? block.getIndexWithinParent() + 1 : 0, 0, [paragraph]);
+              key = paragraph.getKey();
+            }, { discrete: true });
+            return editor.getElementByKey(key);
           },
         });
       }), [editor]);

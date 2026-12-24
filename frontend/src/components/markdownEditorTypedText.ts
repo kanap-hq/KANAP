@@ -17,6 +17,8 @@ type TypedInto = {
   readCaret: () => void;
   /** Types a text at the caret. */
   insert: (text: string) => void;
+  /** The empty paragraph after the block that holds an element, or before them all: a new one unless it is there. */
+  addParagraph: (after: Element | null) => Element | null;
 };
 const typedInto = new WeakMap<Element, TypedInto>();
 type CodeBlocks = {
@@ -36,6 +38,11 @@ export function registerTypedText(element: Element, into: TypedInto): void {
 /** The page put the caret in `element`: its editor, which keeps a caret of its own, takes it from there. */
 export function readTypedCaret(element: Element | null): void {
   if (element) typedInto.get(element)?.readCaret();
+}
+
+/** A paragraph to type in, in a text (`element`) that has none left. */
+export function addParagraph(element: Element, after: Element | null): Element | null {
+  return typedInto.get(element)?.addParagraph(after) ?? null;
 }
 
 export function registerCodeBlocks(blocks: CodeBlocks): void {
