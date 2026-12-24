@@ -37,6 +37,8 @@ const STORED_NOTES = [
   { id: 'app', version_number: 7, change_note: 'Imported from legacy application description' },
   { id: 'inc', version_number: 8, change_note: 'Imported from legacy incident fields' },
   { id: 'prj', version_number: 9, change_note: 'Imported from legacy project field' },
+  { id: 'ask', version_number: 10, change_note: 'Review requested' },
+  { id: 'ok', version_number: 11, change_note: 'Workflow approved' },
 ];
 
 /** The version captions, without the leading dash the tab puts before a note. */
@@ -69,6 +71,8 @@ describe('KnowledgeHistoryTab version notes', () => {
       'Importé depuis l\'ancienne description de l\'application',
       'Importé depuis les anciens champs de l\'incident',
       'Importé depuis l\'ancien champ du projet',
+      'Revue demandée',
+      'Approuvé et publié',
     ]);
   });
 

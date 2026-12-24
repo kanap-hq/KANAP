@@ -76,14 +76,14 @@ function Location() {
 const location = () => screen.getByTestId('location').textContent;
 const requested = () => mocked.get.mock.calls.map(([url]) => String(url));
 
-async function openDocument(overrides: Record<string, unknown> = {}) {
+async function openDocument(overrides: Record<string, unknown> = {}, search = '') {
   stored = documentRow(overrides);
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ThemeProvider theme={createAppTheme('light')}>
         <NotifyProvider>
           <KanapDialogProvider>
-            <MemoryRouter initialEntries={['/knowledge/DOC-4', DOC_URL]} initialIndex={1}>
+            <MemoryRouter initialEntries={['/knowledge/DOC-4', `${DOC_URL}${search}`]} initialIndex={1}>
               <Location />
               <Routes>
                 <Route path="/knowledge" element={<div data-testid="document-list" />} />
@@ -399,6 +399,13 @@ describe('Document page, leaving while writing', () => {
     expect(saves().map((body) => body.content_markdown)).toEqual(sent);
     expect(releases()).toHaveLength(1);
   }, 10000);
+
+  it('goes back to the list as it was left, its search included', async () => {
+    const search = '?sort=updated_at%3ADESC&q=syrup&library=runbooks&allLibraries=0&folder_id=f-2';
+    await openDocument({}, search);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await waitFor(() => expect(location()).toBe(`/knowledge${search}`));
+  });
 
   it('stays on the page once the lock has expired, with the text not saved', async () => {
     await openDocument();

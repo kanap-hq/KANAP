@@ -2,6 +2,8 @@
 // existing versions included. A note someone typed is shown as written.
 const SYSTEM_VERSION_NOTES: Record<string, string> = {
   'Initial version': 'sidebar.versions.notes.initial',
+  'Review requested': 'sidebar.workflow.activity.reviewRequested',
+  'Workflow approved': 'sidebar.workflow.activity.approvedPublished',
   'Imported from legacy request field': 'sidebar.versions.notes.importedRequest',
   'Imported from legacy interface fields': 'sidebar.versions.notes.importedInterfaces',
   'Imported from legacy application description': 'sidebar.versions.notes.importedApplication',

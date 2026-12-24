@@ -1538,6 +1538,8 @@ export default function KnowledgeWorkspacePage() {
   const openHistory = React.useCallback(() => setActiveTab(RECORD_HISTORY_TAB_KEY), []);
 
   const libraryListUrl = listUrl();
+  // The way back gives the list as it was left: its search, its folder, its filters.
+  const listLeftUrl = searchParams.has('library') ? `/knowledge${location.search}` : libraryListUrl;
 
   // Creation at the title: the new page creates the document when its title is committed, then the
   // document shows Done and Cancel until the person leaves it.
@@ -1775,8 +1777,8 @@ export default function KnowledgeWorkspacePage() {
     ? treePath
     : [{ id: doc.folder_id, name: doc.folder_name, system_key: doc.folder_system_key }];
   const crumb = (key: string, to: string, label: string) => (
-    <MLink key={key} component={Link} underline="hover" color="inherit" to={to} onClick={(event: React.MouseEvent) => followLink(event, to)}>
-      {label}
+    <MLink key={key} component={Link} underline="hover" color="inherit" to={to} onClick={(event: React.MouseEvent) => followLink(event, to)} sx={{ display: 'block' }}>
+      <TextTooltip cutOnly title={label} sx={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</TextTooltip>
     </MLink>
   );
 
@@ -1889,7 +1891,7 @@ export default function KnowledgeWorkspacePage() {
         </>
       )}
       backLabel={t('workspace.breadcrumbs.knowledge')}
-      onBack={() => { if (isCreate) void cancelAction(); else leaveTo(libraryListUrl); }}
+      onBack={() => { if (isCreate) void cancelAction(); else leaveTo(listLeftUrl); }}
       isCreate={isCreate}
       readOnly={showReadOnlyAccessNotice && !isManagedIntegratedDocument}
       title={isCreate ? '' : displayTitle}
