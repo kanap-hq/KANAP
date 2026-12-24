@@ -769,7 +769,7 @@
       "copyEnvBindings": "Copiar las instancias",
       "copyUnavailable": "Esta versión no permite copiar todos los flujos o tratamientos de las interfaces seleccionadas.",
       "completeCopy": "Cada instancia conserva sus despliegues, exclusiones, trabajos, estados y enlaces de red. Los trabajos son comunes con el original.",
-      "completeCopyCompany": "Cada instancia pasa a los despliegues de {{name}}. Un trabajo que se ejecutaba en un despliegue sustituido se ejecuta en el nuevo.",
+      "completeCopyCompany": "Cada instancia pasa a los despliegues de esta empresa. Un trabajo que se ejecutaba en un despliegue sustituido se ejecuta en el nuevo.",
       "duplicating": "Duplicando…",
       "duplicate": "Duplicar",
       "columns": {

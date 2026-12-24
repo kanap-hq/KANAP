@@ -769,7 +769,7 @@
       "copyEnvBindings": "Instanzen kopieren",
       "copyUnavailable": "Diese Version kann nicht alle Datenflüsse oder Verarbeitungseinstellungen der ausgewählten Schnittstellen kopieren.",
       "completeCopy": "Jede Instanz behält ihre Bereitstellungen, Ausschlüsse, Jobs, Status und Netzwerkverbindungen. Die Jobs sind mit dem Original gemeinsam.",
-      "completeCopyCompany": "Jede Instanz wechselt auf die Bereitstellungen von {{name}}. Ein Job, der auf einer ersetzten Bereitstellung lief, läuft auf der neuen.",
+      "completeCopyCompany": "Jede Instanz wechselt auf die Bereitstellungen dieses Unternehmens. Ein Job, der auf einer ersetzten Bereitstellung lief, läuft auf der neuen.",
       "duplicating": "Wird dupliziert…",
       "duplicate": "Duplizieren",
       "columns": {

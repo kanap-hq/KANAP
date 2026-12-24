@@ -193,7 +193,6 @@ export default function InterfaceDuplicateDialog({
   const kept = companyLabels(t, ends?.effective_companies ?? [], ends?.group_company_ids);
   const same = kept.length > 0 && kept.length <= NAMED_COMPANIES
     ? t('it:pages.interfaces.duplicateCompaniesNamed', { names: kept.join(', ') }) : t('it:pages.interfaces.duplicateCompanyNone');
-  const company = companies.find((one) => one.id === companyId);
 
   const sideName = (side: 'source' | 'target' | null) => (side === 'target'
     ? ends?.target_application_name || t('it:workspace.interface.flow.target')
@@ -246,7 +245,7 @@ export default function InterfaceDuplicateDialog({
             label={t('it:pages.interfaces.copyEnvBindings')}
           />
           <Typography variant="caption" color="text.secondary" display="block" sx={{ ml: 4 }}>
-            {company ? t('it:pages.interfaces.completeCopyCompany', { name: company.name }) : t('it:pages.interfaces.completeCopy')}
+            {t(companyId ? 'it:pages.interfaces.completeCopyCompany' : 'it:pages.interfaces.completeCopy')}
           </Typography>
         </>
       )}

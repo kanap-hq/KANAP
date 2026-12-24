@@ -8,7 +8,7 @@ const apiPost = vi.hoisted(() => vi.fn());
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { count?: number; side?: string; reason?: string; names?: string; name?: string }) => [key, options?.count, options?.side, options?.reason, options?.names, key.includes('duplicateCompanyOnly') || key.includes('completeCopyCompany') ? options?.name : null]
+    t: (key: string, options?: { count?: number; side?: string; reason?: string; names?: string; name?: string }) => [key, options?.count, options?.side, options?.reason, options?.names, key.includes('duplicateCompanyOnly') ? options?.name : null]
       .filter((piece) => piece != null).join(':'),
     i18n: { language: 'en', resolvedLanguage: 'en' },
   }),
@@ -96,7 +96,7 @@ describe('InterfaceDuplicateDialog', () => {
     fireEvent.click(screen.getByRole('option', { name: /duplicateCompanyOnly:Kaas BV$/ }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'it:pages.interfaces.copyEnvBindings' }));
     // The copy moves to the company: the text under the box no longer says that it keeps its deployments.
-    expect(screen.getByText('it:pages.interfaces.completeCopyCompany:Kaas BV')).toBeVisible();
+    expect(screen.getByText('it:pages.interfaces.completeCopyCompany')).toBeVisible();
 
     const copied = (await screen.findByText(/Kaas BV →/)).textContent ?? '';
     expect(apiPost).toHaveBeenCalledWith('/interfaces/int-1/duplicate/preview', { company_id: 'c-2' }, { signal: undefined });

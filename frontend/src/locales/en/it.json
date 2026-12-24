@@ -769,7 +769,7 @@
       "copyEnvBindings": "Copy the instances",
       "copyUnavailable": "This version cannot copy all the flows or processing settings of the selected interfaces.",
       "completeCopy": "Each instance keeps its deployments, exclusions, jobs, statuses and network links. The jobs are shared with the original.",
-      "completeCopyCompany": "Each instance moves to the deployments of {{name}}. A job that ran on a replaced deployment runs on the new one.",
+      "completeCopyCompany": "Each instance moves to the deployments of this company. A job that ran on a replaced deployment runs on the new one.",
       "duplicating": "Duplicating…",
       "duplicate": "Duplicate",
       "columns": {

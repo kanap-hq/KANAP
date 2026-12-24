@@ -769,7 +769,7 @@
       "copyEnvBindings": "Copier les instances",
       "copyUnavailable": "Cette version ne permet pas de copier tous les flux ou traitements des interfaces sélectionnées.",
       "completeCopy": "Chaque instance conserve ses déploiements, exclusions, jobs, statuts et liens réseau. Les jobs sont communs avec l’original.",
-      "completeCopyCompany": "Chaque instance passe sur les déploiements de {{name}}. Un job qui tournait sur un déploiement remplacé tourne sur le nouveau.",
+      "completeCopyCompany": "Chaque instance passe sur les déploiements de cette société. Un job qui tournait sur un déploiement remplacé tourne sur le nouveau.",
       "duplicating": "Duplication en cours…",
       "duplicate": "Dupliquer",
       "columns": {
