@@ -456,7 +456,7 @@ describe('KnowledgeWorkspacePage — autosave', () => {
 
     await commitTitle('Runbook, typed during an import');
 
-    expect(await screen.findByText('errors:document_revision_conflict', {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByText('workspace.messages.changedWhileWriting', {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByText('Document revision conflict')).not.toBeInTheDocument();
     expect(vi.mocked(api.patch).mock.calls.filter(([url]) => url === DOC_URL)).toHaveLength(1);
     expect(screen.getByRole('button', { name: EDIT_TITLE })).toHaveTextContent('Runbook, typed during an import');

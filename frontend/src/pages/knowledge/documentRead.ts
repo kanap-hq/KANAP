@@ -38,6 +38,9 @@ export function workingTextOf(doc: any): DocumentText {
   };
 }
 
+/** The text of these is only read, so that a letter typed by mistake changes nothing of it; another status opens it again. */
+export const isTextClosed = (status: string) => status === 'archived' || status === 'obsolete';
+
 export function sameText(left: DocumentText, right: DocumentText): boolean {
   return left.title === right.title && left.summary === right.summary && left.content_markdown === right.content_markdown;
 }

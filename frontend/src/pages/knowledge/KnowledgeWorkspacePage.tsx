@@ -16,11 +16,13 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import api from '../../api';
 import { useKanapDialogs } from '../../components/design';
 import { pageScrollerOf } from '../../components/appScroll';
+import { giveNestedText } from '../../components/markdownEditorNestedText';
 import ExportButton from '../../components/ExportButton';
 import ImportButton from '../../components/ImportButton';
 import SendLinkButton from '../../components/workspace/SendLinkButton';
 import { importDocument as importMarkdownDocument, type ImportDocumentResult } from '../../api/endpoints/import';
 import { useAuth } from '../../auth/AuthContext';
+import { useLeaveGuard } from '../../hooks/leaveGuard';
 import { useLocale } from '../../i18n/useLocale';
 import { formatShortDateTime, formatShortInstantDate } from '../../lib/dateFormat';
 import { buildInlineImageUrl, resolveInlineImageTenantSlug } from '../../utils/inlineImageUrls';
@@ -53,6 +55,7 @@ import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import { classifyKnowledgeLoadError, isKnowledgeDocumentAddress } from './knowledgeLoadError';
 import {
   documentReadOf,
+  isTextClosed,
   lockHolderOf,
   sameText,
   type DocumentLockHolder,
@@ -61,6 +64,7 @@ import {
   type DocumentText,
 } from './documentRead';
 import { useFamilySave } from './useFamilySave';
+import { useTextPlace } from './useTextPlace';
 import { isRefusalShown, leaveTitleField, lockHolderIn, useWritingSession, type SendDocument } from './useWritingSession';
 import EditableTitle from '../../components/workspace/EditableTitle';
 import { useNotify } from '../../components/notify/NotifyProvider';
@@ -272,8 +276,9 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
   }, []);
   const [hydrated, setHydrated] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  // The document changed before the first modification reached it: it took the place of what was typed.
-  const [changedElsewhere, setChangedElsewhere] = React.useState(false);
+  // The document changed elsewhere and took the place of the text the person was in, with what they
+  // had just typed (`typed`) or before they did (`read`).
+  const [changedElsewhere, setChangedElsewhere] = React.useState<'typed' | 'read' | null>(null);
   const [commentText, setCommentText] = React.useState('');
   // The note of a review decision: kept here, so closing the panel loses nothing of it.
   const [decisionNote, setDecisionNote] = React.useState('');
@@ -295,6 +300,8 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
     if (next.content_markdown !== formRef.current.content_markdown) {
       shownTextRef.current += 1;
       setContentResetNonce(shownTextRef.current);
+      // The cursor asked for in the former text is not for this one.
+      setContentFocusNonce(0);
     }
     updateForm(() => next);
   }, [updateForm]);
@@ -591,6 +598,7 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
   const session = useWritingSession({
     address: id,
     changes: (read) => {
+      giveNestedText();
       const { status, folder_id, document_type_id, template_document_id, ...sent } = formRef.current;
       const text = { title: sent.title, summary: sent.summary, content_markdown: normalizeMarkdownForRichTextEditor(sent.content_markdown) };
       const textChanged = !sameText(text, read.typed);
@@ -626,7 +634,7 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
       replaceForm(formOf(session.lastRead()));
       updateDocumentCache(() => next);
       setError(null);
-      setChangedElsewhere(changed);
+      setChangedElsewhere(changed ? 'typed' : null);
     },
     onHeld: (holder) => {
       setError(null);
@@ -634,9 +642,13 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
     },
     onWritten: () => {
       setError(null);
+      // Said for as long as the person has written nothing of their own over the new text.
+      setChangedElsewhere(null);
       void refreshTrails();
     },
-    onSaveFailed: (e) => setError(saveErrorMessage(e)),
+    onSaveFailed: (e: any) => setError(getApiErrorCode(e) === 'document_revision_conflict'
+      ? t('workspace.messages.changedWhileWriting')
+      : saveErrorMessage(e)),
     pending: () => session.unsaved() || families.some((family) => family.isBusy()),
     flush: async () => {
       let refusal: { error: unknown } | null = null;
@@ -666,7 +678,9 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
   React.useEffect(() => {
     if (!doc || isCreate || session.unsaved()) return;
     session.noteRead(doc);
-    replaceForm(formOf(session.lastRead()));
+    const next = formOf(session.lastRead());
+    if (next.content_markdown !== formRef.current.content_markdown && textRef.current?.contains(document.activeElement)) setChangedElsewhere('read');
+    replaceForm(next);
   }, [doc, isCreate, replaceForm, session.lastRead, session.noteRead, session.unsaved]);
 
   /** Reads the document again while nothing of it is being written, so that writing starts on its last text. */
@@ -763,7 +777,6 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
     updateForm(change);
     // The new page writes nothing before its title is given.
     if (isCreate) return;
-    setChangedElsewhere(false);
     modified();
   }, [isCreate, modified, updateForm]);
 
@@ -786,6 +799,11 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
   const handleContentMarkdownChange = React.useCallback((value: string) => {
     if (contentResetNonce !== shownTextRef.current || value === formRef.current.content_markdown) return;
     modifyForm((prev) => ({ ...prev, content_markdown: value }));
+  }, [contentResetNonce, modifyForm]);
+
+  /** Typed in a cell or in a note: the text itself comes with the save. */
+  const handleTyping = React.useCallback(() => {
+    if (contentResetNonce === shownTextRef.current) modifyForm((prev) => prev);
   }, [contentResetNonce, modifyForm]);
 
   const getCurrentContentMarkdown = React.useCallback(
@@ -946,6 +964,14 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
     leaveToRef.current(to);
   }, []);
 
+  // The ways out of the application (its menu, the end of the session) wait for the save and for the
+  // lock, which could not be given back once signed out. A refusal holds them, with its message.
+  useLeaveGuard(() => !isCreate && (session.isOpen() || pending()), async () => {
+    await flushAll();
+    await session.giveBack();
+    return true;
+  });
+
   const showTabRef = React.useRef(showTab);
   showTabRef.current = showTab;
   const openHistory = React.useCallback(() => showTabRef.current(RECORD_HISTORY_TAB_KEY), []);
@@ -1041,6 +1067,11 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
     if (!(await creation.cancelCreation())) session.abandon(false);
   };
 
+  // A code block keeps its keys from the page: the text brings it this one.
+  const saveFromTextRef = React.useRef(saveNow);
+  saveFromTextRef.current = creation.beingCreated ? createAction : saveNow;
+  const saveFromText = React.useCallback(() => saveFromTextRef.current(), []);
+
   const reviewStage = doc?.workflow?.current_stage || null;
   const canDecideReview = Array.isArray(doc?.workflow?.participants)
     && doc.workflow.participants.some((row: any) => row?.user_id === profile?.id && row?.stage === reviewStage && row?.decision === 'pending');
@@ -1067,8 +1098,10 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
   const holder = heldByAnother(doc);
   /** The person may write the document as it stands; the lock is taken once they do. */
   const mayWrite = !isCreate && !!doc && canManageDocument && !workflowActive && !holder;
-  const canEditText = isCreate ? canManageDocument : mayWrite;
-  const canEdit = canEditText && !textHeld;
+  const mayWriteText = mayWrite && !isTextClosed(form.status);
+  const canEditText = isCreate ? canManageDocument : mayWriteText;
+  const canEdit = (isCreate ? canManageDocument : mayWrite) && !textHeld;
+  useTextPlace(textRef, `${contentResetNonce}:${canEditText}`);
 
   const { resume } = session;
   React.useEffect(() => {
@@ -1120,7 +1153,7 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
   const isValidatedCurrentRevision = !!doc?.is_validated_current_revision;
   const validatedAtLabel = formatShortInstantDate(doc?.validated_at, locale) || null;
   const mayChangeDraft = mayWrite && !creation.beingCreated && !isManagedIntegratedDocument;
-  const offersReview = mayChangeDraft && !['archived', 'obsolete'].includes(form.status);
+  const offersReview = mayChangeDraft && mayWriteText;
   const offersPublish = offersReview && (isUnpublished || !!doc?.draft);
   const showReadOnlyAccessNotice = (!isCreate && !canManageDocument) || (isCreate && !!activeCreateLibrary && !canManageDocument);
 
@@ -1138,7 +1171,7 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
     ),
     workflowActive && <Alert key="review" severity="info">{t('workspace.messages.inReview')}</Alert>,
     holder && <Alert key="lock" severity="info">{lockedMessage(holder)}</Alert>,
-    changedElsewhere && <Alert key="changed" severity="info">{t('workspace.messages.textReplaced')}</Alert>,
+    changedElsewhere && <Alert key="changed" severity="info">{changedElsewhere === 'typed' ? t('workspace.messages.textReplaced') : t('workspace.messages.textRefreshed')}</Alert>,
   ].filter(Boolean);
 
   // The tree names the folders above the document's own, which the document alone does not.
@@ -1188,7 +1221,7 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
               itemRef={doc.item_ref ?? null}
             />
           )}
-          {mayWrite && (
+          {mayWriteText && (
             <ImportButton
               buttonVariant="action"
               onImportFile={handleDocumentImport}
@@ -1256,7 +1289,7 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
         <EditableTitle
           value={isCreate ? '' : form.title}
           fallback={isCreate ? t('workspace.fields.titlePlaceholder') : t('workspace.values.untitled')}
-          canEdit={isCreate ? canManageDocumentGlobal : canEdit && !isManagedIntegratedDocument}
+          canEdit={isCreate ? canManageDocumentGlobal : canEdit && canEditText && !isManagedIntegratedDocument}
           autoEdit={isCreate}
           emphasizeEmpty={isCreate}
           error={isCreate ? titleCreation.titleError : undefined}
@@ -1293,7 +1326,7 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
           <DocumentStatus status={form.status} inReview={workflowActive} />
           {Number(doc.current_version_number) > 0 && <span>v{doc.current_version_number}</span>}
           {!!doc.draft && <Box component="span" sx={{ color: 'kanap.text.primary' }}>{t('workspace.values.unpublishedChanges')}</Box>}
-          {!!doc.draft && mayChangeDraft && (
+          {!!doc.draft && offersReview && (
             <MLink
               component="button"
               type="button"
@@ -1346,8 +1379,13 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
         ref={textRef}
         hidden={activeTab !== 'document'}
         data-creation-description={canEditText ? '' : undefined}
-        // The cursor enters the text: it is read again, so that a change made elsewhere comes before the first word.
-        onFocus={(event: React.FocusEvent<HTMLElement>) => { if (!event.currentTarget.contains(event.relatedTarget)) refresh(); }}
+        // The cursor enters the text, or goes elsewhere in it: it is read again, so that a change made
+        // elsewhere comes before the next word.
+        onClick={refresh}
+        // Its own focus is the one it keeps for a text being replaced.
+        onFocus={(event: React.FocusEvent<HTMLElement>) => {
+          if (event.target !== event.currentTarget && !event.currentTarget.contains(event.relatedTarget)) refresh();
+        }}
         {...(textHeld ? { inert: '' } : {})}
       >
         <CreationFrame dimmed={isCreate}>
@@ -1362,6 +1400,8 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
               onImageUrlImport={!isCreate ? importInlineImageUrl : undefined}
               page
               onLeaveText={focusHeader}
+              onTyping={handleTyping}
+              onModSave={isCreate ? undefined : saveFromText}
               fullToolbar
               surface
             />
@@ -1393,7 +1433,7 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
           documentId={String(doc.id)}
           versions={versionList}
           authorName={versionAuthorName}
-          onRevertVersion={mayWrite ? (version) => { void revertTo(version); } : undefined}
+          onRevertVersion={mayWriteText ? (version) => { void revertTo(version); } : undefined}
           reverting={!!writing}
         />
       )}

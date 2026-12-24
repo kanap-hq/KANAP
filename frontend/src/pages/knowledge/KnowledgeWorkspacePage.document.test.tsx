@@ -462,7 +462,7 @@ describe('Document page, leaving while writing', () => {
     type('Heat the sugar');
     mocked.patch.mockRejectedValue({ response: { status: 409, data: { code: 'document_revision_conflict' } } });
     fireEvent.keyDown(document.body, { key: 'Escape' });
-    expect(await screen.findByText('errors:document_revision_conflict')).toBeInTheDocument();
+    expect(await screen.findByText('workspace.messages.changedWhileWriting')).toBeInTheDocument();
     expect(location()).toBe(DOC_URL);
     expect(releases()).toEqual([]);
     expect(screen.getByLabelText('Document body')).toHaveValue('Heat the sugar');
@@ -518,7 +518,7 @@ describe('Document page, leaving while writing', () => {
     expect(screen.getByLabelText('Document body')).toHaveValue('Heat the sugar');
   });
 
-  it.each([
+  it.each<[string, { lock?: typeof HOLDER }, boolean]>([
     ['expired', {}, false],
     ['is held by another person', { lock: HOLDER }, true],
   ])('says nothing of a lock that %s during a rest, unless somebody writes', async (_name, data, read) => {
@@ -532,6 +532,7 @@ describe('Document page, leaving while writing', () => {
         if (url.endsWith('/heartbeat')) throw { response: { status: 423, data } };
         return post(url);
       }) as never);
+      if (data.lock) stored = { ...stored, edit_lock: data.lock };
       await act(async () => { await vi.advanceTimersByTimeAsync(46_000); });
       expect(!!screen.queryByText('workspace.messages.lockedByUser')).toBe(read);
       expect(screen.queryAllByRole('alert')).toHaveLength(read ? 1 : 0);

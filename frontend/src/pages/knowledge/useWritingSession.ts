@@ -1,6 +1,7 @@
 import React from 'react';
 import api from '../../api';
 import { AUTOSAVE_RETRY_DELAYS_MS, autosaveRetryDelayMs, isRetriableAutosaveFailure, type AutosaveStatus } from '../../hooks/useAutosave';
+import { giveNestedText } from '../../components/markdownEditorNestedText';
 import { releaseLockKeepalive } from '../../lib/releaseLockKeepalive';
 import { documentReadOf, lockHolderOf, sameText, workingTextOf, type DocumentLockHolder, type DocumentRead, type DocumentText } from './documentRead';
 
@@ -44,7 +45,7 @@ type Page = {
   pending: () => boolean;
   /** Everything pending goes; throws on a refusal. */
   flush: () => Promise<void>;
-  /** The person comes back to the window. */
+  /** The person comes back to the window, or the lock was lost: the document may have changed. */
   onReturn: () => void;
   /** The person is gone, and this did not reach the server. */
   onLeftUnsaved: (error: unknown) => void;
@@ -72,6 +73,8 @@ function createWritingSession(page: { current: Page }, setStatus: (status: Autos
   // What is typed outlived its lock: it stays, and is only ever written on the text it was typed on.
   let kept = false;
   let retries = 0;
+  // The last save got no answer, or a busy one.
+  let unanswered = false;
   let left = false;
   let abandoned = false;
   let saveTimer: number | undefined;
@@ -163,7 +166,9 @@ function createWritingSession(page: { current: Page }, setStatus: (status: Autos
       try {
         await api.post(`${locks()}/heartbeat`, null, { headers: { 'X-Lock-Token': taken } });
       } catch (error) {
-        if (token === taken && isLockLost(error)) loseLock(error);
+        if (token !== taken || !isLockLost(error)) return;
+        loseLock(error);
+        page.current.onReturn();
       }
     }, HEARTBEAT_MS);
     rest();
@@ -234,10 +239,12 @@ function createWritingSession(page: { current: Page }, setStatus: (status: Autos
         }));
         kept = false;
         retries = 0;
+        unanswered = false;
         setStatus(unsaved() ? 'pending' : 'saved');
       });
     } catch (error) {
       setStatus(unsaved() ? 'error' : 'idle');
+      unanswered = isRetriableAutosaveFailure(error);
       if (!isRefusalShown(error)) page.current.onSaveFailed(error);
       throw error;
     }
@@ -267,8 +274,11 @@ function createWritingSession(page: { current: Page }, setStatus: (status: Autos
     /** The document is on screen as `doc` gives it. */
     noteRead: (doc: any) => { read = documentReadOf(doc, read); },
     unsaved,
-    /** Nothing typed, no lock, no write on its way: the document may be read again. */
-    atRest: () => !unsaved() && !token && running === 0,
+    /** Nothing typed, no write on its way: the document may be read again, its lock held or not (another window of the person takes it over). */
+    atRest: () => !unsaved() && running === 0,
+    /** Something is still to do before the person goes: a save, a write on its way, the lock to give back. */
+    isOpen: () => unsaved() || running > 0 || !!token,
+    giveBack: () => run(release),
     /** The person changed the form. */
     modified: () => {
       const first = !unsaved();
@@ -284,6 +294,12 @@ function createWritingSession(page: { current: Page }, setStatus: (status: Autos
     },
     /** The document may be written again: a text kept until then goes. */
     resume: () => { if (unsaved()) schedule(0); },
+    /** The connection or the person is back: what got no answer goes again. */
+    retry: () => {
+      if (!unanswered || !unsaved()) return;
+      retries = 0;
+      schedule(0);
+    },
     flush,
     write: (send: SendDocument, options: { locked: boolean }): Promise<void> => run(async () => {
       if (options.locked) {
@@ -353,8 +369,12 @@ export function useWritingSession(page: Page) {
   const [session] = React.useState(() => createWritingSession(pageRef, setStatus));
 
   React.useEffect(() => {
+    const onReturn = () => {
+      session.retry();
+      pageRef.current.onReturn();
+    };
     const onVisibility = () => {
-      if (document.visibilityState !== 'hidden') pageRef.current.onReturn();
+      if (document.visibilityState !== 'hidden') onReturn();
       else if (pageRef.current.pending()) void pageRef.current.flush().catch(() => undefined);
     };
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -364,13 +384,22 @@ export function useWritingSession(page: Page) {
       event.preventDefault();
       event.returnValue = '';
     };
+    // The browser's own way back: the page goes on the next turn, its fields and its text with it.
+    const onPopState = () => {
+      leaveTitleField();
+      giveNestedText();
+    };
     session.enter();
-    window.addEventListener('popstate', leaveTitleField);
+    window.addEventListener('popstate', onPopState);
+    window.addEventListener('focus', onReturn);
+    window.addEventListener('online', onReturn);
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('beforeunload', onBeforeUnload);
     window.addEventListener('pagehide', session.vanish);
     return () => {
-      window.removeEventListener('popstate', leaveTitleField);
+      window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('focus', onReturn);
+      window.removeEventListener('online', onReturn);
       document.removeEventListener('visibilitychange', onVisibility);
       // The window may close while the page left is still saving.
       void session.leave().then(() => {

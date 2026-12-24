@@ -123,7 +123,7 @@ describe('Document page, with its editor', () => {
     await add('Heat');
     mocked.patch.mockRejectedValue(REFUSED);
     fireEvent.keyDown(document.body, { key: 'Escape' });
-    expect(await screen.findByText('errors:document_revision_conflict')).toBeInTheDocument();
+    expect(await screen.findByText('workspace.messages.changedWhileWriting')).toBeInTheDocument();
     await waitFor(() => expect(content()).toHaveAttribute('contenteditable', 'true'));
     expect(content()!.textContent).toBe('BodyHeat');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Caramel');

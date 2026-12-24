@@ -11,6 +11,7 @@ import { formatShortDateTime } from '../../../lib/dateFormat';
 import { drawerAutocompleteListboxSx, drawerMenuItemSx, drawerSelectSx, longFormSurfaceFieldSx } from '../../../theme/formSx';
 import { knowledgeFolderName, localizeKnowledgeFolderTree } from '../../../utils/knowledgeNames';
 import DocumentStatus from './DocumentStatus';
+import { isTextClosed } from '../documentRead';
 import { flattenFolders } from './folderTree';
 import KnowledgePeopleField, { meFirst, PersonOption } from './KnowledgePeopleField';
 import KnowledgeReviewGroup, { completedReview, type ReviewDecision } from './KnowledgeReviewGroup';
@@ -319,7 +320,7 @@ const KnowledgePropertiesPanel = React.memo(function KnowledgePropertiesPanel({
           </PropertyRow>
         )}
         <PropertyRow label={t('sidebar.fields.summary')}>
-          {canEdit ? (
+          {canEdit && !isTextClosed(form.status) ? (
             <TextField
               variant="standard"
               value={form.summary || ''}

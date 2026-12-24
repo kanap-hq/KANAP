@@ -272,9 +272,11 @@ describe('Document page, the text of a published document', () => {
     expect(await screen.findByText('workspace.messages.textReplaced')).toBeInTheDocument();
     expect(body()).toHaveValue('Written by Paul');
     expect(sent('patch')).toEqual([]);
+    // The person was typing: the message stays until their next words are saved.
     type('Written by Paul, then Ava');
-    expect(screen.queryByText('workspace.messages.textReplaced')).toBeNull();
+    expect(screen.getByText('workspace.messages.textReplaced')).toBeInTheDocument();
     await waitFor(() => expect(sent('patch')).toHaveLength(1), { timeout: 4000 });
+    await waitFor(() => expect(screen.queryByText('workspace.messages.textReplaced')).toBeNull());
     expect(sent('patch')[0]).toMatchObject({ content_markdown: 'Written by Paul, then Ava', draft_revision: 705 });
   }, 10000);
 
@@ -318,7 +320,7 @@ describe('Document page, the text of a published document', () => {
       throw { response: { status: 410, data: {} } };
     }) as never);
     type('Heat the sugar');
-    expect(await screen.findByText('errors:document_revision_conflict', undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByText('workspace.messages.changedWhileWriting', undefined, { timeout: 4000 })).toBeInTheDocument();
     expect(server.draft.content_markdown).toBe('Written by Paul');
     expect(body()).toHaveValue('Heat the sugar');
     expect(document.querySelector('[data-save-status]')).toHaveTextContent('common:status.notSaved');
@@ -424,7 +426,7 @@ describe('Document page, publishing', () => {
     type('Heat the sugar');
     mocked.patch.mockRejectedValue(CONFLICT);
     fireEvent.click(button(PUBLISH));
-    expect(await screen.findByText('errors:document_revision_conflict')).toBeInTheDocument();
+    expect(await screen.findByText('workspace.messages.changedWhileWriting')).toBeInTheDocument();
     expect(sent('publish')).toEqual([]);
     expect(body()).toHaveValue('Heat the sugar');
   });
@@ -564,7 +566,7 @@ describe('Document page, asking for a review', () => {
     await waitFor(() => expect(ask()).toBeEnabled());
     fireEvent.click(ask());
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.getByText('errors:document_revision_conflict')).toBeInTheDocument();
+    expect(screen.getByText('workspace.messages.changedWhileWriting')).toBeInTheDocument();
     expect(sent('workflow/request')).toEqual([]);
     expect(body()).toHaveValue('Heat the sugar');
   });
