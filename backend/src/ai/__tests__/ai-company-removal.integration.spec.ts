@@ -121,7 +121,7 @@ async function testApplicationCompanyRemoval() {
     const context = { manager: env.m, tenantId: env.tenantId, userId: admin } as any;
     const prepared = await env.kad.prepareUpdatePreview(context, ask);
     const card = env.kad.presentPreview(preview(prepared));
-    assert.match(String(card.changes.interfaces_deleted?.from), /Armor feed \(1 leg\)/, 'the card names the interface deleted, for the model in English');
+    assert.match(String(card.changes.interfaces_deleted?.from), /Armor feed \(1 flow\)/, 'the card names the interface deleted, for the model in English');
     // The card words the contents in the person's language: the item keeps the name alone and the counts apart.
     const deletedItem = card.changes.interfaces_deleted?.relation_items?.from[0];
     assert.match(String(deletedItem?.name), /Armor feed$/, 'the name alone');
@@ -309,7 +309,7 @@ async function testInstanceAndUnboundStepLines() {
     const changed = await env.kad.prepareUpdatePreview(context, ask);
     const card = env.kad.presentPreview(preview(changed));
     assert.match(String(card.changes.interface_instances_restricted?.from), /Feed, Prod \(Breizh\)$/, 'the instance that loses the company');
-    assert.match(String(card.changes.unbound_steps?.from), /Feed, Prod \(1 leg\)$/, 'the leg left without a binding');
+    assert.match(String(card.changes.unbound_steps?.from), /Feed, Prod \(1 flow\)$/, 'the flow left without a binding');
     assert.match(String(card.changes.deployments_deleted?.from), /Breizh only/, 'with the deployment that goes');
     // A binding added to the deployment that goes, after the card: the thread changed, the approval refused, nothing written.
     const added = await bind(third, yBreizh);

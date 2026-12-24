@@ -81,7 +81,7 @@ Toggle visibility of multi-server connections (connections that involve more tha
 
 ### Show connection layers
 
-When enabled (default), each leg of a multi-leg connection is rendered as its own edge so you can see how it routes through intermediate points. When disabled, connections are rendered as simple source-to-destination edges.
+When enabled (default), each hop of a multi-hop connection is rendered as its own edge so you can see how it routes through intermediate points. When disabled, connections are rendered as simple source-to-destination edges.
 
 ### Role-based placement
 
@@ -137,7 +137,7 @@ Click a connection to highlight its whole path, from one end to the other, throu
 - **Purpose**, **Protocols**, **Typical ports**, **Criticality**
 - **Topology**: Server to server or Multi-server
 - **Open connection** button to open the connection workspace
-- **Linked interfaces** section showing which application interfaces use this connection. Each card names the interface, its leg and its instance. From there you can:
+- **Linked interfaces** section showing which application interfaces use this connection. Each card names the interface, its flow and its instance. From there you can:
   - Click **Open interface** to view the interface
   - Click **View in Interface Map** to jump to the interface in context, on the environment of its instance
 
@@ -193,7 +193,7 @@ Tier changes take effect the next time the map data is loaded.
 - **Start from applications**: Pick an application in **Applications** to see its connections without knowing the names of its servers.
 - **Follow one connection**: Select a connection to see its whole path stand out, then copy the address to share it.
 - **Export for architecture docs**: SVG produces vector network diagrams suitable for documentation; PNG produces a high-DPI raster image.
-- **Enable layers for troubleshooting**: Turn on **Show connection layers** to see exactly how multi-leg connections route through your infrastructure.
+- **Enable layers for troubleshooting**: Turn on **Show connection layers** to see exactly how multi-hop connections route through your infrastructure.
 - **Use role tiers for architecture views**: Keep **Role-based placement** on when presenting layered architecture diagrams.
 - **Cross-reference with Interface Map**: Use **View in Interface Map** in the linked-interfaces panel to see which business interfaces depend on a given infrastructure connection.
 - **Snap and freeze before exporting**: After positioning nodes, freeze the layout and use **Snap to grid** to produce the cleanest output.

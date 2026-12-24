@@ -216,7 +216,7 @@ function shippedLabel(reference: RecordHistoryReference, t: Translate): string |
 
 function referenceText(reference: RecordHistoryReference, t: Translate, table?: string): string {
   if (reference.ends?.length) return reference.ends.map((end) => namedValue(end, 'application', t)).join(' → ');
-  // A connection's path segment is a hop on its screen ("Hop 2"); an interface's is a leg.
+  // A connection's path segment is a hop on its screen ("Hop 2"); an interface's is a flow.
   if (reference.kind === 'leg' && reference.label) {
     return table === 'connections'
       ? t('auditLogs.history.hop', { index: reference.label })

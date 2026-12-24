@@ -48,14 +48,14 @@ const AI_INTERFACE_MAPPING_NOTE = 'A mapping set is a message. '
   + 'When mapping_rules_not_shown is present, the list is partial: get_entity_detail with mapping_rules_from set to mapping_rules_next reads the following rules. '
   + 'Read them before any answer about every rule. ';
 
-export const AI_INTERFACE_DETAIL_NOTE = 'A binding is one leg set up in one instance: to the person, say leg (tronçon, Abschnitt, tramo), never binding or liaison. '
+export const AI_INTERFACE_DETAIL_NOTE = 'A binding is one flow set up in one instance: to the person, say flow (flux, Fluss, flujo), never leg, binding or liaison. '
   + 'instances_without_usage counts additional instances with no binding. unassigned_usage_count counts bindings without an instance. interface_instances lists the bound instances with the attachment and the name or sequence number. computed_lifecycle is calculated from local usage statuses as on the Instances tab. lifecycle has the same calculated value, '
-  + 'interface_instance_bindings their bindings, including repeated uses of a leg, each with the title of its instance; the deployments are named as on the tab. '
+  + 'interface_instance_bindings their bindings, including repeated uses of a flow, each with the title of its instance; the deployments are named as on the tab. '
   + 'A binding\'s environments are those of its deployments: outside_interface_instance_environment is true when a deployment is not in the '
   + 'instance\'s attachment, cross_environment when the binding goes from one environment to another (null: unknown). '
   + 'discontinuous_path is true when the instance\'s bindings do not chain from source to target; covered_legs of total_legs have a binding. '
   + AI_JOBS_NOTE
-  + 'out_of_scope names explicitly excluded legs. They are outside total_legs and need no binding. '
+  + 'out_of_scope names explicitly excluded flows. They are outside total_legs and need no binding. '
   + 'companies are those the interface serves: the ones its instances run for, every environment together. companies_in_scope are those it could '
   + 'serve, as the Companies field of its page shows them: a company named there alone is served by no instance yet. '
   + 'restricted_to lists the companies an instance is restricted to (empty: it runs for every company of the scope its deployments serve); '

@@ -259,7 +259,7 @@ async function crossEnvironmentOrder(runner: QueryRunner) {
   const before = await stored(cell);
   await assert.rejects(bindings.update(cell, { environment: 'prod', status: 'retired' }, w.tenantId, null, opts),
     coded(400, 'INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS'));
-  const role = (side: string) => (error: any) => error.getStatus() === 400 && new RegExp(`does not match leg ${side} role`).test(error.message);
+  const role = (side: string) => (error: any) => error.getStatus() === 400 && new RegExp(`does not match flow ${side} role`).test(error.message);
   await assert.rejects(bindings.update(cell, { source_instance_id: labQa, status: 'retired' }, w.tenantId, null, opts), role('source'),
     'a deployment of another role, with the hub of another environment: the roles answer');
   await assert.rejects(bindings.update(cell, { target_instance_id: labQa }, w.tenantId, null, opts), role('target'));

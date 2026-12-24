@@ -149,7 +149,7 @@ export async function aiApplicationInterfaces(
 }
 
 export const AI_CONNECTION_INTERFACES_NOTE = 'interface_links lists the links of the connection, one usage each: the interface, its instance '
-  + '(its name, else its attachment), the leg and both deployments. '
+  + '(its name, else its attachment), the flow and both deployments. '
   + `The derived counts are those of the connection page. ${CUT_SENTENCE} The links are bounded by the size of the answer: `
   + 'interface_links_not_shown counts the others, and interface_links_next says how to read them.';
 

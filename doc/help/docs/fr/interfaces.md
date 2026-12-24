@@ -13,7 +13,7 @@ Rendez-vous dans **Cartographie > Interfaces** pour voir votre registre d'intég
 
 Vous pouvez les remplir dans l'ordre de votre choix. Rien n'est enregistré tant que les trois ne sont pas remplis. Dès qu'ils le sont, Kadratis crée l'interface avec tout ce que contient le brouillon et lui attribue sa référence (`INT-4`). La page passe à l'interface, et **Instances**, **Mappage des données**, **Relations** et **Historique** s'ouvrent.
 
-Définissez le **Type de route** dès le départ. Il détermine les tronçons générés automatiquement et le contenu des onglets Flux et Instances.
+Définissez le **Type de route** dès le départ. Il détermine les flux générés automatiquement et le contenu des onglets Flux et Instances.
 
 ### Créer ou annuler { #cancelling-a-creation }
 
@@ -42,7 +42,7 @@ Recherchez une application, un libellé de flux, un nom de job, un titre de règ
 - **App source** et **App cible** présentent toutes les applications sources et destinataires.
 - **Type de route** affiche les deux types si certains flux sont directs et d’autres passent par un middleware. Chacun des deux filtres retrouve l’interface.
 - **Middleware** présente les applications intermédiaires par ordre alphabétique.
-- **Modèle** et **Format** regroupent les valeurs utilisées par ses instances, tous tronçons confondus. Ils restent vides tant que personne n'a choisi de valeur. Survolez la cellule pour voir la liste complète.
+- **Modèle** et **Format** regroupent les valeurs utilisées par ses instances, tous flux confondus. Ils restent vides tant que personne n'a choisi de valeur. Survolez la cellule pour voir la liste complète.
 - **Sociétés** : les sociétés pour lesquelles ses instances fonctionnent, tous environnements réunis. **Tout le groupe** remplace une liste qui nommerait toutes les sociétés en service. Une interface sans instance en service affiche les sociétés qu’elle pourrait servir (voir [Sociétés d’une interface](#companies-of-an-interface))
 - **Cycle de vie** : Statut actuel
 - **Criticité** : Importance métier
@@ -58,7 +58,7 @@ Recherchez une application, un libellé de flux, un nom de job, un titre de règ
 - **Restreint à** : Les sociétés auxquelles l'interface est restreinte, quand elle l'est
 - **Société hors des applications** : **Oui** quand la restriction nomme une société d'aucune des deux applications
 - **Couverture env.** indique le nombre d'environnements où l'interface a une instance.
-- **Tronçons** indique le nombre de tronçons configurés dans ses instances.
+- **Flux** indique le nombre de flux configurés dans ses instances.
 - **Instances** indique le nombre de ses instances.
 
 Les points de couleur de la colonne **Environnements** et les trois décomptes suivent les filtres **Environnement** et **Déploiements** placés au-dessus de la grille. Survolez l'en-tête d'une colonne de décompte pour en savoir plus ou cliquez dessus pour trier les résultats.
@@ -68,7 +68,7 @@ Les points de couleur de la colonne **Environnements** et les trois décomptes s
 - Recherche rapide par nom, référence, code d'interface, finalité métier, application, middleware, job ou message
 - Filtres de colonne sur les colonnes texte
 - Dans **Middleware**, cochez une ou plusieurs applications. Chaque interface qui passe par au moins une des applications cochées apparaît une seule fois. La référence (`APP-7`) distingue les applications de même nom. **Sans middleware** retrouve les interfaces sans application intermédiaire renseignée. Combinez ce filtre avec **Type de route** pour affiner les résultats.
-- Dans **Modèle** ou **Format**, il suffit qu’une des valeurs cochées soit présente. En combinant REST et XML, vous retrouvez les interfaces qui utilisent les deux, même sur des tronçons différents. Chaque interface apparaît une seule fois.
+- Dans **Modèle** ou **Format**, il suffit qu’une des valeurs cochées soit présente. En combinant REST et XML, vous retrouvez les interfaces qui utilisent les deux, même sur des flux différents. Chaque interface apparaît une seule fois.
 - **Sociétés** et **Restreint à** filtrent par société. **Aucune** retrouve les interfaces sans société
 - **Société hors des applications** filtre sur **Oui** pour retrouver les restrictions à revoir
 - **Cycle de vie**, **Criticité**, **Processus métier**, **Type d'interface**, **Catégorie de données** et **Contient des PII** utilisent des filtres par cases à cocher : vous pouvez choisir plusieurs valeurs à la fois. Les filtres **Criticité**, **Type d'interface** et **Catégorie de données** proposent aussi **(Vide)** pour les interfaces sans valeur
@@ -78,7 +78,7 @@ Au-dessus de la grille, deux filtres portent sur les [instances](#instances) des
 - **Environnement** désigne celui de l’instance (**Tous** par défaut)
 - **Déploiements** porte sur l’emplacement des déploiements de l’instance (**Tous** par défaut)
     - **Au moins un dans un autre environnement** trouve par exemple une instance de QA qui lit une source de production
-    - **Tronçon entre deux environnements** trouve une instance dont un tronçon va d’un environnement à un autre
+    - **Flux entre deux environnements** trouve une instance dont un flux va d’un environnement à un autre
     - **Au moins un en Prod**, et de même pour chaque environnement, trouve les instances qui y utilisent un déploiement
 
 Une même instance doit remplir les deux conditions. Par exemple, pour trouver les tests qui utilisent des systèmes de production, choisissez **QA** dans **Environnement** et **Au moins un en Prod** dans **Déploiements**. Une interface qui a sa propre instance de production apparaît uniquement si son instance de QA utilise aussi la production. La [Carte des interfaces](interface-map.md) a les mêmes filtres.
@@ -98,13 +98,13 @@ Une même instance doit remplir les deux conditions. Par exemple, pour trouver l
 
 ## Le fichier des interfaces { #the-interface-file }
 
-Le fichier des interfaces est un fichier CSV ou un classeur Excel à une seule feuille. Chaque ligne décrit une interface, un tronçon, une instance, un job, un tronçon configuré dans une instance ou un lien vers une connexion réseau. La colonne `row_type` indique le type de ligne. Les noms de colonnes restent en anglais dans toutes les langues. Le fichier utilise les codes des valeurs des listes de vos paramètres. Pour une interface, `interface_type` et `data_category` sont facultatifs.
+Le fichier des interfaces est un fichier CSV ou un classeur Excel à une seule feuille. Chaque ligne décrit une interface, un flux (`leg`), une instance, un job, un flux configuré dans une instance ou un lien vers une connexion réseau. La colonne `row_type` indique le type de ligne. Les noms de colonnes restent en anglais dans toutes les langues. Le fichier utilise les codes des valeurs des listes de vos paramètres. Pour une interface, `interface_type` et `data_category` sont facultatifs.
 
-Chaque job a une seule ligne (`job`), quel que soit le nombre de flux qui l’utilisent. Elle contient son nom, l’endroit où il s’exécute (`runs_on`) et ses paramètres. Sur la ligne d’un tronçon configuré dans une instance (`usage`), la colonne `jobs` cite ses jobs dans l’ordre : indiquez le `ref` de leurs lignes, séparés par `|`. Le fichier ne contient pas les liens entre les jobs et les messages, et l’import conserve ceux qui existent.
+Chaque job a une seule ligne (`job`), quel que soit le nombre de flux qui l’utilisent. Elle contient son nom, l’endroit où il s’exécute (`runs_on`) et ses paramètres. Sur la ligne d’un flux configuré dans une instance (`usage`), la colonne `jobs` cite ses jobs dans l’ordre : indiquez le `ref` de leurs lignes, séparés par `|`. Le fichier ne contient pas les liens entre les jobs et les messages, et l’import conserve ceux qui existent.
 
-Avec le niveau Lecteur sur les applications, cliquez sur **Exporter** pour télécharger les résultats au format CSV ou Excel. L'export tient compte de la recherche, des filtres de colonne, d’**Environnement** et de **Déploiements**. Il inclut les tronçons et les instances avec leurs jobs. L'export des liens réseau et des serveurs qui exécutent des jobs demande un accès en lecture à l'infrastructure. Un message vous avertit s'ils ont été omis.
+Avec le niveau Lecteur sur les applications, cliquez sur **Exporter** pour télécharger les résultats au format CSV ou Excel. L'export tient compte de la recherche, des filtres de colonne, d’**Environnement** et de **Déploiements**. Il inclut les flux et les instances avec leurs jobs. L'export des liens réseau et des serveurs qui exécutent des jobs demande un accès en lecture à l'infrastructure. Un message vous avertit s'ils ont été omis.
 
-Les échanges simples gardent le format habituel. Si un tronçon est utilisé plusieurs fois dans une instance, par exemple, Kadratis ajoute des lignes pour décrire les liens entre les étapes. La colonne `file_version` indique alors 2. Vous pouvez vérifier ce fichier dans le même espace. Gardez toutes les lignes, colonnes et références sur une seule feuille. Avec l’éditeur étendu, vous pouvez modifier le statut d’un usage, les paramètres d’un job, les jobs d’un usage ou le choix d’une entrée existante. Vérifiez le rapport avant le chargement. Kadratis calcule le statut de l’instance à partir des usages.
+Les échanges simples gardent le format habituel. Si un flux est utilisé plusieurs fois dans une instance, par exemple, Kadratis ajoute des lignes pour décrire les liens entre les étapes. La colonne `file_version` indique alors 2. Vous pouvez vérifier ce fichier dans le même espace. Gardez toutes les lignes, colonnes et références sur une seule feuille. Avec l’éditeur étendu, vous pouvez modifier le statut d’un usage, les paramètres d’un job, les jobs d’un usage ou le choix d’une entrée existante. Vérifiez le rapport avant le chargement. Kadratis calcule le statut de l’instance à partir des usages.
 
 Pour transférer tout l’espace avec les règles de mappage des champs, demandez à votre administrateur de transférer le tenant en incluant l’historique.
 
@@ -179,7 +179,7 @@ Une société de la restriction qui n'appartient plus à aucune application sour
 
 Quand une société est retirée d'une application, les interfaces restreintes à cette société la perdent, ou sont supprimées quand c'était leur seule société. La fiche de l'application les liste avant tout enregistrement. Voir [Retirer une société](applications.md#removing-a-company).
 
-**Sociétés et instances** : chaque tronçon d’une instance relie des déploiements qui servent une société de cette instance. L’instance sert les sociétés auxquelles elle est restreinte ou, sans restriction, toutes les sociétés de l’interface (voir [Instances](#instances)). Si vous modifiez les sociétés de l’interface, un déploiement peut ne plus servir aucune de ces sociétés. Le tronçon correspondant est alors retiré de son instance. Si une instance est restreinte à une société que l’interface ne sert plus, elle perd cette société. Avant tout enregistrement, une fenêtre liste les instances concernées, les tronçons laissés sans instance et les connexions qui perdent leur interface. Toute modification qui laisserait une restriction d’instance vide est refusée. Voir [Retirer une société](applications.md#removing-a-company).
+**Sociétés et instances** : chaque flux d’une instance relie des déploiements qui servent une société de cette instance. L’instance sert les sociétés auxquelles elle est restreinte ou, sans restriction, toutes les sociétés de l’interface (voir [Instances](#instances)). Si vous modifiez les sociétés de l’interface, un déploiement peut ne plus servir aucune de ces sociétés. Le flux correspondant est alors retiré de son instance. Si une instance est restreinte à une société que l’interface ne sert plus, elle perd cette société. Avant tout enregistrement, une fenêtre liste les instances concernées, les flux laissés sans instance et les connexions qui perdent leur interface. Toute modification qui laisserait une restriction d’instance vide est refusée. Voir [Retirer une société](applications.md#removing-a-company).
 
 ---
 
@@ -187,7 +187,7 @@ Quand une société est retirée d'une application, les interfaces restreintes �
 
 L'onglet Vue d'ensemble contient la **Spécification**, un document texte enrichi managé où vous décrivez l'interface de bout en bout : contexte métier, périmètre, contrat, exemples. C'est le document narratif principal de l'interface.
 
-Décrivez dans cet onglet l'objectif et le périmètre de l'interface et résumez son fonctionnement. Détaillez les règles de mappage et les tronçons techniques dans leurs onglets respectifs.
+Décrivez dans cet onglet l'objectif et le périmètre de l'interface et résumez son fonctionnement. Détaillez les règles de mappage et les flux techniques dans leurs onglets respectifs.
 
 ---
 
@@ -222,12 +222,12 @@ Ouvrez le middleware ou le flux direct pour voir les messages transmis à cette 
 
 Pour modifier une seule livraison, ouvrez sa destination. Choisissez **Direct** ou un middleware et vérifiez les entrées qui alimentent cette destination. Par exemple, changer le trajet vers Formation conserve les livraisons Badge et Absences. Vérifiez les règles et les déploiements concernés avant de confirmer.
 
-Quand vous modifiez le type de route, la source, la cible ou le middleware, un aperçu peut s’ouvrir. Kadratis demande une confirmation si le changement supprime une instance ou la configuration d’un tronçon, ou s'il touche une règle de mappage liée à un tronçon qui disparaît. L'aperçu indique les éléments suivants.
+Quand vous modifiez le type de route, la source, la cible ou le middleware, un aperçu peut s’ouvrir. Kadratis demande une confirmation si le changement supprime une instance ou la configuration d’un flux, ou s'il touche une règle de mappage liée à un flux qui disparaît. L'aperçu indique les éléments suivants.
 
 - Les instances et configurations supprimées, ou le message **Rien n'est supprimé. Les instances et leurs configurations restent.**
 - Les connexions réseau qui n'auront plus de lien avec une interface
-- Les tronçons remplacés par ceux de la nouvelle route, avec leur type de déclencheur, leur modèle, leur format et leur nom de job
-- Les règles de mappage limitées à un tronçon qui disparaît. Pour chacune, choisissez un tronçon de la nouvelle route ou **Supprimer la règle**. Pour faire le même choix pour toutes les règles restantes, sélectionnez-le dans **Pour chaque règle sans choix** et cliquez sur **Appliquer**.
+- Les flux remplacés par ceux de la nouvelle route, avec leur type de déclencheur, leur modèle, leur format et leur nom de job
+- Les règles de mappage limitées à un flux qui disparaît. Pour chacune, choisissez un flux de la nouvelle route ou **Supprimer la règle**. Pour faire le même choix pour toutes les règles restantes, sélectionnez-le dans **Pour chaque règle sans choix** et cliquez sur **Appliquer**.
 - Les obstacles au changement, par exemple un déploiement qui n'appartient pas à la nouvelle application
 
 Si l’aperçu s’ouvre, rien n’est enregistré avant votre confirmation. Les changements sans aperçu sont enregistrés directement. Si vous revenez en arrière sans confirmer, l'interface reste en l'état.
@@ -240,11 +240,11 @@ Si l’aperçu s’ouvre, rien n’est enregistré avant votre confirmation. Les
 
 Une instance est une façon dont l’interface fonctionne : dans un environnement, avec ses déploiements et ses jobs. Chaque instance a son propre dessin. Cliquez sur son nom pour le replier ou le déplier. Un lien depuis la [carte des interfaces](interface-map.md) vous amène à l’instance concernée. L’en-tête indique son environnement. Une instance de QA peut lire un déploiement de production.
 
-Ouvrez la source ou la destination à configurer. En direct, la source, la boîte et la destination ouvrent la même fenêtre. Elle contient les déploiements, le statut, les [jobs](#jobs) et les connexions réseau de ce tronçon pour cette instance.
+Ouvrez la source ou la destination à configurer. En direct, la source, la boîte et la destination ouvrent la même fenêtre. Elle contient les déploiements, le statut, les [jobs](#jobs) et les connexions réseau de ce flux pour cette instance.
 
-La fenêtre d’un tronçon existant enregistre chaque champ tout seul, comme dans [Flux](#flow), et se ferme avec **Fermer**. Une modification aux effets plus larges, par exemple le choix d’un déploiement d’un autre environnement, demande d’abord une confirmation.
+La fenêtre d’un flux existant enregistre chaque champ tout seul, comme dans [Flux](#flow), et se ferme avec **Fermer**. Une modification aux effets plus larges, par exemple le choix d’un déploiement d’un autre environnement, demande d’abord une confirmation.
 
-**À compléter** signale un tronçon manquant. Ouvrez-le pour choisir ses déploiements. Si cette instance ne l’utilise pas, choisissez **Exclure de cette instance**. Un tronçon **Hors périmètre** ne compte ni dans le statut ni dans les sociétés desservies.
+**À compléter** signale un flux manquant. Ouvrez-le pour choisir ses déploiements. Si cette instance ne l’utilise pas, choisissez **Exclure de cette instance**. Un flux **Hors périmètre** ne compte ni dans le statut ni dans les sociétés desservies.
 
 ##### Sources et destinations { #sources-and-destinations }
 
@@ -280,7 +280,7 @@ La flèche au bout d’un job ouvre sa fenêtre. Sous le titre, **Utilisé par**
 
 - **Nom du job** et **Exécuté sur** : un nom et un lieu déjà pris par un autre job sont refusés
 - **Rôle** : **Extraction**, **Transformation**, **Chargement**, un ou plusieurs
-- **Type de déclencheur**, **Détails du déclenchement**, **Modèle** et **Format produit**. Le premier job d’un flux reprend le type de déclencheur, le modèle et le format de son tronçon, s’il en a
+- **Type de déclencheur**, **Détails du déclenchement**, **Modèle** et **Format produit**. Le premier job d’un flux en reprend le type de déclencheur, le modèle et le format, s’ils sont renseignés
 - **Mode d'authentification** et **URL de supervision**
 - **Adresses source** et **Adresses cible** : une adresse par ligne
 - **Notes**
@@ -296,20 +296,20 @@ Par défaut, le middleware et le flux direct reprennent les messages définis da
 Avec le droit `applications:member`, choisissez **Ajouter une instance** et remplissez la fenêtre.
 
 1. **Environnement** : la liste propose les environnements où les applications de l’interface sont déployées.
-2. **Statut** : il s’applique à l’instance et à tous ses tronçons. Vous pouvez ensuite modifier chacun dans sa propre fenêtre.
+2. **Statut** : il s’applique à l’instance et à tous ses flux. Vous pouvez ensuite modifier chacun dans sa propre fenêtre.
 3. **Nom** et la restriction à certaines sociétés sont facultatifs.
-4. Choisissez les déploiements source et destination, et celui du middleware s’il y en a un. Lorsqu’un seul déploiement est compatible dans cet environnement, il est présélectionné. Choisissez explicitement les déploiements des autres environnements. Quand une application n’a pas de déploiement dans cet environnement, **+ Créer le déploiement …** l’ajoute depuis la liste. En direct, choisissez un déploiement par application source et un par destination. Vous pouvez compléter un tronçon manquant plus tard.
+4. Choisissez les déploiements source et destination, et celui du middleware s’il y en a un. Lorsqu’un seul déploiement est compatible dans cet environnement, il est présélectionné. Choisissez explicitement les déploiements des autres environnements. Quand une application n’a pas de déploiement dans cet environnement, **+ Créer le déploiement …** l’ajoute depuis la liste. En direct, choisissez un déploiement par application source et un par destination. Vous pouvez compléter un flux manquant plus tard.
 5. **Nom du job** et **Exécuté sur** : choisissez un job existant, ou saisissez un nouveau nom et recherchez l’endroit où le job s’exécute (voir [Jobs](#jobs)). La liste des endroits commence par les déploiements que le job lit ou alimente. Viennent ensuite les autres applications déployées (un ordonnanceur, par exemple), puis les serveurs (pour une tâche planifiée, par exemple). Pour choisir ou voir un serveur, il faut avoir accès à Infrastructure. Sans cet accès, le champ indique que le serveur est masqué et vous ne pouvez pas le modifier. Un serveur ne peut pas être supprimé tant qu’un job s’y exécute. Quand l’instance a plusieurs jobs, ouvrez **Jobs** pour renseigner chacun d’eux.
 
 Pour un démarrage commun, cliquez sur **Ajouter une destination** à côté de la première destination et choisissez chaque déploiement supplémentaire. Pour des démarrages séparés, créez une instance par site.
 
-L’instance est active dès que l’un de ses tronçons est actif. Son statut est recalculé quand vous modifiez ou retirez un tronçon. Les sociétés desservies dépendent des déploiements. Une restriction réduit ce périmètre. Une deuxième instance dans le même environnement doit avoir d’autres déploiements, d’autres sociétés ou un autre job. Un nom ou un statut différent ne suffit pas.
+L’instance est active dès que l’un de ses flux est actif. Son statut est recalculé quand vous modifiez ou retirez un flux. Les sociétés desservies dépendent des déploiements. Une restriction réduit ce périmètre. Une deuxième instance dans le même environnement doit avoir d’autres déploiements, d’autres sociétés ou un autre job. Un nom ou un statut différent ne suffit pas.
 
-À droite de l’en-tête d’une instance, deux icônes permettent de la modifier ou de la supprimer. **Modifier** change son environnement, son nom et sa restriction. Un nouvel environnement conserve les déploiements : vérifiez les écarts d’environnement et les règles de mappage qui deviennent applicables ou cessent de l’être. Retirer le dernier tronçon supprime aussi l’instance.
+À droite de l’en-tête d’une instance, deux icônes permettent de la modifier ou de la supprimer. **Modifier** change son environnement, son nom et sa restriction. Un nouvel environnement conserve les déploiements : vérifiez les écarts d’environnement et les règles de mappage qui deviennent applicables ou cessent de l’être. Retirer le dernier flux supprime aussi l’instance.
 
 #### Déploiements et connexions réseau
 
-Ouvrez une source ou une destination pour vérifier ses déploiements, son statut, ses jobs et ses connexions réseau. Un avertissement orange signale un déploiement hors de l’environnement ou du périmètre attendu. Un lien brisé orange indique un tronçon actif sans connexion réseau. Ouvrez l’icône du lien pour consulter les connexions. Il faut avoir accès à l’infrastructure. Retirer un lien conserve la [connexion](connections.md) dans le registre.
+Ouvrez une source ou une destination pour vérifier ses déploiements, son statut, ses jobs et ses connexions réseau. Un avertissement orange signale un déploiement hors de l’environnement ou du périmètre attendu. Un lien brisé orange indique un flux actif sans connexion réseau. Ouvrez l’icône du lien pour consulter les connexions. Il faut avoir accès à l’infrastructure. Retirer un lien conserve la [connexion](connections.md) dans le registre.
 
 Pour lier une connexion, cliquez sur **Ajouter** dans les connexions réseau de sa fenêtre. La liste propose d’abord les connexions qui concernent un serveur du déploiement source ou destination. Décochez **Serveurs de ces déploiements uniquement** pour les voir toutes. Quand ces serveurs n’ont aucune connexion à proposer, la liste affiche d’emblée toutes les connexions.
 
@@ -363,7 +363,7 @@ Utilisez cela lorsque vous voulez une copie indépendante d'une interface, typiq
 1. Sélectionnez une interface dans la grille
 2. Cliquez sur **Dupliquer l'interface**
 3. Choisissez si vous voulez copier les instances (**Copier les instances**) :
-   - **Sans les instances** : la copie reprend uniquement la définition de l'interface, les tronçons, les responsables et les métadonnées.
+   - **Sans les instances** : la copie reprend uniquement la définition de l'interface, les flux, les responsables et les métadonnées.
    - **Avec les instances** : la copie reprend aussi les instances et tout ce qui y est configuré. Vérifiez le descriptif de la copie avant de confirmer.
 4. Dans **Sociétés de la copie**, gardez **Les mêmes que l'original**, ou réservez la copie à une société (voir ci-dessous)
 
@@ -371,13 +371,13 @@ Les groupes et les règles de mappage gardent leur ordre. Les affectations des c
 
 Une copie avec les instances conserve leurs déploiements, leurs statuts, leurs exclusions et leurs liens réseau. Elle utilise les mêmes jobs que l’original : la modification d’un job partagé vaut pour les deux. Quand la copie remplace le déploiement où un job s’exécute, elle utilise le job du même nom sur le nouveau déploiement, ou le crée avec les mêmes paramètres. Les liens de messages des jobs vont vers les messages de la copie.
 
-**Une copie pour une société** : utilisez-la quand les deux mêmes applications échangent les mêmes données pour une autre société, sur d'autres déploiements. Le champ propose les sociétés de la source et de la cible, et s'affiche quand elles en ont. La copie est restreinte à la société choisie. Chaque tronçon copié passe, côté par côté, sur le déploiement qui sert la société dans son environnement : parmi ceux qui la servent, celui qui a le moins de sociétés. Il reste sur un déploiement partagé par tout le groupe quand aucun autre ne sert la société de plus près. Un côté dont l'application n'utilise pas la société garde son déploiement, de même que ceux du middleware.
+**Une copie pour une société** : utilisez-la quand les deux mêmes applications échangent les mêmes données pour une autre société, sur d'autres déploiements. Le champ propose les sociétés de la source et de la cible, et s'affiche quand elles en ont. La copie est restreinte à la société choisie. Chaque flux copié passe, côté par côté, sur le déploiement qui sert la société dans son environnement : parmi ceux qui la servent, celui qui a le moins de sociétés. Il reste sur un déploiement partagé par tout le groupe quand aucun autre ne sert la société de plus près. Un côté dont l'application n'utilise pas la société garde son déploiement, de même que ceux du middleware.
 
-Si vous cochez **Copier les instances** et choisissez une société, la section **Instances à copier** liste les instances de l'interface, toutes cochées. Décochez celles que vous voulez exclure. Avant la confirmation, la fenêtre présente les tronçons, instance par instance.
+Si vous cochez **Copier les instances** et choisissez une société, la section **Instances à copier** liste les instances de l'interface, toutes cochées. Décochez celles que vous voulez exclure. Avant la confirmation, la fenêtre présente les flux, instance par instance.
 
-- Les tronçons copiés sur les déploiements de la société, chacun avec ses deux déploiements
-- Les tronçons non copiés et le motif. À une extrémité, plusieurs déploiements servent la société à égalité ou aucun ne la sert.
-- **Aucun de ses tronçons ne peut être copié : cette instance n'est pas créée.**
+- Les flux copiés sur les déploiements de la société, chacun avec ses deux déploiements
+- Les flux non copiés et le motif. À une extrémité, plusieurs déploiements servent la société à égalité ou aucun ne la sert.
+- **Aucun de ses flux ne peut être copié : cette instance n'est pas créée.**
 - **Non copié (hors de la sélection)** regroupe les instances que vous avez décochées.
 
 **Ce qui est copié** :
@@ -385,7 +385,7 @@ Si vous cochez **Copier les instances** et choisissez une société, la section 
 | Données | Copiées |
 |---------|---------|
 | Définition de l'interface (nom, apps, type de route) | Oui |
-| Tronçons (extraction, transformation, chargement, direct) | Oui |
+| Flux (extraction, transformation, chargement, direct) | Oui |
 | Applications middleware | Oui |
 | Responsables (métier et IT) | Oui |
 | Sociétés de la restriction | Oui |
@@ -420,7 +420,7 @@ Utilisez cela lors de la mise à niveau d'une application vers une nouvelle vers
 
 ## Demander à l'assistant
 
-Demandez à Kad quelles sont les instances d'une interface, dans quels environnements, et quels déploiements elles utilisent, tronçon par tronçon.
+Demandez à Kad quelles sont les instances d'une interface, dans quels environnements, et quels déploiements elles utilisent, flux par flux.
 
 Kad lit aussi les jobs : leur nom, l'application ou le serveur qui les exécute, leurs paramètres, les messages qui leur sont liés et les autres interfaces qui les utilisent. Il lit également le contenu des règles de mappage. Demandez par exemple : « Quelle interface lance le job Commandes de nuit ? » ou « Quelles règles d'INT-12 ont une condition ? »
 
@@ -428,17 +428,17 @@ Quand Kad lit une interface ou son historique, il ne reçoit ni les adresses sou
 
 Kad prépare les modifications des jobs sous forme d'aperçus que vous approuvez : ajouter un job, nouveau ou déjà utilisé par une interface, le modifier, le retirer, lier ou délier un message. Une modification vaut pour toutes les interfaces qui utilisent le job, et l'aperçu les nomme. Vous pouvez aussi demander un autre nom ou un autre lieu pour une seule interface. Kad ne peut pas annuler ces modifications : demandez-en une nouvelle.
 
-[Kad](ai-assistant.md) lit le type de chaque interface et peut retrouver les interfaces par type. Il lit aussi leurs sociétés, calculées ou restreintes. Il peut restreindre une interface à certaines sociétés, ou effacer la restriction, sous forme d'aperçu que vous approuvez. Quand la modification retire des tronçons d’une instance, l'aperçu les liste, et l'approbation les vérifie de nouveau. Une telle modification ne peut pas être annulée : changez de nouveau les sociétés par un nouvel aperçu.
+[Kad](ai-assistant.md) lit le type de chaque interface et peut retrouver les interfaces par type. Il lit aussi leurs sociétés, calculées ou restreintes. Il peut restreindre une interface à certaines sociétés, ou effacer la restriction, sous forme d'aperçu que vous approuvez. Quand la modification retire des flux d’une instance, l'aperçu les liste, et l'approbation les vérifie de nouveau. Une telle modification ne peut pas être annulée : changez de nouveau les sociétés par un nouvel aperçu.
 
-Kad peut rattacher une instance à un autre environnement en conservant ses déploiements. Vérifiez l'aperçu et approuvez la modification. Vous pouvez aussi demander à Kad de changer une route. Indiquez-lui quelles règles de mappage déplacer vers un nouveau tronçon et lesquelles supprimer. Vérifiez les instances, les configurations et les liens réseau concernés avant d'approuver.
+Kad peut rattacher une instance à un autre environnement en conservant ses déploiements. Vérifiez l'aperçu et approuvez la modification. Vous pouvez aussi demander à Kad de changer une route. Indiquez-lui quelles règles de mappage déplacer vers un nouveau flux et lesquelles supprimer. Vérifiez les instances, les configurations et les liens réseau concernés avant d'approuver.
 
-Demandez à Kad de modifier le statut d’un seul usage. Si le même tronçon sert plusieurs fois, demandez à Kad de lister les usages de l’instance et précisez le numéro souhaité. Vérifiez les déploiements et le statut proposé avant d’approuver.
+Demandez à Kad de modifier le statut d’un seul usage. Si le même flux sert plusieurs fois, demandez à Kad de lister les usages de l’instance et précisez le numéro souhaité. Vérifiez les déploiements et le statut proposé avant d’approuver.
 
 ---
 
 ## Conseils
 
-- **Documentez d'abord l'objectif** dans la **Spécification** de l'onglet Vue d'ensemble avant de détailler les tronçons et les instances.
+- **Documentez d'abord l'objectif** dans la **Spécification** de l'onglet Vue d'ensemble avant de détailler les flux et les instances.
 - **Utilisez le panneau latéral depuis n'importe quel onglet** : Responsables, criticité, indicateur PII et le reste persistent immédiatement, vous pouvez donc les mettre à jour pendant que vous examinez les règles ou les instances.
 - **Utilisez une seule interface pour plusieurs environnements** en créant une instance par environnement. Ajoutez des instances quand des sites ou des sociétés l'exécutent sur leurs propres déploiements.
 - **Groupez vos règles de mappage** : Pour les interfaces ayant plus de quelques champs, organisez les règles en groupes de mappage (En-tête, Lignes d'articles, Pied de page, etc.). Cela rend la revue et l'analyse d'impact bien plus faciles.

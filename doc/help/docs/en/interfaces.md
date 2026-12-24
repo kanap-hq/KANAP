@@ -13,7 +13,7 @@ Navigate to **IT Landscape > Interfaces** to see your integration registry. Clic
 
 You can fill them in any order. Nothing is saved until all three are filled. As soon as they are, Kadratis creates the interface with everything the draft holds and assigns its reference (`INT-4`). The page moves to the interface, and **Instances**, **Data mapping**, **Relations** and **History** open.
 
-**Tip**: Set the **Route type** early. It controls which legs are generated automatically and what shows up on the Flow and Instances tabs.
+**Tip**: Set the **Route type** early. It controls which flows are generated automatically and what shows up on the Flow and Instances tabs.
 
 ### Creating or cancelling { #cancelling-a-creation }
 
@@ -42,7 +42,7 @@ Search for an application, a flow label, a job name, a mapping rule title or a m
 - **Source App** and **Target App** list all source and destination applications.
 - **Route type** shows both **Direct** and **Via middleware** when an interface uses both. Either filter finds the interface.
 - **Middleware** lists the applications on the route in alphabetical order.
-- **Pattern** and **Format** show the values its instances run with, across all legs. They stay empty until someone chooses a value. Hover over the cell to see the full list.
+- **Pattern** and **Format** show the values its instances run with, across all flows. They stay empty until someone chooses a value. Hover over the cell to see the full list.
 - **Companies**: The companies its instances run for, every environment together. **Whole group** replaces a list that would name every company in use. An interface without an instance in use shows the companies it could serve (see [Companies of an interface](#companies-of-an-interface))
 - **Lifecycle**: Current status
 - **Criticality**: Business importance
@@ -58,7 +58,7 @@ Search for an application, a flow label, a job name, a mapping rule title or a m
 - **Restricted to**: The companies the interface is restricted to, when it is
 - **Company outside the applications**: **Yes** when the restriction names a company of neither application
 - **Env coverage**: Number of environments where the interface has an instance
-- **Legs**: Number of legs set up in its instances
+- **Flows**: Number of flows set up in its instances
 - **Instances**: Number of its instances
 
 The **Environments** dots and the three counts follow the **Environment** and **Deployments** filters above the grid. Hover over a count heading for details or click it to sort.
@@ -68,7 +68,7 @@ The **Environments** dots and the three counts follow the **Environment** and **
 - Quick search by name, reference, interface code, business purpose, application, middleware, job or message
 - Column filters on the text columns
 - In **Middleware**, select one or more applications. Each interface that uses any of them appears once. The application reference (`APP-7`) distinguishes identical names. Select **No middleware** to find interfaces with no middleware assigned. Combine this filter with **Route type** to narrow the results.
-- Select one or more values in **Pattern** or **Format**. Any selected value matches. Combining REST and XML finds interfaces that use both, even on different legs. Each interface appears once.
+- Select one or more values in **Pattern** or **Format**. Any selected value matches. Combining REST and XML finds interfaces that use both, even on different flows. Each interface appears once.
 - **Companies** and **Restricted to** filter by company. **None** finds the interfaces without a company
 - **Company outside the applications** filters on **Yes** to find the restrictions to review
 - **Lifecycle**, **Criticality**, **Business process**, **Interface type**, **Data category** and **Contains PII** use checkbox filters, so you can pick several values at once. The **Criticality**, **Interface type** and **Data category** filters also offer **(Blank)** for interfaces without a value
@@ -78,7 +78,7 @@ Two filters above the grid act on the [instances](#instances) of the interfaces.
 - **Environment**: the environment of the instance (**All** by default)
 - **Deployments**: where the deployments of the instance are (**All** by default)
     - **At least one in another environment** finds, for example, a QA instance that reads a production source
-    - **Leg across two environments** finds an instance with a leg that goes from one environment to another
+    - **Flow across two environments** finds an instance with a flow that goes from one environment to another
     - **At least one in Prod**, and the same for each environment, finds the instances that use a deployment there
 
 Both filters must apply to the same instance. For example, choose **QA** under **Environment** and **At least one in Prod** under **Deployments** to find tests that use production systems. An interface with a separate production instance only appears if its QA instance also uses production. The [Interface Map](interface-map.md) has the same filters.
@@ -98,13 +98,13 @@ Both filters must apply to the same instance. For example, choose **QA** under *
 
 ## The interface file { #the-interface-file }
 
-The interface file is a CSV file or a single-sheet Excel workbook. Each row describes an interface, a leg, an instance, a job, a leg set up in an instance or a link to a network connection. The `row_type` column identifies the type. The column names stay in English in all languages. The file uses codes for values from your settings lists. For an interface, `interface_type` and `data_category` are optional.
+The interface file is a CSV file or a single-sheet Excel workbook. Each row describes an interface, a flow (`leg`), an instance, a job, a flow set up in an instance or a link to a network connection. The `row_type` column identifies the type. The column names stay in English in all languages. The file uses codes for values from your settings lists. For an interface, `interface_type` and `data_category` are optional.
 
-Each job has one row (`job`), however many flows use it. The row holds its name, its place (`runs_on`) and its settings. On the row of a leg set up in an instance (`usage`), the `jobs` column names its jobs in order: write the `ref` of their rows, separated by `|`. The file leaves out the links between jobs and messages, and an import keeps those that exist.
+Each job has one row (`job`), however many flows use it. The row holds its name, its place (`runs_on`) and its settings. On the row of a flow set up in an instance (`usage`), the `jobs` column names its jobs in order: write the `ref` of their rows, separated by `|`. The file leaves out the links between jobs and messages, and an import keeps those that exist.
 
-Use **Export** with Reader access to Applications to download the results in CSV or Excel. The export respects the search, the column filters, **Environment** and **Deployments**. It includes the legs and the instances with their jobs. Network links and the servers that run jobs require read access to Infrastructure. A message tells you if they were omitted.
+Use **Export** with Reader access to Applications to download the results in CSV or Excel. The export respects the search, the column filters, **Environment** and **Deployments**. It includes the flows and the instances with their jobs. Network links and the servers that run jobs require read access to Infrastructure. A message tells you if they were omitted.
 
-Simple exchanges keep the original file format. If the same leg runs several times in one instance, for example, Kadratis adds rows for the connections between steps and marks the file with `file_version` 2. You can check this file in the same workspace. Keep all rows, columns and references together on one sheet. With the extended editor, you can change a usage status, the settings of a job, the jobs of a usage or the choice of an existing input. Review the report before loading. Kadratis calculates instance status from the usages.
+Simple exchanges keep the original file format. If the same flow runs several times in one instance, for example, Kadratis adds rows for the connections between steps and marks the file with `file_version` 2. You can check this file in the same workspace. Keep all rows, columns and references together on one sheet. With the extended editor, you can change a usage status, the settings of a job, the jobs of a usage or the choice of an existing input. Review the report before loading. Kadratis calculates instance status from the usages.
 
 To move an entire workspace with its field mappings, ask your administrator for a tenant transfer. Request the audit history as part of the transfer.
 
@@ -179,7 +179,7 @@ A company of the restriction that no longer belongs to any source or target appl
 
 When a company is removed from an application, the interfaces restricted to it lose it, or are deleted when it was their only company. The application's page lists them before anything is saved. See [Removing a company](applications.md#removing-a-company).
 
-**Companies and instances**: each leg of an instance links deployments that serve a company of that instance: the companies the instance is restricted to, or else the companies of the interface (see [Instances](#instances)). Changing the companies of the interface can leave a leg whose deployment serves none of them, or an instance restricted to a company the interface no longer has. Such a leg is removed from its instance, and an instance loses that company. A window lists them before anything is saved, with the legs left without an instance and the connections that lose their interface. It refuses a change that would leave the restriction of an instance empty. See [Removing a company](applications.md#removing-a-company).
+**Companies and instances**: each flow of an instance links deployments that serve a company of that instance: the companies the instance is restricted to, or else the companies of the interface (see [Instances](#instances)). Changing the companies of the interface can leave a flow whose deployment serves none of them, or an instance restricted to a company the interface no longer has. Such a flow is removed from its instance, and an instance loses that company. A window lists them before anything is saved, with the flows left without an instance and the connections that lose their interface. It refuses a change that would leave the restriction of an instance empty. See [Removing a company](applications.md#removing-a-company).
 
 ---
 
@@ -187,7 +187,7 @@ When a company is removed from an application, the interfaces restricted to it l
 
 The Overview tab holds the **Specification**, a managed rich-text document where you describe the interface end to end: business context, scope, contract, examples. It is the primary narrative document for the interface.
 
-**Tip**: Use this tab as your single source of truth for prose. Mapping rules and technical legs live in the dedicated tabs below; keep this document focused on intent, scope, and the human-readable summary.
+**Tip**: Use this tab as your single source of truth for prose. Mapping rules and technical flows live in the dedicated tabs below; keep this document focused on intent, scope, and the human-readable summary.
 
 ---
 
@@ -222,12 +222,12 @@ Open the middleware or the direct flow to see the messages sent to this destinat
 
 To change one delivery, open its destination. Choose **Direct** or a middleware and check the inputs that feed this destination. For example, changing the route to Training leaves the Badge and Absences deliveries in place. Review any affected rules and deployments before confirming.
 
-When you change the route type, source, target or middleware, you may see a preview. Kadratis requires confirmation whenever the change removes an instance or the configuration of a leg, or affects a mapping rule tied to a leg that disappears. The preview shows the following details.
+When you change the route type, source, target or middleware, you may see a preview. Kadratis requires confirmation whenever the change removes an instance or the configuration of a flow, or affects a mapping rule tied to a flow that disappears. The preview shows the following details.
 
 - the instances and configurations removed, or **Nothing is removed. The instances and their configurations stay.**
 - the network connections left without any interface link
-- the legs replaced by those of the new route, with their trigger type, pattern, format and job name
-- the mapping rules limited to a leg that disappears. Choose a leg of the new route for each one, or **Remove the rule**. **For every rule without a choice** and **Apply** set the same choice for all the others
+- the flows replaced by those of the new route, with their trigger type, pattern, format and job name
+- the mapping rules limited to a flow that disappears. Choose a flow of the new route for each one, or **Remove the rule**. **For every rule without a choice** and **Apply** set the same choice for all the others
 - what prevents the change, for example a deployment that does not belong to the new application
 
 If a preview opens, nothing is saved until you confirm. Changes that need no preview are saved immediately. If you go back without confirming, the interface stays as it was.
@@ -238,11 +238,11 @@ If a preview opens, nothing is saved until you confirm. Changes that need no pre
 
 An instance is one way the interface runs: in one environment, with its deployments and jobs. Each instance has its own diagram. Click its name to collapse or expand it. A link from the [Interface Map](interface-map.md) takes you to the relevant instance. The heading gives its environment. A QA instance can read a production deployment.
 
-Open the source or the destination you want to configure. In a direct flow, the source, the box and the destination open the same window. It holds the deployments, the status, the [jobs](#jobs) and the network connections of this leg in this instance.
+Open the source or the destination you want to configure. In a direct flow, the source, the box and the destination open the same window. It holds the deployments, the status, the [jobs](#jobs) and the network connections of this flow in this instance.
 
-The window of an existing leg saves each field by itself, as in [Flow](#flow), and closes with **Close**. A change with wider effects, for example a deployment of another environment, asks for confirmation first.
+The window of an existing flow saves each field by itself, as in [Flow](#flow), and closes with **Close**. A change with wider effects, for example a deployment of another environment, asks for confirmation first.
 
-**To complete** identifies a missing leg. Open it to choose the deployments. If this instance does not use it, choose **Exclude from this instance**. An **Out of scope** leg contributes no status or company coverage.
+**To complete** identifies a missing flow. Open it to choose the deployments. If this instance does not use it, choose **Exclude from this instance**. An **Out of scope** flow contributes no status or company coverage.
 
 ##### Sources and destinations { #sources-and-destinations }
 
@@ -278,7 +278,7 @@ The arrow at the end of a job opens its window. Under the title, **Used by** nam
 
 - **Job name** and **Runs on**: a name and a place that another job already has are refused
 - **Role**: **Extract**, **Transform**, **Load**, one or several
-- **Trigger type**, **Trigger details**, **Pattern** and **Output format**. The first job of a flow starts with the trigger type, the pattern and the format of its leg, when it has any
+- **Trigger type**, **Trigger details**, **Pattern** and **Output format**. The first job of a flow starts with the trigger type, the pattern and the format of that flow, when it has any
 - **Authentication mode** and **Monitoring URL**
 - **Source addresses** and **Target addresses**: one address per line
 - **Notes**
@@ -294,20 +294,20 @@ The middleware and the direct flow use the messages defined in **Flow**. Adding 
 With `applications:member`, choose **Add an instance** and fill in the window.
 
 1. **Environment**: the list offers the environments where the applications of the interface are deployed.
-2. **Status**: it applies to the instance and all its legs. You can then change each one in its own window.
+2. **Status**: it applies to the instance and all its flows. You can then change each one in its own window.
 3. **Name** and the restriction to some companies are optional.
-4. Choose the source and destination deployments, and that of the middleware if there is one. A unique compatible deployment in that environment is preselected. Choose deployments in other environments explicitly. When an application has no deployment in this environment, **+ Create the … deployment** adds it from the list. For direct flows, choose one deployment per source application and one per destination. You can complete a missing leg later.
+4. Choose the source and destination deployments, and that of the middleware if there is one. A unique compatible deployment in that environment is preselected. Choose deployments in other environments explicitly. When an application has no deployment in this environment, **+ Create the … deployment** adds it from the list. For direct flows, choose one deployment per source application and one per destination. You can complete a missing flow later.
 5. **Job name** and **Runs on**: choose an existing job, or type a new name and search for the place where the job runs (see [Jobs](#jobs)). The list of places starts with the deployments the job reads or feeds. The other deployed applications follow (a scheduler, for example), then the servers (for a scheduled task, for example). Choosing or seeing a server requires access to Infrastructure. Without it, the field says that the server is hidden and you cannot change it. A server cannot be deleted while a job runs on it. When the instance has several jobs, open **Jobs** to fill in each one.
 
 For a joint start, use **Add a destination** beside the first destination and choose each additional deployment. For separate launches, create one instance per site.
 
-The instance is active as soon as one of its legs is active. Its status is calculated again when you change or remove a leg. Companies served depend on the deployments. A restriction narrows the scope. A second instance in the same environment needs other deployments, other companies or another job. A different name or status is not enough.
+The instance is active as soon as one of its flows is active. Its status is calculated again when you change or remove a flow. Companies served depend on the deployments. A restriction narrows the scope. A second instance in the same environment needs other deployments, other companies or another job. A different name or status is not enough.
 
-At the right of an instance header, two icons edit the instance or delete it. **Edit** changes its environment, its name and its restriction. A new environment keeps the deployments: review the environment differences and the mapping rules that start or stop applying. Removing the last leg removes the instance too.
+At the right of an instance header, two icons edit the instance or delete it. **Edit** changes its environment, its name and its restriction. A new environment keeps the deployments: review the environment differences and the mapping rules that start or stop applying. Removing the last flow removes the instance too.
 
 #### Deployments and network connections
 
-Open a source or a destination to check its deployments, status, jobs and network connections. An orange warning identifies a deployment outside the expected environment or company scope. An orange broken link marks an active leg without a network connection. Open the link icon to inspect the connections. This requires access to Infrastructure. Removing a link keeps the [connection](connections.md) in the registry.
+Open a source or a destination to check its deployments, status, jobs and network connections. An orange warning identifies a deployment outside the expected environment or company scope. An orange broken link marks an active flow without a network connection. Open the link icon to inspect the connections. This requires access to Infrastructure. Removing a link keeps the [connection](connections.md) in the registry.
 
 To link a connection, click **Add** in the network connections of its window. The list first offers the connections that involve a server of the source or destination deployment. Clear **Servers of these deployments only** to see them all. When these servers have no connection to offer, the list shows all connections from the start.
 
@@ -361,7 +361,7 @@ Use this when you want an independent copy of an interface, typically to create 
 1. Select an interface in the grid
 2. Click **Duplicate interface**
 3. Choose whether to copy the instances (**Copy the instances**):
-   - **Without the instances**: A clean copy: just the interface definition, legs, owners, and metadata
+   - **Without the instances**: A clean copy: just the interface definition, flows, owners, and metadata
    - **With the instances**: The copy also has the instances and everything set up in them. Check the description of the copy before confirming.
 4. In **Companies of the copy**, keep **The same as the original**, or reserve the copy for one company (see below)
 
@@ -369,13 +369,13 @@ Mapping groups and rules keep their order. Field assignments, conditions and pro
 
 A copy with the instances keeps their deployments, statuses, exclusions and network links. It uses the same jobs as the original: a change to a shared job applies to both. When the copy replaces the deployment where a job runs, it uses the job of the same name on the new deployment, or creates it with the same settings. The message links of the jobs go to the messages of the copy.
 
-**A copy for one company**: use it when the same two applications exchange the same data for another company, on other deployments. The field offers the companies of the source and of the target, and shows when they have some. The copy is restricted to the company chosen. Each leg copied moves, side by side, to the deployment that serves the company in its environment: among those that serve it, the one with the fewest companies. It stays on a deployment shared by the whole group when no other serves the company more closely. A side whose application does not use the company keeps its deployment, and so do the middleware's.
+**A copy for one company**: use it when the same two applications exchange the same data for another company, on other deployments. The field offers the companies of the source and of the target, and shows when they have some. The copy is restricted to the company chosen. Each flow copied moves, side by side, to the deployment that serves the company in its environment: among those that serve it, the one with the fewest companies. It stays on a deployment shared by the whole group when no other serves the company more closely. A side whose application does not use the company keeps its deployment, and so do the middleware's.
 
-With **Copy the instances** ticked and a company chosen, **Instances to copy** lists the instances of the interface, all ticked. Untick those you leave out. The dialog then shows the legs before you confirm, instance by instance:
+With **Copy the instances** ticked and a company chosen, **Instances to copy** lists the instances of the interface, all ticked. Untick those you leave out. The dialog then shows the flows before you confirm, instance by instance:
 
-- the legs copied onto the company's deployments, each with its two deployments
-- the legs not copied, with the reason: several deployments of a side serve the company equally, or no deployment of that side serves it
-- **None of its legs can be copied: this instance is not created.**
+- the flows copied onto the company's deployments, each with its two deployments
+- the flows not copied, with the reason: several deployments of a side serve the company equally, or no deployment of that side serves it
+- **None of its flows can be copied: this instance is not created.**
 - **Not copied (left out of the selection)**: the instances you unticked
 
 **What gets copied**:
@@ -383,7 +383,7 @@ With **Copy the instances** ticked and a company chosen, **Instances to copy** l
 | Data | Copied |
 |------|--------|
 | Interface definition (name, apps, route type) | Yes |
-| Legs (extract / transform / load / direct) | Yes |
+| Flows (extract / transform / load / direct) | Yes |
 | Middleware applications | Yes |
 | Owners (business and IT) | Yes |
 | Companies of the restriction | Yes |
@@ -418,7 +418,7 @@ Use this when upgrading an application to a new version and you need to migrate 
 
 ## Ask the assistant
 
-Ask Kad which instances an interface has, in which environments, and which deployments they use, leg by leg.
+Ask Kad which instances an interface has, in which environments, and which deployments they use, flow by flow.
 
 Kad also reads the jobs: their name, the application or server that runs them, their settings, the messages linked to them and the other interfaces that use them. It reads the content of the mapping rules too. Ask, for example: "Which interface runs the Nightly orders job?" or "Which rules of INT-12 have a condition?"
 
@@ -426,20 +426,20 @@ When Kad reads an interface or its history, it does not receive the source and t
 
 Kad prepares changes to the jobs as previews that you approve: add a job, new or already used by an interface, change it, remove it, and link or unlink a message. A change applies to every interface that uses the job, and the preview names them. You can also ask for another name or place for one interface only. Kad cannot undo these changes: ask for a new one.
 
-[Kad](ai-assistant.md) reads the type of each interface and can find interfaces by type. It also reads their companies, computed or restricted. It can restrict an interface to some companies, or clears the restriction, as a preview that you approve. When the change removes legs from instances, the preview lists them, and approving it checks them again. Such a change cannot be undone: change the companies again with a new preview.
+[Kad](ai-assistant.md) reads the type of each interface and can find interfaces by type. It also reads their companies, computed or restricted. It can restrict an interface to some companies, or clears the restriction, as a preview that you approve. When the change removes flows from instances, the preview lists them, and approving it checks them again. Such a change cannot be undone: change the companies again with a new preview.
 
-Kad can move an instance to another environment while keeping its deployments. Check the preview and approve the change. You can also ask Kad to change a route. Tell it which mapping rules to move to a new leg and which to remove. Check the affected instances, configurations and network links before approving.
+Kad can move an instance to another environment while keeping its deployments. Check the preview and approve the change. You can also ask Kad to change a route. Tell it which mapping rules to move to a new flow and which to remove. Check the affected instances, configurations and network links before approving.
 
-Ask Kad to change a single usage status. If the same leg runs several times, ask Kad to list the usages for that instance and specify the number you want. Check the deployments and the proposed status before approving.
+Ask Kad to change a single usage status. If the same flow runs several times, ask Kad to list the usages for that instance and specify the number you want. Check the deployments and the proposed status before approving.
 
 ---
 
 ## Tips
 
-- **Document the "why" first**: Use the **Specification** on the Overview tab to capture intent before diving into legs and instances.
+- **Document the "why" first**: Use the **Specification** on the Overview tab to capture intent before diving into flows and instances.
 - **Use the side panel from any tab**: Owners, criticality, PII flag and the rest persist immediately, so you can update them while reviewing rules or instances.
 - **One interface, many environments**: Don't create separate interfaces for each environment. Use one interface with one instance per environment, and more instances where sites or companies run it on their own deployments.
 - **Group your mapping rules**: For interfaces with more than a handful of fields, organise rules into mapping groups (Header, Item lines, Footer, etc.). It makes review and impact analysis far easier.
 - **Keep middleware explicit**: If data flows through middleware, set the route type to **Via middleware** on the Flow tab and pick the middleware applications. The Interface Map will then render the real data path.
 - **Duplicate for similar interfaces**: When creating a new interface that's similar to an existing one, use **Duplicate interface** to copy all settings, then modify what's different. For one sender and many receivers, keep one interface and add each destination in **Flow**, with **+** beside **Outputs**.
-- **Link legs to network connections**: In **Instances**, link each source and destination to its network connection so you can trace the full path from business interface down to network connection.
+- **Link flows to network connections**: In **Instances**, link each source and destination to its network connection so you can trace the full path from business interface down to network connection.

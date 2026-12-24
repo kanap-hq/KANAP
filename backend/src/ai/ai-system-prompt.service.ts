@@ -294,9 +294,9 @@ const replyLanguageRule = (screenLanguage: AiScreenLanguage | null) =>
  * "intergiciel", "roadmap", "liaison"): the person's language alone, or each one when it is not known.
  */
 const SCREEN_WORDS: Partial<Record<AiScreenLanguage, string>> = {
-  fr: 'In French, the screens say "middleware" (not intergiciel), "feuille de route" (not roadmap) and, for an interface, "instance", "tronçon" and "flux" (not liaison).',
-  de: 'In German, the screens say "Middleware", "Roadmap" (not Fahrplan) and, for an interface, "Instanz", "Abschnitt" and "Fluss" (not Bindung).',
-  es: 'In Spanish, the screens say "middleware", "hoja de ruta" (not roadmap) and, for an interface, "instancia", "tramo" and "flujo" (not enlace).',
+  fr: 'In French, the screens say "middleware" (not intergiciel), "feuille de route" (not roadmap) and, for an interface, "instance" and "flux" (not liaison).',
+  de: 'In German, the screens say "Middleware", "Roadmap" (not Fahrplan) and, for an interface, "Instanz" and "Fluss" (not Bindung).',
+  es: 'In Spanish, the screens say "middleware", "hoja de ruta" (not roadmap) and, for an interface, "instancia" and "flujo" (not enlace).',
 };
 
 const screenWordsRule = (screenLanguage: AiScreenLanguage | null) =>

@@ -14,7 +14,7 @@ Naviguez vers **Cartographie > Connexions** pour voir votre registre de connexio
 
 Vous pouvez les remplir dans l'ordre de votre choix. Rien n'est enregistré tant que le nom, les points de terminaison et un protocole ne sont pas donnés. Dès qu'ils le sont, Kadratis crée la connexion avec tout ce que vous avez saisi et lui attribue sa référence (`CONN-12`). Le reste de la page s'ouvre, avec les onglets **Chemin** et **Historique**.
 
-**Conseil** : Les connexions peuvent être liées aux tronçons d'interface pour montrer quelle infrastructure supporte chaque intégration applicative.
+**Conseil** : Les connexions peuvent être liées aux flux d'interface pour montrer quelle infrastructure supporte chaque intégration applicative.
 
 ### Créer ou annuler { #cancelling-a-creation }
 
@@ -24,7 +24,7 @@ Tant que la connexion est en cours de création, son en-tête affiche **Créer**
 - Quand Kadratis refuse la connexion, par exemple avec le même actif des deux côtés, le message s'affiche sous le champ concerné. Le brouillon reste tel quel
 - Une fois la connexion créée, **Créer** devient **Terminé**. **Terminé** enregistre ce que vous êtes en train de saisir et vous ramène à votre point de départ
 - **Annuler** supprime la connexion. Si vous l'avez modifiée après sa création, une confirmation liste ce qui sera supprimé. Vous pouvez annuler votre propre création sans le droit de supprimer des connexions
-- Dès qu'une autre personne a modifié la connexion, ou qu'un tronçon d'interface ou un document y est lié, **Annuler** est refusé : supprimez plutôt la connexion
+- Dès qu'une autre personne a modifié la connexion, ou qu'un flux d'interface ou un document y est lié, **Annuler** est refusé : supprimez plutôt la connexion
 
 Si vous quittez la connexion autrement (le menu, la flèche de retour), elle est conservée : elle est complète.
 
@@ -102,7 +102,7 @@ Cliquez sur une ligne pour ouvrir l'espace de travail. Il a trois onglets : **Vu
 
 **Valeurs qui ne sont plus proposées** : le cycle de vie, les protocoles, l'entité de chaque extrémité, ainsi que la fonction, les protocoles et l'entité d'un saut listent les valeurs encore proposées dans les [Paramètres de la cartographie](it-ops-settings.md). Une valeur dont la case **Ne plus proposer** est cochée reste sur les connexions et les sauts qui l'ont déjà, et ils la gardent quand ils sont enregistrés. Les autres ne peuvent pas la prendre, sur cette page ou par Kad. Un nouveau saut prend les protocoles de la connexion qui sont encore proposés.
 
-L'icône de corbeille **Supprimer** dans l'en-tête supprime la connexion après confirmation (`infrastructure:member`). La confirmation indique le nombre de sauts supprimés avec la connexion et le nombre de tronçons et d'interfaces dont elle sera dissociée. Les interfaces sont conservées.
+L'icône de corbeille **Supprimer** dans l'en-tête supprime la connexion après confirmation (`infrastructure:member`). La confirmation indique le nombre de sauts supprimés avec la connexion et le nombre de flux et d'interfaces dont elle sera dissociée. Les interfaces sont conservées.
 
 ### Vue d'ensemble
 
@@ -110,7 +110,7 @@ L'icône de corbeille **Supprimer** dans l'en-tête supprime la connexion après
 - **Points de terminaison** : La source et la destination, ou les serveurs d'une connexion multi-serveur. Voir [Types de connexion](#connection-types)
 - **Protocoles** : Un ou plusieurs protocoles réseau, issus de vos paramètres de types de connexion, avec leurs ports usuels
 - **Dérivation du risque** : En mode de risque dérivé, les interfaces dont vient le risque, avec leur criticité, leur classification des données et leurs PII
-- **Interfaces associées** indique pour chaque tronçon associé l'interface, l'instance, l'environnement et les deux déploiements. La section signale les déploiements hors de l'environnement de l'instance. Avec le niveau Membre sur l’infrastructure, cliquez sur **Associer une existante** pour ajouter un tronçon par instance et environnement. Pour dissocier ici un tronçon, il faut aussi le niveau Membre sur les applications. La consultation de ces détails demande un accès en lecture aux applications.
+- **Interfaces associées** indique pour chaque flux associé l'interface, l'instance, l'environnement et les deux déploiements. La section signale les déploiements hors de l'environnement de l'instance. Avec le niveau Membre sur l’infrastructure, cliquez sur **Associer une existante** pour ajouter un flux par instance et environnement. Pour dissocier ici un flux, il faut aussi le niveau Membre sur les applications. La consultation de ces détails demande un accès en lecture aux applications.
 
 ### Chemin
 
@@ -130,7 +130,7 @@ Chaque saut a :
 **Mode de risque**, dans le panneau Propriétés :
 
   - **Manuel** : Vous fixez directement la criticité, la classification des données et les PII
-  - **Dérivé** : Les valeurs viennent des tronçons d'interface liés. Les champs sont en lecture seule et montrent les valeurs les plus élevées parmi les interfaces liées
+  - **Dérivé** : Les valeurs viennent des flux d'interface liés. Les champs sont en lecture seule et montrent les valeurs les plus élevées parmi les interfaces liées
 
 **Criticité** utilise les niveaux de [Classifications et continuité](it-ops-settings.md#classifications-et-continuite). Les niveaux par défaut sont Critique, Élevée, Modérée et Faible. **Classification des données** vient de vos paramètres de classification des données.
 
@@ -140,5 +140,5 @@ Chaque saut a :
 
   - **Commencez par les chemins critiques** : Documentez d'abord les connexions de vos applications les plus importantes, puis élargissez.
   - **Utilisez le mode de risque Dérivé** : Laissez le système calculer la criticité à partir des interfaces qui utilisent chaque connexion : cela économise de l'effort et reste à jour lorsque les interfaces changent.
-  - **Liez aux interfaces** : Connecter votre infrastructure aux tronçons d'interface vous donne une traçabilité de bout en bout des flux de données applicatifs jusqu'aux routes réseau.
+  - **Liez aux interfaces** : Connecter votre infrastructure aux flux d'interface vous donne une traçabilité de bout en bout des données applicatives jusqu'aux routes réseau.
   - **Documentez les protocoles avec précision** : De bonnes données de protocoles rendent les revues de règles de pare-feu et les audits de sécurité nettement plus faciles.
