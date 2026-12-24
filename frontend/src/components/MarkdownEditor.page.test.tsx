@@ -175,6 +175,14 @@ describe('MarkdownEditor on a page: the outline', () => {
     await waitFor(() => expect(outline(editor.container)).toEqual(['Deux bis', 'Trois']));
   });
 
+  it('is there on a screen of 1280 with the properties open, which leaves it 904', async () => {
+    await mountEditor('# Un\n\n## Deux', { page: true });
+    const rules = Array.from(document.styleSheets).flatMap((sheet) => Array.from(sheet.cssRules)).map(({ cssText }) => cssText).join('\n')
+      + Array.from(document.querySelectorAll('style')).map(({ textContent }) => textContent).join('\n');
+    const [, width] = /@container \(min-width:\s*(\d+)px\)/.exec(rules) ?? [];
+    expect(Number(width)).toBe(904);
+  });
+
   it('is one stop for Tab, and the arrows go from title to title', async () => {
     const editor = await mountEditor('# Un\n\n## Deux\n\n## Trois', { page: true });
     const titles = Array.from(editor.container.querySelectorAll<HTMLElement>('nav button'));

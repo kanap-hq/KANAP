@@ -132,8 +132,9 @@ function Outline({ titles, frame }: { titles: Title[]; frame: HTMLElement }) {
       onKeyDown={onKeyDown}
       sx={{
         display: 'none',
-        // 184 + 24 beside a sheet that keeps 600 of text: its margins (96) and its border (2).
-        '@container (min-width: 906px)': { display: 'block' },
+        // 184 + 24 beside a sheet that keeps 598 of text, its margins (96) and its border (2): the
+        // width left on a screen of 1280 with the properties open.
+        '@container (min-width: 904px)': { display: 'block' },
         width: 184,
         mr: '24px',
         position: 'sticky',
