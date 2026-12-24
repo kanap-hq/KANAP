@@ -232,8 +232,8 @@ Puede pegar imágenes en el texto o insertarlas desde la barra de formato. Se co
 Solo una persona escribe a la vez, y todas las demás pueden leer.
 
 - El documento queda reservado para usted con su primer cambio. Se libera dos minutos después de su último cambio, o cuando sale de él. Su siguiente cambio lo reserva de nuevo, sin nada que pulsar.
-- Mientras otra persona escribe, un mensaje bajo el título indica quién. El texto, el título, las propiedades y los vínculos son de solo lectura. La página consulta el documento cada 15 segundos, muestra lo que esa persona ha guardado y le deja escribir de nuevo en cuanto el documento se libera.
-- Si el documento ha cambiado desde que lo abrió, la página muestra el último texto cuando usted vuelve a la ventana o hace clic en el texto. Un mensaje lo indica cuando se ha sustituido el texto en el que estaba. Si acababa de empezar a escribir, lo escrito no se conserva, y el mensaje también lo indica.
+- Mientras otra persona escribe, un mensaje bajo el título indica quién. El texto, el título, las propiedades y los vínculos son de solo lectura. La página consulta el documento cada 10 segundos, muestra lo que esa persona ha guardado y le deja escribir de nuevo una vez liberado el documento.
+- Una página abierta sigue el documento: un texto guardado o publicado en otro lugar aparece en menos de 10 segundos, o en cuanto usted vuelve a la ventana o hace clic en el texto. Un mensaje junto al texto lo indica cuando se ha sustituido el texto en el que estaba. Si acababa de empezar a escribir, lo escrito se incorpora al último texto, en el mismo lugar. Cuando ese pasaje también ha cambiado, va al final del mismo párrafo, o del más cercano.
 
 ### Documentos archivados y obsoletos
 

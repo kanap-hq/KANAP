@@ -9,6 +9,7 @@ import NavigationTracker, { resetNavigationTracker } from '../../components/navi
 import { resetCreationStore } from '../../components/workspace/creation/creationStore';
 import { clearCreationFieldFocus } from '../../components/workspace/creation/creationFieldFocus';
 import api from '../../api';
+import { stateOf } from './documentTestSupport';
 import KnowledgeWorkspacePage from './KnowledgeWorkspacePage';
 import { TITLE_FIELD } from '../../test/titleField';
 
@@ -92,6 +93,7 @@ function renderPage(
     if (url === '/knowledge-types') return { data: TYPES } as never;
     if (url === '/knowledge/tpl-1') return { data: TEMPLATE } as never;
     if (url === '/knowledge/DOC-9' || url === '/knowledge/doc-new') return { data: detail } as never;
+    if (url === '/knowledge/DOC-9/state') return { data: stateOf(detail) } as never;
     if (url === '/knowledge/doc-new/creation') return { data: { changes } } as never;
     return { data: [] } as never;
   });

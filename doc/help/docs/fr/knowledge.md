@@ -232,8 +232,8 @@ Vous pouvez coller des images dans le texte ou les insérer depuis la barre de m
 Une seule personne écrit à la fois, et toutes les autres peuvent lire.
 
 - Le document vous est réservé à votre première modification. Il est rendu deux minutes après votre dernière modification, ou quand vous le quittez. Votre modification suivante le réserve de nouveau, sans rien à cliquer.
-- Pendant qu'une autre personne écrit, un message sous le titre indique qui. Le texte, le titre, les propriétés et les liens sont en lecture seule. La page consulte le document toutes les 15 secondes, affiche ce que cette personne a enregistré, et vous laisse écrire de nouveau dès que le document est rendu.
-- Si le document a changé depuis que vous l'avez ouvert, la page affiche le dernier texte quand vous revenez à la fenêtre ou cliquez dans le texte. Un message le dit lorsque le texte où vous étiez a été remplacé. Si vous veniez de commencer à écrire, votre saisie n'est pas gardée, et le message le dit aussi.
+- Pendant qu'une autre personne écrit, un message sous le titre indique qui. Le texte, le titre, les propriétés et les liens sont en lecture seule. La page consulte le document toutes les 10 secondes, affiche ce que cette personne a enregistré, et vous laisse écrire de nouveau une fois le document rendu.
+- Une page restée ouverte suit le document : un texte enregistré ou publié ailleurs s'affiche en moins de 10 secondes, ou dès que vous revenez à la fenêtre ou cliquez dans le texte. Un message près du texte le dit lorsque le texte où vous étiez a été remplacé. Si vous veniez de commencer à écrire, votre saisie est reprise dans le dernier texte, au même endroit. Quand ce passage a changé lui aussi, elle va à la fin du même paragraphe, ou du plus proche.
 
 ### Documents archivés et obsolètes
 

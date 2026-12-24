@@ -455,7 +455,7 @@
       "textChangedBeforeDecision": "The text has changed since you opened it. Read it again before you decide.",
       "changedWhileWriting": "This document has changed elsewhere, and your last changes are not saved. Copy them, reload the page, then add them again.",
       "textRefreshed": "This document has changed since you opened it. The page now shows its latest text.",
-      "textReplaced": "This document has changed since you opened it. The page shows its latest text, without what you just typed.",
+      "textMerged": "This document has changed since you opened it. The page shows its latest text, with what you just typed.",
       "leftUnsaved": "The last changes to {{document}} were not saved. {{reason}}"
     },
     "values": {

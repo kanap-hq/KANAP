@@ -11,8 +11,8 @@ const HEARTBEAT_MS = 45_000;
 /** Without a modification for this long, the lock is given back. */
 const REST_MS = 2 * 60_000;
 
-/** The document took the place of what was typed: it changed since it was read, or may no longer be written. */
-const REPLACED = new Error('The document took the place of what was typed');
+/** Another text took the place of the one written on: the document changed since it was read, or may no longer be written. */
+const REPLACED = new Error('Another text took the place of the one written on');
 
 const statusOf = (error: unknown) => Number((error as any)?.response?.status || 0);
 const isLockLost = (error: unknown) => [410, 423].includes(statusOf(error));
@@ -20,7 +20,7 @@ const isLockLost = (error: unknown) => [410, 423].includes(statusOf(error));
 /** Another person holds the lock, by the refusal of a write. */
 export const lockHolderIn = (error: unknown) => lockHolderOf((error as any)?.response?.data?.lock);
 
-/** The page already shows why: another person writes, or the document took the place of what was typed. */
+/** The page already shows why: another person writes, or another text took the place of the one on screen. */
 export function isRefusalShown(error: unknown): boolean {
   return error === REPLACED || !!lockHolderIn(error);
 }
@@ -35,14 +35,20 @@ type Page = {
   changes: (read: DocumentRead) => { body: Record<string, unknown>; text?: DocumentText } | null;
   /** The document as a write answered it, or as read under the lock: what is typed stays. */
   onRead: (doc: any, before: DocumentRead) => void | Promise<void>;
-  /** The document takes the place of what was typed: it changed, or may no longer be written. */
-  onReplaced: (doc: any, changed: boolean) => void;
+  /** The text on screen is known to be the last one, and the lock keeps it so. */
+  onSafe: () => void;
+  /** What is being typed (an accent) is finished before another text takes its place. */
+  beforeReplaced: () => Promise<void>;
+  /** The document takes its place on screen: it `changed` since `before`, and what was typed goes on it, or it may no longer be written. */
+  onReplaced: (doc: any, changed: boolean, before: DocumentRead) => void;
   /** Another person holds the lock; the document as the page has it, with that lock on it. */
   onHeld: (holder: DocumentLockHolder) => any;
   onWritten: () => void;
   onSaveFailed: (error: unknown) => void;
   /** Something of the document did not reach the server yet, its text or another family. */
   pending: () => boolean;
+  /** What was typed while a text replaced another is in it. */
+  typed: () => Promise<void>;
   /** Everything pending goes; throws on a refusal. */
   flush: () => Promise<void>;
   /** The person comes back to the window, or the lock was lost: the document may have changed. */
@@ -65,6 +71,8 @@ function createWritingSession(page: { current: Page }, setStatus: (status: Autos
   let queue: Promise<unknown> = Promise.resolve();
   let running = 0;
   let token: string | null = null;
+  // Read again under this lock: nobody else writes the text on screen.
+  let safe = false;
   // Given back by a request still on its way: a page that goes away meanwhile sends it again.
   let releasing: string | null = null;
   // The modifications, counted, and the count the last save carried.
@@ -93,6 +101,7 @@ function createWritingSession(page: { current: Page }, setStatus: (status: Autos
 
   const forgetLock = () => {
     token = null;
+    safe = false;
     kept = unsaved();
     window.clearInterval(heartbeat);
     window.clearTimeout(restTimer);
@@ -128,12 +137,16 @@ function createWritingSession(page: { current: Page }, setStatus: (status: Autos
     if (holder) page.current.onHeld(holder);
   };
 
-  const replace = (doc: any, changed: boolean) => {
+  const replace = async (doc: any, changed: boolean) => {
+    if (changed) await page.current.beforeReplaced();
+    const before = read;
     read = documentReadOf(doc);
     saved = version;
     window.clearTimeout(saveTimer);
     setStatus('idle');
-    page.current.onReplaced(doc, changed);
+    // Before the page puts on it what was typed, which is another modification.
+    safe = !!token;
+    page.current.onReplaced(doc, changed, before);
   };
 
   /** Takes the lock when it is not held, and reads the document again under it. In the queue only. */
@@ -150,12 +163,12 @@ function createWritingSession(page: { current: Page }, setStatus: (status: Autos
       // A text kept from a lost lock stays on screen, and the text of a page left is told apart.
       if (kept || left) throw error;
       if (held) {
-        replace(held, false);
+        await replace(held, false);
       } else if ([403, 404, 409].includes(statusOf(error)) && !isRetriableAutosaveFailure(error)) {
         const doc = (await api.get(document)).data;
         // In review, or no longer the person's to write: the page says which.
         if (doc.workflow?.is_active || !doc.can_write) {
-          replace(doc, false);
+          await replace(doc, false);
           throw REPLACED;
         }
       }
@@ -182,9 +195,11 @@ function createWritingSession(page: { current: Page }, setStatus: (status: Autos
     if (sameText(workingTextOf(doc), read.text)) {
       const before = read;
       read = documentReadOf(doc, before);
+      safe = true;
+      page.current.onSafe();
       await page.current.onRead(doc, before);
     } else if (!kept && !left) {
-      replace(doc, true);
+      await replace(doc, true);
       throw REPLACED;
     }
     // Else the save goes on the revisions the text was typed on, and the server refuses it.
@@ -266,7 +281,10 @@ function createWritingSession(page: { current: Page }, setStatus: (status: Autos
   const flush = async () => {
     window.clearTimeout(saveTimer);
     await queue;
-    while (unsaved()) await save();
+    do {
+      await page.current.typed();
+      if (unsaved()) await save();
+    } while (unsaved());
   };
 
   return {
@@ -274,6 +292,8 @@ function createWritingSession(page: { current: Page }, setStatus: (status: Autos
     /** The document is on screen as `doc` gives it. */
     noteRead: (doc: any) => { read = documentReadOf(doc, read); },
     unsaved,
+    /** The text on screen is the last one, and nobody else may write it. */
+    isSafe: () => safe,
     /** Nothing typed, no write on its way: the document may be read again, its lock held or not (another window of the person takes it over). */
     atRest: () => !unsaved() && running === 0,
     /** Something is still to do before the person goes: a save, a write on its way, the lock to give back. */
@@ -389,13 +409,15 @@ export function useWritingSession(page: Page) {
       leaveTitleField();
       giveNestedText();
     };
+    // Its own for each mount: the clean-up of one takes nothing from the next.
+    const onPageHide = () => session.vanish();
     session.enter();
     window.addEventListener('popstate', onPopState);
     window.addEventListener('focus', onReturn);
     window.addEventListener('online', onReturn);
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('beforeunload', onBeforeUnload);
-    window.addEventListener('pagehide', session.vanish);
+    window.addEventListener('pagehide', onPageHide);
     return () => {
       window.removeEventListener('popstate', onPopState);
       window.removeEventListener('focus', onReturn);
@@ -404,7 +426,7 @@ export function useWritingSession(page: Page) {
       // The window may close while the page left is still saving.
       void session.leave().then(() => {
         window.removeEventListener('beforeunload', onBeforeUnload);
-        window.removeEventListener('pagehide', session.vanish);
+        window.removeEventListener('pagehide', onPageHide);
       });
     };
   }, [session]);

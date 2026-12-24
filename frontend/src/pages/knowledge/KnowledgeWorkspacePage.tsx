@@ -65,6 +65,8 @@ import {
 } from './documentRead';
 import { useFamilySave } from './useFamilySave';
 import { useTextPlace } from './useTextPlace';
+import { carryTyping } from './textUnits';
+import { createTyping } from './typedKeys';
 import { isRefusalShown, leaveTitleField, lockHolderIn, useWritingSession, type SendDocument } from './useWritingSession';
 import EditableTitle from '../../components/workspace/EditableTitle';
 import { useNotify } from '../../components/notify/NotifyProvider';
@@ -74,8 +76,10 @@ import PortfolioDetailWorkspaceShell from '../portfolio/workspace/PortfolioDetai
 
 const MarkdownEditor = React.lazy(() => import('../../components/MarkdownEditor'));
 
-/** While another person writes the document, it is read again this often. */
-const HELD_REFRESH_MS = 15_000;
+/** A page on screen asks this often whether the document changed. */
+const WATCH_MS = 10_000;
+/** How long the page says that the document changed elsewhere. */
+const CHANGE_SHOWN_MS = 20_000;
 
 const RELATION_KEYS: RelationKey[] = ['applications', 'assets', 'projects', 'requests', 'tasks', 'incidents'];
 
@@ -199,6 +203,25 @@ function focusHeader() {
   });
 }
 
+/** What was typed goes on the text that took the place of the one on screen, or nothing was. */
+type Change = { typed: boolean };
+
+/** Beside the text, for the time to read it: nothing of the text moves for it. */
+function ChangeNotice({ change, onClose }: { change: Change; onClose: () => void }) {
+  const { t } = useTranslation(['knowledge', 'common']);
+  React.useEffect(() => {
+    const timer = window.setTimeout(onClose, CHANGE_SHOWN_MS);
+    return () => window.clearTimeout(timer);
+  }, [change, onClose]);
+  return (
+    <Box sx={{ position: 'sticky', bottom: '16px', zIndex: 2, mt: '12px', display: 'flex', justifyContent: 'flex-end', pointerEvents: 'none' }}>
+      <Alert severity="info" onClose={onClose} closeText={t('common:buttons.close')} sx={{ maxWidth: 420, pointerEvents: 'auto', boxShadow: 2 }}>
+        {t(change.typed ? 'workspace.messages.textMerged' : 'workspace.messages.textRefreshed')}
+      </Alert>
+    </Box>
+  );
+}
+
 /** The new document has no library it may be written in: its title says so. */
 const NO_DESTINATION_LIBRARY = new Error('No destination library');
 
@@ -276,9 +299,9 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
   }, []);
   const [hydrated, setHydrated] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  // The document changed elsewhere and took the place of the text the person was in, with what they
-  // had just typed (`typed`) or before they did (`read`).
-  const [changedElsewhere, setChangedElsewhere] = React.useState<'typed' | 'read' | null>(null);
+  // The document changed elsewhere and took the place of the text the person was in.
+  const [changedElsewhere, setChangedElsewhere] = React.useState<Change | null>(null);
+  const forgetChange = React.useCallback(() => setChangedElsewhere(null), []);
   const [commentText, setCommentText] = React.useState('');
   // The note of a review decision: kept here, so closing the panel loses nothing of it.
   const [decisionNote, setDecisionNote] = React.useState('');
@@ -296,15 +319,19 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
   // still reports until then is not a change of it.
   const [contentResetNonce, setContentResetNonce] = React.useState(0);
   const shownTextRef = React.useRef(0);
-  const replaceForm = React.useCallback((next: DocumentForm) => {
+  const [typing] = React.useState(createTyping);
+  /** `keepTyping`: what was typed in the former text goes on the new one. */
+  const replaceForm = React.useCallback((next: DocumentForm, { keepTyping = false } = {}) => {
+    if (!keepTyping) typing.clear();
     if (next.content_markdown !== formRef.current.content_markdown) {
+      typing.hold();
       shownTextRef.current += 1;
       setContentResetNonce(shownTextRef.current);
       // The cursor asked for in the former text is not for this one.
       setContentFocusNonce(0);
     }
     updateForm(() => next);
-  }, [updateForm]);
+  }, [typing, updateForm]);
   const trackedRecentDocumentIdRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
@@ -343,7 +370,6 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
     enabled: !isCreate,
     // A 400, 404 or 403 is a final answer: retrying only delays the "not found" screen.
     retry: (failureCount, err) => classifyKnowledgeLoadError(err) === 'failure' && failureCount < 2,
-    refetchInterval: (query) => (heldByAnother(query.state.data) ? HELD_REFRESH_MS : false),
   });
   const loadErrorKind = isCreate ? null : classifyKnowledgeLoadError(documentLoadError);
   const documentAccessDenied = loadErrorKind === 'access';
@@ -624,11 +650,33 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
       await qc.cancelQueries({ queryKey: documentKey, exact: true });
       updateDocumentCache(() => next);
     },
-    onReplaced: (next, changed) => {
-      replaceForm(formOf(session.lastRead()));
-      updateDocumentCache(() => next);
+    onSafe: typing.clear,
+    beforeReplaced: typing.composed,
+    onReplaced: (next, changed, before) => {
+      const read = session.lastRead();
+      const shown = formOf(read);
+      const typed = formRef.current;
       setError(null);
-      setChangedElsewhere(changed ? 'typed' : null);
+      if (changed) {
+        giveNestedText();
+        // What the person changed stays, on the document as it is now. Its status aside, which
+        // decides who reads a text they have not seen yet.
+        for (const field of ['title', 'summary'] as const) shown[field] = carryTyping(before.typed[field], typed[field], shown[field]);
+        Object.assign(shown, Object.fromEntries(PROPERTY_FIELDS
+          .filter((field) => field !== 'status' && typed[field] !== before.properties[field])
+          .map((field) => [field, typed[field]])));
+        // Only its title or its summary changed: its text goes on as it is being typed.
+        if (read.text.content_markdown === before.text.content_markdown) {
+          shown.content_markdown = formRef.current.content_markdown;
+          typing.clear();
+        }
+      }
+      const isTyped = changed && !isTextClosed(shown.status)
+        && (typing.hasTyped() || !sameText(shown, read.typed));
+      replaceForm(shown, { keepTyping: changed });
+      updateDocumentCache(() => next);
+      setChangedElsewhere(changed ? { typed: isTyped } : null);
+      if (JSON.stringify(shown) !== JSON.stringify(formOf(read))) session.modified();
     },
     onHeld: (holder) => {
       setError(null);
@@ -636,14 +684,13 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
     },
     onWritten: () => {
       setError(null);
-      // Said for as long as the person has written nothing of their own over the new text.
-      setChangedElsewhere(null);
       void refreshTrails();
     },
     onSaveFailed: (e: any) => setError(getApiErrorCode(e) === 'document_revision_conflict'
       ? t('workspace.messages.changedWhileWriting')
       : saveErrorMessage(e)),
-    pending: () => session.unsaved() || families.some((family) => family.isBusy()),
+    typed: typing.settled,
+    pending: () => session.unsaved() || typing.isHeld() || families.some((family) => family.isBusy()),
     flush: async () => {
       let refusal: { error: unknown } | null = null;
       for (const part of [session, ...families]) {
@@ -673,14 +720,44 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
     if (!doc || isCreate || session.unsaved()) return;
     session.noteRead(doc);
     const next = formOf(session.lastRead());
-    if (next.content_markdown !== formRef.current.content_markdown && textRef.current?.contains(document.activeElement)) setChangedElsewhere('read');
+    if (next.content_markdown !== formRef.current.content_markdown && textRef.current?.contains(document.activeElement)) setChangedElsewhere({ typed: false });
     replaceForm(next);
   }, [doc, isCreate, replaceForm, session.lastRead, session.noteRead, session.unsaved]);
 
-  /** Reads the document again while nothing of it is being written, so that writing starts on its last text. */
+  /** Nothing of the document is being written: it may be read again. */
+  const mayRefresh = () => !isCreate && session.atRest() && !pending();
+  /** Reads the document again, so that writing starts on its last text. */
   const refresh = () => {
-    if (!isCreate && session.atRest() && !pending()) void refetch({ cancelRefetch: false });
+    if (mayRefresh()) void refetch({ cancelRefetch: false });
   };
+  // On screen, the page follows the document: it asks for its revisions and its lock, and reads it
+  // again once one of them moved.
+  const watch = async () => {
+    const shown = qc.getQueryData<any>(documentKey);
+    // While another person writes, a text kept from before waits for them to be done.
+    const mayFollow = () => mayRefresh() || (!!heldByAnother(shown) && !isCreate);
+    if (!shown || document.visibilityState === 'hidden' || !mayFollow()) return;
+    const tell = (state: any, draftRevision: unknown) => (
+      JSON.stringify([Number(state?.revision), draftRevision ?? null, heldByAnother(state)?.holder_user_id ?? null])
+    );
+    try {
+      const { data } = await api.get(`/knowledge/${id}/state`);
+      if (tell(data, data?.draft_revision) === tell(shown, shown.draft?.revision)) return;
+    } catch (e) {
+      // It may no longer be read: the page says so. Any other failure waits for the next time.
+      if (classifyKnowledgeLoadError(e) !== 'access') return;
+    }
+    if (qc.getQueryData(documentKey) !== shown || !mayFollow()) return;
+    await refetch({ cancelRefetch: false });
+    await refreshTrails();
+  };
+  const watchRef = React.useRef(watch);
+  watchRef.current = watch;
+  React.useEffect(() => {
+    if (isCreate) return undefined;
+    const timer = window.setInterval(() => { void watchRef.current(); }, WATCH_MS);
+    return () => window.clearInterval(timer);
+  }, [isCreate]);
 
   // The document has one address, its reference; its page stays the same.
   React.useEffect(() => {
@@ -873,8 +950,11 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
   ): Promise<boolean> => {
     if (writing) return false;
     setWriting(kind);
+    const shown = typing.isReplacing() ? null : shownTextRef.current;
     try {
       await flushAll();
+      // Another text came on screen meanwhile, which the person has not read: the page says so.
+      if (shownTextRef.current !== shown) return false;
       await session.write(send, { locked }).catch((e) => {
         if (!isRefusalShown(e)) refuse(saveErrorMessage(e, failure));
         throw e;
@@ -1095,7 +1175,7 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
   const mayWriteText = mayWrite && !isTextClosed(form.status);
   const canEditText = isCreate ? canManageDocument : mayWriteText;
   const canEdit = (isCreate ? canManageDocument : mayWrite) && !textHeld;
-  useTextPlace(textRef, `${contentResetNonce}:${canEditText}`);
+  useTextPlace(textRef, `${contentResetNonce}:${canEditText}`, typing, session.isSafe);
 
   const { resume } = session;
   React.useEffect(() => {
@@ -1165,7 +1245,6 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
     ),
     workflowActive && <Alert key="review" severity="info">{t('workspace.messages.inReview')}</Alert>,
     holder && <Alert key="lock" severity="info">{lockedMessage(holder)}</Alert>,
-    changedElsewhere && <Alert key="changed" severity="info">{changedElsewhere === 'typed' ? t('workspace.messages.textReplaced') : t('workspace.messages.textRefreshed')}</Alert>,
   ].filter(Boolean);
 
   // The tree names the folders above the document's own, which the document alone does not.
@@ -1376,9 +1455,9 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
         // The cursor enters the text, or goes elsewhere in it: it is read again, so that a change made
         // elsewhere comes before the next word.
         onClick={refresh}
-        // Its own focus is the one it keeps for a text being replaced.
+        // Its own focus, and the one it moves as a text replaces another, are not the person's.
         onFocus={(event: React.FocusEvent<HTMLElement>) => {
-          if (event.target !== event.currentTarget && !event.currentTarget.contains(event.relatedTarget)) refresh();
+          if (event.target !== event.currentTarget && !typing.isReplacing() && !event.currentTarget.contains(event.relatedTarget)) refresh();
         }}
         {...(textHeld ? { inert: '' } : {})}
       >
@@ -1402,6 +1481,7 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
           </React.Suspense>
         </CreationFrame>
       </Box>
+      {changedElsewhere && activeTab === 'document' && <ChangeNotice change={changedElsewhere} onClose={forgetChange} />}
       {activeTab === 'relations' && (
         <KnowledgeRelationsTab
           relationKeys={readableRelationKeysOf(doc?.relations)}

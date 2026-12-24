@@ -7,6 +7,7 @@ import api from '../../api';
 import { KanapDialogProvider } from '../../components/design';
 import { NotifyProvider } from '../../components/notify/NotifyProvider';
 import { createAppTheme } from '../../config/ThemeContext';
+import { stateOf } from './documentTestSupport';
 import KnowledgeWorkspacePage from './KnowledgeWorkspacePage';
 
 // The draft of a published document, its publication, its reviews and what is kept automatically,
@@ -172,6 +173,7 @@ beforeEach(() => {
   });
   mocked.get.mockImplementation(async (url: string) => {
     if (url === DOC_URL) return answer();
+    if (url === `${DOC_URL}/state`) return { data: stateOf(server) } as never;
     if (url === `${DOC_URL}/versions`) return { data: versions } as never;
     if (url === `${DOC_URL}/activities`) return { data: activities } as never;
     if (url === '/knowledge/contributor-options') return { data: PEOPLE } as never;
@@ -265,19 +267,34 @@ describe('Document page, the text of a published document', () => {
     expect(server.draft).toBeNull();
   }, 10000);
 
-  it('shows the last text in place of the first word typed when the document changed since it was opened, and says so', async () => {
+  it('puts the summary typed on the document that changed since it was opened, and says so for a while', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await open({ draft: DRAFT });
+      server.draft = { ...DRAFT, title: 'Runbook of Paul', content_markdown: 'Written by Paul', revision: 705 };
+      fireEvent.change(screen.getByDisplayValue('New summary'), { target: { value: 'New summary, by Ava' } });
+      expect(await screen.findByText('workspace.messages.textMerged')).toBeInTheDocument();
+      expect(body()).toHaveValue('Written by Paul');
+      await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+      expect(sent('patch')).toHaveLength(1);
+      expect(sent('patch')[0]).toMatchObject({ title: 'Runbook of Paul', summary: 'New summary, by Ava', content_markdown: 'Written by Paul', draft_revision: 705 });
+      // Its save does not take the message away.
+      await act(async () => { await vi.advanceTimersByTimeAsync(12_000); });
+      expect(screen.getByText('workspace.messages.textMerged')).toBeInTheDocument();
+      await act(async () => { await vi.advanceTimersByTimeAsync(8_000); });
+      expect(screen.queryByText('workspace.messages.textMerged')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 10000);
+
+  it('goes on with the text being typed when only the title changed since it was opened', async () => {
     await open({ draft: DRAFT });
-    server.draft = { ...DRAFT, content_markdown: 'Written by Paul', revision: 705 };
-    type('Draft body, by Ava');
-    expect(await screen.findByText('workspace.messages.textReplaced')).toBeInTheDocument();
-    expect(body()).toHaveValue('Written by Paul');
-    expect(sent('patch')).toEqual([]);
-    // The person was typing: the message stays until their next words are saved.
-    type('Written by Paul, then Ava');
-    expect(screen.getByText('workspace.messages.textReplaced')).toBeInTheDocument();
+    server.draft = { ...DRAFT, title: 'Runbook of Paul', revision: 705 };
+    type('Heat the sugar');
     await waitFor(() => expect(sent('patch')).toHaveLength(1), { timeout: 4000 });
-    await waitFor(() => expect(screen.queryByText('workspace.messages.textReplaced')).toBeNull());
-    expect(sent('patch')[0]).toMatchObject({ content_markdown: 'Written by Paul, then Ava', draft_revision: 705 });
+    expect(sent('patch')[0]).toMatchObject({ title: 'Runbook of Paul', content_markdown: 'Heat the sugar', draft_revision: 705 });
+    expect(body()).toHaveValue('Heat the sugar');
   }, 10000);
 
   it('writes nothing over a text just read again with what the editor of the former one still reports', async () => {

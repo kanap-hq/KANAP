@@ -232,8 +232,8 @@ You can paste images in the text or insert them from the formatting bar. They ar
 One person writes at a time, and everyone else can read.
 
 - The document is reserved for you at your first change. It is released two minutes after your last change, or when you leave it. Your next change reserves it again, without anything to click.
-- While another person is writing, a message under the title says who. The text, the title, the properties and the links are read-only. The page checks the document every 15 seconds, shows what that person has saved, and lets you write again as soon as the document is released.
-- If the document has changed since you opened it, the page shows the latest text when you come back to the window or click in the text. A message says so when the text you were in was replaced. If you had just started typing, what you typed is not kept, and the message says that too.
+- While another person is writing, a message under the title says who. The text, the title, the properties and the links are read-only. The page checks the document every 10 seconds, shows what that person has saved, and lets you write again once the document is released.
+- A page left open follows the document: a text saved or published elsewhere shows within 10 seconds, or as soon as you come back to the window or click in the text. A message near the text says so when the text you were in was replaced. If you had just started typing, what you typed goes on the latest text, at the same place. When that passage has changed too, it goes to the end of the same paragraph, or of the nearest one.
 
 ### Archived and obsolete documents
 

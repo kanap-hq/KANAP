@@ -10,6 +10,7 @@ import { KanapDialogProvider } from '../../components/design';
 import { NotifyProvider } from '../../components/notify/NotifyProvider';
 import { createAppTheme } from '../../config/ThemeContext';
 import { confirmLeave, isLeaveGuarded } from '../../hooks/leaveGuard';
+import { stateOf } from './documentTestSupport';
 import KnowledgeWorkspacePage from './KnowledgeWorkspacePage';
 
 // Writing in the real editor of the page: in a cell, a note or a code block, and while the document
@@ -61,11 +62,14 @@ async function clickOn(word: string) {
   return editable;
 }
 
+/** Types letter by letter; as in a browser, a letter the page holds does not reach the text. */
 async function type(editable: HTMLElement, characters: string) {
   for (const character of characters) {
-    await act(async () => { fireEvent.keyDown(editable, { key: character }); });
+    const target = editable.isConnected ? editable : document.activeElement as HTMLElement;
+    await act(async () => { fireEvent.keyDown(target, { key: character }); });
+    if (!fireEvent(target, new InputEvent('beforeinput', { data: character, inputType: 'insertText', bubbles: true, cancelable: true }))) continue;
     await act(async () => {
-      lexicalOf(editable).update(() => {
+      lexicalOf(target).update(() => {
         const selection = $getSelection();
         if ($isRangeSelection(selection)) selection.insertText(character);
       }, { tag: SKIP_SCROLL_INTO_VIEW_TAG });
@@ -111,7 +115,7 @@ beforeEach(() => {
     id: 'doc-9', item_number: 9, item_ref: 'DOC-9', title: 'Runbook', summary: 'Short', content_markdown: '', revision: 14, status: 'draft',
     can_write: true, edit_lock: null, relations: {}, classifications: [], contributors: [], workflow: null,
   };
-  mocked.get.mockImplementation(async (url: string) => ({ data: url === DOC_URL ? stored : [] }) as never);
+  mocked.get.mockImplementation(async (url: string) => ({ data: url === DOC_URL ? stored : url === `${DOC_URL}/state` ? stateOf(stored) : [] }) as never);
   mocked.post.mockImplementation(async (url: string) => (
     { data: url.endsWith('/locks') ? { lock_token: 'tok-1', expires_at: '2099-01-01T00:00:00Z' } : stored }
   ) as never);
@@ -229,7 +233,7 @@ describe('Document page: a document that changes elsewhere', () => {
     expect([focusNode?.textContent, focusOffset]).toEqual(['milieu', 6]);
   }, 20000);
 
-  it('goes to the start of the nearest block when its own is gone', async () => {
+  it('goes to the end of its block when its words changed', async () => {
     await openDocument('Avant\n\nmilieu\n\nFin');
     await clickOn('milieu');
     changeElsewhere('Avant\n\nautre\n\nFin');
@@ -237,7 +241,7 @@ describe('Document page: a document that changes elsewhere', () => {
     await waitFor(() => expect(content()).toHaveTextContent('autre'));
     await pause(300);
     const { focusNode, focusOffset } = document.getSelection()!;
-    expect([focusNode?.textContent, focusOffset]).toEqual(['autre', 0]);
+    expect([focusNode?.textContent, focusOffset]).toEqual(['autre', 5]);
   }, 20000);
 
   it('gives no letter to the shortcuts of the page once another person holds the text', async () => {
@@ -252,6 +256,86 @@ describe('Document page: a document that changes elsewhere', () => {
     window.removeEventListener('keydown', onKey);
     expect(onKey).not.toHaveBeenCalled();
     expect(screen.getByRole('complementary')).toBeInTheDocument();
+  }, 20000);
+});
+
+describe('Document page: typing on a text that changed elsewhere', () => {
+  /** The editor aligns the columns of a table. */
+  const unaligned = (text: unknown) => String(text).replace(/ +\|/g, ' |').replace(/-+/g, '-');
+  const notice = () => screen.queryByText('workspace.messages.textMerged');
+
+  // In each block, the letters go after the same words, else at the end of the block, else at the end of the nearest one.
+  it.each([
+    ['a paragraph, another one changed', 'milieu', TEXT.replace('Avant', 'Avant\n\nmilieu'), (text: string) => `Ajout\n\n${text}`, 'milieuabcdef'],
+    ['a paragraph that goes on otherwise', 'milieu', TEXT.replace('Avant', 'Avant\n\nmilieu'), (text: string) => text.replace('milieu', 'milieu du jour'), 'milieuabcdef du jour'],
+    ['a paragraph written anew', 'milieu', TEXT.replace('Avant', 'Avant\n\nmilieu'), (text: string) => text.replace('milieu', 'autre chose'), 'autre choseabcdef'],
+    ['a paragraph taken away', 'milieu', TEXT.replace('Avant', 'Avant\n\nmilieu'), (text: string) => text.replace('milieu\n\n', ''), 'Avantabcdef\n'],
+    ['a cell, a row added above', 'cellule', TEXT, (text: string) => text.replace('| cellule', '| neuve |\n| cellule'), 'celluleabcdef |'],
+    ['a cell that changed', 'cellule', TEXT, (text: string) => text.replace('cellule', 'case'), 'caseabcdef'],
+    ['a note', 'encadre', TEXT, (text: string) => text.replace('Avant', 'Avant tout'), 'encadreabcdef'],
+    ['a note that changed', 'encadre', TEXT, (text: string) => text.replace('encadre', 'autre note'), 'autre noteabcdef'],
+  ])('keeps every letter, in order, in %s', async (_name, word, text, change, expected) => {
+    await openDocument(text);
+    const editable = await clickOn(word);
+    const post = mocked.post.getMockImplementation()!;
+    let answer: () => void = () => undefined;
+    mocked.post.mockImplementationOnce((async (url: string) => {
+      await new Promise<void>((resolve) => { answer = resolve; });
+      return post(url);
+    }) as never);
+    changeElsewhere(change(text));
+    // Before the lock answers, while the new text comes on screen, and after.
+    await type(editable, 'ab');
+    await act(async () => { answer(); });
+    await waitFor(() => expect(editable.isConnected).toBe(false));
+    await type(document.activeElement as HTMLElement, 'cd');
+    await waitFor(() => expect(content().textContent).toContain('abcd'), { timeout: 4000 });
+    await type(document.activeElement as HTMLElement, 'ef');
+    expect(notice()).toBeInTheDocument();
+    await waitFor(() => expect(saves()).toHaveLength(1), { timeout: 4000 });
+    expect(unaligned(stored.content_markdown)).toContain(expected);
+    expect(unaligned(stored.content_markdown).replace('abcdef', '')).toBe(change(text));
+    // Still said once it is saved.
+    await pause();
+    expect(notice()).toBeInTheDocument();
+  }, 20000);
+
+  it('keeps the letters typed as a text just read again comes on screen', async () => {
+    await openDocument('Avant\n\nmilieu\n\nFin');
+    const editable = await clickOn('milieu');
+    changeElsewhere('Ajout\n\nAvant\n\nmilieu\n\nFin');
+    await act(async () => { window.dispatchEvent(new Event('focus')); });
+    await waitFor(() => expect(editable.isConnected).toBe(false));
+    await type(document.activeElement as HTMLElement, 'abc');
+    // The browser asks before it closes a page that holds letters.
+    expect(content().textContent).not.toContain('abc');
+    expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
+    await waitFor(() => expect(saves()).toHaveLength(1), { timeout: 4000 });
+    expect(stored.content_markdown).toBe('Ajout\n\nAvant\n\nmilieuabc\n\nFin');
+  }, 20000);
+
+  it('saves what was typed there before the page is left', async () => {
+    await openDocument('Avant\n\nFin');
+    const editable = await clickOn('Fin');
+    changeElsewhere('Ajout\n\nAvant\n\nFin');
+    await type(editable, 'ab');
+    await waitFor(() => expect(editable.isConnected).toBe(false));
+    await act(async () => { await confirmLeave(); });
+    expect(stored.content_markdown).toBe('Ajout\n\nAvant\n\nFinab');
+    expect(mocked.delete).toHaveBeenCalledWith(`${DOC_URL}/locks`, expect.anything());
+  }, 20000);
+
+  it('publishes nothing the person has not read', async () => {
+    await openDocument('Avant\n\nFin');
+    const editable = await clickOn('Fin');
+    changeElsewhere('Ajout\n\nAvant\n\nFin');
+    await type(editable, 'ab');
+    fireEvent.click(screen.getByRole('button', { name: 'workspace.actions.publish' }));
+    await waitFor(() => expect(saves()).toHaveLength(1), { timeout: 4000 });
+    await pause();
+    expect(stored.content_markdown).toBe('Ajout\n\nAvant\n\nFinab');
+    expect(mocked.post).not.toHaveBeenCalledWith(`${DOC_URL}/publish`, expect.anything());
+    expect(notice()).toBeInTheDocument();
   }, 20000);
 });
 

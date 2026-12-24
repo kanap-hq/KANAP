@@ -455,7 +455,7 @@
       "textChangedBeforeDecision": "Le texte a changé depuis que vous l'avez ouvert. Relisez-le avant de décider.",
       "changedWhileWriting": "Ce document a changé ailleurs, et vos dernières modifications ne sont pas enregistrées. Copiez-les, rechargez la page, puis ajoutez-les de nouveau.",
       "textRefreshed": "Ce document a changé depuis que vous l'avez ouvert. La page affiche maintenant son dernier texte.",
-      "textReplaced": "Ce document a changé depuis que vous l'avez ouvert. La page affiche son dernier texte, sans ce que vous venez de saisir.",
+      "textMerged": "Ce document a changé depuis que vous l'avez ouvert. La page affiche son dernier texte, avec ce que vous venez de saisir.",
       "leftUnsaved": "Les dernières modifications de {{document}} n'ont pas été enregistrées. {{reason}}"
     },
     "values": {

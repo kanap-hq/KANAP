@@ -10,6 +10,7 @@ import { KanapDialogProvider } from '../../components/design';
 import { NotifyProvider } from '../../components/notify/NotifyProvider';
 import { createAppTheme } from '../../config/ThemeContext';
 import { TITLE_FIELD } from '../../test/titleField';
+import { stateOf } from './documentTestSupport';
 import KnowledgeWorkspacePage from './KnowledgeWorkspacePage';
 
 // The page with its real editor, which reads its text again each time it is mounted: what was
@@ -88,7 +89,7 @@ afterEach(async () => {
 beforeEach(() => {
   vi.clearAllMocks();
   stored = { ...detail };
-  mocked.get.mockImplementation(async (url: string) => ({ data: url === DOC_URL ? stored : [] }) as never);
+  mocked.get.mockImplementation(async (url: string) => ({ data: url === DOC_URL ? stored : url === `${DOC_URL}/state` ? stateOf(stored) : [] }) as never);
   mocked.post.mockImplementation(async (url: string) => {
     if (url.endsWith('/publish')) {
       stored = { ...stored, ...(stored.draft as object | null), draft: null, status: 'published', revision: Number(stored.revision) + 1 };
@@ -275,24 +276,17 @@ describe('Document page, with its editor', () => {
     }
   }, 20000);
 
-  it.each([
-    ['another person writes', () => {
-      const lock = { holder_user_id: 'user-2', holder_name: 'Paul', expires_at: '2099-01-01T00:00:00Z' };
-      mocked.post.mockRejectedValue({ response: { status: 423, data: { lock } } });
-    }, 'Body', 'false', 'workspace.messages.lockedByUser'],
-    ['the document changed since', () => {
-      stored = { ...stored, content_markdown: 'Written by Paul', revision: 15 };
-    }, 'Written by Paul', 'true', 'workspace.messages.textReplaced'],
-  ])('takes back the first word typed when %s', async (_name, meanwhile, text, editable, message) => {
+  it('takes back the first word typed when another person writes', async () => {
     await openDocument();
     // The cursor in the text reads the document again: the change comes after.
     await act(async () => { content()!.focus(); });
     await pause(50);
-    meanwhile();
+    const lock = { holder_user_id: 'user-2', holder_name: 'Paul', expires_at: '2099-01-01T00:00:00Z' };
+    mocked.post.mockRejectedValue({ response: { status: 423, data: { lock } } });
     await add('Heat');
-    expect(await screen.findByText(message)).toBeInTheDocument();
-    await waitFor(() => expect(content()!.textContent).toBe(text));
-    expect(content()).toHaveAttribute('contenteditable', editable);
+    expect(await screen.findByText('workspace.messages.lockedByUser')).toBeInTheDocument();
+    await waitFor(() => expect(content()!.textContent).toBe('Body'));
+    expect(content()).toHaveAttribute('contenteditable', 'false');
     await pause(2000);
     expect(mocked.patch).not.toHaveBeenCalled();
   }, 20000);

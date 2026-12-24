@@ -15,7 +15,10 @@ import {
   useCellValue,
 } from '@mdxeditor/editor';
 import {
+  $createRangeSelectionFromDom,
+  $getNearestNodeFromDOMNode,
   $getNodeByKey,
+  $getRoot,
   $getSelection,
   $isDecoratorNode,
   $isRangeSelection,
@@ -23,13 +26,16 @@ import {
   $setSelection,
   COMMAND_PRIORITY_BEFORE_EDITOR,
   COMMAND_PRIORITY_LOW,
+  CONTROLLED_TEXT_INSERTION_COMMAND,
   KEY_ARROW_DOWN_COMMAND,
   KEY_ARROW_UP_COMMAND,
   KEY_ESCAPE_COMMAND,
+  getNearestEditorFromDOMNode,
   type LexicalEditor,
 } from 'lexical';
 import { pageScrollerOf } from './appScroll';
 import { forgetNestedTyping, noteNestedTyping } from './markdownEditorNestedText';
+import { registerCodeBlocks, registerTypedText, type CodeView } from './markdownEditorTypedText';
 
 /** Room left between the toolbar and what is brought under it. */
 const REVEAL_GAP = 8;
@@ -196,6 +202,51 @@ export const nestedTypingPlugin = realmPlugin<{ onTypingRef: React.RefObject<(()
       return null;
     }
     realm.pubIn({ [addNestedEditorChild$]: NestedTyping, [addTableCellEditorChild$]: NestedTyping });
+  },
+});
+
+/** Lets the page type in the text, in a cell or in a note what was typed before they were on screen (`insertTypedText`). */
+export const typedTextPlugin = realmPlugin<{ onTypedText: () => void }>({
+  init(realm, params) {
+    function TypedText() {
+      const [editor] = useLexicalComposerContext();
+      React.useEffect(() => editor.registerRootListener((root) => {
+        if (!root) return;
+        registerTypedText(root, {
+          readCaret: () => editor.update(() => {
+            const caret = $createRangeSelectionFromDom(document.getSelection(), editor);
+            if (caret) $setSelection(caret);
+          }, { discrete: true }),
+          insert: (text) => {
+            params?.onTypedText();
+            editor.update(() => {
+              if (!$getSelection()) $getRoot().selectEnd();
+              editor.dispatchCommand(CONTROLLED_TEXT_INSERTION_COMMAND, text);
+            }, { discrete: true });
+          },
+        });
+      }), [editor]);
+      return null;
+    }
+    realm.pubIn({
+      [addComposerChild$]: TypedText,
+      [addNestedEditorChild$]: TypedText,
+      [addTableCellEditorChild$]: TypedText,
+    });
+    registerCodeBlocks({
+      inFocus: () => {
+        const inFocus = realm.getValue(editorInFocus$);
+        if (inFocus?.editorType !== 'codeblock') return null;
+        return (inFocus.editorRef as { getCodemirror: () => CodeView | null } | null)?.getCodemirror() ?? null;
+      },
+      focus: (code) => {
+        // A block just drawn does not tell of its focus yet, unless its node gives it.
+        getNearestEditorFromDOMNode(code)?.update(() => {
+          ($getNearestNodeFromDOMNode(code) as { select?: () => void } | null)?.select?.();
+        });
+      },
+      onTypedText: () => params?.onTypedText(),
+    });
   },
 });
 

@@ -67,7 +67,7 @@ import { htmlAsTextPlugin, watchLinkAddresses } from './markdownEditorHtmlGuard'
 import { imageDialogFocusPlugin } from './markdownEditorImageDialogFocus';
 import { listTabPlugin } from './markdownEditorListTab';
 import { outlinePlugin } from './markdownEditorOutline';
-import { arrowIntoBlockPlugin, leaveTextPlugin, MarkdownEditorPageFrame, nestedTypingPlugin, PageTools } from './markdownEditorPage';
+import { arrowIntoBlockPlugin, leaveTextPlugin, MarkdownEditorPageFrame, nestedTypingPlugin, PageTools, typedTextPlugin } from './markdownEditorPage';
 import { pageEditorSx } from './markdownEditorPageStyle';
 import { slashMenuPlugin } from './markdownEditorSlashMenu';
 import MarkdownLinkDialog from './MarkdownLinkDialog';
@@ -766,7 +766,7 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
     ];
 
     if (page) basePlugins.push(outlinePlugin({ slotRef: outlineSlotRef }));
-    if (page && !disabled) basePlugins.push(nestedTypingPlugin({ onTypingRef }), arrowIntoBlockPlugin(), slashMenuPlugin(), leaveTextPlugin({ onLeaveTextRef }));
+    if (page && !disabled) basePlugins.push(typedTextPlugin({ onTypedText: () => { givenRef.current.settled = true; } }), nestedTypingPlugin({ onTypingRef }), arrowIntoBlockPlugin(), slashMenuPlugin(), leaveTextPlugin({ onLeaveTextRef }));
 
     if (!disabled) {
       const tools = () => (

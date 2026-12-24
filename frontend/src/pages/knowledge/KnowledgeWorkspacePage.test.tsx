@@ -342,6 +342,21 @@ describe('KnowledgeWorkspacePage — edit lock', () => {
     }
   });
 
+  it('releases it too when React mounts the page twice, as in development', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
+      render(<React.StrictMode>{workspaceTree(queryClient, DOC_URL)}</React.StrictMode>);
+      await takeLock('Runbook v2');
+      await act(async () => { window.dispatchEvent(new Event('pagehide')); });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'DELETE', headers: { 'X-Lock-Token': 'tok-1' } });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('does not release on pagehide when the document is not being edited', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);

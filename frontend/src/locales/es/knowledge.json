@@ -455,7 +455,7 @@
       "textChangedBeforeDecision": "El texto ha cambiado desde que lo abrió. Vuelva a leerlo antes de decidir.",
       "changedWhileWriting": "Este documento ha cambiado en otro lugar y sus últimos cambios no están guardados. Cópielos, vuelva a cargar la página y añádalos de nuevo.",
       "textRefreshed": "Este documento ha cambiado desde que lo abrió. La página muestra ahora su último texto.",
-      "textReplaced": "Este documento ha cambiado desde que lo abrió. La página muestra su último texto, sin lo que acaba de escribir.",
+      "textMerged": "Este documento ha cambiado desde que lo abrió. La página muestra su último texto, con lo que acaba de escribir.",
       "leftUnsaved": "Los últimos cambios de {{document}} no se han guardado. {{reason}}"
     },
     "values": {

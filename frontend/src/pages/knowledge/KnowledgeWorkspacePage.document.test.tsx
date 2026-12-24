@@ -8,6 +8,7 @@ import api from '../../api';
 import { KanapDialogProvider } from '../../components/design';
 import { NotifyProvider } from '../../components/notify/NotifyProvider';
 import { createAppTheme } from '../../config/ThemeContext';
+import { stateOf } from './documentTestSupport';
 import KnowledgeWorkspacePage from './KnowledgeWorkspacePage';
 
 // The page of a document: its bar, its panel and its tabs, and the ways out of it.
@@ -145,6 +146,7 @@ beforeEach(() => {
   });
   mocked.get.mockImplementation(async (url: string) => {
     if (url === DOC_URL) return { data: stored } as never;
+    if (url === `${DOC_URL}/state`) return { data: stateOf(stored) } as never;
     if (url === '/knowledge/DOC-4') return { data: documentRow({ id: 'doc-4', item_number: 4, item_ref: 'DOC-4', title: 'Runbook template' }) } as never;
     if (url === `${DOC_URL}/versions`) return { data: [{ id: 'v-1', version_number: 1, created_at: '2026-11-01T10:00:00Z' }] } as never;
     if (url === '/knowledge/contributor-options') return { data: PEOPLE } as never;
@@ -158,6 +160,70 @@ beforeEach(() => {
   ) as never);
   mocked.patch.mockImplementation(async (_url: string, body: any) => ({ data: { ...stored, ...body, revision: 15 } }) as never);
   mocked.delete.mockResolvedValue({ data: undefined } as never);
+});
+
+describe('Document page, following the document', () => {
+  const STATE_URL = `${DOC_URL}/state`;
+  const count = (url: string) => requested().filter((address) => address === url).length;
+  const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+
+  beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('asks every ten seconds whether it changed, and reads it again only then', async () => {
+    await openDocument({ can_write: false });
+    expect([count(STATE_URL), count(DOC_URL)]).toEqual([0, 1]);
+    await wait(20_500);
+    expect([count(STATE_URL), count(DOC_URL)]).toEqual([2, 1]);
+    // A new text published by another person.
+    stored = { ...stored, content_markdown: 'Published by Paul', revision: 15 };
+    await wait(10_000);
+    expect([count(STATE_URL), count(DOC_URL)]).toEqual([3, 2]);
+    expect(screen.getByLabelText('Document body')).toHaveValue('Published by Paul');
+    await wait(10_000);
+    expect([count(STATE_URL), count(DOC_URL)]).toEqual([4, 2]);
+  });
+
+  it('says who writes it, then opens it again, without a gesture', async () => {
+    await openDocument();
+    stored = { ...stored, edit_lock: HOLDER };
+    await wait(10_500);
+    expect(screen.getByText('workspace.messages.lockedByUser')).toBeInTheDocument();
+    expect(screen.getByLabelText('Document body')).toHaveAttribute('readonly');
+    // The lock goes on: nothing to read again.
+    stored = { ...stored, edit_lock: { ...HOLDER, expires_at: '2099-02-01T00:00:00Z' } };
+    await wait(10_000);
+    expect(count(DOC_URL)).toBe(2);
+    stored = { ...stored, edit_lock: null };
+    await wait(10_000);
+    expect(screen.queryByText('workspace.messages.lockedByUser')).toBeNull();
+    expect(screen.getByLabelText('Document body')).not.toHaveAttribute('readonly');
+  });
+
+  it('asks nothing while a change is pending, nor out of sight', async () => {
+    await openDocument();
+    const held = holdSave();
+    type('Heat');
+    await wait(20_500);
+    expect(count(STATE_URL)).toBe(0);
+    await act(async () => { held.answer(); });
+    cleanup();
+    await wait(50);
+    await openDocument();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    await wait(20_500);
+    expect(count(STATE_URL)).toBe(0);
+    visibility.mockRestore();
+    await wait(10_000);
+    expect(count(STATE_URL)).toBe(1);
+  });
+
+  it('says that it may no longer be read', async () => {
+    await openDocument();
+    mocked.get.mockRejectedValue({ response: { status: 404 } });
+    await wait(10_500);
+    expect(screen.getByText('workspace.errors.notFoundTitle')).toBeInTheDocument();
+  });
 });
 
 describe('Document page, reading', () => {
@@ -279,9 +345,11 @@ describe('Document page, writing', () => {
     try {
       await openDocument();
       type('Heat');
-      await act(async () => { await vi.advanceTimersByTimeAsync(100_000); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
       expect(saves()).toHaveLength(1);
       stored = { ...stored, ...saves()[0], revision: 15 };
+      await act(async () => { await vi.advanceTimersByTimeAsync(98_000); });
+      expect(saves()).toHaveLength(1);
       expect(releases()).toEqual([]);
       await act(async () => { await vi.advanceTimersByTimeAsync(21_000); });
       expect(releases()).toEqual([[`${DOC_URL}/locks`, LOCK]]);

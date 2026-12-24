@@ -232,8 +232,8 @@ Sie können Bilder in den Text einfügen, auch über die Formatierungsleiste. Si
 Es schreibt immer nur eine Person, und alle anderen können lesen.
 
 - Das Dokument wird mit Ihrer ersten Änderung für Sie reserviert. Es wird zwei Minuten nach Ihrer letzten Änderung wieder freigegeben oder wenn Sie es verlassen. Ihre nächste Änderung reserviert es erneut, ohne dass Sie etwas anklicken müssen.
-- Während eine andere Person schreibt, nennt eine Meldung unter dem Titel ihren Namen. Text, Titel, Eigenschaften und Verknüpfungen sind schreibgeschützt. Die Seite prüft das Dokument alle 15 Sekunden, zeigt, was diese Person gespeichert hat, und lässt Sie wieder schreiben, sobald das Dokument freigegeben ist.
-- Hat sich das Dokument geändert, seit Sie es geöffnet haben, zeigt die Seite den neuesten Text, wenn Sie zum Fenster zurückkehren oder in den Text klicken. Eine Meldung weist darauf hin, wenn der Text ersetzt wurde, in dem Sie gerade waren. Hatten Sie gerade zu tippen begonnen, wird Ihre Eingabe nicht übernommen, und auch das sagt die Meldung.
+- Während eine andere Person schreibt, nennt eine Meldung unter dem Titel ihren Namen. Text, Titel, Eigenschaften und Verknüpfungen sind schreibgeschützt. Die Seite prüft das Dokument alle 10 Sekunden, zeigt, was diese Person gespeichert hat, und lässt Sie wieder schreiben, sobald das Dokument freigegeben ist.
+- Eine geöffnete Seite folgt dem Dokument: Ein anderswo gespeicherter oder veröffentlichter Text erscheint innerhalb von 10 Sekunden oder sobald Sie zum Fenster zurückkehren oder in den Text klicken. Eine Meldung beim Text weist darauf hin, wenn der Text ersetzt wurde, in dem Sie gerade waren. Hatten Sie gerade zu tippen begonnen, wird Ihre Eingabe an derselben Stelle in den neuesten Text übernommen. Hat sich auch diese Stelle geändert, steht sie am Ende desselben Absatzes oder des nächstgelegenen.
 
 ### Archivierte und veraltete Dokumente
 
