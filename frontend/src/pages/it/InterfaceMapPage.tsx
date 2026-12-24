@@ -7,7 +7,7 @@ import SubdirectoryArrowRightIcon from '@mui/icons-material/SubdirectoryArrowRig
 import PageHeader from '../../components/PageHeader';
 import { ReportFilter } from '../../components/reports/ReportLayout';
 import MapFrame, {
-  addressDepth, addressList, MapDepthField, MapLifecycleField, MapLoading, MapSelect, MapSettingsBar, MapSettingsGroup, MapSwitch, useMapTools, withAddress, type MapDepth,
+  addressDepth, addressList, MapDepthField, MapLifecycleField, MapLoading, MapSelect, MapSettingsBar, MapSwitch, useMapTools, withAddress, type MapDepth,
 } from '../../components/map-graph/MapFrame';
 import ClusterMark from '../../components/workspace/ClusterMark';
 import MultiChoiceField, { lookupFieldProps } from '../../components/fields/MultiChoiceField';
@@ -371,26 +371,24 @@ export default function InterfaceMapPage() {
             setSearchParams(withAddress(searchParams, { environment: attachment, lifecycles: codes.join(',') }), { replace: true });
           }}
         />
-        <MapSettingsGroup>
-          <ReportFilter label={t('pages.maps.applications')} width={210} fixedWidth>
-            <MultiChoiceField
-              size="small"
-              options={nodeOptions}
-              groupBy={(opt) => opt.group}
-              getOptionLabel={(opt) => opt.label}
-              isOptionEqualToValue={(a, b) => a.id === b.id}
-              value={nodeOptions.filter((opt) => rootNodeIds.includes(opt.id))}
-              onChange={(val) => {
-                const nextIds = val.map((v) => v.id);
-                setRootNodeIds(nextIds);
-                if (nextIds.length > 0 && depthLimit === 'all') setDepthLimit(1);
-              }}
-              ariaLabel={t('pages.maps.applications')}
-              allLabel={t('pages.maps.allApplications')}
-            />
-          </ReportFilter>
-          <MapDepthField value={depthLimit} choices={DEPTHS} onChange={setDepthLimit} needs={rootNodeIds.length ? null : t('pages.interfaceMap.depthNeedsApplication')} />
-        </MapSettingsGroup>
+        <ReportFilter label={t('pages.maps.applications')} width={210} fixedWidth>
+          <MultiChoiceField
+            size="small"
+            options={nodeOptions}
+            groupBy={(opt) => opt.group}
+            getOptionLabel={(opt) => opt.label}
+            isOptionEqualToValue={(a, b) => a.id === b.id}
+            value={nodeOptions.filter((opt) => rootNodeIds.includes(opt.id))}
+            onChange={(val) => {
+              const nextIds = val.map((v) => v.id);
+              setRootNodeIds(nextIds);
+              if (nextIds.length > 0 && depthLimit === 'all') setDepthLimit(1);
+            }}
+            ariaLabel={t('pages.maps.applications')}
+            allLabel={t('pages.maps.allApplications')}
+          />
+        </ReportFilter>
+        <MapDepthField value={depthLimit} choices={DEPTHS} onChange={setDepthLimit} needs={rootNodeIds.length ? null : t('pages.interfaceMap.depthNeedsApplication')} />
       </>}
       drawing={<>
         <MapSelect<LinkLabelMode>

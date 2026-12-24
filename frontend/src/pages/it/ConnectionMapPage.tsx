@@ -6,7 +6,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import PageHeader from '../../components/PageHeader';
 import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import MapFrame, {
-  addressDepth, addressList, MapDepthField, MapLifecycleField, MapLoading, MapSelect, MapSettingsBar, MapSettingsGroup, MapSwitch, useMapTools, withAddress, type MapDepth,
+  addressDepth, addressList, MapDepthField, MapLifecycleField, MapLoading, MapSelect, MapSettingsBar, MapSwitch, useMapTools, withAddress, type MapDepth,
 } from '../../components/map-graph/MapFrame';
 import { pathsWithinDepth, type MapPath } from '../../components/map-graph/mapPaths';
 import { ReportFilter } from '../../components/reports/ReportLayout';
@@ -600,26 +600,24 @@ export default function ConnectionMapPage() {
             allLabel={t('pages.maps.allApplications')}
           />
         </ReportFilter>
-        <MapSettingsGroup>
-          <ReportFilter label={t('pages.connectionMap.servers')} width={210} fixedWidth>
-            <MultiChoiceField
-              size="small"
-              windowed
-              options={nodeOptions}
-              groupBy={(opt) => opt.group}
-              getOptionLabel={(opt) => opt.label}
-              isOptionEqualToValue={(a, b) => a.id === b.id}
-              value={nodeOptions.filter((opt) => serverIds.includes(opt.id))}
-              onChange={(chosen) => {
-                setServerIds(chosen.map((opt) => opt.id));
-                if (chosen.length > 0) startAt();
-              }}
-              ariaLabel={t('pages.connectionMap.servers')}
-              allLabel={applicationIds.length > 0 ? t('pages.connectionMap.applicationServers') : t('pages.connectionMap.allServers')}
-            />
-          </ReportFilter>
-          <MapDepthField value={depthLimit} choices={DEPTHS} onChange={setDepthLimit} needs={hasStart ? null : t('pages.connectionMap.depthNeedsStart')} />
-        </MapSettingsGroup>
+        <ReportFilter label={t('pages.connectionMap.servers')} width={210} fixedWidth>
+          <MultiChoiceField
+            size="small"
+            windowed
+            options={nodeOptions}
+            groupBy={(opt) => opt.group}
+            getOptionLabel={(opt) => opt.label}
+            isOptionEqualToValue={(a, b) => a.id === b.id}
+            value={nodeOptions.filter((opt) => serverIds.includes(opt.id))}
+            onChange={(chosen) => {
+              setServerIds(chosen.map((opt) => opt.id));
+              if (chosen.length > 0) startAt();
+            }}
+            ariaLabel={t('pages.connectionMap.servers')}
+            allLabel={applicationIds.length > 0 ? t('pages.connectionMap.applicationServers') : t('pages.connectionMap.allServers')}
+          />
+        </ReportFilter>
+        <MapDepthField value={depthLimit} choices={DEPTHS} onChange={setDepthLimit} needs={hasStart ? null : t('pages.connectionMap.depthNeedsStart')} />
       </>}
       drawing={<>
         <MapSelect<ConnectionLabelMode>
