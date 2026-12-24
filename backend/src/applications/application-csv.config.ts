@@ -279,7 +279,8 @@ function classificationReviewField(field: string): CsvFieldDefinition {
  * - Overview: description, lifecycle, properties (category to retirement), owners, users, support notes
  * - Operations: access methods, external facing, ETL, suite, vulnerabilities
  * - Compliance: the classification panel, top to bottom
- * - Not on the workspace: status, licensing, notes, timestamps
+ * - Then status, licensing, notes and timestamps. The Overview shows the notes under the description when the
+ *   application has some; the others are not on the workspace
  */
 /**
  * The title of each column in the file's language, as the export dialog names the application fields

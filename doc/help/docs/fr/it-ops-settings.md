@@ -201,7 +201,7 @@ Survolez les en-têtes **Forêt**, **Nombre de comptes** et **Nombre d'ordinateu
 
 ### Entités
 
-Endpoints utilisés dans les connexions et les cartes (ex. : Utilisateurs internes, Internet, Réseaux partenaires, Systèmes externes). Le niveau du graphe fixe leur position par défaut sur la carte.
+Points de terminaison utilisés dans les connexions et les cartes (ex. : Utilisateurs internes, Internet, Réseaux partenaires, Systèmes externes). Le niveau du graphe fixe leur position par défaut sur la carte.
 
 **Colonnes** : Nom, Niveau du graphe, Ne plus proposer
 

@@ -486,7 +486,7 @@ Pour un actif existant, le nom d'hôte et les adresses IP ne sont revérifiés q
 | `aliases` | Alias DNS | Non | Liste séparée par virgules |
 | `operating_system` | Système d'exploitation | Non | Le nom de la technologie, suivi de sa version (`Windows Server 2019`). Voir ci-dessous |
 | `cluster` | Appartenance aux clusters | Non | Les noms des clusters dont l'actif est membre, séparés par des virgules. Voir ci-dessous |
-| `notes` | Notes en texte libre | Non | |
+| `notes` | La description de la fiche | Non | |
 
 **Champs Adresse IP** (jusqu'à 4 adresses par actif) :
 

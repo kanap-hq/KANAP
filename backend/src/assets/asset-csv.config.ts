@@ -883,7 +883,8 @@ const ASSET_CSV_HEADERS: Record<string, Record<CsvLanguage, string>> = {
   ...VULNERABILITY_CSV_HEADERS,
   reference: { en: 'Reference', fr: 'Référence', de: 'Referenz', es: 'Referencia' },
   name: { en: 'Name', fr: 'Nom', de: 'Name', es: 'Nombre' },
-  notes: { en: 'Notes', fr: 'Notes', de: 'Notizen', es: 'Notas' },
+  // The record's « Description ».
+  notes: { en: 'Description', fr: 'Description', de: 'Beschreibung', es: 'Descripción' },
   kind: { en: 'Asset type', fr: 'Type d’actif', de: 'Asset-Typ', es: 'Tipo de activo' },
   is_cluster: { en: 'Is a cluster', fr: 'Est un cluster', de: 'Ist ein Cluster', es: 'Es un clúster' },
   environment: { en: 'Environment', fr: 'Environnement', de: 'Umgebung', es: 'Entorno' },
@@ -919,6 +920,8 @@ export const assetCsvConfig: CsvEntityConfig = {
   tableName: 'assets',
   displayName: 'Assets',
   headerLabels: ASSET_CSV_HEADERS,
+  // The description was titled as notes until 26.12.4 (`Notes` reads as the technical column).
+  formerHeaders: { notes: ['Notizen', 'Notas'] },
   upsertKey: ['name'],
   // How the check names a record a row updates (Q1 of 26.11.9).
   recordLabel: (entity) => ({ ref: entity.asset_reference || null, name: String(entity.name ?? '') }),
@@ -966,7 +969,7 @@ export const assetCsvConfig: CsvEntityConfig = {
       type: CsvFieldType.STRING,
       required: false,
       defaultExport: false,
-      label: 'Notes',
+      label: 'Description',
       group: 'Overview',
       // The notes are rich text: same rules as on the page.
       importTransformFn: richTextCell('notes'),

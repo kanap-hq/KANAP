@@ -488,7 +488,7 @@ Para un activo existente, el nombre de host y las direcciones IP solo se vuelven
 | `aliases` | Alias DNS | No | Lista separada por comas |
 | `operating_system` | Sistema operativo | No | El nombre de la tecnología, seguido de su versión (`Windows Server 2019`). Vea más abajo |
 | `cluster` | Pertenencia a clústeres | No | Los nombres de los clústeres de los que el activo es miembro, separados por comas. Consulte más abajo |
-| `notes` | Notas de texto libre | No | |
+| `notes` | La descripción de la ficha | No | |
 
 **Campos de dirección IP** (hasta 4 direcciones por activo):
 

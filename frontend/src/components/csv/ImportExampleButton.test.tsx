@@ -15,6 +15,7 @@ vi.mock('react-i18next', () => {
   return { useTranslation: () => translation };
 });
 
+vi.mock('../../ai/useAiCapabilities', () => ({ useAiCapabilities: () => ({ data: undefined }) }));
 vi.mock('../../api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('../../utils/downloadBlob', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../utils/downloadBlob')>()),

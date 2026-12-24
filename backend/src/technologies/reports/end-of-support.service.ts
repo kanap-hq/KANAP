@@ -91,6 +91,14 @@ export type GapRow = {
   version: string | null;
 };
 
+/**
+ * The end date the report shows and sorts on, never after the horizon: in extended support, the
+ * standard end that brings the row in (the state says until when extended support runs); `date` otherwise.
+ */
+export function shownEndDate(row: Pick<DeadlineRow, 'state' | 'date' | 'standard_support_end'>): string {
+  return row.state === 'extended_support' ? row.standard_support_end ?? row.date : row.date;
+}
+
 /** One deadline before its servers and applications are named. */
 type Candidate = Omit<DeadlineRow, 'server_count' | 'servers' | 'application_count' | 'applications'> & {
   serverIds: string[];
@@ -201,7 +209,7 @@ export class EndOfSupportService {
       const appRefs = apps ? Array.from(new Set(applicationIds)).flatMap((id) => (apps.has(id) ? [apps.get(id)!] : [])).sort(byName) : null;
       return { ...row, server_count: serverRefs.length, servers: serverRefs, application_count: appRefs ? appRefs.length : null, applications: appRefs };
     });
-    items.sort((a, b) => a.date.localeCompare(b.date)
+    items.sort((a, b) => shownEndDate(a).localeCompare(shownEndDate(b))
       || DEADLINE_TYPES.indexOf(a.type) - DEADLINE_TYPES.indexOf(b.type)
       || a.item_name.localeCompare(b.item_name, 'en', { sensitivity: 'base' })
       || String(a.version ?? '').localeCompare(String(b.version ?? '')));
@@ -427,18 +435,20 @@ export class EndOfSupportService {
           ...(applications ? [{ header: labels.applications, kind: 'number' as const }] : []),
           { header: labels.serverNames, kind: 'text' },
           ...(applications ? [{ header: labels.applicationNames, kind: 'text' as const }] : []),
+          { header: labels.extendedEnd, kind: 'date' },
         ],
         rows: report.items.map((r): ReportCell[] => [
           labels[`type_${r.type}`],
           r.item_reference,
           r.item_name,
           r.version ?? (r.milestone ? labels[`milestone_${r.milestone}`] : null),
-          { kind: 'date', iso: r.date },
+          { kind: 'date', iso: shownEndDate(r) },
           labels[`state_${r.state}`],
           count(r.server_count),
           ...(applications ? [count(r.application_count)] : []),
           r.servers.map((s) => s.name).join(', '),
           ...(applications ? [(r.applications ?? []).map((a) => a.name).join(', ')] : []),
+          r.state === 'extended_support' && r.extended_support_end ? { kind: 'date', iso: r.extended_support_end } : null,
         ]),
       }],
     };

@@ -108,7 +108,7 @@ async function seedFamily(runner: QueryRunner, data: HistorySeed): Promise<Seede
   const userId = data.owner;
   const write = (entry: Parameters<typeof audit>[1]) => audit(runner, entry);
 
-  await write({ table: 'applications', recordId: app, action: 'create', userId, before: null, after: { id: app, tenant_id: t, name: 'Ledger App', lifecycle: 'active', sequential_id: 'APP-42', owners: [] } });
+  await write({ table: 'applications', recordId: app, action: 'create', userId, before: null, after: { id: app, tenant_id: t, name: 'Ledger App', lifecycle: 'active', status: 'enabled', sequential_id: 'APP-42', owners: [] } });
   await write({
     table: 'applications', recordId: app, action: 'update', userId,
     before: {
@@ -190,6 +190,8 @@ async function testEntries(seeded: Seeded) {
   const created = all.items.find((item) => item.subject.kind === 'record' && item.action === 'create');
   assert.ok(created, 'the creation is an entry');
   assert.deepEqual(created.changes.find((change) => change.field === 'name'), { field: 'name', after: 'Ledger App' });
+  // The page shows the lifecycle: the starting status is not repeated beside it.
+  assert.deepEqual(created.changes.filter((change) => ['lifecycle', 'status'].includes(change.field)), [{ field: 'lifecycle', after: 'active' }]);
   assert.ok(!created.changes.some((change) => ['sequential_id', 'owners', 'id', 'tenant_id'].includes(change.field)), 'no reference snapshot or set copy');
   const renamed = findChange(all, 'name');
   assert.ok(renamed && renamed.item.action === 'update');

@@ -110,6 +110,7 @@ type ApplicationDetail = {
   contains_pii: boolean;
   data_class: string | null;
   last_dr_test: string | null;
+  notes?: string | null;
   support_notes: string | null;
   access_methods: string[];
   users_mode: string | null;
@@ -200,8 +201,8 @@ type SupportContactRow = {
 
 /**
  * A new application before its title: the creation preview shows its overview and properties
- * from this empty draft (the server gives the category and lifecycle on creation). No id, so no
- * section reads or writes anything.
+ * from this empty draft, with the values the server gives on creation (the default category, the
+ * lifecycle, the whole group). No id, so no section reads or writes anything.
  */
 const DRAFT_APPLICATION: ApplicationDetail = {
   id: '', name: '', category: '', supplier_id: null, editor: null, lifecycle: 'active',
@@ -209,7 +210,7 @@ const DRAFT_APPLICATION: ApplicationDetail = {
   classification_justification: null, classification_revision: 0, version: null, go_live_date: null,
   end_of_support_date: null, retired_date: null, external_facing: false, is_suite: false, etl_enabled: false,
   contains_pii: false, data_class: null, last_dr_test: null, support_notes: null, access_methods: [],
-  users_mode: 'it_users', users_override: null, owners: [], companies: [], departments: [], data_residency: [],
+  users_mode: 'it_users', users_override: null, owners: [], all_companies: true, companies: [], departments: [], data_residency: [],
   support_contacts: [], deployments: [],
 };
 const NO_CONNECTIONS: ConnectionsResult = { type: 'none' };
@@ -258,6 +259,52 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
     >
       {children}
     </Typography>
+  );
+}
+
+/** A free text of the application (notes, support notes) under its title, saved as it is typed. */
+function ApplicationTextSection({
+  app,
+  field,
+  label,
+  placeholder,
+  minRows,
+  canManage,
+  onPatch,
+}: {
+  app: ApplicationDetail;
+  field: 'notes' | 'support_notes';
+  label: string;
+  placeholder?: string;
+  minRows: number;
+  canManage: boolean;
+  onPatch: (patch: Partial<ApplicationDetail>, applicationId?: string) => Promise<void>;
+}) {
+  return (
+    <Box>
+      <SectionLabel>{label}</SectionLabel>
+      <DeferredTextField
+        value={app[field] || ''}
+        resetKey={app.id}
+        onSave={(value) => onPatch({ [field]: value || null }, app.id)}
+        variant="standard"
+        fullWidth
+        multiline
+        minRows={minRows}
+        disabled={!canManage}
+        placeholder={canManage ? placeholder : undefined}
+        inputProps={{ 'aria-label': label }}
+        sx={(theme) => ({
+          ...drawerFieldValueSx,
+          mt: 1,
+          border: `1px solid ${theme.palette.kanap.border.soft}`,
+          borderRadius: '6px',
+          px: 1.25,
+          py: 1,
+          '&:focus-within': { borderColor: theme.palette.kanap.border.default },
+        })}
+      />
+    </Box>
   );
 }
 
@@ -646,27 +693,14 @@ function ApplicationSupportSection({
         </Table>
 
         <Box sx={{ mt: 2.25 }}>
-          <SectionLabel>{t('workspace.application.technical.supportNotes')}</SectionLabel>
-          <DeferredTextField
-            value={app.support_notes || ''}
-            resetKey={app.id}
-            onSave={(value) => onPatch({ support_notes: value || null }, app.id)}
-            variant="standard"
-            fullWidth
-            multiline
+          <ApplicationTextSection
+            app={app}
+            field="support_notes"
+            label={t('workspace.application.technical.supportNotes')}
+            placeholder={t('workspace.application.technical.supportNotesPlaceholder')}
             minRows={5}
-            disabled={!canManage}
-            placeholder={canManage ? t('workspace.application.technical.supportNotesPlaceholder') : undefined}
-            inputProps={{ 'aria-label': t('workspace.application.technical.supportNotes') }}
-            sx={(theme) => ({
-              ...drawerFieldValueSx,
-              mt: 1,
-              border: `1px solid ${theme.palette.kanap.border.soft}`,
-              borderRadius: '6px',
-              px: 1.25,
-              py: 1,
-              '&:focus-within': { borderColor: theme.palette.kanap.border.default },
-            })}
+            canManage={canManage}
+            onPatch={onPatch}
           />
         </Box>
       </Box>
@@ -734,6 +768,10 @@ export function OverviewTab({
   onRefresh: () => Promise<void>;
 }) {
   const { t } = useTranslation(['it', 'common']);
+  // Notes come from an import, Kad or the API: the section is there only when the application has
+  // some. Emptied here, it stays until the person leaves the application, so the typing goes on.
+  const notesShownFor = React.useRef<string | null>(null);
+  if (app.notes) notesShownFor.current = app.id;
   const renderConnectionRow = (label: string, items: ConnectedApp[]) => {
     if (items.length === 0) return null;
     const visible = items.slice(0, 8);
@@ -813,6 +851,16 @@ export function OverviewTab({
           autosaveDelayMs={2000}
         />
       </Box>
+      {!!app.id && notesShownFor.current === app.id && (
+        <ApplicationTextSection
+          app={app}
+          field="notes"
+          label={t('workspace.application.overview.notes')}
+          minRows={2}
+          canManage={canManage}
+          onPatch={onPatch}
+        />
+      )}
       {connections.type !== 'none' && (
         <Box>
           <Box sx={{ mb: 1 }}>
@@ -1271,6 +1319,13 @@ export default function ApplicationWorkspacePage() {
     }));
   }, [byField.lifecycleStatus, heldLifecycle, theme.palette.mode, t]);
 
+  // The category the server gives a new application (`getDefaultApplicationCategoryCode`).
+  const categories = byField.applicationCategory;
+  const draftApplication = React.useMemo<ApplicationDetail>(() => ({
+    ...DRAFT_APPLICATION,
+    category: (categories?.find((option) => option.code === 'line_of_business') ?? categories?.[0])?.code ?? '',
+  }), [categories]);
+
   // Creating an application takes the member level, as the server does.
   if (isCreate && !canManage) return <ForbiddenPage resource="applications" level="member" />;
 
@@ -1465,7 +1520,7 @@ export default function ApplicationWorkspacePage() {
         )}
         properties={isCreate ? (
           <CreationPreview>
-            <ApplicationProperties app={DRAFT_APPLICATION} canManage={canManage} onPatch={ignoreDraftPatch} onLocalUpdate={ignoreDraftUpdate} />
+            <ApplicationProperties app={draftApplication} canManage={canManage} onPatch={ignoreDraftPatch} onLocalUpdate={ignoreDraftUpdate} />
           </CreationPreview>
         ) : app ? (
           <ApplicationProperties

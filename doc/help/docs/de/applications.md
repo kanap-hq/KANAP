@@ -260,6 +260,8 @@ Der Reiter Übersicht ist die Erzählung der Anwendung. Er enthält:
 
 **Beschreibung**: Eine Rich-Text-Beschreibung der Anwendung. Der Editor speichert automatisch beim Tippen. Wer die Anwendung bearbeiten darf, darf auch ihre Beschreibung bearbeiten, ohne Berechtigung für Wissen. Die Beschreibung wird als verwaltetes Dokument in Wissen geführt. Ihr Titel enthält die Referenz und den Namen der Anwendung, in der Sprache der Person, die sie erstellt hat. Wird die Anwendung umbenannt, im Arbeitsbereich oder per Import, folgt dieser Titel. Ein Import, die API und Kad schreiben dieselbe Beschreibung, und der Export liest sie. Jede ihrer Änderungen wird als Version des Dokuments aufbewahrt.
 
+**Notizen**: Freitext, der unter der Beschreibung nur erscheint, wenn die Anwendung Notizen hat (ein Import oder Kad kann sie schreiben). Er wird beim Tippen gespeichert.
+
 **Verbindungen**: Eine schreibgeschützte Zusammenfassung, die aus den Schnittstellen der Anwendung erstellt wird. Bei Nicht-Middleware-Apps zeigt sie zwei Zeilen: **Empfängt von** und **Sendet an**. Bei ETL/Middleware-Apps zeigt sie eine einzelne Zeile **Verbunden mit**. Jeder Eintrag ist eine anklickbare Pille, die die zugehörige Anwendung öffnet; „+ N weitere in Schnittstellen" springt zum Reiter Schnittstellen.
 
 **Wissen**: Verknüpfte Wissensartikel. Mit `knowledge:member` können Sie neue Artikel direkt aus diesem Bereich erstellen.

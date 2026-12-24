@@ -29,7 +29,7 @@ Les actifs retirés, les applications désactivées et les versions que personne
 **État** :
 
 - **Hors support** : toutes les dates de fin sont passées.
-- **Support étendu** : le support standard est fini, le support étendu court encore.
+- **Support étendu** : le support standard est fini, le support étendu court encore. **Date de fin** donne la fin du support standard, et l'état dit jusqu'à quand court le support étendu.
 - **Fin proche** : le support finit dans l'horizon.
 
 **Ce que touche un élément** : cliquez sur une ligne pour déplier les serveurs et les applications derrière ses compteurs. Chaque nom ouvre sa fiche.

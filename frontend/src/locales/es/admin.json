@@ -1486,8 +1486,8 @@
           "removed": "Miembro eliminado: {{label}}"
         },
         "owner_it": {
-          "added": "Responsable de TI añadido: {{label}}",
-          "removed": "Responsable de TI eliminado: {{label}}"
+          "added": "Responsable IT añadido: {{label}}",
+          "removed": "Responsable IT eliminado: {{label}}"
         },
         "owner_business": {
           "added": "Responsable de negocio añadido: {{label}}",
@@ -1506,8 +1506,8 @@
           "removed": "Persona eliminada: {{label}}"
         },
         "owner": {
-          "added": "Propietario añadido: {{label}}",
-          "removed": "Propietario eliminado: {{label}}"
+          "added": "Responsable añadido: {{label}}",
+          "removed": "Responsable eliminado: {{label}}"
         },
         "company": {
           "added": "Empresa añadida: {{label}}",

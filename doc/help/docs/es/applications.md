@@ -260,6 +260,8 @@ La pestaña Vista general es la narrativa de la aplicación. Contiene:
 
 **Descripción**: Una descripción enriquecida de la aplicación. El editor guarda automáticamente mientras escribe. Quien puede modificar la aplicación puede modificar su descripción, sin permiso sobre Conocimiento. La descripción se guarda como documento gestionado en Conocimiento. Su título lleva la referencia y el nombre de la aplicación, en el idioma de la persona que lo creó. Al renombrar la aplicación, en el espacio de trabajo o por una importación, ese título se actualiza. Una importación, la API y Kad escriben esta misma descripción, y la exportación la lee. Cada cambio que hacen se guarda como una versión del documento.
 
+**Notas**: Texto libre, que aparece bajo la descripción solo cuando la aplicación tiene notas (una importación o Kad pueden escribirlas). Se guarda mientras escribe.
+
 **Conexiones**: Un resumen de solo lectura construido a partir de las interfaces de la aplicación. Para apps no middleware muestra dos filas: **Recibe de** y **Envía a**. Para apps ETL/middleware muestra una única fila **Conectado a**. Cada entrada es una píldora clicable que abre la aplicación relacionada; "+ N más en Interfaces" salta a la pestaña Interfaces.
 
 **Conocimiento**: Artículos de conocimiento vinculados. Si tiene `knowledge:member`, puede crear nuevos artículos directamente desde esta sección.

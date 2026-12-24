@@ -27,6 +27,7 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
+vi.mock('../../ai/useAiCapabilities', () => ({ useAiCapabilities: () => ({ data: undefined }) }));
 vi.mock('../../api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 
 import api from '../../api';

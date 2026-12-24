@@ -92,7 +92,7 @@ Die mit Ihrem Konto verbundenen Anwendungen und Ihre API-Schlüssel, jeweils mit
 Öffnen Sie **Über Kadratis** im Benutzermenü, unter **Abmelden**. Der Menüeintrag zeigt auch die Version. Das Fenster zeigt:
 
 - Die Version und die Bereitstellung (Cloud oder On-Premise)
-- In der Cloud, während einer Testphase, die verbleibenden Tage, mit einem Link **Tarif wählen** für Abrechnungsadministratoren
+- In der Cloud, während einer Testphase, die verbleibenden Tage, mit einem Link **Plan wählen** für Abrechnungsadministratoren
 - Während einer Testphase der beim ersten Öffnen gewählte Pfad, mit **Ändern**, und **Erste Schritte anzeigen**, wenn die Kachel der ersten Schritte ausgeblendet ist. Siehe [Mein Dashboard](my-dashboard.md#trial-first-steps)
 - Links zu den Versionshinweisen dieser Version, zur Dokumentation, zu kadratis.com und zum Quellcode (Lizenz AGPL-3.0)
 - On-Premise ein Link zur Upgrade-Anleitung

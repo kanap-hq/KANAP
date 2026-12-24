@@ -6,13 +6,13 @@ Les connexions documentent les chemins réseau de niveau infrastructure entre le
 
 Naviguez vers **Cartographie > Connexions** pour voir votre registre de connexions. Pour créer une connexion :
 
-1. Cliquez sur **Ajouter une connexion**. La page de la connexion s'ouvre avec un titre vide dans l'en-tête. Le titre, la topologie, les endpoints et les protocoles sont ouverts. Le reste de la page est grisé.
+1. Cliquez sur **Ajouter une connexion**. La page de la connexion s'ouvre avec un titre vide dans l'en-tête. Le titre, la topologie, les points de terminaison et les protocoles sont ouverts. Le reste de la page est grisé.
 2. Saisissez un nom descriptif.
 3. Choisissez la **Topologie** dans la barre sous le titre : **Serveur à serveur** ou **Multi-serveur**.
-4. Choisissez les **Endpoints** : une source et une destination pour **Serveur à serveur** (chacune un serveur, un cluster ou une entité), ou au moins deux serveurs pour **Multi-serveur**.
+4. Choisissez les **Points de terminaison** : une source et une destination pour **Serveur à serveur** (chacune un serveur, un cluster ou une entité), ou au moins deux serveurs pour **Multi-serveur**.
 5. Ajoutez au moins un protocole réseau sous **Protocoles**.
 
-Vous pouvez les remplir dans l'ordre de votre choix. Rien n'est enregistré tant que le nom, les endpoints et un protocole ne sont pas donnés. Dès qu'ils le sont, Kadratis crée la connexion avec tout ce que vous avez saisi et lui attribue sa référence (`CONN-12`). Le reste de la page s'ouvre, avec les onglets **Chemin** et **Historique**.
+Vous pouvez les remplir dans l'ordre de votre choix. Rien n'est enregistré tant que le nom, les points de terminaison et un protocole ne sont pas donnés. Dès qu'ils le sont, Kadratis crée la connexion avec tout ce que vous avez saisi et lui attribue sa référence (`CONN-12`). Le reste de la page s'ouvre, avec les onglets **Chemin** et **Historique**.
 
 **Conseil** : Les connexions peuvent être liées aux tronçons d'interface pour montrer quelle infrastructure supporte chaque intégration applicative.
 
@@ -107,7 +107,7 @@ L'icône de corbeille **Supprimer** dans l'en-tête supprime la connexion après
 ### Vue d'ensemble
 
 - **Description** : Pourquoi cette connexion existe et ce qu'elle transporte
-- **Endpoints** : La source et la destination, ou les serveurs d'une connexion multi-serveur. Voir [Types de connexion](#connection-types)
+- **Points de terminaison** : La source et la destination, ou les serveurs d'une connexion multi-serveur. Voir [Types de connexion](#connection-types)
 - **Protocoles** : Un ou plusieurs protocoles réseau, issus de vos paramètres de types de connexion, avec leurs ports usuels
 - **Dérivation du risque** : En mode de risque dérivé, les interfaces dont vient le risque, avec leur criticité, leur classification des données et leurs PII
 - **Interfaces associées** indique pour chaque tronçon associé l'interface, l'instance, l'environnement et les deux déploiements. La section signale les déploiements hors de l'environnement de l'instance. Pour une [configuration partagée](interfaces.md#shared-configurations), elle indique le nom de la demi-interface et le nombre d'usages. Modifiez les liens de cette configuration dans l'onglet **Instances** de l'interface. Avec le niveau Membre sur l’infrastructure, cliquez sur **Associer une existante** pour ajouter un tronçon par instance et environnement. Pour dissocier ici un tronçon qui a sa propre configuration, il faut aussi le niveau Membre sur les applications. La consultation de ces détails demande un accès en lecture aux applications.

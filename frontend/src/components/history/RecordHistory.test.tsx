@@ -336,7 +336,7 @@ describe('RecordHistory', () => {
     expect(screen.getByText('legacy_wave')).toBeInTheDocument();
     expect(bodyText()).not.toContain('V0 Foundation');
     expect(bodyText()).not.toContain('Medium');
-    expect(bodyText()).not.toContain('Business critical');
+    expect(bodyText()).not.toMatch(/Business critical(?!ity)/);
     expect(mocked.get.mock.calls.some(([url]) => url === '/applications/classification-catalog')).toBe(true);
   });
 

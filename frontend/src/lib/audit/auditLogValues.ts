@@ -1040,6 +1040,15 @@ const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: s
   'portfolio_roadmap_versions.countBusinessEffort': { key: 'auditLogs.fields.roadmap_count_business_effort', fallback: 'Business effort counted' },
   'portfolio_roadmap_versions.projects': { key: 'auditLogs.fields.roadmap_projects', fallback: 'Projects in the version' },
   'portfolio_roadmap_versions.changed': { key: 'auditLogs.fields.roadmap_dates_changed', fallback: 'Projects whose dates changed' },
+  // An application, as its page labels its fields.
+  'applications.criticality': { key: 'it:classification.business_criticality', fallback: 'Business criticality' },
+  'applications.classification_justification': { key: 'it:classification.justification', fallback: 'Justification' },
+  'applications.is_suite': { key: 'it:workspace.application.overview.canHaveChildApps', fallback: 'Can have child apps' },
+  'applications.access_methods': { key: 'it:workspace.application.technical.accessMethods', fallback: 'Access methods' },
+  'applications.go_live_date': { key: 'it:workspace.application.overview.goLiveDate', fallback: 'Go live date' },
+  'applications.end_of_support_date': { key: 'it:workspace.application.overview.endOfSupport', fallback: 'End of support' },
+  'applications.retired_date': { key: 'it:workspace.application.overview.retiredDate', fallback: 'Retired date' },
+  'applications.predecessor_id': { key: 'it:workspace.application.overview.previousVersion', fallback: 'Previous version' },
   'applications.owners': { key: 'auditLogs.fields.owner_ids', fallback: 'Owners' },
   'applications.companies': { key: 'auditLogs.fields.company_ids', fallback: 'Companies' },
   'applications.departments': { key: 'auditLogs.tableNames.departments', fallback: 'Departments' },
@@ -2478,6 +2487,12 @@ function oneParamToken(key: string, part: string, context: AuditValueContext): E
   // The tables an audit log search or list names, as the audit log names them.
   if (EXPORT_TABLE_PARAMS.has(key)) {
     const label = screenLabel(context, `auditLogs.tableNames.${code}`);
+    if (label) return plainPiece(label);
+  }
+  // The choice of columns of an export dialog, named as the dialog names it.
+  if (key === 'preset') {
+    const resource = isPlainObject(context.snapshot) && typeof context.snapshot.resource === 'string' ? context.snapshot.resource : '';
+    const label = screenLabel(context, `common:csv.presets.${own(EXPORT_RESOURCE_CSV_FIELDS, resource) ?? resource}.${code}`);
     if (label) return plainPiece(label);
   }
   // The columns a list export holds, named as the list names them.

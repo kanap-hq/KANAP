@@ -5,7 +5,7 @@ import type { QueryRunner } from 'typeorm';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant, setTenant } from '../../spend/__tests__/round-inputs.fixtures';
 import { DEFAULT_HOSTING_TYPES } from '../../it-ops-settings/it-ops-settings.service';
 import { writeReportExport } from '../../common/report-export';
-import { EndOfSupportService, type ReportOpts } from '../reports/end-of-support.service';
+import { EndOfSupportService, shownEndDate, type ReportOpts } from '../reports/end-of-support.service';
 import { END_OF_SUPPORT_EXPORT_LABELS } from '../reports/end-of-support-export-labels';
 import type { ApplicationsReach } from '../technology-links.service';
 import { versionSupportSql } from '../reports/version-support';
@@ -227,6 +227,11 @@ async function testDeadlines() {
     const sql19 = byKey.get(`technology:${g.versions.sql2019}`)!;
     assert.equal(sql19.state, 'extended_support');
     assert.equal(sql19.date, g.later);
+    // Shown and sorted at the standard end that passed, inside the horizon.
+    assert.equal(shownEndDate(sql19), sql19.standard_support_end);
+    assert.ok(shownEndDate(sql19) < g.today);
+    const shownDates = report.items.map(shownEndDate);
+    assert.ok(shownDates.every((date) => date <= report.until), 'no date after the horizon');
 
     const os = byKey.get(`operating_system:${g.versions.oldOs}`)!;
     assert.equal(os.state, 'out_of_support');
@@ -257,7 +262,7 @@ async function testDeadlines() {
     assert.equal(byKey.get(`hardware:support_contract:${g.assets.s4}`)!.item_reference, hardware.item_reference);
 
     // Sorted by date: the oldest end first.
-    const dates = report.items.map((r) => r.date);
+    const dates = report.items.map(shownEndDate);
     assert.deepEqual(dates, [...dates].sort());
   });
 }
@@ -388,11 +393,11 @@ async function testWithoutApplications() {
     assert.equal(gapsFile.filename, 'end-of-support-gaps-2026-10-27.csv');
     await assert.rejects(csvFile({ list: 'other' }, opts, ALL), /list must be/);
     await assert.rejects(csvFile({ list: 'gaps', horizon_months: '6' }, opts, ALL), /deadlines list only/);
-    // With applications: the columns the file always had, in the screen's words; the end date a date cell.
+    // With applications: the columns the file always had, in the screen's words, then the end of extended support; the end date a date cell.
     const all = await csvFile({ list: 'deadlines', horizon_months: '36' }, opts, ALL);
     assert.equal(
       all.content.replace(/^\uFEFF/, '').split('\n')[0],
-      'Type,Reference,Item,Version,End date,State,Servers,Applications,Server names,Application names',
+      'Type,Reference,Item,Version,End date,State,Servers,Applications,Server names,Application names,Extended support until',
     );
     assert.equal(all.filename, 'end-of-support-36-months-2026-10-27.csv');
     const exp = await service().exportTable({ list: 'deadlines', horizon_months: '36', type: 'technology' }, 'fr', opts, ALL);

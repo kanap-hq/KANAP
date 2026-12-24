@@ -1,11 +1,12 @@
 import React from 'react';
 import { fireEvent, render as rtlRender, screen } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
+import { MemoryRouter } from 'react-router-dom';
 import { createAppTheme } from '../../config/ThemeContext';
 
 const theme = createAppTheme('light');
 const render = (ui: React.ReactElement) => rtlRender(ui, {
-  wrapper: ({ children }) => <ThemeProvider theme={theme}>{children}</ThemeProvider>,
+  wrapper: ({ children }) => <MemoryRouter><ThemeProvider theme={theme}>{children}</ThemeProvider></MemoryRouter>,
 });
 import i18next from 'i18next';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -29,6 +30,7 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
+vi.mock('../../ai/useAiCapabilities', () => ({ useAiCapabilities: () => ({ data: undefined }) }));
 vi.mock('../../api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 
 import api from '../../api';

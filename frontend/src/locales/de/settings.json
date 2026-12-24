@@ -117,7 +117,7 @@
     "license": "Quellcode unter der AGPL-3.0-Lizenz",
     "trialDaysLeft_one": "Noch {{count}} Tag in Ihrer Testphase",
     "trialDaysLeft_other": "Noch {{count}} Tage in Ihrer Testphase",
-    "choosePlan": "Tarif wählen",
+    "choosePlan": "Plan wählen",
     "support": {
       "title": "Support",
       "contract": "Wenn Sie einen Supportvertrag haben, schreiben Sie an {{email}}",
