@@ -61,11 +61,14 @@ function snapshot(name: string, shared: boolean): string {
  * (`interface_shared_configs`): every value belongs to its flow again. No released version ever held either.
  *
  * 1. Reads what each leg and each binding shows, network links included.
- * 2. Copies the values of the definitions onto the legs (their middleware too, where the interface declares several), those of the configurations onto the bindings, and
- *    one network link per binding of a configuration. The dates do not move: nothing changes on the screens.
+ * 2. Copies the values of the definitions onto the legs (their middleware too, where the interface declares
+ *    several), those of the configurations onto the bindings, and one network link per binding of a
+ *    configuration. The dates of legs, bindings and links do not move: nothing changes on the screens.
  * 3. Names in the log the definitions (their names are lost) and the configurations no binding used. A
  *    connection that such a configuration alone linked is `manual` again, as when a last link goes.
- * 4. Reads each leg and each binding again, without the two tables: one difference and nothing is changed.
+ * 4. Reads each leg and each binding again, without the two tables: one difference and nothing is changed. A
+ *    leg whose half-interface goes through a middleware its interface does not declare is such a difference:
+ *    the log names the leg, and declaring that middleware on the interface lets the upgrade through.
  * 5. Drops the columns, then the tables, never with `CASCADE`: an object it missed makes it fail.
  *
  * Rerun-safe. down() refuses: a shared definition cannot be told from equal values.
@@ -83,7 +86,8 @@ export class InterfaceSharedDefinitionsRemoved1856760000000 implements Migration
       console.log(`${LOG} already removed`);
       return;
     }
-    await runner.query(`LOCK TABLE ${[...SHARED, ...FLOWS].join(', ')} IN ACCESS EXCLUSIVE MODE`);
+    // Every table at once, those whose protection is lifted below included: a lock taken later could cross another session's.
+    await runner.query(`LOCK TABLE ${[...SHARED, ...FLOWS, ...NAMES].join(', ')} IN ACCESS EXCLUSIVE MODE`);
     // Before any copy: these checks and triggers forbid a binding that names a configuration to hold its values.
     await runner.query(`
       DROP TRIGGER IF EXISTS interface_bindings_private ON interface_bindings;

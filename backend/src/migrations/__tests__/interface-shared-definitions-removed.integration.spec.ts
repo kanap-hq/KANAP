@@ -18,8 +18,9 @@ type World = Awaited<ReturnType<typeof world>>;
  * A half-interface used by the extraction of `via`, whose middleware is not named though the interface declares
  * two and is not marked as one any more; a configuration shared by its production and qa usages, with two links; another one nobody uses, which
  * alone links a connection; a private usage under the same half-interface, with its own link.
+ * `origin: false`: the shared configuration was made from a usage, without a half-interface.
  */
-async function world(runner: QueryRunner) {
+async function world(runner: QueryRunner, { origin = true } = {}) {
   const w = await prepareSharing(runner);
   const one = (sql: string, ...args: unknown[]) => insert(runner, sql, [w.tenantId, ...args]);
   const run = (sql: string, ...args: unknown[]) => runner.query(sql, [w.tenantId, ...args]);
@@ -46,6 +47,7 @@ async function world(runner: QueryRunner) {
   const alone = await one("INSERT INTO connections (tenant_id, name, topology, risk_mode) VALUES ($1,'Alone','server_to_server','derived')");
   await run("UPDATE connections SET risk_mode = 'derived' WHERE tenant_id = $1 AND id = $2", w.network);
   await run('INSERT INTO interface_connection_links (tenant_id, shared_config_id, connection_id) VALUES ($1,$2,$3)', w.parallel, alone);
+  if (!origin) await run('UPDATE interface_shared_configs SET shared_leg_id = NULL WHERE tenant_id = $1 AND id = $2', w.shared);
   return { ...w, second, server, qaUsage, privateUsage, alone };
 }
 
@@ -84,7 +86,7 @@ const protection = async (runner: QueryRunner) => {
 async function upgrade(runner: QueryRunner) {
   await assertThrowawayConnection(runner.connection, 'shared definitions removed');
   await restoreSharedDefinitions(runner);
-  const worlds = [await world(runner), await world(runner)];
+  const worlds = [await world(runner), await world(runner, { origin: false })];
   const before = new Map<World, Awaited<ReturnType<typeof read>>>();
   for (const w of worlds) before.set(w, await read(runner, w));
 
@@ -154,6 +156,13 @@ async function refusals(runner: QueryRunner) {
     await protection(runner);
     for (const [index, w] of worlds.entries()) assert.deepEqual(await read(runner, w), before[index]);
   }
+  // The only middleware left on the interface is not the one its half-interface goes through.
+  await setTenant(runner, worlds[0].tenantId);
+  await runner.query('SAVEPOINT undeclared');
+  await runner.query('DELETE FROM interface_middleware_applications WHERE tenant_id = $1 AND interface_id = $2 AND application_id = $3',
+    [worlds[0].tenantId, worlds[0].via, worlds[0].hub]);
+  await assert.rejects(run(runner), /^Error: 1 leg\(s\) or binding\(s\) would not keep/);
+  await runner.query('ROLLBACK TO SAVEPOINT undeclared');
   await runner.query('SAVEPOINT half');
   await runner.query('DROP TABLE interface_shared_configs CASCADE');
   await assert.rejects(migration.up(runner), /Only one of the two/);
