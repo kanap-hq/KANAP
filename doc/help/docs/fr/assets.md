@@ -475,7 +475,7 @@ Pour un actif existant, le nom d'hôte et les adresses IP ne sont revérifiés q
 |-------------|-------------|-------------|-------|
 | `id` | UUID de l'actif | Non | Pour les mises à jour ; laisser vide pour les nouveaux actifs |
 | `name` | Nom de l'actif | Oui | Utilisé comme identifiant unique pour la correspondance |
-| `location_reference` | Référence du site | Oui | La **Référence** d'un site existant (par exemple `LOC-4`), ou son nom si aucun autre site ne le porte |
+| `location_reference` | Référence du site | Oui | La **Référence** d'un site existant (par exemple `LOC-4`) |
 | `kind` | Type d'actif | Oui | Accepte un code ou un libellé (ex. : `vm` ou `Virtual Machine`) |
 | `environment` | Environnement | Oui | `prod`, `pre_prod`, `qa`, `test`, `dev`, `sandbox` |
 | `status` | Statut de cycle de vie | Non | Accepte un code ou un libellé (ex. : `active` ou `Active`) |
@@ -548,7 +548,7 @@ Certains champs sont calculés et ne peuvent pas être importés :
 ### Limitations
 
 - **Maximum 4 adresses IP** : Les actifs prennent en charge jusqu'à 4 entrées d'adresse IP dans un fichier
-- **Site obligatoire** : Chaque actif doit avoir la référence ou le nom d'un site existant. La **Vérification préalable** signale une erreur sur une ligne dont la cellule `location_reference` est vide et refuse un fichier sans cette colonne
+- **Site obligatoire** : Chaque actif doit avoir la référence d'un site existant, ou son nom si aucun autre site ne le porte. La **Vérification préalable** signale une erreur sur une ligne dont la cellule `location_reference` est vide et refuse un fichier sans cette colonne
 - **Relations non incluses** : Les affectations d'applications, connexions, liens financiers, projets, tâches et pièces jointes doivent être gérés dans l'espace de travail
 
 ### Résolution de problèmes

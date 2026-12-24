@@ -477,7 +477,7 @@ Para un activo existente, el nombre de host y las direcciones IP solo se vuelven
 |-------------|-------------|-------------|-------|
 | `id` | UUID del activo | No | Para actualizaciones; deje en blanco para nuevos activos |
 | `name` | Nombre del activo | Sí | Se usa como identificador único para coincidencias |
-| `location_reference` | Referencia de la ubicación | Sí | La **Referencia** de una ubicación existente (por ejemplo `LOC-4`), o su nombre si ninguna otra ubicación lo tiene |
+| `location_reference` | Referencia de la ubicación | Sí | La **Referencia** de una ubicación existente (por ejemplo `LOC-4`) |
 | `kind` | Tipo de activo | Sí | Acepta código o etiqueta (p. ej., `vm` o `Virtual Machine`) |
 | `environment` | Entorno | Sí | `prod`, `pre_prod`, `qa`, `test`, `dev`, `sandbox` |
 | `status` | Estado del ciclo de vida | No | Acepta código o etiqueta (p. ej., `active` o `Active`) |
@@ -550,7 +550,7 @@ Algunos campos se calculan y no pueden importarse:
 ### Limitaciones
 
 - **Máximo 4 direcciones IP**: Los activos admiten hasta 4 entradas de direcciones IP en un archivo
-- **Ubicación obligatoria**: Cada activo debe tener la referencia o el nombre de una ubicación existente. La **Verificación previa** señala un error en una fila con la celda `location_reference` vacía y rechaza un archivo sin esa columna
+- **Ubicación obligatoria**: Cada activo debe tener la referencia de una ubicación existente, o su nombre si ninguna otra lo tiene. La **Verificación previa** señala un error en una fila con la celda `location_reference` vacía y rechaza un archivo sin esa columna
 - **Relaciones no incluidas**: Las asignaciones de aplicaciones, conexiones, vínculos financieros, proyectos, tareas y adjuntos deben gestionarse en el espacio de trabajo
 
 ### Solución de problemas
