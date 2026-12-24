@@ -115,7 +115,7 @@ async function deletion(w: World) {
 
   // The other interface keeps the job, but this one loses its message link: that is asked.
   const left = await w.preview(w.jobs(north, []));
-  assert.deepEqual([left.requires_confirmation, left.lost_jobs], [true, [{ id: job, name: 'Nightly' }]]);
+  assert.deepEqual([left.requires_confirmation, left.lost_jobs], [true, [{ id: job, name: 'Nightly', stays: true }]]);
   // Nothing linked, nothing lost: the other interface may leave it without a question.
   const free = await w.preview(w.jobs(south, []));
   assert.deepEqual([free.requires_confirmation, free.lost_jobs], [false, undefined]);

@@ -124,7 +124,7 @@ export async function editJob(mg: EntityManager, actor: InterfaceImpactAccess, s
   // Its own copy keeps the settings and the message links: only a job left for another one can lose them.
   const lost = twin ? await jobsLost(mg, tenant, bindings.map((row) => ({ id: row.id, leg: legs.get(row.interface_leg_id), dropped: [held] })), new Set()) : [];
   const preview = {
-    effect: twin ? 'recall' as const : 'own' as const, job_id: twin ?? null, ...(lost.length ? { lost_jobs: jobRefs(lost) } : {}),
+    effect: twin ? 'recall' as const : 'own' as const, job_id: twin ?? null, ...(lost.length ? { lost_jobs: lost } : {}),
     fingerprint: hash({ next, twin, flows: flows.map(([key, jobs]) => [key, jobs.map((job) => job.id)]), lost: lost.length }),
   };
   if (fingerprint === undefined) return preview;

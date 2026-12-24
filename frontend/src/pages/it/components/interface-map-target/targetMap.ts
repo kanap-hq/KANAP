@@ -66,10 +66,8 @@ export type TargetMapUsage = Partial<TargetMapFlow> & {
   target_environment: string | null;
   cross_environment: boolean | null;
   outside_interface_instance_environment: boolean | null;
-  /** Its effective values. */
-  source_endpoint: string | null;
-  target_endpoint: string | null;
-  env_job_name: string | null;
+  /** Its jobs, in order, with their addresses, one per line. */
+  jobs?: Array<{ id: string; name: string; source_addresses: string | null; target_addresses: string | null }>;
 };
 
 /** A real deployment at one end of a visible usage. */

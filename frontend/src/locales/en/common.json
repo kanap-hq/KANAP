@@ -247,6 +247,8 @@
       "interface_bindings_other": "{{count}} interface legs",
       "interface_jobs_one": "{{count}} interface with a job running on it",
       "interface_jobs_other": "{{count}} interfaces with jobs running on it",
+      "jobs_one": "{{count}} job",
+      "jobs_other": "{{count}} jobs",
       "server_assignments_one": "{{count}} server",
       "server_assignments_other": "{{count}} servers",
       "business_processes_one": "{{count}} business process",

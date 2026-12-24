@@ -4,7 +4,7 @@ import {
   requireNetworkAccess, treatmentAccess, treatmentChanged, treatmentScope,
 } from './interface-treatments';
 import {
-  copyJobMessages, insertJobs, jobEntries, jobRefs, jobsLost, normalizeJobList, onServer, planFlowJobs, serverJobsGone, watchJobs, writeFlowJobs, type JobInput, type PlannedJob,
+  copyJobMessages, insertJobs, jobEntries, jobRefs, jobsLost, normalizeJobList, onServer, planFlowJobs, serverJobsGone, watchJobs, writeFlowJobs, type JobInput, type LostJob, type PlannedJob,
 } from './interface-job-writes';
 import { readFlowJobs, type InterfaceJob } from '../interfaces/interface-jobs';
 import { duplicateAfter, duplicateOf, duplicateTransfer, readDuplicateState, repeatsTransfer } from './interface-duplicates';
@@ -97,7 +97,7 @@ export type InterfaceInstanceLabelSignal = { code: 'INTERFACE_INSTANCE_LABEL_AMB
 export type InterfaceInstanceChangePreview = {
   command: InterfaceInstanceCommand;
   /** The jobs the change deletes with their settings, because no other flow has them. A server place stays unnamed without the right to it. */
-  lost_jobs?: Array<{ id: string; name: string }>;
+  lost_jobs?: LostJob[];
   branches?: DeliveryBranch[];
   scope?: OccurrenceOptions['scope'];
   creates: InterfaceChangeItem[];
@@ -609,7 +609,7 @@ export class InterfaceInstanceCommandsService {
     const fingerprint = interfaceChangeFingerprint({
       tenant_id: tenantId, user_id: actor.userId, operation: stable({
         command, localStatuses, lifecycle: plan.lifecycle, snapshot, scope,
-        lost: lost.map((job) => [job.id, job.updated_at]), jobs: [...plan.created, ...plan.updated.map(({ after }) => after)].map((row) => (row.jobs ?? []).map((job) => [job.id, job.updated_at])),
+        lost, leaving: leaving.flatMap((flow) => flow.dropped.map((job) => [job.id, job.updated_at])), jobs: [...plan.created, ...plan.updated.map(({ after }) => after)].map((row) => (row.jobs ?? []).map((job) => [job.id, job.updated_at])),
         ...(occurrences ? { occurrences: plan.occurrences, instance: plan.instance, before, after } : {}),
         initial: plan.created.map((step) => step.values.status),
         held: state.bindings.filter((b) => b.interface_instance_id === plan.instance?.id).map((b) => [b.id, b.status]),
@@ -625,7 +625,7 @@ export class InterfaceInstanceCommandsService {
     const preview: InterfaceInstanceChangePreview = {
       command,
       ...(rewritten.length ? { updates: rewritten.map(({ id }) => ({ table: 'interface_bindings' as const, id })) } : {}),
-      ...(lost.length ? { lost_jobs: jobRefs(lost) } : {}),
+      ...(lost.length ? { lost_jobs: lost } : {}),
       ...(plan.occurrences?.scope.length && { scope: plan.occurrences.scope }),
       ...(checked.paths ? { branches: checked.paths.branches } : {}),
       creates: [

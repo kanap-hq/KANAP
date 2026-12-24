@@ -2,7 +2,7 @@ import { assertMiddlewareEligible } from './middleware-eligibility';
 import { insertMessageLinks, readMessageLinks } from './interface-messages';
 import { fieldLegs, insertFieldReferences, readFieldReferences, type FieldReference } from './interface-mapping-fields';
 import { requireNetworkAccess, treatmentAccess } from '../interface-bindings/interface-treatments';
-import { jobRefs, jobsLost, serverJobsGone, watchJobs } from '../interface-bindings/interface-job-writes';
+import { jobRefs, jobsLost, serverJobsGone, watchJobs, type LostJob } from '../interface-bindings/interface-job-writes';
 import { readFlowJobs } from './interface-jobs';
 import { groupBy } from './interface-deliveries';
 import { randomUUID } from 'node:crypto';
@@ -65,7 +65,7 @@ export type InterfaceRouteChangePreview = {
   /** The connections left without any network link (`manual` again when `derived`): their ids for an Infrastructure reader only. */
   connections_unlinked: { ids: string[] | null; count: number };
   /** The jobs that go with their last flow and lose something nobody could guess. */
-  lost_jobs?: Array<{ id: string; name: string }>;
+  lost_jobs?: LostJob[];
   blockers: InterfaceChangeBlocker[];
   requires_confirmation: boolean;
   fingerprint: string;
@@ -334,7 +334,7 @@ export class InterfaceRouteChangeService {
     const preview: InterfaceRouteChangePreview = {
       command, route_changed: routeChanged, removes, updates,
       connections_unlinked: { ids: access?.infrastructure ? unlinked : null, count: unlinked.length },
-      ...(lost.length ? { lost_jobs: jobRefs(lost) } : {}),
+      ...(lost.length ? { lost_jobs: lost } : {}),
       blockers,
       requires_confirmation: removes.length > 0 || updates.length > 0,
       fingerprint: interfaceChangeFingerprint({

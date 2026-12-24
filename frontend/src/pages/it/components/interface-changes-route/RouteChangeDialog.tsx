@@ -10,6 +10,7 @@ import { useInterfaceChange } from '../../../../components/interface-changes/use
 import { legTypeLabel, routeTypeLabel } from '../../../../utils/interfaceLegType';
 import { deploymentText, instanceLabel, usageText } from '../interface-instances/labels';
 import type { InstanceUsage, InterfaceInstancesRead } from '../interface-instances/types';
+import LostJobs from '../interface-instances/LostJobs';
 import { INTERFACE_LINKS_KEY } from '../interface-instances/UsageLinks';
 import type { ApplicationOption } from '../interface-workspace/types';
 import RouteRuleChoices, { REMOVE_RULE } from './RouteRuleChoices';
@@ -264,6 +265,7 @@ export default function RouteChangeDialog({ command, onClose, onApplied }: Route
             </Box>
           </Box>
         )}
+        <LostJobs jobs={preview.lost_jobs} />
         {links > 0 && <Typography sx={textSx}>{t(`${instancesBase}.linksRemoved`, { count: links })}</Typography>}
         {unlinked > 0 && (
           <Box>

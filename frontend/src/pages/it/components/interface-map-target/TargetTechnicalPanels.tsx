@@ -17,15 +17,15 @@ const markSx = { ...lineSx, display: 'flex', alignItems: 'center', gap: 0.5, col
 const boxSx = { borderRadius: 1, border: (theme: any) => `1px solid ${theme.palette.divider}`, p: 0.75 } as const;
 const tech = 'pages.interfaceMap.technical';
 
-/** The job name and endpoints of a usage, one line per value set, nothing for an empty one. */
-function ValueLines({ usage }: { usage: TargetMapUsage }) {
+/** The jobs of a usage in their order, each with its addresses: one line per value set, nothing for an empty one. */
+function JobLines({ usage }: { usage: TargetMapUsage }) {
   const { t } = useTranslation(['it']);
   return (
     <>
-      {([['pages.interfaceMap.job', usage.env_job_name], ['pages.maps.sourceEndpoint', usage.source_endpoint],
-        ['pages.maps.targetEndpoint', usage.target_endpoint]] as const).filter(([, value]) => value?.trim()).map(([key, value]) => (
-        <Typography key={key} sx={{ ...lineSx, overflowWrap: 'anywhere' }}>{t(key, { value })}</Typography>
-      ))}
+      {(usage.jobs ?? []).flatMap((job) => ([['pages.interfaceMap.job', job.name], ['pages.maps.sourceEndpoint', job.source_addresses],
+        ['pages.maps.targetEndpoint', job.target_addresses]] as const).filter(([, value]) => value?.trim()).map(([key, value]) => (
+        <Typography key={job.id + key} sx={{ ...lineSx, overflowWrap: 'anywhere' }}>{t(key, { value: value!.split('\n').join(', ') })}</Typography>
+      )))}
     </>
   );
 }
@@ -50,7 +50,7 @@ function UsageCard({ usage, intf, group }: { usage: TargetMapUsage; intf?: Targe
       {name && <Typography sx={lineSx}>{t('pages.interfaceMap.instances.attachment', { env: environmentLabel(t, usage.environment) })}</Typography>}
       {usage.leg_type && <Typography sx={lineSx}>{legTypeLabel(t, usage.leg_type)}</Typography>}
       {usage.status && <StatusText code={usage.status} />}
-      <ValueLines usage={usage} />
+      <JobLines usage={usage} />
       <FlowLines dense intf={intf} flow={{ messages: usage.messages ?? [], companies: usage.companies ?? null }} group={group} />
       {gapKeys(usage, usage.environment).map((key) => (
         <Typography key={key} sx={markSx}>

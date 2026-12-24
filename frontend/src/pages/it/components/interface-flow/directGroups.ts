@@ -1,15 +1,16 @@
-import type { InstanceUsage } from '../interface-instances/types';
+import { jobKey, jobsIn } from '../interface-instances/model';
+import type { DiagramData, InstanceUsage } from '../interface-instances/types';
 
 /**
- * Each direct transfer is stored alone, on its own leg and binding. On screen, the transfers of one
- * job share their cards and one box, as the exchanges of a middleware do. Nothing here is written.
+ * Each direct transfer is stored alone, on its own leg and binding. On screen, the transfers that have a
+ * job in common share their cards and one box, as the exchanges of a middleware do. Nothing here is written.
  */
 export type Transfer = {
   id: string;
   /** The input and the output card of the transfer. */
   source: string; target: string;
-  /** Empty when not specified. */
-  job: string; runner: string;
+  /** Its jobs, by name and place. */
+  jobs: string[];
 };
 export type Card = { key: string; ids: string[] };
 /** The outputs one job feeds from exactly the same inputs: a box never suggests a transfer that does not exist. */
@@ -28,15 +29,14 @@ export const legCards = (leg: LegEnds) => ({
 });
 
 /** A transfer of the flow: jobs belong to the instances. */
-export const legTransfer = (leg: LegEnds & { id: string }): Transfer => ({ id: leg.id, ...legCards(leg), job: '', runner: '' });
+export const legTransfer = (leg: LegEnds & { id: string }): Transfer => ({ id: leg.id, ...legCards(leg), jobs: [] });
 
 /** A transfer of an instance. */
-export const usageTransfer = (usage: InstanceUsage): Transfer => ({
+export const usageTransfer = (data: DiagramData, usage: InstanceUsage): Transfer => ({
   id: usage.id,
   source: usage.source_deployment?.id || usage.id,
   target: usage.target_deployment?.id || usage.id,
-  job: usage.effective_job_name?.trim() ?? '',
-  runner: usage.job_runner_instance_id || usage.job_runner_asset_id || (usage.job_runner_withheld ? 'withheld' : ''),
+  jobs: jobsIn(data, usage).map(jobKey),
 });
 
 /** The labels of the transfers that share a card, when each has one: a single label would seem to speak for the others. */
@@ -66,15 +66,20 @@ function clusters(transfers: Transfer[]) {
   return by(transfers, (_, i) => cluster[i]);
 }
 
-/** One specified value takes the unspecified ones with it; several part, and the unspecified ones stay together. */
-const split = <T extends Pick<Transfer, 'job' | 'runner'>>(rows: T[], field: 'job' | 'runner') =>
-  new Set(rows.map(t => t[field]).filter(Boolean)).size > 1 ? by(rows, t => t[field]) : [rows];
-
-/** The jobs of one cluster: by name, then by place of execution within one name. */
-export const splitJobs = <T extends Pick<Transfer, 'job' | 'runner'>>(rows: T[]) => split(rows, 'job').flatMap(job => split(job, 'runner'));
+/** The rows that have a job in common, step by step. One such group takes the rows without a job with it; several part, and those stay together. */
+export function splitJobs<T extends Pick<Transfer, 'jobs'>>(rows: T[]): T[][] {
+  const group = rows.map((_, i) => i);
+  rows.forEach((a, i) => rows.slice(0, i).forEach((b, j) => {
+    if (!a.jobs.some((job) => b.jobs.includes(job))) return;
+    const [kept, joined] = [group[i], group[j]].sort((x, y) => x - y);
+    group.forEach((key, k) => { if (key === joined) group[k] = kept; });
+  }));
+  const several = new Set(rows.flatMap((row, i) => (row.jobs.length ? [group[i]] : []))).size > 1;
+  return several ? by(rows, (row, i) => (row.jobs.length ? group[i] : 'none')) : [rows];
+}
 
 /** An output, the middleware it leaves, the inputs that feed it there and the jobs the middleware runs for it. */
-export type Relayed = Pick<Transfer, 'id' | 'job' | 'runner'> & { relay: string; inputs: string[] };
+export type Relayed = Pick<Transfer, 'id' | 'jobs'> & { relay: string; inputs: string[] };
 /** One box per middleware, on the same rules: several jobs part, and a box never suggests an exchange that does not exist. */
 export const relayBoxes = (outputs: Relayed[]): string[][] => by(outputs, o => o.relay).flatMap(splitJobs)
   .flatMap(rows => by(rows, o => [...o.inputs].sort().join('\n'))).map(rows => rows.map(o => o.id));

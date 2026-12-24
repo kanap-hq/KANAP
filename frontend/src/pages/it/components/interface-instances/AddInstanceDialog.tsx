@@ -16,6 +16,7 @@ import { CompanyScope } from './InstanceEditDialog';
 import { binding, ends, form, initialDraft, instanceEnvironments, outside, suggest, ui, type Draft } from './model';
 import { Choice, Deployment, JobFields, StatusField, TextValue } from './TreatmentFields';
 import type { DiagramData, Stage, Submit } from './types';
+import { firstJob, NO_JOB } from './jobWrites';
 import { deploymentText, legText, placesOf, stepLabel } from './labels';
 
 export default function AddInstanceDialog({
@@ -69,7 +70,7 @@ export default function AddInstanceDialog({
     : draft.filter((d) => d.leg.leg_type === 'direct' && cardOf(d, side) === cardOf(r, side));
   const clusters = (rows: Draft[]) => {
     const byKey = new Map(rows.filter((r) => r.leg.leg_type === 'direct').map((r) => [String(r.key), r]));
-    return directJobs([...byKey].map(([id, r]) => ({ id, source: cardOf(r, 'source'), target: cardOf(r, 'target'), job: '', runner: '' })))
+    return directJobs([...byKey].map(([id, r]) => ({ id, source: cardOf(r, 'source'), target: cardOf(r, 'target'), jobs: [] })))
       .map((job) => {
         const first = (card: { ids: string[] }) => byKey.get(card.ids[0])!;
         return { rows: job.ids.map((id) => byKey.get(id)!), sources: job.inputs.map(first), targets: job.boxes.flatMap((b) => b.outputs).map(first) };
@@ -87,13 +88,12 @@ export default function AddInstanceDialog({
     ...available.filter((r) => r.leg.leg_type !== 'direct').map((r) => [r]),
   ].map((rows) => {
     const ends = [...new Set(rows.flatMap((r) => [r.source, r.target, ...around(r)]))].filter(Boolean);
-    const held = rows.map((r) => r.runner).find(Boolean) ?? null;
+    const held = rows.map((r) => r.job).find((job) => job.name) ?? NO_JOB;
     return {
       rows,
-      name: rows.map((r) => r.job).find(Boolean) ?? '',
       own: placesOf(t, data, ends),
       // A deployment of the interface that is no longer on the way of the job does not run it any more.
-      runner: held && data.deployments.some((d) => d.id === held.id) && !ends.includes(held.id) ? null : held,
+      job: !held.id && data.deployments.some((d) => d.id === held.runner?.id) && !ends.includes(held.runner!.id) ? { ...held, runner: null } : held,
     };
   });
   const [refused, refuse] = React.useState('');
@@ -148,14 +148,13 @@ export default function AddInstanceDialog({
         company_ids: companies,
         lifecycle: status,
         bindings: applied.map((r) => {
-          const { name, runner } = jobs.find(({ rows }) => rows.includes(r))!;
+          const at = jobs.findIndex(({ rows }) => rows.includes(r));
           return {
             interface_leg_id: r.leg.id,
             status,
             source_instance_id: r.source,
             target_instance_id: r.target,
-            ...(name.trim() && { env_job_name: name.trim() }),
-            ...(runner && { [runner.kind === 'server' ? 'job_runner_asset_id' : 'job_runner_instance_id']: runner.id }),
+            ...firstJob(jobs[at].job, `new:${at}`),
           };
         }),
       },
@@ -214,7 +213,7 @@ export default function AddInstanceDialog({
                   const at = draft.indexOf(rows[rows.length - 1]) + 1;
                   const key = Math.max(...draft.map((d) => d.key)) + 1;
                   const twins = rows.filter((d) => !d.excluded)
-                    .map((d, i) => ({ ...d, key: key + i, twin: key, [side]: '', job: '', runner: null }));
+                    .map((d, i) => ({ ...d, key: key + i, twin: key, [side]: '', job: NO_JOB }));
                   setDraft([...draft.slice(0, at), ...twins, ...draft.slice(at)]);
                 }}
               >
@@ -226,14 +225,9 @@ export default function AddInstanceDialog({
       </Stack>
     );
   };
-  const jobFields = ({ rows, name, runner, own }: (typeof jobs)[number]) => (
-    <JobFields
-      {...{ name, own, environment }}
-      value={runner}
-      placeholder={rows.every((r) => r.leg.job_name === rows[0].leg.job_name) ? rows[0].leg.job_name ?? '' : ''}
-      onChange={(next) => setDraft(draft.map((r) => (rows.includes(r)
-        ? { ...r, job: next.name ?? name, runner: next.runner === undefined ? runner : next.runner } : r)))}
-    />
+  const jobFields = ({ rows, job, own }: (typeof jobs)[number]) => (
+    <JobFields name={job.name} value={job.runner} own={own} environment={environment}
+      onChange={(next) => setDraft(draft.map((r) => (rows.includes(r) ? { ...r, job: { ...job, id: undefined, ...next } } : r)))} />
   );
   // A deployment chosen must serve a complete transfer; the other transfers of its card may wait.
   const incompleteDirect = available.some((r) => r.leg.leg_type === 'direct' && (['source', 'target'] as const).some((side) =>
