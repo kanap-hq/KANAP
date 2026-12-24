@@ -2,16 +2,34 @@ import React from 'react';
 import { Box } from '@mui/material';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
+  activeEditor$,
   addComposerChild$,
   addNestedEditorChild$,
   addTableCellEditorChild$,
+  $isTableNode,
   ChangeCodeMirrorLanguage,
+  createRootEditorSubscription$,
   editorInFocus$,
+  NESTED_EDITOR_UPDATED_COMMAND,
   realmPlugin,
   useCellValue,
 } from '@mdxeditor/editor';
-import { COMMAND_PRIORITY_BEFORE_EDITOR, KEY_ESCAPE_COMMAND } from 'lexical';
+import {
+  $getNodeByKey,
+  $getSelection,
+  $isDecoratorNode,
+  $isRangeSelection,
+  $onUpdate,
+  $setSelection,
+  COMMAND_PRIORITY_BEFORE_EDITOR,
+  COMMAND_PRIORITY_LOW,
+  KEY_ARROW_DOWN_COMMAND,
+  KEY_ARROW_UP_COMMAND,
+  KEY_ESCAPE_COMMAND,
+  type LexicalEditor,
+} from 'lexical';
 import { pageScrollerOf } from './appScroll';
+import { forgetNestedTyping, noteNestedTyping } from './markdownEditorNestedText';
 
 /** Room left between the toolbar and what is brought under it. */
 const REVEAL_GAP = 8;
@@ -113,6 +131,71 @@ export const leaveTextPlugin = realmPlugin<{ onLeaveTextRef: React.RefObject<(()
       [addNestedEditorChild$]: LeaveText,
       [addTableCellEditorChild$]: LeaveText,
     });
+  },
+});
+
+/**
+ * Up and Down from the line next to a table, a note or a code block go into it, and past a rule: the
+ * editor only selects the block, which shows nowhere, and the caret seems to go to the first line.
+ */
+export const arrowIntoBlockPlugin = realmPlugin({
+  init(realm) {
+    realm.pub(createRootEditorSubscription$, (editor) => {
+      const enter = (key: string, up: boolean) => editor.update(() => {
+        const block = $getNodeByKey(key);
+        // The caret went to another line of its own block.
+        if (!$isDecoratorNode(block) || $isRangeSelection($getSelection())) return;
+        const lastRow = $isTableNode(block) && up ? block.getRowCount() - 1 : 0;
+        if ('select' in block) {
+          $setSelection(null);
+          // Its own editor takes the focus once this one has let it go.
+          $onUpdate(() => (block.select as (cell: [number, number]) => void)([0, lastRow]));
+        } else if (up) block.selectPrevious();
+        else block.selectNext();
+      });
+      const stops = [KEY_ARROW_UP_COMMAND, KEY_ARROW_DOWN_COMMAND].map((command) => editor.registerCommand(command, () => {
+        const up = command === KEY_ARROW_UP_COMMAND;
+        const selection = $getSelection();
+        const line = $isRangeSelection(selection) ? selection.focus.getNode().getTopLevelElement() : null;
+        const block = up ? line?.getPreviousSibling() : line?.getNextSibling();
+        // Once the editor has answered the key.
+        if ($isDecoratorNode(block)) queueMicrotask(() => enter(block.getKey(), up));
+        return false;
+      }, COMMAND_PRIORITY_LOW));
+      return () => stops.forEach((stop) => stop());
+    });
+  },
+});
+
+/** Hands the text of a cell or of a note to the text around it, the caret still in it. */
+function giveTo(editor: LexicalEditor) {
+  for (let around = editor._parentEditor; around; around = around._parentEditor) {
+    // A text around that keeps a caret of its own would take the focus with it.
+    if (around.getEditorState().read($getSelection)) around.update(() => { $setSelection(null); }, { discrete: true });
+  }
+  editor.dispatchCommand(NESTED_EDITOR_UPDATED_COMMAND, undefined);
+}
+
+/** Tells of the typing in a cell or in a note as it goes, for its text to be asked for (`giveNestedText`). */
+export const nestedTypingPlugin = realmPlugin<{ onTypingRef: React.RefObject<(() => void) | undefined> }>({
+  init(realm, params) {
+    function NestedTyping() {
+      const [editor] = useLexicalComposerContext();
+      React.useEffect(() => {
+        const stop = editor.registerUpdateListener(({ dirtyElements, dirtyLeaves, prevEditorState }) => {
+          // An editor just made reads its text, and makes links of the addresses it holds.
+          if ((!dirtyElements.size && !dirtyLeaves.size) || prevEditorState.isEmpty() || realm.getValue(activeEditor$) !== editor) return;
+          noteNestedTyping(editor, () => giveTo(editor));
+          params?.onTypingRef.current?.();
+        });
+        return () => {
+          stop();
+          forgetNestedTyping(editor);
+        };
+      }, [editor]);
+      return null;
+    }
+    realm.pubIn({ [addNestedEditorChild$]: NestedTyping, [addTableCellEditorChild$]: NestedTyping });
   },
 });
 

@@ -309,6 +309,8 @@ function Harness({
   onImageUpload,
   page,
   onLeaveText,
+  onTyping,
+  onModSave,
 }: {
   initial: string;
   disabled: boolean;
@@ -317,6 +319,8 @@ function Harness({
   onImageUpload?: (file: File) => Promise<string>;
   page?: boolean;
   onLeaveText?: () => void;
+  onTyping?: () => void;
+  onModSave?: () => void;
 }) {
   const [value, setValue] = React.useState(initial);
   const [refreshNonce, setRefreshNonce] = React.useState(0);
@@ -334,6 +338,8 @@ function Harness({
         page={page}
         fullToolbar={page}
         onLeaveText={onLeaveText}
+        onTyping={onTyping}
+        onModSave={onModSave}
         onChange={(markdown) => {
           onChange(markdown);
           setValue(markdown);
@@ -361,11 +367,15 @@ export async function mountEditor(
     onImageUpload,
     page,
     onLeaveText,
+    onTyping,
+    onModSave,
   }: {
     disabled?: boolean;
       onImageUpload?: (file: File) => Promise<string>;
     page?: boolean;
     onLeaveText?: () => void;
+    onTyping?: () => void;
+    onModSave?: () => void;
   } = {},
 ) {
   const onChange = vi.fn<(markdown: string) => void>();
@@ -377,6 +387,8 @@ export async function mountEditor(
       onImageUpload={onImageUpload}
       page={page}
       onLeaveText={onLeaveText}
+      onTyping={onTyping}
+      onModSave={onModSave}
       onChange={onChange}
       setValueRef={setValueRef}
     />,
@@ -411,6 +423,8 @@ export async function mountEditor(
     async appendParagraph(paragraph: string) {
       const editor = (content() as unknown as { __lexicalEditor: LexicalEditor }).__lexicalEditor;
       await act(async () => {
+        // What a key, a dictation or a correction sends: without it the change is the editor's own.
+        content().dispatchEvent(new Event('beforeinput', { bubbles: true }));
         editor.update(() => {
           // The editor ends a text with an empty paragraph when its last block is not one.
           const last = $getRoot().getLastChild();

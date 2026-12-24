@@ -62,11 +62,12 @@ import {
   shouldHandleRichClipboardImport,
 } from '../lib/richClipboardMarkdown';
 import { boundedAutoLinkPlugin } from './markdownEditorAutoLink';
+import { mayChangeText, PERSON_EVENTS, sameButOwnLinks } from './markdownEditorChanges';
 import { htmlAsTextPlugin, watchLinkAddresses } from './markdownEditorHtmlGuard';
 import { imageDialogFocusPlugin } from './markdownEditorImageDialogFocus';
 import { listTabPlugin } from './markdownEditorListTab';
 import { outlinePlugin } from './markdownEditorOutline';
-import { leaveTextPlugin, MarkdownEditorPageFrame, PageTools } from './markdownEditorPage';
+import { arrowIntoBlockPlugin, leaveTextPlugin, MarkdownEditorPageFrame, nestedTypingPlugin, PageTools } from './markdownEditorPage';
 import { pageEditorSx } from './markdownEditorPageStyle';
 import { slashMenuPlugin } from './markdownEditorSlashMenu';
 import MarkdownLinkDialog from './MarkdownLinkDialog';
@@ -105,6 +106,8 @@ interface MarkdownEditorProps {
   page?: boolean;
   /** With `page`, Escape in the text gives the keyboard back to the page through this. */
   onLeaveText?: () => void;
+  /** With `page`, called as a person types in a cell or in a note; `giveNestedText` hands that text to `onChange`. */
+  onTyping?: () => void;
 }
 
 // Each emoji with the key of its name in `common:markdownEditor.emoji`.
@@ -333,11 +336,6 @@ function insertTypedText(editor: LexicalEditor, text: string): void {
   });
 }
 
-/** What a person does in the editor: from then on, a change is theirs. */
-const PERSON_EVENTS = ['pointerdown', 'keydown', 'beforeinput', 'paste', 'drop'] as const;
-/** An editor just opened writes its text its own way (an address becomes a link) well within this time. */
-const SETTLE_MS = 30;
-
 const captureRootEditorPlugin = realmPlugin<{ editorRef: React.MutableRefObject<LexicalEditor | null>; onTypedText: () => void }>({
   init(realm, params) {
     if (!params?.editorRef) return;
@@ -384,6 +382,7 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
   onModSave,
   page = false,
   onLeaveText,
+  onTyping,
 }: MarkdownEditorProps) {
   const { t } = useTranslation('common');
   const theme = useTheme();
@@ -421,7 +420,7 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
   // the editor sees: `onChange` reports a text once a person has changed it.
   const editorMarkdownRef = React.useRef('');
   // The text the editor was given, and the same text as it writes it (a table realigned, another
-  // bullet), which it may do once it is `settled` too: that is not a person's change.
+  // bullet), until a person does something that may change it (`settled`).
   const givenRef = React.useRef({ text: '', rewritten: '', settled: false });
   // Set when the editor could not read the display form of the current text: it is then given
   // the plain form, where the accepted tags are text too.
@@ -430,6 +429,7 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
   const onModEnterRef = React.useRef<MarkdownEditorProps['onModEnter']>(onModEnter);
   const onModSaveRef = React.useRef<MarkdownEditorProps['onModSave']>(onModSave);
   const onLeaveTextRef = React.useRef<MarkdownEditorProps['onLeaveText']>(onLeaveText);
+  const onTypingRef = React.useRef<() => void>();
   const outlineSlotRef = React.useRef<HTMLDivElement>(null);
   const imageUploadHandlerRef = React.useRef<MarkdownEditorProps['onImageUpload']>(onImageUpload);
   const imageUrlImportHandlerRef = React.useRef<MarkdownEditorProps['onImageUrlImport']>(onImageUrlImport);
@@ -437,6 +437,7 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
   onModEnterRef.current = onModEnter;
   onModSaveRef.current = onModSave;
   onLeaveTextRef.current = onLeaveText;
+  onTypingRef.current = () => { if (givenRef.current.settled) onTyping?.(); };
   imageUploadHandlerRef.current = onImageUpload;
   imageUrlImportHandlerRef.current = onImageUrlImport;
   const [editorInstanceKey, setEditorInstanceKey] = React.useState(0);
@@ -537,8 +538,8 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
         given.rewritten = normalized;
         return;
       }
-      const next = normalized === given.rewritten ? given.text : normalized;
-      if (next === currentMarkdownRef.current) return;
+      const next = sameButOwnLinks(normalized, given.rewritten) ? given.text : normalized;
+      if (sameButOwnLinks(next, currentMarkdownRef.current)) return;
       currentMarkdownRef.current = next;
       internalChangeRef.current = true;
       onChangeRef.current(next);
@@ -559,15 +560,11 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
   );
 
   React.useEffect(() => {
-    const container = containerRef.current;
-    const settle = () => { givenRef.current.settled = true; };
-    const timer = window.setTimeout(settle, SETTLE_MS);
-    PERSON_EVENTS.forEach((name) => container?.addEventListener(name, settle, true));
-    return () => {
-      window.clearTimeout(timer);
-      PERSON_EVENTS.forEach((name) => container?.removeEventListener(name, settle, true));
-    };
-  }, [mdxEditorKey]);
+    // On the page: the lists and dialogs of the editor are outside of it.
+    const settle = (event: Event) => { givenRef.current.settled ||= mayChangeText(event); };
+    PERSON_EVENTS.forEach((name) => document.addEventListener(name, settle, true));
+    return () => PERSON_EVENTS.forEach((name) => document.removeEventListener(name, settle, true));
+  }, []);
 
   const handleError = React.useCallback(
     ({ source }: { error: string; source: string }) => {
@@ -644,7 +641,6 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
     currentMarkdownRef.current = incoming;
     plainDisplayRef.current = false;
     mdxRef.current?.setMarkdown(readForEditor(incoming));
-    givenRef.current.settled = true;
   }, [readForEditor, refreshNonce, value]);
 
   React.useEffect(() => {
@@ -770,7 +766,7 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
     ];
 
     if (page) basePlugins.push(outlinePlugin({ slotRef: outlineSlotRef }));
-    if (page && !disabled) basePlugins.push(slashMenuPlugin(), leaveTextPlugin({ onLeaveTextRef }));
+    if (page && !disabled) basePlugins.push(nestedTypingPlugin({ onTypingRef }), arrowIntoBlockPlugin(), slashMenuPlugin(), leaveTextPlugin({ onLeaveTextRef }));
 
     if (!disabled) {
       const tools = () => (
