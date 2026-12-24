@@ -24,7 +24,9 @@ import { InterfaceInstanceCommandsService } from '../interface-instance-commands
 
 const pair = (upstream_binding_id: string, output_binding_id: string) => ({ upstream_binding_id, output_binding_id });
 const refusal = (code: string) => (error: any) => error.getResponse?.().code === code;
-const endpoints = { source_endpoint: '/exports/accounts.csv', target_endpoint: '/in/accounts.csv' };
+const addresses = { source_addresses: '/exports/accounts.csv', target_addresses: '/in/accounts.csv' };
+const job = (name: string, values: object = {}) => ({ jobs: [{ name, ...values }] });
+const named = <T extends { jobs: Array<{ name: string }> }>(usages: readonly T[], name: string) => usages.find((u) => u.jobs[0]?.name === name)!;
 const migration = new InterfaceBindingSources1856640000000();
 const several = new InterfaceBindingSeveralSources1856740000000();
 
@@ -49,7 +51,7 @@ async function fixture(runner: QueryRunner) {
   const opts = { manager, occurrences: { sources: [] } };
   const read = async () => (await readInterfaceExchanges(manager, actor, [flow.id], settings))[0];
   const create = (...rows: unknown[]) => ({ operation: 'create_instance', interface_id: flow.id, environment: 'prod', bindings: rows });
-  const input = (job: string) => ({ interface_leg_id: flow.extract, source_instance_id: origin, target_instance_id: relay, env_job_name: job, ...endpoints });
+  const input = (name: string) => ({ interface_leg_id: flow.extract, source_instance_id: origin, target_instance_id: relay, ...job(name, addresses) });
   const load = (i: number) => ({ interface_leg_id: flow.load, source_instance_id: relay, target_instance_id: targets[i] });
   const step = (from: string, to: string) => ({ interface_leg_id: flow.transform, source_instance_id: from, target_instance_id: to });
   return { source, hub, target, tenantId, flow, settings, actor, manager, bindings, crud, service, opts, read, create, input, load, step, origin, annex, relay, alternate, targets };
@@ -104,10 +106,9 @@ async function duplicateChoices(runner: QueryRunner) {
   const swapped = (await service.apply(first, actor, choices('new:2', 'new:0')))!;
   assert.equal((await read()).instances.length, 2);
   const ids = swapped.usages.map((b) => b.id);
-  const job = (name: string) => swapped.usages.find((b) => b.env_job_name === name)!.id;
   const output = (i: number) => swapped.usages.find((b) => b.target_instance_id === load(i).target_instance_id)!.id;
-  await check({ operation: 'update_binding', interface_binding_id: ids[0], env_notes: 'Changed' },
-    { manager, occurrences: { sources: [pair(job('A'), output(0)), pair(job('B'), output(1))] } });
+  await check({ operation: 'update_binding', interface_binding_id: ids[0], status: 'deprecated' },
+    { manager, occurrences: { sources: [pair(named(swapped.usages, 'A').id, output(0)), pair(named(swapped.usages, 'B').id, output(1))] } });
 }
 
 async function fanOut(runner: QueryRunner) {
@@ -122,7 +123,7 @@ async function fanOut(runner: QueryRunner) {
   assert.deepEqual(await read(), old);
   await assert.rejects(migration.down(), /lose delivery paths/);
   assert.deepEqual(await read(), old);
-  await service.apply({ operation: 'update_binding', interface_binding_id: simple.usages[0].id, env_job_name: 'Edited' }, actor, { manager });
+  await service.apply({ operation: 'update_binding', interface_binding_id: simple.usages[0].id, status: 'active' }, actor, { manager });
   await service.apply({ operation: 'delete_instance', interface_instance_id: simple.id }, actor, { manager });
   await assert.rejects(service.apply(make, actor, { manager }), BadRequestException);
   await assert.rejects(service.apply({ ...make, occurrences: {} }, actor, { manager }), BadRequestException);
@@ -144,8 +145,7 @@ async function fanOut(runner: QueryRunner) {
   assert.equal(p.continuity, 'continuous');
   assert.equal(path.continuity, p.continuity);
   const [upstream] = p.usages_by_leg.get(flow.extract)!;
-  assert.equal(upstream.source_endpoint, endpoints.source_endpoint);
-  assert.equal(upstream.target_endpoint, endpoints.target_endpoint);
+  assert.deepEqual([upstream.jobs[0].source_addresses, upstream.jobs[0].target_addresses], Object.values(addresses));
   assert.deepEqual(upstream.links?.map((row) => row.id), [link]);
   assert.ok(p.branches.every((b) => b.input_binding_id === upstream.id && b.continuity === 'continuous'));
   const outputs = p.usages_by_leg.get(flow.load)!;
@@ -198,7 +198,7 @@ async function independent(runner: QueryRunner) {
   assert.equal((await read()).instances.length, 0);
   await runner.query('ALTER TABLE interface_binding_sources DROP CONSTRAINT spec_fail');
   const path = (await service.apply(make, actor, { ...chosen, fingerprint: preview.fingerprint }))!;
-  const upstream = (job: string) => path.usages.find((u) => u.env_job_name === job)!.id;
+  const upstream = (name: string) => named(path.usages, name).id;
   const [a, b] = [upstream('A'), upstream('B')];
   const [x, y] = targets.slice(0, 2).map((id) => path.usages.find((u) => u.target_instance_id === id)!.id);
   const link = await seedConnectionLink(runner, tenantId, await seedConnection(runner, tenantId, 'Private'), { interface_binding_id: y });
@@ -214,15 +214,15 @@ async function independent(runner: QueryRunner) {
   assert.equal(stored.usages.length, 4);
   assert.equal(stored.computed_lifecycle, 'active');
   assert.ok(stored.usages_by_leg.get(flow.extract)!.every((u) =>
-    u.source_endpoint === endpoints.source_endpoint && u.target_endpoint === endpoints.target_endpoint));
+    u.jobs[0].source_addresses === addresses.source_addresses && u.jobs[0].target_addresses === addresses.target_addresses));
   const batch = { operation: 'update_bindings', interface_instance_id: path.id, bindings: [
-    { interface_binding_id: y, env_job_name: 'West' }, { interface_binding_id: x, env_job_name: 'East' },
+    { interface_binding_id: y, ...job('West') }, { interface_binding_id: x, ...job('East') },
   ] };
   await assert.rejects(service.apply({ ...batch, bindings: [...batch.bindings, batch.bindings[0]] }, actor, opts), BadRequestException);
   await service.apply(batch, actor, opts);
   const updated = await check(a, b);
-  assert.equal(updated.usages.find((u) => u.id === x)?.env_job_name, 'East');
-  assert.equal(updated.usages.find((u) => u.id === y)?.env_job_name, 'West');
+  assert.equal(updated.usages.find((u) => u.id === x)?.jobs[0].name, 'East');
+  assert.equal(updated.usages.find((u) => u.id === y)?.jobs[0].name, 'West');
   await several.up(runner);
   await check(a, b);
   const command = { operation: 'update_binding', interface_binding_id: x, source_instance_id: alternate };
@@ -241,7 +241,7 @@ async function independent(runner: QueryRunner) {
   assert.equal(broken.branches.find((v) => v.output_binding_id === x)?.continuity, 'discontinuous');
   assert.equal(broken.branches.find((v) => v.output_binding_id === y)?.continuity, 'continuous');
   const sibling = (await service.apply(create(input('C'), load(2)), actor, opts))!;
-  const foreign = sibling.usages.find((u) => u.env_job_name === 'C')!.id;
+  const foreign = named(sibling.usages, 'C').id;
   await assert.rejects(service.apply(change, actor, { manager, occurrences: { sources: [pair(foreign, y)] } }), BadRequestException);
   await reject(runner, 'UPDATE interface_binding_sources SET upstream_binding_id = $3 WHERE tenant_id = $1 AND output_binding_id = $2', [tenantId, y, foreign]);
   const other = (await reference(runner, 'foreign')).tenantId;
@@ -340,7 +340,7 @@ async function severalSources(runner: QueryRunner) {
   await runner.query(`INSERT INTO app_instance_companies (tenant_id, app_instance_id, application_id, company_id)
     VALUES ($1, $2, $4, $5), ($1, $3, $4, $6)`, [tenantId, origin, annex, source, north, south]);
   const path = (await service.apply(create(input('A'), { ...input('B'), source_instance_id: annex }, load(0)), actor, opts))!;
-  const idOf = (job: string) => path.usages.find((u) => u.env_job_name === job)!.id;
+  const idOf = (name: string) => named(path.usages, name).id;
   const [a, b] = [idOf('A'), idOf('B')];
   const output = path.usages.find((u) => u.leg_type === 'load')!.id;
   const change = { operation: 'update_instance', interface_instance_id: path.id };
@@ -358,7 +358,7 @@ async function severalSources(runner: QueryRunner) {
   await check([b], [south]);
   // One more deployment: what a destination named stays as it is, another destination reads them all.
   const c = (await service.apply({ ...input('C'), operation: 'create_binding', interface_instance_id: path.id }, actor, opts))!
-    .usages.find((u) => u.env_job_name === 'C')!.id;
+    .usages.find((u) => u.jobs[0]?.name === 'C')!.id;
   await check([b], [south]);
   const other = (await service.apply({ ...load(1), operation: 'create_binding', interface_instance_id: path.id }, actor, opts))!
     .usages.find((u) => u.target_instance_id === targets[1])!.id;
@@ -391,8 +391,8 @@ async function relayJobs(runner: QueryRunner) {
   };
   assert.deepEqual(await jobs(), Object.fromEntries(outputs.map((id) => [id, []])), 'a middleware without a job lacks nothing');
   const add = async (leg: string, name: string, sources: ReturnType<typeof pair>[] = []) => (await service.apply(
-    { ...step(relay, relay), interface_leg_id: leg, env_job_name: name, operation: 'create_binding', interface_instance_id: path.id },
-    actor, { manager, occurrences: { sources } }))!.usages.find((u) => u.env_job_name === name)!.id;
+    { ...step(relay, relay), interface_leg_id: leg, ...job(name), operation: 'create_binding', interface_instance_id: path.id },
+    actor, { manager, occurrences: { sources } }))!.usages.find((u) => u.jobs[0]?.name === name)!.id;
   await runner.query('UPDATE applications SET etl_enabled = true WHERE tenant_id = $1 AND id = $2', [tenantId, hub]);
   const first = await add(flow.transform, 'First');
   assert.deepEqual(await jobs(), { [outputs[0]]: [first], [outputs[1]]: [first] });
@@ -424,11 +424,11 @@ async function relayJobs(runner: QueryRunner) {
 async function jobsApart(runner: QueryRunner) {
   const { hub, tenantId, actor, manager, service, opts, read, create, input, load, step, relay } = await fixture(runner);
   await runner.query('UPDATE applications SET etl_enabled = true WHERE tenant_id = $1 AND id = $2', [tenantId, hub]);
-  const job = { ...step(relay, relay), env_job_name: 'Compute' };
+  const compute = { ...step(relay, relay), ...job('Compute') };
   const naming = (...sources: ReturnType<typeof pair>[]) => ({ manager, occurrences: { sources } });
   const served = async (id: string) => (await read()).instances.find((row) => row.id === id)!.branches
     .map((row) => row.step_binding_ids.length).sort();
-  const draft = create(input('In'), job, load(0), load(1));
+  const draft = create(input('In'), compute, load(0), load(1));
   const some = (await service.apply(draft, actor, naming(pair('new:1', 'new:2'))))!;
   assert.deepEqual(await served(some.id), [0, 1]);
   const all = (await service.apply(draft, actor, opts))!;
@@ -436,9 +436,9 @@ async function jobsApart(runner: QueryRunner) {
   await assert.rejects(service.apply(draft, actor, naming(pair('new:1', 'new:2'))), refusal('INTERFACE_INSTANCE_DUPLICATE_PATH'));
   await assert.rejects(service.apply(draft, actor, opts), refusal('INTERFACE_INSTANCE_DUPLICATE_PATH'));
   // Two links to one destination: one straight, one through the job.
-  const twice = (await service.apply(create(input('In'), job, load(2), load(2)), actor, naming(pair('new:1', 'new:2'))))!;
+  const twice = (await service.apply(create(input('In'), compute, load(2), load(2)), actor, naming(pair('new:1', 'new:2'))))!;
   assert.deepEqual(await served(twice.id), [0, 1]);
-  await assert.rejects(service.apply(create(input('In'), job, load(3), load(3)), actor, opts), refusal('INTERFACE_INSTANCE_DUPLICATE_BINDING'));
+  await assert.rejects(service.apply(create(input('In'), compute, load(3), load(3)), actor, opts), refusal('INTERFACE_INSTANCE_DUPLICATE_BINDING'));
 }
 
 /** Two deployments of the middleware in one instance: each destination takes what arrives, and what runs, on its own. */
@@ -446,9 +446,9 @@ async function relaysApart(runner: QueryRunner) {
   const { hub, tenantId, actor, manager, service, opts, read, create, input, load, step, relay, alternate, annex } = await fixture(runner);
   await runner.query('UPDATE applications SET etl_enabled = true WHERE tenant_id = $1 AND id = $2', [tenantId, hub]);
   const far = { ...input('Far'), source_instance_id: annex, target_instance_id: alternate };
-  const path = (await service.apply(create(input('Near'), far, { ...step(relay, relay), env_job_name: 'Compute' },
+  const path = (await service.apply(create(input('Near'), far, { ...step(relay, relay), ...job('Compute') },
     load(0), { ...load(1), source_instance_id: alternate }), actor, opts))!;
-  const idOf = (job: string) => path.usages.find((u) => u.env_job_name === job)!.id;
+  const idOf = (name: string) => named(path.usages, name).id;
   const [near, other] = [relay, alternate].map((from) => path.usages.find((u) => u.leg_type === 'load' && u.source_instance_id === from)!.id);
   const branches = async () => Object.fromEntries((await read()).instances[0].branches
     .map((row) => [row.output_binding_id, [row.input_binding_id, ...row.step_binding_ids, row.continuity]]));

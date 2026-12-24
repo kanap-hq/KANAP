@@ -23,13 +23,11 @@ export async function versionInterfaces(mg: EntityManager, tenant: string, app: 
         $2 = ANY((${businessEndSql('target')})::uuid[]) AS target,
         (EXISTS (SELECT 1 FROM interface_middleware_applications m
           WHERE m.tenant_id=i.tenant_id AND m.interface_id=i.id AND m.application_id=$2)
-        OR EXISTS (SELECT 1 FROM interface_legs l WHERE l.tenant_id=i.tenant_id AND l.interface_id=i.id AND $2 IN (l.from_relay_id,l.to_relay_id))
-        OR EXISTS (SELECT 1 FROM interface_bindings b
-          WHERE b.tenant_id=i.tenant_id AND b.interface_id=i.id AND b.integration_tool_application_id=$2)) AS relay
+        OR EXISTS (SELECT 1 FROM interface_legs l WHERE l.tenant_id=i.tenant_id AND l.interface_id=i.id AND $2 IN (l.from_relay_id,l.to_relay_id))) AS relay
     ) r WHERE i.tenant_id=$1 AND ($3::uuid[] IS NULL OR i.id=ANY($3)) AND (r.source OR r.target OR r.relay
-      OR EXISTS (SELECT 1 FROM interface_bindings b
-        JOIN app_instances d ON d.tenant_id=b.tenant_id AND d.application_id=$2 AND d.id=b.job_runner_instance_id
-        WHERE b.tenant_id=i.tenant_id AND b.interface_id=i.id)
+      OR EXISTS (SELECT 1 FROM interface_binding_jobs c JOIN interface_jobs j ON j.tenant_id=c.tenant_id AND j.id=c.job_id
+        JOIN app_instances d ON d.tenant_id=j.tenant_id AND d.application_id=$2 AND d.id=j.runner_instance_id
+        WHERE c.tenant_id=i.tenant_id AND c.interface_id=i.id)
     ) ORDER BY i.name,i.id`, [tenant, app, ids ?? null]);
 }
 

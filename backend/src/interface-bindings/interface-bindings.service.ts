@@ -22,7 +22,7 @@ import { applicationConflict } from '../applications/application-rules';
 import { InterfaceConnectionLink } from '../interface-connection-links/interface-connection-link.entity';
 import { Connection } from '../connections/connection.entity';
 import { assertBindingInRule, bindingDeploymentChoices, lockBindingWrite, readRuleWorld, type BindingDeploymentChoices, type BindingRulePath } from './binding-rule';
-import { runnerWouldLoseEndpoint } from '../interfaces/interface-treatment';
+import { watchJobs } from './interface-job-writes';
 import { readEffectiveBindings, readEffectiveLegs, type EffectiveBinding } from '../interfaces/interface-usage-read';
 import { PATH_MESSAGES, refusalKeys, relayConflicts, type PathBinding, type RelayStep } from './interface-path-rule';
 import { assertInterfaceUsageReader, usageResponse, type InterfaceDetailOptions, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
@@ -67,12 +67,13 @@ export function normalizeBindingText(value: unknown): string | null {
   return text.length === 0 ? null : text;
 }
 
-/** Rule P7: a retired mode, or one the catalog does not know, only on the binding that holds it. */
-export function normalizeBindingAuthMode(value: unknown, settings: ItOpsSettings, held?: string | null): string | null {
-  if (value == null || value === '') return null;
-  const code = String(value || '').trim();
-  if (!code) return null;
-  return resolveOfferedCatalogCode(code, settings.interfaceAuthModes || [], { held, what: 'authentication mode', list: 'interfaceAuthModes' });
+/** What a flow no longer holds: its jobs do. */
+const JOB_FIELDS = ['source_endpoint', 'target_endpoint', 'trigger_details', 'env_job_name', 'authentication_mode', 'monitoring_url', 'env_notes',
+  'integration_tool_application_id'] as const;
+/** Never silently dropped: a value for one of them is refused, with the way to write it. */
+function refuseJobFields(payload: Record<string, unknown>, creating: boolean) {
+  const field = JOB_FIELDS.find((key) => payload[key] !== undefined && !(creating && normalizeBindingText(payload[key]) === null));
+  if (field) throw interfaceBadRequest('INTERFACE_BINDING_JOB_FIELD', `"${field}" belongs to a job of the binding: write it with the interface commands (jobs, edit_job).`, { field });
 }
 
 /**
@@ -122,9 +123,9 @@ function bindingTaken(environment: string) {
   });
 }
 
-/** The legacy response has neither its instance nor the values of its job. */
+/** The legacy response does not name its instance. */
 function bindingResponse(binding: InterfaceBinding) {
-  const { interface_instance_id, trigger_type, integration_pattern, produced_format, result_name, job_runner_instance_id, job_runner_asset_id, ...response } = binding;
+  const { interface_instance_id, ...response } = binding;
   return response;
 }
 
@@ -139,10 +140,7 @@ function publicBinding(effective: EffectiveBinding) {
     leg_type: row.leg_type, order_index: row.order_index, environment: row.environment,
     source_instance_id: effective.source_instance_id, target_instance_id: effective.target_instance_id,
     status: normalizeBindingLifecycle(row.status),
-    source_endpoint: row.source_endpoint, target_endpoint: row.target_endpoint,
-    trigger_details: row.trigger_details, env_job_name: row.env_job_name,
-    authentication_mode: row.authentication_mode, monitoring_url: row.monitoring_url, env_notes: row.env_notes,
-    integration_tool_application_id: row.integration_tool_application_id,
+    jobs: row.jobs,
     created_at: row.created_at, updated_at: row.updated_at,
     source_application_id: row.source_application_id, target_application_id: row.target_application_id,
     source_deployment: named(effective.source_deployment, row.source_application_id),
@@ -219,14 +217,6 @@ export class InterfaceBindingsService {
     return normalizeBindingStatus(value, settings, fallback, held);
   }
 
-  private normalizeNullable(value: unknown): string | null {
-    return normalizeBindingText(value);
-  }
-
-  private normalizeAuthMode(value: unknown, settings: ItOpsSettings, held?: string | null): string | null {
-    return normalizeBindingAuthMode(value, settings, held);
-  }
-
   private async ensureInterface(id: string, manager?: EntityManager) {
     const repo = this.getInterfaceRepo(manager);
     const entity = await repo.findOne({ where: { id, tenant_id: Raw((column) => `${column} = app_current_tenant()`) } });
@@ -247,12 +237,6 @@ export class InterfaceBindingsService {
     const targetDeployment = rows.find((row) => row.id === targetId.toLowerCase());
     if (!sourceDeployment || !targetDeployment) throw new BadRequestException('App instance not found');
     return { sourceDeployment, targetDeployment };
-  }
-
-  private async ensureIntegrationTool(id: string, tenantId: string, manager: EntityManager) {
-    const app = await this.getApplicationRepo(manager).findOne({ where: { id, tenant_id: tenantId } });
-    if (!app) throw new BadRequestException('Integration tool application not found');
-    return app;
   }
 
   private async lockExisting(mg: EntityManager, bindingId: string, payload?: any) {
@@ -325,6 +309,7 @@ export class InterfaceBindingsService {
     if (!payload.interface_leg_id) throw new BadRequestException('interface_leg_id is required');
     if (!payload.source_instance_id) throw new BadRequestException('source_instance_id is required');
     if (!payload.target_instance_id) throw new BadRequestException('target_instance_id is required');
+    refuseJobFields(payload, true);
 
     const settings = await this.itOpsSettings.getSettingsForWrite(tenantId, mg);
     const parents = await lockBindingWrite(mg, tenantId, interfaceId, null, payload);
@@ -350,17 +335,7 @@ export class InterfaceBindingsService {
       environment,
       source_instance_id: sourceDeployment.id,
       target_instance_id: targetDeployment.id,
-      source_endpoint: this.normalizeNullable(payload.source_endpoint),
-      target_endpoint: this.normalizeNullable(payload.target_endpoint),
-      trigger_details: this.normalizeNullable(payload.trigger_details),
-      env_job_name: this.normalizeNullable(payload.env_job_name),
-      authentication_mode: this.normalizeAuthMode(payload.authentication_mode, settings),
-      monitoring_url: this.normalizeNullable(payload.monitoring_url),
-      env_notes: this.normalizeNullable(payload.env_notes),
       status: this.normalizeStatus(payload.status, settings),
-      integration_tool_application_id: payload.integration_tool_application_id
-        ? (await this.ensureIntegrationTool(payload.integration_tool_application_id, tenantId, mg)).id
-        : null,
     });
     [binding.interface_instance_id] = await parents.resolve([binding]);
     const saved = await repo.save(binding);
@@ -382,6 +357,7 @@ export class InterfaceBindingsService {
     const mg = opts?.manager ?? this.repo.manager;
     const repo = this.getRepo(mg);
     if (!payload || typeof payload !== 'object') throw new BadRequestException('Body is required');
+    refuseJobFields(payload, false);
     if (!tenantId) throw new BadRequestException('Tenant context is required');
 
     const settings = await this.itOpsSettings.getSettingsForWrite(tenantId, mg);
@@ -414,8 +390,7 @@ export class InterfaceBindingsService {
       }
       await this.validateInstanceAlignment(targetInterface, leg, sourceDeployment, targetDeployment, mg);
       if (movesDeployments) {
-        if (crossEnvironment || sourceDeployment.environment !== existing.environment ||
-          runnerWouldLoseEndpoint(existing, { source_instance_id: sourceDeployment.id, target_instance_id: targetDeployment.id })) throw previewRequired();
+        if (crossEnvironment || sourceDeployment.environment !== existing.environment) throw previewRequired();
         await assertBindingInRule(mg, tenantId, targetInterface.id, leg, {
           source_instance_id: sourceDeployment.id, target_instance_id: targetDeployment.id, environment: existing.environment,
         }, { interface_instance_id: existing.interface_instance_id });
@@ -426,34 +401,8 @@ export class InterfaceBindingsService {
       existing.target_instance_id = targetDeployment.id;
     }
 
-    if (payload.source_endpoint !== undefined) {
-      existing.source_endpoint = this.normalizeNullable(payload.source_endpoint);
-    }
-    if (payload.target_endpoint !== undefined) {
-      existing.target_endpoint = this.normalizeNullable(payload.target_endpoint);
-    }
-    if (payload.trigger_details !== undefined) {
-      existing.trigger_details = this.normalizeNullable(payload.trigger_details);
-    }
-    if (payload.env_job_name !== undefined) {
-      existing.env_job_name = this.normalizeNullable(payload.env_job_name);
-    }
-    if (payload.authentication_mode !== undefined) {
-      existing.authentication_mode = this.normalizeAuthMode(payload.authentication_mode, settings, existing.authentication_mode);
-    }
-    if (payload.monitoring_url !== undefined) {
-      existing.monitoring_url = this.normalizeNullable(payload.monitoring_url);
-    }
-    if (payload.env_notes !== undefined) {
-      existing.env_notes = this.normalizeNullable(payload.env_notes);
-    }
     if (normalizeBindingText(payload.status) !== null) {
       existing.status = this.normalizeStatus(payload.status, settings, existing.status ?? 'proposed', existing.status);
-    }
-    if (payload.integration_tool_application_id !== undefined) {
-      existing.integration_tool_application_id = payload.integration_tool_application_id
-        ? (await this.ensureIntegrationTool(payload.integration_tool_application_id, tenantId, mg)).id
-        : null;
     }
     if (Object.entries(before).every(([key, value]) => existing[key as keyof InterfaceBinding] === value)) return bindingResponse(existing);
     existing.updated_at = new Date();
@@ -472,10 +421,12 @@ export class InterfaceBindingsService {
     const { existing, parents } = await this.lockExisting(mg, bindingId);
     if (opts?.usageReader) await requireLinkScope(mg, opts.usageReader, [bindingId], 'id');
     const links = await readConnectionLinks(mg, existing.tenant_id, { bindingIds: [bindingId] });
+    const released = await watchJobs(mg, existing.tenant_id, { bindingIds: [bindingId] });
     const outputs = await releaseUpstreams(mg, existing.tenant_id, [bindingId]);
     await this.getRepo(mg).delete({ tenant_id: existing.tenant_id, id: bindingId });
     await dropUnboundMessageLists(mg, existing.tenant_id, [existing.interface_id]);
-    if (outputs.length) await this.audit.logMany(outputs.map((entry) => ({ ...entry, userId, ...opts?.audit })), { manager: mg });
+    const effects = [...outputs.map((entry) => ({ ...entry, userId, ...opts?.audit })), ...await released({ userId, ...opts?.audit })];
+    if (effects.length) await this.audit.logMany(effects, { manager: mg });
     await this.audit.log(
       { table: 'interface_bindings', recordId: bindingId, action: 'delete', before: existing, after: null, userId, ...opts?.audit },
       { manager: mg },

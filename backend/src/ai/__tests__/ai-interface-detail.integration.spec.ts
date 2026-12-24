@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
 import { setCurrentTenant } from '../../interfaces/__tests__/interface-seed-helpers';
+import { giveJob, useJob } from '../../interfaces/__tests__/interface-jobs.fixtures';
 import { seedMixedEnvironments, seedTwoSites } from '../../interfaces/__tests__/interface-usage-reference';
 
 // Kad and the MCP server read the detail of an interface by instance: its instances
@@ -135,15 +136,15 @@ async function testMixed(h: Harness, runner: QueryRunner) {
 
   // Where the jobs run: a server only for a person who reads the infrastructure, said to be withheld otherwise.
   await runner.query('SAVEPOINT runners');
-  await runner.query(`WITH s AS (INSERT INTO assets (tenant_id, name, asset_reference, kind, environment) VALUES ($1, 'batch-01', 'AST-7', 'vm', 'prod') RETURNING id)
-    UPDATE interface_bindings SET job_runner_asset_id = s.id FROM s WHERE tenant_id = $1 AND interface_bindings.id = $2`, [w.tenantId, w.labQa.load]);
-  await runner.query(`UPDATE interface_bindings SET job_runner_instance_id = target_instance_id WHERE tenant_id = $1 AND interface_leg_id = $2 AND id <> $3`,
-    [w.tenantId, w.labRoute.load, w.labQa.load]);
-  const runsOn = (result: any) => result.data.interface_instance_bindings.map((b: any) => b.runs_on);
-  assert.deepEqual(runsOn(await detail(h, full, 'INT-31')), [undefined, 'Laboratory · Prod', undefined, 'batch-01 (AST-7)']);
+  const [server] = await runner.query(`INSERT INTO assets (tenant_id, name, asset_reference, kind, environment) VALUES ($1, 'batch-01', 'AST-7', 'vm', 'prod') RETURNING id`, [w.tenantId]);
+  const [prodLoad] = await runner.query('SELECT id, target_instance_id FROM interface_bindings WHERE tenant_id = $1 AND id = $2', [w.tenantId, w.labProd.load]);
+  await giveJob(runner, w.tenantId, prodLoad.id, { name: 'Push', runner_instance_id: prodLoad.target_instance_id });
+  await giveJob(runner, w.tenantId, w.labQa.load, { name: 'Batch', runner_asset_id: server.id });
+  const runsOn = (result: any) => result.data.interface_jobs.map((job: any) => [job.number, job.name, job.runs_on]);
+  assert.deepEqual(runsOn(await detail(h, full, 'INT-31')), [[1, 'Push', 'Laboratory · Prod'], [2, 'Batch', 'batch-01 (AST-7)']]);
   const hiddenServer = await detail(h, landscape, 'INT-31');
-  assert.deepEqual(runsOn(hiddenServer), [undefined, 'Laboratory · Prod', undefined, null]);
-  assert.deepEqual(withheldFields(hiddenServer), ['interface_instance_bindings.network_links', 'interface_instance_bindings.runs_on']);
+  assert.deepEqual(runsOn(hiddenServer), [[1, 'Push', 'Laboratory · Prod'], [2, 'Batch', null]]);
+  assert.deepEqual(withheldFields(hiddenServer), ['interface_instance_bindings.network_links', 'interface_jobs.runs_on']);
   assert.ok(!/batch-01|AST-7/.test(JSON.stringify(hiddenServer)));
   await runner.query('ROLLBACK TO SAVEPOINT runners');
 
@@ -161,34 +162,37 @@ async function testMixed(h: Harness, runner: QueryRunner) {
 }
 
 /**
- * The job of each leg as the Instances tab names it (its own, or its leg's by default), the
- * content of the rules, the rules a first answer leaves out, and the search by job name of the screen and of the
- * assistant. The addresses are never given, and the answer says so.
+ * The jobs of the interface, each once with its settings, and the flows that name them; the content of the rules,
+ * the rules a first answer leaves out, and the search by job name of the screen and of the assistant. The addresses
+ * are never given, and the answer says so.
  */
 async function testJobsAndRules(h: Harness, runner: QueryRunner, w: Awaited<ReturnType<typeof seedMixedEnvironments>>, full: any) {
   const t = w.tenantId;
   await runner.query('SAVEPOINT jobs');
-  const usages = async () => (await detail(h, full, 'INT-31')).data.interface_instance_bindings;
-  const written = ['job_name', 'result_name', 'trigger_details', 'authentication_mode', 'integration_tool', 'notes', 'texts_cut'];
-  for (const usage of await usages()) for (const key of written) assert.ok(!(key in usage), `${key}: absent while empty`);
+  const none = (await detail(h, full, 'INT-31')).data;
+  assert.deepEqual([none.interface_jobs, none.interface_instance_bindings.some((usage: any) => 'jobs' in usage)], [[], false]);
 
-  await runner.query(`UPDATE interface_bindings SET env_job_name = 'Nightly extraction', trigger_details = 'Every day at 02:00',
-    authentication_mode = 'oauth2', env_notes = 'Restart by hand', source_endpoint = 'sftp://hidden-in', target_endpoint = 'sftp://hidden-out',
-    monitoring_url = 'https://hidden-watch' WHERE tenant_id = $1 AND interface_leg_id = $2`, [t, w.labRoute.extract]);
+  const extracts = (await runner.query('SELECT id FROM interface_bindings WHERE tenant_id = $1 AND interface_leg_id = $2 ORDER BY environment, id', [t, w.labRoute.extract])).map((row: any) => row.id);
+  const nightly = await giveJob(runner, t, extracts, { name: 'Nightly extraction', trigger_details: 'Every day at 02:00', roles: ['extract'],
+    authentication_mode: 'oauth2', notes: 'Restart by hand', source_addresses: 'sftp://hidden-in\nsftp://hidden-spare', target_addresses: 'sftp://hidden-out', monitoring_url: 'https://hidden-watch' });
+  await useJob(runner, t, w.pharmacyQa.load, nightly);
   await runner.query(`UPDATE interface_legs SET job_name = 'Default load' WHERE tenant_id = $1 AND id = $2`, [t, w.labRoute.load]);
-  await runner.query(`UPDATE interface_bindings SET env_job_name = 'Lab load', produced_format = 'csv', env_notes = repeat('n', 600), target_endpoint = 'https://hidden-lab'
-    WHERE tenant_id = $1 AND id = $2`, [t, w.labQa.load]);
-  const [prodExtract, prodLoad, qaExtract, qaLoad] = await usages();
-  for (const extract of [prodExtract, qaExtract]) {
-    assert.deepEqual([extract.job_name, extract.trigger_details, extract.authentication_mode, extract.notes, extract.texts_cut],
-      ['Nightly extraction', 'Every day at 02:00', 'oauth2', 'Restart by hand', undefined], 'its own job');
-    assert.equal(typeof extract.authentication_mode_name, 'string');
-  }
-  assert.deepEqual([prodLoad.job_name, qaLoad.job_name, qaLoad.data_format], ['Default load', 'Lab load', 'csv'], 'the job of the leg by default, then its own');
-  assert.deepEqual([qaLoad.notes.length, qaLoad.texts_cut], [500, 'notes'], 'a long text is cut and said to be');
+  const lab = await giveJob(runner, t, w.labQa.load, { name: 'Lab load', data_format: 'csv', notes: 'n'.repeat(600), target_addresses: 'https://hidden-lab' });
+  await giveJob(runner, t, w.labQa.load, { name: 'Lab check' });
+  const [set] = await runner.query('SELECT id, name FROM interface_mapping_sets WHERE tenant_id = $1 AND interface_id = $2 LIMIT 1', [t, w.labRoute.id]);
+  await runner.query('INSERT INTO interface_job_messages (tenant_id, interface_id, job_id, mapping_set_id) VALUES ($1, $2, $3, $4)', [t, w.labRoute.id, lab, set.id]);
   const answer = await detail(h, full, 'INT-31');
-  assert.ok(!/hidden-|"(source|target)_endpoint"|"monitoring_url"/.test(JSON.stringify(answer)), 'no address anywhere in the answer');
-  assert.match(answer.data.interface_instances_note, /addresses \(source address, target address, monitoring URL\) are never given here and may be filled/);
+  const jobs = answer.data.interface_jobs;
+  assert.deepEqual(jobs.map((job: any) => [job.number, job.name]), [[1, 'Nightly extraction'], [2, 'Lab load'], [3, 'Lab check']], 'a shared job is given once');
+  assert.deepEqual(answer.data.interface_instance_bindings.map((usage: any) => usage.jobs),
+    [['1. Nightly extraction'], undefined, ['1. Nightly extraction'], ['2. Lab load', '3. Lab check']], 'its jobs, in order');
+  assert.deepEqual([jobs[0].roles, jobs[0].trigger_details, jobs[0].authentication_mode, jobs[0].notes, jobs[0].texts_cut, jobs[0].also_used_by],
+    ['extract', 'Every day at 02:00', 'oauth2', 'Restart by hand', undefined, ['INT-32']]);
+  assert.equal(typeof jobs[0].authentication_mode_name, 'string');
+  assert.deepEqual([jobs[1].data_format, jobs[1].notes.length, jobs[1].texts_cut, jobs[1].messages], ['csv', 500, 'notes', [set.name]], 'a long text is cut and said to be');
+  assert.deepEqual(jobs[2], { number: 3, name: 'Lab check' }, 'an empty field is absent');
+  assert.ok(!/hidden-|"(source|target)_(endpoint|addresses)"|"monitoring_url"/.test(JSON.stringify(answer)), 'no address anywhere in the answer');
+  assert.match(answer.data.interface_instances_note, /addresses of a job \(source addresses, target addresses, monitoring URL\) are never given here and may be filled/);
 
   // The search of the screen's list, of `query_entities` and of `search_all`.
   const found = async (q: string) => {
@@ -201,7 +205,7 @@ async function testJobsAndRules(h: Harness, runner: QueryRunner, w: Awaited<Retu
     return reads[0];
   };
   assert.ok((await found('nightly extr')).includes('INT-31'));
-  assert.deepEqual([await found('lab load'), await found('default load'), await found('no such job')], [['INT-31'], ['INT-31'], []]);
+  assert.deepEqual([await found('lab load'), await found('default load'), await found('no such job')], [['INT-31'], [], []], 'a leg in use names no job');
   // A leg set up in no instance is found by its own name.
   await runner.query(`WITH i AS (INSERT INTO interfaces (tenant_id, interface_reference, name, business_purpose, source_application_id, target_application_id,
       data_category, integration_route_type, lifecycle) SELECT tenant_id, 'INT-90', 'Planned', 'Planned', source_application_id, target_application_id,
@@ -209,10 +213,6 @@ async function testJobsAndRules(h: Harness, runner: QueryRunner, w: Awaited<Retu
     INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, order_index, trigger_type, integration_pattern, data_format, job_name)
       SELECT $1, i.id, 'direct', 'source', 'target', 0, 'schedule', 'batch', 'csv', 'Planned job' FROM i`, [t, w.labRoute.id]);
   assert.deepEqual(await found('planned job'), ['INT-90']);
-  // A usage that owns its job, even an absent one, hides the name of its leg.
-  await runner.query(`UPDATE interface_bindings SET env_job_name = NULL, produced_format = 'csv' WHERE tenant_id = $1 AND interface_leg_id = $2`, [t, w.labRoute.load]);
-  assert.ok((await usages()).filter((u: any) => u.leg_type === 'load').every((u: any) => !('job_name' in u)));
-  assert.deepEqual(await found('default load'), []);
 
   // The content of a rule, then a mapping longer than one answer: every rule is read once, in order, a page at a time.
   await runner.query(`UPDATE interface_mapping_rules SET condition_text = 'If open', business_rule_text = 'Keep the last value', middleware_rule_text = 'TRIM(x)',
@@ -277,10 +277,13 @@ async function testWorstCase(h: Harness, runner: QueryRunner, w: Awaited<ReturnT
       p AS (INSERT INTO interface_instances (tenant_id, interface_id, environment, name, lifecycle)
         SELECT $1, $2, 'prod', ${long("'Instance ' || g")}, 'active' FROM generate_series(1, 30) g RETURNING id),
       b AS (INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, environment, interface_leg_id,
-          source_instance_id, target_instance_id, env_job_name, trigger_details, env_notes, status)
+          source_instance_id, target_instance_id, status)
         SELECT $1, $2, p.id, 'prod', l.id, CASE l.leg_type WHEN 'extract' THEN $3::uuid ELSE $4::uuid END,
-          CASE l.leg_type WHEN 'load' THEN $5::uuid ELSE $4::uuid END, ${long("'Job'")}, ${long("'Daily'")}, ${long("'Notes'")}, 'active'
-          FROM p CROSS JOIN interface_legs l WHERE l.tenant_id = $1 AND l.interface_id = $2 RETURNING id)
+          CASE l.leg_type WHEN 'load' THEN $5::uuid ELSE $4::uuid END, 'active'
+          FROM p CROSS JOIN interface_legs l WHERE l.tenant_id = $1 AND l.interface_id = $2 RETURNING id),
+      j AS (INSERT INTO interface_jobs (id, tenant_id, name, trigger_details, notes)
+        SELECT b.id, $1, ${long("'Job'")}, ${long("'Daily'")}, ${long("'Notes'")} FROM b RETURNING id),
+      c2 AS (INSERT INTO interface_binding_jobs (tenant_id, interface_id, binding_id, job_id, position) SELECT $1, $2, j.id, j.id, 0 FROM j)
       INSERT INTO interface_connection_links (tenant_id, connection_id, interface_binding_id) SELECT $1, c.id, b.id FROM b CROSS JOIN c`,
     [w.tenantId, w.pharmacyRoute.id, w.sourceQa, relay, target]);
     // The reviewer's loaded interface: eleven texts of 1,500 characters, fifteen web links and fifteen key identifiers.

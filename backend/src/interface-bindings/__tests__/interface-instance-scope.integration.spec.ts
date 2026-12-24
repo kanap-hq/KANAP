@@ -14,7 +14,6 @@ import { editorFixture } from '../../interfaces/__tests__/interface-editor.fixtu
 import { services } from '../../interfaces/__tests__/interface-instance.fixtures';
 import { reference } from '../../interfaces/__tests__/interface-usage-reference';
 import { readInterfaceExchanges } from '../../interfaces/interface-exchange-read';
-import { InterfaceBindingSettings1856700000000 } from '../../migrations/1856700000000-interface-binding-settings';
 import { InterfaceInstanceExclusions1856680000000 } from '../../migrations/1856680000000-interface-instance-exclusions';
 import { reject, setTenant } from '../../migrations/__tests__/interface-instances.fixtures';
 import { assert, inRolledBackTransaction, runSpecs, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
@@ -36,7 +35,7 @@ async function exercise(runner: QueryRunner) {
   }));
   const create = (name: string) => ({
     operation: 'create_instance', interface_id, name, environment: 'prod', lifecycle: 'active',
-    bindings: fields.map(row => ({ ...row, env_job_name: name })),
+    bindings: fields.map(row => ({ ...row, jobs: [{ name }] })),
   });
   const scope = [{ leg_id: course, excluded: true }];
   const cmd = (change: object, choices = scope) => ({ command: { operation: 'edit_instance', change, scope: choices } });
@@ -103,7 +102,7 @@ async function exercise(runner: QueryRunner) {
   const article = await crud.get(interface_id, { include: 'instances' }, { manager, usageReader: actor });
   assert.deepEqual(article.instances.find((p: any) => p.id === north.id).excluded_leg_ids, [course]);
   const history = await manager.query(`SELECT record_id, after_json FROM audit_log WHERE tenant_id = $1 AND source_ref = $2`, [tenantId, sourceRef]);
-  assert.equal(history.length, 1 + fields.length);
+  assert.equal(history.length, 1 + fields.length + 1, 'the instance, its flows and their one job');
   assert.deepEqual(history.find((h: any) => h.record_id === north.id).after_json.excluded_leg_ids, [course]);
   const files = new InterfaceFileExportService({ listIds: async () => ({ ids: [interface_id], total: 1 }) } as any);
   await assert.rejects(files.exportInterfaceFile(manager, actor, {}, 'en', 'csv'), { status: 409 });
@@ -149,21 +148,21 @@ async function localSettings(runner: QueryRunner) {
   const other = await commands.apply({
     operation: 'create_instance', interface_id, environment: 'prod', name: 'South', bindings: [
       { interface_leg_id: accounts, source_instance_id: input.source_instance_id, target_instance_id: input.target_instance_id,
-        env_job_name: 'Separate job' },
+        jobs: [{ name: 'Separate job' }] },
     ],
   }, actor, options);
-  const change = { operation: 'update_binding', interface_binding_id: input.id, trigger_type: 'event_based',
-    integration_pattern: 'rest_api_sync', produced_format: 'xml' };
-  await assert.rejects(commands.preview({ ...change, trigger_type: 'invalid' }, actor, options), { status: 400 });
-  await assert.rejects(commands.preview({ ...change, integration_pattern: 'invalid' }, actor, options), { status: 400 });
+  const change = { operation: 'update_binding', interface_binding_id: input.id, jobs: [
+    { name: 'Accounts', trigger_type: 'event_based', integration_pattern: 'rest_api_sync', data_format: 'xml' }] };
+  const wrong = (field: string) => ({ ...change, jobs: [{ ...change.jobs[0], [field]: 'invalid' }] });
+  await assert.rejects(commands.preview(wrong('trigger_type'), actor, options), { status: 400 });
+  await assert.rejects(commands.preview(wrong('integration_pattern'), actor, options), { status: 400 });
   const preview = await commands.preview(change, actor, options);
   const before = await read();
   await commands.apply(change, actor, { ...options, fingerprint: preview.fingerprint });
-  await new InterfaceBindingSettings1856700000000().up(runner);
   const after = await read();
   const same = (rows: typeof after, id: string, key: string) => rows.find(p => p.id === id)!.usages.find(u => u.interface_leg_id === key)!;
   const edited = same(after, prod.id, accounts);
-  assert.deepEqual([edited.trigger_type, edited.integration_pattern, edited.data_format], ['event_based', 'rest_api_sync', 'xml']);
+  assert.deepEqual(edited.jobs.map((job) => [job.name, job.trigger_type, job.integration_pattern, job.data_format]), [['Accounts', 'event_based', 'rest_api_sync', 'xml']]);
   assert.deepEqual(same(after, prod.id, badge), same(before, prod.id, badge));
   assert.deepEqual(same(after, other!.id, accounts), same(before, other!.id, accounts));
   await assert.rejects(commands.apply(change, actor, { ...options, fingerprint: preview.fingerprint }), { status: 409 });
@@ -171,6 +170,6 @@ async function localSettings(runner: QueryRunner) {
 
 assertThrowawayDatabase('instance scope');
 void runSpecs('Instance scope', [
-  ['each binding keeps its own trigger, pattern and format', () => inRolledBackTransaction(localSettings)],
+  ['the job of a flow keeps its own trigger, pattern and format', () => inRolledBackTransaction(localSettings)],
   ['an eligible destination is optional in one instance only', () => inRolledBackTransaction(exercise)],
 ]);

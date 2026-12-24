@@ -17,7 +17,7 @@ import { AnalyticsDimensionAmbiguity } from './ai-analytics-dimensions-context';
 import { entityNotFound, isUuid } from './ai-entity-reference.util';
 import { AiPolicyService, missingRightMessage } from './ai-policy.service';
 import { AiQueryExecutor } from './query/ai-query.executor';
-import { AI_ADDRESS_FIELDS } from './query/ai-interface-treatment';
+import { AI_ADDRESS_FIELDS } from './query/ai-interface-jobs';
 import { AI_PERSON_WITHOUT_NAME } from './query/ai-support.query';
 import { AI_CODE_LISTS as L, AiCodeNamer, aiNamesLanguage, type AiCodeList, type AiNamesLanguage } from './ai-code-names';
 import { aiResourceLabel } from './ai-role-labels';
@@ -86,7 +86,7 @@ export const AI_RECORD_HISTORY_NOTE = 'These are the entries of the record\'s Hi
   + '(deleted when the record no longer exists). A value of a fixed list (a status, a priority...) comes with before_label '
   + 'and after_label, the words of the History tab in the person\'s language: quote them. On an interface or a shared leg, '
   + 'scope.interfaces counts the other interfaces one operation changed (on a shared leg, all of them), on its first entry; '
-  + 'an address (source_endpoint, target_endpoint, monitoring_url) says only that it was added, changed or removed: its values are read on the History tab. '
+  + 'an address of a job (source_addresses, target_addresses, monitoring_url; source_endpoint and target_endpoint in older entries) says only that it was added, changed or removed: its values are read on the History tab. '
   + 'next_cursor reads the older entries.';
 
 export type GetRecordHistoryInput = {
@@ -309,6 +309,9 @@ function contractTypeNamed(value: unknown, language: AiScreenLanguage): unknown 
  */
 export function aiHistoryEntry(item: RecordHistoryItem, table: string, namer: AiCodeNamer): AiRecordHistoryEntryDto {
   const subject = item.subject as RecordHistorySubject & { environment?: string };
+  const jobEvent = subject.kind === 'interface_job' && item.changes.length === 0 && (item.action === 'create' || item.action === 'delete')
+    ? [{ field: 'interface_job', event: item.action === 'create' ? 'added' : 'removed', [item.action === 'create' ? 'after' : 'before']: subject.label ?? null }]
+    : [];
   const instanceEvent = subject.kind === 'interface_instance' && item.changes.length === 0 && (item.action === 'create' || item.action === 'delete')
     ? [{ field: 'interface_instance', event: item.action === 'create' ? 'added' : 'removed', [item.action === 'create' ? 'after' : 'before']: subject.label ?? subject.environment ?? null }]
     : [];
@@ -317,7 +320,7 @@ export function aiHistoryEntry(item: RecordHistoryItem, table: string, namer: Ai
     action: item.action,
     actor: withoutActorEmail(item.actor),
     subject: withSubjectName(withoutRawIds(item.subject) as RecordHistorySubject, namer),
-    changes: [...instanceEvent, ...item.changes].map((change: { field?: unknown; text?: unknown; before?: unknown; after?: unknown }) => {
+    changes: [...instanceEvent, ...jobEvent, ...item.changes].map((change: { field?: unknown; text?: unknown; before?: unknown; after?: unknown }) => {
       if (table === 'interfaces' && AI_ADDRESS_FIELDS.has(change.field)) {
         return { field: change.field, event: change.before == null ? 'added' : change.after == null ? 'removed' : 'changed', value_withheld: true };
       }

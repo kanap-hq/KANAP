@@ -1751,13 +1751,14 @@ async function ensureShopPrices() {
       source_application: source, target_application: target, route_type: 'via_middleware', middleware_applications: middleware },
     { row_type: 'leg', interface: '#prices', leg_type: 'extract', ...technical },
     { row_type: 'leg', interface: '#prices', leg_type: 'load', ...technical },
+    { row_type: 'job', ref: '#extract', name: 'SAP_PRICES', runs_on: `${middleware} prod`, roles: 'extract', ...technical },
   ];
   for (const [index, store] of stores.entries()) {
     const instance = `#shop${index}`;
     rows.push(
       { row_type: 'instance', ref: instance, interface: '#prices', environment: 'prod', name: store.name, lifecycle: 'active' },
       { row_type: 'usage', instance, leg_type: 'extract', source_deployment: `${source} prod`,
-        target_deployment: `${middleware} prod`, status: 'active', env_job_name: 'SAP_PRICES' },
+        target_deployment: `${middleware} prod`, status: 'active', jobs: '#extract' },
       { row_type: 'usage', instance, leg_type: 'load', source_deployment: `${middleware} prod`,
         target_deployment: `${target} prod/${store.name}:${store.companies}`, status: 'active' },
     );
@@ -1796,25 +1797,26 @@ async function ensureInterfaceBindings() {
     }
     const bindings = items(await apiGet(`/interfaces/${interfaceId}/bindings`));
     const existing = bindings.find((item) => item.interface_leg_id === leg.id && item.environment === row.environment);
-    const integrationToolId = row.integration_tool_application_name
-      ? await appIdByName(row.integration_tool_application_name)
-      : '';
     const body = {
       interface_leg_id: leg?.id ?? null,
       source_instance_id: sourceInstanceId,
       target_instance_id: targetInstanceId,
-      source_endpoint: row.source_endpoint || null,
-      target_endpoint: row.target_endpoint || null,
-      trigger_details: row.trigger_details || null,
-      env_job_name: row.env_job_name || null,
-      authentication_mode: lower(row.authentication_mode) || null,
-      monitoring_url: row.monitoring_url || null,
-      env_notes: row.env_notes || null,
       status: lower(row.status) || 'active',
-      integration_tool_application_id: integrationToolId || null,
     };
-    if (existing) await apiPatch(`/interface-bindings/${existing.id}`, body);
-    else await apiPost(`/interfaces/${interfaceId}/bindings`, body);
+    const binding = existing
+      ? await apiPatch(`/interface-bindings/${existing.id}`, body)
+      : await apiPost(`/interfaces/${interfaceId}/bindings`, body);
+    if (!row.job_name || existing?.jobs?.some((job) => job.name === row.job_name)) continue;
+    // Its job, and the deployment that runs it when the row names one. The values the row leaves empty come from the leg.
+    const job = {
+      name: row.job_name,
+      runner_instance_id: row.job_application_name ? await instanceIdByAppEnv(row.job_application_name, row.environment) : null,
+      ...Object.fromEntries(['source_addresses', 'target_addresses', 'trigger_details', 'authentication_mode', 'monitoring_url', 'notes']
+        .flatMap((key) => (row[key] ? [[key, row[key]]] : []))),
+    };
+    const command = { operation: 'edit_instance', change: { operation: 'update_binding', interface_binding_id: binding.id, jobs: [job] } };
+    const { fingerprint } = await apiPost('/interfaces/changes/preview', { command });
+    await apiPost('/interfaces/changes/apply', { command, fingerprint });
   }
   ok('Interface bindings ensured');
 }

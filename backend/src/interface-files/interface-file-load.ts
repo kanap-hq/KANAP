@@ -2,11 +2,12 @@ import { duplicateAfter, duplicatePath, readDuplicateState } from '../interface-
 import { createHash, randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, HttpException, Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
-import type { AuditSourceOptions } from '../audit/audit.service';
+import { writeAuditLogs, type AuditSourceOptions } from '../audit/audit.service';
 import { readMasterDataFile, type ImportReportError } from '../common/csv-sheet/master-data';
 import { CSV_ROW_CAP, type CsvLanguage } from '../common/csv-sheet/types';
 import { rowCapMessage } from '../common/csv-sheet/read';
 import { uploadedBytes } from '../common/upload';
+import { watchJobs } from '../interface-bindings/interface-job-writes';
 import { InterfaceBindingsService } from '../interface-bindings/interface-bindings.service';
 import {
   InterfaceInstanceCommandsService, assertInterfaceWriter, stable, type InterfaceInstanceChangePreview,
@@ -18,10 +19,11 @@ import { interfaceBadRequest, lockInterfaceWriteScope } from '../interfaces/inte
 import { commandRefusal, readInterfaceVersions, underSavepoint } from '../interfaces/interface-composition';
 import { lockInterfaceInstances } from '../interfaces/interface-instance-write';
 import { readEffectiveLegs, type InterfacePath } from '../interfaces/interface-usage-read';
+import { editJob } from '../interfaces/interface-job-editor';
 import { InterfacesService } from '../interfaces/services/interfaces.service';
 import type { InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 import { classifyInterfaceFile, type InterfaceFileRowResult, type InterfaceFileState } from './interface-file-classify';
-import { EXTENDED_HEADERS, EXTRA_HEADERS, fileVersion, incompatibleFile, assertLegacyFile } from './interface-file-version';
+import { EXTENDED_HEADERS, EXTRA_HEADERS, fileVersion, incompatibleFile, assertCurrentFile, assertLegacyFile } from './interface-file-version';
 import { extendedFilePlan } from './interface-file-extended';
 import { interfaceFileReport, readInterfaceFileState, type InterfaceFileGap, type InterfaceFileReport } from './interface-file-import';
 
@@ -43,12 +45,12 @@ const SAVEPOINT = 'interface_file';
 const KEYS: Record<string, string> = {
   business_code: 'interface_id', route_type: 'integration_route_type', source_application: 'source_application_id',
   target_application: 'target_application_id', middleware_applications: 'middleware_application_ids',
-  integration_tool: 'integration_tool_application_id', source_deployment: 'source_instance_id',
+  source_deployment: 'source_instance_id',
   target_deployment: 'target_instance_id', companies: 'company_ids',
 };
 /** The file column a catalog refusal names, by the settings list it comes from. */
 const CATALOG_COLUMNS: Record<string, string> = {
-  interfaceTypes: 'interface_type', interfaceDataCategories: 'data_category', interfaceTriggerTypes: 'trigger_type', interfacePatterns: 'integration_pattern', interfaceFormats: 'data_format',
+  interfaceTypes: 'interface_type', interfaceDataCategories: 'data_category', interfaceTriggerTypes: 'trigger_type', interfacePatterns: 'integration_pattern', interfaceFormats: 'data_format', interfaceAuthModes: 'authentication_mode',
 };
 const uniq = (ids: Array<string | null | undefined>) => [...new Set(ids.filter((id): id is string => !!id))].sort();
 const isNew = (handle: string) => handle.startsWith('new:') || handle.startsWith('auto:');
@@ -65,6 +67,15 @@ function withRowCapCode(error: unknown): unknown {
 }
 const body = (values: Record<string, unknown> = {}) => Object.fromEntries(Object.entries(values)
   .map(([column, value]) => [KEYS[column] ?? column, column === 'companies' && value === null ? [] : value]));
+
+/** A job row as a command takes it: its place, and its roles as a list. */
+const jobBody = ({ runs_on, ...values }: Record<string, unknown> = {}): Record<string, unknown> => {
+  const [kind, id] = typeof runs_on === 'string' ? runs_on.split(':') : [];
+  const roles = values.roles;
+  return { ...values,
+    ...(roles === undefined ? {} : { roles: typeof roles === 'string' ? roles.split('|').map((role) => role.trim().toLowerCase()).filter(Boolean) : roles ?? [] }),
+    ...(runs_on === undefined ? {} : { runner_instance_id: kind === 'deployment' ? id : null, runner_asset_id: kind === 'server' ? id : null }) };
+};
 
 export type InterfaceFileLoadOptions = { dryRun: boolean; version?: unknown; fingerprint?: string | null; audit?: AuditSourceOptions };
 
@@ -90,6 +101,7 @@ export class InterfaceFileLoadService {
     const version = fileVersion(opts.version);
     const read = await readMasterDataFile({ file: uploadedBytes(file), fields: EXTENDED_HEADERS, keys: [['row_type']], language })
       .catch((error: unknown) => { throw withRowCapCode(error); });
+    assertCurrentFile(read.ignoredColumns);
     if (read.headerError) {
       const report = interfaceFileReport(read, [], opts.dryRun, [], null);
       if (opts.dryRun) return report;
@@ -101,14 +113,13 @@ export class InterfaceFileLoadService {
     if ((version === '1' && extended) || (version === '2' && !extended)) throw incompatibleFile();
     if (extended) {
       await this.settings.lockSettingsForWrite(tenantId, mg);
-      const { scope, results, table } = await extendedFilePlan(mg, actor, read);
-      this.checkLimit(uniq(written(results).map(r => r.of?.interface)));
-      return this.finish(mg, actor, opts, read, results, scope, table, [], true);
+      const { scope, results, table, jobUses, ids } = await extendedFilePlan(mg, actor, read);
+      this.checkLimit(this.touched(results, jobUses));
+      return this.finish(mg, actor, opts, read, results, scope, table, [], jobUses, new Set(ids), true);
     }
     const seen = await readInterfaceFileState(mg, actor, read.rows);
     const before = classifyInterfaceFile(read.rows, seen);
-    const touched = uniq(written(before).map((r) => (r.type === 'interface' ? r.handle : r.of?.interface)));
-    this.checkLimit(touched);
+    this.checkLimit(this.touched(before, seen.jobUses));
 
     // The order of the repository: tenant, applications, deployments, INTs, instances, bindings.
     const scope = this.scopeOf(seen, before);
@@ -125,7 +136,14 @@ export class InterfaceFileLoadService {
     }
     const canonical = Object.fromEntries(Object.entries(state).map(([set, rows]) => [set, Array.isArray(rows) ? rows.map(stable).sort() : rows]));
     await assertLegacyFile(mg, tenantId, scope.interfaceIds);
-    return this.finish(mg, actor, opts, read, results, scope.interfaceIds, canonical, state.deployments, false);
+    return this.finish(mg, actor, opts, read, results, scope.interfaceIds, canonical, state.deployments, state.jobUses,
+      new Set(results.flatMap((r) => (r.type === 'interface' ? r.handle : r.of?.interface) ?? [])), false);
+  }
+
+  /** The interfaces the written rows reach; a job reaches every one that uses it. */
+  private touched(results: InterfaceFileRowResult[], uses: InterfaceFileState['jobUses']) {
+    return uniq(written(results).flatMap((r) => (r.type === 'job' ? uses.filter((use) => use.job_id === r.handle).map((use) => use.interface_id)
+      : [r.type === 'interface' ? r.handle : r.of?.interface])));
   }
 
   private checkLimit(touched: string[]) {
@@ -138,7 +156,7 @@ export class InterfaceFileLoadService {
   private async finish(
     mg: EntityManager, actor: InterfaceUsageReader, opts: InterfaceFileLoadOptions, read: Awaited<ReturnType<typeof readMasterDataFile>>,
     results: InterfaceFileRowResult[], ids: string[],
-    canonical: unknown, deployments: InterfaceFileState['deployments'], extended: boolean,
+    canonical: unknown, deployments: InterfaceFileState['deployments'], jobUses: InterfaceFileState['jobUses'], named: ReadonlySet<string>, extended: boolean,
   ) {
     const { tenantId, userId } = actor;
     const fingerprint = interfaceChangeFingerprint({
@@ -147,12 +165,17 @@ export class InterfaceFileLoadService {
       operation: createHash('sha256').update(stable({ rows: read.rows.map((row) => row.cells), state: canonical })).digest('hex'),
     });
 
+    // The interfaces a changed job also belongs to, when no row of the file names them.
+    const shared = results.filter((r) => r.type === 'job' && r.outcome === 'update').flatMap((r) => {
+      const interfaces = jobUses.filter((use) => use.job_id === r.handle && !named.has(use.interface_id)).map((use) => use.reference);
+      return interfaces.length ? [{ row: r.row, job: r.name ?? '', interfaces }] : [];
+    });
     const given = opts.fingerprint ?? null;
     const audit = { ...opts.audit, sourceRef: opts.audit?.sourceRef ?? randomUUID() };
     const accepted = (report: InterfaceFileReport) => report.ok && (given ? given === fingerprint : !extended && !report.requires_confirmation);
     const report = await underSavepoint(mg, SAVEPOINT, (done) => !opts.dryRun && accepted(done), async () => {
-      const gaps = await this.compose(results, actor, mg, audit, ids, extended);
-      return interfaceFileReport(read, results, opts.dryRun, gaps, fingerprint);
+      const gaps = await this.compose(results, actor, mg, audit, ids, jobUses, extended);
+      return interfaceFileReport(read, results, opts.dryRun, gaps, fingerprint, shared);
     });
     if (opts.dryRun || accepted(report)) return report;
     const preview = { ...report, dryRun: true };
@@ -166,7 +189,7 @@ export class InterfaceFileLoadService {
   /** What the load locks: the stored INTs its rows write, the applications the file names and their deployments. */
   private scopeOf(state: InterfaceFileState, results: InterfaceFileRowResult[]) {
     return {
-      interfaceIds: uniq(written(results).map((r) => (r.type === 'interface' ? r.handle : r.of?.interface)).filter((handle) => handle && !isNew(handle))),
+      interfaceIds: this.touched(results, state.jobUses).filter((handle) => !isNew(handle)),
       applicationIds: uniq(state.applications.map((row) => row.id)),
       deploymentIds: uniq(state.deployments.map((row) => row.id)),
     };
@@ -176,10 +199,15 @@ export class InterfaceFileLoadService {
    * The commands of the rows that create or update a record, kind after kind; a refused one becomes the error of
    * its row, a row whose record is not written (`new:` or `auto:` handle) refuses the rows that name it.
    */
-  private async compose(results: InterfaceFileRowResult[], actor: InterfaceUsageReader, mg: EntityManager, audit: AuditSourceOptions, locked: string[], extended: boolean): Promise<InterfaceFileGap[]> {
+  private async compose(results: InterfaceFileRowResult[], actor: InterfaceUsageReader, mg: EntityManager, audit: AuditSourceOptions, locked: string[],
+    jobUses: InterfaceFileState['jobUses'], extended: boolean): Promise<InterfaceFileGap[]> {
     const { tenantId, userId } = actor;
     // A file can swap two jobs or supply the distinguishing link on a later row.
     const before = await readDuplicateState(mg, tenantId, locked);
+    // Rows can also move a job from one flow to another: the jobs no flow has are deleted once every row is written.
+    await mg.query('SET CONSTRAINTS interface_jobs_released DEFERRED');
+    const released = await watchJobs(mg, tenantId, { interfaceIds: locked });
+    const left: Array<{ job: { id: string; name: string }; gap: InterfaceFileGap }> = [];
     const opts = { manager: mg, audit, duplicateBatch: true };
     const gaps: InterfaceFileGap[] = [];
     const ids = new Map<string, string>();
@@ -217,13 +245,22 @@ export class InterfaceFileLoadService {
       } catch (error) {
         const answer = error instanceof HttpException && error.getStatus() === 409 ? error.getResponse() as { code?: string; preview?: InterfaceInstanceChangePreview } : null;
         if (answer?.code !== 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED' || !answer.preview) throw error;
-        const gap: InterfaceFileGap = { row: r.row, code: 'INTERFACE_FILE_OUTSIDE_ATTACHMENT', operation: String(command.operation), environments: [...answer.preview.gaps.created, ...answer.preview.gaps.changed]
+        const { gaps: outside, lost_jobs: lost = [] } = answer.preview;
+        const found: InterfaceFileGap[] = [];
+        const environments = [...outside.created, ...outside.changed]
           .flatMap(({ after }) => (after ? [{ source_environment: after.source_environment, target_environment: after.target_environment,
-            cross_environment: after.cross_environment, outside_interface_instance_environment: after.outside_interface_instance_environment }] : [])) };
-        gaps.push(gap);
+            cross_environment: after.cross_environment, outside_interface_instance_environment: after.outside_interface_instance_environment }] : []));
+        const at = { row: r.row, operation: String(command.operation) };
+        if (environments.length) found.push({ ...at, code: 'INTERFACE_FILE_OUTSIDE_ATTACHMENT', environments });
+        gaps.push(...found);
+        if (lost.length) {
+          const gap: InterfaceFileGap = { ...at, code: 'INTERFACE_FILE_JOBS_LOST', environments: [], jobs: [] };
+          found.push(gap);
+          left.push(...lost.map((job) => ({ job, gap })));
+        }
         const path = await this.instances.apply(command, actor, { ...opts, fingerprint: answer.preview.fingerprint });
         // Two instances of one attachment: the gap names the one it is about.
-        if (path) gap.instance = { name: path.name?.trim() || null, environment: path.environment };
+        if (path) for (const gap of found) gap.instance = { name: path.name?.trim() || null, environment: path.environment };
         return path;
       }
     }, blamed);
@@ -252,11 +289,39 @@ export class InterfaceFileLoadService {
         await run(r, () => this.interfaces.updateLegs(iface, { items: [{ id: leg, ...r.values }] }, tenantId, userId, opts));
       }
     }
-    // Instances with their usages, then the new usages of stored instances.
+    // The stored jobs, each once for every interface that has it. A new one is written by the first usage that names it.
+    const jobRows = live('job');
+    for (const r of jobRows.filter((one) => one.outcome === 'update')) {
+      const user = jobUses.find((use) => use.job_id === r.handle);
+      if (!user) { fail(r, { code: 'INTERFACE_JOB_NOT_FOUND', message: 'This job no longer exists.', params: {} }); continue; }
+      const command = { operation: 'edit_job' as const, interface_id: user.interface_id, job_id: r.handle!, change: { action: 'update' as const, fields: jobBody(r.values) } };
+      await run(r, async () => {
+        const { fingerprint } = await editJob(mg, actor, this.settings, command, undefined, { duplicateBatch: true, audit });
+        await editJob(mg, actor, this.settings, command, fingerprint, { duplicateBatch: true, audit });
+      });
+    }
     const usages = live('usage');
+    const listOf = (r: InterfaceFileRowResult) => (typeof r.values?.jobs === 'string' ? r.values.jobs.split('|').map((one) => one.trim()) : []);
+    /** What a usage writes; null, its row refused, when it names a job whose row is. */
+    const usageBody = (r: InterfaceFileRowResult) => {
+      const { jobs, ...values } = r.values ?? {};
+      if (jobs === undefined) return body(values);
+      const list: unknown[] = [];
+      for (const handle of listOf(r)) {
+        const row = jobRows.find((one) => one.handle === handle);
+        if (row?.error) { fail(r, { code: 'INTERFACE_FILE_REF_REFUSED', message: 'This row names a refused job.', column: 'jobs', params: { value: row.name ?? '' } }); return null; }
+        list.push(isNew(handle) && !ids.has(handle) ? jobBody(row!.values) : { id: ids.get(handle) ?? handle });
+      }
+      return { ...body(values), jobs: list };
+    };
+    const tookJobs = (r: InterfaceFileRowResult, usage: { jobs: Array<{ id: string }> } | undefined) => {
+      listOf(r).forEach((handle, i) => { if (isNew(handle) && usage?.jobs[i]) ids.set(handle, usage.jobs[i].id); });
+    };
+    // Instances with their usages, then the new usages of stored instances.
     const binding = (r: InterfaceFileRowResult) => {
       const leg = id(r, r.of?.leg);
-      return leg ? { interface_leg_id: leg, ...body(r.values) } : null;
+      const values = leg && usageBody(r);
+      return values ? { interface_leg_id: leg, ...values } : null;
     };
     const created = (rows: InterfaceFileRowResult[], path: InterfacePath | null, instance: string) => {
       if (!path) return;
@@ -264,6 +329,7 @@ export class InterfaceFileLoadService {
       for (const r of rows) {
         const made = path.usages.find((usage) => usage.interface_leg_id === id(r, r.of?.leg));
         if (made) ids.set(r.handle!, made.id);
+        tookJobs(r, made);
       }
     };
     const fresh = usages.filter((r) => r.outcome === 'create');
@@ -290,19 +356,39 @@ export class InterfaceFileLoadService {
     const edited = usages.filter((r) => r.outcome === 'update');
     for (const instance of uniq(edited.map((r) => r.of?.instance))) {
       const rows = edited.filter((r) => r.of?.instance === instance);
-      const bindings = rows.filter(r => !r.of?.source).map(r => ({ interface_binding_id: r.handle, ...body(r.values) }));
+      const own = rows.filter(r => !r.of?.source).map(r => [r, usageBody(r)] as const).filter(([, values]) => values);
+      const bindings = own.map(([r, values]) => ({ interface_binding_id: r.handle, ...values }));
+      if (!bindings.length && !rows.some(r => r.of?.source)) continue;
       const command = bindings.length ? { operation: 'update_bindings', interface_instance_id: instance, bindings }
         : { operation: 'update_instance', interface_instance_id: instance };
       const blamed = (params: Record<string, unknown>) => rows.find(r => r.handle === params.binding);
-      if (!extended) await flow(rows[0], command, blamed);
+      if (!extended) {
+        const path = await flow(rows[0], command, blamed);
+        for (const [r] of own) tookJobs(r, path?.usages.find((usage) => usage.id === r.handle));
+      }
       else {
         const sources = rows.flatMap(r => (r.sources ?? []).map(usage => ({ output_binding_id: r.of!.source!, upstream_binding_id: usage })));
         await run(rows[0], () => this.instances.apply(command, actor, { ...opts, treatments: true, occurrences: { sources } }), blamed);
       }
     }
+    // A job exists by the flows that have it: a new one that no usage names would be written nowhere.
+    const cited = new Set(usages.flatMap(listOf));
+    for (const r of jobRows) {
+      if (!r.error && r.outcome === 'create' && !cited.has(r.handle!)) fail(r, { code: 'INTERFACE_FILE_JOB_UNUSED', message: 'No usage of the file names this new job.', column: 'ref', params: {} });
+    }
     for (const r of live('link', 'create')) {
       const owner = id(r, r.of?.owner);
       if (owner) await run(r, () => this.bindings.createConnectionLink(owner, { connection_id: r.of?.connection, ...r.values }, tenantId, userId, opts));
+    }
+    await mg.query('SET CONSTRAINTS interface_jobs_released IMMEDIATE');
+    const gone = await released({ userId, ...audit });
+    await writeAuditLogs(mg, gone);
+    // A job another row took is not lost.
+    const goneJobs = new Set(gone.map((entry) => (entry.table === 'interface_jobs' ? entry.recordId : (entry.before as { job_id: string }).job_id)));
+    for (const { job, gap } of left) {
+      if (!goneJobs.has(job.id)) continue;
+      if (!gap.jobs!.length) gaps.push(gap);
+      gap.jobs!.push(job.name);
     }
     const createdIds = live('interface', 'create').map((r) => ids.get(r.handle!));
     const collision = duplicateAfter(before, await readDuplicateState(mg, tenantId, uniq([...locked, ...createdIds])));

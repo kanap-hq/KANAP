@@ -488,7 +488,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
     const sourceFlows = copyBindings ? await readCopyFlows(mg, tenantId, ids) : [];
     const flowById = new Map(sourceFlows.map((flow) => [flow.id, flow]));
 
-    // A tool that is neither an endpoint nor a declared relay only follows its copied
+    // An application that only runs a job, neither an endpoint nor a declared relay, follows its copied
     // bindings. Their two business applications do not change, so the computed companies
     // stay the same. An explicit restriction instead keeps the companies of the copy below.
     const toolOnly = new Set([...originals.values()].filter((row) =>
@@ -519,8 +519,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
       if (toolOnly.has(original.id)) {
         const kept = new Set(restriction.total ? restriction.kept : scope.get(original.id));
         const retained = usagesOf.get(original.id)?.some((usage) => {
-          if (!usage.leg_type || (usage.integration_tool_application_id !== sourceAppId
-            && !(usage.job_runner_instance_id && instanceMapping.has(usage.job_runner_instance_id)))) return false;
+          if (!usage.leg_type || !usage.jobs.some((job) => job.runner_instance_id && instanceMapping.has(job.runner_instance_id))) return false;
           const companies = flowById.get(usage.interface_instance_id)?.company_ids;
           return !companies?.length || companies.some((id) => kept.has(id));
         });

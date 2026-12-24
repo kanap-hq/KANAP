@@ -95,8 +95,8 @@ async function seedInterfaceAudits(runner: QueryRunner, data: HistorySeed): Prom
   const binding = await one(
     runner,
     `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id,
-                                     target_instance_id, source_endpoint, target_endpoint, status, interface_instance_id)
-     VALUES ($1, $2, $3, 'PROD', $4, $5, 'https://source.example.invalid', 'https://target.example.invalid', 'active', $6)
+                                     target_instance_id, status, interface_instance_id)
+     VALUES ($1, $2, $3, 'PROD', $4, $5, 'active', $6)
      RETURNING id`,
     [data.tenantId, data.interfaceRecord, firstLeg.id, instanceOne, instanceTwo,
       await interfaceInstanceOf(runner, data.tenantId, data.interfaceRecord, 'PROD')],
@@ -217,7 +217,7 @@ async function seedInterfaceAudits(runner: QueryRunner, data: HistorySeed): Prom
     table: 'interface_links', recordId: linkRow, action: 'delete', userId: data.owner, before: link, after: null,
   });
 
-  // A binding: created, changed, removed.
+  // A binding: created, changed, removed. The change dates from before the jobs, when a flow held these values.
   const bindingRow = await stored(runner, 'interface_bindings', binding);
   await audit(runner, {
     table: 'interface_bindings', recordId: binding, action: 'create', userId: data.owner, after: bindingRow,

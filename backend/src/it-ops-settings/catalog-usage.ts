@@ -8,7 +8,7 @@ import { EntityManager } from 'typeorm';
  * query per source, whatever the number of values, holding the codes `countCatalogUsage` counts.
  */
 
-export type UsageRecordType = 'applications' | 'assets' | 'interfaces' | 'connections' | 'app_instances' | 'interface_bindings' | 'locations' | 'incidents' | 'server_assignments' | 'subnets' | 'technologies' | 'netbox_role_matches';
+export type UsageRecordType = 'applications' | 'assets' | 'interfaces' | 'connections' | 'app_instances' | 'interface_bindings' | 'interface_jobs' | 'locations' | 'incidents' | 'server_assignments' | 'subnets' | 'technologies' | 'netbox_role_matches';
 
 /** A predicate on `t` (the record table) or on a table joined to it; `$1` = tenant id, `$2` = the value. */
 type UsagePredicate =
@@ -37,7 +37,8 @@ const interfaces = (column: string): UsageSource => ({ record: 'interfaces', tab
 const connections = (...columns: string[]): UsageSource => ({ record: 'connections', table: 'connections', predicates: columns.map((column) => ({ kind: 'scalar', table: 'connections', column })) });
 const connectionLegs = (column: string, kind: 'scalar' | 'array' = 'scalar'): UsageSource => ({ record: 'connections', table: 'connections', predicates: [{ kind, table: 'connection_legs', column, recordId: 'connection_id' }] });
 const interfaceLegs = (column: string): UsageSource => ({ record: 'interfaces', table: 'interfaces', predicates: [{ kind: 'scalar', table: 'interface_legs', column, recordId: 'interface_id' }] });
-const binding = (column: string): UsageSource => ({ record: 'interface_bindings', table: 'interface_bindings', predicates: [{ kind: 'scalar', table: 'interface_bindings', column }] });
+/** A job counts as itself, once, however many flows it has. */
+const jobs = (column: string): UsageSource => ({ record: 'interface_jobs', table: 'interface_jobs', predicates: [{ kind: 'scalar', table: 'interface_jobs', column }] });
 
 export const CATALOG_USAGE: Record<string, UsageSource[]> = {
   applicationCategories: [applications('category')],
@@ -66,11 +67,10 @@ export const CATALOG_USAGE: Record<string, UsageSource[]> = {
   pathHopFunctions: [connectionLegs('function_code')],
   interfaceTypes: [interfaces('interface_type')],
   interfaceDataCategories: [interfaces('data_category')],
-  interfaceTriggerTypes: [interfaceLegs('trigger_type'), binding('trigger_type')],
-  interfacePatterns: [interfaceLegs('integration_pattern'), binding('integration_pattern')],
-  interfaceFormats: [interfaceLegs('data_format'),
-    { record: 'interface_bindings', table: 'interface_bindings', predicates: [{ kind: 'scalar', table: 'interface_bindings', column: 'produced_format' }] }],
-  interfaceAuthModes: [{ record: 'interface_bindings', table: 'interface_bindings', predicates: [{ kind: 'scalar', table: 'interface_bindings', column: 'authentication_mode' }] }],
+  interfaceTriggerTypes: [interfaceLegs('trigger_type'), jobs('trigger_type')],
+  interfacePatterns: [interfaceLegs('integration_pattern'), jobs('integration_pattern')],
+  interfaceFormats: [interfaceLegs('data_format'), jobs('data_format')],
+  interfaceAuthModes: [jobs('authentication_mode')],
   incidentCategories: [{ record: 'incidents', table: 'incidents', predicates: [{ kind: 'scalar', table: 'incidents', column: 'category' }], listPath: { page: '/it/incidents', field: 'category' } }],
   networkSegments: [{ record: 'subnets', table: 'settings', predicates: [] }],
   technologyFamilies: [technologies('family')],

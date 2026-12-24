@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
 import { writeAuditLog } from '../../audit/audit.service';
+import { giveJob } from '../../interfaces/__tests__/interface-jobs.fixtures';
 import { interfaceInstanceOf } from '../../interfaces/__tests__/interface-seed-helpers';
 
 // Lot L3: Plaid deletes one task, contact, location, budget line, connection or interface under
@@ -1197,7 +1198,7 @@ async function testInterfaceCards(h: Harness, runner: QueryRunner, s: Seed) {
   await runner.query('SAVEPOINT server_only');
   await runner.query('DELETE FROM interface_connection_links WHERE tenant_id = $1 AND interface_binding_id = $2', [t, ordersProd.binding]);
   const batch = await id("INSERT INTO assets (tenant_id, name, kind, environment) VALUES ($1, 'batch-01', 'vm', 'prod')", []);
-  await runner.query('UPDATE interface_bindings SET job_runner_asset_id = $3 WHERE tenant_id = $1 AND id = $2', [t, ordersProd.binding, batch]);
+  await giveJob(runner, t, ordersProd.binding, { runner_asset_id: batch });
   await denied();
   await runner.query('ROLLBACK TO SAVEPOINT server_only');
   const first = await h.previews.createPreview(context, 'delete_record', ask);

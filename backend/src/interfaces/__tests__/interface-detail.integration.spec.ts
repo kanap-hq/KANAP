@@ -32,14 +32,14 @@ function readers(runner: QueryRunner, tenantId: string) {
 
 /** Where a job runs is said by the instances of an interface, not by the public list of its bindings. */
 // The detail alone gives the job of a usage: its place, and its name and format as the Instances tab reads them.
-const withoutJob = ({ job_runner_instance_id, job_runner_asset_id, effective_job_name, data_format, result_name, ...usage }: Record<string, unknown>) => usage;
+const withoutJob = (usage: Record<string, unknown>) => usage;
 
 async function historicalContract() {
   await inRolledBackTransaction(async (runner) => {
     const w = await seedMixedEnvironments(runner);
     const { opts, detail, controller, bindingController, interfaces, bindings } = readers(runner, w.tenantId);
     const { id } = w.labRoute;
-    await runner.query("UPDATE interface_bindings SET status = 'technical', env_notes = 'Noted' WHERE tenant_id = $1 AND id = ANY($2::uuid[])",
+    await runner.query("UPDATE interface_bindings SET status = 'technical' WHERE tenant_id = $1 AND id = ANY($2::uuid[])",
       [w.tenantId, [w.labProd.extract, w.labQa.extract]]);
     const ctx = { ...opts.usageReader, manager: runner.manager, userRoles: [] };
     const external = { ...query, usageReader: ctx, context: { environment: 'qa', interface_leg_id: w.labRoute.extract } };
@@ -62,11 +62,10 @@ async function historicalContract() {
     const listed = await bindingController.list(id, req);
     assert.equal(listed.items.length, 4);
     const first = listed.items[0];
-    assert.deepEqual([first.status, first.env_notes, first.source_endpoint], ['technical', 'Noted', null]);
+    assert.deepEqual([first.status, first.jobs], ['technical', []]);
     assert.deepEqual(Object.keys(first).sort(), [
       'id', 'interface_id', 'interface_leg_id', 'leg_type', 'order_index', 'environment', 'source_instance_id', 'target_instance_id',
-      'status', 'source_endpoint', 'target_endpoint', 'trigger_details', 'env_job_name', 'authentication_mode', 'monitoring_url',
-      'env_notes', 'integration_tool_application_id', 'created_at', 'updated_at', 'source_application_id', 'target_application_id',
+      'status', 'jobs', 'created_at', 'updated_at', 'source_application_id', 'target_application_id',
       'source_deployment', 'target_deployment', 'out_of_rule', 'out_of_rule_sides',
     ].sort());
     const publicChoices = await bindingController.deploymentChoices(id, req);
@@ -174,8 +173,7 @@ async function relays() {
     assert.deepEqual([ids(forced.source), ids(forced.target)], [[w.relayA], [w.relayB]]);
     assert.deepEqual([forced.suggested_source_deployment_id, forced.suggested_target_deployment_id], [w.relayA, w.relayB]);
     const [movement] = (await detail(w.movements.id)).instances;
-    assert.deepEqual([movement.usages[1].source_application_name, movement.usages[1].target_application_name,
-      movement.usages[1].integration_tool_application_name], ['Hub A', 'Hub B', 'Scheduler']);
+    assert.deepEqual([movement.usages[1].source_application_name, movement.usages[1].target_application_name], ['Hub A', 'Hub B']);
     await runner.query('DELETE FROM interface_bindings WHERE tenant_id = $1 AND id = $2', [w.tenantId, w.movement.transform]);
     assert.equal((await detail(w.movements.id)).instances[0].continuity, 'discontinuous');
     const repair = await bindings.deploymentChoices(w.movements.id, { ...opts,
@@ -246,8 +244,7 @@ async function historicalOrphans() {
       const full = await interfaces.get(w.via, query, admin);
       const listed = await bindings.list(w.via, admin);
       assert.deepEqual(listed.items, full.instances[0].usages.map(withoutJob));
-      assert.ok(full.instances[0].usages.some((u: any) => u.env_job_name === null && u.effective_job_name === 'Night' && u.data_format === 'old_format'),
-        'the job of the leg by default');
+      assert.ok(full.instances[0].usages.every((u: any) => !u.jobs.length), 'the leg gives no job');
       assert.ok(!JSON.stringify(full).includes(other.sourceDeployment));
       const first = full.instances[0].usages[0];
       assert.equal(first.source_instance_id, null);
@@ -282,7 +279,7 @@ void runSpecs('Interface details', [
   ['controllers keep the historical projection and effective values', historicalContract],
   ['separate coverage, local companies and suggestions on two production paths', twoSites],
   ['widen either deployment search without selecting an outside deployment', mixedChoices],
-  ['a documented transfer constrains both relays independently of its tool', relays],
+  ['a documented transfer constrains both relays of an instance', relays],
   ['selective paths', routes],
   ['scopes, contributors and tenant isolation', access],
   ['an orphan is diagnosed without exposing the foreign key or inventing a parent', historicalOrphans],

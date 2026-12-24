@@ -124,19 +124,19 @@ export async function readInterfaceWriteScope(
        UNION SELECT unnest(ARRAY[source_application_id, target_application_id]) FROM interface_legs
          WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])
      ), bindings AS (
-       SELECT source_instance_id, target_instance_id, job_runner_instance_id, integration_tool_application_id
+       SELECT id, source_instance_id, target_instance_id
          FROM interface_bindings WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])
            AND ($3::boolean OR id = $4)
      ), deployments AS (
        SELECT id, application_id FROM app_instances
         WHERE tenant_id = $1 AND (id = ANY($5::uuid[])
           OR id IN (SELECT unnest(ARRAY[source_instance_id, target_instance_id]) FROM bindings)
-          OR ($7::boolean AND id IN (SELECT job_runner_instance_id FROM bindings))
+          OR ($7::boolean AND id IN (SELECT j.runner_instance_id FROM bindings b JOIN interface_binding_jobs c ON c.tenant_id = $1 AND c.binding_id = b.id
+            JOIN interface_jobs j ON j.tenant_id = c.tenant_id AND j.id = c.job_id))
           OR ($6::boolean AND application_id IN (SELECT id FROM endpoints)))
      ), apps AS (
        SELECT id FROM endpoints
        UNION SELECT application_id FROM interface_middleware_applications WHERE tenant_id = $1 AND interface_id = ANY($2::uuid[])
-       UNION SELECT integration_tool_application_id FROM bindings
        UNION SELECT application_id FROM deployments
      )
      SELECT ARRAY(SELECT id FROM apps WHERE id IS NOT NULL ORDER BY id) AS "applicationIds",

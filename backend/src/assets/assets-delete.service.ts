@@ -140,7 +140,9 @@ export class AssetsDeleteService extends BaseDeleteService<Asset> {
   private async findJobs(assetId: string, tenantId: string, manager: EntityManager) {
     const rows: Array<NamedRecord & { count: number }> = await manager.query(
       `SELECT i.interface_reference AS reference, i.name, count(*) OVER ()::int AS count FROM interfaces i
-        WHERE i.tenant_id = $1 AND i.id IN (SELECT interface_id FROM interface_bindings WHERE tenant_id = $1 AND job_runner_asset_id = $2)
+        WHERE i.tenant_id = $1 AND i.id IN (
+          SELECT c.interface_id FROM interface_jobs j JOIN interface_binding_jobs c ON c.tenant_id = j.tenant_id AND c.job_id = j.id
+           WHERE j.tenant_id = $1 AND j.runner_asset_id = $2)
         ORDER BY length(i.interface_reference), i.interface_reference, i.name LIMIT $3`,
       [tenantId, assetId, NAMED_RECORDS],
     );

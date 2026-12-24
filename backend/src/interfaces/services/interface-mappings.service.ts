@@ -3,7 +3,7 @@ import { describeDeliveries, groupBy, readDeliveryRoutes, scopedProofs } from '.
 import { assignFields, bindingKeys, fieldLegs, guardMappingWrite, insertFieldReferences, invalidReference, mappingFields, missesSource,
   readFieldReferences, requiredId } from '../interface-mapping-fields';
 import { readEffectiveLegs } from '../interface-usage-read';
-import { assertSimpleRoutes } from '../interface-legacy-route';
+import { assertLegacyStructure } from '../interface-legacy-route';
 import { BadRequestException, ConflictException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { takenRefusal } from '../../common/duplicate-name';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -745,7 +745,7 @@ export class InterfaceMappingsService {
   private async lockForEdit(mg: EntityManager, owner: { interface_id: string; tenant_id: string }) {
     const ids = [owner.tenant_id, owner.interface_id];
     await mg.query('SELECT id FROM interfaces WHERE tenant_id = $1 AND id = $2 FOR UPDATE', ids);
-    await assertSimpleRoutes(mg, owner.tenant_id, [owner.interface_id]);
+    await assertLegacyStructure(mg, owner.tenant_id, [owner.interface_id]);
   }
 
   async createRule(

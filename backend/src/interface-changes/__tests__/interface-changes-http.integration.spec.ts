@@ -213,7 +213,7 @@ async function publicReads() {
   const editor = await call('GET', `/interfaces/${w.intf}/instance-editor`, w.reader);
   expectAnswer(editor, 200, null, 'instance diagram');
   assert.ok(editor.body.instances.some((p: any) => p.id === w.prodFlow && p.branches.length));
-  assert.ok(editor.body.treatments.every((t: any) => t.connections === null));
+  assert.equal(editor.body.network_links, null, 'the network links of a person without the right');
   for (const [person, status] of [[w.restricted, 403], [w.stranger, 404]] as const) {
     expectAnswer(await call('GET', `/interfaces/${w.intf}/instance-editor`, person), status, null, 'restricted diagram');
   }
@@ -236,10 +236,10 @@ async function neighbourRoutes() {
 }
 
 /** The PATCH of a binding of today: its value changed, nothing else. */
-async function publicPatch(notes: string) {
-  const patch = await call('PATCH', `/interface-bindings/${w.binding}`, w.member, { env_notes: notes });
+async function publicPatch(status: string) {
+  const patch = await call('PATCH', `/interface-bindings/${w.binding}`, w.member, { status });
   expectAnswer(patch, 200, null, 'PATCH /interface-bindings/:id');
-  assert.deepEqual([patch.body.id, patch.body.env_notes], [w.binding, notes]);
+  assert.deepEqual([patch.body.id, patch.body.status], [w.binding, status]);
 }
 
 async function publicWrites() {
@@ -278,7 +278,9 @@ async function publicWrites() {
     assert.deepEqual(result.body.interface_instances, who === member ? [{ id: w.prodFlow, environment: 'prod' }] : []);
   }
   assert.deepEqual(await counts(tenantId), before, 'none of the refusals writes an audit entry or a cell');
-  expectAnswer(await patch({ environment: 'prod', env_notes: 'Kept' }), 200, null, 'same attachment');
+  expectAnswer(await patch({ environment: 'prod', status: 'active' }), 200, null, 'same attachment');
+  // The values a flow no longer holds are said to be on its job, never dropped in silence.
+  expectAnswer(await patch({ env_notes: 'Lost' }), 400, 'INTERFACE_BINDING_JOB_FIELD', 'a value of the job');
 }
 
 /** Both an empty PATCH of the legs and a write return their values; a flow on the other leg leaves one free cell. */
@@ -313,7 +315,7 @@ async function legResponseAndChoice() {
 async function publicRoutes() {
   await publicReads();
   await neighbourRoutes();
-  await publicPatch('Updated notes');
+  await publicPatch('deprecated');
   const res = await call('GET', '/config/public', null);
   expectAnswer(res, 200, null, 'GET /config/public without a token');
   assert.ok(res.body.features);
@@ -476,7 +478,7 @@ async function instanceRoutes() {
   const created = await call('POST', flows, w.member, { ...body, fingerprint: due.body.preview.fingerprint });
   expectAnswer(created, 201, null, 'POST instances');
   const id = created.body.id;
-  for (const field of ['produced_format', 'result_name', 'job_runner_instance_id', 'job_runner_asset_id', 'job_runner_withheld']) {
+  for (const field of ['produced_format', 'result_name', 'env_job_name', 'source_endpoint', 'job_runner_instance_id', 'job_runner_withheld']) {
     assert.equal(field in created.body.usages[0], false, field);
   }
   assert.deepEqual([created.body.environment, created.body.name, created.body.interface_id], ['dev', 'Dev', w.intf]);
@@ -525,18 +527,33 @@ async function jobRunners() {
   expectAnswer(await call('GET', path, w.restricted), 403, null, 'a restricted Business Contributor');
   expectAnswer(await call('GET', `${path}?environment=moon`, w.admin), 400, 'INTERFACE_QUERY_INVALID', 'an unknown environment');
 
-  const update = (job_runner_asset_id: string | null) => ({ operation: 'edit_instance', sources: [],
-    change: { operation: 'update_binding', interface_binding_id: w.binding, job_runner_asset_id } });
-  expectAnswer(await call('POST', '/interfaces/changes/preview', w.member, command(update(server.id))), 403, 'MODULE_RIGHT_REQUIRED', 'a server without infrastructure');
-  expectAnswer(await confirmed(w.admin, update(server.id)), 200, null, 'a server');
-  const usage = async (person: Person) => {
+  const flow = (jobs: object[]) => ({ operation: 'edit_instance', sources: [], change: { operation: 'update_binding', interface_binding_id: w.binding, jobs } });
+  const onServer = flow([{ name: 'Nightly', runner_asset_id: server.id }]);
+  expectAnswer(await call('POST', '/interfaces/changes/preview', w.member, command(onServer)), 403, 'MODULE_RIGHT_REQUIRED', 'a server without infrastructure');
+  expectAnswer(await confirmed(w.admin, onServer), 200, null, 'a server');
+  const nightly = async (person: Person) => {
     const detail = await call('GET', `/interfaces/${w.intf}?include=instances`, person);
-    return detail.body.instances.flatMap((instance: any) => instance.usages).find((one: any) => one.id === w.binding);
+    return detail.body.instances.flatMap((instance: any) => instance.usages).find((one: any) => one.id === w.binding).jobs[0];
   };
-  assert.equal((await usage(w.admin)).job_runner_asset_id, server.id);
-  const hidden = await usage(w.reader);
-  assert.deepEqual(['job_runner_asset_id' in hidden, hidden.job_runner_withheld], [false, true]);
-  expectAnswer(await confirmed(w.admin, update(null)), 200, null, 'the server cleared');
+  const job = await nightly(w.admin);
+  assert.equal(job.runner_asset_id, server.id);
+  const hidden = await nightly(w.reader);
+  assert.deepEqual(['runner_asset_id' in hidden, hidden.runner_withheld], [false, true]);
+  const jobs = await call('GET', '/interfaces/jobs?q=night', w.admin);
+  expectAnswer(jobs, 200, null, 'jobs offered');
+  assert.deepEqual(jobs.body.items.map((item: any) => [item.id, item.name, item.runner.name, item.used_by.length]), [[job.id, 'Nightly', 'Night_batch', 1]]);
+  expectAnswer(await call('GET', '/interfaces/jobs', w.restricted), 403, null, 'jobs, a restricted Business Contributor');
+  const elsewhere = await call('GET', '/interfaces/jobs', w.stranger);
+  assert.ok(!JSON.stringify(elsewhere.body).includes(job.id), 'never those of another workspace');
+  const edit = (change: object, interface_id = w.intf) => ({ operation: 'edit_job', interface_id, job_id: job.id, change });
+  expectAnswer(await call('POST', '/interfaces/changes/preview', w.stranger, command(edit({ action: 'update', fields: { notes: 'Taken' } }))), 409, 'INTERFACE_JOB_NOT_FOUND', 'the job of another workspace');
+  expectAnswer(await call('POST', '/interfaces/changes/preview', w.reader, command(edit({ action: 'update', fields: { notes: 'Read' } }))), 403, null, 'a reader');
+  expectAnswer(await call('POST', '/interfaces/changes/preview', w.member, command(edit({ action: 'update', fields: { runner_asset_id: null } }))), 403, 'MODULE_RIGHT_REQUIRED', 'its server');
+  expectAnswer(await confirmed(w.member, edit({ action: 'update', fields: { notes: 'Checked' } })), 200, null, 'its notes');
+  assert.equal((await nightly(w.member)).notes, 'Checked');
+  expectAnswer(await confirmed(w.admin, edit({ action: 'update', fields: { runner_asset_id: null } })), 200, null, 'the server cleared');
+  expectAnswer(await confirmed(w.admin, flow([])), 200, null, 'no job any more');
+  assert.deepEqual((await call('GET', '/interfaces/jobs?q=night', w.admin)).body.items, []);
 }
 
 async function mappingRoutes() {

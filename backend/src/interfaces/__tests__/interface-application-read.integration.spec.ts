@@ -115,8 +115,7 @@ async function historicalParity() {
       assert.equal((await sheet(runner, w.tenantId, w.records, { environment: 'prod' })).some((e) => e.id === unbound), false);
     }
     const r = await seedParallelRelays(runner);
-    await same(r.tenantId, [r.tool, r.a, r.b]);
-    assert.ok((await sheet(runner, r.tenantId, r.a)).every((e) => e.integration_tools.map((t) => t.id).join() === r.tool));
+    await same(r.tenantId, [r.a, r.b]);
   });
 }
 

@@ -9,6 +9,7 @@ import { writeXlsx } from '../../common/xlsx/write';
 import { writeCsv } from '../../common/csv-sheet/write';
 import { InterfaceInstanceCommandsService } from '../../interface-bindings/interface-instance-commands.service';
 import { copyModel } from '../../interfaces/__tests__/interface-copy.fixtures';
+import { giveJob } from '../../interfaces/__tests__/interface-jobs.fixtures';
 import { seedRoute, services } from '../../interfaces/__tests__/interface-instance.fixtures';
 import { InterfacesService } from '../../interfaces/services/interfaces.service';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
@@ -58,9 +59,11 @@ async function roundTrip(runner: QueryRunner) {
   assert.equal(type('exclusion')[0].instance, qa);
   assert.equal(type('source')[0].upstream_usage, extra);
   const first = type('usage').find(c => c.ref === people)!;
-  assert.deepEqual([first.result_name, first.status, first.source_endpoint, first.target_endpoint], ['People', 'active', '/people', '/in']);
-  assert.equal(first.job_runner_instance_id, first.target_deployment_id);
-  assert.ok(type('usage').some(c => c.job_runner_asset_id === server));
+  const jobOf = (usage: typeof first) => type('job').find(c => c.ref === usage.jobs)!;
+  assert.deepEqual([first.status, jobOf(first).name, jobOf(first).source_addresses, jobOf(first).target_addresses], ['active', 'Read', '/people', '/in']);
+  assert.equal(jobOf(first).runs_on, first.target_deployment);
+  const [{ asset_reference: serverRef }] = await mg.query('SELECT asset_reference FROM assets WHERE tenant_id=$1 AND id=$2', [tenantId, server]);
+  assert.ok(type('job').some(c => c.runs_on === serverRef));
   assert.ok(type('link').some(c => c.usage === people));
   assert.ok(type('link').some(c => c.usage === type('usage').find(u => u.leg === direct)?.ref));
   assert.ok(!(await data('csv', { environment: 'prod' })).some(c => c.row_type === 'exclusion'));
@@ -78,10 +81,10 @@ async function roundTrip(runner: QueryRunner) {
   await assert.rejects(read(encode(csv), undefined, isolated, '1'), { status: 409 });
   assert.equal((await read(encode([...csv].reverse()), undefined, isolated)).unchanged, csv.length);
   // The server a job runs on: read by its cell, changed on the screen, hidden from who cannot read the infrastructure.
-  await assert.rejects(read(encode(csv.map(c => c.job_runner_asset_id ? { ...c, job_runner_asset_id: randomUUID() } : c))), { status: 400 });
+  await assert.rejects(read(encode(csv.map(c => c.runs_on === serverRef ? { ...c, runs_on: 'AST-99999' } : c))), { status: 400 });
   const blind = { ...actor, permissions: { applications: 'member' as const } };
   const masked = await exporter.exportInterfaceFile(mg, blind, { file_version: 'auto' }, 'en', 'csv');
-  assert.ok(!masked.content.toString().includes(server));
+  assert.ok(!masked.content.toString().includes(serverRef));
   const kept = csv.filter(c => c.row_type !== 'link');
   const noLinks = encode(kept.map(c => c.row_count ? { ...c, row_count: String(kept.length) } : c));
   await assert.rejects(isolated.importFile(mg, blind, { buffer: Buffer.from(noLinks) } as Express.Multer.File, 'en', { dryRun: true, version: 'auto' }),
@@ -119,12 +122,17 @@ async function roundTrip(runner: QueryRunner) {
       RETURNING id, name
     )
     INSERT INTO interface_bindings(tenant_id,interface_id,interface_instance_id,environment,interface_leg_id,
-      source_instance_id,target_instance_id,env_job_name,status)
-    SELECT $1,$2,p.id,'prod',$3,b.source_instance_id,b.target_instance_id,p.name,'proposed'
+      source_instance_id,target_instance_id,status)
+    SELECT $1,$2,p.id,'prod',$3,b.source_instance_id,b.target_instance_id,'proposed'
       FROM peers p CROSS JOIN interface_bindings b
       WHERE b.tenant_id=$1 AND b.interface_id=$2 AND b.interface_leg_id=$3`, [tenantId, id, direct]);
+  for (const name of ['Morning', 'Evening']) {
+    const [{ id: cell }] = await mg.query(`SELECT b.id FROM interface_bindings b JOIN interface_instances p ON p.tenant_id=b.tenant_id AND p.id=b.interface_instance_id
+      WHERE b.tenant_id=$1 AND p.name=$2`, [tenantId, name]);
+    await giveJob(mg, tenantId, cell, { name });
+  }
   const peers = await data('csv');
-  const same = encode(peers.map(c => ['Morning', 'Evening'].includes(c.env_job_name) ? { ...c, env_job_name: 'Daily' } : c));
+  const same = encode(peers.map(c => c.row_type === 'job' && ['Morning', 'Evening'].includes(c.name) ? { ...c, name: 'Daily' } : c));
   const distinct = await state();
   const refused = await read(same);
   assert.deepEqual(refused.errors.map(e => e.code), ['INTERFACE_INSTANCE_DUPLICATE_PATH']);
@@ -133,9 +141,10 @@ async function roundTrip(runner: QueryRunner) {
 
   // An output that names two usages out of three has one row for each. Changing one keeps the other.
   const [{ id: third }] = await mg.query(`INSERT INTO interface_bindings(tenant_id,interface_id,interface_instance_id,environment,interface_leg_id,
-      source_instance_id,target_instance_id,env_job_name,status)
-    SELECT tenant_id,interface_id,interface_instance_id,environment,interface_leg_id,source_instance_id,target_instance_id,'Third','active'
+      source_instance_id,target_instance_id,status)
+    SELECT tenant_id,interface_id,interface_instance_id,environment,interface_leg_id,source_instance_id,target_instance_id,'active'
       FROM interface_bindings WHERE tenant_id=$1 AND id=$2 RETURNING id`, [tenantId, extra]);
+  await giveJob(mg, tenantId, third, { name: 'Third' });
   await mg.query(`INSERT INTO interface_binding_sources(tenant_id,interface_id,interface_instance_id,output_leg_id,output_binding_id,upstream_leg_id,upstream_binding_id)
     SELECT tenant_id,interface_id,interface_instance_id,output_leg_id,output_binding_id,upstream_leg_id,$2
       FROM interface_binding_sources WHERE tenant_id=$1`, [tenantId, third]);
