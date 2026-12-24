@@ -262,7 +262,6 @@
     "sections": {
       "changes": "Changes",
       "classification": "Classification",
-      "linkedRecords": "Linked records",
       "versions": "Versions",
       "workflow": "Workflow"
     },

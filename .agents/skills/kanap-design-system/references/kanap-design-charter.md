@@ -841,12 +841,12 @@ All fields inside groups use the PropertyRow pattern. All Selects use `drawerSel
 - Do not move a field to the drawer just because it is editable. If drawer placement makes the workflow cramped or hides related context, keep it in the tab content and style it with the same form rules.
 - Duplicating a value between metadata and drawer is acceptable when metadata supports fast navigation/editing and the drawer supports slower property review.
 
-**Sanctioned exception: the knowledge list (decision 2026-08-04, narrowed 2026-12-24).** The knowledge list keeps its folder tree on the left: folder navigation is core to the domain. The exception covers the list alone. A document opens in the standard workspace shell, with the standard properties panel (no tabs inside it) and Comments and History as tabs of the page.
+**Sanctioned exception: the knowledge list (decision 2026-08-04, narrowed 2026-12-24).** The knowledge list keeps its folder tree on the left: folder navigation is core to the domain. The exception covers the list alone. A document opens in the standard workspace shell, with the standard properties panel (no tabs inside it) and Relations, Comments and History as tabs of the page, after Document.
 
 **Document page mode of the shell (`breadcrumb` prop).** `PortfolioDetailWorkspaceShell` draws a document page when it receives `breadcrumb`:
 
-- The top bar (48px on one line) holds the breadcrumb on the left, in place of the back link, and the actions on the right. It alone stays in place.
-- The title, metadata, notices and tabs scroll with the content, centered on 780px at most.
+- The top bar (48px on one line) holds the breadcrumb on the left, in place of the back link, and the actions on the right, as buttons. When room is short, the breadcrumb is cut before the actions wrap. The bar alone stays in place.
+- The title, metadata, notices and tabs scroll with the content, centered on 1,100px at most.
 - The properties panel and its vertical tab start under the bar. P, the panel width, Escape and the phone layout are those of every record page.
 
 Use it for a record whose main content is a long text to read and write, filed in a hierarchy the breadcrumb can name. Every other record page keeps the default mode, with the back link and the fixed title block. Reference: `frontend/src/pages/knowledge/KnowledgeWorkspacePage.tsx`.

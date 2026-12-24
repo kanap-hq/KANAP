@@ -130,30 +130,28 @@ La cuadrícula predeterminada se centra en la identidad y la gobernanza del docu
 
 **Columnas adicionales** (ocultas por defecto, disponibles mediante el selector de columnas):
 - **Plantilla**: muestra la plantilla a partir de la cual se creó el documento, si la hay
-- **Biblioteca**: aparece automáticamente cuando **Todas las bibliotecas** está activado, y puede mostrarse manualmente en otros casos
+- **Biblioteca**: aparece automáticamente durante una búsqueda o cuando **Todas las bibliotecas** está activado, y puede mostrarse manualmente en otros casos
 
 ### Búsqueda, filtros y navegación
 
-El módulo Conocimiento admite dos estilos de navegación:
+Hay dos formas de encontrar un documento:
 
 - Navegar por una biblioteca con su árbol de carpetas cuando ya conoce el área temática.
-- Buscar en todas las bibliotecas cuando le importa más el artículo que su ubicación de almacenamiento.
+- Buscar cuando le importa más el artículo que su ubicación.
 
-El conmutador **Todas las bibliotecas** cambia la experiencia significativamente:
-- el árbol de carpetas ya no es el principal motor
-- la búsqueda se vuelve más amplia
-- la lista puede comparar contenido entre bibliotecas
-- la columna Biblioteca pasa a formar parte del contexto del resultado
+El conmutador **Todas las bibliotecas** reúne los documentos de todas las bibliotecas en una sola lista. El árbol de carpetas se oculta y aparece la columna **Biblioteca**.
 
-La navegación de biblioteca única es mejor para la curación. La búsqueda en todas las bibliotecas es mejor para la recuperación.
+El campo de búsqueda situado encima de la lista abarca todas las bibliotecas y todas las carpetas que usted puede leer, sea cual sea la que esté abierta:
+- Escriba palabras del título, del resumen o del texto, o una referencia como `DOC-12`. El número solo también funciona.
+- Durante una búsqueda, el árbol de carpetas se oculta y el conmutador **Todas las bibliotecas** permanece activado. Las columnas **Biblioteca** y **Carpeta** indican dónde está archivado cada resultado.
+- **Mis documentos**, **Documentos de mi equipo** y los filtros de columna se siguen aplicando.
+- Vacíe el campo para volver a la biblioteca y la carpeta que tenía abiertas.
 
-**Filtrado**:
-- Barra de búsqueda rápida en la parte superior de la cuadrícula
-- Filtros de columna en **Estado**, **Tipo**, **Responsable**, **Carpeta**, **Plantilla** y **Biblioteca** mediante selectores de conjunto de casillas
+Las columnas **Estado**, **Tipo**, **Responsable**, **Carpeta**, **Plantilla** y **Biblioteca** tienen un filtro con casillas.
 
 ### Mover documentos y carpetas
 
-En una vista de biblioteca única, los documentos pueden arrastrarse a las carpetas. Aparece un controlador de arrastre en cada fila cuando el arrastre está disponible. Esta es la forma más rápida de ordenar una biblioteca sin abrir cada artículo.
+En una vista de biblioteca única, los documentos pueden arrastrarse a las carpetas. Aparece un controlador de arrastre en cada fila cuando el arrastre está disponible. Esta es la forma más rápida de ordenar una biblioteca sin abrir cada artículo. El arrastre no está disponible durante una búsqueda.
 
 Los movimientos entre bibliotecas son más controlados:
 - requieren un permiso superior (`knowledge:admin`)
@@ -181,7 +179,7 @@ Los nuevos artículos pueden empezar de dos formas:
 
 Cuando crea desde una plantilla, el contenido de la plantilla se copia en el nuevo documento. A partir de ese momento, el nuevo artículo es independiente. Actualizar la plantilla más tarde no reescribe los documentos existentes.
 
-Un documento nuevo se abre con su título por escribir en la parte superior de la página. Pulse Intro para crear el documento, o Tab para crearlo y empezar a escribir su texto. Se abre en modo de edición, con el editor, el menú **⋯** y el panel de propiedades disponibles. **Crear** funciona como Intro. Una vez creado el documento, **Crear** pasa a ser **Listo**: haga clic en él para guardar y volver al lugar donde empezó, o a la biblioteca. Haga clic en **Cancelar** para eliminar el documento en su lugar. Kadratis pide confirmación primero cuando ha introducido más que el título. **Cancelar** se rechaza en cuanto otra persona ha hecho algún cambio o un comentario, ha pedido su revisión o lo ha abierto para editarlo, en cuanto otro documento lo cita, o en cuanto se añade una relación después de su creación, incluso por usted. En cualquier documento en modo de edición, haga clic en el título para cambiarlo. El título de un documento gestionado no se puede cambiar aquí.
+Un documento nuevo se abre con su título por escribir en la parte superior de la página. Pulse Intro para crear el documento, o Tab para crearlo y empezar a escribir su texto. Se abre en modo de edición, con el editor, los botones del encabezado y el panel de propiedades disponibles. **Crear** funciona como Intro. Una vez creado el documento, **Crear** pasa a ser **Listo**: haga clic en él para guardar y volver al lugar donde empezó, o a la biblioteca. Haga clic en **Cancelar** para eliminar el documento en su lugar. Kadratis pide confirmación primero cuando ha introducido más que el título. **Cancelar** se rechaza en cuanto otra persona ha hecho algún cambio o un comentario, ha pedido su revisión o lo ha abierto para editarlo, en cuanto otro documento lo cita, o en cuanto se añade una relación después de su creación, incluso por usted. En cualquier documento en modo de edición, haga clic en el título para cambiarlo. El título de un documento gestionado no se puede cambiar aquí.
 
 La página mantiene el texto en el centro y las propiedades en un panel a la derecha: vea [La página de un documento](#la-pagina-de-un-documento).
 
@@ -228,17 +226,17 @@ Mientras edita:
 - **Listo** guarda lo pendiente, libera el bloqueo y sale del modo de edición
 - Escape, pulsado fuera de un campo y fuera del texto, hace lo mismo y vuelve a la biblioteca. Un enlace de la ruta de navegación también guarda primero y después abre la lista
 - si un guardado se rechaza, la página sigue abierta en modo de edición y muestra el motivo bajo el título
-- el menú **⋯**, junto a **Listo**, contiene las demás acciones: **Crear versión**, **Importar**, **Exportar**, **Compartir** y **Solicitar revisión**. Una acción que no es posible en ese momento no aparece o está atenuada
+- las demás acciones siguen en el encabezado, junto a **Listo**: **Compartir**, **Importar**, **Exportar**, **Solicitar revisión** y **Crear versión**. Una acción que no es posible en ese momento no aparece o está atenuada
 
 El espacio de trabajo también admite la subida de imágenes en línea dentro del área de contenido markdown, de modo que las capturas de pantalla y los diagramas pueden vivir con el artículo en lugar de en una carpeta misteriosa en el escritorio de alguien. Cuando pega o hace referencia a una imagen desde una URL externa, la imagen se importa automáticamente y se almacena dentro del documento, de modo que sigue estando disponible incluso si la URL original se cae.
 
 ## Importar un documento Word
 
-Puede importar un documento Word (`.docx`) a un artículo existente de la base de conocimiento. **Importar** está en el menú **⋯** cuando está en modo de edición. En un documento nuevo, la acción está disponible en cuanto se introduce el título.
+Puede importar un documento Word (`.docx`) a un artículo existente de la base de conocimiento. **Importar** está en el encabezado cuando está en modo de edición. En un documento nuevo, la acción está disponible en cuanto se introduce el título.
 
 Cómo funciona:
 
-- Elija **⋯ > Importar** y seleccione un archivo `.docx` de su ordenador.
+- Elija **Importar** y seleccione un archivo `.docx` de su ordenador.
 - Si el artículo ya tiene contenido, un diálogo de confirmación pregunta si desea reemplazarlo. Elegir **Continuar** sobrescribe el markdown actual con el contenido importado.
 - El contenido de Word se convierte a markdown y se carga en el editor. Las imágenes incrustadas en el archivo Word se extraen y se almacenan como adjuntos en línea, de modo que no tiene que volver a subirlas manualmente.
 - El contenido importado se guarda automáticamente, como cualquier otro cambio.
@@ -257,7 +255,7 @@ Los artículos de la base de conocimiento pueden exportarse como:
 - **DOCX**
 - **ODT**
 
-**Exportar** está en el encabezado, o en el menú **⋯** mientras edita. La exportación está disponible cuando el artículo tiene contenido. Esto es útil cuando:
+**Exportar** está en el encabezado, tanto al leer como al editar. La exportación está disponible cuando el artículo tiene contenido. Esto es útil cuando:
 - un documento necesita circular fuera de Kadratis
 - un revisor prefiere marcado en formato Word
 - se necesita una instantánea PDF estable para compartir o conservar
@@ -289,12 +287,13 @@ El flujo de trabajo de revisión es opcional pero deliberado:
 - los aprobadores actúan después de que la etapa de revisión esté completa
 - los aprobadores y revisores pueden registrar notas de decisión; una nota es obligatoria para solicitar cambios
 - solicitar cambios envía el documento de vuelta para revisión
+- la nota de la última solicitud de cambios permanece en el panel de propiedades, con su autor y su fecha, hasta que se solicita la siguiente revisión
 - la fecha de la última versión aprobada permanece en el panel de propiedades
 
-Para iniciar una revisión, elija los revisores o aprobadores en el panel de propiedades en modo de edición y haga clic en **Solicitar revisión** en el encabezado (o en el menú **⋯** mientras edita). Durante la revisión, un mensaje bajo el título indica que la edición está deshabilitada, y el panel de propiedades muestra el avance. Las personas cuya decisión se espera escriben allí su nota y hacen clic en **Aprobar** o **Solicitar cambios**. Para detener la revisión y volver al texto, haga clic en **Cancelar revisión y editar** en el encabezado.
+Para iniciar una revisión, elija los revisores o aprobadores en el panel de propiedades en modo de edición y haga clic en **Solicitar revisión** en el encabezado. Durante la revisión, un mensaje bajo el título indica que la edición está deshabilitada, y el panel de propiedades muestra el avance. Las personas cuya decisión se espera escriben allí su nota y hacen clic en **Aprobar** o **Solicitar cambios**. Para detener la revisión y volver al texto, haga clic en **Cancelar revisión y editar** en el encabezado.
 
 Consecuencias importantes:
-- no puede solicitar revisión mientras hay cambios sin guardar
+- no puede solicitar una revisión mientras haya cambios sin guardar: **Solicitar revisión** está atenuado hasta que todo se haya guardado
 - necesita revisores o aprobadores asignados antes de poder solicitar una revisión
 - los documentos archivados y obsoletos no son candidatos para una nueva solicitud de revisión
 - los documentos gestionados (integrados) no usan el flujo de trabajo de revisión del módulo Conocimiento
@@ -307,13 +306,13 @@ Esto hace que la revisión tenga sentido. Si los autores pudieran seguir editand
 El encabezado permanece visible al desplazarse. A la izquierda, la ruta de navegación indica la biblioteca, las carpetas y la referencia del documento. Haga clic en la biblioteca o en una carpeta para abrir la lista en ella. A la derecha están las acciones:
 
 - **Al leer**: **Compartir**, **Exportar**, **Solicitar revisión** cuando es posible una revisión, y **Editar**.
-- **Al editar**: el menú **⋯** y **Listo**.
+- **Al editar**: **Compartir**, **Importar**, **Exportar**, **Solicitar revisión** cuando es posible una revisión, **Crear versión** y **Listo**. **Solicitar revisión** y **Crear versión** no aparecen mientras todavía está creando el documento.
 - **Cuando otra persona está editando**: un mensaje bajo el título indica quién tiene el bloqueo y hasta cuándo. **Reintentar bloqueo** sustituye a **Editar**.
 - **Cuando no puede editar**: **Solo lectura** aparece junto al título, sin botón **Editar**. En un documento gestionado, un mensaje bajo el título indica el motivo.
 
 Bajo el título, una línea muestra la referencia (haga clic en ella para copiarla), el estado, el número de la última versión, el responsable y la fecha de la última actualización. **Integrado** señala un documento gestionado, y **Validado** un documento cuyo texto actual se aprobó en una revisión.
 
-La página tiene tres pestañas: **Documento** (el texto), **Comentarios** e **Historial**. Puede cambiar de pestaña mientras edita sin perder nada.
+La página tiene cuatro pestañas: **Documento** (el texto), **Relaciones**, **Comentarios** e **Historial**. Puede cambiar de pestaña mientras edita sin perder nada. En un documento nuevo, **Relaciones** y **Comentarios** se abren una vez creado el documento.
 
 ### Panel de propiedades
 
@@ -322,13 +321,21 @@ El panel de la derecha se abre y se cierra con su pestaña vertical **Propiedade
 Las propiedades se leen como simples valores. Para cambiarlas, haga clic en **Editar**: el bloqueo las protege igual que protege el texto.
 
 - **Estado, Tipo, Carpeta y Basado en plantilla**: la plantilla solo se muestra cuando el documento procede de una, con un enlace a ella.
+- **Versión**: las tres últimas versiones, con su número, su fecha y su nota. **Historial** abre la lista completa en la pestaña Historial. Esta parte no aparece cuando el documento no tiene ninguna versión.
 - **Responsable y Resumen**
 - **Autores, Revisores y Aprobadores**: al leer, un rol que nadie ocupa queda oculto.
 - **Clasificación**: las categorías y los flujos del esquema de clasificación de su organización. Un documento puede tener varios.
-- **Registros vinculados**: al leer, una sola lista de los registros vinculados al documento. No aparece cuando no hay nada que mostrar. Al editar, cada tipo de registro tiene su propio campo de búsqueda: aplicaciones, activos, proyectos, solicitudes, tareas e incidentes.
-- **Flujo de trabajo**: durante una revisión, quién la solicitó y cuándo, el avance de cada etapa, las decisiones y sus notas. Después vienen la fecha de la última versión aprobada y la actividad reciente. Esta parte solo se muestra durante una revisión o una vez aprobada una versión.
+- **Flujo de trabajo**: durante una revisión, quién la solicitó y cuándo, el avance de cada etapa, las decisiones y sus notas. Después vienen la fecha de la última versión aprobada y la actividad reciente. Tras una solicitud de cambios, la nota permanece aquí con su autor y su fecha hasta que se solicita la siguiente revisión. Esta parte solo se muestra durante una revisión, tras una solicitud de cambios o una vez aprobada una versión.
 
-En un documento gestionado, el registro de origen controla el estado, el tipo, la carpeta, la plantilla y los registros vinculados: siguen en solo lectura mientras edita.
+En un documento gestionado, el registro de origen controla el estado, el tipo, la carpeta y la plantilla: siguen en solo lectura mientras edita.
+
+### Pestaña Relaciones
+
+La pestaña Relaciones muestra los registros vinculados al documento, por tipo: aplicaciones, activos, proyectos, solicitudes, tareas e incidentes. Haga clic en un registro para abrirlo.
+
+Para cambiar los vínculos, haga clic en **Editar**: cada tipo de registro tiene entonces su propio campo de búsqueda. En un documento gestionado, el registro de origen controla los vínculos y siguen en solo lectura.
+
+Solo ve los tipos de registro que puede leer. La pestaña no aparece si no puede leer ninguno.
 
 ### Pestaña Comentarios
 
@@ -343,11 +350,11 @@ La pestaña Historial tiene dos partes:
 - **Versiones**: cada versión con su número, su fecha y su nota. En modo de edición, **Revertir** recupera el título, el resumen y el texto de una versión. Lo que restaura pasa a ser la última versión.
 - **Cambios**: quién cambió qué en el documento, y cuándo. Vea [Historial de los registros](record-history.md).
 
-El guardado automático no añade ninguna versión. Para conservar el texto actual como versión, elija **⋯ > Crear versión** en modo de edición (no disponible en un documento gestionado). Un cambio de estado también añade una cuando el título, el resumen o el texto ha cambiado desde la última versión.
+El guardado automático no añade ninguna versión. Para conservar el texto actual como versión, haga clic en **Crear versión** en el encabezado en modo de edición (no disponible en un documento gestionado). Un cambio de estado también añade una cuando el título, el resumen o el texto ha cambiado desde la última versión.
 
 ## Relaciones y contexto entre espacios de trabajo
 
-Los documentos de la base de conocimiento pueden relacionarse directamente con:
+En su pestaña **Relaciones**, un documento puede vincularse directamente con:
 
 - Aplicaciones
 - Activos
