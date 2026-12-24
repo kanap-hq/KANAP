@@ -859,7 +859,7 @@
       "interface_reference": "Referencia de la interfaz",
       "interface_id": "ID de interfaz",
       "business_process_id": "Proceso de negocio",
-      "business_purpose": "Objetivo de negocio",
+      "business_purpose": "Propósito de negocio",
       "source_application_id": "Aplicación de origen",
       "target_application_id": "Aplicación de destino",
       "interface_type": "Tipo de interfaz",

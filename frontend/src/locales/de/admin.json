@@ -859,7 +859,7 @@
       "interface_reference": "Schnittstellenreferenz",
       "interface_id": "Schnittstellen-ID",
       "business_process_id": "Geschäftsprozess",
-      "business_purpose": "Geschäftszweck",
+      "business_purpose": "Geschäftlicher Zweck",
       "source_application_id": "Quellanwendung",
       "target_application_id": "Zielanwendung",
       "interface_type": "Schnittstellentyp",

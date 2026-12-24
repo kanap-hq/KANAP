@@ -4046,7 +4046,7 @@
     "hostingTypeRequired": "Hosting-Typ ist erforderlich.",
     "saveLayersFirst": "Speichern Sie zuerst die Verbindung, dann fügen Sie Schichten hinzu.",
     "roleRequired": "Rolle ist erforderlich.",
-    "interfaceIdNamePurposeRequired": "Name und Geschäftszweck sind erforderlich",
+    "interfaceIdNamePurposeRequired": "Name und geschäftlicher Zweck sind erforderlich",
     "selectSourceAndTarget": "Quell- und Zielanwendungen auswählen",
     "selectDataCategory": "Datenkategorie auswählen",
     "createApplicationFailed": "Fehler beim Erstellen der Anwendung",

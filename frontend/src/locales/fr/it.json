@@ -4046,7 +4046,7 @@
     "hostingTypeRequired": "Le type d'hébergement est requis.",
     "saveLayersFirst": "Enregistrez d'abord la connexion, puis ajoutez des couches.",
     "roleRequired": "Le rôle est requis.",
-    "interfaceIdNamePurposeRequired": "Le nom et l'objectif métier sont requis",
+    "interfaceIdNamePurposeRequired": "Le nom et l'objet métier sont requis",
     "selectSourceAndTarget": "Sélectionnez les applications source et cible",
     "selectDataCategory": "Sélectionnez une catégorie de données",
     "createApplicationFailed": "Échec de la création de l'application",
