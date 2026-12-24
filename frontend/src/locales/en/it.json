@@ -3573,7 +3573,6 @@
         "routeOutput": "Destination in the flow",
         "destinations": "Outputs for this interface",
         "directNeedsOutput": "A direct flow needs an independent output supplied only by this input.",
-        "keepInput": "The input remains available via middleware.",
         "mappingCount_one": "{{count}} mapping rule",
         "mappingCount_other": "{{count}} mapping rules",
         "clearOutput": "Clear output filter",
@@ -3600,7 +3599,6 @@
         "newInput": "Add an input",
         "discard": "Discard unsaved changes?",
         "discardText": "Changes in this form will be lost.",
-        "addInput": "A new input will carry the data to the middleware.",
         "multiSource": "Keep one input before switching to a direct flow.",
         "newOutput": "Add an output"
       }

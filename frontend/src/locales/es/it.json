@@ -3573,7 +3573,6 @@
         "routeOutput": "Destino en el flujo",
         "destinations": "Salidas de esta interfaz",
         "directNeedsOutput": "Para pasar a un flujo directo, esta entrada debe ser la única que alimente una salida independiente.",
-        "keepInput": "La entrada sigue disponible a través del middleware.",
         "mappingCount_one": "{{count}} regla de mapeo",
         "mappingCount_other": "{{count}} reglas de mapeo",
         "clearOutput": "Quitar filtro de salida",
@@ -3600,7 +3599,6 @@
         "newInput": "Añadir una entrada",
         "discard": "¿Descartar los cambios?",
         "discardText": "Se perderán los cambios de este formulario.",
-        "addInput": "Una nueva entrada llevará los datos al middleware.",
         "multiSource": "Conserve una sola entrada para pasar a un flujo directo.",
         "newOutput": "Añadir una salida"
       }

@@ -204,13 +204,13 @@ In the window of an existing input, output, middleware or direct flow, each fiel
 To add a source, click **+** beside **Inputs**. To add a destination, click **+** beside **Outputs**. When you add one, or switch between **Direct** and **Via middleware**, click **Save** to apply your choices.
 
 - With **Direct**, the **+** of the outputs asks for the target application and one or several source applications. The **+** of the inputs asks for the source application and one or several target applications. If the interface has only one source or one target, Kadratis proposes it. Each pair of applications gets its own flow. In a direct flow, a mapping rule reads the fields of one source. To combine fields from several sources in one rule, use a middleware.
-- With **Via middleware**, a new input goes from the source to the middleware and a new output from the middleware to the target. When the interface has a single output behind the middleware, a new input opens on **Via middleware** and feeds that output, even if other inputs already feed it. With several outputs, the window lists them: tick the ones the new input feeds.
+- With **Via middleware**, a new input goes from the source to the middleware and a new output from the middleware to the target. When the interface already has an output behind the middleware, a new input opens on **Via middleware** and feeds every output. A new output takes every input of its middleware. Untick what does not apply.
 
 Choose the middleware application in **Flow**. If the interface already uses just one, Kadratis preselects it. In **Instances**, choose a deployment of that application. On an existing flow, **By instance** means that each instance can use a different middleware application.
 
 Open an input to choose its outputs, or an output to choose its inputs. To remove a link required by an active mapping rule, first edit the rule in **Data mapping**.
 
-You can switch to **Direct** from an existing input if it alone feeds an independent output. If several outputs qualify, choose one. The input remains available through the middleware.
+You can switch to **Direct** from an input, an output or the middleware box when a single input feeds the output. From an input that feeds several outputs, choose the one to change. The input leaves the flow, unless it feeds another output. Kadratis asks for a confirmation only when instances already have settings on this flow: you will set them up again.
 
 To remove an input, an output or a direct flow, open it and click **Remove**. Before you confirm, the window lists the configurations, network links and empty instances deleted with it, the messages left without a destination and the mapping rules that read the removed input. The messages and their rules stay in **Data mapping**. In the rules listed, choose the input again: the field shows **To clarify** until then. When a box holds several direct flows, only the one chosen in **Flow** is removed. The last input and the last output have no **Remove** button: delete the interface instead.
 

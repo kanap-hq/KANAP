@@ -260,7 +260,10 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
       && pairs.some(p => l.source_application_id === p.source_application_id && l.target_application_id === p.target_application_id))) throw invalid();
   const switching = !!held && (changedRoute || source !== held.source_application_id || target !== held.target_application_id
     || from !== held.from_relay_id || to !== held.to_relay_id);
-  const next: Ends[] = [...graph.legs.filter(l => l.id !== key), ...pairs.map(p => ({ ...p, leg_type: type })),
+  // An output that becomes direct leaves the processing that only it used, and the input that fed it alone.
+  const gone = new Set(!changedRoute ? [] : [...ownSteps(scope.steps, key!), ...(type !== 'direct' ? [] : delivery!.input_leg_ids
+    .filter(i => !graph.deliveries.some(d => d.output_leg_id !== key && d.input_leg_ids.includes(i))))]);
+  const next: Ends[] = [...graph.legs.filter(l => l.id !== key && !gone.has(l.id)), ...pairs.map(p => ({ ...p, leg_type: type })),
     // The input this output gets when it leaves its direct route.
     ...(held && changedRoute && type === 'load' ? [{ leg_type: 'extract', source_application_id: held.source_application_id }] : [])];
   const header = flowHeader(next);
@@ -270,8 +273,6 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
   const proofIds = new Set(scope.proofs.filter(p => inFlow(p) && p.output_leg_id === key).map(p => p.input_leg_id));
   if (type === 'load' && [...proofIds].some(i => !inputs.includes(i))) throw invalid();
   const addInput = changedRoute && type === 'load' && !inputs.length;
-  // An output that becomes direct leaves the processing that only it used.
-  const gone = new Set(changedRoute ? ownSteps(scope.steps, key!) : []);
   if (changedRoute) {
     // A many-to-one calculation cannot silently become a direct copy.
     if (type === 'direct' && (delivery!.input_leg_ids.length > 1 || delivery!.input_leg_ids.some(i =>
@@ -291,10 +292,12 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
   if (switching) {
     const local = { ...held, leg_type: type, from_role: left, to_role: right, source_application_id: source, target_application_id: target };
     const added = { ...held, id: 'new', leg_type: 'extract', from_role: 'source', to_role: 'middleware', target_application_id: null };
-    const pairsLeft = declaredPairs(graph, id).filter(p => type === 'load' ? p.output_leg_id !== key : !outputs || p.input_leg_id !== key);
+    const pairsLeft = declaredPairs(graph, id).filter(p => !gone.has(p.input_leg_id)
+      && (type === 'load' ? p.output_leg_id !== key : !outputs || p.input_leg_id !== key));
     const pair = (input_leg_id: string, output_leg_id: string) => ({ interface_id: id, input_leg_id, output_leg_id, historical: false });
     await assertInstancesFollowFlow(mg, tenant, { id, route: header.integration_route_type,
-      source_application_id: header.source_application_id, target_application_id: header.target_application_id, proofs: scope.proofs,
+      source_application_id: header.source_application_id, target_application_id: header.target_application_id,
+      proofs: scope.proofs.filter(p => !gone.has(p.input_leg_id)),
       legs: [...graph.legs.filter(l => l.id !== key && !gone.has(l.id)), local, ...(addInput ? [added] : [])] as LocalLeg[],
       declarations: [...pairsLeft, ...(type === 'load' ? (addInput ? ['new'] : inputs).map(i => pair(i, key!)) : []), ...(outputs ?? []).map(o => pair(key!, o))],
     }, { bindings: new Set(removed.map(b => b.id)), instances: new Set() });
@@ -307,7 +310,6 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
   const preview = {
     fingerprint: createHash('sha256').update(stable({ tenant, user: actor.userId, edit, before, graph, scope, fields, bindings, links })).digest('hex'),
     removed: removed.map(b => b.environment), links: links.length, rules: moved.map(r => r.title),
-    route_changed: !!switching, adds_input: !!addInput,
   };
   if (fingerprint === undefined) return preview;
   if (!fingerprint) throw invalid();
@@ -387,7 +389,8 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
   if (joined.length) await mg.query(`INSERT INTO interface_delivery_steps(tenant_id, interface_id, output_leg_id, step_leg_id, position)
     SELECT $1,$2,$3,step,position-1 FROM unnest($4::uuid[]) WITH ORDINALITY AS s(step, position)`, [tenant, id, legId, joined]);
   if (moved.length) {
-    const references = fields.filter(f => movedIds.has(f.rule_id) && !gone.has(f.leg_id)).map(f => f.side === 'place' || !affected.has(f.rule_id) ? f :
+    const references = fields.filter(f => movedIds.has(f.rule_id)
+      && (!gone.has(f.leg_id) || (f.side === 'source' && affected.has(f.rule_id)))).map(f => f.side === 'place' || !affected.has(f.rule_id) ? f :
       f.side === 'source' && type === 'load' ? { ...f, leg_type: 'extract', leg_id: selected[0] } : { ...f, leg_type: type, leg_id: legId });
     await insertFieldReferences(mg, tenant, references);
     entries.push(...await reviseRules(mg, tenant, audit, moved.map(r => ({ before: r, after: limited(r) ? { ...r, applies_to_leg_id: null } : r })), fields, references));

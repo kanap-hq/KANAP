@@ -19,8 +19,8 @@ import { drawerMenuItemSx } from '../../../../theme/formSx';
 type Props = {
   data: InterfaceDetail; graph: Flow; choices: Named[]; leg?: FlowLeg; type: FlowLeg['leg_type'];
   canManage: boolean; onClose: () => void;
-  /** Reads the flow again; the window stays, on what the server now holds. */
-  onSaved: () => Promise<unknown>;
+  /** Reads the flow again; the window stays, on what the server now holds: this leg, or the one it has become. */
+  onSaved: (legId?: string) => Promise<unknown>;
   /** The leg is gone, or new: the window closes on a new read. */
   onApplied: () => void;
   relayBlock?: boolean;
@@ -31,10 +31,11 @@ type Props = {
 };
 /** What the person changed and the server does not hold yet. */
 type Draft = Partial<{
-  kind: FlowLeg['leg_type']; source: string | null; target: string | null; label: string; relay: string;
+  /** The route chosen, and the one it replaces. */
+  kind: FlowLeg['leg_type']; was: FlowLeg['leg_type']; source: string | null; target: string | null; label: string; relay: string;
   inputs: string[]; linked: string[]; many: string[]; chosen: string;
 }>;
-type Preview = { adds_input: boolean; removed: string[]; links: number; rules: string[]; route_changed: boolean; fingerprint: string };
+type Preview = { removed: string[]; links: number; rules: string[]; fingerprint: string };
 type Removal = {
   fingerprint: string; removed: string[]; links: number; rules: string[]; messages: string[]; unfed: string[]; unused: string[];
   emptied: Array<{ id: string; environment: string; name: string | null }>;
@@ -47,18 +48,19 @@ const checkSx = { ml: '-7px', '& .MuiCheckbox-root': { p: '5px' }, '& .MuiFormCo
 export default function FlowDialog({ data, graph, choices, leg, type: opened, canManage, onClose, onSaved, onApplied,
   onSelect, onMapping, relayBlock, group = [] }: Props) {
   const { t } = useTranslation(['it', 'common']);
-  const [draft, setDraft] = React.useState<Draft>({});
-  const edit = (change: Draft) => setDraft(was => ({ ...was, ...change }));
   const adding = !leg;
   // A route change is saved in the window, which then goes on with the leg it has become.
   const type = leg?.leg_type ?? opened;
+  const [held, setDraft] = React.useState<Draft>({});
+  // What was chosen for the former route is over once the leg has the new one: kept, it would be saved again.
+  const current = (one: Draft) => (one.was && one.was !== type ? {} : one);
+  const draft = current(held);
+  const edit = (change: Draft) => setDraft(now => ({ ...current(now), ...change }));
   const delivery = graph.deliveries.find(d => d.output_leg_id === leg?.id);
   const extracts = graph.legs.filter(l => l.leg_type === 'extract');
   const loads = graph.legs.filter(l => l.leg_type === 'load');
   const required = new Set(graph.contributions.filter(p => p.output_leg_id === leg?.id && p.rule_ids?.length).map(p => p.input_leg_id));
   const original = delivery?.input_leg_ids.filter(id => id !== leg?.id) ?? [];
-  const initialInputs = adding && extracts.length === 1 ? [extracts[0].id] : original;
-  const inputs = draft.inputs ?? initialInputs;
   // A new input goes through the middleware when an output waits there; a new output, when an input does.
   const initialKind = adding && !(type === 'extract' ? loads : extracts).length ? 'direct' : type;
   const kind = draft.kind ?? initialKind;
@@ -72,10 +74,6 @@ export default function FlowDialog({ data, graph, choices, leg, type: opened, ca
   }) : [];
   const requiredOutputs = new Set(graph.contributions.filter(p => p.input_leg_id === leg?.id && p.rule_ids?.length).map(p => p.output_leg_id));
   const initialOutputs = outputs.map(o => o.output.id);
-  // As a new output takes the only input, a new input feeds the only output.
-  const linked = draft.linked ?? (adding && type === 'extract' && loads.length === 1 && !loads[0].shared_leg_id
-    ? [loads[0].id] : initialOutputs);
-  const linksChanged = linked.length !== initialOutputs.length || linked.some(id => !initialOutputs.includes(id));
   const eligible = outputs.filter(o => o.single && !o.output.shared_leg_id);
   const chosen = draft.chosen ?? (eligible.length === 1 ? eligible[0].output.id : '');
   const destination = eligible.find(o => o.output.id === chosen)?.output;
@@ -83,6 +81,9 @@ export default function FlowDialog({ data, graph, choices, leg, type: opened, ca
   const singleInput = extracts.find(l => l.id === original[0]);
   const source = draft.source !== undefined ? draft.source : leg?.source_application_id ?? singleInput?.source_application_id ?? null;
   const target = draft.target !== undefined ? draft.target : leg?.target_application_id ?? null;
+  // The input a direct transfer goes through once it is relayed: one of its source, or the one the change adds.
+  const sameSource = type === 'direct' ? extracts.filter(l => l.source_application_id === source) : [];
+  const newInput = !adding && type === 'direct' && kind === 'load' && !sameSource.length;
   // A new direct output takes several sources, a new direct input several targets: one transfer per pair.
   const manySide = adding && direct ? (type === 'extract' ? 'target' : 'source') : null;
   const known = new Set(graph.legs.flatMap(l => l.leg_type === 'direct' && l[type === 'extract' ? 'target_application_id' : 'source_application_id'] || []));
@@ -96,6 +97,12 @@ export default function FlowDialog({ data, graph, choices, leg, type: opened, ca
   const initialRelay = fixedRelay ?? (graph.middleware.length === 1 ? graph.middleware[0].id : '');
   const relay = draft.relay ?? initialRelay;
   const relayRequired = (kind === 'extract' || kind === 'load') && !byInstance;
+  // A new output takes every input of its middleware, and a new input feeds every output: the person unticks what does not apply.
+  const relayed = (l: FlowLeg, own = l.from_relay_id ?? l.to_relay_id ?? l.middleware_application_id) => !relay || !own || own === relay;
+  const initialInputs = adding && type === 'load' ? extracts.filter(l => relayed(l)).map(l => l.id) : original;
+  const inputs = draft.inputs ?? initialInputs;
+  const linked = draft.linked ?? (adding && type === 'extract' ? loads.filter(l => !l.shared_leg_id && relayed(l)).map(l => l.id) : initialOutputs);
+  const linksChanged = linked.length !== initialOutputs.length || linked.some(id => !initialOutputs.includes(id));
   // Pinning an implicit relay counts as a route change and retires its instance settings.
   const selectedRelay = openRelay && relay === initialRelay ? null : relay || null;
   const [shared, showShared] = React.useState(false);
@@ -135,7 +142,8 @@ export default function FlowDialog({ data, graph, choices, leg, type: opened, ca
     const before = draft;
     try {
       const check = await previewChange<Preview>(change);
-      if (check.route_changed || check.removed.length || check.rules.length) {
+      // Asked only when documented settings go: the drawing shows the rest.
+      if (check.removed.length || check.links) {
         const agreed = await new Promise<boolean>(answer => ask({ check, answer }));
         if (!agreed) {
           if (!adding && !rerouting) setDraft({});
@@ -146,7 +154,8 @@ export default function FlowDialog({ data, graph, choices, leg, type: opened, ca
       await applyChange(change, check.fingerprint);
       if (adding) onApplied();
       else {
-        await onSaved();
+        // The direct transfer made from an input is its destination's: the window goes on with it.
+        await onSaved(convert ? destination?.id : undefined);
         setDraft(now => now === before ? {} : now);
       }
       return 'saved';
@@ -165,13 +174,7 @@ export default function FlowDialog({ data, graph, choices, leg, type: opened, ca
     if (typeof outcome === 'object') setError(outcome.error);
     setBusy(false);
   };
-  const save = () => attempt(async () => {
-    if (!complete) return;
-    const outcome = await send(command);
-    // The direct transfer made from an input is its destination's: the window goes on with it.
-    if (outcome === 'saved' && convert) onSelect(destination!.id);
-    return outcome;
-  });
+  const save = () => attempt(async () => { if (complete) return send(command); });
   // What remains must still take data in and deliver it. A shared half-interface can be removed too.
   const rest = graph.legs.filter(l => l.id !== leg?.id);
   const removable = canManage && !!leg && !relayBlock && rest.some(l => l.leg_type === 'extract' || l.leg_type === 'direct')
@@ -221,8 +224,6 @@ export default function FlowDialog({ data, graph, choices, leg, type: opened, ca
         <Box>{heading} → {direct ? t('it:enums.routeType.direct') : relay
           ? t(editor + 'via', { name: relayOptions.find(o => o.id === relay)?.name })
           : t('it:enums.routeType.viaMiddleware')}</Box>
-        {convert && destination && <Box>{legName(t, destination)} · {t(editor + 'keepInput')}</Box>}
-        {review.check.adds_input && <Box>{t(editor + 'addInput')}</Box>}
         {!!review.check.removed.length && <Box>{t(editor + 'reset', { count: review.check.removed.length })} {review.check.removed.map(e => environmentLabel(t, e)).join(', ')}</Box>}
         {!!review.check.links && <Box>{t(editor + 'links', { count: review.check.links })}</Box>}
         {!!review.check.rules.length && <Box>{t(editor + 'remap')} <RuleTitles titles={review.check.rules} /></Box>}
@@ -230,14 +231,13 @@ export default function FlowDialog({ data, graph, choices, leg, type: opened, ca
         {group.length > 1 && <Choice label={t(editor + (relayBlock ? 'output' : 'transfer'))} value={leg?.id ?? ''} disabled={rerouting}
           options={group.map(l => ({ id: l.id, name: exchangeName(t, l) }))}
           onChange={id => live.leave(() => { setDraft({}); setError(''); onSelect(id); })} />}
-        {!relayBlock && <ToggleButtonGroup exclusive fullWidth size="small" value={kind}
+        {(!relayBlock || (canEdit && original.length === 1)) && <ToggleButtonGroup exclusive fullWidth size="small" value={kind}
           disabled={!canEdit} onChange={(_, value) => {
             if (!value) return;
             if (value === 'load' && type === 'direct') {
-              const matches = extracts.filter(l => l.source_application_id === source);
-              edit({ kind: value, inputs: matches.length === 1 ? [matches[0].id] : [] });
+              edit({ kind: value, was: type, inputs: sameSource.slice(0, 1).map(l => l.id) });
             } else if (value === type && !adding) setDraft({ label: draft.label });
-            else edit({ kind: value });
+            else edit({ kind: value, was: type });
           }}>
           <ToggleButton value={type === 'extract' ? 'extract' : 'load'}>{t('it:enums.routeType.viaMiddleware')}</ToggleButton>
           <ToggleButton value="direct" disabled={original.length > 1 || (fromInput && !eligible.length)}>{t('it:enums.routeType.direct')}</ToggleButton>
@@ -280,8 +280,9 @@ export default function FlowDialog({ data, graph, choices, leg, type: opened, ca
         {fromInput && !direct && canEdit && !eligible.length &&
           <Box sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>{t(editor + 'directNeedsOutput')}</Box>}
         {kind === 'load' && !relayBlock && original.length > 1 && <Box sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>{t(editor + 'multiSource')}</Box>}
-        {kind === 'load' && extracts.length > 0 && <PropertyRow label={t(editor + 'feeds')}>
+        {kind === 'load' && (extracts.length > 0 || newInput) && <PropertyRow label={t(editor + 'feeds')}>
           <Stack>
+            {newInput && <FormControlLabel label={legName(t, leg, 'source')} sx={checkSx} control={<Checkbox size="small" checked disabled />} />}
             {extracts.map(l => <FormControlLabel key={l.id} label={legName(t, l)}
               sx={checkSx}
               control={<Checkbox size="small" checked={inputs.includes(l.id)}

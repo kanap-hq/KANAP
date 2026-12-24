@@ -28,7 +28,7 @@ type Props = {
 export default function InterfaceFlowTab(props: Props) {
   const { data, canManage } = props;
   const { t } = useTranslation(['it', 'common']);
-  const [dialog, open] = React.useState<{ type: FlowLeg['leg_type']; id?: string; relayBlock?: boolean }>();
+  const [dialog, open] = React.useState<{ type: FlowLeg['leg_type']; id?: string; relayBlock?: boolean; next?: string }>();
   // A restored exchange can have several origins or destinations. Its
   // header then has no single application on that side.
   const existing = !!data?.id;
@@ -83,7 +83,9 @@ export default function InterfaceFlowTab(props: Props) {
     }))));
   }
   const reread = async () => { props.onReload?.(); await flow.refetch(); };
-  const leg = dialog?.id ? byId.get(dialog.id) : undefined;
+  // The leg of the window can leave with its change: the window then shows the one that takes over.
+  const leg = byId.get(dialog?.id ?? '') ?? byId.get(dialog?.next ?? '');
+  const relayBlock = dialog?.relayBlock && leg?.leg_type === 'load';
   return (
     <Stack spacing={1.5}>
       <Typography component="h2" sx={{ fontSize: 14, fontWeight: 500 }}>{t(editor + 'exchanges')}</Typography>
@@ -91,10 +93,15 @@ export default function InterfaceFlowTab(props: Props) {
       {(!!legs.length || canManage) && <InterfaceDiagram inputs={inputs} outputs={outputs}
         addInput={canManage && <ColumnAdd label={t(editor + 'newInput')} onClick={() => open({ type: 'extract' })} />}
         addOutput={canManage && <ColumnAdd label={t(editor + 'newOutput')} onClick={() => open({ type: 'load' })} />} />}
-      {dialog && (leg || !dialog.id) && <FlowDialog type={dialog.type} leg={leg} relayBlock={dialog.relayBlock}
-        group={legsOf((dialog.relayBlock ? relays : jobs.map(job => job.ids)).find(ids => ids.includes(dialog.id ?? '')) ?? [])}
+      {dialog && (leg || !dialog.id) && <FlowDialog type={dialog.type} leg={leg} relayBlock={relayBlock}
+        group={legsOf((relayBlock ? relays : jobs.map(job => job.ids)).find(ids => ids.includes(leg?.id ?? '')) ?? [])}
         data={data} graph={graph} choices={choices} canManage={canManage}
-        onClose={() => open(undefined)} onApplied={() => { open(undefined); void reread(); }} onSaved={reread}
+        onClose={() => open(undefined)} onApplied={() => { open(undefined); void reread(); }}
+        onSaved={async next => {
+          if (next) open({ ...dialog, next });
+          await reread();
+          if (next) open({ ...dialog, id: next });
+        }}
         onSelect={id => open({ ...dialog, id })}
         onMapping={link => { open(undefined); props.onMapping?.(link); }} />}
     </Stack>
