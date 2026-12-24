@@ -1786,7 +1786,7 @@ const PAGES = {
   },
   // Release 26.12.4 and the interfaces article: the « Prices » interface (IF-FROMAGE-015, fromage-co only): SAP to the online shop
   // and the CRM through Talend, to Snowflake directly. Read-only.
-  'interface-flow-2026-12-23': {
+  'interface-flow-2026-12-24': {
     frame: 1440,
     path: '/it/interfaces/INT-11/flow',
     waitFor: 'main',
@@ -1796,7 +1796,7 @@ const PAGES = {
     },
   },
   // Two production instances, one per shop, with their deployments and jobs.
-  'interface-instances-2026-12-23': {
+  'interface-instances-2026-12-24': {
     frame: 1920,
     path: '/it/interfaces/INT-11/environments',
     waitFor: 'main',
@@ -1806,7 +1806,7 @@ const PAGES = {
     },
   },
   // One message with its Header and Line groups.
-  'interface-mapping-2026-12-23': {
+  'interface-mapping-2026-12-24': {
     frame: 1600,
     path: '/it/interfaces/INT-11/data-mapping',
     waitFor: 'main',
@@ -1815,8 +1815,19 @@ const PAGES = {
       await page.mouse.move(5, 700);
     },
   },
-  // The shared SAP_PRICES job renamed in the form, then left: the interfaces concerned are listed. Never saved.
-  'interface-shared-job-2026-12-23': {
+  // Interface map, Flow view with the middleware shown, the "Prices" interface selected: its whole path highlighted, its panel open.
+  'interface-map-flows-2026-12-24': {
+    frame: 1600,
+    path: '/it/interface-map?view=flows&middleware=1&focusInterfaceId=INT-11',
+    waitFor: 'main',
+    async prepare(page) {
+      await page.waitForFunction(() => /Prices/.test(document.querySelector('main')?.innerText || ''), { timeout: 30000 });
+      await sleep(6000);
+      await page.mouse.move(5, 700);
+    },
+  },
+  // The window of the shared SAP_PRICES job: the interfaces that use it, its settings, its messages. Read-only on the page.
+  'interface-job-2026-12-24': {
     frame: 1440,
     path: '/it/interfaces/INT-11/environments',
     waitFor: 'main',
@@ -1826,16 +1837,11 @@ const PAGES = {
       const [card] = await page.$$('xpath/.//main//button[contains(., "SAP S/4HANA")] | .//main//*[@role="button"][contains(., "SAP S/4HANA")]');
       await card.click();
       await page.waitForSelector('[role=dialog] input', { timeout: 15000 });
-      await sleep(1000);
-      const job = await page.evaluateHandle(() => [...document.querySelectorAll('[role=dialog] input')].find((i) => i.value === 'SAP_PRICES'));
-      await job.click();
-      await page.keyboard.down('Control');
-      await page.keyboard.press('a');
-      await page.keyboard.up('Control');
-      await job.type('SAP_PRICES_V2');
-      await page.keyboard.press('Tab');
-      await page.waitForFunction(() => /Price labels/.test([...document.querySelectorAll('[role=dialog]')].map((d) => d.innerText).join()), { timeout: 15000 });
-      await sleep(1000);
+      await sleep(1500);
+      await page.click('[role=dialog] button[aria-label="Open the job · SAP_PRICES"]');
+      await page.waitForFunction(() => /Used by/.test([...document.querySelectorAll('[role=dialog]')].map((d) => d.innerText).join()), { timeout: 15000 });
+      await sleep(1500);
+      await page.mouse.move(5, 700);
       if (has('dump')) console.log(await page.evaluate(() => [...document.querySelectorAll('[role=dialog]')].map((d) => d.innerText).join('\n---\n')));
     },
   },
