@@ -5,7 +5,7 @@
 The Interface Map provides a visual representation of the application landscape and the integrations between systems. It has two views:
 
 1. **Flow** (`view=flows`, the default) draws every flow described between applications, deployed or not.
-2. **Instances** (`view=instances`) draws the actual deployments, middleware included. A shared configuration has one path with its usages.
+2. **Instances** (`view=instances`) draws the actual deployments, middleware included. Each usage (a leg set up in an instance) has its own link.
 
 ## Technology Stack
 
@@ -41,7 +41,7 @@ The graph groups links by unordered node pair, including both directions. Each p
 
 ### 3. Whole path of a selection
 
-A link carries the ids of the paths it belongs to (`paths`). Selecting a link highlights every link that shares one of its paths, through each middleware, from the source to the targets, and raises their labels above the nodes. By flow, a path is one flow (`buildFlowGraph` in `flowMap.ts`). By instance, it is one branch of an instance (`usagePaths` in `targetMap.ts`). When the address names one usage of a shared configuration, only the paths of that usage are highlighted. On the Connection Map, a path is a connection.
+A link carries the ids of the paths it belongs to (`paths`). Selecting a link highlights every link that shares one of its paths, through each middleware, from the source to the targets, and raises their labels above the nodes. By flow, a path is one flow (`buildFlowGraph` in `flowMap.ts`). By instance, it is one branch of an instance (`usagePaths` in `targetMap.ts`). On the Connection Map, a path is a connection.
 
 With auto-center on, a map too large to read at once frames the whole path, at natural scale at most.
 
@@ -51,7 +51,7 @@ With auto-center on, a map too large to read at once frames the whole path, at n
 |---|---|---|
 | Read | `GET /interfaces/map?view=flows` | `GET /interfaces/map?view=usages` |
 | Boxes | Applications | Deployments |
-| Links | One per flow | One per shared configuration or private leg |
+| Links | One per flow | One per usage |
 | Environment, deployments | No filter: a flow is described once for all environments | Prod by default; conditions on the deployments apply to one instance |
 | Company | The interface serves it, as on the list | The instance serves it |
 | Middleware | `middleware=1` draws it; hidden by default | Always drawn |

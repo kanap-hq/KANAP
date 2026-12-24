@@ -355,7 +355,7 @@ Integration patterns used by interface legs (e.g., REST API, File batch, Queue, 
 **Columns**: Name, Stop offering
 
 **Where used**:
-- Interface legs and half-interfaces → **Pattern** field
+- Interface legs → **Pattern** field
 
 ### Interface authentication modes
 
@@ -364,7 +364,7 @@ Authentication modes for the legs of interface instances (e.g., Service account,
 **Columns**: Name, Stop offering
 
 **Where used**:
-- Interface instances and shared configurations → **Authentication mode** field
+- Interface instances → **Authentication mode** field
 
 ### Interface data categories
 
@@ -382,7 +382,7 @@ Data formats for interface legs (e.g., CSV, JSON, XML, IDoc, Binary).
 **Columns**: Name, Stop offering
 
 **Where used**:
-- Interface legs and half-interfaces → **Format** field
+- Interface legs → **Format** field
 
 ### Interface protocols
 
@@ -400,7 +400,7 @@ Trigger types for interface legs (e.g., Event-based, Scheduled, Real-time, Manua
 **Columns**: Name, Stop offering
 
 **Where used**:
-- Interface legs and half-interfaces → **Trigger type** field
+- Interface legs → **Trigger type** field
 
 ### Interface types { #interface-types }
 
@@ -417,14 +417,14 @@ Your own classification of interfaces. The field is optional. You can rename, ad
 
 ### Lifecycle statuses
 
-Shared lifecycle options for applications, app instances, interfaces, interface instances, shared configurations, and servers.
+Shared lifecycle options for applications, app instances, interfaces, interface instances, and servers.
 
 **Columns**: Name, Stop offering
 
 **Built-in statuses**: Proposed, Active, Deprecated and Retired are lines of text in your language, marked **Built-in**. They cannot be renamed, retired or deleted. The statuses you add are edited like any other value.
 
 **Where used**:
-- Applications, App Instances, Interfaces, Interface instances, Shared configurations, Assets → **Status** and **Lifecycle** fields
+- Applications, App Instances, Interfaces, Interface instances, Assets → **Status** and **Lifecycle** fields
 
 ---
 
@@ -466,16 +466,16 @@ This approach lets you evolve your taxonomy over time without breaking existing 
 | **Domains** | Assets (Network tab → Domain, FQDN), Administration zones page |
 | **Entities** | Connections (Source/Target Entity), Connection Map (graph tier placement) |
 | **Hosting types** | Locations (Overview), Technologies (Hosting type) |
-| **Integration patterns** | Interface legs and half-interfaces (Pattern) |
-| **Interface authentication modes** | Interface instances and shared configurations (Authentication mode) |
+| **Integration patterns** | Interface legs (Pattern) |
+| **Interface authentication modes** | Interface instances (Authentication mode) |
 | **Interface data categories** | Interfaces (Data Category) |
-| **Interface data formats** | Interface legs and half-interfaces (Format) |
+| **Interface data formats** | Interface legs (Format) |
 | **Interface protocols** | Settings only |
-| **Interface trigger types** | Interface legs and half-interfaces (Trigger type) |
+| **Interface trigger types** | Interface legs (Trigger type) |
 | **Interface types** | Interfaces (Interface type) |
 | **Incident categories** | Incidents (Category) |
 | **IP address types** | Assets (Network tab → IP Addresses → Type) |
-| **Lifecycle statuses** | Applications, App Instances, Interfaces, Interface instances, Shared configurations, Assets |
+| **Lifecycle statuses** | Applications, App Instances, Interfaces, Interface instances, Assets |
 | **Network zones** | Subnets (Network Zone), Assets (auto-populated from subnet) |
 | **Subnets** | Assets (Network tab → IP Addresses → Subnet selector) |
 | **Server roles** | Applications → Servers tab (role when linking asset to app), Connection Map (graph tier placement) |

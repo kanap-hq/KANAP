@@ -30,7 +30,7 @@ const leg = (n: number, source: number, target: number) => ({
 });
 const usage = (n: number, source: number, target: number, extra: object = {}) => ({
   id: id(20 + n), interface_instance_id: id(1), interface_leg_id: id(10 + n), environment: 'prod', status: 'active',
-  shared_config_id: null, shared_leg_name: null, leg_type: 'direct', source_application_name: APPS[source], target_application_name: APPS[target],
+  leg_type: 'direct', source_application_name: APPS[source], target_application_name: APPS[target],
   source_environment: 'prod', target_environment: 'prod', source_deployment: deployment(source), target_deployment: deployment(target),
   cross_environment: false, outside_interface_instance_environment: false, env_job_name: null, effective_job_name: null,
   job_runner_instance_id: null, job_runner_asset_id: null, ...extra,
@@ -43,7 +43,7 @@ function reading(usages: ReturnType<typeof usage>[], legs = [leg(1, 0, 1), leg(2
   return {
     id: id(99), legs, middleware: [], effective_companies: [], deployments: APPS.map((_, n) => deployment(n)),
     deliveries: legs.map((l) => ({ route: 'direct', output_leg_id: l.id, input_leg_ids: [l.id], step_leg_ids: [] })),
-    treatments: usages.map((u) => ({ leg_type: 'direct', shared_config_id: null, source_binding_id: u.id,
+    treatments: usages.map((u) => ({ leg_type: 'direct', source_binding_id: u.id,
       source_instance_id: u.source_deployment.id, target_instance_id: u.target_deployment.id,
       runner: (u as { runner?: object }).runner, connections: networks[u.id] ?? [], usages: [{ id: u.id, interface_instance_id: id(1), environment: 'prod', status: u.status }] })),
     messages,

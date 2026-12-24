@@ -1,9 +1,26 @@
 import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { QueryRunner } from 'typeorm';
+import { InterfaceInstances1856600000000 } from '../1856600000000-interface-instances';
+import { InterfaceUsageStatus1856630000000 } from '../1856630000000-interface-usage-status';
+import { InterfaceTreatmentOwners1856660000000 } from '../1856660000000-interface-treatment-owners';
+import { InterfaceJobRunnerServer1856730000000 } from '../1856730000000-interface-job-runner-server';
 
 export async function setTenant(runner: QueryRunner, tenantId: string) {
   await runner.query("SELECT set_config('app.current_tenant', $1, true)", [tenantId]);
+}
+
+/**
+ * The schema as it stood before `1856760000000` removed the shared definitions: the migrations that built it
+ * run again, each being rerun-safe. Before any seed, in a transaction that is rolled back.
+ */
+export async function restoreSharedDefinitions(runner: QueryRunner) {
+  await runner.query(`ALTER TABLE interface_connection_links DROP CONSTRAINT IF EXISTS fk_interface_connection_links_binding;
+    DROP INDEX IF EXISTS uq_interface_bindings_tenant_id`);
+  for (const migration of [new InterfaceInstances1856600000000(), new InterfaceUsageStatus1856630000000(),
+    new InterfaceTreatmentOwners1856660000000(), new InterfaceJobRunnerServer1856730000000()]) await migration.up(runner);
+  // The cutover in between retired this key.
+  await runner.query('ALTER TABLE interface_bindings DROP CONSTRAINT IF EXISTS uq_interface_binding_cell');
 }
 
 export async function insert(runner: QueryRunner, sql: string, params: unknown[]): Promise<string> {

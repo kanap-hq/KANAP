@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { EntityManager } from 'typeorm';
 import { writeAuditLogs, type AuditEntry } from '../audit/audit.service';
 import { stable } from '../interface-bindings/interface-instance-commands.service';
-import { treatmentAccess, treatmentScope } from '../interface-bindings/interface-treatment-reuse';
+import { treatmentAccess, treatmentScope } from '../interface-bindings/interface-treatments';
 import { lockInterfaceWriteScope } from './interface-companies';
 import { describeDeliveries, groupBy, scopedProofs, inFlow, selectProof, type Proof } from './interface-deliveries';
 import { lockInterfaceInstances } from './interface-instance-write';

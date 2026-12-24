@@ -219,7 +219,7 @@ PostgreSQL ran on its defaults (128 MB shared buffers, 4 MB work memory; the ste
 - Subnets: IT Ops settings hold per-location subnets (`settings.subnets`) with CIDR, optional VLAN (1-4094), network zone and description. Assets pick a subnet, which fills the network zone. Catalog usage tracking reports subnets in use.
 - Endpoints: `/connections`, `/connections/ids`, `/connections/by-server/:serverId`, `/connections/:id`, `/connections/:id/legs`, `/connections/map` (environment + lifecycle filters), `/connections/:id/interface-links`, `/connections/:id/knowledge-documents`, bulk delete.
 - Visualization: Connection Map (`/it/connection-map`) renders assets and entities as nodes and connections as edges, with bidirectional meshes for multi-asset topology; environment/lifecycle filters, multi-asset toggle, freeze/auto-center/zoom, and a side panel with deep links to asset, connection and interface workspaces.
-- Interface linkage: `interface_connection_links` joins a private binding or a shared configuration to a connection. Each owner has at most one link to a given connection. Reads count a physical link once across all usages. APIs include `GET /interface-connection-links`, `GET/POST /interface-bindings/:bindingId/connection-links`, `DELETE /interface-bindings/:bindingId/connection-links/:linkId`, `GET /connections/:id/interface-links`, `GET /interfaces/:id/connection-links`. Cross-map links pass `rootIds` and `depth=1` to keep default views scoped.
+- Interface linkage: `interface_connection_links` joins an interface binding to a connection. A binding has at most one link to a given connection. APIs include `GET /interface-connection-links`, `GET/POST /interface-bindings/:bindingId/connection-links`, `DELETE /interface-bindings/:bindingId/connection-links/:linkId`, `GET /connections/:id/interface-links`, `GET /interfaces/:id/connection-links`. Cross-map links pass `rootIds` and `depth=1` to keep default views scoped.
 
 ### Incidents
 - `IncidentsModule` keeps a tenant logbook (`INC-N` references): `incidents`, `incident_entries` (timeline), `incident_applications`, `incident_assets`, `incident_attachments`; tasks attach to incidents through `related_object_type = 'incident'` and a dedicated tasks controller. Permission resource `incidents` supports the `contributor` level.
@@ -425,7 +425,7 @@ Every table with a `tenant_id` column has `ENABLE` + `FORCE ROW LEVEL SECURITY` 
 - Budget: spend_items, spend_versions, spend_amounts, spend_allocations, spend_round_inputs (period, provenance and FTE of each budget column) and spend_round_input_lines (the quantity × price lines a column is computed from; a line references its round by `(tenant_id, round_input_id)`, backed by the round's `UNIQUE (tenant_id, id)`, and goes with it), spend_links/attachments/contacts/tasks (the lines of both natures, see "Budget Line Nature"); spend_version_totals (derived, keyed by `version_id`: the sums of the five amount columns over the months of the version's own budget year, kept by statement triggers on the amounts tables as increments, never deleted by them. A version with a month in its year has exactly one row holding those sums; a version without such a month has no row or a row of zeros, its months having been deleted after the row was created; the row goes with its version. A TRUNCATE of an amounts table truncates its totals, and a version's budget year cannot change once it has months. Never exported, rebuilt by the tenant import with `budget_version_totals_rebuild()`, checked by `backend/scripts/verify-version-totals.ts`); spend_item_analytics_values (one value per line and dimension; the value is referenced by `(tenant_id, category_id, axis_id)`, so a line can only hold a value of its own tenant that belongs to the named dimension); contracts, contract_spend_items, contract_attachments, contract_links, contract_contacts, contract_compliance_items (the compliance register, one row per contract and requirement; it references its contract by `(tenant_id, contract_id)` with `ON DELETE CASCADE`, backed by the contracts' `UNIQUE (tenant_id, id)`, so a row cannot name another tenant's contract); currency_rate_sets, freeze_states; subscriptions.
 - Portfolio: portfolio_requests and portfolio_projects with team, dependencies, phases, milestones, criteria, settings, types/categories/streams, teams, skills, employment types, task types, phase templates, effort allocations, time entries, the costs (`portfolio_cost_rates`, `portfolio_cost_items`, and `portfolio_project_cost_baselines`: a project's budget photos, added and never changed, whose jsonb detail names budget lines without a key, so the application masks the lines a person does not read), the versions of the roadmap (`portfolio_roadmap_versions`, added by each validation and never changed, version 0 the state before the first one; `portfolio_roadmap_version_projects`, the rank and dates of each project of a version), request link tables (applications, assets, business processes, capex, opex, projects), and the shared `portfolio_activities` history.
 - Tasks: tasks (`related_object_type` in `spend_item|contract|project|incident`, or standalone; `spend_item` is a budget line of either nature, the context "Budget" of the tasks list, and any other value is refused on input), task_attachments, task_applications, task_assets, task_time_entries, user_time_monthly_aggregates.
-- IT Landscape: applications and every `application_*` table (the budget line link table, `application_spend_items`, references its application and its line by `(tenant_id, id)` composite keys with `ON DELETE CASCADE`, since migration `1853690000000`; `applications` and `spend_items` carry `UNIQUE (tenant_id, id)` for them, so a link cannot join two tenants even though FK checks bypass RLS); assets and every `asset_*` table, including `asset_external_links` (one row per external inventory object, e.g. a Netbox device or VM, `tenant_id` defaulting to `app_current_tenant()`); app_instances, app_asset_assignments; connections, connection_servers, connection_legs, connection_protocols; interfaces and every `interface_*` table (instances, instance companies, bindings, legs, shared legs and configurations, owners, companies, links, attachments, dependencies, data residency, key identifiers, middleware applications, mapping sets/groups/rules, connection links); incidents and every `incident_*` table; technologies and every `technology_*` table, `asset_technologies`, `application_technologies` and `application_business_processes` (migration `1854190000000`: every key to another row is composite on `(tenant_id, id)`, so a link cannot join two tenants; `assets`, `business_processes`, `portfolio_projects` and `incidents` gained `UNIQUE (tenant_id, id)` for them). `technology_vulnerabilities` (migration `1854260000000`) names a CVE of the platform cache by its id, without a foreign key, so the tenant export and purge stay within the tenant's tables.
+- IT Landscape: applications and every `application_*` table (the budget line link table, `application_spend_items`, references its application and its line by `(tenant_id, id)` composite keys with `ON DELETE CASCADE`, since migration `1853690000000`; `applications` and `spend_items` carry `UNIQUE (tenant_id, id)` for them, so a link cannot join two tenants even though FK checks bypass RLS); assets and every `asset_*` table, including `asset_external_links` (one row per external inventory object, e.g. a Netbox device or VM, `tenant_id` defaulting to `app_current_tenant()`); app_instances, app_asset_assignments; connections, connection_servers, connection_legs, connection_protocols; interfaces and every `interface_*` table (instances, instance companies, bindings, legs, owners, companies, links, attachments, dependencies, data residency, key identifiers, middleware applications, mapping sets/groups/rules, connection links); incidents and every `incident_*` table; technologies and every `technology_*` table, `asset_technologies`, `application_technologies` and `application_business_processes` (migration `1854190000000`: every key to another row is composite on `(tenant_id, id)`, so a link cannot join two tenants; `assets`, `business_processes`, `portfolio_projects` and `incidents` gained `UNIQUE (tenant_id, id)` for them). `technology_vulnerabilities` (migration `1854260000000`) names a CVE of the platform cache by its id, without a foreign key, so the tenant export and purge stay within the tenant's tables.
 - Knowledge: documents and every `document_*` table, integrated_document_bindings, integrated_document_slot_settings, search_index.
 - AI: ai_settings, ai_api_keys, ai_conversations, ai_messages (+ attachments), ai_model_configs, ai_adapter_configs, ai_runs, ai_run_steps, ai_tool_executions, ai_action_requests, ai_approvals, ai_approval_policies, ai_autonomy_*, ai_evidence, ai_observations, ai_decisions, ai_recommendations, ai_evaluations, ai_emergency_pauses, ai_agent_* (definitions, triggers, target states, work items, audit events), ai_external_mcp_*, ai_mutation_*, ai_automation_job_catalog, ai_live_test_targets, ai_builtin_usage.
 - Cross-cutting: audit_log, item_sequences (business references), allocation_rules, notification_dedupe (when an event notification was last sent, per recipient, item and trigger; purged after a day, never exported), list_contexts (saved list filters: `POST /list-contexts { list, state: { filters } }` answers a content-addressed id, base64url of SHA-256 over tenant, list and canonical filters (set values sorted), 22 characters; the state holds the column filters only, any other parameter is refused; a GET carrying `ctx=<id>` gets the saved filters as its `filters` parameter from `ListContextInterceptor` (registered after `TenantInterceptor`, before the pipes, `common/request-pipeline.ts`), inline filters first, and `ctx` on a route without a tenant transaction answers 400; the grids send it instead of inline filters past 1,500 characters; at most 1,000 per tenant, the least recently used deleted when a new one is saved; saving is rate limited per user; purged after 90 days unused by the `list-context-purge` task; never exported).
@@ -453,11 +453,11 @@ Every column that names a row by its id (`*_id`, `*_ids`, any `uuid` column othe
 - Every key that deletes or clears rows (`CASCADE`, `SET NULL`) has an index leading with its columns (migration `1854180000000`), unless its table stays tiny and is listed in `UNINDEXED_DELETING_KEY_TABLES` with the reason. Without it, deleting the parent row reads the whole child table, every tenant included; an index on `(tenant_id, column)` is read in full. The same spec checks it.
 - Some older keys refer to `id` alone. The database could accept a reference to another tenant's row and cascade or clear it with that parent. Keys on `(tenant_id, column)` into `(tenant_id, id)`, as for cost centers, analytics values and interface bindings, refuse it.
 
-### Interface instances and shared configurations
+### Interface instances
 
 Cloud and single-tenant installations use the same interface model. The default API
 projection preserves the fields used by existing clients. A client requests
-`view=usages` to distinguish paths, physical deployments and shared configurations.
+`view=usages` to distinguish instances, their usages and physical deployments.
 Both projections check access to linked records. A restricted reader receives
 an explicit indication when links or derived counts are withheld.
 
@@ -468,7 +468,7 @@ the leg cannot turn that rule into one that applies to every leg.
 The assistant checks permissions again at approval and filters saved interface
 previews against current access when a conversation is reopened.
 
-Migration `1856600000000` adds four tenant-scoped tables with forced RLS. Each
+Migration `1856600000000` introduced interface instances, with forced RLS. Each
 `interface_instances` row represents one path of an interface. Its optional company
 restriction lives in `interface_instance_companies`. The two deployment keys of a
 binding still refer to `app_instances`. Its environment follows its interface instance
@@ -476,19 +476,23 @@ through a composite foreign key. Changing the environment of a deployment leaves
 assignment intact. The foreign keys along the path include the tenant, including the
 network connection and the mapping rule's local leg.
 
-An extract or load leg can reference `interface_shared_legs`. A binding can
-keep its own settings or use an `interface_shared_configs` row of the same
-role and deployment pair. A change to that configuration's deployment pair cascades to its usages.
-A referenced deployment survives even when the configuration has no usages. The
-database rejects a private technical value on a shared row. Each network link names
-one owner. Its composite key to a private binding includes a fixed true value and the
-binding's checked `is_private` flag. This also serializes concurrent sharing and link
-creation. The tenant export carries both flags, so a transfer can verify them with
-triggers disabled.
+Each leg owns its default values (`trigger_type`, `integration_pattern`, `data_format`
+and `job_name`). Each binding owns its endpoints, job, credentials, notes and status.
+Each row of `interface_connection_links` belongs to one binding through a composite
+key on the tenant, and goes with it. The same values on two bindings are two
+independent records: a change to one leaves the other as it is.
+
+Migration `1856760000000` gave each leg and binding its own values. In one
+transaction it locks the tables, copies the values and network links that were held
+in common onto each leg and each binding, then compares what every leg and binding
+showed before and after. One difference cancels the whole migration. It then drops
+the two tables of common values and the columns that referred to them. The log names, per tenant, the
+records removed. A connection left without a link gets a manual risk again. The
+migration cannot be undone: a downgrade requires restoring the pre-upgrade backup.
 
 Migration `1856600000000` attached unassigned bindings in place to a single path per
 interface and environment, under the original leg and environment unique key. It
-copies lifecycle once and leaves private settings, dates, links and mapping scopes
+copies lifecycle once and leaves settings, dates, links and mapping scopes
 intact. The log gives per-tenant counts of anomalies. Unresolvable historical
 references remain under `NOT VALID` composite keys until a clean replay can validate
 them.
@@ -496,7 +500,7 @@ them.
 Drain older writers before running migration `1856610000000`. It takes exclusive
 locks on the 19 tables of the interface model until commit. It replays that reconciliation, then
 repairs what remains. A binding of a missing tenant, or whose interface is not in its
-tenant, cannot have a path. The migration removes it and its private network links.
+tenant, cannot have a path. The migration removes it and its network links.
 Connections losing their last link revert to manual risk. Any other
 unassigned binding joins the oldest path of its interface and environment
 (`created_at, id`) whose cell is free. Extra paths group the remaining
@@ -515,7 +519,7 @@ downgrade requires restoring the pre-upgrade backup.
 Migration `1856620000000` keeps each `interface_legs.id` and adds an optional label,
 business endpoints and relay endpoints. A fixed relay belongs to the interface's
 declared middleware and requires an ETL-enabled application. An open end leaves the
-choice to the shared definition or the deployments of each binding. A direct delivery
+choice to the deployments of each binding. A direct delivery
 uses one leg for both ends.
 
 `interface_leg_contributions` records each known extract/load pair once.
@@ -547,18 +551,16 @@ and, for copied instances, their local selections.
 
 Migration `1856700000000` adds nullable `trigger_type` and `integration_pattern`
 to `interface_bindings`. The two catalog choices were previously available
-only on the leg or its shared definition. Existing rows keep those defaults
-until edited. Each binding overrides them independently, even when reusing a
-job. Job and format already use `env_job_name` and `produced_format` on the
-private binding or explicitly shared configuration. The extended interface
+only on the leg. Existing rows keep those defaults
+until edited. Each binding overrides them independently.
+Job and format already use `env_job_name` and `produced_format` on the binding. The extended interface
 file uses its existing trigger and pattern columns on usage rows.
 
 The Flow tab removes an input or an output with `removeLeg`. The bindings of the
-leg in every instance, their private network links, its contributions, choices,
+leg in every instance, their network links, its contributions, choices,
 exclusions and message links follow it by key, with the steps that only this
 output used. An instance left without a binding goes too, unless it leaves legs
-out. The other legs, the messages, a shared definition and its configurations
-stay. The interface keeps at least one input and one output. When no input or
+out. The other legs and the messages stay. The interface keeps at least one input and one output. When no input or
 relayed output remains, the declared middleware goes, as it does when the last
 relayed output becomes direct. A relayed output that becomes direct leaves the
 steps that only it used, with their bindings. The unused transformation of an old
@@ -603,14 +605,7 @@ There is no automatic downgrade.
 
 ### Interface usage status
 
-Migration `1856630000000` keeps `interface_bindings.status` on both private and
-shared usages. The previous ownership constraint required a null status on every
-shared usage. Its replacement still reserves endpoints, jobs, credentials and other
-technical settings for the owner. The migration locks bindings and configurations,
-copies the exact shared code where the tenant and configuration match, and checks
-the results per tenant. It preserves private values, dates and the recorded
-`interface_instances.lifecycle`. A missing owner leaves the status unresolved.
-Replaying the migration preserves any local exceptions.
+`interface_bindings.status` holds the status of each usage and is always set.
 
 The internal exchange reader compares each recorded lifecycle with
 `computedLifecycle` and returns `lifecycle_differs`. The stored value is
@@ -619,7 +614,7 @@ it from all usages of the instance before filtering. Any active usage
 wins, including an isolated transformation. An empty instance has unknown
 status. Details, maps, file exports, Kad and MCP use this calculation.
 The interface's own lifecycle is separate. The catalog protects codes on
-usages and any configuration code absent from its usages.
+usages.
 
 Read local legs, contributions and binding choices in batches by tenant and
 interface. Derive business pairs from the inputs of each delivery after the
@@ -628,8 +623,7 @@ An application or deployment used as middleware can serve unrelated branches.
 `lockInterfaceInstances` refuses such an interface unless the caller passes
 `occurrences: true`. Pass it when the operation acts on the whole interface or
 names its rows by id, and nothing after the lock assumes one leg per type or one
-binding per cell. A command that locks the neighbours of its interface through a
-shared resource passes it too, then checks its own interface. Only writes that
+binding per cell. Only writes that
 address a cell by environment and leg, or read the header's source, target or
 route, keep the refusal. The spec `interface-branched-operations` runs the
 everyday operations on such an interface. Commands recheck the
@@ -637,12 +631,8 @@ actor's current grants after locking when they affect network links.
 
 The editor enables the internal command option `localStatuses`. It
 initializes new usages from one choice (active by default), accepts exceptions
-and preserves each status across technical changes, sharing and detachment.
-The public command schema accepts no such option. Existing clients can still
-adopt a configuration's status on attachment and confirm a change for all its
-usages when they share that value. The database handles null writes from the
-previous server, preserves local values on detachment and rejects a group change
-that would overwrite an exception.
+and preserves each status across technical changes.
+The public command schema accepts no such option.
 
 Kad can propose a local status change by leg and usage number. Approval
 rechecks the instance, its ordered usages, the catalog, permissions and
@@ -652,11 +642,11 @@ the preview fingerprint before changing the binding.
 
 A contribution identifies two legs. It cannot say which of two extractions
 fed a particular loading when both extractions use the same leg. A connection
-link names a network connection and its owner. Migration `1856640000000`
+link names a network connection and its binding. Migration `1856640000000`
 adds `interface_binding_sources` for the choice of an upstream usage by an
 output usage. The composite keys keep both usages in one tenant, interface
 and instance, on the given legs. The table starts empty and uses forced RLS.
-Existing binding ids, shared configuration ids and private links stay in place.
+Existing binding ids and links stay in place.
 
 The internal reader follows each output's declared inputs and ordered relay
 steps. One upstream usage can feed several outputs. Multiple candidates require
@@ -726,91 +716,45 @@ A collision aborts the change. Existing incomplete instances and their
 restrictions remain separate. The migration changes only read functions.
 
 
-### Interface treatment ownership
+### Interface jobs
 
-The previous configuration key required the definition of the local leg.
-A configuration had no output format of its own. Its job could change when
-the definition changed. Neither technical owner could record a result or
-the deployment running the job.
+A binding holds the job that runs its leg. In the code, this is a treatment.
+Migration `1856660000000` added its output format (`produced_format`) and its result
+(`result_name`). A binding without a format or job of its own reads the defaults of
+its leg. A job name is inherited only while the binding has no format of its own:
+a recorded format with an empty job means that there is no job.
 
-Migration `1856660000000` extends the two existing owners in place. Within
-one transaction it locks the legs, definitions, configurations and bindings,
-copies the role, format and effective job of each configuration and checks
-the result by tenant. It keeps IDs, timestamps, both endpoints, local statuses
-and network links. A replay skips initialized rows, including a job that
-was absent at the time of sharing. Private bindings keep inheriting their
-leg's defaults until a snapshot is taken. Detachment copies the snapshot
-and links to the same connections.
-
-The configuration's original definition is optional. Deleting it clears
-the reference. Composite keys check the tenant, local leg and interface,
-the role and both deployments. The role on the binding is derived by a
-trigger. A configuration with users cannot be deleted. The last usage
-can go without deleting the configuration. The result and execution
-location start unknown. A runner is a deployment or an asset of
-the tenant (`job_runner_instance_id`, `job_runner_asset_id`, at most one;
-migration `1856730000000`). An asset a job runs on cannot be deleted, and
-its identity needs infrastructure read access. Neither a relay nor a scheduler implies execution.
+A runner is a deployment or an asset of the tenant (`job_runner_instance_id`,
+`job_runner_asset_id`, at most one; migration `1856730000000`). An asset a job runs on
+cannot be deleted, and its identity needs infrastructure read access. Neither a relay
+nor a scheduler implies execution. The result and the runner start unknown.
 The duplicate check uses the effective format and job, result, runner and
 both addresses alongside the existing path and connection checks.
 
-Cloud and on-premise use the same schema. The insert trigger accepts the
-previous simple configuration shape. Public commands retain their existing
-fields and definition checks. Full tenant transfers carry the new columns.
-For a rollback, verify the previous readers and writers against the stored
-shapes before switching binaries. After an independent treatment has been
-recorded, pause affected writes, back up the current state and correct in
-place. Restoring an earlier backup requires reconciling later changes.
-The migration has no automatic downgrade.
+The editor passes the internal `treatments` option to the instance service under
+`edit_instance`. Direct HTTP requests cannot set this option. `readTreatments` returns
+one job per usage, with its result, effective format and job, runner, endpoints,
+notes and network links. Network details are unavailable without Infrastructure access.
 
-#### Reuse across instances
-
-The editor passes the internal `treatments` option to instance and sharing
-services under `edit_instance`. Direct HTTP requests cannot set this option.
-
-`readTreatmentChoices` starts with actual usages on the selected deployment
-pair. It returns one choice per technical owner with its result, effective
-format and job, executor, endpoints, notes and origins. Network details are
-unavailable without Infrastructure access. A choice must fit the receiving
-leg and the caller's scope. An unused configuration stays in inventory.
-
-In this mode, a row of `create_instance`, a `create_binding` or a replacement
-by `update_binding` selects either a private `source_binding_id` or an existing
-`shared_config_id`. The two deployment IDs identify a new private transfer
-instead. A replacement keeps its pair and status. Reusing an input twice
-in one instance is refused. Several deliveries can select the same input.
-A format mismatch requires a separate treatment until conversion is
-documented. A private result becomes a configuration on first use, with
-its effective values and existing links. The definition of each leg stays
-in place. A draft can combine both kinds of reuse with new transfers.
-
-The preview shows the replaced values and network links and all usages
-of the affected owners. An edit of the common values uses
-`update_shared_config`. A status edit targets one binding. Detaching copies
-the values and link notes to the binding and retains the connections.
-The last departure leaves the unused configuration and its links intact.
-
-The caller supplies the tenant transaction. The services lock applications,
-deployments, interfaces, instances, shared resources, bindings, connections
-and links in the existing order. They recheck access and compare the
-confirmation fingerprint with the locked state, including other usages,
-delivery choices, mapping scopes and link notes. A changed scope requires
-a fresh preview. Cancelling leaves the draft with the caller. Promotion and
-attachment share the transaction and one history reference. A failure at
-any stage rolls back both.
+The caller supplies the tenant transaction. The service locks applications,
+deployments, interfaces, instances, bindings, connections and links in that order.
+It rechecks access and compares the confirmation fingerprint with the locked state,
+including delivery choices and mapping scopes. A changed scope
+requires a fresh preview. Cancelling leaves the draft with the caller. A failure at
+any stage rolls back the whole change.
 
 ### Interface files and tenant transfer
 
 The audited `/interface-files/export` route serves the filtered business
 selection. Its [versioned table](api-reference.md) records declared routes
 and instance choices. Import compares the extended table against the
-same projection under the interface and sharing locks, then applies the
+same projection under the interface locks, then applies the
 extended changes through the instance commands.
 
 For a full move, run `scripts/tenant-export.sh` with `--include-audit` to
 carry history, copy the objects listed in `storage-keys.csv` separately
 and use `scripts/tenant-import.sh` against a compatible schema. The snapshot
-includes the tenant's complete interface tables, including unused owners,
+includes the tenant's complete interface tables, with
 mapping sets, groups, rules and field assignments. The importer checks
 their presence and columns before replacement. In the import transaction
 it checks row counts, tenant membership, composite references and the
@@ -845,11 +789,11 @@ interface deletion cascades directly to the assignments too.
 
 The Instances tab reads `GET /interfaces/:id/instance-editor`. It projects
 the complete exchange, local statuses and deployment choices in batches.
-The diagram groups inputs by shared processing identity. Two private jobs
+The diagram draws each usage as its own job. Two jobs
 on identical deployments stay separate. Filtering affects only the drawing.
 The assistant and MCP return the derived status as `computed_lifecycle`
 and `lifecycle`. In the editor, `edit_instance`
-delegates to the instance and sharing services for previews and writes.
+delegates to the instance service for previews and writes.
 
 An absent binding can mean either an expected transfer or a destination
 outside this instance. Company restrictions cannot express that distinction.

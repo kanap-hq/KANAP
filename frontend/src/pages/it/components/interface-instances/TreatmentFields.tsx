@@ -239,7 +239,7 @@ export function TreatmentDetails({ owner, data }: { owner: Treatment; data: Diag
         )}
         {owner.env_notes && <span>{owner.env_notes}</span>}
         {owner.connections === null ? (
-          <span>{t(ui + 'sharedConfig.links.withheld')}</span>
+          <span>{t(ui + 'links.withheld')}</span>
         ) : (
           owner.connections.map((link) => (
             <span key={link.connection_reference + link.name}>

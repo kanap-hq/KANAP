@@ -4,7 +4,7 @@ import type { EntityManager } from 'typeorm';
 import { writeAuditLogs } from '../audit/audit.service';
 import { touchUpdatedAt } from '../common/updated-at-trigger';
 import { stable } from '../interface-bindings/interface-instance-commands.service';
-import { treatmentAccess } from '../interface-bindings/interface-treatment-reuse';
+import { treatmentAccess } from '../interface-bindings/interface-treatments';
 import { lockInterfaceWriteScope } from './interface-companies';
 import type { MessageEdit } from './interface-editor-command';
 import { lockInterfaceInstances } from './interface-instance-write';

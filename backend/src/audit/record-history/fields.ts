@@ -13,7 +13,6 @@ import { costCentersFields } from './records/cost_centers';
 import { departmentsFields } from './records/departments';
 import { documentsFields } from './records/documents';
 import { incidentsFields } from './records/incidents';
-import { interfaceSharedLegsFields } from './records/interface_shared_legs';
 import { interfacesFields } from './records/interfaces';
 import { locationsFields } from './records/locations';
 import { portfolioProjectsFields } from './records/portfolio_projects';
@@ -47,7 +46,6 @@ const FIELD_SETS = [
   departmentsFields,
   documentsFields,
   incidentsFields,
-  interfaceSharedLegsFields,
   interfacesFields,
   locationsFields,
   portfolioProjectsFields,

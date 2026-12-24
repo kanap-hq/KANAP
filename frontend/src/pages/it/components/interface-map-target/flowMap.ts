@@ -82,7 +82,6 @@ export function buildFlowGraph(t: TFunction, data: FlowMapResponse, showMiddlewa
           containsPii: intf.contains_pii,
           hasMiddleware: flow.route === 'via_middleware',
           integrationRouteType: flow.route,
-          bindingsCount: 0,
           paths: [path],
           labelDetail: showMiddleware && flow.route === 'via_middleware' && !via.length ? t('it:enums.routeType.viaMiddleware') : null,
         });

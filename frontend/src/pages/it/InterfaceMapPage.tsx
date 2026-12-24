@@ -33,7 +33,7 @@ import {
 } from './components/interface-map-target/flowMap';
 import { ApplicationFlows } from './components/interface-map-target/MapFlows';
 import {
-  buildTargetTechnicalGraph, deploymentFlows, technicalWithinDepth, usagePaths, type TargetMapResponse, type TargetMapUsage,
+  buildTargetTechnicalGraph, deploymentFlows, technicalWithinDepth, type TargetMapResponse, type TargetMapUsage,
 } from './components/interface-map-target/targetMap';
 import { TargetDeploymentDetails, TargetEdgePanel } from './components/interface-map-target/TargetTechnicalPanels';
 import { viewTabsSx } from '../../theme/formSx';
@@ -239,14 +239,15 @@ export default function InterfaceMapPage() {
     },
   });
 
-  // An address names an interface, or the exact usage of an instance: that one must match even when a shared
-  // configuration has many interfaces, or its ID changed after detaching.
+  // An address names an interface, or the exact usage of an instance: that one must match.
   const matchesFocus = (usage: TargetMapUsage) => (!focusBinding || usage.id === focusBinding)
     && (!focusInstance || usage.interface_instance_id === focusInstance)
     && (usage.interface_id === focusInterfaceId
       || targetInterfaces.get(usage.interface_id)?.interface_reference === focusInterfaceId?.toUpperCase());
-  const focusUsage = (link: MapGraphLink) => targetTechnical?.edges.find((edge) => edge.id === link.id)?.usages
-    .find((usage) => matchesFocus(usage) && (!link.bindingIds || link.bindingIds.includes(usage.id)));
+  const focusUsage = (link: MapGraphLink) => {
+    const usage = targetTechnical?.edges.find((edge) => edge.id === link.id)?.usage;
+    return usage && matchesFocus(usage) ? usage : undefined;
+  };
   const matches = filteredGraph.links.filter((link) => {
     if (focusPair) return link.id === focusPair || (view === 'flows' && !!link.paths?.includes(focusPair));
     if (!focusInterfaceId) return false;
@@ -305,21 +306,12 @@ export default function InterfaceMapPage() {
   };
 
   const selectedInterface = selectedLink ? flowData?.interfaces.find((intf) => intf.id === selectedLink.interfaceDbId) : undefined;
-  const selectedTechnical = selectedLink ? targetTechnical?.edges.find(edge => edge.id === selectedLink.id) : undefined;
-  const edge = selectedTechnical && selectedLink?.bindingIds
-    ? { ...selectedTechnical, usage_count: selectedLink.bindingsCount,
-      usages: selectedTechnical.usages.filter(usage => selectedLink.bindingIds!.includes(usage.id)) } : selectedTechnical;
+  const selectedEdge = selectedLink ? targetTechnical?.edges.find(edge => edge.id === selectedLink.id) : undefined;
   const selectedDeployment = selectedNode ? targetTechnical?.nodes.find((deployment) => deployment.id === selectedNode.id) : undefined;
 
-  // Keep the requested usage within the first ten shown by the panel.
-  const requested = edge?.usages.find(usage => usage.id === focusBinding);
-  const selectedEdge = edge && requested && requested !== edge.usages[0]
-    ? { ...edge, usages: [requested, ...edge.usages.filter(usage => usage !== requested)] } : edge;
-  // A shared configuration carries several routes: the usage the address names highlights its own.
-  const requestedPaths = React.useMemo(() => requested && usagePaths([requested]), [requested]);
-  const shownUsage = requested ?? (edge?.usages.length === 1 ? edge.usages[0] : undefined) ?? selectedDeployment?.internal_usages.find(usage => usage.id === focusBinding);
+  const shownUsage = selectedEdge?.usage ?? selectedDeployment?.internal_usages.find(usage => usage.id === focusBinding);
   const shownInterface = shownUsage ? targetInterfaces.get(shownUsage.interface_id)?.interface_reference || shownUsage.interface_id
-    : edge ? undefined : selectedLink?.interfaceReference || selectedLink?.interfaceDbId;
+    : selectedLink?.interfaceReference || selectedLink?.interfaceDbId;
   const shownPair = selectedLink && !shownUsage ? selectedLink.id : undefined;
   React.useEffect(() => {
     if (focusInterfaceId || focusPair) return;
@@ -516,7 +508,6 @@ export default function InterfaceMapPage() {
               links={filteredGraph.links}
               selectedNodeId={selectedNodeId}
               selectedLinkId={selectedLinkId}
-              selectedPaths={requestedPaths}
               linkLabelMode={linkLabelMode}
               onSelectNode={(id) => select(null, id)}
               onSelectLink={(id) => select(id, null)}

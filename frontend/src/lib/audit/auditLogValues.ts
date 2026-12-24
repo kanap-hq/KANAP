@@ -166,8 +166,8 @@ export function auditCatalogList(field: string, table: string | undefined): Audi
   if (field === 'hosting_type') return 'hostingTypes';
   if (field === 'interface_type' && table === 'interfaces') return 'interfaceTypes';
   if (field === 'data_category' && table === 'interfaces') return 'interfaceDataCategories';
-  // An interface leg's trigger, format and pattern, a binding's authentication, and the same of a
-  // shared leg and a shared configuration: as the interface screens name them.
+  // An interface leg's trigger, format and pattern, a binding's authentication: as the interface
+  // screens name them. The two shared tables are gone; entries written until 26.12.3 still name them.
   const leg = table === 'interface_legs' || table === 'interface_shared_legs';
   if (field === 'trigger_type' && (leg || table === 'interface_bindings')) return 'interfaceTriggerTypes';
   if (field === 'data_format' && leg) return 'interfaceFormats';
@@ -479,7 +479,7 @@ const OMITTED_PATHS = new Set([
   // Interface environments are named by the environment itself, as on the History tab.
   'interface_bindings.interface_instance_id', 'interface_bindings.shared_config_id', 'interface_bindings.shared_leg_id',
   'interface_bindings.is_private', 'interface_legs.shared_leg_id', 'interface_instances.cause',
-  // A shared configuration and a network link are named by the record whose history reads them.
+  // The entries written until 26.12.3, when configurations could be shared; a network link is named by the record whose history reads it.
   'interface_shared_configs.shared_leg_id', 'interface_connection_links.interface_binding_id',
   'interface_connection_links.shared_config_id', 'interface_connection_links.private_binding',
   'spend_allocations.rule_id', 'capex_allocations.rule_id', 'spend_versions.fx_rate_set_id', 'capex_versions.fx_rate_set_id',

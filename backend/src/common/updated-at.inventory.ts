@@ -92,7 +92,6 @@ export const UPDATED_AT_FAMILIES: Readonly<Record<AiQueryEntityType, string | { 
   exchange_rates: { none: 'shows the capture date of the rate' },
   incidents: 'incidents',
   interfaces: 'interfaces',
-  interface_shared_legs: { none: 'the table has no date trigger (its commands date it): the summaries carry no modification date' },
   locations: 'locations',
   projects: 'portfolio_projects',
   requests: 'portfolio_requests',

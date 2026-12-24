@@ -6,23 +6,23 @@
  * catalog values are written by their code.
  */
 
-export const INTERFACE_FILE_ROW_TYPES = ['interface', 'leg', 'definition', 'configuration', 'instance', 'usage', 'link'] as const;
+export const INTERFACE_FILE_ROW_TYPES = ['interface', 'leg', 'instance', 'usage', 'link'] as const;
 export type InterfaceFileRowType = (typeof INTERFACE_FILE_ROW_TYPES)[number];
 export type InterfaceFileColumnUse = 'required' | 'optional';
 
 const R = 'required';
 const O = 'optional';
 const ALL = Object.fromEntries(INTERFACE_FILE_ROW_TYPES.map((type) => [type, R])) as Record<InterfaceFileRowType, typeof R>;
-/** The technical values of a usage, owned by a private usage or by its shared configuration. */
-const TECHNICAL = { configuration: O, usage: O } as const;
+/** The technical values of a usage. */
+const TECHNICAL = { usage: O } as const;
 
 export const INTERFACE_FILE_COLUMNS = {
   row_type: ALL,
-  /** `INT-n` of an interface; the id of a definition, configuration or instance; a leg's id only when its interface has two legs of its type. */
-  ref: { interface: O, leg: O, definition: O, configuration: O, instance: O },
+  /** `INT-n` of an interface; the id of an instance; a leg's id only when its interface has two legs of its type. */
+  ref: { interface: O, leg: O, instance: O },
   interface: { leg: R, instance: R, usage: O, link: O },
   business_code: { interface: O },
-  name: { interface: R, definition: R, instance: O },
+  name: { interface: R, instance: O },
   business_purpose: { interface: R },
   /** The code of the interface type catalog. */
   interface_type: { interface: O },
@@ -34,25 +34,17 @@ export const INTERFACE_FILE_COLUMNS = {
   /** Required on a route through middleware. */
   middleware_applications: { interface: O },
   lifecycle: { interface: O, instance: O },
-  /** Required on the link of a private usage. */
-  leg_type: { leg: R, definition: R, usage: R, link: O },
-  /** Blank on a leg: its values are its own. */
-  definition: { leg: O, configuration: R },
-  trigger_type: { leg: O, definition: R },
-  integration_pattern: { leg: O, definition: R },
-  data_format: { leg: O, definition: R },
-  job_name: { leg: O, definition: O },
-  business_application: { definition: R },
-  middleware_application: { definition: R },
-  /** Blank on a usage: a private usage. */
-  configuration: { usage: O, link: O },
-  instance: { usage: O, link: O },
+  leg_type: { leg: R, usage: R, link: R },
+  trigger_type: { leg: O },
+  integration_pattern: { leg: O },
+  data_format: { leg: O },
+  job_name: { leg: O },
+  instance: { usage: O, link: R },
   /** The attachment of the instance, never the environment of a deployment. */
   environment: { instance: R, usage: O },
   companies: { instance: O },
-  /** Required on a private usage; a shared usage reads them on its configuration. */
-  source_deployment: { configuration: R, usage: O },
-  target_deployment: { configuration: R, usage: O },
+  source_deployment: { usage: R },
+  target_deployment: { usage: R },
   /** The environments of the two deployments, always written. */
   source_environment: TECHNICAL,
   target_environment: TECHNICAL,

@@ -4,8 +4,6 @@ import { InterfaceEntity } from './interface.entity';
 import { InterfaceLeg } from './interface-leg.entity';
 import { InterfaceInstance } from './interface-instance.entity';
 import { InterfaceInstanceCompany } from './interface-instance-company.entity';
-import { InterfaceSharedLeg } from './interface-shared-leg.entity';
-import { InterfaceSharedConfig } from './interface-shared-config.entity';
 import { InterfaceMiddlewareApplication } from './interface-middleware-application.entity';
 import { InterfaceOwner } from './interface-owner.entity';
 import { InterfaceCompany } from './interface-company.entity';
@@ -48,8 +46,6 @@ import {
       InterfaceLeg,
       InterfaceInstance,
       InterfaceInstanceCompany,
-      InterfaceSharedLeg,
-      InterfaceSharedConfig,
       InterfaceMiddlewareApplication,
       InterfaceOwner,
       InterfaceCompany,

@@ -5,7 +5,7 @@ import { readApplicationEnds, readApplicationInterfaceRows } from '../interface-
 import {
   hasInterfaceInstanceFilter, interfaceInstanceSelectionSql, readKeptInterfaceInstances, type InterfaceInstanceSelection,
 } from '../interface-instance-selection';
-import { effectiveBindingValue, sharedConfigJoin } from '../interface-usage-read';
+import { effectiveBindingValue } from '../interface-usage-read';
 
 const tool = effectiveBindingValue('integration_tool_application_id');
 /** The interfaces of an application and the ends of their usages, as their SQL read them joined before (main 9f43ec4a8). */
@@ -21,7 +21,7 @@ const INTERFACES_BEFORE = `SELECT i.id, i.interface_reference, i.interface_id, i
             i.integration_route_type = 'via_middleware' AS route_via_middleware,
             EXISTS (SELECT 1 FROM interface_middleware_applications mw
                      WHERE mw.tenant_id = i.tenant_id AND mw.interface_id = i.id AND mw.application_id = $2) AS is_middleware,
-            EXISTS (SELECT 1 FROM interface_bindings b ${sharedConfigJoin}
+            EXISTS (SELECT 1 FROM interface_bindings b
                      WHERE b.tenant_id = i.tenant_id AND b.interface_id = i.id AND ${tool} = $2) AS is_integration_tool
        FROM interfaces i
        LEFT JOIN applications sa ON sa.tenant_id = i.tenant_id AND sa.id = i.source_application_id
@@ -32,7 +32,6 @@ const INTERFACES_BEFORE = `SELECT i.id, i.interface_reference, i.interface_id, i
                JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id
                LEFT JOIN app_instances s ON s.tenant_id = b.tenant_id AND s.id = b.source_instance_id
                LEFT JOIN app_instances t ON t.tenant_id = b.tenant_id AND t.id = b.target_instance_id
-               ${sharedConfigJoin}
               WHERE b.tenant_id = i.tenant_id AND b.interface_id = i.id
                 AND ($2 IN (s.application_id, t.application_id) OR ${tool} = $2
                   OR EXISTS (SELECT 1 FROM interface_middleware_applications mw
@@ -44,7 +43,6 @@ const endsBefore = (kept: string) => `SELECT b.interface_id, p.id AS interface_i
        JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
              AND p.interface_id = b.interface_id AND p.environment = b.environment
        LEFT JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id AND l.interface_id = b.interface_id
-       ${sharedConfigJoin}
        LEFT JOIN app_instances s ON s.tenant_id = b.tenant_id AND s.id = b.source_instance_id
        LEFT JOIN app_instances t ON t.tenant_id = b.tenant_id AND t.id = b.target_instance_id
        CROSS JOIN LATERAL (VALUES (s.id, s.application_id, l.from_role), (t.id, t.application_id, l.to_role))

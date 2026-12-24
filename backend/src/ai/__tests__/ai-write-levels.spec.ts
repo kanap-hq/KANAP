@@ -151,13 +151,6 @@ const TABLE: Record<AiMutationWriteToolName, Record<string, Row>> = {
   change_interface_instances: {
     interfaces: { resource: 'applications', level: 'member', route: [InterfaceChangesController, 'apply'] },
   },
-  change_interface_sharing: {
-    interfaces: { resource: 'applications', level: 'member', route: [InterfaceChangesController, 'apply'] },
-  },
-  // Its deletes (a half-interface, a shared configuration) need the administrator level besides, checked by the command and the tool.
-  change_interface_shared_definition: {
-    interfaces: { resource: 'applications', level: 'member', route: [InterfaceChangesController, 'apply'] },
-  },
   change_interface_route: {
     interfaces: { resource: 'applications', level: 'member', route: [InterfaceChangesController, 'apply'] },
   },

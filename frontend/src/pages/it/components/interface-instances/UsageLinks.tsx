@@ -4,22 +4,21 @@ import LinkOffOutlinedIcon from '@mui/icons-material/LinkOffOutlined';
 import { useInterfaceQuery } from '../../../../auth/useInterfaceQuery';
 import { useTranslation } from 'react-i18next';
 import api from '../../../../api';
-import { SHARED_LEGS_KEY } from '../interface-sharing/sharedLegs';
 import type { InstanceUsage } from './types';
 
-/** The network links of an interface, under the sharing key: every sharing write reads them again. */
-export const INTERFACE_LINKS_KEY = [SHARED_LEGS_KEY, 'interface-links'] as const;
+/** Every read of the network links of an interface or of a binding starts with this key: a write reads them all again. */
+export const INTERFACE_LINKS_KEY = ['interface-links'] as const;
 
 type LinkConnection = { id: string; connection_reference: string | null; name: string };
-/** One physical link of `GET /interfaces/:id/connection-links?view=usages`, with the usages of the interface it serves. */
-type InterfaceLink = { id: string; connection: LinkConnection; usages: Array<{ interface_binding_id: string }> };
-/** The connections of each usage, its own or its shared configuration's; or withheld without Infrastructure. */
+/** One physical link of `GET /interfaces/:id/connection-links?view=usages`, with the usage it serves. */
+type InterfaceLink = { id: string; connection: LinkConnection; usage: { interface_binding_id: string } };
+/** The connections of each usage; or withheld without Infrastructure. */
 export type CellLinks = { withheld: boolean; byBinding: Map<string, LinkConnection[]> };
 
 /** Read once per interface; null while it is read or when it failed: the cells then say nothing of their links. */
 export function useInterfaceLinks(interfaceId: string): CellLinks | null {
   const query = useInterfaceQuery({
-    queryKey: [...INTERFACE_LINKS_KEY, interfaceId],
+    queryKey: [...INTERFACE_LINKS_KEY, 'interface', interfaceId],
     refetchOnMount: 'always',
     queryFn: async ({ signal }) => (await api.get<{ items?: InterfaceLink[]; withheld?: 'infrastructure' | null }>(
       `/interfaces/${interfaceId}/connection-links`, { params: { view: 'usages' }, signal })).data,
@@ -29,10 +28,9 @@ export function useInterfaceLinks(interfaceId: string): CellLinks | null {
     if (!data || isError) return null;
     const byBinding = new Map<string, LinkConnection[]>();
     for (const link of data.items ?? []) {
-      for (const { interface_binding_id: id } of link.usages ?? []) {
-        const list = byBinding.get(id) ?? byBinding.set(id, []).get(id)!;
-        if (!list.some((one) => one.id === link.connection.id)) list.push(link.connection);
-      }
+      const id = link.usage.interface_binding_id;
+      const list = byBinding.get(id) ?? byBinding.set(id, []).get(id)!;
+      if (!list.some((one) => one.id === link.connection.id)) list.push(link.connection);
     }
     return { withheld: !!data.withheld, byBinding };
   }, [data, isError]);

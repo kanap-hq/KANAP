@@ -32,8 +32,7 @@ import { InterfaceBindingsController } from '../interface-bindings.controller';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'interface-public-writes-spec-secret';
 
 // The public writes of bindings and network links follow the rules of the interface commands: the history
-// of each link and the risk mode of its connection, a binding that uses a shared configuration has no link
-// of its own, the restriction of the instance written into, and a cell between environments stays in its instance.
+// of each link and the risk mode of its connection, the restriction of the instance written into, and a cell between environments stays in its instance.
 
 function connectionServices(mg: EntityManager) {
   const read = async () => ({ lifecycleStates: [{ code: 'active' }] });
@@ -79,7 +78,7 @@ async function linkRoutes(runner: QueryRunner) {
   await fresh();
 
   const one = await bindings.createConnectionLink(feed.bindingId, { connection_id: first }, tenantId, null, opts);
-  assert.deepEqual([one.interface_binding_id, one.connection_id, 'shared_config_id' in one], [feed.bindingId, first, false]);
+  assert.deepEqual([one.interface_binding_id, one.connection_id], [feed.bindingId, first]);
   assert.deepEqual(await fresh(), [['connections', 'update', first, null, 'derived'], ['interface_connection_links', 'create', one.id, feed.id, null]]);
   const two = await bindings.createConnectionLink(feed.bindingId, { connection_id: chosen }, tenantId, null, opts);
   const three = await bindings.createConnectionLink(spare.bindingId, { connection_id: first }, tenantId, null, opts);
@@ -124,8 +123,8 @@ async function linkRoutes(runner: QueryRunner) {
   assert.ok(![one.id, relinked.id, feed.bindingId].some((id) => JSON.stringify(page).includes(id)));
 }
 
-/** T08 by the series link of a connection, and the bindings that use a shared configuration (both routes, two tenants). */
-async function seriesAndShared(runner: QueryRunner) {
+/** T08 by the series link of a connection, and the bindings of another tenant (both routes). */
+async function seriesLinks(runner: QueryRunner) {
   const tenantId = await seedTenant(runner, 'public-series');
   const apps = await seedApps(runner, tenantId);
   const feed = await seedInterface(runner, tenantId, apps, { name: 'Feed' });
@@ -149,15 +148,11 @@ async function seriesAndShared(runner: QueryRunner) {
   assert.deepEqual((await fresh()).map((r) => r[0]), ['interface_connection_links'], 'a manual choice kept');
   assert.deepEqual(await modes(runner, tenantId, [bulk, chosen]), ['derived', 'manual']);
 
-  // A shared binding: 400 INTERFACE_BINDING_SHARED by both routes, nothing written for any binding of the series.
   const w = await seedMixedEnvironments(runner);
   const spareW = await seedConnection(runner, w.tenantId, 'Spare', { risk_mode: 'manual' });
   const { bindings } = services(runner.manager);
   const freshW = journal(runner, w.tenantId);
   await freshW();
-  await assert.rejects(bindings.createConnectionLink(w.labQa.extract, { connection_id: spareW }, w.tenantId, null, opts), coded(400, 'INTERFACE_BINDING_SHARED'));
-  await assert.rejects(list.bulkLinkInterfaceBindings(spareW, w.tenantId, [w.pharmacyQa.extract, w.labQa.extract], null, opts), coded(400, 'INTERFACE_BINDING_SHARED'));
-  assert.deepEqual(await linksOf(runner, w.tenantId, [w.pharmacyQa.extract, w.labQa.extract]), []);
   assert.deepEqual([await freshW(), await modes(runner, w.tenantId, [spareW])], [[], ['manual']]);
 
   // Another tenant's binding or connection is not found, by both routes; nothing written there.
@@ -169,7 +164,7 @@ async function seriesAndShared(runner: QueryRunner) {
   assert.deepEqual([await fresh(), await freshW()], [[], []]);
 }
 
-/** A deleted connection: its links go by cascade, those of a shared configuration too, one entry each under its parent. */
+/** A deleted connection: its links go by cascade, one entry each under its interface. */
 async function connectionRemoval(runner: QueryRunner) {
   const w = await seedMixedEnvironments(runner);
   const [primary, backup] = w.links;
@@ -180,19 +175,19 @@ async function connectionRemoval(runner: QueryRunner) {
   await fresh();
   assert.deepEqual(await crud.delete(primary.connection, null, opts), { success: true });
   assert.deepEqual(await fresh(), [['connections', 'delete', primary.connection, null, null],
-    ...[[primary.link, w.extract], [own, w.pharmacyRoute.id]].sort(([a], [b]) => a.localeCompare(b))
+    ...[[primary.link, w.labRoute.id], [primary.qaLink, w.labRoute.id], [own, w.pharmacyRoute.id]].sort(([a], [b]) => a.localeCompare(b))
       .map(([id, parent]) => ['interface_connection_links', 'delete', id, parent, null])]);
-  assert.deepEqual((await runner.query('SELECT id FROM interface_connection_links WHERE tenant_id = $1 ORDER BY id', [w.tenantId])).map((r: any) => r.id), [backup.link]);
+  assert.deepEqual((await runner.query('SELECT id FROM interface_connection_links WHERE tenant_id = $1 ORDER BY id', [w.tenantId])).map((r: any) => r.id), [backup.link, backup.qaLink].sort());
 
-  // The definition's history shows the link of its configuration by the deleted connection's name, without an internal id.
+  // The interface's history shows the link of its flow by the deleted connection's name, without an internal id.
   const permissions = { applications: 'reader', infrastructure: 'reader' } as const;
   const person = await seedPerson(runner, w.tenantId, { first: 'Ada', last: 'Net' }, permissions);
   const page = await new RecordHistoryService().list({
     tenantId: w.tenantId, manager: runner.manager, userId: person.id, isAdmin: false, permissions,
-  }, 'interface_shared_legs', w.extract, {});
+  }, 'interfaces', w.pharmacyRoute.id, {});
   const removed = page.items.filter((item) => item.subject.kind === 'link').flatMap((item) => item.changes).map((change) => [change.event, change.before]);
   assert.deepEqual(removed, [['removed', { hidden: true, kind: 'connection', deleted: true }]]);
-  assert.ok(![primary.link, primary.connection, w.common].some((id) => JSON.stringify(page).includes(id)), 'no internal id');
+  assert.ok(![own, primary.connection, w.pharmacyQa.extract].some((id) => JSON.stringify(page).includes(id)), 'no internal id');
 
   // The links of a connection are counted in its tenant: a derived mode needs one.
   const alone = await seedConnection(runner, w.tenantId, 'Alone', { risk_mode: 'manual' });
@@ -541,7 +536,7 @@ async function rights() {
 
 void runSpecs('interface-public-writes', [
   ['link routes and binding removal', () => inRolledBackTransaction(linkRoutes)],
-  ['series link and shared bindings', () => inRolledBackTransaction(seriesAndShared)],
+  ['series link, another tenant', () => inRolledBackTransaction(seriesLinks)],
   ['connection removal', () => inRolledBackTransaction(connectionRemoval)],
   ['PATCH of a cell between environments', () => inRolledBackTransaction(crossEnvironmentPatch)],
   ['a cell between environments: roles before the preview, values alone', () => inRolledBackTransaction(crossEnvironmentOrder)],

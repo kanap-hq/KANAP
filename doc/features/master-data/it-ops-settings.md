@@ -408,7 +408,7 @@ These settings feed into the IT workspace forms and lists.
 - **Application Instances Editor** (`InstancesEditor.tsx`)
   - Instance lifecycle dropdowns use `settings.lifecycleStates`, showing deprecated values only when already selected to preserve legacy data.
 - **Interface flows** (`InterfaceInstancesTab.tsx`)
-  - Flows and private or shared binding configurations use `settings.lifecycleStates`. A saved status remains visible after it leaves the catalog.
+  - Flows and their bindings use `settings.lifecycleStates`. A saved status remains visible after it leaves the catalog.
 
 ## Permissions
 

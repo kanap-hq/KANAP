@@ -3,25 +3,13 @@ import type { EntityManager } from 'typeorm';
 import type { InterfaceChangeBlocker } from '../interface-bindings/interface-instance-commands.service';
 
 /**
- * What a change composed of several commands shares (the load of an interface file): the INTs and deployments its shared resources reach, the versions its fingerprint reads, the
+ * What a change composed of several commands shares (the load of an interface file): the versions its fingerprint reads, the
  * refusal of one command, and the savepoint under which it runs.
  */
 
 /** A row of the state a composed change reads under its locks: an INT, one of its legs, instances or bindings, and its version. */
 export type InterfaceVersionRow = { id: string; kind: 'interface' | 'leg' | 'instance' | 'binding'; parent: string | null;
   source_application_id: string | null; target_application_id: string | null; updated_at: Date };
-
-/** The INTs that use the definitions or configurations, and the deployments of those configurations (and of every configuration of the definitions). */
-export async function readSharingReach(mg: EntityManager, tenantId: string, legIds: readonly string[], configIds: readonly string[]): Promise<{ interface_ids: string[]; deployment_ids: string[] }> {
-  const [used] = await mg.query(
-    `SELECT ARRAY(SELECT interface_id FROM interface_legs WHERE tenant_id = $1 AND shared_leg_id = ANY($2::uuid[])
-                  UNION SELECT interface_id FROM interface_bindings WHERE tenant_id = $1 AND shared_config_id = ANY($3::uuid[]))::text[] AS interface_ids,
-            ARRAY(SELECT unnest(ARRAY[source_instance_id, target_instance_id]) FROM interface_shared_configs
-                   WHERE tenant_id = $1 AND (id = ANY($3::uuid[]) OR shared_leg_id = ANY($2::uuid[])))::text[] AS deployment_ids`,
-    [tenantId, legIds, configIds],
-  );
-  return used;
-}
 
 /** The INTs, legs, instances and bindings of `interfaceIds`, with their versions. */
 export function readInterfaceVersions(mg: EntityManager, tenantId: string, interfaceIds: readonly string[]): Promise<InterfaceVersionRow[]> {

@@ -355,7 +355,7 @@ Modèles d'intégration utilisés par les tronçons d'interface (ex. : API REST,
 **Colonnes** : Nom, Ne plus proposer
 
 **Où c'est utilisé** :
-- Tronçons d'interface et demi-interfaces > Champ **Modèle**
+- Tronçons d'interface > Champ **Modèle**
 
 ### Modes d'authentification d'interface
 
@@ -364,7 +364,7 @@ Modes d'authentification des tronçons des instances d'interface (ex. : Compte d
 **Colonnes** : Nom, Ne plus proposer
 
 **Où c'est utilisé** :
-- Instances d'interface et configurations partagées > Champ **Mode d'authentification**
+- Instances d'interface > Champ **Mode d'authentification**
 
 ### Catégories de données d'interface
 
@@ -382,7 +382,7 @@ Formats de données des tronçons d'interface (ex. : CSV, JSON, XML, IDoc, Binai
 **Colonnes** : Nom, Ne plus proposer
 
 **Où c'est utilisé** :
-- Tronçons d'interface et demi-interfaces > Champ **Format**
+- Tronçons d'interface > Champ **Format**
 
 ### Protocoles d'interface
 
@@ -400,7 +400,7 @@ Types de déclenchement des tronçons d'interface (ex. : Événementiel, Planifi
 **Colonnes** : Nom, Ne plus proposer
 
 **Où c'est utilisé** :
-- Tronçons d'interface et demi-interfaces > Champ **Type de déclencheur**
+- Tronçons d'interface > Champ **Type de déclencheur**
 
 ### Types d'interface { #interface-types }
 
@@ -417,14 +417,14 @@ Votre propre classement des interfaces. Le champ est facultatif. Vous pouvez ren
 
 ### Statuts du cycle de vie
 
-Options de cycle de vie communes aux applications, aux instances d'application, aux interfaces, aux instances d'interface, aux configurations partagées et aux serveurs.
+Options de cycle de vie communes aux applications, aux instances d'application, aux interfaces, aux instances d'interface et aux serveurs.
 
 **Colonnes** : Nom, Ne plus proposer
 
 **Statuts intégrés** : Proposé, Actif, Obsolète et Retiré sont des libellés dans votre langue, marqués **Intégré**. Ils ne peuvent être ni renommés, ni retirés, ni supprimés. Les statuts que vous ajoutez se modifient comme toute autre valeur.
 
 **Où c'est utilisé** :
-- Applications, instances d'application, interfaces, instances d'interface, configurations partagées, actifs > Champs **Statut** et **Cycle de vie**
+- Applications, instances d'application, interfaces, instances d'interface, actifs > Champs **Statut** et **Cycle de vie**
 
 ---
 
@@ -466,16 +466,16 @@ Cette approche vous permet de faire évoluer votre taxonomie au fil du temps san
 | **Domaines** | Actifs (Onglet Réseau > Domaine, FQDN), page Zones d'administration |
 | **Entités** | Connexions (Entité source/cible), Carte des connexions (placement par niveau du graphe) |
 | **Types d'hébergement** | Sites (Vue d'ensemble), Technologies (Type d'hébergement) |
-| **Modèles d'intégration** | Tronçons d'interface et demi-interfaces (Modèle) |
-| **Modes d'authentification d'interface** | Instances d'interface et configurations partagées (Mode d'authentification) |
+| **Modèles d'intégration** | Tronçons d'interface (Modèle) |
+| **Modes d'authentification d'interface** | Instances d'interface (Mode d'authentification) |
 | **Catégories de données d'interface** | Interfaces (Catégorie de données) |
-| **Formats de données d'interface** | Tronçons d'interface et demi-interfaces (Format) |
+| **Formats de données d'interface** | Tronçons d'interface (Format) |
 | **Protocoles d'interface** | Paramètres uniquement |
-| **Types de déclenchement d'interface** | Tronçons d'interface et demi-interfaces (Type de déclencheur) |
+| **Types de déclenchement d'interface** | Tronçons d'interface (Type de déclencheur) |
 | **Types d'interface** | Interfaces (Type d'interface) |
 | **Catégories d'incident** | Incidents (Catégorie) |
 | **Types d'adresse IP** | Actifs (Onglet Réseau > Adresses IP > Type) |
-| **Statuts du cycle de vie** | Applications, instances d'application, interfaces, instances d'interface, configurations partagées, actifs |
+| **Statuts du cycle de vie** | Applications, instances d'application, interfaces, instances d'interface, actifs |
 | **Zones réseau** | Sous-réseaux (Zone réseau), Actifs (auto-rempli depuis le sous-réseau) |
 | **Sous-réseaux** | Actifs (Onglet Réseau > Adresses IP > Sélecteur de sous-réseau) |
 | **Rôles de serveur** | Applications > Onglet Serveurs (rôle lors de la liaison actif-app), Carte des connexions (placement par niveau du graphe) |

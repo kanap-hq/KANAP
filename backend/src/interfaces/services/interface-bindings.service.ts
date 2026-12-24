@@ -21,7 +21,6 @@ import { AuditService, AuditSourceOptions } from '../../audit/audit.service';
 import { assertRestrictionAdds, interfaceBadRequest, interfaceEndApplications, lockInterfaceForRestriction, readInterfaceCompanies } from '../interface-companies';
 import { assertWebLinkUrl } from '../../common/web-link-url';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
-import { resolveCatalogCode } from '../../it-ops-settings/catalog-resolve';
 import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
 import { readEffectiveLegs } from '../interface-usage-read';
 import { readKeptInterfaceInstances, type InterfaceInstanceSelection } from '../interface-instance-selection';
@@ -49,7 +48,7 @@ import {
 
 /** One row per physical link and usage of an interface, with its connection, as the reader below returns it. */
 type InterfaceLinkRow = {
-  link_id: string; binding_id: string; owner: 'binding' | 'shared_config'; shared_config_id: string | null; notes: string | null;
+  link_id: string; binding_id: string; notes: string | null;
   interface_instance_id: string; interface_instance_name: string | null; environment: string;
   source_environment: string | null; target_environment: string | null; binding_status: string; leg_type: string;
   connection_id: string; connection_reference: string; connection_name: string; topology: string; lifecycle: string;
@@ -140,12 +139,6 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
       legById.set(leg.id, leg);
     }
 
-    // T24: a leg on a shared definition takes its four properties from it; its own columns stay empty.
-    const definitions = legs.some((leg) => leg.shared_leg_id)
-      ? new Map((await readEffectiveLegs(mg, tenantId, [interfaceId])).map((leg) => [leg.id, leg])) : null;
-    const settings = definitions && await this.itOpsSettings.getSettingsForWrite(tenantId, mg);
-    const catalogs = { trigger_type: 'interfaceTriggerTypes', integration_pattern: 'interfacePatterns', data_format: 'interfaceFormats' } as const;
-
     // Rule P7, the interface being the record: a retired value one of its legs holds stays offered to its legs.
     const toUpdate: InterfaceLeg[] = [];
     for (const item of body.items as any[]) {
@@ -154,21 +147,6 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
       const found = legById.get(legId);
       if (!found) continue;
       const next = { ...found };
-      const effective = found.shared_leg_id ? definitions?.get(found.id) : undefined;
-      if (effective && settings) {
-        // A catalog value: the effective one as stored, or one resolving to the same code.
-        const resolve = (field: keyof typeof catalogs, value: unknown) => resolveCatalogCode(value, settings[catalogs[field]] || []);
-        const changed = (Object.keys(catalogs) as Array<keyof typeof catalogs>).some((field) => item[field] !== undefined
-            && String(item[field] ?? '').trim() !== effective[field] && resolve(field, item[field]) !== resolve(field, effective[field]))
-          || (item.job_name !== undefined && (String(item.job_name ?? '').trim() || null) !== effective.job_name);
-        if (changed) {
-          throw interfaceBadRequest('INTERFACE_LEG_SHARED', 'This step uses a shared definition. Change the definition instead.');
-        }
-        next.updated_at = new Date();
-        toUpdate.push(next);
-        continue;
-      }
-
       if (item.trigger_type !== undefined) {
         next.trigger_type = await this.normalizeLegEnum(
           item.trigger_type,
@@ -208,7 +186,7 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
       toUpdate.push(next);
     }
 
-    // The effective values, as `listLegs` reads them: a leg on a shared definition gives the definition's.
+    // The values, as `listLegs` reads them.
     const effectiveLegs = async () => ({ items: (await readEffectiveLegs(mg, tenantId, [interfaceId])).map(publicLeg) });
     if (toUpdate.length === 0) {
       return effectiveLegs();
@@ -296,11 +274,10 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
     const connections = await this.linkConnections(mg, reader.tenantId, rows);
     const catalog = await this.itOpsSettings.getClassificationCatalog(reader.tenantId, { manager: mg });
     const risks = await readEffectiveRiskOfConnections(mg, reader.tenantId, rows.map((row) => row.connection_id), catalog);
-    const links = new Map<string, ReturnType<typeof targetLink>>();
-    function targetLink(row: InterfaceLinkRow) {
+    const items = rows.map((row) => {
       const risk = risks.get(row.connection_id);
       return {
-        id: row.link_id, owner: row.owner, shared_config_id: row.shared_config_id, notes: row.notes,
+        id: row.link_id, notes: row.notes,
         connection: {
           ...connections(row),
           effective_criticality: risk?.effective_criticality ?? null,
@@ -308,25 +285,15 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
           effective_contains_pii: risk?.effective_contains_pii ?? false,
           classification_incomplete: risk?.classification_incomplete ?? true,
         },
-        usages: [] as Array<{
-          interface_binding_id: string; interface_instance_id: string; interface_instance_name: string | null;
-          environment: string; source_environment: string | null; target_environment: string | null;
-          leg_type: string; binding_status: string;
-        }>,
-        usage_count: 0,
+        usage: {
+          interface_binding_id: row.binding_id, interface_instance_id: row.interface_instance_id,
+          interface_instance_name: row.interface_instance_name, environment: row.environment,
+          source_environment: row.source_environment, target_environment: row.target_environment,
+          leg_type: row.leg_type, binding_status: normalizeBindingLifecycle(row.binding_status),
+        },
       };
-    }
-    for (const row of rows) {
-      const link = links.get(row.link_id) ?? links.set(row.link_id, targetLink(row)).get(row.link_id)!;
-      link.usages.push({
-        interface_binding_id: row.binding_id, interface_instance_id: row.interface_instance_id,
-        interface_instance_name: row.interface_instance_name, environment: row.environment,
-        source_environment: row.source_environment, target_environment: row.target_environment,
-        leg_type: row.leg_type, binding_status: normalizeBindingLifecycle(row.binding_status),
-      });
-      link.usage_count = link.usages.length;
-    }
-    return { items: [...links.values()], withheld: null };
+    });
+    return { items, withheld: null };
   }
 
   private async ensureInterfaceIn(mg: EntityManager, tenantId: string, interfaceId: string) {
@@ -337,7 +304,7 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
   }
 
   /**
-   * The usages of the interface with their links, through both owners of a link: the attachment `environment`
+   * The usages of the interface with their links: the attachment `environment`
    * (historical filter) or the instances of a `selection`. A link whose binding has no leg in this tenant stays out, as
    * before. The usages, then each table by ids, put together here: joined to the links of the workspace, a planner with
    * stale statistics reads a whole table for each usage.
@@ -347,8 +314,8 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
     by: { environment?: string | null; selection?: InterfaceInstanceSelection },
   ): Promise<InterfaceLinkRow[]> {
     const kept = by.selection ? new Set((await readKeptInterfaceInstances(mg, tenantId, by.selection, [interfaceId])).map((row) => row.id)) : null;
-    const bindings: Array<Record<string, any> & { id: string; shared_config_id: string | null }> = (await mg.query(
-      `SELECT b.id, b.interface_instance_id, b.environment, b.interface_leg_id, b.shared_config_id, b.status, b.source_instance_id, b.target_instance_id
+    const bindings: Array<Record<string, any> & { id: string }> = (await mg.query(
+      `SELECT b.id, b.interface_instance_id, b.environment, b.interface_leg_id, b.status, b.source_instance_id, b.target_instance_id
          FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_id = $2`, [tenantId, interfaceId]))
       .filter((b: Record<string, any>) => (!by.environment || b.environment === by.environment) && (!kept || kept.has(b.interface_instance_id)));
     const byId = async (sql: string, values: unknown[]) => {
@@ -356,12 +323,11 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
       return new Map<string, Record<string, any>>((wanted.length ? await mg.query(sql, [tenantId, wanted]) : [])
         .map((row: Record<string, any>) => [row.id, row]));
     };
-    const ids = (values: unknown[]) => [...new Set(values.filter(Boolean))];
-    const links: StoredConnectionLink[] = bindings.length ? await mg.query(`SELECT x.id, x.connection_id, x.notes, x.interface_binding_id, x.shared_config_id
-        FROM interface_connection_links x WHERE x.tenant_id = $1 AND (x.interface_binding_id = ANY($2::uuid[]) OR x.shared_config_id = ANY($3::uuid[]))`,
-    [tenantId, ids(bindings.map((b) => b.id)), ids(bindings.map((b) => b.shared_config_id))]) : [];
-    const usages = linkUsagesOf(links, bindings).filter((usage) => usage.binding);
-    const used = usages.map(({ binding }) => binding!);
+    const links: StoredConnectionLink[] = bindings.length ? await mg.query(`SELECT x.id, x.connection_id, x.notes, x.interface_binding_id
+        FROM interface_connection_links x WHERE x.tenant_id = $1 AND x.interface_binding_id = ANY($2::uuid[])`,
+    [tenantId, bindings.map((b) => b.id)]) : [];
+    const usages = linkUsagesOf(links, bindings);
+    const used = usages.map(({ binding }) => binding);
     const legs = await byId('SELECT l.id, l.leg_type, l.order_index FROM interface_legs l WHERE l.tenant_id = $1 AND l.id = ANY($2::uuid[])',
       used.map((b) => b.interface_leg_id));
     const connections = await byId(`SELECT c.id, c.connection_reference, c.name, c.topology, c.lifecycle, c.criticality, c.data_class, c.contains_pii,
@@ -377,14 +343,13 @@ export class InterfaceBindingsManagementService extends InterfacesBaseService {
       `SELECT cp.connection_id, array_agg(DISTINCT cp.connection_type_code ORDER BY cp.connection_type_code) AS codes FROM connection_protocols cp
         WHERE cp.tenant_id = $1 AND cp.connection_id = ANY($2::uuid[]) AND cp.connection_type_code IS NOT NULL GROUP BY cp.connection_id`,
       [tenantId, [...connections.keys()]]) : []).map((row: { connection_id: string; codes: string[] }) => [row.connection_id, row.codes]));
-    const rows: InterfaceLinkRow[] = usages.flatMap(({ link, owner, shared_config_id, binding }) => {
-      const b = binding!;
+    const rows: InterfaceLinkRow[] = usages.flatMap(({ link, binding: b }) => {
       const [leg, c] = [legs.get(b.interface_leg_id), connections.get(link.connection_id)];
       if (!leg || !c) return [];
       const p = instances.get(b.interface_instance_id);
       const [src, dst] = [c.source_asset_id ? servers.get(c.source_asset_id) : undefined, c.destination_asset_id ? servers.get(c.destination_asset_id) : undefined];
       return [{
-        link_id: link.id, binding_id: b.id, owner, shared_config_id, notes: link.notes, interface_instance_id: b.interface_instance_id,
+        link_id: link.id, binding_id: b.id, notes: link.notes, interface_instance_id: b.interface_instance_id,
         interface_instance_name: p?.name ?? null, environment: b.environment,
         source_environment: deployments.get(b.source_instance_id)?.environment ?? null, target_environment: deployments.get(b.target_instance_id)?.environment ?? null,
         binding_status: b.status, leg_type: leg.leg_type,

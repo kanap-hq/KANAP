@@ -9,7 +9,7 @@ import { readConnectionLinks, writeConnectionLinkEffects } from '../interface-bi
 import { assertInstancesFollowFlow } from '../interface-bindings/interface-instance-companies';
 import { duplicateAfter, duplicatePath, readDuplicateState } from '../interface-bindings/interface-duplicates';
 import { stable } from '../interface-bindings/interface-instance-commands.service';
-import { requireNetworkAccess, treatmentAccess, treatmentScope } from '../interface-bindings/interface-treatment-reuse';
+import { requireNetworkAccess, treatmentAccess, treatmentScope } from '../interface-bindings/interface-treatments';
 import type { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { assertRestrictionFollowsApplications, lockInterfaceWriteScope } from './interface-companies';
 import { describeDeliveries, groupBy, inFlow, readDeliveryRoutes, type Declaration, type DeliveryStep, type LocalLeg } from './interface-deliveries';
@@ -36,9 +36,8 @@ export async function readFlow(mg: EntityManager, actor: InterfaceUsageReader, i
   if (!header) throw new NotFoundException();
   const local = await readEffectiveLegs(mg, tenant, [id], true);
   const routes = await readDeliveryRoutes(mg, tenant, [id]);
-  const usages = await mg.query(`SELECT interface_leg_id, bool_or(shared_config_id IS NOT NULL) AS reused
-    FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 GROUP BY interface_leg_id`, [tenant, id]);
-  const reused = new Set(usages.filter((b: { reused: boolean }) => b.reused).map((b: { interface_leg_id: string }) => b.interface_leg_id));
+  const usages = await mg.query(`SELECT DISTINCT interface_leg_id
+    FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2`, [tenant, id]);
   const graph = describeDeliveries(header, local, routes.declarations, routes.steps, usages, [], routes.proofs);
   const middleware = (await readDeclaredMiddleware(mg, tenant, [id], 'a.name, a.id')).get(id) ?? [];
   const applications = await mg.query<Array<{ id: string; name: string }>>(`SELECT id, name FROM applications
@@ -49,7 +48,7 @@ export async function readFlow(mg: EntityManager, actor: InterfaceUsageReader, i
     const source = l.source_application_id ?? (graph.singlePath && l.from_role === 'source' ? header.source_application_id : null);
     const target = l.target_application_id ?? (graph.singlePath && l.to_role === 'target' ? header.target_application_id : null);
     return { ...l, source_application_id: source, target_application_id: target,
-      source_name: names.get(source), target_name: names.get(target), reused: reused.has(l.id) };
+      source_name: names.get(source), target_name: names.get(target) };
   });
   return { ...graph, middleware, legs, messages: await messageCatalog(mg, tenant, id, routes.messageLinks) };
 }
@@ -57,7 +56,7 @@ export async function readFlow(mg: EntityManager, actor: InterfaceUsageReader, i
 type Flow = Awaited<ReturnType<typeof readFlow>>;
 type Header = { source_application_id: string | null; target_application_id: string | null; integration_route_type: string | null };
 type Binding = Record<string, unknown> & { id: string; interface_leg_id: string; interface_instance_id: string;
-  shared_config_id: string | null; environment: string };
+  environment: string };
 type AuditContext = Pick<AuditEntry, 'sourceRef' | 'userId'> & { parent: { table: 'interfaces'; id: string } };
 
 /** Everything a change of the legs reads, under the locks of the interface. */
@@ -129,7 +128,7 @@ const declaredPairs = (graph: Flow, id: string): Declaration[] => graph.contribu
 function relaySteps(graph: Flow, relay: string | null, except: string | null): string[] {
   const only = graph.middleware.length === 1 ? graph.middleware[0].id : null;
   const loads = new Set(graph.legs.filter(l => l.leg_type === 'load' && l.id !== except
-    && (l.from_relay_id ?? l.middleware_application_id ?? only) === relay).map(l => l.id));
+    && (l.from_relay_id ?? only) === relay).map(l => l.id));
   const paths = graph.deliveries.filter(d => loads.has(d.output_leg_id)).map(d => d.step_leg_ids);
   return paths.length ? paths[0].filter(step => paths.every(steps => steps.includes(step))) : [];
 }
@@ -185,7 +184,7 @@ export async function editSettings(mg: EntityManager, actor: InterfaceUsageReade
   if (!await lockInterfaceWriteScope(mg, tenant, [id])) throw new NotFoundException();
   const legs = await readEffectiveLegs(mg, tenant, [id], true);
   const leg = legs.find(l => l.id === command.leg_id);
-  if (!leg || leg.shared_leg_id || !Object.keys(command.settings).length) throw invalid();
+  if (!leg || !Object.keys(command.settings).length) throw invalid();
   const catalogs = { trigger_type: catalog.interfaceTriggerTypes, integration_pattern: catalog.interfacePatterns, data_format: catalog.interfaceFormats };
   const next = { ...leg, ...command.settings };
   for (const k of Object.keys(catalogs) as (keyof typeof catalogs)[]) {
@@ -195,7 +194,7 @@ export async function editSettings(mg: EntityManager, actor: InterfaceUsageReade
   if (fingerprint === undefined) return preview;
   if (fingerprint !== preview.fingerprint) throw new ConflictException({ code: 'INTERFACE_CHANGE_PREVIEW_CHANGED' });
   await mg.query(`UPDATE interface_legs SET trigger_type=$4, integration_pattern=$5, data_format=$6, job_name=$7
-    WHERE tenant_id=$1 AND interface_id=$2 AND id=$3 AND shared_leg_id IS NULL`,
+    WHERE tenant_id=$1 AND interface_id=$2 AND id=$3`,
   [tenant, id, leg.id, next.trigger_type, next.integration_pattern, next.data_format, next.job_name]);
   await touchUpdatedAt(mg, 'interfaces', id);
   await writeAuditLogs(mg, [{ table: 'interface_legs', recordId: id, action: 'update',
@@ -222,7 +221,7 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
   const delivery = graph.deliveries.find(d => d.output_leg_id === key);
   const [left, right] = interfaceLegRoles[type];
   const changedRoute = held && held.leg_type !== type;
-  if ((key && !held) || held?.shared_leg_id || (changedRoute && (!delivery || right !== 'target'))
+  if ((key && !held) || (changedRoute && (!delivery || right !== 'target'))
       || (left === 'source') !== !!source || (right === 'target') !== !!target
       || (left !== 'middleware' && from) || (right !== 'middleware' && to)
       || (edit.also && (key || type !== 'direct'))
@@ -236,10 +235,7 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
     || new Set(edit.output_ids).size !== edit.output_ids.length
     || edit.output_ids.some(o => legs.get(o)?.leg_type !== 'load'))) throw invalid();
   const outputs = type === 'extract' ? edit.output_ids : undefined;
-  if (outputs && (scope.proofs.some(p => inFlow(p) && p.input_leg_id === key && !outputs.includes(p.output_leg_id))
-    || graph.legs.some(l => l.leg_type === 'load' && l.shared_leg_id && currentOutputs.has(l.id) !== outputs.includes(l.id)))) {
-    throw invalid();
-  }
+  if (outputs && scope.proofs.some(p => inFlow(p) && p.input_leg_id === key && !outputs.includes(p.output_leg_id))) throw invalid();
   const catalogs = { trigger_type: catalog.interfaceTriggerTypes, integration_pattern: catalog.interfacePatterns, data_format: catalog.interfaceFormats };
   // A route edit leaves existing settings alone. A new leg has only those given: nothing is chosen for the person.
   const value = (key: keyof typeof catalogs) => {
@@ -288,7 +284,7 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
   }
   const removed = bindings.filter(b => (switching && b.interface_leg_id === key) || gone.has(b.interface_leg_id));
   if (removed.some(b => b.interface_leg_id === key
-    && (b.shared_config_id || scope.choices.some(c => c.upstream_binding_id === b.id)))) throw invalid();
+    && scope.choices.some(c => c.upstream_binding_id === b.id))) throw invalid();
   if (switching) {
     const local = { ...held, leg_type: type, from_role: left, to_role: right, source_application_id: source, target_application_id: target };
     const added = { ...held, id: 'new', leg_type: 'extract', from_role: 'source', to_role: 'middleware', target_application_id: null };

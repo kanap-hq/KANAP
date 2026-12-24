@@ -10,7 +10,7 @@ import { useInterfaceChange } from '../../../../components/interface-changes/use
 import { legTypeLabel, routeTypeLabel } from '../../../../utils/interfaceLegType';
 import { deploymentText, instanceLabel, usageText } from '../interface-instances/labels';
 import type { InstanceUsage, InterfaceInstancesRead } from '../interface-instances/types';
-import { SHARED_LEGS_KEY, useSharingWords, type SharingLeg } from '../interface-sharing/sharedLegs';
+import { INTERFACE_LINKS_KEY } from '../interface-instances/UsageLinks';
 import type { ApplicationOption } from '../interface-workspace/types';
 import RouteRuleChoices, { REMOVE_RULE } from './RouteRuleChoices';
 import { ROUTE_LEGS, ruleLegsKey } from './routeChange';
@@ -65,11 +65,10 @@ export type RouteChangeDialogProps = {
  */
 export default function RouteChangeDialog({ command, onClose, onApplied }: RouteChangeDialogProps) {
   const { t, i18n } = useTranslation(['it', 'common']);
-  const words = useSharingWords();
   const queryClient = useQueryClient();
   const interfaceId = command?.interface_id ?? '';
   const change = useInterfaceChange<Command>(() => {
-    for (const queryKey of [['interface-instances', interfaceId], ['interface-route-change', interfaceId], [SHARED_LEGS_KEY]]) {
+    for (const queryKey of [['interface-instances', interfaceId], ['interface-route-change', interfaceId], INTERFACE_LINKS_KEY]) {
       void queryClient.invalidateQueries({ queryKey });
     }
     onApplied();
@@ -228,11 +227,6 @@ export default function RouteChangeDialog({ command, onClose, onApplied }: Route
       const found = connections.data?.withheld ? undefined : connections.data?.items.find((link) => link.connection.id === id)?.connection;
       return found && (found.name || found.connection_reference) ? [found.name || found.connection_reference!] : [];
     });
-    // What stays: the half-interfaces of the legs replaced, the shared configurations of the bindings removed.
-    const kept = [...new Set([
-      ...(data.legs as SharingLeg[]).filter((leg) => leg.shared_leg_id && leg.shared_leg_name).map((leg) => t(`${instancesBase}.halfInterface`, { name: leg.shared_leg_name })),
-      ...named.filter(([, usage]) => usage.shared_config_id && usage.shared_leg_name).map(([, usage]) => t(`${instancesBase}.sharedConfiguration`, { name: usage.shared_leg_name })),
-    ])];
     const route = preview.command.integration_route_type ?? data.integration_route_type;
     const legTypes = route ? ROUTE_LEGS[route] : [];
     const ruleRead = (id: string) => ruleReads[order.indexOf(id)];
@@ -284,7 +278,6 @@ export default function RouteChangeDialog({ command, onClose, onApplied }: Route
             )}
           </Box>
         )}
-        {kept.length > 0 && <Typography sx={textSx}>{t(`${instancesBase}.sharedKept`, { names: kept.join(', ') })}</Typography>}
         <Typography sx={textSx}>{t(`${base}.legsReplaced`, { names: legTypes.map((type) => legTypeLabel(t, type)).join(', ') })}</Typography>
         {rules.length > 0 && (
           <RouteRuleChoices rules={rules} legTypes={legTypes} choices={choices} onChange={setChoices} disabled={change.applying} note={rulesNote || undefined} />
@@ -307,7 +300,6 @@ export default function RouteChangeDialog({ command, onClose, onApplied }: Route
         ? t(`${base}.blockers.${key}`, { leg: legTypeLabel(t, usage.leg_type), deployment: deploymentText(t, usage[`${side}_application_name`], usage[`${side}_deployment`]) })
         : t(`${base}.blockers.${key}Unnamed`);
     }
-    if (code.startsWith('INTERFACE_SHARING_')) return words.blocker(item) ?? t(`${base}.blockers.sharing`);
     if (code.startsWith('INTERFACE_PATH_')) return t(`${base}.blockers.path`);
     if (code === 'INTERFACE_ROUTE_CHANGE_LEG_TYPE_ABSENT') return t(`${base}.blockers.legTypeAbsent`);
     // A code the error texts know keeps them; any other gets the screen's sentence, never the server's.

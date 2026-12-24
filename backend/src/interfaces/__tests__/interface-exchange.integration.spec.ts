@@ -26,14 +26,12 @@ const field = { path: 'header.currency', type: 'string', extension: { original: 
 
 /** The eleven historical shapes share deployments, never a parent inferred from those deployments. */
 async function historicalRows(runner: QueryRunner) {
-  const { tenantId, add, flush, app, deploy, definition, route, intf, leg } = await reference(runner, 'exchanges');
+  const { tenantId, add, flush, app, deploy, route, intf, leg } = await reference(runner, 'exchanges');
   const source = app('Source'), target = app('Target'), hub = app('Relay'), hub2 = app('Other relay');
   const origin = deploy(source), qa = deploy(target, 'qa'), first = deploy(target), second = deploy(target);
   const a = deploy(hub), b = deploy(hub2);
-  const spec = definition('extract', source, hub, 'Common input');
-  const shared = add('interface_shared_configs', { shared_leg_id: spec, source_instance_id: origin, target_instance_id: a,
-    status: 'active', env_job_name: 'Common', ...addresses, authentication_mode: 'key', trigger_details: 'Daily',
-    monitoring_url: 'monitor', env_notes: 'Shared', integration_tool_application_id: hub });
+  const common = { ...addresses, env_job_name: 'Common', authentication_mode: 'key', trigger_details: 'Daily',
+    monitoring_url: 'monitor', env_notes: 'Same input', integration_tool_application_id: hub };
   const network = add('connections', { name: 'Link', topology: 'server_to_server', risk_mode: 'derived' });
   const ids = new Map<number, string>();
   const direct = intf(1, 'Orders', source, target, 'direct');
@@ -55,7 +53,7 @@ async function historicalRows(runner: QueryRunner) {
   }
 
   for (let n = 2; n <= 11; n++) {
-    const via = route(n, `Transfer ${n}`, source, target, hub, n === 6 ? spec : undefined);
+    const via = route(n, `Transfer ${n}`, source, target, hub, n === 6 ? 'csv' : undefined);
     const interface_id = via.id;
     ids.set(n, interface_id);
     const otherRelay = n === 4 || n === 8;
@@ -70,18 +68,17 @@ async function historicalRows(runner: QueryRunner) {
           interface_id, interface_instance_id, interface_leg_id, environment: 'prod', source_instance_id, target_instance_id, status, ...extra,
         });
       const extraction = n === 6
-        ? bind(via.extract, origin, a, null, { shared_config_id: shared, shared_leg_id: spec })
+        ? bind(via.extract, origin, a, 'active', common)
         : bind(via.extract, origin, a, n === 3 ? 'proposed' : n === 9 || n === 11 ? 'retired' : 'active',
           { ...addresses, env_job_name: destination === first ? 'Extract' : 'Second job' });
-      if (n === 2) add('interface_connection_links', { interface_binding_id: extraction, connection_id: network });
+      if (n === 2 || n === 6) add('interface_connection_links', { interface_binding_id: extraction, connection_id: network });
       if ([3, 8, 11].includes(n)) bind(via.transform, a, otherRelay ? b : a, n === 11 ? 'retired' : 'active');
       if (n !== 5) bind(via.load, otherRelay ? b : a, destination,
         n === 3 || n === 11 ? 'retired' : n === 6 && destination === second ? 'proposed' : 'active');
     }
   }
-  add('interface_connection_links', { shared_config_id: shared, connection_id: network });
   await flush();
-  return { tenantId, ids, shared };
+  return { tenantId, ids };
 }
 
 /** Compare every field of the historical projections by identity, including unknown extension keys. */
@@ -100,14 +97,13 @@ async function compare(runner: QueryRunner, tenantId: string, flows: Flow[]) {
     assert.deepEqual(original, leg);
   }
   for (const binding of old.bindings) {
-    const { effective_job_name, data_format, format_origin, effective_status, links: actual, ...original } = byId.get(binding.id)!;
+    const { effective_job_name, data_format, effective_status, links: actual, ...original } = byId.get(binding.id)!;
     assert.deepEqual(original, binding);
     const leg = old.legs.find((l) => l.id === binding.interface_leg_id)!;
-    assert.deepEqual([effective_job_name, data_format, format_origin, effective_status],
-      [binding.shared_config_id ? binding.env_job_name : binding.env_job_name ?? leg.job_name, leg.data_format, leg.provenance, binding.status]);
-    assert.deepEqual(actual!.map((l) => [l.id, l.connection_id, l.shared_config_id, l.interface_binding_id, l.notes]).sort(),
-      links.filter((l) => l.interface_binding_id === binding.id)
-        .map((l) => [l.link_id, l.connection_id, l.shared_config_id, l.shared_config_id ? null : binding.id, l.notes]).sort());
+    assert.deepEqual([effective_job_name, data_format, effective_status],
+      [binding.env_job_name ?? leg.job_name, leg.data_format, binding.status]);
+    assert.deepEqual(actual!.map((l) => [l.id, l.connection_id, l.interface_binding_id, l.notes]).sort(),
+      links.filter((l) => l.interface_binding_id === binding.id).map((l) => [l.link_id, l.connection_id, binding.id, l.notes]).sort());
   }
   const parents = flows.flatMap((f) => f.instances);
   assert.equal(parents.filter((p) => p.usages.length).length, old.paths.length);
@@ -125,7 +121,7 @@ async function compare(runner: QueryRunner, tenantId: string, flows: Flow[]) {
 
 async function snapshot(runner: QueryRunner, tenantId: string) {
   const tables = ['interfaces', 'interface_legs', 'interface_instances', 'interface_instance_companies', 'interface_bindings',
-    'interface_shared_legs', 'interface_shared_configs', 'interface_connection_links', 'interface_mapping_sets',
+    'interface_connection_links', 'interface_mapping_sets',
     'interface_mapping_groups', 'interface_mapping_rules', 'audit_log'];
   return runner.query(tables.map((table) =>
     `SELECT '${table}' AS family, jsonb_agg(to_jsonb(t) ORDER BY t.id) AS rows FROM ${table} t WHERE t.tenant_id = $1`
@@ -133,7 +129,7 @@ async function snapshot(runner: QueryRunner, tenantId: string) {
 }
 
 async function history(runner: QueryRunner) {
-  const { tenantId, ids, shared } = await historicalRows(runner);
+  const { tenantId, ids } = await historicalRows(runner);
   const who = reader(tenantId);
   const before = await snapshot(runner, tenantId);
   const flows = await read(runner, who, [...ids.values()]);
@@ -144,10 +140,9 @@ async function history(runner: QueryRunner) {
   const parents = flows.flatMap((f) => f.instances);
   const usages = parents.flatMap((p) => p.usages);
   const counts = [flows.length, flows.flatMap((f) => f.legs).length, parents.length, usages.length,
-    new Set(usages.map((u) => u.configuration_key)).size, new Set(usages.flatMap((u) => u.links!.map((l) => l.id))).size];
-  assert.deepEqual(counts, [11, 31, 13, 25, 24, 2]);
-  assert.deepEqual([old.legs.length, old.paths.length, old.bindings.length,
-    new Set(old.bindings.map((u) => u.configuration_key)).size], [31, 12, 25, 24]);
+    new Set(usages.flatMap((u) => u.links!.map((l) => l.id))).size];
+  assert.deepEqual(counts, [11, 31, 13, 25, 3]);
+  assert.deepEqual([old.legs.length, old.paths.length, old.bindings.length], [31, 12, 25]);
   assert.deepEqual(flows.flatMap((f) => f.anomalies), []);
   assert.equal(parents.every((p) => p.refusals?.length === 0), true);
   for (const n of ids.keys()) {
@@ -187,15 +182,13 @@ async function history(runner: QueryRunner) {
   assert.ok(!old.paths.some((p) => p.id === empty.id));
   for (const n of [6, 10]) {
     const same = at(n).instances.flatMap((p) => p.usages);
-    assert.deepEqual([at(n).instances.length, same.length, new Set(same.map((u) => u.configuration_key)).size],
-      [2, 4, n === 6 ? 3 : 4]);
+    assert.deepEqual([at(n).instances.length, same.length], [2, 4]);
     const extracts = same.filter((u) => u.leg_type === 'extract');
     assert.equal(new Set(extracts.map((u) => u.target_instance_id)).size, 1);
     assert.equal(new Set(same.filter((u) => u.leg_type === 'load').map((u) => u.target_instance_id)).size, 2);
     if (n === 6) {
       assert.deepEqual(at(n).instances.map((p) => p.flow_number), [1, 2]);
-      assert.deepEqual([...new Set(extracts.flatMap((u) => u.links!.map((l) => l.shared_config_id)))], [shared]);
-      assert.equal(new Set(extracts.flatMap((u) => u.links!.map((l) => l.id))).size, 1);
+      assert.equal(new Set(extracts.flatMap((u) => u.links!.map((l) => l.id))).size, 2, 'each usage has its own link');
       assert.ok(extracts.every((u) => u.effective_status === 'active' && u.source_endpoint === addresses.source_endpoint
         && u.target_endpoint === addresses.target_endpoint && u.effective_job_name === 'Common' && u.data_format === 'csv'));
     } else assert.deepEqual(at(n).instances.map((p) => p.auto_name).sort(), ['Extract', 'Second job']);
@@ -208,7 +201,7 @@ async function history(runner: QueryRunner) {
   const countsAfter = await initializeInterfaceRoutes(runner.manager, tenantId, [...ids.values()]);
   assert.deepEqual([countsAfter.routes, countsAfter.pairs], [11, 10]);
   assert.deepEqual(await read(runner, who, [...ids.values()]), flows, 'the persisted projection preserves the complete read');
-  console.log('Historical cases (interfaces, legs, parents, usages, owners, links):', counts);
+  console.log('Historical cases (interfaces, legs, parents, usages, links):', counts);
 }
 
 async function access(runner: QueryRunner) {
@@ -216,7 +209,7 @@ async function access(runner: QueryRunner) {
   const other = await seedMixedEnvironments(runner);
   await setCurrentTenant(runner, local.tenantId);
   const who = reader(local.tenantId);
-  const ids = [local.labRoute.id, local.labRoute.id, other.labRoute.id, other.direct, other.labQa.id, other.common];
+  const ids = [local.labRoute.id, local.labRoute.id, other.labRoute.id, other.direct, other.labQa.id];
   const contributor = await seedPerson(runner, who.tenantId, { first: 'Test', last: 'Contributor' },
     { applications: 'reader' }, { exactRoleName: 'Business Contributor' });
   for (const refused of [reader(other.tenantId), { ...who, userId: contributor.id }, { ...who, permissions: { infrastructure: 'admin' } }]) {
@@ -232,7 +225,7 @@ async function access(runner: QueryRunner) {
   assert.equal(limited.withheld, 'infrastructure');
   assert.ok(limited.instances.every((p) => p.usages.every((u) => u.links === null)));
   const visible = JSON.stringify(limited);
-  for (const id of [other.tenantId, other.common, other.hubProd, other.qaRule, ...local.links.flatMap((l) => [l.link, l.connection])]) {
+  for (const id of [other.tenantId, other.hubProd, other.qaRule, ...local.links.flatMap((l) => [l.link, l.connection])]) {
     assert.ok(!visible.includes(id));
   }
   assert.deepEqual(limited.instances.map((p) => p.computed_lifecycle), ['active', 'active']);
@@ -247,8 +240,8 @@ async function restrictions(runner: QueryRunner) {
     VALUES ($1, $2, $3)`, [w.tenantId, empty.id, w.south]);
   await runner.query(`UPDATE interface_instance_companies SET company_id = $3
     WHERE tenant_id = $1 AND interface_instance_id = $2`, [w.tenantId, w.labNorth.id, w.south]);
-  await runner.query(`UPDATE interface_shared_legs SET job_name = 'Default job' WHERE tenant_id = $1 AND id = $2`,
-    [w.tenantId, w.extract]);
+  await runner.query(`UPDATE interface_legs SET job_name = 'Default job' WHERE tenant_id = $1 AND id = $2`,
+    [w.tenantId, w.labRoute.extract]);
   const who = reader(w.tenantId);
   const ids = [w.labRoute.id, w.pharmacyRoute.id];
   const flows = await read(runner, who, ids);
@@ -264,10 +257,8 @@ async function restrictions(runner: QueryRunner) {
   assert.deepEqual(named.instances.map((p) => p.auto_name).sort(), ['North', 'South']);
   const [unnamed] = await read(runner, who, [w.pharmacyRoute.id]);
   assert.ok(unnamed.instances.every((p) => !p.auto_name && p.name === null));
-  assert.equal(lab.usages_by_id.get(w.labNorth.extract)!.effective_job_name, null, 'a shared null is explicit');
-  const privateUsage = lab.usages_by_id.get(w.labQa.extract)!;
-  assert.deepEqual([privateUsage.provenance, privateUsage.format_origin, privateUsage.effective_job_name],
-    ['private', 'shared', 'Default job']);
+  const usage = lab.usages_by_id.get(w.labQa.extract)!;
+  assert.deepEqual([usage.data_format, usage.effective_job_name], ['csv', 'Default job']);
   // Fed by two deployments of the records, the instance of the north is no longer named after one of them.
   await runner.query("UPDATE app_instances SET name = 'Lille' WHERE tenant_id = $1 AND id = (SELECT source_instance_id FROM interface_bindings WHERE tenant_id = $1 AND id = $2)", [w.tenantId, w.pharmacyNorth.extract]);
   const titled = async () => (await read(runner, who, [w.pharmacyRoute.id]))[0].instances.find((p) => p.id === w.pharmacyNorth.id)!.auto_name;
@@ -277,8 +268,6 @@ async function restrictions(runner: QueryRunner) {
       FROM interface_bindings n JOIN interface_bindings s ON s.tenant_id = n.tenant_id AND s.id = $3 WHERE n.tenant_id = $1 AND n.id = $2`,
   [w.tenantId, w.pharmacyNorth.extract, w.pharmacySouth.extract]);
   assert.equal(await titled(), undefined);
-  const all = flows.flatMap((f) => [...f.usages_by_id.values()]);
-  assert.equal(new Set(all.map((u) => u.configuration_key)).size, 7, 'shared across interfaces, private in QA');
 }
 
 async function volume(runner: QueryRunner) {
@@ -315,7 +304,7 @@ async function volume(runner: QueryRunner) {
   console.log('Exchange read queries for 1 and 100 interfaces:', counts);
 }
 
-async function missingAndHistorical(runner: QueryRunner) {
+async function legacyStatuses(runner: QueryRunner) {
   const w = await seedMixedEnvironments(runner);
   const who = reader(w.tenantId);
   await runner.query(`UPDATE tenants SET metadata = '{"it_ops":{"lifecycle_states":[{"code":"pilot","label":"Pilot"}]}}'
@@ -329,26 +318,12 @@ async function missingAndHistorical(runner: QueryRunner) {
     if (!expected) assert.equal(flow.anomalies[0].code, status?.trim() ? 'unknown_status' : 'missing_status');
   }
 
-  // The composite FK prevents an orphan on disk. Simulate an incomplete configuration read only.
-  await runner.query("UPDATE interface_bindings SET status = 'retired' WHERE tenant_id = $1 AND id = $2",
-    [w.tenantId, w.labProd.load]);
-  const original = runner.manager.query;
-  try {
-    runner.manager.query = (async (sql: string, params?: unknown[]) =>
-      /FROM interface_shared_configs\b/.test(sql) ? [] : original.call(runner.manager, sql, params)) as typeof original;
-    const [flow] = await read(runner, who, [w.labRoute.id]);
-    assert.equal(flow.anomalies.filter((a) => a.code === 'missing_shared_config').length, 2);
-    assert.equal(flow.instances.find((p) => p.id === w.labProd.id)!.computed_lifecycle, 'active', 'a missing configuration does not erase the local status');
-    assert.equal(flow.instances.find((p) => p.id === w.labQa.id)!.computed_lifecycle, 'active');
-  } finally {
-    runner.manager.query = original;
-  }
 }
 
 void runSpecs('Internal interface exchanges', [
   ['historical comparisons', () => inRolledBackTransaction(history)],
   ['module rights and tenant isolation', () => inRolledBackTransaction(access)],
-  ['restrictions, provisional coverage, private and shared definitions', () => inRolledBackTransaction(restrictions)],
-  ['legacy values, custom codes and missing configurations', () => inRolledBackTransaction(missingAndHistorical)],
+  ['restrictions, provisional coverage and names', () => inRolledBackTransaction(restrictions)],
+  ['legacy values and custom codes', () => inRolledBackTransaction(legacyStatuses)],
   ['constant query count', () => inRolledBackTransaction(volume)],
 ]);

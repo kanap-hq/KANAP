@@ -53,17 +53,7 @@ const owner = {
   target_instance_id: relay.id,
   source_endpoint: '/accounts',
   connections: [{ name: 'Fibre West' }],
-  usages: [
-    {
-      id: id(25),
-      interface_instance_id: id(2),
-      interface_name: 'Directory',
-      interface_reference: 'INT-4',
-      instance_name: 'West',
-      environment: 'prod',
-      status: 'active',
-    },
-  ],
+  usages: [1],
 };
 const effect = { requires_confirmation: false, fingerprint: 'checked', removes: [], blockers: [] };
 const button = (name: string | RegExp) => screen.findByRole('button', { name });
@@ -93,7 +83,7 @@ describe('Instance diagram', () => {
   });
   afterEach(cleanup);
 
-  it('creates one ordinary direct transfer, with no relay, sharing choice or separate lifecycle', async () => {
+  it('creates one ordinary direct transfer, with no relay or separate lifecycle', async () => {
     const direct = { ...load, leg_type: 'direct', from_role: 'source', source: [source.id] };
     await open({ ...data, legs: [direct], deliveries: [{ route: 'direct', output_leg_id: load.id }] });
     expect(screen.queryByRole('combobox', { name: 'Middleware' })).toBeNull();
@@ -107,7 +97,7 @@ describe('Instance diagram', () => {
     });
   });
 
-  it('excludes a destination at creation without touching its shared input or creating a status', async () => {
+  it('excludes a destination at creation without touching its input or creating a status', async () => {
     const training = { ...load, id: id(17), flow_label: 'Training' };
     const scope = [{ leg_id: training.id, excluded: true }];
     await open({
@@ -117,7 +107,7 @@ describe('Instance diagram', () => {
     });
     await pick('Destination · Training', /Out of scope/);
     post.mockResolvedValueOnce({ data: { ...effect, scope, requires_confirmation: true } });
-    fireEvent.click(await button('Continue'));
+    fireEvent.click(await button('Add'));
     const confirm = await screen.findByRole('dialog', { name: 'Review changes' });
     expect(within(confirm).getByText('Training · Out of scope')).toBeInTheDocument();
     fireEvent.click(within(confirm).getByRole('button', { name: 'Back' }));
@@ -154,21 +144,10 @@ describe('Instance diagram', () => {
     });
   });
 
-  it('keeps the draft on Back, shows compatible results once and submits one mixed creation with its preview fingerprint', async () => {
-    await open({ ...data, treatments: [owner, { ...owner, produced_format: 'json', env_job_name: 'Incompatible' }] });
-    post.mockResolvedValueOnce({ data: { ...effect, requires_confirmation: true, reuses: [{ after: owner }] } });
+  it('creates an instance through its middleware in one write, whatever the jobs already known', async () => {
+    await open({ ...data, treatments: [owner] });
     await pick('Status', /Proposed/);
     fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'North' } });
-    fireEvent.click(await button('Continue'));
-    const dialog = await screen.findByRole('dialog', { name: 'Reuse existing processing?' });
-    expect(within(dialog).getByText(/Fibre West/)).toBeInTheDocument();
-    expect(within(dialog).queryByText(/Incompatible/)).toBeNull();
-    expect(within(dialog).getByRole('button', { name: 'Add' })).toBeDisabled();
-    fireEvent.click(await button('Back'));
-    expect(await screen.findByRole('textbox', { name: 'Name' })).toHaveValue('North');
-    expect(post).not.toHaveBeenCalled();
-    fireEvent.click(await button('Continue'));
-    fireEvent.click(await screen.findByText(/Night job/));
     fireEvent.click(await button('Add'));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
     expect(post.mock.calls[1][1]).toMatchObject({
@@ -179,7 +158,7 @@ describe('Instance diagram', () => {
           operation: 'create_instance',
           name: 'North',
           bindings: [
-            { source_binding_id: owner.source_binding_id, status: 'proposed' },
+            { source_instance_id: source.id, target_instance_id: relay.id, status: 'proposed' },
             { source_instance_id: relay.id, target_instance_id: target.id, status: 'proposed' },
           ],
         },
@@ -204,7 +183,7 @@ describe('Instance diagram', () => {
       await pick('Destination', new RegExp(d.name), i);
     }
     expect(screen.getAllByRole('combobox', { name: 'Middleware' })).toHaveLength(1);
-    fireEvent.click(await button('Continue'));
+    fireEvent.click(await button('Add'));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
     expect(post.mock.calls[1][1].command.change.bindings.map((b: any) => b.target_instance_id)).toEqual([
       relay.id,
@@ -237,12 +216,12 @@ describe('Instance diagram', () => {
     expect(rows.indexOf(screen.getByRole('combobox', { name: 'Destination · Training' }))).toBe(2);
   });
 
-  it('shows a shared job in each instance with a shortcut to the exact usage and respects network access', async () => {
+  it('shows a job in each instance with a shortcut to the exact usage and respects network access', async () => {
     const rows = [1, 2, 3].map((n) =>
-      instance(n, 'Site ' + n, 'prod', [usage(n + 20, n, 0, ['prod', 'prod'], { shared_config_id: n < 3 ? id(81) : null })]),
+      instance(n, 'Site ' + n, 'prod', [usage(n + 20, n, 0, ['prod', 'prod'])]),
     );
     await open(
-      { ...data, instances: rows, treatments: [{ ...owner, shared_config_id: id(81), connections: null }] },
+      { ...data, instances: rows, treatments: [1, 2, 3].map((n) => ({ ...owner, source_binding_id: id(n + 20), connections: null })) },
       false,
       false,
     );
@@ -251,17 +230,6 @@ describe('Instance diagram', () => {
     expect(screen.queryByRole('button', { name: /Missing connection/ })).toBeNull();
     fireEvent.click(screen.getAllByRole('button', { name: /^DPI/ })[0]);
     expect(await screen.findByRole('dialog', { name: /Extract.*Prod · Site 1/ })).toBeInTheDocument();
-    expect(document.body.textContent).not.toContain(id(81));
-  });
-
-  it.each([[1, false], [2, true]])('offers to part from a shared job used %i time(s): %s', async (count, offered) => {
-    const row = instance(1, 'Site 1', 'prod', [usage(21, 1, 0, ['prod', 'prod'], { shared_config_id: id(81) })]);
-    const usages = [{ ...owner.usages[0], id: id(21), interface_instance_id: row.id }, ...owner.usages].slice(0, count);
-    await open({ ...data, instances: [row], treatments: [{ ...owner, source_binding_id: null, shared_config_id: id(81), usages }] }, true, false);
-    fireEvent.click(await button(/^DPI/));
-    const dialog = within(await screen.findByRole('dialog', { name: /Extract/ }));
-    expect(!!dialog.queryByRole('button', { name: 'Make independent' })).toBe(offered);
-    expect(!!dialog.queryByText(/apply to this use/)).toBe(offered);
   });
 
   it('marks the middleware when it runs a job, and opens its window with each of them', async () => {
@@ -676,38 +644,14 @@ describe('Instance diagram', () => {
     expect(post.mock.calls[1][1].command.change).toMatchObject({ operation: 'update_binding', interface_binding_id: id(21), integration_pattern: null });
   });
 
-  it('reviews a shared address across instances without treating its scope as exclusions', async () => {
-    const row = instance(1, 'Site', 'prod', [usage(21, 1, 0, ['prod', 'prod'], { shared_config_id: id(81), source_endpoint: '/accounts' })]);
-    const shared = { ...owner, shared_config_id: id(81) };
-    await open({ ...data, instances: [row], treatments: [shared] }, true, false);
-    fireEvent.click(await button(/^DPI/));
-    fireEvent.click(screen.getByText('Addresses, format and network'));
-    const address = screen.getByDisplayValue('/accounts');
-    fireEvent.change(address, { target: { value: '/new' } });
-    post.mockResolvedValueOnce({ data: {
-      ...effect, requires_confirmation: true, treatments: [shared], gaps: [],
-      scope: { interface_ids: [id(99), id(4)], interface_instances: [], environments: ['prod'] },
-      differences: [{ field: 'source_endpoint', before: '/accounts', after: '/new' }, { field: 'job_runner', before: id(500), after: id(390) }],
-      runners: { [id(500)]: { kind: 'server', name: 'BATCH-01' }, [id(390)]: { kind: 'deployment', application_name: 'Scheduler', environment: 'prod' } },
-    } });
-    fireEvent.blur(address);
-    const review = await screen.findByRole('dialog', { name: 'Review changes' });
-    expect(within(review).getByText(/INT-4/)).toBeInTheDocument();
-    expect(within(review).getByText(/\/accounts → \/new/)).toBeInTheDocument();
-    expect(within(review).getByText('Runs on · BATCH-01 → Scheduler Prod')).toBeInTheDocument();
-    expect(post).toHaveBeenCalledTimes(1);
-  });
-
   it('requires a new confirmation after a concurrent change and preserves the local status command', async () => {
-    const row = instance(1, 'Site', 'prod', [usage(21, 1, 0, ['prod', 'prod'], { shared_config_id: id(81) })]);
-    const shared = { ...owner, shared_config_id: id(81) };
-    await open({ ...data, instances: [row], treatments: [shared] }, true, false);
+    const row = instance(1, 'Site', 'prod', [usage(21, 1, 0, ['prod', 'prod'])]);
+    await open({ ...data, instances: [row], treatments: [{ ...owner, source_binding_id: id(21) }] }, true, false);
     fireEvent.click(await button(/^DPI/));
-    const fresh = { ...effect, fingerprint: 'fresh', treatments: [shared] };
+    const fresh = { ...effect, fingerprint: 'fresh', updates: [], removes: [{ table: 'interface_connection_links' }] };
     post.mockResolvedValueOnce({ data: effect }).mockRejectedValueOnce({ response: { status: 409, data: { preview: fresh } } });
     await pick('Status', /Proposed/);
     const review = await screen.findByRole('dialog', { name: 'Review changes' });
-    expect(within(review).getByText(/INT-4/)).toBeInTheDocument();
     expect(post).toHaveBeenCalledTimes(2);
     fireEvent.click(within(review).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(3));

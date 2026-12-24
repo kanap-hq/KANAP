@@ -41,7 +41,7 @@ All tables are tenant-scoped with standard tenant-isolation policies (`tenant_id
   - Legs are reused across environments as templates.
 - `interface_instances` stores the flows of each interface. Several flows can have the same environment. `interface_instance_companies` records optional restrictions.
 - `interface_bindings` has one cell per `(tenant_id, interface_instance_id, interface_leg_id)`. Its environment follows the flow. Each end refers to a deployment of an application matching the role of that leg. Their actual environments may differ.
-- Extract and load legs may refer to a shared definition. Each cell on such a leg can have private settings or use one configuration of that definition. See [Interface relationships](interfaces-specifications.md).
+- Each leg holds its default values. Each cell holds its own settings and network links. See [Interface relationships](interfaces-specifications.md).
 
 ### Servers & App Server Assignments
 - `servers`: `{ id, tenant_id, name, kind('vm'|'db'|'queue'|'topic'|'function'|'container'|'service'), provider('on_prem'|'aws'|'azure'|'gcp'|'other'), environment, region?, zone?, hostname?, ip?, is_cluster:boolean, status(text), operating_system?, network_segment?, location_id?, created_at, updated_at }`.
@@ -71,8 +71,8 @@ All tables are tenant-scoped with standard tenant-isolation policies (`tenant_id
         - Resets interface lifecycle to 'proposed'
         - Optionally copies bindings when `copyBindings=true` and `copyInstances=true`:
           - Maps old instance IDs to new instance IDs for correct environment linking
-          - Copies a shared definition and configuration once across the selected usages. The originals remain independent.
-          - Clears environment-specific fields (endpoints, auth, job names) for fresh configuration
+          - Copies the environment details and network links of each binding. The originals stay as they are.
+          - Resets the status of each copied binding to `proposed`
       - New app starts with `lifecycle: 'proposed'`
     - `GET /applications/:id/version-lineage` (reader) returns `{ predecessors[], current, successors[] }` walking the predecessor chain
     - `GET /applications/:id/interfaces-for-migration` includes the application's direct interfaces, declared middleware roles and actual integration tool usages.
@@ -106,7 +106,7 @@ All tables are tenant-scoped with standard tenant-isolation policies (`tenant_id
   - `GET /interfaces/:id?include=instances,legs,environment_coverage` returns flows with their actual deployments, coverage and continuity.
   - `PATCH /interfaces/:id/legs` updates leg template fields (`trigger_type`, `integration_pattern`, `data_format`, `job_name`) using tenant-configured enums.
 - **Interface Bindings Module** (`backend/src/interface-bindings/*`)
-  - The binding routes support unambiguous single-environment additions. The [change commands](../../api-reference.md) handle flow selection, sharing and cross-environment changes.
+  - The binding routes support unambiguous single-environment additions. The [change commands](../../api-reference.md) handle flow selection and cross-environment changes.
 - **Servers Module** (`backend/src/servers/*`)
   - CRUD plus `GET /servers` with filters for environment/kind/provider/status. Response rows include an `assignments_count` derived via subquery.
 - **App Server Assignments Module** (`backend/src/app-server-assignments/*`)

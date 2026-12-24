@@ -100,16 +100,15 @@ async function mixedEnvironments(runner: QueryRunner) {
     const rows = await check(input, paths);
     const kept = new Set(rows.map((row) => row.interface_instance_id));
     const usages = bindings.filter((b) => kept.has(b.interface_instance_id!));
-    assert.deepEqual([kept.size, new Set(rows.map((row) => row.interface_id)).size, usages.length,
-      new Set(usages.map((b) => b.configuration_key)).size], counts, JSON.stringify(input));
+    assert.deepEqual([kept.size, new Set(rows.map((row) => row.interface_id)).size, usages.length], counts, JSON.stringify(input));
   };
   const qa = [w.labQa.id, w.pharmacyQa.id];
-  await table({ environment: 'prod' }, [w.labProd.id], [1, 1, 2, 2]);
-  await table({ environment: 'qa' }, qa, [2, 2, 4, 4]);
-  await table({ environment: 'qa', used_environment: 'prod' }, qa, [2, 2, 4, 4]);
-  await table({ environment: 'all', used_environment: 'prod' }, [w.labProd.id, ...qa, w.dev], [4, 3, 7, 6]);
-  await table({ app_instance_id: w.hubProd }, [w.labProd.id, ...qa], [3, 2, 6, 5]);
-  await table({ outside_interface_instance_environment: true }, [...qa, w.dev], [3, 3, 5, 5]);
+  await table({ environment: 'prod' }, [w.labProd.id], [1, 1, 2]);
+  await table({ environment: 'qa' }, qa, [2, 2, 4]);
+  await table({ environment: 'qa', used_environment: 'prod' }, qa, [2, 2, 4]);
+  await table({ environment: 'all', used_environment: 'prod' }, [w.labProd.id, ...qa, w.dev], [4, 3, 7]);
+  await table({ app_instance_id: w.hubProd }, [w.labProd.id, ...qa], [3, 2, 6]);
+  await table({ outside_interface_instance_environment: true }, [...qa, w.dev], [3, 3, 5]);
   await check({ environment: 'all', used_environment: 'prod', exclude_environment: 'prod' }, [...qa, w.dev]);
 
   // Witnesses: a homogeneous QA path, and a test path whose two crossings, qa → prod then prod → test, are distinct usages.

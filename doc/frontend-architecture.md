@@ -107,7 +107,7 @@ The frontend implements automatic session management with sliding expiration:
   - Workspace: `frontend/src/pages/it/InterfaceWorkspacePage.tsx` features:
     - Overview, Ownership & Criticality, Functional Definition, Technical Definition, Environments, Compliance.
     - Technical tab: leg template editor backed by `interface_legs` plus technical docs/attachments.
-    - `InterfaceInstancesTab` shows flows as rows or columns, one cell per leg. Each cell shows the actual deployments and the effective private or shared values. A preview identifies the impact of a change before confirmation.
+    - `InterfaceInstancesTab` shows flows as rows or columns, one cell per leg. Each cell shows the actual deployments and their effective values. A preview identifies the impact of a change before confirmation.
 - **Interface Map**
   - Page: `frontend/src/pages/it/InterfaceMapPage.tsx` (`/it/interface-map`)
   - Visualization: `InterfaceMapGraph.tsx` and `ConnectionMapGraph.tsx` draw through `components/map-graph/` (D3.js + SVG, force-directed layout).

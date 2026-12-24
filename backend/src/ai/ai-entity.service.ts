@@ -152,24 +152,20 @@ type RankedSearchResult = {
  * a family needed it.
  */
 type ReferenceSearchHits = RankedSearchResult & {
-  types: SearchedReference[];
-  failed: Array<{ type: SearchedReference; message: string }>;
-  unmatched: SearchedReference[];
+  types: AiSearchReferenceEntityType[];
+  failed: Array<{ type: AiSearchReferenceEntityType; message: string }>;
+  unmatched: AiSearchReferenceEntityType[];
   language?: AiScreenLanguage | null;
 };
 
 /** At most this many reference data rows per family in one search. */
 const REFERENCE_SEARCH_LIMIT_PER_FAMILY = 5;
 
-/** The families searched through their reads: the reference data, and the half-interfaces. */
-type SearchedReference = AiSearchReferenceEntityType | 'interface_shared_legs';
-
-const REFERENCE_FAMILY_WORDS: Record<SearchedReference, string> = {
+const REFERENCE_FAMILY_WORDS: Record<AiSearchReferenceEntityType, string> = {
   cost_centers: 'cost centers',
   working_day_calendars: 'working-day calendars',
   analytics_axes: 'analytics dimensions',
   contributors: 'contributors',
-  interface_shared_legs: 'half-interfaces',
 };
 
 /** The rows of one page, the index's and the reference data's, by score; the index first on a tie. */
@@ -559,7 +555,7 @@ function withUnreadFamilies<T extends { items: unknown[] }>(
   language: AiScreenLanguage | null,
   gap: AiAdminFamiliesGap | undefined,
   reach: AiUnreadFamiliesReach | undefined,
-  unmatched: readonly SearchedReference[] = [],
+  unmatched: readonly AiSearchReferenceEntityType[] = [],
 ): T & {
   not_read_here?: ReturnType<typeof unreadFamiliesAskedBy>;
   not_searched_here?: ReturnType<typeof notSearchedFamiliesAskedBy>;
@@ -2196,12 +2192,10 @@ export class AiEntityService {
     const named = input.entity_types && input.entity_types.length > 0 ? input.entity_types : null;
     const isReference = (type: string): type is AiSearchReferenceEntityType =>
       (AI_SEARCH_REFERENCE_ENTITY_TYPES as readonly string[]).includes(type);
-    // The half-interfaces are searched by name, when no family is named (`entity_types` cannot name them).
-    const searched: SearchedReference[] = [...AI_SEARCH_REFERENCE_ENTITY_TYPES, 'interface_shared_legs'];
     const indexed = named
       ? named.filter((type): type is AiSearchEntityType => !isReference(type))
       : [...AI_SEARCH_ENTITY_TYPES] as AiSearchEntityType[];
-    const reference: SearchedReference[] = named ? named.filter(isReference) : searched;
+    const reference: AiSearchReferenceEntityType[] = named ? named.filter(isReference) : [...AI_SEARCH_REFERENCE_ENTITY_TYPES];
     const hits = await this.searchReferenceFamilies(context, reference, input.query);
     const result = aiSearchIndexEnabled()
       ? await this.searchAllIndexed(context, input, indexed, hits)
@@ -2244,12 +2238,12 @@ export class AiEntityService {
    */
   private async searchReferenceFamilies(
     context: AiExecutionContextWithManager,
-    types: SearchedReference[],
+    types: AiSearchReferenceEntityType[],
     query: string,
   ): Promise<ReferenceSearchHits> {
     const hits: ReferenceSearchHits = { items: [], total: 0, types: [], failed: [], unmatched: [] };
     if (!this.queryExecutor || types.length === 0 || !String(query ?? '').trim()) return hits;
-    const readable = await this.policy.listReadableEntityTypes(context, types, context.manager) as SearchedReference[];
+    const readable = await this.policy.listReadableEntityTypes(context, types, context.manager) as AiSearchReferenceEntityType[];
     if (readable.length === 0) return hits;
     hits.language = await readAiScreenLanguage(context.manager, context.tenantId, context.userId);
     const checked = { language: hits.language };

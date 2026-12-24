@@ -56,15 +56,6 @@ export function readableReport(report: InterfaceFileReport, t: TFunction): Inter
 /** The sentence of a gap to confirm, with its reach. */
 export function gapSentence(gap: InterfaceFileGap, t: TFunction): string {
   const env = (value: string | null) => environmentLabel((key) => t(`it:${key}`), value);
-  if (gap.code === 'INTERFACE_FILE_SHARED_CHANGE') {
-    const scope = gap.scope ?? { interface_count: 0, interface_instance_count: 0, environment_count: 0 };
-    return t('errors:INTERFACE_FILE_SHARED_CHANGE', {
-      context: gap.operation.includes('shared_leg') ? 'halfInterface' : '',
-      interfaces: t('errors:interfaceFileScope.interfaces', { count: scope.interface_count }),
-      instances: t('errors:interfaceFileScope.instances', { count: scope.interface_instance_count }),
-      environments: t('errors:interfaceFileScope.environments', { count: scope.environment_count }),
-    });
-  }
   // Each pair once; an end without an environment leaves the other alone.
   const environments = [...new Set((gap.environments ?? []).map(({ source_environment: source, target_environment: target }) => (source && target
     ? t('it:components.interfaceFileImport.pair', { source: env(source), target: env(target) })

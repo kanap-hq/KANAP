@@ -29,7 +29,6 @@ import { InterfaceBinding } from '../../interface-bindings/interface-binding.ent
 import { InterfaceBindingsController } from '../../interface-bindings/interface-bindings.controller';
 import { InterfaceBindingsService } from '../../interface-bindings/interface-bindings.service';
 import { InterfaceInstanceCommandsService } from '../../interface-bindings/interface-instance-commands.service';
-import { InterfaceSharingCommandsService } from '../../interface-bindings/interface-sharing-commands.service';
 import { seedRoute, services } from '../../interfaces/__tests__/interface-instance.fixtures';
 import { InterfaceRouteChangeService } from '../../interfaces/interface-route-change';
 import { InterfaceMappingsController } from '../../interfaces/interface-mappings.controller';
@@ -56,7 +55,7 @@ import { IsolatedInterfaceEditor } from '../../interfaces/isolated-interface-edi
 // roles), the real command services and the request pipeline of main.ts (tenant transaction,
 // commit, rollback on a refusal). Test one operation of each family by preview then apply,
 // the refusals passed through, nothing written on a refusal, one history reference per apply,
-// long, misread and non-object bodies, the rights of each profile (shared deletions: administrators),
+// long, misread and non-object bodies, the rights of each profile,
 // another workspace, and the instance routes.
 
 process.env.JWT_SECRET = process.env.JWT_SECRET || `interface-changes-${randomUUID()}`;
@@ -66,7 +65,6 @@ const audit = new AuditService(dataSource.getRepository(AuditLog));
 const settings = new ItOpsSettingsService(dataSource.getRepository(Tenant), dataSource.getRepository(Location), audit);
 const fixtures = services(dataSource.manager);
 const instanceCommands = new InterfaceInstanceCommandsService(settings);
-const sharingCommands = new InterfaceSharingCommandsService(settings);
 const deployments = new AppInstancesService(dataSource.getRepository(AppInstance), dataSource.getRepository(Application),
   dataSource.getRepository(InterfaceBinding), dataSource.getRepository(AppAssetAssignment), audit, settings);
 
@@ -81,7 +79,7 @@ const deployments = new AppInstancesService(dataSource.getRepository(AppInstance
     { provide: AppInstancesService, useValue: deployments },
     {
       provide: InterfaceChangesService,
-      useValue: new InterfaceChangesService(instanceCommands, sharingCommands, new InterfaceRouteChangeService(), deployments,
+      useValue: new InterfaceChangesService(instanceCommands, new InterfaceRouteChangeService(), deployments,
         new IsolatedInterfaceEditor(settings)),
     },
     { provide: StorageService, useValue: {} },
@@ -142,7 +140,7 @@ function expectAnswer(res: Answer, status: number, code: string | null, what: st
 }
 
 const read = (tenantId: string, sql: string, params: unknown[] = []) => seed(tenantId, (runner) => runner.query(sql, params));
-const TABLES = ['interface_instances', 'interface_bindings', 'interface_legs', 'interface_shared_legs', 'app_instances', 'audit_log'];
+const TABLES = ['interface_instances', 'interface_bindings', 'interface_legs', 'app_instances', 'audit_log'];
 async function counts(tenantId: string) {
   const [row] = await read(tenantId, `SELECT ${TABLES.map((table) => `(SELECT count(*)::int FROM ${table} WHERE tenant_id = $1) AS ${table}`).join(', ')}`, [tenantId]);
   return row;
@@ -244,27 +242,6 @@ async function publicPatch(notes: string) {
   assert.deepEqual([patch.body.id, patch.body.env_notes], [w.binding, notes]);
 }
 
-async function promoteBinding() {
-  const promote = { operation: 'promote_binding', interface_binding_id: w.binding };
-  const path = '/interfaces/changes/';
-  const before = await counts(w.tenantId);
-  for (const action of ['preview', 'apply']) {
-    for (const who of [w.reader, w.restricted]) {
-      expectAnswer(await call('POST', path + action, who, command(promote)), 403, null, 'a reader or a restricted contributor');
-    }
-    expectAnswer(await call('POST', path + action, w.stranger, command(promote)), 404, 'INTERFACE_BINDING_NOT_FOUND', 'another workspace');
-    expectAnswer(await call('POST', path + action, w.member, command({ ...promote, status: 'active' })), 400, 'INTERFACE_COMMAND_INVALID', 'only a binding id');
-  }
-  assert.deepEqual(await counts(w.tenantId), before);
-  const shared = await confirmed(w.member, { operation: 'promote_leg', interface_leg_id: w.route.extract.interface_leg_id });
-  expectAnswer(shared, 200, null, 'share the extraction');
-  expectAnswer(await call('POST', path + 'apply', w.member, command(promote)), 409, 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED', 'confirmation needed');
-  const done = await confirmed(w.member, promote);
-  expectAnswer(done, 200, null, 'share a configuration without Infrastructure access');
-  assert.equal(done.body.creates[0].table, 'interface_shared_configs');
-  assert.deepEqual(done.body.updates, [{ table: 'interface_bindings', id: w.binding }]);
-}
-
 async function publicWrites() {
   const { route, member, tenantId } = w;
   const intf = `/interfaces/${route.id}`;
@@ -304,12 +281,12 @@ async function publicWrites() {
   expectAnswer(await patch({ environment: 'prod', env_notes: 'Kept' }), 200, null, 'same attachment');
 }
 
-/** A leg now gets its values from a shared definition. Both an empty PATCH and a write return those values. */
-async function sharedResponseAndChoice() {
+/** Both an empty PATCH of the legs and a write return their values; a flow on the other leg leaves one free cell. */
+async function legResponseAndChoice() {
   const path = `/interfaces/${w.intf}`;
   const leg = w.route.extract.interface_leg_id;
   const held = await call('GET', path + '/legs', w.member);
-  expectAnswer(held, 200, null, 'shared legs');
+  expectAnswer(held, 200, null, 'the legs');
   const restricted = await call('PATCH', path + '/legs', w.restricted, { items: [] });
   expectAnswer(restricted, 200, null, 'unchanged permission to write');
   assert.deepEqual(restricted.body, { items: [], withheld: 'applications' });
@@ -376,18 +353,6 @@ async function families() {
   assert.equal(blocked.body.blockers?.[0]?.code, 'INTERFACE_PATH_DUPLICATE_CELL', blocked.text);
   assert.deepEqual(await counts(w.tenantId), before, 'a refused apply writes nothing');
 
-  // Sharing: a shared leg.
-  const leg = command({ operation: 'create_shared_leg', name: 'Orders extract', leg_type: 'extract', business_application_id: w.source,
-    middleware_application_id: w.hub, trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json' });
-  expectAnswer(await call('POST', '/interfaces/changes/preview', w.member, command({
-    ...leg.command, business_application_id: w.hub, middleware_application_id: w.source,
-  })), 400, 'INTERFACE_MIDDLEWARE_ETL_REQUIRED', 'a half-interface needs an ETL application');
-  const legPreview = await call('POST', '/interfaces/changes/preview', w.member, leg);
-  expectAnswer(legPreview, 200, null, 'sharing preview');
-  const legApply = await call('POST', '/interfaces/changes/apply', w.member, { ...leg, fingerprint: legPreview.body.fingerprint });
-  expectAnswer(legApply, 200, null, 'sharing apply');
-  assert.equal(legApply.body.creates[0].table, 'interface_shared_legs');
-
   // Route: the direct Invoices through the hub (the envelope names the operation; the service gets the command without it).
   const via = command({ operation: 'change_interface_route', interface_id: w.invoices, integration_route_type: 'via_middleware', middleware_application_ids: [w.hub] });
   const invalid = { integration_route_type: 'via_middleware', middleware_application_ids: [w.hub, w.source] };
@@ -417,9 +382,9 @@ async function malformed() {
     [command({ operation: 'rename_everything' }), 'operation'],
     [command({ operation: 'update_binding', interface_binding_id: w.binding, source_binding_id: randomUUID() }), 'source_binding_id'],
     [command({ operation: 'update_binding', interface_binding_id: w.binding, treatments: true }), 'treatments'],
-    [command({ operation: 'update_shared_config', shared_config_id: randomUUID(), job_runner_asset_id: randomUUID() }), 'job_runner_asset_id'],
-    [command({ operation: 'update_shared_config', shared_config_id: randomUUID(), job_runner_label: 'Worker' }), 'job_runner_label'],
-    [{ ...command({ operation: 'detach_binding', interface_binding_id: w.binding }), treatments: true }, 'treatments'],
+    [{ ...command({ operation: 'delete_binding', interface_binding_id: w.binding }), treatments: true }, 'treatments'],
+    [command({ operation: 'promote_leg', interface_leg_id: w.route.extract.interface_leg_id }), 'operation'],
+    [command({ operation: 'update_binding', interface_binding_id: w.binding, owner_id: randomUUID() }), 'owner_id'],
     [command({ operation: 'constructor' }), 'operation'],
     [command({ operation: '__proto__' }), 'operation'],
     [command({ operation: 'toString' }), 'operation'],
@@ -476,30 +441,6 @@ async function bodies() {
   expectAnswer(fingerprints, 400, 'INTERFACE_COMMAND_INVALID', 'DELETE with two fingerprints');
   assert.equal(fingerprints.body.params.field, 'fingerprint');
   assert.deepEqual(await counts(w.tenantId), before, 'nothing written');
-}
-
-/** A shared configuration and a shared leg are deleted by an Applications administrator only. */
-async function sharedDeletes() {
-  const leg = await confirmed(w.member, { operation: 'create_shared_leg', name: 'Spare extract', leg_type: 'extract', business_application_id: w.source,
-    middleware_application_id: w.hub, trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json' });
-  expectAnswer(leg, 200, null, 'create_shared_leg');
-  const legId = leg.body.creates.find((item: { table: string }) => item.table === 'interface_shared_legs').id;
-  const config = await confirmed(w.member, { operation: 'create_shared_config', shared_leg_id: legId,
-    source_instance_id: w.route.qaExtract.source_instance_id, target_instance_id: w.route.qaExtract.target_instance_id });
-  expectAnswer(config, 200, null, 'create_shared_config');
-  const configId = config.body.creates.find((item: { table: string }) => item.table === 'interface_shared_configs').id;
-  for (const [deletion, table, id] of [
-    [{ operation: 'delete_shared_config', shared_config_id: configId }, 'interface_shared_configs', configId],
-    [{ operation: 'delete_shared_leg', shared_leg_id: legId }, 'interface_shared_legs', legId],
-  ] as Array<[Record<string, unknown>, string, string]>) {
-    const before = await counts(w.tenantId);
-    for (const path of ['/interfaces/changes/preview', '/interfaces/changes/apply']) {
-      expectAnswer(await call('POST', path, w.member, command(deletion)), 403, 'MODULE_RIGHT_REQUIRED', `${deletion.operation} by a member`);
-    }
-    assert.deepEqual(await counts(w.tenantId), before, 'nothing written');
-    expectAnswer(await confirmed(w.admin, deletion), 200, null, `${deletion.operation} by an administrator`);
-    assert.deepEqual(await read(w.tenantId, `SELECT id FROM ${table} WHERE tenant_id = $1 AND id = $2`, [w.tenantId, id]), []);
-  }
 }
 
 async function rights() {
@@ -649,12 +590,10 @@ async function run() {
       ['an unknown operation and malformed commands', malformed],
       ['long, misread and non-object bodies', bodies],
       ['the rights of each profile', rights],
-      ['shared deletions by an administrator only', sharedDeletes],
       ['another workspace finds nothing', otherWorkspace],
       ['the instance routes', instanceRoutes],
       ['where a job may run', jobRunners],
-      ['share a private binding, rights and confirmation', promoteBinding],
-      ['shared leg response and free cells', sharedResponseAndChoice],
+      ['leg response and free cells', legResponseAndChoice],
     ];
     for (const [name, scenario] of scenarios) {
       await scenario();

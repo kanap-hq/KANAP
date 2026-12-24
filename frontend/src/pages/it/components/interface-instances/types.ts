@@ -17,8 +17,6 @@ export type InstanceUsage = InterfaceBindingValues & {
   interface_leg_id: string | null;
   environment: string;
   status: string | null;
-  shared_config_id: string | null;
-  shared_leg_name: string | null;
   leg_type: InterfaceLeg['leg_type'] | null;
   source_application_name: string | null;
   target_application_name: string | null;
@@ -54,7 +52,7 @@ export type InterfaceInstanceRow = {
 
 /** The interface read with `include=instances,legs`. */
 export type InterfaceInstancesRead = Omit<InterfaceDetail, 'legs'> & {
-  legs: Array<InterfaceLeg & { flow_label?: string; source_application_id?: string; target_application_id?: string; provenance?: 'shared' | 'private'; shared_leg_id?: string | null; shared_leg_name?: string | null }>;
+  legs: Array<InterfaceLeg & { flow_label?: string; source_application_id?: string; target_application_id?: string }>;
   instances: InterfaceInstanceRow[];
 };
 
@@ -64,8 +62,7 @@ export type BindingEnds = { source: BindingEnd | null; target: BindingEnd | null
 
 /**
  * `GET /interfaces/:id/binding-deployments` with a cell's context: the deployments each end of the leg
- * may name, the server's suggestion for each, and why an end has none. The shared configurations it
- * also lists are read by the sharing screens.
+ * may name, the server's suggestion for each, and why an end has none.
  */
 export type LegDeploymentChoices = {
   environment: string;
@@ -97,7 +94,7 @@ export type Runner =
 /** Where a job runs, named: a deployment of an application, or a server. */
 export type Place = { kind: 'deployment' | 'server'; id: string; name: string };
 export type Treatment = InterfaceBindingValues & {
-  shared_config_id: string | null; source_binding_id: string | null; leg_type: string;
+  source_binding_id: string; leg_type: string;
   source_instance_id: string; target_instance_id: string; result_name?: string; produced_format?: string;
   runner?: Runner | null;
   usages: Origin[]; connections: Array<{ connection_reference: string; name: string; notes?: string }> | null;
@@ -112,6 +109,6 @@ export type DiagramData = Omit<InterfaceInstancesRead, 'legs'> & {
 export type SourceChoice = { output_binding_id: string; upstream_binding_id: string };
 export type Edit = { operation: string; [field: string]: unknown };
 export type ScopeChange = { leg_id: string; excluded: boolean };
-export type Submit = (change: Edit, sources?: SourceChoice[], connection?: string, scope?: ScopeChange[]) => void;
+export type Submit = (change: Edit, sources?: SourceChoice[], scope?: ScopeChange[]) => void;
 /** `job`: the direct transfers drawn with `usage`; the same window edits each of them. */
 export type Cell = { instance: InterfaceInstanceRow; leg: Stage; usage: InstanceUsage | null; job?: InstanceUsage[] };

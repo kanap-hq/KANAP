@@ -15,7 +15,7 @@ import type { TenantRequest } from '../../common/decorators/tenant.decorator';
 import { hasLevel } from '../../common/relations/relations-access';
 import { LEG_VALUE_NOT_SET } from '../interface-treatment';
 
-/** Keep the existing leg response while the sharing link is internal. A value nobody chose is null. */
+/** The leg as the API answers it. A value nobody chose is null. */
 export function publicLeg(leg: InterfaceLeg) {
   const { id, tenant_id, interface_id, leg_type, from_role, to_role, trigger_type,
     integration_pattern, data_format, job_name, order_index, created_at, updated_at } = leg;

@@ -25,7 +25,7 @@ vi.mock('./components/InterfaceMapGraph', async () => {
   return {
     resolveLinkLabel: actual.resolveLinkLabel,
     default: (props: React.ComponentProps<typeof actual.default>) => (
-      <div data-testid="map" data-paths={props.selectedPaths?.join(' ') ?? ''}>
+      <div data-testid="map">
         {props.nodes.map((node) => (
           <button key={node.id} data-testid="node" data-detail={node.detail ?? ''} onClick={() => props.onSelectNode?.(node.id)}>{node.name}</button>
         ))}
@@ -150,13 +150,12 @@ describe('InterfaceMapPage, the view by flow', () => {
     await waitFor(() => expect(where()).toContain('focusInterfaceId=INT-1'));
 
     fireEvent.click(screen.getByRole('button', { name: 'pages.interfaceMap.seeInstances {"count":2}' }));
-    // The first leg of its instances opens, its own path highlighted.
+    // The first leg of its instances opens.
     await waitFor(() => expect(where()).toContain(`focusBindingId=${id(401)}`));
     expect(mapCalls()[mapCalls().length - 1]).toEqual({ view: 'usages', environment: 'prod', lifecycles: 'active' });
     expect(where()).toContain('view=instances');
     expect(tab('environments')).toHaveAttribute('aria-selected', 'true');
-    await waitFor(() => expect(screen.getByTestId('map').dataset.paths).toBe(id(11)));
-    expect(await screen.findAllByRole('button', { name: 'INT-1 · Movements' })).toHaveLength(3);
+    expect(await screen.findByRole('button', { name: 'INT-1 · Movements' })).toBeVisible();
   });
 
   it('opens the instances in every environment when none is in the one shown, and offers none without instance', async () => {
@@ -183,7 +182,7 @@ describe('InterfaceMapPage, the view by flow', () => {
   it('keeps the filters of the instances aside when the flows come back', async () => {
     renderPage('/it/interface-map?environment=qa&used_environment=prod', (params) => (params.view === 'flows' ? FLOWS : TECHNICAL));
     await waitFor(() => expect(mapCalls()).toEqual([{ view: 'usages', environment: 'qa', used_environment: 'prod', lifecycles: 'active' }]));
-    await waitFor(() => expect(pairs()).toHaveLength(6));
+    await waitFor(() => expect(pairs()).toHaveLength(8));
     fireEvent.click(tab('flow'));
     await waitFor(() => expect(pairs()).toEqual(drawn));
     expect(lastCall()).toEqual({ view: 'flows', lifecycles: 'active' });
@@ -282,7 +281,6 @@ describe('InterfaceMapPage, the view by flow', () => {
 
 // The technical part of the same read (`technicalView` of `interface-map-read.ts`): deployments and edges.
 const D_REC = id(201), D_HUB = id(202), D_NORTH = id(203), D_SOUTH = id(204), D_QA = id(205), D_PHARMA = id(206);
-const SHARED = id(301);
 const deployment = (depId: string, appId: string, name: string | null, environment: string, roles: string[], extra: Record<string, unknown> = {}) => ({
   id: depId, application_id: appId, application_name: NODES.find((node) => node.id === appId)?.name ?? null, name, environment,
   companies: [], shared: false, alone: name === null, roles, internal_usages: [], ...extra,
@@ -292,23 +290,22 @@ const usage = (n: number, interfaceId: string, instanceN: number, legType: strin
   leg_type: legType, environment, source_environment: ends[0], target_environment: ends[1], cross_environment: ends[0] !== ends[1],
   outside_interface_instance_environment: ends[0] !== environment || ends[1] !== environment, anomalies: [], ...extra,
 });
-const edge = (edgeId: string, from: string, to: string, usages: ReturnType<typeof usage>[], shared: string | null = null, name: string | null = null) => ({
-  id: edgeId, provenance: shared ? 'shared' : 'private', shared_config_id: shared, shared_leg_name: name,
-  source_deployment_id: from, target_deployment_id: to, source_environment: usages[0].source_environment,
-  target_environment: usages[0].target_environment, cross_environment: usages.some((u) => u.cross_environment),
-  outside_interface_instance_environment: usages.some((u) => u.outside_interface_instance_environment), usage_count: usages.length, usages,
+const edge = (from: string, to: string, shown: ReturnType<typeof usage>) => ({
+  id: shown.id, source_deployment_id: from, target_deployment_id: to, source_environment: shown.source_environment,
+  target_environment: shown.target_environment, cross_environment: shown.cross_environment,
+  outside_interface_instance_environment: shown.outside_interface_instance_environment, usage: shown,
 });
-// One extraction Records Prod → Hub A Prod serves three instances of Movements (two Prod sites and the QA one);
+// Three instances of Movements (two Prod sites and the QA one) extract from Records Prod to Hub A Prod;
 // Lab has two Prod deployments; Prescriptions passes through the same Hub A deployment.
 const SITES = { ...MOVEMENTS, instances: [instance(11, 'prod'), QA_ON_PROD, instance(13, 'prod', { name: 'South' })] };
-const EXTRACT = edge(`shared:${SHARED}`, D_REC, D_HUB, [usage(1, SITES.id, 11, 'extract', 'prod', ['prod', 'prod']),
-  usage(2, SITES.id, 12, 'extract', 'qa', ['prod', 'prod'], { interface_instance_name: 'Lab QA' }),
-  usage(3, SITES.id, 13, 'extract', 'prod', ['prod', 'prod'], { interface_instance_name: 'South' })], SHARED, 'Movements');
-const LOAD_NORTH = edge(`private:${id(404)}`, D_HUB, D_NORTH, [usage(4, SITES.id, 11, 'load', 'prod', ['prod', 'prod'])]);
-const LOAD_SOUTH = edge(`private:${id(405)}`, D_HUB, D_SOUTH, [usage(5, SITES.id, 13, 'load', 'prod', ['prod', 'prod'])]);
-const LOAD_QA = edge(`private:${id(406)}`, D_HUB, D_QA, [usage(6, SITES.id, 12, 'load', 'qa', ['prod', 'qa'])]);
-const PRESC_IN = edge(`private:${id(407)}`, D_REC, D_HUB, [usage(7, PRESCRIPTIONS.id, 21, 'extract', 'prod', ['prod', 'prod'])]);
-const PRESC_OUT = edge(`private:${id(408)}`, D_HUB, D_PHARMA, [usage(8, PRESCRIPTIONS.id, 21, 'load', 'prod', ['prod', 'prod'])]);
+const IN_NORTH = edge(D_REC, D_HUB, usage(1, SITES.id, 11, 'extract', 'prod', ['prod', 'prod']));
+const IN_QA = edge(D_REC, D_HUB, usage(2, SITES.id, 12, 'extract', 'qa', ['prod', 'prod'], { interface_instance_name: 'Lab QA' }));
+const IN_SOUTH = edge(D_REC, D_HUB, usage(3, SITES.id, 13, 'extract', 'prod', ['prod', 'prod'], { interface_instance_name: 'South' }));
+const LOAD_NORTH = edge(D_HUB, D_NORTH, usage(4, SITES.id, 11, 'load', 'prod', ['prod', 'prod']));
+const LOAD_SOUTH = edge(D_HUB, D_SOUTH, usage(5, SITES.id, 13, 'load', 'prod', ['prod', 'prod']));
+const LOAD_QA = edge(D_HUB, D_QA, usage(6, SITES.id, 12, 'load', 'qa', ['prod', 'qa']));
+const PRESC_IN = edge(D_REC, D_HUB, usage(7, PRESCRIPTIONS.id, 21, 'extract', 'prod', ['prod', 'prod']));
+const PRESC_OUT = edge(D_HUB, D_PHARMA, usage(8, PRESCRIPTIONS.id, 21, 'load', 'prod', ['prod', 'prod']));
 const TECHNICAL = {
   environment: 'prod', lifecycles: ['active'], companies: [], nodes: NODES, interfaces: [SITES, PRESCRIPTIONS],
   technical: {
@@ -316,7 +313,7 @@ const TECHNICAL = {
       deployment(D_HUB, HUB_A, null, 'prod', ['middleware'], { internal_usages: [usage(9, SITES.id, 11, 'transform', 'prod', ['prod', 'prod'])] }),
       deployment(D_NORTH, LAB, 'North', 'prod', ['target']), deployment(D_SOUTH, LAB, 'South', 'prod', ['target']),
       deployment(D_QA, LAB, null, 'qa', ['target']), deployment(D_PHARMA, PHARMACY, null, 'prod', ['target'])],
-    edges: [EXTRACT, LOAD_NORTH, LOAD_SOUTH, LOAD_QA, PRESC_IN, PRESC_OUT],
+    edges: [IN_NORTH, IN_QA, IN_SOUTH, LOAD_NORTH, LOAD_SOUTH, LOAD_QA, PRESC_IN, PRESC_OUT],
   },
 };
 const label = (from: string, to: string) => screen.getByRole('button', { name: `${from}>${to}` }).getAttribute('data-label');
@@ -378,23 +375,22 @@ describe('InterfaceMapPage, the view by instance', () => {
     expect(screen.getAllByTestId('node')).toHaveLength(6);
   });
 
-  it('draws one link per edge: a shared configuration named and counted, a private usage by its interface and leg, gaps written', async () => {
+  it('draws one link per usage, named by its interface and its leg, alike ones by their instance, gaps written', async () => {
     renderPage('/it/interface-map?view=instances', answer);
     await drawnInstances();
-    expect(pairs()).toEqual([`${D_HUB}>${D_NORTH}`, `${D_HUB}>${D_PHARMA}`, `${D_HUB}>${D_QA}`, `${D_HUB}>${D_SOUTH}`, `${D_REC}>${D_HUB}`, `${D_REC}>${D_HUB}`].sort());
+    expect(pairs()).toEqual([`${D_HUB}>${D_NORTH}`, `${D_HUB}>${D_PHARMA}`, `${D_HUB}>${D_QA}`, `${D_HUB}>${D_SOUTH}`, ...Array(4).fill(`${D_REC}>${D_HUB}`)].sort());
     const extract = screen.getAllByRole('button', { name: `${D_REC}>${D_HUB}` }).map((link) => link.getAttribute('data-label'));
-    expect(extract).toContain('Movements · pages.interfaceMap.technical.instances {"count":3} · pages.interfaceMap.technical.outside');
+    expect(extract).toContain('MOV-1 · South · it:enums.legType.extract {"defaultValue":"extract"}');
+    expect(extract).toContain('MOV-1 · Lab QA · it:enums.legType.extract {"defaultValue":"extract"} · pages.interfaceMap.technical.outside');
     expect(label(D_HUB, D_NORTH)).toBe('MOV-1 · it:enums.legType.load {"defaultValue":"load"}');
     expect(label(D_HUB, D_QA)).toBe('MOV-1 · it:enums.legType.load {"defaultValue":"load"} · enums.environment.prod → enums.environment.qa · pages.interfaceMap.technical.outside');
     // The transformation inside Hub A is not drawn.
     expect(pairs()).not.toContain(`${D_HUB}>${D_HUB}`);
   });
 
-  it('reopens the exact private binding, including the attachment and the second site', async () => {
+  it('reopens the exact binding, including the attachment and the second site', async () => {
     renderPage(`/it/interface-map?environment=prod&focusInterfaceId=INT-1&focusInstanceId=${id(13)}&focusBindingId=${id(405)}`, answer);
     expect(await screen.findByRole('button', { name: 'INT-1 · Movements' })).toBeVisible();
-    // A single instance is named, not counted.
-    expect(screen.queryByText(/technical.instances/)).toBeNull();
     expect(screen.queryByRole('checkbox', { name: 'pages.interfaceMap.showMiddleware' })).toBeNull();
     expect(where()).toContain(`focusBindingId=${id(405)}`);
     fireEvent.click(screen.getByRole('button', { name: `${D_HUB}>${D_NORTH}` }));
@@ -404,15 +400,11 @@ describe('InterfaceMapPage, the view by instance', () => {
     await waitFor(() => expect(where()).not.toContain('focus'));
   });
 
-  it('opens the requested usage first on a shared edge even when it is below the ten visible cards', async () => {
-    const usages = [...Array.from({ length: 10 }, (_, n) => usage(40 + n, SITES.id, 100 + n, 'extract', 'prod', ['prod', 'prod'])), EXTRACT.usages[1]];
-    const crowded = { ...TECHNICAL, technical: { ...TECHNICAL.technical, edges: [{ ...EXTRACT, usages, usage_count: 11 }] } };
-    renderPage(`/it/interface-map?environment=all&focusInterfaceId=INT-1&focusInstanceId=${id(12)}&focusBindingId=${id(402)}`, () => crowded);
+  it('opens the requested usage among the links of the same two deployments', async () => {
+    renderPage(`/it/interface-map?environment=all&focusInterfaceId=INT-1&focusInstanceId=${id(12)}&focusBindingId=${id(402)}`, answer);
     expect(await screen.findByText('Lab QA')).toBeVisible();
     expect(where()).toContain(`focusBindingId=${id(402)}`);
-    // The shared link carries eleven routes: only the one asked for is highlighted.
-    expect(screen.getByTestId('map').dataset.paths).toBe(id(12));
-    fireEvent.click(screen.getAllByRole('button', { name: 'INT-1 · Movements' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'INT-1 · Movements' }));
     expect(where()).toBe(`/it/interfaces/INT-1/environments?instance=${id(12)}`);
   });
 
@@ -426,43 +418,28 @@ describe('InterfaceMapPage, the view by instance', () => {
     if (state === 'unavailable') expect(screen.queryByRole('button', { name: 'workspace.interface.tabs.environments' })).toBeNull();
   });
 
-  it('lists the usages of a shared link, opens one, and reads its connections once', async () => {
+  it('shows the usage of a link and its connections, not those of another usage, and opens its instance', async () => {
     const links = { items: [
-      { id: id(601), owner: 'shared_config', shared_config_id: SHARED, connection: { id: id(611), connection_reference: 'CONN-4', name: 'DPI to hub',
+      { id: id(601), connection: { id: id(611), connection_reference: 'CONN-4', name: 'DPI to hub',
         protocol_codes: ['sftp'], source_server_name: 'DPI-01', destination_server_id: id(613) },
-      usages: [{ interface_binding_id: id(401), interface_instance_name: null, environment: 'prod', leg_type: 'extract' },
-        { interface_binding_id: id(403), interface_instance_name: 'South', environment: 'prod', leg_type: 'extract' }] },
-      { id: id(602), owner: 'binding', shared_config_id: null, connection: { id: id(612), connection_reference: 'CONN-5', name: 'Other' },
-        usages: [{ interface_binding_id: id(404) }] },
+      usage: { interface_binding_id: id(403), interface_instance_name: 'South', environment: 'prod', leg_type: 'extract' } },
+      { id: id(602), connection: { id: id(612), connection_reference: 'CONN-5', name: 'Other' },
+        usage: { interface_binding_id: id(404), interface_instance_name: null, environment: 'prod', leg_type: 'load' } },
     ], withheld: null };
     renderPage('/it/interface-map?view=instances', answer, () => links);
     await drawnInstances();
-    const shared = screen.getAllByRole('button', { name: `${D_REC}>${D_HUB}` })
-      .find((link) => link.getAttribute('data-label')?.startsWith('Movements'))!;
-    fireEvent.click(shared);
-    expect(await screen.findByText('pages.interfaceMap.technical.instances {"count":3}')).toBeVisible();
+    fireEvent.click(screen.getAllByRole('button', { name: `${D_REC}>${D_HUB}` })
+      .find((link) => link.getAttribute('data-label')?.startsWith('MOV-1 · South'))!);
     expect(await screen.findByText('CONN-4')).toBeVisible();
     expect(screen.getByText('pages.interfaceMap.destinationValue {"value":"-"}')).toBeVisible();
     expect(screen.queryByText('CONN-5')).toBeNull();
     expect(screen.getByText('pages.interfaceMap.protocolsValue {"value":"sftp"}')).toBeVisible();
     expect(screen.getByText('pages.interfaceMap.sourceValue {"value":"DPI-01"}')).toBeVisible();
     expect(screen.getByRole('button', { name: 'pages.interfaceMap.viewInConnectionMap' })).toBeVisible();
-    expect(screen.getByText('pages.interfaceMap.bindingValue {"env":"enums.environment.prod","leg":"it:enums.legType.extract {\\"defaultValue\\":\\"extract\\"}"}')).toBeVisible();
     expect(screen.getByText('pages.interfaceMap.bindingValue {"env":"South · enums.environment.prod","leg":"it:enums.legType.extract {\\"defaultValue\\":\\"extract\\"}"}')).toBeVisible();
     expect(linkCalls()).toEqual([[`/interfaces/${SITES.id}/connection-links`, expect.objectContaining({ params: { view: 'usages', environment: 'prod' } })]]);
-    expect(screen.getAllByRole('button', { name: 'INT-1 · Movements' })).toHaveLength(3);
-    fireEvent.click(screen.getAllByRole('button', { name: 'INT-1 · Movements' })[1]);
-    expect(where()).toBe(`/it/interfaces/INT-1/environments?instance=${id(12)}`);
-  });
-
-  it('keeps the private link of its own usage, and shows ten usages with the rest counted', async () => {
-    const many = Array.from({ length: 12 }, (_, n) => usage(20 + n, SITES.id, 11, 'extract', 'prod', ['prod', 'prod']));
-    const crowded = { ...TECHNICAL, technical: { ...TECHNICAL.technical, edges: [edge(`shared:${SHARED}`, D_REC, D_HUB, many, SHARED, 'Movements'), LOAD_NORTH] } };
-    renderPage('/it/interface-map?view=instances', () => crowded);
-    await drawnInstances();
-    fireEvent.click(screen.getByRole('button', { name: `${D_REC}>${D_HUB}` }));
-    expect(await screen.findByText('pages.interfaceMap.technical.moreUsages {"count":2}')).toBeVisible();
-    expect(screen.getAllByRole('button', { name: 'INT-1 · Movements' })).toHaveLength(10);
+    fireEvent.click(screen.getByRole('button', { name: 'INT-1 · Movements' }));
+    expect(where()).toBe(`/it/interfaces/INT-1/environments?instance=${id(13)}`);
   });
 
   it('checks access again when two successive technical links belong to the same interface', async () => {
@@ -513,10 +490,10 @@ describe('InterfaceMapPage, the view by instance', () => {
     await waitFor(() => expect(where()).toContain(`rootIds=${D_NORTH}`));
     expect(where()).toContain('depth=1');
     expect(screen.getByRole('combobox', { name: 'pages.maps.depth', hidden: true })).not.toHaveAttribute('aria-disabled');
-    // Exactly the path of the North instance: the shared extraction and its load; Prescriptions stops at the hub.
+    // Exactly the path of the North instance: its extraction and its load; Prescriptions stops at the hub.
     expect(screen.queryAllByTestId('link').map((link) => link.getAttribute('data-label')).sort()).toEqual([
+      'MOV-1 · enums.environment.prod · it:enums.legType.extract {"defaultValue":"extract"}',
       'MOV-1 · it:enums.legType.load {"defaultValue":"load"}',
-      'Movements · pages.interfaceMap.technical.instances {"count":3} · pages.interfaceMap.technical.outside',
     ]);
     const address = where();
     cleanup();

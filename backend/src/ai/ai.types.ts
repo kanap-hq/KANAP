@@ -29,8 +29,6 @@ export type AiMutationWriteToolName =
   | 'set_technology_vulnerability_alerts'
   | 'change_vulnerability_state'
   | 'change_interface_instances'
-  | 'change_interface_sharing'
-  | 'change_interface_shared_definition'
   | 'change_interface_route'
   | 'bulk_update_budget_lines'
   | 'align_budget_lines_linked_values'
@@ -117,9 +115,7 @@ export const AI_SEARCH_ENTITY_TYPES = [
  * `exchange_rates` (the rate matrix and the currency settings, `query/ai-exchange-rates.query.ts`)
  * is listed only: a rate is a cell of a year's set, not a record. `contributors` (Portfolio ›
  * Contributors, `query/ai-contributors.query.ts`) has no search index either: `search_all` searches
- * them by `MEM-n` and by name through their read; each has a detail. `interface_shared_legs` (the
- * half-interfaces of a middleware, `query/ai-interface-shared-legs.query.ts`) has no search index; `search_all` searches them by name through
- * their read when no family is named (`entity_types` cannot name them), and each has a detail.
+ * them by `MEM-n` and by name through their read; each has a detail.
  */
 export const AI_QUERY_ENTITY_TYPES = [
   ...AI_SEARCH_ENTITY_TYPES, 'vulnerabilities', 'technology_versions', 'support_gaps', 'support_deadlines', 'roles', 'role_permissions',
@@ -129,7 +125,6 @@ export const AI_QUERY_ENTITY_TYPES = [
   'working_day_calendars', 'analytics_axes',
   'exchange_rates',
   'contributors',
-  'interface_shared_legs',
 ] as const;
 
 /**

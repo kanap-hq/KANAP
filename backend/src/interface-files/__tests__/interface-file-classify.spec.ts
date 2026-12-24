@@ -10,7 +10,7 @@ import type { InterfaceFileColumn } from '../interface-file-columns';
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const [a1, a2, a3, c1, c2, c3, k1, k2] = [1, 2, 3, 11, 12, 13, 21, 22].map(id);
 const [d1, d2, d3, d4, d5, d6, d7, d8, d9] = [31, 32, 33, 34, 35, 36, 37, 38, 39].map(id);
-const [i1, i2, i7, l1, l2, l3, l4, l5, s1, g1] = [41, 42, 47, 51, 52, 53, 54, 55, 61, 71].map(id);
+const [i1, i2, i7, l1, l2, l3, l4, l5] = [41, 42, 47, 51, 52, 53, 54, 55].map(id);
 const [d10, d11, i8] = [40, 49, 48].map(id);
 const [p1, p2, p3, p4, u1, u2, u3, x1, x2] = [81, 82, 83, 84, 91, 92, 93, 101, 102].map(id);
 const none = { source_endpoint: null, target_endpoint: null, trigger_details: null, env_job_name: null, authentication_mode: null,
@@ -40,14 +40,12 @@ const state: InterfaceFileState = {
       target_application_id: a3, route: 'direct', lifecycle: 'active', middleware: [] },
   ],
   legs: [
-    { id: l1, interface_id: i1, leg_type: 'extract', shared_leg_id: s1, trigger_type: null, integration_pattern: null, data_format: null, job_name: null },
-    { id: l2, interface_id: i1, leg_type: 'load', shared_leg_id: null, ...values },
-    { id: l3, interface_id: i2, leg_type: 'extract', shared_leg_id: null, ...values },
-    { id: l4, interface_id: i2, leg_type: 'extract', shared_leg_id: null, ...values },
-    { id: l5, interface_id: i2, leg_type: 'load', shared_leg_id: null, ...values },
+    { id: l1, interface_id: i1, leg_type: 'extract', ...values },
+    { id: l2, interface_id: i1, leg_type: 'load', ...values },
+    { id: l3, interface_id: i2, leg_type: 'extract', ...values },
+    { id: l4, interface_id: i2, leg_type: 'extract', ...values },
+    { id: l5, interface_id: i2, leg_type: 'load', ...values },
   ],
-  definitions: [{ id: s1, name: 'Orders extract', leg_type: 'extract', business_application_id: a1, middleware_application_id: a2, ...values }],
-  configurations: [{ id: g1, shared_leg_id: s1, source_instance_id: d1, target_instance_id: d2, ...none, status: 'active' }],
   instances: [
     { id: p1, interface_id: i1, environment: 'prod', name: null, lifecycle: 'active', company_ids: [] },
     { id: p2, interface_id: i1, environment: 'qa', name: 'QA', lifecycle: 'active', company_ids: [] },
@@ -55,14 +53,14 @@ const state: InterfaceFileState = {
     { id: p4, interface_id: i2, environment: 'prod', name: null, lifecycle: 'active', company_ids: [] },
   ],
   usages: [
-    { id: u1, interface_instance_id: p1, interface_leg_id: l1, shared_config_id: g1, source_instance_id: d1, target_instance_id: d2, ...none },
-    { id: u2, interface_instance_id: p1, interface_leg_id: l2, shared_config_id: null, source_instance_id: d2, target_instance_id: d3,
+    { id: u1, interface_instance_id: p1, interface_leg_id: l1, source_instance_id: d1, target_instance_id: d2, ...none, status: 'active' },
+    { id: u2, interface_instance_id: p1, interface_leg_id: l2, source_instance_id: d2, target_instance_id: d3,
       ...none, trigger_details: '-', env_notes: 'night', status: 'active' },
-    { id: u3, interface_instance_id: p4, interface_leg_id: l5, shared_config_id: null, source_instance_id: d2, target_instance_id: d3, ...none, status: 'active' },
+    { id: u3, interface_instance_id: p4, interface_leg_id: l5, source_instance_id: d2, target_instance_id: d3, ...none, status: 'active' },
   ],
   links: [
-    { id: x1, connection_id: k1, interface_binding_id: u2, shared_config_id: null, notes: 'Primary' },
-    { id: x2, connection_id: k2, interface_binding_id: null, shared_config_id: g1, notes: null },
+    { id: x1, connection_id: k1, interface_binding_id: u2, notes: 'Primary' },
+    { id: x2, connection_id: k2, interface_binding_id: u1, notes: null },
   ],
   linksReadable: true,
 };
@@ -72,19 +70,15 @@ type Cells = Partial<Record<InterfaceFileColumn, string>> & { row_type: string }
 const stored: Record<string, Cells> = {
   i1: { row_type: 'interface', ref: 'INT-1', business_code: 'IF-1', name: 'Orders', business_purpose: 'Orders', data_category: 'operational', source_application: 'APP-1',
     target_application: 'APP-3', route_type: 'via_middleware', middleware_applications: 'APP-2', lifecycle: 'active' },
-  l1: { row_type: 'leg', interface: 'INT-1', leg_type: 'extract', definition: s1 },
+  l1: { row_type: 'leg', interface: 'INT-1', leg_type: 'extract', trigger_type: 'schedule', integration_pattern: 'batch', data_format: 'json' },
   l2: { row_type: 'leg', interface: 'INT-1', leg_type: 'load', trigger_type: 'schedule', integration_pattern: 'batch', data_format: 'json' },
-  s1: { row_type: 'definition', ref: s1, name: 'Orders extract', leg_type: 'extract', business_application: 'APP-1', middleware_application: 'APP-2',
-    trigger_type: 'schedule', integration_pattern: 'batch', data_format: 'json' },
-  g1: { row_type: 'configuration', ref: g1, definition: s1, source_deployment: 'APP-1 prod', target_deployment: 'APP-2 prod',
-    source_environment: 'prod', target_environment: 'prod', status: 'active' },
   p1: { row_type: 'instance', ref: p1, interface: 'INT-1', environment: 'prod', lifecycle: 'active' },
-  u1: { row_type: 'usage', interface: 'INT-1', instance: p1, environment: 'prod', leg_type: 'extract', configuration: g1,
+  u1: { row_type: 'usage', interface: 'INT-1', instance: p1, environment: 'prod', leg_type: 'extract', status: 'active',
     source_deployment: 'APP-1 prod', target_deployment: 'APP-2 prod', source_environment: 'prod', target_environment: 'prod' },
   u2: { row_type: 'usage', interface: 'INT-1', instance: p1, environment: 'prod', leg_type: 'load', source_deployment: 'APP-2 prod',
     target_deployment: 'APP-3 prod', source_environment: 'prod', target_environment: 'prod', trigger_details: "'-", env_notes: 'night', status: 'active' },
   x1: { row_type: 'link', interface: 'INT-1', instance: p1, leg_type: 'load', connection: 'CONN-1', notes: 'Primary' },
-  x2: { row_type: 'link', configuration: g1, connection: 'CONN-2' },
+  x2: { row_type: 'link', interface: 'INT-1', instance: p1, leg_type: 'extract', connection: 'CONN-2' },
 };
 
 function classify(...cells: Cells[]): InterfaceFileRowResult[] {
@@ -102,19 +96,19 @@ const edit = (name: string, change: Partial<Cells>): Cells => ({ ...stored[name]
 function unchanged() {
   const results = classify(...Object.values(stored));
   assert.deepEqual(outcomes(results), Object.values(stored).map(() => 'unchanged'));
-  assert.deepEqual(results.map((r) => r.handle), [i1, l1, l2, s1, g1, p1, u1, u2, x1, x2]);
+  assert.deepEqual(results.map((r) => r.handle), [i1, l1, l2, p1, u1, u2, x1, x2]);
   assert.deepEqual([results[0].ref, results.some((r) => r.matched)], ['INT-1', false]);
 }
 
 function updates() {
-  const results = classify(edit('i1', { name: 'Orders v2', business_code: '-', data_category: 'reference' }), edit('l2', { job_name: 'nightly' }), edit('s1', { data_format: 'xml' }),
-    edit('g1', { status: 'retired', target_deployment: 'APP-2 prod/East:Brest' }), edit('p1', { name: 'Main', companies: 'COMP-3|COMP-1' }),
+  const results = classify(edit('i1', { name: 'Orders v2', business_code: '-', data_category: 'reference' }), edit('l2', { job_name: 'nightly', data_format: 'xml' }),
+    edit('u1', { status: 'retired', target_deployment: 'APP-2 prod/East:Brest' }), edit('p1', { name: 'Main', companies: 'COMP-3|COMP-1' }),
     edit('u2', { env_notes: '-', trigger_details: '', integration_tool: 'APP-2' }));
   assert.deepEqual(outcomes(results), results.map(() => 'update'));
-  assert.deepEqual(results.map((r) => r.fields), [['business_code', 'name', 'data_category'], ['job_name'], ['data_format'], ['target_deployment', 'status'],
+  assert.deepEqual(results.map((r) => r.fields), [['business_code', 'name', 'data_category'], ['data_format', 'job_name'], ['target_deployment', 'status'],
     ['name', 'companies'], ['env_notes', 'integration_tool']]);
   // What the load writes: the changed values, ids resolved, `-` as null.
-  assert.deepEqual([results[0].values, results[4].values], [{ business_code: null, name: 'Orders v2', data_category: 'reference' }, { name: 'Main', companies: [c3, c1] }]);
+  assert.deepEqual([results[0].values, results[3].values], [{ business_code: null, name: 'Orders v2', data_category: 'reference' }, { name: 'Main', companies: [c3, c1] }]);
   // No write changes the note of a stored link.
   assert.equal(one(edit('x1', { notes: '-' })), 'error INTERFACE_FILE_LINK_NOTES_FIXED notes');
   assert.equal(one(edit('x1', { notes: 'Primary' })), 'unchanged');
@@ -132,15 +126,12 @@ function creations() {
   const results = classify(
     { row_type: 'interface', ref: '#new', name: 'Returns', business_purpose: 'Returns', source_application: 'APP-3', target_application: 'APP-1',
       route_type: 'via_middleware', middleware_applications: 'APP-2', business_code: 'IF-NEW', data_category: 'operational' },
-    { row_type: 'definition', ref: '#def', name: 'Returns extract', leg_type: 'extract', business_application: 'APP-3', middleware_application: 'APP-2',
-      trigger_type: 'event', integration_pattern: 'api', data_format: 'json' },
-    { row_type: 'leg', interface: '#new', leg_type: 'extract', definition: '#def' },
+    { row_type: 'leg', interface: '#new', leg_type: 'extract', trigger_type: 'event', integration_pattern: 'api', data_format: 'json' },
     { row_type: 'leg', interface: 'IF-NEW', leg_type: 'load', trigger_type: 'event', integration_pattern: 'api', data_format: 'json' },
-    { row_type: 'configuration', ref: '#cfg', definition: '#def', source_deployment: 'APP-3 prod', target_deployment: 'APP-2 prod' },
     { row_type: 'instance', ref: '#prod', interface: '#new', environment: 'prod', companies: 'COMP-1' },
-    { row_type: 'usage', instance: '#prod', leg_type: 'extract', configuration: '#cfg' },
+    { row_type: 'usage', instance: '#prod', leg_type: 'extract', source_deployment: 'APP-3 prod', target_deployment: 'APP-2 prod' },
     { row_type: 'usage', instance: '#prod', leg_type: 'load', source_deployment: 'APP-2 prod', target_deployment: 'APP-1 prod' },
-    { row_type: 'link', configuration: '#cfg', connection: 'CONN-1' },
+    { row_type: 'link', instance: '#prod', leg_type: 'extract', connection: 'CONN-1' },
     { row_type: 'link', instance: '#prod', leg_type: 'load', connection: 'CONN-2', notes: 'Backup' },
     // A new link on a stored usage, and a new instance of a stored interface.
     { row_type: 'link', instance: p1, leg_type: 'load', connection: 'CONN-2' },
@@ -158,21 +149,17 @@ function creations() {
   assert.equal(one({ row_type: 'leg', interface: 'INT-1', leg_type: 'transform' }), 'create', 'a leg may leave its trigger, pattern and format not set');
   assert.equal(one({ row_type: 'usage', instance: p2, leg_type: 'load' }), 'error INTERFACE_FILE_VALUE_REQUIRED source_deployment');
   assert.equal(one({ row_type: 'instance', interface: 'INT-1', environment: 'mars' }), 'error INTERFACE_FILE_VALUE_INVALID environment');
-  assert.equal(one({ row_type: 'definition', name: 'Odd', leg_type: 'direct', business_application: 'APP-1', middleware_application: 'APP-2',
-    trigger_type: 'x', integration_pattern: 'y', data_format: 'z' }), 'error INTERFACE_FILE_VALUE_INVALID leg_type');
 }
 
 function takeovers() {
   // Found without their ids, by their natural keys: listed as taken over.
   const results = classify(
     { ...stored.i1, ref: '' },
-    { ...stored.s1, ref: '#mine' },
-    { ...stored.g1, ref: '', status: 'retired' },
     { row_type: 'instance', ref: '#main', interface: 'IF-1', environment: 'prod' },
     { row_type: 'usage', instance: '#main', leg_type: 'load', env_notes: 'night' },
   );
-  assert.deepEqual(outcomes(results), ['unchanged', 'unchanged', 'update', 'unchanged', 'unchanged']);
-  assert.deepEqual(results.map((r) => r.matched), [true, true, true, true, false]);
+  assert.deepEqual(outcomes(results), ['unchanged', 'unchanged', 'unchanged']);
+  assert.deepEqual(results.map((r) => r.matched), [true, true, false]);
   // Without a business code: by name, in any case, and both applications. Two rows that take over one record are both refused.
   assert.deepEqual(classify({ row_type: 'interface', name: ' ORDERS ', source_application: 'APP-1', target_application: 'APP-3' })
     .map((r) => [r.outcome, r.matched, r.ref, r.fields]), [['update', true, 'INT-1', ['name']]]);
@@ -202,16 +189,20 @@ function errors() {
     { row_type: 'leg', interface: 'INT-99', leg_type: 'load' },
     { row_type: 'usage', instance: p1, leg_type: 'load', connection: 'CONN-1' },
     { row_type: 'flow' },
+    // The rows of a file exported before 26.12.4.
+    { row_type: 'definition' },
+    { row_type: 'configuration' },
     { row_type: '' },
     edit('i1', { name: '-' }),
-    edit('g1', { source_deployment: 'APP-1 mars' }),
-    edit('g1', { source_deployment: 'APP-9 prod' }),
+    edit('u1', { source_deployment: 'APP-1 mars' }),
+    edit('u1', { source_deployment: 'APP-9 prod' }),
     edit('i1', { source_application: 'Orders app' }),
-    { row_type: 'link', configuration: g1, connection: 'CONN-9' },
+    { row_type: 'link', instance: p1, leg_type: 'load', connection: 'CONN-9' },
     edit('u2', { source_environment: 'qa' }),
   )), [
     'error INTERFACE_FILE_NOT_FOUND ref', 'error INTERFACE_FILE_NOT_FOUND interface', 'error INTERFACE_FILE_COLUMN_NOT_ALLOWED connection',
-    'error INTERFACE_FILE_ROW_TYPE_INVALID row_type', 'error INTERFACE_FILE_VALUE_REQUIRED row_type', 'error CSV_VALUE_CANNOT_BE_CLEARED name',
+    'error INTERFACE_FILE_ROW_TYPE_INVALID row_type', 'error INTERFACE_FILE_ROW_TYPE_INVALID row_type', 'error INTERFACE_FILE_ROW_TYPE_INVALID row_type',
+    'error INTERFACE_FILE_VALUE_REQUIRED row_type', 'error CSV_VALUE_CANNOT_BE_CLEARED name',
     'error INTERFACE_FILE_VALUE_INVALID source_deployment', 'error INTERFACE_FILE_NOT_FOUND source_deployment',
     'error INTERFACE_FILE_VALUE_INVALID source_application', 'error INTERFACE_FILE_NOT_FOUND connection',
     'error INTERFACE_FILE_ENVIRONMENT_MISMATCH source_environment',
@@ -225,7 +216,7 @@ function labelsAndDuplicates() {
     { row_type: 'usage', instance: '#x', leg_type: 'load', source_deployment: 'APP-2 prod', target_deployment: 'APP-3 prod' },
     { row_type: 'usage', instance: '#nobody', leg_type: 'load' },
     // The same label in two kinds names two records.
-    { row_type: 'configuration', ref: '#x', definition: s1, source_deployment: 'APP-1 qa', target_deployment: 'APP-2 qa' },
+    { row_type: 'interface', ref: '#x', name: 'Bare', business_purpose: 'x', source_application: 'APP-1', target_application: 'APP-3', route_type: 'direct' },
     stored.p1, { ...stored.p1, lifecycle: 'retired' },
     stored.x2, stored.x2,
   )), ['error INTERFACE_FILE_LABEL_DUPLICATE ref', 'error INTERFACE_FILE_LABEL_DUPLICATE ref', 'error INTERFACE_FILE_REF_REFUSED instance',
@@ -238,30 +229,19 @@ function instanceLeftOut() {
   const results = classify(usage('APP-2 prod', 'APP-3 prod'), usage('APP-2 test', 'APP-3 test'), usage('APP-2 qa', 'APP-3 qa'), usage('APP-2 prod', 'APP-3 qa'));
   assert.deepEqual(outcomes(results), ['unchanged', 'create', 'ambiguous INTERFACE_FILE_AMBIGUOUS instance', 'error INTERFACE_FILE_ATTACHMENT_REQUIRED instance']);
   assert.equal(results[0].handle, u2);
-  // A shared usage reads its environment on its configuration; the attachment written settles a mixed path.
-  assert.equal(one({ row_type: 'usage', interface: 'INT-1', leg_type: 'extract', configuration: g1 }), 'unchanged');
+  // The attachment written settles a mixed path.
   assert.equal(one(usage('APP-2 prod', 'APP-3 qa', { environment: 'dev' })), 'create');
 }
 
 function neverChanged() {
   assert.deepEqual(outcomes(classify(
     edit('p1', { environment: 'qa' }), edit('p1', { interface: 'INT-2' }),
-    edit('l2', { definition: s1, trigger_type: '' }), edit('l1', { definition: '-' }), edit('l1', { trigger_type: 'event' }),
-    edit('u2', { configuration: g1, env_notes: '', trigger_details: '', status: '' }), edit('u1', { configuration: '-' }),
-    edit('u1', { target_deployment: 'APP-2 prod/East:Brest' }), edit('u1', { env_notes: 'mine' }),
     edit('i1', { route_type: 'direct' }), edit('i1', { target_application: 'APP-2' }), edit('i1', { middleware_applications: 'APP-2|APP-3' }),
-    edit('g1', { definition: '#other' }), edit('s1', { business_application: 'APP-3' }),
-    { row_type: 'link', instance: p1, leg_type: 'extract', connection: 'CONN-1' },
   )), [
     'error INTERFACE_FILE_ATTACHMENT_CHANGED environment', 'error INTERFACE_FILE_REF_MISMATCH interface',
-    'error INTERFACE_FILE_OWNER_CHANGED definition', 'error INTERFACE_FILE_OWNER_CHANGED definition', 'error INTERFACE_FILE_SHARED_VALUE trigger_type',
-    'error INTERFACE_FILE_OWNER_CHANGED configuration', 'error INTERFACE_FILE_OWNER_CHANGED configuration',
-    'error INTERFACE_FILE_CONFIGURATION_MISMATCH target_deployment', 'error INTERFACE_FILE_SHARED_VALUE env_notes',
     'error INTERFACE_FILE_ROUTE_CHANGED route_type', 'error INTERFACE_FILE_ROUTE_CHANGED target_application',
-    'error INTERFACE_FILE_ROUTE_CHANGED middleware_applications', 'error INTERFACE_FILE_NOT_FOUND definition',
-    'error INTERFACE_FILE_REF_MISMATCH business_application', 'error INTERFACE_FILE_OWNER_CHANGED configuration',
+    'error INTERFACE_FILE_ROUTE_CHANGED middleware_applications',
   ]);
-  assert.equal(one(edit('g1', { definition: s1 })), 'unchanged');
 }
 
 /** The corrections of the review, with the rows of its probes. */
@@ -304,20 +284,17 @@ function usagesWithoutInstance() {
     ['error INTERFACE_FILE_VALUE_INVALID environment', 'error INTERFACE_FILE_VALUE_INVALID environment']);
   // The instance taken is listed; the instance created is announced once, on the first of its usages.
   const results = classify(usage({}), usage({ source_deployment: 'APP-2 test', target_deployment: 'APP-3 test' }),
-    { row_type: 'usage', interface: 'INT-1', leg_type: 'extract', environment: 'test', configuration: g1 });
+    { row_type: 'usage', interface: 'INT-1', leg_type: 'extract', environment: 'test', source_deployment: 'APP-1 prod', target_deployment: 'APP-2 test' });
   assert.deepEqual(outcomes(results), ['unchanged', 'create', 'create']);
   assert.deepEqual([results[0].takes, results[1].takes], [p1, undefined]);
   assert.deepEqual(results.map((r) => r.warning && [r.warning.code, r.warning.params]),
     [undefined, ['INTERFACE_FILE_INSTANCE_CREATED', { interface: 'INT-1', environment: 'test' }], undefined]);
-  // A new usage through a configuration of another definition than its leg's (here a private leg).
-  assert.equal(one({ row_type: 'usage', instance: p2, leg_type: 'load', configuration: g1 }), 'error INTERFACE_FILE_CONFIGURATION_MISMATCH configuration');
-  assert.equal(one({ row_type: 'usage', instance: p2, leg_type: 'extract', configuration: g1 }), 'create');
 }
 
 function answer() {
   // A leg, a usage and a link are named by what their row writes; a deployment's candidates by their designation.
   assert.deepEqual(classify(stored.l2, stored.u2, stored.x1, stored.x2).map((r) => r.ref),
-    ['INT-1 load', `INT-1 ${p1} load`, `INT-1 ${p1} load CONN-1`, `${g1} CONN-2`]);
+    ['INT-1 load', `INT-1 ${p1} load`, `INT-1 ${p1} load CONN-1`, `INT-1 ${p1} extract CONN-2`]);
   const twins = classify(edit('u2', { target_deployment: 'APP-3 qa/WEST' }))[0];
   assert.deepEqual([twins.outcome, twins.error!.params!.candidates], ['ambiguous', 'APP-3 qa/West, APP-3 qa/west']);
 }

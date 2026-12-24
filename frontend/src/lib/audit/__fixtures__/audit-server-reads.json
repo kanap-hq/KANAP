@@ -79,8 +79,6 @@
     "interface_mapping_rules",
     "interface_mapping_sets",
     "interface_owners",
-    "interface_shared_configs",
-    "interface_shared_legs",
     "interfaces",
     "location_contacts",
     "location_links",
@@ -1073,14 +1071,11 @@
       "interface_id": "interface",
       "interface_instance_id": null,
       "interface_leg_id": null,
-      "is_private": null,
       "job_runner_asset_id": "asset",
       "job_runner_instance_id": null,
       "monitoring_url": null,
       "produced_format": null,
       "result_name": null,
-      "shared_config_id": null,
-      "shared_leg_id": null,
       "source_endpoint": null,
       "source_instance_id": null,
       "status": null,
@@ -1105,8 +1100,6 @@
       "id": null,
       "interface_binding_id": null,
       "notes": null,
-      "private_binding": null,
-      "shared_config_id": null,
       "tenant_id": null,
       "updated_at": null
     },
@@ -1162,7 +1155,6 @@
       "job_name": null,
       "leg_type": null,
       "order_index": null,
-      "shared_leg_id": null,
       "source_application_id": "application",
       "sources_confirmed": null,
       "target_application_id": "application",
@@ -1238,43 +1230,6 @@
       "owner_type": null,
       "tenant_id": null,
       "user_id": "user"
-    },
-    "interface_shared_configs": {
-      "authentication_mode": null,
-      "created_at": null,
-      "env_job_name": null,
-      "env_notes": null,
-      "id": null,
-      "integration_tool_application_id": "application",
-      "job_runner_asset_id": "asset",
-      "job_runner_instance_id": null,
-      "leg_type": null,
-      "monitoring_url": null,
-      "produced_format": null,
-      "result_name": null,
-      "shared_leg_id": null,
-      "source_endpoint": null,
-      "source_instance_id": null,
-      "status": null,
-      "target_endpoint": null,
-      "target_instance_id": null,
-      "tenant_id": null,
-      "trigger_details": null,
-      "updated_at": null
-    },
-    "interface_shared_legs": {
-      "business_application_id": "application",
-      "created_at": null,
-      "data_format": null,
-      "id": null,
-      "integration_pattern": null,
-      "job_name": null,
-      "leg_type": null,
-      "middleware_application_id": "application",
-      "name": null,
-      "tenant_id": null,
-      "trigger_type": null,
-      "updated_at": null
     },
     "interfaces": {
       "audit_logging": null,
@@ -5349,7 +5304,7 @@
         }
       },
       "config_leg_type": {
-        "kind": "text"
+        "kind": "payload"
       },
       "created_at": {
         "kind": "date"
@@ -5420,9 +5375,6 @@
       "interface_leg_id": {
         "kind": "id"
       },
-      "is_private": {
-        "kind": "boolean"
-      },
       "job_runner_asset_id": {
         "kind": "reference",
         "family": "asset"
@@ -5467,12 +5419,6 @@
       },
       "result_name": {
         "kind": "text"
-      },
-      "shared_config_id": {
-        "kind": "id"
-      },
-      "shared_leg_id": {
-        "kind": "id"
       },
       "source_endpoint": {
         "kind": "text"
@@ -5566,12 +5512,6 @@
       },
       "notes": {
         "kind": "text"
-      },
-      "private_binding": {
-        "kind": "boolean"
-      },
-      "shared_config_id": {
-        "kind": "id"
       },
       "tenant_id": {
         "kind": "id"
@@ -5816,9 +5756,6 @@
       "order_index": {
         "kind": "integer"
       },
-      "shared_leg_id": {
-        "kind": "id"
-      },
       "source_application_id": {
         "kind": "reference",
         "family": "application"
@@ -6056,251 +5993,6 @@
       "user_id": {
         "kind": "reference",
         "family": "user"
-      }
-    },
-    "interface_shared_configs": {
-      "authentication_mode": {
-        "kind": "code",
-        "values": [
-          "api_key",
-          "certificate",
-          "none",
-          "oauth2",
-          "service_account"
-        ],
-        "catalog": "interfaceAuthModes",
-        "labels": {
-          "api_key": "API key",
-          "certificate": "Certificate",
-          "none": "None",
-          "oauth2": "OAuth2",
-          "service_account": "Service account"
-        }
-      },
-      "created_at": {
-        "kind": "date"
-      },
-      "env_job_name": {
-        "kind": "text"
-      },
-      "env_notes": {
-        "kind": "text"
-      },
-      "id": {
-        "kind": "id"
-      },
-      "integration_tool_application_id": {
-        "kind": "reference",
-        "family": "application"
-      },
-      "job_runner_asset_id": {
-        "kind": "reference",
-        "family": "asset"
-      },
-      "job_runner_instance_id": {
-        "kind": "id"
-      },
-      "leg_type": {
-        "kind": "code",
-        "values": [
-          "direct",
-          "extract",
-          "load",
-          "transform"
-        ]
-      },
-      "monitoring_url": {
-        "kind": "text"
-      },
-      "produced_format": {
-        "kind": "code",
-        "values": [
-          "binary_custom",
-          "csv",
-          "delimited",
-          "edi_edifact",
-          "fixed_width",
-          "json",
-          "other",
-          "pdf",
-          "sap_idoc",
-          "txt_plain",
-          "xlsx",
-          "xml"
-        ],
-        "catalog": "interfaceFormats",
-        "labels": {
-          "binary_custom": "Binary (custom)",
-          "csv": "CSV",
-          "delimited": "Delimited text",
-          "edi_edifact": "EDI EDIFACT",
-          "fixed_width": "Fixed-width text",
-          "json": "JSON",
-          "other": "Other",
-          "pdf": "PDF",
-          "sap_idoc": "SAP IDoc",
-          "txt_plain": "Plain text",
-          "xlsx": "Excel (XLSX)",
-          "xml": "XML"
-        }
-      },
-      "result_name": {
-        "kind": "text"
-      },
-      "shared_leg_id": {
-        "kind": "id"
-      },
-      "source_endpoint": {
-        "kind": "text"
-      },
-      "source_instance_id": {
-        "kind": "id"
-      },
-      "status": {
-        "kind": "code",
-        "values": [
-          "active",
-          "deprecated",
-          "proposed",
-          "retired"
-        ],
-        "catalog": "lifecycleStates",
-        "labels": {
-          "active": "Active",
-          "deprecated": "Deprecated",
-          "proposed": "Proposed",
-          "retired": "Retired"
-        }
-      },
-      "target_endpoint": {
-        "kind": "text"
-      },
-      "target_instance_id": {
-        "kind": "id"
-      },
-      "tenant_id": {
-        "kind": "id"
-      },
-      "trigger_details": {
-        "kind": "text"
-      },
-      "updated_at": {
-        "kind": "date"
-      }
-    },
-    "interface_shared_legs": {
-      "business_application_id": {
-        "kind": "reference",
-        "family": "application"
-      },
-      "created_at": {
-        "kind": "date"
-      },
-      "data_format": {
-        "kind": "code",
-        "values": [
-          "binary_custom",
-          "csv",
-          "delimited",
-          "edi_edifact",
-          "fixed_width",
-          "json",
-          "other",
-          "pdf",
-          "sap_idoc",
-          "txt_plain",
-          "xlsx",
-          "xml"
-        ],
-        "catalog": "interfaceFormats",
-        "labels": {
-          "binary_custom": "Binary (custom)",
-          "csv": "CSV",
-          "delimited": "Delimited text",
-          "edi_edifact": "EDI EDIFACT",
-          "fixed_width": "Fixed-width text",
-          "json": "JSON",
-          "other": "Other",
-          "pdf": "PDF",
-          "sap_idoc": "SAP IDoc",
-          "txt_plain": "Plain text",
-          "xlsx": "Excel (XLSX)",
-          "xml": "XML"
-        }
-      },
-      "id": {
-        "kind": "id"
-      },
-      "integration_pattern": {
-        "kind": "code",
-        "values": [
-          "db_link_view",
-          "etl_batch",
-          "file_transfer_batch",
-          "manual_import_export",
-          "message_queue",
-          "other",
-          "pub_sub_topic",
-          "rest_api_async",
-          "rest_api_sync",
-          "scheduled_job",
-          "soap_webservice",
-          "webhook"
-        ],
-        "catalog": "interfacePatterns",
-        "labels": {
-          "db_link_view": "DB link / direct DB read",
-          "etl_batch": "ETL batch job",
-          "file_transfer_batch": "File transfer (batch)",
-          "manual_import_export": "Manual import / export",
-          "message_queue": "Message queue (point-to-point)",
-          "other": "Other",
-          "pub_sub_topic": "Pub/Sub (topic)",
-          "rest_api_async": "REST API (async / callback)",
-          "rest_api_sync": "REST API (sync)",
-          "scheduled_job": "Scheduled script / job",
-          "soap_webservice": "SOAP web service",
-          "webhook": "Webhook"
-        }
-      },
-      "job_name": {
-        "kind": "text"
-      },
-      "leg_type": {
-        "kind": "code",
-        "values": [
-          "extract",
-          "load"
-        ]
-      },
-      "middleware_application_id": {
-        "kind": "reference",
-        "family": "application"
-      },
-      "name": {
-        "kind": "text"
-      },
-      "tenant_id": {
-        "kind": "id"
-      },
-      "trigger_type": {
-        "kind": "code",
-        "values": [
-          "event_based",
-          "on_demand",
-          "real_time",
-          "scheduled"
-        ],
-        "catalog": "interfaceTriggerTypes",
-        "labels": {
-          "event_based": "Event-based",
-          "on_demand": "On-demand",
-          "real_time": "Real-time",
-          "scheduled": "Scheduled"
-        }
-      },
-      "updated_at": {
-        "kind": "date"
       }
     },
     "interfaces": {
@@ -9080,7 +8772,6 @@
       "follow_up",
       "landing"
     ],
-    "middleware_application_id": null,
     "months": null,
     "nature": [
       "opex",
@@ -9140,7 +8831,6 @@
       "2027:landing"
     ],
     "severity": null,
-    "shared_leg_id": null,
     "showUnused": [
       "true",
       "false"
@@ -9238,7 +8928,6 @@
     "document_type",
     "incident",
     "interface",
-    "interface_shared_leg",
     "location",
     "portfolio_category",
     "portfolio_employment_type",
@@ -9834,7 +9523,6 @@
     "interface_mapping_rules",
     "interface_mapping_sets",
     "interface_owners",
-    "interface_shared_configs",
     "interfaces",
     "location_contacts",
     "location_links",
@@ -10113,8 +9801,6 @@
     "interface_message_links",
     "interface_middleware_applications",
     "interface_owners",
-    "interface_shared_configs",
-    "interface_shared_legs",
     "interfaces",
     "item_sequences",
     "list_contexts",

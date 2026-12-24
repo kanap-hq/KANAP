@@ -11,6 +11,7 @@ import { PortfolioCostLines1856510000000 } from '../../migrations/1856510000000-
 import { PortfolioProjectCostBaselines1856520000000 } from '../../migrations/1856520000000-portfolio-project-cost-baselines';
 import { PortfolioRoadmapVersions1856570000000 } from '../../migrations/1856570000000-portfolio-roadmap-versions';
 import { InterfaceJobRunnerServer1856730000000 } from '../../migrations/1856730000000-interface-job-runner-server';
+import { restoreSharedDefinitions } from '../../migrations/__tests__/interface-instances.fixtures';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant, setTenant } from '../../spend/__tests__/round-inputs.fixtures';
 // The database of these migrations' time: the modification date triggers (1856270000000) came
 // later, and their WHEN clause blocks dropping or retyping the columns it names.
@@ -102,6 +103,8 @@ async function testDownUp(seeded: boolean) {
     // costs of projects (1856510000000), the photos of their budget (1856520000000) and the versions
     // of the roadmap (1856570000000) the projects' key 1854190000000 added, and the servers that run
     // interface jobs (1856730000000) the assets' key it added too: migrations are undone newest first.
+    // 1856760000000 cannot be undone: the interface tables it dropped are put back first.
+    await restoreSharedDefinitions(runner);
     await new InterfaceJobRunnerServer1856730000000().down(runner);
     await new PortfolioRoadmapVersions1856570000000().down(runner);
     await new PortfolioProjectCostBaselines1856520000000().down(runner);

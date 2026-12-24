@@ -91,7 +91,6 @@ const makeLink = (id: string, source: string, target: string, extra: Partial<Map
   containsPii: false,
   hasMiddleware: false,
   integrationRouteType: 'api',
-  bindingsCount: 1,
   ...extra,
 });
 
@@ -479,16 +478,6 @@ describe('InterfaceMapGraph link labels', () => {
     expect(labelOf(svgOf(container), 'if-1')).toBe('');
   });
 
-  it('keeps the usage count and cross-environment warnings when shortening a shared configuration name', () => {
-    const suffix = ' · 2 usages · Prod → QA · hors environnement';
-    const links = [makeLink('if-1', 'p-1', 'p-2', {
-      fixedLabel: 'Shared orders '.repeat(9).trim() + ' · 2 usages',
-      labelDetail: 'Prod → QA · hors environnement',
-    })];
-    const { container } = render(<InterfaceMapGraph nodes={PAIR_NODES} links={links} />);
-    expect(labelOf(svgOf(container), 'if-1')).toContain('…' + suffix);
-  });
-
   it('keeps the instance visible for long names with the full label available', () => {
     const name = 'Daily order transmission '.repeat(7).trim();
     const links = [makeLink('if-1', 'p-1', 'p-2', { interfaceName: name, labelDetail: 'Site 15 · Load' })];
@@ -579,8 +568,8 @@ describe('InterfaceMapGraph selection', () => {
     makeLink('out-2', 'relay', 'two', { paths: ['i:1'] }),
     makeLink('aside', 'other', 'relay', { paths: ['j:0'] }),
   ];
-  const map = (selected: string | null, paths?: string[]) => (
-    <InterfaceMapGraph nodes={nodes} links={links} selectedLinkId={selected} selectedPaths={paths} autoCenter={false} />
+  const map = (selected: string | null) => (
+    <InterfaceMapGraph nodes={nodes} links={links} selectedLinkId={selected} autoCenter={false} />
   );
   const highlighted = (svgEl: SVGSVGElement) => {
     const ids = (selector: string) => Array.from(svgEl.querySelectorAll(selector)).map((el) => (el as any).__data__.id).sort();
@@ -624,11 +613,6 @@ describe('InterfaceMapGraph selection', () => {
     }
     rerender(big(null));
     expect(d3.zoomTransform(svgEl).k).toBe(whole.k);
-  });
-
-  it('highlights only the route asked for when the link carries several', () => {
-    const { container } = render(map('in', ['i:1']));
-    expect(highlighted(svgOf(container))).toEqual(['in', 'out-2']);
   });
 
   it('keeps the boxes off the links that are not theirs', () => {

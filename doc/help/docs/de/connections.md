@@ -110,7 +110,7 @@ Mit **Löschen** (Papierkorbsymbol in der Kopfzeile) löschen Sie die Verbindung
 - **Endpunkte**: Quelle und Ziel oder die Server einer Multi-Server-Verbindung. Siehe [Verbindungstypen](#connection-types)
 - **Protokolle**: Ein oder mehrere Netzwerkprotokolle aus Ihren Verbindungstyp-Einstellungen, mit ihren typischen Ports
 - **Risikoableitung**: Im abgeleiteten Risikomodus die Schnittstellen, aus denen das Risiko stammt, mit ihrer Kritikalität, Datenklasse und PII
-- **Verknüpfte Schnittstellen** zeigt für jeden verknüpften Abschnitt die Schnittstelle, die Instanz, die Umgebung und beide Bereitstellungen. Bereitstellungen außerhalb der Instanzumgebung sind gekennzeichnet. Bei einer [gemeinsamen Konfiguration](interfaces.md#shared-configurations) sehen Sie den Namen der Halbschnittstelle und die Zahl der Nutzungen. Bearbeiten Sie die Verknüpfungen der Konfiguration auf dem Reiter **Instanzen** der Schnittstelle. Mit der Stufe Mitglied für Infrastruktur fügen Sie über **Vorhandene verknüpfen** einen Abschnitt nach Instanz und Umgebung hinzu. Zum Lösen eines Abschnitts mit eigener Konfiguration benötigen Sie hier zusätzlich die Stufe Mitglied für Anwendungen. Für diese Details benötigen Sie Leserechte für Anwendungen.
+- **Verknüpfte Schnittstellen** zeigt für jeden verknüpften Abschnitt die Schnittstelle, die Instanz, die Umgebung und beide Bereitstellungen. Bereitstellungen außerhalb der Instanzumgebung sind gekennzeichnet. Mit der Stufe Mitglied für Infrastruktur fügen Sie über **Vorhandene verknüpfen** einen Abschnitt nach Instanz und Umgebung hinzu. Zum Lösen eines Abschnitts benötigen Sie hier zusätzlich die Stufe Mitglied für Anwendungen. Für diese Details benötigen Sie Leserechte für Anwendungen.
 
 ### Pfad
 

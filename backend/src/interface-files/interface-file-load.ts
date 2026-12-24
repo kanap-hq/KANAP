@@ -12,11 +12,10 @@ import {
   InterfaceInstanceCommandsService, assertInterfaceWriter, stable, type InterfaceInstanceChangePreview,
 } from '../interface-bindings/interface-instance-commands.service';
 import { interfaceChangeFingerprint } from '../interface-bindings/interface-path-rule';
-import { InterfaceSharingCommandsService } from '../interface-bindings/interface-sharing-commands.service';
 import { catalogRefusalDetailOf } from '../it-ops-settings/catalog-resolve';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { interfaceBadRequest, lockInterfaceWriteScope } from '../interfaces/interface-companies';
-import { commandRefusal, readInterfaceVersions, readSharingReach, underSavepoint } from '../interfaces/interface-composition';
+import { commandRefusal, readInterfaceVersions, underSavepoint } from '../interfaces/interface-composition';
 import { lockInterfaceInstances } from '../interfaces/interface-instance-write';
 import { readEffectiveLegs, type InterfacePath } from '../interfaces/interface-usage-read';
 import { InterfacesService } from '../interfaces/services/interfaces.service';
@@ -43,8 +42,8 @@ const SAVEPOINT = 'interface_file';
 /** A file column as the commands name it. */
 const KEYS: Record<string, string> = {
   business_code: 'interface_id', route_type: 'integration_route_type', source_application: 'source_application_id',
-  target_application: 'target_application_id', middleware_applications: 'middleware_application_ids', business_application: 'business_application_id',
-  middleware_application: 'middleware_application_id', integration_tool: 'integration_tool_application_id', source_deployment: 'source_instance_id',
+  target_application: 'target_application_id', middleware_applications: 'middleware_application_ids',
+  integration_tool: 'integration_tool_application_id', source_deployment: 'source_instance_id',
   target_deployment: 'target_instance_id', companies: 'company_ids',
 };
 /** The file column a catalog refusal names, by the settings list it comes from. */
@@ -74,7 +73,6 @@ export class InterfaceFileLoadService {
   constructor(
     private readonly interfaces: InterfacesService,
     private readonly instances: InterfaceInstanceCommandsService,
-    private readonly sharing: InterfaceSharingCommandsService,
     private readonly bindings: InterfaceBindingsService,
     private readonly settings: ItOpsSettingsService,
   ) {}
@@ -103,31 +101,31 @@ export class InterfaceFileLoadService {
     if ((version === '1' && extended) || (version === '2' && !extended)) throw incompatibleFile();
     if (extended) {
       await this.settings.lockSettingsForWrite(tenantId, mg);
-      const { scope, locked, results, table } = await extendedFilePlan(mg, actor, read);
+      const { scope, results, table } = await extendedFilePlan(mg, actor, read);
       this.checkLimit(uniq(written(results).map(r => r.of?.interface)));
-      return this.finish(mg, actor, opts, read, results, scope, locked, table, [], true);
+      return this.finish(mg, actor, opts, read, results, scope, table, [], true);
     }
     const seen = await readInterfaceFileState(mg, actor, read.rows);
     const before = classifyInterfaceFile(read.rows, seen);
     const touched = uniq(written(before).map((r) => (r.type === 'interface' ? r.handle : r.of?.interface)));
     this.checkLimit(touched);
 
-    // The order of the repository: tenant, applications, deployments, INTs, instances, shared resources, bindings.
-    const scope = await this.scopeOf(mg, tenantId, seen, before);
+    // The order of the repository: tenant, applications, deployments, INTs, instances, bindings.
+    const scope = this.scopeOf(seen, before);
     await this.settings.lockSettingsForWrite(tenantId, mg);
     await lockInterfaceWriteScope(mg, tenantId, scope.interfaceIds, { deploymentIds: scope.deploymentIds, applicationIds: scope.applicationIds });
-    const locked = await lockInterfaceInstances(mg, tenantId, scope.interfaceIds, { sharing: { sharedLegIds: scope.legIds, sharedConfigIds: scope.configIds } });
+    await lockInterfaceInstances(mg, tenantId, scope.interfaceIds);
     // Read again under the locks; a record that appeared since chose no lock: the state changed, without a check to show.
     const state = await readInterfaceFileState(mg, actor, read.rows);
     const results = classifyInterfaceFile(read.rows, state);
-    const now = await this.scopeOf(mg, tenantId, state, results);
+    const now = this.scopeOf(state, results);
     if ((Object.keys(now) as Array<keyof typeof now>).some((set) => { const held = new Set(scope[set]); return now[set].some((id) => !held.has(id)); })) {
       throw new ConflictException(opts.dryRun ? { code: 'retry', message: 'The interfaces changed meanwhile. Check the file again.' }
         : { code: 'INTERFACE_CHANGE_PREVIEW_CHANGED', message: 'The interfaces changed since the check. Check the file again.' });
     }
     const canonical = Object.fromEntries(Object.entries(state).map(([set, rows]) => [set, Array.isArray(rows) ? rows.map(stable).sort() : rows]));
-    await assertLegacyFile(mg, tenantId, scope.interfaceIds, scope.configIds);
-    return this.finish(mg, actor, opts, read, results, scope.interfaceIds, locked, canonical, state.deployments, false);
+    await assertLegacyFile(mg, tenantId, scope.interfaceIds);
+    return this.finish(mg, actor, opts, read, results, scope.interfaceIds, canonical, state.deployments, false);
   }
 
   private checkLimit(touched: string[]) {
@@ -139,13 +137,13 @@ export class InterfaceFileLoadService {
 
   private async finish(
     mg: EntityManager, actor: InterfaceUsageReader, opts: InterfaceFileLoadOptions, read: Awaited<ReturnType<typeof readMasterDataFile>>,
-    results: InterfaceFileRowResult[], ids: string[], locked: Awaited<ReturnType<typeof lockInterfaceInstances>>,
+    results: InterfaceFileRowResult[], ids: string[],
     canonical: unknown, deployments: InterfaceFileState['deployments'], extended: boolean,
   ) {
     const { tenantId, userId } = actor;
     const fingerprint = interfaceChangeFingerprint({
       tenant_id: tenantId, user_id: userId, usages: await readInterfaceVersions(mg, tenantId, ids),
-      deployments, company_ids: [], shared: [...locked.sharing?.definitions ?? [], ...locked.sharing?.configurations ?? []],
+      deployments, company_ids: [],
       operation: createHash('sha256').update(stable({ rows: read.rows.map((row) => row.cells), state: canonical })).digest('hex'),
     });
 
@@ -165,21 +163,12 @@ export class InterfaceFileLoadService {
     throw new ConflictException({ code: 'INTERFACE_CHANGE_CONFIRMATION_REQUIRED', message: 'This file needs a confirmation on its check.', preview });
   }
 
-  /**
-   * What the load locks: the stored INTs its rows write, the stored definitions and configurations they change or use
-   * and the INTs those reach, the applications the file names and their deployments.
-   */
-  private async scopeOf(mg: EntityManager, tenantId: string, state: InterfaceFileState, results: InterfaceFileRowResult[]) {
-    const rows = written(results);
-    const stored = (handle: string | null | undefined) => (handle && !isNew(handle) ? [handle] : []);
-    const legIds = uniq(rows.flatMap((r) => (r.type === 'definition' ? stored(r.handle) : stored(r.of?.definition))));
-    const configIds = uniq(rows.flatMap((r) => (r.type === 'configuration' ? stored(r.handle) : stored(r.of?.configuration))));
-    const reach = await readSharingReach(mg, tenantId, legIds, configIds);
+  /** What the load locks: the stored INTs its rows write, the applications the file names and their deployments. */
+  private scopeOf(state: InterfaceFileState, results: InterfaceFileRowResult[]) {
     return {
-      interfaceIds: uniq([...rows.flatMap((r) => stored(r.type === 'interface' ? r.handle : r.of?.interface)), ...reach.interface_ids]),
+      interfaceIds: uniq(written(results).map((r) => (r.type === 'interface' ? r.handle : r.of?.interface)).filter((handle) => handle && !isNew(handle))),
       applicationIds: uniq(state.applications.map((row) => row.id)),
-      deploymentIds: uniq([...state.deployments.map((row) => row.id), ...reach.deployment_ids]),
-      legIds, configIds,
+      deploymentIds: uniq(state.deployments.map((row) => row.id)),
     };
   }
 
@@ -221,15 +210,6 @@ export class InterfaceFileLoadService {
         return null;
       }
     };
-    /** A sharing command, previewed then applied on that preview; a change of a stored resource for every user (`forAll`) is a gap. */
-    const shared = (r: InterfaceFileRowResult, command: Record<string, unknown>, forAll = false) => run(r, async () => {
-      const shown = await this.sharing.preview(command, actor, opts);
-      if (forAll && shown.requires_confirmation) {
-        const { interface_count, interface_instance_count, environment_count } = shown.scope;
-        gaps.push({ row: r.row, code: 'INTERFACE_FILE_SHARED_CHANGE', operation: String(command.operation), scope: { interface_count, interface_instance_count, environment_count } });
-      }
-      return this.sharing.apply(command, actor, { ...opts, fingerprint: shown.fingerprint });
-    });
     /** An instance command; one that leaves a usage outside its attachment asks for a confirmation: a gap, then applied on its preview. */
     const flow = (r: InterfaceFileRowResult, command: Record<string, unknown>, blamed?: (params: Record<string, unknown>) => InterfaceFileRowResult | undefined) => run(r, async () => {
       try {
@@ -268,37 +248,15 @@ export class InterfaceFileLoadService {
         continue;
       }
       ids.set(r.handle!, leg);
-      if (!r.of?.definition && Object.keys(r.values ?? {}).length) {
+      if (Object.keys(r.values ?? {}).length) {
         await run(r, () => this.interfaces.updateLegs(iface, { items: [{ id: leg, ...r.values }] }, tenantId, userId, opts));
       }
     }
-    // Definitions, the new legs that use them, configurations.
-    for (const r of live('definition')) {
-      const done = await shared(r, r.outcome === 'create' ? { operation: 'create_shared_leg', ...body(r.values) }
-        : { operation: 'update_shared_leg', shared_leg_id: r.handle, ...body(r.values) }, r.outcome === 'update');
-      const made = done?.creates.find((item) => item.table === 'interface_shared_legs');
-      if (made) ids.set(r.handle!, made.id);
-    }
-    for (const r of legs.filter((one) => one.outcome === 'create' && !one.error && one.of?.definition)) {
-      const definition = id(r, r.of?.definition);
-      if (definition) await shared(r, { operation: 'attach_leg', interface_leg_id: ids.get(r.handle!), shared_leg_id: definition });
-    }
-    for (const r of live('configuration')) {
-      const definition = r.outcome === 'create' ? id(r, r.of?.definition) : null;
-      if (r.outcome === 'create' && !definition) continue;
-      const done = await shared(r, r.outcome === 'create' ? { operation: 'create_shared_config', shared_leg_id: definition, ...body(r.values) }
-        : { operation: 'update_shared_config', shared_config_id: r.handle, ...body(r.values) }, r.outcome === 'update');
-      const made = done?.creates.find((item) => item.table === 'interface_shared_configs');
-      if (made) ids.set(r.handle!, made.id);
-    }
-
     // Instances with their usages, then the new usages of stored instances.
     const usages = live('usage');
     const binding = (r: InterfaceFileRowResult) => {
       const leg = id(r, r.of?.leg);
-      const config = r.of?.configuration ? id(r, r.of.configuration) : null;
-      if (!leg || (r.of?.configuration && !config)) return null;
-      return config ? { interface_leg_id: leg, shared_config_id: config } : { interface_leg_id: leg, ...body(r.values) };
+      return leg ? { interface_leg_id: leg, ...body(r.values) } : null;
     };
     const created = (rows: InterfaceFileRowResult[], path: InterfacePath | null, instance: string) => {
       if (!path) return;
@@ -327,7 +285,7 @@ export class InterfaceFileLoadService {
     }
     // A usage of an instance the load did not create.
     for (const r of fresh.filter((one) => !one.error && !ids.has(one.handle!))) id(r, r.of?.instance);
-    // Updates of stored instances, then of the private usages of each instance together.
+    // Updates of stored instances, then of the usages of each instance together.
     for (const r of live('instance', 'update')) await flow(r, { operation: 'update_instance', interface_instance_id: r.handle, ...body(r.values) });
     const edited = usages.filter((r) => r.outcome === 'update');
     for (const instance of uniq(edited.map((r) => r.of?.instance))) {
@@ -342,12 +300,9 @@ export class InterfaceFileLoadService {
         await run(rows[0], () => this.instances.apply(command, actor, { ...opts, treatments: true, occurrences: { sources } }), blamed);
       }
     }
-    // Links: a shared configuration's by its command, a private usage's by the link service.
     for (const r of live('link', 'create')) {
       const owner = id(r, r.of?.owner);
-      if (!owner) continue;
-      if (r.of?.configuration) await shared(r, { operation: 'create_shared_link', shared_config_id: owner, connection_id: r.of.connection, ...body(r.values) }, !isNew(r.of.owner!));
-      else await run(r, () => this.bindings.createConnectionLink(owner, { connection_id: r.of?.connection, ...r.values }, tenantId, userId, opts));
+      if (owner) await run(r, () => this.bindings.createConnectionLink(owner, { connection_id: r.of?.connection, ...r.values }, tenantId, userId, opts));
     }
     const createdIds = live('interface', 'create').map((r) => ids.get(r.handle!));
     const collision = duplicateAfter(before, await readDuplicateState(mg, tenantId, uniq([...locked, ...createdIds])));

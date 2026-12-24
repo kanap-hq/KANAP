@@ -20,7 +20,6 @@ import {
   linePayload,
   seedHistoryData,
   seedPerson,
-  seedSharedLeg,
   type HistorySeed,
   type Level,
   type Person,
@@ -58,8 +57,6 @@ type Seeded = {
   foreignClassification: Classification;
   role: string;
   foreignRole: string;
-  sharedLeg: string;
-  foreignSharedLeg: string;
 };
 
 /** A source, a category and a stream of the portfolio classification, a team and a contract type. */
@@ -199,7 +196,6 @@ function familyCases(seeded: Seeded): FamilyCase[] {
     { family: 'sub_location', home: home.subLocation, away: away.subLocation, label: 'sub-location' },
     { family: 'connection', home: home.connection, away: away.connection, label: 'connection' },
     { family: 'interface', home: home.interfaceRecord, away: away.interfaceRecord, label: 'interface' },
-    { family: 'interface_shared_leg', home: seeded.sharedLeg, away: seeded.foreignSharedLeg, label: 'shared leg' },
     { family: 'incident', home: home.incident, away: away.incident, label: 'incident' },
     { family: 'department', home: home.department, away: away.department, label: 'department' },
     { family: 'business_process', home: home.businessProcess, away: away.businessProcess, label: 'business process' },
@@ -485,7 +481,6 @@ async function run() {
         seed: seedData, reader, bc, documentType,
         classification: await seedClassification(runner, tenantId),
         role: await seedRole(runner, tenantId),
-        sharedLeg: await seedSharedLeg(runner, tenantId, seedData.application),
       };
     });
     const foreign = await seed(foreignTenantId, async (runner) => {
@@ -495,7 +490,6 @@ async function run() {
         documentType: await seedDocumentType(runner, foreignTenantId),
         classification: await seedClassification(runner, foreignTenantId),
         role: await seedRole(runner, foreignTenantId),
-        sharedLeg: await seedSharedLeg(runner, foreignTenantId, seedRow.application),
       };
     });
     const full = {
@@ -504,7 +498,6 @@ async function run() {
       foreignDocumentType: foreign.documentType,
       foreignClassification: foreign.classification,
       foreignRole: foreign.role,
-      foreignSharedLeg: foreign.sharedLeg,
     };
 
     const participation = await seed(tenantId, (runner) => createParticipationFixtures(full.seed, full.bc, runner));

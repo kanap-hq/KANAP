@@ -55,8 +55,8 @@ const reader = (tenantId: string, values: Partial<InterfaceUsageReader> = { isAd
   ({ tenantId, userId: randomUUID(), ...values }) as InterfaceUsageReader;
 const appsOnly = { permissions: { applications: 'reader' } } as Partial<InterfaceUsageReader>;
 
-/** § 2.4: two links on the common extraction, read from INT-31 and from its bindings. */
-async function sharedExtraction(runner: QueryRunner) {
+/** § 2.4: two connections under the extraction of each instance, read from INT-31 and from its bindings. */
+async function links(runner: QueryRunner) {
   const w = await seedMixedEnvironments(runner);
   const manager = runner.manager;
   const { interfaces, bindings } = services(manager);
@@ -64,8 +64,7 @@ async function sharedExtraction(runner: QueryRunner) {
   const [primary, backup] = w.links;
 
   const all = await interfaces.listConnectionLinksForInterface(w.labRoute.id, w.tenantId, {}, { manager });
-  assert.equal(all.items.length, 4, 'two links, two usages each');
-  assert.deepEqual(all.items.map((row) => row.id), [backup.link, backup.link, primary.link, primary.link]);
+  assert.deepEqual(all.items.map((row) => row.id), [backup.link, backup.qaLink, primary.link, primary.qaLink]);
   assert.deepEqual(all.items.map((row) => [row.environment, row.binding_status, row.leg_type]),
     [['prod', 'active', 'extract'], ['qa', 'active', 'extract'], ['prod', 'active', 'extract'], ['qa', 'active', 'extract']]);
   const qa = await interfaces.listConnectionLinksForInterface(w.labRoute.id, w.tenantId, { environment: 'qa' }, { manager });
@@ -73,9 +72,9 @@ async function sharedExtraction(runner: QueryRunner) {
 
   const target = await interfaces.listConnectionLinksForInterface(w.labRoute.id, w.tenantId, {}, admin);
   assert.equal(target.withheld, null);
-  assert.deepEqual(target.items.map((item) => [item.id, item.owner, item.shared_config_id, item.notes, item.usage_count]),
-    [[backup.link, 'shared_config', w.common, 'Backup', 2], [primary.link, 'shared_config', w.common, 'Primary', 2]]);
-  assert.deepEqual(target.items[0].usages, [
+  assert.deepEqual(target.items.map((item) => [item.id, item.notes]),
+    [[backup.link, 'Backup'], [backup.qaLink, 'Backup'], [primary.link, 'Primary'], [primary.qaLink, 'Primary']]);
+  assert.deepEqual(target.items.slice(0, 2).map((item) => item.usage), [
     { interface_binding_id: w.labProd.extract, interface_instance_id: w.labProd.id, interface_instance_name: null, environment: 'prod',
       source_environment: 'prod', target_environment: 'prod', leg_type: 'extract', binding_status: 'active' },
     { interface_binding_id: w.labQa.extract, interface_instance_id: w.labQa.id, interface_instance_name: null, environment: 'qa',
@@ -83,27 +82,23 @@ async function sharedExtraction(runner: QueryRunner) {
   ]);
   const selected = await interfaces.listConnectionLinksForInterface(w.labRoute.id, w.tenantId, {},
     { ...admin, interfaceInstanceSelection: parseInterfaceInstanceSelection({ environment: 'qa' }) });
-  assert.deepEqual(selected.items.map((item) => [item.id, item.usages.map((u) => u.interface_binding_id), item.usage_count]),
-    [[backup.link, [w.labQa.extract], 1], [primary.link, [w.labQa.extract], 1]]);
+  assert.deepEqual(selected.items.map((item) => [item.id, item.usage.interface_binding_id]),
+    [[backup.qaLink, w.labQa.extract], [primary.qaLink, w.labQa.extract]]);
 
   const own = await seedConnection(runner, w.tenantId, 'Own');
   const ownLink = await seedConnectionLink(runner, w.tenantId, own, { interface_binding_id: w.labQa.load });
   const withOwn = await interfaces.listConnectionLinksForInterface(w.labRoute.id, w.tenantId, {}, admin);
   const ownItem = withOwn.items.find((item) => item.id === ownLink)!;
-  assert.equal(withOwn.items.length, 3);
-  assert.deepEqual([ownItem.owner, ownItem.shared_config_id, ownItem.usages.map((u) => [u.interface_binding_id, u.leg_type])],
-    ['binding', null, [[w.labQa.load, 'load']]]);
+  assert.equal(withOwn.items.length, 5);
+  assert.deepEqual([ownItem.usage.interface_binding_id, ownItem.usage.leg_type], [w.labQa.load, 'load']);
 
-  // The binding's panel: the links of its configuration, then with their owner and the usages of the physical link.
+  // The binding's panel: its own links.
   const historical = await bindings.listConnectionLinks(w.labQa.extract, w.tenantId, { manager });
   assert.deepEqual(historical.items.map((item) => [item.id, item.interface_binding_id, item.notes, item.connection.name]),
-    [[backup.link, w.labQa.extract, 'Backup', 'Backup'], [primary.link, w.labQa.extract, 'Primary', 'Primary']]);
-  assert.ok(historical.items.every((item) => !('owner' in item)) && !('withheld' in historical));
-  const panel = await bindings.listConnectionLinks(w.labQa.extract, w.tenantId, admin);
-  assert.deepEqual(panel, { withheld: null, items: historical.items.map((item) =>
-    ({ ...item, owner: 'shared_config', shared_config_id: w.common, usage_count: 2 })) });
-  const ownPanel = await bindings.listConnectionLinks(w.labQa.load, w.tenantId, admin);
-  assert.deepEqual(ownPanel.items.map((item) => [item.id, item.owner, item.usage_count]), [[ownLink, 'binding', 1]]);
+    [[backup.qaLink, w.labQa.extract, 'Backup', 'Backup'], [primary.qaLink, w.labQa.extract, 'Primary', 'Primary']]);
+  assert.ok(!('withheld' in historical));
+  assert.deepEqual(await bindings.listConnectionLinks(w.labQa.extract, w.tenantId, admin), { withheld: null, items: historical.items });
+  assert.deepEqual((await bindings.listConnectionLinks(w.labQa.load, w.tenantId, admin)).items.map((item) => item.id), [ownLink]);
 }
 
 /** The effective risk of each link's connection is the one the connections service gives. */
@@ -119,10 +114,10 @@ async function effectiveRisk(runner: QueryRunner) {
   const listed = new Map((await connections.list(w.tenantId, { limit: 100 }, { manager })).items.map((item: any) => [item.id, item]));
   const pick = ({ effective_criticality, effective_data_class, effective_contains_pii, classification_incomplete }: any) =>
     ({ effective_criticality, effective_data_class, effective_contains_pii, classification_incomplete });
-  assert.equal(items.length, 2);
+  assert.equal(items.length, 4);
   for (const item of items) assert.deepEqual(pick(item.connection), pick(listed.get(item.connection.id)));
   assert.deepEqual(items.map((item) => [item.connection.name, item.connection.effective_criticality, item.connection.criticality]),
-    [['Backup', 'zulu_low', 'zulu_low'], ['Primary', 'alpha_top', null]]);
+    [['Backup', 'zulu_low', 'zulu_low'], ['Backup', 'zulu_low', 'zulu_low'], ['Primary', 'alpha_top', null], ['Primary', 'alpha_top', null]]);
 }
 
 /** Cross rights: no network without Infrastructure, no interface read for a restricted contributor or another tenant. */
@@ -157,7 +152,7 @@ async function rights(runner: QueryRunner) {
   await assert.rejects(interfaces.listConnectionLinksForInterface(b.labRoute.id, a.tenantId, {}, { manager }), NotFoundException);
 
   const own = (await read(a.tenantId, a.labRoute.id, reader(a.tenantId))).items;
-  assert.deepEqual(own.map((item) => item.id).sort(), a.links.map((l) => l.link).sort(), 'only the links of this tenant');
+  assert.deepEqual(own.map((item) => item.id).sort(), a.links.flatMap((l) => [l.link, l.qaLink]).sort(), 'only the links of this tenant');
   await assert.rejects(interfaces.listConnectionLinksForInterface(a.labRoute.id, a.tenantId, {},
     { manager, interfaceInstanceSelection: parseInterfaceInstanceSelection({}) } as any), /needs its usage reader/);
 }
@@ -237,7 +232,7 @@ async function mapSummary(runner: QueryRunner) {
     { ...historical, assigned_servers: [], assigned_servers_withheld: true });
 }
 
-/** Without a shared configuration, the binding's historical panel keeps its fields and key order. */
+/** The binding's historical panel keeps its fields and key order. */
 async function historicalShape(runner: QueryRunner) {
   const tenantId = await seedTenant(runner, 'network-shape');
   const feed = await seedInterface(runner, tenantId, await seedApps(runner, tenantId), { name: 'Feed' });
@@ -254,7 +249,7 @@ async function historicalShape(runner: QueryRunner) {
 }
 
 void runSpecs('interface-network-read', [
-  ['§ 2.4 shared extraction from the interface and its bindings', () => inRolledBackTransaction(sharedExtraction)],
+  ['§ 2.4 the links of each usage, from the interface and its bindings', () => inRolledBackTransaction(links)],
   ['effective risk as the connections service', () => inRolledBackTransaction(effectiveRisk)],
   ['cross rights and two tenants', () => inRolledBackTransaction(rights)],
   ['same queries for 1 and 200 links', () => inRolledBackTransaction(plan)],

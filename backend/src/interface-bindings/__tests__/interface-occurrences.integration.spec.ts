@@ -21,7 +21,6 @@ import { reject, setTenant } from '../../migrations/__tests__/interface-instance
 import { assert, inRolledBackTransaction, runSpecs, underSavepoint } from '../../spend/__tests__/round-inputs.fixtures';
 import { interfaceInstanceCompaniesSql } from '../interface-instance-companies';
 import { InterfaceInstanceCommandsService } from '../interface-instance-commands.service';
-import { InterfaceSharingCommandsService } from '../interface-sharing-commands.service';
 
 const pair = (upstream_binding_id: string, output_binding_id: string) => ({ upstream_binding_id, output_binding_id });
 const refusal = (code: string) => (error: any) => error.getResponse?.().code === code;
@@ -31,22 +30,18 @@ const several = new InterfaceBindingSeveralSources1856740000000();
 
 async function fixture(runner: QueryRunner) {
   await assertThrowawayConnection(runner.connection, 'occurrences');
-  const { tenantId, add, app, deploy, definition, route, flush } = await reference(runner, 'occurrences');
+  const { tenantId, add, app, deploy, route, flush } = await reference(runner, 'occurrences');
   const source = app('Directory'), hub = app('Relay'), target = app('Access');
-  const sharedLeg = definition('extract', source, hub, 'Common');
-  const flow = route(1, 'Accounts', source, target, hub, sharedLeg);
+  const flow = route(1, 'Accounts', source, target, hub);
   const origin = deploy(source), relay = deploy(hub);
   const alternate = add('app_instances', { application_id: hub, environment: 'prod', name: 'Other' });
   const annex = add('app_instances', { application_id: source, environment: 'prod', name: 'Annex' });
   const targets = Array.from({ length: 4 }, (_, i) =>
     add('app_instances', { application_id: target, environment: 'prod', name: `Site ${i + 1}` }));
-  const common = add('interface_shared_configs', {
-    shared_leg_id: sharedLeg, source_instance_id: origin, target_instance_id: relay, status: 'active', env_job_name: 'Accounts', ...endpoints,
-  });
   await flush();
   await initializeInterfaceRoutes(runner.manager, tenantId, [flow.id]);
   await runner.query('SET CONSTRAINTS uq_app_instances_env_companies_name IMMEDIATE');
-  const person = await seedPerson(runner, tenantId, { first: 'Ada', last: 'Test' }, { applications: 'member' });
+  const person = await seedPerson(runner, tenantId, { first: 'Ada', last: 'Test' }, { applications: 'member', infrastructure: 'reader' });
   const actor = { tenantId, userId: person.id, permissions: { applications: 'member' as const, infrastructure: 'reader' as const } };
   const manager = runner.manager;
   const { settings, bindings, crud } = services(manager);
@@ -57,12 +52,12 @@ async function fixture(runner: QueryRunner) {
   const input = (job: string) => ({ interface_leg_id: flow.extract, source_instance_id: origin, target_instance_id: relay, env_job_name: job, ...endpoints });
   const load = (i: number) => ({ interface_leg_id: flow.load, source_instance_id: relay, target_instance_id: targets[i] });
   const step = (from: string, to: string) => ({ interface_leg_id: flow.transform, source_instance_id: from, target_instance_id: to });
-  return { source, hub, target, tenantId, flow, settings, actor, manager, bindings, crud, service, opts, read, create, input, load, step, origin, annex, relay, alternate, targets, common };
+  return { source, hub, target, tenantId, flow, settings, actor, manager, bindings, crud, service, opts, read, create, input, load, step, origin, annex, relay, alternate, targets };
 }
 
 
 async function independentReleases(runner: QueryRunner) {
-  const { tenantId, flow, actor, service, opts, read, create, load, targets, common, source, hub, target, relay } = await fixture(runner);
+  const { tenantId, flow, actor, service, opts, read, create, input, load, targets, source, hub, target, relay } = await fixture(runner);
   const companies = targets.map(() => randomUUID());
   const unrelated = randomUUID();
   await runner.query(`INSERT INTO companies (tenant_id, id, name, country_iso, city)
@@ -73,9 +68,9 @@ async function independentReleases(runner: QueryRunner) {
   await runner.query(`INSERT INTO app_instance_companies (tenant_id, app_instance_id, application_id, company_id)
     SELECT $1::uuid, unnest($2::uuid[]), $3::uuid, unnest($4::uuid[]) UNION ALL SELECT $1, $5, $6, $7`,
   [tenantId, targets, target, companies, relay, hub, unrelated]);
-  const input = { interface_leg_id: flow.extract, shared_config_id: common };
+  const extraction = input('Accounts');
   const outputs = targets.map((_, i) => ({ ...load(i), status: 'proposed' }));
-  const single = (await service.apply(create(input, ...outputs), actor, opts))!;
+  const single = (await service.apply(create(extraction, ...outputs), actor, opts))!;
   const [one] = (await read()).instances;
   assert.deepEqual(one.effective_company_ids, [...companies].sort());
   assert.deepEqual([one.provisional, one.usages.length, one.delivery_coverage?.length], [false, 5, 4]);
@@ -83,17 +78,17 @@ async function independentReleases(runner: QueryRunner) {
     const targetId = one.usages.find((u) => u.id === d.output_binding_id)!.target_instance_id;
     assert.deepEqual(d.effective_company_ids, [companies[targets.indexOf(targetId)]]);
   }
-  const again = await service.preview(create(...[...outputs].reverse(), input), actor, opts);
+  const again = await service.preview(create(...[...outputs].reverse(), extraction), actor, opts);
   assert.deepEqual(again.blockers.map((b) => b.code), ['INTERFACE_INSTANCE_DUPLICATE_PATH']);
   await service.apply({ operation: 'delete_instance', interface_instance_id: single.id }, actor, opts);
   for (const [i, output] of outputs.entries()) {
-    await service.apply(create({ ...input, status: i ? 'proposed' : 'active' }, output), actor, opts);
+    await service.apply(create({ ...extraction, status: i ? 'proposed' : 'active' }, output), actor, opts);
   }
   const many = (await read()).instances;
   assert.equal(many.length, 4);
   assert.equal(many.flatMap((p) => p.usages).length, 8);
   assert.deepEqual(many.map((p) => p.computed_lifecycle).sort(), ['active', 'proposed', 'proposed', 'proposed']);
-  assert.ok(many.every((p) => p.delivery_coverage?.length === 1 && !p.provisional && p.usages.some((u) => u.shared_config_id === common)));
+  assert.ok(many.every((p) => p.delivery_coverage?.length === 1 && !p.provisional));
   assert.deepEqual(many.flatMap((p) => p.effective_company_ids!).sort(), [...companies].sort());
 }
 
@@ -116,8 +111,8 @@ async function duplicateChoices(runner: QueryRunner) {
 }
 
 async function fanOut(runner: QueryRunner) {
-  const { tenantId, flow, actor, manager, bindings, crud, service, settings, opts, read, create, input, load, targets, common } = await fixture(runner);
-  const make = create({ interface_leg_id: flow.extract, shared_config_id: common },
+  const { tenantId, flow, actor, manager, bindings, crud, service, settings, opts, read, create, input, load, targets } = await fixture(runner);
+  const make = create({ ...input('Accounts'), status: 'active' },
     load(0), ...[1, 2, 3].map((i) => ({ ...load(i), status: 'proposed' })));
   const simple = (await service.apply(create(input('Old'), load(0)), actor, { manager }))!;
   const old = await read();
@@ -129,7 +124,6 @@ async function fanOut(runner: QueryRunner) {
   assert.deepEqual(await read(), old);
   await service.apply({ operation: 'update_binding', interface_binding_id: simple.usages[0].id, env_job_name: 'Edited' }, actor, { manager });
   await service.apply({ operation: 'delete_instance', interface_instance_id: simple.id }, actor, { manager });
-  const link = await seedConnectionLink(runner, tenantId, await seedConnection(runner, tenantId, 'Shared'), { shared_config_id: common });
   await assert.rejects(service.apply(make, actor, { manager }), BadRequestException);
   await assert.rejects(service.apply({ ...make, occurrences: {} }, actor, { manager }), BadRequestException);
   const preview = await service.preview(make, actor, opts);
@@ -137,6 +131,8 @@ async function fanOut(runner: QueryRunner) {
   assert.equal(preview.branches?.length, 4);
   assert.equal((await read()).instances.length, 0);
   const path = (await service.apply(make, actor, { ...opts, fingerprint: preview.fingerprint }))!;
+  const link = await seedConnectionLink(runner, tenantId, await seedConnection(runner, tenantId, 'Network'),
+    { interface_binding_id: path.usages.find((row) => row.interface_leg_id === flow.extract)!.id });
   const flowRead = await read();
   assert.equal(flowRead.instances.length, 1);
   assert.equal(flowRead.deliveries.length, 1);
@@ -148,7 +144,6 @@ async function fanOut(runner: QueryRunner) {
   assert.equal(p.continuity, 'continuous');
   assert.equal(path.continuity, p.continuity);
   const [upstream] = p.usages_by_leg.get(flow.extract)!;
-  assert.equal(upstream.shared_config_id, common);
   assert.equal(upstream.source_endpoint, endpoints.source_endpoint);
   assert.equal(upstream.target_endpoint, endpoints.target_endpoint);
   assert.deepEqual(upstream.links?.map((row) => row.id), [link]);
@@ -158,7 +153,6 @@ async function fanOut(runner: QueryRunner) {
   assert.deepEqual(outputs.map((row) => row.status).sort(), ['active', 'proposed', 'proposed', 'proposed']);
   const id = outputs[0].id;
   const files = new InterfaceFileExportService({ listIds: async () => ({ ids: [flow.id], total: 1 }) } as any);
-  const sharing = new InterfaceSharingCommandsService(settings);
   // A plain command names its rows by id: it takes the instance with each repeated usage. One that names a cell is refused below.
   const removal = await service.preview({ operation: 'delete_instance', interface_instance_id: path.id }, actor, { manager });
   assert.deepEqual([removal.blockers, removal.removes.filter((row) => row.table === 'interface_bindings').length], [[], 5]);
@@ -175,8 +169,6 @@ async function fanOut(runner: QueryRunner) {
   await runner.query('ROLLBACK TO SAVEPOINT one_usage');
   await assert.rejects(crud.update(flow.id, { integration_route_type: 'direct' }, tenantId, actor.userId, { manager }), ConflictException);
   await assert.rejects(crud.duplicate(flow.id, tenantId, actor.userId, { manager }), ConflictException);
-  // The configuration's network links would be copied to the usage: only the right to read them is missing.
-  await assert.rejects(sharing.preview({ operation: 'detach_binding', interface_binding_id: upstream.id }, actor, { manager }), ForbiddenException);
   await assert.rejects(files.exportInterfaceFile(manager, actor, {}, 'en', 'csv'), ConflictException);
   await assert.rejects(readInterfaceFileState(manager, actor, [{
     line: 2, cells: { instance: path.id, row_type: 'usage' }, dates: {}, amounts: {}, errors: [],
@@ -474,36 +466,8 @@ async function relaysApart(runner: QueryRunner) {
   await assert.rejects(service.apply(draft, actor, opts), refusal('INTERFACE_INSTANCE_DUPLICATE_PATH'));
 }
 
-async function mixedOwners(runner: QueryRunner) {
-  const { actor, service, settings, opts, read, create, input, load, flow, common, manager } = await fixture(runner);
-  const shared = { interface_leg_id: flow.extract, shared_config_id: common };
-  const existing = (await service.apply(create(shared, load(0)), actor, opts))!;
-  const local = (await service.apply(create(input('Other'), load(1)), actor, opts))!;
-  const source = local.usages.find(u => u.interface_leg_id === flow.extract)!;
-  const draft = create(shared, load(2), { interface_leg_id: flow.extract, source_binding_id: source.id }, load(3));
-  const options = { manager, treatments: true, occurrences: { sources: [pair('new:0', 'new:1'), pair('new:2', 'new:3')] } };
-  const preview = await service.preview(draft, actor, options);
-  assert.equal(preview.reuses?.length, 2);
-  assert.deepEqual(preview.blockers, []);
-  const added = (await service.apply(draft, actor, { ...options, fingerprint: preview.fingerprint }))!;
-  const path = (await read()).instances.find(instance => instance.id === added.id)!;
-  assert.equal(path.branches.length, 2);
-  assert.equal(path.usages.length, 4);
-  assert.ok(path.branches.every(branch => branch.continuity === 'continuous'));
-  const sharing = new InterfaceSharingCommandsService(settings);
-  const edit = { operation: 'update_shared_config', shared_config_id: common, target_endpoint: '/new' };
-  const changes = await sharing.preview(edit, actor, { manager, treatments: true });
-  assert.deepEqual(changes.scope.interface_instances.map(row => row.id).sort(), [existing.id, added.id].sort());
-  await sharing.apply(edit, actor, { manager, treatments: true, fingerprint: changes.fingerprint });
-  const result = (await read()).instances.find(instance => instance.id === added.id)!;
-  assert.deepEqual(result.branches, path.branches);
-  assert.equal(result.usages.filter(row => row.target_endpoint === '/new').length, 1);
-  assert.equal(result.usages.find(row => row.env_job_name === 'Other')!.target_endpoint, endpoints.target_endpoint);
-}
-
 assertThrowawayDatabase('occurrences');
 void runSpecs('Interface occurrences', [
-  ['two input occurrences, private promotion and common reuse in one creation', () => inRolledBackTransaction(mixedOwners)],
   ['C02 and C03: one release and four autonomous releases', () => inRolledBackTransaction(independentReleases)],
   ['C09: compare pairings across a permutation and a later edit', () => inRolledBackTransaction(duplicateChoices)],
   ['C02: four deliveries of one output', () => inRolledBackTransaction(fanOut)],

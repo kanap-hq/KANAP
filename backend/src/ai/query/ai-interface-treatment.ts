@@ -24,7 +24,7 @@ export function filledTexts(texts: Record<string, string | null | undefined>, ma
   return shortened.length ? { ...row, texts_cut: shortened.join(', ') } : row;
 }
 
-/** The addresses of a job, which no read of the assistant or of the MCP server gives: an interface's detail, its half-interfaces, their history. */
+/** The addresses of a job, which no read of the assistant or of the MCP server gives: an interface's detail, its history. */
 export const AI_ADDRESS_FIELDS: ReadonlySet<unknown> = new Set(['source_endpoint', 'target_endpoint', 'monitoring_url']);
 
 /** What the assistant and the MCP server are told of a job's fields, and of the addresses they never get. */
@@ -38,7 +38,7 @@ export type JobFields = {
   authentication_mode?: string | null; env_notes?: string | null; integration_tool_application_name?: string | null;
 };
 
-/** The job of a usage or of a shared configuration as its window shows it, without its addresses. */
+/** The job of a usage as its window shows it, without its addresses. */
 export function aiJobFields(row: JobFields): Record<string, string> {
   return {
     ...(row.data_format && { data_format: row.data_format }),

@@ -18,7 +18,7 @@ import { ENVIRONMENTS } from './services/interfaces-base.service';
 type Parent = Pick<InterfaceInstance, 'id' | 'interface_id' | 'environment' | 'name' | 'lifecycle'>;
 export type ExchangeHeader = PathInterface & { tenant_id: string; lifecycle: string };
 
-/** One authorized tenant. Bindings have already been resolved against their technical owner. */
+/** One authorized tenant. */
 export type ExchangeRows = {
   interfaces: ExchangeHeader[];
   legs: LocalLeg[];
@@ -108,8 +108,7 @@ export function assembleInterfaceExchanges(rows: ExchangeRows) {
   const sets = groupBy(rows.mapping_sets, ofInterface);
   const groups = groupBy(rows.groups, ofInterface);
   const rules = groupBy(rows.rules, ofInterface);
-  const links = rows.links && groupBy([...rows.links].sort(byId), (link) =>
-    link.shared_config_id ? `shared:${link.shared_config_id}` : `private:${link.interface_binding_id}`);
+  const links = rows.links && groupBy([...rows.links].sort(byId), (link) => link.interface_binding_id);
 
   return [...rows.interfaces].sort(byId).map((intf) => {
     const anomalies: Array<{ code: string; id: string }> = [];
@@ -119,15 +118,13 @@ export function assembleInterfaceExchanges(rows: ExchangeRows) {
       declarations.get(intf.id) ?? [], steps.get(intf.id) ?? [], bindings.get(intf.id) ?? [], byInterface.get(intf.id), pairs);
     const { contributions, deliveries, singlePath } = routes(evidence);
     const legs = local.map((leg) => {
-      if (leg.shared_leg_id && leg.shared_leg_name == null) anomalies.push({ code: 'missing_shared_definition', id: leg.id });
-      // Local choices take precedence. An open end may be fixed by a shared definition.
       const { from_relay_id, to_relay_id, sources_confirmed, flow_label, ...values } = leg;
       return {
         ...values, flow_label: flow_label ?? null,
         source_application_id: leg.from_role === 'source' ? leg.source_application_id ?? intf.source_application_id
-          : from_relay_id ?? leg.middleware_application_id,
+          : from_relay_id ?? null,
         target_application_id: leg.to_role === 'target' ? leg.target_application_id ?? intf.target_application_id
-          : to_relay_id ?? leg.middleware_application_id,
+          : to_relay_id ?? null,
       };
     });
     const legById = new Map(legs.map((leg) => [leg.id, leg]));
@@ -149,15 +146,13 @@ export function assembleInterfaceExchanges(rows: ExchangeRows) {
       const status = effectiveStatus(binding.status);
       const issues = new Set(binding.anomalies);
       if (!leg) issues.add('missing_leg');
-      const missingOwner = issues.has('missing_shared_config');
-      if (!status && !missingOwner) issues.add('missing_status');
-      else if (status && !rows.lifecycle_codes.has(status)) issues.add('unknown_status');
+      if (!status) issues.add('missing_status');
+      else if (!rows.lifecycle_codes.has(status)) issues.add('unknown_status');
       for (const code of issues) anomalies.push({ code, id: binding.id });
       return {
         ...binding, anomalies: [...issues], effective_status: status,
         ...treatmentOutput(binding, leg),
-        format_origin: missingOwner ? null : binding.produced_format != null ? binding.provenance : leg?.provenance ?? null,
-        links: links ? links.get(binding.configuration_key) ?? [] : null,
+        links: links ? links.get(binding.id) ?? [] : null,
       };
     });
     const byParent = groupBy(usages, (u) => u.interface_instance_id);

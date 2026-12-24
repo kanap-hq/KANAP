@@ -3,7 +3,7 @@ import 'dotenv/config';
 import 'reflect-metadata';
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { assert, inRolledBackTransaction, runSpecs } from '../../spend/__tests__/round-inputs.fixtures';
-import { readApplicationInterfaces, readMiddlewareLegInventory } from '../interface-application-read';
+import { readApplicationInterfaces } from '../interface-application-read';
 import { readInterfaceFlowMap } from '../interface-flow-map';
 import { readInterfaceMap } from '../interface-map-read';
 import { parseInterfaceInstanceSelection } from '../interface-instance-selection';
@@ -59,8 +59,6 @@ async function mixed() {
     assert.deepEqual(await peers(w.hr), ['Access', 'Time', 'Training']);
     assert.deepEqual(await peers(w.training), ['HR']);
     assert.equal((await impact()).binding_ids.length, 2);
-    const inventory = await readMiddlewareLegInventory(manager, tenantId, actor, w.hub, { limit: 50, offset: 0 });
-    assert.deepEqual(inventory.items.map(row => row.business_application?.name).sort(), ['Access', 'Directory', 'HR', 'Training']);
     await assert.rejects(crud.update(id, { integration_route_type: 'direct' }, tenantId, actor.userId, { manager }), ConflictException);
     await assert.rejects(readInterfaceMap(manager, tenantId, { ...actor, permissions: {} },
       { selection, lifecycles: ['active'] }), ForbiddenException);

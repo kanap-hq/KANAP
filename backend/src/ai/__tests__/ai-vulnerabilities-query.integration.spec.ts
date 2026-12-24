@@ -759,10 +759,10 @@ async function testFamilies() {
   // A family read without a search index is listed only: the technology versions, the two
   // End of support report lists, the roles of Admin › Roles, Admin › Data access and the two
   // chargeback reports have none either, nor the cost centers, working-day calendars, analytics dimensions, exchange rates
-  // and portfolio contributors, nor the half-interfaces of the middlewares.
+  // and portfolio contributors.
   const listedOnly = new Set([
     'vulnerabilities', 'technology_versions', 'support_gaps', 'support_deadlines', 'roles', 'role_permissions', 'data_access', 'chargeback', 'chargeback_lines',
-    'cost_centers', 'working_day_calendars', 'analytics_axes', 'exchange_rates', 'contributors', 'interface_shared_legs',
+    'cost_centers', 'working_day_calendars', 'analytics_axes', 'exchange_rates', 'contributors',
   ]);
   assert.ok(AI_QUERY_ENTITY_TYPES.includes('technology_versions'), 'listable and aggregatable');
   assert.ok(AI_QUERY_ENTITY_TYPES.includes('support_gaps') && AI_QUERY_ENTITY_TYPES.includes('support_deadlines'), 'listable and aggregatable');

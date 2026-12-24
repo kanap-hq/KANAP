@@ -12,7 +12,6 @@ import { UUID_RE } from '../common/relations/relation-target';
 import {
   InterfaceInstanceCommandsService, assertInterfaceWriter, instanceNotFound, invalid, type InterfaceInstanceCommand,
 } from '../interface-bindings/interface-instance-commands.service';
-import { InterfaceSharingCommandsService, type InterfaceSharingCommand } from '../interface-bindings/interface-sharing-commands.service';
 import { InterfaceRouteChangeService } from '../interfaces/interface-route-change';
 import type { InterfacePath } from '../interfaces/interface-usage-read';
 import { ENVIRONMENTS, usageResponse, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
@@ -22,8 +21,8 @@ function instanceResponse(path: InterfacePath | null) {
 }
 
 
-type Family = 'editor' | 'instance' | 'sharing' | 'route' | 'deployment';
-type Operation = 'edit_instance' | 'edit_message' | 'edit_flow' | 'edit_mapping' | InterfaceInstanceCommand['operation'] | InterfaceSharingCommand['operation']
+type Family = 'editor' | 'instance' | 'route' | 'deployment';
+type Operation = 'edit_instance' | 'edit_message' | 'edit_flow' | 'edit_mapping' | InterfaceInstanceCommand['operation']
   | DeploymentEnvironmentCommand['operation'] | 'change_interface_route';
 
 /** The service of each operation. Typed on the commands' own unions: an operation added or removed there fails to compile here. */
@@ -31,10 +30,6 @@ const FAMILIES: Record<Operation, Family> = {
   edit_instance: 'editor', edit_message: 'editor', edit_flow: 'editor', edit_mapping: 'editor',
   create_instance: 'instance', update_instance: 'instance', delete_instance: 'instance', reclassify_instance: 'instance',
   create_binding: 'instance', create_bindings: 'instance', update_binding: 'instance', update_bindings: 'instance', delete_binding: 'instance',
-  create_shared_leg: 'sharing', create_shared_config: 'sharing', promote_leg: 'sharing', attach_leg: 'sharing',
-  promote_binding: 'sharing', attach_binding: 'sharing', detach_binding: 'sharing', detach_leg: 'sharing', delete_shared_config: 'sharing',
-  delete_shared_leg: 'sharing', update_shared_leg: 'sharing', update_shared_config: 'sharing',
-  create_shared_link: 'sharing', delete_shared_link: 'sharing',
   change_interface_route: 'route',
   change_deployment_environment: 'deployment',
 };
@@ -80,7 +75,6 @@ function routeBody(body: unknown, fromPath: string[]): { fields: Record<string, 
 export class InterfaceChangesService {
   constructor(
     private readonly instances: InterfaceInstanceCommandsService,
-    private readonly sharing: InterfaceSharingCommandsService,
     private readonly route: InterfaceRouteChangeService,
     private readonly deployments: AppInstancesService,
     private readonly editor: IsolatedInterfaceEditor,
@@ -102,11 +96,6 @@ export class InterfaceChangesService {
       if (!parsed.success || fingerprint === '') throw invalid('command');
       const { change, sources, scope } = parsed.data;
       const options = { ...opts, treatments: true, fingerprint };
-      if (typeof change.operation === 'string' && Object.hasOwn(FAMILIES, change.operation)
-          && FAMILIES[change.operation as Operation] === 'sharing') {
-        if (sources.length || scope) throw invalid('sources');
-        return fingerprint === undefined ? this.sharing.preview(change, actor, options) : this.sharing.apply(change, actor, options);
-      }
       const occurrence = { ...options, occurrences: { sources, scope } };
       return fingerprint === undefined ? this.instances.preview(change, actor, occurrence)
         : this.instances.apply(change, actor, occurrence).then(instanceResponse);
@@ -142,7 +131,6 @@ export class InterfaceChangesService {
     switch (family) {
       case 'editor': return this.edit(command, actor, opts);
       case 'instance': return this.instances.preview(command, actor, manager);
-      case 'sharing': return this.sharing.preview(command, actor, manager);
       case 'route': return this.route.preview(withoutOperation(command), actor, manager);
       case 'deployment': return this.deployments.previewEnvironmentChange(command, actor, manager);
     }
@@ -154,7 +142,6 @@ export class InterfaceChangesService {
     switch (family) {
       case 'editor': return this.edit(command, actor, opts, fingerprint ?? '');
       case 'instance': return this.instances.apply(command, actor, options).then(instanceResponse);
-      case 'sharing': return this.sharing.apply(command, actor, options);
       case 'route': return this.route.apply(withoutOperation(command), actor, options);
       case 'deployment': return this.deployments.applyEnvironmentChange(command, actor, options);
     }

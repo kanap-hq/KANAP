@@ -37,9 +37,7 @@ const interfaces = (column: string): UsageSource => ({ record: 'interfaces', tab
 const connections = (...columns: string[]): UsageSource => ({ record: 'connections', table: 'connections', predicates: columns.map((column) => ({ kind: 'scalar', table: 'connections', column })) });
 const connectionLegs = (column: string, kind: 'scalar' | 'array' = 'scalar'): UsageSource => ({ record: 'connections', table: 'connections', predicates: [{ kind, table: 'connection_legs', column, recordId: 'connection_id' }] });
 const interfaceLegs = (column: string): UsageSource => ({ record: 'interfaces', table: 'interfaces', predicates: [{ kind: 'scalar', table: 'interface_legs', column, recordId: 'interface_id' }] });
-const sharedLegs = (column: string): UsageSource => ({ record: 'interfaces', table: 'interface_shared_legs', predicates: [{ kind: 'scalar', table: 'interface_shared_legs', column }] });
 const binding = (column: string): UsageSource => ({ record: 'interface_bindings', table: 'interface_bindings', predicates: [{ kind: 'scalar', table: 'interface_bindings', column }] });
-const sharedConfigs = (column: string): UsageSource => ({ record: 'interface_bindings', table: 'interface_shared_configs', predicates: [{ kind: 'scalar', table: 'interface_shared_configs', column }] });
 
 export const CATALOG_USAGE: Record<string, UsageSource[]> = {
   applicationCategories: [applications('category')],
@@ -49,11 +47,6 @@ export const CATALOG_USAGE: Record<string, UsageSource[]> = {
     connections('lifecycle'),
     { record: 'app_instances', table: 'app_instances', predicates: [{ kind: 'scalar', table: 'app_instances', column: 'lifecycle' }] },
     { record: 'interface_bindings', table: 'interface_bindings', predicates: [{ kind: 'scalar', table: 'interface_bindings', column: 'status' }] },
-    // Keep a legacy default protected if no usage already counts that code.
-    { record: 'interface_bindings', table: 'interface_shared_configs', predicates: [
-      { kind: 'scalar', table: 'interface_shared_configs', column: 'status',
-        condition: 'NOT EXISTS (SELECT 1 FROM interface_bindings b WHERE b.tenant_id = t.tenant_id AND b.shared_config_id = t.id AND b.status = t.status)' },
-    ] },
   ],
   dataClasses: [applications('data_class'), interfaces('data_class'), connections('data_class')],
   businessCriticalityLevels: [applications('criticality'), interfaces('criticality'), connections('criticality')],
@@ -73,12 +66,11 @@ export const CATALOG_USAGE: Record<string, UsageSource[]> = {
   pathHopFunctions: [connectionLegs('function_code')],
   interfaceTypes: [interfaces('interface_type')],
   interfaceDataCategories: [interfaces('data_category')],
-  interfaceTriggerTypes: [interfaceLegs('trigger_type'), sharedLegs('trigger_type'), binding('trigger_type')],
-  interfacePatterns: [interfaceLegs('integration_pattern'), sharedLegs('integration_pattern'), binding('integration_pattern')],
-  interfaceFormats: [interfaceLegs('data_format'), sharedLegs('data_format'),
-    { record: 'interface_bindings', table: 'interface_bindings', predicates: [{ kind: 'scalar', table: 'interface_bindings', column: 'produced_format' }] },
-    sharedConfigs('produced_format')],
-  interfaceAuthModes: [{ record: 'interface_bindings', table: 'interface_bindings', predicates: [{ kind: 'scalar', table: 'interface_bindings', column: 'authentication_mode' }] }, sharedConfigs('authentication_mode')],
+  interfaceTriggerTypes: [interfaceLegs('trigger_type'), binding('trigger_type')],
+  interfacePatterns: [interfaceLegs('integration_pattern'), binding('integration_pattern')],
+  interfaceFormats: [interfaceLegs('data_format'),
+    { record: 'interface_bindings', table: 'interface_bindings', predicates: [{ kind: 'scalar', table: 'interface_bindings', column: 'produced_format' }] }],
+  interfaceAuthModes: [{ record: 'interface_bindings', table: 'interface_bindings', predicates: [{ kind: 'scalar', table: 'interface_bindings', column: 'authentication_mode' }] }],
   incidentCategories: [{ record: 'incidents', table: 'incidents', predicates: [{ kind: 'scalar', table: 'incidents', column: 'category' }], listPath: { page: '/it/incidents', field: 'category' } }],
   networkSegments: [{ record: 'subnets', table: 'settings', predicates: [] }],
   technologyFamilies: [technologies('family')],

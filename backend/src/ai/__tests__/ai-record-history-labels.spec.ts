@@ -170,9 +170,8 @@ function testListsAreTheHistoryTabs() {
 }
 
 /**
- * An interface instance, a leg made shared and a shared configuration as Kad and the MCP server read
- * them: the instance by its name and its attachment's word, its removal as an event, the sharing in
- * plain words, the reach of an operation.
+ * An interface instance and a binding as Kad and the MCP server read them: the instance by its name
+ * and its attachment's word, its removal as an event, an address changed without its values.
  */
 function testInterfaceModelEntries() {
   const namer = new AiCodeNamer('fr');
@@ -187,16 +186,12 @@ function testInterfaceModelEntries() {
   const renamed = entry('update', { kind: 'interface_instance', label: 'North', environment: 'prod' }, [
     { field: 'name', before: 'Nord', after: 'North' }, { field: 'attachment_environment', before: 'qa', after: 'test' }]);
   assert.deepEqual(renamed.changes[1], { field: 'attachment_environment', before: 'qa', after: 'test', before_label: 'QA', after_label: 'Test' });
-  const shared = entry('update', { kind: 'set', label: '1' }, [{ field: 'sharing', text: 'promoted', after: { kind: 'interface_shared_leg', id: 'd', label: 'Orders' } }], { interfaces: 2 });
-  assert.deepEqual([shared.changes[0].text_label, shared.scope], ['became shared, creating the shared definition or configuration', { interfaces: 2 }]);
-  const config = entry('update', { kind: 'shared_config', bindingDeployments: { source: { environment: 'prod', name: 'Takeover' }, target: null } }, [{ field: 'status', before: 'active', after: 'proposed' }]);
-  assert.deepEqual([config.subject.kind, config.changes.length, config.scope], ['shared_config', 1, undefined]);
   const moved = entry('update', { kind: 'binding', label: 'PROD' }, [
     { field: 'source_endpoint', before: null, after: 'sftp://hidden' }, { field: 'target_endpoint', before: 'sftp://hidden', after: 'sftp://hidden-too' },
     { field: 'monitoring_url', before: 'https://hidden', after: null }, { field: 'trigger_details', before: null, after: 'Daily' }]);
   assert.deepEqual(moved.changes, [{ field: 'source_endpoint', event: 'added', value_withheld: true }, { field: 'target_endpoint', event: 'changed', value_withheld: true },
     { field: 'monitoring_url', event: 'removed', value_withheld: true }, { field: 'trigger_details', before: null, after: 'Daily' }], 'an address changed, without its values');
-  console.log('  an interface instance, a shared leg and a configuration, as Kad reads them: OK');
+  console.log('  an interface instance and a binding, as Kad reads them: OK');
 }
 
 function run() {

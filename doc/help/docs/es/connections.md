@@ -110,7 +110,7 @@ El icono de papelera **Eliminar** del encabezado elimina la conexión tras una c
 - **Puntos de conexión**: El origen y el destino, o los servidores de una conexión multi-servidor. Consulte [Tipos de conexión](#connection-types)
 - **Protocolos**: Uno o varios protocolos de red, de su configuración de tipos de conexión, con sus puertos habituales
 - **Derivación del riesgo**: En modo de riesgo derivado, las interfaces de las que viene el riesgo, con su criticidad, su clasificación de datos y su PII
-- **Interfaces asociadas** muestra la interfaz, la instancia, el entorno y los dos despliegues de cada tramo asociado. Señala los despliegues que están fuera del entorno de la instancia. Si se usa una [configuración compartida](interfaces.md#shared-configurations), la sección indica el nombre de la media interfaz y cuántas veces se utiliza. Modifique sus vínculos en la pestaña **Instancias** de la interfaz. Con el nivel Miembro en Infraestructura, use **Asociar existente** para añadir un tramo por instancia y entorno. Para desvincular aquí un tramo con su propia configuración, también necesita el nivel Miembro en Aplicaciones. Para ver estos datos necesita acceso de lectura a Aplicaciones.
+- **Interfaces asociadas** muestra la interfaz, la instancia, el entorno y los dos despliegues de cada tramo asociado. Señala los despliegues que están fuera del entorno de la instancia. Con el nivel Miembro en Infraestructura, use **Asociar existente** para añadir un tramo por instancia y entorno. Para desvincular aquí un tramo, también necesita el nivel Miembro en Aplicaciones. Para ver estos datos necesita acceso de lectura a Aplicaciones.
 
 ### Ruta
 

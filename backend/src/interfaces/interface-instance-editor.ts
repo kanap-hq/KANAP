@@ -3,13 +3,12 @@ import type { EntityManager } from 'typeorm';
 import { hasLevel } from '../common/relations/relations-access';
 import { UUID_RE } from '../common/relations/relation-target';
 import { deploymentOption, readRuleWorld, servesInterface, worldInterfaceCompanies } from '../interface-bindings/binding-rule';
-import { readTreatments, treatmentAccess } from '../interface-bindings/interface-treatment-reuse';
+import { readTreatments, treatmentAccess } from '../interface-bindings/interface-treatments';
 import type { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { readGroupCompanyIds } from './interface-companies';
 import { messageCatalog } from './interface-messages';
 import { readInterfaceExchanges } from './interface-exchange-read';
 import type { InterfaceImpactAccess } from './interface-usage-impact';
-import { formatsAgree } from './interface-treatment';
 
 /** Project the unfiltered exchange, including empty instances. Mapping contents,
  * internal keys and company/network details outside the reader's grants stay here. */
@@ -47,27 +46,7 @@ export async function readInstanceEditor(mg: EntityManager, actor: InterfaceImpa
     ...visible(deploymentOption(world, d)), application_name: names.get(d.application_id),
   }));
   const usages = [...graph.usages_by_id.values()];
-  const configs = usages.flatMap(b => b.shared_config_id ?? []);
-  const bindings = usages.filter(b => !b.shared_config_id).map(b => b.id);
-  // A member may reuse private results of another interface.
-  // Read all matching owners together, then retain their full (unfiltered) origins.
-  if (hasLevel(actor, 'applications', 'member')) {
-    const targets = legs.filter(l => l.leg_type !== 'direct').map(l => ({ role: l.leg_type, sources: l.source, targets: l.target }));
-    const rows = await mg.query<Array<{ id: string; shared_config_id: string | null }>>(`
-      SELECT DISTINCT b.id, b.shared_config_id FROM interface_bindings b
-      JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id
-      JOIN jsonb_to_recordset($2::jsonb) d(role text, sources uuid[], targets uuid[])
-        ON l.leg_type = d.role AND b.source_instance_id = ANY(d.sources) AND b.target_instance_id = ANY(d.targets)
-      WHERE b.tenant_id = $1`, [tenant, JSON.stringify(targets)]);
-    for (const row of rows) {
-      if (row.shared_config_id) configs.push(row.shared_config_id);
-      else bindings.push(row.id);
-    }
-  }
-  const owners = await readTreatments(mg, tenant, { bindings, configs }, network);
-  const treatments = owners.filter(o => (o.usages.some(u => u.interface_id === graph.id)
-    || legs.some(l => l.leg_type === o.leg_type && formatsAgree(l.data_format, o.produced_format)
-      && l.source.includes(o.source_instance_id) && l.target.includes(o.target_instance_id))));
+  const treatments = await readTreatments(mg, tenant, usages.map(b => b.id), network);
   const instances = graph.instances.map(p => ({
     id: p.id, name: p.name, environment: p.environment, auto_name: p.auto_name, flow_number: p.flow_number,
     excluded_leg_ids: p.excluded_leg_ids ?? [],

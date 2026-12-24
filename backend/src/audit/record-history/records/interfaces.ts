@@ -18,9 +18,8 @@ import { hidden, hiddenChanged, listChanged, shown } from '../field-rules';
  * - `interface_bindings`, `interface_mapping_sets`, `interface_mapping_groups`,
  *   `interface_mapping_rules` and `interface_attachments` keep their own id in `record_id` and
  *   name the interface in their payload; the parent rule reads `interface_id`.
- * - `interface_instances` and the network links of a private binding (`interface_connection_links`
- *   with `interface_binding_id`) keep their own id in `record_id`: their writer hands the interface
- *   as an explicit parent. The links of a shared configuration go to the shared leg instead.
+ * - `interface_instances` and the network links of a binding (`interface_connection_links`) keep their own id in `record_id`: their writer hands the interface
+ *   as an explicit parent.
  *
  * The page is closed to a Business Contributor whose applications access is limited: the reference
  * family carries that rule (`closedToScope`), so the record check answers 404 as the page does.
@@ -128,7 +127,6 @@ const INTERFACE_LEG_FIELDS: HistoryFields = {
   target_application_id: shown('application'),
   from_relay_id: shown('application'),
   to_relay_id: shown('application'),
-  shared_leg_id: hidden('technical link to a shared leg'),
   leg_type: shown(),
   from_role: shown(),
   to_role: shown(),
@@ -212,9 +210,6 @@ const INTERFACE_LINK_FIELDS: HistoryFields = {
 const INTERFACE_BINDING_FIELDS: HistoryFields = {
   upstream_sources: hiddenChanged('internal upstream usage references', 'upstreamSourcesChanged'),
   interface_instance_id: hidden('technical parent link, described by the environment'),
-  shared_config_id: hidden('technical link to a shared configuration'),
-  shared_leg_id: hidden('technical link to a shared leg'),
-  is_private: hidden('derived from the configuration link'),
   environment: shown(),
   status: shown(),
   source_endpoint: shown(),
@@ -243,15 +238,13 @@ const INTERFACE_BINDING_FIELDS: HistoryFields = {
 };
 
 /**
- * A network link of a private binding or of a shared configuration: added or removed as its
- * connection, an update as its note. The owner ids are technical links the screens name.
+ * A network link of a binding: added or removed as its connection, an update as its note. The
+ * binding id is a technical link the screens name.
  */
 const INTERFACE_CONNECTION_LINK_FIELDS: HistoryFields = {
   connection_id: shown('connection'),
   notes: shown(),
   interface_binding_id: hidden('binding link, named by the Environments screen'),
-  shared_config_id: hidden('shared configuration link'),
-  private_binding: hidden('derived from the owner'),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
   created_at: hidden('timestamp'),

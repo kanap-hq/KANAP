@@ -1,4 +1,4 @@
-import { requireLinkScope, requireNetworkAccess, treatmentAccess } from './interface-treatment-reuse';
+import { requireLinkScope, requireNetworkAccess, treatmentAccess } from './interface-treatments';
 import { lockLinkPaths } from './interface-duplicates';
 import { assertLegacyStructure, assertSingleOccurrences } from '../interfaces/interface-legacy-route';
 import { dropUnboundMessageLists } from '../interfaces/interface-messages';
@@ -16,7 +16,7 @@ import { AppInstance } from '../app-instances/app-instance.entity';
 import { Application } from '../applications/application.entity';
 import { AuditService, type AuditSourceOptions } from '../audit/audit.service';
 import { ItOpsSettingsService, type ItOpsSettings } from '../it-ops-settings/it-ops-settings.service';
-import { resolveCatalogCode, resolveOfferedCatalogCode } from '../it-ops-settings/catalog-resolve';
+import { resolveOfferedCatalogCode } from '../it-ops-settings/catalog-resolve';
 import { interfaceBadRequest } from '../interfaces/interface-companies';
 import { applicationConflict } from '../applications/application-rules';
 import { InterfaceConnectionLink } from '../interface-connection-links/interface-connection-link.entity';
@@ -24,7 +24,6 @@ import { Connection } from '../connections/connection.entity';
 import { assertBindingInRule, bindingDeploymentChoices, lockBindingWrite, readRuleWorld, type BindingDeploymentChoices, type BindingRulePath } from './binding-rule';
 import { runnerWouldLoseEndpoint } from '../interfaces/interface-treatment';
 import { readEffectiveBindings, readEffectiveLegs, type EffectiveBinding } from '../interfaces/interface-usage-read';
-import { definitionCellBlockers } from './interface-sharing-rule';
 import { PATH_MESSAGES, refusalKeys, relayConflicts, type PathBinding, type RelayStep } from './interface-path-rule';
 import { assertInterfaceUsageReader, usageResponse, type InterfaceDetailOptions, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 import { readLegDeploymentChoices, type LegDeploymentContext } from './leg-deployment-choices';
@@ -62,14 +61,6 @@ export function normalizeBindingStatus(
   return resolveOfferedCatalogCode(normalizeBindingLifecycle(value), settings.lifecycleStates || [], { held, what: 'status', list: 'lifecycleStates' });
 }
 
-/** Validate a legacy reuse against the catalog without rewriting the configuration's historical code. */
-export function legacySharedStatus(value: string | null, settings: ItOpsSettings, held?: unknown): string {
-  resolveOfferedCatalogCode(normalizeBindingLifecycle(value), settings.lifecycleStates || [], {
-    held: held ? normalizeBindingLifecycle(held) : undefined, what: 'status', list: 'lifecycleStates',
-  });
-  return value!;
-}
-
 export function normalizeBindingText(value: unknown): string | null {
   if (value == null) return null;
   const text = String(value).trim();
@@ -83,40 +74,6 @@ export function normalizeBindingAuthMode(value: unknown, settings: ItOpsSettings
   if (!code) return null;
   return resolveOfferedCatalogCode(code, settings.interfaceAuthModes || [], { held, what: 'authentication mode', list: 'interfaceAuthModes' });
 }
-
-const TEXT_VALUES = ['source_endpoint', 'target_endpoint', 'trigger_details', 'env_job_name', 'monitoring_url', 'env_notes'] as const;
-
-/**
- * T24: a PATCH of a binding that uses a shared configuration never changes it. A technical value, the
- * status, the tool or a deployment sent with a value other than the effective one: 400
- * `INTERFACE_BINDING_SHARED`, as the interface instance commands answer. Values compare as the private
- * write normalizes them; an empty status keeps the held one, as it does on a private binding.
- */
-async function assertSharedConfigurationKept(mg: EntityManager, binding: InterfaceBinding, payload: any, settings: ItOpsSettings) {
-  const [config] = await mg.query(
-    'SELECT * FROM interface_shared_configs WHERE tenant_id = $1 AND id = $2', [binding.tenant_id, binding.shared_config_id],
-  );
-  if (!config) throw bindingShared();
-  const sent = (field: string) => payload[field] !== undefined;
-  const id = (value: unknown) => (value ? String(value).toLowerCase() : null);
-  // A catalog value: the held one as stored, or one resolving to the same code.
-  const differs = (value: unknown, held: string | null, resolve: (text: string) => string | null) => {
-    const text = normalizeBindingText(value);
-    return text !== held && (text === null || held === null || resolve(text) !== resolve(held));
-  };
-  const changed = TEXT_VALUES.some((field) => sent(field) && normalizeBindingText(payload[field]) !== config[field])
-    || (sent('authentication_mode') && differs(payload.authentication_mode, config.authentication_mode,
-      (text) => resolveCatalogCode(text, settings.interfaceAuthModes || [])))
-    || (normalizeBindingText(payload.status) !== null && differs(payload.status, binding.status,
-      (text) => resolveCatalogCode(normalizeBindingLifecycle(text), settings.lifecycleStates || [])))
-    || (sent('integration_tool_application_id') && id(payload.integration_tool_application_id) !== config.integration_tool_application_id)
-    || (['source_instance_id', 'target_instance_id'] as const).some((field) => payload[field] && id(payload[field]) !== binding[field]);
-  if (changed) throw bindingShared();
-}
-
-/** 400 `INTERFACE_BINDING_SHARED`: the values and the network links of a binding that uses a shared configuration are its configuration's. */
-export const bindingShared = () =>
-  interfaceBadRequest('INTERFACE_BINDING_SHARED', 'This binding uses a shared configuration. Change the configuration instead.');
 
 /**
  * A legacy write names an attachment, not an instance. Never infer a choice from a free cell:
@@ -165,13 +122,13 @@ function bindingTaken(environment: string) {
   });
 }
 
-/** The legacy response has no internal parent or sharing keys. */
+/** The legacy response has neither its instance nor the values of its job. */
 function bindingResponse(binding: InterfaceBinding) {
-  const { interface_instance_id, shared_config_id, shared_leg_id, is_private, trigger_type, integration_pattern, produced_format, result_name, job_runner_instance_id, job_runner_asset_id, ...response } = binding;
+  const { interface_instance_id, trigger_type, integration_pattern, produced_format, result_name, job_runner_instance_id, job_runner_asset_id, ...response } = binding;
   return response;
 }
 
-/** Only the fields of the historical list, even when the effective values come from a shared owner. */
+/** Only the fields of the historical list. */
 function publicBinding(effective: EffectiveBinding) {
   const row = usageResponse(effective);
   // Both deployments are in this tenant here. Only an application it cannot resolve loses its id.
@@ -196,10 +153,6 @@ function publicBinding(effective: EffectiveBinding) {
 
 type LegDeploymentOptions = { manager: EntityManager; usageReader: InterfaceUsageReader; context: LegDeploymentContext };
 
-function linkResponse({ shared_config_id, private_binding, ...link }: InterfaceConnectionLink) {
-  return link;
-}
-
 type WriteOptions = InterfaceDetailOptions & { audit?: AuditSourceOptions };
 
 /** A network link of a binding, as the historical list gives it (stored risk values). */
@@ -215,7 +168,7 @@ export type BindingLink = {
 };
 export type TargetBindingLinkOptions = { manager?: EntityManager; usageReader: InterfaceUsageReader };
 export type TargetBindingLinks = {
-  items: Array<BindingLink & { owner: 'binding' | 'shared_config'; shared_config_id: string | null; usage_count: number }>;
+  items: BindingLink[];
   withheld: 'infrastructure' | null;
 };
 
@@ -435,9 +388,6 @@ export class InterfaceBindingsService {
     const { existing, parents } = await this.lockExisting(mg, bindingId, payload);
     if (existing.tenant_id !== tenantId) throw new NotFoundException('Binding not found');
     checkEnvironment(payload, existing.environment);
-    // A shared binding takes its values from its configuration: only a PATCH that changes nothing goes on.
-    const shared = !!existing.shared_config_id;
-    if (shared) await assertSharedConfigurationKept(mg, existing, payload, settings);
     const before = { ...existing };
     if (payload.source_instance_id || payload.target_instance_id) {
       // The checks below know one source, one target and one relay per interface.
@@ -476,37 +426,34 @@ export class InterfaceBindingsService {
       existing.target_instance_id = targetDeployment.id;
     }
 
-    // The private columns of a shared binding stay empty: its values were checked unchanged above.
-    if (!shared) {
-      if (payload.source_endpoint !== undefined) {
-        existing.source_endpoint = this.normalizeNullable(payload.source_endpoint);
-      }
-      if (payload.target_endpoint !== undefined) {
-        existing.target_endpoint = this.normalizeNullable(payload.target_endpoint);
-      }
-      if (payload.trigger_details !== undefined) {
-        existing.trigger_details = this.normalizeNullable(payload.trigger_details);
-      }
-      if (payload.env_job_name !== undefined) {
-        existing.env_job_name = this.normalizeNullable(payload.env_job_name);
-      }
-      if (payload.authentication_mode !== undefined) {
-        existing.authentication_mode = this.normalizeAuthMode(payload.authentication_mode, settings, existing.authentication_mode);
-      }
-      if (payload.monitoring_url !== undefined) {
-        existing.monitoring_url = this.normalizeNullable(payload.monitoring_url);
-      }
-      if (payload.env_notes !== undefined) {
-        existing.env_notes = this.normalizeNullable(payload.env_notes);
-      }
-      if (normalizeBindingText(payload.status) !== null) {
-        existing.status = this.normalizeStatus(payload.status, settings, existing.status ?? 'proposed', existing.status);
-      }
-      if (payload.integration_tool_application_id !== undefined) {
-        existing.integration_tool_application_id = payload.integration_tool_application_id
-          ? (await this.ensureIntegrationTool(payload.integration_tool_application_id, tenantId, mg)).id
-          : null;
-      }
+    if (payload.source_endpoint !== undefined) {
+      existing.source_endpoint = this.normalizeNullable(payload.source_endpoint);
+    }
+    if (payload.target_endpoint !== undefined) {
+      existing.target_endpoint = this.normalizeNullable(payload.target_endpoint);
+    }
+    if (payload.trigger_details !== undefined) {
+      existing.trigger_details = this.normalizeNullable(payload.trigger_details);
+    }
+    if (payload.env_job_name !== undefined) {
+      existing.env_job_name = this.normalizeNullable(payload.env_job_name);
+    }
+    if (payload.authentication_mode !== undefined) {
+      existing.authentication_mode = this.normalizeAuthMode(payload.authentication_mode, settings, existing.authentication_mode);
+    }
+    if (payload.monitoring_url !== undefined) {
+      existing.monitoring_url = this.normalizeNullable(payload.monitoring_url);
+    }
+    if (payload.env_notes !== undefined) {
+      existing.env_notes = this.normalizeNullable(payload.env_notes);
+    }
+    if (normalizeBindingText(payload.status) !== null) {
+      existing.status = this.normalizeStatus(payload.status, settings, existing.status ?? 'proposed', existing.status);
+    }
+    if (payload.integration_tool_application_id !== undefined) {
+      existing.integration_tool_application_id = payload.integration_tool_application_id
+        ? (await this.ensureIntegrationTool(payload.integration_tool_application_id, tenantId, mg)).id
+        : null;
     }
     if (Object.entries(before).every(([key, value]) => existing[key as keyof InterfaceBinding] === value)) return bindingResponse(existing);
     existing.updated_at = new Date();
@@ -539,9 +486,7 @@ export class InterfaceBindingsService {
   }
 
   /**
-   * The network links of a binding, through both owners: its own links, or those of the shared
-   * configuration it uses. With a usage reader (server side only), each link also gives its owner
-   * and the usages of the physical link (`usage_count`), and nothing without Infrastructure (`withheld`).
+   * The network links of a binding. With a reader (server side only), nothing without Infrastructure (`withheld`).
    */
   listConnectionLinks(bindingId: string, tenantId: string, opts: TargetBindingLinkOptions): Promise<TargetBindingLinks>;
   listConnectionLinks(bindingId: string, tenantId: string, opts?: { manager?: EntityManager; usageReader?: undefined; historicalReader?: undefined }):
@@ -565,18 +510,11 @@ export class InterfaceBindingsService {
       return { items: [], withheld: 'infrastructure' as const };
     }
 
-    // The usages of each physical link, counted through the same reader (target projection only).
-    const usageCount = opts?.usageReader
-      ? `, (SELECT count(v.interface_binding_id)::int FROM (${connectionLinkUsagesSql('$1')}) v WHERE v.link_id = u.link_id) AS usage_count`
-      : '';
     const rows: Array<{
       id: string;
       interface_binding_id: string;
       connection_id: string;
       notes: string | null;
-      owner: 'binding' | 'shared_config';
-      shared_config_id: string | null;
-      usage_count?: number;
       connection_reference: string;
       name: string;
       topology: string;
@@ -585,7 +523,7 @@ export class InterfaceBindingsService {
       data_class: string;
       contains_pii: boolean;
     }> = await mg.query(
-      `SELECT u.link_id AS id, u.interface_binding_id, u.connection_id, u.notes, u.owner, u.shared_config_id${usageCount},
+      `SELECT u.link_id AS id, u.interface_binding_id, u.connection_id, u.notes,
               c.connection_reference, c.name, c.topology, c.lifecycle, c.criticality, c.data_class, c.contains_pii
          FROM (${connectionLinkUsagesSql('$1')}) u
          JOIN connections c ON c.tenant_id = u.tenant_id AND c.id = u.connection_id
@@ -610,13 +548,7 @@ export class InterfaceBindingsService {
         contains_pii: r.contains_pii,
       },
     }));
-    if (!opts?.usageReader) return { items };
-    return {
-      items: items.map((item, i) => ({
-        ...item, owner: rows[i].owner, shared_config_id: rows[i].shared_config_id, usage_count: rows[i].usage_count ?? 0,
-      })),
-      withheld: null,
-    };
+    return opts?.usageReader ? { items, withheld: null } : { items };
   }
 
   async createConnectionLink(
@@ -638,7 +570,6 @@ export class InterfaceBindingsService {
       where: { tenant_id: tenantId, id: bindingId }, lock: { mode: 'for_key_share' },
     });
     if (!binding) throw new NotFoundException('Binding not found');
-    if (binding.shared_config_id) throw bindingShared();
 
     const connRepo = mg.getRepository(Connection);
     const where = { tenant_id: tenantId, id: connectionId };
@@ -652,7 +583,7 @@ export class InterfaceBindingsService {
       where: { tenant_id: tenantId, interface_binding_id: bindingId, connection_id: connectionId },
     });
     if (existing) {
-      return linkResponse(existing);
+      return existing;
     }
 
     // Determine if this will be the first link for the connection
@@ -697,7 +628,7 @@ export class InterfaceBindingsService {
       );
     }
 
-    return linkResponse(saved);
+    return saved;
   }
 
   async deleteConnectionLink(
@@ -742,10 +673,6 @@ export class InterfaceBindingsService {
 
   /** The caller holds the interface and its flows. Neighbours in other flows have no bearing on this cell. */
   private async assertPathCell(mg: EntityManager, intf: InterfaceEntity, leg: InterfaceLeg, instanceId: string | undefined, cell: PathBinding) {
-    if (leg.shared_leg_id) {
-      const [blocker] = definitionCellBlockers({ ...intf, middleware_application_ids: [] }, await readEffectiveLegs(mg, intf.tenant_id, [intf.id]), [cell]);
-      if (blocker) throw interfaceBadRequest(blocker.code, blocker.message, blocker.params);
-    }
     if (!instanceId || leg.leg_type === 'direct') return;
     const rows: { id: string; leg_type: string; source_instance_id: string; target_instance_id: string }[] = await mg.query(
       `SELECT b.id, l.leg_type, b.source_instance_id, b.target_instance_id

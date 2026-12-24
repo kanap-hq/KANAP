@@ -334,25 +334,6 @@ Schnittstellen ohne Instanz auf dieser Anwendung stehen am Ende unter **Keine In
 
 Verwalten Sie Schnittstellen auf der Seite **Schnittstellen**. Über diesen schreibgeschützten Reiter wechseln Sie am schnellsten zwischen verbundenen Anwendungen.
 
-### Abschnitte { #legs }
-
-Der Reiter **Abschnitte** erscheint bei Anwendungen mit dem Merkmal **Datenintegration / ETL** und bei Anwendungen, über die eine Schnittstelle Daten leitet. Er zeigt die Abschnitte, die über diese Middleware laufen. Für jede [Halbschnittstelle](interfaces.md#half-interfaces) und jeden privaten Abschnitt gibt es eine Zeile mit folgenden Angaben.
-
-- **Name**
-- **Typ** mit den Werten **Halbschnittstelle** oder **Privater Abschnitt**
-- **Fachanwendung** am anderen Ende des Abschnitts
-- **Schnittstellen** und **Instanzen** zeigen, wie viele Schnittstellen und Instanzen den Abschnitt nutzen
-
-Suchen Sie nach dem Namen oder filtern Sie nach **Richtung**. Wählen Sie für die Extraktion **Zur Middleware** und für das Laden **Von der Middleware**. Über die [Filter **Umgebung** und **Bereitstellungen**](interfaces.md#working-with-the-list) können Sie die Ergebnisse weiter eingrenzen.
-
-Klappen Sie eine Zeile auf, um die Bereitstellungen, den Status jeder Nutzung und die Schnittstellen ohne Instanz zu sehen. Klappen Sie eine gemeinsame Konfiguration auf, um die zugehörigen Instanzen zu sehen.
-
-Aktivieren Sie **Datenintegration / ETL**, bevor Sie eine Anwendung als Middleware einsetzen. Entfernen Sie die Anwendung zuerst aus den Routen und Halbschnittstellen, die sie als Middleware nutzen, wenn Sie die Option deaktivieren möchten.
-
-Als Administrator für Anwendungen können Sie eine als **Ungenutzt** gekennzeichnete Konfiguration löschen. Um eine Halbschnittstelle zu löschen, die kein Abschnitt nutzt, klicken Sie auf ihren Namen und wählen Sie **Löschen**. Die Vorschau zeigt, welche Konfigurationen ebenfalls gelöscht werden und wie viele Netzwerkverknüpfungen entfallen. Die Verbindungen selbst bleiben erhalten.
-
-**Register exportieren** exportiert die Schnittstellen der Middleware, die den Filtern **Umgebung** und **Bereitstellungen** entsprechen. Die Suche und der Richtungsfilter wirken sich nur auf die Bildschirmanzeige aus. Siehe [Die Schnittstellendatei](interfaces.md#the-interface-file).
-
 ---
 
 ### Betrieb { #operations }
@@ -362,7 +343,7 @@ Der Reiter Betrieb enthält in dieser Reihenfolge, wie Benutzer auf die Anwendun
 **Technik**:
 - **Zugriffsmethoden** (Mehrfachauswahl): Wie Benutzer auf diese Anwendung zugreifen. Optionen sind in den [IT-Landschaft-Einstellungen](it-ops-settings.md) konfigurierbar. Standards umfassen Web, Lokal installierte Anwendung, Mobile Anwendung, Proprietäre HMI (industrielle Schnittstelle), Terminal / CLI, VDI / Remote Desktop, Kiosk.
 - **Extern erreichbar**: Ob die Anwendung aus dem Internet zugänglich ist
-- **Datenintegration / ETL**: Ob die Anwendung an Datenintegrations-Pipelines teilnimmt (versetzt diese App auch in den „Middleware"-Modus für die Schnittstellen- und Verbindungsansichten)
+- **Datenintegration / ETL**: Ob die Anwendung an Datenintegrations-Pipelines teilnimmt (versetzt diese App auch in den „Middleware"-Modus für die Schnittstellen- und Verbindungsansichten). Aktivieren Sie die Option, bevor Sie die Anwendung als Middleware einsetzen. Um sie zu deaktivieren, entfernen Sie die Anwendung zuerst aus den Routen, die sie als Middleware nutzen
 - **Kann Unteranwendungen haben**: Diese Anwendung in eine Suite verwandeln, die andere Anwendungen gruppiert. Solange Anwendungen in der Suite enthalten sind, können Sie das Kontrollkästchen nicht deaktivieren: Entfernen Sie sie zuerst aus der Suite
 
 **Technologien** listet, wovon die Anwendung abhängt, aus zwei Quellen, die die Spalte **Verknüpfung** angibt. Spalten: Referenz (`TEC-4`), Name, Familie, Versionen, Verknüpfung, Server, über die sie kommt (**Über**), Supportende.
@@ -564,7 +545,7 @@ Der Assistent listet alle Schnittstellen auf, die diese Anwendung als Quelle, Zi
 
 Wenn Sie die **Schnittstelleninstanzen kopieren** möchten, wählen Sie **Bereitstellungen** und **Schnittstelleninstanzen**. Damit werden die Instanzen jeder ausgewählten Schnittstelle vollständig kopiert, mit allen Abschnitten auf dem ganzen Pfad. Das gilt für Quell-, Ziel- und Middleware-Anwendungen. Jede Instanz behält ihren Namen, ihre Umgebung, ihre Unternehmen, ihre Ausschlüsse, ihre Verarbeitungseinstellungen (Endpunkte, Authentifizierung, Jobnamen und Ähnliches) und ihre Netzwerkverknüpfungen. Diese Werte beschreiben noch die vorherige Version: Prüfen Sie sie für die neue. Die kopierten Instanzen und alle ihre Abschnitte starten mit dem Status **Vorgeschlagen**. Die Abschnitte an der versionierten Anwendung wechseln auf ihre neuen Bereitstellungen. Die anderen Bereitstellungen bleiben unverändert. Eine Schnittstelle, die die Anwendung nur als Integrationswerkzeug nutzt (sie führt dort nur einen Job aus), erscheint im Assistenten nur, wenn Sie die Instanzen kopieren. Ist eine ausgewählte Schnittstelle oder eine ihrer Instanzen auf ein Unternehmen beschränkt, kopieren Sie **Unternehmen** mit. Ohne sie wird die Kopie abgelehnt.
 
-Die Kopien haben eigene Halbschnittstellen und gemeinsame Konfigurationen. Abschnitte, die sich in den ursprünglichen Schnittstellen eine Halbschnittstelle teilten, teilen sich in den Kopien eine neue Halbschnittstelle, auf allen geteilten Abschnitten der kopierten Schnittstellen. Instanzen, die sich eine Konfiguration teilten und weiterhin dasselbe Paar von Bereitstellungen nutzen, teilen sich eine neue Konfiguration. Nichts bleibt mit den ursprünglichen Schnittstellen geteilt, und Sie bearbeiten die Kopien unabhängig von ihnen.
+Jede Kopie hat eigene Werte und eigene Netzwerkverknüpfungen. Wenn Sie eine Kopie ändern, bleibt die ursprüngliche Schnittstelle unverändert.
 
 **Tipp**: Verwenden Sie dies beim Upgrade Ihres ERP oder ETL: migrieren Sie die kritischen Schnittstellen und kopieren Sie optional die Instanzen, um einen Vorsprung bei der Umgebungskonfiguration zu erhalten.
 

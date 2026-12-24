@@ -2,7 +2,6 @@ import type { EntityManager } from 'typeorm';
 import { AuditLog } from '../../audit/audit.entity';
 import { AuditService } from '../../audit/audit.service';
 import { InterfaceInstanceCommandsService } from '../../interface-bindings/interface-instance-commands.service';
-import { InterfaceSharingCommandsService } from '../../interface-bindings/interface-sharing-commands.service';
 import { InterfaceEntity } from '../../interfaces/interface.entity';
 import { InterfaceLeg } from '../../interfaces/interface-leg.entity';
 import { InterfaceMappingGroup } from '../../interfaces/interface-mapping-group.entity';
@@ -22,6 +21,5 @@ export function versionServices(manager: EntityManager) {
     manager.getRepository(InterfaceMappingSet), manager.getRepository(InterfaceMappingGroup), manager.getRepository(InterfaceMappingRule), audit);
   const lifecycle = new ApplicationsLifecycleService(manager.getRepository(Application), audit, mappings, settings);
   const instances = new InterfaceInstanceCommandsService(settings);
-  const sharing = new InterfaceSharingCommandsService(settings);
-  return { lifecycle, instances, sharing };
+  return { lifecycle, instances };
 }

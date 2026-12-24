@@ -11,8 +11,8 @@ import { DataSource, QueryRunner } from 'typeorm';
 //
 // - Each action end to end, audited `ai_chat` with the card as operation reference.
 // - Two unnamed instances of an environment: said by their titles ("No name 1", "No name 2"), designated by them.
-// - The delete of an instance says its bindings, their private network links (named with the right on
-//   Infrastructure only) and the shared configurations kept; a binding on a shared configuration or leg is refused.
+// - The delete of an instance says its bindings, their network links (named with the right on
+//   Infrastructure only).
 // - A binding moved to a deployment of another environment: the gap on the card, confirmed by the approval.
 // - Every change between the card and its approval (instance renamed, deleted, binding already removed,
 //   deployment moved, neighbour created, a second card approved first) refuses without writing or auditing.
@@ -36,7 +36,6 @@ const STALE = 'The interface changed since this card was prepared, so nothing wa
 const REFUSED = 'The interface no longer allows this change, so nothing was changed.';
 const BUSY = 'The data this change writes was busy with another operation, so nothing was changed. Approve it again in a moment.';
 const READ_RIGHT = 'You no longer have the right to read the companies or the connections this card names, so nothing was changed.';
-const SHARED = 'The extract leg of this instance uses a shared configuration or a shared leg: it is changed on the Instances tab of the interface; nothing was prepared.';
 
 type Role = 'member' | 'reader' | 'full' | 'contributor';
 type Harness = { app: any; dataSource: DataSource; tools: any; previews: any; operation: any; changes: any; policy: any };
@@ -288,33 +287,15 @@ async function testAmbiguity(harness: Harness) {
   });
 }
 
-/**
- * The delete of an instance whose extract binding uses a shared configuration (left without usage, kept)
- * and whose load binding carries a private network link: accessible with the right on
- * Infrastructure only. The shared binding itself is not changed by a binding action.
- */
-async function testDeleteWithSharedAndLinks(harness: Harness) {
+/** The delete of an instance whose load binding carries a network link: with the right on Infrastructure only, the link named and removed. */
+async function testDeleteWithLinks(harness: Harness) {
   await withSeed(harness, async (runner, seed) => {
-    const [erp, hub] = seed.appIds;
-    const leg = await one(runner, `INSERT INTO interface_shared_legs (tenant_id, name, leg_type, business_application_id, middleware_application_id,
-      trigger_type, integration_pattern, data_format) VALUES ($1, 'ERP extract', 'extract', $2, $3, 'schedule', 'batch', 'json') RETURNING id`, [seed.tenantId, erp, hub]);
-    const config = await one(runner, 'INSERT INTO interface_shared_configs (tenant_id, shared_leg_id, source_instance_id, target_instance_id) VALUES ($1, $2, $3, $4) RETURNING id',
-      [seed.tenantId, leg, seed.deployments['erp:prod'], seed.deployments['hub:prod']]);
-    await runner.query(`UPDATE interface_legs SET shared_leg_id = $3, trigger_type = NULL, integration_pattern = NULL, data_format = NULL, job_name = NULL WHERE tenant_id = $1 AND interface_id = $2 AND leg_type = 'extract'`, [seed.tenantId, seed.interfaceId, leg]);
-    const { instanceId, bindings } = await seedInstance(runner, seed, 'prod', 'Main', [fullPath[1]]);
-    await runner.query(
-      `INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, interface_leg_id, environment, source_instance_id, target_instance_id, shared_leg_id, shared_config_id, status)
-       SELECT $1, $2, $3, l.id, 'prod', $4, $5, $6, $7, NULL FROM interface_legs l WHERE l.tenant_id = $1 AND l.interface_id = $2 AND l.leg_type = 'extract'`,
-      [seed.tenantId, seed.interfaceId, instanceId, seed.deployments['erp:prod'], seed.deployments['hub:prod'], leg, config]);
+    const { bindings } = await seedInstance(runner, seed, 'prod', 'Main', fullPath);
     const connection = await one(runner, `INSERT INTO connections (tenant_id, connection_reference, name, topology) VALUES ($1, 'CON-9', 'Secret MQ', 'server_to_server') RETURNING id`, [seed.tenantId]);
     await runner.query('INSERT INTO interface_connection_links (tenant_id, interface_binding_id, connection_id) VALUES ($1, $2, $3)', [seed.tenantId, bindings.load, connection]);
     const base = { interface: seed.ref, environment: 'prod' };
 
     const member = context(seed, runner);
-    for (const action of ['update_binding', 'delete_binding']) {
-      await rejects(() => harness.tools.execute(member, TOOL, { action, ...base, leg: 'extract', ...(action === 'update_binding' ? { source: { application: seed.apps.erp, environment: 'qa' } } : {}) }), SHARED);
-    }
-    await rejects(() => harness.tools.execute(member, TOOL, { action: 'create_binding', ...base, leg: 'extract', source: { application: seed.apps.erp }, target: { application: seed.apps.hub } }), SHARED);
     await rejects(() => card(harness, member, { action: 'delete_instance', ...base }), 'You do not have the rights for this action.');
 
     const full = context(seed, runner, seed.users.full);
@@ -324,7 +305,6 @@ async function testDeleteWithSharedAndLinks(harness: Harness) {
     assert.match(textOf(named), /Network links removed: 1 \(CON-9 - Secret MQ\)/);
     const done = await harness.previews.executePreview(full, named.preview_id) as any;
     assert.equal(done.status, 'executed', done.error_message);
-    assert.equal((await runner.query('SELECT count(*)::int AS n FROM interface_shared_configs WHERE tenant_id = $1', [seed.tenantId]))[0].n, 1, 'the configuration is kept');
     assert.equal((await runner.query('SELECT count(*)::int AS n FROM interface_connection_links WHERE tenant_id = $1', [seed.tenantId]))[0].n, 0);
     const late = await harness.previews.executePreview(other, early.preview_id) as any;
     assert.deepEqual([late.status, late.error_message], ['failed', STALE], 'the instance is gone since that card');
@@ -440,7 +420,6 @@ async function testBoundedRetry(harness: Harness) {
       assert.deepEqual([failed.status, failed.error_message], ['failed', STALE]);
       // A coded refusal of these commands is a sentence of its own; an unknown code, the generic one. Never the server's words.
       for (const [code, said] of [['INTERFACE_INSTANCE_ENVIRONMENT_CONTRADICTS', `${REFUSED} The instance is no longer in this environment.`],
-        ['INTERFACE_BINDING_SHARED', `${REFUSED} This leg now uses a shared configuration or is a shared leg: change it on the Instances tab of the interface.`],
         ['INTERFACE_SOMETHING_NEW', REFUSED]]) {
         const next = await card(harness, ctx, { action: 'delete_binding', interface: seed.ref, environment: 'prod', leg: 'load' });
         harness.changes.apply = async () => { throw new BadRequestException({ code, message: 'Server words Acme Secret' }); };
@@ -451,35 +430,6 @@ async function testBoundedRetry(harness: Harness) {
       harness.changes.apply = apply;
     }
   });
-}
-
-/** A write of the screen through the commands, as the person: its preview, then its application with the fingerprint. */
-async function screenWrite(harness: Harness, ctx: any, command: Record<string, unknown>) {
-  const { interfaceChangeReader } = require('../mutation/ai-interface-change');
-  const reader = await interfaceChangeReader(harness.policy, ctx);
-  const preview = await harness.changes.preview({ command }, reader, { manager: ctx.manager });
-  assert.deepEqual(preview.blockers ?? [], [], 'the screen write is allowed');
-  await harness.changes.apply({ command, fingerprint: preview.fingerprint }, reader, { manager: ctx.manager });
-}
-
-/** Review 1: the leg a card writes is promoted to a shared leg (`promote_leg`) before its approval: refused in a sentence, nothing written nor audited. */
-async function testLegSharedAfterCard(harness: Harness) {
-  for (const action of ['create_binding', 'update_binding']) {
-    await withSeed(harness, async (runner, seed) => {
-      await seedInstance(runner, seed, 'prod', 'Main', action === 'create_binding' ? [fullPath[0]] : fullPath);
-      const ctx = context(seed, runner);
-      const preview = await card(harness, ctx, action === 'create_binding'
-        ? { action, interface: seed.ref, environment: 'prod', leg: 'load', source: { application: seed.apps.hub }, target: { application: seed.apps.warehouse } }
-        : { action, interface: seed.ref, environment: 'prod', leg: 'load', target: { application: seed.apps.warehouse, environment: 'qa' } });
-      const [leg] = await runner.query(`SELECT id FROM interface_legs WHERE tenant_id = $1 AND interface_id = $2 AND leg_type = 'load'`, [seed.tenantId, seed.interfaceId]);
-      await screenWrite(harness, ctx, { operation: 'promote_leg', interface_leg_id: leg.id });
-      const before = await state(runner, seed);
-      const failed = await harness.previews.executePreview(ctx, preview.preview_id) as any;
-      assert.deepEqual([failed.status, failed.error_message], ['failed',
-        `${REFUSED} This leg now uses a shared configuration or is a shared leg: change it on the Instances tab of the interface.`], action);
-      assert.deepEqual(await state(runner, seed), before, `${action}: nothing written nor audited`);
-    });
-  }
 }
 
 /** Review 2: an existing empty instance survives other changes: the card says it, it is read again, and the creation says it too. */
@@ -646,12 +596,11 @@ async function run() {
     await testMove(harness);
     await testEachAction(harness);
     await testAmbiguity(harness);
-    await testDeleteWithSharedAndLinks(harness);
+    await testDeleteWithLinks(harness);
     await testNoNamesWithoutRights(harness);
     await testDriftBetweenCardAndApproval(harness);
     await testRights(harness);
     await testBoundedRetry(harness);
-    await testLegSharedAfterCard(harness);
     await testOrphanInstances(harness);
     await testUpdateWithoutChange(harness);
     await testReadRightAndMinors(harness);

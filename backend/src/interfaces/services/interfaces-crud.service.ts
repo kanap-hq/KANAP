@@ -4,10 +4,10 @@ import { createHash } from 'node:crypto';
 import { copiedRoutes, checkCopyRelays, copyChanged, copyLegs, copyVersions, endpointIds, lockCopyOwners } from '../interface-copy';
 import { copyUsages } from '../interface-copy-usages';
 import { readDeliveryRoutes } from '../interface-deliveries';
-import { treatmentAccess } from '../../interface-bindings/interface-treatment-reuse';
+import { treatmentAccess } from '../../interface-bindings/interface-treatments';
 import { readCrossReadAccess } from '../../interface-connection-links/connection-link-usages';
 import { treatmentOutput, withholdServer } from '../interface-treatment';
-import { requireLinkScope } from '../../interface-bindings/interface-treatment-reuse';
+import { requireLinkScope } from '../../interface-bindings/interface-treatments';
 import { businessEndSql, endNamesSql, only, routeTypesSql } from '../interface-business';
 import { assertMiddlewareEligible } from '../middleware-eligibility';
 import { assertDistinctInstances } from '../../interface-bindings/interface-duplicates';
@@ -221,8 +221,6 @@ export class InterfacesCrudService extends InterfacesBaseService {
       data.environment_count = new Set(paths.map((path) => path.environment)).size;
       data.interface_instance_count = paths.length;
       data.usage_count = paths.reduce((sum, path) => sum + path.usage_count, 0);
-      data.configuration_count = new Set(bindings.map((row) => row.configuration_key)).size;
-      data.shared_leg_count = new Set(legs.map((leg) => leg.shared_leg_id).filter(Boolean)).size;
       if (include.has('instances')) {
         // The companies of every instance by name, in one query.
         const companyIds = [...new Set(paths.flatMap((path) => path.effective_company_ids))];
@@ -805,7 +803,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
   private async lockCopy(mg: EntityManager, tenant: string, id: string, opts: DuplicateOptions) {
     await this.itOpsSettings.lockSettingsForWrite(tenant, mg);
     await lockInterfaceWriteScope(mg, tenant, [id], {
-      copyShared: true, copyForCompany: !!opts.companyId && opts.copyBindings,
+      copyRunners: true, copyForCompany: !!opts.companyId && opts.copyBindings,
     });
     await lockCopyOwners(mg, tenant, [id]);
     if (!opts.usageReader) throw copyChanged();
@@ -850,8 +848,8 @@ export class InterfacesCrudService extends InterfacesBaseService {
    * Duplicate an interface. `companyId`: the copy is restricted to that company (a company of the
    * source or the target), and each binding copied (`copyBindings`) moves onto that company's
    * deployment in its environment, or is left out (`interface-copy-for-company.ts`); `interfaceInstanceIds`
-   * limits that copy to the flows it names, and is refused on any other copy. The copy owns its
-   * definitions and treatments: it shares none with the source (`copyUsages`).
+   * limits that copy to the flows it names, and is refused on any other copy. The copy has its
+   * own values and network links (`copyUsages`).
    */
   async duplicate(
     id: string, tenantId: string, userId: string | null,

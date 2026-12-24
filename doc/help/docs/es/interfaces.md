@@ -81,7 +81,7 @@ Encima de la cuadrícula, dos filtros se aplican a las [instancias](#instances) 
     - **Tramo entre dos entornos** encuentra una instancia con un tramo que va de un entorno a otro
     - **Al menos uno en Prod**, y lo mismo para cada entorno, encuentra las instancias que usan allí un despliegue
 
-Una misma instancia debe cumplir los dos filtros. Por ejemplo, elija **QA** en **Entorno** y **Al menos uno en Prod** en **Despliegues** para buscar pruebas que utilizan sistemas de producción. Una interfaz con una instancia de producción independiente solo aparece si su instancia de QA también utiliza producción. El [Mapa de interfaces](interface-map.md) y la pestaña **Tramos** de una aplicación middleware tienen los mismos filtros.
+Una misma instancia debe cumplir los dos filtros. Por ejemplo, elija **QA** en **Entorno** y **Al menos uno en Prod** en **Despliegues** para buscar pruebas que utilizan sistemas de producción. Una interfaz con una instancia de producción independiente solo aparece si su instancia de QA también utiliza producción. El [Mapa de interfaces](interface-map.md) tiene los mismos filtros.
 
 **Ordenación**:
 
@@ -98,17 +98,17 @@ Una misma instancia debe cumplir los dos filtros. Por ejemplo, elija **QA** en *
 
 ## El archivo de interfaces { #the-interface-file }
 
-El archivo de interfaces puede ser un CSV o un libro de Excel de una sola hoja. Cada fila describe una interfaz, un tramo, una media interfaz, una configuración compartida, una instancia, un tramo configurado en una instancia o un vínculo a una conexión de red. La columna `row_type` identifica el tipo de fila. Los nombres de las columnas se mantienen en inglés en todos los idiomas. Para los valores de las listas de configuración, el archivo utiliza códigos. En una interfaz, `interface_type` y `data_category` son opcionales.
+El archivo de interfaces puede ser un CSV o un libro de Excel de una sola hoja. Cada fila describe una interfaz, un tramo, una instancia, un tramo configurado en una instancia o un vínculo a una conexión de red. La columna `row_type` identifica el tipo de fila. Los nombres de las columnas se mantienen en inglés en todos los idiomas. Para los valores de las listas de configuración, el archivo utiliza códigos. En una interfaz, `interface_type` y `data_category` son opcionales.
 
-Con el nivel Lector en Aplicaciones, use **Exportar** para descargar los resultados en CSV o Excel. La exportación respeta la búsqueda, los filtros de columna, **Entorno** y **Despliegues**. Incluye los tramos, las instancias con sus configuraciones, las medias interfaces y las configuraciones compartidas. Para incluir los vínculos a conexiones de red y los servidores que ejecutan trabajos necesita acceso de lectura a Infraestructura. Un mensaje le avisa si se han omitido.
+Con el nivel Lector en Aplicaciones, use **Exportar** para descargar los resultados en CSV o Excel. La exportación respeta la búsqueda, los filtros de columna, **Entorno** y **Despliegues**. Incluye los tramos y las instancias con sus configuraciones. Para incluir los vínculos a conexiones de red y los servidores que ejecutan trabajos necesita acceso de lectura a Infraestructura. Un mensaje le avisa si se han omitido.
 
-Los intercambios sencillos conservan el formato habitual. Si una instancia utiliza varias veces el mismo tramo, por ejemplo, Kadratis añade filas para describir los vínculos entre los pasos. La columna `file_version` indica entonces 2. Puede comprobar este archivo en el mismo espacio de trabajo. Conserve todas las filas, columnas y referencias en una sola hoja. Con el editor ampliado puede cambiar el estado de un uso, la configuración de un tratamiento privado o la selección de una entrada existente. Revise el informe antes de cargar los cambios. Kadratis calcula el estado de la instancia a partir de sus usos.
+Los intercambios sencillos conservan el formato habitual. Si una instancia utiliza varias veces el mismo tramo, por ejemplo, Kadratis añade filas para describir los vínculos entre los pasos. La columna `file_version` indica entonces 2. Puede comprobar este archivo en el mismo espacio de trabajo. Conserve todas las filas, columnas y referencias en una sola hoja. Con el editor ampliado puede cambiar el estado de un uso, la configuración de un tratamiento o la selección de una entrada existente. Revise el informe antes de cargar los cambios. Kadratis calcula el estado de la instancia a partir de sus usos.
 
 Para trasladar todo el espacio de trabajo con las asignaciones de campos, pida al administrador que transfiera el entorno completo con el historial de auditoría.
 
 Con el nivel Miembro en Aplicaciones, haga clic en **Importar** y seleccione un archivo o arrástrelo a **Importar el archivo de interfaces**. Si el archivo contiene vínculos a conexiones de red o servidores que ejecutan trabajos, también necesita acceso de lectura a Infraestructura.
 
-1. Revise el informe. Enumera los registros que se crearán o actualizarán y explica por qué se han rechazado ciertas filas. **Por confirmar** señala las filas que utilizan un despliegue fuera del entorno de su instancia. También muestra a cuántas otras interfaces afecta un cambio en una media interfaz o en una configuración compartida.
+1. Revise el informe. Enumera los registros que se crearán o actualizarán y explica por qué se han rechazado ciertas filas. **Por confirmar** señala las filas que utilizan un despliegue fuera del entorno de su instancia.
 2. Haga clic en **Cargar** o, si el informe indica cambios que requieren confirmación, en **Confirmar y cargar**.
 
 Puede importar hasta 100 interfaces por archivo. Una sola fila rechazada impide importar todo el archivo. Cargar dos veces los mismos datos no genera duplicados. Los registros que se omiten del archivo se conservan. Si los datos cambian tras la comprobación, revise el informe actualizado antes de volver a cargarlos.
@@ -226,7 +226,7 @@ Al cambiar el tipo de ruta, el origen, el destino o el middleware, puede aparece
 - Las conexiones de red que se quedan sin vínculo con ninguna interfaz
 - Los tramos que se sustituyen por los de la nueva ruta, con su tipo de disparador, patrón, formato y nombre de trabajo
 - Las reglas de mapeo limitadas a un tramo que desaparece. Elija para cada una un tramo de la nueva ruta o **Eliminar la regla**. Use **Para cada regla sin elección** y **Aplicar** para asignar la misma opción a todas las demás
-- Lo que impide el cambio, por ejemplo, un despliegue que no pertenece a la nueva aplicación o una media interfaz incompatible con las nuevas aplicaciones
+- Lo que impide el cambio, por ejemplo, un despliegue que no pertenece a la nueva aplicación
 
 Si se abre la vista previa, nada se guarda hasta que confirme. Los cambios sin vista previa se guardan de inmediato. Si vuelve atrás sin confirmar, la interfaz se conserva tal como estaba.
 
@@ -238,7 +238,7 @@ Una instancia es una forma en que funciona la interfaz: en un entorno, con sus d
 
 Abra el origen o el destino que desea configurar. En un flujo directo, el origen, el cuadro y el destino abren la misma ventana. En **Direcciones, formato y red**, elija el desencadenador, el patrón y el formato de este tramo en esta instancia. Por ejemplo, puede recibir CSV y enviar XML. Un valor que nadie ha elegido muestra **Sin definir**. El navegador recuerda si dejó la sección abierta o cerrada.
 
-La ventana de un tramo existente guarda cada campo por sí sola, como en [Flujo](#flow), y se cierra con **Cerrar**. Un cambio de mayor alcance, por ejemplo en una configuración compartida, pide antes una confirmación.
+La ventana de un tramo existente guarda cada campo por sí sola, como en [Flujo](#flow), y se cierra con **Cerrar**. Un cambio de mayor alcance, por ejemplo la elección de un despliegue de otro entorno, pide antes una confirmación.
 
 **Pendiente** indica que falta un tramo. Ábralo para elegir los despliegues. Si la instancia no necesita ese tramo, elija **Excluir de esta instancia**. Los tramos **Fuera del alcance** no intervienen en el cálculo del estado ni de las empresas atendidas.
 
@@ -266,19 +266,6 @@ Dos instancias de un mismo entorno pueden usar los mismos despliegues para las m
 
 El middleware y el flujo directo usan los mensajes de **Flujo**. En cuanto añada o quite un mensaje aquí, esta instancia tendrá su propia lista para ese destino. Si quita el último mensaje, la lista permanecerá vacía. Elija **Volver a la del flujo** para volver a seguir los cambios del flujo. El icono de mensaje del cuadro central muestra la lista de mensajes de esta instancia. Los cambios en las reglas afectan a todos los flujos que usan el mensaje.
 
-#### Medias interfaces { #half-interfaces }
-
-Una media interfaz es una extracción o una carga compartida por varias interfaces con la misma aplicación de negocio, el mismo middleware y el mismo sentido. Proporciona valores predeterminados para cada instancia. Sus [configuraciones compartidas](#shared-configurations) contienen los despliegues y los valores técnicos. Cada instancia puede tener su propio desencadenador y patrón.
-
-En **Flujo**, abra la entrada o salida y pulse el nombre de la media interfaz para ver su aplicación, middleware, usos e historial. Para eliminar una media interfaz o una configuración sin uso, abra la [pestaña Tramos del middleware](applications.md#legs). Necesita el nivel Administrador en Aplicaciones.
-
-Una media interfaz se crea mediante el [archivo de interfaces](#the-interface-file) o con Kad. Para que un mismo trabajo sirva a varias interfaces, abra la entrada o la salida en **Instancias** y elija **Reutilizar procesamiento**. El botón aparece cuando otra instancia ya tiene un procesamiento entre los mismos despliegues y con el mismo formato.
-
-Cuando un tramo usa una media interfaz, la ventana de la entrada o la salida ofrece dos acciones con `applications:member`.
-
-- **Modificar para todas** permite cambiar el nombre y los cuatro valores de la media interfaz. La vista previa enumera las interfaces y las instancias afectadas. Confirme con **Guardar para todas**
-- **Hacer independiente** da al tramo su propia copia de los valores actuales, en cada instancia que utilizaba una configuración compartida. Los vínculos a conexiones de red se copian también. Las demás interfaces siguen utilizando la media interfaz
-
 #### Añadir o modificar una instancia { #environments }
 
 Con el permiso `applications:member`, elija **Añadir una instancia** y rellene la ventana.
@@ -300,12 +287,6 @@ A la derecha de la cabecera de una instancia, dos iconos permiten editarla o eli
 Abra un origen o un destino para consultar los despliegues, el trabajo, la autenticación, las direcciones, el desencadenante, la supervisión y las notas. Un aviso naranja señala un despliegue fuera del entorno o del ámbito de empresas previsto. Un eslabón roto naranja indica un tramo activo sin conexión de red. Abra el icono para ver las conexiones. Se requiere acceso a Infraestructura. Al quitar el vínculo, la [conexión](connections.md) permanece en el registro.
 
 Para vincular una conexión, pulse **Añadir** en las conexiones de red de la ventana del tramo. La lista ofrece primero las conexiones en las que interviene un servidor del despliegue de origen o de destino. Desmarque **Solo los servidores de estos despliegues** para verlas todas. Si estos servidores no tienen ninguna conexión que ofrecer, la lista muestra todas las conexiones desde el principio.
-
-#### Configuraciones compartidas { #shared-configurations }
-
-Cuando Kadratis proponga un resultado existente, compruebe la tarea, el formato, las direcciones y las conexiones de red. Elija ese resultado para reutilizar el tratamiento o pulse **Mantener independiente**. Al volver al formulario se conservan los datos introducidos. Cada uso mantiene su estado.
-
-El cambio de una dirección compartida afecta a todos los usos de la vista previa, incluso fuera del filtro. Para cambiar solo este uso, pulse primero **Hacer independiente**. Se conservan su configuración y los enlaces a las mismas conexiones.
 
 ---
 
@@ -422,7 +403,7 @@ Cuando Kad lee una interfaz o su historial, no recibe las direcciones de origen 
 
 [Kad](ai-assistant.md) lee el tipo de cada interfaz y puede encontrar interfaces por tipo. También lee sus empresas, calculadas o restringidas. Puede restringir una interfaz a algunas empresas, o quitar la restricción, como una vista previa que usted aprueba. Cuando el cambio retira tramos de instancias, la vista previa los lista, y la aprobación los comprueba de nuevo. Ese cambio no se puede deshacer: cambie de nuevo las empresas con una nueva vista previa.
 
-Kad puede mover una instancia a otro entorno sin cambiar sus despliegues. También puede compartir la configuración de una instancia en una media interfaz. Revise la vista previa y apruebe el cambio. También puede pedir a Kad que cambie una ruta. Indíquele qué reglas de mapeo debe trasladar a un nuevo tramo y cuáles debe eliminar. Antes de aprobar, revise las instancias, las configuraciones y los vínculos a conexiones de red afectados.
+Kad puede mover una instancia a otro entorno sin cambiar sus despliegues. Revise la vista previa y apruebe el cambio. También puede pedir a Kad que cambie una ruta. Indíquele qué reglas de mapeo debe trasladar a un nuevo tramo y cuáles debe eliminar. Antes de aprobar, revise las instancias, las configuraciones y los vínculos a conexiones de red afectados.
 
 Pida a Kad que cambie el estado de un solo uso. Si el mismo tramo se utiliza varias veces, pida a Kad la lista de usos de la instancia e indique el número deseado. Revise los despliegues y el estado propuesto antes de aprobar el cambio.
 
@@ -433,7 +414,6 @@ Pida a Kad que cambie el estado de un solo uso. Si el mismo tramo se utiliza var
 - **Documente primero el "por qué"**: Use la **Especificación** de la pestaña Vista general para capturar la intención antes de sumergirse en tramos e instancias.
 - **Use el panel lateral desde cualquier pestaña**: Responsables, criticidad, indicador PII y el resto persisten inmediatamente, de modo que puede actualizarlos mientras revisa reglas o instancias.
 - **Una interfaz, varios entornos**. Use una sola interfaz con una instancia por entorno. Añada más instancias cuando las sedes o las empresas utilicen sus propios despliegues.
-- **Comparta lo que tengan en común**: si un mismo trabajo sirve a varias interfaces, elija **Reutilizar procesamiento** en **Instancias**.
 - **Agrupe sus reglas de mapeo**: Para interfaces con más de un puñado de campos, organice las reglas en grupos de mapeo (Cabecera, Líneas de detalle, Pie, etc.). Hace que la revisión y el análisis de impacto sean mucho más fáciles.
 - **Mantenga el middleware explícito**: Si los datos fluyen a través de middleware, defina el tipo de ruta como **Vía middleware** en la pestaña Flujo y elija las aplicaciones middleware. El Mapa de interfaces renderizará entonces la ruta de datos real.
 - **Duplique las interfaces similares**. Para crear una interfaz parecida a otra, use **Duplicar interfaz** y modifique lo que cambie. Si hay un emisor y varios destinatarios, conserve una sola interfaz y añada cada destino en **Flujo**, con **+** junto a **Salidas**.

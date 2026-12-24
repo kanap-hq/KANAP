@@ -127,7 +127,7 @@ async function testLoadResetAndFailure() {
     assert.deepEqual(detail.body.instances.map((flow: { id: string }) => flow.id).sort(), prices.map((row) => row.flow).sort());
     const exported = await request(served.port, { method: 'GET', path: '/interface-files/export?format=csv&language=en&q=Shop%20prices', host: hostA, token });
     assert.equal(exported.status, 200);
-    for (const value of ['IF-FROMAGE-014', 'SAP price extract', 'SAP_PRICES', 'Retail', 'Trade']) {
+    for (const value of ['IF-FROMAGE-014', 'SAP_PRICES', 'Retail', 'Trade']) {
       assert.ok(exported.body.includes(value), `shop export includes ${value}`);
     }
     lap('VMware landscape, company deployments and shared shop prices checked');
@@ -146,7 +146,7 @@ async function testLoadResetAndFailure() {
     lap('idempotence load ended');
     assert.deepEqual(await vmwareSnapshot(a.tenantId), snapshot, 'a second load changes nothing');
     await checkCompanyDeployments(a.tenantId);
-    assert.deepEqual(await checkShopPrices(a.tenantId, 'en'), prices, 'the same shared configuration and bindings after both replays');
+    assert.deepEqual(await checkShopPrices(a.tenantId, 'en'), prices, 'the same bindings after both replays');
     await checkCustomerMapping(a.tenantId, 'en');
     assert.deepEqual(await portfolioFingerprint(a.tenantId), portfolio, 'a second load changes nothing in the portfolio story');
     await checkPortfolioStory(served.port, hostA, token, a.tenantId);

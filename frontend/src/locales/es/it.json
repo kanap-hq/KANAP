@@ -1056,10 +1056,7 @@
         "attachment": "Entorno de la instancia: {{env}}"
       },
       "technical": {
-        "instances_one": "{{count}} instancia",
-        "instances_other": "{{count}} instancias",
         "outside": "fuera del entorno de la instancia",
-        "moreUsages": "Y {{count}} más",
         "roles": "Roles: {{value}}",
         "internal": "Transformaciones internas",
         "connectionsWithheld": "No legible sin acceso a Infraestructura.",
@@ -1834,7 +1831,6 @@
         "overview": "Vista general",
         "servers": "Servidores",
         "interfaces": "Interfaces",
-        "legs": "Tramos",
         "technical": "Técnico y soporte",
         "relations": "Relaciones",
         "knowledge": "Conocimiento",
@@ -2296,64 +2292,6 @@
         "blockedInstanceEmptied": "La restricción de empresas de una instancia de interfaz quedaría vacía. Quite primero la restricción o la instancia.",
         "blockedInstanceScope": "Quitar la empresa cambia las empresas de instancias de interfaz, algo que su acceso no permite.",
         "blockedOther": "Algo impide esta retirada."
-      },
-      "legs": {
-        "search": "Buscar en los tramos",
-        "count_one": "{{count}} tramo",
-        "count_other": "{{count}} tramos",
-        "side": {
-          "label": "Sentido",
-          "all": "Todos los sentidos",
-          "source": "Hacia el middleware",
-          "target": "Desde el middleware"
-        },
-        "columns": {
-          "name": "Nombre",
-          "kind": "Tipo",
-          "application": "Aplicación de negocio",
-          "interfaces": "Interfaces",
-          "instances": "Instancias"
-        },
-        "kind": {
-          "definition": "Media interfaz",
-          "private": "Tramo privado"
-        },
-        "details": "Detalle de {{name}}",
-        "configurations": "Configuraciones compartidas",
-        "use": "Uso",
-        "usages_one": "{{count}} uso",
-        "usages_other": "{{count}} usos",
-        "unused": "Sin usar",
-        "bindings": "Instancias sin configuración compartida",
-        "interface": "Interfaz",
-        "attachedWithoutBinding": "Interfaces asociadas sin instancia",
-        "nothing": "Ninguna configuración compartida ni instancia.",
-        "noBinding": "Ninguna instancia.",
-        "outside": "Entorno {{environment}}, usa un despliegue de {{used}}",
-        "empty": "Todavía no hay tramos.",
-        "noMatch": "Ningún tramo coincide con estos filtros.",
-        "withheld": "Tramos no legibles con sus permisos.",
-        "loadFailed": "No se pudieron cargar los tramos.",
-        "gone": "Esta aplicación ya no existe.",
-        "invalid": "Estos filtros no se pueden leer.",
-        "range": "{{from}} a {{to}} de {{total}}",
-        "previousPage": "Página anterior",
-        "nextPage": "Página siguiente",
-        "export": "Exportar el registro",
-        "exportHint": "El archivo contiene las interfaces de este middleware que retiene la selección de instancias, sin tener en cuenta la búsqueda ni el sentido.",
-        "exportFailed": "No se pudo exportar el registro.",
-        "exportTooLarge": "El registro tiene demasiadas filas para un solo archivo.",
-        "exportGone": "Este middleware ya no existe.",
-        "exportForbidden": "Sus permisos no permiten exportar este registro.",
-        "deleteConfiguration": {
-          "title": "Eliminar la configuración compartida",
-          "deletes": "La configuración compartida se elimina.",
-          "links_one": "{{count}} vínculo de red se elimina con ella.",
-          "links_other": "{{count}} vínculos de red se eliminan con ella.",
-          "deleteNamed": "Eliminar la configuración compartida {{path}}",
-          "inUse": "Esta configuración compartida ya está en uso. Primero haga independientes sus usos.",
-          "gone": "Esta configuración compartida ya no existe."
-        }
       }
     },
     "asset": {
@@ -3046,15 +2984,6 @@
         "selected_other": "{{count}} tramos seleccionados",
         "selectHint": "Seleccione uno o varios tramos de interfaz para asociarlos a esta conexión."
       },
-      "interfaceLinks": {
-        "sharedConfiguration_one": "Configuración compartida · media interfaz {{name}} ({{type}}) · {{count}} uso",
-        "sharedConfiguration_other": "Configuración compartida · media interfaz {{name}} ({{type}}) · {{count}} usos",
-        "sharedConfiguration_bare_one": "Configuración compartida · {{count}} uso",
-        "sharedConfiguration_bare_other": "Configuración compartida · {{count}} usos",
-        "sharedConfigurationUnused": "Configuración compartida · media interfaz {{name}} ({{type}}) · sin usar",
-        "sharedConfigurationUnused_bare": "Configuración compartida · sin usar",
-        "changeInEnvironments": "Se modifica en la pestaña Entornos de la interfaz"
-      },
       "path": {
         "title_one": "Ruta de red ({{count}} salto)",
         "title_other": "Ruta de red ({{count}} saltos)",
@@ -3345,8 +3274,6 @@
         "restrictedOnlyOutside_other": "Limitada a {{count}} empresas fuera del ámbito de la interfaz",
         "coverage_one": "{{covered}} de {{count}} tramo",
         "coverage_other": "{{covered}} de {{count}} tramos",
-        "halfInterface": "Media interfaz {{name}}",
-        "sharedConfiguration": "Configuración compartida de {{name}}",
         "outOfRoute_one": "{{count}} configuración fuera de la ruta",
         "outOfRoute_other": "{{count}} configuraciones fuera de la ruta",
         "editTitle": "Editar la instancia {{name}}",
@@ -3361,7 +3288,6 @@
         "otherBindings_other": "y {{count}} más",
         "linksRemoved_one": "{{count}} vínculo con una conexión de red eliminado",
         "linksRemoved_other": "{{count}} vínculos con conexiones de red eliminados",
-        "sharedKept": "Elementos compartidos conservados: {{names}}",
         "gaps": {
           "created": "Nuevas diferencias",
           "changed": "Diferencias modificadas",
@@ -3369,7 +3295,6 @@
         },
         "thisInstance": "Esta instancia",
         "blockers": {
-          "outputFormat": "El formato de salida difiere del formato previsto para este tramo.",
           "runnerMoved": "Compruebe dónde se ejecuta el trabajo antes de sustituir este despliegue.",
           "companiesOutOfScope": "Las empresas de una instancia deben estar entre las empresas de la interfaz.",
           "duplicatePath": "Dos instancias quedarían duplicadas: mismos despliegues, mismas empresas. Asigne otro trabajo a una de ellas o elimine una.",
@@ -3379,9 +3304,7 @@
           "contradictsStep": "Este despliegue difiere del que usa el tramo contiguo de la instancia.",
           "wrongApplication": "Este despliegue no pertenece a la aplicación de este extremo.",
           "middlewareNotDeclared": "Este despliegue no pertenece a ningún middleware de la interfaz.",
-          "legOutOfRoute": "Este tramo ya no corresponde a la ruta de la interfaz.",
-          "cellMiddleware": "Una configuración de este tramo usa otro middleware que su media interfaz.",
-          "cellApplication": "Una configuración de este tramo usa otra aplicación de negocio que su media interfaz."
+          "legOutOfRoute": "Este tramo ya no corresponde a la ruta de la interfaz."
         },
         "add": "Añadir una instancia",
         "path": {
@@ -3391,21 +3314,19 @@
         "choose": "Elegir",
         "changedMeanwhile": "Este elemento cambió mientras tanto. La interfaz muestra ahora su estado actual.",
         "scopeUnread": "No se pudieron leer las interfaces a las que afecta este cambio.",
-        "sharedConfig": {
-          "links": {
-            "title": "Conexiones de red",
-            "none": "Ninguna conexión de red.",
-            "loadFailed": "No se pudieron leer las conexiones de red.",
-            "withheld": "Leer las conexiones de red requiere acceso a Infraestructura.",
-            "remove": "Quitar {{name}}",
-            "addTitle": "Añadir una conexión de red",
-            "nearOnly": "Solo los servidores de estos despliegues",
-            "connectionGone": "Esta conexión ya no existe. Elija otra.",
-            "refine": "Hay más conexiones que coinciden: afine la búsqueda.",
-            "searchFailed": "No se pudieron leer las conexiones.",
-            "readRefused": "Su acceso no incluye estas conexiones de red.",
-            "writeRefused": "Su acceso no permite cambiar estas conexiones de red."
-          }
+        "links": {
+          "title": "Conexiones de red",
+          "none": "Ninguna conexión de red.",
+          "loadFailed": "No se pudieron leer las conexiones de red.",
+          "withheld": "Leer las conexiones de red requiere acceso a Infraestructura.",
+          "remove": "Quitar {{name}}",
+          "addTitle": "Añadir una conexión de red",
+          "nearOnly": "Solo los servidores de estos despliegues",
+          "connectionGone": "Esta conexión ya no existe. Elija otra.",
+          "refine": "Hay más conexiones que coinciden: afine la búsqueda.",
+          "searchFailed": "No se pudieron leer las conexiones.",
+          "readRefused": "Su acceso no incluye estas conexiones de red.",
+          "writeRefused": "Su acceso no permite cambiar estas conexiones de red."
         },
         "editor": {
           "all": "Todas las instancias",
@@ -3421,9 +3342,6 @@
           "exclude": "Excluir de esta instancia",
           "restore": "Incluir en esta instancia",
           "processing": "Procesamiento",
-          "reuse": "¿Reutilizar un procesamiento existente?",
-          "reuseAction": "Reutilizar procesamiento",
-          "independent": "Mantener independiente",
           "job": "Nombre del trabajo",
           "jobs": "Trabajos",
           "addJob": "Añadir un trabajo",
@@ -3443,27 +3361,17 @@
           "result": "Resultado",
           "format": "Formato de salida",
           "details": "Direcciones, formato y red",
-          "uses_one": "{{count}} uso",
-          "uses_other": "{{count}} usos",
           "varies": "Varios estados",
           "coverage": "Empresas atendidas",
           "restrictions": "Restricciones",
           "restrict": "Limitar a estas empresas",
-          "detach": "Hacer independiente",
-          "detached": "Este uso conserva su configuración y sus enlaces a las mismas conexiones. Los cambios futuros solo se aplicarán aquí.",
           "review": "Revisar cambios",
-          "replaced": "Configuración y enlaces que se sustituirán",
-          "reused": "Procesamiento reutilizado",
-          "addLink": "Vincular esta conexión para todos los usos",
-          "removeLink": "Retirar este enlace de todos los usos",
-          "reviewLinks": "Revise los enlaces de red tras cambiar el despliegue.",
           "outside": "Despliegue en otro entorno",
           "pendingCoverage": "Flujo sin empresa en común",
           "relayMismatch": "Despliegues de middleware distintos",
           "selectUpstream": "Seleccione la entrada",
           "hidden": "Acceso a empresas restringido",
           "noDeployment": "Ningún despliegue compatible",
-          "statusScope": "El estado, el desencadenador y el patrón se aplican a este uso. Los demás parámetros se comparten.",
           "removeInstance": "Esta acción también elimina la instancia."
         }
       },
@@ -3503,7 +3411,6 @@
           "wrongApplicationUnnamed": "Un despliegue de esta interfaz no pertenece a la nueva aplicación.",
           "middlewareNotDeclared": "{{leg}}: el middleware {{deployment}} no está entre las aplicaciones middleware de la interfaz.",
           "middlewareNotDeclaredUnnamed": "Un middleware de esta interfaz ya no está entre sus aplicaciones middleware.",
-          "sharing": "Una media interfaz de esta interfaz no corresponde a las nuevas aplicaciones.",
           "path": "Una configuración de esta interfaz no corresponde a este cambio.",
           "legTypeAbsent": "La nueva ruta no tiene ningún tramo de este tipo para una regla de mapeo.",
           "other": "Este cambio no se puede hacer en esta interfaz."
@@ -3521,8 +3428,6 @@
         "targetApplications": "Aplicaciones de destino",
         "via": "A través de {{name}}",
         "label": "Etiqueta",
-        "shared": "Especificación compartida",
-        "reused": "Proceso compartido",
         "unknown": "Por definir",
         "review": "Revisar cambios",
         "reset_one": "Vuelva a hacer esta configuración en el entorno siguiente.",
@@ -3847,61 +3752,6 @@
         "crossEnvironment": "Une dos entornos distintos",
         "outsideInstance": "Usa un entorno distinto del de la instancia",
         "productionOutsideProduction": "Producción usada fuera de producción"
-      }
-    },
-    "interfaceSharing": {
-      "halfInterface": "Media interfaz",
-      "halfInterfaceNamed": "Media interfaz {{name}}",
-      "interfaceLabel": "{{reference}} · {{name}}",
-      "instanceLabel": "{{name}} · {{environment}}",
-      "anotherInterface": "Otra interfaz",
-      "change": "{{field}}: {{before}} → {{after}}",
-      "name": "Nombre",
-      "side": "Lado",
-      "application": "Aplicación",
-      "usages": "Usada por",
-      "noUsage": "Ninguna interfaz usa esta media interfaz.",
-      "gone": "Esta media interfaz ya no existe.",
-      "configurationPath": "{{source}} ({{sourceDeployment}}) → {{target}} ({{targetDeployment}})",
-      "actions": {
-        "editForAll": "Modificar para todas",
-        "makeIndependent": "Hacer independiente"
-      },
-      "edit": {
-        "title": "Modificar para todas",
-        "confirm": "Guardar para todas",
-        "scope": "Interfaces e instancias que cambian"
-      },
-      "detach": {
-        "title": "Hacer independiente",
-        "confirm": "Hacer independiente",
-        "keeps": "El tramo conserva sus valores actuales como propios.",
-        "stays": "La media interfaz {{name}} se mantiene para las demás interfaces.",
-        "bindings_one": "{{count}} configuración de este tramo deja de estar compartida y conserva sus valores.",
-        "bindings_other": "{{count}} configuraciones de este tramo dejan de estar compartidas y conservan sus valores.",
-        "links_one": "{{count}} vínculo con una conexión se copia en estas configuraciones.",
-        "links_other": "{{count}} vínculos con conexiones se copian en estas configuraciones.",
-        "staysUnused": "La media interfaz {{name}} sigue disponible, sin ninguna interfaz que la use."
-      },
-      "delete": {
-        "title": "Eliminar la media interfaz",
-        "deletes": "La media interfaz {{name}} se elimina.",
-        "configurations_one": "Configuración compartida sin uso eliminada con ella",
-        "configurations_other": "{{count}} configuraciones compartidas sin uso eliminadas con ella",
-        "links_one": "{{count}} vínculo de estas configuraciones con una conexión se elimina.",
-        "links_other": "{{count}} vínculos de estas configuraciones con conexiones se eliminan."
-      },
-      "blockers": {
-        "INTERFACE_SHARING_LEG_SHARED": "Este tramo ya usa una media interfaz.",
-        "INTERFACE_SHARING_WRONG_APPLICATION": "La aplicación de esta media interfaz no es la de este extremo de la interfaz.",
-        "INTERFACE_SHARING_MIDDLEWARE_NOT_DECLARED": "El middleware de esta media interfaz no está declarado en esta interfaz.",
-        "INTERFACE_SHARING_CELL_MIDDLEWARE": "Una configuración de este tramo usa otro middleware que la media interfaz.",
-        "INTERFACE_SHARING_CELL_APPLICATION": "Una configuración de este tramo usa otra aplicación que la media interfaz.",
-        "INTERFACE_SHARING_MIDDLEWARE_UNKNOWN": "No se conoce el middleware de este tramo. Declare uno en la interfaz o, si tiene varios, configure primero este tramo en una instancia.",
-        "INTERFACE_SHARED_LEG_IN_USE_one": "{{count}} interfaz todavía usa esta media interfaz. Haga primero independiente su tramo.",
-        "INTERFACE_SHARED_LEG_IN_USE_other": "{{count}} interfaces todavía usan esta media interfaz. Haga primero independientes sus tramos.",
-        "INTERFACE_SHARING_LEG_PRIVATE": "Este tramo ya no usa una media interfaz.",
-        "INTERFACE_SHARING_LEG_TYPE": "Solo una extracción o una carga puede usar una media interfaz."
       }
     },
     "interfaceSelection": {

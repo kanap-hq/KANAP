@@ -32,7 +32,7 @@ import { assertInterfaceWriter, invalid, stable } from '../interface-bindings/in
 import type { InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 import {
   deploymentEnvironmentEffect, lockDeploymentEnvironmentChange,
-  type DeploymentEnvironmentConfiguration, type DeploymentEnvironmentUsage,
+  type DeploymentEnvironmentUsage,
 } from './deployment-environment-change';
 
 /** `audit`: the source of a write made for someone else (the assistant's card), as the screen's otherwise. */
@@ -58,8 +58,7 @@ export type DeploymentEnvironmentChangePreview = {
   command: DeploymentEnvironmentCommand;
   deployment: { id: string; application_id: string; environment: { before: string; after: string } };
   usages: DeploymentEnvironmentUsage[];
-  configurations: DeploymentEnvironmentConfiguration[];
-  /** The network links of these bindings and configurations: none moves or goes, each is to check. */
+  /** The network links of these bindings: none moves or goes, each is to check. */
   links_to_check: Array<{ table: 'interface_connection_links'; id: string }>;
   blockers: DeploymentEnvironmentBlocker[];
   requires_confirmation: boolean;
@@ -731,22 +730,21 @@ export class AppInstancesService {
         blockers.push({ code: body.code, message: body.message, params: body.params ?? {} });
       });
     }
-    const { usages, configurations } = deploymentEnvironmentEffect(state, command.environment);
+    const { usages } = deploymentEnvironmentEffect(state, command.environment);
     const fingerprint = interfaceChangeFingerprint({
       tenant_id: tenantId, user_id: actor.userId, operation: stable(command),
       usages: state.bindings.map((row) => ({ id: row.id, updated_at: row.updated_at })),
       deployments: [deployment, ...state.deployments.values()].map((row) => ({ id: row.id, environment: row.environment })),
       company_ids: [],
       link_ids: state.links.map((link) => link.id),
-      shared: state.configurations.map((row) => ({ id: row.id, updated_at: row.updated_at })),
     });
     const preview: DeploymentEnvironmentChangePreview = {
       command,
       deployment: { id: deployment.id, application_id: deployment.application_id, environment: { before: deployment.environment, after: command.environment } },
-      usages, configurations,
+      usages,
       links_to_check: state.links.map((link) => ({ table: 'interface_connection_links' as const, id: link.id })),
       blockers,
-      requires_confirmation: changed && (usages.length > 0 || configurations.length > 0),
+      requires_confirmation: changed && usages.length > 0,
       fingerprint,
     };
     return { preview, deployment };
@@ -762,20 +760,11 @@ export class AppInstancesService {
     const instance = await this.findOrFail(instanceId, tenantId, mg);
 
     const bindingsRepo = this.getBindingsRepo(mg);
-    const privateAndSharedUses = await bindingsRepo
+    const bindingCount = await bindingsRepo
       .createQueryBuilder('b')
       .where('b.tenant_id = :tenantId', { tenantId })
-      .andWhere(`(b.source_instance_id = :id OR b.target_instance_id = :id OR b.job_runner_instance_id = :id
-        OR EXISTS (SELECT 1 FROM interface_shared_configs c WHERE c.tenant_id = b.tenant_id
-          AND c.id = b.shared_config_id AND c.job_runner_instance_id = :id))`, { id: instanceId })
+      .andWhere('(b.source_instance_id = :id OR b.target_instance_id = :id OR b.job_runner_instance_id = :id)', { id: instanceId })
       .getCount();
-    const [{ unused }] = await mg.query(
-      `SELECT count(*)::int AS unused FROM interface_shared_configs c
-        WHERE c.tenant_id = $1 AND (c.source_instance_id = $2 OR c.target_instance_id = $2 OR c.job_runner_instance_id = $2)
-          AND NOT EXISTS (SELECT 1 FROM interface_bindings b WHERE b.tenant_id = c.tenant_id AND b.shared_config_id = c.id)`,
-      [tenantId, instanceId],
-    );
-    const bindingCount = privateAndSharedUses + unused;
     const assignmentsRepo = this.getAssignmentsRepo(mg);
     const assignmentCount = await assignmentsRepo.count({ where: { tenant_id: tenantId, app_instance_id: instanceId } as any });
     // Both counted, for one refusal the interface words (DEPLOYMENT_IN_USE): remove them first.

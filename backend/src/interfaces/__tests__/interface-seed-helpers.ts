@@ -124,19 +124,18 @@ export async function seedConnection(
   return row.id;
 }
 
-/** A physical link from a connection to its one owner: a private binding or a shared configuration. */
+/** A physical link from a connection to a binding. */
 export async function seedConnectionLink(
   runner: QueryRunner,
   tenantId: string,
   connectionId: string,
-  owner: { interface_binding_id: string } | { shared_config_id: string },
+  { interface_binding_id }: { interface_binding_id: string },
   notes: string | null = null,
 ): Promise<string> {
-  const [binding, config] = 'interface_binding_id' in owner ? [owner.interface_binding_id, null] : [null, owner.shared_config_id];
   const [row] = await runner.query(
-    `INSERT INTO interface_connection_links (tenant_id, connection_id, interface_binding_id, shared_config_id, notes)
-     VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-    [tenantId, connectionId, binding, config, notes],
+    `INSERT INTO interface_connection_links (tenant_id, connection_id, interface_binding_id, notes)
+     VALUES ($1, $2, $3, $4) RETURNING id`,
+    [tenantId, connectionId, interface_binding_id, notes],
   );
   return row.id;
 }
