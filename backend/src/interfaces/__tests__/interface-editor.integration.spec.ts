@@ -133,6 +133,16 @@ async function orders(runner: QueryRunner) {
   const rules = await mappings.listRules(mapping_set_id, undefined, { manager });
   assert.equal(rules.items.length, 40);
   for (const rule of rules.items) assert.deepEqual(rule.field_legs, { source: [input.id], target: [output], place: null });
+  // Direct again: the input it was given leaves with the middleware, and every field keeps its reference.
+  await runner.query('SAVEPOINT relayed');
+  const back: FlowEdit = { ...command, leg_type: 'direct', source_application_id: source, from_relay_id: null };
+  await editFlow(manager, actor, back, settings, (await editFlow(manager, actor, back, settings)).fingerprint);
+  const direct = await readFlow(manager, actor, interface_id);
+  assert.deepEqual([direct.legs.map(l => [l.id, l.leg_type]), direct.middleware], [[[output, 'direct']], []]);
+  for (const rule of (await mappings.listRules(mapping_set_id, undefined, { manager })).items) {
+    assert.deepEqual(rule.field_legs, { source: [output], target: [output], place: null });
+  }
+  await runner.query('ROLLBACK TO SAVEPOINT relayed');
   const extra = { ...command, leg_id: null, leg_type: 'extract' as const, source_application_id: target,
     target_application_id: null, to_relay_id: hub, from_relay_id: null, flow_label: 'Other' };
   const check = await editFlow(manager, actor, extra, settings);

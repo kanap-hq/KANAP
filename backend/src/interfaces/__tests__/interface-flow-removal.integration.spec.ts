@@ -363,7 +363,7 @@ async function lastTransferBecomesDirect(w: World) {
   assert.deepEqual((await ruleOf(w, w.card)).field_legs, { source: [], target: [w.badge], place: null });
 }
 
-/** An output that becomes direct leaves with it the processing that only it used. */
+/** An output that becomes direct leaves with it the processing that only it used, and the input that fed it alone. */
 async function stepOfAConvertedOutput(w: World) {
   await remove(w, w.people);
   const [{ id: stepBinding }] = await w.q('SELECT id FROM interface_bindings WHERE tenant_id = $1 AND interface_leg_id = $2', w.step);
@@ -374,11 +374,11 @@ async function stepOfAConvertedOutput(w: World) {
 
   const before = await w.read();
   const said = await w.h.changes.preview({ command: toDirect(w) }, w.actor, { manager: w.manager });
-  assert.deepEqual([[...said.removed].sort(), said.links, [...said.rules].sort()], [['prod', 'prod', 'qa'], 1, ['Badge', 'Job']]);
+  assert.deepEqual([[...said.removed].sort(), said.links, [...said.rules].sort()], [['prod', 'prod', 'prod', 'qa'], 1, ['Badge', 'Job']]);
   await w.apply(toDirect(w));
   const changes = await w.changes(before);
-  assert.deepEqual([changes.interface_bindings, changes.interface_delivery_steps, changes.interface_connection_links], [[3, 0], [1, 0], [1, 0]]);
-  assert.deepEqual(await legTypes(w), ['direct', 'direct', 'extract', 'load']);
+  assert.deepEqual([changes.interface_bindings, changes.interface_delivery_steps, changes.interface_connection_links], [[4, 0], [1, 0], [1, 0]]);
+  assert.deepEqual(await legTypes(w), ['direct', 'direct', 'load']);
   assert.deepEqual((await ruleOf(w, w.card)).field_legs, { source: [w.badge, null], target: [w.badge], place: null });
   const [job] = await w.q('SELECT applies_to_leg_id AS leg FROM interface_mapping_rules WHERE tenant_id = $1 AND id = $2', w.job);
   assert.deepEqual([job.leg, (await ruleOf(w, w.job)).field_legs], [null, null]);
@@ -391,7 +391,7 @@ async function stepOfAConvertedOutput(w: World) {
   assert.equal(codeOf(await refused(w, () => w.apply(toDirect(w)))), 'INTERFACE_FLOW_INVALID', 'a rule of this output is applied there');
   await w.q("DELETE FROM interface_mapping_fields WHERE tenant_id = $1 AND rule_id = $2 AND side = 'place'", w.card);
   const shared = await w.h.changes.preview({ command: toDirect(w) }, w.actor, { manager: w.manager });
-  assert.deepEqual([[...shared.removed].sort(), shared.links, shared.rules], [['prod', 'qa'], 0, ['Badge']]);
+  assert.deepEqual([[...shared.removed].sort(), shared.links, shared.rules], [['prod', 'prod', 'qa'], 0, ['Badge']]);
   await w.apply(toDirect(w));
   assert.deepEqual((await flowOf(w)).deliveries.find((d: any) => d.output_leg_id === w.course).step_leg_ids, [w.step]);
   assert.equal((await w.q('SELECT id FROM interface_bindings WHERE tenant_id = $1 AND id = $2', stepBinding)).length, 1);
@@ -522,8 +522,6 @@ async function oldTemplate(w: World) {
   const { id: old, legs } = await template(w);
   await w.runner.query('SAVEPOINT direct');
   await w.apply({ ...toDirect(w, w.hr, w.training), interface_id: old, leg_id: legs.load });
-  assert.deepEqual(await legTypes(w, old), ['direct', 'extract']);
-  await w.apply(command(w, legs.extract, old));
   assert.deepEqual([await legTypes(w, old), await declared(w, old)], [['direct'], []]);
   await w.runner.query('ROLLBACK TO SAVEPOINT direct');
 

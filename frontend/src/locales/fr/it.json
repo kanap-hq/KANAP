@@ -3571,7 +3571,6 @@
         "routeOutput": "Destination dans le flux",
         "destinations": "Sorties de cette interface",
         "directNeedsOutput": "Pour passer en direct, cette entrée doit alimenter seule une sortie indépendante.",
-        "keepInput": "L’entrée reste disponible via le middleware.",
         "mappingCount_one": "{{count}} règle de mappage",
         "mappingCount_other": "{{count}} règles de mappage",
         "clearOutput": "Retirer le filtre de sortie",
@@ -3598,7 +3597,6 @@
         "newInput": "Ajouter une entrée",
         "discard": "Abandonner les modifications ?",
         "discardText": "Les modifications de ce formulaire seront perdues.",
-        "addInput": "Une nouvelle entrée acheminera les données au middleware.",
         "multiSource": "Conservez une seule entrée pour passer en direct.",
         "newOutput": "Ajouter une sortie"
       }

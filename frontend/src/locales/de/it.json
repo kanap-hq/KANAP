@@ -3571,7 +3571,6 @@
         "routeOutput": "Ziel im Fluss",
         "destinations": "Ausgänge dieser Schnittstelle",
         "directNeedsOutput": "Für einen direkten Fluss muss dieser Eingang allein einen unabhängigen Ausgang versorgen.",
-        "keepInput": "Der Eingang bleibt über Middleware verfügbar.",
         "mappingCount_one": "{{count}} Zuordnungsregel",
         "mappingCount_other": "{{count}} Zuordnungsregeln",
         "clearOutput": "Ausgangsfilter entfernen",
@@ -3598,7 +3597,6 @@
         "newInput": "Eingang hinzufügen",
         "discard": "Änderungen verwerfen?",
         "discardText": "Die Änderungen in diesem Formular gehen verloren.",
-        "addInput": "Ein neuer Eingang leitet die Daten an die Middleware weiter.",
         "multiSource": "Behalten Sie einen einzigen Eingang, bevor Sie zu einem direkten Fluss wechseln.",
         "newOutput": "Ausgang hinzufügen"
       }
