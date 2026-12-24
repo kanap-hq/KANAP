@@ -56,9 +56,9 @@ The **Duplicate Interface** action creates a copy of an existing interface, usef
 
 **Binding copy behavior (when `copyBindings=true`):**
 - A plain duplicate keeps the deployments. A company copy can limit the selection to specific instances. The preview identifies missing deployments and ties. It skips those bindings and omits instances left empty.
-- Each copied binding gets its own values and network links. The original keeps its own.
+- Each copied binding gets its own network links, and the same jobs as the original. A job that runs on a deployment the copy replaces becomes the job of that name at the new place, created with the same settings when there is none.
+- The messages linked to a job are linked to the same messages of the copy
 - The status of each binding is kept
-- Environment-specific fields are cleared: `source_endpoint`, `target_endpoint`, `trigger_details`, `env_job_name`, `authentication_mode`, `monitoring_url`, `env_notes`
 
 **Behavior:**
 1. User selects exactly one interface in the grid
@@ -76,7 +76,7 @@ When creating a new version of an application (via `POST /applications/:id/creat
 **Endpoint:** `GET /applications/:id/interfaces-for-migration`
 **Permission:** `reader` level on `applications`
 
-**Returns** the direct interfaces, declared middleware roles and integration tool usages of this application. A tool is used through the bindings that name it.
+**Returns** the direct interfaces, the declared middleware roles and the interfaces with a job that runs on a deployment of this application.
 
 | Field | Description |
 |-------|-------------|
@@ -218,7 +218,7 @@ Common leg columns:
 - `job_name` (string, only meaningful for some legs)
 
 In the UI, the **Flow** tab draws these legs: inputs, middleware or direct box, outputs.
-`trigger_type`, `integration_pattern`, `data_format` and `job_name` are set per instance, on the **Instances** tab. The values stored on the leg are the defaults an instance starts from.
+`trigger_type`, `integration_pattern` and `data_format` are set on the jobs, in the **Instances** tab. The values stored on the leg are the defaults of a binding without a job.
 
 #### Case A – Integration route type = Via middleware
 Three legs are auto-created:
@@ -304,26 +304,31 @@ An instance can use deployments outside its environment. A QA instance with two 
 
 The change preview identifies affected usages, links and mapping rules. Confirmation verifies the fingerprint again. Changing the route type requires review whenever it would remove instances, bindings or targeted rules. A leg-specific rule can be removed or reassigned explicitly.
 
-### 5.1 Common env leg fields
+### 5.1 Jobs
 
-Each binding holds its own values.
+A binding holds its status, its network links and its list of jobs, in order. A job (`interface_jobs`) is a name and a place. Several bindings and several interfaces can use the same one, and a change made in its window applies to all of them.
 
 |Field name|Label|Type|Required|Notes|
 |---|---|---|---|---|
-|`source_endpoint`|Source Endpoint|String/URL|No|File path, URL, queue name… Used for EXTRACT / LOAD / DIRECT legs.|
-|`target_endpoint`|Target Endpoint|String/URL|No|File path, URL, queue name… Used for EXTRACT / LOAD / DIRECT legs.|
+|`name`|Job name|String|Yes|One job per name (without case) at a place.|
+|`runner_instance_id` / `runner_asset_id`|Runs on|Deployment or server|No|At most one of the two.|
+|`roles`|Role|Multi-value: extract, transform, load|No||
+|`trigger_type`|Trigger type|Enum|No|Values from configuration.|
 |`trigger_details`|Trigger details|Text|No|Cron expression, event description, batch window, etc.|
-|`env_job_name`|Job Name|String|No|Env-specific job/flow ID.|
-|`authentication_mode`|Authentication Mode|Enum|No|Values from configuration: service account / OAuth2 / API key / certificate / etc.|
-|`monitoring_url`|Monitoring URL|URL|No|Link to monitoring/alerting dashboard.|
-|`env_notes`|Notes|Multi-line|No|Free text: specifics for this environment.|
-|`integration_tool_application_id`|Integration tool|Application reference|No|Optional ETL / integration tool application used to run this leg in the given environment. Only shown for `via_middleware` routes and defaults from the middleware applications defined on the Overview tab.|
+|`integration_pattern`|Pattern|Enum|No|Values from configuration.|
+|`data_format`|Output format|Enum|No|Values from configuration.|
+|`authentication_mode`|Authentication mode|Enum|No|Values from configuration.|
+|`monitoring_url`|Monitoring URL|URL|No|Link to a monitoring dashboard.|
+|`source_addresses` / `target_addresses`|Source addresses / Target addresses|Multi-line|No|One address per line: file path, URL, queue name.|
+|`notes`|Notes|Multi-line|No||
+
+The messages a job handles are linked by hand, in each interface (`interface_job_messages`).
 
 ### 5.2 Routes
 
 A direct leg connects the two business applications. On a middleware route, the extract goes to a relay and the load leaves a relay. A transform can connect relays explicitly. A missing handoff leaves a discontinuity.
 
-Each leg holds the default values of its interface. Each binding holds its own values and network links, so a change to one binding leaves the others as they are.
+Each leg holds the default values of its interface. Each binding holds its own jobs and network links, so a change to the list of one binding leaves the others as they are.
 ---
 
 ## 6. Data & Compliance (Data & Compliance tab)

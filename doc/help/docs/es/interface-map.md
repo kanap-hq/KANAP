@@ -190,7 +190,7 @@ En la vista Flujo, cada arista representa un flujo de una interfaz. Su panel mue
 - **Abrir interfaz**: abre el espacio de trabajo de la interfaz
 - **Ver las instancias**: abre la vista Instancias en esta interfaz, si tiene alguna. Si ninguna funciona en el entorno elegido, el mapa muestra todos los entornos
 
-En la vista Instancias, seleccione una arista para ver sus despliegues, puntos de conexión y nombre de trabajo, si están disponibles. El panel indica la interfaz, la instancia, el entorno, el tramo y el estado de la arista, así como las posibles diferencias entre entornos. Haga clic en la interfaz para abrir su instancia. Los mensajes y las conexiones de red aparecen en el mismo panel. Cada tarjeta de conexión indica el origen, el destino, los protocolos, y la instancia y el tramo que la utilizan. **Abrir conexión** abre el espacio de trabajo de la conexión. **Ver en el mapa de conexiones** abre la topología de infraestructura centrada en la conexión.
+En la vista Instancias, seleccione una arista para ver sus despliegues y sus trabajos, cada uno con sus direcciones si están disponibles. El panel indica la interfaz, la instancia, el entorno, el tramo y el estado de la arista, así como las posibles diferencias entre entornos. Haga clic en la interfaz para abrir su instancia. Los mensajes y las conexiones de red aparecen en el mismo panel. Cada tarjeta de conexión indica el origen, el destino, los protocolos, y la instancia y el tramo que la utilizan. **Abrir conexión** abre el espacio de trabajo de la conexión. **Ver en el mapa de conexiones** abre la topología de infraestructura centrada en la conexión.
 
 Si no tiene acceso de lectura a Infraestructura, los paneles indican que no puede consultar las conexiones de red ni los servidores.
 

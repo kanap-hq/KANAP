@@ -768,7 +768,7 @@
       "duplicateDescription": "Crear una copia de \"{{name}}\".",
       "copyEnvBindings": "Copiar las instancias",
       "copyUnavailable": "Esta versión no permite copiar todos los flujos o tratamientos de las interfaces seleccionadas.",
-      "completeCopy": "Cada instancia conserva sus despliegues, exclusiones, tratamientos, estados y enlaces de red. La copia es independiente del original.",
+      "completeCopy": "Cada instancia conserva sus despliegues, exclusiones, trabajos, estados y enlaces de red. Los trabajos son comunes con el original.",
       "duplicating": "Duplicando…",
       "duplicate": "Duplicar",
       "columns": {
@@ -3667,7 +3667,7 @@
       "copyContracts": "Contratos",
       "copyInstances": "Despliegues",
       "copyBindings": "Instancias de las interfaces",
-      "bindingsHint": "Cada instancia conserva sus despliegues, exclusiones, tratamientos y enlaces de red, y comienza con el estado Propuesto. La copia es independiente del original.",
+      "bindingsHint": "Cada instancia conserva sus despliegues, exclusiones, trabajos y enlaces de red, y comienza con el estado Propuesto. Los trabajos son comunes con el original.",
       "suitesNotCopied": "No se copian: las suites, los archivos adjuntos, las fechas, la última prueba de recuperación y la revisión de la clasificación.",
       "loadingInterfaces": "Cargando interfaces…",
       "noInterfaces": "No se encontraron interfaces para esta aplicación.",

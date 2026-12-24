@@ -768,7 +768,7 @@
       "duplicateDescription": "Eine Kopie von \"{{name}}\" erstellen.",
       "copyEnvBindings": "Instanzen kopieren",
       "copyUnavailable": "Diese Version kann nicht alle Datenflüsse oder Verarbeitungseinstellungen der ausgewählten Schnittstellen kopieren.",
-      "completeCopy": "Jede Instanz behält ihre Bereitstellungen, Ausschlüsse, Verarbeitungseinstellungen, Status und Netzwerkverbindungen. Die Kopie ist unabhängig vom Original.",
+      "completeCopy": "Jede Instanz behält ihre Bereitstellungen, Ausschlüsse, Jobs, Status und Netzwerkverbindungen. Die Jobs sind mit dem Original gemeinsam.",
       "duplicating": "Wird dupliziert…",
       "duplicate": "Duplizieren",
       "columns": {
@@ -3667,7 +3667,7 @@
       "copyContracts": "Verträge",
       "copyInstances": "Bereitstellungen",
       "copyBindings": "Schnittstelleninstanzen",
-      "bindingsHint": "Jede Instanz behält ihre Bereitstellungen, Ausschlüsse, Verarbeitungseinstellungen und Netzwerkverbindungen und startet mit dem Status Vorgeschlagen. Die Kopie ist unabhängig vom Original.",
+      "bindingsHint": "Jede Instanz behält ihre Bereitstellungen, Ausschlüsse, Jobs und Netzwerkverbindungen und startet mit dem Status Vorgeschlagen. Die Jobs sind mit dem Original gemeinsam.",
       "suitesNotCopied": "Nicht kopiert: Suiten, Anhänge, Datumsangaben, der letzte Wiederherstellungstest und die Klassifizierungsprüfung.",
       "loadingInterfaces": "Schnittstellen werden geladen…",
       "noInterfaces": "Keine Schnittstellen für diese Anwendung gefunden.",

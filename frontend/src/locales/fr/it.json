@@ -768,7 +768,7 @@
       "duplicateDescription": "Créer une copie de « {{name}} ».",
       "copyEnvBindings": "Copier les instances",
       "copyUnavailable": "Cette version ne permet pas de copier tous les flux ou traitements des interfaces sélectionnées.",
-      "completeCopy": "Chaque instance conserve ses déploiements, exclusions, traitements, statuts et liens réseau. La copie est indépendante de l’original.",
+      "completeCopy": "Chaque instance conserve ses déploiements, exclusions, jobs, statuts et liens réseau. Les jobs sont communs avec l’original.",
       "duplicating": "Duplication en cours…",
       "duplicate": "Dupliquer",
       "columns": {
@@ -3667,7 +3667,7 @@
       "copyContracts": "Contrats",
       "copyInstances": "Déploiements",
       "copyBindings": "Instances des interfaces",
-      "bindingsHint": "Chaque instance conserve ses déploiements, exclusions, traitements et liens réseau, et démarre au statut Proposé. La copie est indépendante de l’original.",
+      "bindingsHint": "Chaque instance conserve ses déploiements, exclusions, jobs et liens réseau, et démarre au statut Proposé. Les jobs sont communs avec l’original.",
       "suitesNotCopied": "Non copiés : les suites, les pièces jointes, les dates, le dernier test de reprise et la revue de classification.",
       "loadingInterfaces": "Chargement des interfaces…",
       "noInterfaces": "Aucune interface trouvée pour cette application.",

@@ -190,7 +190,7 @@ In the Flow view, a link is one flow of an interface. Its panel shows:
 - **Open interface**: Opens the interface workspace
 - **View the instances**: Opens the Instances view on this interface, when it has any. If none runs in the environment chosen, the map shows all environments
 
-In the Instances view, select a link to see its deployments, endpoints and job name when available. The panel names the interface, instance, environment, leg and status of the link, with any environment gaps. Click the interface to open its instance. The messages and the network connections appear in the same panel. Each connection card shows source, destination, protocols, and the instance and leg it serves. **Open connection** opens the connection workspace. **View in Connection Map** opens the infrastructure topology, focused on the connection.
+In the Instances view, select a link to see its deployments and its jobs, each with its addresses when available. The panel names the interface, instance, environment, leg and status of the link, with any environment gaps. Click the interface to open its instance. The messages and the network connections appear in the same panel. Each connection card shows source, destination, protocols, and the instance and leg it serves. **Open connection** opens the connection workspace. **View in Connection Map** opens the infrastructure topology, focused on the connection.
 
 Without read access to Infrastructure, the panels say the network connections and servers are not readable.
 

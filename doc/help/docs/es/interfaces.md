@@ -98,20 +98,22 @@ Una misma instancia debe cumplir los dos filtros. Por ejemplo, elija **QA** en *
 
 ## El archivo de interfaces { #the-interface-file }
 
-El archivo de interfaces puede ser un CSV o un libro de Excel de una sola hoja. Cada fila describe una interfaz, un tramo, una instancia, un tramo configurado en una instancia o un vínculo a una conexión de red. La columna `row_type` identifica el tipo de fila. Los nombres de las columnas se mantienen en inglés en todos los idiomas. Para los valores de las listas de configuración, el archivo utiliza códigos. En una interfaz, `interface_type` y `data_category` son opcionales.
+El archivo de interfaces puede ser un CSV o un libro de Excel de una sola hoja. Cada fila describe una interfaz, un tramo, una instancia, un trabajo, un tramo configurado en una instancia o un vínculo a una conexión de red. La columna `row_type` identifica el tipo de fila. Los nombres de las columnas se mantienen en inglés en todos los idiomas. Para los valores de las listas de configuración, el archivo utiliza códigos. En una interfaz, `interface_type` y `data_category` son opcionales.
 
-Con el nivel Lector en Aplicaciones, use **Exportar** para descargar los resultados en CSV o Excel. La exportación respeta la búsqueda, los filtros de columna, **Entorno** y **Despliegues**. Incluye los tramos y las instancias con sus configuraciones. Para incluir los vínculos a conexiones de red y los servidores que ejecutan trabajos necesita acceso de lectura a Infraestructura. Un mensaje le avisa si se han omitido.
+Cada trabajo tiene una sola fila (`job`), sea cual sea el número de flujos que lo usan. Contiene su nombre, el lugar donde se ejecuta (`runs_on`) y sus parámetros. En la fila de un tramo configurado en una instancia (`usage`), la columna `jobs` indica sus trabajos en orden: escriba el `ref` de sus filas, separados por `|`. El archivo no incluye los vínculos entre los trabajos y los mensajes, y la importación conserva los que existen.
 
-Los intercambios sencillos conservan el formato habitual. Si una instancia utiliza varias veces el mismo tramo, por ejemplo, Kadratis añade filas para describir los vínculos entre los pasos. La columna `file_version` indica entonces 2. Puede comprobar este archivo en el mismo espacio de trabajo. Conserve todas las filas, columnas y referencias en una sola hoja. Con el editor ampliado puede cambiar el estado de un uso, la configuración de un tratamiento o la selección de una entrada existente. Revise el informe antes de cargar los cambios. Kadratis calcula el estado de la instancia a partir de sus usos.
+Con el nivel Lector en Aplicaciones, use **Exportar** para descargar los resultados en CSV o Excel. La exportación respeta la búsqueda, los filtros de columna, **Entorno** y **Despliegues**. Incluye los tramos y las instancias con sus trabajos. Para incluir los vínculos a conexiones de red y los servidores que ejecutan trabajos necesita acceso de lectura a Infraestructura. Un mensaje le avisa si se han omitido.
+
+Los intercambios sencillos conservan el formato habitual. Si una instancia utiliza varias veces el mismo tramo, por ejemplo, Kadratis añade filas para describir los vínculos entre los pasos. La columna `file_version` indica entonces 2. Puede comprobar este archivo en el mismo espacio de trabajo. Conserve todas las filas, columnas y referencias en una sola hoja. Con el editor ampliado puede cambiar el estado de un uso, los parámetros de un trabajo, los trabajos de un uso o la selección de una entrada existente. Revise el informe antes de cargar los cambios. Kadratis calcula el estado de la instancia a partir de sus usos.
 
 Para trasladar todo el espacio de trabajo con las asignaciones de campos, pida al administrador que transfiera el entorno completo con el historial de auditoría.
 
 Con el nivel Miembro en Aplicaciones, haga clic en **Importar** y seleccione un archivo o arrástrelo a **Importar el archivo de interfaces**. Si el archivo contiene vínculos a conexiones de red o servidores que ejecutan trabajos, también necesita acceso de lectura a Infraestructura.
 
-1. Revise el informe. Enumera los registros que se crearán o actualizarán y explica por qué se han rechazado ciertas filas. **Por confirmar** señala las filas que utilizan un despliegue fuera del entorno de su instancia.
+1. Revise el informe. Enumera los registros que se crearán o actualizarán y explica por qué se han rechazado ciertas filas. **Por confirmar** señala las filas que utilizan un despliegue fuera del entorno de su instancia, los trabajos cuyos parámetros o vínculos con mensajes se eliminarían y las demás interfaces afectadas por el cambio de un trabajo.
 2. Haga clic en **Cargar** o, si el informe indica cambios que requieren confirmación, en **Confirmar y cargar**.
 
-Puede importar hasta 100 interfaces por archivo. Una sola fila rechazada impide importar todo el archivo. Cargar dos veces los mismos datos no genera duplicados. Los registros que se omiten del archivo se conservan. Si los datos cambian tras la comprobación, revise el informe actualizado antes de volver a cargarlos.
+Puede importar hasta 100 interfaces por archivo. Una sola fila rechazada impide importar todo el archivo. Cargar dos veces los mismos datos no genera duplicados. Los registros que se omiten del archivo se conservan. Si los datos cambian tras la comprobación, revise el informe actualizado antes de volver a cargarlos. Se rechaza un archivo exportado antes de que los trabajos tuvieran sus propias filas: exporte de nuevo las interfaces.
 
 Exporte algunas interfaces sencillas para usarlas como plantilla.
 
@@ -122,12 +124,12 @@ Exporte algunas interfaces sencillas para usarlas como plantilla.
 Haga clic en cualquier fila para abrir el espacio de trabajo. Edite el nombre en el encabezado y las propiedades de la interfaz en el panel derecho. Tres de sus seis pestañas describen el intercambio, de la idea al detalle:
 
 - **Flujo** dibuja los flujos lógicos: las entradas, las salidas y lo que lleva los datos entre ellas
-- **Instancias** documenta cómo funcionan esos flujos en cada entorno: despliegues, trabajos, direcciones y conexiones de red
+- **Instancias** documenta cómo funcionan esos flujos en cada entorno: despliegues, trabajos y conexiones de red
 - **Mapeo de datos** precisa los mensajes que circulan y los campos que contienen
 
 **Vista general** contiene la especificación, **Relaciones** los vínculos con otros registros e **Historial** los [cambios del registro](record-history.md).
 
-**Valores que ya no se proponen**: el tipo de interfaz, la categoría de datos, el ciclo de vida, la criticidad, la clasificación de datos, y el estado y el modo de autenticación de una instancia ofrecen los valores que siguen disponibles en [Configuración del Panorama IT](it-ops-settings.md). Un valor con **Dejar de proponer** marcado permanece en las interfaces y las instancias que ya lo tienen, que lo conservan al guardarse. Los demás no pueden tomarlo, ni en esta página ni a través de Kad. En la pestaña **Flujo**, un disparador, un patrón o un formato que ya no se propone sigue disponible mientras un tramo de la interfaz lo tenga.
+**Valores que ya no se proponen**: el tipo de interfaz, la categoría de datos, el ciclo de vida, la criticidad, la clasificación de datos, el estado de una instancia, y el tipo de disparador, el patrón, el formato de salida y el modo de autenticación de un trabajo ofrecen los valores que siguen disponibles en [Configuración del Panorama IT](it-ops-settings.md). Un valor con **Dejar de proponer** marcado permanece en las interfaces, las instancias y los trabajos que ya lo tienen, que lo conservan al guardarse. Los demás no pueden tomarlo, ni en esta página ni a través de Kad.
 
 El encabezado ofrece **Ver en el mapa** y **Eliminar**, el icono de papelera con el nombre en la información emergente (`applications:admin`). La confirmación realiza la misma comprobación que **Eliminar** en la lista e indica que la acción no se puede deshacer. Si la interfaz tiene instancias, lo indica y ofrece **Eliminar también las instancias**. Marque esta opción para habilitar la eliminación. Se eliminan la interfaz y sus instancias, y se conservan las conexiones. Después se vuelve a abrir la lista.
 
@@ -234,9 +236,9 @@ Si se abre la vista previa, nada se guarda hasta que confirme. Los cambios sin v
 
 ### Instancias { #instances }
 
-Una instancia es una forma en que funciona la interfaz: en un entorno, con sus despliegues, sus trabajos y sus direcciones. Cada instancia tiene su propio diagrama. Pulse su nombre para contraerlo o expandirlo. Un enlace desde el [mapa de interfaces](interface-map.md) le lleva a la instancia correspondiente. El encabezado indica su entorno. Una instancia de QA puede leer un despliegue de producción.
+Una instancia es una forma en que funciona la interfaz: en un entorno, con sus despliegues y sus trabajos. Cada instancia tiene su propio diagrama. Pulse su nombre para contraerlo o expandirlo. Un enlace desde el [mapa de interfaces](interface-map.md) le lleva a la instancia correspondiente. El encabezado indica su entorno. Una instancia de QA puede leer un despliegue de producción.
 
-Abra el origen o el destino que desea configurar. En un flujo directo, el origen, el cuadro y el destino abren la misma ventana. En **Direcciones, formato y red**, elija el desencadenador, el patrón y el formato de este tramo en esta instancia. Por ejemplo, puede recibir CSV y enviar XML. Un valor que nadie ha elegido muestra **Sin definir**. El navegador recuerda si dejó la sección abierta o cerrada.
+Abra el origen o el destino que desea configurar. En un flujo directo, el origen, el cuadro y el destino abren la misma ventana. Contiene los despliegues, el estado, los [trabajos](#jobs) y las conexiones de red de este tramo en esta instancia.
 
 La ventana de un tramo existente guarda cada campo por sí sola, como en [Flujo](#flow), y se cierra con **Cerrar**. Un cambio de mayor alcance, por ejemplo la elección de un despliegue de otro entorno, pide antes una confirmación.
 
@@ -250,17 +252,38 @@ Vía un middleware, un destino lee todos los despliegues de cada uno de sus orí
 
 ##### Trabajos { #jobs }
 
-Introduzca el **Nombre del trabajo** y, en **Se ejecuta en**, la aplicación o el servidor que lo ejecuta. El trabajo es opcional.
+Un trabajo es un nombre y el lugar donde se ejecuta: un despliegue o un servidor. Tiene sus propios parámetros técnicos, y varios flujos e interfaces pueden compartirlo. El trabajo es opcional.
 
-- **Directo**: introduzca el trabajo una sola vez para todos los flujos del cuadro. Cada flujo conserva sus despliegues, su estado, sus mensajes, sus direcciones y sus conexiones de red. Los flujos con nombres de trabajo diferentes se dibujan por separado, cada uno con su origen y sus destinos. Lo mismo ocurre con un mismo nombre de trabajo que se ejecuta en lugares distintos. Los flujos sin nombre de trabajo siguen agrupados con los demás mientras solo se conozca un nombre de trabajo.
-- **Middleware**: un único cuadro muestra el middleware y los destinos que alimenta. Su ventana muestra los trabajos que ejecuta. **Se ejecuta en** ofrece primero el middleware, los orígenes que lo alimentan y los destinos que alimenta. **Añadir un trabajo** agrega otro a continuación: los trabajos se ejecutan en el orden mostrado. Describa el cálculo en **Mapeo de datos**.
-- **Origen o destino detrás de un middleware**: su ventana muestra su propio trabajo y los trabajos del middleware que se ejecutan en su despliegue. **Añadir un trabajo** agrega un trabajo del middleware que se ejecuta allí.
+Introduzca el **Nombre del trabajo** y, en **Se ejecuta en**, la aplicación o el servidor que lo ejecuta. Mientras escribe el nombre, Kadratis propone los trabajos existentes, cada uno con su lugar y las interfaces que lo usan. Elija uno para vincularlo con sus parámetros. Si escribe el nombre y el lugar de un trabajo existente, Kadratis vincula ese trabajo. Un nombre sin lugar crea un trabajo nuevo, salvo que elija uno de la lista.
 
-Cuando un cuadro alimenta varios destinos, **Se aplica a** indica si el trabajo sirve a todos o **Solo este flujo**. El campo está disponible en cuanto se introduce un nombre de trabajo. Un flujo sin trabajo muestra un nombre vacío, aunque los demás flujos de su cuadro tengan uno. Para separar un destino, ábralo, elija **Solo este flujo** e introduzca otro nombre de trabajo: los demás flujos conservan el suyo. La flecha al final de un trabajo abre sus detalles. La cruz lo quita.
+**Añadir un trabajo** agrega otro, en todas las ventanas. Los trabajos se ejecutan uno tras otro, en el orden mostrado.
+
+- **Origen o destino**: un trabajo añadido aquí pertenece a este flujo. Un trabajo nuevo recibe la función **Extracción** en un origen y **Carga** en un destino. Detrás de un middleware, la ventana muestra también los trabajos del middleware que se ejecutan en este despliegue.
+- **Directo**: introduzca los trabajos una sola vez para todos los flujos del cuadro. Cada flujo conserva sus despliegues, su estado, sus mensajes y sus conexiones de red. Los flujos que no tienen ningún trabajo en común se dibujan por separado, cada uno con su origen y sus destinos. Los flujos sin trabajo siguen agrupados con los demás mientras el cuadro no se divida.
+- **Middleware**: un único cuadro muestra el middleware y los destinos que alimenta. Su ventana muestra los trabajos que ejecuta, y los trabajos de sus orígenes y destinos que se ejecutan fuera de su propio despliegue. **Se ejecuta en** ofrece primero el middleware, los orígenes que lo alimentan y los destinos que alimenta. Describa el cálculo en **Mapeo de datos**.
+
+Cuando un cuadro alimenta varios destinos, **Se aplica a** indica si los trabajos sirven a todos o **Solo este flujo**. El campo está disponible en cuanto se introduce un trabajo. Un flujo sin trabajo muestra un nombre vacío, aunque los demás flujos de su cuadro tengan uno. Para separar un destino, ábralo, elija **Solo este flujo** e introduzca otro trabajo: los demás flujos conservan el suyo.
+
+En estas ventanas puede cambiar el nombre o el lugar de un trabajo. Si otra interfaz usa el trabajo, la interfaz abierta recibe su propio trabajo, con los mismos parámetros y vínculos con mensajes, y las demás interfaces conservan el suyo. En caso contrario, cambia el propio trabajo. Para cambiar el nombre de un trabajo en todas sus interfaces, use [su ventana](#job-window).
+
+La cruz quita un trabajo del flujo. Al quitar o sustituir un trabajo, Kadratis pide confirmación cuando se perderían parámetros o vínculos con mensajes. Un trabajo que ya no usa ningún flujo se elimina.
 
 Un pequeño icono de terminal señala la aplicación o el middleware donde se ejecutan trabajos. Cuando un trabajo directo se ejecuta fuera de las aplicaciones dibujadas, o cuando no se ha indicado el lugar, el icono está en el cuadro central. Sitúe el puntero sobre él para ver los nombres de los trabajos, y el lugar si está fuera del diagrama. Púlselo para abrir la ventana que los muestra.
 
-Dos instancias de un mismo entorno pueden usar los mismos despliegues para las mismas empresas, siempre que algo las distinga, casi siempre el nombre del trabajo. Si un cambio las dejara duplicadas, por ejemplo al vaciar un nombre de trabajo, Kadratis lo rechaza e indica las dos instancias. Asigne otro trabajo a una de las dos o elimine una.
+Dos instancias de un mismo entorno pueden usar los mismos despliegues para las mismas empresas, siempre que algo las distinga, casi siempre el trabajo. Si un cambio las dejara duplicadas, por ejemplo al quitar un trabajo, Kadratis lo rechaza e indica las dos instancias. Asigne otro trabajo a una de las dos o elimine una.
+
+##### La ventana de un trabajo { #job-window }
+
+La flecha al final de un trabajo abre su ventana. Bajo el título, **Usado por** indica las interfaces que usan el trabajo. Cada campo se guarda por sí solo y se aplica a todas ellas.
+
+- **Nombre del trabajo** y **Se ejecuta en**: se rechazan un nombre y un lugar que ya tiene otro trabajo
+- **Función**: **Extracción**, **Transformación**, **Carga**, una o varias
+- **Tipo de disparador**, **Detalles del disparador**, **Patrón** y **Formato de salida**. El primer trabajo de un flujo toma el tipo de disparador, el patrón y el formato de su tramo, si los tiene
+- **Modo de autenticación** y **URL de supervisión**
+- **Direcciones de origen** y **Direcciones de destino**: una dirección por línea
+- **Notas**
+
+**Mensajes en INT-4** muestra los mensajes de la interfaz abierta que trata este trabajo. Use **Vincular un mensaje** para añadir uno, **Desvincular** para quitarlo y **Ver mapeo** para abrir sus reglas. Usted elige cada vínculo.
 
 ##### Mensajes de una instancia { #instance-messages }
 
@@ -274,7 +297,7 @@ Con el permiso `applications:member`, elija **Añadir una instancia** y rellene 
 2. **Estado**: se aplica a la instancia y a todos sus tramos. Después puede modificar cada tramo en su propia ventana.
 3. **Nombre** y la restricción a determinadas empresas son opcionales.
 4. Elija los despliegues de origen y de destino, y el del middleware si lo hay. Si solo hay un despliegue compatible en ese entorno, aparece preseleccionado. Elija expresamente los despliegues de otros entornos. Cuando una aplicación no tiene despliegue en ese entorno, **+ Crear el despliegue …** lo añade desde la lista. En los flujos directos, elija un despliegue por aplicación de origen y uno por destino. Puede completar más tarde los tramos pendientes.
-5. **Nombre del trabajo** y **Se ejecuta en**: busque el lugar donde se ejecuta el trabajo. La lista empieza por los despliegues que el trabajo lee o alimenta. Siguen las demás aplicaciones desplegadas (un planificador, por ejemplo) y después los servidores (para una tarea programada, por ejemplo). Para elegir o ver un servidor necesita acceso a Infraestructura. Sin ese acceso, el campo indica que el servidor está oculto y no puede modificarlo. Un servidor no se puede eliminar mientras se ejecute un trabajo en él. Si la instancia tiene varios trabajos, abra **Trabajos** para rellenar cada uno.
+5. **Nombre del trabajo** y **Se ejecuta en**: elija un trabajo existente, o escriba un nombre nuevo y busque el lugar donde se ejecuta el trabajo (consulte [Trabajos](#jobs)). La lista de lugares empieza por los despliegues que el trabajo lee o alimenta. Siguen las demás aplicaciones desplegadas (un planificador, por ejemplo) y después los servidores (para una tarea programada, por ejemplo). Para elegir o ver un servidor necesita acceso a Infraestructura. Sin ese acceso, el campo indica que el servidor está oculto y no puede modificarlo. Un servidor no se puede eliminar mientras se ejecute un trabajo en él. Si la instancia tiene varios trabajos, abra **Trabajos** para rellenar cada uno.
 
 Para una puesta en marcha conjunta, pulse **Añadir un destino** junto al primer destino y elija cada despliegue adicional. Para iniciar cada centro por separado, cree una instancia por centro.
 
@@ -284,7 +307,7 @@ A la derecha de la cabecera de una instancia, dos iconos permiten editarla o eli
 
 #### Despliegues y conexiones de red
 
-Abra un origen o un destino para consultar los despliegues, el trabajo, la autenticación, las direcciones, el desencadenante, la supervisión y las notas. Un aviso naranja señala un despliegue fuera del entorno o del ámbito de empresas previsto. Un eslabón roto naranja indica un tramo activo sin conexión de red. Abra el icono para ver las conexiones. Se requiere acceso a Infraestructura. Al quitar el vínculo, la [conexión](connections.md) permanece en el registro.
+Abra un origen o un destino para consultar sus despliegues, su estado, sus trabajos y sus conexiones de red. Un aviso naranja señala un despliegue fuera del entorno o del ámbito de empresas previsto. Un eslabón roto naranja indica un tramo activo sin conexión de red. Abra el icono para ver las conexiones. Se requiere acceso a Infraestructura. Al quitar el vínculo, la [conexión](connections.md) permanece en el registro.
 
 Para vincular una conexión, pulse **Añadir** en las conexiones de red de la ventana del tramo. La lista ofrece primero las conexiones en las que interviene un servidor del despliegue de origen o de destino. Desmarque **Solo los servidores de estos despliegues** para verlas todas. Si estos servidores no tienen ninguna conexión que ofrecer, la lista muestra todas las conexiones desde el principio.
 
@@ -344,7 +367,7 @@ Use esto cuando desee una copia independiente de una interfaz, típicamente para
 
 Los grupos y las reglas de mapeo conservan su orden. Las asignaciones de campos, las condiciones y los lugares de procesamiento se refieren a los pasos correspondientes de la copia. Para elegir una empresa necesita permiso de lectura de empresas. Si la interfaz cambia antes de confirmar, revise las opciones de copia actualizadas.
 
-Una copia con las instancias conserva sus despliegues, su configuración, sus estados, sus exclusiones y sus vínculos a conexiones de red. Es independiente del original.
+Una copia con las instancias conserva sus despliegues, sus estados, sus exclusiones y sus vínculos a conexiones de red. Usa los mismos trabajos que el original: el cambio de un trabajo compartido se aplica a los dos. Cuando la copia sustituye el despliegue donde se ejecuta un trabajo, usa el trabajo del mismo nombre en el nuevo despliegue, o lo crea con los mismos parámetros. Los vínculos de los trabajos con mensajes apuntan a los mensajes de la copia.
 
 **Para una empresa**: úselo cuando las mismas dos aplicaciones intercambian los mismos datos para otra empresa, en otros despliegues. El campo ofrece las empresas del origen y del destino, y aparece cuando tienen alguna. La copia se restringe a la empresa elegida. Cada tramo copiado pasa, lado por lado, al despliegue que sirve a la empresa en su entorno: entre los que la sirven, el que tiene menos empresas. Se queda en un despliegue compartido por todo el grupo cuando ningún otro sirve a la empresa de forma más específica. Un lado cuya aplicación no usa la empresa conserva su despliegue, igual que los del middleware.
 
@@ -397,9 +420,11 @@ Use esto al actualizar una aplicación a una nueva versión y necesite migrar in
 
 Pregunte a Kad qué instancias tiene una interfaz, en qué entornos están y qué despliegues utilizan, tramo por tramo.
 
-Kad también lee los trabajos: su nombre, su horario, su modo de autenticación y sus notas, así como la aplicación o el servidor que los ejecuta. Lee además el contenido de las reglas de mapeo. Pregunte, por ejemplo: «¿Qué interfaz ejecuta el trabajo Pedidos nocturnos?» o «¿Qué reglas de INT-12 tienen una condición?»
+Kad también lee los trabajos: su nombre, la aplicación o el servidor que los ejecuta, sus parámetros, los mensajes vinculados a ellos y las demás interfaces que los usan. Lee además el contenido de las reglas de mapeo. Pregunte, por ejemplo: «¿Qué interfaz ejecuta el trabajo Pedidos nocturnos?» o «¿Qué reglas de INT-12 tienen una condición?»
 
-Cuando Kad lee una interfaz o su historial, no recibe las direcciones de origen y destino ni la URL de supervisión. Le indica que las consulte en la pestaña **Instancias**.
+Cuando Kad lee una interfaz o su historial, no recibe las direcciones de origen y destino ni la URL de supervisión. Le indica que las consulte en la ventana del trabajo, en la pestaña **Instancias**.
+
+Kad prepara los cambios de los trabajos como vistas previas que usted aprueba: añadir un trabajo, nuevo o ya usado por una interfaz, modificarlo, quitarlo, y vincular o desvincular un mensaje. Un cambio se aplica a todas las interfaces que usan el trabajo, y la vista previa las indica. También puede pedir otro nombre u otro lugar para una sola interfaz. Kad no puede deshacer estos cambios: pida uno nuevo.
 
 [Kad](ai-assistant.md) lee el tipo de cada interfaz y puede encontrar interfaces por tipo. También lee sus empresas, calculadas o restringidas. Puede restringir una interfaz a algunas empresas, o quitar la restricción, como una vista previa que usted aprueba. Cuando el cambio retira tramos de instancias, la vista previa los lista, y la aprobación los comprueba de nuevo. Ese cambio no se puede deshacer: cambie de nuevo las empresas con una nueva vista previa.
 

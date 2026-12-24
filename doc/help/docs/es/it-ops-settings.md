@@ -350,21 +350,21 @@ La lista **Confidencialidad de los datos** contiene las clases de datos que usan
 
 ### Patrones de integración
 
-Patrones de integración utilizados por los segmentos de interfaz (p. ej., REST API, Lote de archivos, Cola, Staging BD).
+Patrones de integración utilizados por los trabajos de interfaz (p. ej., REST API, Lote de archivos, Cola, Staging BD).
 
 **Columnas**: Nombre, Dejar de proponer
 
 **Dónde se usa**:
-- Tramos de interfaz → campo **Patrón**
+- Trabajos de interfaz → campo **Patrón**
 
 ### Modos de autenticación de interfaz
 
-Modos de autenticación de los tramos de las instancias de interfaz (p. ej., Cuenta de servicio, OAuth2, Clave API, Certificado).
+Modos de autenticación de los trabajos de interfaz (p. ej., Cuenta de servicio, OAuth2, Clave API, Certificado).
 
 **Columnas**: Nombre, Dejar de proponer
 
 **Dónde se usa**:
-- Instancias de interfaz → campo **Modo de autenticación**
+- Trabajos de interfaz → campo **Modo de autenticación**
 
 ### Categorías de datos de interfaz
 
@@ -377,12 +377,12 @@ Categorías de datos de negocio de las interfaces (p. ej., Datos maestros, Trans
 
 ### Formatos de datos de interfaz
 
-Formatos de datos de los segmentos de interfaz (p. ej., CSV, JSON, XML, IDoc, Binario).
+Formatos de datos de los trabajos de interfaz (p. ej., CSV, JSON, XML, IDoc, Binario).
 
 **Columnas**: Nombre, Dejar de proponer
 
 **Dónde se usa**:
-- Tramos de interfaz → campo **Formato**
+- Trabajos de interfaz → campo **Formato de salida**
 
 ### Protocolos de interfaz
 
@@ -395,12 +395,12 @@ Este catálogo guarda nombres de protocolos como HTTP/REST, gRPC y SFTP.
 
 ### Tipos de disparador de interfaz
 
-Tipos de disparador de los segmentos de interfaz (p. ej., Basado en eventos, Programado, Tiempo real, Manual).
+Tipos de disparador de los trabajos de interfaz (p. ej., Basado en eventos, Programado, Tiempo real, Manual).
 
 **Columnas**: Nombre, Dejar de proponer
 
 **Dónde se usa**:
-- Tramos de interfaz → campo **Tipo de disparador**
+- Trabajos de interfaz → campo **Tipo de disparador**
 
 ### Tipos de interfaz { #interface-types }
 
@@ -466,12 +466,12 @@ Este enfoque le permite evolucionar su taxonomía con el tiempo sin romper los r
 | **Dominios** | Activos (pestaña Red → Dominio, FQDN), página Zonas de administración |
 | **Entidades** | Conexiones (Entidad de origen/destino), Mapa de conexiones (ubicación por nivel del grafo) |
 | **Tipos de alojamiento** | Ubicaciones (Visión general), Tecnologías (Tipo de alojamiento) |
-| **Patrones de integración** | Tramos de interfaz (Patrón) |
-| **Modos de autenticación de interfaz** | Instancias de interfaz (Modo de autenticación) |
+| **Patrones de integración** | Trabajos de interfaz (Patrón) |
+| **Modos de autenticación de interfaz** | Trabajos de interfaz (Modo de autenticación) |
 | **Categorías de datos de interfaz** | Interfaces (Categoría de datos) |
-| **Formatos de datos de interfaz** | Tramos de interfaz (Formato) |
+| **Formatos de datos de interfaz** | Trabajos de interfaz (Formato de salida) |
 | **Protocolos de interfaz** | Solo en la configuración |
-| **Tipos de disparador de interfaz** | Tramos de interfaz (Tipo de disparador) |
+| **Tipos de disparador de interfaz** | Trabajos de interfaz (Tipo de disparador) |
 | **Tipos de interfaz** | Interfaces (Tipo de interfaz) |
 | **Categorías de incidente** | Incidentes (Categoría) |
 | **Tipos de dirección IP** | Activos (pestaña Red → Direcciones IP → Tipo) |
