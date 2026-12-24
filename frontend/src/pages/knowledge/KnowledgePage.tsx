@@ -75,6 +75,10 @@ function knowledgeStatusLabel(t: TFunction, status: string): string {
 const TEMPLATE_LIBRARY_SLUG = 'templates';
 const MANAGED_DOCS_LIBRARY_SLUG = 'managed-docs';
 
+/** A search covers every library and folder the person reads: the place open in the list narrows nothing. */
+const SEARCH_EVERYWHERE = { library_id: undefined, folder_id: undefined, root_folder: undefined };
+const searchEverywhere = () => SEARCH_EVERYWHERE;
+
 type DocumentRow = {
   id: string;
   item_number: number;
@@ -206,9 +210,14 @@ export default function KnowledgePage() {
 
   const [docScope, setDocScope] = useGridScopePreference('knowledge', urlScope);
 
-  const searchAllLibraries = queryParams.get('allLibraries') === '1';
+  // The place open in the list, kept in the address during a search: the emptied field gives it back.
+  const allLibrariesOpen = queryParams.get('allLibraries') === '1';
+  const openFolderId = allLibrariesOpen ? null : (queryParams.get('folder_id') || null);
   const librarySlugFromUrl = queryParams.get('library') || '';
-  const selectedFolderId = searchAllLibraries ? null : (queryParams.get('folder_id') || null);
+  // What the page shows: a search (the grid keeps its text in the address) reads every library.
+  const searching = !!queryParams.get('q');
+  const searchAllLibraries = allLibrariesOpen || searching;
+  const selectedFolderId = searching ? null : openFolderId;
 
   const updateQuery = useCallback((patch: Record<string, string | null>, replace = false) => {
     const sp = new URLSearchParams(location.search);
@@ -314,13 +323,13 @@ export default function KnowledgePage() {
     const params: Record<string, any> = {};
     if (docScope === 'my') params.ownerUserId = profile?.id;
     else if (docScope === 'team' && hasTeam) params.teamId = myTeamConfig?.team_id;
-    if (!searchAllLibraries && activeLibrary?.id) params.library_id = activeLibrary.id;
-    if (!searchAllLibraries) {
-      if (selectedFolderId) params.folder_id = selectedFolderId;
+    if (!allLibrariesOpen && activeLibrary?.id) params.library_id = activeLibrary.id;
+    if (!allLibrariesOpen) {
+      if (openFolderId) params.folder_id = openFolderId;
       else params.root_folder = '1';
     }
     return params;
-  }, [docScope, profile?.id, hasTeam, myTeamConfig?.team_id, searchAllLibraries, activeLibrary?.id, selectedFolderId]);
+  }, [docScope, profile?.id, hasTeam, myTeamConfig?.team_id, allLibrariesOpen, activeLibrary?.id, openFolderId]);
 
   const lastQueryRef = useRef<{ sort: string; q: string; filters: any } | null>(null);
   const gridApiRef = useRef<any>(null);
@@ -349,15 +358,15 @@ export default function KnowledgePage() {
     setListFiltersParam(sp, '/knowledge', filters);
     sp.set('docScope', docScope);
     if (activeLibrary?.slug) sp.set('library', activeLibrary.slug);
-    sp.set('allLibraries', searchAllLibraries ? '1' : '0');
-    if (!searchAllLibraries && selectedFolderId) sp.set('folder_id', selectedFolderId);
+    sp.set('allLibraries', allLibrariesOpen ? '1' : '0');
+    if (openFolderId) sp.set('folder_id', openFolderId);
     if (docScope === 'my' && profile?.id) {
       sp.set('ownerUserId', profile.id);
     } else if (docScope === 'team' && myTeamConfig?.team_id) {
       sp.set('teamId', myTeamConfig.team_id);
     }
     return sp;
-  }, [docScope, activeLibrary?.slug, searchAllLibraries, selectedFolderId, profile?.id, myTeamConfig?.team_id]);
+  }, [docScope, activeLibrary?.slug, allLibrariesOpen, openFolderId, profile?.id, myTeamConfig?.team_id]);
 
   const clearSelection = useCallback(() => {
     setSelectedRows([]);
@@ -409,7 +418,7 @@ export default function KnowledgePage() {
         fields: field,
         ...(queryState.extraParams || {}),
       };
-      if (queryState.q) params.q = queryState.q;
+      if (queryState.q) Object.assign(params, SEARCH_EVERYWHERE, { q: queryState.q });
       if (Object.keys(filters).length > 0) {
         params.filters = JSON.stringify(filters);
       }
@@ -1202,6 +1211,7 @@ export default function KnowledgePage() {
           <Switch
             size="small"
             checked={searchAllLibraries}
+            disabled={searching}
             onChange={(_, checked) => {
               if (checked) {
                 updateQuery({ allLibraries: '1', folder_id: null });
@@ -1406,6 +1416,7 @@ export default function KnowledgePage() {
             defaultSort={{ field: 'updated_at', direction: 'DESC' }}
             columnPreferencesKey="knowledge"
             extraParams={extraParams}
+            searchParams={searchEverywhere}
             refreshKey={refreshKey}
             enableRowSelection={canManageDocuments}
             onSelectionChanged={(rows) => setSelectedRows(rows)}

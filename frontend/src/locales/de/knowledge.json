@@ -209,17 +209,10 @@
     "unknown": "Unbekannt"
   },
   "sidebar": {
-    "actions": {
-      "openTemplate": "Vorlage öffnen"
-    },
     "classification": {
-      "empty": "Keine Klassifizierungen.",
       "fields": {
         "category": "Kategorie",
         "stream": "Stream"
-      },
-      "messages": {
-        "saveFirst": "Zuerst speichern, um zu klassifizieren."
       },
       "values": {
         "select": "Auswählen"
@@ -235,7 +228,6 @@
       }
     },
     "contributors": {
-      "empty": "Keine Mitwirkenden.",
       "fields": {
         "approvers": "Genehmiger",
         "authors": "Autoren",
@@ -247,16 +239,6 @@
         "authors": "Autoren hinzufügen",
         "owner": "Verantwortlichen auswählen",
         "reviewers": "Prüfer hinzufügen"
-      },
-      "messages": {
-        "saveFirst": "Zuerst speichern, um Verantwortliche, Prüfer und Genehmiger zu verwalten."
-      },
-      "primary": "Primär",
-      "roles": {
-        "approver": "Genehmiger",
-        "author": "Autor",
-        "owner": "Verantwortlicher",
-        "reviewer": "Prüfer"
       }
     },
     "fields": {
@@ -267,7 +249,6 @@
       "type": "Typ"
     },
     "relations": {
-      "empty": "Keine Verknüpfungen.",
       "labels": {
         "applications": "Anwendungen",
         "assets": "Assets",
@@ -276,22 +257,17 @@
         "tasks": "Aufgaben",
         "incidents": "Vorfälle"
       },
-      "messages": {
-        "saveFirst": "Zuerst speichern, um Verknüpfungen zu erstellen."
-      },
       "search": "{{value}} suchen"
     },
     "sections": {
+      "changes": "Änderungen",
       "classification": "Klassifizierung",
-      "contributors": "Mitwirkende",
-      "relations": "Verknüpfungen",
       "versions": "Versionen",
       "workflow": "Workflow"
     },
     "tabs": {
       "comments": "Kommentare",
-      "history": "Verlauf",
-      "properties": "Eigenschaften"
+      "history": "Verlauf"
     },
     "tooltips": {
       "managedFolder": "Verwaltete Dokumente behalten die Ordnerplatzierung unter Kontrolle des Quellarbeitsbereichs.",
@@ -332,7 +308,6 @@
         "reviewCancelled": "Review abgebrochen",
         "reviewRequested": "Review angefordert"
       },
-      "approvedOn": "Genehmigt am {{value}}",
       "empty": "Noch keine Workflow-Aktivität.",
       "fields": {
         "decisionNote": "Entscheidungsnotiz",
@@ -341,10 +316,8 @@
       "lastApprovedVersion": "Letzte genehmigte Version",
       "messages": {
         "approversWaiting": "Genehmiger warten. Sie werden erst benachrichtigt, nachdem alle Prüfer genehmigt haben.",
-        "noActiveWorkflow": "Kein aktiver Workflow. Sie können direkt veröffentlichen oder Prüfer und Genehmiger zuweisen, um den optionalen Review-Ablauf zu nutzen.",
         "publishWhenApproversApprove": "Dieses Dokument wird erst veröffentlicht, wenn alle Genehmiger genehmigt haben.",
-        "publishWhenReviewersApprove": "Dieses Dokument wird veröffentlicht, wenn alle Prüfer genehmigt haben.",
-        "unavailableForManagedDocs": "Der Review-Workflow ist für verwaltete integrierte Dokumente nicht verfügbar."
+        "publishWhenReviewersApprove": "Dieses Dokument wird veröffentlicht, wenn alle Prüfer genehmigt haben."
       },
       "recentActivity": "Aktuelle Workflow-Aktivität",
       "requestedBy": "Angefordert von {{user}}",
@@ -359,7 +332,6 @@
         "completed": "Abgeschlossen",
         "neverApproved": "Nie genehmigt",
         "pending": "Ausstehend",
-        "revision": "Revision {{count}}",
         "waiting": "Wartend",
         "you": "Sie"
       }
@@ -457,10 +429,8 @@
       "createVersion": "Version erstellen",
       "done": "Fertig",
       "edit": "Bearbeiten",
-      "hideSidebar": "Seitenleiste ausblenden",
       "requestReview": "Review anfordern",
       "retryLock": "Sperre erneut versuchen",
-      "showSidebar": "Seitenleiste einblenden",
       "versionAlreadyCurrent": "Bereits aktuell",
       "versionCreated": "Version erstellt"
     },
@@ -486,7 +456,6 @@
       "lockedByUser": "Dieser Wissensartikel ist von {{user}}{{until}} gesperrt. Sie können ihn lesen, solange die Sperre aktiv ist.",
       "managedReadOnly": "Dieses Dokument wird von einem anderen Element verwaltet. Die Bearbeitung richtet sich nach dessen Status und Berechtigungen.",
       "noDestinationLibrary": "Keine Zielbibliothek verfügbar.",
-      "readOnlyAccess": "Sie haben nur Lesezugriff auf diesen Wissensartikel.",
       "requestChangesFailed": "Änderungsanforderung fehlgeschlagen.",
       "requestReviewFailed": "Review-Anforderung fehlgeschlagen.",
       "saveClassificationsFailed": "Klassifizierungen konnten nicht gespeichert werden.",
@@ -499,8 +468,6 @@
       "anotherUser": "ein anderer Benutzer",
       "integrated": "Integriert",
       "ownerLabel": "Verantwortlicher: {{value}}",
-      "typeLabel": "Typ: {{value}}",
-      "unassigned": "Nicht zugewiesen",
       "untitled": "Unbenanntes Dokument"
     },
     "errors": {

@@ -130,30 +130,28 @@ Das Standardraster konzentriert sich auf Dokumentidentität und Governance:
 
 **Zusätzliche Spalten** (standardmäßig ausgeblendet, über die Spaltenauswahl verfügbar):
 - **Vorlage**: zeigt die Vorlage, aus der das Dokument erstellt wurde, falls vorhanden
-- **Bibliothek**: erscheint automatisch, wenn **Alle Bibliotheken** aktiviert ist, und kann ansonsten manuell angezeigt werden
+- **Bibliothek**: erscheint automatisch während einer Suche oder wenn **Alle Bibliotheken** aktiviert ist, und kann ansonsten manuell angezeigt werden
 
 ### Suche, Filter und Browsing
 
-Das Modul Wissen unterstützt zwei Navigationsstile:
+Es gibt zwei Wege, ein Dokument zu finden:
 
-- Eine Bibliothek mit ihrem Ordnerbaum durchsuchen, wenn Sie den Themenbereich bereits kennen.
-- Über alle Bibliotheken hinweg suchen, wenn Ihnen der Artikel mehr am Herzen liegt als sein Speicherort.
+- Eine Bibliothek mit ihrem Ordnerbaum durchsehen, wenn Sie den Themenbereich bereits kennen.
+- Suchen, wenn Ihnen der Artikel wichtiger ist als sein Speicherort.
 
-Der Schalter **Alle Bibliotheken** ändert das Erlebnis erheblich:
-- der Ordnerbaum ist nicht mehr der Haupttreiber
-- die Suche wird breiter
-- die Liste kann Inhalte über Bibliotheken hinweg vergleichen
-- die Bibliothek-Spalte wird Teil des Ergebnis-Kontextes
+Der Schalter **Alle Bibliotheken** zeigt die Dokumente aller Bibliotheken in einer Liste. Der Ordnerbaum wird ausgeblendet und die Spalte **Bibliothek** erscheint.
 
-Das Durchsuchen einer einzelnen Bibliothek ist besser für die Kuration. Die Suche über alle Bibliotheken ist besser für das Auffinden.
+Das Suchfeld über der Liste durchsucht alle Bibliotheken und alle Ordner, die Sie lesen dürfen, unabhängig davon, was gerade geöffnet ist:
+- Geben Sie Wörter aus Titel, Zusammenfassung oder Text ein, oder eine Referenz wie `DOC-12`. Die Nummer allein genügt ebenfalls.
+- Während einer Suche ist der Ordnerbaum ausgeblendet und der Schalter **Alle Bibliotheken** bleibt aktiviert. Die Spalten **Bibliothek** und **Ordner** zeigen, wo jedes Ergebnis abgelegt ist.
+- **Meine Dokumente**, **Dokumente meines Teams** und die Spaltenfilter gelten weiterhin.
+- Leeren Sie das Feld, um zu der Bibliothek und dem Ordner zurückzukehren, die Sie geöffnet hatten.
 
-**Filterung**:
-- Schnellsuchleiste oben im Raster
-- Spaltenfilter für **Status**, **Typ**, **Verantwortlicher**, **Ordner**, **Vorlage** und **Bibliothek** mit Kontrollkästchen-Set-Selektoren
+Die Spalten **Status**, **Typ**, **Verantwortlicher**, **Ordner**, **Vorlage** und **Bibliothek** haben einen Filter mit Kontrollkästchen.
 
 ### Dokumente und Ordner verschieben
 
-In einer Einzelbibliotheks-Ansicht können Dokumente in Ordner gezogen werden. Beim Ziehen erscheint ein Ziehgriff in jeder Zeile, wenn das Ziehen verfügbar ist. Dies ist der schnellste Weg, eine Bibliothek zu organisieren, ohne jeden Artikel zu öffnen.
+In einer Einzelbibliotheks-Ansicht können Dokumente in Ordner gezogen werden. Beim Ziehen erscheint ein Ziehgriff in jeder Zeile, wenn das Ziehen verfügbar ist. Dies ist der schnellste Weg, eine Bibliothek zu organisieren, ohne jeden Artikel zu öffnen. Während einer Suche ist das Ziehen nicht verfügbar.
 
 Bibliotheksübergreifende Verschiebungen sind kontrollierter:
 - sie erfordern eine höhere Berechtigung (`knowledge:admin`)
@@ -181,9 +179,9 @@ Neue Artikel können auf zwei Arten beginnen:
 
 Wenn Sie aus einer Vorlage erstellen, wird der Vorlageninhalt in das neue Dokument kopiert. Ab diesem Zeitpunkt ist der neue Artikel unabhängig. Eine spätere Aktualisierung der Vorlage schreibt vorhandene Dokumente nicht neu.
 
-Ein neues Dokument öffnet sich mit seinem Titel zur Eingabe in der Kopfzeile. Drücken Sie die Eingabetaste, um das Dokument zu erstellen, oder die Tabulatortaste, um es zu erstellen und direkt mit dem Text zu beginnen. Es öffnet sich im Bearbeitungsmodus, mit Editor, **Importieren** und Seitenleiste. **Erstellen** wirkt wie die Eingabetaste. Sobald das Dokument erstellt ist, wird **Erstellen** zu **Fertig**: Klicken Sie darauf, um zu speichern und dorthin zurückzukehren, wo Sie begonnen haben, oder zur Bibliothek. Klicken Sie stattdessen auf **Abbrechen**, um das Dokument zu löschen. Kadratis fragt zuerst nach, wenn Sie mehr als den Titel eingegeben haben. **Abbrechen** wird abgelehnt, sobald eine andere Person etwas daran geändert, es kommentiert, sein Review angefordert oder es zur Bearbeitung geöffnet hat, sobald ein anderes Dokument es zitiert oder sobald nach seiner Erstellung eine Beziehung hinzugefügt wird, auch von Ihnen. Bei jedem Dokument im Bearbeitungsmodus klicken Sie auf den Titel in der Kopfzeile, um ihn zu ändern.
+Ein neues Dokument öffnet sich mit seinem Titel zur Eingabe oben auf der Seite. Drücken Sie die Eingabetaste, um das Dokument zu erstellen, oder die Tabulatortaste, um es zu erstellen und direkt mit dem Text zu beginnen. Es öffnet sich im Bearbeitungsmodus, mit Editor, den Schaltflächen der Kopfzeile und Eigenschaftenbereich. **Erstellen** wirkt wie die Eingabetaste. Sobald das Dokument erstellt ist, wird **Erstellen** zu **Fertig**: Klicken Sie darauf, um zu speichern und dorthin zurückzukehren, wo Sie begonnen haben, oder zur Bibliothek. Klicken Sie stattdessen auf **Abbrechen**, um das Dokument zu löschen. Kadratis fragt zuerst nach, wenn Sie mehr als den Titel eingegeben haben. **Abbrechen** wird abgelehnt, sobald eine andere Person etwas daran geändert, es kommentiert, sein Review angefordert oder es zur Bearbeitung geöffnet hat, sobald ein anderes Dokument es zitiert oder sobald nach seiner Erstellung eine Beziehung hinzugefügt wird, auch von Ihnen. Bei jedem Dokument im Bearbeitungsmodus klicken Sie auf den Titel, um ihn zu ändern. Der Titel eines verwalteten Dokuments lässt sich hier nicht ändern.
 
-Der Dokumenten-Arbeitsbereich hält das Schreiben in der Mitte und die Governance in der Seitenleiste.
+Die Seite zeigt den Text in der Mitte und die Eigenschaften in einem Bereich rechts: siehe [Die Dokumentseite](#die-dokumentseite).
 
 Kerneigenschaften umfassen:
 - **Titel**: die primäre Bezeichnung, nach der Leser suchen und die sie zitieren
@@ -226,16 +224,19 @@ Dies vermeidet stille Überschreibungen, was hervorragend für die Dokumentinteg
 Während Sie bearbeiten:
 - Änderungen werden ein paar Sekunden nach dem Aufhören mit dem Tippen automatisch gespeichert, solange Ihre Sperre aktiv ist
 - **Fertig** speichert Ausstehendes, gibt die Sperre frei und beendet den Bearbeitungsmodus
+- Escape, außerhalb eines Feldes und außerhalb des Textes gedrückt, bewirkt dasselbe und kehrt dann zur Bibliothek zurück. Auch ein Link im Navigationspfad speichert zuerst und öffnet dann die Liste
+- Wird ein Speichern abgelehnt, bleibt die Seite im Bearbeitungsmodus geöffnet und zeigt den Grund unter dem Titel
+- Die übrigen Aktionen bleiben in der Kopfzeile neben **Fertig**: **Teilen**, **Importieren**, **Exportieren**, **Review anfordern** und **Version erstellen**. Eine Aktion, die gerade nicht möglich ist, fehlt oder ist ausgegraut
 
 Der Arbeitsbereich unterstützt auch das Inline-Hochladen von Bildern innerhalb des Markdown-Inhaltsbereichs, sodass Screenshots und Diagramme mit dem Artikel leben können, anstatt in einem mysteriösen Ordner auf dem Desktop von jemandem. Wenn Sie ein Bild von einer externen URL einfügen oder referenzieren, wird das Bild automatisch importiert und im Dokument gespeichert, sodass es verfügbar bleibt, selbst wenn die ursprüngliche URL offline geht.
 
 ## Ein Word-Dokument importieren
 
-Sie können ein Word-Dokument (`.docx`) in einen vorhandenen Wissensartikel importieren. Die Schaltfläche **Importieren** erscheint in der Arbeitsbereichs-Symbolleiste, wenn Sie sich im Bearbeitungsmodus befinden. Bei einem neuen Dokument ist sie verfügbar, sobald der Titel eingegeben ist.
+Sie können ein Word-Dokument (`.docx`) in einen vorhandenen Wissensartikel importieren. **Importieren** befindet sich in der Kopfzeile, wenn Sie im Bearbeitungsmodus sind. Bei einem neuen Dokument ist die Aktion verfügbar, sobald der Titel eingegeben ist.
 
 So funktioniert es:
 
-- Klicken Sie auf **Importieren** und wählen Sie eine `.docx`-Datei von Ihrem Computer.
+- Wählen Sie **Importieren** und dann eine `.docx`-Datei von Ihrem Computer.
 - Wenn der Artikel bereits Inhalt hat, fragt ein Bestätigungsdialog, ob Sie ihn ersetzen möchten. Die Auswahl von **Fortfahren** überschreibt das aktuelle Markdown mit dem importierten Inhalt.
 - Der Word-Inhalt wird in Markdown konvertiert und in den Editor geladen. In der Word-Datei eingebettete Bilder werden extrahiert und als Inline-Anhänge gespeichert, sodass Sie sie nicht manuell erneut hochladen müssen.
 - Der importierte Inhalt wird automatisch gespeichert, wie jede andere Änderung.
@@ -254,7 +255,7 @@ Wissensartikel können exportiert werden als:
 - **DOCX**
 - **ODT**
 
-Der Export ist verfügbar, wenn der Artikel Inhalt hat. Dies ist nützlich, wenn:
+**Exportieren** steht in der Kopfzeile, beim Lesen und beim Bearbeiten. Der Export ist verfügbar, wenn der Artikel Inhalt hat. Dies ist nützlich, wenn:
 - ein Dokument außerhalb von Kadratis zirkulieren muss
 - ein Prüfer Word-Format-Markup bevorzugt
 - ein stabiler PDF-Snapshot zur Weitergabe oder zur Aufzeichnung benötigt wird
@@ -284,12 +285,15 @@ Der Review-Workflow ist optional, aber gewollt:
 
 - Prüfer arbeiten zuerst
 - Genehmiger handeln nach Abschluss der Review-Stufe
-- Genehmiger und Prüfer können Entscheidungs-Notizen aufzeichnen
+- Genehmiger und Prüfer können Entscheidungsnotizen hinterlassen; für das Anfordern von Änderungen ist eine Notiz erforderlich
 - Das Anfordern von Änderungen sendet das Dokument zur Überarbeitung zurück
-- Der Workflow verfolgt die letzte genehmigte Revision
+- Die Notiz der letzten Änderungsanforderung bleibt mit Verfasser und Datum im Eigenschaftenbereich sichtbar, bis der nächste Review angefordert wird
+- Das Datum der letzten genehmigten Version bleibt im Eigenschaftenbereich sichtbar
+
+Um einen Review zu starten, wählen Sie im Bearbeitungsmodus die Prüfer oder Genehmiger im Eigenschaftenbereich und klicken dann in der Kopfzeile auf **Review anfordern**. Während des Reviews weist eine Meldung unter dem Titel darauf hin, dass die Bearbeitung deaktiviert ist, und der Eigenschaftenbereich zeigt den Fortschritt. Die Personen, deren Entscheidung erwartet wird, schreiben dort ihre Notiz und klicken auf **Genehmigen** oder **Änderungen anfordern**. Um den Review zu beenden und zum Text zurückzukehren, klicken Sie in der Kopfzeile auf **Review abbrechen und bearbeiten**.
 
 Wichtige Konsequenzen:
-- Sie können kein Review anfordern, während es ungespeicherte Änderungen gibt
+- Sie können keinen Review anfordern, während es ungespeicherte Änderungen gibt: **Review anfordern** ist ausgegraut, bis alles gespeichert ist
 - Sie benötigen zugewiesene Prüfer oder Genehmiger, bevor ein Review angefordert werden kann
 - Archivierte und veraltete Dokumente sind keine Kandidaten für eine neue Review-Anfrage
 - Verwaltete (integrierte) Dokumente verwenden den Wissens-Review-Workflow nicht
@@ -297,38 +301,71 @@ Wichtige Konsequenzen:
 
 Dies macht den Review aussagekräftig. Wenn Autoren während der Genehmigung weiter am Inhalt arbeiten könnten, wäre das genehmigte Dokument ein bewegliches Ziel, was eine großartige Möglichkeit ist, Auseinandersetzungen zu schaffen, und eine schlechte Möglichkeit, Dokumentation zu erstellen.
 
-## Die Seitenleiste des Dokumenten-Arbeitsbereichs
+## Die Dokumentseite
 
-Die Seitenleiste hat drei Reiter: **Eigenschaften**, **Kommentare** und **Verlauf** (die Änderungen am Dokument, siehe [Verlauf der Datensätze](record-history.md)).
+Die Kopfzeile bleibt beim Scrollen stehen. Links nennt der Navigationspfad die Bibliothek, die Ordner und die Referenz des Dokuments. Klicken Sie auf die Bibliothek oder einen Ordner, um dort die Liste zu öffnen. Rechts stehen die Aktionen:
 
-### Reiter Eigenschaften
+- **Beim Lesen**: **Teilen**, **Exportieren**, **Review anfordern**, wenn ein Review möglich ist, und **Bearbeiten**.
+- **Beim Bearbeiten**: **Teilen**, **Importieren**, **Exportieren**, **Review anfordern**, wenn ein Review möglich ist, **Version erstellen** und **Fertig**. **Review anfordern** und **Version erstellen** fehlen, solange Sie das Dokument noch erstellen.
+- **Wenn jemand anderes bearbeitet**: Eine Meldung unter dem Titel nennt, wer die Sperre hält und bis wann. **Sperre erneut versuchen** ersetzt **Bearbeiten**.
+- **Wenn Sie nicht bearbeiten dürfen**: **Nur Lesen** steht neben dem Titel, und die Schaltfläche **Bearbeiten** fehlt. Bei einem verwalteten Dokument nennt eine Meldung unter dem Titel den Grund.
 
-Der Reiter Eigenschaften organisiert Governance-Daten in einklappbare Bereiche:
+Unter dem Titel zeigt eine Zeile die Referenz (zum Kopieren anklicken), den Status, die Nummer der letzten Version, den Verantwortlichen und das Datum der letzten Aktualisierung. **Integriert** kennzeichnet ein verwaltetes Dokument, **Validiert** ein Dokument, dessen aktueller Text in einem Review genehmigt wurde.
 
-- **Status, Ordner, Typ, Vorlage und Zusammenfassung** sind oben immer sichtbar.
-- **Mitwirkende**: Verantwortlichen, Autoren, Prüfer und Genehmiger zuweisen. Jede Rolle wird unabhängig vom Hauptdokument-Speichern gespeichert.
-- **Review-Workflow**: zeigt den aktuellen Workflow-Zustand an, wenn ein Review aktiv ist, einschließlich Stufenfortschritt, Teilnehmerentscheidungen und kürzlicher Workflow-Aktivität. Wenn kein Workflow aktiv ist, können Sie von hier aus einen Review anfordern.
-- **Klassifizierung**: das Dokument mit Kategorien und Streams aus dem Klassifizierungsschema Ihrer Organisation taggen. Mehrere Klassifizierungszeilen können hinzugefügt werden.
-- **Beziehungen**: das Dokument mit Anwendungen, Assets, Projekten, Anfragen oder Aufgaben verknüpfen. Jeder Beziehungstyp hat sein eigenes Such- und Auswahlfeld.
-- **Versionen**: listet gespeicherte Revisionen mit Zeitstempeln auf. **Zurücksetzen** ist nur verfügbar, während Sie eine aktive Bearbeitungssperre halten.
+Die Seite hat vier Reiter: **Dokument** (der Text), **Beziehungen**, **Kommentare** und **Verlauf**. Sie können beim Bearbeiten den Reiter wechseln, ohne etwas zu verlieren. Bei einem neuen Dokument lassen sich **Beziehungen** und **Kommentare** öffnen, sobald das Dokument erstellt ist.
+
+### Eigenschaftenbereich
+
+Der Bereich rechts wird mit seinem vertikalen Reiter **Eigenschaften** geöffnet und geschlossen, oder mit der Taste P, wenn der Cursor außerhalb eines Feldes steht. Kadratis merkt sich Ihre Wahl. Ziehen Sie am linken Rand des Bereichs, um seine Breite zu ändern.
+
+Die Eigenschaften erscheinen als einfache Werte. Um sie zu ändern, klicken Sie auf **Bearbeiten**: Die Sperre schützt sie ebenso wie den Text.
+
+- **Status, Typ, Ordner und Basiert auf Vorlage**: Die Vorlage erscheint nur, wenn das Dokument aus einer stammt, mit einem Link zu ihr.
+- **Version**: die letzten drei Versionen mit Nummer, Datum und Notiz. **Verlauf** öffnet die vollständige Liste im Reiter Verlauf. Dieser Teil fehlt, wenn das Dokument keine Version hat.
+- **Verantwortlicher und Zusammenfassung**
+- **Autoren, Prüfer und Genehmiger**: Beim Lesen ist eine Rolle, die niemand innehat, ausgeblendet.
+- **Klassifizierung**: die Kategorien und Streams aus dem Klassifizierungsschema Ihrer Organisation. Ein Dokument kann mehrere haben.
+- **Workflow**: während eines Reviews, wer ihn wann angefordert hat, der Fortschritt jeder Stufe, die Entscheidungen und ihre Notizen. Danach folgen das Datum der letzten genehmigten Version und die jüngste Aktivität. Nach einer Änderungsanforderung bleibt die Notiz mit Verfasser und Datum hier sichtbar, bis der nächste Review angefordert wird. Dieser Teil erscheint nur während eines Reviews, nach einer Änderungsanforderung oder sobald eine Version genehmigt wurde.
+
+Bei einem verwalteten Dokument steuert der Quelldatensatz Status, Typ, Ordner und Vorlage: Sie bleiben beim Bearbeiten schreibgeschützt.
+
+### Reiter Beziehungen
+
+Der Reiter Beziehungen zeigt die mit dem Dokument verknüpften Datensätze nach Art: Anwendungen, Assets, Projekte, Anfragen, Aufgaben und Vorfälle. Klicken Sie auf einen Datensatz, um ihn zu öffnen.
+
+Um die Verknüpfungen zu ändern, klicken Sie auf **Bearbeiten**: Jede Art von Datensatz hat dann ihr eigenes Suchfeld. Bei einem verwalteten Dokument steuert der Quelldatensatz die Verknüpfungen, und sie bleiben schreibgeschützt.
+
+Sie sehen nur die Arten von Datensätzen, die Sie lesen dürfen. Der Reiter fehlt, wenn Sie keine davon lesen dürfen.
 
 ### Reiter Kommentare
 
 Der Reiter Kommentare zeigt Aktivitäten rund um das Dokument: Kommentare, Workflow-Ereignisse und Änderungshistorie. Verwenden Sie Kommentare für Review-Kontext, redaktionelle Klärung oder Änderungs-Begründung, die mit dem Artikel verbunden bleiben sollte.
 
+Sie können kommentieren, ohne in den Bearbeitungsmodus zu wechseln, solange Sie das Dokument bearbeiten dürfen und niemand anderes es gerade bearbeitet.
+
+### Reiter Verlauf
+
+Der Reiter Verlauf hat zwei Teile:
+
+- **Versionen**: jede Version mit Nummer, Datum und Notiz. Im Bearbeitungsmodus stellt **Wiederherstellen** Titel, Zusammenfassung und Text einer Version wieder her. Der wiederhergestellte Stand wird zur neuesten Version.
+- **Änderungen**: wer was wann im Dokument geändert hat. Siehe [Verlauf der Datensätze](record-history.md).
+
+Das automatische Speichern fügt keine Version hinzu. Um den aktuellen Text als Version zu behalten, klicken Sie im Bearbeitungsmodus in der Kopfzeile auf **Version erstellen** (bei verwalteten Dokumenten nicht verfügbar). Auch eine Statusänderung fügt eine Version hinzu, wenn sich Titel, Zusammenfassung oder Text seit der letzten Version geändert haben.
+
 ## Beziehungen und arbeitsbereichübergreifender Kontext
 
-Wissensdokumente können direkt verknüpft werden mit:
+Im Reiter **Beziehungen** lässt sich ein Dokument direkt verknüpfen mit:
 
 - Anwendungen
 - Assets
 - Projekten
 - Anfragen
 - Aufgaben
+- Vorfällen
 
 Beziehungen sind nicht nur Tags. Sie steuern, wo das Dokument an anderer Stelle in Kadratis erscheint und wie Benutzer es aus operativen Arbeitsbereichen entdecken.
 
-Jede Art von Beziehung erscheint nur für Personen, die ihr Modul lesen dürfen: Anwendungen erfordern die Anwendungen, Assets die Infrastruktur, Projekte die Projekte, Anträge die Anträge, Aufgaben die Aufgaben. Eine Art, die Sie nicht lesen dürfen, fehlt im Dokument, auch in Kad, und das Speichern des Dokuments lässt ihre Verknüpfungen unverändert. Ein Business Contributor fügt nur die Projekte, Anträge, Anwendungen und Aufgaben hinzu, an denen er beteiligt ist.
+Jede Art von Beziehung erscheint nur für Personen, die ihr Modul lesen dürfen: Anwendungen erfordern die Anwendungen, Assets die Infrastruktur, Projekte die Projekte, Anträge die Anträge, Aufgaben die Aufgaben, Vorfälle die Vorfälle. Eine Art, die Sie nicht lesen dürfen, fehlt im Dokument, auch in Kad, und das Speichern des Dokuments lässt ihre Verknüpfungen unverändert. Ein Business Contributor fügt nur die Projekte, Anträge, Anwendungen und Aufgaben hinzu, an denen er beteiligt ist.
 
 Konsequenzen des Hinzufügens von Beziehungen:
 - das Dokument wird vom verknüpften Objekt aus leichter zu finden

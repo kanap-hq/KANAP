@@ -130,30 +130,28 @@ The default grid focuses on document identity and governance:
 
 **Additional columns** (hidden by default, available via the column chooser):
 - **Template**: shows the template the document was created from, if any
-- **Library**: appears automatically when **All libraries** is enabled, and can be shown manually otherwise
+- **Library**: appears automatically during a search or when **All libraries** is on, and can be shown manually otherwise
 
 ### Search, filters, and browsing
 
-Knowledge supports two navigation styles:
+There are two ways to find a document:
 
 - Browse one library with its folder tree when you already know the subject area.
-- Search across all libraries when you care more about the article than its storage location.
+- Search when you care more about the article than its storage location.
 
-The **All libraries** switch changes the experience significantly:
-- the folder tree is no longer the main driver
-- search becomes broader
-- the list can compare content across libraries
-- the Library column becomes part of the result context
+The **All libraries** switch lists the documents of every library together. The folder tree is hidden and the **Library** column appears.
 
-Single-library browsing is better for curation. All-library search is better for retrieval.
+The search field at the top of the list covers every library and every folder you can read, whichever one is open:
+- Type words from the title, the summary or the text, or a reference such as `DOC-12`. The number alone works too.
+- During a search, the folder tree is hidden and the **All libraries** switch stays on. The **Library** and **Folder** columns show where each result is filed.
+- **My docs**, **My team's docs** and the column filters still apply.
+- Clear the field to return to the library and folder you had open.
 
-**Filtering**:
-- Quick search bar at the top of the grid
-- Column filters on **Status**, **Type**, **Owner**, **Folder**, **Template**, and **Library** using checkbox-set selectors
+The columns **Status**, **Type**, **Owner**, **Folder**, **Template** and **Library** have a filter with checkboxes.
 
 ### Moving documents and folders
 
-In a single-library view, documents can be dragged into folders. A drag handle appears on each row when dragging is available. This is the fastest way to tidy a library without opening every article.
+In a single-library view, documents can be dragged into folders. A drag handle appears on each row when dragging is available. This is the fastest way to tidy a library without opening every article. Dragging is not available during a search.
 
 Cross-library moves are more controlled:
 - they require higher permission (`knowledge:admin`)
@@ -181,9 +179,9 @@ New articles can start in two ways:
 
 When you create from a template, the template content is copied into the new document. From that point on, the new article is independent. Updating the template later does not rewrite existing documents.
 
-A new document opens with its title to type in the header. Press Enter to create the document, or Tab to create it and start typing its text. It opens in edit mode, with the editor, **Import**, and the sidebar available. **Create** does the same as Enter. Once the document is created, **Create** becomes **Done**: click it to save and return to where you started, or to the library. Click **Cancel** to delete the document instead. Kadratis asks first when you entered more than the title. **Cancel** is refused once another person has changed it, commented on it, asked for its review or opened it for editing, once another document cites it, or once a relation is added after its creation, even by you. On any document in edit mode, click the title in the header to change it.
+A new document opens with its title to type at the top of the page. Press Enter to create the document, or Tab to create it and start typing its text. It opens in edit mode, with the editor, the header buttons and the properties panel available. **Create** does the same as Enter. Once the document is created, **Create** becomes **Done**: click it to save and return to where you started, or to the library. Click **Cancel** to delete the document instead. Kadratis asks first when you entered more than the title. **Cancel** is refused once another person has changed it, commented on it, asked for its review or opened it for editing, once another document cites it, or once a relation is added after its creation, even by you. On any document in edit mode, click the title to change it. The title of a managed document cannot be changed here.
 
-The document workspace keeps writing in the center and governance in the sidebar.
+The page keeps the text in the center and the properties in a panel on the right: see [The document page](#the-document-page).
 
 Core properties include:
 - **Title**: the primary label readers will search for and cite
@@ -226,16 +224,19 @@ This avoids silent overwrites, which is excellent for document integrity and les
 While you are editing:
 - changes are saved automatically a couple of seconds after you stop typing, while your lock is active
 - **Done** saves what is pending, releases the lock, and leaves edit mode
+- Escape, pressed outside a field and outside the text, does the same, then returns to the library. A link of the breadcrumb also saves first, then opens the list
+- if a save is refused, the page stays open in edit mode and shows the reason under the title
+- the other actions stay in the header, next to **Done**: **Share**, **Import**, **Export**, **Request review** and **Create version**. An action that is not possible at that moment is absent or grayed out
 
 The workspace also supports inline image upload inside the markdown content area, so screenshots and diagrams can live with the article rather than in a mysterious folder on somebody's desktop. When you paste or reference an image from an external URL, the image is automatically imported and stored within the document so it remains available even if the original URL goes offline.
 
 ## Importing a Word document
 
-You can import a Word document (`.docx`) into an existing Knowledge article. The **Import** button appears in the workspace toolbar when you are in edit mode. On a new document, it is available as soon as the title is entered.
+You can import a Word document (`.docx`) into an existing Knowledge article. **Import** is in the header when you are in edit mode. On a new document, it is available as soon as the title is entered.
 
 How it works:
 
-- Click **Import** and select a `.docx` file from your computer.
+- Choose **Import** and select a `.docx` file from your computer.
 - If the article already has content, a confirmation dialog asks whether you want to replace it. Choosing **Continue** overwrites the current markdown with the imported content.
 - The Word content is converted to markdown and loaded into the editor. Images embedded in the Word file are extracted and stored as inline attachments, so you do not have to re-upload them manually.
 - The imported content is saved automatically, like any other change.
@@ -254,7 +255,7 @@ Knowledge articles can be exported as:
 - **DOCX**
 - **ODT**
 
-Export is available when the article has content. This is useful when:
+**Export** is in the header, while you read and while you edit. It is available when the article has content. This is useful when:
 - a document needs to circulate outside Kadratis
 - a reviewer prefers Word-format markup
 - a stable PDF snapshot is needed for sharing or recordkeeping
@@ -284,12 +285,15 @@ The review workflow is optional but deliberate:
 
 - reviewers work first
 - approvers act after the review stage is complete
-- approvers and reviewers can record decision notes
+- approvers and reviewers can record decision notes; a note is required to request changes
 - requesting changes sends the document back for revision
-- the workflow keeps track of the last approved revision
+- the note of the last request for changes stays in the properties panel, with its author and date, until the next review is requested
+- the date of the last approved version stays in the properties panel
+
+To start a review, choose the reviewers or approvers in the properties panel in edit mode, then click **Request review** in the header. During the review, a message under the title says that editing is disabled, and the properties panel shows the progress. The people asked for a decision write their note there and click **Approve** or **Request changes**. To stop the review and return to the text, click **Cancel review and edit** in the header.
 
 Important consequences:
-- you cannot request review while there are unsaved changes
+- you cannot request review while there are unsaved changes: **Request review** is grayed out until everything is saved
 - you need assigned reviewers or approvers before a review can be requested
 - archived and obsolete documents are not candidates for a new review request
 - managed (integrated) documents do not use the Knowledge review workflow
@@ -297,38 +301,71 @@ Important consequences:
 
 This makes review meaningful. If authors could keep editing the content during approval, the approved document would be a moving target, which is a splendid way to create arguments and a poor way to create documentation.
 
-## The document workspace sidebar
+## The document page
 
-The sidebar has three tabs: **Properties**, **Comments** and **History** (the changes made to the document, see [Record history](record-history.md)).
+The header stays in place while you scroll. On its left, the breadcrumb gives the library, the folders and the reference of the document. Click the library or a folder to open the list on it. On its right are the actions:
 
-### Properties tab
+- **While you read**: **Share**, **Export**, **Request review** when a review is possible, and **Edit**.
+- **While you edit**: **Share**, **Import**, **Export**, **Request review** when a review is possible, **Create version** and **Done**. **Request review** and **Create version** are absent while you are still creating the document.
+- **When someone else is editing**: a message under the title says who holds the lock and until when. **Retry lock** replaces **Edit**.
+- **When you cannot edit**: **Read only** shows next to the title, and there is no **Edit** button. On a managed document, a message under the title gives the reason.
 
-The Properties tab organizes governance data into collapsible sections:
+Under the title, one line gives the reference (click it to copy it), the status, the number of the last version, the owner and the date of the last update. **Integrated** marks a managed document, and **Validated** a document whose current text was approved in a review.
 
-- **Status, Folder, Type, Template, and Summary** are always visible at the top.
-- **Contributors**: assign owner, authors, reviewers, and approvers. Each role is saved independently of the main document save.
-- **Review Workflow**: shows the current workflow state when a review is active, including stage progress, participant decisions, and recent workflow activity. When no workflow is active, you can request a review from here.
-- **Classification**: tag the document with categories and streams from your organization's classification scheme. Multiple classification rows can be added.
-- **Relations**: link the document to applications, assets, projects, requests, or tasks. Each relation type has its own search-and-select field.
-- **Versions**: lists saved revisions with timestamps. **Revert** is available only while you hold an active editing lock.
+The page has four tabs: **Document** (the text), **Relations**, **Comments** and **History**. You can change tabs while you edit without losing anything. On a new document, **Relations** and **Comments** open once the document is created.
+
+### Properties panel
+
+The panel on the right opens and closes with its vertical **Properties** tab, or with the P key when the cursor is outside a field. Kadratis remembers your choice. Drag the left edge of the panel to change its width.
+
+The properties read as plain values. To change them, click **Edit**: the lock protects them as it protects the text.
+
+- **Status, Type, Folder and Based on template**: the template shows only when the document comes from one, with a link to it.
+- **Version**: the last three versions, with their number, date and note. **History** opens the full list in the History tab. This part is absent when the document has no version.
+- **Owner and Summary**
+- **Authors, Reviewers and Approvers**: while you read, a role nobody holds is hidden.
+- **Classification**: the categories and streams of your organization's classification scheme. A document can have several.
+- **Workflow**: during a review, who requested it and when, the progress of each stage, the decisions and their notes. The date of the last approved version and the recent activity follow. After a request for changes, the note stays here with its author and date until the next review is requested. This part shows only during a review, after a request for changes, or once a version has been approved.
+
+On a managed document, the source record controls the status, type, folder and template: they stay read-only while you edit.
+
+### Relations tab
+
+The Relations tab shows the records linked to the document, by type: applications, assets, projects, requests, tasks and incidents. Click a record to open it.
+
+To change the links, click **Edit**: each type of record then has its own search field. On a managed document, the source record controls the links and they stay read-only.
+
+You see only the types of record you can read. The tab is absent when you can read none of them.
 
 ### Comments tab
 
 The Comments tab shows activity around the document: comments, workflow events, and change history. Use comments for review context, editorial clarification, or change rationale that should stay attached to the article.
 
+You can comment without entering edit mode, as long as you are allowed to edit the document and nobody else is editing it.
+
+### History tab
+
+The History tab has two parts:
+
+- **Versions**: each version with its number, date and note. In edit mode, **Revert** puts back the title, summary and text of a version. What you restore becomes the latest version.
+- **Changes**: who changed what in the document, and when. See [Record history](record-history.md).
+
+Automatic saving does not add a version. To keep the current text as a version, click **Create version** in the header in edit mode (not available on a managed document). A change of status adds one too when the title, summary or text has changed since the last version.
+
 ## Relations and cross-workspace context
 
-Knowledge documents can be related directly to:
+In its **Relations** tab, a document can be linked directly to:
 
 - Applications
 - Assets
 - Projects
 - Requests
 - Tasks
+- Incidents
 
 Relations are not just tags. They control where the document appears elsewhere in Kadratis and how users discover it from operational workspaces.
 
-Each type of relation shows only to people who can read its module: applications need the applications, assets the infrastructure, projects the projects, requests the requests, tasks the tasks. A type you cannot read is absent from the document, in Kad too, and saving the document leaves its links untouched. A Business Contributor adds only the projects, requests, applications and tasks they take part in.
+Each type of relation shows only to people who can read its module: applications need the applications, assets the infrastructure, projects the projects, requests the requests, tasks the tasks, incidents the incidents. A type you cannot read is absent from the document, in Kad too, and saving the document leaves its links untouched. A Business Contributor adds only the projects, requests, applications and tasks they take part in.
 
 Consequences of adding relations:
 - the document becomes easier to find from the linked object

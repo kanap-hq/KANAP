@@ -209,17 +209,10 @@
     "unknown": "Desconocido"
   },
   "sidebar": {
-    "actions": {
-      "openTemplate": "Abrir plantilla"
-    },
     "classification": {
-      "empty": "Sin clasificaciones.",
       "fields": {
         "category": "Categoría",
         "stream": "Flujo"
-      },
-      "messages": {
-        "saveFirst": "Guarde primero para clasificar."
       },
       "values": {
         "select": "Seleccionar"
@@ -235,7 +228,6 @@
       }
     },
     "contributors": {
-      "empty": "Sin colaboradores.",
       "fields": {
         "approvers": "Aprobadores",
         "authors": "Autores",
@@ -247,16 +239,6 @@
         "authors": "Añadir autores",
         "owner": "Seleccionar responsable",
         "reviewers": "Añadir revisores"
-      },
-      "messages": {
-        "saveFirst": "Guarde primero para gestionar responsables, revisores y aprobadores."
-      },
-      "primary": "Principal",
-      "roles": {
-        "approver": "Aprobador",
-        "author": "Autor",
-        "owner": "Responsable",
-        "reviewer": "Revisor"
       }
     },
     "fields": {
@@ -267,7 +249,6 @@
       "type": "Tipo"
     },
     "relations": {
-      "empty": "Sin relaciones.",
       "labels": {
         "applications": "Aplicaciones",
         "assets": "Activos",
@@ -276,22 +257,17 @@
         "tasks": "Tareas",
         "incidents": "Incidentes"
       },
-      "messages": {
-        "saveFirst": "Guarde primero para crear relaciones."
-      },
       "search": "Buscar {{value}}"
     },
     "sections": {
+      "changes": "Cambios",
       "classification": "Clasificación",
-      "contributors": "Colaboradores",
-      "relations": "Relaciones",
       "versions": "Versiones",
       "workflow": "Flujo de trabajo"
     },
     "tabs": {
       "comments": "Comentarios",
-      "history": "Historial",
-      "properties": "Propiedades"
+      "history": "Historial"
     },
     "tooltips": {
       "managedFolder": "Los documentos gestionados mantienen la ubicación de carpeta controlada por el espacio de trabajo de origen.",
@@ -332,7 +308,6 @@
         "reviewCancelled": "Revisión cancelada",
         "reviewRequested": "Revisión solicitada"
       },
-      "approvedOn": "Aprobado el {{value}}",
       "empty": "Sin actividad de flujo de trabajo aún.",
       "fields": {
         "decisionNote": "Nota de decisión",
@@ -341,10 +316,8 @@
       "lastApprovedVersion": "Última versión aprobada",
       "messages": {
         "approversWaiting": "Los aprobadores están en espera. Serán notificados solo después de que todos los revisores hayan aprobado.",
-        "noActiveWorkflow": "Sin flujo de trabajo activo. Puede publicar directamente, o asignar revisores y aprobadores para usar el flujo de revisión opcional.",
         "publishWhenApproversApprove": "Este documento se publicará solo cuando todos los aprobadores hayan aprobado.",
-        "publishWhenReviewersApprove": "Este documento se publicará cuando todos los revisores hayan aprobado.",
-        "unavailableForManagedDocs": "El flujo de trabajo de revisión no está disponible para documentos integrados gestionados."
+        "publishWhenReviewersApprove": "Este documento se publicará cuando todos los revisores hayan aprobado."
       },
       "recentActivity": "Actividad reciente del flujo de trabajo",
       "requestedBy": "Solicitado por {{user}}",
@@ -359,7 +332,6 @@
         "completed": "Completado",
         "neverApproved": "Nunca aprobado",
         "pending": "Pendiente",
-        "revision": "Revisión {{count}}",
         "waiting": "En espera",
         "you": "Usted"
       }
@@ -457,10 +429,8 @@
       "createVersion": "Crear versión",
       "done": "Listo",
       "edit": "Editar",
-      "hideSidebar": "Ocultar panel lateral",
       "requestReview": "Solicitar revisión",
       "retryLock": "Reintentar bloqueo",
-      "showSidebar": "Mostrar panel lateral",
       "versionAlreadyCurrent": "Ya está actualizado",
       "versionCreated": "Versión creada"
     },
@@ -486,7 +456,6 @@
       "lockedByUser": "Este artículo está bloqueado por {{user}}{{until}}. Puede leerlo mientras el bloqueo esté activo.",
       "managedReadOnly": "Este documento lo gestiona otro elemento. Su edición sigue el estado y los permisos de ese elemento.",
       "noDestinationLibrary": "No hay biblioteca de destino disponible.",
-      "readOnlyAccess": "Tiene acceso de solo lectura a este artículo.",
       "requestChangesFailed": "Error al solicitar cambios.",
       "requestReviewFailed": "Error al solicitar la revisión.",
       "saveClassificationsFailed": "No se pudieron guardar las clasificaciones.",
@@ -499,8 +468,6 @@
       "anotherUser": "otro usuario",
       "integrated": "Integrado",
       "ownerLabel": "Responsable: {{value}}",
-      "typeLabel": "Tipo: {{value}}",
-      "unassigned": "Sin asignar",
       "untitled": "Documento sin título"
     },
     "errors": {

@@ -47,9 +47,8 @@ vi.mock('../../components/MarkdownEditor', async () => {
   }
   return { default: Editor };
 });
-vi.mock('./components/FolderTreePanel', () => ({ default: () => <div data-testid="folder-tree" /> }));
-vi.mock('./components/KnowledgeSidebar', () => ({
-  default: (props: { isCreate: boolean }) => <div data-testid="document-sidebar">{props.isCreate ? 'new' : 'live'}</div>,
+vi.mock('./components/KnowledgePropertiesPanel', () => ({
+  default: (props: { isCreate: boolean }) => <div data-testid="document-properties">{props.isCreate ? 'new' : 'live'}</div>,
 }));
 
 const mocked = vi.mocked(api);
@@ -98,7 +97,7 @@ function renderPage(
   });
   mocked.post.mockImplementation(async (url: string) => {
     if (url === '/knowledge') return { data: created } as never;
-    if (url === '/knowledge/doc-new/locks') return { data: { lock_token: 'lock-1', expires_at: '2099-01-01T00:00:00Z' } } as never;
+    if (url === '/knowledge/doc-new/locks' || url === '/knowledge/DOC-9/locks') return { data: { lock_token: 'lock-1', expires_at: '2099-01-01T00:00:00Z' } } as never;
     return { data: {} } as never;
   });
   mocked.patch.mockImplementation(async (_url: string, body: any) => ({ data: { ...detail, ...body, revision: 2 } }) as never);
@@ -160,11 +159,14 @@ describe('Document creation at the title', () => {
     expect(screen.queryByRole('button', { name: 'common:buttons.save' })).toBeNull();
     expect(screen.queryByText('workspace.actions.done')).toBeNull();
 
-    // The editor and the sidebar, out of reach; the folder tree stays live.
+    // The editor and the properties, out of reach; the document's own tabs have nothing to show yet.
     const previews = await screen.findAllByTestId('creation-preview');
     await waitFor(() => expect(previews.some((preview) => within(preview).queryByLabelText('Document body'))).toBe(true));
-    expect(previews.some((preview) => within(preview).queryByTestId('document-sidebar'))).toBe(true);
+    expect(previews.some((preview) => within(preview).queryByTestId('document-properties'))).toBe(true);
     for (const preview of previews) expect(preview).toHaveAttribute('inert');
+    expect(screen.getByRole('tab', { name: 'sidebar.tabs.comments' })).toBeDisabled();
+    expect(screen.queryByRole('tab', { name: 'sidebar.tabs.history' })).toBeNull();
+    expect(screen.queryByText(/^DOC-\d/)).toBeNull();
     // Nothing written for a document that does not exist yet.
     await new Promise((resolve) => setTimeout(resolve, 0));
     const urls = mocked.get.mock.calls.map(([url]) => String(url));
@@ -192,7 +194,7 @@ describe('Document creation at the title', () => {
     expect(mocked.post).toHaveBeenCalledWith('/knowledge/doc-new/locks');
     expect(await screen.findByRole('button', { name: TITLE })).toHaveTextContent('Cheese cellar runbook');
     expect(screen.queryByTestId('creation-preview')).toBeNull();
-    expect(screen.getByTestId('document-sidebar')).toHaveTextContent('live');
+    expect(screen.getByTestId('document-properties')).toHaveTextContent('live');
     expect(screen.getByLabelText('Document body')).toBeTruthy();
     // Create and Cancel; neither Done, Edit, Create version nor Request review.
     expect(screen.getByRole('button', { name: 'common:buttons.cancel' })).toBeTruthy();
@@ -281,6 +283,21 @@ describe('Document creation at the title', () => {
     expect(location()).toBe('/knowledge/DOC-9?library=runbooks&allLibraries=0');
     expect(mocked.post.mock.calls.filter(([url]) => url === '/knowledge')).toHaveLength(1);
   });
+
+  it('offers to write the new document again once its lock has expired', async () => {
+    renderPage(['/start']);
+    fireEvent.click(await screen.findByRole('button', { name: 'new document' }));
+    await createRunbook();
+    fireEvent.change(await screen.findByLabelText('Document body'), { target: { value: 'Heat the sugar' } });
+    mocked.patch.mockRejectedValueOnce({ response: { status: 410, data: {} } });
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.done' }));
+    expect(await screen.findByText('workspace.messages.lockExpired')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'workspace.actions.edit' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'workspace.actions.edit' })).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'common:buttons.done' }));
+    await waitFor(() => expect(location()).toBe('/start'));
+    expect(mocked.patch.mock.calls[1][1]).toEqual(expect.objectContaining({ content_markdown: 'Heat the sugar' }));
+  }, 10000);
 
   it('waits for the autosave on its way before the save of Done, with the revision it answered', async () => {
     renderPage(['/start']);

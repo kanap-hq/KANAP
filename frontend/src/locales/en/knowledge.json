@@ -209,17 +209,10 @@
     "unknown": "Unknown"
   },
   "sidebar": {
-    "actions": {
-      "openTemplate": "Open template"
-    },
     "classification": {
-      "empty": "No classifications.",
       "fields": {
         "category": "Category",
         "stream": "Stream"
-      },
-      "messages": {
-        "saveFirst": "Save first to classify."
       },
       "values": {
         "select": "Select"
@@ -235,7 +228,6 @@
       }
     },
     "contributors": {
-      "empty": "No contributors.",
       "fields": {
         "approvers": "Approvers",
         "authors": "Authors",
@@ -247,16 +239,6 @@
         "authors": "Add authors",
         "owner": "Select owner",
         "reviewers": "Add reviewers"
-      },
-      "messages": {
-        "saveFirst": "Save first to manage owners, reviewers, and approvers."
-      },
-      "primary": "Primary",
-      "roles": {
-        "approver": "Approver",
-        "author": "Author",
-        "owner": "Owner",
-        "reviewer": "Reviewer"
       }
     },
     "fields": {
@@ -267,7 +249,6 @@
       "type": "Type"
     },
     "relations": {
-      "empty": "No relations.",
       "labels": {
         "applications": "Applications",
         "assets": "Assets",
@@ -276,22 +257,17 @@
         "tasks": "Tasks",
         "incidents": "Incidents"
       },
-      "messages": {
-        "saveFirst": "Save first to create relations."
-      },
       "search": "Search {{value}}"
     },
     "sections": {
+      "changes": "Changes",
       "classification": "Classification",
-      "contributors": "Contributors",
-      "relations": "Relations",
       "versions": "Versions",
       "workflow": "Workflow"
     },
     "tabs": {
       "comments": "Comments",
-      "history": "History",
-      "properties": "Properties"
+      "history": "History"
     },
     "tooltips": {
       "managedFolder": "Managed docs keep folder placement controlled by the source workspace.",
@@ -332,7 +308,6 @@
         "reviewCancelled": "Review cancelled",
         "reviewRequested": "Review requested"
       },
-      "approvedOn": "Approved on {{value}}",
       "empty": "No workflow activity yet.",
       "fields": {
         "decisionNote": "Decision note",
@@ -341,10 +316,8 @@
       "lastApprovedVersion": "Last approved version",
       "messages": {
         "approversWaiting": "Approvers are waiting. They will be notified only after all reviewers approve.",
-        "noActiveWorkflow": "No active workflow. You can still publish directly, or assign reviewers and approvers to use the optional review flow.",
         "publishWhenApproversApprove": "This document will publish only when all approvers approve.",
-        "publishWhenReviewersApprove": "This document will publish when all reviewers approve.",
-        "unavailableForManagedDocs": "Review workflow is unavailable for managed integrated docs."
+        "publishWhenReviewersApprove": "This document will publish when all reviewers approve."
       },
       "recentActivity": "Recent workflow activity",
       "requestedBy": "Requested by {{user}}",
@@ -359,7 +332,6 @@
         "completed": "Completed",
         "neverApproved": "Never approved",
         "pending": "Pending",
-        "revision": "Revision {{count}}",
         "waiting": "Waiting",
         "you": "You"
       }
@@ -457,10 +429,8 @@
       "createVersion": "Create version",
       "done": "Done",
       "edit": "Edit",
-      "hideSidebar": "Hide sidebar",
       "requestReview": "Request review",
       "retryLock": "Retry lock",
-      "showSidebar": "Show sidebar",
       "versionAlreadyCurrent": "Already current",
       "versionCreated": "Version created"
     },
@@ -486,7 +456,6 @@
       "lockedByUser": "This knowledge article is locked by {{user}}{{until}}. You can read it while the lock is active.",
       "managedReadOnly": "This document is managed by another item. Editing follows that item's status and permissions.",
       "noDestinationLibrary": "No destination library available.",
-      "readOnlyAccess": "You have read-only access to this knowledge article.",
       "requestChangesFailed": "Failed to request changes.",
       "requestReviewFailed": "Failed to request review.",
       "saveClassificationsFailed": "Failed to save classifications.",
@@ -499,8 +468,6 @@
       "anotherUser": "another user",
       "integrated": "Integrated",
       "ownerLabel": "Owner: {{value}}",
-      "typeLabel": "Type: {{value}}",
-      "unassigned": "Unassigned",
       "untitled": "Untitled knowledge"
     },
     "errors": {

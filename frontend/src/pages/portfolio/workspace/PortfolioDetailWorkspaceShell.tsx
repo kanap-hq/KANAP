@@ -40,6 +40,12 @@ type PortfolioDetailWorkspaceShellProps = {
   activeTab: string;
   actions?: React.ReactNode;
   backLabel: string;
+  /**
+   * The document page: this breadcrumb takes the place of the way back in the top bar, the actions
+   * sit at its right, and that bar alone stays in place. The title, metadata, notices and tabs
+   * scroll with the content, centred on `PAGE_MAX_WIDTH`, and the panel starts under the bar.
+   */
+  breadcrumb?: React.ReactNode;
   canEditTitle?: boolean;
   children: React.ReactNode;
   drawerStorageKey: string;
@@ -128,6 +134,11 @@ const ACTIONS_BOTTOM = 41;
  * The bar keeps it with or without the chip, whatever its right side says, so nothing under it moves.
  */
 const TOPBAR_LINE_HEIGHT = 30;
+
+/** The top bar of the document page (`breadcrumb`), on one line. */
+const PAGE_TOPBAR_HEIGHT = 48;
+/** The widest the document page (`breadcrumb`) draws its title, tabs and content. */
+const PAGE_MAX_WIDTH = 1100;
 
 /** The width of the "Properties" handle on the drawer's left edge. */
 const DRAWER_HANDLE_WIDTH = 26;
@@ -233,6 +244,7 @@ export default function PortfolioDetailWorkspaceShell({
   activeTab,
   actions,
   backLabel,
+  breadcrumb,
   canEditTitle = false,
   children,
   drawerStorageKey,
@@ -289,11 +301,14 @@ export default function PortfolioDetailWorkspaceShell({
   // nothing to sit beside: rising would cover the title row and its actions, so they start at
   // the content top.
   const hasTabRow = tabs.length > 1;
-  const drawerLift = hasTabRow ? Math.abs(taskDetailTokens.drawer.panelTop) : 0;
-  const tabLift = hasTabRow ? Math.abs(taskDetailTokens.drawer.tabTop) : 0;
+  // On the document page the tab row scrolls with the content: the drawer starts under the top bar.
+  const isPage = breadcrumb != null;
+  const besideTabRow = hasTabRow && !isPage;
+  const drawerLift = besideTabRow ? Math.abs(taskDetailTokens.drawer.panelTop) : 0;
+  const tabLift = besideTabRow ? Math.abs(taskDetailTokens.drawer.tabTop) : 0;
   // The open drawer and its handle rise beside the tab row: the row keeps their width free
   // (less the title block's own padding, plus a small gap) and scrolls when it still does not fit.
-  const tabRowDrawerReserve = showsDrawerEdge
+  const tabRowDrawerReserve = showsDrawerEdge && !isPage
     ? panel.width + DRAWER_HANDLE_WIDTH - parseInt(taskDetailTokens.titleBlock.px, 10) + 8
     : 0;
   const rootRef = React.useRef<HTMLDivElement>(null);
@@ -390,54 +405,219 @@ export default function PortfolioDetailWorkspaceShell({
     return () => window.removeEventListener('keydown', handler);
   }, [back, forceDrawerOpen, isCreate, nav, onSaveShortcut]);
 
+  const actionItems = (
+    <>
+      {/* The history sits left of the page's own actions (the delete pill comes last). */}
+      {history && <RecordHistoryButton table={history.table} recordId={history.recordId} />}
+      {actions}
+    </>
+  );
+
+  // Under the top bar, or at the head of the scrolling column on the document page.
+  const titleBlock = (
+    <Box
+      sx={isPage
+        ? { pt: '16px', pb: '14px' }
+        : { pt: taskDetailTokens.titleBlock.pt, px: isCompact ? 2 : taskDetailTokens.titleBlock.px, pb: taskDetailTokens.titleBlock.pb }}
+    >
+      {/* The actions sit beside the title while the title keeps TITLE_MIN_WIDTH, and wrap under
+          it otherwise. The row's own width decides, not the window's: the side navigation
+          and the page padding take their share before it. */}
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          flexWrap: 'wrap',
+          columnGap: taskDetailTokens.titleRow.gap,
+          rowGap: taskDetailTokens.titleStack.gap,
+          mb: hasTabRow ? (metadata ? taskDetailTokens.titleStack.metadataToTabsGap : taskDetailTokens.titleRow.mb) : 0,
+        }}
+      >
+        <Box sx={{ flex: `1 1 ${TITLE_MIN_WIDTH}px`, minWidth: 0, display: 'flex', flexDirection: 'column', gap: taskDetailTokens.titleStack.gap }}>
+          <Box
+            component="h1"
+            sx={{
+              ...taskDetailTypography.title,
+              m: 0,
+              minWidth: 0,
+              display: 'flex',
+              alignItems: 'baseline',
+              flexWrap: isCompact ? 'wrap' : 'nowrap',
+              rowGap: '4px',
+            }}
+          >
+            {itemReference && (
+              <TextTooltip asChild title={t('workspace.project.actions.copyReference')}>
+                <Box
+                  component="span"
+                  onClick={onCopyReference}
+                  sx={(theme) => ({
+                    fontFamily: MONO_FONT_FAMILY,
+                    ...taskDetailTypography.idPrefix,
+                    color: theme.palette.kanap.text.secondary,
+                    mr: '14px',
+                    cursor: onCopyReference ? 'pointer' : 'default',
+                    flexShrink: 0,
+                    '&:hover': onCopyReference ? { color: theme.palette.kanap.text.primary } : undefined,
+                  })}
+                >
+                  {itemReference}
+                </Box>
+              </TextTooltip>
+            )}
+            <Box data-creation-title="" sx={{ flex: 1, minWidth: isCompact ? '100%' : 0, overflowWrap: 'anywhere' }}>
+              {titleEditor ?? (
+                <>
+                  <EditableTitle
+                    value={title}
+                    fallback={titleFallback}
+                    canEdit={canEditTitle}
+                    maxLength={titleMaxLength}
+                    onSave={onTitleSave}
+                    onDraftChange={onTitleDraftChange}
+                    onBlurDraft={onTitleBlurDraft}
+                    requiredMessage={titleRequiredMessage}
+                    error={titleError}
+                    autoEdit={titleAutoEdit}
+                    emphasizeEmpty={titleAutoEdit}
+                    onCancel={titleOnCancel}
+                    focusRequest={titleFocusRequest}
+                    draftSeed={titleDraftSeed}
+                  />
+                </>
+              )}
+            </Box>
+            {readOnly && (
+              <Box
+                component="span"
+                sx={(theme) => ({ display: 'inline-flex', alignItems: 'center', gap: 0.5, flexShrink: 0, fontSize: 12, color: theme.palette.kanap.text.tertiary })}
+              >
+                <LockOutlinedIcon sx={{ fontSize: 13 }} />
+                {t('common:labels.readOnly')}
+              </Box>
+            )}
+          </Box>
+
+          {metadata && (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: taskDetailTokens.metadataBar.gap, flexWrap: 'wrap', fontSize: '12px' }}>
+              {metadata}
+            </Box>
+          )}
+        </Box>
+
+        {!isPage && (actions || history) && (
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: taskDetailTokens.actionPills.gap,
+              flexShrink: 0,
+              maxWidth: '100%',
+              flexWrap: 'wrap',
+              // The first line of actions is centred on the title line, whatever the title's
+              // state. Its box keeps the bottom it always had, so a row without metadata keeps
+              // its tabs in place; more lines of actions grow downward, never over the title.
+              ...(isCompact ? {} : {
+                minHeight: ACTION_LINE_HEIGHT,
+                mt: `calc((${TITLE_LINE_HEIGHT} - ${ACTION_LINE_HEIGHT}px) / 2)`,
+                mb: `calc(${ACTIONS_BOTTOM - ACTION_LINE_HEIGHT}px - (${TITLE_LINE_HEIGHT} - ${ACTION_LINE_HEIGHT}px) / 2)`,
+              }),
+            }}
+          >
+            {actionItems}
+          </Box>
+        )}
+      </Box>
+
+      {notices ? (
+        <Box
+          data-testid="workspace-notices"
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            // The conflict banner keeps a hidden live region mounted. It is out of flow, so the
+            // slot stays flat until a visible notice arrives. The title row's own margin already
+            // separates it from the tabs; without a tab row the first notice opens that gap.
+            '& > :not([aria-live])': {
+              mt: hasTabRow ? 0 : '12px',
+              mb: '12px',
+            },
+            '& > :not([aria-live]) + :not([aria-live])': {
+              mt: '12px',
+            },
+          }}
+        >
+          {notices}
+        </Box>
+      ) : null}
+
+      {hasTabRow && (
+        <Box data-testid="workspace-tab-row" sx={{ minWidth: 0 }} style={{ marginRight: `${tabRowDrawerReserve}px` }}>
+          <WorkspaceTabs tabs={tabs} activeTab={activeTab} onTabChange={onTabChange} />
+        </Box>
+      )}
+    </Box>
+  );
+
   return (
     <Box
       ref={rootRef}
       data-workspace-shell=""
-      sx={{ height: '100%', minWidth: 0, display: 'flex', flexDirection: 'column' }}
+      sx={{
+        // Below md the page itself scrolls: the root grows with it, so the bar stays in view to its end.
+        ...(isPage && isMobile ? { minHeight: '100%' } : { height: '100%' }),
+        minWidth: 0,
+        display: 'flex',
+        flexDirection: 'column',
+      }}
       onKeyDownCapture={(event) => followCreationFields(event, titleOnTab)}
     >
-      <Box sx={{ flexShrink: 0, minWidth: 0 }}>
+      {/* A sticky box stops at the scroller's padding (`p: 2` in Layout): it is taken back, so nothing
+          scrolls in view above the bar. */}
+      <Box sx={{ flexShrink: 0, minWidth: 0, ...(isPage && isMobile ? { position: 'sticky', top: theme.spacing(-2), zIndex: 3, bgcolor: 'background.default' } : {}) }}>
         <Box
           component="header"
           sx={(theme) => ({
-            display: 'grid',
-            gridTemplateColumns: '1fr auto 1fr',
-            alignItems: 'center',
-            columnGap: '12px',
-            py: taskDetailTokens.topbar.py,
+            ...(isPage
+              ? { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 12px', minHeight: PAGE_TOPBAR_HEIGHT, py: '6px' }
+              : { display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', columnGap: '12px', py: taskDetailTokens.topbar.py }),
             px: isCompact ? 2 : taskDetailTokens.topbar.px,
             borderBottom: `1px solid ${theme.palette.kanap.border.default}`,
           })}
         >
-          <Box component="nav" sx={{ display: 'flex', alignItems: 'center', gap: taskDetailTokens.breadcrumb.gap, fontSize: '12px', minWidth: 0, overflow: 'hidden' }}>
-            <Box
-              component="button"
-              type="button"
-              onClick={back}
-              aria-label={backLabel}
-              sx={(theme) => ({
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
-                minWidth: 0,
-                overflow: 'hidden',
-                color: theme.palette.kanap.text.secondary,
-                bgcolor: 'transparent',
-                border: 0,
-                p: 0,
-                font: 'inherit',
-                fontSize: '12px',
-                cursor: 'pointer',
-                '&:hover': { color: theme.palette.kanap.text.primary },
-              })}
-            >
-              <ArrowBackIcon sx={{ fontSize: 14, flexShrink: 0 }} />
-              <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {backLabel}
+          {isPage ? (
+            // It gives up its room before the actions go to a second line.
+            <Box sx={{ flex: `1 1 ${isMobile ? 240 : 120}px`, minWidth: 0 }}>{breadcrumb}</Box>
+          ) : (
+            <Box component="nav" sx={{ display: 'flex', alignItems: 'center', gap: taskDetailTokens.breadcrumb.gap, fontSize: '12px', minWidth: 0, overflow: 'hidden' }}>
+              <Box
+                component="button"
+                type="button"
+                onClick={back}
+                aria-label={backLabel}
+                sx={(theme) => ({
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  minWidth: 0,
+                  overflow: 'hidden',
+                  color: theme.palette.kanap.text.secondary,
+                  bgcolor: 'transparent',
+                  border: 0,
+                  p: 0,
+                  font: 'inherit',
+                  fontSize: '12px',
+                  cursor: 'pointer',
+                  '&:hover': { color: theme.palette.kanap.text.primary },
+                })}
+              >
+                <ArrowBackIcon sx={{ fontSize: 14, flexShrink: 0 }} />
+                <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {backLabel}
+                </Box>
               </Box>
             </Box>
-          </Box>
+          )}
           {nav && (
             <Box sx={{ justifySelf: 'center', display: 'flex', alignItems: 'center' }}>
               <NavChip nav={nav} />
@@ -462,148 +642,14 @@ export default function PortfolioDetailWorkspaceShell({
             {saveStatus !== undefined && <SaveStatus status={saveStatus} />}
             {statusNotice}
           </Box>
-        </Box>
-
-        <Box sx={{ pt: taskDetailTokens.titleBlock.pt, px: isCompact ? 2 : taskDetailTokens.titleBlock.px, pb: taskDetailTokens.titleBlock.pb }}>
-          {/* The actions sit beside the title while the title keeps TITLE_MIN_WIDTH, and wrap under
-              it otherwise. The row's own width decides, not the window's: the side navigation
-              and the page padding take their share before it. */}
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'flex-start',
-              flexWrap: 'wrap',
-              columnGap: taskDetailTokens.titleRow.gap,
-              rowGap: taskDetailTokens.titleStack.gap,
-              mb: hasTabRow ? (metadata ? taskDetailTokens.titleStack.metadataToTabsGap : taskDetailTokens.titleRow.mb) : 0,
-            }}
-          >
-            <Box sx={{ flex: `1 1 ${TITLE_MIN_WIDTH}px`, minWidth: 0, display: 'flex', flexDirection: 'column', gap: taskDetailTokens.titleStack.gap }}>
-              <Box
-                component="h1"
-                sx={{
-                  ...taskDetailTypography.title,
-                  m: 0,
-                  minWidth: 0,
-                  display: 'flex',
-                  alignItems: 'baseline',
-                  flexWrap: isCompact ? 'wrap' : 'nowrap',
-                  rowGap: '4px',
-                }}
-              >
-                {itemReference && (
-                  <TextTooltip asChild title={t('workspace.project.actions.copyReference')}>
-                    <Box
-                      component="span"
-                      onClick={onCopyReference}
-                      sx={(theme) => ({
-                        fontFamily: MONO_FONT_FAMILY,
-                        ...taskDetailTypography.idPrefix,
-                        color: theme.palette.kanap.text.secondary,
-                        mr: '14px',
-                        cursor: onCopyReference ? 'pointer' : 'default',
-                        flexShrink: 0,
-                        '&:hover': onCopyReference ? { color: theme.palette.kanap.text.primary } : undefined,
-                      })}
-                    >
-                      {itemReference}
-                    </Box>
-                  </TextTooltip>
-                )}
-                <Box data-creation-title="" sx={{ flex: 1, minWidth: isCompact ? '100%' : 0, overflowWrap: 'anywhere' }}>
-                  {titleEditor ?? (
-                    <>
-                      <EditableTitle
-                        value={title}
-                        fallback={titleFallback}
-                        canEdit={canEditTitle}
-                        maxLength={titleMaxLength}
-                        onSave={onTitleSave}
-                        onDraftChange={onTitleDraftChange}
-                        onBlurDraft={onTitleBlurDraft}
-                        requiredMessage={titleRequiredMessage}
-                        error={titleError}
-                        autoEdit={titleAutoEdit}
-                        emphasizeEmpty={titleAutoEdit}
-                        onCancel={titleOnCancel}
-                        focusRequest={titleFocusRequest}
-                        draftSeed={titleDraftSeed}
-                      />
-                    </>
-                  )}
-                </Box>
-                {readOnly && (
-                  <Box
-                    component="span"
-                    sx={(theme) => ({ display: 'inline-flex', alignItems: 'center', gap: 0.5, flexShrink: 0, fontSize: 12, color: theme.palette.kanap.text.tertiary })}
-                  >
-                    <LockOutlinedIcon sx={{ fontSize: 13 }} />
-                    {t('common:labels.readOnly')}
-                  </Box>
-                )}
-              </Box>
-
-              {metadata && (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: taskDetailTokens.metadataBar.gap, flexWrap: 'wrap', fontSize: '12px' }}>
-                  {metadata}
-                </Box>
-              )}
-            </Box>
-
-            {(actions || history) && (
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: taskDetailTokens.actionPills.gap,
-                  flexShrink: 0,
-                  maxWidth: '100%',
-                  flexWrap: 'wrap',
-                  // The first line of actions is centred on the title line, whatever the title's
-                  // state. Its box keeps the bottom it always had, so a row without metadata keeps
-                  // its tabs in place; more lines of actions grow downward, never over the title.
-                  ...(isCompact ? {} : {
-                    minHeight: ACTION_LINE_HEIGHT,
-                    mt: `calc((${TITLE_LINE_HEIGHT} - ${ACTION_LINE_HEIGHT}px) / 2)`,
-                    mb: `calc(${ACTIONS_BOTTOM - ACTION_LINE_HEIGHT}px - (${TITLE_LINE_HEIGHT} - ${ACTION_LINE_HEIGHT}px) / 2)`,
-                  }),
-                }}
-              >
-                {/* The history sits left of the page's own actions (the delete pill comes last). */}
-                {history && <RecordHistoryButton table={history.table} recordId={history.recordId} />}
-                {actions}
-              </Box>
-            )}
-          </Box>
-
-          {notices ? (
-            <Box
-              data-testid="workspace-notices"
-              sx={{
-                display: 'flex',
-                flexDirection: 'column',
-                // The conflict banner keeps a hidden live region mounted. It is out of flow, so the
-                // slot stays flat until a visible notice arrives. The title row's own margin already
-                // separates it from the tabs; without a tab row the first notice opens that gap.
-                '& > :not([aria-live])': {
-                  mt: hasTabRow ? 0 : '12px',
-                  mb: '12px',
-                },
-                '& > :not([aria-live]) + :not([aria-live])': {
-                  mt: '12px',
-                },
-              }}
-            >
-              {notices}
-            </Box>
-          ) : null}
-
-          {hasTabRow && (
-            <Box data-testid="workspace-tab-row" sx={{ minWidth: 0 }} style={{ marginRight: `${tabRowDrawerReserve}px` }}>
-              <WorkspaceTabs tabs={tabs} activeTab={activeTab} onTabChange={onTabChange} />
+          {isPage && (
+            <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: taskDetailTokens.actionPills.gap, ml: 'auto' }}>
+              {actionItems}
             </Box>
           )}
         </Box>
+
+        {!isPage && titleBlock}
       </Box>
 
       {/* Desktop: the body fills the bounded page and the content column scrolls under a fixed
@@ -635,9 +681,15 @@ export default function PortfolioDetailWorkspaceShell({
             pl: isCompact ? 2 : 3,
             pr: isCompact ? 2 : (isMobile || !hasProperties ? 3 : '29px'),
             pb: 3,
+            ...(isPage ? { display: 'flex', flexDirection: 'column' } : {}),
           }}
         >
-          {children}
+          {isPage ? (
+            <Box sx={{ flex: '1 0 auto', display: 'flex', flexDirection: 'column', width: '100%', minWidth: 0, maxWidth: PAGE_MAX_WIDTH, mx: 'auto' }}>
+              {titleBlock}
+              {children}
+            </Box>
+          ) : children}
         </Box>
 
         {hasProperties && !isMobile && (
