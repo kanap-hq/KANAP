@@ -31,9 +31,9 @@ export class PortfolioEmploymentType {
 
 // Seeded for every tenant (at creation, and by migration for existing ones).
 // Built in (`is_system`): renameable, never deletable. While a type keeps its
-// shipped name, the screens and the skills matrix export show it in the
-// reader's language (`shipped-catalog-labels.json`, group `employmentTypes`);
-// Kad and MCP read the stored name. The first one is the default every new
+// shipped name, the screens, the skills matrix export, Kad and MCP show it in
+// the reader's language (`shipped-catalog-labels.json`, group `employmentTypes`).
+// The first one is the default every new
 // contributor starts on; "Other" is the catch-all, so a contributor is never
 // without a contract type.
 export const DEFAULT_EMPLOYMENT_TYPES = [

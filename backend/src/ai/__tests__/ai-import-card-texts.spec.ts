@@ -143,6 +143,18 @@ function instructionsPublisherLinksTheSupplier() {
 }
 
 /**
+ * First hour of 26.12.4: Kad told the person to remove a supplier or correct an account on the card,
+ * which has neither, and named fields an update would fill though they already held those values.
+ */
+function instructionsNameTheCardsOwnChoices() {
+  const hint = new PrepareImportMappingAiMutationOperation({} as any).writePreview.prompt_hint;
+  assert.match(hint, /The card has no other choice, beside approving or rejecting it: undo a match or restore it, that box for all the missing suppliers at once, and what to do with those rows\./);
+  assert.match(hint, /Nobody removes one supplier or corrects an account or a cell on it: such a correction is asked here, or made in the file\./);
+  assert.match(hint, /never say which ones it fills or changes/);
+  console.log('  the model names the card\'s own choices, and no field an update changes: OK');
+}
+
+/**
  * Lot I4 of 26.11.9, correctifs 10 (browser pass 5): Kad put a column holding only `-` in `left_aside`
  * by itself, so the card cleared nothing; and its assumptions said a row created a supplier the check
  * updated. `left_aside` is only for a column the person's message asks to leave out, and the model
@@ -290,6 +302,7 @@ async function main() {
   instructionsNameLinesAndColumnsNeverCodes();
   instructionsProposeExistingRecordsOnly();
   instructionsPublisherLinksTheSupplier();
+  instructionsNameTheCardsOwnChoices();
   instructionsLeaveAsideOnlyOnRequest();
   instructionsDashClearsInEveryImport();
   budgetFileCardSaysTheClearedValues();

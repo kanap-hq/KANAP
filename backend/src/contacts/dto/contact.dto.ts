@@ -1,7 +1,7 @@
-import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, IsUUID, Length, MaxLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, IsUUID, Length, MaxLength, ValidateIf } from 'class-validator';
 import { SupplierContactRole } from '../supplier-contact.entity';
 
-export class ContactUpsertDto {
+class ContactFieldsDto {
   @IsOptional()
   @IsString()
   @MaxLength(200)
@@ -16,11 +16,6 @@ export class ContactUpsertDto {
   @IsString()
   @MaxLength(200)
   job_title?: string | null;
-
-  @IsString()
-  @IsEmail()
-  @MaxLength(320)
-  email!: string;
 
   @IsOptional()
   @IsString()
@@ -53,4 +48,20 @@ export class ContactUpsertDto {
   @IsOptional()
   @IsIn(Object.values(SupplierContactRole))
   supplier_role?: SupplierContactRole | null;
+}
+
+export class ContactCreateDto extends ContactFieldsDto {
+  @IsString()
+  @IsEmail()
+  @MaxLength(320)
+  email!: string;
+}
+
+/** An update holds the fields it changes: the email, a contact's key, may be absent but never emptied. */
+export class ContactUpdateDto extends ContactFieldsDto {
+  @ValidateIf((_body, value) => value !== undefined)
+  @IsString()
+  @IsEmail()
+  @MaxLength(320)
+  email?: string;
 }

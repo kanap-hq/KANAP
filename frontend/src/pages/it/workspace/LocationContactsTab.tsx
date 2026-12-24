@@ -158,10 +158,7 @@ export default function LocationContactsTab({ locationId, canManage }: Props) {
     if (role === (row.role || null)) return;
     setInternal((prev) => prev.map((r) => (r.id === row.id ? { ...r, role } : r)));
     try {
-      await api.patch(`/locations/${locationId}/internal-contacts/${row.id}`, {
-        user_id: row.user_id,
-        role,
-      });
+      await api.patch(`/locations/${locationId}/internal-contacts/${row.id}`, { role });
     } catch (e: any) {
       setError(getApiErrorMessage(e, t, t('messages.saveContactsFailed')));
       void load();
@@ -198,10 +195,7 @@ export default function LocationContactsTab({ locationId, canManage }: Props) {
     if (role === (row.role || null)) return;
     setExternal((prev) => prev.map((r) => (r.id === row.id ? { ...r, role } : r)));
     try {
-      await api.patch(`/locations/${locationId}/external-contacts/${row.id}`, {
-        contact_id: row.contact_id,
-        role,
-      });
+      await api.patch(`/locations/${locationId}/external-contacts/${row.id}`, { role });
     } catch (e: any) {
       setError(getApiErrorMessage(e, t, t('messages.saveContactsFailed')));
       void load();
@@ -243,8 +237,8 @@ export default function LocationContactsTab({ locationId, canManage }: Props) {
     setLinks((prev) => prev.map((e) => (e.link && e.link.id === row.id ? { ...e, link: { ...e.link, ...patch } } : e)));
     try {
       await api.patch(`/locations/${locationId}/links/${row.id}`, {
-        url: nextUrl.trim(),
-        description: 'description' in patch ? patch.description : row.description,
+        ...('url' in patch ? { url: nextUrl.trim() } : {}),
+        ...('description' in patch ? { description: patch.description } : {}),
       });
     } catch (e: any) {
       setError(getApiErrorMessage(e, t, t('messages.saveContactsFailed')));

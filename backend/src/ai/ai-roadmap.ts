@@ -26,6 +26,8 @@ export const AiRoadmapInput = z.object({
 );
 
 type Input = z.output<typeof AiRoadmapInput>;
+/** Without it, Kad advised assigning business days to finish earlier, which moves no date (first hour, 26.12.4). */
+const BUSINESS_NOT_COUNTED = 'The roadmap settings do not count business effort: it moves no date here, and assigning or reducing it would not either. Say so, and explain the dates by the IT effort and the project capacity.';
 const PAGE_SIZE = 25;
 const personName = (p: PlanningRoadmapPerson) => [p.firstName, p.lastName].filter(Boolean).join(' ').trim();
 const projectName = (p: PlanningRoadmapProjectHeader) => p.ref ? [p.ref, p.name].filter(Boolean).join(' ') : 'Unnamed project (access restricted)';
@@ -282,6 +284,7 @@ export function roadmapAnswer(r: PlanningRoadmapResponse, input: Input, origin: 
     } : {}),
     ...(!r.readsPersons ? { access: REPORTS_REQUIRED } : {}),
     summary: result.summary,
+    ...(!input.topic && !input.person && !input.team && result.lines !== null && r.notCounted.businessDays > 0 ? { business_effort: BUSINESS_NOT_COUNTED } : {}),
   };
   const offset = input.offset ?? 0;
   const next = offset + PAGE_SIZE;

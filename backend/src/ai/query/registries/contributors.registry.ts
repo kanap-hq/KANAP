@@ -58,7 +58,7 @@ export const contributorsRegistry: AiEntityFilterRegistry = {
       ai: 'employment_type',
       grid: 'employment_type',
       type: 'text',
-      description: 'Contract type of the contributor (Internal, External...), by name. A part of it matches.',
+      description: 'Contract type of the contributor (Internal, External...), by name: a built-in one is found by its name in any language. A part of it matches.',
       discoverable: true,
       sortable: true,
       groupable: true,

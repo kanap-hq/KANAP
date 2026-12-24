@@ -112,8 +112,8 @@ export default function LocationSubItemsTable({ locationId, canManage, onCountCh
     setNameError(key, null);
     try {
       await api.patch(`/locations/${locationId}/sub-items/${item.id}`, {
-        name: trimmedName,
-        description: 'description' in patch ? patch.description : item.description,
+        ...('name' in patch ? { name: trimmedName } : {}),
+        ...('description' in patch ? { description: patch.description } : {}),
       });
       setError(null);
     } catch (e: any) {

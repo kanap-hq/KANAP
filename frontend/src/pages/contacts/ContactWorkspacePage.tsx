@@ -187,8 +187,8 @@ function ContactEditor({ id }: { id: string }) {
   const autosave = useAutosave({ registry, onError: () => undefined });
 
   /**
-   * Saves fields of the contact. The API needs the email in every update: the stored one goes
-   * with the patch. A select, a toggle or a supplier shows its new value at once (`optimistic`);
+   * Saves the fields the person changed, and no other: a page open since long never writes its
+   * older email back. A select, a toggle or a supplier shows its new value at once (`optimistic`);
    * a refusal shows under the field and the stored values come back.
    */
   const save = React.useCallback((patch: ContactPatch, field: FieldKey, optimistic?: Partial<Contact>): Promise<void> => {
@@ -206,9 +206,8 @@ function ContactEditor({ id }: { id: string }) {
     if (field === 'name') setPageError(null);
     if (optimistic) queryClient.setQueryData<Contact>(recordKey, (prev) => (prev ? { ...prev, ...optimistic } : prev));
     const run = async () => {
-      const stored = queryClient.getQueryData<Contact>(recordKey);
       try {
-        const res = await api.patch<Contact>(`/contacts/${contactId}`, { email: stored?.email, ...patch });
+        const res = await api.patch<Contact>(`/contacts/${contactId}`, patch);
         queryClient.setQueryData<Contact>(recordKey, (prev) => ({
           ...(prev as Contact),
           ...res.data,
@@ -302,7 +301,7 @@ function ContactEditor({ id }: { id: string }) {
 
   const changeRole = (role: ContactRole) => {
     if (!data?.supplier_id || role === data.supplier_role) return;
-    saveNow({ supplier_id: data.supplier_id, supplier_role: role }, 'supplier_role', { supplier_role: role });
+    saveNow({ supplier_role: role }, 'supplier_role', { supplier_role: role });
   };
 
   const close = async () => {
@@ -375,10 +374,10 @@ function ContactEditor({ id }: { id: string }) {
             now: () => asSent(draftRef.current),
             fields: DRAFT_FIELDS,
             save: async (edits) => {
-              // A contact is saved with its email, and a supplier with its type.
+              // A supplier is saved with its type.
               const now = asSent(draftRef.current);
               const withType = 'supplier_id' in edits || 'supplier_role' in edits ? { supplier_id: now.supplier_id, supplier_role: now.supplier_role } : {};
-              const res = await api.patch<Contact>(`/contacts/${created.id}`, { email: created.email, ...edits, ...withType });
+              const res = await api.patch<Contact>(`/contacts/${created.id}`, { ...edits, ...withType });
               queryClient.setQueryData<Contact>(createdKey, (prev) => ({
                 ...(prev as Contact),
                 ...res.data,

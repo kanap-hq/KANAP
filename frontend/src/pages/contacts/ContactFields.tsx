@@ -181,7 +181,8 @@ export function ContactNameTitle({
   /** The fallback is the generic "Contact" text, not the contact's own email. */
   fallbackIsPlaceholder?: boolean;
   canEdit: boolean;
-  onSave: (next: { first_name: string | null; last_name: string | null }) => void;
+  /** The changed names only. */
+  onSave: (next: { first_name?: string | null; last_name?: string | null }) => void;
 }) {
   const { t } = useTranslation(['master-data']);
   const [editing, setEditing] = React.useState(false);
@@ -216,9 +217,11 @@ export function ContactNameTitle({
     setEditing(false);
     const nextFirst = first.trim() || null;
     const nextLast = last.trim() || null;
-    if (nextFirst !== ((firstName ?? '').trim() || null) || nextLast !== ((lastName ?? '').trim() || null)) {
-      onSave({ first_name: nextFirst, last_name: nextLast });
-    }
+    const patch = {
+      ...(nextFirst !== ((firstName ?? '').trim() || null) ? { first_name: nextFirst } : {}),
+      ...(nextLast !== ((lastName ?? '').trim() || null) ? { last_name: nextLast } : {}),
+    };
+    if (Object.keys(patch).length > 0) onSave(patch);
   };
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') {

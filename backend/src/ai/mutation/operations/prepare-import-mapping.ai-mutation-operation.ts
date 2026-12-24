@@ -132,6 +132,7 @@ export class PrepareImportMappingAiMutationOperation implements AiMutationOperat
       + '(none when it says 0), and call a matched value matched. '
       + 'Name each record the approval updates as that sentence and the check\'s `validation.report.updates` name it (file line, reference, name), '
       + 'never from memory or from your reading of the file: an update the check does not list is not one. '
+      + 'The check does not say which fields an update changes: never say which ones it fills or changes. '
       + 'Link its name to its `page_url` as the sentence does, and name a record without one without a link. '
       + 'When it says "Nothing to import", say so: the card cannot be approved (`validation.nothing_to_import`). '
       + 'Give no count of what the approval creates or updates (by nature included) other than the counts of that sentence, '
@@ -140,6 +141,8 @@ export class PrepareImportMappingAiMutationOperation implements AiMutationOperat
       + 'Rows that look like a budget line or an application the person reads (`similar_lines`) are left out unless the person chooses '
       + 'on the card to create them anyway or to update that line or application; the card holds those choices: never announce such a row as created. '
       + `${LOOKALIKE_CHOICE_WORDS_RULE} `
+      + 'The card has no other choice, beside approving or rejecting it: undo a match or restore it, that box for all the missing suppliers at once, '
+      + 'and what to do with those rows. Nobody removes one supplier or corrects an account or a cell on it: such a correction is asked here, or made in the file. '
       + 'The person\'s choices on the card (`matching.choices`) are kept when you call again for the same file. '
       + 'A new card for the same file closes the pending one at once: it can no longer be approved, so do not warn the person about it. '
       + 'The card also shows the import\'s check of the file. When it finds errors, the card cannot be approved: say which columns and lines they are on, '

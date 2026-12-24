@@ -298,6 +298,7 @@ export default function TaskWorkspacePage() {
   // Bumped when close is cancelled, so the effect below restarts a timer that close had cleared.
   const [descriptionAutosaveNonce, setDescriptionAutosaveNonce] = React.useState(0);
   const savedDescriptionRef = React.useRef('');
+  const savedTitleRef = React.useRef('');
   const descSavingRef = React.useRef(false);
   const autoCommentFocusTaskRef = React.useRef<string | null>(null);
   const [isContentScrolled, setIsContentScrolled] = React.useState(false);
@@ -604,6 +605,7 @@ export default function TaskWorkspacePage() {
         setTitle(task.title || '');
         setDescription(task.description || '');
         savedDescriptionRef.current = task.description || '';
+        savedTitleRef.current = task.title || '';
       }
       setForm(buildTaskFormFromTask(task));
       if (taskChanged) {
@@ -965,6 +967,7 @@ export default function TaskWorkspacePage() {
         ? `/portfolio/projects/${task.related_object_id}/tasks/${task.id}`
         : `/tasks/${task.id}`;
       await track(api.patch(endpoint, { title: trimmed }));
+      savedTitleRef.current = trimmed;
       setDirty(false);
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
       queryClient.invalidateQueries({ queryKey: ['task-activities', task.id] });
@@ -1041,10 +1044,11 @@ export default function TaskWorkspacePage() {
         ? `/portfolio/projects/${nextId}/tasks/${task.id}`
         : `/tasks/${task.id}`;
 
-      const payload: Record<string, any> = {
-        title: title.trim(),
-        description: description.trim() || null,
-      };
+      // Only what this page changed: a page open since long never writes its older values back.
+      const payload: Record<string, any> = title.trim() !== savedTitleRef.current.trim() ? { title: title.trim() } : {};
+      if ((description.trim() || null) !== (savedDescriptionRef.current.trim() || null)) payload.description = description.trim() || null;
+      const changed = (field: string) => (form as any)[field] !== undefined
+        && JSON.stringify((form as any)[field]) !== JSON.stringify((task as any)[field]);
 
       const editableFields = [
         'status',
@@ -1059,16 +1063,14 @@ export default function TaskWorkspacePage() {
         'viewer_ids',
       ] as const;
       for (const field of editableFields) {
-        if ((form as any)[field] !== undefined) {
-          payload[field] = (form as any)[field];
-        }
+        if (changed(field)) payload[field] = (form as any)[field];
       }
 
       const canEditClassification = nextType === null || nextType === 'project';
       if (canEditClassification) {
         const classificationFields = ['source_id', 'category_id', 'stream_id', 'company_id'] as const;
         for (const field of classificationFields) {
-          if ((form as any)[field] === undefined) continue;
+          if (!changed(field)) continue;
           if (relationChanged && nextType === 'project' && !classificationTouchedRef.current[field]) continue;
           payload[field] = (form as any)[field];
         }
@@ -1081,8 +1083,9 @@ export default function TaskWorkspacePage() {
         });
       }
 
-      await api.patch(endpoint, payload);
+      if (Object.keys(payload).length > 0) await api.patch(endpoint, payload);
       savedDescriptionRef.current = description;
+      savedTitleRef.current = title.trim();
       setDirty(false);
       resetClassificationTouched();
       await refetch();

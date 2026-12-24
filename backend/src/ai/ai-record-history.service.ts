@@ -22,6 +22,7 @@ import { AI_ADDRESS_FIELDS } from './query/ai-interface-treatment';
 import { AI_PERSON_WITHOUT_NAME } from './query/ai-support.query';
 import { AI_CODE_LISTS as L, AiCodeNamer, aiNamesLanguage, type AiCodeList, type AiNamesLanguage } from './ai-code-names';
 import { aiResourceLabel } from './ai-role-labels';
+import { SHIPPED_EMPLOYMENT_TYPE_LABELS } from '../it-ops-settings/catalog-shipped-labels.data';
 import type { AiScreenLanguage } from './ai-unread-families';
 import type { Resource } from '../permissions/permissions.service';
 import {
@@ -296,6 +297,13 @@ export function withSubjectName(subject: RecordHistorySubject, namer: AiCodeName
   return name ? ({ ...subject, label_name: name } as RecordHistorySubject) : subject;
 }
 
+/** A contract type KANAP ships (`code`), by its name in the person's language, as the History tab names it. */
+function contractTypeNamed(value: unknown, language: AiScreenLanguage): unknown {
+  const code = value && typeof value === 'object' ? (value as { code?: unknown }).code : undefined;
+  const labels = typeof code === 'string' && Object.hasOwn(SHIPPED_EMPLOYMENT_TYPE_LABELS, code) ? SHIPPED_EMPLOYMENT_TYPE_LABELS[code] : undefined;
+  return labels ? { ...(value as object), label: labels[language] } : value;
+}
+
 /** What a leg or a binding did with a shared definition, in plain words. */
 const SHARING_WORDS: Readonly<Record<string, string>> = {
   promoted: 'became shared, creating the shared definition or configuration',
@@ -323,6 +331,9 @@ export function aiHistoryEntry(item: RecordHistoryItem, table: string, namer: Ai
         return { field: change.field, event: change.before == null ? 'added' : change.after == null ? 'removed' : 'changed', value_withheld: true };
       }
       const labelled = withStateLabels(withoutRawIds(change), table, item.subject, namer) as Record<string, unknown>;
+      if (table === 'portfolio_team_member_configs' && change.field === 'employment_type_id') {
+        for (const side of ['before', 'after']) if (side in labelled) labelled[side] = contractTypeNamed(labelled[side], namer.language);
+      }
       const words = change.field === 'sharing' && typeof change.text === 'string' ? SHARING_WORDS[change.text] : undefined;
       return words ? { ...labelled, text_label: words } : labelled;
     }),

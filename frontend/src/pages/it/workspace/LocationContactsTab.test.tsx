@@ -128,10 +128,7 @@ describe('LocationContactsTab new rows', () => {
     }));
     await user.keyboard('Plan de salle');
     await user.tab();
-    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/locations/loc-1/links/l1', {
-      url: 'https://plan.example',
-      description: 'Plan de salle',
-    }));
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/locations/loc-1/links/l1', { description: 'Plan de salle' }));
     expect(screen.getByDisplayValue('Plan de salle')).toBeInTheDocument();
   });
 
@@ -146,10 +143,7 @@ describe('LocationContactsTab new rows', () => {
     await user.keyboard('Plan de salle');
     await user.tab();
     creation.resolve({ data: stored });
-    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/locations/loc-1/links/l1', {
-      url: 'https://plan.example',
-      description: 'Plan de salle',
-    }));
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/locations/loc-1/links/l1', { description: 'Plan de salle' }));
     expect(screen.getByDisplayValue('Plan de salle')).toBeInTheDocument();
     expect(mocked.post).toHaveBeenCalledTimes(1);
   });
@@ -167,10 +161,7 @@ describe('LocationContactsTab new rows', () => {
     await user.click(await screen.findByPlaceholderText(tr('it:workspace.location.contacts.internalRolePlaceholder')));
     await user.keyboard('Site manager');
     await user.tab();
-    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/locations/loc-1/internal-contacts/i1', {
-      user_id: 'u1',
-      role: 'Site manager',
-    }));
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/locations/loc-1/internal-contacts/i1', { role: 'Site manager' }));
     expect(screen.getByDisplayValue('Site manager')).toBeInTheDocument();
   });
 
@@ -197,10 +188,7 @@ describe('LocationContactsTab new rows', () => {
     await user.click(await screen.findByPlaceholderText(tr('it:workspace.location.contacts.externalRolePlaceholder')));
     await user.keyboard('Facilities');
     await user.tab();
-    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/locations/loc-1/external-contacts/e1', {
-      contact_id: 'c1',
-      role: 'Facilities',
-    }));
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/locations/loc-1/external-contacts/e1', { role: 'Facilities' }));
     expect(screen.getByDisplayValue('Facilities')).toBeInTheDocument();
   });
 });

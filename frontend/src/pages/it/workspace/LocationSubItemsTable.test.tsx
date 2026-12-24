@@ -87,10 +87,7 @@ describe('LocationSubItemsTable new rows', () => {
     await waitFor(() => expect(mocked.post).toHaveBeenCalledWith('/locations/loc-1/sub-items', { name: 'Room C', description: null }));
     await user.keyboard('North wing');
     await user.tab();
-    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/locations/loc-1/sub-items/sub-c', {
-      name: 'Room C',
-      description: 'North wing',
-    }));
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/locations/loc-1/sub-items/sub-c', { description: 'North wing' }));
     expect(screen.getByDisplayValue('North wing')).toBeInTheDocument();
   });
 
@@ -107,10 +104,7 @@ describe('LocationSubItemsTable new rows', () => {
     await user.keyboard('North wing');
     await user.tab();
     resolve({ data: stored });
-    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/locations/loc-1/sub-items/sub-c', {
-      name: 'Room C',
-      description: 'North wing',
-    }));
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/locations/loc-1/sub-items/sub-c', { description: 'North wing' }));
     expect(screen.getByDisplayValue('North wing')).toBeInTheDocument();
     expect(mocked.post).toHaveBeenCalledTimes(1);
   });

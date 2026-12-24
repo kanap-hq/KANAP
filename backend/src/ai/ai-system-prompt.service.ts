@@ -289,6 +289,19 @@ const replyLanguageRule = (screenLanguage: AiScreenLanguage | null) =>
   + (screenLanguage ? ` The person's profile is in ${LANGUAGE_NAMES[screenLanguage]}: write in ${LANGUAGE_NAMES[screenLanguage]} when their messages give no other language.` : '')
   + '\n';
 
+/**
+ * The screens' words a model tends to replace by another word of its own (a first hour in French:
+ * "intergiciel", "roadmap", "liaison"): the person's language alone, or each one when it is not known.
+ */
+const SCREEN_WORDS: Partial<Record<AiScreenLanguage, string>> = {
+  fr: 'In French, the screens say "middleware" (not intergiciel), "feuille de route" (not roadmap) and, for an interface, "instance", "tronçon" and "flux" (not liaison).',
+  de: 'In German, the screens say "Middleware", "Roadmap" (not Fahrplan) and, for an interface, "Instanz", "Abschnitt" and "Fluss" (not Bindung).',
+  es: 'In Spanish, the screens say "middleware", "hoja de ruta" (not roadmap) and, for an interface, "instancia", "tramo" and "flujo" (not enlace).',
+};
+
+const screenWordsRule = (screenLanguage: AiScreenLanguage | null) =>
+  (screenLanguage ? [SCREEN_WORDS[screenLanguage]] : Object.values(SCREEN_WORDS)).filter(Boolean).map((line) => `- ${line}\n`).join('');
+
 /** What the tools cannot read, how totals are given, and the person's data access (AGENTS.md). */
 const limitsText = (screenLanguage: AiScreenLanguage | null, gap: AiAdminFamiliesGap | undefined, reach: AiUnreadFamiliesReach) => [
   'Limits of what you read:',
@@ -623,6 +636,7 @@ export class AiSystemPromptService {
       '- Cite a record that has a business reference (APP-8, PRJ-12, BL-5) by that reference, written as plain text, never inside a link: the chat turns it into a link.\n' +
       '- Write dates in the format of the user\'s language (31/12/2026 in French, 12/31/2026 in American English, 31.12.2026 in German), never as 2026-12-31.\n' +
       `- Never write a field name or a raw value from a tool result (term_state, to_decide, next_due_date, enabled, business_critical): use the words the ${PRODUCT_NAME} screens use, in the user's language (for example "to decide", "next due date", "Enabled", "Critical"). A contract's term number is \`current_term_number\`: quote it, never compute it.\n` +
+      screenWordsRule(params.currentUser.screenLanguage ?? null) +
       '- Cite a record that has a `page_url` by its name, written as a Markdown link to that address, [Name](page_url), so the address stays out of the visible text. Never write an address that no tool result gave.\n' +
       '- **NEVER expose internal IDs (UUIDs) to the user.** Always use human-readable names, references, or labels. ' +
       'For example, show the assignee\'s full name instead of their user ID, the project name instead of a project UUID, etc.',

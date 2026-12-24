@@ -497,6 +497,9 @@ async function testTheRightInThePersonsLanguage(): Promise<void> {
     assert.doesNotMatch(none, /Portfolio costs/);
     assert.match(await reason('reader', 'PRJ-1', 'cost.people'), /"Lecteur détaillé" level of the "Coûts du portefeuille" right/);
     assert.match(await reason('member', 'PRJ-3', 'cost.budget'), /"Membre" level of the "Coûts du portefeuille" right/);
+    // A built-in contract type is stored in English and named as the Costs tab names it.
+    const { cost } = (await app.get(AiQueryExecutor).executeDetail(aiContext(runner, s, 'reader'), { entity_type: 'projects', entity_id: 'PRJ-1' })) as any;
+    assert.deepEqual(cost.time_by_contract_type.map((block: any) => block.contract_type), ['Interne', 'Externe']);
   });
   console.log('ok - the reasons name the right and its level in the person\'s language');
 }
