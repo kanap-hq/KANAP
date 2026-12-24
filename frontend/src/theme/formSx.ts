@@ -137,6 +137,30 @@ export const textTabSx = (active: boolean) => ({
   color: active ? 'kanap.text.primary' : 'kanap.text.tertiary',
 });
 
+/** The views of a page, as `Tabs` in its settings bar: one frame of the size of the fields beside it, the current view filled. */
+export const viewTabsSx = {
+  ...textTabsSx,
+  height: 32,
+  border: '1px solid',
+  borderColor: 'kanap.border.field',
+  borderRadius: '6px',
+  bgcolor: 'kanap.bg.primary',
+  '& .MuiTabs-flexContainer': { height: '100%' },
+  '& .MuiTab-root': {
+    minHeight: 0,
+    minWidth: 0,
+    px: 1.75,
+    py: 0,
+    fontSize: 14,
+    fontWeight: 400,
+    color: 'kanap.text.secondary',
+    '&:hover': { bgcolor: 'kanap.bg.hover' },
+    '&.Mui-selected': { fontWeight: 500, color: 'kanap.tealForeground', bgcolor: 'kanap.teal' },
+    // Inside the frame, which cuts what goes past it.
+    '&:focus-visible': { outlineColor: 'currentColor', outlineOffset: -4 },
+  },
+} as const;
+
 /** Segmented choices alongside a small form field. Allow longer translations to wrap. */
 export const compactToggleGroupSx = {
   '& .MuiToggleButton-root': { minHeight: 31, px: 1.25, py: 0.5, fontSize: 12, lineHeight: 1.5 },

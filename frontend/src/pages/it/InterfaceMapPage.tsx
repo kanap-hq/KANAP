@@ -36,7 +36,7 @@ import {
   buildTargetTechnicalGraph, deploymentFlows, technicalWithinDepth, usagePaths, type TargetMapResponse, type TargetMapUsage,
 } from './components/interface-map-target/targetMap';
 import { TargetDeploymentDetails, TargetEdgePanel } from './components/interface-map-target/TargetTechnicalPanels';
-import { textTabsSx, textTabSx } from '../../theme/formSx';
+import { viewTabsSx } from '../../theme/formSx';
 
 type GraphData = {
   nodes: MapGraphNode[];
@@ -361,11 +361,12 @@ export default function InterfaceMapPage() {
   const settingsBar = (
     <MapSettingsBar
       filters={<>
-        <Tabs value={view} onChange={(_, next: InterfaceMapView) => openView(next)} aria-label={t('pages.maps.view')}
-          sx={{ ...textTabsSx, alignSelf: 'flex-end', mb: '6px' }}>
-          <Tab value="flows" label={t('workspace.interface.tabs.flow')} sx={textTabSx(view === 'flows')} />
-          <Tab value="instances" label={t('workspace.interface.tabs.environments')} sx={textTabSx(view === 'instances')} />
-        </Tabs>
+        <ReportFilter label={t('pages.maps.view')} width={0}>
+          <Tabs value={view} onChange={(_, next: InterfaceMapView) => openView(next)} aria-label={t('pages.maps.view')} sx={viewTabsSx}>
+            <Tab value="flows" label={t('workspace.interface.tabs.flow')} />
+            <Tab value="instances" label={t('workspace.interface.tabs.environments')} />
+          </Tabs>
+        </ReportFilter>
         {view === 'instances' && <InstanceFilters value={selection} onChange={setSelection} />}
         <ReportFilter label={t('pages.interfaceMap.company')} width={180} fixedWidth>
           <MultiChoiceField<{ id: string; name: string }>
