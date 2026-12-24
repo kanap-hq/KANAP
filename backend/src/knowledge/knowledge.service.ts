@@ -4447,6 +4447,33 @@ export class KnowledgeService {
     }));
   }
 
+  /**
+   * What an open page asks for every few seconds, to read the document again only once it changed
+   * (`GET /knowledge/:idOrRef/state`). The access of `get`. Someone who does not read the draft gets
+   * `null`, as for a document without one.
+   */
+  async getState(
+    idOrRef: string,
+    opts?: { manager?: EntityManager; userId?: string | null },
+  ): Promise<{ revision: number; draft_revision: number | null; edit_lock: ActiveDocumentLock | null }> {
+    const manager = this.getManager(opts);
+    const id = await this.resolveDocumentId(idOrRef, manager);
+    const [document] = await manager.query(
+      `SELECT revision, library_id FROM documents WHERE id = $1 AND tenant_id = app_current_tenant()`,
+      [id],
+    );
+    if (!document) throw new NotFoundException('Document not found');
+    const access = await this.resolveDocumentAccess(id, manager, opts?.userId || null, 'read', { knownLibraryId: document.library_id });
+    const readsDraft = access.can_write
+      || this.readsDraft(false, await this.getActiveWorkflow(id, manager), opts?.userId);
+    const draft = readsDraft && !(await this.getIntegratedBinding(id, manager)) ? await this.getDraft(id, manager) : null;
+    return {
+      revision: Number(document.revision),
+      draft_revision: draft ? Number(draft.revision) : null,
+      edit_lock: await this.getActiveDocumentLock(id, manager),
+    };
+  }
+
   async get(idOrRef: string, opts?: { manager?: EntityManager; userId?: string | null } & DocumentAccessOptions) {
     const manager = this.getManager(opts);
     const id = await this.resolveDocumentId(idOrRef, manager);
@@ -5436,7 +5463,13 @@ export class KnowledgeService {
     }
     const textChanged = !sameDocumentText(draft ?? before, text);
     if (textChanged && lock && !integratedBinding) {
-      await this.keepTextBeforeSession(before, draft, lock, saveMode, manager);
+      if (body?.replaces_text === true) {
+        // Another text comes whole in its place (an import): it is kept, whenever the session began.
+        await this.keepAutomaticVersion(before, draft, 'Before import', manager);
+        await this.markTextWritten(lock, manager);
+      } else {
+        await this.keepTextBeforeSession(before, draft, lock, saveMode, manager);
+      }
     }
     let childrenChanged: Record<string, true> | null = null;
     if (toDraft) {
