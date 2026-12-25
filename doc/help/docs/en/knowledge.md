@@ -370,12 +370,13 @@ The panel on the right opens and closes with its vertical **Properties** tab, or
 
 The properties read as plain values. To change them, click **Edit**: the lock protects them as it protects the text.
 
-- **Status, Type, Folder and Based on template**: the template shows only when the document comes from one, with a link to it.
-- **Version**: the last three versions, with their number, date and note. **History** opens the full list in the History tab. This part is absent when the document has no version.
+- **Status, Type and Folder**
+- **Classification**: the categories and streams of your organization's classification scheme. A document can have several.
+- **Based on template**: the template shows only when the document comes from one, with a link to it.
 - **Owner and Summary**
 - **Authors, Reviewers and Approvers**: while you read, a role nobody holds is hidden.
-- **Classification**: the categories and streams of your organization's classification scheme. A document can have several.
 - **Workflow**: during a review, who requested it and when, the progress of each stage, the decisions and their notes. After a request for changes, the note stays here with its author and date until the next review is requested. After a review without approvers, **Review completed** and the opinions stay in the same way. The date of the last approved version and the recent activity follow. This part shows only during a review, after a request for changes or a completed review, or once a version has been approved.
+- **Version**: the last three versions, with their number, date and note. **History** opens the full list in the History tab. This part is absent when the document has no version.
 
 On a managed document, the source record controls the status, type, folder and template: they stay read-only while you edit.
 
@@ -389,7 +390,7 @@ You see only the types of record you can read. The tab is absent when you can re
 
 ### Comments tab
 
-The Comments tab shows activity around the document: comments, workflow events, and change history. Use comments for review context, editorial clarification, or change rationale that should stay attached to the article. On a published document, the steps of a review show only to the people who can edit it and to those asked for a decision.
+The Comments tab shows what people wrote about the document: the comments, and the notes left with a review decision. Versions and changes are in the History tab. Use comments for review context, editorial clarification, or change rationale that should stay attached to the article. On a published document, these notes show only to the people who can edit it and to those asked for a decision.
 
 You can comment without entering edit mode, as long as you are allowed to edit the document and nobody else is editing it.
 

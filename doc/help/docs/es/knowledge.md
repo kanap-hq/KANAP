@@ -370,12 +370,13 @@ El panel de la derecha se abre y se cierra con su pestaña vertical **Propiedade
 
 Las propiedades se leen como simples valores. Para cambiarlas, haga clic en **Editar**: el bloqueo las protege igual que protege el texto.
 
-- **Estado, Tipo, Carpeta y Basado en plantilla**: la plantilla solo se muestra cuando el documento procede de una, con un enlace a ella.
-- **Versión**: las tres últimas versiones, con su número, su fecha y su nota. **Historial** abre la lista completa en la pestaña Historial. Esta parte no aparece cuando el documento no tiene ninguna versión.
+- **Estado, Tipo y Carpeta**
+- **Clasificación**: las categorías y los flujos del esquema de clasificación de su organización. Un documento puede tener varios.
+- **Basado en plantilla**: la plantilla solo se muestra cuando el documento procede de una, con un enlace a ella.
 - **Responsable y Resumen**
 - **Autores, Revisores y Aprobadores**: al leer, un rol que nadie ocupa queda oculto.
-- **Clasificación**: las categorías y los flujos del esquema de clasificación de su organización. Un documento puede tener varios.
 - **Flujo de trabajo**: durante una revisión, quién la solicitó y cuándo, el avance de cada etapa, las decisiones y sus notas. Tras una solicitud de cambios, la nota permanece aquí con su autor y su fecha hasta que se solicita la siguiente revisión. Tras una revisión sin aprobadores, **Revisión terminada** y las opiniones permanecen del mismo modo. Después vienen la fecha de la última versión aprobada y la actividad reciente. Esta parte solo se muestra durante una revisión, tras una solicitud de cambios o una revisión terminada, o una vez aprobada una versión.
+- **Versión**: las tres últimas versiones, con su número, su fecha y su nota. **Historial** abre la lista completa en la pestaña Historial. Esta parte no aparece cuando el documento no tiene ninguna versión.
 
 En un documento gestionado, el registro de origen controla el estado, el tipo, la carpeta y la plantilla: siguen en solo lectura mientras edita.
 
@@ -389,7 +390,7 @@ Solo ve los tipos de registro que puede leer. La pestaña no aparece si no puede
 
 ### Pestaña Comentarios
 
-La pestaña Comentarios muestra la actividad alrededor del documento: comentarios, eventos del flujo de trabajo e historial de cambios. Use comentarios para contexto de revisión, aclaración editorial o justificación de cambios que deben permanecer adjuntos al artículo. En un documento publicado, las etapas de una revisión solo se muestran a las personas que pueden editarlo y a aquellas cuya decisión se espera.
+La pestaña Comentarios muestra lo que se ha escrito sobre el documento: los comentarios y las notas que acompañan una decisión de revisión. Las versiones y los cambios están en la pestaña Historial. Use comentarios para contexto de revisión, aclaración editorial o justificación de cambios que deben permanecer adjuntos al artículo. En un documento publicado, estas notas solo se muestran a las personas que pueden editarlo y a aquellas cuya decisión se espera.
 
 Puede comentar sin entrar en modo de edición, siempre que tenga derecho a editar el documento y nadie más lo esté editando.
 

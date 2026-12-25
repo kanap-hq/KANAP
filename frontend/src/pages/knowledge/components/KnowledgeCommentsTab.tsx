@@ -15,10 +15,24 @@ type Props = {
   posting: boolean;
 };
 
-/** The comments of a document and what happened to it. */
+// The server writes a decision and its note in one text, in English.
+const REVIEW_NOTE = /^(Changes requested by|Approved as) [^:]+:\s*([\s\S]+)$/;
+
+/** What people wrote: the comments, and the notes of the review decisions. The rest is in the History tab. */
+function commentsOf(activities: any[]) {
+  return activities.flatMap((activity) => {
+    const content = String(activity.content || '').trim();
+    if (activity.type === 'comment') return [{ ...activity, content, decision: null }];
+    const note = activity.type === 'decision' ? REVIEW_NOTE.exec(content) : null;
+    return note ? [{ ...activity, content: note[2], decision: note[1] === 'Approved as' ? 'approved' : 'changesRequested' }] : [];
+  });
+}
+
+/** The comments of a document. */
 export default function KnowledgeCommentsTab({ activities, canComment, text, onTextChange, onPost, posting }: Props) {
   const { t } = useTranslation(['knowledge']);
   const locale = useLocale();
+  const comments = commentsOf(activities);
   return (
     <Stack spacing={2.5} sx={{ pt: 1 }}>
       {canComment && (
@@ -39,20 +53,19 @@ export default function KnowledgeCommentsTab({ activities, canComment, text, onT
           </Button>
         </Stack>
       )}
-      {activities.map((activity) => (
-        <Box key={activity.id}>
+      {comments.map((comment) => (
+        <Box key={comment.id}>
           <Typography variant="body2" sx={{ fontWeight: 500 }}>
-            {activity.author_name || t('shared.unknown')} - {activity.type}
+            {comment.author_name || t('shared.unknown')}
+            {comment.decision && ` • ${t(`sidebar.workflow.values.${comment.decision}`)}`}
           </Typography>
           <Typography variant="caption" color="text.secondary">
-            {formatShortDateTime(activity.created_at, locale)}
+            {formatShortDateTime(comment.created_at, locale)}
           </Typography>
-          {!!activity.content && (
-            <Typography variant="body2" sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>{activity.content}</Typography>
-          )}
+          <Typography variant="body2" sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>{comment.content}</Typography>
         </Box>
       ))}
-      {activities.length === 0 && (
+      {comments.length === 0 && (
         <Typography variant="body2" sx={{ color: 'kanap.text.tertiary' }}>{t('sidebar.comments.empty')}</Typography>
       )}
     </Stack>
