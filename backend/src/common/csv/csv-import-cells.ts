@@ -25,6 +25,7 @@
  *   the load only, and the preflight must announce what the load does. Rows with an error, rows left
  *   out, new records and rows skipped by the operation count nothing.
  */
+import { changeText } from '../csv-sheet/import-changes';
 import { CANNOT_BE_CLEARED, ImportCell, NUMBER_CANNOT_BE_CLEARED, readImportCell } from '../csv-sheet/clear';
 import { sameStoredValue } from '../csv-sheet/unchanged';
 import type { CsvImportRow } from './csv-field.types';
@@ -43,6 +44,16 @@ export function markGuardedDash(raw: Record<string, string>, column: string): vo
 export function importCell(raw: Record<string, string>, column: string): ImportCell {
   if (guardedDashes.get(raw)?.has(column)) return { kind: 'value', text: '-' };
   return readImportCell(raw[column]);
+}
+
+/**
+ * A change of a column whose value is stored elsewhere than in the record (its owners, a document's text), for the
+ * result's list: what the file writes there and, when the hook knows it, what is stored.
+ */
+export function noteChange(row: CsvImportRow, column: string, before?: string | null, written?: string | null): void {
+  const cell = importCell(row.raw, column);
+  const after = written !== undefined ? written : cell.kind === 'value' ? cell.text : null;
+  (row.changes ??= []).push({ column, ...(before === undefined ? {} : { before: changeText(before) }), after: changeText(after) });
 }
 
 /** A row error for `-` on a value that cannot be empty. The row is not written. */

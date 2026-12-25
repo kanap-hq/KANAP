@@ -18,6 +18,73 @@ lists:
 To upgrade across several versions, read every entry between your version and the target: the
 actions add up. The release process is described in `doc/releasing.md`.
 
+## 26.12.4 (2026-12-24) · Action required
+
+Interfaces are rebuilt around three questions: which flows, where they run, and which messages they carry. The interface map and the connection map now work the same way.
+
+### Changes
+- Flow tab: draw an interface with several sources and several destinations, directly or through a middleware. Add a source or a destination with the plus button beside Inputs and Outputs. (#2292, #2315)
+- Instances tab: document each instance with its deployments, jobs and network connections. One instance can use several deployments of the same application. Icons on the diagram open the jobs and the messages. (#2267, #2293, #2315)
+- Jobs of an interface: a job has a name, a place where it runs and its own settings, addresses included. A source, a destination, a direct flow and a middleware each run as many jobs as needed. Choose an existing job in another flow or another interface and it keeps its settings: a change in its window applies everywhere it is used. Link a job to the messages it handles, and open it from the interface map. (#2336)
+- Data mapping tab: describe the messages that travel and map them field by field, for all instances or for one. Search across messages, and duplicate or move a rule. (#2292, #2315)
+- Interface types: eight types from the start, from Internal and Intragroup to Bank and Provider. Rename, add and remove them in the IT landscape settings. The data category is optional. (#2315, #2316)
+- Interface list and map: filter by company served, environment and location of the deployments. The map also filters by interface type. The list finds an interface by its application, a job name, a message or a field. (#2295, #2315)
+- The interface map has two views. Flow, the default, draws every flow described between your applications, deployed or not, with or without its middleware. Instances draws the deployments really used in an environment. The applications you chose follow from one view to the other, and links shared earlier still open the right view. (#2333)
+- Interface map and connection map: selecting an interface or a connection highlights its whole path, through the middleware or the equipment it crosses. The connection map has the filters of the interface map, link labels to choose, and an address that keeps the filters and the selection. Connections between two entities appear on it. (#2326)
+- Applications are used by the whole group by default, or by the companies you choose. Applications that had no company now belong to the whole group: their number of users is computed from it, and their interfaces appear on the map when you select a company. (#2313)
+- Export the interfaces to CSV or Excel with their flows, instances, jobs and network links, and import the file back. The report lists what will be created or updated before anything is loaded. (#2212, #2239, #2297, #2336)
+- The Interfaces tab of an application lists, for each deployment, the interface instances that use it, with their role and the other application. (#2268, #2315)
+- A deployment keeps the environment chosen when it was created, with Kad too. To move work to another environment, create a deployment there and choose it in the instances. (#2268, #2315)
+- Dates read the same way on every screen: day, short month and two-digit year. (#2312)
+- Kad reads the jobs and the mapping rules of an interface. It adds, changes and removes jobs with your approval. Give it a contract and a due date to prepare a renewal task. Portfolio readers can ask for their own contributor history. (#2275, #2278, #2315, #2336)
+- Kad simulates and prepares a roadmap for approval in one request, with a link to the exact simulation. (#2276)
+- Hover over a project deadline to see which finish date it is compared with. (#2279)
+- Analytics values show their links and the values that refer to them. Kad suggests the values a budget line does not use yet. (#2277, #2281)
+- The banner of an expired trial gives the date when the workspace and its data will be deleted. (#2309)
+- New sample data: a price extract shared by two stores, project descriptions in the four languages, funded days across two budget years. (#2268, #2282, #2283)
+
+### Fixes
+- The connection map follows the dark theme on screen and in its exports, and its PNG shows the direction of the connections. (#2325)
+- The history of an interface names the network links, deployments and companies a change touched. Removing the last link of a connection updates its risk mode. (#2201, #2203, #2205, #2214)
+- The deletion of an application says when an interface needs it. (#2194)
+- The interface map, the connection map, the linked records and the history follow the same read permissions. (#2264, #2265, #2295)
+- The history of a budget line shows the changes someone made, and a renamed cost row reads as one change. (#2307)
+- Budget reports clear their totals while another measure loads. Quantity, price, amount and dates stay visible in a narrow panel. (#2273, #2274)
+- The period report writes changes in words, with names in place of codes. (#2308)
+- Kad leaves out the budget lines that have already ended when it changes the enabled ones. (#2272)
+- References sort by number: INT-2 comes before INT-10. (#2317)
+- An import file with the same column twice is refused with the name of the column. (#2306)
+- Interfaces: a trigger, a pattern or a format that nobody chose reads as not set. (#2328)
+- Two tabs open on the same contact, task or site: saving in one no longer brings back the old value of a field changed in the other. (#2329)
+- Kad imports servers with the type each row gives, and says when the roadmap leaves the business effort out. (#2329)
+- An address that leads to no record opens the same "not found" page for every type of record. (#2330)
+- Tab goes to the next field on screen while you create a record. (#2330)
+- A project says when a linked budget line has no amount in the years counted. A deadline missed by less than a week is given in days. (#2330)
+- Application notes appear in the overview, including those written by an import or by Kad. (#2331)
+- An import refused for its column titles offers the template, or Kad with the file attached. (#2331)
+- End of support: a version in extended support is listed at its standard end, with the date until which the extended support runs. (#2331)
+- Assets: the import and the export call the description by its name. Files exported under the former title still import. (#2331)
+- Interfaces: adding an instance creates the deployment an application lacks. The history names the applications of each flow. (#2332)
+- Interfaces, Flow tab: a flow switches between Direct and Via middleware in both directions without leftovers. A new input or output through a middleware is linked to all the others by default, and a confirmation is asked only when instances would lose settings. (#2334)
+- Creating a record: the cursor stays in the list you are using while the record is saved. (#2332)
+- An asset import finds a location by its reference or its name. A file refused at import can go to Kad before the included model is accepted. (#2332)
+- Interfaces, Flow tab: the confirmation names the jobs that would be deleted with their settings. A job can be found by the name of its deployment. (#2337)
+- Budget line: an amount typed over the annual amount reached with Tab replaces it. (#2337)
+- Kad shows, before an import, each value the file changes on an existing record, before and after. (#2337)
+- A budget line created from a project, a request, an application, an asset or a technology is linked to it. (#2337)
+- Technologies: the list shows a version in use that is out of support. (#2337)
+- Imports: a site name shared by several sites is said as such, with their references. (#2337)
+- Tab goes from the last field of a record to its properties. (#2337)
+- Fields have a name for screen readers. A search with an invalid character gets a clear error. (#2305, #2310, #2311)
+
+### On-premise
+- Action required: back up the database and the files before the upgrade. Going back to an earlier version needs this backup.
+- Action required: upgrade the API and the web application together.
+- Scripts that call the API: replacing the companies of an application with an empty list is refused (400 `APPLICATION_COMPANY_REQUIRED`). Send at least one company or `all_companies: true`. (#2313)
+- Scripts that call the API: the former technical fields of a binding (`source_endpoint`, `target_endpoint`, `trigger_details`, `env_job_name`, `authentication_mode`, `monitoring_url`, `env_notes`, `integration_tool_application_id`) are refused (400 `INTERFACE_BINDING_JOB_FIELD`). Send jobs instead. (#2336)
+- Migrations: run automatically at start (1856600000000-interface-instances, 1856610000000-interface-instances-required, 1856620000000-interface-leg-routes, 1856630000000-interface-usage-status, 1856640000000-interface-binding-sources, 1856650000000-interface-delivery-companies, 1856660000000-interface-treatment-owners, 1856670000000-interface-mapping-fields, 1856680000000-interface-instance-exclusions, 1856690000000-interface-exchange, 1856700000000-interface-binding-settings, 1856710000000-interface-messages, 1856720000000-interface-type, 1856730000000-interface-job-runner-server, 1856740000000-interface-binding-several-sources, 1856750000000-applications-whole-group-default, 1856760000000-interface-shared-definitions-removed, 1856770000000-interface-jobs). Existing interfaces keep their deployments, settings, mapping rules and network links, grouped in one instance per environment. A flow with technical settings gets a job of its own, with the same values. The upgrade compares every flow before and after, and stops with nothing changed if one differs. (#2336)
+- Recommended: none
+
 ## 26.12.3 (2026-12-14) · Action required
 
 The portfolio roadmap shows which projects may finish late and whose availability determines the dates. Try a different order, a request or a deadline before saving a plan. Project costs now compare funded, planned and logged days for each contractor.

@@ -14,7 +14,7 @@ async function run(runner: QueryRunner) {
   const { actor: { tenantId }, interface_id, badge, people } = await editorFixture(runner);
   const [first] = await runner.query('SELECT * FROM interface_bindings WHERE tenant_id = $1 AND interface_leg_id = $2', [tenantId, people]);
   const usages = [first.id, ...(await runner.query(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, environment, interface_leg_id,
-      source_instance_id, target_instance_id, status, env_job_name) SELECT $1, $2, $3, 'prod', $4, $5, $6, 'active', 'Job ' || n FROM generate_series(1, 2) n RETURNING id`,
+      source_instance_id, target_instance_id, status) SELECT $1, $2, $3, 'prod', $4, $5, $6, 'active' FROM generate_series(1, 2) n RETURNING id`,
   [tenantId, interface_id, first.interface_instance_id, people, first.source_instance_id, first.target_instance_id])).map((row: any) => row.id)];
   const [{ id: output }] = await runner.query('SELECT id FROM interface_bindings WHERE tenant_id = $1 AND interface_leg_id = $2', [tenantId, badge]);
   const name = (upstream: string | null) => runner.query(`INSERT INTO interface_binding_sources (tenant_id, interface_id, interface_instance_id, output_leg_id,

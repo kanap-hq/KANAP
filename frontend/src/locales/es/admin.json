@@ -869,7 +869,7 @@
       "middleware_application_ids": "Aplicaciones middleware",
       "business_application_id": "Aplicación de negocio",
       "middleware_application_id": "Aplicación middleware",
-      "leg_type": "Tipo de tramo",
+      "leg_type": "Tipo de flujo",
       "from_role": "Rol de origen",
       "to_role": "Rol de destino",
       "trigger_type": "Tipo de desencadenante",
@@ -885,7 +885,7 @@
       "target_endpoint": "Punto de conexión de destino",
       "trigger_details": "Detalles del desencadenante",
       "env_job_name": "Nombre del trabajo",
-      "config_leg_type": "Tipo de tramo de la configuración",
+      "config_leg_type": "Tipo de flujo de la configuración",
       "produced_format": "Formato de salida",
       "result_name": "Nombre del resultado",
       "job_runner_instance_id": "Se ejecuta en",
@@ -978,7 +978,7 @@
       "app_instance_role": "Rol del despliegue",
       "application_role": "Rol de la aplicación",
       "applicationCategories": "Categorías de aplicación",
-      "applies_to_leg_id": "Se aplica al tramo",
+      "applies_to_leg_id": "Se aplica al flujo",
       "areas_of_expertise": "Áreas de especialización",
       "audit_logging": "Registro de auditoría",
       "authentication": "Autenticación",
@@ -1081,7 +1081,7 @@
       "interfacePatterns": "Patrones de interfaz",
       "interfaceProtocols": "Protocolos de las interfaces",
       "interfaceTriggerTypes": "Tipos de disparador de las interfaces",
-      "interface_leg_id": "Tramo de interfaz",
+      "interface_leg_id": "Flujo de interfaz",
       "ipAddressTypes": "Tipos de dirección IP",
       "is_consolidation": "Plan de consolidación",
       "is_global_default": "Predeterminado para todas las empresas",
@@ -1319,7 +1319,13 @@
       "flow_inputs": "Entradas que contribuyen",
       "flow_steps": "Pasos de transformación",
       "from_relay_id": "Middleware emisor",
-      "to_relay_id": "Middleware receptor"
+      "to_relay_id": "Middleware receptor",
+      "runner_instance_id": "Se ejecuta en",
+      "runner_asset_id": "Se ejecuta en",
+      "source_addresses": "Direcciones de origen",
+      "target_addresses": "Direcciones de destino",
+      "jobs": "Trabajos",
+      "message_name": "Mensaje"
     },
     "history": {
       "empty": "Todavía no hay historial",
@@ -1525,8 +1531,8 @@
           "removed": "Identificador clave eliminado: {{label}}"
         },
         "interface_leg": {
-          "added": "Tramo añadido: {{label}}",
-          "removed": "Tramo eliminado: {{label}}"
+          "added": "Flujo añadido: {{label}}",
+          "removed": "Flujo eliminado: {{label}}"
         },
         "mapping_set": {
           "added": "Mensaje añadido: {{label}}",
@@ -1611,6 +1617,10 @@
         "covered_member": {
           "added": "Cubre a {{label}}",
           "removed": "Ya no cubre a {{label}}"
+        },
+        "job_message": {
+          "added": "Mensaje vinculado: {{label}}",
+          "removed": "Mensaje desvinculado: {{label}}"
         }
       },
       "unnamed": {
@@ -1660,9 +1670,9 @@
         "owner": "un responsable",
         "vulnerability": "una vulnerabilidad",
         "sub_item": "una sububicación",
-        "leg": "un tramo",
+        "leg": "un flujo",
         "set": "un conjunto",
-        "binding": "un tramo",
+        "binding": "un flujo",
         "person": "una persona",
         "instance": "un entorno",
         "assignment": "un servidor",
@@ -1728,9 +1738,9 @@
         "owner": "un responsable eliminado",
         "vulnerability": "una vulnerabilidad eliminada",
         "sub_item": "una sububicación eliminada",
-        "leg": "un tramo eliminado",
+        "leg": "un flujo eliminado",
         "set": "un conjunto eliminado",
-        "binding": "un tramo eliminado",
+        "binding": "un flujo eliminado",
         "person": "una persona eliminada",
         "instance": "un entorno eliminado",
         "assignment": "un servidor eliminado",
@@ -1757,16 +1767,16 @@
       "hardwareDeleted": "Hardware eliminado",
       "supportCreated": "Soporte añadido",
       "supportDeleted": "Soporte eliminado",
-      "segment": "Tramo {{index}}",
+      "segment": "Flujo {{index}}",
       "hop": "Salto {{index}}",
       "hopCreated": "Salto {{index}} añadido",
       "hopDeleted": "Salto {{index}} eliminado",
       "subItem": "Sububicación {{name}}",
-      "binding": "Tramo {{environment}}",
-      "legCreated": "Tramo {{index}} añadido",
-      "legDeleted": "Tramo {{index}} eliminado",
-      "bindingCreated": "Tramo {{environment}} añadido",
-      "bindingDeleted": "Tramo {{environment}} eliminado",
+      "binding": "Flujo {{environment}}",
+      "legCreated": "Flujo {{index}} añadido",
+      "legDeleted": "Flujo {{index}} eliminado",
+      "bindingCreated": "Flujo {{environment}} añadido",
+      "bindingDeleted": "Flujo {{environment}} eliminado",
       "interfaceInstance": "Instancia {{name}}",
       "attachment": "Entorno",
       "scopeOthers_one": "Operación en {{count}} interfaz más",
@@ -1816,7 +1826,10 @@
         "manual": "Presupuesto congelado manualmente",
         "redone": "Presupuesto congelado de nuevo"
       },
-      "deployment": "Despliegue {{deployment}}"
+      "deployment": "Despliegue {{deployment}}",
+      "interfaceJob": "Trabajo {{name}}",
+      "interfaceJobCreated": "Trabajo {{name}} añadido",
+      "interfaceJobDeleted": "Trabajo {{name}} eliminado"
     },
     "messages": {
       "loadDetailsFailed": "No se pudieron cargar los detalles de la entrada de auditoría."
@@ -1948,7 +1961,7 @@
       "coa_templates": "Plantillas CoA",
       "companies": "Empresas",
       "company_metrics": "Indicadores de empresa",
-      "connection_legs": "Tramos de conexión",
+      "connection_legs": "Saltos de conexión",
       "connection_protocols": "Protocolos de conexión",
       "connection_servers": "Servidores de conexión",
       "connections": "Conexiones",
@@ -2007,8 +2020,8 @@
       "installation_feed_settings": "Fuentes externas de la instalación",
       "interface_attachments": "Adjuntos de interfaz",
       "interface_binding_sources": "Orígenes de las entregas de interfaz",
-      "interface_instance_exclusions": "Tramos de interfaz excluidos",
-      "interface_bindings": "Tramos de las instancias",
+      "interface_instance_exclusions": "Flujos de interfaz excluidos",
+      "interface_bindings": "Flujos de las instancias",
       "interface_companies": "Empresas de interfaz",
       "interface_connection_links": "Conexiones de las interfaces",
       "interface_data_residency": "Residencia de datos de interfaz",
@@ -2018,7 +2031,7 @@
       "interface_instances": "Instancias de interfaz",
       "interface_key_identifiers": "Identificadores clave de interfaz",
       "interface_leg_contributions": "Entradas declaradas de las interfaces",
-      "interface_legs": "Tramos de interfaz",
+      "interface_legs": "Flujos de interfaz",
       "interface_links": "Enlaces de interfaz",
       "interface_mapping_fields": "Campos de mapeo de interfaz",
       "interface_message_links": "Vínculos de mensajes de interfaz",
@@ -2145,7 +2158,10 @@
       "portfolio_cost_items": "Costes introducidos",
       "portfolio_project_cost_baselines": "Presupuestos de proyectos",
       "portfolio_roadmap_versions": "Versiones de la hoja de ruta",
-      "portfolio_roadmap_version_projects": "Proyectos de una versión de la hoja de ruta"
+      "portfolio_roadmap_version_projects": "Proyectos de una versión de la hoja de ruta",
+      "interface_jobs": "Trabajos de las interfaces",
+      "interface_job_messages": "Mensajes de los trabajos de las interfaces",
+      "interface_binding_jobs": "Trabajos de los flujos de las interfaces"
     },
     "title": "Registro de auditoría",
     "values": {

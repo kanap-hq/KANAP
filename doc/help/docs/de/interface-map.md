@@ -37,8 +37,8 @@ Wählen Sie die Ansicht am Anfang der Leiste über der Karte.
 **Instanzen**:
 
 - Zeigt für jede Bereitstellung einen Knoten mit dem Namen der Anwendung und der [Bezeichnung](applications.md#deployments) der Bereitstellung. Eine Bereitstellung, die nur Daten weiterleitet, erscheint als Middleware-Knoten (Raute)
-- Zeichnet für jeden in einer Instanz konfigurierten Abschnitt eine Kante zwischen seinen beiden Bereitstellungen
-- Eine Kante trägt die Beschriftung der Schnittstelle und ihres Abschnitts. Nutzen mehrere Instanzen denselben Abschnitt zwischen denselben Bereitstellungen, nennt jede Kante auch ihre Instanz
+- Zeichnet für jeden in einer Instanz konfigurierten Fluss eine Kante zwischen seinen beiden Bereitstellungen
+- Eine Kante trägt die Beschriftung der Schnittstelle und ihres Flusses. Nutzen mehrere Instanzen denselben Fluss zwischen denselben Bereitstellungen, nennt jede Kante auch ihre Instanz
 - Die Kante zeigt auch an, wenn die beiden Bereitstellungen in verschiedenen Umgebungen liegen (`QA → Production`) oder wenn sie außerhalb der Umgebung ihrer Instanz verläuft
 - Am besten geeignet, um zu prüfen, was in jeder Umgebung läuft, und um Störungen einzugrenzen
 
@@ -61,7 +61,7 @@ Wählen Sie die Umgebung der Schnittstelleninstanzen, die die Karte zeigt. Vorei
 Grenzen Sie die Instanzen danach ein, wo ihre Bereitstellungen liegen, wie in der [Schnittstellenliste](interfaces.md#working-with-the-list):
 
 - **Mindestens eine in einer anderen Umgebung**: Instanzen mit einer Bereitstellung außerhalb ihrer Umgebung
-- **Abschnitt zwischen zwei Umgebungen**: Instanzen mit einem Abschnitt, der von einer Umgebung in eine andere führt
+- **Fluss zwischen zwei Umgebungen**: Instanzen mit einem Fluss, der von einer Umgebung in eine andere führt
 - **Mindestens eine in Prod**, ebenso für jede andere Umgebung: Instanzen, die dort eine Bereitstellung nutzen
 
 Dieselbe Auswahl gilt für das Seitenpanel und die verknüpften Infrastrukturverbindungen.
@@ -129,7 +129,7 @@ Klicken Sie auf einen Anwendungsknoten, um seine Verbindungen hervorzuheben und 
 
 ### Kanten auswählen
 
-Klicken Sie auf eine Schnittstellenkante, um Schnittstellendetails im Seitenpanel zu sehen. Führt die Kante über eine Middleware, hebt die Karte den gesamten Weg hervor, von der Quelle bis zu den Zielen, die sie versorgt. Kanten haben einen breiteren unsichtbaren Trefferbereich, sodass Sie die Linie nicht präzise anklicken müssen.
+Klicken Sie auf eine Schnittstellenkante, um alle Kanten der Schnittstelle hervorzuheben und ihre Details im Seitenpanel zu sehen. Die angeklickte Kante ist dicker gezeichnet. Kanten haben einen breiteren unsichtbaren Trefferbereich, sodass Sie die Linie nicht präzise anklicken müssen.
 
 ### Knoten ziehen
 
@@ -150,7 +150,7 @@ Die Karte unterstützt URL-Parameter für die gemeinsame Nutzung bestimmter Ansi
 | `environment` | **Umgebung** vorab auswählen (`all` für alle) | `prod`, `dev`, `all` |
 | `used_environment` | Unter **Bereitstellungen** den Wert **Mindestens eine in** für eine Umgebung vorab auswählen | `prod` |
 | `outside_interface_instance_environment` | **Mindestens eine in einer anderen Umgebung** vorab auswählen | `true` |
-| `cross_environment` | **Abschnitt zwischen zwei Umgebungen** vorab auswählen | `true` |
+| `cross_environment` | **Fluss zwischen zwei Umgebungen** vorab auswählen | `true` |
 | `lifecycles` | Lebenszyklus-Filter vorab auswählen (komma-getrennt) | `active,planned` |
 | `focusInterfaceId` | Eine Schnittstelle hervorheben. Die Karte setzt den Parameter bei der Auswahl einer Schnittstelle. So öffnet sich die Schnittstelle auch beim Neuladen und über einen geteilten Link | `INT-1` |
 | `companies` | Unternehmen vorab auswählen (komma-getrennt) | UUIDs |
@@ -175,22 +175,23 @@ Wenn Sie einen Knoten oder eine Kante auswählen, öffnet sich ein Seitenpanel a
 - **Server**: Server, die diese App hosten, gruppiert nach Bereitstellung, jede Gruppe mit der [Bezeichnung](applications.md#deployments) der Bereitstellung als Titel. Ein Cluster steht zuerst, mit einem Cluster-Symbol und seinen Mitgliedern darunter. Klicken Sie auf einen Servernamen, um seinen Arbeitsbereich zu öffnen.
 - **Business-Verantwortliche** und **IT-Verantwortliche**: Verantwortliche Kontakte
 - **Support-Informationen**: Support-Kontakte mit ihren Rollen. Klicken Sie auf einen Kontaktnamen, um zum Reiter Technisch der Anwendung zu navigieren.
-- **Nachrichten**: Was die Anwendung empfängt, sendet und, bei einer Middleware, weiterleitet. Klicken Sie auf eine Nachricht, um ihre Zuordnung zu öffnen. Ist im Filter ein Unternehmen ausgewählt, nennt das Panel auch die Unternehmen, denen gedient wird
+- **Nachrichten**: Was die Anwendung empfängt, sendet und, bei einer Middleware, weiterleitet. Klicken Sie auf eine Nachricht, um ihre Zuordnung in einem neuen Tab zu öffnen. Ist im Filter ein Unternehmen ausgewählt, nennt das Panel auch die Unternehmen, denen gedient wird
 - **Anwendung öffnen**: Öffnet den Anwendungs-Arbeitsbereich
 
-In der Ansicht Instanzen steht jeder Knoten für eine Bereitstellung. Sein Panel zeigt nur die Server dieser Bereitstellung, ihre **Rollen** in den dargestellten Schnittstellen (Quelle, Middleware, Ziel) und den Bereich **Interne Transformationen**. Das sind Abschnitte, die bei derselben Bereitstellung beginnen und enden. Die Karte zeichnet sie nicht ein.
+In der Ansicht Instanzen steht jeder Knoten für eine Bereitstellung. Sein Panel zeigt nur die Server dieser Bereitstellung, ihre **Rollen** in den dargestellten Schnittstellen (Quelle, Middleware, Ziel) und den Bereich **Interne Transformationen**. Das sind Flüsse, die bei derselben Bereitstellung beginnen und enden. Die Karte zeichnet sie nicht ein.
 
 ### Schnittstellen-Panel
 
-In der Ansicht Fluss steht jede Kante für einen Fluss einer Schnittstelle. Ihr Panel zeigt folgende Angaben.
+In der Ansicht Fluss beschreibt das Panel die gesamte Schnittstelle. Es zeigt folgende Angaben.
 
-- Die Quell- und die Zielanwendung, **Kritikalität**, **Route** und **Middleware**, wenn der Fluss sie nennt
-- **Nachrichten**: Die Nachrichten, die über diese Kante laufen. Klicken Sie auf eine davon, um ihre Zuordnung zu öffnen
+- Die Quell- und die Zielanwendung, **Kritikalität**, **Route** und **Middleware**, wenn die Flüsse sie nennen
+- **Nachrichten**: Die Nachrichten der Schnittstelle. Klicken Sie auf eine davon, um ihre Zuordnung in einem neuen Tab zu öffnen
+- **Jobs**: Die Jobs der Schnittstelle, jeweils mit ihrem Ausführungsort. Klicken Sie auf einen davon, um sein Fenster über der Karte zu öffnen
 - **Unternehmen**: Die Unternehmen, denen gedient wird, wenn im Filter ein Unternehmen ausgewählt ist
 - **Schnittstelle öffnen**: Öffnet den Schnittstellen-Arbeitsbereich
 - **Instanzen anzeigen**: Öffnet die Ansicht Instanzen für diese Schnittstelle, sofern sie welche hat. Läuft keine in der gewählten Umgebung, zeigt die Karte alle Umgebungen
 
-Wählen Sie in der Ansicht Instanzen eine Kante aus, um ihre Bereitstellungen, Endpunkte und den Jobnamen zu sehen, soweit diese vorliegen. Das Panel nennt Schnittstelle, Instanz, Umgebung, Abschnitt und Status der Kante sowie eventuelle Abweichungen zwischen den Umgebungen. Klicken Sie auf die Schnittstelle, um die zugehörige Instanz zu öffnen. Die Nachrichten und die Netzwerkverbindungen stehen im selben Panel. Jede Verbindungskarte nennt Quelle, Ziel und Protokolle sowie die zugehörige Instanz und den Abschnitt. **Verbindung öffnen** öffnet den Arbeitsbereich der Verbindung. **In der Verbindungskarte anzeigen** öffnet die Infrastrukturtopologie mit Fokus auf der Verbindung.
+Wählen Sie in der Ansicht Instanzen eine Kante aus, um ihre Bereitstellungen und ihre Jobs zu sehen, jeweils mit den Adressen, soweit diese vorliegen. Klicken Sie auf einen Job, um sein Fenster über der Karte zu öffnen. Das Panel nennt Schnittstelle, Instanz, Umgebung, Fluss und Status der Kante sowie eventuelle Abweichungen zwischen den Umgebungen. Klicken Sie auf die Schnittstelle, um die zugehörige Instanz zu öffnen. Die Nachrichten und die Netzwerkverbindungen stehen im selben Panel. Jede Verbindungskarte nennt Quelle, Ziel und Protokolle sowie die zugehörige Instanz und den Fluss. **Verbindung öffnen** öffnet den Arbeitsbereich der Verbindung. **In der Verbindungskarte anzeigen** öffnet die Infrastrukturtopologie mit Fokus auf der Verbindung.
 
 Ohne Leserechte für die Infrastruktur weisen die Panels darauf hin, dass die Netzwerkverbindungen und Server nicht lesbar sind.
 

@@ -37,10 +37,11 @@ async function copies(runner: QueryRunner) {
     assert.equal(rows.length,5);
     assert.deepEqual(rows.flatMap(r => r.anomalies),[]);
     const placed = rows.find(r => r.leg_type === 'direct')!;
-    assert.equal(placed.job_runner_instance_id,placed.target_instance_id);
-    assert.equal(rows.find(r => r.leg_type === 'transform')?.job_runner_asset_id,fixture.server);
-    const held = rows.find(r => r.result_name === 'People')!;
-    assert.deepEqual([held.status,held.result_name,held.source_endpoint,held.target_endpoint],[status,'People','/people','/in']);
+    const jobOf = (row: typeof placed | undefined) => { assert.equal(row?.jobs.length,1); return row!.jobs[0]; };
+    assert.deepEqual([jobOf(placed).name,jobOf(placed).runner_instance_id],['Publish',placed.target_instance_id]);
+    assert.equal(jobOf(rows.find(r => r.leg_type === 'transform')).runner_asset_id,fixture.server);
+    const held = rows.find(r => r.jobs[0]?.name === 'Read')!;
+    assert.deepEqual([held.status,jobOf(held).source_addresses,jobOf(held).target_addresses],[status,'/people','/in']);
     const links = await manager.query('SELECT id FROM interface_connection_links WHERE tenant_id=$1 AND interface_binding_id=ANY($2::uuid[])',
       [tenantId,[held.id,placed.id]]);
     assert.equal(links.length,2);
@@ -52,7 +53,7 @@ async function copies(runner: QueryRunner) {
     assert.deepEqual(snapshot.after_json.filter((l: { flow_label: string }) => l.flow_label === 'Courses')
       .map((l: { target_application_id: string }) => l.target_application_id),[application]);
     const [choice] = await readBindingSources(manager,tenantId,[target]);
-    assert.equal(choice.upstream_binding_id,rows.find(r => r.result_name === 'Contractors')!.id);
+    assert.equal(choice.upstream_binding_id,rows.find(r => r.jobs[0]?.name === 'External')!.id);
     const [excluded] = await readExclusions(manager,tenantId,[target]);
     assert.deepEqual(excluded.leg_ids,[placed.interface_leg_id]);
     const graph = await readDeliveryRoutes(manager,tenantId,[target]);

@@ -445,7 +445,7 @@ export abstract class ConnectionsBaseService {
       .map((c) => String(c ?? '').trim())
       .filter((c) => c.length > 0);
     if (normalized.length === 0) {
-      throw new BadRequestException('At least one protocol is required for each leg');
+      throw new BadRequestException('At least one protocol is required for each hop');
     }
     const settings = await this.itOpsSettings.getSettingsForWrite(tenantId, manager);
     return resolveOfferedCatalogCodes(normalized, settings.connectionTypes || [], { held, what: 'protocol', list: 'connectionTypes' });

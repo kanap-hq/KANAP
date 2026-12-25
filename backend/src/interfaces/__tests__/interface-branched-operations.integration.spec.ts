@@ -1,4 +1,5 @@
 // @database-spec
+import { giveJob } from './interface-jobs.fixtures';
 import * as assert from 'node:assert/strict';
 import { codeOf, GRAPH, refused, runBranched, type Graph, type World } from './interface-branched.fixtures';
 
@@ -173,11 +174,9 @@ async function emptiedInstanceStays(w: World) {
 async function jobRunnerInUse(w: World) {
   await w.q('DELETE FROM interface_bindings WHERE tenant_id = $1 AND id = $2', w.secondPeople);
   await w.q('DELETE FROM app_instance_companies WHERE tenant_id = $1 AND app_instance_id = $2 AND company_id = $3', w.secondHr, w.north);
-  const runBy = (deployment: string | null) =>
-    w.q('UPDATE interface_bindings SET job_runner_instance_id = $3 WHERE tenant_id = $1 AND id = $2', w.badgeBinding, deployment);
-  await runBy(w.secondHr);
+  const job = await giveJob(w.runner, w.tenantId, w.badgeBinding, { runner_instance_id: w.secondHr });
   assert.equal(codeOf(await refused(w, () => companyRemoval(w, w.hr, [w.north]))), 'DEPLOYMENT_IN_USE', 'said before anything is removed');
-  await runBy(null);
+  await w.q('UPDATE interface_jobs SET runner_instance_id = NULL WHERE tenant_id = $1 AND id = $2', job);
   const removal = await companyRemoval(w, w.hr, [w.north]);
   assert.deepEqual(itemsOf(removal), [['deployment', 'delete', w.secondHr]]);
   await removeCompany(w, w.hr, [w.north], removal);
@@ -219,8 +218,10 @@ async function twinsAfterRemoval(w: World) {
   assert.match(stopped.message, /same path/);
   assert.deepEqual(await w.changes(before), {});
   // Another job for each: they stay apart, and the removal runs.
-  await w.q(`UPDATE interface_bindings SET env_job_name = CASE WHEN interface_instance_id = $2 THEN 'B' ELSE 'A' END
-    WHERE tenant_id = $1 AND interface_leg_id = $3 AND environment = 'prod'`, twin, w.badge);
+  for (const instance of [twin, w.instance]) {
+    const rows = await w.q(`SELECT id FROM interface_bindings WHERE tenant_id = $1 AND interface_instance_id = $2 AND interface_leg_id = $3`, instance, w.badge);
+    await giveJob(w.runner, w.tenantId, rows.map((row: any) => row.id), { name: instance === twin ? 'B' : 'A' });
+  }
   assert.deepEqual((await changeDeployment(w, w.secondHr, [w.south])).blockers, []);
 }
 
@@ -259,7 +260,7 @@ async function headerSource(w: World) {
 /** The routes that name a binding by its id. Its values and its removal need nothing of the other cells. */
 async function bindingById(w: World) {
   let before = await w.read();
-  await w.h.bindings.update(w.badgeBinding, { env_notes: 'Checked' }, w.tenantId, w.actor.userId, { manager: w.manager, usageReader: w.actor });
+  await w.h.bindings.update(w.badgeBinding, { status: 'deprecated' }, w.tenantId, w.actor.userId, { manager: w.manager, usageReader: w.actor });
   assert.deepEqual(await w.changes(before), { interface_bindings: [1, 1] });
   before = await w.read();
   await w.h.bindings.delete(w.secondPeople, w.actor.userId, { manager: w.manager, usageReader: w.actor });
@@ -330,7 +331,7 @@ async function assistantInstances(w: World) {
   // The message list of the instance goes with the last usage of its output. What it leaves out stays.
   await step('delete a binding', { action: 'delete_binding', ...test, leg: 'load' }, { interface_bindings: [1, 0], interface_message_links: [1, 0] });
   const several = await refused(w, () => w.h.tools.execute(w.ctx, instanceTool, { action: 'delete_binding', ...prod, leg: 'extract' }));
-  assert.match(several.message, /This instance has 3 extract legs: change them on the Instances tab/);
+  assert.match(several.message, /This instance has 3 extract flows: change them on the Instances tab/);
   await step('delete an instance', { action: 'delete_instance', ...test }, { interface_instances: [1, 0], interface_bindings: [1, 0], interface_instance_exclusions: [3, 0], interface_instance_companies: [1, 0] });
   await step('delete the other instance', { action: 'delete_instance', ...prod, instance: 'Main' },
     { interface_instances: [1, 0], interface_bindings: [7, 0], interface_binding_sources: [1, 0], interface_message_links: [1, 0],

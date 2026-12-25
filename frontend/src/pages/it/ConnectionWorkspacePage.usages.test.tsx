@@ -142,7 +142,7 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
     renderPage();
     expect(await screen.findByText('Linked interfaces (2)')).toBeVisible();
     expect(screen.getByText('Link existing')).toBeVisible();
-    expect(screen.queryByLabelText('Unlink interface leg')).toBeNull();
+    expect(screen.queryByLabelText('Unlink interface flow')).toBeNull();
   });
 
   it('lists each link with its usage, each to unlink, QA on Prod marked', async () => {
@@ -157,7 +157,7 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
     // The QA instance runs on two Prod deployments: each is marked.
     expect(screen.getAllByLabelText('Environment QA, uses this Prod deployment')).toHaveLength(2);
     expect(screen.getAllByText('EAI · Prod')).toHaveLength(1);
-    expect(screen.getAllByLabelText('Unlink interface leg')).toHaveLength(4);
+    expect(screen.getAllByLabelText('Unlink interface flow')).toHaveLength(4);
     // The risk derivation stays one line per interface.
     const derivation = screen.getByText('Risk derivation (2 interfaces)').parentElement!.parentElement!;
     expect(derivation.querySelectorAll('tbody tr')).toHaveLength(2);
@@ -192,7 +192,7 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
     answer(CONNECTION, async () => LINKS);
     apiDelete.mockResolvedValue({ data: {} });
     renderPage();
-    fireEvent.click((await screen.findAllByLabelText('Unlink interface leg'))[0]);
+    fireEvent.click((await screen.findAllByLabelText('Unlink interface flow'))[0]);
     await waitFor(() => expect(apiDelete).toHaveBeenCalledWith(`/interface-bindings/${PRIVATE_BINDING_ID}/connection-links/${LINK_IDS[0]}`));
     // The links are read again by their usages after the unlink, then after a link written in the dialog.
     await waitFor(() => expect(usageReads()).toBe(2));
@@ -228,7 +228,7 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
     answer(WITHHELD_CONNECTION, async () => WITHHELD);
     renderPage();
     expect(await screen.findByText('Interfaces not readable with your access.')).toBeInTheDocument();
-    expect(screen.queryByText(/No interface leg/)).toBeNull();
+    expect(screen.queryByText(/No interface flow/)).toBeNull();
     expect(screen.queryByText(/Link existing/)).toBeNull();
     expect(screen.getByText('Linked interfaces')).toBeInTheDocument();
     expect(screen.getByTestId('drawer')).toHaveTextContent('count:null available:false');
@@ -242,7 +242,7 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
     answer(CONNECTION, () => new Promise(() => undefined));
     const { unmount } = renderPage();
     expect(await screen.findByText('Loading…')).toBeInTheDocument();
-    expect(screen.queryByText(/No interface leg/)).toBeNull();
+    expect(screen.queryByText(/No interface flow/)).toBeNull();
     let dialog = await deleteDialog();
     expect(confirmButton(dialog)).toBeDisabled();
     unmount();
@@ -250,7 +250,7 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
     answer(CONNECTION, async () => { throw new Error('Internal server error'); });
     renderPage();
     expect(await screen.findByText('Failed to load linked interfaces')).toBeInTheDocument();
-    expect(screen.queryByText(/No interface leg/)).toBeNull();
+    expect(screen.queryByText(/No interface flow/)).toBeNull();
     expect(screen.queryByText('Internal server error')).toBeNull();
     expect(document.querySelector('table')).toBeNull();
     dialog = await deleteDialog();
@@ -263,7 +263,7 @@ describe('ConnectionWorkspacePage, interface links by usage', () => {
     renderPage();
     expect(await screen.findByText('North')).toBeInTheDocument();
     const headers = Array.from(document.querySelectorAll('thead th')).map((cell) => cell.textContent);
-    expect(headers).toEqual(expect.arrayContaining(['Tronçon', 'Instance', 'Environnement', 'Déploiements']));
+    expect(headers).toEqual(expect.arrayContaining(['Flux', 'Instance', 'Environnement', 'Déploiements']));
     expect(screen.getAllByLabelText('Environnement QA, utilise ce déploiement Prod')).toHaveLength(2);
     const dialog = await deleteDialog('Supprimer');
     expect(await within(dialog).findByText(

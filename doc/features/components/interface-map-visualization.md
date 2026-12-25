@@ -41,7 +41,7 @@ The graph groups links by unordered node pair, including both directions. Each p
 
 ### 3. Whole path of a selection
 
-A link carries the ids of the paths it belongs to (`paths`). Selecting a link highlights every link that shares one of its paths, through each middleware, from the source to the targets, and raises their labels above the nodes. By flow, a path is one flow (`buildFlowGraph` in `flowMap.ts`). By instance, it is one branch of an instance (`usagePaths` in `targetMap.ts`). On the Connection Map, a path is a connection.
+A link carries the ids of the paths it belongs to (`paths`). It may also name what it belongs to (`whole`: its interface, on both views of the interface map). Selecting a link highlights every link that shares one of its paths or belongs to the same whole, and raises their labels above the nodes. The selected link is thicker. By flow, a path is one flow (`buildFlowGraph` in `flowMap.ts`). By instance, it is one branch of an instance (`usagePaths` in `targetMap.ts`). On the Connection Map, a path is a connection.
 
 With auto-center on, a map too large to read at once frames the whole path, at natural scale at most.
 
@@ -134,7 +134,7 @@ The side panel of a link or a node says what travels. A link lists its messages,
 -   **Selection Details Panel:**
     -   Selecting an application node or interface link opens a details panel on the right of the map.
     -   For applications, the panel shows name, description, publisher, criticality, servers grouped by environment (items are `Server name`, environment conveyed by the group header), business owners, IT owners, and support contacts (click → Application workspace “Technical & Support” tab). Chips were removed to match the Connection Map styling.
-    - By flow, a link shows the criticality, the route, the middleware and what travels, with a button to the instances when there are any. By instance, it shows the actual deployments, endpoints, job details and network connections. Link visibility follows Infrastructure permissions.
+    - By flow, a link shows its whole interface: the applications, the criticality, the route, the middleware, the messages and the jobs (`InterfaceContents` in `MapJobs.tsx`, read in `instance-editor` when the panel opens), with a button to the instances when there are any. On both views a job opens its window over the map (`JobWindow`), and a message opens its mapping in a new tab. By instance, it shows the actual deployments, endpoints, job details and network connections. Link visibility follows Infrastructure permissions.
 -   **Edit & Cross-Map Navigation:**
     -   The panel exposes “Open application” and “Open interface” buttons that deep-link into the corresponding IT Landscape workspaces:
         -   Applications: `/it/applications/:id/overview`

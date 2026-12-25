@@ -11,10 +11,37 @@ export async function setTenant(runner: QueryRunner, tenantId: string) {
 }
 
 /**
+ * The schema as it stood before `1856770000000` gave the technical values of a flow to its jobs.
+ * Before any seed, in a transaction that is rolled back. Without effect where the columns are still there.
+ */
+export async function restoreFlowValues(runner: QueryRunner) {
+  await runner.query(`DROP TABLE IF EXISTS interface_job_messages, interface_binding_jobs, interface_jobs;
+    DROP FUNCTION IF EXISTS interface_jobs_released();
+    DROP INDEX IF EXISTS uq_interface_bindings_interface;
+    ALTER TABLE interface_bindings ADD COLUMN IF NOT EXISTS source_endpoint text, ADD COLUMN IF NOT EXISTS target_endpoint text,
+      ADD COLUMN IF NOT EXISTS trigger_details text, ADD COLUMN IF NOT EXISTS env_job_name text, ADD COLUMN IF NOT EXISTS authentication_mode text,
+      ADD COLUMN IF NOT EXISTS monitoring_url text, ADD COLUMN IF NOT EXISTS env_notes text, ADD COLUMN IF NOT EXISTS integration_tool_application_id uuid,
+      ADD COLUMN IF NOT EXISTS produced_format text, ADD COLUMN IF NOT EXISTS result_name text, ADD COLUMN IF NOT EXISTS job_runner_instance_id uuid,
+      ADD COLUMN IF NOT EXISTS job_runner_asset_id uuid, ADD COLUMN IF NOT EXISTS trigger_type text, ADD COLUMN IF NOT EXISTS integration_pattern text;
+    CREATE INDEX IF NOT EXISTS ix_interface_bindings_runner ON interface_bindings (tenant_id, job_runner_instance_id);
+    CREATE INDEX IF NOT EXISTS ix_interface_bindings_runner_asset ON interface_bindings (tenant_id, job_runner_asset_id);
+    CREATE INDEX IF NOT EXISTS ix_interface_bindings_tool ON interface_bindings (tenant_id, integration_tool_application_id);
+    CREATE INDEX IF NOT EXISTS ix_fk_interface_bindings_integration_tool_application_id ON interface_bindings (integration_tool_application_id);
+    ALTER TABLE interface_bindings DROP CONSTRAINT IF EXISTS ck_interface_bindings_runner, DROP CONSTRAINT IF EXISTS fk_interface_bindings_runner,
+      DROP CONSTRAINT IF EXISTS fk_interface_bindings_runner_asset, DROP CONSTRAINT IF EXISTS fk_interface_bindings_tool,
+      ADD CONSTRAINT ck_interface_bindings_runner CHECK (job_runner_instance_id IS NULL OR job_runner_asset_id IS NULL),
+      ADD CONSTRAINT fk_interface_bindings_runner FOREIGN KEY (tenant_id, job_runner_instance_id) REFERENCES app_instances (tenant_id, id) ON DELETE RESTRICT,
+      ADD CONSTRAINT fk_interface_bindings_runner_asset FOREIGN KEY (tenant_id, job_runner_asset_id) REFERENCES assets (tenant_id, id) ON DELETE RESTRICT,
+      ADD CONSTRAINT fk_interface_bindings_tool FOREIGN KEY (tenant_id, integration_tool_application_id) REFERENCES applications (tenant_id, id)
+        ON DELETE SET NULL (integration_tool_application_id)`);
+}
+
+/**
  * The schema as it stood before `1856760000000` removed the shared definitions: the migrations that built it
  * run again, each being rerun-safe. Before any seed, in a transaction that is rolled back.
  */
 export async function restoreSharedDefinitions(runner: QueryRunner) {
+  await restoreFlowValues(runner);
   await runner.query(`ALTER TABLE interface_connection_links DROP CONSTRAINT IF EXISTS fk_interface_connection_links_binding;
     DROP INDEX IF EXISTS uq_interface_bindings_tenant_id`);
   for (const migration of [new InterfaceInstances1856600000000(), new InterfaceUsageStatus1856630000000(),
@@ -79,10 +106,13 @@ export async function seed(runner: QueryRunner, opts: { legacy?: boolean } = {})
     "INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle) VALUES ($1,$2,$3,'old_lifecycle')", parent, env);
   const directPath = await path(direct, 'old_env');
   const viaPath = await path(via, 'prod');
+  // Before 1856770000000 a flow holds its own note.
+  const [{ noted }] = await runner.query(`SELECT count(*)::int AS noted FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'interface_bindings' AND column_name = 'env_notes'`);
   const bind = (parent: string, instance: string | null, legId: string, env: string, from: string, to: string) => one(
     `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment,
-      source_instance_id, target_instance_id, status, env_notes, updated_at${instance ? ', interface_instance_id' : ''})
-      VALUES ($1,$2,$3,$4,$5,$6,'old_status','Private','2002-01-01'${instance ? ', $7' : ''})`,
+      source_instance_id, target_instance_id, status, updated_at${noted ? ', env_notes' : ''}${instance ? ', interface_instance_id' : ''})
+      VALUES ($1,$2,$3,$4,$5,$6,'old_status','2002-01-01'${noted ? ", 'Private'" : ''}${instance ? ', $7' : ''})`,
     parent, legId, env, from, to, ...instance ? [instance] : []);
   const directBinding = await bind(direct, directPath, directLeg, 'old_env', sourceDeployment, targetDeployment);
   const first = await bind(via, viaPath, extract, 'prod', sourceDeployment, hubDeployment);

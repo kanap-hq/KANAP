@@ -1692,7 +1692,7 @@ export default function TaskWorkspacePage() {
         assigneeUserId={effectiveTask.assignee_user_id}
         assigneeName={effectiveTask.assignee_name}
         dueDate={effectiveTask.due_date}
-        isProjectTask={isProjectTask}
+        isProjectTask={isProjectTask && !!effectiveTask.related_object_id}
         hasConvertedRequest={hasConvertedRequest}
         projectId={isProjectTask ? headerProjectAddress : null}
         projectName={isProjectTask ? (effectiveTask.related_object_name ?? null) : null}

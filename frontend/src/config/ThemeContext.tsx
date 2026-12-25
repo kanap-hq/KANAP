@@ -453,16 +453,16 @@ function getComponentOverrides(mode: PaletteMode): ThemeOptions['components'] {
           '&:focus-visible': {
             outline: `2px solid ${theme.palette.primary.main}`,
             outlineOffset: 2,
-            backgroundColor: 'transparent',
-          },
-          '&.Mui-focusVisible': {
-            backgroundColor: 'transparent',
           },
         }),
         sizeMedium: { height: 36 },
         sizeSmall: { height: 32, fontSize: '0.8125rem' },
+        // Only a button without a fill clears its background on focus: a filled one would lose
+        // the ground its text is read on.
+        text: { '&:focus-visible, &.Mui-focusVisible': { backgroundColor: 'transparent' } },
         outlined: {
           borderColor: isDark ? 'rgba(255,255,255,0.12)' : '#D1D5DB',
+          '&:focus-visible, &.Mui-focusVisible': { backgroundColor: 'transparent' },
         },
       },
       // Compact pills for page-level action bars (list and admin page headers, chip bands,
@@ -483,10 +483,6 @@ function getComponentOverrides(mode: PaletteMode): ThemeOptions['components'] {
               backgroundColor: theme.palette.primary.dark,
               borderColor: theme.palette.primary.dark,
               boxShadow: 'none',
-            },
-            // The root override clears the fill on focus; a filled button keeps it.
-            '&:focus-visible, &.Mui-focusVisible': {
-              backgroundColor: theme.palette.primary.main,
             },
             '&.Mui-disabled': actionPillDisabled,
           }),

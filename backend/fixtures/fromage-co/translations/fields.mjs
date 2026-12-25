@@ -45,7 +45,7 @@ export const TRANSLATED_COLUMNS = {
   '19b-incident-tasks.csv': ['title', 'description', 'labels'],
   '20-app-instances.csv': ['name', 'notes'],
   '21-interfaces.csv': ['name', 'business_purpose'],
-  '22-interface-bindings.csv': ['trigger_details', 'env_notes'],
+  '22-interface-bindings.csv': ['trigger_details', 'notes'],
   '23-connections.csv': ['name', 'description'],
   '24-connection-legs.csv': ['notes'],
   '25-interface-connection-links.csv': ['notes'],

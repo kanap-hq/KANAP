@@ -5,9 +5,6 @@ import { readApplicationEnds, readApplicationInterfaceRows } from '../interface-
 import {
   hasInterfaceInstanceFilter, interfaceInstanceSelectionSql, readKeptInterfaceInstances, type InterfaceInstanceSelection,
 } from '../interface-instance-selection';
-import { effectiveBindingValue } from '../interface-usage-read';
-
-const tool = effectiveBindingValue('integration_tool_application_id');
 /** The interfaces of an application and the ends of their usages, as their SQL read them joined before (main 9f43ec4a8). */
 const INTERFACES_BEFORE = `SELECT i.id, i.interface_reference, i.interface_id, i.name,
             sa.id AS source_application_id, sa.name AS source_application_name, sa.sequential_id AS source_application_reference,
@@ -20,9 +17,7 @@ const INTERFACES_BEFORE = `SELECT i.id, i.interface_reference, i.interface_id, i
                    WHERE mw.tenant_id = i.tenant_id AND mw.interface_id = i.id ORDER BY mwa.name, mwa.id) AS middleware_application_names,
             i.integration_route_type = 'via_middleware' AS route_via_middleware,
             EXISTS (SELECT 1 FROM interface_middleware_applications mw
-                     WHERE mw.tenant_id = i.tenant_id AND mw.interface_id = i.id AND mw.application_id = $2) AS is_middleware,
-            EXISTS (SELECT 1 FROM interface_bindings b
-                     WHERE b.tenant_id = i.tenant_id AND b.interface_id = i.id AND ${tool} = $2) AS is_integration_tool
+                     WHERE mw.tenant_id = i.tenant_id AND mw.interface_id = i.id AND mw.application_id = $2) AS is_middleware
        FROM interfaces i
        LEFT JOIN applications sa ON sa.tenant_id = i.tenant_id AND sa.id = i.source_application_id
        LEFT JOIN applications ta ON ta.tenant_id = i.tenant_id AND ta.id = i.target_application_id
@@ -33,12 +28,12 @@ const INTERFACES_BEFORE = `SELECT i.id, i.interface_reference, i.interface_id, i
                LEFT JOIN app_instances s ON s.tenant_id = b.tenant_id AND s.id = b.source_instance_id
                LEFT JOIN app_instances t ON t.tenant_id = b.tenant_id AND t.id = b.target_instance_id
               WHERE b.tenant_id = i.tenant_id AND b.interface_id = i.id
-                AND ($2 IN (s.application_id, t.application_id) OR ${tool} = $2
+                AND ($2 IN (s.application_id, t.application_id)
                   OR EXISTS (SELECT 1 FROM interface_middleware_applications mw
                               WHERE mw.tenant_id = i.tenant_id AND mw.interface_id = i.id AND mw.application_id = $2))))
       ORDER BY lower(i.name), i.id`;
 const endsBefore = (kept: string) => `SELECT b.interface_id, p.id AS interface_instance_id, p.name AS interface_instance_name, p.environment,
-            e.app_instance_id, e.role, tool.id AS tool_id, tool.name AS tool_name
+            e.app_instance_id, e.role
        FROM interface_bindings b
        JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
              AND p.interface_id = b.interface_id AND p.environment = b.environment
@@ -47,7 +42,6 @@ const endsBefore = (kept: string) => `SELECT b.interface_id, p.id AS interface_i
        LEFT JOIN app_instances t ON t.tenant_id = b.tenant_id AND t.id = b.target_instance_id
        CROSS JOIN LATERAL (VALUES (s.id, s.application_id, l.from_role), (t.id, t.application_id, l.to_role))
              AS e(app_instance_id, application_id, role)
-       LEFT JOIN applications tool ON tool.tenant_id = b.tenant_id AND tool.id = ${tool}
       WHERE b.tenant_id = $1 AND e.application_id = $2 AND b.interface_id = ANY($3::uuid[]) ${kept}`;
 
 /**
@@ -67,9 +61,7 @@ const historicalBefore = (decided: boolean) => `SELECT DISTINCT ON (i.id, b.envi
          (i.integration_route_type = 'via_middleware') AS via_middleware,
          (CASE WHEN si.application_id = $2 THEN si.id WHEN ti.application_id = $2 THEN ti.id END)::text AS deployment_id,
          EXISTS (SELECT 1 FROM interface_middleware_applications mw
-                  WHERE mw.interface_id = i.id AND mw.tenant_id = i.tenant_id AND mw.application_id = $2) AS is_middleware,
-         EXISTS (SELECT 1 FROM interface_bindings b2
-                  WHERE b2.interface_id = i.id AND b2.tenant_id = i.tenant_id AND b2.integration_tool_application_id = $2) AS is_integration_tool
+                  WHERE mw.interface_id = i.id AND mw.tenant_id = i.tenant_id AND mw.application_id = $2) AS is_middleware
        FROM interfaces i
        LEFT JOIN (
          interface_bindings b
@@ -83,8 +75,7 @@ const historicalBefore = (decided: boolean) => `SELECT DISTINCT ON (i.id, b.envi
          AND (b.id IS NOT NULL OR (i.source_application_id = $2 OR i.target_application_id = $2))
          AND (i.source_application_id = $2 OR i.target_application_id = $2
            OR EXISTS (SELECT 1 FROM interface_middleware_applications mw2
-                       WHERE mw2.interface_id = i.id AND mw2.tenant_id = i.tenant_id AND mw2.application_id = $2)
-           OR b.integration_tool_application_id = $2)
+                       WHERE mw2.interface_id = i.id AND mw2.tenant_id = i.tenant_id AND mw2.application_id = $2))
        ORDER BY i.id, b.environment NULLS LAST,
                 (CASE WHEN si.application_id = $2 OR ti.application_id = $2 THEN 0 ELSE 1 END), b.created_at ASC${decided ? ', b.id ASC' : ''}`;
 
@@ -98,7 +89,7 @@ async function historicalItemsBefore(mg: EntityManager, tenantId: string, appId:
     source_application_reference: row.source_application_reference, target_application_id: row.target_application_id,
     target_application_name: row.target_application_name, target_application_reference: row.target_application_reference,
     middleware_application_ids: row.middleware_application_ids || [], middleware_application_names: row.middleware_application_names || [],
-    via_middleware: !!(row.via_middleware || row.is_middleware || row.is_integration_tool),
+    via_middleware: !!(row.via_middleware || row.is_middleware),
     deployment: row.deployment_id ? designations.get(row.deployment_id.toLowerCase()) ?? null : null,
   }));
 }

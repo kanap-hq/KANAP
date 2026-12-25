@@ -49,6 +49,15 @@ export function writeStoredBudgetListContext(snapshot: BudgetListContextSnapshot
   }
 }
 
+/** Sent to an open budget list when the records it was searched on are gone. */
+export const BUDGET_LIST_RESET = 'kanap:budget-list-reset';
+
+/** Forgets the search and filters of the budget list, stored or on screen: the open list keeps them in its address and would store them again. */
+export function resetBudgetList(): void {
+  clearStoredBudgetListContext();
+  window.dispatchEvent(new Event(BUDGET_LIST_RESET));
+}
+
 /** Forgets the stored list context: it belongs to the user signed in (`clearUserClientState`). */
 export function clearStoredBudgetListContext(): void {
   if (typeof window === 'undefined') return;

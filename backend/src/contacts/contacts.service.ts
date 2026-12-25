@@ -35,6 +35,7 @@ import {
   rowProblemErrors,
   storedRecordValues,
   listedUpdates,
+  rowChanges,
   type ImportUpdate,
 } from '../common/csv-sheet';
 import { sameStoredValues } from '../common/csv-sheet/unchanged';
@@ -767,7 +768,7 @@ export class ContactsService {
     const firstLineById = new Map<string, number>();
     const firstLineByEmail = new Map<string, number>();
     /** A row to compare: its contact's values, and the supplier and type it gives the contact when they change. */
-    type Compared = { line: number; item: Norm; existing: ExternalContact | undefined; supplier: { supplier_id?: string | null; supplier_role: SupplierContactRole | null } | null };
+    type Compared = { line: number; row: CsvDataRow; item: Norm; existing: ExternalContact | undefined; supplier: { supplier_id?: string | null; supplier_role: SupplierContactRole | null } | null };
     const toCompare: Compared[] = [];
     // The stored values the rows clear with `-` (a `-` on an empty value is not counted).
     let cleared = 0;
@@ -836,7 +837,7 @@ export class ContactsService {
         if (readdressed) warnings.push(readdressed);
       }
       cleared += clearedValueCount(existing, row.row, mode, CLEARABLE_CONTACT_FIELDS);
-      toCompare.push({ line: row.line, item, existing, supplier });
+      toCompare.push({ line: row.line, row: row.row, item, existing, supplier });
     }
     if (errors.length > 0) return { ok: false, dryRun, total: rows.length, inserted: 0, updated: 0, unchanged: 0, errors, ...report, ...named() };
 
@@ -851,7 +852,10 @@ export class ContactsService {
       else if (!valuesChange && !supplier) { unchanged += 1; continue; }
       else {
         updated += 1;
-        updates.push({ row: compared.line, ref: contactReference(existing.item_number), name: contactName(existing) || existing.email });
+        updates.push({ row: compared.line, ref: contactReference(existing.item_number), name: contactName(existing) || existing.email,
+          changes: rowChanges(compared.row, existing, item, language ?? 'en', {
+            also: [...(supplier?.supplier_id !== undefined ? ['supplier_name'] : []), ...(supplier ? ['supplier_role'] : [])],
+          }) });
       }
       toWrite.push({ ...compared, valuesChange });
     }

@@ -1469,7 +1469,7 @@ const DELETE_IMPACT_ROWS: Record<string, ReadonlyArray<DeleteImpactRow>> = {
     { key: 'derived_documents', link: true, labels: { en: 'Documents created from it', fr: 'Documents créés depuis ce modèle', de: 'Aus dieser Vorlage erstellte Dokumente', es: 'Documentos creados a partir de esta plantilla' } },
   ],
   interfaces: [
-    { key: 'bindings', labels: { en: 'Legs of the instances', fr: 'Tronçons des instances', de: 'Abschnitte der Instanzen', es: 'Tramos de las instancias' } },
+    { key: 'bindings', labels: { en: 'Flows of the instances', fr: 'Flux des instances', de: 'Flüsse der Instanzen', es: 'Flujos de las instancias' } },
     { key: 'connection_links', link: true, labels: { en: 'Links to connections', fr: 'Liens aux connexions', de: 'Verknüpfungen mit Verbindungen', es: 'Vínculos con conexiones' } },
     { key: 'integrated_documents', labels: { en: 'Integrated documents', fr: 'Documents intégrés', de: 'Integrierte Dokumente', es: 'Documentos integrados' } },
     { key: 'documents', link: true, labels: { en: 'Links to documents', fr: 'Liens aux documents', de: 'Verknüpfungen mit Dokumenten', es: 'Vínculos con documentos' } },
@@ -1792,8 +1792,18 @@ const INTERFACE_CHANGE_FIXED_ERRORS: Record<string, TranslatedTexts> = {
 
 /** Why the interface commands refused an approval, by kind of their coded refusals (`ai-interface-change.ts`). */
 export type InterfaceRefusalKind = 'gone' | 'deployment' | 'route' | 'application' | 'taken' | 'duplicate_path' | 'companies' | 'moved'
-  | 'middleware_etl' | 'leg_gone' | 'binding_gone' | 'application_gone' | 'catalog_value_retired' | 'company_outside' | 'route_leg_absent' | 'mapping_rule_gone';
+  | 'job_taken' | 'job_twice' | 'job_gone' | 'middleware_etl' | 'leg_gone' | 'binding_gone' | 'application_gone' | 'catalog_value_retired' | 'company_outside' | 'route_leg_absent' | 'mapping_rule_gone';
 const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLanguage, string>> = {
+  job_taken: {
+    en: 'Another job already has this name at this place.', fr: 'Un autre job a déjà ce nom à cet endroit.',
+    de: 'Ein anderer Job hat an diesem Ort bereits diesen Namen.', es: 'Otro trabajo ya tiene este nombre en este lugar.',
+  },
+  job_twice: {
+    en: 'A flow already has this job.', fr: 'Un flux a déjà ce job.', de: 'Ein Fluss hat diesen Job bereits.', es: 'Un flujo ya tiene este trabajo.',
+  },
+  job_gone: {
+    en: 'The job no longer exists.', fr: "Le job n'existe plus.", de: 'Der Job existiert nicht mehr.', es: 'El trabajo ya no existe.',
+  },
   // The refusals of a route change (`InterfaceRouteChangeService`).
   company_outside: {
     en: 'A company the interface is limited to is a company of neither its new source nor its new target: remove it from the companies of the interface first.',
@@ -1802,8 +1812,8 @@ const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLang
     es: 'Una empresa a la que se limita la interfaz no es una empresa ni de su nuevo origen ni de su nuevo destino: retírela primero de las empresas de la interfaz.',
   },
   route_leg_absent: {
-    en: 'The new route has no leg of the type chosen for a mapping rule.', fr: "La nouvelle route n'a pas de tronçon du type choisi pour une règle de mappage.",
-    de: 'Die neue Route hat keinen Abschnitt des Typs, der für eine Zuordnungsregel gewählt wurde.', es: 'La nueva ruta no tiene ningún tramo del tipo elegido para una regla de mapeo.',
+    en: 'The new route has no flow of the type chosen for a mapping rule.', fr: "La nouvelle route n'a pas de flux du type choisi pour une règle de mappage.",
+    de: 'Die neue Route hat keinen Fluss des Typs, der für eine Zuordnungsregel gewählt wurde.', es: 'La nueva ruta no tiene ningún flujo del tipo elegido para una regla de mapeo.',
   },
   mapping_rule_gone: {
     en: 'A mapping rule of this change no longer exists: prepare the card again.', fr: "Une règle de mappage de ce changement n'existe plus : préparez de nouveau la carte.",
@@ -1825,12 +1835,12 @@ const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLang
     es: 'Active «Integración de datos / ETL» en la aplicación antes de usarla como middleware.',
   },
   binding_gone: {
-    en: 'This leg is no longer in the instance: prepare the card again.', fr: "Ce tronçon n'est plus dans l'instance : préparez de nouveau la carte.",
-    de: 'Dieser Abschnitt ist nicht mehr in der Instanz: Bereiten Sie die Karte erneut vor.', es: 'Este tramo ya no está en la instancia: prepare de nuevo la tarjeta.',
+    en: 'This flow is no longer in the instance: prepare the card again.', fr: "Ce flux n'est plus dans l'instance : préparez de nouveau la carte.",
+    de: 'Dieser Fluss ist nicht mehr in der Instanz: Bereiten Sie die Karte erneut vor.', es: 'Este flujo ya no está en la instancia: prepare de nuevo la tarjeta.',
   },
   leg_gone: {
-    en: 'The leg no longer exists: prepare the card again.', fr: "Le tronçon n'existe plus : préparez de nouveau la carte.",
-    de: 'Der Abschnitt existiert nicht mehr: Bereiten Sie die Karte erneut vor.', es: 'El tramo ya no existe: prepare de nuevo la tarjeta.',
+    en: 'The flow no longer exists: prepare the card again.', fr: "Le flux n'existe plus : préparez de nouveau la carte.",
+    de: 'Der Fluss existiert nicht mehr: Bereiten Sie die Karte erneut vor.', es: 'El flujo ya no existe: prepare de nuevo la tarjeta.',
   },
   moved: {
     en: 'The instance is no longer in this environment.', fr: "L'instance n'est plus dans cet environnement.",
@@ -1841,12 +1851,12 @@ const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLang
     de: 'Die Schnittstelle oder ihre Instanz existiert nicht mehr.', es: 'La interfaz o su instancia ya no existe.',
   },
   deployment: {
-    en: 'A deployment of these legs no longer exists.', fr: "Un déploiement de ces tronçons n'existe plus.",
-    de: 'Eine Bereitstellung dieser Abschnitte existiert nicht mehr.', es: 'Un despliegue de estos tramos ya no existe.',
+    en: 'A deployment of these flows no longer exists.', fr: "Un déploiement de ces flux n'existe plus.",
+    de: 'Eine Bereitstellung dieser Flüsse existiert nicht mehr.', es: 'Un despliegue de estos flujos ya no existe.',
   },
   route: {
-    en: 'A leg no longer fits the route of the interface.', fr: "Un tronçon ne correspond plus à la route de l'interface.",
-    de: 'Ein Abschnitt passt nicht mehr zur Route der Schnittstelle.', es: 'Un tramo ya no corresponde a la ruta de la interfaz.',
+    en: 'A flow no longer fits the route of the interface.', fr: "Un flux ne correspond plus à la route de l'interface.",
+    de: 'Ein Fluss passt nicht mehr zur Route der Schnittstelle.', es: 'Un flujo ya no corresponde a la ruta de la interfaz.',
   },
   application: {
     en: 'A deployment no longer belongs to the application of its end.', fr: "Un déploiement n'appartient plus à l'application de son extrémité.",
@@ -1859,8 +1869,8 @@ const INTERFACE_REFUSAL_REASONS: Record<InterfaceRefusalKind, Record<AiWriteLang
     es: 'La instancia duplicaría otra: mismos despliegues, mismas empresas. Necesita otro trabajo.',
   },
   taken: {
-    en: 'A leg already has an instance in this environment.', fr: 'Un tronçon a déjà une instance dans cet environnement.',
-    de: 'Ein Abschnitt hat in dieser Umgebung bereits eine Instanz.', es: 'Un tramo ya tiene una instancia en este entorno.',
+    en: 'A flow already has an instance in this environment.', fr: 'Un flux a déjà une instance dans cet environnement.',
+    de: 'Ein Fluss hat in dieser Umgebung bereits eine Instanz.', es: 'Un flujo ya tiene una instancia en este entorno.',
   },
   companies: {
     en: 'The companies no longer fit: a deployment or the instance serves none of the companies of the interface.',
@@ -1877,6 +1887,7 @@ export function interfaceRefusalReasonText(language: AiWriteLanguage, kind: Inte
 
 export const INTERFACE_CARD_LABELS = {
   instance: { en: 'Interface instance', fr: 'Instance d’interface', de: 'Schnittstelleninstanz', es: 'Instancia de interfaz' },
+  job: { en: 'Interface job', fr: 'Job de l’interface', de: 'Schnittstellen-Job', es: 'Trabajo de la interfaz' },
   route: { en: 'Interface route', fr: 'Route de l’interface', de: 'Schnittstellenroute', es: 'Ruta de la interfaz' },
 } satisfies Record<string, Record<AiWriteLanguage, string>>;
 
@@ -1893,28 +1904,28 @@ const INSTANCE_CARD_WORDS: Record<AiWriteLanguage, {
   peers: (count: number, environment: string) => string; sameName: string; confirm: string; now: string; was: string;
 }> = {
   en: {
-    instance: (environment) => `New ${environment} instance`, lifecycle: 'Lifecycle', restricted: 'Restricted to', bindings: 'Legs',
+    instance: (environment) => `New ${environment} instance`, lifecycle: 'Lifecycle', restricted: 'Restricted to', bindings: 'Flows',
     cross: 'between environments', outside: 'outside the environment of the instance',
     peers: (count, environment) => `${environment} already has ${count} instance${count === 1 ? '' : 's'}: this one is told apart by its name.`,
     sameName: 'Another instance of this environment has the same name. Rename one of them to tell them apart.',
     confirm: 'Approving confirms the environment gaps marked above.', now: 'Environments now:', was: 'was',
   },
   fr: {
-    instance: (environment) => `Nouvelle instance ${environment}`, lifecycle: 'Cycle de vie', restricted: 'Limitée à', bindings: 'Tronçons',
+    instance: (environment) => `Nouvelle instance ${environment}`, lifecycle: 'Cycle de vie', restricted: 'Limitée à', bindings: 'Flux',
     cross: 'entre environnements', outside: "hors de l'environnement de l'instance",
     peers: (count, environment) => `L'environnement ${environment} a déjà ${count} instance${count === 1 ? '' : 's'} : celle-ci se distingue par son nom.`,
     sameName: "Une autre instance de cet environnement porte le même nom. Renommez l'une d'elles pour les distinguer.",
     confirm: "L'approbation confirme les écarts d'environnement signalés ci-dessus.", now: 'Environnements désormais :', was: 'avant',
   },
   de: {
-    instance: (environment) => `Neue Instanz ${environment}`, lifecycle: 'Lebenszyklus', restricted: 'Beschränkt auf', bindings: 'Abschnitte',
+    instance: (environment) => `Neue Instanz ${environment}`, lifecycle: 'Lebenszyklus', restricted: 'Beschränkt auf', bindings: 'Flüsse',
     cross: 'zwischen Umgebungen', outside: 'außerhalb der Umgebung der Instanz',
     peers: (count, environment) => `Die Umgebung ${environment} hat bereits ${count} ${count === 1 ? 'Instanz' : 'Instanzen'}: Diese unterscheidet sich durch ihren Namen.`,
     sameName: 'Eine andere Instanz dieser Umgebung trägt denselben Namen. Benennen Sie eine davon um, um sie zu unterscheiden.',
     confirm: 'Mit der Genehmigung bestätigen Sie die oben markierten Umgebungsabweichungen.', now: 'Umgebungen jetzt:', was: 'vorher',
   },
   es: {
-    instance: (environment) => `Nueva instancia ${environment}`, lifecycle: 'Ciclo de vida', restricted: 'Limitada a', bindings: 'Tramos',
+    instance: (environment) => `Nueva instancia ${environment}`, lifecycle: 'Ciclo de vida', restricted: 'Limitada a', bindings: 'Flujos',
     cross: 'entre entornos', outside: 'fuera del entorno de la instancia',
     peers: (count, environment) => `El entorno ${environment} ya tiene ${count} instancia${count === 1 ? '' : 's'}: esta se distingue por su nombre.`,
     sameName: 'Otra instancia de este entorno tiene el mismo nombre. Cambie el nombre de una de ellas para distinguirlas.',
@@ -1998,12 +2009,12 @@ const CHANGE_ACTION_WORDS: Record<InterfaceChangeAction, { en: [pending: string,
     de: 'Instanz {i} von {r} ändern', es: 'modificación de la instancia {i} de {r}' },
   delete_instance: { en: ['delete the instance {i} of {r}', 'Instance {i} of {r} deleted'], fr: "suppression de l'instance {i} de {r}",
     de: 'Instanz {i} von {r} löschen', es: 'eliminación de la instancia {i} de {r}' },
-  create_binding: { en: ['add a leg to the instance {i} of {r}', 'Leg added to the instance {i} of {r}'], fr: "ajout d'un tronçon à l'instance {i} de {r}",
-    de: 'Abschnitt zur Instanz {i} von {r} hinzufügen', es: 'adición de un tramo a la instancia {i} de {r}' },
-  update_binding: { en: ['change a leg of the instance {i} of {r}', 'Leg of the instance {i} of {r} changed'], fr: "modification d'un tronçon de l'instance {i} de {r}",
-    de: 'Abschnitt der Instanz {i} von {r} ändern', es: 'modificación de un tramo de la instancia {i} de {r}' },
-  delete_binding: { en: ['remove a leg of the instance {i} of {r}', 'Leg of the instance {i} of {r} removed'], fr: "retrait d'un tronçon de l'instance {i} de {r}",
-    de: 'Abschnitt der Instanz {i} von {r} entfernen', es: 'retirada de un tramo de la instancia {i} de {r}' },
+  create_binding: { en: ['add a flow to the instance {i} of {r}', 'Flow added to the instance {i} of {r}'], fr: "ajout d'un flux à l'instance {i} de {r}",
+    de: 'Fluss zur Instanz {i} von {r} hinzufügen', es: 'adición de un flujo a la instancia {i} de {r}' },
+  update_binding: { en: ['change a flow of the instance {i} of {r}', 'Flow of the instance {i} of {r} changed'], fr: "modification d'un flux de l'instance {i} de {r}",
+    de: 'Fluss der Instanz {i} von {r} ändern', es: 'modificación de un flujo de la instancia {i} de {r}' },
+  delete_binding: { en: ['remove a flow of the instance {i} of {r}', 'Flow of the instance {i} of {r} removed'], fr: "retrait d'un flux de l'instance {i} de {r}",
+    de: 'Fluss der Instanz {i} von {r} entfernen', es: 'retirada de un flujo de la instancia {i} de {r}' },
 };
 
 /** The summary's action; in English, `done` gives the sentence of an executed card. */
@@ -2016,41 +2027,41 @@ const CHANGE_CARD_WORDS: Record<AiWriteLanguage, {
   instance: string; name: string; none: string; allCompanies: string; deleted: string; removedBindings: string; added: string; changed: string;
   removed: string; becomes: string; status: string; links: string; last: string; manual: string;
 }> = {
-  en: { instance: 'Instance', name: 'Name', none: 'none', allCompanies: 'all companies of the interface', deleted: 'The instance is deleted with its legs.',
-    removedBindings: 'Legs removed', added: 'New leg', changed: 'Leg changed', removed: 'Leg removed', becomes: 'becomes', status: 'Status',
-    links: 'Network links removed', last: 'This is the last leg of the instance: the instance is deleted with it.',
+  en: { instance: 'Instance', name: 'Name', none: 'none', allCompanies: 'all companies of the interface', deleted: 'The instance is deleted with its flows.',
+    removedBindings: 'Flows removed', added: 'New flow', changed: 'Flow changed', removed: 'Flow removed', becomes: 'becomes', status: 'Status',
+    links: 'Network links removed', last: 'This is the last flow of the instance: the instance is deleted with it.',
     manual: 'Connections left without a link to an interface, back to manual risk' },
-  fr: { instance: 'Instance', name: 'Nom', none: 'aucun', allCompanies: "toutes les sociétés de l'interface", deleted: "L'instance est supprimée avec ses tronçons.",
-    removedBindings: 'Tronçons retirés', added: 'Nouveau tronçon', changed: 'Tronçon modifié', removed: 'Tronçon retiré', becomes: 'devient', status: 'Statut',
-    links: 'Liens réseau retirés', last: "C'est le dernier tronçon de l'instance : l'instance est supprimée avec lui.",
+  fr: { instance: 'Instance', name: 'Nom', none: 'aucun', allCompanies: "toutes les sociétés de l'interface", deleted: "L'instance est supprimée avec ses flux.",
+    removedBindings: 'Flux retirés', added: 'Nouveau flux', changed: 'Flux modifié', removed: 'Flux retiré', becomes: 'devient', status: 'Statut',
+    links: 'Liens réseau retirés', last: "C'est le dernier flux de l'instance : l'instance est supprimée avec lui.",
     manual: 'Connexions qui ne sont plus liées à une interface, de nouveau en risque manuel' },
-  de: { instance: 'Instanz', name: 'Name', none: 'keiner', allCompanies: 'alle Unternehmen der Schnittstelle', deleted: 'Die Instanz wird mit ihren Abschnitten gelöscht.',
-    removedBindings: 'Entfernte Abschnitte', added: 'Neuer Abschnitt', changed: 'Geänderter Abschnitt', removed: 'Entfernter Abschnitt', becomes: 'wird zu', status: 'Status',
-    links: 'Entfernte Netzwerkverknüpfungen', last: 'Dies ist der letzte Abschnitt der Instanz: Die Instanz wird mit ihm gelöscht.',
+  de: { instance: 'Instanz', name: 'Name', none: 'keiner', allCompanies: 'alle Unternehmen der Schnittstelle', deleted: 'Die Instanz wird mit ihren Flüssen gelöscht.',
+    removedBindings: 'Entfernte Flüsse', added: 'Neuer Fluss', changed: 'Geänderter Fluss', removed: 'Entfernter Fluss', becomes: 'wird zu', status: 'Status',
+    links: 'Entfernte Netzwerkverknüpfungen', last: 'Dies ist der letzte Fluss der Instanz: Die Instanz wird mit ihm gelöscht.',
     manual: 'Verbindungen ohne Verknüpfung zu einer Schnittstelle, wieder mit manuellem Risiko' },
-  es: { instance: 'Instancia', name: 'Nombre', none: 'ninguno', allCompanies: 'todas las empresas de la interfaz', deleted: 'La instancia se elimina con sus tramos.',
-    removedBindings: 'Tramos retirados', added: 'Nuevo tramo', changed: 'Tramo modificado', removed: 'Tramo retirado', becomes: 'pasa a ser', status: 'Estado',
-    links: 'Vínculos de red retirados', last: 'Es el último tramo de la instancia: la instancia se elimina con él.',
+  es: { instance: 'Instancia', name: 'Nombre', none: 'ninguno', allCompanies: 'todas las empresas de la interfaz', deleted: 'La instancia se elimina con sus flujos.',
+    removedBindings: 'Flujos retirados', added: 'Nuevo flujo', changed: 'Flujo modificado', removed: 'Flujo retirado', becomes: 'pasa a ser', status: 'Estado',
+    links: 'Vínculos de red retirados', last: 'Es el último flujo de la instancia: la instancia se elimina con él.',
     manual: 'Conexiones que ya no están vinculadas a una interfaz, de nuevo con riesgo manual' },
 };
 
 const MOVE_WORDS = {
-  en: { attachment: 'Instance environment', scope: 'Only this instance moves. Its legs keep their deployments and network links.',
+  en: { attachment: 'Instance environment', scope: 'Only this instance moves. Its flows keep their deployments and network links.',
     production: 'Production used outside production',
     applicable: 'Mapping rules that now apply', inapplicable: 'Mapping rules that no longer apply',
-    created: 'new gap', changed: 'changed gap', removed: 'gap resolved', incomplete: 'Some legs are not configured.', relay: 'The path is missing a middleware.' },
-  fr: { attachment: "Environnement de l'instance", scope: "Seule cette instance change d'environnement. Ses tronçons conservent leurs déploiements et leurs liens réseau.",
+    created: 'new gap', changed: 'changed gap', removed: 'gap resolved', incomplete: 'Some flows are not configured.', relay: 'The path is missing a middleware.' },
+  fr: { attachment: "Environnement de l'instance", scope: "Seule cette instance change d'environnement. Ses flux conservent leurs déploiements et leurs liens réseau.",
     production: 'Production utilisée hors production',
     applicable: "Règles de mappage qui s'appliquent désormais", inapplicable: "Règles de mappage qui ne s'appliquent plus",
-    created: 'nouvel écart', changed: 'écart modifié', removed: 'écart levé', incomplete: 'Certains tronçons ne sont pas configurés.', relay: 'Il manque un middleware sur le chemin.' },
-  de: { attachment: 'Umgebung der Instanz', scope: 'Nur diese Instanz wechselt die Umgebung. Ihre Abschnitte behalten ihre Bereitstellungen und Netzwerkverknüpfungen.',
+    created: 'nouvel écart', changed: 'écart modifié', removed: 'écart levé', incomplete: 'Certains flux ne sont pas configurés.', relay: 'Il manque un middleware sur le chemin.' },
+  de: { attachment: 'Umgebung der Instanz', scope: 'Nur diese Instanz wechselt die Umgebung. Ihre Flüsse behalten ihre Bereitstellungen und Netzwerkverknüpfungen.',
     production: 'Produktion außerhalb der Produktion genutzt',
     applicable: 'Neu geltende Zuordnungsregeln', inapplicable: 'Nicht mehr geltende Zuordnungsregeln',
-    created: 'neue Abweichung', changed: 'geänderte Abweichung', removed: 'Abweichung behoben', incomplete: 'Einige Abschnitte sind nicht konfiguriert.', relay: 'Im Pfad fehlt eine Middleware.' },
-  es: { attachment: 'Entorno de la instancia', scope: 'Solo esta instancia cambia de entorno. Sus tramos conservan sus despliegues y vínculos de red.',
+    created: 'neue Abweichung', changed: 'geänderte Abweichung', removed: 'Abweichung behoben', incomplete: 'Einige Flüsse sind nicht konfiguriert.', relay: 'Im Pfad fehlt eine Middleware.' },
+  es: { attachment: 'Entorno de la instancia', scope: 'Solo esta instancia cambia de entorno. Sus flujos conservan sus despliegues y vínculos de red.',
     production: 'Producción usada fuera de producción',
     applicable: 'Reglas de mapeo que ahora se aplican', inapplicable: 'Reglas de mapeo que dejan de aplicarse',
-    created: 'nueva diferencia', changed: 'diferencia modificada', removed: 'diferencia resuelta', incomplete: 'Algunos tramos no están configurados.', relay: 'Falta un middleware en la ruta.' },
+    created: 'nueva diferencia', changed: 'diferencia modificada', removed: 'diferencia resuelta', incomplete: 'Algunos flujos no están configurados.', relay: 'Falta un middleware en la ruta.' },
 };
 
 type ChangeEnds = { source: string; target: string };
@@ -2100,8 +2111,8 @@ export function interfaceChangeCardText(language: AiWriteLanguage, card: Interfa
 /** Empty instances preserved by the write, by title. */
 export function orphanInstancesText(language: AiWriteLanguage, titles: string[]): string | null {
   if (!titles.length) return null;
-  const label = { en: 'Instances kept without a leg', fr: 'Instances conservées sans tronçon',
-    de: 'Beibehaltene Instanzen ohne Abschnitt', es: 'Instancias conservadas sin tramo' }[language];
+  const label = { en: 'Instances kept without a flow', fr: 'Instances conservées sans flux',
+    de: 'Beibehaltene Instanzen ohne Fluss', es: 'Instancias conservadas sin flujo' }[language];
   return `${label}${listColon(language)} ${titles.map(escapeMarkdownLabel).join(', ')}`;
 }
 
@@ -2124,26 +2135,26 @@ const ROUTE_CARD_WORDS: Record<AiWriteLanguage, {
     action: 'change the route of {r}', nothing: 'Nothing is removed: the instances and their configurations stay.',
     instances: 'Instances removed', bindings: 'Configurations removed', links: 'Network links of these configurations removed',
     unlinked: 'Network connections left without any interface link',
-    legs: 'The current legs, with their trigger type, pattern, format and job name, are replaced by the legs of the new route',
-    moved: 'Mapping rules moved to a leg of the new route', removed: 'Mapping rules removed', untitled: 'mapping rule without a title' },
+    legs: 'The current flows, with their trigger type, pattern, format and job name, are replaced by the flows of the new route',
+    moved: 'Mapping rules moved to a flow of the new route', removed: 'Mapping rules removed', untitled: 'mapping rule without a title' },
   fr: { fields: { route: 'Type de route', source: 'Application source', target: 'Application cible', middleware: 'Applications middleware' },
     action: 'changement de la route de {r}', nothing: "Rien n'est supprimé : les instances et leurs configurations restent.",
     instances: 'Instances supprimées', bindings: 'Configurations supprimées', links: 'Liens réseau de ces configurations supprimés',
     unlinked: "Connexions réseau qui n'ont plus aucun lien d'interface",
-    legs: 'Les tronçons actuels, avec leur type de déclencheur, leur modèle, leur format et leur nom de job, sont remplacés par les tronçons de la nouvelle route',
-    moved: 'Règles de mappage déplacées vers un tronçon de la nouvelle route', removed: 'Règles de mappage supprimées', untitled: 'règle de mappage sans titre' },
+    legs: 'Les flux actuels, avec leur type de déclencheur, leur modèle, leur format et leur nom de job, sont remplacés par les flux de la nouvelle route',
+    moved: 'Règles de mappage déplacées vers un flux de la nouvelle route', removed: 'Règles de mappage supprimées', untitled: 'règle de mappage sans titre' },
   de: { fields: { route: 'Routentyp', source: 'Quellanwendung', target: 'Zielanwendung', middleware: 'Middleware-Anwendungen' },
     action: 'Route von {r} ändern', nothing: 'Nichts wird entfernt: Die Instanzen und ihre Konfigurationen bleiben erhalten.',
     instances: 'Entfernte Instanzen', bindings: 'Entfernte Konfigurationen', links: 'Entfernte Netzwerkverknüpfungen dieser Konfigurationen',
     unlinked: 'Netzwerkverbindungen ohne Verknüpfung mit einer Schnittstelle',
-    legs: 'Die aktuellen Abschnitte werden mit Auslösertyp, Muster, Format und Jobname durch die Abschnitte der neuen Route ersetzt',
-    moved: 'Zuordnungsregeln, verschoben auf einen Abschnitt der neuen Route', removed: 'Entfernte Zuordnungsregeln', untitled: 'Zuordnungsregel ohne Titel' },
+    legs: 'Die aktuellen Flüsse werden mit Auslösertyp, Muster, Format und Jobname durch die Flüsse der neuen Route ersetzt',
+    moved: 'Zuordnungsregeln, verschoben auf einen Fluss der neuen Route', removed: 'Entfernte Zuordnungsregeln', untitled: 'Zuordnungsregel ohne Titel' },
   es: { fields: { route: 'Tipo de ruta', source: 'Aplicación de origen', target: 'Aplicación de destino', middleware: 'Aplicaciones middleware' },
     action: 'cambio de la ruta de {r}', nothing: 'No se elimina nada: las instancias y sus configuraciones se conservan.',
     instances: 'Instancias eliminadas', bindings: 'Configuraciones eliminadas', links: 'Vínculos de red de estas configuraciones eliminados',
     unlinked: 'Conexiones de red que quedan sin ningún vínculo de interfaz',
-    legs: 'Los tramos actuales, con su tipo de disparador, patrón, formato y nombre del trabajo, se sustituyen por los tramos de la nueva ruta',
-    moved: 'Reglas de mapeo movidas a un tramo de la nueva ruta', removed: 'Reglas de mapeo eliminadas', untitled: 'regla de mapeo sin título' },
+    legs: 'Los flujos actuales, con su tipo de disparador, patrón, formato y nombre del trabajo, se sustituyen por los flujos de la nueva ruta',
+    moved: 'Reglas de mapeo movidas a un flujo de la nueva ruta', removed: 'Reglas de mapeo eliminadas', untitled: 'regla de mapeo sin título' },
 };
 
 /** The summary's action of a route card; in English, `done` gives the sentence of an executed card. */
@@ -2184,6 +2195,89 @@ export function interfaceRouteCardText(language: AiWriteLanguage, card: Interfac
     labelled(language, words.legs, card.legs.join(', ')),
     list(words.moved, card.moved), list(words.removed, card.removed),
     card.confirm ? closing.confirm : null, closing.undo].filter(Boolean).join('\n\n');
+}
+
+/** What a job card does, and the fields of a job as its window names them. */
+export type InterfaceJobAction = 'add' | 'change' | 'remove' | 'link_message' | 'unlink_message';
+export type InterfaceJobField = 'name' | 'roles' | 'trigger_type' | 'trigger_details' | 'integration_pattern' | 'data_format' | 'authentication_mode'
+  | 'monitoring_url' | 'source_addresses' | 'target_addresses' | 'notes';
+
+const JOB_CARD_WORDS: Record<AiWriteLanguage, {
+  fields: Record<InterfaceJobField, string>; actions: Record<InterfaceJobAction, string>; job: string; place: string; withheld: string; none: string;
+  replaces: string; created: string; existing: string; shared: string; alsoUsed: string; recall: string; own: string; flows: string; jobs: string;
+  deleted: string; unlinked: string; message: string;
+}> = {
+  en: { fields: { name: 'Job name', roles: 'Role', trigger_type: 'Trigger type', trigger_details: 'Trigger details', integration_pattern: 'Pattern', data_format: 'Output format',
+      authentication_mode: 'Authentication mode', monitoring_url: 'Monitoring URL', source_addresses: 'Source addresses', target_addresses: 'Target addresses', notes: 'Notes' },
+    actions: { add: 'add the job {j} to {r}', change: 'change the job {j} of {r}', remove: 'remove the job {j} from {r}',
+      link_message: 'link a message to the job {j} of {r}', unlink_message: 'unlink a message from the job {j} of {r}' },
+    job: 'Job', place: 'Runs on', withheld: 'a server you do not have access to', none: 'none', replaces: 'replaces the current value',
+    created: 'This is a new job.', existing: 'This job already exists: it comes with its settings.', shared: 'The change also applies to', alsoUsed: 'Also used by',
+    recall: '{r} takes the job that already has this name and place, with its settings.', own: '{r} gets its own job, with the same settings. The other interfaces keep theirs',
+    flows: 'Flows', jobs: 'jobs', deleted: 'Deleted with its settings', unlinked: 'Loses its message links in {r}', message: 'Message' },
+  fr: { fields: { name: 'Nom du job', roles: 'Rôle', trigger_type: 'Type de déclencheur', trigger_details: 'Détails du déclenchement', integration_pattern: 'Modèle', data_format: 'Format produit',
+      authentication_mode: "Mode d'authentification", monitoring_url: 'URL de supervision', source_addresses: 'Adresses source', target_addresses: 'Adresses cible', notes: 'Notes' },
+    actions: { add: 'ajout du job {j} à {r}', change: 'modification du job {j} de {r}', remove: 'retrait du job {j} de {r}',
+      link_message: 'liaison d\'un message au job {j} de {r}', unlink_message: 'retrait du lien d\'un message avec le job {j} de {r}' },
+    job: 'Job', place: 'Exécuté sur', withheld: "un serveur auquel vous n'avez pas accès", none: 'aucun', replaces: 'remplace la valeur actuelle',
+    created: "C'est un nouveau job.", existing: 'Ce job existe déjà : il vient avec ses paramètres.', shared: "La modification s'applique aussi à", alsoUsed: 'Également utilisé par',
+    recall: '{r} prend le job qui a déjà ce nom et ce lieu, avec ses paramètres.', own: '{r} reçoit son propre job, avec les mêmes paramètres. Les autres interfaces gardent le leur',
+    flows: 'Flux', jobs: 'jobs', deleted: 'Supprimé avec ses paramètres', unlinked: 'Perd ses liens de messages dans {r}', message: 'Message' },
+  de: { fields: { name: 'Jobname', roles: 'Rolle', trigger_type: 'Auslösertyp', trigger_details: 'Auslöserdetails', integration_pattern: 'Muster', data_format: 'Ausgabeformat',
+      authentication_mode: 'Authentifizierungsmodus', monitoring_url: 'Monitoring-URL', source_addresses: 'Quelladressen', target_addresses: 'Zieladressen', notes: 'Notizen' },
+    actions: { add: 'Job {j} zu {r} hinzufügen', change: 'Job {j} von {r} ändern', remove: 'Job {j} aus {r} entfernen',
+      link_message: 'Nachricht mit dem Job {j} von {r} verknüpfen', unlink_message: 'Verknüpfung einer Nachricht mit dem Job {j} von {r} entfernen' },
+    job: 'Job', place: 'Ausgeführt auf', withheld: 'ein Server, auf den Sie keinen Zugriff haben', none: 'keine Angabe', replaces: 'ersetzt den aktuellen Wert',
+    created: 'Dies ist ein neuer Job.', existing: 'Dieser Job existiert bereits: Er kommt mit seinen Einstellungen.', shared: 'Die Änderung gilt auch für', alsoUsed: 'Auch verwendet von',
+    recall: '{r} übernimmt den Job, der diesen Namen und Ort bereits hat, mit seinen Einstellungen.', own: '{r} erhält einen eigenen Job mit denselben Einstellungen. Die anderen Schnittstellen behalten ihren',
+    flows: 'Flüsse', jobs: 'Jobs', deleted: 'Gelöscht mit seinen Einstellungen', unlinked: 'Verliert seine Nachrichtenverknüpfungen in {r}', message: 'Nachricht' },
+  es: { fields: { name: 'Nombre del trabajo', roles: 'Función', trigger_type: 'Tipo de disparador', trigger_details: 'Detalles del disparador', integration_pattern: 'Patrón', data_format: 'Formato de salida',
+      authentication_mode: 'Modo de autenticación', monitoring_url: 'URL de supervisión', source_addresses: 'Direcciones de origen', target_addresses: 'Direcciones de destino', notes: 'Notas' },
+    actions: { add: 'adición del trabajo {j} a {r}', change: 'cambio del trabajo {j} de {r}', remove: 'retirada del trabajo {j} de {r}',
+      link_message: 'vinculación de un mensaje al trabajo {j} de {r}', unlink_message: 'desvinculación de un mensaje del trabajo {j} de {r}' },
+    job: 'Trabajo', place: 'Se ejecuta en', withheld: 'un servidor al que no tiene acceso', none: 'ninguno', replaces: 'sustituye el valor actual',
+    created: 'Es un trabajo nuevo.', existing: 'Este trabajo ya existe: viene con sus parámetros.', shared: 'El cambio también se aplica a', alsoUsed: 'También lo usan',
+    recall: '{r} toma el trabajo que ya tiene este nombre y lugar, con sus parámetros.', own: '{r} recibe su propio trabajo, con los mismos parámetros. Las demás interfaces conservan el suyo',
+    flows: 'Flujos', jobs: 'trabajos', deleted: 'Eliminado con sus parámetros', unlinked: 'Pierde sus vínculos de mensajes en {r}', message: 'Mensaje' },
+};
+
+/** The summary's action of a job card; in English, `done` gives the sentence of an executed card. */
+export function interfaceJobActionText(language: AiWriteLanguage, action: InterfaceJobAction, job: string, ref: string, done = false): string {
+  const past: Record<InterfaceJobAction, string> = { add: 'Job {j} added to {r}', change: 'Job {j} of {r} changed', remove: 'Job {j} removed from {r}',
+    link_message: 'Message linked to the job {j} of {r}', unlink_message: 'Message unlinked from the job {j} of {r}' };
+  return (language === 'en' && done ? past : JOB_CARD_WORDS[language].actions)[action].replace(/\{([jr])\}/g, (_, mark) => (mark === 'r' ? ref : quoted(language, job)));
+}
+
+/** The card of a change of a job; every name already in the person's language. A place: null when withheld, undefined when there is none. */
+export type InterfaceJobCardText = {
+  action: InterfaceJobAction; ref: string; job: string; place: string | null | undefined; effect: 'new' | 'existing' | 'update' | 'recall' | 'own' | null; others: string[];
+  /** `replaces`: a value that is never told is there today. */
+  changes: Array<{ field: InterfaceJobField; before?: string | null; after: string | null; replaces?: boolean }>;
+  moved?: { before: string | null | undefined; after: string | null | undefined }; instance: string | null;
+  flows: Array<{ step: string; source: string; target: string; jobs: string[] }>; deleted: string[]; unlinked: string[]; message: string | null;
+};
+
+export function interfaceJobCardText(language: AiWriteLanguage, card: InterfaceJobCardText): string {
+  const words = JOB_CARD_WORDS[language];
+  const colon = listColon(language);
+  const value = escapeMarkdownLabel;
+  const line = (label: string, said: string) => `${label}${colon} ${said}`;
+  const place = (said: string | null | undefined) => (said === undefined ? words.none : said === null ? words.withheld : value(said));
+  const here = (sentence: string) => sentence.replace('{r}', () => card.ref);
+  const names = (list: string[]) => list.map(value).join(', ');
+  const others = card.others.length ? names(card.others) : null;
+  const fields = card.changes.map((row) => line(words.fields[row.field], `${'before' in row ? `${row.before ? value(row.before) : words.none} → ` : ''}${
+    row.after ? value(row.after) : words.none}${row.replaces ? ` (${words.replaces})` : ''}`));
+  const head = [line(words.job, value(card.job)), card.moved ? line(words.place, `${place(card.moved.before)} → ${place(card.moved.after)}`)
+    : card.place === undefined && card.effect !== 'new' ? null : line(words.place, place(card.place)), ...fields,
+  card.message === null ? null : line(words.message, value(card.message))].filter(Boolean).join('\n');
+  const effect = card.effect === 'new' ? words.created : card.effect === 'existing' ? words.existing
+    : card.effect === 'recall' ? here(words.recall) : card.effect === 'own' ? line(here(words.own), others ?? words.none) : null;
+  const shared = others && card.effect !== 'own' && card.effect !== 'recall' ? line(card.effect === 'update' ? words.shared : words.alsoUsed, others) : null;
+  return [head, effect, shared, card.flows.length ? `${words.flows}${card.instance ? ` (${value(card.instance)})` : ''}${colon}\n${card.flows.map((row) =>
+    `- ${row.step}${colon} ${value(row.source)} → ${value(row.target)} (${words.jobs}${colon} ${names(row.jobs) || words.none})`).join('\n')}` : null,
+  card.deleted.length ? line(words.deleted, names(card.deleted)) : null, card.unlinked.length ? line(here(words.unlinked), names(card.unlinked)) : null,
+  CARD_CLOSING_WORDS[language].undo].filter(Boolean).join('\n\n');
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2490,16 +2584,16 @@ const CHANGED_AFTER = String.raw` changed after the preview was created\.`;
  */
 function deploymentInUseText(language: AiTranslatedWriteLanguage, bindings: number, servers: number): string {
   const words = {
-    fr: { binding: ["tronçon d'interface", "tronçons d'interface"], server: ['serveur', 'serveurs'], and: 'et' },
-    de: { binding: ['Schnittstellenabschnitt', 'Schnittstellenabschnitte'], server: ['Server', 'Server'], and: 'und' },
-    es: { binding: ['tramo de interfaz', 'tramos de interfaz'], server: ['servidor', 'servidores'], and: 'y' },
+    fr: { binding: ["flux d'interface", "flux d'interface"], server: ['serveur', 'serveurs'], and: 'et' },
+    de: { binding: ['Schnittstellenfluss', 'Schnittstellenflüsse'], server: ['Server', 'Server'], and: 'und' },
+    es: { binding: ['flujo de interfaz', 'flujos de interfaz'], server: ['servidor', 'servidores'], and: 'y' },
   }[language];
   const counted = (total: number, [one, many]: string[]) => (total > 0 ? `${countText(language, String(total))} ${total > 1 ? many : one}` : null);
   const uses = [counted(bindings, words.binding), counted(servers, words.server)].filter(Boolean).join(` ${words.and} `);
   switch (language) {
-    case 'fr': return `Ce déploiement partagé est encore utilisé par ${uses}. Retirez d'abord ses serveurs (onglet Déploiements de l'application) et ses tronçons (onglet Instances de chaque interface), puis supprimez-le. Rien n'a été supprimé.`;
-    case 'de': return `Diese gemeinsame Bereitstellung wird noch verwendet: ${uses}. Entfernen Sie zuerst ihre Server (Registerkarte Bereitstellungen der Anwendung) und ihre Abschnitte (Registerkarte Instanzen jeder Schnittstelle) und löschen Sie sie dann. Es wurde nichts gelöscht.`;
-    case 'es': return `Este despliegue compartido todavía se usa: ${uses}. Retire primero sus servidores (pestaña Despliegues de la aplicación) y sus tramos (pestaña Instancias de cada interfaz) y luego elimínelo. No se ha eliminado nada.`;
+    case 'fr': return `Ce déploiement partagé est encore utilisé par ${uses}. Retirez d'abord ses serveurs (onglet Déploiements de l'application) et ses flux (onglet Instances de chaque interface), puis supprimez-le. Rien n'a été supprimé.`;
+    case 'de': return `Diese gemeinsame Bereitstellung wird noch verwendet: ${uses}. Entfernen Sie zuerst ihre Server (Registerkarte Bereitstellungen der Anwendung) und ihre Flüsse (Registerkarte Instanzen jeder Schnittstelle) und löschen Sie sie dann. Es wurde nichts gelöscht.`;
+    case 'es': return `Este despliegue compartido todavía se usa: ${uses}. Retire primero sus servidores (pestaña Despliegues de la aplicación) y sus flujos (pestaña Instancias de cada interfaz) y luego elimínelo. No se ha eliminado nada.`;
   }
 }
 
@@ -2508,7 +2602,7 @@ const PREVIEW_ERROR_PATTERNS: Array<{
   render: (language: AiTranslatedWriteLanguage, match: RegExpMatchArray) => string;
 }> = [
   {
-    pattern: /^This shared deployment is still used by (?:(\d+) interface legs?)?(?: and )?(?:(\d+) server assignments?)?\. Remove its servers /,
+    pattern: /^This shared deployment is still used by (?:(\d+) interface (?:leg|flow)s?)?(?: and )?(?:(\d+) server assignments?)?\. Remove its servers /,
     render: (language, match) => deploymentInUseText(language, Number(match[1] ?? 0), Number(match[2] ?? 0)),
   },
   {

@@ -592,6 +592,15 @@ describe('InterfaceMapGraph selection', () => {
     expect(svgEl.querySelectorAll('.link-labels text')).toHaveLength(4);
   });
 
+  it('highlights every link of the interface of the chosen one, which is drawn thicker', () => {
+    const own = [makeLink('a', 'src', 'one', { whole: 'i' }), makeLink('b', 'src', 'two', { whole: 'i' }), makeLink('c', 'src', 'other', { whole: 'j' })];
+    const { container } = render(<InterfaceMapGraph nodes={nodes} links={own} selectedLinkId="a" autoCenter={false} />);
+    const svgEl = svgOf(container);
+    expect(highlighted(svgEl)).toEqual(['a', 'b']);
+    const widths = Array.from(svgEl.querySelectorAll('.links path.visual')).map((el) => [(el as any).__data__.id, el.getAttribute('stroke-width')]);
+    expect(Object.fromEntries(widths)).toEqual({ a: '3', b: '2', c: '1.5' });
+  });
+
   it('brings the whole route in view on a map too large to read at once', () => {
     const others = Array.from({ length: 60 }, (_, i) => makeNode(`far-${i}`, `Far ${i}`));
     const all = [...nodes, ...others];
@@ -684,7 +693,7 @@ describe('InterfaceMapGraph theme', () => {
     expect(svgEl.querySelector('[data-node-id="h-1"] rect')?.getAttribute('stroke-width')).toBe('1');
     const linkPath = Array.from(svgEl.querySelectorAll('.links path.visual'))
       .find((el) => (el as any).__data__?.id === 'lh-1');
-    expect(linkPath?.getAttribute('stroke-width')).toBe('2');
+    expect(linkPath?.getAttribute('stroke-width')).toBe('3');
     expect(linkPath?.getAttribute('marker-end')).toBe('url(#arrow-selected)');
   });
 

@@ -130,7 +130,6 @@ async function parallelRelays(runner: QueryRunner, transfer: boolean) {
   const w = await seedParallelRelays(runner, transfer);
   const { paths, bindings } = await readInterfaceUsage(runner.manager, w.tenantId, [w.movements.id, w.invoices.id, w.images.id]);
   sameIds(paths.map(p => p.id), [w.movement.id, w.invoice.id, w.image.id]);
-  assert.ok(bindings.every(b => b.integration_tool_application_id === w.tool));
   for (const [route, entry, exit] of [
     [w.movements.id, w.relayA, transfer ? w.relayB : w.relayA],
     [w.invoices.id, w.relayB, w.relayB], [w.images.id, w.relayC, w.relayC],

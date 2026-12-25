@@ -2,7 +2,8 @@ import { editFlow, editSettings, readFlow, removeLeg } from '../interfaces/inter
 import { editMessage } from '../interfaces/interface-message-change';
 import { InterfaceMappingsService } from '../interfaces/services/interface-mappings.service';
 import { editMapping } from '../interfaces/interface-mapping-change';
-import { flowEdit, instanceEdit, legRemoval, mappingEdit, messageEdit, settingsEdit } from '../interfaces/interface-editor-command';
+import { editJob } from '../interfaces/interface-job-editor';
+import { flowEdit, instanceEdit, jobEdit, legRemoval, mappingEdit, messageEdit, settingsEdit } from '../interfaces/interface-editor-command';
 import { IsolatedInterfaceEditor } from '../interfaces/isolated-interface-editor';
 import { Injectable, Optional } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
@@ -22,12 +23,12 @@ function instanceResponse(path: InterfacePath | null) {
 
 
 type Family = 'editor' | 'instance' | 'route' | 'deployment';
-type Operation = 'edit_instance' | 'edit_message' | 'edit_flow' | 'edit_mapping' | InterfaceInstanceCommand['operation']
+type Operation = 'edit_instance' | 'edit_job' | 'edit_message' | 'edit_flow' | 'edit_mapping' | InterfaceInstanceCommand['operation']
   | DeploymentEnvironmentCommand['operation'] | 'change_interface_route';
 
 /** The service of each operation. Typed on the commands' own unions: an operation added or removed there fails to compile here. */
 const FAMILIES: Record<Operation, Family> = {
-  edit_instance: 'editor', edit_message: 'editor', edit_flow: 'editor', edit_mapping: 'editor',
+  edit_instance: 'editor', edit_job: 'editor', edit_message: 'editor', edit_flow: 'editor', edit_mapping: 'editor',
   create_instance: 'instance', update_instance: 'instance', delete_instance: 'instance', reclassify_instance: 'instance',
   create_binding: 'instance', create_bindings: 'instance', update_binding: 'instance', update_bindings: 'instance', delete_binding: 'instance',
   change_interface_route: 'route',
@@ -114,6 +115,11 @@ export class InterfaceChangesService {
       const flow = flowEdit.safeParse(command);
       if (!flow.success) throw invalid('command');
       return editFlow(mg, actor, flow.data, this.editor.settings, fingerprint);
+    }
+    if (command.operation === 'edit_job') {
+      const parsed = jobEdit.safeParse(command);
+      if (!parsed.success) throw invalid('command');
+      return editJob(mg, actor, this.editor.settings, parsed.data, fingerprint, { audit: opts.audit });
     }
     if (command.operation === 'edit_message') {
       const parsed = messageEdit.safeParse(command);

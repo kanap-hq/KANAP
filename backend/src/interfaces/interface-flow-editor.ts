@@ -10,6 +10,8 @@ import { assertInstancesFollowFlow } from '../interface-bindings/interface-insta
 import { duplicateAfter, duplicatePath, readDuplicateState } from '../interface-bindings/interface-duplicates';
 import { stable } from '../interface-bindings/interface-instance-commands.service';
 import { requireNetworkAccess, treatmentAccess, treatmentScope } from '../interface-bindings/interface-treatments';
+import { jobRefs, jobsLost, serverJobsGone, watchJobs } from '../interface-bindings/interface-job-writes';
+import { readFlowJobs, type InterfaceJob } from './interface-jobs';
 import type { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { assertRestrictionFollowsApplications, lockInterfaceWriteScope } from './interface-companies';
 import { describeDeliveries, groupBy, inFlow, readDeliveryRoutes, type Declaration, type DeliveryStep, type LocalLeg } from './interface-deliveries';
@@ -21,7 +23,7 @@ import { dropUnboundMessageLists, messageCatalog } from './interface-messages';
 import { readDeclaredMiddleware } from './interface-middleware';
 import { interfaceLegRoles, readEffectiveLegs } from './interface-usage-read';
 import type { InterfaceUsageReader } from './services/interfaces-base.service';
-import { LEG_VALUE_NOT_SET } from './interface-treatment';
+import { LEG_VALUE_NOT_SET } from './services/interfaces-base.service';
 
 const invalid = () => new BadRequestException({ code: 'INTERFACE_FLOW_INVALID' });
 
@@ -56,7 +58,7 @@ export async function readFlow(mg: EntityManager, actor: InterfaceUsageReader, i
 type Flow = Awaited<ReturnType<typeof readFlow>>;
 type Header = { source_application_id: string | null; target_application_id: string | null; integration_route_type: string | null };
 type Binding = Record<string, unknown> & { id: string; interface_leg_id: string; interface_instance_id: string;
-  environment: string };
+  environment: string; jobs: InterfaceJob[] };
 type AuditContext = Pick<AuditEntry, 'sourceRef' | 'userId'> & { parent: { table: 'interfaces'; id: string } };
 
 /** Everything a change of the legs reads, under the locks of the interface. */
@@ -70,8 +72,9 @@ async function lockFlow(mg: EntityManager, actor: InterfaceUsageReader, id: stri
   const [before] = await mg.query<Header[]>(`SELECT source_application_id, target_application_id, integration_route_type
     FROM interfaces WHERE tenant_id=$1 AND id=$2`, [tenant, id]);
   const fields = await readFieldReferences(mg, tenant, [id]);
-  const bindings = await mg.query<Binding[]>(
-    'SELECT * FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 ORDER BY id', [tenant, id]);
+  const jobs = await readFlowJobs(mg, tenant, [id]);
+  const bindings = (await mg.query<Binding[]>('SELECT * FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 ORDER BY id', [tenant, id]))
+    .map(b => ({ ...b, jobs: jobs.get(b.id) ?? [] }));
   return { lock, network, graph, scope, before, fields, bindings };
 }
 
@@ -94,24 +97,25 @@ function flowHeader(legs: Ends[]): Header {
 }
 
 async function writeHeader(mg: EntityManager, tenant: string, before: Header, after: Header, audit: AuditContext,
-  middlewareDropped: boolean): Promise<AuditEntry[]> {
+  dropped: string[]): Promise<AuditEntry[]> {
   const { id } = audit.parent;
   const changed = stable(before) !== stable(after);
   if (changed) await mg.query(`UPDATE interfaces SET source_application_id=$3, target_application_id=$4, integration_route_type=$5
     WHERE tenant_id=$1 AND id=$2`, [tenant, id, after.source_application_id, after.target_application_id, after.integration_route_type]);
-  return changed || middlewareDropped ? [{ ...audit, table: 'interfaces', recordId: id, action: 'update', before,
-    after: middlewareDropped ? { ...after, middleware_applications_changed: true } : after }] : [];
+  return changed || dropped.length ? [{ ...audit, table: 'interfaces', recordId: id, action: 'update',
+    before: dropped.length ? { ...before, middleware_application_ids: dropped } : before,
+    after: dropped.length ? { ...after, middleware_application_ids: [] } : after }] : [];
 }
 
 /** Once nothing goes through a middleware, a declared one would still be counted and offered. A
  * transformation left without an output goes nowhere, but keeps the relay it names. */
-async function dropUnusedMiddleware(mg: EntityManager, tenant: string, id: string) {
+async function dropUnusedMiddleware(mg: EntityManager, tenant: string, id: string): Promise<string[]> {
   const [{ dropped }] = await mg.query(`WITH dropped AS (DELETE FROM interface_middleware_applications m
     WHERE m.tenant_id = $1 AND m.interface_id = $2 AND NOT EXISTS (SELECT 1 FROM interface_legs l
       WHERE l.tenant_id = m.tenant_id AND l.interface_id = m.interface_id
-        AND (l.leg_type IN ('extract','load') OR l.from_relay_id IS NOT NULL OR l.to_relay_id IS NOT NULL)) RETURNING 1)
-    SELECT count(*)::int AS dropped FROM dropped`, [tenant, id]);
-  return dropped > 0;
+        AND (l.leg_type IN ('extract','load') OR l.from_relay_id IS NOT NULL OR l.to_relay_id IS NOT NULL)) RETURNING m.application_id)
+    SELECT COALESCE(array_agg(application_id ORDER BY application_id), '{}') AS dropped FROM dropped`, [tenant, id]);
+  return dropped;
 }
 
 /** The stored steps that only this output uses. The view leaves out the unused transformation of an old template. */
@@ -299,24 +303,28 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
     }, { bindings: new Set(removed.map(b => b.id)), instances: new Set() });
   }
   const links = await readConnectionLinks(mg, tenant, { bindingIds: removed.map(b => b.id) });
-  requireNetworkAccess(network, links.length > 0 || removed.some(b => !!b.job_runner_asset_id));
+  requireNetworkAccess(network, links.length > 0 || await serverJobsGone(mg, tenant, droppedJobs(removed)));
   const limited = (r: MappingRuleScope) => !!r.applies_to_leg_id && gone.has(r.applies_to_leg_id);
   const moved = changedRoute ? scope.rules.filter(r => affected.has(r.id) || limited(r) || fields.some(f => f.rule_id === r.id && gone.has(f.leg_id))) : [];
   const movedIds = new Set(moved.map(r => r.id));
+  const lost = await jobsLost(mg, tenant, droppedJobs(removed, graph.legs), new Set());
   const preview = {
-    fingerprint: createHash('sha256').update(stable({ tenant, user: actor.userId, edit, before, graph, scope, fields, bindings, links })).digest('hex'),
+    fingerprint: createHash('sha256').update(stable({ tenant, user: actor.userId, edit, before, graph, scope, fields, bindings, links, lost })).digest('hex'),
     removed: removed.map(b => b.environment), links: links.length, rules: moved.map(r => r.title),
+    ...(lost.length ? { lost_jobs: lost } : {}),
   };
   if (fingerprint === undefined) return preview;
   if (!fingerprint) throw invalid();
   if (fingerprint !== preview.fingerprint) throw new ConflictException({ code: 'INTERFACE_CHANGE_PREVIEW_CHANGED' });
   const legId = key ?? randomUUID();
   const audit = { sourceRef: randomUUID(), userId: actor.userId, parent: { table: 'interfaces' as const, id } };
-  const entries: AuditEntry[] = removed.map(b => ({ ...audit, table: 'interface_bindings', recordId: b.id, action: 'delete', before: b, after: null }));
+  const entries: AuditEntry[] = removed.map(b => ({ ...audit, table: 'interface_bindings', recordId: b.id, action: 'delete', before: { ...b, jobs: jobRefs(b.jobs) }, after: null }));
+  const released = await watchJobs(mg, tenant, { bindingIds: removed.map(b => b.id) });
   await initializeInterfaceRoutes(mg, tenant, [id]);
   if (removed.length) {
     await mg.query('DELETE FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2 AND id = ANY($3::uuid[])',
       [tenant, id, removed.map(b => b.id)]);
+    entries.push(...await released({ userId: actor.userId, sourceRef: audit.sourceRef }));
     await dropUnboundMessageLists(mg, tenant, [id]);
   }
   if (changedRoute) {
@@ -391,7 +399,7 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
     await insertFieldReferences(mg, tenant, references);
     entries.push(...await reviseRules(mg, tenant, audit, moved.map(r => ({ before: r, after: limited(r) ? { ...r, applies_to_leg_id: null } : r })), fields, references));
   }
-  const middlewareDropped = !!changedRoute && type === 'direct' && await dropUnusedMiddleware(mg, tenant, id);
+  const middlewareDropped = changedRoute && type === 'direct' ? await dropUnusedMiddleware(mg, tenant, id) : [];
   entries.push(...await writeHeader(mg, tenant, before, header, audit, middlewareDropped));
   await lock.checkDuplicates();
   await touchUpdatedAt(mg, 'interfaces', id);
@@ -400,6 +408,10 @@ export async function editFlow(mg: EntityManager, actor: InterfaceUsageReader, e
   if (links.length) await writeConnectionLinkEffects(mg, tenant, { removed: links }, actor.userId, audit);
   return { ...preview, leg_id: legId };
 }
+
+/** The jobs that the flows removed leave, with the leg of each flow. */
+const droppedJobs = (removed: Binding[], legs: Flow['legs'] = []) =>
+  removed.map(b => ({ id: b.id, leg: legs.find(l => l.id === b.interface_leg_id), dropped: b.jobs }));
 
 /** An input or an output the interface no longer has, with what only it used. Everything else stays: the
  * inputs it consumed, the outputs it fed, the messages and their rules, a shared definition and its
@@ -425,7 +437,7 @@ export async function removeLeg(mg: EntityManager, actor: InterfaceUsageReader, 
   const removed = bindings.filter(b => gone.has(b.interface_leg_id));
   const removedIds = new Set(removed.map(b => b.id));
   const links = await readConnectionLinks(mg, tenant, { bindingIds: [...removedIds] });
-  requireNetworkAccess(network, links.length > 0 || removed.some(b => !!b.job_runner_asset_id));
+  requireNetworkAccess(network, links.length > 0 || await serverJobsGone(mg, tenant, droppedJobs(removed)));
   const state = await readDuplicateState(mg, tenant, [id]);
   if (duplicateAfter(state, {
     ...state,
@@ -460,10 +472,12 @@ export async function removeLeg(mg: EntityManager, actor: InterfaceUsageReader, 
   const via = graph.deliveries.filter(d => d.route !== 'direct');
   const others = via.filter(d => d.output_leg_id !== held.id);
   const was = new Set(via.flatMap(d => d.input_leg_ids)), now = new Set(others.flatMap(d => d.input_leg_ids));
+  const lost = await jobsLost(mg, tenant, droppedJobs(removed, graph.legs), new Set());
   const preview = {
     fingerprint: createHash('sha256').update(stable({ tenant, user: actor.userId, command, before, graph, scope, fields, bindings, links,
-      state, instances })).digest('hex'),
+      state, instances, lost })).digest('hex'),
     removed: removed.map(b => b.environment), links: links.length,
+    ...(lost.length ? { lost_jobs: lost } : {}),
     // The rules of a removed output are not listed: their message says it.
     rules: rules.filter(r => limited(r) || (named(r, 'source') && !named(r, 'target'))).map(r => r.title),
     messages: graph.messages.items.filter(m => carriedBefore.has(m.id) && !carriedAfter.has(m.id)).map(m => m.name),
@@ -479,18 +493,20 @@ export async function removeLeg(mg: EntityManager, actor: InterfaceUsageReader, 
   await mg.query(`DELETE FROM interface_mapping_fields WHERE tenant_id = $1 AND interface_id = $2
     AND (leg_id = ANY($3::uuid[]) OR rule_id = ANY($4::uuid[]))`, [tenant, id, [...gone], [...unassigned]]);
   await clearRuleLimits(mg, tenant, id, gone);
-  // The bindings, network links, contributions, steps, choices, exclusions and message links follow their leg by key.
+  // The bindings, their jobs, network links, contributions, steps, choices, exclusions and message links follow their leg by key.
+  const released = await watchJobs(mg, tenant, { bindingIds: [...removedIds] });
   await mg.query('DELETE FROM interface_legs WHERE tenant_id = $1 AND interface_id = $2 AND id = ANY($3::uuid[])', [tenant, id, [...gone]]);
   await dropTemplateSteps(mg, tenant, id, others);
   const middlewareDropped = await dropUnusedMiddleware(mg, tenant, id);
 
   const withSources = (b: Binding, choices: typeof scope.choices) => {
     const sources = choices.filter(c => c.output_binding_id === b.id).map(c => ({ leg: c.upstream_leg_id, binding: c.upstream_binding_id }));
-    return sources.length ? { ...b, upstream_sources: sources } : b;
+    return { ...b, jobs: jobRefs(b.jobs), ...(sources.length ? { upstream_sources: sources } : {}) };
   };
   const unanswered = new Set(scope.choices.filter(c => gone.has(c.upstream_leg_id)).map(c => c.output_binding_id));
   const entries: AuditEntry[] = [
     ...removed.map(b => ({ ...audit, table: 'interface_bindings', recordId: b.id, action: 'delete', before: withSources(b, scope.choices), after: null })),
+    ...await released({ userId: actor.userId, sourceRef: audit.sourceRef }),
     // A choice belongs to the output that made it.
     ...bindings.filter(b => unanswered.has(b.id) && !removedIds.has(b.id)).map(b => ({ ...audit, table: 'interface_bindings', recordId: b.id, action: 'update',
       before: withSources(b, scope.choices), after: withSources(b, scope.choices.filter(c => !gone.has(c.upstream_leg_id))) })),

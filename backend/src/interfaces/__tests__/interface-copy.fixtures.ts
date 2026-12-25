@@ -1,3 +1,4 @@
+import { giveJob } from './interface-jobs.fixtures';
 import type { QueryRunner } from 'typeorm';
 import { reference } from './interface-usage-reference';
 import { seedConnection, seedConnectionLink } from './interface-seed-helpers';
@@ -20,18 +21,22 @@ export async function copyModel(runner: QueryRunner) {
   const bind = (interface_leg_id: string, source_instance_id: string, target_instance_id: string, values: object = {}) =>
     add('interface_bindings', { ...base, interface_instance_id: prod, environment: 'prod', interface_leg_id,
       source_instance_id, target_instance_id, status: 'proposed', ...values });
-  const people = bind(input,a,relay,{ produced_format: 'json', result_name: 'People', job_runner_instance_id: relay, env_job_name: 'Read',
-    source_endpoint: '/people', target_endpoint: '/in', status: 'active' });
-  const extra = bind(input,a,relay,{ result_name: 'Contractors', env_job_name: 'External' });
-  bind(step,relay,relay,{ job_runner_asset_id: server });
+  const people = bind(input,a,relay,{ status: 'active' });
+  const extra = bind(input,a,relay);
+  const transform = bind(step,relay,relay);
   const load = bind(output,relay,b);
-  const delivery = bind(direct,a,c,{ job_runner_instance_id: c, env_job_name: 'Publish' });
+  const delivery = bind(direct,a,c);
   const set = add('interface_mapping_sets', { ...base, name: 'Fields', is_default: true });
   add('interface_message_links', { ...base, output_leg_id: output, output_type: 'load', mapping_set_id: set });
   add('interface_message_links', { ...base, output_leg_id: direct, output_type: 'direct', mapping_set_id: set, interface_instance_id: prod });
   const rule = add('interface_mapping_rules', { ...base, mapping_set_id: set, title: 'Identifier', environment_scope: ['prod'],
     lifecycle: 'active', applies_to_leg_id: output, source_bindings: '[{"path":"code"}]', target_bindings: '[{"path":"id"}]' });
   await flush();
+  await giveJob(runner, tenantId, people, { name: 'Read', roles: ['extract'], runner_instance_id: relay, data_format: 'json',
+    source_addresses: '/people', target_addresses: '/in' });
+  await giveJob(runner, tenantId, extra, { name: 'External' });
+  await giveJob(runner, tenantId, transform, { name: 'Convert', runner_asset_id: server });
+  await giveJob(runner, tenantId, delivery, { name: 'Publish', runner_instance_id: c });
   const q = (sql: string, ...args: unknown[]) => runner.query(sql,[tenantId,id,...args]);
   await q(`UPDATE interface_legs SET source_application_id=CASE WHEN from_role='source' THEN $3::uuid END,
     target_application_id=CASE WHEN leg_type='direct' THEN $4::uuid WHEN leg_type='load' THEN $5::uuid END,

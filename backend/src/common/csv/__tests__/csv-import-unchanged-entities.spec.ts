@@ -1,7 +1,7 @@
 /**
  * Re-importing an exported row of a generic-import entity counts it as unchanged, and a row
  * that only differs in a value a hook resolves (a catalog name, a virtual column, a text kept
- * in a document) still counts as an update. Runs the real entity configs through
+ * in a document) still counts as an update, which says the value before and after. Runs the real entity configs through
  * CsvImportService against a manager that answers like PostgreSQL (dates as Dates, bigint and
  * numeric as strings, JSON as objects).
  */
@@ -104,14 +104,15 @@ async function counts(config: CsvEntityConfig, csv: string, data: Record<string,
     itOpsSettings,
   });
   assert.equal(result.ok, true, JSON.stringify(result.errors));
-  return { updated: result.updated, unchanged: result.unchanged };
+  const changes = result.updates?.flatMap((entry) => (entry.changes ?? []).map(({ column, before, after }) => `${column}: ${before} > ${after}`));
+  return { updated: result.updated, unchanged: result.unchanged, ...(changes ? { changes } : {}) };
 }
 
-/** The exported line is unchanged; each variant line is an update. */
-async function check(name: string, config: CsvEntityConfig, header: string, line: string, variants: Record<string, string>, data: Record<string, any[]>) {
+/** The exported line is unchanged; each variant line is an update, which says what changes. */
+async function check(name: string, config: CsvEntityConfig, header: string, line: string, variants: Record<string, [line: string, ...changes: string[]]>, data: Record<string, any[]>) {
   assert.deepEqual(await counts(config, `${header}\n${line}`, data), { updated: 0, unchanged: 1 }, `${name}: exported row`);
-  for (const [label, variant] of Object.entries(variants)) {
-    assert.deepEqual(await counts(config, `${header}\n${variant}`, data), { updated: 1, unchanged: 0 }, `${name}: ${label}`);
+  for (const [label, [variant, ...changes]] of Object.entries(variants)) {
+    assert.deepEqual(await counts(config, `${header}\n${variant}`, data), { updated: 1, unchanged: 0, changes }, `${name}: ${label}`);
   }
 }
 
@@ -126,8 +127,9 @@ async function testAssets() {
   const header = 'id;name;location_reference;kind;is_cluster;status;go_live_date;end_of_life_date;notes;environment;hostname;domain;admin_zone;aliases;operating_system;cluster;ip_1_type;ip_1_address;ip_1_subnet_cidr';
   const line = 'a1;srv-01;LOC-1;Virtual machine;false;Active;2024-01-15;;;prod;srv-01;Corporate;tier_0;web;Linux;;Management;10.0.0.1;10.0.0.0/24';
   await check('asset', assetCsvConfig, header, line, {
-    'another kind name': line.replace('Virtual machine', 'Physical server'),
-    'another lifecycle name': line.replace('Active', 'Retired'),
+    'another kind name': [line.replace('Virtual machine', 'Physical server'), 'kind: Virtual machine > Physical server'],
+    'another lifecycle name': [line.replace('Active', 'Retired'), 'status: Active > Retired'],
+    'other notes and a date': [line.replace('2024-01-15;;;', '2024-02-01;;Moved;'), 'notes: null > Moved', 'go_live_date: 2024-01-15 > 2024-02-01'],
   }, {
     assets: [asset],
     locations: [{ id: 'l1', tenant_id: T, location_reference: 'LOC-1', name: 'Paris' }],
@@ -148,9 +150,9 @@ async function testApplications() {
   const header = 'id;name;description;category;lifecycle;is_suite;external_facing;etl_enabled;access_methods;criticality;cyber_criticality;data_class;recovery_wave;rto_minutes;rpo_minutes;classification_justification;contains_pii;last_dr_test;data_residency;status;business_owner_email_1;business_owner_email_2;it_owner_email_1';
   const line = 'p1;Ledger;Books;Enterprise planning;Active;false;false;false;Web browser;High;Moderate;Internal;V2 — Priority activities;240;60;Finance;false;2026-03-01;FR;enabled;ann@example.com;;bob@example.com';
   await check('application', applicationCsvConfig, header, line, {
-    'another business owner': line.replace('ann@example.com;;', 'ann@example.com;bob@example.com;'),
-    'another data residency': line.replace(';FR;', ';FR, DE;'),
-    'another lifecycle name': line.replace(';Active;', ';Retired;'),
+    'another business owner': [line.replace('ann@example.com;;', 'ann@example.com;bob@example.com;'), 'business_owner_email_1: ann@example.com > ann@example.com, bob@example.com'],
+    'another data residency': [line.replace(';FR;', ';FR, DE;'), 'data_residency: FR > FR, DE'],
+    'another lifecycle name': [line.replace(';Active;', ';Retired;'), 'lifecycle: active > retired'],
   }, {
     applications: [app],
     application_owners: [
@@ -208,8 +210,8 @@ async function testTasks() {
   const header = 'id;title;description;related_object_type;related_object_id;related_object_name;phase_name;priority_level;status;start_date;due_date;assignee_email;viewer_email_1;viewer_email_2;owner_email_1;labels';
   const line = 'k1;Migrate;Move it;project;pr1;Cloud move;Design;high;in_progress;2026-05-01;;ann@example.com;bob@example.com;;ann@example.com;infra';
   await check('task', taskCsvConfig, header, line, {
-    'another viewer': line.replace('bob@example.com;;', 'bob@example.com;ann@example.com;'),
-    'another owner': line.replace(';ann@example.com;infra', ';bob@example.com;infra'),
+    'another viewer': [line.replace('bob@example.com;;', 'bob@example.com;ann@example.com;'), 'viewer_email_1: bob@example.com > bob@example.com, ann@example.com'],
+    'another owner': [line.replace(';ann@example.com;infra', ';bob@example.com;infra'), 'owner_email_1: ann@example.com > bob@example.com'],
   }, {
     tasks: [task],
     // The same phase name in two projects: the file names the task's own.
@@ -236,7 +238,7 @@ async function testProjects() {
   const header = 'id;name;status;purpose;origin;planned_start;execution_progress;estimated_effort_it';
   const line = 'j1;Cloud move;in_progress;Leave the data centre;standard;2026-01-01;40;12.5';
   await check('project', portfolioProjectCsvConfig, header, line, {
-    'another purpose': line.replace('Leave the data centre', 'Stay'),
+    'another purpose': [line.replace('Leave the data centre', 'Stay'), 'purpose: Leave the data centre > Stay'],
   }, {
     portfolio_projects: [project],
     integrated_document_bindings: documentRows('projects', 'j1', { purpose: 'Leave the data centre' }),
@@ -252,8 +254,8 @@ async function testRequests() {
   const header = 'id;name;status;purpose;current_situation;risks';
   const line = 'r1;New CRM;pending_review;Track customers;Spreadsheets;Adoption';
   await check('request', portfolioRequestCsvConfig, header, line, {
-    'another purpose': line.replace('Track customers', 'Track leads'),
-    'other risks': line.replace('Adoption', 'Cost'),
+    'another purpose': [line.replace('Track customers', 'Track leads'), 'purpose: Track customers > Track leads'],
+    'other risks': [line.replace('Adoption', 'Cost'), 'risks: Adoption > Cost'],
   }, {
     portfolio_requests: [request],
     integrated_document_bindings: documentRows('requests', 'r1', { purpose: 'Track customers', risks_mitigations: 'Adoption' }),
@@ -270,7 +272,7 @@ async function testIncidents() {
   const header = 'ref;title;category;severity;status;confidential;detected_at;reporter;review';
   const line = 'INC-4;Mail down;Service outage;major;resolved;false;2026-09-01T08:30:00.000Z;ann@example.com;Root cause found';
   await check('incident', incidentCsvConfig, header, line, {
-    'another review': line.replace('Root cause found', 'Still open'),
+    'another review': [line.replace('Root cause found', 'Still open'), 'review: Root cause found > Still open'],
   }, {
     incidents: [incident],
     integrated_document_bindings: documentRows('incidents', 'i1', { review: 'Root cause found' }),

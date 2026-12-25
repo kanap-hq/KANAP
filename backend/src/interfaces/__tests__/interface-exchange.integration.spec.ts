@@ -1,4 +1,5 @@
 // @database-spec
+import { giveJob, type JobSeed } from './interface-jobs.fixtures';
 import 'dotenv/config';
 import 'reflect-metadata';
 import { ForbiddenException } from '@nestjs/common';
@@ -21,7 +22,7 @@ const read = (runner: QueryRunner, who: InterfaceUsageReader, ids: string[]) =>
   readInterfaceExchanges(runner.manager, who, ids, services(runner.manager).settings);
 type Flow = Awaited<ReturnType<typeof read>>[number];
 
-const addresses = { source_endpoint: '/out/data.csv', target_endpoint: '/in/data.csv' };
+const addresses = { source_addresses: '/out/data.csv', target_addresses: '/in/data.csv' };
 const field = { path: 'header.currency', type: 'string', extension: { original: true, extra: [1, 2] } };
 
 /** The eleven historical shapes share deployments, never a parent inferred from those deployments. */
@@ -30,16 +31,18 @@ async function historicalRows(runner: QueryRunner) {
   const source = app('Source'), target = app('Target'), hub = app('Relay'), hub2 = app('Other relay');
   const origin = deploy(source), qa = deploy(target, 'qa'), first = deploy(target), second = deploy(target);
   const a = deploy(hub), b = deploy(hub2);
-  const common = { ...addresses, env_job_name: 'Common', authentication_mode: 'key', trigger_details: 'Daily',
-    monitoring_url: 'monitor', env_notes: 'Same input', integration_tool_application_id: hub };
+  const common = { ...addresses, name: 'Common', authentication_mode: 'key', trigger_details: 'Daily',
+    monitoring_url: 'monitor', notes: 'Same input', data_format: 'csv' };
+  const jobs: Array<[string, JobSeed]> = [];
   const network = add('connections', { name: 'Link', topology: 'server_to_server', risk_mode: 'derived' });
   const ids = new Map<number, string>();
   const direct = intf(1, 'Orders', source, target, 'direct');
   ids.set(1, direct);
   const directLeg = leg(direct, 'direct', 'source', 'target', 0);
   const attached = add('interface_instances', { interface_id: direct, environment: 'qa', lifecycle: 'proposed' });
-  add('interface_bindings', { interface_id: direct, interface_instance_id: attached, interface_leg_id: directLeg,
-    environment: 'qa', source_instance_id: origin, target_instance_id: qa, status: 'active', target_endpoint: '/orders' });
+  const orders = add('interface_bindings', { interface_id: direct, interface_instance_id: attached, interface_leg_id: directLeg,
+    environment: 'qa', source_instance_id: origin, target_instance_id: qa, status: 'active' });
+  jobs.push([orders, { name: 'Orders', target_addresses: '/orders' }]);
   const mapping_set_id = add('interface_mapping_sets', { interface_id: direct, name: 'Orders' });
   add('interface_message_links', { interface_id: direct, output_leg_id: directLeg, output_type: 'direct', mapping_set_id });
   for (const [title, count] of [['Head', 18], ['Item', 22]] as const) {
@@ -64,13 +67,15 @@ async function historicalRows(runner: QueryRunner) {
         name: n === 7 ? 'North' : null });
       if (n === 7) continue;
       const bind = (interface_leg_id: string, source_instance_id: string, target_instance_id: string,
-        status: string | null, extra = {}) => add('interface_bindings', {
-          interface_id, interface_instance_id, interface_leg_id, environment: 'prod', source_instance_id, target_instance_id, status, ...extra,
-        });
+        status: string | null, job?: JobSeed) => {
+        const id = add('interface_bindings', { interface_id, interface_instance_id, interface_leg_id, environment: 'prod', source_instance_id, target_instance_id, status });
+        if (job) jobs.push([id, job]);
+        return id;
+      };
       const extraction = n === 6
         ? bind(via.extract, origin, a, 'active', common)
         : bind(via.extract, origin, a, n === 3 ? 'proposed' : n === 9 || n === 11 ? 'retired' : 'active',
-          { ...addresses, env_job_name: destination === first ? 'Extract' : 'Second job' });
+          { ...addresses, name: destination === first ? 'Extract' : 'Second job' });
       if (n === 2 || n === 6) add('interface_connection_links', { interface_binding_id: extraction, connection_id: network });
       if ([3, 8, 11].includes(n)) bind(via.transform, a, otherRelay ? b : a, n === 11 ? 'retired' : 'active');
       if (n !== 5) bind(via.load, otherRelay ? b : a, destination,
@@ -78,6 +83,7 @@ async function historicalRows(runner: QueryRunner) {
     }
   }
   await flush();
+  for (const [binding, job] of jobs) await giveJob(runner, tenantId, binding, job);
   return { tenantId, ids };
 }
 
@@ -97,11 +103,9 @@ async function compare(runner: QueryRunner, tenantId: string, flows: Flow[]) {
     assert.deepEqual(original, leg);
   }
   for (const binding of old.bindings) {
-    const { effective_job_name, data_format, effective_status, links: actual, ...original } = byId.get(binding.id)!;
+    const { effective_status, links: actual, ...original } = byId.get(binding.id)!;
     assert.deepEqual(original, binding);
-    const leg = old.legs.find((l) => l.id === binding.interface_leg_id)!;
-    assert.deepEqual([effective_job_name, data_format, effective_status],
-      [binding.env_job_name ?? leg.job_name, leg.data_format, binding.status]);
+    assert.equal(effective_status, binding.status);
     assert.deepEqual(actual!.map((l) => [l.id, l.connection_id, l.interface_binding_id, l.notes]).sort(),
       links.filter((l) => l.interface_binding_id === binding.id).map((l) => [l.link_id, l.connection_id, binding.id, l.notes]).sort());
   }
@@ -189,8 +193,8 @@ async function history(runner: QueryRunner) {
     if (n === 6) {
       assert.deepEqual(at(n).instances.map((p) => p.flow_number), [1, 2]);
       assert.equal(new Set(extracts.flatMap((u) => u.links!.map((l) => l.id))).size, 2, 'each usage has its own link');
-      assert.ok(extracts.every((u) => u.effective_status === 'active' && u.source_endpoint === addresses.source_endpoint
-        && u.target_endpoint === addresses.target_endpoint && u.effective_job_name === 'Common' && u.data_format === 'csv'));
+      assert.ok(extracts.every((u) => u.effective_status === 'active' && u.jobs.length === 1 && u.jobs[0].source_addresses === addresses.source_addresses
+        && u.jobs[0].target_addresses === addresses.target_addresses && u.jobs[0].name === 'Common' && u.jobs[0].data_format === 'csv'));
     } else assert.deepEqual(at(n).instances.map((p) => p.auto_name).sort(), ['Extract', 'Second job']);
   }
   for (const n of ids.keys()) {
@@ -240,8 +244,6 @@ async function restrictions(runner: QueryRunner) {
     VALUES ($1, $2, $3)`, [w.tenantId, empty.id, w.south]);
   await runner.query(`UPDATE interface_instance_companies SET company_id = $3
     WHERE tenant_id = $1 AND interface_instance_id = $2`, [w.tenantId, w.labNorth.id, w.south]);
-  await runner.query(`UPDATE interface_legs SET job_name = 'Default job' WHERE tenant_id = $1 AND id = $2`,
-    [w.tenantId, w.labRoute.extract]);
   const who = reader(w.tenantId);
   const ids = [w.labRoute.id, w.pharmacyRoute.id];
   const flows = await read(runner, who, ids);
@@ -257,8 +259,6 @@ async function restrictions(runner: QueryRunner) {
   assert.deepEqual(named.instances.map((p) => p.auto_name).sort(), ['North', 'South']);
   const [unnamed] = await read(runner, who, [w.pharmacyRoute.id]);
   assert.ok(unnamed.instances.every((p) => !p.auto_name && p.name === null));
-  const usage = lab.usages_by_id.get(w.labQa.extract)!;
-  assert.deepEqual([usage.data_format, usage.effective_job_name], ['csv', 'Default job']);
   // Fed by two deployments of the records, the instance of the north is no longer named after one of them.
   await runner.query("UPDATE app_instances SET name = 'Lille' WHERE tenant_id = $1 AND id = (SELECT source_instance_id FROM interface_bindings WHERE tenant_id = $1 AND id = $2)", [w.tenantId, w.pharmacyNorth.extract]);
   const titled = async () => (await read(runner, who, [w.pharmacyRoute.id]))[0].instances.find((p) => p.id === w.pharmacyNorth.id)!.auto_name;

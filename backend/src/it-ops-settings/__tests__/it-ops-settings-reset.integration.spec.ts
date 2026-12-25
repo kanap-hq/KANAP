@@ -10,6 +10,7 @@ import { ItOpsSettings, ItOpsSettingsService } from '../it-ops-settings.service'
 import { ItOpsSettingsController } from '../it-ops-settings.controller';
 import { CLASSIFICATION_CATALOG_KEYS, resolveClassificationOption } from '../classification-catalog';
 import { CATALOG_USAGE, countCatalogUsage, subnetUsageKey, usedCatalogCodes } from '../catalog-usage';
+import { giveJob } from '../../interfaces/__tests__/interface-jobs.fixtures';
 import { interfaceInstanceOf } from '../../interfaces/__tests__/interface-seed-helpers';
 
 /**
@@ -170,7 +171,8 @@ async function main() {
     await runner.query(`UPDATE app_instances SET lifecycle = 'deprecated' WHERE tenant_id = $1 AND id = $2`, [tenantId, instance.id]);
     const [iface] = await runner.query(`INSERT INTO interfaces(tenant_id, name, business_purpose, source_application_id, target_application_id, data_category, integration_route_type, interface_reference) VALUES ($1, 'Feed', 'Feed', $2, $2, 'master_data', 'direct', 'INT-1') RETURNING id`, [tenantId, app.id]);
     const [leg] = await runner.query(`INSERT INTO interface_legs(tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index) VALUES ($1, $2, 'direct', 'source', 'target', 'scheduled', 'file_transfer_batch', 'csv', 0) RETURNING id`, [tenantId, iface.id]);
-    await runner.query(`INSERT INTO interface_bindings(tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, status, authentication_mode, interface_instance_id) VALUES ($1, $2, $3, 'prod', $4, $4, 'retired', 'oauth2', $5)`, [tenantId, iface.id, leg.id, instance.id, await interfaceInstanceOf(runner, tenantId, iface.id, 'prod')]);
+    const [flow] = await runner.query(`INSERT INTO interface_bindings(tenant_id, interface_id, interface_leg_id, environment, source_instance_id, target_instance_id, status, interface_instance_id) VALUES ($1, $2, $3, 'prod', $4, $4, 'retired', $5) RETURNING id`, [tenantId, iface.id, leg.id, instance.id, await interfaceInstanceOf(runner, tenantId, iface.id, 'prod')]);
+    await giveJob(runner, tenantId, flow.id, { authentication_mode: 'oauth2' });
     await runner.query(`INSERT INTO incidents(tenant_id, item_number, title, severity, category) VALUES ($1, 1, 'Outage', 'minor', 'supplier')`, [tenantId]);
     // The neighbour uses the values the tenant does not: they still go from the tenant's lists.
     await asTenant(neighbourId);

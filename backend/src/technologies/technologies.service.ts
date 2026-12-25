@@ -286,6 +286,7 @@ export class TechnologiesService {
         next_support_end: counts.get(row.id)?.next_support_end ?? null,
         next_support_end_kind: counts.get(row.id)?.next_support_end_kind ?? null,
         ended_versions: counts.get(row.id)?.ended_versions ?? 0,
+        out_of_support: counts.get(row.id)?.out_of_support ?? [],
       })),
       total: Number(rows[0]?.total ?? 0),
       limit,

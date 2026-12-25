@@ -4,6 +4,7 @@ import { rowProblemErrors, type ImportReportError } from '../common/csv-sheet/ma
 import type { CsvDataRow } from '../common/csv-sheet/types';
 import { sameStoredValue } from '../common/csv-sheet/unchanged';
 import { parseReferenceNumber } from '../common/parse-item-number';
+import { addressLines, jobPlace, JOB_ROLES, JOB_VALUES, type InterfaceJob } from '../interfaces/interface-jobs';
 import { ENVIRONMENTS } from '../interfaces/services/interfaces-base.service';
 import { INTERFACE_FILE_ROW_TYPES, interfaceFileColumnUse, type InterfaceFileColumn, type InterfaceFileRowType } from './interface-file-columns';
 import {
@@ -21,9 +22,6 @@ import {
  * right (`linksReadable` false), every link row is refused before anything of it is resolved.
  */
 
-export const INTERFACE_FILE_TECHNICAL = ['source_endpoint', 'target_endpoint', 'trigger_details', 'env_job_name',
-  'authentication_mode', 'monitoring_url', 'env_notes', 'status'] as const;
-type Technical = Record<(typeof INTERFACE_FILE_TECHNICAL)[number] | 'integration_tool_application_id', string | null>;
 const LEG_VALUES = ['trigger_type', 'integration_pattern', 'data_format', 'job_name'] as const;
 type LegValues = Record<(typeof LEG_VALUES)[number], string | null>;
 type Ends = { source_instance_id: string; target_instance_id: string };
@@ -37,7 +35,11 @@ export type InterfaceFileState = {
     source_application_id: string; target_application_id: string; route: string; lifecycle: string | null; middleware: string[] }>;
   legs: Array<LegValues & { id: string; interface_id: string; leg_type: string }>;
   instances: Array<{ id: string; interface_id: string; environment: string; name: string | null; lifecycle: string | null; company_ids: string[] }>;
-  usages: Array<Technical & Ends & { id: string; interface_instance_id: string; interface_leg_id: string }>;
+  jobs: InterfaceJob[];
+  /** The interfaces that use each job. */
+  jobUses: Array<{ job_id: string; interface_id: string; reference: string }>;
+  servers: Array<{ id: string; reference: string }>;
+  usages: Array<Ends & { id: string; interface_instance_id: string; interface_leg_id: string; status: string | null; jobs: string[] }>;
   links: Array<{ id: string; connection_id: string; interface_binding_id: string; notes: string | null }>;
   /** False without the Infrastructure read right: connections and links are then neither read nor named. */
   linksReadable: boolean;
@@ -63,8 +65,8 @@ export type InterfaceFileRowResult = {
 };
 
 /** The kinds in the order they are classified: each names only kinds before it. */
-const ORDER: InterfaceFileRowType[] = ['interface', 'leg', 'instance', 'usage', 'link'];
-const LABELLED = new Set<InterfaceFileRowType>(['interface', 'instance']);
+const ORDER: InterfaceFileRowType[] = ['interface', 'leg', 'instance', 'job', 'usage', 'link'];
+const LABELLED = new Set<InterfaceFileRowType>(['interface', 'instance', 'job']);
 const LEG_TYPES = ['extract', 'transform', 'load', 'direct'];
 
 type Next = string | null | undefined; // undefined: blank, kept; null: `-`, cleared
@@ -216,6 +218,7 @@ class FileClassifier {
       case 'interface': return this.interfaceRow();
       case 'leg': return this.legRow();
       case 'instance': return this.instanceRow();
+      case 'job': return this.jobRow();
       case 'usage': return this.usageRow();
       default: return this.linkRow();
     }
@@ -293,8 +296,8 @@ class FileClassifier {
         d.company_ids.map((companyId) => ({ name: '', item_number: companyOf(companyId).item_number, homonym: true })))) ?? this.notFound(column, text)).id;
     }, false) as string | undefined;
   }
-  /** An interface or an instance named by `#label`, by id, or an interface by `INT-n` or business code. */
-  private reference(kind: 'interface' | 'instance', column: InterfaceFileColumn, text: string): string {
+  /** An interface, an instance or a job named by `#label`, by id, or an interface by `INT-n` or business code. */
+  private reference(kind: 'interface' | 'instance' | 'job', column: InterfaceFileColumn, text: string): string {
     if (text.startsWith('#')) {
       if (!this.labels.has(`${kind}${text}`)) this.notFound(column, text);
       return this.labels.get(`${kind}${text}`) ?? refuse('INTERFACE_FILE_REF_REFUSED', column, `${text} names a refused row.`, { value: text });
@@ -310,7 +313,7 @@ class FileClassifier {
       return this.pick(found, column, text, (handle) => this.state.interfaces.find((i) => i.id === handle)?.reference ?? this.nameOf(handle)) ?? this.notFound(column, text);
     }
     if (!isUuid(text)) refuse('INTERFACE_FILE_VALUE_INVALID', column, `"${text}" is neither an id nor a #label.`, { value: text });
-    return this.state.instances.find((record) => record.id === text.toLowerCase())?.id ?? this.notFound(column, text);
+    return (kind === 'job' ? this.state.jobs : this.state.instances as Array<{ id: string }>).find((record) => record.id === text.toLowerCase())?.id ?? this.notFound(column, text);
   }
   /** The record a row's own `ref` names by id, or its `#label`. */
   private own<T extends { id: string }>(records: T[]): { label: string | null; stored: T | undefined } {
@@ -319,9 +322,20 @@ class FileClassifier {
     if (!isUuid(ref)) refuse('INTERFACE_FILE_VALUE_INVALID', 'ref', `"${ref}" is neither an id nor a #label.`, { value: ref });
     return { label: null, stored: records.find((record) => record.id === ref.toLowerCase()) ?? this.notFound('ref', ref) };
   }
-  private technical(stored: Technical | undefined): Field[] {
-    return [...INTERFACE_FILE_TECHNICAL.map((column): Field => [column, stored?.[column], this.next(column), column !== 'status']),
-      ['integration_tool', stored?.integration_tool_application_id, this.app('integration_tool'), true]];
+  /** The jobs a usage names, in order, each once: `|` between the `ref` of their rows. */
+  private jobList(): Next {
+    return this.resolved('jobs', (text) => {
+      const jobs = text.split('|').map((one) => one.trim()).filter(Boolean).map((one) => this.reference('job', 'jobs', one));
+      if (new Set(jobs).size < jobs.length) refuse('INTERFACE_FILE_VALUE_INVALID', 'jobs', 'A usage names each job once.', { value: text });
+      return jobs.join('|');
+    });
+  }
+  /** Where a job runs, as `jobPlace` writes it. */
+  private place(): Next {
+    const text = this.next('runs_on');
+    if (!text || !/^AST-/i.test(text)) return text && `deployment:${this.deployment('runs_on')}`;
+    if (!this.state.linksReadable) refuse('INTERFACE_FILE_LINK_RIGHT_REQUIRED', 'runs_on', 'The servers jobs run on need the Infrastructure read right.');
+    return `server:${this.state.servers.find((server) => server.reference.toLowerCase() === text.toLowerCase())?.id ?? this.notFound('runs_on', text)}`;
   }
   /** The two deployments a row ends with, its own or `fallback`; the environment columns must be theirs. */
   private ends(fallback: Pair | undefined, source: string | undefined, target: string | undefined): Pair {
@@ -340,7 +354,7 @@ class FileClassifier {
       .map((leg) => ({ handle: leg.id, legType: leg.leg_type })), ...this.newLegs.filter((leg) => leg.iface === iface)];
     const types = legs.map((leg) => leg.legType);
     if (new Set(types).size < types.length) {
-      refuse('INTERFACE_FILE_AMBIGUOUS', 'leg_type', 'The interface has two legs of one type: name this usage on the interface screen.',
+      refuse('INTERFACE_FILE_AMBIGUOUS', 'leg_type', 'The interface has two flows of one type: name this usage on the interface screen.',
         { value: legType, candidates: legs.filter((leg) => types.indexOf(leg.legType) !== types.lastIndexOf(leg.legType)).map((leg) => leg.handle).join(', ') });
     }
     return legs.find((leg) => leg.legType === legType) ?? this.notFound('leg_type', legType);
@@ -403,10 +417,10 @@ class FileClassifier {
   private legRow(): Classified {
     const iface = this.reference('interface', 'interface', this.required('interface'));
     const legType = this.required('leg_type');
-    if (!LEG_TYPES.includes(legType)) refuse('INTERFACE_FILE_VALUE_INVALID', 'leg_type', `"${legType}" is not a leg type.`, { value: legType });
+    if (!LEG_TYPES.includes(legType)) refuse('INTERFACE_FILE_VALUE_INVALID', 'leg_type', `"${legType}" is not a flow type.`, { value: legType });
     const { label, stored: byId } = this.own(this.state.legs);
-    if (label) refuse('INTERFACE_FILE_VALUE_INVALID', 'ref', 'A leg is named by its interface and its type.', { value: label });
-    if (byId && (byId.interface_id !== iface || byId.leg_type !== legType)) refuse('INTERFACE_FILE_REF_MISMATCH', 'ref', 'This leg belongs to another interface or has another type.');
+    if (label) refuse('INTERFACE_FILE_VALUE_INVALID', 'ref', 'A flow is named by its interface and its type.', { value: label });
+    if (byId && (byId.interface_id !== iface || byId.leg_type !== legType)) refuse('INTERFACE_FILE_REF_MISMATCH', 'ref', 'This flow belongs to another interface or has another type.');
     const stored = byId ?? this.pick(this.state.legs.filter((leg) => leg.interface_id === iface && leg.leg_type === legType), 'leg_type', legType, (leg) => leg.id);
     const values = LEG_VALUES.map((column): Field => [column, stored?.[column], this.next(column), column === 'job_name']);
     const ref = this.written('interface', 'leg_type', 'ref');
@@ -437,6 +451,24 @@ class FileClassifier {
       register: (handle) => this.newInstances.push({ handle, iface: iface!, env: env! }) };
   }
 
+  /** A name and a place already taken are that job, as on the screen; a name without a place is a new one, whatever the other rows say. */
+  private jobRow(): Classified {
+    const { label, stored: byId } = this.own(this.state.jobs);
+    const [name, place] = [this.value('name'), this.place()];
+    const stored = byId ?? (name && place ? this.state.jobs.find((job) => key(job.name) === key(name) && jobPlace(job) === place) : undefined);
+    const roles = this.resolved('roles', (text) => {
+      const read = text.split('|').map((one) => one.trim().toLowerCase()).filter(Boolean);
+      const unknown = read.find((role) => !JOB_ROLES.some((known) => known === role));
+      if (unknown) refuse('INTERFACE_FILE_VALUE_INVALID', 'roles', `"${unknown}" is not a role: extract, transform or load.`, { value: unknown });
+      return JOB_ROLES.filter((role) => read.includes(role));
+    });
+    const all: Field[] = [['name', stored?.name, name], ['runs_on', stored && (jobPlace(stored) || null), place, true], ['roles', stored?.roles, roles, true],
+      ...JOB_VALUES.map((column): Field => [column, stored?.[column],
+        column.endsWith('_addresses') ? this.resolved(column, (text) => addressLines(text).join('\n') || null) : this.next(column), true])];
+    if (stored) return { id: stored.id, name: stored.name, matched: !byId, key: stored.id, fields: this.changes(all), given: givenOf(all) };
+    return { id: null, ref: label, name: this.required('name'), key: place ? `${place}:${key(name)}` : `line:${this.row.line}`, given: givenOf(all) };
+  }
+
   private usageRow(): Classified {
     const legType = this.required('leg_type');
     const iface = this.resolved('interface', (text) => this.reference('interface', 'interface', text), false);
@@ -465,11 +497,11 @@ class FileClassifier {
     }
     const leg = this.legsOf(instance.iface, legType);
     const stored = this.state.usages.find((u) => u.interface_instance_id === instance.handle && u.interface_leg_id === leg.handle);
-    const values = this.technical(stored);
     this.ends(pairOf(stored), source, target);
     const register = (handle: string) => { this.newUsages.set(`${instance.handle}|${leg.handle}`, handle); };
     const ref = this.written('interface', 'instance', 'leg_type');
-    const all: Field[] = [['source_deployment', stored?.source_instance_id, source], ['target_deployment', stored?.target_instance_id, target], ...values];
+    const all: Field[] = [['source_deployment', stored?.source_instance_id, source], ['target_deployment', stored?.target_instance_id, target],
+      ['status', stored?.status, this.next('status')], ['jobs', stored?.jobs.join('|'), this.jobList(), true]];
     const of = { instance: instance.handle, interface: instance.iface, environment: instance.env, leg: leg.handle };
     if (stored) return { id: stored.id, ref, takes, key: stored.id, register, fields: this.changes(all), given: givenOf(all), of };
     for (const column of ['source_deployment', 'target_deployment'] as const) this.required(column);

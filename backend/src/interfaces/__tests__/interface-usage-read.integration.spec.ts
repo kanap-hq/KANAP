@@ -1,4 +1,5 @@
 // @database-spec
+import { giveJob } from './interface-jobs.fixtures';
 import 'dotenv/config';
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
@@ -61,21 +62,21 @@ async function testOwnValues() {
     assert.deepEqual(before.legs.map((l) => l.id), [w.extract, w.transform, w.load]);
     const leg = before.legs[0];
     assert.deepEqual([leg.trigger_type, leg.integration_pattern, leg.data_format, leg.job_name], ['old_trigger', 'old_pattern', 'old_format', 'Night']);
-    assert.deepEqual([before.bindings[0].status, before.bindings[0].env_notes], ['old_status', 'Private']);
-    await runner.query(`UPDATE interface_bindings
-      SET source_endpoint = 'Queue', target_endpoint = 'Inbox', trigger_details = 'Night', env_job_name = 'Job',
-          authentication_mode = 'key', monitoring_url = 'monitor', env_notes = 'Own', status = 'technical',
-          integration_tool_application_id = $3 WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.first, w.target]);
+    assert.deepEqual([before.bindings[0].status, before.bindings[0].jobs], ['old_status', []]);
+    await runner.query("UPDATE interface_bindings SET status = 'technical' WHERE tenant_id = $1 AND id = $2", [w.tenantId, w.first]);
+    const values = { source_addresses: 'Queue', target_addresses: 'Inbox', trigger_details: 'Night', authentication_mode: 'key', monitoring_url: 'monitor', notes: 'Own' };
+    const job = await giveJob(runner, w.tenantId, w.first, { name: 'Job', roles: ['extract'], runner_instance_id: w.targetDeployment, ...values });
+    await giveJob(runner, w.tenantId, w.first, { name: 'After' });
     const { paths, bindings } = await read();
     assert.equal(bindings.length, 2, 'two links never repeat an extraction');
     const usage = paths[0].usages[0];
     assert.deepEqual([usage.status, paths[0].lifecycle, paths[0].interface_lifecycle], ['technical', null, 'old_lifecycle']);
-    assert.deepEqual([usage.source_endpoint, usage.target_endpoint, usage.trigger_details, usage.env_job_name,
-      usage.authentication_mode, usage.monitoring_url, usage.env_notes], ['Queue', 'Inbox', 'Night', 'Job', 'key', 'monitor', 'Own']);
-    assert.deepEqual([usage.integration_tool_application_id, usage.target_application_id], [w.target, w.hub]);
+    assert.deepEqual(usage.jobs.map((row) => row.name), ['Job', 'After'], 'in the order of the flow, on one row');
+    const { updated_at: _updated, ...stored } = usage.jobs[0];
+    assert.deepEqual(stored, { id: job, name: 'Job', roles: ['extract'], runner_instance_id: w.targetDeployment, runner_asset_id: null,
+      trigger_type: null, integration_pattern: null, data_format: null, ...values });
+    assert.equal(usage.target_application_id, w.hub);
     assert.deepEqual(paths[0].used_environments, ['prod', 'qa']);
-    await runner.query('UPDATE interface_bindings SET env_notes = NULL WHERE tenant_id = $1 AND id = $2', [w.tenantId, w.first]);
-    assert.equal((await readEffectiveBindings(manager, w.tenantId, [w.via]))[0].env_notes, null);
     await runner.query('UPDATE interface_bindings SET target_instance_id = $3 WHERE tenant_id = $1 AND id = $2',
       [w.tenantId, w.last, w.sourceDeployment]);
     assert.ok((await read()).paths[0].anomalies.includes('invalid_target_application'));

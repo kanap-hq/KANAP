@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { InstanceUsage } from '../interface-instances/types';
+import type { DiagramData, InstanceUsage } from '../interface-instances/types';
 import { cardLabels, directJobs, legCards, legTransfer, relayBoxes, usageTransfer, type Transfer } from './directGroups';
 
-/** 'SAP>CRM#night@server': a transfer, its job and its place of execution. */
+/** 'SAP>CRM#night@server+check': a transfer and its jobs, each with its place of execution. */
 const read = (text: string, i: number): Transfer => {
-  const [, source, target, job = '', runner = ''] = /^(\w+)>(\w+)(?:#(\w+))?(?:@(\w+))?$/.exec(text)!;
-  return { id: 't' + i, source, target, job, runner };
+  const [, source, target, jobs] = /^(\w+)>(\w+)(?:#(.+))?$/.exec(text)!;
+  return { id: 't' + i, source, target, jobs: jobs?.split('+') ?? [] };
 };
 /** Each job, as its boxes: the inputs, then the outputs they feed. */
 const drawn = (...texts: string[]) => {
@@ -18,7 +18,7 @@ describe('outputs of a middleware drawn together', () => {
   /** 'hub>A<SAP+HR#night': the middleware, the output, its inputs and the jobs run for it. */
   const boxes = (...texts: string[]) => relayBoxes(texts.map((text) => {
     const [, relay, id, inputs, job = ''] = /^(\w+)>(\w+)<([\w+]*)(?:#(\w+))?$/.exec(text)!;
-    return { id, relay, inputs: inputs.split('+'), job, runner: '' };
+    return { id, relay, inputs: inputs.split('+'), jobs: job ? [job] : [] };
   })).map(ids => ids.join('+'));
   it.each([
     ['one box for all that leaves a middleware', ['hub>A<SAP', 'hub>B<SAP', 'hub>C<SAP'], ['A+B+C']],
@@ -40,7 +40,9 @@ describe('direct transfers drawn together', () => {
     ['one name takes the blanks', ['SAP>A#night', 'SAP>B', 'SAP>C#night'], [['SAP > A+B+C']]],
     ['two names and a blank', ['SAP>A#night', 'SAP>B#day', 'SAP>C', 'SAP>D'], [['SAP > A'], ['SAP > B'], ['SAP > C+D']]],
     ['one name in two places', ['SAP>A#night@one', 'SAP>B#night@two', 'SAP>C#night'], [['SAP > A'], ['SAP > B'], ['SAP > C']]],
-    ['one place takes the blanks', ['SAP>A#night@one', 'SAP>B#night'], [['SAP > A+B']]],
+    ['a name without a place is another job', ['SAP>A#night@one', 'SAP>B#night'], [['SAP > A'], ['SAP > B']]],
+    ['one job in common is enough', ['SAP>A#night+check', 'SAP>B#check', 'SAP>C#day'], [['SAP > A+B'], ['SAP > C']]],
+    ['one after the other', ['SAP>A#night+check', 'SAP>B#check+day', 'SAP>C#day', 'SAP>D'], [['SAP > A+B+C+D']]],
     ['a name met in an unrelated cluster', ['SAP>A#night', 'HR>B#night'], [['SAP > A'], ['HR > B']]],
   ])('%s', (_, texts, expected) => expect(drawn(...texts)).toEqual(expected));
 
@@ -63,11 +65,14 @@ describe('direct transfers drawn together', () => {
     expect(legCards({ source_application_id: null })).toEqual(legCards({}));
   });
 
-  it('reads the job and the place of a usage', () => {
-    const usage = (id: string, extra: object = {}) => usageTransfer({
-      id, source_deployment: { id: 'sap' }, target_deployment: { id: 'crm ' + id },
-      effective_job_name: null, job_runner_instance_id: null, job_runner_asset_id: null, ...extra,
-    } as unknown as InstanceUsage);
-    expect(usage('a', { effective_job_name: ' Night ', job_runner_asset_id: 'host' })).toMatchObject({ job: 'Night', runner: 'host' });
+  it('reads the jobs of a usage, whatever the case of their names', () => {
+    const job = (id: string, name: string, extra: object = {}) => ({ id, name, ...extra });
+    const data = { jobs: [job('1', 'Night', { runner_asset_id: 'host' }), job('2', ' night ', { runner_asset_id: 'host' }), job('3', 'Night')] } as unknown as DiagramData;
+    const usage = (...job_ids: string[]) => usageTransfer(data, {
+      id: 'a', source_deployment: { id: 'sap' }, target_deployment: { id: 'crm' }, job_ids,
+    } as unknown as InstanceUsage).jobs;
+    expect(usage('1')).toEqual(usage('2'));
+    expect(usage('1')).not.toEqual(usage('3'));
+    expect(usage('3', '1')).toHaveLength(2);
   });
 });

@@ -38,7 +38,7 @@ import {
 } from '../interface-instance-selection';
 import { readApplicationInterfaces } from '../interface-application-read';
 import { interfaceQueryInvalid } from '../interface-read-query';
-import { interfacesWithJob } from '../interface-treatment';
+import { interfacesWithJob, readFlowJobs, withholdServer } from '../interface-jobs';
 import { readInterfaceFlowMap, type InterfaceFlowMap } from '../interface-flow-map';
 import { readInterfaceMap, type InterfaceMap } from '../interface-map-read';
 import {
@@ -115,8 +115,7 @@ export async function readHistoricalMapRows(
 ): Promise<Array<Record<string, any>>> {
   const bindings: Array<Record<string, any>> = await mg.query(
     `SELECT b.id AS binding_id, b.interface_id, b.interface_leg_id, b.environment, b.source_instance_id, b.target_instance_id,
-            b.integration_tool_application_id, b.status AS binding_status, b.source_endpoint, b.target_endpoint, b.trigger_details,
-            b.env_job_name, b.authentication_mode, b.monitoring_url, b.env_notes
+            b.status AS binding_status
        FROM interface_bindings b WHERE b.tenant_id = $1 AND b.environment = $2 ORDER BY b.created_at, b.id`, [tenantId, environment]);
   const byId = async (sql: string, ids: unknown[], ...params: unknown[]) => {
     const wanted = [...new Set(ids.filter(Boolean))];
@@ -758,10 +757,8 @@ export class InterfacesListService extends InterfacesBaseService {
     const idsOf = async (sql: string, params: unknown[]) => (await mg.query(sql, params)).map((row: { id: string }) => row.id) as string[];
     const declaring = new Set(await idsOf('SELECT m.interface_id::text AS id FROM interface_middleware_applications m WHERE m.tenant_id = $1 AND m.application_id = $2',
       [tenantId, appId]));
-    const tooled = new Set(await idsOf('SELECT DISTINCT b.interface_id::text AS id FROM interface_bindings b WHERE b.tenant_id = $1 AND b.integration_tool_application_id = $2',
-      [tenantId, appId]));
     const ends = await idsOf(interfacesAtApplication, [tenantId, appId]);
-    const candidates = [...new Set([...ends, ...declaring, ...tooled])];
+    const candidates = [...new Set([...ends, ...declaring])];
     if (!candidates.length) return { items: [] };
     await assertLegacyStructure(mg, tenantId, candidates);
     const interfaces: Array<{ id: string; interface_reference: string; interface_code: string; name: string; integration_route_type: string;
@@ -771,11 +768,10 @@ export class InterfacesListService extends InterfacesBaseService {
          FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[]) ORDER BY i.id`, [tenantId, candidates, appId]);
     // Ordered by environment (the database's collation), then creation, then id.
     const bindings: Array<{ interface_id: string; environment: string; interface_leg_id: string | null; source_instance_id: string;
-      target_instance_id: string; by_tool: boolean }> = await mg.query(
-      `SELECT b.interface_id, b.environment, b.interface_leg_id, b.source_instance_id, b.target_instance_id,
-              (b.integration_tool_application_id = $3) IS TRUE AS by_tool
+      target_instance_id: string }> = await mg.query(
+      `SELECT b.interface_id, b.environment, b.interface_leg_id, b.source_instance_id, b.target_instance_id
          FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[])
-        ORDER BY b.environment, b.created_at, b.id`, [tenantId, candidates, appId]);
+        ORDER BY b.environment, b.created_at, b.id`, [tenantId, candidates]);
     const legs = new Set(await idsOf('SELECT l.id FROM interface_legs l WHERE l.tenant_id = $1 AND l.id = ANY($2::uuid[])',
       [tenantId, [...new Set(bindings.map((b) => b.interface_leg_id).filter(Boolean))]]));
     const deployments = new Map<string, boolean>((await mg.query(
@@ -799,7 +795,7 @@ export class InterfacesListService extends InterfacesBaseService {
       const [source, target] = [deployments.get(b.source_instance_id), deployments.get(b.target_instance_id)];
       if (!b.interface_leg_id || !legs.has(b.interface_leg_id) || source == null || target == null) continue;
       bound.add(b.interface_id);
-      if (!interfaceOf.get(b.interface_id)?.at_end && !declaring.has(b.interface_id) && !b.by_tool) continue;
+      if (!interfaceOf.get(b.interface_id)?.at_end && !declaring.has(b.interface_id)) continue;
       const reaches = source || target;
       const held = chosen.get(b.interface_id) ?? chosen.set(b.interface_id, new Map()).get(b.interface_id)!;
       if (held.has(b.environment) && (held.get(b.environment)!.reaches || !reaches)) continue;
@@ -830,7 +826,7 @@ export class InterfacesListService extends InterfacesBaseService {
         target_application_reference: target?.sequential_id ?? null,
         middleware_application_ids: (middleware.get(row.id) ?? []).map((application) => application.id),
         middleware_application_names: (middleware.get(row.id) ?? []).map((application) => application.name),
-        via_middleware: row.integration_route_type === 'via_middleware' || declaring.has(row.id) || tooled.has(row.id),
+        via_middleware: row.integration_route_type === 'via_middleware' || declaring.has(row.id),
         // The application's deployment this row's usage names: an environment may hold several.
         deployment: deployment ? designations.get(deployment.toLowerCase()) ?? null : null,
       };
@@ -916,6 +912,7 @@ export class InterfacesListService extends InterfacesBaseService {
     const bindingsForResponse: any[] = [];
     const applicationIds = new Set<string>();
 
+    const jobs = await readFlowJobs(manager, tenantId, includeBindings ? bindingRows.map((row) => row.binding_id) : [], 'binding_id');
     for (const row of bindingRows) {
       const existing = interfacesById.get(row.interface_id);
       if (!existing) {
@@ -938,18 +935,12 @@ export class InterfacesListService extends InterfacesBaseService {
       }
       const acc = interfacesById.get(row.interface_id)!;
       acc.bindingsCount += 1;
-      if (row.integration_tool_application_id) {
-        acc.middlewareIds.add(row.integration_tool_application_id);
-      }
 
       if (row.logical_source_application_id) {
         applicationIds.add(row.logical_source_application_id);
       }
       if (row.logical_target_application_id) {
         applicationIds.add(row.logical_target_application_id);
-      }
-      if (row.integration_tool_application_id) {
-        applicationIds.add(row.integration_tool_application_id);
       }
 
       if (includeBindings) {
@@ -965,15 +956,9 @@ export class InterfacesListService extends InterfacesBaseService {
           target_instance_id: row.target_instance_id,
           source_application_id: row.binding_source_application_id,
           target_application_id: row.binding_target_application_id,
-          integration_tool_application_id: row.integration_tool_application_id,
           status: normalizeBindingLifecycle(row.binding_status),
-          source_endpoint: row.source_endpoint,
-          target_endpoint: row.target_endpoint,
-          trigger_details: row.trigger_details,
-          env_job_name: row.env_job_name,
-          authentication_mode: row.authentication_mode,
-          monitoring_url: row.monitoring_url,
-          env_notes: row.env_notes,
+          // This answer does not know the reader's right on the infrastructure: a server stays unnamed.
+          jobs: (jobs.get(row.binding_id) ?? []).map((job) => withholdServer(job, false)),
         });
       }
     }

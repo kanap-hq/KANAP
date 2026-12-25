@@ -20,7 +20,11 @@ export default function TextTooltip(props: TextTooltipProps) {
     <Box
       component="span"
       sx={props.sx}
-      onMouseEnter={cutOnly ? (event) => setCut(event.currentTarget.scrollWidth > event.currentTarget.clientWidth) : undefined}
+      onMouseEnter={cutOnly ? (event) => {
+        // A field cuts its text itself: its box is as wide as its place.
+        const text = event.currentTarget.querySelector('input') ?? event.currentTarget;
+        setCut(text.scrollWidth > text.clientWidth);
+      } : undefined}
     >
       {props.children}
     </Box>

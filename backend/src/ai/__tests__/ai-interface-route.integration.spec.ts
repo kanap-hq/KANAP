@@ -42,7 +42,7 @@ const READ_RIGHT = 'You no longer have the right to read the companies or the co
 const UNDO = 'Kad cannot undo this change.';
 const RECORD_ROUTE = 'The route of an interface now has its own card, so nothing was changed. '
   + 'Ask Kad to change the route of the interface: its card shows what the change removes.';
-const WAY = 'Change or remove what blocks first (a leg of an instance with change_interface_instances, '
+const WAY = 'Change or remove what blocks first (a flow of an instance with change_interface_instances, '
   + 'the companies of the interface on its page), or keep the current applications; nothing was prepared.';
 
 type Role = 'member' | 'reader' | 'contributor' | 'admin' | 'bare';
@@ -239,19 +239,19 @@ async function testRouteType(harness: Harness) {
     await ensureConversation(ctx);
     const execute = (input: Record<string, unknown>) => harness.tools.execute(ctx, TOOL, input);
     // No choice for the rules: nothing prepared, the rules listed with the legs of the new route.
-    await rejects(() => execute({ interface: seed.a.ref, route_type: 'direct' }), `The new route type replaces the legs of ${seed.a.label}: each mapping rule `
-      + 'limited to one of them moves to a leg of the new route (direct) or is removed, as the person chooses; nothing is removed by default. Ask the person, '
-      + 'then give each one in mapping_rules: "Codes" (extract leg), "Dates" (load leg); nothing was prepared.');
-    await rejects(() => execute({ interface: seed.a.ref, route_type: 'direct', mapping_rules: [{ rule: 'Codes', to: 'direct' }] }), /in mapping_rules: "Dates" \(load leg\); nothing was prepared\.$/);
-    await rejects(() => execute({ ...direct(seed), mapping_rules: [{ rule: 'Codes', to: 'extract' }] }), 'The new route has no extract leg: its legs are direct; or remove the rule.');
+    await rejects(() => execute({ interface: seed.a.ref, route_type: 'direct' }), `The new route type replaces the flows of ${seed.a.label}: each mapping rule `
+      + 'limited to one of them moves to a flow of the new route (direct) or is removed, as the person chooses; nothing is removed by default. Ask the person, '
+      + 'then give each one in mapping_rules: "Codes" (extract flow), "Dates" (load flow); nothing was prepared.');
+    await rejects(() => execute({ interface: seed.a.ref, route_type: 'direct', mapping_rules: [{ rule: 'Codes', to: 'direct' }] }), /in mapping_rules: "Dates" \(load flow\); nothing was prepared\.$/);
+    await rejects(() => execute({ ...direct(seed), mapping_rules: [{ rule: 'Codes', to: 'extract' }] }), 'The new route has no extract flow: its flows are direct; or remove the rule.');
     await rejects(() => execute({ ...direct(seed), mapping_rules: [{ rule: 'General', to: 'direct' }] }), /^No mapping rule titled "General" among those the new route type removes or moves: /);
-    await rejects(() => execute({ interface: seed.a.ref, target: seed.apps.store, other_rules: 'remove' }), 'Mapping rules move only with a new route type, which replaces the legs; nothing was prepared.');
+    await rejects(() => execute({ interface: seed.a.ref, target: seed.apps.store, other_rules: 'remove' }), 'Mapping rules move only with a new route type, which replaces the flows; nothing was prepared.');
     await rejects(() => execute({ ...direct(seed), middleware: [seed.apps.hub] }),
       'A direct route has no middleware applications: give middleware only with the route type via_middleware; nothing was prepared.');
     // Two rules of one title on two legs: the leg tells them apart.
     await runner.query('UPDATE interface_mapping_rules SET title = $3 WHERE tenant_id = $1 AND id = $2', [seed.tenantId, seed.rules.dates, 'Codes']);
     await rejects(() => execute({ ...direct(seed), mapping_rules: [{ rule: 'Codes', to: 'direct' }] }),
-      '2 mapping rules are titled "Codes": "Codes" (extract leg), "Codes" (load leg). Name the leg of each (leg); nothing was prepared.');
+      '2 mapping rules are titled "Codes": "Codes" (extract flow), "Codes" (load flow). Name the flow of each (leg); nothing was prepared.');
     await runner.query('UPDATE interface_mapping_rules SET title = $3 WHERE tenant_id = $1 AND id = $2', [seed.tenantId, seed.rules.dates, 'Dates']);
 
     const preview = await card(harness, ctx, direct(seed));
@@ -262,8 +262,8 @@ async function testRouteType(harness: Harness) {
       + `- Prod: Extract: ${deployment(seed, 'erp')} → ${deployment(seed, 'hub')}\n- Prod: Load: ${deployment(seed, 'hub')} → ${deployment(seed, 'wh')}\n`
       + `- QA "North": Extract: ${deployment(seed, 'erp', 'QA')} → ${deployment(seed, 'hub', 'QA')}\n\nNetwork links of these configurations removed: 1.\n\n`
       + 'Network connections left without any interface link: 1 (CON-1 - Bus).\n\nConnections left without a link to an interface, back to manual risk: 1.\n\n'
-      + 'The current legs, with their trigger type, pattern, format and job name, '
-      + 'are replaced by the legs of the new route: Direct.\n\nMapping rules moved to a leg of the new route: 1\n- "Codes" (Extract) → Direct\n\n'
+      + 'The current flows, with their trigger type, pattern, format and job name, '
+      + 'are replaced by the flows of the new route: Direct.\n\nMapping rules moved to a flow of the new route: 1\n- "Codes" (Extract) → Direct\n\n'
       + `Mapping rules removed: 1\n- "Dates" (Load)\n\nApproving confirms the changes above.\n\n${UNDO}`);
     assert.match(harness.operation.presentPreview(await storedPreview(runner, preview.preview_id), 'fr').changes.interface_route.to,
       /^Type de route : Via middleware → Direct\.\nApplications middleware : APP-2 - Hub \w+ → aucune\.\n\nInstances supprimées : 2\n- Prod\n- QA « North »\n\nConfigurations supprimées : 3\n/);
@@ -304,11 +304,11 @@ async function testApplications(harness: Harness) {
     await rejects(() => execute({ interface: seed.c.ref, middleware: [seed.apps.hub, seed.apps.store] }), `APP-4 - ${seed.apps.store} is not offered as middleware: `
       + 'only an application marked "Data integration / ETL" on its page is; nothing was prepared.');
     // A binding the new target no longer fits, named with its instance and deployments, and the way out.
-    await rejects(() => execute({ interface: seed.a.ref, target: seed.apps.store }), `This change cannot be made. load leg of the instance Prod: `
+    await rejects(() => execute({ interface: seed.a.ref, target: seed.apps.store }), `This change cannot be made. load flow of the instance Prod: `
       + `The target deployment "${deployment(seed, 'wh')}" is not a deployment of the application of its end. ${WAY}`);
     // The middleware removed: the bindings, named.
     const message = await rejects(() => execute({ interface: seed.a.ref, middleware: [] }), /^This change cannot be made\. /);
-    assert.match(message, new RegExp(`extract leg of the instance QA "North": The target deployment "APP-2 - ${seed.apps.hub} · QA" is not a deployment of a middleware`));
+    assert.match(message, new RegExp(`extract flow of the instance QA "North": The target deployment "APP-2 - ${seed.apps.hub} · QA" is not a deployment of a middleware`));
     // An interface without instances: the source changes, nothing removed.
     const preview = await card(harness, ctx, { interface: seed.c.name, source: 'APP-4', middleware: [seed.apps.hub, 'APP-2'] });
     assert.equal(textOf(preview), `Source application: APP-1 - ${seed.apps.erp} → APP-4 - ${seed.apps.store}.\n\nNothing is removed: the instances and their configurations stay.\n\n${UNDO}`);
@@ -473,7 +473,7 @@ async function testCodedRefusals(harness: Harness) {
         [new BadRequestException({ code: 'INTERFACE_COMPANY_OUTSIDE_APPLICATIONS', message: 'The company "Acme Secret" is a company of neither', params: { name: 'Acme Secret' } }),
           `${REFUSED} A company the interface is limited to is a company of neither its new source nor its new target: remove it from the companies of the interface first.`],
         [new BadRequestException({ code: 'INTERFACE_MAPPING_RULE_NOT_FOUND', message: 'Mapping rule not found' }), `${REFUSED} A mapping rule of this change no longer exists: prepare the card again.`],
-        [new BadRequestException({ code: 'INTERFACE_ROUTE_CHANGE_LEG_TYPE_ABSENT', message: 'Server words' }), `${REFUSED} The new route has no leg of the type chosen for a mapping rule.`],
+        [new BadRequestException({ code: 'INTERFACE_ROUTE_CHANGE_LEG_TYPE_ABSENT', message: 'Server words' }), `${REFUSED} The new route has no flow of the type chosen for a mapping rule.`],
         [new BadRequestException({ code: 'INTERFACE_PATH_WRONG_APPLICATION', message: 'Server words' }), `${REFUSED} A deployment no longer belongs to the application of its end.`],
         [new ConflictException({ code: 'INTERFACE_CHANGE_PREVIEW_CHANGED', message: 'Server words', preview: { route_changed: true, removes: [], blockers: [] } }), STALE],
       ] as const) {
@@ -534,9 +534,9 @@ async function testCapsAndStatements(harness: Harness) {
   const many = await scenario(28);
   assert.deepEqual([many.card, many.approval], [few.card, few.approval], 'the statements do not grow with the mapping rules');
   assert.match(many.text, /\n\nNetwork connections left without any interface link: 25 \((?:CON-\d+ - [A-Za-z ]+\d*, ){20}and 5 more\)\.\n\n/);
-  assert.match(many.text, /\n\nMapping rules moved to a leg of the new route: 30\n- mapping rule without a title \(Load\) → Direct\n(?:- .+\n){19}- and 10 more\n\n/);
+  assert.match(many.text, /\n\nMapping rules moved to a flow of the new route: 30\n- mapping rule without a title \(Load\) → Direct\n(?:- .+\n){19}- and 10 more\n\n/);
   // A rule without a title is listed, with the way to place it.
-  assert.match(many.refusal, /in mapping_rules: a rule without a title \(load leg\), "Codes" \(extract leg\), "Dates" \(load leg\), .+, and 10 more\. A rule without a title cannot be named: give its choice with other_rules, which applies to every rule not named in mapping_rules; nothing was prepared\.$/);
+  assert.match(many.refusal, /in mapping_rules: a rule without a title \(load flow\), "Codes" \(extract flow\), "Dates" \(load flow\), .+, and 10 more\. A rule without a title cannot be named: give its choice with other_rules, which applies to every rule not named in mapping_rules; nothing was prepared\.$/);
 }
 
 /** update_business_record on a simple interface (one instance, one binding, nothing shared): an older card, nothing written. */

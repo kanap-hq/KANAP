@@ -80,6 +80,21 @@ describe('PreviewCard, the records a row import updates', () => {
     expect(link).toHaveAttribute('href', '/portfolio/projects/PRJ-4');
   });
 
+  it('says under each record the values the import changes, before and after', () => {
+    const preview = card('applications', { updated: 1, unchanged: 0 }, {
+      updates: [{ row: 2, ref: 'APP-5', name: 'Ledger', changesTotal: 4, changes: [
+        { column: 'criticality', before: 'Critical', after: 'High' },
+        { column: 'notes', before: 'Old', after: null },
+        { column: 'supplier_name', after: 'SAP' },
+      ] }],
+      updatesTotal: 1,
+    });
+    preview.import_mapping!.columns = [{ column: 'criticality', title: 'Criticality', kind: 'codes' }] as any;
+    renderCard(preview);
+    const lines = ['Criticality: Critical → High', 'notes: Old → empty', 'supplier_name: SAP', 'And 1 more.'];
+    for (const line of lines) expect(screen.getByText((_, element) => element?.children.length === 0 && element.textContent === line)).toBeInTheDocument();
+  });
+
   it('names a record without a reference by its name, and counts the updates beyond the first ten', () => {
     const updates = Array.from({ length: 12 }, (_, index) => ({ row: index + 2, ref: null, name: `Centre ${index + 1}` }));
     renderCard(card('cost_centers', { updated: 14, unchanged: 0 }, { updates, updatesTotal: 14 }));

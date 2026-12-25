@@ -11,7 +11,7 @@ import { readDeliveryRoutes } from '../interfaces/interface-deliveries';
 import { readInterfaceInstanceSelection } from '../interfaces/interface-instance-selection';
 import { instanceSelection } from '../interfaces/interface-read-query';
 import { readDeclaredMiddleware } from '../interfaces/interface-middleware';
-import { treatmentFields } from '../interfaces/interface-treatment';
+import { JOB_VALUES, type InterfaceJob } from '../interfaces/interface-jobs';
 import { readEffectiveBindings, readEffectiveLegs } from '../interfaces/interface-usage-read';
 import { ENVIRONMENTS, type InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 import { InterfacesService } from '../interfaces/services/interfaces.service';
@@ -26,9 +26,6 @@ export const INTERFACE_FILE_LINKS_WITHHELD = 'INTERFACE_FILE_LINKS_WITHHELD';
 
 type Query = Record<string, unknown>;
 type Row = Array<string | null>;
-const TECHNICAL = ['source_endpoint', 'target_endpoint', 'trigger_details', 'env_job_name', 'authentication_mode',
-  'monitoring_url', 'env_notes', 'status'] as const;
-type Technical = Record<(typeof TECHNICAL)[number] | 'integration_tool_application_id', string | null>;
 
 /** 400 `INTERFACE_FILE_TOO_LARGE` beyond the rows an import reads. */
 export function assertInterfaceFileSize(rows: number, max = INTERFACE_FILE_MAX_ROWS): void {
@@ -56,7 +53,7 @@ export class InterfaceFileExportService {
   /**
    * The interface file of the interfaces the list keeps (`q`, `filters`) and of their instances the usage reads
    * keep (`environment`, `used_environment`, ...: every attachment by default), each value written once:
-   * interfaces, legs, instances, usages, then network links.
+   * interfaces, legs, instances, jobs, usages, then network links.
    * Without Infrastructure, no link row, no server a job runs on and the warning `INTERFACE_FILE_LINKS_WITHHELD`. A constant number of queries.
    * `maxRows` is the ceiling of the file; only a spec lowers it.
    */
@@ -130,7 +127,7 @@ export async function readInterfaceTable(mg: EntityManager, reader: InterfaceUsa
     .filter((usage) => usage.interface_instance_id && instanceAt.has(usage.interface_instance_id)),
   (usage) => [instanceAt.get(usage.interface_instance_id!)!, usage.order_index ?? Number.MAX_SAFE_INTEGER, usage.id]);
   // Refused before the deployments and links are read: these rows are written whatever follows.
-  assertInterfaceFileSize(intfs.length + legs.length + instances.length + usages.length, maxRows);
+  assertInterfaceFileSize(intfs.length + legs.length + instances.length + usages.length + new Set(usages.flatMap((usage) => usage.jobs.map((job) => job.id))).size, maxRows);
 
   let extended = version === '2';
   if (!extended) {
@@ -141,23 +138,21 @@ export async function readInterfaceTable(mg: EntityManager, reader: InterfaceUsa
       extended = true;
     }
   }
-  type Treatment = Record<typeof treatmentFields[number], string | null>;
   if (extended && intfs.some(row => !row.reference)) throw incompatibleFile();
-  const deployments = await readDeploymentCells(mg, tenantId,
-    usages.flatMap((row) => [row.source_instance_id, row.target_instance_id]));
+  const network = selection.network ?? (await readCrossReadAccess(mg, reader)).infrastructure;
+  // Each job once, in the order the flows first name it.
+  const jobs = [...new Map(usages.flatMap((usage) => usage.jobs).map((job): [string, InterfaceJob] => [job.id, job])).values()];
+  const servers = !network ? new Map<string, string>() : await readServerReferences(mg, tenantId, jobs.flatMap((job) => job.runner_asset_id ?? []));
+  const deployments = await readDeploymentCells(mg, tenantId, [
+    ...usages.flatMap((row) => [row.source_instance_id, row.target_instance_id]), ...jobs.flatMap((job) => job.runner_instance_id ?? [])]);
   const applications = await readApplicationReferences(mg, tenantId, [
     ...legs.flatMap(l => [l.source_application_id ?? null, l.target_application_id ?? null]),
-    ...intfs.flatMap((row) => [row.source_application_id, row.target_application_id, ...row.middleware]),
-    ...usages.map((row) => row.integration_tool_application_id)]);
+    ...intfs.flatMap((row) => [row.source_application_id, row.target_application_id, ...row.middleware])]);
   // A missing business reference must not erase a local endpoint from the extended file.
   const app = (id: string | null) => (id ? applications.get(id) ?? (extended ? id : null) : null);
   const ends = (row: { source_instance_id: string; target_instance_id: string }) => ({
     source_deployment: deployments.get(row.source_instance_id) ?? null, target_deployment: deployments.get(row.target_instance_id) ?? null,
   });
-  const technical = (row: Technical) => ({
-    ...Object.fromEntries(TECHNICAL.map((field) => [field, row[field]])), integration_tool: app(row.integration_tool_application_id),
-  });
-
   type Extra = Partial<Record<typeof EXTRA_HEADERS[number], string | null>>;
   type Cells = Partial<Record<InterfaceFileColumn, string | null>>;
   const rowOf = (type: InterfaceFileRowType, cells: Cells, extra: Extra = {}): Row => extended
@@ -167,9 +162,6 @@ export async function readInterfaceTable(mg: EntityManager, reader: InterfaceUsa
   const deploymentsOf = (row: { source_instance_id: string; target_instance_id: string }) => ({
     source_deployment_id: row.source_instance_id, target_deployment_id: row.target_instance_id,
   });
-  const network = selection.network ?? (await readCrossReadAccess(mg, reader)).infrastructure;
-  const output = (row: Partial<Treatment>) => Object.fromEntries(treatmentFields.map(field =>
-    [field, field === 'job_runner_asset_id' && !network ? null : row[field] ?? null]));
   const rows: Row[] = [
     ...interfaceRows.map((row) => rowOf('interface', {
       ref: row.reference, business_code: row.business_code, name: row.name, business_purpose: row.business_purpose,
@@ -189,13 +181,17 @@ export async function readInterfaceTable(mg: EntityManager, reader: InterfaceUsa
       ref: row.id, interface: referenceOf(row.interface_id), name: row.name, environment: row.environment, lifecycle: lifecycles.get(row.id) ?? null,
       companies: writeDesignationList(row.companies.map((number) => `COMP-${number}`)) || null,
     })),
+    ...jobs.map((job) => rowOf('job', {
+      ref: job.id, name: job.name, roles: writeDesignationList(job.roles) || null,
+      runs_on: job.runner_instance_id ? deployments.get(job.runner_instance_id) ?? null : servers.get(job.runner_asset_id ?? '') ?? null,
+      ...Object.fromEntries(JOB_VALUES.map((field) => [field, job[field]])),
+    })),
     ...usages.map((usage) => rowOf('usage', {
       interface: referenceOf(usage.interface_id), instance: usage.interface_instance_id, environment: usage.environment,
       leg_type: usage.leg_type,
       source_environment: usage.source_environment, target_environment: usage.target_environment, ...ends(usage),
-      ...technical(usage), ...(extended && { ref: usage.id, status: usage.status,
-        trigger_type: usage.trigger_type, integration_pattern: usage.integration_pattern }),
-    }, { leg: usage.interface_leg_id, ...deploymentsOf(usage), ...output(usage) })),
+      status: usage.status, jobs: writeDesignationList(usage.jobs.map((job) => job.id)) || null, ...(extended && { ref: usage.id }),
+    }, { leg: usage.interface_leg_id, ...deploymentsOf(usage) })),
   ];
 
   if (extended) {
@@ -247,6 +243,13 @@ export async function readInterfaceTable(mg: EntityManager, reader: InterfaceUsa
     for (const cells of rows) cells[count] = String(rows.length);
   }
   return { rows, headers, warnings };
+}
+
+/** The `AST-n` of each server a job runs on. */
+async function readServerReferences(mg: EntityManager, tenantId: string, ids: string[]): Promise<Map<string, string>> {
+  const rows: Array<{ id: string; reference: string }> = ids.length ? await mg.query(
+    'SELECT id, asset_reference AS reference FROM assets WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND asset_reference IS NOT NULL', [tenantId, [...new Set(ids)]]) : [];
+  return new Map(rows.map((row) => [row.id, row.reference]));
 }
 
 /** The `APP-n` of each application that has one (set at insertion by `trg_applications_sequential_id`). */

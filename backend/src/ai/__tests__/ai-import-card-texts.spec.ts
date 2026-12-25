@@ -150,8 +150,9 @@ function instructionsNameTheCardsOwnChoices() {
   const hint = new PrepareImportMappingAiMutationOperation({} as any).writePreview.prompt_hint;
   assert.match(hint, /The card has no other choice, beside approving or rejecting it: undo a match or restore it, that box for all the missing suppliers at once, and what to do with those rows\./);
   assert.match(hint, /Nobody removes one supplier or corrects an account or a cell on it: such a correction is asked here, or made in the file\./);
-  assert.match(hint, /never say which ones it fills or changes/);
-  console.log('  the model names the card\'s own choices, and no field an update changes: OK');
+  assert.match(hint, /names between brackets the fields each update changes: tell those, never another/);
+  assert.match(hint, /never count the lines of the file yourself, in a sentence before the card either/);
+  console.log('  the model names the card\'s own choices, and only the fields the check says an update changes: OK');
 }
 
 /**

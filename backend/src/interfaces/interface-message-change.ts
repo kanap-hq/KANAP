@@ -4,6 +4,7 @@ import type { EntityManager } from 'typeorm';
 import { writeAuditLogs } from '../audit/audit.service';
 import { touchUpdatedAt } from '../common/updated-at-trigger';
 import { stable } from '../interface-bindings/interface-instance-commands.service';
+import { dropMessageJobs } from '../interface-bindings/interface-job-writes';
 import { treatmentAccess } from '../interface-bindings/interface-treatments';
 import { lockInterfaceWriteScope } from './interface-companies';
 import type { MessageEdit } from './interface-editor-command';
@@ -65,10 +66,12 @@ export async function editMessage(mg: EntityManager, actor: InterfaceImpactAcces
     // An instance whose own list held this message alone keeps a list of its own, now empty.
     const alone = links.filter(l => l.interface_instance_id && l.mapping_set_id === key && !links.some(o => o !== l
       && o.output_leg_id === l.output_leg_id && o.interface_instance_id === l.interface_instance_id));
+    const base = { userId, sourceRef: randomUUID() };
+    const unlinked = await dropMessageJobs(mg, tenant, base, before);
     await mg.query('DELETE FROM interface_mapping_sets WHERE tenant_id=$1 AND interface_id=$2 AND id=$3', [tenant, id, key]);
     await insertMessageLinks(mg, tenant, alone.map(l => ({ ...l, mapping_set_id: null })));
-    await writeAuditLogs(mg, [{ table: 'interface_mapping_sets', action: 'delete', recordId: key!,
-      parent: { table: 'interfaces', id }, userId, sourceRef: randomUUID(), before, after: null }]);
+    await writeAuditLogs(mg, [...unlinked, { ...base, table: 'interface_mapping_sets', action: 'delete', recordId: key!,
+      parent: { table: 'interfaces', id }, before, after: null }]);
   }
   if (output) {
     const next = change.action === 'inherit' ? null

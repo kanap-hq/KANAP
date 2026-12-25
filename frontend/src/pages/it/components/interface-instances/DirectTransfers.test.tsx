@@ -6,7 +6,7 @@ import i18n from '../../../../i18n';
 import { createAppTheme } from '../../../../config/ThemeContext';
 import InterfaceInstancesTab from './InterfaceInstancesTab';
 import TreatmentDialog from './TreatmentDialog';
-import { id, instance } from './pathTestData';
+import { id, instance, jobId, withJobs } from './pathTestData';
 
 const get = vi.fn();
 const post = vi.fn();
@@ -32,23 +32,19 @@ const usage = (n: number, source: number, target: number, extra: object = {}) =>
   id: id(20 + n), interface_instance_id: id(1), interface_leg_id: id(10 + n), environment: 'prod', status: 'active',
   leg_type: 'direct', source_application_name: APPS[source], target_application_name: APPS[target],
   source_environment: 'prod', target_environment: 'prod', source_deployment: deployment(source), target_deployment: deployment(target),
-  cross_environment: false, outside_interface_instance_environment: false, env_job_name: null, effective_job_name: null,
-  job_runner_instance_id: null, job_runner_asset_id: null, ...extra,
+  cross_environment: false, outside_interface_instance_environment: false, ...extra,
 });
-const server = (n: number, name: string) => ({ job_runner_asset_id: id(500 + n), runner: { kind: 'server', name } });
-const named = (job: string, extra: object = {}) => ({ env_job_name: job, effective_job_name: job, ...extra });
-const link = (name: string) => ({ connection_reference: 'CON-1', name });
-function reading(usages: ReturnType<typeof usage>[], legs = [leg(1, 0, 1), leg(2, 0, 2), leg(3, 0, 3)], networks: Record<string, object[]> = {},
+const server = (n: number, name: string) => ({ runner_asset_id: id(500 + n), runner: { kind: 'server', name } });
+const named = (name: string, place: object = {}) => ({ runs: [{ name, ...place }] });
+const link = (flow: number, name: string) => ({ id: 'link ' + flow, interface_binding_id: id(flow), connection_reference: 'CON-1', name });
+function reading(usages: ReturnType<typeof usage>[], legs = [leg(1, 0, 1), leg(2, 0, 2), leg(3, 0, 3)], networks: object[] = [],
   messages: object = { items: [], links: [] }) {
-  return {
+  return withJobs({
     id: id(99), legs, middleware: [], effective_companies: [], deployments: APPS.map((_, n) => deployment(n)),
     deliveries: legs.map((l) => ({ route: 'direct', output_leg_id: l.id, input_leg_ids: [l.id], step_leg_ids: [] })),
-    treatments: usages.map((u) => ({ leg_type: 'direct', source_binding_id: u.id,
-      source_instance_id: u.source_deployment.id, target_instance_id: u.target_deployment.id,
-      runner: (u as { runner?: object }).runner, connections: networks[u.id] ?? [], usages: [{ id: u.id, interface_instance_id: id(1), environment: 'prod', status: u.status }] })),
-    messages,
+    network_links: networks, messages,
     instances: usages.length ? [instance(1, null, 'prod', usages as never)] : [],
-  };
+  });
 }
 const three = (...extra: object[]) => [1, 2, 3].map((n, i) => usage(n, 0, n, extra[i]));
 
@@ -80,11 +76,11 @@ async function pick(form: Awaited<ReturnType<typeof dialog>>, name: string, opti
 }
 /** A text typed, then its field left: that is when it is saved. */
 const type = (form: Awaited<ReturnType<typeof dialog>>, name: string, value: string) => {
-  const box = form.getByRole('textbox', { name, hidden: true });
+  const box = form.getByRole(name.startsWith('Job name') ? 'combobox' : 'textbox', { name, hidden: true });
   fireEvent.change(box, { target: { value } });
   fireEvent.blur(box);
 };
-const writes = () => post.mock.calls.filter(([url]) => url.endsWith('/apply')).map(([, body]) => body.command.change);
+const writes = () => post.mock.calls.filter(([url]) => url.endsWith('/apply')).map(([, { command }]) => ({ ...command.change, ...(command.job_id && { job: command.job_id }) }));
 const written = async (count = 1) => {
   await waitFor(() => expect(writes()).toHaveLength(count));
   return writes()[count - 1];
@@ -99,8 +95,8 @@ describe('Direct transfers in the instances', () => {
   afterEach(cleanup);
 
   it('draws one job that feeds three destinations with one source and one box', async () => {
-    await open(reading(three(named('Night', { job_runner_instance_id: id(300) }), {}, { status: 'proposed' }), undefined,
-      { [id(21)]: [link('Fibre West')], [id(22)]: [link('Fibre East')] }));
+    await open(reading(three(named('Night', { runner_instance_id: id(300) }), named('Night', { runner_instance_id: id(300) }), { ...named('Night', { runner_instance_id: id(300) }), status: 'proposed' }), undefined,
+      [link(21, 'Fibre West'), link(22, 'Fibre East')]));
     expect(screen.getAllByText('SAP')).toHaveLength(1);
     // The box keeps its word: a name there would read as a middleware.
     expect(card('Direct · Salesforce, Entra, Planon$')).toBeVisible();
@@ -117,18 +113,18 @@ describe('Direct transfers in the instances', () => {
     for (const [extra, mark] of [
       [server(1, 'BATCH-01'), 'Night · Runs on BATCH-01'],
       [{}, 'Night'],
-      [{ job_runner_asset_id: undefined, job_runner_withheld: true }, 'Night · Server hidden without access to Infrastructure'],
+      [{ runner_withheld: true, runner: { kind: 'server', withheld: true } }, 'Night · A server'],
     ] as const) {
       await open(reading([usage(1, 0, 1, named('Night', extra))], [leg(1, 0, 1)]));
       expect(card('Direct · Salesforce$')).toBeVisible();
       fireEvent.click(screen.getByRole('button', { name: mark }));
       const form = await dialog();
       expect(field(form, 'Runs on')).toHaveValue(mark.endsWith('BATCH-01') ? 'BATCH-01' : '');
-      if (mark.includes('hidden')) expect(field(form, 'Runs on')).toBeDisabled();
+      if (mark.includes('A server')) expect(field(form, 'Runs on')).toBeDisabled();
       cleanup();
     }
-    await open(reading([usage(1, 0, 1, { job_runner_instance_id: id(301) })], [leg(1, 0, 1)]));
-    expect(screen.getByRole('button', { name: 'Unnamed job · Runs on Salesforce Prod' })).toBeVisible();
+    await open(reading([usage(1, 0, 1, named('Push', { runner_instance_id: id(301) }))], [leg(1, 0, 1)]));
+    expect(screen.getByRole('button', { name: 'Push · Runs on Salesforce Prod' })).toBeVisible();
     expect(card('Direct · Salesforce$')).toBeVisible();
   });
 
@@ -211,33 +207,32 @@ describe('Direct transfers in the instances', () => {
     expect(form.queryByRole('combobox', { name: 'Flow' })).toBeNull();
     expect(form.queryByRole('combobox', { name: 'Applies to' })).toBeNull();
     type(form, 'Job name', 'Day');
-    expect(await written()).toEqual({ operation: 'update_binding', interface_binding_id: id(21), env_job_name: 'Day', status: 'active' });
+    expect(await written()).toEqual({ job: jobId('Night'), action: 'rename', fields: { name: 'Day' } });
     expect(form.queryByRole('button', { name: 'Save' })).toBeNull();
     expect(form.getByRole('button', { name: 'Close' })).toBeEnabled();
   });
 
-  it.each([[1, 2], [2, 1]])('names the two instances a cleared job would leave alike (%i, %i)', async (one, two) => {
+  it.each([[1, 2], [2, 1]])('names the two instances a removed job would leave alike (%i, %i)', async (one, two) => {
     const qa = [1, 2].map((n) => ({ ...usage(1, 0, 1, named(n === 1 ? 'job-qa' : 'job2')), id: id(20 + n), interface_instance_id: id(n) }));
-    await open({ ...reading(qa, [leg(1, 0, 1)]),
-      instances: qa.map((u, i) => ({ ...instance(i + 1, null, 'qa', [u] as never), auto_name: u.env_job_name })) });
+    await open(withJobs({ ...reading([], [leg(1, 0, 1)]),
+      instances: qa.map((u, i) => ({ ...instance(i + 1, null, 'qa', [u] as never), auto_name: ['job-qa', 'job2'][i] })) }));
     fireEvent.click(screen.getAllByRole('button', { name: /^SAP/ })[1]);
     const form = await dialog();
     post.mockResolvedValue({ data: { ...effect, blockers: [{ code: 'INTERFACE_INSTANCE_DUPLICATE_PATH', params: { instance: id(one), twin: id(two) } }] } });
-    type(form, 'Job name', '');
+    fireEvent.click(form.getByRole('button', { name: 'Remove · job2' }));
     expect(await form.findByText('This instance and QA · job-qa would be duplicates: same deployments, same companies. Give one of them a different job, or delete one.')).toBeVisible();
-    expect(post.mock.calls[0][1].command.change).toMatchObject({ interface_binding_id: id(22), env_job_name: null });
+    expect(post.mock.calls[0][1].command.change).toEqual({ operation: 'update_binding', interface_binding_id: id(22), jobs: [] });
     expect(writes()).toEqual([]);
-    // The name just cleared does not come back in grey, as a default would.
-    expect(form.getByRole('textbox', { name: 'Job name' })).toHaveValue('');
-    expect(form.getByRole('textbox', { name: 'Job name' })).not.toHaveAttribute('placeholder', 'job2');
+    expect(form.getByRole('combobox', { name: 'Job name' })).toHaveValue('job2');
   });
 
-  it('keeps in grey the job a transfer takes from its flow', async () => {
-    await open(reading([usage(1, 0, 1, named('Night'))], [{ ...leg(1, 0, 1), job_name: 'Nightly' as never }]));
+  it('shows the name of a job again when it is left empty', async () => {
+    await open(reading([usage(1, 0, 1, named('Night'))], [leg(1, 0, 1)]));
     fireEvent.click(card('SAP'));
     const form = await dialog();
-    fireEvent.change(form.getByRole('textbox', { name: 'Job name' }), { target: { value: '' } });
-    expect(form.getByRole('textbox', { name: 'Job name' })).toHaveAttribute('placeholder', 'Nightly');
+    type(form, 'Job name', '');
+    expect(form.getByRole('combobox', { name: 'Job name' })).toHaveValue('Night');
+    expect(post).not.toHaveBeenCalled();
   });
 
   it('gives a first name to every transfer in one confirmed command, with no scope to choose', async () => {
@@ -250,7 +245,7 @@ describe('Direct transfers in the instances', () => {
     post.mockResolvedValueOnce({ data: { ...effect, blockers: [{ code: 'INTERFACE_INSTANCE_DUPLICATE_PATH' }] } });
     type(form, 'Job name · 3 flows', 'Dusk');
     expect(await form.findByText(/^Two instances would be duplicates/)).toBeVisible();
-    expect(form.getByRole('textbox', { name: 'Job name · 3 flows' })).toHaveValue('Dusk');
+    expect(form.getByRole('combobox', { name: 'Job name · 3 flows' })).toHaveValue('Dusk');
     expect(scope()).toHaveAttribute('aria-disabled', 'true');
     post.mockClear();
     post.mockResolvedValueOnce({ data: { ...effect, requires_confirmation: true } });
@@ -262,7 +257,7 @@ describe('Direct transfers in the instances', () => {
     fireEvent.click(review.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
     expect(post.mock.calls[1][1].command.change).toEqual({ operation: 'update_bindings', interface_instance_id: id(1),
-      bindings: [21, 22, 23].map((n) => ({ interface_binding_id: id(n), env_job_name: 'Night' })) });
+      bindings: [21, 22, 23].map((n) => ({ interface_binding_id: id(n), jobs: [{ name: 'Night', key: 'new' }] })) });
     await waitFor(() => expect(screen.queryByText(/^Two instances would be duplicates/)).toBeNull());
   });
 
@@ -277,30 +272,29 @@ describe('Direct transfers in the instances', () => {
     await form.findByText('Saved');
     type(form, 'Job name', 'Day');
     // The third one, drawn with the first, has no job: nothing is written on it.
-    expect(await written(2)).toEqual({ operation: 'update_binding', interface_binding_id: id(22), env_job_name: 'Day' });
+    expect(await written(2)).toEqual({ operation: 'update_binding', interface_binding_id: id(22), jobs: [{ from: jobId('Night'), name: 'Day' }] });
   });
 
   it('shows a transfer without a job as such beside the job of another, and gives it that job on request', async () => {
-    const first = named('Night', { job_runner_instance_id: id(300) });
+    const first = named('Night', { runner_instance_id: id(300) });
     await open(reading(three(first, {}, {})));
     fireEvent.click(card('Entra'));
     const form = await dialog();
     // The two without a job share the field: a name typed is theirs, never that of the first.
-    expect(form.getByRole('textbox', { name: 'Job name · 2 flows' })).toHaveValue('');
+    expect(form.getByRole('combobox', { name: 'Job name · 2 flows' })).toHaveValue('');
     expect(field(form, 'Runs on')).toHaveValue('');
     await pick(form, 'Applies to', 'This flow only');
-    expect(form.getByRole('textbox', { name: 'Job name' })).toHaveValue('');
+    expect(form.getByRole('combobox', { name: 'Job name' })).toHaveValue('');
     // A name half typed that is the one of another transfer does not take it in.
-    fireEvent.change(form.getByRole('textbox', { name: 'Job name' }), { target: { value: 'Night' } });
+    fireEvent.change(form.getByRole('combobox', { name: 'Job name' }), { target: { value: 'Night' } });
     get.mockImplementation(served(reading(three(first, named('Nightly'), {}))));
     type(form, 'Job name', 'Nightly');
-    expect(await written()).toEqual({ operation: 'update_binding', interface_binding_id: id(22), env_job_name: 'Nightly' });
+    expect(await written()).toEqual({ operation: 'update_binding', interface_binding_id: id(22), jobs: [{ name: 'Nightly', key: 'new' }] });
     await form.findByText('Saved');
     await pick(form, 'Flow', 'SAP Prod → Planon Prod');
-    expect(form.getByRole('textbox', { name: 'Job name' })).toHaveValue('');
+    expect(form.getByRole('combobox', { name: 'Job name' })).toHaveValue('');
     await pick(form, 'Applies to', 'The 2 flows');
-    const night = { env_job_name: 'Night', job_runner_instance_id: id(300), job_runner_asset_id: null };
-    expect((await written(2))).toMatchObject({ interface_binding_id: id(23), ...night });
+    expect((await written(2))).toEqual({ operation: 'update_binding', interface_binding_id: id(23), jobs: [{ id: jobId('Night', id(300)) }] });
   });
 
   it('writes one binding when only that transfer changes, and joins the others again on request', async () => {
@@ -309,10 +303,10 @@ describe('Direct transfers in the instances', () => {
     const form = await dialog();
     await pick(form, 'Applies to', 'This flow only');
     type(form, 'Job name', 'Day');
-    expect(await written()).toEqual({ operation: 'update_binding', interface_binding_id: id(22), env_job_name: 'Day' });
+    expect(await written()).toEqual({ operation: 'update_binding', interface_binding_id: id(22), jobs: [{ from: jobId('Night'), name: 'Day' }] });
     await form.findByText('Saved');
     await pick(form, 'Applies to', 'The 3 flows');
-    expect(form.getByRole('textbox', { name: 'Job name · 3 flows' })).toHaveValue('Night');
+    expect(form.getByRole('combobox', { name: 'Job name · 3 flows' })).toHaveValue('Night');
   });
 
   it('saves each transfer as it changes, and the job on all of them', async () => {
@@ -324,32 +318,25 @@ describe('Direct transfers in the instances', () => {
     await form.findByText('Saved');
     await pick(form, 'Flow', 'SAP Prod → Planon Prod');
     expect(field(form, 'Status')).toHaveTextContent('Active');
-    fireEvent.click(form.getByText('Addresses, format and network'));
-    type(form, 'Target address', '/rooms');
-    expect(await written(2)).toEqual({ operation: 'update_binding', interface_binding_id: id(23), target_endpoint: '/rooms' });
-    await form.findByText('Saved');
     await pick(form, 'Runs on', 'SAP Prod');
-    const runner = { job_runner_instance_id: id(300), job_runner_asset_id: null };
-    expect(await written(3)).toEqual({ operation: 'update_bindings', interface_instance_id: id(1),
-      bindings: [21, 22, 23].map((n) => ({ interface_binding_id: id(n), ...runner })) });
+    expect(await written(2)).toEqual({ job: jobId('Night'), action: 'rename', fields: { runner_instance_id: id(300), runner_asset_id: null } });
   });
 
   it.each([
-    ['a deployment of the interface', 'SAP Prod', { job_runner_instance_id: id(300), job_runner_asset_id: null }],
-    ['a scheduler', 'Scheduler Prod', { job_runner_instance_id: id(390), job_runner_asset_id: null }],
-    ['a server', 'BATCH-02', { job_runner_instance_id: null, job_runner_asset_id: id(502) }],
-  ])('sends both kinds of place for every binding when the job moves to %s', async (_, option, runner) => {
+    ['a deployment of the interface', 'SAP Prod', { runner_instance_id: id(300), runner_asset_id: null }],
+    ['a scheduler', 'Scheduler Prod', { runner_instance_id: id(390), runner_asset_id: null }],
+    ['a server', 'BATCH-02', { runner_instance_id: null, runner_asset_id: id(502) }],
+  ])('sends both kinds of place when the job moves to %s', async (_, option, runner) => {
     // Each holds a server: it refuses a deployment unless its own place is emptied.
-    const usages = [usage(1, 0, 1, server(1, 'BATCH-01')), usage(2, 0, 2, server(1, 'BATCH-01'))];
+    const usages = [1, 2].map((n) => usage(n, 0, n, named('Night', server(1, 'BATCH-01'))));
     const data = reading(usages, [leg(1, 0, 1), leg(2, 0, 2)]);
     const onWrite = vi.fn(async () => 'saved' as const);
     get.mockImplementation(served({}));
-    wrap(<TreatmentDialog data={data as never} cell={{ instance: data.instances[0], leg: data.legs[0], usage: usages[0], job: usages } as never}
-      onSave={vi.fn()} onWrite={onWrite} onClose={vi.fn()} saving={false} readOnly={false} network={false} refresh={vi.fn()} onOpen={vi.fn()} />);
+    wrap(<TreatmentDialog data={data as never} cell={{ instance: data.instances[0], leg: data.legs[0], usage: data.instances[0].usages[0], job: data.instances[0].usages } as never}
+      onSave={vi.fn()} onWrite={onWrite} onClose={vi.fn()} saving={false} readOnly={false} refresh={vi.fn()} onOpen={vi.fn()} />);
     const form = await dialog();
     await pick(form, 'Runs on', option);
-    await waitFor(() => expect(onWrite).toHaveBeenCalledWith({ operation: 'update_bindings', interface_instance_id: id(1),
-      bindings: [21, 22].map((n) => ({ interface_binding_id: id(n), ...runner })) }, []));
+    await waitFor(() => expect(onWrite).toHaveBeenCalledWith({ operation: 'edit_job', job_id: jobId('Night', id(501)), change: { action: 'rename', fields: runner } }));
   });
 
   it('removes the selected transfer only, named in the confirmation', async () => {
@@ -357,7 +344,7 @@ describe('Direct transfers in the instances', () => {
     await open(data);
     fireEvent.click(card('Planon'));
     const form = await dialog();
-    post.mockResolvedValueOnce({ data: { ...effect, removes: [{ table: 'interface_bindings' }], removed_treatments: [data.treatments[2]] } });
+    post.mockResolvedValueOnce({ data: { ...effect, removes: [{ table: 'interface_bindings' }] } });
     fireEvent.click(form.getByRole('button', { name: 'Remove' }));
     const confirm = within(await screen.findByRole('dialog', { name: 'Remove' }));
     expect(confirm.getByText('SAP Prod → Planon Prod')).toBeVisible();
@@ -372,7 +359,7 @@ describe('Direct transfers in the instances', () => {
     const form = await dialog();
     await pick(form, 'Flow', 'SAP Prod → Planon Prod');
     expect(field(form, 'Destination')).toHaveTextContent('Planon Prod');
-    expect(form.getByRole('textbox', { name: 'Job name · 2 flows' })).toBeDisabled();
+    expect(form.getByRole('combobox', { name: 'Job name · 2 flows' })).toBeDisabled();
     expect(form.queryByRole('combobox', { name: 'Applies to' })).toBeNull();
     expect(form.queryByRole('button', { name: 'Save' })).toBeNull();
     expect(form.queryByRole('button', { name: 'Remove' })).toBeNull();
@@ -407,7 +394,8 @@ describe('Direct transfers of a new instance', () => {
     await pick(form, 'Runs on', 'SAP Prod');
     const { change } = await created(form);
     expect(change.bindings).toEqual([[11, 301], [12, 302], [13, 303]].map(([key, target]) => ({ interface_leg_id: id(key),
-      source_instance_id: id(300), target_instance_id: id(target), status: 'active', env_job_name: 'Night', job_runner_instance_id: id(300) })));
+      source_instance_id: id(300), target_instance_id: id(target), status: 'active',
+      jobs: [{ name: 'Night', runner_instance_id: id(300), runner_asset_id: null, key: 'new:0' }] })));
   });
 
   it('offers the environments of the applications, the first one without an instance chosen', async () => {
@@ -447,6 +435,9 @@ describe('Direct transfers of a new instance', () => {
 
   it('offers the deployments of the interface, then the other applications and the servers, and searches them', async () => {
     const form = await add([leg(1, 0, 1)]);
+    // The place waits for a name.
+    expect(field(form, 'Runs on')).toBeDisabled();
+    type(form, 'Job name', 'Night');
     act(() => field(form, 'Runs on').focus());
     fireEvent.mouseDown(field(form, 'Runs on'));
     await screen.findByRole('option', { name: 'BATCH-01' });
@@ -457,8 +448,7 @@ describe('Direct transfers of a new instance', () => {
     fireEvent.click(await screen.findByRole('option', { name: 'BATCH-02' }));
     await waitFor(() => expect(field(form, 'Runs on')).toHaveValue('BATCH-02'));
     const { change } = await created(form);
-    expect(change.bindings).toEqual([expect.objectContaining({ job_runner_asset_id: id(502) })]);
-    expect(change.bindings[0]).not.toHaveProperty('job_runner_instance_id');
+    expect(change.bindings[0].jobs).toEqual([{ name: 'Night', runner_instance_id: null, runner_asset_id: id(502), key: 'new:0' }]);
   });
 
   it('names the instance a new one would duplicate', async () => {
@@ -498,7 +488,7 @@ describe('Direct transfers of a new instance', () => {
     expect(form.getByText('SAP Prod, HR Prod')).toBeVisible();
     type(form, 'Job name', 'Night');
     fireEvent.click(form.getByRole('button', { name: 'Add', hidden: true }));
-    const common = { target_instance_id: id(350), status: 'active', env_job_name: 'Night' };
+    const common = { target_instance_id: id(350), status: 'active', jobs: [{ name: 'Night', key: 'new' }] };
     expect(await written()).toEqual({ operation: 'create_bindings', interface_instance_id: id(1), bindings: [
       { interface_leg_id: id(11), source_instance_id: id(300), ...common }, { interface_leg_id: id(12), source_instance_id: id(304), ...common }] });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

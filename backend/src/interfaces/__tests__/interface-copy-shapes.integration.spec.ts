@@ -1,4 +1,5 @@
 // @database-spec
+import { giveJob } from './interface-jobs.fixtures';
 import 'dotenv/config';
 import 'reflect-metadata';
 import type { QueryRunner } from 'typeorm';
@@ -101,10 +102,10 @@ const cell = (leg: string, source: string, target: string, environment: string) 
 async function valuesAreCopied() {
   await inRolledBackTransaction(async (runner) => {
     const s = await setup(runner, 'copy-values');
-    const records = await s.app('Records'), lab = await s.app('Laboratory'), hub = await s.app('Hub'), broker = await s.app('Broker');
+    const records = await s.app('Records'), lab = await s.app('Laboratory'), hub = await s.app('Hub');
     const a = await s.intf('Movements', records, lab, hub);
     const source = await s.deploy(records), relay = await s.deploy(hub), target = await s.deploy(lab);
-    await s.flow(a.id, 'prod', [[a.extract, source, relay, { integration_tool_application_id: broker, source_endpoint: 'sftp://north' }], [a.load, relay, target]]);
+    await s.flow(a.id, 'prod', [[a.extract, source, relay, { jobs: [{ name: 'Pull', runner_instance_id: source, source_addresses: 'sftp://north' }] }], [a.load, relay, target]]);
     await runner.query("UPDATE interface_legs SET job_name = 'Nightly' WHERE tenant_id = $1 AND id = $2", [s.tenantId, a.extract]);
     const sourceBefore = await s.bindingRows(a.id);
     const historyBefore = await runner.query('SELECT id FROM audit_log WHERE tenant_id = $1', [s.tenantId]);
@@ -118,13 +119,16 @@ async function valuesAreCopied() {
       { leg_type: 'load', trigger_type: 'scheduled', integration_pattern: 'etl_batch', data_format: 'json', job_name: null },
     ], 'the values of each leg');
     assert.deepEqual(await runner.query(
-      `SELECT l.leg_type, b.status, b.source_endpoint, b.integration_tool_application_id::text AS tool
+      `SELECT l.leg_type, b.status, ARRAY(SELECT concat_ws('|', j.name, j.source_addresses, j.runner_instance_id) FROM interface_binding_jobs x
+                JOIN interface_jobs j ON j.tenant_id = x.tenant_id AND j.id = x.job_id WHERE x.tenant_id = b.tenant_id AND x.binding_id = b.id ORDER BY x.position) AS jobs
          FROM interface_bindings b JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id
         WHERE b.tenant_id = $1 AND b.interface_id = $2 ORDER BY l.order_index`, [s.tenantId, copy.id],
     ), [
-      { leg_type: 'extract', status: 'active', source_endpoint: 'sftp://north', tool: broker },
-      { leg_type: 'load', status: 'active', source_endpoint: null, tool: null },
-    ], 'statuses, settings and the tool are kept');
+      { leg_type: 'extract', status: 'active', jobs: [`Pull|sftp://north|${source}`] },
+      { leg_type: 'load', status: 'active', jobs: [] },
+    ], 'statuses and jobs are kept');
+    const [{ jobs }] = await runner.query('SELECT count(*)::int AS jobs FROM interface_jobs WHERE tenant_id = $1', [s.tenantId]);
+    assert.equal(jobs, 1, 'the copy has the job of the source, which stays one');
     assert.deepEqual(await s.flowsOf(copy.id), [{ name: null, environment: 'prod', lifecycle: 'active', companies: [],
       bindings: [cell('extract', source, relay, 'prod'), cell('load', relay, target, 'prod')] }]);
     assert.deepEqual(await s.bindingRows(a.id), sourceBefore, 'the source keeps its usages');
@@ -250,7 +254,7 @@ async function statementsPerFlow() {
       const statements = async (flows: number) => {
         const a = await s.intf(`Results ${flows}`, records, lab);
         for (let i = 0; i < flows; i++) await s.flow(a.id, 'prod',
-          [[a.direct, source, target, { integration_tool_application_id: await s.app(`Tool ${flows} ${i}`) }]], { name: `Flow ${i}` });
+          [[a.direct, source, target, { jobs: [{ name: `Job ${flows} ${i}` }] }]], { name: `Flow ${i}` });
         const original = runner.query.bind(runner);
         let n = 0;
         const counted: Array<[string, (opts: object) => Promise<unknown>]> = [
@@ -297,15 +301,18 @@ async function todayShape() {
   await inRolledBackTransaction(async (runner) => {
     const s = await setup(runner, 'copy-today');
     const { route, hub, legacy, holdA } = await todayRoute(runner, s);
-    await legacy(route.extract, { env_notes: 'Prod notes', integration_tool_application_id: hub, source_endpoint: 'sftp://north' });
-    await legacy(route.load, { monitoring_url: 'https://watch' });
+    const extract = await legacy(route.extract);
+    const load = await legacy(route.load);
+    await giveJob(runner, s.tenantId, extract.id, { name: 'Pull', notes: 'Prod notes', source_addresses: 'sftp://north' });
+    await giveJob(runner, s.tenantId, load.id, { name: 'Push', monitoring_url: 'https://watch' });
     await legacy(route.qaLoad);
     await holdA();
     const legs = (id: string) => runner.query(
       `SELECT leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, job_name, order_index
          FROM interface_legs WHERE tenant_id = $1 AND interface_id = $2 ORDER BY order_index`, [s.tenantId, id]);
     const rows = async (id: string) => (await runner.query(
-      `SELECT b.*, l.leg_type, p.name AS flow_name, p.environment AS flow_environment, p.lifecycle AS flow_lifecycle,
+      `SELECT b.*, ARRAY(SELECT x.job_id::text FROM interface_binding_jobs x WHERE x.tenant_id = b.tenant_id AND x.binding_id = b.id ORDER BY x.position) AS jobs,
+              l.leg_type, p.name AS flow_name, p.environment AS flow_environment, p.lifecycle AS flow_lifecycle,
               (SELECT count(*) FROM interface_instance_companies c WHERE c.tenant_id = p.tenant_id AND c.interface_instance_id = p.id)::int AS flow_companies
          FROM interface_bindings b JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id
          JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
@@ -316,7 +323,7 @@ async function todayShape() {
       'SELECT count(*)::int AS n FROM interface_instances WHERE tenant_id = $1 AND interface_id = $2', [s.tenantId, id]))[0].n;
     // The complete copy: the source's bindings with their statuses and environment details, one flow per attachment.
     const expected = await rows(route.id);
-    assert.deepEqual(expected.filter((row: any) => row.env_notes || row.source_endpoint || row.monitoring_url).length, 2, 'details to keep');
+    assert.deepEqual(expected.filter((row: any) => row.jobs.length).length, 2, 'details to keep');
     for (const companyId of [undefined, s.A]) {
       const label = companyId ? 'for a company' : 'plain';
       const before = await runner.query('SELECT id FROM audit_log WHERE tenant_id = $1', [s.tenantId]);

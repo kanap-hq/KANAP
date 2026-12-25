@@ -634,7 +634,7 @@ async function testPromptKeepsTheUserLanguageBetweenToolCalls() {
     contextProfile: selectAiContextProfile('Importe ce fichier'),
   });
   // The screens' own words, in the person's language alone, each one when it is not known.
-  assert.match(french, /In French, the screens say "middleware" \(not intergiciel\), "feuille de route" \(not roadmap\) and, for an interface, "instance", "tronçon" and "flux" \(not liaison\)\./);
+  assert.match(french, /In French, the screens say "middleware" \(not intergiciel\), "feuille de route" \(not roadmap\) and, for an interface, "instance" and "flux" \(not liaison\)\./);
   assert.doesNotMatch(french, /In (German|Spanish), the screens say/);
   for (const language of ['French', 'German', 'Spanish']) assert.match(prompt, new RegExp(`In ${language}, the screens say "middleware"`, 'i'));
   assert.match(french, /The person's profile is in French: write in French when their messages give no other language\./);

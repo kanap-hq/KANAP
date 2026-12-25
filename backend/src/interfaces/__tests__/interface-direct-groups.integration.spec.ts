@@ -1,4 +1,5 @@
 // @database-spec
+import { giveJob } from './interface-jobs.fixtures';
 import 'dotenv/config';
 import 'reflect-metadata';
 import type { QueryRunner } from 'typeorm';
@@ -149,7 +150,7 @@ async function stale(runner: QueryRunner) {
   assert.equal((await flow()).legs.length, 2);
 }
 
-/** The dialog of a direct transfer to three targets writes the job once for the three bindings. */
+/** The dialog of a direct transfer to three targets writes the job once: one job for the three flows. */
 async function oneJob(runner: QueryRunner) {
   const { tenantId, actor, manager, add, flush, deploy, records, lab, pharmacy, imaging, scheduler, interface_id, direct, stored,
     preview, apply, save, history } = await setup(runner, 'groups-job');
@@ -159,32 +160,39 @@ async function oneJob(runner: QueryRunner) {
   const instance = (environment: string) => add('interface_instances', { interface_id, environment, lifecycle: 'active' });
   const prod = instance('prod'), qa = instance('qa');
   const bind = (interface_instance_id: string, environment: string, i: number) => add('interface_bindings', { interface_id, interface_instance_id,
-    environment, interface_leg_id: legs[i], source_instance_id: source, target_instance_id: targets[i], status: 'active',
-    env_notes: `Note ${i}`, monitoring_url: `https://monitoring.example/${i}`, trigger_type: 'scheduled' });
+    environment, interface_leg_id: legs[i], source_instance_id: source, target_instance_id: targets[i], status: 'active' });
   const usages = legs.map((_, i) => bind(prod, 'prod', i));
   const other = bind(qa, 'qa', 0);
   await flush();
-  const read = async (): Promise<Array<Record<string, unknown>>> => {
-    const rows = await manager.query('SELECT * FROM interface_bindings WHERE tenant_id = $1 AND interface_id = $2', [tenantId, interface_id]);
-    return [...usages, other].map(id => rows.find((row: { id: string }) => row.id === id));
+  const own = await giveJob(runner, tenantId, usages[2], { name: 'Courier', notes: 'Own' });
+  const read = async (): Promise<Array<{ status: string; jobs: string[] }>> => {
+    const rows = await manager.query(`SELECT b.id, b.status, ARRAY(SELECT x.job_id::text FROM interface_binding_jobs x
+        WHERE x.tenant_id = b.tenant_id AND x.binding_id = b.id ORDER BY x.position) AS jobs
+      FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_id = $2`, [tenantId, interface_id]);
+    return [...usages, other].map(id => { const { status, jobs } = rows.find((row: { id: string }) => row.id === id); return { status, jobs }; });
   };
+  const jobRows = () => manager.query('SELECT id, name, runner_instance_id, notes FROM interface_jobs WHERE tenant_id = $1 ORDER BY name', [tenantId]);
   const edit = (bindings: object[]) => ({ operation: 'edit_instance', change: { operation: 'update_bindings', interface_instance_id: prod, bindings } });
-  const job = { env_job_name: 'Movements nightly', job_runner_instance_id: jobRunner };
+  const job = { name: 'Movements nightly', runner_instance_id: jobRunner, trigger_type: 'scheduled' };
   const before = await read();
+  assert.deepEqual(before.map((row) => row.jobs), [[], [], [own], []]);
 
-  const stranger = edit([{ interface_binding_id: usages[0], ...job }, { interface_binding_id: other, ...job }]);
+  const stranger = edit([{ interface_binding_id: usages[0], jobs: [job] }, { interface_binding_id: other, jobs: [job] }]);
   await assert.rejects(preview(stranger), { status: 404, response: { code: 'INTERFACE_BINDING_NOT_FOUND', message: 'Binding not found' } });
   assert.deepEqual(await read(), before);
 
-  const command = edit(usages.map((interface_binding_id, i) => ({ interface_binding_id, ...job,
-    ...(i === 1 ? { status: 'deprecated', trigger_type: 'event_based' } : {}) })));
+  // Each destination keeps the jobs of its own after the common one.
+  const command = edit(usages.map((interface_binding_id, i) => ({ interface_binding_id, jobs: i === 2 ? [job, { id: own }] : [job],
+    ...(i === 1 ? { status: 'deprecated' } : {}) })));
   const { fingerprint } = await preview(command);
   assert.deepEqual(await read(), before, 'a preview writes nothing');
   await apply(command, fingerprint);
   const written = await read();
-  const expected = before.map((row, i) => i === 3 ? row : { ...row, ...job, updated_at: written[i].updated_at,
-    ...(i === 1 ? { status: 'deprecated', trigger_type: 'event_based' } : {}) });
-  assert.deepEqual(written, expected, 'the job on the three bindings, the rest as it was');
+  const common = written[0].jobs[0];
+  assert.deepEqual(written, [{ status: 'active', jobs: [common] }, { status: 'deprecated', jobs: [common] }, { status: 'active', jobs: [common, own] }, before[3]],
+    'one job for the three flows, the rest as it was');
+  assert.deepEqual(await jobRows(), [{ id: own, name: 'Courier', runner_instance_id: null, notes: 'Own' },
+    { id: common, name: 'Movements nightly', runner_instance_id: jobRunner, notes: null }]);
   await assert.rejects(apply(command, fingerprint), { status: 409 });
 
   const entries = await history('interface_bindings');
@@ -193,15 +201,15 @@ async function oneJob(runner: QueryRunner) {
   for (const entry of entries) {
     const i = usages.indexOf(entry.record_id);
     assert.equal(entry.user_id, actor.userId);
-    for (const field of ['env_job_name', 'job_runner_instance_id', 'status', 'trigger_type', 'env_notes']) {
-      assert.deepEqual([entry.before_json[field], entry.after_json[field]], [before[i][field], expected[i][field]], field);
+    for (const [json, state] of [[entry.before_json, before], [entry.after_json, written]] as const) {
+      assert.deepEqual([json.status, json.jobs.map((row: { id: string }) => row.id)], [state[i].status, state[i].jobs]);
     }
   }
 
-  await save(edit(usages.map(interface_binding_id => ({ interface_binding_id, env_job_name: null }))));
-  const cleared = await read();
-  assert.deepEqual(cleared, expected.map((row, i) => i === 3 ? row : { ...row, env_job_name: null, updated_at: cleared[i].updated_at }),
-    'a null clears the name and keeps where the job runs');
+  await save(edit(usages.slice(0, 2).map(interface_binding_id => ({ interface_binding_id, jobs: [] }))));
+  assert.deepEqual((await read()).map((row) => row.jobs), [[], [], [common, own], []], 'the flows that keep it keep the job');
+  await save(edit([{ interface_binding_id: usages[2], jobs: [{ id: own }] }]));
+  assert.deepEqual((await jobRows()).map((row: { id: string }) => row.id), [own], 'without any flow, it goes');
 }
 
 /** On an interface that also has a middleware, the new pairs leave its deliveries, mappings and bindings alone. */

@@ -95,8 +95,8 @@ async function seedInterfaceAudits(runner: QueryRunner, data: HistorySeed): Prom
   const binding = await one(
     runner,
     `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, environment, source_instance_id,
-                                     target_instance_id, source_endpoint, target_endpoint, status, interface_instance_id)
-     VALUES ($1, $2, $3, 'PROD', $4, $5, 'https://source.example.invalid', 'https://target.example.invalid', 'active', $6)
+                                     target_instance_id, status, interface_instance_id)
+     VALUES ($1, $2, $3, 'PROD', $4, $5, 'active', $6)
      RETURNING id`,
     [data.tenantId, data.interfaceRecord, firstLeg.id, instanceOne, instanceTwo,
       await interfaceInstanceOf(runner, data.tenantId, data.interfaceRecord, 'PROD')],
@@ -150,7 +150,7 @@ async function seedInterfaceAudits(runner: QueryRunner, data: HistorySeed): Prom
   });
   await audit(runner, {
     table: 'interface_legs', recordId: data.interfaceRecord, action: 'update', userId: data.owner,
-    before: [{ ...legOne, sources_confirmed: true }, legTwo], after: [{ ...legOne, data_format: 'tsv', sources_confirmed: false, flow_label: 'Export' }, legTwo],
+    before: [{ ...legOne, sources_confirmed: true }, legTwo], after: [{ ...legOne, data_format: 'tsv', sources_confirmed: false, flow_label: 'Export', flow_inputs: [] }, legTwo],
   });
   await audit(runner, {
     table: 'interface_legs', recordId: data.interfaceRecord, action: 'update', userId: data.owner,
@@ -217,7 +217,7 @@ async function seedInterfaceAudits(runner: QueryRunner, data: HistorySeed): Prom
     table: 'interface_links', recordId: linkRow, action: 'delete', userId: data.owner, before: link, after: null,
   });
 
-  // A binding: created, changed, removed.
+  // A binding: created, changed, removed. The change dates from before the jobs, when a flow held these values.
   const bindingRow = await stored(runner, 'interface_bindings', binding);
   await audit(runner, {
     table: 'interface_bindings', recordId: binding, action: 'create', userId: data.owner, after: bindingRow,
@@ -409,6 +409,7 @@ async function testSets(seeded: Seeded) {
   assert.equal(findChange(legChange, 'data_format').after, 'tsv');
   assert.equal(findChange(legChange, 'sources_confirmed').after, false);
   assert.equal(findChange(legChange, 'flow_label').after, 'Export');
+  assert.ok(!legChange.changes.some((change) => change.field === 'flow_inputs'), 'an empty list in place of none says nothing');
 
   // The screen names the owner type: a business owner removed, an IT owner added.
   const ownerRemoved = changesOf(page, 'owner_business').find((change) => change.event === 'removed');

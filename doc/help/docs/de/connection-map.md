@@ -81,7 +81,7 @@ Schalten Sie die Sichtbarkeit von Multi-Server-Verbindungen um (Verbindungen, di
 
 ### Verbindungsschichten anzeigen
 
-Wenn aktiviert (Standard), wird jeder Leg einer mehrteiligen Verbindung als eigene Kante gerendert, sodass Sie sehen können, wie er durch Zwischenpunkte geleitet wird. Wenn deaktiviert, werden Verbindungen als einfache Quell-zu-Ziel-Kanten gerendert.
+Wenn aktiviert (Standard), wird jeder Hop einer Verbindung mit mehreren Hops als eigene Kante gerendert, sodass Sie sehen können, wie sie durch Zwischenpunkte geleitet wird. Wenn deaktiviert, werden Verbindungen als einfache Quell-zu-Ziel-Kanten gerendert.
 
 ### Platzierung nach Rolle
 
@@ -137,7 +137,7 @@ Klicken Sie auf eine Verbindung, um ihren gesamten Weg hervorzuheben, von einem 
 - **Zweck**, **Protokolle**, **Typische Ports**, **Kritikalität**
 - **Topologie**: Server zu Server oder Multi-Server
 - Schaltfläche **Verbindung öffnen**, um den Verbindungs-Arbeitsbereich zu öffnen
-- Unter **Verknüpfte Schnittstellen** sehen Sie, welche Anwendungsschnittstellen diese Verbindung nutzen. Jede Karte nennt die Schnittstelle, den Abschnitt und die Instanz. Die Karte bietet zwei Aktionen.
+- Unter **Verknüpfte Schnittstellen** sehen Sie, welche Anwendungsschnittstellen diese Verbindung nutzen. Jede Karte nennt die Schnittstelle, den Fluss und die Instanz. Die Karte bietet zwei Aktionen.
   - **Schnittstelle öffnen** zeigt die Schnittstelle an
   - **In der Schnittstellenkarte anzeigen** öffnet die Karte bei der Schnittstelle in der Umgebung ihrer Instanz
 
@@ -193,7 +193,7 @@ Tier-Änderungen werden beim nächsten Laden der Kartendaten wirksam.
 - **Beginnen Sie mit Anwendungen**: Wählen Sie eine Anwendung unter **Anwendungen**, um ihre Verbindungen zu sehen, ohne die Namen ihrer Server zu kennen.
 - **Einer Verbindung folgen**: Wählen Sie eine Verbindung aus, um ihren gesamten Weg hervorzuheben, und kopieren Sie dann die Adresse, um sie zu teilen.
 - **Für Architekturdokumente exportieren**: SVG erzeugt vektorisierte Netzwerkdiagramme, die für die Dokumentation geeignet sind; PNG erzeugt ein hochauflösendes Rasterbild.
-- **Schichten zur Fehlerbehebung aktivieren**: Schalten Sie **Verbindungsschichten anzeigen** ein, um genau zu sehen, wie mehrteilige Verbindungen durch Ihre Infrastruktur geleitet werden.
+- **Schichten zur Fehlerbehebung aktivieren**: Schalten Sie **Verbindungsschichten anzeigen** ein, um genau zu sehen, wie Verbindungen mit mehreren Hops durch Ihre Infrastruktur geleitet werden.
 - **Verwenden Sie Rollen-Tiers für Architekturansichten**: Lassen Sie **Platzierung nach Rolle** eingeschaltet, wenn Sie geschichtete Architekturdiagramme präsentieren.
 - **Querverweis mit der Schnittstellenkarte**: Verwenden Sie **In der Schnittstellenkarte anzeigen** im Bereich verknüpfte Schnittstellen, um zu sehen, welche Geschäftsschnittstellen von einer bestimmten Infrastrukturverbindung abhängen.
 - **Vor dem Export ausrichten und einfrieren**: Frieren Sie nach dem Positionieren der Knoten das Layout ein und verwenden Sie **Am Raster ausrichten**, um die sauberste Ausgabe zu erzielen.

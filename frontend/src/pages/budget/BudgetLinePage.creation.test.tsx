@@ -407,6 +407,19 @@ describe('Budget line born complete', () => {
     expect(screen.getByRole('button', { name: 'budget.changeType' })).toBeTruthy();
   });
 
+  it.each([false, true])('links the line to the record it was started from, and says a refused link on the line (refused: %s)', async (refused) => {
+    renderPage(['/ops/budget/new/overview?nature=opex&link=projects%3Ap-1']);
+    const usual = mocked.post.getMockImplementation()!;
+    mocked.post.mockImplementation(async (url: string, body?: unknown) => {
+      if (!url.startsWith('/portfolio/')) return usual(url, body);
+      if (refused) throw { response: { status: 403, data: { message: 'Not yours' } } };
+      return { data: {} };
+    });
+    await writeMonitoring();
+    expect(mocked.post).toHaveBeenCalledWith('/portfolio/projects/p-1/relations/budget_lines', { id: created.id });
+    await waitFor(() => expect(screen.queryAllByRole('alert').length > 0).toBe(refused));
+  });
+
   it('writes a CAPEX line with the value of the dimension its type requires', async () => {
     await startNewLine({ axes: [MENU_AXIS] });
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'budget.type' }));

@@ -48,13 +48,13 @@ export async function reference(runner: QueryRunner, tag: string) {
       load: leg(id, 'load', 'middleware', 'target', 2, loadFormat) };
   };
   const path = (local: ReturnType<typeof route>, environment: string, source: string, hub: string, target: string,
-    options: { company?: string; name?: string; tool?: string; exitHub?: string } = {}) => {
+    options: { company?: string; name?: string; exitHub?: string } = {}) => {
     const interface_id = local.id;
     const id = add('interface_instances', { interface_id, environment, name: options.name, lifecycle: 'active' });
     if (options.company) add('interface_instance_companies', { interface_instance_id: id, company_id: options.company });
     const bind = (interface_leg_id: string, source_instance_id: string, target_instance_id: string) =>
       add('interface_bindings', { interface_id, interface_instance_id: id, environment, interface_leg_id,
-        source_instance_id, target_instance_id, status: 'active', integration_tool_application_id: options.tool });
+        source_instance_id, target_instance_id, status: 'active' });
     return { id,
       extract: bind(local.extract, source, hub),
       transform: options.exitHub && bind(local.transform, hub, options.exitHub),
@@ -166,9 +166,9 @@ export async function seedParallelRelays(runner: QueryRunner, transfer = false) 
   const invoices = route(42, 'Invoices', source, billing, b);
   const images = route(43, 'Images', source, imaging, c);
   if (transfer) add('interface_middleware_applications', { interface_id: movements.id, application_id: b });
-  const movement = path(movements, 'prod', origin, relayA, deploy(lab), { tool, exitHub: transfer ? relayB : undefined });
-  const invoice = path(invoices, 'prod', origin, relayB, deploy(billing), { tool });
-  const image = path(images, 'prod', origin, relayC, deploy(imaging), { tool });
+  const movement = path(movements, 'prod', origin, relayA, deploy(lab), { exitHub: transfer ? relayB : undefined });
+  const invoice = path(invoices, 'prod', origin, relayB, deploy(billing));
+  const image = path(images, 'prod', origin, relayC, deploy(imaging));
   await flush();
   return { tenantId, a, b, c, relayA, relayB, relayC, tool, movements, invoices, images, movement, invoice, image };
 }

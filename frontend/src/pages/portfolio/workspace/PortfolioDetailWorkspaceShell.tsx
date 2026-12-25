@@ -368,6 +368,9 @@ export default function PortfolioDetailWorkspaceShell({
         if (event.defaultPrevented || isInsideWidget(event.target) || overlayOpenAtEscape.current) return;
         const active = document.activeElement;
         if ((!active || active === document.body) && Date.now() - lastWidgetUse.current < WIDGET_SETTLE_MS) return;
+      } else if (document.querySelector('.MuiDialog-root:not(.MuiModal-hidden)')) {
+        // A window over the page: a letter typed beside its fields must not change the record behind it.
+        return;
       }
 
       // In create mode only Escape (close) is meaningful — no prev/next, no drawer toggle.
@@ -692,8 +695,36 @@ export default function PortfolioDetailWorkspaceShell({
           ) : children}
         </Box>
 
+        {hasProperties && effectiveDrawerOpen && (
+          <Box
+            component="aside"
+            data-creation-panel="properties"
+            // Inline: a drag gives a new width on each frame, which must not each make a style rule.
+            style={{ width: isMobile ? '100%' : panel.width }}
+            sx={(theme) => ({
+              order: isMobile ? undefined : 2,
+              mt: isMobile ? 0 : `${-drawerLift}px`,
+              height: isMobile ? 'auto' : `calc(100% + ${drawerLift}px)`,
+              maxHeight: isMobile ? '60vh' : undefined,
+              flexShrink: 0,
+              borderTop: isMobile ? `1px solid ${theme.palette.kanap.border.default}` : undefined,
+              borderLeft: isMobile ? undefined : `1px solid ${theme.palette.kanap.border.default}`,
+              bgcolor: theme.palette.kanap.bg.drawer,
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+            })}
+          >
+            <Box sx={{ flex: 1, overflowY: 'auto', pt: '10px', pb: '14px' }}>
+              {properties}
+            </Box>
+          </Box>
+        )}
+
+        {/* Drawn between the content and the panel, reached after both: Tab goes from the last field of the content to the
+            first one of the panel. */}
         {hasProperties && !isMobile && (
-          <Box sx={{ width: 0, position: 'relative', alignSelf: 'stretch' }}>
+          <Box sx={{ width: 0, position: 'relative', alignSelf: 'stretch', order: 1 }}>
             <Box
               component="button"
               type="button"
@@ -762,31 +793,6 @@ export default function PortfolioDetailWorkspaceShell({
                 sx={{ left: 'auto', right: -3, top: -drawerLift }}
               />
             )}
-          </Box>
-        )}
-
-        {hasProperties && effectiveDrawerOpen && (
-          <Box
-            component="aside"
-            data-creation-panel="properties"
-            // Inline: a drag gives a new width on each frame, which must not each make a style rule.
-            style={{ width: isMobile ? '100%' : panel.width }}
-            sx={(theme) => ({
-              mt: isMobile ? 0 : `${-drawerLift}px`,
-              height: isMobile ? 'auto' : `calc(100% + ${drawerLift}px)`,
-              maxHeight: isMobile ? '60vh' : undefined,
-              flexShrink: 0,
-              borderTop: isMobile ? `1px solid ${theme.palette.kanap.border.default}` : undefined,
-              borderLeft: isMobile ? undefined : `1px solid ${theme.palette.kanap.border.default}`,
-              bgcolor: theme.palette.kanap.bg.drawer,
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden',
-            })}
-          >
-            <Box sx={{ flex: 1, overflowY: 'auto', pt: '10px', pb: '14px' }}>
-              {properties}
-            </Box>
           </Box>
         )}
       </Box>

@@ -782,6 +782,8 @@ export const AI_NAMED_CHILD_FIELDS: Readonly<Record<string, Readonly<Record<stri
     interface_instances: { environment: one(L.environment), lifecycle: one(L.lifecycle), used_environments: many(L.environment) },
     interface_instance_bindings: {
       leg_type: one(L.legType), source_environment: one(L.environment), target_environment: one(L.environment), status: one(L.lifecycle),
+    },
+    interface_jobs: {
       trigger_type: one(L.interfaceTrigger), integration_pattern: one(L.interfacePattern),
       data_format: one(L.interfaceFormat), authentication_mode: one(L.interfaceAuthMode),
     },

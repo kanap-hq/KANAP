@@ -28,6 +28,7 @@ export type LinkOption = {
   interface_name: string;
   environment: string;
   leg_type: string;
+  /** The addresses of its jobs, one per line. */
   source_endpoint: string | null;
   target_endpoint: string | null;
   pattern: string | null;
@@ -198,7 +199,7 @@ export default function ConnectionLinkInterfacesDialog({
               {options.map((opt) => {
                 const isSelected = selectedIds.has(opt.binding_id);
                 const endpointLine =
-                  [opt.source_endpoint, opt.target_endpoint].filter(Boolean).join(' → ');
+                  [opt.source_endpoint, opt.target_endpoint].filter(Boolean).map((addresses) => addresses!.split('\n').join(', ')).join(' → ');
                 return (
                   <ListItem key={opt.binding_id} disablePadding>
                     <ListItemButton

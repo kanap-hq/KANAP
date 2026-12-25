@@ -66,6 +66,7 @@ import {
   storedRecordValues,
   listedUpdates,
   numberedReference,
+  rowChanges,
   type ImportUpdate,
 } from '../common/csv-sheet';
 import { uploadedBytes } from '../common/upload';
@@ -1400,7 +1401,10 @@ export class CompaniesService {
         continue;
       } else {
         updated += 1;
-        updates.push({ row: item.line, ref: numberedReference('COMP', existing.item_number), name: existing.name });
+        const also = Array.from(item.metrics.entries()).filter(([fy, metric]) => !sameMetric(existing.id, fy, metric))
+          .flatMap(([fy]) => [`headcount_${fy}`, `it_users_${fy}`, `turnover_${fy}`]);
+        updates.push({ row: item.line, ref: numberedReference('COMP', existing.item_number), name: existing.name,
+          changes: rowChanges(item.row, existing, { ...item.company, ...item.lifecycle }, readLanguage, { untold: ['status'], also }) });
       }
       toWrite.push({ item, existing });
     }

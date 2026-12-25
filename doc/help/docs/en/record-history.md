@@ -62,6 +62,8 @@ On the other records, the history lists in the same way the links and parts they
 
 A link between a project or a request and an application, an asset or a budget line, or between an application and a budget line, shows in the history of both records, whichever of the two it was added to or removed from. A change of several links at once gives each linked record its own entry.
 
+A change to an [interface job](interfaces.md#jobs) shows in the history of each interface that uses it. A message linked to a job, or unlinked, shows in the history of its own interface.
+
 ## Records you cannot read
 
 An entry can name another record, for example a contract linked to the line. If you cannot open that record, the entry names it by its kind only, for example "a contract". A record deleted since then shows as "a deleted contract".

@@ -108,6 +108,7 @@ import {
   type DecimalMark,
   type ImportReportError,
   listedUpdates,
+  rowChanges,
   type ImportUpdate,
 } from '../common/csv-sheet';
 import { Decimal } from '../common/decimal';
@@ -1752,7 +1753,12 @@ export class ContractsService {
         continue;
       } else {
         updated += 1;
-        updates.push({ row: item.row.line, ref: contractReference(exists.item_number), name: exists.name });
+        updates.push({ row: item.row.line, ref: contractReference(exists.item_number), name: exists.name,
+          changes: rowChanges(item.row, exists, values, readLanguage, {
+            columnOf: { company_id: 'company_name', supplier_id: 'supplier_name', cost_center_id: 'cost_center', owner_user_id: 'owner_email' },
+            untold: ['company_id', 'supplier_id', 'cost_center_id', 'owner_user_id', 'billing_frequency'],
+            also: item.status && item.status !== deriveStatusFromDisabledAt(exists.disabled_at, now) ? ['status'] : [],
+          }) });
       }
       toWrite.push(item);
       // Notes the write would refuse (`create`, `update`): said for the row, dry run included.
