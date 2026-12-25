@@ -131,7 +131,7 @@ Cada cambio se guarda solo: listas y fechas al instante, valores escritos y nota
 
 **Ciclo de vida**:
 
-- Pasar a **Desactivado** fija el fin de validez en este momento: la desactivación es inmediata. Mientras haya una fecha futura, el interruptor muestra **Activo hasta el** y esa fecha. Volver a **Activado** quita el fin de validez
+- Pasar a **Desactivado** fija el fin de validez en este momento: la desactivación es inmediata. Un contrato sin renovación tácita cuyo periodo ya ha terminado toma como fin de validez el último día de ese periodo. Mientras haya una fecha futura, el interruptor muestra **Activo hasta el** y esa fecha. Volver a **Activado** quita el fin de validez
 - **Fin de validez**: escriba una fecha (dd/mm/aaaa) o use el calendario. Déjelo en blanco para mantener el contrato activo
 - **Renovación tácita** tiene sus propias reglas cuando el contrato ya se ha renovado o espera una decisión. Vea [Desactivar o reactivar la renovación tácita](#desactivar-o-reactivar-la-renovacion-tacita)
 
@@ -341,7 +341,7 @@ Mantenga su lista de contratos sincronizada con otras herramientas mediante arch
 - **Celdas vacías y `-`**: en un contrato que el archivo actualiza, una celda vacía conserva el valor guardado, y `-` borra `cost_center`, `owner_email` o `notes`. `-` no puede borrar `reference`, `name`, `company_name`, `supplier_name`, `start_date`, `auto_renewal`, `currency`, `billing_frequency` ni `status`. En `yearly_amount_at_signature`, `duration_months` o `notice_period_months`, el mensaje indica escribir `0`. La fila se rechaza en ambos casos. Vea [Celdas vacías y `-`](csv-files.md#empty-cells-and-clearing)
 - **Contratos nuevos**: `company_name` y `start_date` son obligatorios. Las celdas vacías toman los valores predeterminados: una duración de 12 meses, un preaviso de 1 mes, un importe de 0, `EUR`, facturación `annual` y sin renovación. Estos valores predeterminados nunca se aplican a un contrato que el archivo actualiza
 - Admite creación y actualizaciones
-- El archivo no tiene columna de fin de validez. En una actualización, un `status` vacío, o igual al estado actual del contrato, conserva su fin de validez. Un estado distinto se aplica: `enabled` borra el fin de validez, y `disabled` termina el contrato hoy, salvo que su fin de validez ya haya pasado
+- El archivo no tiene columna de fin de validez. En una actualización, un `status` vacío, o igual al estado actual del contrato, conserva su fin de validez. Un estado distinto se aplica: `enabled` borra el fin de validez, y `disabled` termina el contrato hoy, salvo que su fin de validez ya haya pasado o que, sin renovación tácita, su periodo haya terminado (en ese caso termina el último día de ese periodo)
 - Un contrato nuevo queda activado salvo que la fila indique `disabled`
 - Una fila que pone `auto_renewal` a false en un contrato ya renovado y sin fin de validez se rechaza, verificación previa incluida: borraría los periodos que el contrato ha cumplido. Desactive la renovación desde la ficha del contrato, que fija el fin
 

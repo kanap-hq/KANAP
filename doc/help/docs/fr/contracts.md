@@ -131,7 +131,7 @@ Chaque modification s'enregistre d'elle-même : listes et dates aussitôt, valeu
 
 **Cycle de vie** :
 
-- Passer à **Désactivé** fixe la fin de validité à maintenant : la désactivation est immédiate. Tant qu'une date future est fixée, l'interrupteur affiche **Actif jusqu'au** et cette date. Le repasser à **Activé** retire la fin de validité
+- Passer à **Désactivé** fixe la fin de validité à maintenant : la désactivation est immédiate. Un contrat sans reconduction tacite dont le terme est déjà passé prend pour fin de validité le dernier jour de ce terme. Tant qu'une date future est fixée, l'interrupteur affiche **Actif jusqu'au** et cette date. Le repasser à **Activé** retire la fin de validité
 - **Fin de validité** : saisissez une date (jj/mm/aaaa) ou utilisez le calendrier. Laissez vide pour garder le contrat actif
 - **Reconduction tacite** a ses propres règles quand le contrat a déjà été reconduit ou attend une décision. Voir [Désactiver ou réactiver la reconduction tacite](#desactiver-ou-reactiver-la-reconduction-tacite)
 
@@ -341,7 +341,7 @@ Gardez votre liste de contrats synchronisée avec d'autres outils grâce aux fic
 - **Cellules vides et `-`** : sur un contrat que le fichier met à jour, une cellule vide garde la valeur enregistrée, et `-` efface `cost_center`, `owner_email` ou `notes`. `-` ne peut pas effacer `reference`, `name`, `company_name`, `supplier_name`, `start_date`, `auto_renewal`, `currency`, `billing_frequency` ni `status`. Sur `yearly_amount_at_signature`, `duration_months` ou `notice_period_months`, le message indique d'écrire `0`. La ligne est refusée dans les deux cas. Voir [Cellules vides et `-`](csv-files.md#empty-cells-and-clearing)
 - **Nouveaux contrats** : `company_name` et `start_date` sont obligatoires. Les cellules vides prennent les valeurs par défaut : une durée de 12 mois, un préavis de 1 mois, un montant de 0, `EUR`, une facturation `annual` et pas de renouvellement. Ces valeurs par défaut ne s'appliquent jamais à un contrat que le fichier met à jour
 - Création et mises à jour sont prises en charge
-- Le fichier n'a pas de colonne de fin de validité. Lors d'une mise à jour, un `status` vide, ou égal au statut actuel du contrat, conserve sa fin de validité. Un statut différent l'applique : `enabled` efface la fin de validité, et `disabled` termine le contrat aujourd'hui, sauf si sa fin de validité est déjà passée
+- Le fichier n'a pas de colonne de fin de validité. Lors d'une mise à jour, un `status` vide, ou égal au statut actuel du contrat, conserve sa fin de validité. Un statut différent l'applique : `enabled` efface la fin de validité, et `disabled` termine le contrat aujourd'hui, sauf si sa fin de validité est déjà passée ou si, sans reconduction tacite, son terme est échu (il prend alors fin le dernier jour de ce terme)
 - Un nouveau contrat est activé sauf si la ligne indique `disabled`
 - Une ligne qui passe `auto_renewal` à false sur un contrat déjà reconduit et sans fin de validité est refusée, vérification préalable comprise : elle effacerait les termes que le contrat a courus. Désactivez la reconduction depuis la fiche du contrat, qui fixe la fin
 

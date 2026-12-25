@@ -131,7 +131,7 @@ Every change saves itself: lists and dates at once, typed values and notes after
 
 **Lifecycle**:
 
-- Switching the status to **Disabled** ends its validity now: it is disabled at once. While a future date is set, the switch reads **Active until** and that date. Switching it back to **Enabled** removes the end of validity
+- Switching the status to **Disabled** ends its validity now: it is disabled at once. A contract without tacit renewal whose term has already passed takes the last day of that term as its end of validity. While a future date is set, the switch reads **Active until** and that date. Switching it back to **Enabled** removes the end of validity
 - **End of validity**: type a date (dd/mm/yyyy) or use the calendar. Leave it blank to keep the contract active
 - **Tacit renewal** has its own rules when the contract has already been renewed or awaits a decision. See [Turning the tacit renewal off or back on](#turning-the-tacit-renewal-off-or-back-on)
 
@@ -341,7 +341,7 @@ Keep your contract list in sync with other tools using CSV files or Excel workbo
 - **Empty cells and `-`**: on a contract the file updates, an empty cell keeps the stored value, and `-` clears `cost_center`, `owner_email` or `notes`. `-` cannot clear `reference`, `name`, `company_name`, `supplier_name`, `start_date`, `auto_renewal`, `currency`, `billing_frequency` or `status`. On `yearly_amount_at_signature`, `duration_months` or `notice_period_months`, the message says to write `0`. The row is refused in both cases. See [Empty cells and `-`](csv-files.md#empty-cells-and-clearing)
 - **New contracts**: `company_name` and `start_date` are required. Empty cells take the defaults: a duration of 12 months, a notice of 1 month, an amount of 0, `EUR`, `annual` billing and no renewal. These defaults never apply to a contract the file updates
 - Supports creation and updates
-- The file has no end of validity column. On an update, a blank `status`, or one equal to the contract's current status, keeps its end of validity. A different status applies it: `enabled` clears the end of validity, and `disabled` ends the contract today unless its end of validity has already passed
+- The file has no end of validity column. On an update, a blank `status`, or one equal to the contract's current status, keeps its end of validity. A different status applies it: `enabled` clears the end of validity, and `disabled` ends the contract today, unless its end of validity has already passed or it has no tacit renewal and its term is over (it then ends on the last day of that term)
 - A new contract is enabled unless the row says `disabled`
 - A row that sets `auto_renewal` to false on a contract already renewed and without an end of validity is refused, preflight included: it would erase the terms the contract has run. Turn the renewal off from the contract page, which sets the end
 

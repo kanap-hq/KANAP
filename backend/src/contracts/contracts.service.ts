@@ -11,7 +11,7 @@ import { AuditService, type AuditSourceOptions } from '../audit/audit.service';
 import { parseExportPagination, parsePagination, type Sort } from '../common/pagination';
 import { textSortKey } from '../common/list-sort';
 import * as path from 'path';
-import { deriveStatusFromDisabledAt, resolveLifecycleState } from '../common/status';
+import { deriveStatusFromDisabledAt, endOfValidityFromDate, isDisabled, resolveLifecycleState } from '../common/status';
 import { applyStatusFilter, extractStatusFilterFromAgModel } from '../common/status-filter';
 import { ContractUpsertDto } from './dto/contract.dto';
 import { ShareItemDto } from '../notifications/dto/share-item.dto';
@@ -39,7 +39,7 @@ import { syncSupplierContactsWithinUpdate } from '../contacts/contact-link-attac
 import type { CsvCallerAccess } from '../common/csv/csv-field.types';
 import { hasLevel } from '../common/relations/relations-access';
 import { findRecordByName, ImportMatchState, ImportProposals, listedMatches, listedRefusedProposals, noteNameMatch, proposedRecord, undoneMatch } from '../common/name-matching';
-import { contractTermFields, contractTermsSql, sqlDateLiteral, turnsOffRenewalOfRenewedContract, type ContractTermFields } from './contract-terms';
+import { contractTermFields, contractTermsSql, passedTermEnd, sqlDateLiteral, turnsOffRenewalOfRenewedContract, type ContractTermFields, type ContractTermsInput } from './contract-terms';
 import { readDecisionWindowDays } from './contract-settings.service';
 import { renewalDecisionSql } from './contract-renewal';
 import { readRenewalDecisions, renewalDecisionOf } from './contract-renewal.service';
@@ -149,6 +149,17 @@ const CONTRACT_REFERENCES = {
 /** The refusal of an edit that turns off the renewal of a contract already renewed (`turnsOffRenewalOfRenewedContract`). */
 const RENEWED_CONTRACT_RENEWAL_OFF =
   'This contract has already been renewed: turning off its tacit renewal without an end of validity would remove the terms it has run. Set an end of validity in the same request.';
+
+/**
+ * The end of validity a write asks for, for `resolveLifecycleState`: the date of the body, or, for
+ * "disabled" without a date on a contract that has already ended (`passedTermEnd`), the end of its
+ * term. `after` is the contract as the write leaves it, its end of validity still the stored one.
+ */
+function requestedEndOfValidity(statusInput: unknown, disabledAt: Date | string | null | undefined, after: ContractTermsInput, today: string) {
+  if (disabledAt !== undefined || !isDisabled(statusInput)) return disabledAt;
+  const end = passedTermEnd(after, today);
+  return end === null ? undefined : endOfValidityFromDate(end);
+}
 
 // Never written from a body: the row's identity, tenant and timestamps.
 const NOT_WRITABLE = ['id', 'tenant_id', 'created_at', 'updated_at'] as const;
@@ -978,7 +989,16 @@ export class ContractsService {
     // before the INSERT policy, which would answer 42501.
     await assertContractPlacement(mg, body.company_id ?? null, body.cost_center_id ?? null);
     const { status: statusInput, disabled_at, ...rest } = body ?? {};
-    const lifecycle = resolveLifecycleState({ nextStatus: statusInput, nextDisabledAt: disabled_at });
+    const autoRenewal = body.auto_renewal ?? true;
+    const durationMonths = body.duration_months ?? 12;
+    const now = new Date();
+    const lifecycle = resolveLifecycleState({
+      nextStatus: statusInput,
+      nextDisabledAt: rest.start_date
+        ? requestedEndOfValidity(statusInput, disabled_at, { start_date: rest.start_date, duration_months: durationMonths, auto_renewal: autoRenewal }, utcDateYmd(now))
+        : disabled_at,
+      nowFactory: () => now,
+    });
     const toCreate: DeepPartial<Contract> = {
       ...rest,
       // These columns are NOT NULL on the entity while the DTO allows null
@@ -988,8 +1008,8 @@ export class ContractsService {
       start_date: rest.start_date ?? undefined,
       status: lifecycle.status,
       disabled_at: lifecycle.disabled_at,
-      duration_months: body.duration_months ?? 12,
-      auto_renewal: body.auto_renewal ?? true,
+      duration_months: durationMonths,
+      auto_renewal: autoRenewal,
       notice_period_months: body.notice_period_months ?? 1,
       yearly_amount_at_signature: body.yearly_amount_at_signature ?? 0,
       currency: (body.currency || 'EUR').toUpperCase(),
@@ -1028,7 +1048,8 @@ export class ContractsService {
     const lifecycle = resolveLifecycleState({
       currentDisabledAt: before.disabled_at,
       nextStatus: statusInput,
-      nextDisabledAt: disabled_at,
+      // Renewal turned off by this edit: the terms already run are kept, up to now.
+      nextDisabledAt: before.auto_renewal ? disabled_at : requestedEndOfValidity(statusInput, disabled_at, existing, utcDateYmd(now)),
       nowFactory: () => now,
     });
     // The status before this edit, from the stored end of validity: the stored

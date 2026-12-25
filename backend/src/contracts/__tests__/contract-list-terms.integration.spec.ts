@@ -2,7 +2,8 @@ import 'dotenv/config';
 import { QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
 import { ContractsService } from '../contracts.service';
-import { addDaysYmd, addMonthsYmd } from '../contract-terms';
+import { addDaysYmd, addMonthsYmd, contractCommitmentSql } from '../contract-terms';
+import { StatusState } from '../../common/status';
 import { FxRateService } from '../../currency/fx-rate.service';
 import { CurrencySettingsService } from '../../currency/currency-settings.service';
 import { CurrencyRateSet } from '../../currency/currency-rate-set.entity';
@@ -126,6 +127,51 @@ async function testStatesAndDefaultSort() {
   });
 }
 
+// "Disabled" on a contract without renewal whose term has passed: its end of validity is its term's
+// end, so it stays expired and commits nothing new. A date typed, a contract turned off after a
+// renewal, and a contract inside its term keep their own rule.
+async function testDisablingAnExpiredContract() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, ids } = await seed(runner);
+    await setTenant(runner, tenantId);
+    const svc = service(runner);
+    const opts = { manager: runner.manager };
+    const read = async (id: string) => {
+      const [row] = (await svc.list({ includeDisabled: '1' }, opts)).items.filter((item: any) => item.id === id) as any[];
+      return { end: row.disabled_at ? new Date(row.disabled_at).toISOString().slice(0, 10) : null, state: row.term_state, index: row.term_index, status: row.status };
+    };
+    const firstEnd = addDaysYmd(addMonthsYmd(addMonthsYmd(TODAY, -24), 12), -1);
+    const committed = async (id: string) => {
+      const [row] = await runner.query(`SELECT ${contractCommitmentSql('c', '$2')}::text AS cents FROM contracts c WHERE c.id = $1`, [id, YEAR]);
+      return row.cents;
+    };
+
+    await svc.update(ids.expired, { status: StatusState.DISABLED }, undefined, opts);
+    assert.deepEqual(await read(ids.expired), { end: firstEnd, state: 'expired', index: 0, status: 'disabled' }, 'stays in its first term, expired');
+    assert.equal(await committed(ids.expired), '0', 'nothing committed this year');
+    await svc.update(ids.expired, { status: StatusState.ENABLED }, undefined, opts);
+    assert.deepEqual(await read(ids.expired), { end: null, state: 'expired', index: 0, status: 'enabled' }, 'enabled again: as before');
+    await svc.update(ids.expired, { status: StatusState.DISABLED, disabled_at: `${addDaysYmd(TODAY, -1)}T12:00:00.000Z` }, undefined, opts);
+    assert.equal((await read(ids.expired)).end, addDaysYmd(TODAY, -1), 'a date given is kept');
+
+    // Created disabled (a CSV row, Kad): the same end.
+    const [{ company_id, supplier_id }] = await runner.query(`SELECT company_id, supplier_id FROM contracts WHERE id = $1`, [ids.expired]);
+    const created = await svc.create({
+      name: 'Created disabled', company_id, supplier_id, start_date: addMonthsYmd(TODAY, -24), duration_months: 12, auto_renewal: false, status: StatusState.DISABLED,
+    }, undefined, opts);
+    assert.deepEqual(await read(created.id), { end: firstEnd, state: 'expired', index: 0, status: 'disabled' }, 'created disabled');
+
+    // Renewal turned off by the same edit on a contract already renewed: today, its past terms kept.
+    await runner.query(`UPDATE contracts SET start_date = $2 WHERE id = $1`, [ids.renewed, addMonthsYmd(TODAY, -30)]);
+    await svc.update(ids.renewed, { auto_renewal: false, status: StatusState.DISABLED }, undefined, opts);
+    const renewed = await read(ids.renewed);
+    assert.deepEqual([renewed.end, renewed.index], [TODAY, 2], 'a renewed contract ends today');
+    // Inside its term: today.
+    await svc.update(ids.ending, { status: StatusState.DISABLED }, undefined, opts);
+    assert.equal((await read(ids.ending)).end, TODAY, 'inside its term');
+  });
+}
+
 async function testStateFilter() {
   await inRolledBackTransaction(async (runner) => {
     const { tenantId, ids } = await seed(runner);
@@ -200,6 +246,7 @@ async function testTotals() {
 void runSpecs('contract-list-terms.integration.spec', [
   ['testStatesAndDefaultSort', testStatesAndDefaultSort],
   ['testStateFilter', testStateFilter],
+  ['testDisablingAnExpiredContract', testDisablingAnExpiredContract],
   ['testTotals', testTotals],
 ]);
 

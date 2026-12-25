@@ -131,7 +131,7 @@ Jede Änderung speichert sich selbst: Auswahllisten und Daten sofort, eingetippt
 
 **Lebenszyklus**:
 
-- Ein Wechsel auf **Deaktiviert** setzt das Ende der Gültigkeit auf jetzt: Die Deaktivierung gilt sofort. Solange ein zukünftiges Datum gesetzt ist, zeigt der Schalter **Aktiv bis** und dieses Datum. Zurück auf **Aktiviert** entfernt das Ende der Gültigkeit
+- Ein Wechsel auf **Deaktiviert** setzt das Ende der Gültigkeit auf jetzt: Die Deaktivierung gilt sofort. Ein Vertrag ohne stillschweigende Verlängerung, dessen Periode bereits abgelaufen ist, erhält den letzten Tag dieser Periode als Ende der Gültigkeit. Solange ein zukünftiges Datum gesetzt ist, zeigt der Schalter **Aktiv bis** und dieses Datum. Zurück auf **Aktiviert** entfernt das Ende der Gültigkeit
 - **Ende der Gültigkeit**: Geben Sie ein Datum ein (TT.MM.JJJJ) oder nutzen Sie den Kalender. Leer lassen, damit der Vertrag aktiv bleibt
 - **Stillschweigende Verlängerung** folgt eigenen Regeln, wenn der Vertrag bereits verlängert wurde oder auf eine Entscheidung wartet. Siehe [Stillschweigende Verlängerung beenden oder wieder aktivieren](#stillschweigende-verlangerung-beenden-oder-wieder-aktivieren)
 
@@ -341,7 +341,7 @@ Halten Sie Ihre Vertragsliste mit CSV-Dateien oder Excel-Arbeitsmappen mit ander
 - **Leere Zellen und `-`**: Bei einem Vertrag, den die Datei aktualisiert, behält eine leere Zelle den gespeicherten Wert, und `-` leert `cost_center`, `owner_email` oder `notes`. `-` kann `reference`, `name`, `company_name`, `supplier_name`, `start_date`, `auto_renewal`, `currency`, `billing_frequency` oder `status` nicht leeren. Bei `yearly_amount_at_signature`, `duration_months` oder `notice_period_months` fordert die Meldung auf, `0` zu schreiben. In beiden Fällen wird die Zeile abgelehnt. Siehe [Leere Zellen und `-`](csv-files.md#empty-cells-and-clearing)
 - **Neue Verträge**: `company_name` und `start_date` sind Pflicht. Leere Zellen erhalten die Standardwerte: eine Laufzeit von 12 Monaten, eine Kündigungsfrist von 1 Monat, ein Betrag von 0, `EUR`, Abrechnung `annual` und keine Verlängerung. Diese Standardwerte gelten nie für einen Vertrag, den die Datei aktualisiert
 - Unterstützt Neuanlage und Aktualisierungen
-- Die Datei hat keine Spalte für das Ende der Gültigkeit. Bei einer Aktualisierung behält ein leeres `status`, oder eines, das dem aktuellen Status des Vertrags entspricht, sein Ende der Gültigkeit. Ein abweichender Status wird angewendet: `enabled` löscht das Ende der Gültigkeit, und `disabled` beendet den Vertrag heute, sofern sein Ende der Gültigkeit nicht bereits vergangen ist
+- Die Datei hat keine Spalte für das Ende der Gültigkeit. Bei einer Aktualisierung behält ein leeres `status`, oder eines, das dem aktuellen Status des Vertrags entspricht, sein Ende der Gültigkeit. Ein abweichender Status wird angewendet: `enabled` löscht das Ende der Gültigkeit, und `disabled` beendet den Vertrag heute, sofern sein Ende der Gültigkeit nicht bereits vergangen ist und er nicht ohne stillschweigende Verlängerung bereits ausgelaufen ist (er endet dann am letzten Tag seiner Periode)
 - Ein neuer Vertrag ist aktiviert, sofern die Zeile nicht `disabled` angibt
 - Eine Zeile, die `auto_renewal` bei einem bereits verlängerten Vertrag ohne Ende der Gültigkeit auf false setzt, wird abgelehnt, auch in der Vorabprüfung: Sie würde die Perioden löschen, die der Vertrag durchlaufen hat. Beenden Sie die Verlängerung auf der Vertragsseite, die das Ende setzt
 
