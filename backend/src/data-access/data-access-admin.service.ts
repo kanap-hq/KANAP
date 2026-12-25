@@ -270,13 +270,13 @@ export class DataAccessAdminService {
     @Optional() @Inject(DATA_ACCESS_AVAILABILITY) private readonly availabilityOverride?: () => Promise<DataAccessAvailability>,
   ) {}
 
-  private availability(): Promise<DataAccessAvailability> {
-    return this.availabilityOverride ? this.availabilityOverride() : dataAccessAvailability(this.dataSource);
+  private availability(manager: EntityManager): Promise<DataAccessAvailability> {
+    return this.availabilityOverride ? this.availabilityOverride() : dataAccessAvailability(this.dataSource, manager);
   }
 
   /** `GET /users/:id/data-access` (spec §8). */
   async personAccess(manager: EntityManager, targetId: string): Promise<PersonAccessView> {
-    const availability = await this.availability();
+    const availability = await this.availability(manager);
     const target = await this.readTarget(manager, targetId);
     const nodes = !target.is_administrator && target.mode === 'limited'
       ? await readNodes(manager, targetId)
@@ -312,7 +312,7 @@ export class DataAccessAdminService {
     callerId: string | null,
     source: 'screen' | 'import' = 'screen',
   ): Promise<PersonAccessView> {
-    const availability = await this.availability();
+    const availability = await this.availability(manager);
     await this.lockAccess(manager);
     const target = await this.readTarget(manager, targetId, { forUpdate: true });
     const proposal = await this.parseProposal(manager, body);
@@ -337,7 +337,7 @@ export class DataAccessAdminService {
    * the target's access fails instead of answering.
    */
   async preview(manager: EntityManager, targetId: string, body: unknown, callerId: string): Promise<AccessPreview> {
-    const availability = await this.availability();
+    const availability = await this.availability(manager);
     const target = await this.readTarget(manager, targetId);
     const proposal = await this.parseProposal(manager, body);
     this.assertTarget(callerId, target, proposal.mode);
@@ -368,7 +368,7 @@ export class DataAccessAdminService {
     manager: EntityManager,
     query: { node_type?: unknown; node_id?: unknown; q?: unknown },
   ): Promise<DataAccessOverview> {
-    const availability = await this.availability();
+    const availability = await this.availability(manager);
     const tenantId: string = (await manager.query(`SELECT app_current_tenant()::text AS tenant_id`))[0].tenant_id;
     // A repeated parameter arrives as an array and used to be ignored: answer a clear 400 instead.
     for (const parameter of ['node_type', 'node_id', 'q'] as const) {
@@ -634,7 +634,7 @@ export class DataAccessAdminService {
       callerRights?: RoleGrantActor;
     },
   ): Promise<DataAccessImportResult> {
-    const availability = await this.availability();
+    const availability = await this.availability(manager);
     const read = await readMasterDataFile({
       file: uploadedBytes(input.file) as Buffer,
       fields: DATA_ACCESS_CSV_HEADERS,

@@ -280,7 +280,7 @@ export class AuthController {
     const dataAccess = await readDataAccessProfile(
       manager ?? this.dataSource.manager,
       user.id,
-      await dataAccessAvailability(this.dataSource),
+      await dataAccessAvailability(this.dataSource, manager),
     );
 
     return {
