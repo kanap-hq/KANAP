@@ -93,7 +93,8 @@ describe('UsersPage row actions', () => {
   it('disables an invited person, after a confirmation', async () => {
     openRowMenu({ ...PERSON, status: 'invited', above_own_rights: false });
     fireEvent.click(screen.getByRole('menuitem', { name: 'users.actions.disable' }));
-    expect(await screen.findByText('users.messages.disableConfirm')).toBeInTheDocument();
+    // Without an account: nothing about an access lost.
+    expect(await screen.findByText('users.messages.disableWithoutAccountConfirm')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'users.actions.disable' }));
     await waitFor(() => expect(vi.mocked(api.post)).toHaveBeenCalledWith('/users/u-2/disable'));
   });

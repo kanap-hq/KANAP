@@ -137,6 +137,11 @@ const UserForm = forwardRef<UserFormHandle, {
   const existingPerson = defaultValues != null;
   const statusTouched = !!formState.dirtyFields.status;
   const rolesTouched = !!formState.dirtyFields.role_ids;
+  // A contact and an invited person read as off: until the switch is used, it names their status.
+  const storedStatus = defaultValues?.status;
+  const offLabel = !statusTouched && (storedStatus === 'contact' || storedStatus === 'invited')
+    ? t(`users.status.${storedStatus}`)
+    : t('common:statuses.disabled');
 
   // Reset when the person changes. Validating here would show "required" under the email of a
   // new user before anything is typed. isValid is still computed on mount, without those messages,
@@ -323,7 +328,7 @@ const UserForm = forwardRef<UserFormHandle, {
           render={({ field }) => (
             <StatusSwitch
               label={t('userForm.fields.enabled')}
-              offLabel={t('common:statuses.disabled')}
+              offLabel={offLabel}
               value={!!field.value}
               onChange={(v) => field.onChange(v)}
               disabled={readOnly}

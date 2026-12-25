@@ -142,7 +142,8 @@ export default function UsersPage() {
   const handleRowDisable = async (row: any) => {
     closeRowMenu();
     const okToGo = await dialogs.confirm({
-      message: t('users.messages.disableConfirm', { name: userDisplayName(row) }),
+      // A contact and an invited person have no access to lose.
+      message: t(row.status === 'enabled' ? 'users.messages.disableConfirm' : 'users.messages.disableWithoutAccountConfirm', { name: userDisplayName(row) }),
       confirmLabel: t('users.actions.disable'),
       intent: 'danger',
     });
