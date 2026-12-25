@@ -28,16 +28,18 @@ async function testSortByJobTitlePhoneMobile() {
     const c1 = await seedContact(runner, tenantId, 1, '2026-02-01T00:00:00Z', { job_title: 'Accountant', phone: '111', mobile: '111' });
     const c2 = await seedContact(runner, tenantId, 2, '2026-03-01T00:00:00Z', { job_title: 'Manager', phone: '555', mobile: '555' });
 
+    const blank = await seedContact(runner, tenantId, 4, '2026-01-15T00:00:00Z', { job_title: null, phone: null, mobile: null });
+
     const svc = new ContactsService(undefined as any, undefined as any, undefined as any, undefined as any, undefined as any);
     const opts = { manager: runner.manager, tenantId };
     const rows = (sort: string) => svc.list({ page: 1, limit: 50, sort }, opts).then((page) => page.items.map((row: any) => row.id));
     const ids = (sort: string) => svc.listIds({ sort }, opts).then((page) => page.ids);
 
     for (const field of ['job_title', 'phone', 'mobile']) {
-      assert.deepEqual(await rows(`${field}:ASC`), [c1, c2, c3], `the rows follow ${field} upwards`);
-      assert.deepEqual(await rows(`${field}:DESC`), [c3, c2, c1], `the rows follow ${field} downwards`);
-      assert.deepEqual(await ids(`${field}:ASC`), [c1, c2, c3], `the ids follow ${field} upwards`);
-      assert.deepEqual(await ids(`${field}:DESC`), [c3, c2, c1], `the ids follow ${field} downwards`);
+      assert.deepEqual(await rows(`${field}:ASC`), [c1, c2, c3, blank], `the rows follow ${field} upwards`);
+      assert.deepEqual(await rows(`${field}:DESC`), [c3, c2, c1, blank], `the rows follow ${field} downwards`);
+      assert.deepEqual(await ids(`${field}:ASC`), [c1, c2, c3, blank], `the ids follow ${field} upwards`);
+      assert.deepEqual(await ids(`${field}:DESC`), [c3, c2, c1, blank], `the ids follow ${field} downwards`);
     }
   });
 }

@@ -50,10 +50,11 @@ async function testSortByNumberAndLinkedNames() {
     await runner.query(`UPDATE portfolio_projects SET source_id = $1 WHERE id = $2`, [zulu, p1]);
     await runner.query(`UPDATE portfolio_projects SET source_id = $1 WHERE id = $2`, [alpha, p2]);
     await runner.query(`UPDATE portfolio_projects SET source_id = $1 WHERE id = $2`, [mike, p3]);
-    assert.deepEqual(await rows('source_name:ASC'), [p2, p3, p1], 'the rows follow the source name');
-    assert.deepEqual(await rows('source_name:DESC'), [p1, p3, p2], 'the rows follow the source name downwards');
-    assert.deepEqual(await ids('source_name:ASC'), [p2, p3, p1], 'the ids follow the source name');
-    assert.deepEqual(await ids('source_name:DESC'), [p1, p3, p2], 'the ids follow the source name downwards');
+    const p4 = await seedProject(runner, tenantId, 4, '2026-01-15T00:00:00Z');
+    assert.deepEqual(await rows('source_name:ASC'), [p2, p3, p1, p4], 'the rows follow the source name');
+    assert.deepEqual(await rows('source_name:DESC'), [p1, p3, p2, p4], 'the rows follow the source name downwards');
+    assert.deepEqual(await ids('source_name:ASC'), [p2, p3, p1, p4], 'the ids follow the source name');
+    assert.deepEqual(await ids('source_name:DESC'), [p1, p3, p2, p4], 'the ids follow the source name downwards');
   });
 }
 

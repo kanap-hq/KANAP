@@ -301,7 +301,8 @@ export class ContactsService {
   private async orderList(qb: SelectQueryBuilder<ExternalContact>, allowed: string[], sort: { field: string; direction: string }) {
     const field = allowed.includes(sort.field) ? sort.field : 'created_at';
     const expr = field === 'supplier_name' ? 's.name' : `c.${field}`;
-    await orderListQuery(qb, expr, sort.direction, { text: CONTACT_TEXT_SORTS.has(field), idExpr: 'c.id' });
+    // The contacts without a value come last, whichever way the list is sorted.
+    await orderListQuery(qb, expr, sort.direction, { text: CONTACT_TEXT_SORTS.has(field), idExpr: 'c.id', nulls: 'NULLS LAST' });
   }
 
   async listIds(query: any, opts: TenantOpts): Promise<{ ids: string[]; total: number }> {

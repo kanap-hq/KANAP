@@ -27,7 +27,7 @@ async function testSortByOwnerName() {
     const mia = await seedUser('Mia', 'Mike');
 
     // Creation runs against the owner name: the first created holds the last owner alphabetically.
-    const seedProcess = async (name: string, ownerId: string, createdAt: string) => {
+    const seedProcess = async (name: string, ownerId: string | null, createdAt: string) => {
       const [row] = await runner.query(
         `INSERT INTO business_processes (tenant_id, name, owner_user_id, created_at, updated_at)
          VALUES ($1, $2, $3, $4::timestamptz, $4::timestamptz) RETURNING id`,
@@ -39,15 +39,17 @@ async function testSortByOwnerName() {
     const p1 = await seedProcess('Process 1', amy, '2026-02-01T00:00:00Z');
     const p2 = await seedProcess('Process 2', mia, '2026-03-01T00:00:00Z');
 
+    const none = await seedProcess('Process 4', null, '2026-01-15T00:00:00Z');
+
     const svc = new BusinessProcessesService(undefined as any, undefined as any, undefined as any);
     const opts = { manager: runner.manager };
     const rows = (sort: string) => svc.list({ page: 1, limit: 50, sort }, opts).then((page) => page.items.map((row: any) => row.id));
     const ids = (sort: string) => svc.listIds({ sort }, opts).then((page) => page.ids);
 
-    assert.deepEqual(await rows('owner_name:ASC'), [p1, p2, p3], 'the rows follow the owner name upwards');
-    assert.deepEqual(await rows('owner_name:DESC'), [p3, p2, p1], 'the rows follow the owner name downwards');
-    assert.deepEqual(await ids('owner_name:ASC'), [p1, p2, p3], 'the ids follow the owner name upwards');
-    assert.deepEqual(await ids('owner_name:DESC'), [p3, p2, p1], 'the ids follow the owner name downwards');
+    assert.deepEqual(await rows('owner_name:ASC'), [p1, p2, p3, none], 'the rows follow the owner name upwards');
+    assert.deepEqual(await rows('owner_name:DESC'), [p3, p2, p1, none], 'the rows follow the owner name downwards');
+    assert.deepEqual(await ids('owner_name:ASC'), [p1, p2, p3, none], 'the ids follow the owner name upwards');
+    assert.deepEqual(await ids('owner_name:DESC'), [p3, p2, p1, none], 'the ids follow the owner name downwards');
   });
 }
 

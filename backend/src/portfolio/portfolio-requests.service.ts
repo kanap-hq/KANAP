@@ -384,8 +384,8 @@ const REQUEST_FILTER_TARGETS: Record<string, FilterTargetConfig> = {
 
 /**
  * The list's sort, shared by `list` and `listIds`: the number by its value, the linked names
- * alphabetically on the value the screen shows (blank when the link has none), the other
- * columns as stored, then the id.
+ * alphabetically on the value the screen shows (the rows without one last), the other columns
+ * as stored, then the id.
  */
 const REQUEST_SORT_EXPRESSIONS: Record<string, { expr: string; text: boolean }> = {
   name: { expr: 'r.name', text: true },
@@ -398,11 +398,11 @@ const REQUEST_SORT_EXPRESSIONS: Record<string, { expr: string; text: boolean }> 
   created_at: { expr: 'r.created_at', text: false },
   updated_at: { expr: 'r.updated_at', text: false },
   item_number: { expr: 'r.item_number', text: false },
-  source_name: { expr: REQUEST_FILTER_TARGETS.source_name.textExpression!, text: true },
-  category_name: { expr: REQUEST_FILTER_TARGETS.category_name.textExpression!, text: true },
-  stream_name: { expr: REQUEST_FILTER_TARGETS.stream_name.textExpression!, text: true },
-  company_name: { expr: REQUEST_FILTER_TARGETS.company_name.textExpression!, text: true },
-  requestor_name: { expr: REQUEST_FILTER_TARGETS.requestor_name.textExpression!, text: true },
+  source_name: { expr: `NULLIF(${REQUEST_FILTER_TARGETS.source_name.textExpression}, '')`, text: true },
+  category_name: { expr: `NULLIF(${REQUEST_FILTER_TARGETS.category_name.textExpression}, '')`, text: true },
+  stream_name: { expr: `NULLIF(${REQUEST_FILTER_TARGETS.stream_name.textExpression}, '')`, text: true },
+  company_name: { expr: `NULLIF(${REQUEST_FILTER_TARGETS.company_name.textExpression}, '')`, text: true },
+  requestor_name: { expr: `NULLIF(${REQUEST_FILTER_TARGETS.requestor_name.textExpression}, '')`, text: true },
 };
 
 @Injectable()
@@ -517,8 +517,8 @@ export class PortfolioRequestsService {
   private async applyRequestSort(qb: SelectQueryBuilder<PortfolioRequest>, sort: { field: string; direction: string }) {
     const field = REQUEST_SORT_EXPRESSIONS[sort.field] ? sort.field : 'created_at';
     const target = REQUEST_SORT_EXPRESSIONS[field];
-    // For priority_score, put NULLs last so requests without scores appear at the end.
-    const nullsOption = field === 'priority_score' ? 'NULLS LAST' : undefined;
+    // The rows without a score or a linked name come last, whichever way the list is sorted.
+    const nullsOption = field === 'priority_score' || field.endsWith('_name') ? 'NULLS LAST' : undefined;
     // Text alphabetically, case and accents ignored; the id breaks ties.
     await orderListQuery(qb, target.expr, sort.direction, { text: target.text, idExpr: 'r.id', nulls: nullsOption });
   }
