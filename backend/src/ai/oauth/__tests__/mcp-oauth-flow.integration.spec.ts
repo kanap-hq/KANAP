@@ -122,6 +122,8 @@ type Harness = {
   deniedUsers: Set<string>;
   settings: { mcp_key_max_lifetime_days: number | null };
   events: any[];
+  /** Runs once, when the owner of a credential is read: between the read of its row and its write. */
+  onOwnerRead: (() => Promise<void>) | null;
   close(): Promise<void>;
 };
 
@@ -130,8 +132,12 @@ async function startHarness(seeds: Seed[]): Promise<Harness> {
   const audits: any[] = [];
   const deniedUsers = new Set<string>();
   const users = {
-    findById: (id: string, opts?: { manager?: any }) =>
-      (opts?.manager ?? dataSource.manager).getRepository(User).findOne({ where: { id }, relations: ['role'] }),
+    findById: async (id: string, opts?: { manager?: any }) => {
+      const hook = started.onOwnerRead;
+      started.onOwnerRead = null;
+      await hook?.();
+      return (opts?.manager ?? dataSource.manager).getRepository(User).findOne({ where: { id }, relations: ['role'] });
+    },
   } as any;
   const settings = { mcp_key_max_lifetime_days: null as number | null };
   const aiSettings = { find: async () => ({ ...settings }) } as any;
@@ -230,14 +236,16 @@ async function startHarness(seeds: Seed[]): Promise<Harness> {
 
   const server = app.listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
-  return {
+  const started: Harness = {
     baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     audits,
     deniedUsers,
     settings,
     events,
+    onOwnerRead: null,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
+  return started;
 }
 
 let harness: Harness;
@@ -245,7 +253,7 @@ let harness: Harness;
 async function call(
   host: string,
   path: string,
-  init: { method?: string; headers?: Record<string, string>; body?: string; form?: Record<string, string>; json?: unknown } = {},
+  init: { method?: string; headers?: Record<string, string>; body?: string; form?: Record<string, string> | Array<[string, string]>; json?: unknown } = {},
 ) {
   const headers: Record<string, string> = { 'x-test-host': host, ...(init.headers ?? {}) };
   let body = init.body;
@@ -671,6 +679,62 @@ async function testAuthorizeRefusals(a: Seed) {
   assert.ok(harness.events.some((event) => event.action === 'mcp_connection_refused' && event.userId === a.userId && event.tenantId === a.tenantId));
 }
 
+/** A parameter is given once. `resource` alone may be repeated, when every value is this server's. */
+async function testRepeatedParameters(a: Seed) {
+  const session = { authorization: `Bearer ${sessionToken(a)}` };
+  const { params, verifier } = authorizationParams(a);
+  const entries = Object.entries(params);
+  const others: Record<string, string> = { client_id: WEB_CIMD, redirect_uri: WEB_REDIRECT };
+  for (const name of Object.keys(params).filter((key) => key !== 'resource')) {
+    const value = others[name] ?? params[name];
+    const query = new URLSearchParams([...entries, [name, value]]).toString();
+    for (const path of ['/oauth/authorize', '/oauth/authorize/request']) {
+      const refused = await call(a.host, `${path}?${query}`, { headers: session });
+      assert.equal(refused.status, 400, `${path}, ${name} twice: ${refused.text}`);
+      assert.equal(refused.data.error, 'invalid_request');
+      assert.equal(refused.data.redirect_to ?? null, null);
+    }
+    const decided = await call(a.host, '/oauth/authorize/decision', {
+      headers: session,
+      json: { ...params, [name]: [params[name], value], approve: true, remember: true },
+    });
+    assert.equal(decided.status, 400, `decision, ${name} twice: ${decided.text}`);
+    assert.equal(decided.data.error, 'invalid_request');
+  }
+
+  // The same resource twice is one resource; a second one that is not this server's is refused.
+  const same = new URLSearchParams([...entries, ['resource', `${params.resource}/`]]).toString();
+  assert.equal((await call(a.host, `/oauth/authorize?${same}`)).status, 302);
+  assert.equal((await call(a.host, `/oauth/authorize/request?${same}`, { headers: session })).status, 200);
+  const elsewhere = 'https://other.kanap.test/api/ai/mcp';
+  const mixed = await call(a.host, `/oauth/authorize/request?${new URLSearchParams([...entries, ['resource', elsewhere]])}`, { headers: session });
+  assert.equal(mixed.status, 400, mixed.text);
+  assert.equal(mixed.data.error, 'invalid_target');
+
+  // The token endpoint: refused before the code is used, so the same code still works afterwards.
+  const code = await approve(a, params);
+  const form: Array<[string, string]> = [
+    ['grant_type', 'authorization_code'], ['code', code], ['redirect_uri', params.redirect_uri],
+    ['client_id', params.client_id], ['code_verifier', verifier], ['resource', params.resource],
+  ];
+  for (const [name, value] of form.filter(([key]) => key !== 'resource')) {
+    const refused = await call(a.host, '/oauth/token', { form: [...form, [name, value]] });
+    assert.equal(refused.status, 400, `token, ${name} twice: ${refused.text}`);
+    assert.equal(refused.data.error, 'invalid_request');
+  }
+  const otherResource = await call(a.host, '/oauth/token', { form: [...form, ['resource', elsewhere]] });
+  assert.equal(otherResource.data.error, 'invalid_target');
+  const token = await call(a.host, '/oauth/token', { form: [...form, ['resource', params.resource]] });
+  assert.equal(token.status, 200, token.text);
+
+  const refresh: Array<[string, string]> = [['grant_type', 'refresh_token'], ['refresh_token', token.data.refresh_token]];
+  assert.equal((await call(a.host, '/oauth/token', { form: [...refresh, refresh[1]] })).data.error, 'invalid_request');
+  assert.equal((await call(a.host, '/oauth/token', { form: [...refresh, ['resource', params.resource], ['resource', elsewhere]] })).data.error, 'invalid_target');
+  assert.equal((await call(a.host, '/oauth/token', { form: [...refresh, ['resource', params.resource], ['resource', params.resource]] })).status, 200);
+  const revoked = await call(a.host, '/oauth/revoke', { form: [['token', token.data.refresh_token], ['token', 'other']] });
+  assert.equal(revoked.data.error, 'invalid_request');
+}
+
 async function testTokenRefusals(a: Seed) {
   const fresh = async () => {
     const { params, verifier } = authorizationParams(a);
@@ -896,6 +960,7 @@ async function run() {
     await testRefreshChecksTheGrantAndItsOwnerOnly(a);
     await testOldGrantsOfAClientAreRetired(a);
     await testAuthorizeRefusals(a);
+    await testRepeatedParameters(a);
     await testTokenRefusals(a);
     await testClientsConnectWithoutClientAuthentication(a);
     await testCodeReplayRevokesTheGrant(a);
