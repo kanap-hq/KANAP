@@ -7,7 +7,7 @@ import { RolesService } from '../roles/roles.service';
 import { isReservedRoleName, isSystemRoleName } from '../roles/system-roles';
 import { UserRole } from './user-role.entity';
 import { accountOfAddress, addressKey } from './account-address';
-import { readAdditionalRoleIds, withMainRole, writePersonRoles } from './person-roles';
+import { peopleHoldingAFormerMainRole, readAdditionalRoleIds, withMainRole, writePersonRoles } from './person-roles';
 import * as argon2 from 'argon2';
 import { parsePagination, parseExportPagination } from '../common/pagination';
 import { orderListQuery, textSortKey } from '../common/list-sort';
@@ -1536,19 +1536,26 @@ export class UsersService {
 
     // Count inserts, updates and unchanged rows. A row equal to the stored user is
     // unchanged and is not written: no save, no audit line. The file carries the main
-    // role alone (`role_id`), so the columns of `users` are all it compares.
+    // role alone: it changes when the row names another one than `role_id`, or when a former main
+    // role an earlier import left behind still counts.
     // A role the load still has to create has no id yet: the row is an update.
     // `cleared` counts the stored values the rows empty (`-`, and the department another company drops).
     let inserted = 0;
     let updated = 0;
     let unchanged = 0;
     let cleared = 0;
+    const holdingAFormerRole = await peopleHoldingAFormerMainRole(
+      opts?.manager ?? repo.manager,
+      unique.filter((item) => !!item.existing && !!item.role).map((item) => item.existing!.id),
+    );
+    const changesMainRole = (item: Normalized) => !!item.existing && !!item.role
+      && (item.role.id !== item.existing.role_id || holdingAFormerRole.has(item.existing.id));
     const toWrite: Normalized[] = [];
     for (const item of unique) {
       const existing = item.existing;
       if (!existing) {
         inserted += 1;
-      } else if (this.importRowUnchanged(existing, item)) {
+      } else if (!changesMainRole(item) && sameStoredValues(existing as unknown as Record<string, unknown>, item.values)) {
         unchanged += 1;
         continue;
       } else {
@@ -1560,7 +1567,6 @@ export class UsersService {
     }
     // The role of a row is the main role. When it changes, the former one goes and the additional
     // roles, which the file does not carry, stay.
-    const changesMainRole = (item: Normalized) => !!item.existing && !!item.role && item.role.id !== item.existing.role_id;
     const additionalRoles = await readAdditionalRoleIds(
       opts?.manager ?? repo.manager,
       toWrite.filter(changesMainRole).map((item) => item.existing!.id),
@@ -1686,18 +1692,6 @@ export class UsersService {
       ok: true, dryRun: false, total: read.rows.length, inserted, updated, unchanged, cleared, processed, errors: [],
       rolesToCreate, ignoredColumns: read.ignoredColumns, notices: read.notices,
     };
-  }
-
-  /** Whether a CSV row sets only what the stored user already holds, its resolved role included. */
-  private importRowUnchanged(
-    existing: User,
-    item: { role: { id: string | null } | null; values: Record<string, unknown> },
-  ): boolean {
-    if (item.role && !item.role.id) return false;
-    return sameStoredValues(existing as unknown as Record<string, unknown>, {
-      ...item.values,
-      ...(item.role ? { role_id: item.role.id } : {}),
-    });
   }
 
   async enableUser(id: string, actorId?: string | null, opts?: { manager?: EntityManager; roleGrant?: RoleGrantActor }) {

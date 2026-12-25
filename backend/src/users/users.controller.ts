@@ -29,7 +29,7 @@ import { csvExportFormat } from '../common/csv/csv-export.service';
 import { csvExportBody } from '../common/csv/send-csv-export';
 import { parseInviteSignIn } from './invite-sign-in';
 import { isContactRole } from '../roles/system-roles';
-import { readAdditionalRoleIds, readPersonRoles, withMainRole, writePersonRoles } from './person-roles';
+import { peopleHoldingAFormerMainRole, readAdditionalRoleIds, readPersonRoles, withMainRole, writePersonRoles } from './person-roles';
 import {
   assertKeepsAnActiveAdministrator,
   assertPersonWithinActorRights,
@@ -217,7 +217,7 @@ export class UsersController {
     // `role_id` alone replaces the main role: the former one goes, the additional roles stay.
     if (canManageUsers && !roleIds && body?.role_id) {
       const person = await manager.getRepository(User).findOne({ where: { id: userId }, select: { id: true, role_id: true } });
-      if (person && person.role_id !== body.role_id) {
+      if (person && (person.role_id !== body.role_id || (await peopleHoldingAFormerMainRole(manager, [userId])).has(userId))) {
         const main = await manager.getRepository(Role).findOne({ where: { id: body.role_id } });
         if (!main) throw roleNotFound();
         roleIds = withMainRole(main, (await readAdditionalRoleIds(manager, [userId])).get(userId) ?? []);

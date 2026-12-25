@@ -58,6 +58,23 @@ export async function readAdditionalRoleIds(manager: EntityManager, userIds: str
 }
 
 /**
+ * The people whose former main role still gives its rights: the primary row names another role than
+ * `users.role_id`, as the people import left it before it wrote the rows. Naming their main role
+ * again is a change: it takes the former one away.
+ */
+export async function peopleHoldingAFormerMainRole(manager: EntityManager, userIds: string[]): Promise<Set<string>> {
+  if (userIds.length === 0) return new Set();
+  const rows: Array<{ user_id: string }> = await manager.query(
+    `SELECT DISTINCT ur.user_id
+       FROM user_roles ur JOIN users u ON u.id = ur.user_id AND u.tenant_id = ur.tenant_id
+      WHERE ur.tenant_id = app_current_tenant() AND ur.user_id = ANY($1::uuid[])
+        AND ur.is_primary AND ur.role_id <> u.role_id`,
+    [userIds],
+  );
+  return new Set(rows.map((row) => row.user_id));
+}
+
+/**
  * The roles of a person once `main` is their main role: it comes first, the additional roles follow.
  * Contact as the main role leaves them none, the additional ones included.
  */

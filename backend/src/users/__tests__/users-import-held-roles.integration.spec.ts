@@ -18,6 +18,8 @@ import { heldRoles, inRequest, personState, req, Seed, withSeededWorkspace } fro
 //   additional roles, which the file does not carry; `role_id` alone on `PATCH /users/:id` does the same;
 // - an export imported again as it is changes nothing for a person with several roles;
 // - a person the import creates holds their role as a person created on the screen does;
+// - a former main role an earlier import left behind goes when the file, or `role_id`, names the
+//   main role again;
 // - Contact is the absence of a role, never kept beside another one: its main role would refuse the
 //   sign-in. A person imported without a role opens with none, and signs in once given one; a file
 //   that says Contact takes every role away;
@@ -185,6 +187,34 @@ async function testAPersonImportedWithoutARoleSignsInOnceGivenOne(users: any, da
   });
 }
 
+/** The state an import left before: the main role changed on `users.role_id`, the former one still the primary row. */
+async function testAFormerMainRoleLeftBehindIsTakenAway(users: any, dataSource: DataSource, s: Seed) {
+  const person = s.users.enabled;
+  const file = `email,role\n${s.email('enabled')},Budget reader\n`;
+  const repairs: Array<[string, (runner: QueryRunner) => Promise<unknown>]> = [
+    ['import', async (runner) => {
+      for (const dryRun of ['true', 'false']) {
+        const result = await load(users, runner, s, file, dryRun);
+        assert.deepEqual([result.ok, result.updated, result.unchanged], [true, 1, 0], `dryRun ${dryRun}: the row is a change`);
+      }
+      assert.equal((await load(users, runner, s, file)).unchanged, 1, 'once repaired, the same file changes nothing');
+    }],
+    ['PATCH role_id', (runner) => users.update(person, { role_id: s.roles.budgetReader }, req(runner, s, 'admin'))],
+  ];
+  for (const [label, repair] of repairs) {
+    await inRequest(dataSource, s, async (runner) => {
+      await giveRoles(users, runner, s, person, [s.roles.budgetAdmin, s.roles.userAdmin]);
+      await runner.query(`UPDATE users SET role_id = $2 WHERE id = $1`, [person, s.roles.budgetReader]);
+      assert.equal(await budgetAllowed(users, dataSource, runner, person, 'admin'), true, `${label}: the former role still counts`);
+      await repair(runner);
+      assert.deepEqual(await heldRoles(runner, person), [
+        { role_id: s.roles.budgetReader, is_primary: true },
+        { role_id: s.roles.userAdmin, is_primary: false },
+      ], `${label}: the former role is gone, the additional one stays`);
+    });
+  }
+}
+
 async function testContactIsTheAbsenceOfARole(users: any, dataSource: DataSource, s: Seed) {
   const person = s.users.enabled;
   const file = `email,role\n${s.email('enabled')},Contact\n`;
@@ -217,6 +247,7 @@ withSeededWorkspace('users-import-held-roles.integration.spec', async (users, da
   await testACreatedPersonHoldsTheirRole(users, dataSource, s);
   await testAPersonWithoutARowKeepsTheirMainRole(users, dataSource, s);
   await testAPersonImportedWithoutARoleSignsInOnceGivenOne(users, dataSource, s);
+  await testAFormerMainRoleLeftBehindIsTakenAway(users, dataSource, s);
   await testContactIsTheAbsenceOfARole(users, dataSource, s);
 }).catch((error) => {
   console.error(error);
