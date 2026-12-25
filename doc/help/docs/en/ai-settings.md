@@ -285,7 +285,7 @@ The MCP server is read only. A client can search and read your data but cannot c
 | `get_entity_comments` | Reads the comments of one project or task |
 | `get_record_history` | Reads the history of one record, as its History tab shows it |
 | `search_knowledge` | Searches the knowledge base |
-| `get_document` | Reads one knowledge document |
+| `get_document` | Reads one knowledge document, with its unpublished changes for a person who can edit it |
 | `list_help_topics` | Lists the pages and sections of the user manual |
 | `read_help_section` | Reads one page or section of the user manual, with its link |
 | `find_setting` | Finds the settings pages most likely to hold a setting, with their menu path, the words of the question each one does not mention, whether the person can open and change it, and the right they need |

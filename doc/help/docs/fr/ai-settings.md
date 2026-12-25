@@ -283,7 +283,7 @@ Le serveur MCP est en lecture seule. Un client peut rechercher et lire vos donn�
 | `get_entity_comments` | Lit les commentaires d'un projet ou d'une tâche |
 | `get_record_history` | Lit l'historique d'une fiche, tel que le montre son onglet Historique |
 | `search_knowledge` | Recherche dans la base de connaissances |
-| `get_document` | Lit un document de la base de connaissances |
+| `get_document` | Lit un document de la base de connaissances, avec ses modifications non publiées pour une personne qui peut le modifier |
 | `list_help_topics` | Liste les pages et les sections du manuel utilisateur |
 | `read_help_section` | Lit une page ou une section du manuel utilisateur, avec son lien |
 | `find_setting` | Trouve les pages de paramètres les plus susceptibles de contenir un paramètre, avec leur chemin de menu, les mots de la question que chacune ne mentionne pas, si la personne peut l'ouvrir et la modifier, et le droit qu'il lui faut |

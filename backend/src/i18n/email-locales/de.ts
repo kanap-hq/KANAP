@@ -222,6 +222,11 @@ export const de: EmailStrings = {
       heading: 'Dokument veröffentlicht',
       sentence: 'Die Prüfung des Dokuments {{document}} ist abgeschlossen: Es ist genehmigt und veröffentlicht.',
     },
+    reviewed: {
+      subject: 'Prüfung abgeschlossen: {{documentRef}} {{documentTitle}}',
+      heading: 'Prüfung abgeschlossen',
+      sentence: 'Die Prüfung des Dokuments {{document}} ist abgeschlossen. Eine Genehmigung war nicht angefordert, daher wurde nichts veröffentlicht: Sie können das Dokument veröffentlichen, sobald es fertig ist.',
+    },
     changesRequested: {
       subject: 'Änderungen angefordert: {{documentRef}} {{documentTitle}}',
       heading: 'Änderungen angefordert',

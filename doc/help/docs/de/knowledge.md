@@ -79,7 +79,7 @@ Wenn Sie keinem Team zugewiesen sind, ist der Team-Bereich nicht verfügbar. Die
 
 ### Vorlagen und Dokumenttypen
 
-Vorlagen sind gewöhnliche Wissensdokumente, die in der Bibliothek **Vorlagen** gespeichert und zur Wiederverwendung veröffentlicht werden. Das Erstellen eines Dokuments aus einer Vorlage kopiert den Vorlageninhalt in einen neuen Artikel und behält die Vorlagenreferenz bei.
+Vorlagen sind gewöhnliche Wissensdokumente, die in der Bibliothek **Vorlagen** gespeichert und zur Wiederverwendung veröffentlicht werden. Das Erstellen eines Dokuments aus einer Vorlage kopiert den veröffentlichten Inhalt der Vorlage in einen neuen Artikel und bewahrt die Vorlagenreferenz.
 
 Dokumenttypen sind wichtig, weil sie:
 - den Artikel für Filterung und Berichterstattung klassifizieren
@@ -147,7 +147,7 @@ Der Baum links zeigt, wo Sie sich befinden. Er bleibt auch während einer Suche 
 Wenn Sie Wissen über das Menü öffnen, ist die erste Bibliothek ausgewählt. Der Titel über der Liste nennt den ausgewählten Ort und die Zahl der angezeigten Dokumente. Auf dem Telefon steht der Baum über der Liste: Der Pfeil neben **Bibliotheken** öffnet und schließt ihn.
 
 Das Suchfeld über der Liste durchsucht alle Bibliotheken, die Sie lesen dürfen. Sobald Sie suchen, wechselt der Baum zu **Alle Bibliotheken**:
-- Geben Sie Wörter aus Titel, Zusammenfassung oder Text ein, oder eine Referenz wie `DOC-12`. Die Nummer allein genügt ebenfalls.
+- Geben Sie Wörter aus Titel, Zusammenfassung oder Text ein, oder eine Referenz wie `DOC-12`. Die Nummer allein genügt ebenfalls. Die Suche liest den veröffentlichten Text: Wörter aus nicht veröffentlichten Änderungen werden gefunden, sobald sie veröffentlicht sind.
 - Wählen Sie im Baum eine Bibliothek, **Nicht abgelegt** oder einen Ordner aus, um nur die Ergebnisse von dort zu behalten. Ihr Text bleibt im Feld, und wenn Sie ihn ändern, bleibt Ihre Auswahl bestehen.
 - Die Spalten **Bibliothek** und **Ordner** zeigen, wo jedes Ergebnis abgelegt ist.
 - **Meine Dokumente**, **Dokumente meines Teams** und die Spaltenfilter gelten weiterhin.
@@ -207,12 +207,12 @@ Status ist keine Dekoration. Er sagt Lesern, wie ernst sie den Artikel nehmen so
 | Status | Bedeutung | Praktische Konsequenz |
 |--------|---------|-----------------------|
 | **Entwurf** | In Arbeit | Geeignet für Autorenschaft und interne Iteration |
-| **In Review** | In formaler Überprüfung | Bearbeitung ist blockiert, während der Workflow aktiv ist |
+| **In Prüfung** | In formaler Überprüfung | Bearbeitung ist blockiert, während der Workflow aktiv ist. Ein veröffentlichtes Dokument bleibt während seines Reviews **Veröffentlicht**, daneben steht **In Prüfung** |
 | **Veröffentlicht** | Genehmigt für normale Verwendung | Beste Wahl für Inhalte, auf die sich Personen verlassen sollen |
 | **Archiviert** | Für Aufzeichnungen aufbewahrt | Normalerweise immer noch nützlich für die Historie, nicht für aktive Anleitung |
 | **Veraltet** | Ersetzt oder nicht mehr gültig | Leser sollten ihm nicht als aktuelle Praxis folgen |
 
-KI-Agenten lesen und zitieren nur veröffentlichte Dokumente. Kad liest jedes Dokument, das Sie öffnen können, und nennt den Status eines nicht veröffentlichten Dokuments, das er zitiert.
+KI-Agenten lesen und zitieren nur veröffentlichte Dokumente. Kad liest jedes Dokument, das Sie öffnen können, und nennt den Status eines nicht veröffentlichten Dokuments, das er zitiert. Für Änderungen, die Sie noch nicht veröffentlicht haben, gilt eine eigene Regel: siehe [Veröffentlichter Text und nicht veröffentlichte Änderungen](#veroffentlichter-text-und-nicht-veroffentlichte-anderungen).
 
 Das Modul Wissen erlaubt direktes Veröffentlichen auch ohne formalen Review-Workflow. Das ist nützlich für risikoarmes Material, bedeutet aber auch, dass Teams Disziplin brauchen, wann Review optional ist und wann er zu erwarten ist.
 
@@ -233,9 +233,35 @@ Während Sie bearbeiten:
 - **Fertig** speichert Ausstehendes, gibt die Sperre frei und beendet den Bearbeitungsmodus
 - Escape, außerhalb eines Feldes und außerhalb des Textes gedrückt, bewirkt dasselbe und kehrt dann zur Bibliothek zurück. Auch ein Link im Navigationspfad speichert zuerst und öffnet dann die Liste
 - Wird ein Speichern abgelehnt, bleibt die Seite im Bearbeitungsmodus geöffnet und zeigt den Grund unter dem Titel
-- Die übrigen Aktionen bleiben in der Kopfzeile neben **Fertig**: **Teilen**, **Importieren**, **Exportieren**, **Review anfordern** und **Version erstellen**. Eine Aktion, die gerade nicht möglich ist, fehlt oder ist ausgegraut
+- Die übrigen Aktionen bleiben in der Kopfzeile neben **Fertig**: **Teilen**, **Importieren**, **Exportieren**, **Review anfordern** und **Veröffentlichen**. Eine Aktion, die gerade nicht möglich ist, fehlt oder ist ausgegraut
 
 Der Arbeitsbereich unterstützt auch das Inline-Hochladen von Bildern innerhalb des Markdown-Inhaltsbereichs, sodass Screenshots und Diagramme mit dem Artikel leben können, anstatt in einem mysteriösen Ordner auf dem Desktop von jemandem. Wenn Sie ein Bild von einer externen URL einfügen oder referenzieren, wird das Bild automatisch importiert und im Dokument gespeichert, sodass es verfügbar bleibt, selbst wenn die ursprüngliche URL offline geht.
+
+## Veröffentlichter Text und nicht veröffentlichte Änderungen
+
+Ein nie veröffentlichtes Dokument wird beim Schreiben gespeichert. Alle, die es öffnen können, lesen Ihren neuesten Text.
+
+Bei einem veröffentlichten Dokument ändern sich Titel, Zusammenfassung und Text in zwei Schritten:
+
+1. Was Sie schreiben, wird in einem Entwurf neben dem veröffentlichten Text gespeichert. Unter dem Titel erscheint dann **Nicht veröffentlichte Änderungen**.
+2. **Veröffentlichen** in der Kopfzeile macht den Entwurf zum veröffentlichten Text und fügt eine Version hinzu.
+
+Bis zur Veröffentlichung gilt:
+
+- Personen, die das Dokument bearbeiten dürfen, öffnen es mit dem Entwurf. Sie lesen, bearbeiten und exportieren diesen Text. Während eines Reviews lesen auch die Personen, deren Entscheidung erwartet wird, den Entwurf.
+- Alle anderen lesen den veröffentlichten Text und sehen **Nicht veröffentlichte Änderungen** nicht. Auch KI-Agenten und neue Dokumente aus einer Vorlage behalten den veröffentlichten Text.
+- Alles Übrige ändert sich sofort für alle: Ordner, Typ, Klassifizierung, Mitwirkende und Beziehungen.
+
+**Veröffentlichen** steht beim Lesen und beim Bearbeiten bereit, sobald es etwas zu veröffentlichen gibt: ein Dokument mit dem Status **Entwurf** oder nicht veröffentlichte Änderungen. Kadratis speichert zuerst, was noch aussteht, und Sie können danach weiterschreiben. Im Bearbeitungsmodus bewirkt die Wahl des Status **Veröffentlicht** bei einem solchen Dokument dasselbe. **Veröffentlichen** fehlt, solange Sie das Dokument noch erstellen, während eines Reviews, während jemand anderes das Dokument bearbeitet, und bei einem verwalteten, archivierten oder veralteten Dokument.
+
+**Zum veröffentlichten Text zurückkehren** unter dem Titel entfernt die nicht veröffentlichten Änderungen nach einer Bestätigung. Sie bleiben in den automatischen Sicherungen im [Reiter Verlauf](#reiter-verlauf).
+
+Wenn Sie den Status ändern, während es nicht veröffentlichte Änderungen gibt:
+
+- **Entwurf**: Die nicht veröffentlichten Änderungen werden zum Text des Dokuments, und alle, die es öffnen können, lesen sie. Was Sie danach schreiben, ist bis zur nächsten Veröffentlichung sofort lesbar.
+- **Archiviert** oder **Veraltet**: Leser behalten den veröffentlichten Text, und Ihre Änderungen bleiben unveröffentlicht. Um sie zu veröffentlichen, wählen Sie im Bearbeitungsmodus den Status **Veröffentlicht**.
+
+Ein verwaltetes Dokument hat keine nicht veröffentlichten Änderungen: Was Sie schreiben, ist sofort lesbar.
 
 ## Ein Word-Dokument importieren
 
@@ -275,14 +301,18 @@ Wenn der AI-Assistent in Ihrem Kadratis aktiviert ist, können Sie ihn bitten, e
 
 Generierte Dokumente folgen den gleichen Governance-Regeln wie handgeschriebene: Verantwortlichkeit, Status, Versionshistorie, Sperren und Review-Workflow gelten alle.
 
+Kad ändert auch ein bestehendes Dokument, sobald Sie seine Vorschau genehmigen. Bei einem veröffentlichten Dokument geht eine Änderung von Titel, Zusammenfassung oder Text in die nicht veröffentlichten Änderungen ein, und die Vorschau sagt das. Bitten Sie Kad, das Dokument zu veröffentlichen, wenn es fertig ist: Eine zweite Vorschau zeigt, was die Veröffentlichung ändert, und auch sie genehmigen Sie. Kad braucht die Rechte, die Sie auf der Seite brauchen. Ein verwaltetes Dokument oder ein Dokument im Review veröffentlicht Kad nicht.
+
+Kad liest den veröffentlichten Text. Dürfen Sie das Dokument bearbeiten, liest Kad auch seine nicht veröffentlichten Änderungen und bezeichnet sie als Entwurf. Über MCP verbundene Assistenten lesen dasselbe und ändern nichts.
+
 ## Mitwirkende und Review-Workflow
 
 Jedes Dokument kann ein strukturiertes Mitwirkenden-Modell haben:
 
 - **Verantwortlicher**: die rechenschaftspflichtige Person für den Artikel
 - **Autoren**: Personen, die helfen, den Inhalt zu pflegen
-- **Prüfer**: Stufe-1-Prüfer
-- **Genehmiger**: Stufe-2-Genehmiger
+- **Prüfer**: Stufe 1, sie geben eine Stellungnahme ab
+- **Genehmiger**: Stufe 2, ihre Genehmigung veröffentlicht das Dokument
 
 Der Verantwortliche ist operativ wichtig. Die Bereichsfilterung basiert auf der Verantwortlichkeit, und ein Dokument ohne klaren Verantwortlichen wird viel wahrscheinlicher zu „wichtigem Hintergrundmaterial", das niemand aktualisiert.
 
@@ -291,20 +321,33 @@ Der Verantwortliche ist operativ wichtig. Die Bereichsfilterung basiert auf der 
 Der Review-Workflow ist optional, aber gewollt:
 
 - Prüfer arbeiten zuerst
-- Genehmiger handeln nach Abschluss der Review-Stufe
+- Genehmiger handeln nach Abschluss der Review-Stufe und werden dann benachrichtigt
 - Genehmiger und Prüfer können Entscheidungsnotizen hinterlassen; für das Anfordern von Änderungen ist eine Notiz erforderlich
-- Das Anfordern von Änderungen sendet das Dokument zur Überarbeitung zurück
+- Das Anfordern von Änderungen beendet den Review und sendet das Dokument zur Überarbeitung zurück
 - Die Notiz der letzten Änderungsanforderung bleibt mit Verfasser und Datum im Eigenschaftenbereich sichtbar, bis der nächste Review angefordert wird
 - Das Datum der letzten genehmigten Version bleibt im Eigenschaftenbereich sichtbar
 
-Um einen Review zu starten, wählen Sie im Bearbeitungsmodus die Prüfer oder Genehmiger im Eigenschaftenbereich und klicken dann in der Kopfzeile auf **Review anfordern**. Während des Reviews weist eine Meldung unter dem Titel darauf hin, dass die Bearbeitung deaktiviert ist, und der Eigenschaftenbereich zeigt den Fortschritt. Die Personen, deren Entscheidung erwartet wird, schreiben dort ihre Notiz und klicken auf **Genehmigen** oder **Änderungen anfordern**. Um den Review zu beenden und zum Text zurückzukehren, klicken Sie in der Kopfzeile auf **Review abbrechen und bearbeiten**.
+Um einen Review zu starten, klicken Sie beim Lesen oder beim Bearbeiten in der Kopfzeile auf **Review anfordern**. Ein Fenster öffnet sich mit den Prüfern und Genehmigern des Dokuments:
+
+- Behalten Sie die Personen, die Sie fragen möchten, entfernen Sie die übrigen oder fügen Sie jemanden hinzu.
+- Eine hinzugefügte Person wird mit dieser Rolle in das Dokument aufgenommen. Eine entfernte Person bleibt im Dokument eingetragen und wird nicht gefragt.
+- Wählen Sie mindestens eine Person. In einer eingeschränkten Bibliothek wählen Sie Personen, die das Dokument öffnen können.
+
+Die gewählten Personen bestimmen, was der Review bewirkt:
+
+- **Mit Genehmigern**: Wenn alle genehmigt haben, wird das Dokument veröffentlicht, mit **Validiert** unter seinem Titel.
+- **Nur mit Prüfern**: Wenn alle genehmigt haben, ist der Review abgeschlossen und nichts wird veröffentlicht. Die Person, die ihn angefordert hat, erhält eine E-Mail. Der Eigenschaftenbereich zeigt **Review abgeschlossen** mit den Stellungnahmen, bis der nächste Review angefordert wird.
+
+Während des Reviews weist eine Meldung unter dem Titel darauf hin, dass die Bearbeitung deaktiviert ist, und der Eigenschaftenbereich zeigt den Fortschritt. Die Personen, deren Entscheidung erwartet wird, schreiben dort ihre Notiz und klicken auf **Genehmigen** oder **Änderungen anfordern**. Hat sich der Text geändert, seit sie ihn geöffnet haben, bittet Kadratis sie zuerst, ihn erneut zu lesen. Um den Review zu beenden und zum Text zurückzukehren, klicken Sie in der Kopfzeile auf **Review abbrechen und bearbeiten**.
+
+Ein veröffentlichtes Dokument bleibt während seines Reviews für seine Leser verfügbar. Sein Status bleibt **Veröffentlicht**, und Leser wie KI-Agenten behalten den veröffentlichten Text, bis der neue veröffentlicht wird. **In Prüfung** und der Fortschritt erscheinen für Personen, die das Dokument bearbeiten dürfen, und für jene, deren Entscheidung erwartet wird. Werden Änderungen angefordert oder wird der Review abgebrochen, bleibt das Dokument veröffentlicht und behält seine nicht veröffentlichten Änderungen. Ein Dokument, das nicht veröffentlicht ist, kehrt zu **Entwurf** zurück, wenn sein Review ohne Genehmigung endet.
 
 Wichtige Konsequenzen:
-- Sie können keinen Review anfordern, während es ungespeicherte Änderungen gibt: **Review anfordern** ist ausgegraut, bis alles gespeichert ist
-- Sie benötigen zugewiesene Prüfer oder Genehmiger, bevor ein Review angefordert werden kann
+- Noch nicht Gespeichertes wird vor der Anforderung gespeichert: Wird ein Speichern abgelehnt, wird kein Review angefordert und die Seite zeigt den Grund
+- Ein Review lässt sich nicht anfordern, während jemand anderes das Dokument bearbeitet
 - Archivierte und veraltete Dokumente sind keine Kandidaten für eine neue Review-Anfrage
 - Verwaltete (integrierte) Dokumente verwenden den Wissens-Review-Workflow nicht
-- Sobald der Review beginnt, ist die normale Bearbeitung deaktiviert, bis der Review genehmigt wird, Änderungen angefordert werden oder der Review abgebrochen wird
+- Sobald der Review beginnt, ist die normale Bearbeitung bis zu seinem Ende deaktiviert: Alle gefragten Personen haben genehmigt, Änderungen werden angefordert oder der Review wird abgebrochen
 
 Dies macht den Review aussagekräftig. Wenn Autoren während der Genehmigung weiter am Inhalt arbeiten könnten, wäre das genehmigte Dokument ein bewegliches Ziel, was eine großartige Möglichkeit ist, Auseinandersetzungen zu schaffen, und eine schlechte Möglichkeit, Dokumentation zu erstellen.
 
@@ -312,12 +355,12 @@ Dies macht den Review aussagekräftig. Wenn Autoren während der Genehmigung wei
 
 Die Kopfzeile bleibt beim Scrollen stehen. Links nennt der Navigationspfad die Bibliothek, die Ordner und die Referenz des Dokuments. Klicken Sie auf die Bibliothek oder einen Ordner, um dort die Liste zu öffnen. Rechts stehen die Aktionen:
 
-- **Beim Lesen**: **Teilen**, **Exportieren**, **Review anfordern**, wenn ein Review möglich ist, und **Bearbeiten**.
-- **Beim Bearbeiten**: **Teilen**, **Importieren**, **Exportieren**, **Review anfordern**, wenn ein Review möglich ist, **Version erstellen** und **Fertig**. **Review anfordern** und **Version erstellen** fehlen, solange Sie das Dokument noch erstellen.
+- **Beim Lesen**: **Teilen**, **Exportieren**, **Review anfordern**, wenn ein Review möglich ist, **Veröffentlichen**, wenn es etwas zu veröffentlichen gibt, und **Bearbeiten**.
+- **Beim Bearbeiten**: **Teilen**, **Importieren**, **Exportieren**, **Review anfordern**, **Veröffentlichen** und **Fertig**, unter denselben Bedingungen. **Review anfordern** und **Veröffentlichen** fehlen, solange Sie das Dokument noch erstellen.
 - **Wenn jemand anderes bearbeitet**: Eine Meldung unter dem Titel nennt, wer die Sperre hält und bis wann. **Sperre erneut versuchen** ersetzt **Bearbeiten**.
 - **Wenn Sie nicht bearbeiten dürfen**: **Nur Lesen** steht neben dem Titel, und die Schaltfläche **Bearbeiten** fehlt. Bei einem verwalteten Dokument nennt eine Meldung unter dem Titel den Grund.
 
-Unter dem Titel zeigt eine Zeile die Referenz (zum Kopieren anklicken), den Status, die Nummer der letzten Version, den Verantwortlichen und das Datum der letzten Aktualisierung. **Integriert** kennzeichnet ein verwaltetes Dokument, **Validiert** ein Dokument, dessen aktueller Text in einem Review genehmigt wurde.
+Unter dem Titel zeigt eine Zeile die Referenz (zum Kopieren anklicken), den Status, die Nummer der letzten Version, den Verantwortlichen und das Datum der letzten Aktualisierung. **Integriert** kennzeichnet ein verwaltetes Dokument, **Validiert** ein Dokument, dessen aktueller Text in einem Review genehmigt wurde. Gibt es nicht veröffentlichte Änderungen und dürfen Sie das Dokument bearbeiten, zeigt die Zeile auch **Nicht veröffentlichte Änderungen** und **Zum veröffentlichten Text zurückkehren**.
 
 Die Seite hat vier Reiter: **Dokument** (der Text), **Beziehungen**, **Kommentare** und **Verlauf**. Sie können beim Bearbeiten den Reiter wechseln, ohne etwas zu verlieren. Bei einem neuen Dokument lassen sich **Beziehungen** und **Kommentare** öffnen, sobald das Dokument erstellt ist.
 
@@ -332,7 +375,7 @@ Die Eigenschaften erscheinen als einfache Werte. Um sie zu ändern, klicken Sie 
 - **Basiert auf Vorlage**: Die Vorlage erscheint nur, wenn das Dokument aus einer stammt, mit einem Link zu ihr.
 - **Verantwortlicher und Zusammenfassung**
 - **Autoren, Prüfer und Genehmiger**: Beim Lesen ist eine Rolle, die niemand innehat, ausgeblendet.
-- **Workflow**: während eines Reviews, wer ihn wann angefordert hat, der Fortschritt jeder Stufe, die Entscheidungen und ihre Notizen. Danach folgen das Datum der letzten genehmigten Version und die jüngste Aktivität. Nach einer Änderungsanforderung bleibt die Notiz mit Verfasser und Datum hier sichtbar, bis der nächste Review angefordert wird. Dieser Teil erscheint nur während eines Reviews, nach einer Änderungsanforderung oder sobald eine Version genehmigt wurde.
+- **Workflow**: während eines Reviews, wer ihn wann angefordert hat, der Fortschritt jeder Stufe, die Entscheidungen und ihre Notizen. Nach einer Änderungsanforderung bleibt die Notiz mit Verfasser und Datum hier sichtbar, bis der nächste Review angefordert wird. Nach einem Review ohne Genehmiger bleiben **Review abgeschlossen** und die Stellungnahmen ebenso stehen. Danach folgen das Datum der letzten genehmigten Version und die jüngste Aktivität. Dieser Teil erscheint nur während eines Reviews, nach einer Änderungsanforderung oder einem abgeschlossenen Review oder sobald eine Version genehmigt wurde.
 - **Version**: die letzten drei Versionen mit Nummer, Datum und Notiz. **Verlauf** öffnet die vollständige Liste im Reiter Verlauf. Dieser Teil fehlt, wenn das Dokument keine Version hat.
 
 Bei einem verwalteten Dokument steuert der Quelldatensatz Status, Typ, Ordner und Vorlage: Sie bleiben beim Bearbeiten schreibgeschützt.
@@ -347,18 +390,31 @@ Sie sehen nur die Arten von Datensätzen, die Sie lesen dürfen. Der Reiter fehl
 
 ### Reiter Kommentare
 
-Der Reiter Kommentare zeigt, was zum Dokument geschrieben wurde: die Kommentare und die Notizen zu einer Review-Entscheidung. Versionen und Änderungen stehen im Reiter Verlauf. Verwenden Sie Kommentare für Review-Kontext, redaktionelle Klärung oder Änderungs-Begründung, die mit dem Artikel verbunden bleiben sollte.
+Der Reiter Kommentare zeigt, was zum Dokument geschrieben wurde: die Kommentare und die Notizen zu einer Review-Entscheidung. Versionen und Änderungen stehen im Reiter Verlauf. Verwenden Sie Kommentare für Review-Kontext, redaktionelle Klärung oder Änderungs-Begründung, die mit dem Artikel verbunden bleiben sollte. Bei einem veröffentlichten Dokument erscheinen diese Notizen nur für Personen, die es bearbeiten dürfen, und für jene, deren Entscheidung erwartet wird.
 
 Sie können kommentieren, ohne in den Bearbeitungsmodus zu wechseln, solange Sie das Dokument bearbeiten dürfen und niemand anderes es gerade bearbeitet.
 
 ### Reiter Verlauf
 
-Der Reiter Verlauf hat zwei Teile:
+Der Reiter Verlauf hat drei Teile:
 
-- **Versionen**: jede Version mit Nummer, Datum und Notiz. Im Bearbeitungsmodus stellt **Wiederherstellen** Titel, Zusammenfassung und Text einer Version wieder her. Der wiederhergestellte Stand wird zur neuesten Version.
-- **Änderungen**: wer was wann im Dokument geändert hat. Siehe [Verlauf der Datensätze](record-history.md).
+- **Versionen**: jede Version mit Nummer, Datum und Notiz. Alle, die das Dokument öffnen können, sehen sie.
+- **Automatische Sicherungen**: frühere Stände des Textes mit Datum, Verfasser, sofern bekannt, und dem Anlass der Sicherung. Nur Personen, die das Dokument bearbeiten dürfen, sehen sie. Dieser Teil fehlt, wenn es keine gibt, und bei einem verwalteten Dokument.
+- **Änderungen**: wer was wann im Dokument geändert hat. Siehe [Verlauf der Datensätze](record-history.md). Nicht veröffentlichte Änderungen kommen in diese Liste, wenn Sie sie veröffentlichen.
 
-Das automatische Speichern fügt keine Version hinzu. Um den aktuellen Text als Version zu behalten, klicken Sie im Bearbeitungsmodus in der Kopfzeile auf **Version erstellen** (bei verwalteten Dokumenten nicht verfügbar). Auch eine Statusänderung fügt eine Version hinzu, wenn sich Titel, Zusammenfassung oder Text seit der letzten Version geändert haben.
+Die erste Version ist das Dokument, wie es erstellt wurde. Danach fügt jede Veröffentlichung eine hinzu. Auch eine Statusänderung fügt eine Version hinzu, wenn sich Titel, Zusammenfassung oder Text seit der letzten Version geändert haben.
+
+Kadratis legt eine automatische Sicherung an:
+
+- vor der ersten Änderung des Textes, jedes Mal, wenn jemand das Dokument bearbeitet. Kehren Sie innerhalb von zehn Minuten nach einer automatischen Sicherung zu Ihrem eigenen Text zurück, genügt diese
+- bevor eine Version oder eine automatische Sicherung wiederhergestellt wird
+- wenn ein Review angefordert wird
+- wenn Sie zum veröffentlichten Text zurückkehren
+- wenn eine Veröffentlichung einen Text ersetzt, den keine Version enthält
+
+Ein Text, den die letzte Version oder die letzte automatische Sicherung bereits enthält, wird nicht erneut gesichert. Kadratis behält die 20 neuesten automatischen Sicherungen eines Dokuments.
+
+Im Bearbeitungsmodus stellt **Wiederherstellen** Titel, Zusammenfassung und Text einer Version oder einer automatischen Sicherung wieder her. Der ersetzte Text bleibt als automatische Sicherung erhalten. Bei einem veröffentlichten Dokument geht der wiederhergestellte Stand in die nicht veröffentlichten Änderungen ein: Klicken Sie auf **Veröffentlichen**, um ihn zum veröffentlichten Text zu machen. Bei einem Dokument, das nicht veröffentlicht ist und keine nicht veröffentlichten Änderungen hat, wird er zur neuesten Version. Bei einem verwalteten Dokument wird er ebenfalls zur neuesten Version, ohne automatische Sicherung.
 
 ## Beziehungen und arbeitsbereichübergreifender Kontext
 

@@ -897,6 +897,25 @@ export function buildKnowledgeWorkflowApprovedEmail(params: {
   });
 }
 
+// Template: Knowledge Workflow Reviewed (a review without an approver: nothing is published)
+export function buildKnowledgeWorkflowReviewedEmail(params: {
+  documentRef: string;
+  documentTitle: string;
+  documentUrl?: string | null;
+  branding?: EmailBranding;
+  locale?: string;
+}): EmailContent {
+  const strings = getEmailStrings(params.locale);
+  const s = strings.knowledge.reviewed;
+  return buildDocumentEmail({
+    ...params,
+    strings,
+    subject: interpolate(s.subject, { documentRef: params.documentRef, documentTitle: params.documentTitle }),
+    heading: s.heading,
+    sentence: sentence(strings, s.sentence, { document: { name: documentName(params) } }),
+  });
+}
+
 // Template: Knowledge Workflow Changes Requested
 export function buildKnowledgeWorkflowChangesRequestedEmail(params: {
   documentRef: string;

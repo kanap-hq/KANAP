@@ -30,6 +30,7 @@ export const CONTENT_SOURCES = [
   // Without this the cron would delete the illustrations of a frozen incident
   // review the moment the body moved on.
   { table: 'document_versions', columns: ['content_markdown'] },
+  { table: 'document_drafts', columns: ['content_markdown'] },
   { table: 'document_activities', columns: ['content'] },
 ] as const;
 

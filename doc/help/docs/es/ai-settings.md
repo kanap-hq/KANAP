@@ -283,7 +283,7 @@ El servidor MCP es de solo lectura. Un cliente puede buscar y leer sus datos, si
 | `get_entity_comments` | Lee los comentarios de un proyecto o una tarea |
 | `get_record_history` | Lee el historial de un registro, tal como lo muestra su pestaña Historial |
 | `search_knowledge` | Busca en la base de conocimiento |
-| `get_document` | Lee un documento de la base de conocimiento |
+| `get_document` | Lee un documento de la base de conocimiento, con sus cambios sin publicar para una persona que puede editarlo |
 | `list_help_topics` | Lista las páginas y las secciones del manual de usuario |
 | `read_help_section` | Lee una página o una sección del manual de usuario, con su enlace |
 | `find_setting` | Encuentra las páginas de configuración que más probablemente contienen un ajuste, con su ruta de menú, las palabras de la pregunta que cada una no menciona, si la persona puede abrirla y cambiarla, y el derecho que necesita |

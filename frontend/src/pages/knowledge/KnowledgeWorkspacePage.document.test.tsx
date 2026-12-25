@@ -215,42 +215,31 @@ describe('Document page, reading', () => {
 });
 
 describe('Document page, writing', () => {
-  it('shows every action as a button, and says a version was created', async () => {
-    await openDocument({ contributors: [{ user_id: 'user-1', role: 'owner', is_primary: true }, { user_id: 'user-2', role: 'reviewer' }] });
+  it('shows every action as a button', async () => {
+    await openDocument();
     expect(barActions()).toEqual(['share.share', 'export.button', 'workspace.actions.requestReview', 'workspace.actions.edit']);
     await write();
-    expect(barActions()).toEqual([
-      'share.share', 'import.button', 'export.button', 'workspace.actions.requestReview', 'workspace.actions.createVersion', 'workspace.actions.done',
-    ]);
-    fireEvent.click(screen.getByRole('button', { name: 'workspace.actions.createVersion' }));
-    expect(await screen.findByText('workspace.actions.versionCreated')).toBeInTheDocument();
-    expect(mocked.post).toHaveBeenCalledWith(`${DOC_URL}/versions`, {}, LOCK);
+    expect(barActions()).toEqual(['share.share', 'import.button', 'export.button', 'workspace.actions.requestReview', 'workspace.actions.done']);
   });
 
-  it('shows the number of the version just created', async () => {
-    await openDocument();
-    await write();
-    const post = mocked.post.getMockImplementation()!;
-    mocked.post.mockImplementation((async (url: string) => (url.endsWith('/versions')
-      ? { data: { created: true, document: { ...stored, current_version_number: 3 } } }
-      : post(url))) as never);
-    fireEvent.click(screen.getByRole('button', { name: 'workspace.actions.createVersion' }));
-    expect(await screen.findByText('v3')).toBeInTheDocument();
-  });
-
-  it('creates the version once what was typed during a save is saved too', async () => {
-    await openDocument();
+  it('publishes once what was typed during a save is saved too', async () => {
+    await openDocument({ status: 'draft' });
     await write();
     const held = holdSave();
     type('Heat');
     await sending(1);
     type('Heat the sugar');
     await act(async () => { held.answer(); });
-    fireEvent.click(screen.getByRole('button', { name: 'workspace.actions.createVersion' }));
-    expect(await screen.findByText('workspace.actions.versionCreated')).toBeInTheDocument();
+    const post = mocked.post.getMockImplementation()!;
+    mocked.post.mockImplementation((async (url: string) => (url.endsWith('/publish')
+      ? { data: { ...stored, content_markdown: 'Heat the sugar', status: 'published', revision: 16, current_version_number: 3 } }
+      : post(url))) as never);
+    fireEvent.click(screen.getByRole('button', { name: 'workspace.actions.publish' }));
+    expect(await screen.findByText('v3')).toBeInTheDocument();
     expect(saves().map((body) => [body.content_markdown, body.revision])).toEqual([['Heat', 14], ['Heat the sugar', 15]]);
-    const version = mocked.post.mock.calls.findIndex(([url]) => url === `${DOC_URL}/versions`);
-    expect(mocked.post.mock.invocationCallOrder[version]).toBeGreaterThan(mocked.patch.mock.invocationCallOrder[1]);
+    const publication = mocked.post.mock.calls.findIndex(([url]) => url === `${DOC_URL}/publish`);
+    expect(mocked.post.mock.calls[publication][1]).toEqual({ revision: 15, draft_revision: null });
+    expect(mocked.post.mock.invocationCallOrder[publication]).toBeGreaterThan(mocked.patch.mock.invocationCallOrder[1]);
   }, 10000);
 
   it('keeps the editor and its text behind the other tabs', async () => {
@@ -595,7 +584,6 @@ describe('Document page, an answer that comes once another document is shown', (
 });
 
 describe('Document page, review', () => {
-  const REVIEWER = { id: 'c-2', user_id: 'user-2', role: 'reviewer', is_primary: false, user_name: 'Paul Martin' };
   const underReview = {
     status: 'in_review',
     workflow: {
@@ -606,21 +594,10 @@ describe('Document page, review', () => {
   const note = () => within(screen.getByText('sidebar.workflow.fields.decisionNote').parentElement!).getByRole('textbox');
 
   it('shows the changes a review asked for, and leads from the versions to the history', async () => {
-    const get = mocked.get.getMockImplementation()!;
-    mocked.get.mockImplementation((async (url: string) => (url === `${DOC_URL}/activities`
-      ? { data: [{ id: 'a-1', type: 'decision', content: 'Changes requested by reviewer: Add the contacts', author_name: 'Paul Martin' }] }
-      : get(url))) as never);
-    await openDocument({ status: 'draft' });
+    await openDocument({ status: 'draft', last_changes_request: { note: 'Add the contacts', author_id: 'user-2', author_name: 'Paul Martin', requested_at: '2026-11-12T10:00:00Z' } });
     expect(await screen.findByText('Add the contacts')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'sidebar.tabs.history' }));
     expect(await screen.findByTestId('record-history')).toBeInTheDocument();
-  });
-
-  it('asks for a review of the revision on screen', async () => {
-    const owner = (documentRow().contributors as unknown[])[0];
-    await openDocument({ contributors: [owner, REVIEWER] });
-    fireEvent.click(screen.getByRole('button', { name: 'workspace.actions.requestReview' }));
-    await waitFor(() => expect(mocked.post).toHaveBeenCalledWith(`${DOC_URL}/workflow/request`, { revision: 14 }));
   });
 
   it('approves with the note, which a closed panel does not lose', async () => {
@@ -632,7 +609,7 @@ describe('Document page, review', () => {
     fireEvent.click(screen.getByRole('button', { name: 'workspace.openProperties' }));
     expect(note()).toHaveValue('Clear');
     fireEvent.click(screen.getByRole('button', { name: 'sidebar.workflow.actions.approve' }));
-    await waitFor(() => expect(mocked.post).toHaveBeenCalledWith(`${DOC_URL}/workflow/approve`, { comment: 'Clear' }));
+    await waitFor(() => expect(mocked.post).toHaveBeenCalledWith(`${DOC_URL}/workflow/approve`, { comment: 'Clear', revision: 14, draft_revision: null }));
     await waitFor(() => expect(note()).toHaveValue(''));
   });
 
@@ -655,6 +632,6 @@ describe('Document page, review', () => {
     expect(request).toBeDisabled();
     fireEvent.change(note(), { target: { value: 'Add the contacts' } });
     fireEvent.click(request);
-    await waitFor(() => expect(mocked.post).toHaveBeenCalledWith(`${DOC_URL}/workflow/request-changes`, { comment: 'Add the contacts' }));
+    await waitFor(() => expect(mocked.post).toHaveBeenCalledWith(`${DOC_URL}/workflow/request-changes`, { comment: 'Add the contacts', revision: 14, draft_revision: null }));
   });
 });

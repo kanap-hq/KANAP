@@ -79,7 +79,7 @@ Si no está asignado a un equipo, el alcance de equipo no está disponible. La p
 
 ### Plantillas y tipos de documento
 
-Las plantillas son documentos ordinarios de la base de conocimiento almacenados en la biblioteca **Plantillas** y publicados para su reutilización. Crear un documento a partir de una plantilla copia el contenido de la plantilla en un nuevo artículo y preserva la referencia a la plantilla.
+Las plantillas son documentos ordinarios de la base de conocimiento almacenados en la biblioteca **Plantillas** y publicados para su reutilización. Crear un documento a partir de una plantilla copia el contenido publicado de la plantilla en un nuevo artículo y conserva la referencia a la plantilla.
 
 Los tipos de documento importan porque:
 - clasifican el artículo para filtrado e informes
@@ -147,7 +147,7 @@ El árbol de la izquierda indica dónde está usted. Sigue visible durante una b
 Cuando abre Conocimiento desde el menú, está elegida la primera biblioteca. El título situado encima de la lista indica el lugar elegido y el número de documentos mostrados. En un teléfono, el árbol está encima de la lista: la flecha junto a **Bibliotecas** lo abre y lo cierra.
 
 El campo de búsqueda situado encima de la lista abarca todas las bibliotecas que usted puede leer. En cuanto busca, el árbol pasa a **Todas las bibliotecas**:
-- Escriba palabras del título, del resumen o del texto, o una referencia como `DOC-12`. El número solo también funciona.
+- Escriba palabras del título, del resumen o del texto, o una referencia como `DOC-12`. El número solo también funciona. La búsqueda lee el texto publicado: las palabras escritas en cambios sin publicar se encuentran una vez publicadas.
 - Elija una biblioteca, **Sin clasificar** o una carpeta en el árbol para conservar solo los resultados que están allí. Su texto permanece en el campo, y al cambiarlo se mantiene su elección.
 - Las columnas **Biblioteca** y **Carpeta** indican dónde está archivado cada resultado.
 - **Mis documentos**, **Documentos de mi equipo** y los filtros de columna se siguen aplicando.
@@ -207,12 +207,12 @@ El estado no es decoración. Le dice a los lectores con qué seriedad deben trat
 | Estado | Significado | Consecuencia práctica |
 |--------|-------------|----------------------|
 | **Borrador** | Trabajo en progreso | Adecuado para la autoría e iteración interna |
-| **En revisión** | Bajo revisión formal | La edición está bloqueada mientras el flujo de trabajo está activo |
+| **En revisión** | Bajo revisión formal | La edición está bloqueada mientras el flujo de trabajo está activo. Un documento publicado sigue **Publicado** durante su revisión, con **En revisión** al lado |
 | **Publicado** | Aprobado para uso normal | Mejor opción para contenido en el que la gente debe confiar |
 | **Archivado** | Conservado para registro | Generalmente sigue siendo útil para historial, no para guía activa |
 | **Obsoleto** | Reemplazado o ya no válido | Los lectores no deben seguirlo como práctica actual |
 
-Los agentes IA solo leen y citan documentos publicados. Kad lee todos los documentos que usted puede abrir e indica el estado de un documento no publicado que cite.
+Los agentes IA solo leen y citan documentos publicados. Kad lee todos los documentos que usted puede abrir e indica el estado de un documento no publicado que cite. Los cambios que aún no ha publicado siguen su propia regla: vea [Texto publicado y cambios sin publicar](#texto-publicado-y-cambios-sin-publicar).
 
 El módulo Conocimiento permite la publicación directa incluso sin un flujo de trabajo de revisión formal. Eso es útil para material de bajo riesgo, pero también significa que los equipos necesitan disciplina sobre cuándo la revisión es opcional y cuándo debería esperarse.
 
@@ -233,9 +233,35 @@ Mientras edita:
 - **Listo** guarda lo pendiente, libera el bloqueo y sale del modo de edición
 - Escape, pulsado fuera de un campo y fuera del texto, hace lo mismo y vuelve a la biblioteca. Un enlace de la ruta de navegación también guarda primero y después abre la lista
 - si un guardado se rechaza, la página sigue abierta en modo de edición y muestra el motivo bajo el título
-- las demás acciones siguen en el encabezado, junto a **Listo**: **Compartir**, **Importar**, **Exportar**, **Solicitar revisión** y **Crear versión**. Una acción que no es posible en ese momento no aparece o está atenuada
+- las demás acciones siguen en el encabezado, junto a **Listo**: **Compartir**, **Importar**, **Exportar**, **Solicitar revisión** y **Publicar**. Una acción que no es posible en ese momento no aparece o está atenuada
 
 El espacio de trabajo también admite la subida de imágenes en línea dentro del área de contenido markdown, de modo que las capturas de pantalla y los diagramas pueden vivir con el artículo en lugar de en una carpeta misteriosa en el escritorio de alguien. Cuando pega o hace referencia a una imagen desde una URL externa, la imagen se importa automáticamente y se almacena dentro del documento, de modo que sigue estando disponible incluso si la URL original se cae.
+
+## Texto publicado y cambios sin publicar
+
+Un documento nunca publicado se guarda a medida que usted escribe. Todas las personas que pueden abrirlo leen su último texto.
+
+En un documento publicado, el título, el resumen y el texto cambian en dos pasos:
+
+1. Lo que escribe se guarda en un borrador, junto al texto publicado. Bajo el título aparece entonces **Cambios sin publicar**.
+2. **Publicar**, en el encabezado, convierte el borrador en el texto publicado y añade una versión.
+
+Hasta que publique:
+
+- Las personas que pueden editar el documento lo abren en el borrador. Leen, editan y exportan ese texto. Durante una revisión, las personas cuya decisión se espera también leen el borrador.
+- Las demás leen el texto publicado y no ven **Cambios sin publicar**. Los agentes IA y los documentos nuevos creados desde una plantilla también conservan el texto publicado.
+- El resto cambia enseguida para todos: carpeta, tipo, clasificación, colaboradores y relaciones.
+
+**Publicar** está disponible al leer y al editar, en cuanto hay algo que publicar: un documento con el estado **Borrador** o cambios sin publicar. Kadratis guarda primero lo pendiente, y usted puede seguir escribiendo después. En modo de edición, elegir el estado **Publicado** en un documento así hace lo mismo. **Publicar** no aparece mientras todavía está creando el documento, durante una revisión, mientras otra persona lo está editando, ni en un documento gestionado, archivado u obsoleto.
+
+**Volver al texto publicado**, bajo el título, retira los cambios sin publicar tras una confirmación. Permanecen en los guardados automáticos de la [pestaña Historial](#pestana-historial).
+
+Si cambia el estado cuando hay cambios sin publicar:
+
+- **Borrador**: los cambios sin publicar pasan a ser el texto del documento, y todas las personas que pueden abrirlo los leen. Lo que escriba después se lee enseguida, hasta la siguiente publicación.
+- **Archivado** u **Obsoleto**: los lectores conservan el texto publicado y sus cambios siguen sin publicar. Para publicarlos, elija el estado **Publicado** en modo de edición.
+
+Un documento gestionado no tiene cambios sin publicar: lo que escribe se lee enseguida.
 
 ## Importar un documento Word
 
@@ -275,14 +301,18 @@ Si el Asistente IA está habilitado en su Kadratis, puede pedirle que redacte un
 
 Los documentos generados siguen las mismas reglas de gobernanza que los escritos a mano: propiedad, estado, historial de versiones, bloqueos y flujo de trabajo de revisión, todo se aplica.
 
+Kad también cambia un documento existente, una vez que usted aprueba su vista previa. En un documento publicado, un cambio del título, del resumen o del texto va a los cambios sin publicar, y la vista previa lo indica. Pida a Kad que publique el documento cuando esté listo: una segunda vista previa muestra lo que cambia la publicación, y usted también la aprueba. Kad necesita los derechos que usted necesita en la página. No publica ni un documento gestionado ni un documento en revisión.
+
+Kad lee el texto publicado. Cuando usted puede editar el documento, Kad también lee sus cambios sin publicar y los presenta como un borrador. Los asistentes conectados por MCP leen lo mismo y no cambian nada.
+
 ## Colaboradores y flujo de trabajo de revisión
 
 Cada documento puede tener un modelo de colaboradores estructurado:
 
 - **Responsable**: la persona responsable del artículo
 - **Autores**: personas que ayudan a mantener el contenido
-- **Revisores**: revisores de etapa 1
-- **Aprobadores**: aprobadores de etapa 2
+- **Revisores**: etapa 1, dan su opinión
+- **Aprobadores**: etapa 2, su aprobación publica el documento
 
 El responsable importa operativamente. El filtrado por alcance se basa en la propiedad, y un documento sin un responsable claro tiene muchas más probabilidades de convertirse en "material de fondo importante" que nadie actualiza.
 
@@ -291,20 +321,33 @@ El responsable importa operativamente. El filtrado por alcance se basa en la pro
 El flujo de trabajo de revisión es opcional pero deliberado:
 
 - los revisores trabajan primero
-- los aprobadores actúan después de que la etapa de revisión esté completa
+- los aprobadores actúan después de que la etapa de revisión esté completa, y se les avisa en ese momento
 - los aprobadores y revisores pueden registrar notas de decisión; una nota es obligatoria para solicitar cambios
-- solicitar cambios envía el documento de vuelta para revisión
+- solicitar cambios termina la revisión y devuelve el documento para corregirlo
 - la nota de la última solicitud de cambios permanece en el panel de propiedades, con su autor y su fecha, hasta que se solicita la siguiente revisión
 - la fecha de la última versión aprobada permanece en el panel de propiedades
 
-Para iniciar una revisión, elija los revisores o aprobadores en el panel de propiedades en modo de edición y haga clic en **Solicitar revisión** en el encabezado. Durante la revisión, un mensaje bajo el título indica que la edición está deshabilitada, y el panel de propiedades muestra el avance. Las personas cuya decisión se espera escriben allí su nota y hacen clic en **Aprobar** o **Solicitar cambios**. Para detener la revisión y volver al texto, haga clic en **Cancelar revisión y editar** en el encabezado.
+Para iniciar una revisión, haga clic en **Solicitar revisión** en el encabezado, al leer o al editar. Se abre una ventana con los revisores y aprobadores del documento:
+
+- Conserve a las personas que quiere consultar, quite a las demás o añada a alguien.
+- Una persona añadida se incorpora al documento con ese rol. Una persona que quita sigue en el documento y no recibe la solicitud.
+- Elija al menos a una persona. En una biblioteca restringida, elija a personas que puedan abrir el documento.
+
+Las personas elegidas determinan lo que hace la revisión:
+
+- **Con aprobadores**: cuando todos han aprobado, el documento se publica, con **Validado** bajo su título.
+- **Solo con revisores**: cuando todos han aprobado, la revisión termina y no se publica nada. La persona que la solicitó recibe un correo electrónico. El panel de propiedades muestra **Revisión terminada** con las opiniones hasta que se solicita la siguiente revisión.
+
+Durante la revisión, un mensaje bajo el título indica que la edición está deshabilitada, y el panel de propiedades muestra el avance. Las personas cuya decisión se espera escriben allí su nota y hacen clic en **Aprobar** o **Solicitar cambios**. Si el texto ha cambiado desde que lo abrieron, Kadratis les pide primero que lo lean de nuevo. Para detener la revisión y volver al texto, haga clic en **Cancelar revisión y editar** en el encabezado.
+
+Un documento publicado sigue disponible para sus lectores durante su revisión. Su estado sigue siendo **Publicado**, y los lectores y los agentes IA conservan el texto publicado hasta que se publique el nuevo. **En revisión** y el avance se muestran a las personas que pueden editar el documento y a aquellas cuya decisión se espera. Si se solicitan cambios o se cancela la revisión, el documento sigue publicado y conserva sus cambios sin publicar. Un documento que no está publicado vuelve a **Borrador** cuando su revisión termina sin aprobación.
 
 Consecuencias importantes:
-- no puede solicitar una revisión mientras haya cambios sin guardar: **Solicitar revisión** está atenuado hasta que todo se haya guardado
-- necesita revisores o aprobadores asignados antes de poder solicitar una revisión
+- lo que queda por guardar se guarda antes de la solicitud: si un guardado se rechaza, la revisión no se solicita y la página muestra el motivo
+- no se puede solicitar una revisión mientras otra persona está editando el documento
 - los documentos archivados y obsoletos no son candidatos para una nueva solicitud de revisión
 - los documentos gestionados (integrados) no usan el flujo de trabajo de revisión del módulo Conocimiento
-- una vez que comienza la revisión, la edición normal se deshabilita hasta que la revisión se aprueba, se solicitan cambios o se cancela la revisión
+- una vez que comienza la revisión, la edición normal se deshabilita hasta que termina: todas las personas consultadas han aprobado, se solicitan cambios o se cancela la revisión
 
 Esto hace que la revisión tenga sentido. Si los autores pudieran seguir editando el contenido durante la aprobación, el documento aprobado sería un objetivo móvil, lo cual es una espléndida forma de crear discusiones y una pobre forma de crear documentación.
 
@@ -312,12 +355,12 @@ Esto hace que la revisión tenga sentido. Si los autores pudieran seguir editand
 
 El encabezado permanece visible al desplazarse. A la izquierda, la ruta de navegación indica la biblioteca, las carpetas y la referencia del documento. Haga clic en la biblioteca o en una carpeta para abrir la lista en ella. A la derecha están las acciones:
 
-- **Al leer**: **Compartir**, **Exportar**, **Solicitar revisión** cuando es posible una revisión, y **Editar**.
-- **Al editar**: **Compartir**, **Importar**, **Exportar**, **Solicitar revisión** cuando es posible una revisión, **Crear versión** y **Listo**. **Solicitar revisión** y **Crear versión** no aparecen mientras todavía está creando el documento.
+- **Al leer**: **Compartir**, **Exportar**, **Solicitar revisión** cuando es posible una revisión, **Publicar** cuando hay algo que publicar, y **Editar**.
+- **Al editar**: **Compartir**, **Importar**, **Exportar**, **Solicitar revisión**, **Publicar** y **Listo**, en las mismas condiciones. **Solicitar revisión** y **Publicar** no aparecen mientras todavía está creando el documento.
 - **Cuando otra persona está editando**: un mensaje bajo el título indica quién tiene el bloqueo y hasta cuándo. **Reintentar bloqueo** sustituye a **Editar**.
 - **Cuando no puede editar**: **Solo lectura** aparece junto al título, sin botón **Editar**. En un documento gestionado, un mensaje bajo el título indica el motivo.
 
-Bajo el título, una línea muestra la referencia (haga clic en ella para copiarla), el estado, el número de la última versión, el responsable y la fecha de la última actualización. **Integrado** señala un documento gestionado, y **Validado** un documento cuyo texto actual se aprobó en una revisión.
+Bajo el título, una línea muestra la referencia (haga clic en ella para copiarla), el estado, el número de la última versión, el responsable y la fecha de la última actualización. **Integrado** señala un documento gestionado, y **Validado** un documento cuyo texto actual se aprobó en una revisión. Cuando hay cambios sin publicar y usted puede editar el documento, la línea también muestra **Cambios sin publicar** y **Volver al texto publicado**.
 
 La página tiene cuatro pestañas: **Documento** (el texto), **Relaciones**, **Comentarios** e **Historial**. Puede cambiar de pestaña mientras edita sin perder nada. En un documento nuevo, **Relaciones** y **Comentarios** se abren una vez creado el documento.
 
@@ -332,7 +375,7 @@ Las propiedades se leen como simples valores. Para cambiarlas, haga clic en **Ed
 - **Basado en plantilla**: la plantilla solo se muestra cuando el documento procede de una, con un enlace a ella.
 - **Responsable y Resumen**
 - **Autores, Revisores y Aprobadores**: al leer, un rol que nadie ocupa queda oculto.
-- **Flujo de trabajo**: durante una revisión, quién la solicitó y cuándo, el avance de cada etapa, las decisiones y sus notas. Después vienen la fecha de la última versión aprobada y la actividad reciente. Tras una solicitud de cambios, la nota permanece aquí con su autor y su fecha hasta que se solicita la siguiente revisión. Esta parte solo se muestra durante una revisión, tras una solicitud de cambios o una vez aprobada una versión.
+- **Flujo de trabajo**: durante una revisión, quién la solicitó y cuándo, el avance de cada etapa, las decisiones y sus notas. Tras una solicitud de cambios, la nota permanece aquí con su autor y su fecha hasta que se solicita la siguiente revisión. Tras una revisión sin aprobadores, **Revisión terminada** y las opiniones permanecen del mismo modo. Después vienen la fecha de la última versión aprobada y la actividad reciente. Esta parte solo se muestra durante una revisión, tras una solicitud de cambios o una revisión terminada, o una vez aprobada una versión.
 - **Versión**: las tres últimas versiones, con su número, su fecha y su nota. **Historial** abre la lista completa en la pestaña Historial. Esta parte no aparece cuando el documento no tiene ninguna versión.
 
 En un documento gestionado, el registro de origen controla el estado, el tipo, la carpeta y la plantilla: siguen en solo lectura mientras edita.
@@ -347,18 +390,31 @@ Solo ve los tipos de registro que puede leer. La pestaña no aparece si no puede
 
 ### Pestaña Comentarios
 
-La pestaña Comentarios muestra lo que se ha escrito sobre el documento: los comentarios y las notas que acompañan una decisión de revisión. Las versiones y los cambios están en la pestaña Historial. Use comentarios para contexto de revisión, aclaración editorial o justificación de cambios que deben permanecer adjuntos al artículo.
+La pestaña Comentarios muestra lo que se ha escrito sobre el documento: los comentarios y las notas que acompañan una decisión de revisión. Las versiones y los cambios están en la pestaña Historial. Use comentarios para contexto de revisión, aclaración editorial o justificación de cambios que deben permanecer adjuntos al artículo. En un documento publicado, estas notas solo se muestran a las personas que pueden editarlo y a aquellas cuya decisión se espera.
 
 Puede comentar sin entrar en modo de edición, siempre que tenga derecho a editar el documento y nadie más lo esté editando.
 
 ### Pestaña Historial
 
-La pestaña Historial tiene dos partes:
+La pestaña Historial tiene tres partes:
 
-- **Versiones**: cada versión con su número, su fecha y su nota. En modo de edición, **Revertir** recupera el título, el resumen y el texto de una versión. Lo que restaura pasa a ser la última versión.
-- **Cambios**: quién cambió qué en el documento, y cuándo. Vea [Historial de los registros](record-history.md).
+- **Versiones**: cada versión con su número, su fecha y su nota. Todas las personas que pueden abrir el documento las ven.
+- **Guardados automáticos**: estados anteriores del texto, con su fecha, su autor si se conoce y lo que causó el guardado. Solo los ven las personas que pueden editar el documento. Esta parte no aparece cuando no hay ninguno, ni en un documento gestionado.
+- **Cambios**: quién cambió qué en el documento, y cuándo. Vea [Historial de los registros](record-history.md). Los cambios sin publicar entran en esta lista cuando los publica.
 
-El guardado automático no añade ninguna versión. Para conservar el texto actual como versión, haga clic en **Crear versión** en el encabezado en modo de edición (no disponible en un documento gestionado). Un cambio de estado también añade una cuando el título, el resumen o el texto ha cambiado desde la última versión.
+La primera versión es el documento tal como se creó. Después, cada publicación añade una. Un cambio de estado también añade una cuando el título, el resumen o el texto ha cambiado desde la última versión.
+
+Kadratis hace un guardado automático:
+
+- antes del primer cambio del texto, cada vez que alguien edita el documento. Cuando vuelve a su propio texto menos de diez minutos después de un guardado automático, ese guardado basta
+- antes de restaurar una versión o un guardado automático
+- cuando se solicita una revisión
+- cuando vuelve al texto publicado
+- cuando una publicación sustituye un texto que ninguna versión contiene
+
+Un texto que la última versión o el último guardado automático ya contiene no se guarda de nuevo. Kadratis conserva los 20 guardados automáticos más recientes de un documento.
+
+En modo de edición, **Revertir** recupera el título, el resumen y el texto de una versión o de un guardado automático. El texto sustituido se conserva como guardado automático. En un documento publicado, lo que restaura va a los cambios sin publicar: haga clic en **Publicar** para convertirlo en el texto publicado. En un documento que no está publicado y no tiene cambios sin publicar, pasa a ser la última versión. En un documento gestionado, también pasa a ser la última versión, sin guardado automático.
 
 ## Relaciones y contexto entre espacios de trabajo
 

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../config/ThemeContext';
@@ -122,5 +122,24 @@ describe('KnowledgeHistoryTab', () => {
     renderHistory({ versions: STORED_NOTES.slice(1, 2), onRevertVersion });
     fireEvent.click(screen.getByRole('button', { name: enKnowledge.sidebar.versions.actions.revert }));
     expect(onRevertVersion).toHaveBeenCalledWith(2);
+  });
+
+  it('lists the automatic saves apart, each with its date, its author when known and its note', () => {
+    const onRevertVersion = vi.fn();
+    renderHistory({
+      onRevertVersion,
+      authorName: (id) => (id === 'u-2' ? 'Paul Martin' : undefined),
+      versions: [
+        { id: 'auto-2', version_number: null, created_at: '2026-11-12T10:00:00Z', created_by: 'u-2', change_note: 'Draft discarded' },
+        { id: 'v1', version_number: 1, created_at: '2026-11-08T10:00:00Z', change_note: null },
+        { id: 'auto-1', version_number: null, created_at: '2026-11-04T10:00:00Z', created_by: 'gone', change_note: 'Before restore' },
+      ],
+    });
+    const automatic = enKnowledge.sidebar.versions.automatic;
+    const section = screen.getByText(automatic.title).parentElement as HTMLElement;
+    expect(section).toHaveTextContent(new RegExp(`12 Nov 26.*Paul Martin - ${automatic.draftDiscarded}.*4 Nov 26.*${automatic.beforeRestore}`));
+    expect(section).not.toHaveTextContent('v1');
+    fireEvent.click(within(section).getAllByRole('button')[1]);
+    expect(onRevertVersion).toHaveBeenCalledWith('auto-1');
   });
 });

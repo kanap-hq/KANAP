@@ -282,6 +282,14 @@
         "importedApplication": "Aus der früheren Anwendungsbeschreibung importiert",
         "importedIncident": "Aus den früheren Vorfallfeldern importiert",
         "importedProject": "Aus dem früheren Projektfeld importiert"
+      },
+      "automatic": {
+        "title": "Automatische Sicherungen",
+        "beforeEditing": "Vor der Bearbeitung",
+        "beforeRestore": "Vor einer Wiederherstellung",
+        "draftDiscarded": "Nicht veröffentlichte Änderungen entfernt",
+        "replacedByDraft": "Veröffentlichter Text ersetzt",
+        "revert": "Wiederherstellung einer automatischen Sicherung"
       }
     },
     "workflow": {
@@ -294,7 +302,8 @@
         "approvedPublished": "Genehmigt und veröffentlicht",
         "changesRequested": "Änderungen angefordert",
         "reviewCancelled": "Review abgebrochen",
-        "reviewRequested": "Review angefordert"
+        "reviewRequested": "Review angefordert",
+        "reviewCompleted": "Review abgeschlossen"
       },
       "empty": "Noch keine Workflow-Aktivität.",
       "fields": {
@@ -305,7 +314,7 @@
       "messages": {
         "approversWaiting": "Genehmiger warten. Sie werden erst benachrichtigt, nachdem alle Prüfer genehmigt haben.",
         "publishWhenApproversApprove": "Dieses Dokument wird erst veröffentlicht, wenn alle Genehmiger genehmigt haben.",
-        "publishWhenReviewersApprove": "Dieses Dokument wird veröffentlicht, wenn alle Prüfer genehmigt haben."
+        "reviewersPublishNothing": "Der Review endet, wenn alle Prüfer genehmigt haben. Das Dokument wird dadurch nicht veröffentlicht."
       },
       "recentActivity": "Aktuelle Workflow-Aktivität",
       "requestedBy": "Angefordert von {{user}}",
@@ -414,13 +423,12 @@
   "workspace": {
     "actions": {
       "cancelReviewAndEdit": "Review abbrechen und bearbeiten",
-      "createVersion": "Version erstellen",
       "done": "Fertig",
       "edit": "Bearbeiten",
       "requestReview": "Review anfordern",
       "retryLock": "Sperre erneut versuchen",
-      "versionAlreadyCurrent": "Bereits aktuell",
-      "versionCreated": "Version erstellt"
+      "backToPublished": "Zum veröffentlichten Text zurückkehren",
+      "publish": "Veröffentlichen"
     },
     "breadcrumbs": {
       "knowledge": "Wissen",
@@ -435,7 +443,6 @@
       "approveWorkflowFailed": "Workflow-Genehmigung fehlgeschlagen.",
       "cancelReviewFailed": "Review-Abbruch fehlgeschlagen.",
       "clickToCopyReference": "Klicken, um die Referenz zu kopieren",
-      "createVersionFailed": "Version konnte nicht erstellt werden.",
       "importAvailableAfterCreate": "Der Dokumentimport ist nach dem Erstellen des Dokuments verfügbar.",
       "importFailed": "Dokumentimport fehlgeschlagen.",
       "inReview": "Dieses Dokument befindet sich im Review. Die Bearbeitung ist deaktiviert, bis der Workflow genehmigt wird, Änderungen angefordert werden oder der Review abgebrochen wird.",
@@ -450,13 +457,19 @@
       "saveContributorsFailed": "Mitwirkende konnten nicht gespeichert werden.",
       "saveFailed": "Dokument konnte nicht gespeichert werden.",
       "saveRelationsFailed": "Verknüpfungen konnten nicht gespeichert werden.",
-      "selectOwnerBeforeSaving": "Wählen Sie einen Verantwortlichen aus, bevor Sie die Mitwirkenden speichern."
+      "selectOwnerBeforeSaving": "Wählen Sie einen Verantwortlichen aus, bevor Sie die Mitwirkenden speichern.",
+      "backToPublishedConfirm": "Die nicht veröffentlichten Änderungen werden aus dem Dokument entfernt. Sie bleiben im Verlauf unter Automatische Sicherungen.",
+      "backToPublishedDone": "Das Dokument zeigt wieder den veröffentlichten Text.",
+      "backToPublishedFailed": "Rückkehr zum veröffentlichten Text fehlgeschlagen.",
+      "publishFailed": "Dokument konnte nicht veröffentlicht werden.",
+      "textChangedBeforeDecision": "Der Text hat sich geändert, seit Sie ihn geöffnet haben. Lesen Sie ihn erneut, bevor Sie entscheiden."
     },
     "values": {
       "anotherUser": "ein anderer Benutzer",
       "integrated": "Integriert",
       "ownerLabel": "Verantwortlicher: {{value}}",
-      "untitled": "Unbenanntes Dokument"
+      "untitled": "Unbenanntes Dokument",
+      "unpublishedChanges": "Nicht veröffentlichte Änderungen"
     },
     "errors": {
       "notFoundTitle": "Dokument nicht gefunden oder Zugriff eingeschränkt",
@@ -467,6 +480,10 @@
     },
     "creation": {
       "record": "Das Dokument"
+    },
+    "review": {
+      "approversHint": "Ihre Genehmigung veröffentlicht das Dokument.",
+      "reviewersHint": "Sie geben eine Stellungnahme ab. Das Dokument wird dadurch nicht veröffentlicht."
     }
   },
   "delete": {

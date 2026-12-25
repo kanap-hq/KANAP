@@ -38,6 +38,7 @@ export type AiMutationWriteToolName =
   | 'update_document_content'
   | 'update_document_metadata'
   | 'update_document_relations'
+  | 'publish_document'
   | 'update_task_fields'
   | 'update_task_status'
   | 'update_task_assignee'
@@ -395,6 +396,8 @@ export type AiDocumentDto = {
   status: string;
   content_markdown: string;
   updated_at: string | null;
+  /** Unpublished changes, for a person who can write the document; the fields above are the published ones. */
+  draft?: { title: string; summary: string | null; content_markdown: string; updated_at: string; updated_by: string | null };
   library: {
     id: string | null;
     name: string | null;

@@ -155,7 +155,7 @@ Réécrivez-les, retirez celles dont vous n'avez pas besoin, ajoutez les vôtres
 
 Les titres sont dans la langue de la personne qui enregistre l'incident (anglais, français, allemand ou espagnol). Un modèle réécrit par vos administrateurs garde ses propres termes.
 
-Le modèle est un document ordinaire de la base de connaissances, rangé dans la bibliothèque **Modèles** sous le type de document **Incident review**. Toute personne disposant de `knowledge:admin` le modifie comme n'importe quel document de cette bibliothèque, pour coller à votre propre format de post-mortem. Un nouveau modèle s'applique aux incidents enregistrés ensuite et ne réécrit jamais une revue déjà existante.
+Le modèle est un document ordinaire de la base de connaissances, rangé dans la bibliothèque **Modèles** sous le type de document **Incident review**. Toute personne disposant de `knowledge:admin` le modifie comme n'importe quel document de cette bibliothèque, pour coller à votre propre format de post-mortem. Cliquez sur **Publier** quand le nouveau texte est prêt : il s'applique aux incidents enregistrés ensuite. Les revues déjà existantes gardent leur texte.
 
 Chaque enregistrement qui modifie la revue conserve une version : le texte peut donc être relu tel qu'il était à n'importe quel moment, y compris à la clôture de l'incident. Voir [Journal](#journal).
 

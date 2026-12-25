@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   Injectable,
   Logger,
 } from '@nestjs/common';
@@ -26,7 +25,7 @@ import {
   AiPreparedMutationPreview,
 } from '../ai-mutation-operation.types';
 import { previewTarget } from '../ai-preview-target';
-import { AiWriteLanguage, previewSummaryText, writeActionText } from '../../ai-write-texts';
+import { AiWriteLanguage, draftWriteNoticeText, previewSummaryText, writeActionText } from '../../ai-write-texts';
 
 type UpdateDocumentContentInput = {
   document_id: string;
@@ -99,7 +98,7 @@ export class UpdateDocumentContentAiMutationOperation implements AiMutationOpera
   readonly inputSchema = UpdateDocumentContentInputSchema;
   readonly inputSummary = {
     document_id: 'The document UUID, DOC reference, or document title. Prefer a DOC reference when available.',
-    content_markdown: 'The full resulting markdown body after applying the requested edit. Read the current document first with `get_document`, then send the complete updated body here.',
+    content_markdown: 'The full resulting markdown body after applying the requested edit. Read the current document first with `get_document`, then send the complete updated body here. When it returns a `draft`, start from `draft.content_markdown`.',
     content: 'Alias for content_markdown.',
     ...getAiDocumentRelationInputSummary(),
   };
@@ -108,7 +107,7 @@ export class UpdateDocumentContentAiMutationOperation implements AiMutationOpera
     entity_type: 'documents',
     fields: ['content_markdown', ...AI_DOCUMENT_RELATION_WRITE_FIELDS],
     reversible: false,
-    prompt_hint: 'For document body edits, first call `get_document`, apply the requested changes to the markdown, then use `update_document_content` with the full resulting `content_markdown`. If you also need to add linked projects, requests, tasks, applications, or assets, include them in the same tool call. If the document or a relation target is ambiguous, ask the user to confirm before retrying.',
+    prompt_hint: 'For document body edits, first call `get_document`, apply the requested changes to the markdown (of `draft` when there is one), then use `update_document_content` with the full resulting `content_markdown`. If you also need to add linked projects, requests, tasks, applications, or assets, include them in the same tool call. If the document or a relation target is ambiguous, ask the user to confirm before retrying.',
   };
 
   constructor(
@@ -140,7 +139,9 @@ export class UpdateDocumentContentAiMutationOperation implements AiMutationOpera
       throw new BadRequestException('Document content cannot be empty.');
     }
     const relationMutation = this.support.buildRelationAdditionMutation(document.relations, resolvedRelationTargets);
-    const contentChanged = nextContent !== document.content_markdown;
+    // The text the person is writing: the draft of a published document, when there is one.
+    const currentContent = (document.draft ?? document).content_markdown;
+    const contentChanged = nextContent !== currentContent;
     if (!contentChanged && relationMutation.changedTypes.length === 0) {
       throw new BadRequestException(
         hasAiDocumentRelationInput(requestedRelations)
@@ -164,8 +165,8 @@ export class UpdateDocumentContentAiMutationOperation implements AiMutationOpera
       currentValues: {
         target_ref: document.target_ref,
         target_title: document.target_title,
-        content_markdown: document.content_markdown,
-        revision: document.revision,
+        content_markdown: currentContent,
+        ...this.support.revisionValues(document),
         ...(relationMutation.changedTypes.length > 0
           ? { relation_snapshot: relationMutation.currentRelationSnapshot }
           : {}),
@@ -177,14 +178,17 @@ export class UpdateDocumentContentAiMutationOperation implements AiMutationOpera
     const current = preview.current_values ?? {};
     const mutation = preview.mutation_input ?? {};
     const ref = textOrNull(current.target_ref) ?? 'document';
+    const notices = current.writes_to_draft === true && Object.prototype.hasOwnProperty.call(mutation, 'content_markdown')
+      ? [draftWriteNoticeText(language)]
+      : [];
 
     let summary = `Preview ${preview.id} ${preview.status}.`;
     switch (preview.status) {
       case 'pending':
-        summary = `Update content for ${ref}.`;
+        summary = [`Update content for ${ref}.`, ...notices].join(' ');
         break;
       case 'executed':
-        summary = `${ref} content updated.`;
+        summary = [`${ref} content updated.`, ...notices].join(' ');
         break;
       case 'rejected':
         summary = `Content update for ${ref} was rejected.`;
@@ -200,6 +204,8 @@ export class UpdateDocumentContentAiMutationOperation implements AiMutationOpera
     if (language !== 'en') {
       summary = previewSummaryText(language, preview.status, writeActionText.updateDocumentContent(language, ref), {
         errorMessage: preview.error_message,
+        pending: notices,
+        executed: notices,
       });
     }
 
@@ -246,9 +252,7 @@ export class UpdateDocumentContentAiMutationOperation implements AiMutationOpera
 
     try {
       const liveDocument = await this.support.resolveDocumentSnapshot(context, documentId);
-      if (liveDocument.revision !== previewRevision) {
-        throw new ConflictException('Document changed after the preview was created.');
-      }
+      this.support.assertRevisionsUnchanged(liveDocument, current);
       this.support.assertRelationSnapshotUnchanged(liveDocument, current.relation_snapshot);
       if (Object.prototype.hasOwnProperty.call(mutation, 'relations')) {
         this.support.assertRelationEditingAllowed(liveDocument);
@@ -262,6 +266,7 @@ export class UpdateDocumentContentAiMutationOperation implements AiMutationOpera
             : {}),
           ...(mutation.relations ? { relations: mutation.relations } : {}),
           revision: previewRevision,
+          ...(current.writes_to_draft === true ? { draft_revision: current.draft_revision } : {}),
           save_mode: 'manual',
         },
         context.userId,

@@ -282,6 +282,14 @@
         "importedApplication": "Importado desde la descripción antigua de la aplicación",
         "importedIncident": "Importado desde los campos antiguos del incidente",
         "importedProject": "Importado desde el campo antiguo del proyecto"
+      },
+      "automatic": {
+        "title": "Guardados automáticos",
+        "beforeEditing": "Antes de la edición",
+        "beforeRestore": "Antes de una restauración",
+        "draftDiscarded": "Cambios sin publicar retirados",
+        "replacedByDraft": "Texto publicado sustituido",
+        "revert": "Reversión a un guardado automático"
       }
     },
     "workflow": {
@@ -294,7 +302,8 @@
         "approvedPublished": "Aprobado y publicado",
         "changesRequested": "Cambios solicitados",
         "reviewCancelled": "Revisión cancelada",
-        "reviewRequested": "Revisión solicitada"
+        "reviewRequested": "Revisión solicitada",
+        "reviewCompleted": "Revisión terminada"
       },
       "empty": "Sin actividad de flujo de trabajo aún.",
       "fields": {
@@ -305,7 +314,7 @@
       "messages": {
         "approversWaiting": "Los aprobadores están en espera. Serán notificados solo después de que todos los revisores hayan aprobado.",
         "publishWhenApproversApprove": "Este documento se publicará solo cuando todos los aprobadores hayan aprobado.",
-        "publishWhenReviewersApprove": "Este documento se publicará cuando todos los revisores hayan aprobado."
+        "reviewersPublishNothing": "La revisión termina cuando todos los revisores han aprobado. No publica el documento."
       },
       "recentActivity": "Actividad reciente del flujo de trabajo",
       "requestedBy": "Solicitado por {{user}}",
@@ -414,13 +423,12 @@
   "workspace": {
     "actions": {
       "cancelReviewAndEdit": "Cancelar revisión y editar",
-      "createVersion": "Crear versión",
       "done": "Listo",
       "edit": "Editar",
       "requestReview": "Solicitar revisión",
       "retryLock": "Reintentar bloqueo",
-      "versionAlreadyCurrent": "Ya está actualizado",
-      "versionCreated": "Versión creada"
+      "backToPublished": "Volver al texto publicado",
+      "publish": "Publicar"
     },
     "breadcrumbs": {
       "knowledge": "Conocimiento",
@@ -435,7 +443,6 @@
       "approveWorkflowFailed": "Error al aprobar el flujo de trabajo.",
       "cancelReviewFailed": "Error al cancelar la revisión.",
       "clickToCopyReference": "Haga clic para copiar la referencia",
-      "createVersionFailed": "No se pudo crear la versión.",
       "importAvailableAfterCreate": "La importación de documentos está disponible después de crear el documento.",
       "importFailed": "Error en la importación del documento.",
       "inReview": "Este documento está en revisión. La edición está desactivada hasta que el flujo de trabajo sea aprobado, se soliciten cambios o se cancele la revisión.",
@@ -450,13 +457,19 @@
       "saveContributorsFailed": "No se pudieron guardar los colaboradores.",
       "saveFailed": "No se pudo guardar el documento.",
       "saveRelationsFailed": "No se pudieron guardar las relaciones.",
-      "selectOwnerBeforeSaving": "Seleccione un responsable antes de guardar los colaboradores."
+      "selectOwnerBeforeSaving": "Seleccione un responsable antes de guardar los colaboradores.",
+      "backToPublishedConfirm": "Los cambios sin publicar se retirarán del documento. Permanecen en el historial, en Guardados automáticos.",
+      "backToPublishedDone": "El documento ha vuelto a su texto publicado.",
+      "backToPublishedFailed": "No se pudo volver al texto publicado.",
+      "publishFailed": "No se pudo publicar el documento.",
+      "textChangedBeforeDecision": "El texto ha cambiado desde que lo abrió. Vuelva a leerlo antes de decidir."
     },
     "values": {
       "anotherUser": "otro usuario",
       "integrated": "Integrado",
       "ownerLabel": "Responsable: {{value}}",
-      "untitled": "Documento sin título"
+      "untitled": "Documento sin título",
+      "unpublishedChanges": "Cambios sin publicar"
     },
     "errors": {
       "notFoundTitle": "Documento no encontrado o acceso restringido",
@@ -467,6 +480,10 @@
     },
     "creation": {
       "record": "El documento"
+    },
+    "review": {
+      "approversHint": "Su aprobación publica el documento.",
+      "reviewersHint": "Dan su opinión. Eso no publica el documento."
     }
   },
   "delete": {
