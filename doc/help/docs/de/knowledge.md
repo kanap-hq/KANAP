@@ -390,12 +390,13 @@ Der Bereich rechts wird mit seinem vertikalen Reiter **Eigenschaften** geöffnet
 
 Um eine Eigenschaft zu ändern, klicken Sie in ihr Feld. Jede Änderung wird von selbst gespeichert. Wenn Sie nur lesen dürfen, erscheinen die Eigenschaften als einfache Werte.
 
-- **Status, Typ, Ordner und Basiert auf Vorlage**: Die Vorlage erscheint nur, wenn das Dokument aus einer stammt, mit einem Link zu ihr.
-- **Version**: die letzten drei Versionen mit Nummer, Datum und Notiz. **Verlauf** öffnet die vollständige Liste im Reiter Verlauf. Dieser Teil fehlt, wenn das Dokument keine Version hat.
+- **Status, Typ und Ordner**
+- **Klassifizierung**: die Kategorien und Streams aus dem Klassifizierungsschema Ihrer Organisation. Ein Dokument kann mehrere haben.
+- **Basiert auf Vorlage**: Die Vorlage erscheint nur, wenn das Dokument aus einer stammt, mit einem Link zu ihr.
 - **Verantwortlicher und Zusammenfassung**
 - **Autoren, Prüfer und Genehmiger**: Wenn Sie nur lesen dürfen, ist eine Rolle, die niemand innehat, ausgeblendet.
-- **Klassifizierung**: die Kategorien und Streams aus dem Klassifizierungsschema Ihrer Organisation. Ein Dokument kann mehrere haben.
 - **Workflow**: während eines Reviews, wer ihn wann angefordert hat, der Fortschritt jeder Stufe, die Entscheidungen und ihre Notizen. Nach einer Änderungsanforderung bleibt die Notiz mit Verfasser und Datum hier sichtbar, bis der nächste Review angefordert wird. Nach einem Review ohne Genehmiger bleiben **Review abgeschlossen** und die Stellungnahmen ebenso stehen. Danach folgen das Datum der letzten genehmigten Version und die jüngste Aktivität. Dieser Teil erscheint nur während eines Reviews, nach einer Änderungsanforderung oder einem abgeschlossenen Review oder sobald eine Version genehmigt wurde.
+- **Version**: die letzten drei Versionen mit Nummer, Datum und Notiz. **Verlauf** öffnet die vollständige Liste im Reiter Verlauf. Dieser Teil fehlt, wenn das Dokument keine Version hat.
 
 Bei einem verwalteten Dokument steuert der Quelldatensatz Status, Typ, Ordner und Vorlage: Sie sind hier schreibgeschützt.
 
@@ -409,7 +410,7 @@ Sie sehen nur die Arten von Datensätzen, die Sie lesen dürfen. Der Reiter fehl
 
 ### Reiter Kommentare
 
-Der Reiter Kommentare zeigt Aktivitäten rund um das Dokument: Kommentare, Workflow-Ereignisse und Änderungshistorie. Verwenden Sie Kommentare für Review-Kontext, redaktionelle Klärung oder Änderungs-Begründung, die mit dem Artikel verbunden bleiben sollte. Bei einem veröffentlichten Dokument erscheinen die Schritte eines Reviews nur für Personen, die es bearbeiten dürfen, und für jene, deren Entscheidung erwartet wird.
+Der Reiter Kommentare zeigt, was zum Dokument geschrieben wurde: die Kommentare und die Notizen zu einer Review-Entscheidung. Versionen und Änderungen stehen im Reiter Verlauf. Verwenden Sie Kommentare für Review-Kontext, redaktionelle Klärung oder Änderungs-Begründung, die mit dem Artikel verbunden bleiben sollte. Bei einem veröffentlichten Dokument erscheinen diese Notizen nur für Personen, die es bearbeiten dürfen, und für jene, deren Entscheidung erwartet wird.
 
 Sie können kommentieren, solange Sie das Dokument bearbeiten dürfen und niemand anderes darin schreibt.
 

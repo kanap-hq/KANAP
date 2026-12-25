@@ -390,12 +390,13 @@ Le panneau de droite s'ouvre et se ferme avec son onglet vertical **Propriétés
 
 Pour changer une propriété, cliquez dans son champ. Chaque changement s'enregistre tout seul. Si vous pouvez seulement lire, les propriétés s'affichent comme de simples valeurs.
 
-- **Statut, Type, Dossier et Basé sur le modèle** : le modèle s'affiche seulement si le document en est issu, avec un lien vers lui.
-- **Version** : les trois dernières versions, avec leur numéro, leur date et leur note. **Historique** ouvre la liste complète dans l'onglet Historique. Cette partie est absente quand le document n'a aucune version.
+- **Statut, Type et Dossier**
+- **Classification** : les catégories et les flux du schéma de classification de votre organisation. Un document peut en avoir plusieurs.
+- **Basé sur le modèle** : le modèle s'affiche seulement si le document en est issu, avec un lien vers lui.
 - **Responsable et Résumé**
 - **Auteurs, Relecteurs et Approbateurs** : si vous pouvez seulement les lire, un rôle que personne ne tient est masqué.
-- **Classification** : les catégories et les flux du schéma de classification de votre organisation. Un document peut en avoir plusieurs.
 - **Workflow** : pendant une revue, qui l'a demandée et quand, l'avancement de chaque étape, les décisions et leurs notes. Après une demande de modifications, la note reste ici avec son auteur et sa date, jusqu'à la demande de revue suivante. Après une revue sans approbateur, **Revue terminée** et les avis restent de la même façon. Viennent ensuite la date de la dernière version approuvée et l'activité récente. Cette partie s'affiche seulement pendant une revue, après une demande de modifications ou une revue terminée, ou une fois qu'une version a été approuvée.
+- **Version** : les trois dernières versions, avec leur numéro, leur date et leur note. **Historique** ouvre la liste complète dans l'onglet Historique. Cette partie est absente quand le document n'a aucune version.
 
 Sur un document managé, la fiche source contrôle le statut, le type, le dossier et le modèle : ils sont ici en lecture seule.
 
@@ -409,7 +410,7 @@ Vous voyez seulement les types de fiche que vous pouvez lire. L'onglet est absen
 
 ### Onglet Commentaires
 
-L'onglet Commentaires affiche l'activité autour du document : commentaires, événements de workflow et historique des modifications. Utilisez les commentaires pour le contexte de revue, la clarification éditoriale ou la justification de changement qui devrait rester attachée à l'article. Sur un document publié, les étapes d'une revue ne s'affichent que pour les personnes qui peuvent le modifier et pour celles dont la décision est attendue.
+L'onglet Commentaires affiche ce que chacun a écrit sur le document : les commentaires, et les notes laissées avec une décision de revue. Les versions et les modifications sont dans l'onglet Historique. Utilisez les commentaires pour le contexte de revue, la clarification éditoriale ou la justification de changement qui devrait rester attachée à l'article. Sur un document publié, ces notes ne s'affichent que pour les personnes qui peuvent le modifier et pour celles dont la décision est attendue.
 
 Vous pouvez commenter tant que vous avez le droit de modifier le document et que personne d'autre n'y écrit.
 

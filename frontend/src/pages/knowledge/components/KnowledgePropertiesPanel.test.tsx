@@ -130,6 +130,20 @@ describe('KnowledgePropertiesPanel read only', () => {
     expect(screen.queryByText('columns.version')).toBeNull();
   });
 
+  it('has the category under the folder, and the versions after everything else', () => {
+    renderPanel({
+      doc: { ...DOC, latest_approved_workflow: { approved_at: '2026-11-12T10:00:00Z' } },
+      versions: [{ id: 'v-1', version_number: 1, created_at: '2026-11-01T10:00:00Z', change_note: null }],
+    });
+    const text = document.body.textContent!;
+    const places = [
+      'sidebar.fields.folder', 'sidebar.classification.fields.category', 'sidebar.contributors.fields.owner',
+      'sidebar.workflow.lastApprovedVersion', 'columns.version',
+    ].map((label) => text.indexOf(label));
+    expect(places).not.toContain(-1);
+    expect(places).toEqual([...places].sort((a, b) => a - b));
+  });
+
   it('opens the template through the page, at its reference', () => {
     const onFollowLink = vi.fn((event: React.MouseEvent) => event.preventDefault());
     renderPanel({

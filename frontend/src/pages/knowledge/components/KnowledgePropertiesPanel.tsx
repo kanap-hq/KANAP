@@ -249,6 +249,87 @@ const KnowledgePropertiesPanel = React.memo(function KnowledgePropertiesPanel({
             </PropertyValue>
           )}
         </PropertyRow>
+        {!isCreate && (canEdit ? (
+          <>
+            {editedRows.map((row, index) => {
+              const streamOptions = streams.filter((stream) => stream.category_id === row.category_id);
+              return (
+                <React.Fragment key={`${index}-${row.category_id}`}>
+                  <Stack direction="row" spacing={0.5} alignItems="flex-end">
+                    <PropertyRow label={t('sidebar.classification.fields.category')} sx={{ flex: 1, minWidth: 0 }}>
+                      <TextField
+                        select
+                        variant="standard"
+                        value={row.category_id}
+                        onChange={(e) => updateRow(index, { category_id: e.target.value, stream_id: null })}
+                        fullWidth
+                        sx={drawerSelectSx}
+                      >
+                        <MenuItem value="" sx={drawerMenuItemSx}>{t('sidebar.classification.values.select')}</MenuItem>
+                        {/* The categories arrive after the record, and a category deactivated after it was
+                            assigned leaves the list: a hidden, disabled item keeps the value in range without
+                            touching the screen and without making it selectable again, as LevelSelect does. */}
+                        {row.category_id && !categories.some((category) => category.id === row.category_id) && (
+                          <MenuItem value={row.category_id} disabled sx={{ display: 'none' }} />
+                        )}
+                        {categories.map((category) => (
+                          <MenuItem key={category.id} value={category.id} sx={drawerMenuItemSx}>{category.name}</MenuItem>
+                        ))}
+                      </TextField>
+                    </PropertyRow>
+                    {classificationRows.length > 0 && (
+                      <IconButton
+                        size="small"
+                        color="error"
+                        aria-label={t('common:buttons.delete')}
+                        onClick={() => onClassificationRowsChange(classificationRows.filter((_, i) => i !== index))}
+                        sx={{ mb: '6px' }}
+                      >
+                        <DeleteIcon sx={{ fontSize: 16 }} />
+                      </IconButton>
+                    )}
+                  </Stack>
+                  {row.category_id && streamOptions.length > 0 && (
+                    <PropertyRow label={t('sidebar.classification.fields.stream')}>
+                      <TextField
+                        select
+                        variant="standard"
+                        value={row.stream_id || ''}
+                        onChange={(e) => updateRow(index, { ...row, stream_id: e.target.value || null })}
+                        fullWidth
+                        sx={drawerSelectSx}
+                        // None is the state the row holds when it names no stream, not a gap: the
+                        // closed field shows the option's label like the folder field does.
+                        SelectProps={{ displayEmpty: true }}
+                      >
+                        <MenuItem value="" sx={drawerMenuItemSx}>{t('shared.none')}</MenuItem>
+                        {streamOptions.map((stream) => (
+                          <MenuItem key={stream.id} value={stream.id} sx={drawerMenuItemSx}>{stream.name}</MenuItem>
+                        ))}
+                      </TextField>
+                    </PropertyRow>
+                  )}
+                </React.Fragment>
+              );
+            })}
+            {classificationRows.length > 0 && (
+              <Button
+                size="small"
+                variant="action"
+                startIcon={<AddIcon />}
+                onClick={() => onClassificationRowsChange([...classificationRows, { ...EMPTY_CLASSIFICATION_ROW }])}
+                disabled={classificationRows.some((row) => !row.category_id)}
+                sx={{ my: '5px' }}
+              >
+                {t('common:buttons.add')}
+              </Button>
+            )}
+          </>
+        ) : (
+          <PropertyRow label={t('sidebar.sections.classification')}>
+            <PropertyValue>{classificationRows.map(classificationLabel).join('\n')}</PropertyValue>
+          </PropertyRow>
+        ))}
         {form.template_document_title && templateRef && (
           <PropertyRow label={t('sidebar.fields.basedOnTemplate')} hint={managedHint('managedTemplate')}>
             <PropertyValue>
@@ -259,31 +340,6 @@ const KnowledgePropertiesPanel = React.memo(function KnowledgePropertiesPanel({
           </PropertyRow>
         )}
       </PropertyGroup>
-
-      {versions.length > 0 && (
-        <PropertyGroup>
-          <PropertyRow label={t('columns.version')}>
-            <Stack spacing={0.75}>
-              {versions.slice(0, 3).map((version, index) => (
-                <Box key={version.id}>
-                  <Box sx={{ display: 'flex', alignItems: 'baseline', gap: '8px', color: index === 0 ? 'kanap.text.primary' : 'kanap.text.secondary' }}>
-                    <span>v{version.version_number}</span>
-                    <Box component="span" sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{formatShortDateTime(version.created_at, locale)}</Box>
-                  </Box>
-                  {version.change_note && (
-                    <Box sx={{ fontSize: 12, color: 'kanap.text.tertiary', overflowWrap: 'anywhere' }}>
-                      {versionChangeNote(String(version.change_note), (key, options) => t(key, options))}
-                    </Box>
-                  )}
-                </Box>
-              ))}
-              <MLink component="button" type="button" underline="hover" onClick={onOpenHistory} sx={{ alignSelf: 'flex-start', fontSize: 12 }}>
-                {t('sidebar.tabs.history')}
-              </MLink>
-            </Stack>
-          </PropertyRow>
-        </PropertyGroup>
-      )}
 
       <PropertyGroup>
         {!isCreate && (
@@ -358,92 +414,6 @@ const KnowledgePropertiesPanel = React.memo(function KnowledgePropertiesPanel({
         </PropertyGroup>
       )}
 
-      {!isCreate && (
-        <PropertyGroup>
-          {canEdit ? (
-            <>
-              {editedRows.map((row, index) => {
-                const streamOptions = streams.filter((stream) => stream.category_id === row.category_id);
-                return (
-                  <React.Fragment key={`${index}-${row.category_id}`}>
-                    <Stack direction="row" spacing={0.5} alignItems="flex-end">
-                      <PropertyRow label={t('sidebar.classification.fields.category')} sx={{ flex: 1, minWidth: 0 }}>
-                        <TextField
-                          select
-                          variant="standard"
-                          value={row.category_id}
-                          onChange={(e) => updateRow(index, { category_id: e.target.value, stream_id: null })}
-                          fullWidth
-                          sx={drawerSelectSx}
-                        >
-                          <MenuItem value="" sx={drawerMenuItemSx}>{t('sidebar.classification.values.select')}</MenuItem>
-                          {/* The categories arrive after the record, and a category deactivated after it was
-                              assigned leaves the list: a hidden, disabled item keeps the value in range without
-                              touching the screen and without making it selectable again, as LevelSelect does. */}
-                          {row.category_id && !categories.some((category) => category.id === row.category_id) && (
-                            <MenuItem value={row.category_id} disabled sx={{ display: 'none' }} />
-                          )}
-                          {categories.map((category) => (
-                            <MenuItem key={category.id} value={category.id} sx={drawerMenuItemSx}>{category.name}</MenuItem>
-                          ))}
-                        </TextField>
-                      </PropertyRow>
-                      {classificationRows.length > 0 && (
-                        <IconButton
-                          size="small"
-                          color="error"
-                          aria-label={t('common:buttons.delete')}
-                          onClick={() => onClassificationRowsChange(classificationRows.filter((_, i) => i !== index))}
-                          sx={{ mb: '6px' }}
-                        >
-                          <DeleteIcon sx={{ fontSize: 16 }} />
-                        </IconButton>
-                      )}
-                    </Stack>
-                    {row.category_id && streamOptions.length > 0 && (
-                      <PropertyRow label={t('sidebar.classification.fields.stream')}>
-                        <TextField
-                          select
-                          variant="standard"
-                          value={row.stream_id || ''}
-                          onChange={(e) => updateRow(index, { ...row, stream_id: e.target.value || null })}
-                          fullWidth
-                          sx={drawerSelectSx}
-                          // None is the state the row holds when it names no stream, not a gap: the
-                          // closed field shows the option's label like the folder field does.
-                          SelectProps={{ displayEmpty: true }}
-                        >
-                          <MenuItem value="" sx={drawerMenuItemSx}>{t('shared.none')}</MenuItem>
-                          {streamOptions.map((stream) => (
-                            <MenuItem key={stream.id} value={stream.id} sx={drawerMenuItemSx}>{stream.name}</MenuItem>
-                          ))}
-                        </TextField>
-                      </PropertyRow>
-                    )}
-                  </React.Fragment>
-                );
-              })}
-              {classificationRows.length > 0 && (
-                <Button
-                  size="small"
-                  variant="action"
-                  startIcon={<AddIcon />}
-                  onClick={() => onClassificationRowsChange([...classificationRows, { ...EMPTY_CLASSIFICATION_ROW }])}
-                  disabled={classificationRows.some((row) => !row.category_id)}
-                  sx={{ my: '5px' }}
-                >
-                  {t('common:buttons.add')}
-                </Button>
-              )}
-            </>
-          ) : (
-            <PropertyRow label={t('sidebar.sections.classification')}>
-              <PropertyValue>{classificationRows.map(classificationLabel).join('\n')}</PropertyValue>
-            </PropertyRow>
-          )}
-        </PropertyGroup>
-      )}
-
       {showsReview && (
         <KnowledgeReviewGroup
           workflow={doc.workflow}
@@ -454,6 +424,31 @@ const KnowledgePropertiesPanel = React.memo(function KnowledgePropertiesPanel({
           decision={decision}
           hint={managedHint('managedWorkflow')}
         />
+      )}
+
+      {versions.length > 0 && (
+        <PropertyGroup>
+          <PropertyRow label={t('columns.version')}>
+            <Stack spacing={0.75}>
+              {versions.slice(0, 3).map((version, index) => (
+                <Box key={version.id}>
+                  <Box sx={{ display: 'flex', alignItems: 'baseline', gap: '8px', color: index === 0 ? 'kanap.text.primary' : 'kanap.text.secondary' }}>
+                    <span>v{version.version_number}</span>
+                    <Box component="span" sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{formatShortDateTime(version.created_at, locale)}</Box>
+                  </Box>
+                  {version.change_note && (
+                    <Box sx={{ fontSize: 12, color: 'kanap.text.tertiary', overflowWrap: 'anywhere' }}>
+                      {versionChangeNote(String(version.change_note), (key, options) => t(key, options))}
+                    </Box>
+                  )}
+                </Box>
+              ))}
+              <MLink component="button" type="button" underline="hover" onClick={onOpenHistory} sx={{ alignSelf: 'flex-start', fontSize: 12 }}>
+                {t('sidebar.tabs.history')}
+              </MLink>
+            </Stack>
+          </PropertyRow>
+        </PropertyGroup>
       )}
     </>
   );

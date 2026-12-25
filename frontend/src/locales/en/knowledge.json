@@ -210,7 +210,7 @@
       "actions": {
         "post": "Post"
       },
-      "empty": "No activity yet.",
+      "empty": "No comments yet.",
       "fields": {
         "addComment": "Add comment"
       }
