@@ -30,7 +30,7 @@ Rate limiting (default enabled):
 - Defaults: `POST /auth/login` (60/60s per address, 5 refused attempts per account and address in 15m), `POST /auth/password-reset/request` (3/15m), `POST /auth/password-reset/complete` (5/10m), `POST /public/start-trial` (5/10m), `POST /public/activate-trial` (10/10m), `POST /public/contact` (5/10m), `POST /auth/logout` (600/60s), `GET /public/tenant-info` (3000/60s).
 
 Request bodies (`backend/src/common/body-parsers.ts`):
-- A JSON body is limited to 1 MB, `413` above. The routes under `/ai/chat`, `/applications`, `/assets`, `/budget-lines`, `/connections`, `/contracts`, `/export`, `/incidents`, `/interfaces`, `/knowledge`, `/locations`, `/portfolio`, `/spend-items` and `/tasks` accept 20 MB; their body is read only when the request carries an access token (`401` otherwise). The `/oauth` routes and form-encoded bodies are limited to 64 KB. File uploads (`multipart/form-data`) have the limit of their route.
+- A JSON body is limited to 1 MB, `413` above. The routes under `/ai/chat`, `/applications`, `/assets`, `/budget-lines`, `/connections`, `/contracts`, `/export`, `/incidents`, `/interfaces`, `/knowledge`, `/locations`, `/portfolio`, `/spend-items` and `/tasks` accept 20 MB; their body is read only when the request carries an access token (`401` otherwise). The `/oauth` routes and form-encoded bodies are limited to 64 KB. File uploads (`multipart/form-data`) have the limit of their route. The Stripe webhook accepts 1 MB.
 - A compressed request body (`Content-Encoding`) is refused with `415`.
 
 ### Endpoints

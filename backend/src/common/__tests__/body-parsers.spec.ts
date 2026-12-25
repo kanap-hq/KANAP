@@ -22,6 +22,10 @@ function testMainUsesTheseParsers() {
   const wiring = fs.readFileSync(backendPath('src', 'http-app.ts'), 'utf8');
   assert.match(main, /applyHttpMiddleware\(app\)/, 'main.ts mounts the HTTP middleware of http-app.ts');
   assert.match(wiring, /app\.use\(\.\.\.createBodyParsers\(rawBodySaver\)\)/, 'http-app.ts installs these parsers');
+  assert.match(
+    wiring, /app\.use\('\/stripe\/webhook', express\.raw\(\{ type: '\*\/\*', limit: JSON_BODY_LIMIT, inflate: false \}\)\)/,
+    'the Stripe webhook reads the raw bytes, up to the same limit as JSON',
+  );
   for (const [name, source] of [['main.ts', main], ['http-app.ts', wiring]]) {
     assert.doesNotMatch(source, /express\.(json|urlencoded)\(/, `${name} installs no other JSON or form parser`);
   }

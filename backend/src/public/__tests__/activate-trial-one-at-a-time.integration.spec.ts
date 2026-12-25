@@ -80,6 +80,27 @@ async function testOneActivationAtATime() {
   }
 }
 
+/** A connection that cannot start its transaction is given back. */
+async function testConnectionGivenBack() {
+  for (const step of ['connect', 'startTransaction'] as const) {
+    let released = 0;
+    const runner = {
+      connect: async () => undefined,
+      startTransaction: async () => undefined,
+      rollbackTransaction: async () => { throw new Error('no transaction'); },
+      release: async () => { released += 1; },
+      [step]: async () => { throw new Error(`${step} failed`); },
+    };
+    const controller = new PublicController(
+      {} as any, {} as any, {} as any, { createQueryRunner: () => runner } as any, {} as any, {} as any,
+      { findOne: async () => ({ id: randomUUID(), slug: 'probe', activated_at: null, expires_at: null }) } as any,
+      {} as any, {} as any, {} as any, {} as any,
+    );
+    await assert.rejects(controller.activateTrial({ token: 'x' }, REQUEST), { message: `${step} failed` });
+    assert.equal(released, 1, `${step}: the connection is given back`);
+  }
+}
+
 async function testOrganisationNameLength() {
   const refused = async (field: 'org' | 'org_name', length: number) => {
     const form = plainToInstance(StartTrialDto, { [field]: 'x'.repeat(length), slug: 'probe', email: 'a@example.test', country_iso: 'FR' });
@@ -95,7 +116,7 @@ const savedUrl = process.env.APP_BASE_URL;
 const savedSingleTenant = Features.SINGLE_TENANT;
 process.env.APP_BASE_URL = 'https://kanap.example.test';
 (Features as any).SINGLE_TENANT = false;
-runSpecs('activate-trial-one-at-a-time.integration.spec', [testOneActivationAtATime, testOrganisationNameLength])
+runSpecs('activate-trial-one-at-a-time.integration.spec', [testOneActivationAtATime, testConnectionGivenBack, testOrganisationNameLength])
   .finally(() => {
     if (savedUrl === undefined) delete process.env.APP_BASE_URL;
     else process.env.APP_BASE_URL = savedUrl;

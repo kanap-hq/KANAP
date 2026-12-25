@@ -674,12 +674,11 @@ export class PublicController {
     const language = resolveSeedLanguage(this.resolveActivationEmailLocale(req));
 
     const runner = this.dataSource.createQueryRunner();
-    await runner.connect();
-    await runner.startTransaction();
-
     let tenant: any;
     let owner: any;
     try {
+      await runner.connect();
+      await runner.startTransaction();
       const { lockTimeoutMs, statementTimeoutMs } = requestDbTimeoutDefaults();
       // One activation of a sign-up at a time: another one meanwhile is answered at once.
       const [activation] = await runner.query(
